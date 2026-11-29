@@ -2,9 +2,12 @@ module
 public import FormalProof4FHE.HasteBoots.StoredRegistrySourcesCost
 public import FormalProof4FHE.HasteBoots.StoredBindingFramesCost
 public import FormalProof4FHE.HasteBoots.StoredBatchFramesCost
+public import FormalProof4FHE.HasteBoots.StoredLinearFramesCost
 public import FormalProof4FHE.HasteBoots.StoredSingleSourcesCost
 public import FormalProof4FHE.HasteBoots.NativeRootMentionSize
 public import FormalProof4FHE.HasteBoots.ExecutableParentLedger
+public import FormalProof4FHE.HasteBoots.StoredBabyBearKeySwitchEncodeCost
+import all Init.Data.String.Defs
 @[expose] public section
 
 /-! Closed original-format source recognition and ordered transcript mentions.
@@ -15,6 +18,72 @@ open InputIndexedOracle (Input)
 open TranscriptFrame (Frame)
 open SolverOperationCost (Run)
 open StoredSourceVectorReadCost (Source sourceView)
+
+def storeSource (source : NativeCanonicalLookupWire.Source) : Source :=
+  (Vector.ofFn source.1, Vector.ofFn source.2)
+
+theorem storeSource_view (source : NativeCanonicalLookupWire.Source) :
+    sourceView (storeSource source) = source := by
+  rcases source with ⟨context, root⟩
+  change ((Vector.ofFn context).get, (Vector.ofFn root).get) = (context, root)
+  have same (d : NativeRootMessage.Digest) : (Vector.ofFn d).get = d := by
+    funext i
+    simp
+  rw [same context, same root]
+
+/-- The NTT tuple has one length-prefixed byte string, four bounded
+integer prefixes and four fixed digests. Charge for the byte string traversal,
+canonical reencoding, complete byte comparison and construction of two
+stored source pairs. Truncated tuple reads halt at the first missing field. -/
+def nttSources (message : Input) : Run (Option (List Source)) :=
+  let decoded := NativeExactCodec.read NativeRootInputView.nttBindingCodec message
+  ⟨decoded.map (fun fields => (NativeRootInputView.nttBindingSources fields).map storeSource),
+    100 * message.length + 4000⟩
+
+theorem nttSources_value (message : Input) :
+    (nttSources message).value.map (List.map sourceView) =
+      (NativeExactCodec.read NativeRootInputView.nttBindingCodec message).map
+        NativeRootInputView.nttBindingSources := by
+  unfold nttSources
+  cases NativeExactCodec.read NativeRootInputView.nttBindingCodec message with
+  | none => rfl
+  | some fields => simp [List.map_map, Function.comp_def, storeSource_view]
+
+def relationSources (message : Input) : Run (Option (List Source)) :=
+  let decoded := NativeExactCodec.read NativeRootInputView.relationBindingCodec message
+  ⟨decoded.map (fun fields => (NativeRootInputView.relationSources fields).map storeSource),
+    100 * message.length + 4000⟩
+
+theorem relationSources_value (message : Input) :
+    (relationSources message).value.map (List.map sourceView) =
+      (NativeExactCodec.read NativeRootInputView.relationBindingCodec message).map
+        NativeRootInputView.relationSources := by
+  unfold relationSources
+  cases NativeExactCodec.read NativeRootInputView.relationBindingCodec message with
+  | none => rfl
+  | some fields => simp [List.map_map, Function.comp_def, storeSource_view]
+
+/-- The accumulator tuple has three bounded shape words, two length-prefixed
+coefficient rows, and one source vector. Charge for parsing and canonical
+reencoding, byte comparison, and storing the decoded source pairs. -/
+def accumulatorSources (message : Input) : Run (Option (List Source)) :=
+  let decoded := NativeExactCodec.read NativeBabyBearAccumulatorWire.codec message
+  ⟨decoded.map (fun fields => fields.2.2.2.val.map storeSource), 100 * message.length + 4000⟩
+
+theorem accumulatorSources_value (message : Input) :
+    (accumulatorSources message).value.map (List.map sourceView) =
+      (NativeExactCodec.read NativeBabyBearAccumulatorWire.codec message).map (fun fields => fields.2.2.2.val) := by
+  unfold accumulatorSources
+  cases NativeExactCodec.read NativeBabyBearAccumulatorWire.codec message with
+  | none => rfl
+  | some fields => simp [List.map_map, Function.comp_def, storeSource_view]
+
+def accumulatorFrame (frame : Frame) (prefixCost : ℕ) : Run (Option (List Source)) :=
+  let matched := BytePrefixMatchCost.equal NativeBabyBearAccumulatorWire.label frame.label
+  if matched.value then
+    let decoded := accumulatorSources frame.message
+    ⟨decoded.value, prefixCost + matched.cost + decoded.cost + 11⟩
+  else ⟨none, prefixCost + matched.cost + 10⟩
 
 def frameSources (frame : Frame) : Run (Option (List Source)) :=
   if frame.kind = 1 then
@@ -32,7 +101,33 @@ def frameSources (frame : Frame) : Run (Option (List Source)) :=
         if batch.value then
           let decoded := StoredBatchFramesCost.frameBatch frame
           ⟨decoded.value.map (fun data => [data.source]),registry.cost+binding.cost+batch.cost+decoded.cost+3⟩
-        else ⟨none,registry.cost+binding.cost+batch.cost+4⟩
+        else
+          let linear := BytePrefixMatchCost.equal StoredLinearFramesCost.label frame.label
+          if linear.value then
+            let decoded := StoredLinearFramesCost.frameLinear frame
+            ⟨decoded.value.map (fun data => data.sources.val),registry.cost+binding.cost+batch.cost+linear.cost+decoded.cost+4⟩
+          else
+            let known := BytePrefixMatchCost.equal NativeRootInputView.knownInputLabel frame.label
+            if known.value then
+              let decoded := StoredSourceVectorReadCost.readSource frame.message
+              ⟨decoded.value.map (fun pair => [pair.1]),registry.cost+binding.cost+batch.cost+linear.cost+known.cost+decoded.cost+5⟩
+            else
+              let baby := BytePrefixMatchCost.equal NativeBabyBearKeySwitchBinding.label frame.label
+              let common := registry.cost + binding.cost + batch.cost + linear.cost + known.cost + baby.cost
+              if baby.value then
+                let decoded := StoredBabyBearKeySwitchEncodeCost.readIncrementSource frame.message
+                ⟨decoded.value.map (fun source => [storeSource source]), common + decoded.cost + 400⟩
+              else
+                let ntt := BytePrefixMatchCost.equal NativeRootInputView.nttLabel frame.label
+                if ntt.value then
+                  let decoded := nttSources frame.message
+                  ⟨decoded.value, common + ntt.cost + decoded.cost + 9⟩
+                else
+                  let relation := BytePrefixMatchCost.equal NativeRootInputView.relationLabel frame.label
+                  if relation.value then
+                    let decoded := relationSources frame.message
+                    ⟨decoded.value, common + ntt.cost + relation.cost + decoded.cost + 10⟩
+                  else accumulatorFrame frame (common + ntt.cost + relation.cost)
   else ⟨none,2⟩
 
 theorem frameSources_value (frame : Frame) :
@@ -67,11 +162,57 @@ theorem frameSources_value (frame : Frame) :
         · rename_i notNamed
           have batch : frame.label ≠ StoredBatchFramesCost.label := by
             simpa only [BytePrefixMatchCost.equal_value,Eq.comm (a := StoredBatchFramesCost.label) (b := frame.label),decide_eq_true_eq] using notNamed
-          dsimp only [StoredRegistrySourcesCost.label] at registry
-          dsimp only [StoredBindingFramesCost.label] at binding
-          dsimp only [StoredBatchFramesCost.label] at batch
-          simp only [Option.map_none,NativeRootInputView.frameSources,ite_eq_left kind,
-            ite_eq_right registry,ite_eq_right binding,ite_eq_right batch]
+          split
+          · rename_i named
+            have linear : frame.label = StoredLinearFramesCost.label := by
+              simpa only [BytePrefixMatchCost.equal_value,
+                Eq.comm (a := StoredLinearFramesCost.label) (b := frame.label),decide_eq_true_eq] using named
+            simpa only [Option.map_map,Function.comp_def,StoredSourceVectorReadCost.view]
+              using StoredLinearFramesCost.linear_sources_value frame linear
+          · rename_i notNamed
+            have linear : frame.label ≠ StoredLinearFramesCost.label := by
+              simpa only [BytePrefixMatchCost.equal_value,
+                Eq.comm (a := StoredLinearFramesCost.label) (b := frame.label),decide_eq_true_eq] using notNamed
+            dsimp only [StoredRegistrySourcesCost.label] at registry
+            dsimp only [StoredBindingFramesCost.label] at binding
+            dsimp only [StoredBatchFramesCost.label] at batch
+            dsimp only [StoredLinearFramesCost.label] at linear
+            simp only [NativeRootInputView.frameSources,ite_eq_left kind,
+              ite_eq_right registry,ite_eq_right binding,ite_eq_right batch,ite_eq_right linear]
+            split
+            · rename_i named
+              have known : frame.label = NativeRootInputView.knownInputLabel := by
+                simpa only [BytePrefixMatchCost.equal_value,
+                  Eq.comm (a := NativeRootInputView.knownInputLabel) (b := frame.label),decide_eq_true_eq] using named
+              rw [ite_eq_left known]
+              change ((StoredSourceVectorReadCost.readSource frame.message).value.map (fun pair => [pair.1])).map
+                (List.map sourceView) =
+                  (StoredSourceVectorReadCost.sourceCodec.read frame.message).map (fun decoded => [decoded.1])
+              rw [←StoredSourceVectorReadCost.readSource_value]
+              cases (StoredSourceVectorReadCost.readSource frame.message).value <;> rfl
+            · rename_i notNamed
+              have known : frame.label ≠ NativeRootInputView.knownInputLabel := by
+                simpa only [BytePrefixMatchCost.equal_value,
+                  Eq.comm (a := NativeRootInputView.knownInputLabel) (b := frame.label),decide_eq_true_eq] using notNamed
+              rw [ite_eq_right known]
+              simp only [BytePrefixMatchCost.equal_value,
+                Eq.comm (a := NativeBabyBearKeySwitchBinding.label) (b := frame.label), decide_eq_true_eq]
+              split
+              · rw [← StoredBabyBearKeySwitchEncodeCost.readIncrementSource_value]
+                cases (StoredBabyBearKeySwitchEncodeCost.readIncrementSource frame.message).value with
+                | none => rfl
+                | some source => simp only [Option.map_some, List.map_cons, List.map_nil, storeSource_view]
+              · simp only [Eq.comm (a := NativeRootInputView.nttLabel) (b := frame.label)]
+                split
+                · exact nttSources_value frame.message
+                · simp only [Eq.comm (a := NativeRootInputView.relationLabel) (b := frame.label)]
+                  split
+                  · exact relationSources_value frame.message
+                  · simp only [accumulatorFrame, BytePrefixMatchCost.equal_value, decide_eq_true_eq,
+                      Eq.comm (a := NativeBabyBearAccumulatorWire.label) (b := frame.label)]
+                    split
+                    · exact accumulatorSources_value frame.message
+                    · rfl
   · rename_i kind
     simp only [Option.map_none,NativeRootInputView.frameSources,ite_eq_right kind]
 
@@ -79,7 +220,7 @@ def frameLabelBytes := StoredRegistrySourcesCost.label.length+
   StoredBindingFramesCost.label.length+StoredBatchFramesCost.label.length
 
 theorem frameSources_cost (frame : Frame) :
-    (frameSources frame).cost ≤ 2100*frame.message.length+12*frameLabelBytes+5000 := by
+    (frameSources frame).cost ≤ 37000*frame.message.length+12*frameLabelBytes+42000 := by
   have registry := BytePrefixMatchCost.equal_cost StoredRegistrySourcesCost.label frame.label
   have registrySize := Nat.min_le_left StoredRegistrySourcesCost.label.length frame.label.length
   have binding := BytePrefixMatchCost.equal_cost StoredBindingFramesCost.label frame.label
@@ -89,6 +230,27 @@ theorem frameSources_cost (frame : Frame) :
   have registryDecode := StoredRegistrySourcesCost.frameSources_cost frame
   have bindingDecode := StoredBindingFramesCost.frameBinding_cost frame
   have batchDecode := StoredBatchFramesCost.frameBatch_cost frame
+  have linear := BytePrefixMatchCost.equal_cost StoredLinearFramesCost.label frame.label
+  have linearSize := Nat.min_le_left StoredLinearFramesCost.label.length frame.label.length
+  have linearDecode := StoredLinearFramesCost.frameLinear_cost frame
+  have linearLength : StoredLinearFramesCost.label.length = 36 := by decide +kernel
+  have known := BytePrefixMatchCost.equal_cost NativeRootInputView.knownInputLabel frame.label
+  have knownSize := Nat.min_le_left NativeRootInputView.knownInputLabel.length frame.label.length
+  have knownLength : NativeRootInputView.knownInputLabel.length = 35 := by decide +kernel
+  have knownDecode := StoredSourceVectorReadCost.readSource_cost frame.message
+  have baby := BytePrefixMatchCost.equal_cost NativeBabyBearKeySwitchBinding.label frame.label
+  have babySize := Nat.min_le_left NativeBabyBearKeySwitchBinding.label.length frame.label.length
+  have babyLength : NativeBabyBearKeySwitchBinding.label.length = 47 := by decide +kernel
+  have babyDecode := StoredBabyBearKeySwitchEncodeCost.readIncrementSource_cost frame.message
+  have ntt := BytePrefixMatchCost.equal_cost NativeRootInputView.nttLabel frame.label
+  have nttSize := Nat.min_le_left NativeRootInputView.nttLabel.length frame.label.length
+  have nttLength : NativeRootInputView.nttLabel.length = 20 := by decide +kernel
+  have relation := BytePrefixMatchCost.equal_cost NativeRootInputView.relationLabel frame.label
+  have relationSize := Nat.min_le_left NativeRootInputView.relationLabel.length frame.label.length
+  have relationLength : NativeRootInputView.relationLabel.length = 39 := by decide +kernel
+  have accumulator := BytePrefixMatchCost.equal_cost NativeBabyBearAccumulatorWire.label frame.label
+  have accumulatorSize := Nat.min_le_left NativeBabyBearAccumulatorWire.label.length frame.label.length
+  have accumulatorLength : NativeBabyBearAccumulatorWire.label.length = 39 := by decide +kernel
   have divided := Nat.div_le_self frame.message.length 128
   simp only [frameLabelBytes,frameSources]
   split
@@ -96,7 +258,20 @@ theorem frameSources_cost (frame : Frame) :
     · dsimp only; omega
     · split
       · dsimp only; omega
-      · split <;> dsimp only <;> omega
+      · split
+        · dsimp only; omega
+        · split
+          · dsimp only; omega
+          · split
+            · dsimp only; omega
+            · split
+              · dsimp only; omega
+              · split
+                · dsimp only [nttSources]; omega
+                · split
+                  · dsimp only [relationSources]; omega
+                  · simp only [accumulatorFrame]
+                    split <;> dsimp only [accumulatorSources] <;> omega
   · dsimp only; omega
 
 theorem frameSources_size (frame : Frame) :
@@ -161,9 +336,9 @@ theorem collect_value (frames : List Frame) :
     cases tail <;> rfl
 
 theorem collect_cost (frames : List Frame) :
-    (collect frames).cost ≤ 2103*StoredSingleSourcesCost.messageBytes frames+
+    (collect frames).cost ≤ 37003*StoredSingleSourcesCost.messageBytes frames+
       419*StoredSingleSourcesCost.afterMessages frames+
-      (12*frameLabelBytes+6*singleLabelBytes+6910)*frames.length+1 := by
+      (12*frameLabelBytes+6*singleLabelBytes+43910)*frames.length+1 := by
   induction frames with
   | nil => simp [collect,StoredSingleSourcesCost.messageBytes,StoredSingleSourcesCost.afterMessages]
   | cons head tail ih =>
@@ -207,7 +382,7 @@ theorem fromInput_size (input : Input) : (fromInput input).value.length ≤ inpu
   exact NativeRootMentionSize.direct_size input
 
 theorem fromInput_cost (input : Input) :
-    (fromInput input).cost ≤ (9456+12*frameLabelBytes+6*singleLabelBytes)*input.length+5 := by
+    (fromInput input).cost ≤ (81356+12*frameLabelBytes+6*singleLabelBytes)*input.length+5 := by
   have decoded := TranscriptFrameStreamCost.decodeAll_cost input
   simp only [fromInput]
   split

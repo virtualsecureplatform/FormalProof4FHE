@@ -93,6 +93,33 @@ theorem decode_fallback (C : Set (Position → Symbol)) (radius : ℕ)
     decode C radius word = 0 := by
   simp only [decode, dite_eq_right far]
 
+/-- At the unique-decoding radius, a permutation or reshaping of the
+row axis commutes with decoding, including the zero fallback. -/
+theorem decode_reindex {Other : Type*} [Fintype Other] [DecidableEq Other]
+    (rows : Other ≃ Row) (C : Set (Position → Symbol)) (radius : ℕ)
+    (margin : 2 * radius < Code.minDist C) (word : Position → Row → Symbol) :
+    decode C radius (fun position row => word position (rows row)) =
+      fun position row => decode C radius word position (rows row) := by
+  classical
+  by_cases near : ∃ source, RowsIn C source ∧ hammingDist word source ≤ radius
+  · have chosen := decode_nearby C radius word near
+    apply decode_eq_of_nearby C radius margin
+    · intro row
+      exact chosen.1 (rows row)
+    · exact (hammingDist_comp_le_hammingDist (x := word) (y := decode C radius word)
+        (fun _ column row => column (rows row))).trans chosen.2
+  · have reshapedFar : ¬ ∃ source : Position → Other → Symbol,
+        RowsIn C source ∧ hammingDist (fun position row => word position (rows row)) source ≤ radius := by
+      rintro ⟨source, coded, close⟩
+      apply near
+      refine ⟨fun position row => source position (rows.symm row), fun row => coded (rows.symm row), ?_⟩
+      have projected := hammingDist_comp_le_hammingDist
+        (x := fun position row => word position (rows row)) (y := source)
+        (fun _ column row => column (rows.symm row))
+      exact (by simpa only [Equiv.apply_symm_apply] using projected.trans close)
+    rw [decode_fallback C radius word near, decode_fallback C radius _ reshapedFar]
+    rfl
+
 omit [DecidableEq Symbol] in
 /-- Even the fallback is a coded source, but it carries NO closeness guarantee. -/
 theorem decode_rowsIn (C : Set (Position → Symbol)) (radius : ℕ)

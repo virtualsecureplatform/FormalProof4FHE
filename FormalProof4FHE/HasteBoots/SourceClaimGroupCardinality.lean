@@ -83,6 +83,28 @@ open NativeGoldHelperVerification (Context)
 open NativeGoldBatchOpening (Opening)
 open OracleProgram (run)
 
+theorem prepared_keys_nodup {Memory : Type} (ctx : Context (Vector Opening))
+    (choose : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory) (world : InputIndexedOracle.World)
+    (lookup : NativeGoldLookupVerification.Prepared Memory) (progress : Progress)
+    (prepared : NativeGoldLookupVerification.prepare (run (NativeRegisteredLookup.helpers ctx choose memory) world).run.1 = some lookup)
+    (sourceDone : (run (NativeGoldLookupVerification.sourceProgram ctx lookup) world).run.1 = .done progress) :
+    (progress.state.claims.val.map claimKey).Nodup := by
+  obtain ⟨geometry, registered⟩ := NativeGoldLookupVerification.prepared_metadata ctx choose memory world lookup prepared
+  have started := (NativeRegisteredLookup.prepare_origin NativeGoldBlockCode.description.row ctx.registry ctx.helper
+    ctx.parent ctx.requests world geometry lookup.metadata registered).1
+  have metadataComputed := NativeSourceRegistry.initialized_sources NativeGoldBlockCode.description.row ctx.registry _ world lookup.metadata started
+  have sources := NativeGoldLookupVerification.source_registry ctx lookup world
+  rw [sourceDone] at sources
+  change progress.state.sources = lookup.metadata.sources at sources
+  rw [← sources] at metadataComputed
+  have invariant := NativeSourceClaimInvariant.program_invariants NativeGoldBlockCode.description.row ctx.registry ctx.requests lookup.query ctx.proof.sources
+    (NativeGoldLookupVerification.initial lookup) world rfl
+  change (run (NativeSharedSourceClaims.program NativeGoldBlockCode.description.row ctx.registry ctx.requests lookup.query ctx.proof.sources
+    (NativeGoldLookupVerification.initial lookup)) world).run.1 = .done progress at sourceDone
+  rw [sourceDone] at invariant
+  exact keys_nodup lookup.query progress invariant.2.1 invariant.1
+    (represented_of_origins NativeGoldBlockCode.description.row ctx.registry ctx.requests ctx.proof.sources world progress metadataComputed invariant.2.2.2)
+
 variable {Memory : Type} (ctx : Context (Vector Opening))
   (chooseHelper : NativeGoldPcsProgram.Scheduler Memory) (chooseBatch : NativeGoldBatchPcsProgram.Scheduler Memory)
   (memory : Memory) (world : InputIndexedOracle.World) (lookup : NativeGoldLookupVerification.Prepared Memory)
@@ -95,27 +117,7 @@ include executed
 theorem collected_keys_nodup : (progress.state.claims.val.map claimKey).Nodup := by
   have pipeline := NativeGoldLookupVerification.program_batches_origin ctx chooseHelper chooseBatch memory world lookup progress
     (.verification (.done after)) executed
-  have prepared := (NativeGoldLookupVerification.prepare_spec _ lookup pipeline.1).1
-  obtain ⟨metadata,geometry,retained,registered⟩ := NativeRegisteredLookup.helpers_metadata ctx chooseHelper memory world lookup.body lookup.plan
-    (.done lookup.helpers) (congrArg Prod.fst prepared)
-  have same : metadata = lookup.metadata := Option.some.inj (retained.symm.trans (congrArg Prod.snd prepared))
-  subst metadata
-  have started := (NativeRegisteredLookup.prepare_origin NativeGoldBlockCode.description.row ctx.registry ctx.helper ctx.parent ctx.requests world geometry lookup.metadata registered).1
-  have metadataComputed := NativeSourceRegistry.initialized_sources NativeGoldBlockCode.description.row ctx.registry _ world lookup.metadata started
-  have sources := NativeSharedSourceClaims.loop_sources NativeGoldBlockCode.description.row ctx.registry ctx.requests lookup.query ctx.proof.sources
-    (List.finRange ctx.registry.val.length) ⟨NativeGoldLookupVerification.initial lookup,[]⟩ world
-  change (run (NativeGoldLookupVerification.sourceProgram ctx lookup) world).run.1.progress.state.sources = lookup.metadata.sources at sources
-  rw [pipeline.2.1] at sources
-  change progress.state.sources = lookup.metadata.sources at sources
-  rw [← sources] at metadataComputed
-  have invariant := NativeSourceClaimInvariant.program_invariants NativeGoldBlockCode.description.row ctx.registry ctx.requests lookup.query ctx.proof.sources
-    (NativeGoldLookupVerification.initial lookup) world rfl
-  have sourceDone := pipeline.2.1
-  change (run (NativeSharedSourceClaims.program NativeGoldBlockCode.description.row ctx.registry ctx.requests lookup.query ctx.proof.sources
-    (NativeGoldLookupVerification.initial lookup)) world).run.1 = .done progress at sourceDone
-  rw [sourceDone] at invariant
-  exact keys_nodup lookup.query progress invariant.2.1 invariant.1
-    (represented_of_origins NativeGoldBlockCode.description.row ctx.registry ctx.requests ctx.proof.sources world progress metadataComputed invariant.2.2.2)
+  exact prepared_keys_nodup ctx chooseHelper memory world lookup progress pipeline.1 pipeline.2.1
 
 theorem collected_group_le_one (group : Fin (NativeSourceRegistry.groupCount progress.state.sources)) :
     (groupClaims progress.state group).length ≤ 1 :=

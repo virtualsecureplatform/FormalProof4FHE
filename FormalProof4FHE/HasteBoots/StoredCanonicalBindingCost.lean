@@ -20,7 +20,7 @@ structure Stored where
 def view (binding : Stored) : NativeCanonicalLookupWire.Binding :=
   ⟨binding.config,binding.helper.get,StoredSourceVectorReadCost.view binding.sources⟩
 
-def read (input : Input) : Run (Option (Stored × Input)) :=
+def readAt (field : NativeUsizeMessage.Usize) (input : Input) : Run (Option (Stored × Input)) :=
   let config := ConfigWireCost.read input
   match config.value with
   | none => ⟨none,config.cost+3⟩
@@ -29,7 +29,7 @@ def read (input : Input) : Run (Option (Stored × Input)) :=
     match degree.value with
     | none => ⟨none,config.cost+degree.cost+5⟩
     | some (extension,afterDegree) =>
-      if extension.val = 3 then
+      if extension.val = field.val then
         let helper := FixedByteReadCost.read 64 afterDegree
         match helper.value with
         | none => ⟨none,config.cost+degree.cost+helper.cost+8⟩
@@ -41,21 +41,21 @@ def read (input : Input) : Run (Option (Stored × Input)) :=
             ⟨some (⟨cfg,root,values⟩,rest),config.cost+degree.cost+helper.cost+sources.cost+12⟩
       else ⟨none,config.cost+degree.cost+6⟩
 
-theorem read_value (input : Input) :
-    (read input).value.map (fun pair => (view pair.1,pair.2)) = NativeRootInputView.readBinding input := by
-  simp only [NativeRootInputView.readBinding,Option.bind_eq_bind,← ConfigWireCost.read_value,NativePrefixCodec.usize,
+theorem read_valueAt (field : NativeUsizeMessage.Usize) (input : Input) :
+    (readAt field input).value.map (fun pair => (view pair.1,pair.2)) = NativeRootInputView.readBindingAt field.val input := by
+  simp only [NativeRootInputView.readBindingAt,Option.bind_eq_bind,← ConfigWireCost.read_value,NativePrefixCodec.usize,
     NativeByteCodec.digest,← FixedByteReadCost.read_value,← StoredSourceVectorReadCost.read_value]
   cases config : (ConfigWireCost.read input).value with
-  | none => simp only [read,config,Option.map_none,Option.bind_none]
+  | none => simp only [readAt,config,Option.map_none,Option.bind_none]
   | some pair =>
     rcases pair with ⟨cfg,afterConfig⟩
-    simp only [read,config,Option.bind_some]
+    simp only [readAt,config,Option.bind_some]
     cases degree : (IntegerPrefixCost.readUsize afterConfig).value with
     | none => rfl
     | some pair =>
       rcases pair with ⟨extension,afterDegree⟩
       simp only [Option.bind_some]
-      by_cases valid : extension.val = 3
+      by_cases valid : extension.val = field.val
       · simp only [valid,ite_true]
         cases helper : (FixedByteReadCost.read 64 afterDegree).value with
         | none => rfl
@@ -65,10 +65,10 @@ theorem read_value (input : Input) :
           cases sources : (StoredSourceVectorReadCost.read afterHelper).value <;> rfl
       · simp only [valid,ite_false,Option.map_none]
 
-theorem read_cost (input : Input) :
-    (read input).cost ≤ 113*(input.length+1)+916*(input.length/128+1)+700 := by
+theorem read_costAt (field : NativeUsizeMessage.Usize) (input : Input) :
+    (readAt field input).cost ≤ 113*(input.length+1)+916*(input.length/128+1)+700 := by
   have config := ConfigWireCost.read_cost input
-  simp only [read]
+  simp only [readAt]
   split
   · dsimp only; omega
   · rename_i cfg afterConfig decoded
@@ -90,10 +90,10 @@ theorem read_cost (input : Input) :
           split <;> dsimp only <;> omega
       · dsimp only; omega
 
-theorem read_remaining (input : Input) (binding : Stored) (rest : Input)
-    (found : (read input).value = some (binding,rest)) :
+theorem read_remainingAt (field : NativeUsizeMessage.Usize) (input : Input) (binding : Stored) (rest : Input)
+    (found : (readAt field input).value = some (binding,rest)) :
     TableWireCost.cells binding.config.table.val+128*binding.sources.val.length+rest.length+69 ≤ input.length := by
-  simp only [read] at found
+  simp only [readAt] at found
   split at found
   · contradiction
   · rename_i cfg afterConfig decoded
@@ -118,9 +118,9 @@ theorem read_remaining (input : Input) (binding : Stored) (rest : Input)
             omega
       · contradiction
 
-def encode (binding : Stored) : Run Input :=
+def encodeAt (field : NativeUsizeMessage.Usize) (binding : Stored) : Run Input :=
   let config := ConfigWireCost.encode binding.config
-  let degree := IntegerEncodingCost.encode (⟨3,by decide⟩ : NativeUsizeMessage.Usize)
+  let degree := IntegerEncodingCost.encode field
   let helper := StoredDigestView.fromVector binding.helper
   let sources := StoredSourceVectorCost.encode binding.sources
   let tail := RowEncodingCost.append helper.value.val sources.value
@@ -128,79 +128,120 @@ def encode (binding : Stored) : Run Input :=
   let complete := RowEncodingCost.append config.value afterDegree.value
   ⟨complete.value,config.cost+degree.cost+helper.cost+sources.cost+tail.cost+afterDegree.cost+complete.cost+7⟩
 
-theorem encode_value (binding : Stored) :
-    (encode binding).value = NativeCanonicalLookupWire.payload (view binding) := by
-  simp only [encode,RowEncodingCost.append_value,ConfigWireCost.encode_value,
+theorem encode_valueAt (field : NativeUsizeMessage.Usize) (binding : Stored) :
+    (encodeAt field binding).value = NativeRootInputView.bindingPayloadAt field (view binding) := by
+  simp only [encodeAt,RowEncodingCost.append_value,ConfigWireCost.encode_value,
     IntegerEncodingCost.encode_value,StoredDigestView.fromVector,StoredSourceVectorCost.encode_value,
-    NativeCanonicalLookupWire.payload,view,NativeByteCodec.digest_encode,FixedByteReadCost.ofFn_get,List.append_assoc]
+    NativeRootInputView.bindingPayloadAt,view,NativeByteCodec.digest_encode,FixedByteReadCost.ofFn_get,List.append_assoc]
 
-theorem encode_cost (binding : Stored) :
-    (encode binding).cost ≤ 183*TableWireCost.cells binding.config.table.val+848*binding.sources.val.length+1063 := by
+theorem encode_costAt (field : NativeUsizeMessage.Usize) (binding : Stored) :
+    (encodeAt field binding).cost ≤ 183*TableWireCost.cells binding.config.table.val+848*binding.sources.val.length+1063 := by
   have config := ConfigWireCost.encode_cost binding.config
   have configSize := ConfigWireCost.encode_size binding.config
-  have degree := IntegerEncodingCost.encode_cost (⟨3,by decide⟩ : NativeUsizeMessage.Usize)
-  have degreeSize := IntegerEncodingCost.encode_length (⟨3,by decide⟩ : NativeUsizeMessage.Usize)
+  have degree := IntegerEncodingCost.encode_cost field
+  have degreeSize := IntegerEncodingCost.encode_length field
   have sources := StoredSourceVectorCost.encode_cost binding.sources
-  simp only [encode,StoredDigestView.fromVector,RowEncodingCost.append_cost,Vector.length_toList]
+  simp only [encodeAt,StoredDigestView.fromVector,RowEncodingCost.append_cost,Vector.length_toList]
   omega
 
-def parse (input : Input) : Run (Option Stored) :=
-  let result := read input
+def parseAt (field : NativeUsizeMessage.Usize) (input : Input) : Run (Option Stored) :=
+  let result := readAt field input
   match result.value with
   | none => ⟨none,result.cost+2⟩
   | some (binding,rest) => ⟨if rest = [] then some binding else none,result.cost+3⟩
 
-theorem parse_cost (input : Input) :
-    (parse input).cost ≤ 113*(input.length+1)+916*(input.length/128+1)+703 := by
-  have parsed := read_cost input
-  simp only [parse]
+theorem parse_costAt (field : NativeUsizeMessage.Usize) (input : Input) :
+    (parseAt field input).cost ≤ 113*(input.length+1)+916*(input.length/128+1)+703 := by
+  have parsed := read_costAt field input
+  simp only [parseAt]
   split <;> dsimp only <;> omega
 
-theorem parse_size (input : Input) (binding : Stored) (found : (parse input).value = some binding) :
+theorem parse_sizeAt (field : NativeUsizeMessage.Usize) (input : Input) (binding : Stored) (found : (parseAt field input).value = some binding) :
     TableWireCost.cells binding.config.table.val ≤ input.length ∧ binding.sources.val.length ≤ input.length/128 := by
-  simp only [parse] at found
+  simp only [parseAt] at found
   split at found
   · contradiction
   · rename_i values rest parsed
-    have size := read_remaining input values rest parsed
+    have size := read_remainingAt field input values rest parsed
     split at found
     · have same := Option.some.inj found
       subst binding
       constructor <;> omega
     · contradiction
 
-def decode (input : Input) : Run (Option Stored) :=
-  let parsed := parse input
+def decodeAt (field : NativeUsizeMessage.Usize) (input : Input) : Run (Option Stored) :=
+  let parsed := parseAt field input
   match parsed.value with
   | none => ⟨none,parsed.cost+2⟩
   | some binding =>
-    let canonical := encode binding
+    let canonical := encodeAt field binding
     let compared := BytePrefixMatchCost.equal canonical.value input
     ⟨if compared.value then some binding else none,parsed.cost+canonical.cost+compared.cost+5⟩
 
-theorem decode_value (input : Input) :
-    (decode input).value.map view = NativeExactCodec.read NativeRootInputView.bindingCodec input := by
-  simp only [NativeExactCodec.read,NativeRootInputView.bindingCodec,← read_value]
-  cases parsed : (read input).value with
-  | none => simp only [decode,parse,parsed,Option.map_none,Option.bind_none]
+theorem decode_valueAt (field : NativeUsizeMessage.Usize) (input : Input) :
+    (decodeAt field input).value.map view = NativeExactCodec.read (NativeRootInputView.bindingCodecAt field) input := by
+  simp only [NativeExactCodec.read,NativeRootInputView.bindingCodecAt,← read_valueAt]
+  cases parsed : (readAt field input).value with
+  | none => simp only [decodeAt,parseAt,parsed,Option.map_none,Option.bind_none]
   | some pair =>
     rcases pair with ⟨binding,rest⟩
-    by_cases ended : rest = [] <;> by_cases same : NativeCanonicalLookupWire.payload (view binding) = input <;>
-      simp [decode,parse,parsed,ended,same,encode_value,BytePrefixMatchCost.equal_value]
+    by_cases ended : rest = [] <;> by_cases same : NativeRootInputView.bindingPayloadAt field (view binding) = input <;>
+      simp [decodeAt,parseAt,parsed,ended,same,encode_valueAt,BytePrefixMatchCost.equal_value]
 
-theorem decode_cost (input : Input) :
-    (decode input).cost ≤ 302*input.length+1764*(input.length/128+1)+1100 := by
-  have parsed := parse_cost input
-  simp only [decode]
+theorem decode_costAt (field : NativeUsizeMessage.Usize) (input : Input) :
+    (decodeAt field input).cost ≤ 302*input.length+1764*(input.length/128+1)+1100 := by
+  have parsed := parse_costAt field input
+  simp only [decodeAt]
   split
   · dsimp only; omega
   · rename_i binding found
-    have size := parse_size input binding found
-    have encoded := encode_cost binding
-    have compared := BytePrefixMatchCost.equal_cost (encode binding).value input
-    have matched := Nat.min_le_right (encode binding).value.length input.length
+    have size := parse_sizeAt field input binding found
+    have encoded := encode_costAt field binding
+    have compared := BytePrefixMatchCost.equal_cost (encodeAt field binding).value input
+    have matched := Nat.min_le_right (encodeAt field binding).value.length input.length
     dsimp only
     omega
+
+def goldDegree : NativeUsizeMessage.Usize := ⟨3, by decide⟩
+
+def read := readAt goldDegree
+def encode := encodeAt goldDegree
+def parse := parseAt goldDegree
+def decode := decodeAt goldDegree
+
+theorem read_value (input : Input) :
+    (read input).value.map (fun pair => (view pair.1,pair.2)) = NativeRootInputView.readBinding input :=
+  read_valueAt goldDegree input
+
+theorem read_cost (input : Input) :
+    (read input).cost ≤ 113*(input.length+1)+916*(input.length/128+1)+700 :=
+  read_costAt goldDegree input
+theorem read_remaining (input : Input) (binding : Stored) (rest : Input)
+    (found : (read input).value = some (binding,rest)) :
+    TableWireCost.cells binding.config.table.val+128*binding.sources.val.length+rest.length+69 ≤ input.length :=
+  read_remainingAt goldDegree input binding rest found
+
+theorem encode_value (binding : Stored) :
+    (encode binding).value = NativeCanonicalLookupWire.payload (view binding) :=
+  encode_valueAt goldDegree binding
+
+theorem encode_cost (binding : Stored) :
+    (encode binding).cost ≤ 183*TableWireCost.cells binding.config.table.val+848*binding.sources.val.length+1063 :=
+  encode_costAt goldDegree binding
+theorem parse_cost (input : Input) :
+    (parse input).cost ≤ 113*(input.length+1)+916*(input.length/128+1)+703 :=
+  parse_costAt goldDegree input
+theorem parse_size (input : Input) (binding : Stored) (found : (parse input).value = some binding) :
+    TableWireCost.cells binding.config.table.val ≤ input.length ∧ binding.sources.val.length ≤ input.length/128 :=
+  parse_sizeAt goldDegree input binding found
+
+theorem decode_value (input : Input) :
+    (decode input).value.map view = NativeExactCodec.read NativeRootInputView.bindingCodec input :=
+  decode_valueAt goldDegree input
+
+theorem decode_cost (input : Input) :
+    (decode input).cost ≤ 302*input.length+1764*(input.length/128+1)+1100 :=
+  decode_costAt goldDegree input
 
 theorem decode_sound (input : Input) (binding : Stored) (found : (decode input).value = some binding) :
     NativeCanonicalLookupWire.payload (view binding) = input := by

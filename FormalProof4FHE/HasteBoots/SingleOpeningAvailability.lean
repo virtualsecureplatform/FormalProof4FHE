@@ -94,7 +94,8 @@ def HasSource (dummy : Digest) (ctx : Context) (work : Prepared) (history : List
     ∀ entry ∈ requests,
       entry.2.payload = NativeGoldRawAvailability.frozenRaw dummy height entry.2.tag ⟨entry.2.root,log⟩ entry.2.position ∧
       Equations work.geometry work.width work.random work.structured work.test work.evaluation
-        (NativeGoldRawAvailability.frozenValue dummy height entry.2.tag ⟨entry.2.root,log⟩ entry.2.position) entry.2.position.val
+        (NativeGoldRawAvailability.frozenValue dummy height entry.2.tag ⟨entry.2.root,log⟩ entry.2.position) entry.2.position.val ∧
+      entry.2.position ∈ NativeGoldRawAvailability.knownColumns dummy height entry.2.tag ⟨entry.2.root,log⟩
 
 /-- Original prepared execution derives the exposure and all typed requests;
 no checkpoint, context digest, height or worker-acceptance certificate is input. -/
@@ -140,10 +141,45 @@ theorem accepted_has_source {Memory : Type} (dummy : Digest) (world : World) (hi
     rw [NativeGoldBatchFamilyAvailability.reconstructed_hash]
     exact (each entry member).1
   refine ⟨NativeGoldRawAvailability.payload_of_no_failure dummy height (requests.map Prod.snd) entry.2
-    (List.mem_map.mpr ⟨entry,member,rfl⟩) (reconstructed dummy history) replayed ⟨entry.2.root,log⟩ recorded rfl noFailure,?_⟩
-  exact NativeGoldRawAvailability.equations_of_no_failure dummy height (requests.map Prod.snd) entry.2
-    (List.mem_map.mpr ⟨entry,member,rfl⟩) (reconstructed dummy history) replayed ⟨entry.2.root,log⟩ recorded rfl noFailure
-    work.geometry work.width work.random work.structured work.test work.evaluation (each entry member).2
+    (List.mem_map.mpr ⟨entry,member,rfl⟩) (reconstructed dummy history) replayed ⟨entry.2.root,log⟩ recorded rfl noFailure, ?_, ?_⟩
+  · exact NativeGoldRawAvailability.equations_of_no_failure dummy height (requests.map Prod.snd) entry.2
+      (List.mem_map.mpr ⟨entry,member,rfl⟩) (reconstructed dummy history) replayed ⟨entry.2.root,log⟩ recorded rfl noFailure
+      work.geometry work.width work.random work.structured work.test work.evaluation (each entry member).2
+  · have recovered := NativeGoldRawAvailability.frozenPayload_of_no_failure dummy height (requests.map Prod.snd) entry.2
+      (List.mem_map.mpr ⟨entry, member, rfl⟩) (reconstructed dummy history) replayed ⟨entry.2.root, log⟩
+      recorded rfl noFailure
+    simp only [NativeGoldRawAvailability.knownColumns, Finset.mem_filter, Finset.mem_univ,
+      true_and, recovered, Option.isSome_some]
+
+/-- Every occurrence in the actual ordered column vector is recovered
+from the same immutable native checkpoint, even when workers deduplicate. -/
+theorem sampled_columns_known (dummy : Digest) (ctx : Context) (world : World) (work : Prepared)
+    (history : List Observation) (prepared : (run ctx.prefix world).run.1 = .prepared work)
+    (available : HasSource dummy ctx work history world) :
+    ∃ (context : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+      (sample : NativeIndexRequest.Result)
+      (draw : Fin ctx.parameters.queries.val → Fin (2 ^ work.geometry.height)),
+      (run (NativeBrakedownContext.context NativeGoldBlockCode.description.row ctx.parameters) world).run.1 = some context ∧
+      (∀ index : Height, ⟨(context,index),⟨work.root,log⟩⟩ ∈ (reconstructed dummy history).checkpoints.checkpoints) ∧
+      NativeGoldPcsDraws.typed work.geometry.height ctx.parameters.queries.val sample.draws = some draw ∧
+      (∀ i, ∃ position ∈ NativeGoldRawAvailability.knownColumns dummy height (tag context work) ⟨work.root, log⟩,
+        position.val = (draw i).val) := by
+  obtain ⟨context, requests, log, hashed, computed, snapshots, checks⟩ := available
+  obtain ⟨sample, draw, _, typed, _, covered, _⟩ :=
+    NativeGoldPcsDraws.prepared_typed ctx.tables ctx.parameters ctx.transcript ctx.root ctx.query
+      ctx.claimed ctx.opening ctx.fieldFuel world work prepared
+  refine ⟨context, log, sample, draw, hashed, snapshots, typed, ?_⟩
+  have spec := NativeGoldRawRequests.entries_spec height (tag context work) work.root work.jobs requests computed
+  intro index
+  obtain ⟨job, jobMember, value⟩ := covered index
+  have member : job ∈ requests.map Prod.fst := by rw [spec.1]; exact jobMember
+  obtain ⟨entry, entryMember, sameJob⟩ := List.mem_map.mp member
+  obtain ⟨inside, leaf, siblings, _, sameRequest⟩ := NativeGoldRawRequests.fromJob_spec height
+    (tag context work) work.root entry.1 entry.2 (spec.2 entry entryMember)
+  have known := (checks entry entryMember).2.2
+  rw [sameRequest] at known
+  refine ⟨⟨entry.1.index, inside⟩, known, ?_⟩
+  exact (congrArg NativeGoldColumnWorker.Job.index sameJob).trans value
 
 /-- Quantify over any witnessed single opening in the same complete history. -/
 def Failure (Memory : Type) (dummy : Digest) (history : List Observation) (world : World) : Prop :=

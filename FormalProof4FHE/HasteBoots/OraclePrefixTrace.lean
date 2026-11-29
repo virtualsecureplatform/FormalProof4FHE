@@ -55,6 +55,34 @@ theorem log_prefix {A : Type} (depth : ℕ) (program : Program A) (world : World
   rw [runPrefix_succ_run]
   exact ⟨_, rfl⟩
 
+theorem log_prefix_mono {A : Type} (program : Program A) (world : World) (first later : ℕ)
+    (ordered : first ≤ later) :
+    (runPrefix first program world).run.2.IsPrefix (runPrefix later program world).run.2 := by
+  obtain ⟨extra, rfl⟩ := Nat.exists_eq_add_of_le ordered
+  induction extra with
+  | zero => exact List.prefix_rfl
+  | succ extra ih => exact (ih (by omega)).trans (log_prefix (first + extra) program world)
+
+theorem packet_projection {A : Type} (program : Program A) (first later : ℕ) (ordered : first ≤ later) :
+    ∃ project : (Program A ⊕ A) × List NativeTranscript.Observation →
+        (Program A ⊕ A) × List NativeTranscript.Observation,
+      ∀ world, project (runPrefix later program world).run = (runPrefix first program world).run := by
+  classical
+  let select (packet : (Program A ⊕ A) × List NativeTranscript.Observation) :=
+    if found : ∃ world, (runPrefix later program world).run = packet then
+      (runPrefix first program (Classical.choose found)).run
+    else (.inl program, [])
+  refine ⟨select, ?_⟩
+  intro world
+  have found : ∃ other, (runPrefix later program other).run = (runPrefix later program world).run := ⟨world, rfl⟩
+  simp only [select, dite_eq_left found]
+  have same := Classical.choose_spec found
+  have agree := (OracleProgram.prefix_replay later program).truthful (Classical.choose found)
+  rw [same] at agree
+  apply (OracleProgram.prefix_replay first program).replay world (Classical.choose found)
+  intro entry member
+  exact agree entry ((log_prefix_mono program world first later ordered).subset member)
+
 /-- Every completed inductive program is represented exactly by one of
 its chronological prefixes. This is not an assertion that an unbounded
 native rejection sampler terminates or has already been compiled. -/

@@ -55,6 +55,23 @@ theorem goldValue_eq_iff (left right : GoldWord) :
   · intro same
     rw [← goldCanonical_cast left, ← goldCanonical_cast right, same]
 
+/-- Canonical validation makes semantic equality sufficient for raw word equality. -/
+theorem goldValue_inj_of_canonical (left right : GoldWord)
+    (leftBound : left.val < goldilocksModulus) (rightBound : right.val < goldilocksModulus)
+    (same : goldValue left = goldValue right) : left = right := by
+  apply Fin.ext
+  have equal := (goldValue_eq_iff left right).mp same
+  simpa only [goldCanonical, ite_eq_right (Nat.not_le.mpr leftBound),
+    ite_eq_right (Nat.not_le.mpr rightBound)] using equal
+
+/-- Pointwise canonical validation makes the raw response vector unique. -/
+theorem goldVector_eq_of_canonical {n : ℕ} (left right : Fin n → GoldWord)
+    (leftBound : ∀ i, (left i).val < goldilocksModulus)
+    (rightBound : ∀ i, (right i).val < goldilocksModulus)
+    (same : ∀ i, goldValue (left i) = goldValue (right i)) : left = right := by
+  funext i
+  exact goldValue_inj_of_canonical (left i) (right i) (leftBound i) (rightBound i) (same i)
+
 /-- Native Montgomery radix, inverse-mod-radix constant, and u64 modulus. -/
 def radix : ℕ := 4294967296
 def montyMu : ℕ := 2281701377

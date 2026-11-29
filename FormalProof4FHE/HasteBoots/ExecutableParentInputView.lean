@@ -10,10 +10,7 @@ open InputIndexedOracle (Input)
 open NativeRootMessage (Digest)
 open TranscriptFrame (Frame)
 
-def frameHelper (frame : Frame) : Option Digest :=
-  if frame.kind = 1 ∧ frame.label = NativeCanonicalLookupWire.label then
-    (NativeExactCodec.read NativeRootInputView.bindingCodec frame.message).map (fun binding => binding.helper)
-  else none
+def frameHelper (frame : Frame) : Option Digest := NativeParentInputView.frameHelper frame
 
 def helperRoots (frame : Frame) : Option (List Digest) :=
   if frame.kind = 1 ∧ frame.label = NativeLookupEquality.rootsLabel then
@@ -51,8 +48,6 @@ def parseParent (input : Input) : Option (List Frame) :=
   (TranscriptFrame.decodeAll input).bind (fun frames => if seedFrames frames then some frames else none)
 
 theorem frameHelper_eq : frameHelper = NativeParentInputView.frameHelper := by
-  funext frame
-  unfold frameHelper NativeParentInputView.frameHelper
   rfl
 
 theorem helperRoots_eq : helperRoots = NativeParentInputView.helperRoots := by

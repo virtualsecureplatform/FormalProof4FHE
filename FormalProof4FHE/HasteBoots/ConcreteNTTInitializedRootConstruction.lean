@@ -116,4 +116,33 @@ theorem goldilocks_primitive (logSize answer : ℕ) (returned : goldilocks logSi
     IsPrimitiveRoot (answer : NativeFields.Goldilocks) (2^(logSize+1)) :=
   newRoot_primitive ⟨NativeFields.goldilocksModulus,by decide⟩ logSize answer (by decide) NativeFields.goldilocks_odd returned
 
+/-- The prime32 backend uses the same Div64 root search for its negacyclic plan. -/
+def babyBear (logSize : ℕ) : Outcome :=
+  newRoot ⟨NativeFields.babyBearModulus, by decide⟩ logSize
+
+theorem babyBear_primitive (logSize answer : ℕ) (returned : babyBear logSize = .root answer) :
+    IsPrimitiveRoot (answer : NativeFields.BabyBear) (2 ^ (logSize + 1)) :=
+  newRoot_primitive ⟨NativeFields.babyBearModulus, by decide⟩ logSize answer
+    (by decide) NativeFields.babyBear_odd returned
+
+/-- The prime32 constructor can narrow a successful Div64 search result
+to a field word without truncation. -/
+theorem babyBear_root_fits_u32 (logSize answer : ℕ) (returned : babyBear logSize = .root answer) :
+    answer < 2 ^ 32 :=
+  (newRoot_lt ⟨NativeFields.babyBearModulus, by decide⟩ logSize answer (by decide) returned).trans (by decide)
+
+/-- The root word used by the 1024-coefficient BabyBear PBS plan. -/
+def babyBearPbsRootWord : ℕ := 812423803
+
+def babyBearPbsRoot : NativeFields.BabyBear := babyBearPbsRootWord
+
+theorem babyBear_pbs_root : babyBear 10 = .root babyBearPbsRootWord := by
+  decide +kernel
+
+theorem babyBear_pbs_primitive : IsPrimitiveRoot babyBearPbsRoot 2048 :=
+  babyBear_primitive 10 babyBearPbsRootWord babyBear_pbs_root
+
+theorem babyBear_pbs_root_checked : NTTRootCheck.check 10 babyBearPbsRoot = true :=
+  (NTTRootCheck.check_iff 10 _ NativeFields.babyBear_odd).2 babyBear_pbs_primitive
+
 end FormalProof4FHE.HasteBoots.ConcreteNTTInitializedRootConstruction

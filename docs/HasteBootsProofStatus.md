@@ -1,7 +1,7 @@
 # Modified HasteBoots proof implementation
 
-The target is complete protocol 12, schedule 5, non-hiding Brakedown, Goldilocks
-first and BabyBear second. Preserve native degree 1024, LWE dimension 728,
+The target is complete protocol 12, schedule 5, non-hiding Brakedown,
+with Goldilocks and BabyBear field configurations, in that proof order. Preserve native degree 1024, LWE dimension 728,
 public evaluation keys and output keys. The final target is application
 soundness/knowledge and 128-bit expected work per false acceptance in an
 explicit classical ideal-oracle model. Encryption privacy and zero knowledge
@@ -14,6 +14,9090 @@ negative mask and adds the products; these operations differ for general key
 rows. Earlier claims that those old evaluators already matched native key
 switching are superseded by the correction documented at the end of this file.
 The old modules remain retained-source artifacts, not the corrected target.
+
+## Session handoff — 2026-11-29
+
+**Paused, with the full 128-bit theorem open.** Resume from the head of
+`checkpoint/hasteboots-reconstruction-handoff`. The base commit is
+`5a3123b488f88785c61200d3ccf3b32ddb144e03`. The security boundary chosen for
+this work is the typed Rust verifier. At the native 128 ordered draws, prove
+`2^128 * Pr[ever accepts an incorrect CanonicalPBS output] ≤ E[attacker work]`
+for adaptive classical adversaries, including retries and arbitrary stopping.
+
+**Last passing checkpoint.** In
+[NativeFinalReconstructionBudget.lean](../FormalProof4FHE/HasteBoots/NativeFinalReconstructionBudget.lean),
+search for `quoteFitsDisjointReturnAllowances` inside
+`residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_tariffs`.
+The targeted module built successfully in 224 seconds (5,584 jobs) before the
+pooled-credit edit. The original machine’s log is
+`/tmp/haste-disjoint-allowance2.log`. The key verified facts are:
+
+- In the 1,018–2,035 returned-byte band, the excess depends on the summed
+  quote-match weights above 490. Each live repeat requires at least 1,517
+  post-cutoff input bytes. An unread byte discounts a matching quote by 1/256.
+- At 2,036 or more returned bytes, let `B` be post-cutoff logged input bytes
+  and `R` total returned bytes. At most `N = floor(B/1517)` reads have a
+  nonzero repeat cap. For positive `N`, dividing `7R/2^132` by `N` funds
+  a per-read allowance. The zero-count case has no live repeat reads.
+  `unpaidReuseWitness` identifies an admitted support on an unpaid same-key
+  read. Two unread bytes force uniqueness, three force size at least 20,
+  and four force size at least 21.
+- The verified reduction leaves one sufficient inequality for the quote
+  budget: the middle-band excess plus the high-band excess after those
+  allowances must fit the local surplus, unused read credits and returned-byte
+  credits outside the high band. This inequality is still open.
+
+**Current failing edit.** `pooled_return_credit` and
+`quoteFitsPooledReturnCredit` attempt to subtract each execution’s total
+returned-byte credit after summing its read debits. The last build exited 1
+(`/tmp/haste-pooled-return.log` on the original machine). At line 138180,
+rewriting with `lintegral_add_left` fails to match the sum of restricted
+integrals. Lean also reports the 800,000-heartbeat limit in the enclosing
+theorem. No build is running. Temporary logs are optional for recovery.
+
+**First action after resumption.** Repair the integral identity in the small
+helper first. Use a forward pointwise inequality via `le_add_tsub`, then
+`lintegral_add_left` under `law.restrict band`, followed by
+`lintegral_const_mul` for the returned-byte term. The passing
+`return_allowance_integral` immediately above it uses this pattern.
+Rebuild from the FormalProof4FHE repository root:
+
+```sh
+scripts/in-container lake build FormalProof4FHE.HasteBoots.NativeFinalReconstructionBudget
+```
+
+If the large theorem still times out, factor reusable arithmetic or integral
+arguments into separate lemmas and recheck at the existing heartbeat limit.
+A green build verifies the reduction. The substantive next step is proving
+the remaining expected excess fits the available credit. The full certificate
+also requires whole-verifier composition on one history, the BabyBear native
+profile, typed Rust correspondence, justified attacker-work conversion,
+unrestricted stopping, and the public application-extraction corollary.
+Run the project audits and `scripts/check` on the integrated certificates.
+
+## Goldilocks reconstruction at verifier handoff
+
+For the native Goldilocks PBS final verifier, the Lean bound is 3,147,294
+distinct index keys under the scheduler, role, and parameter hypotheses in
+`VerifierIndexBounds`. The bound holds for each verifier context selected from
+the preceding program's result. Two conflicting draws in the verifier have
+probability at most `2^-136`, also for arbitrary private-coin tapes and stopping
+fuel under any probability law on the tapes. A conflicting draw before the attacker stops
+followed by a verifier draw has probability at most `2^-166` times expected
+interpreter work, uniformly over stopping fuel. Both bounds cover first
+supports of size 16 through 23 with combined support at most 39.
+
+The same index-key cap bounds a joint quote tested in the verifier by
+`2^-134` when at least twelve root bytes were unseen at the earlier cut.
+This bound holds for arbitrary preceding trace lengths and extends to the
+private-coin interpreter under arbitrary stopping fuel and any probability
+law on its tapes. In the branch with
+eleven or fewer unseen bytes, Lean now shows that the prefix at the actual cut
+contains at least 1,013 returned bytes for the exact quoted input. If this
+cut occurs within the private-coin interpreter prefix, its work counter is
+at least 1,013. A probability charge for this branch remains open.
+
+Together, the two pair cases involving the verifier and the verifier joint
+quote with at least twelve unseen bytes cost at most `2^-133` times
+unconditional expected interpreter work. The normalization uses the
+interpreter's existing initialization charge.
+
+For a joint quote whose later verifier test confines the draw to at most
+19 columns, the index-key budget gives `2^-138` with at least eight unseen
+root bytes. The actual reconstruction cases now identify this event when the
+later support qualifies. With fewer than eight unseen bytes, the nearly known
+case retains both ordered first reads, their marked ancestor relation, the
+two support sizes whose sum is at most 39, and at least 1,017 known earlier
+offsets at the later cut. For this case, the verifier-only and mixed pairs
+use the existing pair bounds. Attacker-only pairs with either support of
+size 16 use the single-draw work bound. The remaining attacker-only pairs
+have supports of at least 17 and later support at most 19.
+
+The 19-column quote bound extends to the stopped private-coin execution.
+The verifier-side quote is included in the `2^-133` handoff charge. A
+quote before handoff uses the existing attacker quote charge at the same
+cut.
+
+For the earlier-confined case with the later first read in the verifier,
+the composed trace has probability at most `2^-136 + 2^-166 * expectedWork`.
+The bound uses the actual later-read position and is uniform over the
+interpreter's stopping fuel.
+
+The handoff union covering both orientations of the confined attacker-only
+pairs has probability at most `2^-131` times expected interpreter work plus the
+remaining short-request event. That event retains both first reads, the
+raw quote, and at least 1,017 distinct observed offsets of the earlier
+stream at the later cut. Both requests are below the byte thresholds
+associated with their support sizes. The handoff charge covers the first
+`2^52` eligible marked continuations of each earlier draw at arbitrary
+stopping fuel. It counts qualifying requests, so unrelated observations
+between the cuts do not affect the rank. The remaining attacker-only
+event retains both cuts, with the later draw beyond that rank. Each
+preceding eligible request contributes at least 256 input bytes, so
+the attacker work counter on that event is at least `2^60`.
+`private_verifier_handoff_probability_with_work_tail` bounds the handoff
+events by `2^-131` times expected interpreter work plus the probability of
+stopping with work at least `2^60`. The tail term vanishes under a
+pointwise work cap strictly below `2^60`. The product-rate bound
+admits a `2^60` continuation rank, with the six long-request
+cases charged at a combined `43 * 2^-138`. At that rank it charges
+`2^-129` times expected work plus the probability of stopping at
+work `2^68` or more. The unrestricted probability charge and
+end-to-end Goldilocks composition are open.
+
+For an execution started by the verifier, the confined reconstruction
+conflict has probability at most `2^-135`. This combines both support
+orientations and the confined quote. The same bound applies to
+verification without the original radix claim under the reconstruction
+premises once the separately budgeted availability, receipt,
+sampling, erasure, and root-family events are excluded.
+
+`verifier_reconstruction_failure_probability` combines these cases on the
+complete Goldilocks verifier run. The bound adds the expected observation
+count weighted by `2^-225` for the remaining observation-based sampling
+events and `2^-220` for subset erasure, two `2^-139` charges each
+for confined support and fixed response, one `2^-139` charge for
+sparse support, and one `2^-133` overlap charge.
+It also adds one charge for each receipt failure, one charge for the
+root family (including checkpoint disagreement), and `2^-135` for the
+remaining reconstruction conflict.
+
+`verifier_reconstruction_failure_probability_of_reference_caps` sums
+these terms to at most `2^-132` for a verifier run without attacker
+prequeries. It uses the `2^40` observation cap, `2^130` receipt-input
+byte cap, and a separate `2^130` cap on all input bytes counted by the
+root-family audit.
+
+The reconstruction case split retains the sampled receipt and the
+literal key for the sparse test. That key contains the final key-switch
+frame. Completed preparation excludes every canonical index key with
+that frame, placing the first read after preparation. The actual
+known-input receipt places it before the end of the retained stage,
+which admits one canonical index trial. Fixed-response failure retains
+both opening receipts and the literal reconstruction quote. The
+failure test occurs at one of the two actual first reads, each in its
+own one-trial continuation. Confined-support failure also retains the
+actual read position. Its test transfers to the retained log by
+preserving both the literal key and the history at that read.
+
+`private_verifier_reconstruction_residual_probability` applies the handoff
+bound to the actual final verifier run selected by a stopped private-coin
+attacker. Both receipt cuts and all exception predicates use the combined
+oracle history, including attacker prequeries. The theorem bounds the
+reconstruction failure outside the charged exceptions by the
+`2^-129` expected-work term and the `2^67` work tail.
+`private_verifier_reconstruction_failure_probability` includes all stopped
+reconstruction failures by adding the probability of the combined-history
+exceptions. Checkpoint disagreement is covered by the root-family event.
+`private_stopped_root_family_probability` transfers a uniform root-family
+hazard charge for the composed programs to arbitrary stopping fuel.
+The weighted transfer also permits a measurable charge on the execution.
+`private_stopped_root_family_supremum` instantiates it by averaging the
+supremum of the composed root-family hazards over the private tapes.
+`private_stopped_root_family_probability_149` instead bounds the
+combined-history root-family event by expected private-coin work times
+`2^-149`. Its verifier continuation has uniform caps of `2^40`
+observations and `2^130` total input bytes, including starts and empty
+reads. The proof charges the attacker prefix to interpreter work,
+applies the root hazard on histories below the cutoff, and uses Markov's
+inequality on the work tail.
+
+`private_verifier_reconstruction_failure_probability_with_receipt_and_root_caps`
+inserts the numerical receipt and root-family bounds into the stopped
+reconstruction theorem. Under the same continuation caps it charges
+`2^-129 + 2^-148` per expected attacker work, plus the combined-history
+sampling or subset-erasure probability and the `2^67` stopped-work tail.
+
+`private_stopped_subset_erasure_probability_179` bounds combined-history
+subset erasure by `2^-179` times expected attacker work under the
+reference observation cap and 32-column, width-four geometry. It
+transports the actual erasure witness across extensions of stopping fuel
+and uses its receipt safety to apply the direct erasure lifetime bound.
+`private_verifier_reconstruction_failure_probability_with_log_caps` adds
+this charge, leaving the sampling term and stopped-work tail.
+
+`private_stopped_observation_sampling_probability_184` charges early
+receipt, thin-support, backward-quote, and matrix-separation failures
+together at `2^-184` times expected attacker work, using the `2^40`
+verifier observation cap. Extending halted fuel preserves the first-read
+key and history for each test. The theorem
+`private_verifier_reconstruction_failure_probability_with_index_sampling`
+incorporates this charge. The remaining sampling cases are fixed response,
+sparse support, the two overlap tests, and confined support.
+
+`private_stopped_actual_sparse_probability` bounds the sparse test when
+the case split identifies the actual known-input receipt. A first
+read before handoff costs `2^-139` per unit of expected attacker work.
+A first read after handoff must lie in the known-input window and costs
+one `2^-139` trial. Both tests keep the combined prefix history.
+`private_verifier_reconstruction_failure_probability_with_sparse_charge`
+retains this witness in the stopped reconstruction case split and
+charges at most `2^-138` times expected attacker work for sparse support.
+The remaining index tests are fixed response, both overlap tests, and
+confined support.
+
+For these remaining terms, `private_stopped_actual_fixed_response_probability`
+handles the actual pair of opening receipts. It charges `2^-139`
+per expected attacker work plus one `2^-139` trial in each verifier
+window. `private_stopped_actual_overlap_probability` combines both
+overlap tests at the actual reconstruction read and charges
+`2^-133` times expected attacker work plus one `2^-133` verifier
+trial. In either theorem the post-handoff ordinal is rebased to the
+verifier log for the absence argument, and the probability test uses
+the original combined prefix.
+
+`private_stopped_actual_confined_probability` uses the same three
+locations for the confinement test. Its transfer preserves the first
+key and combined prefix needed to reconstruct the field challenge. The
+two verifier windows cost one `2^-139` trial each, and the attacker
+prefix costs `2^-139` per expected work.
+`private_stopped_actual_index_sampling_probability` combines confinement,
+fixed response, sparse support, and both overlap tests at their actual
+opening witnesses for at most `2^-131` times expected attacker work.
+`private_verifier_reconstruction_failure_probability_with_work_tail`
+joins this aggregate to the actual stopped reconstruction case split.
+Under the stated verifier caps, the full reconstruction failure is
+bounded by `2^-128` times expected attacker work plus the probability
+of stopping with work at least `2^68`. Setting `retainConflict := true`
+replaces the coarse tail by `RankedAttackerConflict` at rank `2^60`.
+This event retains both attacker-side reads, the support limits, the
+at least 1,017 known offsets at the later cut, the short-request tests,
+and the exceeded continuation rank. The paid reconstruction terms
+sum to at most `3 / 2^130` times expected attacker work. The theorem
+`private_verifier_reconstruction_failure_probability_with_conflict_budget`
+derives the `2^-128` work bound if the retained conflict costs at most
+`2^-130` times expected attacker work. The theorem
+`private_verifier_reconstruction_failure_probability_with_attacker_conflict_budget`
+accepts that bound for `AttackerOnlyRankedConflict`, defined without
+a verifier. Both first-read positions and the known-offset count are
+preserved in the attacker log. The residual still allows pairs that
+are unrelated to the verifier's actual openings.
+`attacker_only_ranked_conflict_probability_104` bounds this event by
+`2^-104` times expected attacker work at any continuation rank. The
+two support limits sum to at most 39, so at least one actual read
+satisfies the 19-column confinement test. The `2^-130` bound needed
+by the reconstruction theorem remains open.
+For continuations within the rank cap,
+`private_short_ranked_pair_product_expected` keeps the two
+confinement probabilities as a product. Summing the six support
+splits in `handoff_short_rank_budget` charges at most
+`101 * rank * 2^-196` times expected work.
+
+`private_stopped_receipt_probability` proves the corresponding transfer
+for receipt coverage and collision jointly, with their original first-read
+and first-naming positions on the combined history.
+`private_receipt_charges_le_work` bounds the two charges together by the
+sum of the attacker work and verifier observation count, times the
+combined target budget divided by `2^512`. The target budget is twice
+the attacker work plus the verifier observation count and named input
+bytes.
+`private_stopped_receipt_probability_work` averages this bound over
+private tapes and oracle worlds using lifetime interpreter work.
+Its verifier observation and named-input limits are explicit premises.
+`guarded_receipt_probability_le_observations` bounds the receipt events
+whose prefix target budget is at most a chosen cap by expected observations
+times the cap divided by `2^512`. The cap is checked at the event's own
+prefix, so the rest of the run may have arbitrary length.
+`private_stopped_receipt_probability_linear` lifts the guarded bound
+to arbitrary stopping fuel and pays for the high-work cases by Markov.
+For a verifier with at most `2^128` observations and `2^128` named
+input bytes, `private_stopped_receipt_probability_159` charges at most
+`2^-159` times expected attacker work, with no attacker work cap.
+`verifier_receipt_log_budget` reduces those two verifier caps to
+observation and named-input budgets for the native prefix, accumulator,
+monomial, and key-switch programs. The reduction follows the actual verifier
+branches and includes runs that reject before completing all four stages.
+`gold_monomial_preparation_receipt_budget` proves a concrete bound
+of three observations and `3 * 2^65` named input bytes for monomial
+preparation. The underlying descriptor bound covers the retained
+Goldilocks modulus vector, including descriptors that are later rejected.
+`gold_ntt_binding_receipt_budget` prices the two descriptor hashes
+in an NTT relation binding. `gold_ntt_sampling_observations` includes that
+binding and one row draw plus up to one compression draw per coefficient
+variable. Each draw contributes at most its field fuel plus three
+observations, including retry reads and the receipt.
+`gold_ntt_sampling_receipt_budget` also bounds the named input bytes.
+It takes a cap on the field-start keys actually emitted by the NTT
+sampling log, and bounds each consumed-byte receipt key from field fuel.
+The remaining input-size obligation is therefore on the starting
+transcripts, including the compression transcripts reached after rejection
+sampling.
+`gold_ntt_sampling_log_budget` discharges the generated-key premise.
+The cap uses the incoming transcript length, folded-proof serialization
+size, coefficient-variable count, and field fuel. The proof tracks the
+fixed framing added by each successfully finished compression draw.
+`gold_ntt_relation_receipt_log_budget` adds the sampling budget to
+at most two batch-opening budgets, including an opening that rejects.
+`gold_batch_pcs_receipt_budget` separates the batch preparation and
+worker-pool costs, and `hash_worker_pool_receipt_budget` charges at most
+one worker hash per scheduled iteration using an invariant on the reachable
+worker states.
+`gold_batch_pcs_scheduler_receipt_budget` discharges the worker
+invariant for the native Goldilocks batch pool. The largest permitted
+serialized leaf input is bounded by `2^69` bytes, and every internal
+Merkle input is 128 bytes. It leaves only the preparation and scheduler
+budgets as premises.
+`gold_batch_pcs_checked_geometry_receipt_budget` tightens the per-hash
+cap to `137 + 9 * columnWords` for checked geometry. It derives the word
+count of every prepared job from the opening check and carries the resulting
+cap through all worker resumptions.
+`gold_batch_prepare_receipt_log_budget` accounts for the context hash,
+retrying field request, and atomic index query using the retained serialized
+queries, values, and responses. `gold_batch_pcs_full_log_budget` combines
+that preparation bound with the checked Merkle and scheduler costs.
+`gold_prepared_batch_handoff_length` bounds the transcript passed to
+the next opening, including the full atomic index draw. The theorem
+`gold_ntt_openings_handoff_length` sums those growth bounds along an
+actual completed NTT opening loop.
+`gold_ntt_reference_openings_log_budget` uses the same transcript-growth
+allowance to bound all attempted 32-block batch openings under the
+reference scheduler, including the call that rejects.
+`gold_ntt_reference_relation_log_budget` combines the entire sampling
+and opening run under that schedule. It derives the initial opening parent
+bound from the sampling handoff and takes the total serialized opening
+item growth as a premise.
+`gold_ntt_opening_growth_of_dimensions` converts query, value, and
+response dimensions to serialized bytes for both openings.
+`gold_ntt_sampled_opening_dimensions` derives the query and pair counts
+and both compressed table dimensions from successful sampling.
+`gold_ntt_sampled_matrix_words` derives the exact square-width word
+count of both matrices in each sampled pair. The combined
+`gold_ntt_sampled_opening_growth` uses these observed dimensions and
+leaves only supplied response dimensions and the source quota as premises.
+`gold_batch_prepare_geometry_log_budget` replaces the supplied response
+sizes in preparation with the checked response word count and the bound
+query count. Oversized responses can reject before entering any column key.
+`gold_prepared_batch_geometry_handoff_length` carries the checked
+response budget into the next parent transcript.
+`first_pending_gold_batch_geometry_log_budget_192` uses it in the
+32-block reference opening, with no supplied response size premise.
+`gold_ntt_reference_geometry_relation_log_budget` composes these
+checked response costs through the complete reference NTT relation.
+Its transcript-growth allowance depends on public source geometry and
+the retained query and value encodings.
+`gold_ntt_reference_public_log_budget` discharges the remaining
+opening-growth premise using the sampled query and table dimensions
+and public source parameters. The sampling component still depends
+on the incoming transcript length, field fuel, and folded-proof size.
+`gold_ntt_reference_log_budget_numeric` bounds a 32-block relation by
+`2^28` observations and `2^120` named input bytes under width at most
+four, source arity at most 21, quota at most 128, field fuel at most
+`2^20`, and incoming and folded serialization sizes at most `2^90` each.
+`gold_pbs_reference_ntt_loop_log_budget` composes those numeric charges
+over the PBS NTT loop, counting the last attempted relation even on
+rejection. Checked dimensions imply a folded serialization cap of
+`2^80` per successful item, giving a `2^81` transcript-growth allowance.
+For malformed dimensions, the verifier rejects before those bytes enter
+the transcript. `gold_ntt_reference_log_budget_without_proof_cap` proves
+that replacing such a proof with a small rejected proof preserves the
+execution and removes the raw proof-size premise from the loop budget.
+`gold_pbs_prefix_ntt_log_budget` instantiates the loop theorem on the
+actual prefix item list using allocated source role bounds. The checked
+decomposition admits at most 129 children, giving at most
+`129 * 2^28` observations and `129 * 2^120` named input bytes for that
+prefix stage under the reference scheduler and the stated parent and fuel
+bounds.
+`gold_pbs_reference_prefix_log_budget` applies this charge after the actual
+Hadamard entry completes. The checked 1024-coefficient rows bound each
+successful NTT child's transcript growth by `2^32` bytes. With a Hadamard
+handoff of at most `2^86` bytes, the NTT output leaves room for both radix
+calls. The prefix proof derives the radix geometry from the allocated
+roles and adds the two-call budget to the supplied entry budget.
+The numeric prefix theorem derives that entry budget and the NTT
+handoff cap from the built profile, inner binding, allocated roles, and
+actual Hadamard execution. With the reference schedulers and stated fuels
+and geometry, the prefix through both radix calls uses at most
+`2^32 + 129 * 2^28 + 2^38` observations and
+`2^124 + 129 * 2^120 + 3 * 2^126` named input bytes.
+The accumulator binder hashes at most one descriptor per original source.
+On success, its checked seven keys and endpoint rows add at most `2^16`
+bytes to the parent for polynomial size at most 1024. With source arity
+at most 21, field fuel at most `2^15`, and a starting transcript of at
+most `2^88` bytes, the base query uses at most `2^20` observations and
+`2^109` named input bytes. A completed query leaves the opening parent
+within `2^89` bytes. The reference accumulator opening loop charges at
+most seven batches, using the computed query family lengths and checked
+PCS frame sizes. The full accumulator uses at most
+`7 + 2^20 + 7 * 2^16` observations and
+`7 * 2^65 + 2^109 + 7 * 2^107` named input bytes. A successful run hands
+the monomial verifier a transcript of at most `2^89` bytes.
+The integrated prefix and accumulator theorem derives the incoming
+accumulator allowance from the two completed radix calls. Their returned
+transcript is at most `2^87` bytes, and the constructed accumulator has
+exactly seven sources. Both receipt budgets and the monomial handoff
+bound apply along the actual final verifier path.
+The reference monomial budget covers preparation, its two NTT links,
+ZeroCheck, and up to two single-source openings. A completed accumulator
+provides enough transcript headroom for these stages. Under the stated
+geometry and fuel bounds, the monomial stage uses at most
+`3 + 2 * 2^28 + 3 * 2^13 + 2 * 2^23` observations and
+`3 * 2^65 + 2 * 2^120 + (3 * 2^13) * 2^90 + 2 * 2^115`
+named input bytes. On success its transcript is at most `2^90` bytes.
+The final verifier resource theorem instantiates the monomial bound
+with its constructed public plan, coefficient sources, and evaluation
+role. It charges the prefix, accumulator, and monomial stages along the
+same execution and derives the `2^90`-byte key-switch input bound.
+The key-switch binding uses at most 13 descriptor hashes, including on
+rejection paths. The remaining key-switch execution budget is supplied
+as a premise to the composed verifier theorem.
+The tighter monomial handoff is `2^89 + 2^84` bytes. Successful
+key-switch binding adds at most `2^16` bytes. Under the reference
+schedule and the stated public-input geometry and fuel, the known-input
+stage charges `1 + 2^20 + 2^23` observations and
+`2^65 + 2^110 + 2^115` named input bytes. Its successful handoff to the
+key-switch NTT loop is at most `2^89 + 2^86` bytes. The prefix theorem
+also charges the public-key link and makes the successful binding,
+checked NTT counts, and constructed NTT shape available to the
+continuation budget.
+The checked key-switch NTT list has at most 65 links. Its reference
+budget charges `65 * 2^28` observations and `65 * 2^120` named input
+bytes, and successful execution passes at most `2^89 + 2^87` bytes to the
+product verifier. The constructed product shape and source list have at
+most 129 factors and sources, respectively, with the inherited
+evaluation and public-key geometry.
+The product verifier's budget includes up to 129 preflight hashes,
+initialized ZeroCheck, and up to 129 single-source openings. Its receipt
+bound composes with the entire key-switch front. On success, the front
+returns a transcript of at most `2^89 + 2^88` bytes to final radix.
+The final radix resource theorem reuses the linear, registered lookup,
+and deferred opening proofs with this larger incoming transcript. It
+uses at most `2^37` observations and `3 * 2^125` named input bytes. The
+checked radix context inherits at most 65 original sources from the
+key-switch prefix, and a completed lookup passes at most
+`2^89 + 2^88 + 2^52` bytes to extraction. The composed key-switch receipt
+theorem takes the extraction budget at this handoff.
+Extraction charges initialized ZeroCheck and at most one final-source
+opening. Its numeric budget closes the key-switch composition. The
+complete native reference verifier has pointwise bounds of `2^40`
+observations and `2^130` named input bytes under the stated scheduler,
+fuel, and public-geometry assumptions. With the same observation cap
+and a cap of `2^130` on all input bytes, `root_family_of_reference_log`
+bounds the root-family failure probability by `2^-201`. The root-family
+count also includes starts and empty reads. With the same observation
+cap and at most `2^130` bytes across distinct input keys,
+`root_family_of_distinct_input_cap` bounds the verifier's root-family
+failure probability by `2^-203`. The theorem
+`distinct_root_input_bytes_le_receipt_and_unmatched` charges a key to
+the receipt budget if any observation of that key contributes positive
+receipt bytes. The existing verifier resource proof gives the tighter
+receipt-byte bound `3 * 2^128` in
+`verifier_reference_receipt_log_budget_with_headroom`.
+`root_family_of_receipt_log_with_headroom` therefore needs at most
+`2^128` bytes across distinct keys absent from the receipt budget.
+`unmatched_root_input_bytes_le` bounds this remaining term by the
+number of zero-charge observations times their maximum key length.
+The unmatched-byte charge is subadditive across sequential phases.
+`field_request_unmatched_root_input_bytes_eq_zero` shows that a native
+field request with positive fuel and count pays for its start at the
+first nonempty draw. The finalization receipt pays for its own start.
+This gives zero unmatched bytes for the Goldilocks NTT sampling
+phase, including its binding and compression loop, at positive
+width, row dimension, and fuel. The bound covers suspended and
+rejected runs. The single and batched reference PCS openings also
+have zero unmatched bytes with positive field fuel. Their checked
+geometry implies positive field and index request counts, and their
+reference worker schedulers add only hash observations. The NTT
+relation and the sequential PBS NTT loop compose these bounds with
+the sampling bound. Both have zero unmatched bytes at positive fuel,
+packing width, and row dimension, including when a child stops early.
+The reference linear relation also has zero unmatched bytes across
+binding, compression, and the opening loop when field fuel and the
+first source's packing width are positive.
+The reference radix stage inherits the unmatched-byte allowance of
+its lookup. With positive field fuel, the reference helper openings,
+original-source claims, and deferred batch openings add zero
+unmatched bytes to the registered protocol's allowance.
+The registered lookup prelude and scalar verifier have full
+input-work bounds of `2^100` and `2^103` bytes under their respective
+child-transcript and fuel assumptions. These bounds cover starts
+and empty reads and also bound each stage's unmatched bytes.
+Registry preparation emits only hashes. Combining its receipt bound
+with the full-input bounds for launch, scalar verification, and closure
+gives a `2^105`-byte full-input bound for the registered radix lookup
+protocol under its existing geometry and fuel assumptions.
+The complete reference radix call uses this same `2^105` bound for
+unmatched bytes. The proof recovers the lookup's transcript-size and
+registry bounds from the executed linear branch. The reference PBS
+radix loop spends at most `2^105` unmatched bytes per prepared child,
+with the existing parent-growth invariant reserving space for each
+later child.
+Key-switch extraction spends at most `2^105` unmatched bytes under
+its existing parent and ZeroCheck fuel bounds and positive opening
+fuel. The ZeroCheck proof charges start-only ticks, and the final
+source opening adds zero unmatched bytes.
+The reference key-switch program adds at most `2^106` unmatched
+bytes after its front, using the actual radix and extraction handoffs.
+The front's product relation uses at most `2^105` unmatched bytes
+under its parent-size and fuel bounds. Descriptor preparation and
+reference PCS openings add zero to the ZeroCheck charge.
+The preceding NTT loop adds zero unmatched bytes when its fuel,
+packing width, and row dimension are positive. The combined NTT and
+product continuation then keeps the `2^105` cap.
+The complete reference key-switch program has a `3 * 2^105` unmatched
+byte bound. This uses the verified zero charge for its input checks,
+under positive field fuel, input width, and the stated NTT geometry.
+The top-level verifier adds the key-switch allowance to preparation.
+The preparation proof separates the PBS prefix, accumulator, and
+monomial charges and only requires bounds for branches that execute.
+The accumulator branch has zero unmatched bytes with positive field
+fuel. Its descriptor checks establish positive packing width, and
+its reference batch openings reuse the receipt budget.
+The monomial branch spends at most `2^105` unmatched bytes under
+positive field fuel and NTT dimensions. The preparation theorem
+now adds only that allowance to the PBS prefix budget, using the
+parent-size bound from the actual accumulator handoff.
+The PBS prefix adds at most `2^106` unmatched bytes after classical
+entry, under the stated fuel and geometry conditions. The NTT loop
+contributes zero and supplies the parent bound for both radix calls.
+Classical entry spends at most `2^105` unmatched bytes on its
+Hadamard ZeroCheck. The resulting numeric PBS prefix allowance is
+`3 * 2^105` under the stated reference fuel and geometry assumptions.
+The reference verifier's complete execution uses at most
+`7 * 2^105` unmatched bytes under the stated reference scheduler,
+fuel, and geometry assumptions. Combined with the receipt budget,
+this gives `2^40` observations and `2^130` distinct input bytes.
+`private_reference_verifier_reconstruction_failure_probability_of_conflict_bound`
+uses those numeric caps directly. Its resource assumptions describe the
+reference scheduler, fuel, and geometry. Its remaining probability
+premise is the verifier-independent ranked attacker conflict bound.
+`private_reference_verifier_reconstruction_failure_probability_with_joint_conflict`
+keeps the actual stopped reconstruction failure in the ranked residual.
+The pair that exceeds the continuation rank uses the same two literal
+oracle input keys as the failed verifier's checked known-input and final
+radix opening receipts. Both receipts are at index zero and refer to the
+original input source. The earlier sample transcript extends to the
+later request. Both confined branches preserve this evidence
+through the handoff and rank bounds. The ranked residual also keeps
+the accepted matching supports at those literal keys and the earlier
+recovered source.
+`known_input_public_subset_or_erasure` exposes the earlier receipt's
+fitting subset decoder and its equality with the public input table,
+or the existing compression-erasure event.
+`native_known_input_subset_reference` connects this certificate to
+the original native program, using the earlier accepted receipt alone
+and retaining the existing matrix, root-family, and erasure branches.
+The checked reconstruction guard carries a `PublicInputFitAt`
+certificate alongside the earlier literal key and the two matching
+supports. Its source-table equality refers to the public input of
+the same verifier replay.
+The certificate identifies the exact frozen context, source log,
+and ordered draw of the earlier key.
+`PublicInputSubsetFit.fits_native_draw` derives a fitting coefficient
+table for every position in that draw.
+The same coefficient table extracts to the public input cube, using
+the native message length and arity obtained from the accepted call.
+Under matrix separation, `public_input_fit_identifies_matching_support`
+identifies the entire earlier matching support as the fit of that
+public-input coefficient table, using the eight distinct positions
+in the literal draw.
+The residual branch now carries `PublicMatchingSupportAt` for that
+exact earlier matching set. The probability guard retains a witness
+of its checked support size and the equality to the public input cube.
+`native_full_capacity_coefficients_injective` shows that the public
+input cube determines the whole coefficient table when the code's
+message length fills the row capacity.
+`public_fold_of_fitting_coefficients` applies with padded rows as well:
+if a coefficient table fits the later receipt's draw and extracts
+to the public input cube, the later claim is its correct public fold.
+`nonpublic_matching_support_of_wrong_fold` gives the complementary
+certificate for a wrong folded claim. Its nonpublic table fits the
+entire matching support of the later receipt, up to the existing
+matrix and root-family exceptions.
+The checked-opening guard carries the absence of compression erasure,
+receipt coverage failure, and receipt collision for the same failed
+replay. These conditions come from the existing exception split. The supports overlap in at most seven columns and
+sum to at most the recovered column count plus seven.
+The guard identifies the numeric rank-test limits with the two actual
+support sizes. The saturated case of the ranked work split therefore
+requires all 32 columns to have been recovered at the earlier checked key.
+The two fitting candidates then cover those columns and share exactly
+seven. Every other candidate agrees with the recovered source on at
+most fourteen columns. More generally, the sizes of any three
+distinct fitting supports sum to at most the recovered column count
+plus 21. The exact-key residual preserves this constraint, so if
+the two checked supports sum to at least 37, they are the only
+candidates that can fit 17 or more recovered columns.
+`ConfinedVerifierSupports.two_frozen_supports` characterizes the resulting
+two-element support family using only the frozen source and fixed code.
+A draw with at least eight distinct columns identifies its orientation
+when the two supports overlap in at most seven columns.
+`opposite_frozen_support_uniform` bounds a fresh uniform continuation
+by the confinement rate of the opposite support.
+`ConfinedVerifierSupports.actual_opposite_support` connects this test
+to the literal draws of the two accepted receipts under checkpoint
+coherence.
+`opposite_frozen_support_lifetime` charges the test across an adaptive
+execution when the support pair is selected from the history and the
+earlier draw is decoded from the literal quote. It charges at most the
+uniform confinement rate for each fresh read.
+`selected_support_byte_lifetime` pays the selected support's
+confinement rate from the later request's actual byte length when that
+rate fits the chosen per-byte coefficient.
+`recoverFrozenSupportPair` parses the earlier key and recovers its
+source from the prefix. When exactly two large supports fit that
+snapshot, the selector returns them, and either ordering selects
+the same opposite support for the quoted earlier draw.
+Eight distinct quoted positions identify at most one fitting
+coefficient table. Once that table is identified, the other fit is
+unique above a threshold whenever the threshold plus the two checked
+support sizes exceeds the recovered column count plus 21.
+`chooseFrozenOtherSupport` implements this asymmetric selector on
+the frozen snapshot. For example, the criterion applies to a combined
+support of 36 with a later threshold of 18 even when all 32 columns
+were recovered.
+`chooseLargestFrozenOtherSupport` selects the unique maximal opposite
+fit without a supplied threshold. Whenever the asymmetric uniqueness
+criterion applies at any threshold, both selectors return the same
+checked later support.
+`ranked_reconstruction_conflict_selected_largest` links that
+threshold-free selector to the attacker-local checked later read.
+It gives a hit in the byte-work test whenever
+`left + 2 * right > 53` and the actual later key pays the selected
+support's confinement rate.
+`selectAsymmetricFrozenSupport` obtains the earlier draw from the
+literal quote and the frozen source from the pre-read log.
+Its fresh-read test has the same adaptive lifetime bound as the
+two-support selector.
+`ConfinedVerifierSupports.selected_asymmetric_at_later_read` identifies
+the support of the actual later receipt at its first read. Its threshold
+may be at most the later support size and must exceed 53 minus the
+combined support size.
+`reference_residual_support_or_asymmetric` lifts that test to the
+same attacker-local later read. Using the later support size as
+the threshold, the complementary pairs are `(17,17)`, `(18,17)`,
+`(19,17)`, and `(17,18)`.
+`ConfinedVerifierSupports.selected_opposite_at_later_read` connects
+that selector to the accepted receipt context for totals of at least
+37, with the literal quote identifying the earlier draw. The selector
+uses the source recovered in the later read's prefix and returns the
+support containing the actual later draw.
+The native raw quote suffices to identify the exact ordered earlier
+draw. `recover_frozen_support_pair_congr` lets the selector use a
+fixed context with the same code parameters as the accepted receipt.
+The guarded residual retains this parameter equality and checkpoint
+coherence. `ranked_reconstruction_conflict_selected_opposite` places the
+fixed allocated selector's hit at the attacker-local first read of
+the later request for combined support at least 37.
+The rebasing lemma places both
+first reads and the rank test in the attacker log, preserving the
+checked verifier predicate on those same literal keys. Both draws have
+at least eight distinct columns and share fewer than eight columns.
+Every counted continuation contains the literal earlier key. The
+failed replay therefore also has work at least the continuation rank
+times the byte length of that checked key.
+The initial paid terms cost at most `146 * 2^-136` times expected work.
+The actual index-sampling part uses the sum `17 * 2^-136` of its
+separate rates.
+`private_reference_reconstruction_failure_probability_below_work_floor`
+gives this coefficient for actual stopped reconstruction failures with
+work strictly below `2^68`. All stopping fuel witnesses agree on the
+halted state and its work. For unrestricted work, the remaining bound is
+`110 * 2^-136` times expected work for the residual with the checked keys.
+An alternative split charges requests with support 17, 18, or 19
+when their literal lengths reach `2^16`, `2^26`, or `2^36` bytes,
+respectively. Using the three separate confinement rates gives
+a combined paid coefficient of `91 * 2^-135`.
+The residual contains a checked key shorter than its corresponding
+threshold on at least one side with support at most 19. This split
+leaves `37 * 2^-135` times expected work for that residual.
+When the two support sizes sum to at most 38, the smaller product
+rate covers the first `2^66` eligible continuations for an extra
+`2^-133` times expected work. Totals 34, 35, 36, and 37 have
+respective caps `2^105`, `2^94`, `2^83`, and `2^72` for a
+further `14 * 2^-138` times expected work. The combined split leaves
+`125 * 2^-137` for the residual. Pairs with total support 39 keep
+the `2^60` rank cap.
+For the same checked keys in a residual pair with a smaller total,
+the stopped work is at least `2^66` times the sum of the predecessor
+key length and 1024 bytes. In particular it is at least
+`2^76`. Each counted key encodes the literal 1024-byte response after
+the predecessor key.
+The calibrated work lemma applies the same predecessor-byte charge to
+each remaining smaller total. The fixed byte minimum gives work floors
+of `2^115`, `2^104`, `2^93`, and `2^82` for totals 34 through 37.
+The ranked pair product theorem also accepts a positive byte floor
+for the earlier request. Its coefficient is the rank cap times the two
+confinement rates divided by that byte floor. This permits a larger
+cap on the part of the residual with longer earlier keys. The calibration
+for earlier keys of at least 8192 bytes covers rank `2^61` for
+`13 * 2^-137` times expected work. The refined split includes this charge,
+bringing the paid coefficient to `50 * 2^-134` and leaving
+`14 * 2^-134` for the residual. A remaining pair with an earlier key
+of that length has work at least `2^61` times the sum of the actual
+key length and 1024 bytes.
+The short-support residual forces the earlier literal key below
+`2^36` bytes in both orientations, because it is a prefix of the
+later marked key. For the 19/20 support pair,
+`centered_support_rank_and_work_tail_budget_incompatible` shows that
+the product charge up to one rank cap and the direct Markov charge
+from that cap times the byte floor cannot both be at most `2^-128`.
+Even with the 1024-byte quote added to the predecessor floor,
+`centered_support_additive_cutoff_budget_incompatible` shows that the
+sum of those two coefficients exceeds `2^-127` for every positive
+cutoff. The residual therefore requires a probability estimate beyond
+these two charges alone.
+The ranked-pair product bound accepts a predicate on the two literal
+keys, evaluated before the later draw. The predicate is preserved
+under continuation replay. The checked residual pair passes the
+same-context and same-root predicate at its attacker-local later cut.
+The calibrated windows for totals 34 through 38 and the window for
+earlier keys of at least 8192 bytes now count only those continuations.
+Their probability charges and work floors apply to the same checked pair.
+The prefix-only quote check compares the literal quoted bytes with
+the bytes already returned at the recorded earlier offsets. A mismatch
+has conditional probability zero. If the prefix agrees, the exact
+conditional probability is `256^-unseen`. The actual checked cut
+satisfies the prefix test. The calibrated same-source windows now
+also require this observed-byte agreement when counting continuations.
+The combined reconstruction split now charges a later support of size
+17 through 22 when the earlier quote has at least two through seven
+unseen bytes, respectively. The six cases cost at most `2^-134`
+times expected work in total. The paid coefficient is
+`51 * 2^-134` before charging the additional long-key window.
+For earlier keys of at least `2^30` bytes, that window charges rank
+`2^80` at `13 * 2^-135` times expected work. The paid coefficient
+at that point is `115 * 2^-135`.
+Very long later requests on supports 20, 21, and 22 are charged a
+further `4 * 2^-135` times expected work. The remaining checked later keys
+are shorter than `2^48`, `2^57`, and `2^66` bytes, respectively.
+The paid coefficient at that point is `119 * 2^-135`.
+For later support `17 + i`, the length-gated quote event requires
+at least `1 + i` unseen quote bytes and a later key of at least
+`2^(13 + 2*i)` bytes. Its program-level bound is `2^-137` times
+mean logged request bytes per support size.
+`calibrated_long_partial_quote_probability` lifts the six cases
+to private-coin executions for `3 * 2^-136` times expected work.
+The exact remaining pair therefore has at most `i` unseen quote
+bytes whenever its checked later key crosses that support's threshold.
+For support 17 and a later key of at least `2^13` bytes, all 1024
+earlier offsets have already been observed in the attacker prefix.
+The total paid coefficient is `241 * 2^-136`, leaving
+`15 * 2^-136` for the residual.
+`ReferenceReconstructionResidual` names this exact event, including
+the stopped verifier failure and every charged-event exclusion.
+`private_reference_reconstruction_failure_probability_128_of_residual`
+derives the reference reconstruction bound from a probability estimate
+at the remaining coefficient.
+The private-coin largest-fit byte event is charged once at `2^-133`
+times expected work. The resulting 128-bit reconstruction reduction
+requires `7 * 2^-136` times expected work for the residual outside
+that event. In that remainder the checked pair either satisfies
+`left + 2 * right ≤ 53` or the later key is too short to pay its
+selected support's confinement rate at `2^-133` per byte.
+For later supports 20, 21, and 22, the largest-fit remainder therefore
+has checked later keys shorter than `2^47`, `2^56`, and `2^64`
+bytes, respectively.
+A surviving pair with an earlier key of that length requires at least
+`2^110` stopped work.
+The calibrated rank windows also require that the prefix already
+observed enough earlier bytes for their priced later support limit.
+The checked residual pair passes this test because the partial-quote
+charge covers the cases with more unseen bytes.
+`ranked_reconstruction_conflict_exact_work` combines the calibrated
+support-total floors and both predecessor-length floors on one pair
+of checked keys. Before the later draw in the attacker log, at least
+`1025 - (right - 15)` bytes have already been returned for the earlier
+key, where `right` is the later support size.
+Below `2^76` stopped work, the residual has total support 39.
+`ranked_reconstruction_conflict_saturated_below` keeps the same checked
+keys and witnesses full earlier recovery, a union of all 32 positions,
+and an intersection of exactly seven positions.
+`ranked_reconstruction_conflict_attacker_source_prefix` locates the
+earlier field challenge inside the attacker log, before its first column
+draw. The source snapshot selected before that field challenge already
+contains at least the combined support size minus seven columns.
+`ranked_reconstruction_conflict_work_strata` retains the same checked
+keys and gives minimum support totals of 38, 37, 36, and 35 below
+stopped work of `2^82`, `2^93`, `2^104`, and `2^115`, respectively.
+The combined stopped-attacker proof uses distinct input bytes for the
+root-family budget as well. The distinct-key charge of a concatenated
+history is at most the sum of the two charges, so the attacker portion
+is still bounded by interpreter work. With a continuation cap of
+`2^130` distinct bytes and `2^40` observations,
+`private_stopped_root_family_probability_149_of_distinct_log_caps`
+bounds the combined root-family term by `2^-149` times expected
+attacker work.
+`private_verifier_reconstruction_failure_probability_with_distinct_root_budget`
+takes this distinct-key cap and the receipt-byte cap separately and
+still requires the ranked conflict bound.
+`private_verifier_reconstruction_failure_probability_with_unmatched_byte_budget`
+combines the `3 * 2^128` receipt cap, the `2^128` unmatched-byte
+allowance, and the verifier-independent ranked conflict bound in the
+conditional `2^-128` work theorem.
+Under the ideal oracle law, the reference verifier's two SHA-512
+receipt exceptions together have probability at most `2^-341`. For the
+stopped private-coin attacker and a continuation with the same receipt
+resources, the combined receipt exception is bounded by expected
+byte-machine work times `2^-234`. These bounds account for receipt
+coverage and receipt-key collisions.
+The index-gated first-read theorem charges a canonical index-stream
+test once per distinct key. It bounds draws with at most twelve distinct
+columns by `2^-131` over the verifier's 3,147,294-key budget. A draw
+with exactly thirteen distinct columns confined to a recovered first-read
+snapshot of at most nineteen columns has probability at most `2^-151`
+per draw and `2^-129` over that verifier budget. The snapshot bound
+applies to either draw of a reconstruction pair.
+
+The reconstruction classifier now treats a draw as thin only when it
+contains fewer than the eight distinct columns needed for interpolation.
+Draws with 8–13 columns therefore enter the overlap, shared-candidate,
+and conflict analysis. The remaining thin event costs at most `2^-258`
+per fresh first read. The large-support and covered-source overlap
+branches share one `2^-133` charge per fresh draw because they use the
+same quoted earlier support. The reconstruction proof now supplies the
+canonical index-key witness at that cut in either case. Sparse-source,
+fixed-response, and confined-column failures also charge canonical first
+reads. The generic verifier sampling bound uses the 3,147,294-key cap
+with coefficient `2^-139` for each of those events. The reconstruction
+theorem uses the actual PCS reads as described above. The overlap charge counts only observed
+canonical keys that decode a quote of the marked final key-switch input.
+Lean shows that framed outputs excluding this marker contribute no eligible
+keys. The reconstruction receipt of index zero is from the first
+radix-linear PCS call, with the parent and scheduler memory at loop entry.
+Its observation log is a prefix of the opening loop's log. With framed
+entry, an output-free worker scheduler, width at most four, and arity at
+most 21, that call emits at most one distinct canonical index key.
+`overlap_probability_in_one_key_prefix` bounds an overlap trial by
+`2^-133` when its first-read ordinal lies in a one-key continuation
+retained as a prefix of the full execution. The test keeps the full
+history available at the cut. The concrete Goldilocks prefix follows the
+verifier through its checked radix-linear prelude and retains the first
+PCS call. Lean proves that this is a prefix of the full trace on a
+completed verification and that it retains the reconstruction key's
+actual first-read ordinal. `verifier_overlap_in_reconstruction_head`
+bounds overlap trials first read during the retained call. The paired
+overlap test now has a lemma at the actual reconstruction ordinal.
+`verifier_reconstruction_overlap_probability` uses the receipt provenance
+to charge the event by `2^-133` plus `2^-133` times the expected number
+of distinct eligible PBS-prefix keys. On paths that reach reconstruction,
+final preparation, the completed key-switch prefix, radix binding, linear
+binding, and linear compression emit zero eligible keys. The first-read
+ordinal and its history are preserved when the earlier trial is moved to
+the PBS-prefix trace. With a PBS-prefix cap of `c`,
+`verifier_reconstruction_overlap_probability_of_prefix_cap` gives
+`(c + 1) * 2^-133`. The classical Hadamard entry and the main PBS NTT loop
+contribute zero marked keys when they reach the radix continuation. If
+either stage stops, the radix calls are skipped.
+`checked_radix_program_marked_keys_le` excludes the completed linear
+stage of each radix call when it reaches lookup. A stopped linear stage
+uses the smaller linear budget. The unconditional PBS-prefix cap remains
+2,097,410 keys. For the actual reconstruction event, both PBS radix calls
+have completed. `lookup_program_marked_keys_empty_of_completed` excludes
+the registered helper loop, source claims, and deferred batched openings
+on those paths. `completed_pbs_prefix_marked_keys_empty` propagates
+that exclusion through the entire completed prefix.
+`verifier_reconstruction_overlap_probability_single_trial` uses the
+actual first-read observation to eliminate every read before the
+reconstruction call, giving a numeric bound of `2^-133`.
+The single and batched PCS marker-exclusion lemmas prove that a call with
+a framed entry that excludes the final key-switch marker contributes zero
+eligible overlap keys. They also cover rejecting calls when the framing
+domain holds. The completed relation-opening trace lemmas propagate this
+exclusion across the entire loop. `accumulator_markedOverlapKeys_eq_empty`
+applies it to the completed accumulator stage, including binding and
+compression. The NTT relation and loop lemmas propagate the exclusion to
+each child of a completed NTT loop. `monomial_markedOverlapKeys_eq_empty`
+uses that result and the single-opening relation trace to exclude the
+entire completed monomial stage.
+The ordered reconstruction gate requires the final key-switch frame followed
+by the shared radix frame in the literal transcript. Lean proves that the
+actual final radix binding satisfies this test and that a continuation
+excluding the radix frame after key switching fails it, even if the entry
+has earlier radix frames. `reconstruction_gated_overlap_packet_probability`
+charges only keys passing both this test and the existing marked-key test.
+`verifier_reconstruction_cut_passes_gate` follows the actual literal request
+from the final radix binding through linear compression and the PCS receipt.
+No earlier key on a path that reaches the reconstruction cut passes both
+tests, so the verifier-wide failure theorem charges only the retained call.
+The single and batched PCS output lemmas follow each literal canonical
+index key, including on rejecting paths, and show that the frames of a
+call exclude any marker outside its frame labels. The corresponding
+ordered-frame lemmas cover calls and completed opening loops after the
+final key-switch frame when the intervening transcript excludes the
+shared radix frame. The NTT relation and loop lemmas lift this to completed
+NTT executions. `key_switch_input_and_ntt_reconstruction_keys_empty_of_product`
+establishes the suffix invariant on the actual completed key-switch path
+and rules out eligible keys from its known-input and NTT stages.
+`key_switch_prefix_reconstruction_keys_empty_of_product` extends this
+through the product relation and the entire completed key-switch trace.
+Early receipt, matrix separation, thin support, and backward quote
+contribute at most `2^-225` times the expected observation count. The
+verifier still needs numeric caps for the eligible keys, and the
+private-coin work tail remains open.
+The classical entry budget, `gold_classical_pbs_entry_receipt_budget`,
+charges at most 62 descriptor hashes and two profile identifier hashes
+before the Hadamard relation verifier. This includes both setup validations,
+the inner role-context collection, and the Hadamard public-key check,
+including paths that reject early. Its named input-byte bound charges
+`62 * 2^65` plus twice the actual profile identifier input length, and adds
+the supplied budget for the constructed Hadamard relation.
+The inner binder increases the parent transcript length by at most
+`2^73` bytes, using the native length limit of each serialized vector.
+The checked Hadamard shape, preflight digest vectors, and ZeroCheck
+initialization together add at most `2^36` bytes to the inner binding
+transcript before ZeroCheck takes its first step.
+The native ZeroCheck loop emits at most three oracle observations per
+tick, including any finalization after a sampling trial. With a uniform
+bound on the pending transcript and consumed-byte receipt keys of reached
+sampling states, the receipt-byte budget is three times that bound per tick.
+Starting from initialization, the consumed-byte buffer is bounded by eight
+bytes per elapsed tick. Suspension preserves the pending transcript, while
+completion adds a receipt frame of 97 bytes plus the fixed request label.
+The reference ZeroCheck resource theorem covers all initialization and
+execution branches with at most `2^13` ticks. Starting the Hadamard
+relation with an inner binding transcript of at most `2^81` bytes then
+gives the numeric relation log budget and the `2^86`-byte NTT handoff
+bound, using the reference PCS scheduler and its stated geometry and fuels.
+The Hadamard relation preflight uses at most 257 descriptor hashes. The
+checked decomposition and allocated evaluation and binary-key roles bound
+the reference opening pass by `257 * 2^23` observations and
+`257 * 2^115` named input bytes. If the returned ZeroCheck transcript is
+at most `2^84` bytes, the checked terminal frame and successful openings
+leave the NTT handoff within `2^86` bytes. The relation-level receipt
+theorem composes both passes with the supplied ZeroCheck log and parent bounds.
+`gold_pbs_prepared_radix_binding_log_budget` derives at most 67 descriptor
+hashes and `67 * 2^65` named input bytes per prepared radix binding from
+the checked 64-digit limit. `gold_radix_program_log_budget` composes the
+binding charge with supplied budgets for the linear verifier and the shared
+lookup. The lookup budget applies to the parent and memory returned by the
+linear verifier.
+`gold_linear_query_log_budget` charges one vector draw per source variable,
+including draws that suspend or reject. The bound uses the starting parent
+size, the serialized growth per successful draw, and the field fuel.
+`gold_linear_program_log_budget` combines that query budget with one
+descriptor hash per binding source and a supplied budget for the opening
+pass.
+`gold_relation_opening_loop_log_budget` charges each attempted opening
+while carrying a bound on the running state through successful openings.
+`gold_single_reference_log_budget` splits each opening into preparation
+and the Merkle worker pool. With the reference scheduler, the worker pool
+uses at most one observation and names at most `2^69` input bytes per tick.
+`gold_single_preparation_log_budget` bounds the actual preparation log by
+one descriptor hash, the retrying field request, and the atomic index
+request. The byte bound uses the incoming transcript and serialized query
+and response lengths. `gold_single_accepted_parent_growth` bounds the
+transcript increase after acceptance by those serialized lengths, eight
+bytes per requested column draw, and 2,048 framing bytes.
+`gold_single_preparation_log_budget_numeric` uses the verifier's binding
+and shape checks to charge at most `2^22` observations and `2^114` named
+input bytes at width at most four, source arity at most 21, field fuel at
+most `2^20`, and incoming transcript length at most `2^90`. Malformed
+payloads that reject before their checks succeed do not enlarge those
+charges. `gold_single_accepted_parent_growth_numeric` bounds successful
+growth by `2^29` bytes with the same width and arity limits and at most
+128 column draws. `gold_relation_reference_opening_log_budget` reserves
+this growth for every item and charges at most `2^23` observations and
+`2^115` named input bytes per item, with 192 reference worker ticks and
+room for all items within the `2^90` parent limit.
+`gold_radix_linear_reference_opening_log_budget` applies this bound to the
+actual radix opening list. The checked decomposition has at most 64
+digits, so the original source, digits, and borrow sources contribute at
+most 130 openings. The result uses the source geometry bounds and an
+incoming post-compression parent of at most `2^89` bytes.
+`gold_radix_linear_compression_parent_cap` derives that limit from a
+`2^88`-byte assembled parent. The linear binding has at most 130 source
+keys and three checked relations, and successful compression adds a fixed
+number of bytes per source variable.
+`gold_radix_assembly_parent_growth` charges at most `2^15` bytes for the
+radix binding and borrow-root frames. `gold_radix_linear_reference_log_budget`
+then bounds the whole linear verifier by `2^31` observations and `2^123`
+named input bytes under the stated source and fuel bounds, with at most
+`2^87` incoming radix parent bytes. With the same incoming size and source
+geometry bounds, `gold_radix_linear_lookup_parent_cap` proves that a
+completed linear pass hands the shared lookup a transcript of at most
+`2^89 + 2^37` bytes. This size bound holds for any scheduler that completes the
+pass. `gold_pbs_prepared_radix_reference_log_budget` combines radix binding
+and linear verification into a charge of `2^32` observations and `2^124`
+named input bytes plus the supplied lookup budget. The lookup premise uses
+the actual binding, assembly, and generated requests and the proved
+`2^89 + 2^37`-byte handoff limit.
+`gold_radix_lookup_requests_le_64` bounds the generated radix lookup request
+list by 64. `gold_lookup_program_log_budget` adds the supplied registered
+helper, scalar-claim, and deferred batch log bounds on the branches that
+reach those stages.
+`gold_radix_registered_lookup_prepare_log_budget` bounds preflight and
+registry initialization by 385 descriptor hashes and `385 * 2^65` named
+input bytes. The charge covers up to 64 requests with three source slots
+and one helper each, plus up to 129 registry descriptors.
+`gold_registered_lookup_prepare_parent_growth` bounds the transcript at
+the end of preflight and registry initialization by the initial request
+encoding, the per-request configuration and source-key frames, and the
+registry frame. The bound includes preflight that stops after appending
+a request frame.
+`gold_radix_registered_lookup_prepare_parent_growth` instantiates this
+bound on the generated radix requests. At radix bits at most 20, each
+comparison table has at most `2^21` three-word rows, and preparation adds
+at most `2^35` transcript bytes.
+`gold_lookup_child_start_log_budget` charges seven observations and at most
+four times the multiplicity-prepared parent length plus `2^13` named input
+bytes for the child fork, checkpoint, and typed identity. The detached child
+starts with at most `2^11` transcript bytes.
+`gold_lookup_checked_multiplicity_growth` bounds the grouped and flattened
+multiplicity frames together by `2^32` bytes for at most 64 requests and
+`2^21` rows per table. `gold_lookup_launch_log_budget` uses the actual
+validation gate to discharge this bound before the fork. With a parent
+of at most `2^91` bytes, the fork costs seven observations and at most
+`2^95` named input bytes, plus the supplied challenge collector budget.
+`gold_lookup_prelude_observations` bounds the challenge collector by four
+observations per lookup tick and three per equality tick. The equality
+charge applies only after the lookup batch and its checks finish.
+`gold_lookup_prelude_log_budget` also bounds the named input bytes of
+both phases in terms of the starting child length, encoded roots, and
+the two fuel limits. It uses the oracle-log equality between the native
+Goldilocks lookup batch and the generic collector.
+`gold_radix_registered_lookup_begin_log_budget` combines preflight,
+registry initialization, the child fork, and both challenge phases.
+With at most 20 radix bits, an incoming transcript of at most `2^90`
+bytes, and lookup and equality fuel each at most `2^24`, this prefix
+costs at most `2^29` observations and `2^102` named input bytes.
+`gold_lookup_scalar_observations` bounds scalar verification by three
+observations per tick. `gold_lookup_finish_log_budget` charges the
+checkpoint and child close at most four observations and bounds their
+named bytes from the retained parent and terminal child sizes.
+`gold_lookup_body_log_budget` adds those charges along the actual body
+and stops before the close when the scalar or terminal checks fail.
+`gold_lookup_scalar_tick_input_work` bounds each scalar tick by the
+checked round packet and challenge header at request start, or by the
+pending field-state input budget during a drive. The bound counts all
+oracle input bytes, including request starts.
+`gold_lookup_scalar_log_budget` carries the transcript and field-state
+size bounds through the entire scalar run. It bounds both the receipt log
+and the returned transcript in terms of the initial transcript, the
+serialized statement, fuel, and a cap on prepared round packets.
+`gold_lookup_scalar_log_budget_numeric` derives the packet cap from
+the verifier's proof-shape checks. Under the scalar statement geometry
+bounds, a parent no larger than `2^75`, and fuel at most `2^24`, the
+run uses at most `2^26` observations and `2^103` named input bytes
+and returns a transcript no larger than `2^76` bytes.
+`gold_lookup_launch_body_parent_caps` derives the actual scalar input
+limit of `2^72` bytes and the retained parent limit of `2^93` bytes
+from the completed lookup launch. `gold_lookup_launched_body_log_budget`
+uses these limits to charge the scalar run and child close at most
+`2^27` observations and `2^104` named input bytes. The theorem still
+takes the scalar statement geometry and terminal payload cap as premises.
+`gold_radix_registered_lookup_protocol_log_budget` discharges those
+premises on the registered radix path from the successful launch,
+preflight geometry, and checked proof shape. With the stated fuel, width,
+and repetition bounds, the protocol through child closure costs at most
+`2^30` observations and `2^105` named input bytes.
+`gold_lookup_helper_reference_loop_budget` charges each attempted helper
+opening under the reference scheduler and bounds the returned parent even
+when the loop rejects. The loop reserves `2^29` bytes of transcript growth
+per call and uses the same width, arity, quota, and fuel bounds as single
+openings.
+`gold_lookup_launched_helper_handoff` derives the helper call count from
+the checked repetition count. With a registered launch parent bounded by
+`2^89 + 2^40` bytes and at most `2^20` repetitions, the actual closed
+parent leaves room for every planned helper call within `2^90` bytes.
+`gold_radix_registered_lookup_helpers_log_budget` applies this handoff to
+the actual registered helper program. It adds up to `fieldFuel + 198`
+observations and `(fieldFuel + 8) * 2^91` named input bytes per checked
+repetition to the protocol charge. `gold_radix_helper_charge_cap` gives
+`2^36` observations and `2^127` named input bytes when field fuel is at
+most `2^15` and the repetition count is at most `2^20`.
+`gold_radix_lookup_source_claim_log_budget` uses the assembled registry
+to charge at most 129 source descriptor hashes and `129 * 2^65` named
+input bytes. Skipped slots perform no oracle work.
+`gold_lookup_source_claim_parent_growth` reserves at most `2^15` bytes
+per slot for checked claim frames when the source pass reaches batching.
+`gold_lookup_source_claim_handoff` proves that a successful source pass
+keeps the original registered keys, inserts at most one claim per slot,
+and passes on the query-encoding and row-width bounds checked at insertion.
+`gold_deferred_batch_program_log_budget` charges at most one batch per
+registered source and propagates the supplied progress invariant after
+each successful batch. `gold_deferred_seal_parent_growth` bounds the
+seal's transcript growth by 128 bytes.
+`gold_batch_reference_log_budget_by_fuel` bounds a batch by
+`fieldFuel + 198` observations and `(fieldFuel + 8) * 2^91` named input
+bytes when its parent and checked payload allowance fit within `2^90`
+bytes. The bound uses the uniform Merkle worker input cap for any accepted
+block count. `gold_deferred_batch_advance_parent_growth` tracks the
+transcript passed to the next group after a successful batch.
+`gold_deferred_call_payload_budget` uses the grouped claim dimensions to
+reserve at most `2^40` bytes per batch. The reference deferred program
+uses this reservation for its remaining groups and charges at most
+`fieldFuel + 198` observations and `(fieldFuel + 8) * 2^91` named input
+bytes per registered source.
+`gold_registered_lookup_deferred_log_budget` applies the deferred budget
+to the actual registered metadata and completed source-claim pass. With
+at most 129 registry slots and the stated source geometry, it bounds
+the deferred work from a helper transcript of at most `2^89 + 2^51`
+bytes. `gold_radix_registered_lookup_helpers_bounds` derives that
+transcript limit from the actual helper execution.
+`gold_registered_lookup_deferred_bounds` follows a completed deferred
+pass and bounds its returned transcript by the helper transcript plus
+`2^48` bytes, including source-claim frames and the seal.
+`gold_radix_lookup_reference_log_budget` combines all lookup stages,
+including rejected runs, within `2^36` observations and `2^127` named
+input bytes under the stated radix, geometry, and fuel bounds.
+`gold_radix_linear_lookup_parent_growth` bounds the linear portion by
+`2^37` bytes of growth from radix entry. The completed lookup adds at
+most `2^51` bytes from that handoff, as proved by
+`gold_radix_lookup_reference_bounds`.
+`gold_pbs_prepared_radix_reference_bounds` combines both stages and
+charges at most `2^37` observations and `3 * 2^125` named input bytes per
+prepared call. A completed call adds at most `2^52` transcript bytes.
+`gold_pbs_radix_reference_loop_log_budget` reserves this growth for each
+remaining call and charges both attempts within `2^38` observations and
+`3 * 2^126` named input bytes when the call geometry and fuel limits hold
+and the initial parent leaves the stated room within `2^87` bytes.
+`firstPendingHashScheduler` is an oracle-free reference schedule for
+the formal worker pool. In a prepared Goldilocks batch, it exhausts
+all pending queries within the number of jobs times one plus the
+Merkle height. `hash_worker_pool_results` proves that any interleaving
+preserves the Boolean value of each worker when evaluated in the same world.
+At sufficient fuel, `first_pending_gold_batch_accepts_iff` identifies the
+actual batch acceptance with the original worker results and final claim
+check. For a 32-block opening, the checked count and height imply that
+192 steps suffice. With the reference scheduler the full batch uses at
+most field fuel plus 198 observations, and the worker portion names at most
+`2^71` input bytes. Rust scheduler correspondence remains separate.
+
+The classical ideal-oracle BabyBear soundness and public-extractor
+knowledge bounds are proved in `NativeBabyBearProfiledSoundness`.
+Correspondence with the Rust verifier and work model remains open.
+
+## Canonical Rust sampler arithmetic
+
+Lean checks the fixed-width arithmetic in the Rust canonical sampler
+against the existing natural-number sampler. The proof covers the
+leading-zero width, byte count, full-width mask branch, zero-padded
+little-endian scratch word, and unsigned below-modulus guard. With the
+callback interpreted by the shared field reader, every finite retry
+prefix has the same outcome, reader state, and observations. A second
+proof connects the callback's fixed-width length counter and digest
+input to the receipt from that field phase. It retains rejected chunks
+and assumes the total length fits in u128. The pinned Aeneas constructor
+also has a checked success and field-correctness theorem for every
+u128 modulus greater than one. It preserves the input modulus and
+computes the same mask and byte count as the abstract sampler.
+Constructor-mode extraction now checks the theorem and audits its
+dependencies. Fresh extraction with the pinned frontend passed this
+constructor check, including the source and proof digests. Fresh full
+sampler extraction still rejects the mutable slice callback. The emitted
+body returns the updated slice, while the backend's FnMut and FnOnce
+dictionaries omit it. An isolated diagnostic with a slice-returning
+dictionary typechecks and passes the axiom audit. In that diagnostic,
+Lean proves that one loop iteration with a length-preserving callback
+restores the bytes into a zero-padded 16-byte scratch array and preserves
+the callback's updated state on either branch of the unsigned guard.
+The same diagnostic proves that any finite sequence of length-preserving
+rejected reads followed by an accepted read returns the accepted word
+and final callback state. For a total callback supplying a
+length-preserving read at every state, fixpoint induction proves the
+converse: success has such a finite read sequence. The constructor
+and loop proofs compose to identify the returned word as the low-bit
+reduction of the little-endian bytes of the first accepted chunk.
+Instantiating the diagnostic callback with the shared ideal reader now
+preserves the complete raw chunk sequence, the returned canonical
+number, and the final field phase on every completed canonical prefix.
+Conversely, a successful diagnostic run reconstructs a completed
+canonical prefix at the exact number of observed chunks. The two
+samplers therefore agree on successful values and final phases under
+this shared ideal reader. Repeated diagnostic sampling agrees with a
+canonical coefficient sequence witnessed by one finite retry prefix per
+coefficient. The verifier's shared retry counter replays those completed
+coefficients with an exact length for each scalar segment. Successful
+diagnostic sampling therefore yields a completed verifier field vector
+with the same ordered values and final reader phase. Conversely, every
+completed verifier field vector splits into a completed retry prefix
+per coefficient, so the successful vector results agree in both
+directions. The diagnostic checks the Rust little-endian word encoders
+for the 16-byte modulus and the 8-byte count at field-request entry.
+From the start of a field request, it also matches the verifier's final
+transcript and receipt digest query, under
+the u128 consumed-length bound. The replay retains the per-coefficient
+retry witnesses, exact raw chunks, and exact ordered observation log.
+The receipt uses those raw chunks and follows their read observations.
+The dedicated `sampler-callback-diagnostic`
+extraction mode records the generated artifact, the adjusted dictionary
+artifact, and the checked proof separately. The ordinary sampler mode
+checks the original generated terms. The pinned frontend still emits
+the incompatible dictionaries. Full Rust verifier correspondence remains
+open.
+
+## BabyBear column authentication
+
+The native BabyBear column model decodes raw Montgomery words with the
+field-modulus range check. Its row encoder agrees with the existing native
+BabyBear column serialization, and its SHA-512 leaf input uses the
+matrix-weighted column domain. Accepted paths replay against the cache
+projected from any truthful shared history containing the authentication
+log. A root-bearing positive read in that history supplies the checkpoint
+at which an accepted BabyBear column is exactly the extracted raw payload,
+under the root-wide no-disagreement hypothesis. The column checker also
+establishes the random-test and all structured-group equations on that same
+extracted row, with the native lane, row, and coordinate layout. The raw
+response entry point checks lane lengths and computes the encoded test and
+response vectors before authentication. Each lane is proved to lie in the
+block Reed–Solomon code for the BabyBear negacyclic domain. The column
+entry point derives first-seen groups from the trusted ordered query prefixes,
+requires one response per group, and builds the structured weights in native
+layout. The sequential batch checker pairs received columns with sorted
+distinct positions and rejects a count mismatch. Acceptance supplies an
+authenticated and checked column for each original draw, with its observations
+in the actual batch log. A single snapshot supplied by a root-bearing read
+now fixes the matching positions for every accepted draw, under the
+root-wide no-disagreement hypothesis. At a packet whose next positive read
+is the first read of the checked index request, the posterior probability
+is bounded by the matching fraction raised to the ordered draw count. This
+uses a root-bearing read already in the packet and fixed responses. The
+BabyBear batch column program now binds the raw test and response tuple
+before the native atomic index request, and checks the corresponding
+encoded responses using those same ordered draws. The conditional matching
+bound now applies to acceptance of that program with its computed responses.
+The batch column entry point checks the raw query and claim shapes, binds
+the trusted context digest, root, queries and claims, and samples the native
+BabyBear random vector before binding the response tuple. The
+context digest computation is now part of the parameter-based entry point. It checks the
+BabyBear modulus and raw Montgomery NTT root, derives the geometry, and hashes
+the complete parameter metadata in the shared oracle. The claim-checking
+wrapper requires column acceptance and equality of every claim with its
+assigned response folded by the original query suffix. Exact application
+profile admission, lifetime accounting, and optimized NTT and parallel
+scheduler correspondence remain open.
+
+For any incorrect structured response lane and coded reference, the
+matching-position cardinality is at most the number of exceptional
+snapshot columns plus the coefficient-block count minus one. This
+distance bound uses the computed BabyBear encoder and the actual
+snapshot row checks. When the snapshot has a coded source within the
+decoding radius, the common decoder now supplies the reference and bounds
+its exceptional columns by that radius. The encoded finishing map agrees
+with the native suffix fold on a padded response and with the
+matrix-weighted evaluation on a coded source. A checked claim differing
+from the reference finish therefore bounds the entire matching set by
+the decoding radius plus the coefficient-block count minus one. The
+structured weights also have a proved address correspondence to the
+ordered matrix fold. For the far-source analysis, the checked random lanes
+assemble to the extension-field test and the encoded test response is a
+scalar Reed–Solomon codeword. If the assembled random word is beyond the
+radius of every such codeword, acceptance can match at most the domain size
+minus the radius minus one. At the first positive read of the native
+random-field request, the probability that a far snapshot yields a nearby
+random word is bounded by the scalar code distance divided by the field
+size raised to the block width. This includes every completion fuel.
+The rectangular bound covers helper roles with six test lanes and eight
+symbol coordinates. Outside its proximity event, the actual completed
+native random matrix has a far lane. The encoded test for that lane
+forces the same matching bound of domain size minus radius minus one.
+For each of the four BabyBear calibration roles, the
+far-source proximity term is at most `2^-137`. This term accounts for the
+field draws. Application extraction, ordered-column losses for the chosen
+quotas, and lifetime composition remain open.
+
+The BabyBear batch acceptance theorem now takes a matching-column cap
+and returns the corresponding ordered-draw probability loss. An accepting
+batch also supplies the first positive read of its exact bound index key
+in the enclosing program, including prior reads by the attacker. The
+shared ledger recognizes the BabyBear batch query frame, and a positive read
+of the exact native random-field key records its root checkpoint. The
+framed index key after a finished random request also names the same root.
+Even when that key is prequeried, its first positive read determines a
+checkpoint from the pre-read packet, uniformly over the returned bytes
+and later history. The conditional column-sampling bound now uses that
+checkpoint directly, so it also applies when the first index read creates
+the checkpoint. The index-key parser now recovers the exact random-field
+key and the receipt produced by the completed collector, including rejected
+candidates. If the random field key is unseen and the receipt key was
+already read, a completed request for at least nine BabyBear samples must
+match one of the 36-byte prefixes present in the earlier receipt keys. The
+conditional charge is the number of distinct guesses divided by `2^288`,
+uniformly over collector fuel. For a fresh receipt key, conditioning on
+the complete collector log leaves the adaptive receipt digest uniform.
+The event grows with collector fuel because completion fixes the consumed
+bytes, so a single `2^-512` charge covers every fuel. The combined local
+bound adds these two terms. The same local proof now applies to the
+native single-opening challenge label. Its bound holds for a quote fixed
+at any replayable packet where the field key is unseen and at least nine
+samples are required. The native single index key decodes to the
+pending field key and the receipt for the exact bytes consumed by the
+collector. A selector checks the reconstructed single-opening request
+under a fixed trusted transcript profile. Over all decoded sample counts,
+closed attacker prefixes, and collector fuels, its lifetime receipt event
+costs at most `2^-142` times expected instruction work. An early quote in
+the composed trace inherits this bound when the attacker first read the
+index key before handoff. A direct accepted single-opening verifier starts
+with its context hash and a positive field read. Its index key appends
+the receipt and response frames to the field key. If the field key is
+still unseen at the first index read, that read therefore belongs to the
+attacker. The direct accepted-call bound holds over arbitrary handoff
+and collector fuels and call arguments selected from the attacker result.
+For a fixed trusted transcript profile, the
+selector reconstructs the parent, sample count, and quote from the first
+index-read key. A completed native batch whose index key is first read
+while its field key is still unseen satisfies the selected receipt event,
+under the frame-validity and sample-count hypotheses. A checked geometry
+with any of the four calibrated BabyBear test widths meets the sample-count
+hypothesis. One lifetime bound over actual closed byte-machine prefixes
+covers all decoded counts at `2^-142` times expected byte work. The
+`2^144` work split is used only in the probability proof. An accepted call to the parameterized BabyBear verifier
+now recovers the actual collector and first index read in an enclosing
+execution containing its observation subtrace. At that prefix, the field
+key has already been read or the decoded receipt event holds. The theorem
+uses calibrated role width, valid parent frames, and encodable batch and
+response lengths. If the index key was read in the closed attacker
+prefix, first-read recovery identifies the same observation history in
+the composed trace and in the corresponding instruction packet. The
+resulting early-receipt event over all handoff fuels costs at most
+`2^-142` times expected attacker instruction work. For a handoff
+directly to an accepted parameterized BabyBear call, the verifier trace
+begins with its context hash, field start, and a positive field read.
+The pending index key is distinct from the field key. Consequently an
+index first read with an unseen field key belongs to the preceding
+attacker trace in this composition. The accepted-call early event now
+has a direct `2^-142` expected instruction-work bound for arbitrary
+handoff fuel and call arguments selected from the attacker result,
+at a fixed trusted profile. For the earlier-field branch, the observed
+field key yields a strictly earlier first-read witness. Its pre-read
+packet fixes one root checkpoint that is present at the later index cut
+and retained in every continuation that shares that field packet.
+For a source farther than the role's decoding radius, the conditional
+probability that the BabyBear matrix sends all lanes within that radius
+is at most `2^-137`, over all completion fuels. This uses the snapshot
+from that actual field first-read packet and the calibrated role height.
+This checkpoint argument now covers the native single-opening field key.
+Its exact framing names the original root, and the checkpoint fixed at
+the field read remains available at the later index cut. The same
+conditional `2^-137` bound applies to far-source proximity for that
+single-opening snapshot, uniformly over completion fuel. The exact
+index-read posterior uses this same checkpoint. Outside the sampled
+field-proximity event, and with at least 544 index draws, the
+conditional probability of accepted column checks without checkpoint
+disagreement is at most `2^-141`. This is a local estimate at the index
+cut. A separate posterior lemma permits replaying a collector for a
+distinct field key after that cut, even if the field stream was only
+partially observed there. The index draws are uniform conditional on
+the replayable packet including the collector state. The same charge
+covers all completion fuels because a completed collector state remains
+fixed under additional fuel. Applied to native single-opening response
+acceptance, this gives a conditional `2^-141` bound outside the field
+proximity event for a fixed quoted response and index transcript, even
+when the collector has not completed at the index cut. The argument
+uses the retained checkpoint and excludes checkpoint disagreement.
+The first-read selector now decodes the checked index dimensions, the
+single field-key view and its receipt, and the exact canonical pair of
+response rows. It reconstructs the original index key under the trusted
+profile, and the native spelling theorem connects it to a completed
+single opening. The decoded frame split proves that the field and
+index keys are distinct. If the field key is already seen, the decoded
+root yields a checkpoint from its earlier first read that remains
+available in every continuation of the selecting index packet.
+The native column probability bound now uses this selected checkpoint
+and the decoded field count, index domain, quota, and response bytes.
+The conditional charge is `2^-141` outside field proximity even if the
+structured query, claim, and column openings vary across continuations.
+Each accepted check satisfies the random linear test, which alone
+defines the matching set used in the bound. The checkpoint is now
+computed entirely from the selecting packet. Averaging over its
+countably many replayable histories and summing over all positions
+bounds the lifetime event by the expected sum of `2^-141` charges
+at eligible index first reads. The theorem applies to the combined
+native trace without a position cutoff. At a fixed closed byte-machine
+handoff, each charged attacker position is paid by its observation
+work. Charged verifier positions inject into distinct decoded index keys
+in the verifier log. A finite cover of size at most `B` therefore gives
+a lifetime bound of `2^-141` times expected attacker instruction work
+plus `2^-141 B`. A native single opening supplies at most one
+decoded index key, including on rejection or collector suspension.
+The shared-helper loop composes these covers across the actual
+transcript path. Its budget is the sum of the checked lookup
+repetition counts. A successful helper phase extends the input
+transcript and preserves framing, so its index-key budget composes
+with the next verifier stage on the transcript actually returned.
+For a cover of fifteen keys, the verifier contribution to the
+column bound is at most `2^-137`, in addition to the attacker
+work term. The native batch source verifier emits no keys eligible
+for this single-opening charge. The field and receipt keys are
+rejected by the index decoder, and the framed batch index uses
+the batch response label. The native helper-then-source composition
+therefore keeps the single-opening budget at the checked repetition
+sum, matching the order of the shared lookup verifier in
+`packed_extension_lookup/canonical/shared.rs`. The Lean model has an explicit native batch continuation that returns the
+successful atomic-index transcript with the same acceptance and
+observation log as the Boolean verifier. Successful calls preserve
+framing and profile, and the continuation retains the zero single-key
+budget. The BabyBear registry loop now checks the packet count,
+seals the deferred claims, and dispatches the used groups in registry
+order. It resolves each root and the trusted parameter slot from the
+first original representative and decodes the retained claim bytes
+with BabyBear codecs. The loop threads the actual successful transcript
+through every batch, preserving framing and the zero single-key budget.
+The helper phase now passes its successful transcript to source
+claim binding before sealing the registry. The binding validates the
+original slot and query dimensions, writes the insertion counter and
+canonical BabyBear query and value bytes, and preserves framing. The
+composed phase retains the checked helper repetition budget. The
+native source-obligation loop now scans original slots in order,
+skips unused slots, and hashes the context at each used slot. It
+binds only the first used occurrence of each context/root pair and
+rejects aliases with unequal canonical BabyBear values. The loop
+adds no single-opening index keys. The composed opening phase now
+derives the obligations before sealing and checking the registry.
+A BabyBear terminal projection now builds the helper query, padded
+helper value rows, and scalar-source query from a common extension-field
+point. It spells matrix coefficients in native row-major Montgomery
+order and puts the source lane map on the right of the first remaining
+pair. The wrapper passes these computed queries to the opening phase
+and retains the checked repetition budget. A BabyBear scalar-batch
+verifier now checks proof dimensions and independent round recurrences,
+binds the original messages, and draws each shared point coordinate
+through the native six-coefficient sampler. Its successful output
+supplies the terminal point. The opening preparation checks that the
+advertised helper values match the sum claims in the alternating
+sum/reciprocal output before deriving the opening inputs.
+The BabyBear terminal guard now checks both claims in each pair.
+It applies the scalar-source post-map, rejects nonzero extension
+padding, and evaluates the equality-weighted masked reciprocal
+equation on the projected source values. The checked wrapper feeds
+the actual scalar result into this guard before returning opening
+inputs. The BabyBear prelude now runs the ordered compression/reciprocal
+sampler and the equality-point sampler from a bound algebra child.
+Its scalar statement and terminal jobs use the same completed trace.
+Each job contributes its original request's weighted inverse-table sum
+and a zero identity claim, paired with the sampled equality point.
+The resulting statement and jobs feed the scalar verifier and terminal
+guard. The accepting scalar run yields an ordered sumcheck trace. In each
+round the checked proof preflight bounds the degree of each interpolated
+polynomial. Its evaluations at zero and one sum to the prior claim, and
+its evaluation at the challenge returned by the native transcript sampler
+is the next claim. Given honest round polynomials specified as a function
+of the point before each challenge, a false initial claim can reach a
+correct terminal claim only if an actual sampled challenge belongs to
+the root set selected from the first equation with a false running claim.
+The selection uses the bound round packet, running claims and honest
+polynomials at the prior point. Its cardinality is at most the largest
+checked degree. Conditional on a replayable history with a fresh unread
+scalar stream, the probability of eventual completion in this fixed set
+is at most that degree divided by `2013265921^6`. The bound covers all
+collector fuels without conditioning on successful completion. Applying
+it to the full adaptive lookup run requires recovering the selector
+inputs before the first read and accounting for streams already read.
+The trace locates the correcting round's stream start and first
+candidate read at offset zero in the actual verifier log. Running the
+verifier for exactly the preceding rounds reproduces the observations
+before this stream start and returns the transcript, point and claims
+used to select the root set. The conditional bound now applies directly
+to executions in which the actual next round corrects those retained
+claims, including posteriors that also retain attacker work. This
+application still assumes freshness of the scalar stream in that history.
+In a combined oracle program log containing the correcting round's read,
+the proof now recovers the earliest positive read of the same key and
+derives freshness at its replayable prefix. That read can precede the
+native sampler and can occur at any offset. The remaining step is to
+recover the root selector inputs at that earliest prefix or charge
+failure of that recovery to the transcript binding analysis. The BabyBear
+challenge key now has a verified parser for the immediately preceding
+round index and raw packet, the typed extension descriptor, and the
+preceding transcript frames. The parsed packet recovers the running
+claims by adding each message's evaluations at zero and one. The
+checked degrees equal the message lengths minus one. For a correcting
+round these recovered values select the same root set as the verifier
+trace, given the honest lookup polynomials at the prior point. The
+completed scalar trace pairs each point coordinate with its collector
+and the exact receipt frame following the request. Each receipt encodes
+the consumed byte length and a digest, so recovering the coordinate
+from an early history requires matching the underlying consumed bytes.
+Equal consumed bytes in corresponding receipts determine equal points
+across worlds and collector budgets. If both traces' consumed payloads
+were already named in their retained histories, equal receipt messages
+fix the point across a completed receipt fiber unless that history
+contains a receipt digest collision. The parsed round index identifies
+the exact scalar suffix and the parser recovers the ordered receipt
+messages at the six-frame round boundaries. Equal keys therefore align
+these messages across executions. The verifier log contains the actual receipt read for each payload
+in the scalar trace. When this log is included in the combined
+execution, each such payload is named before the first read of the
+later key, outside the shared fresh-receipt failure event. This
+covers prior scalar rounds. The actual prelude now supplies the
+framed ancestry and logged reads for its completed compression,
+reciprocal and equality receipts. These payloads are named at the
+first read of a framed descendant key outside the same fresh-receipt
+event. The parsed round index also removes the scalar statement
+and preceding round blocks to recover the prelude frames. Equal
+keys thus align the completed prelude receipt groups and equality
+suffix. The typed BabyBear fork establishes the single initial
+receipt used by the grouping proof. Each actual prelude draw carries
+the trace that reconstructs its coefficients from the consumed bytes.
+On a completed first-read fiber, aligned receipt lists whose payloads
+were named in both histories determine equal coefficient vectors up
+to the existing receipt digest collision event. Given the source and
+helper tables for each BabyBear repetition, the honest scalar
+polynomials now follow the native sum and reciprocal pair order.
+Their degrees match the native equation metadata, and their final
+values are the helper evaluation and masked reciprocal identity.
+For a successful native scalar run with matching dimensions and
+equation order, a false initial claim that reaches the honest terminal
+value hits the root set of these lookup polynomials at an actual
+round within the checked dimension. If the decoded opening values
+equal the source and helper evaluations from the tables, the actual
+accepted terminal guard yields the honest terminal value in native
+pair order. The native opening matrices now decode to the exact field
+multiplication pairs. For a source opening with row variables, the
+first pair applies the retained lane map before multiplication.
+With no row variables, the same map is applied during terminal row
+decoding. The lane weights now agree with the low-bit tensor
+weights of the packed table, so the native source matrices and
+post-map form its scalar multilinear query. If the opened row is
+the truthful matrix fold of that table, terminal decoding returns
+the full scalar evaluation used by the honest sumcheck. If the
+claim matches the PCS reference response of a valid coded word, the
+extracted table gives that truthful source row. The same bridge fixes
+the helper evaluation for positive row dimension. Establishing
+agreement with the reference responses from accepted openings
+remains open. The native structured-response weight entries now
+match the honest lookup query's front matrices after the fixed
+row reindexing. Its suffix weights also match after transporting
+the checked suffix length, and reindexing preserves code membership.
+The resulting native reference response equals the response from the
+query-independent decoded table. A wrong terminal source evaluation
+therefore implies the native reference mismatch used by the nearby
+false-claim bound. For an actual accepting single source opening
+on a nearby coded snapshot, a wrong terminal source evaluation
+now yields its checked draw and matching-set bound of radius plus
+the coefficient block count minus one. With the query, response
+and checkpoint fixed at the first index read, the matching cap now
+gives a conditional probability at most `2^-141` for the actual
+single-opening acceptance event. The bound includes every finite
+budget of the disjoint field collector. The selected index packet
+now decodes the native query and claim and supplies the earlier field
+checkpoint for this branch. The lifetime bound for the sparse
+branch now uses the same distinct-key budget as the far branch.
+Their union costs at most the sum of the two `2^-141` rates times
+expected attacker work plus the verified stage key budget. The
+actual collector and its earliest index read now determine the
+calibrated quote and its exact response-bound transcript. An accepted
+response check with the cap at that quote's checkpoint enters the
+charged sparse event. An accepted parameterized single call now
+supplies the completed collector, earliest index read, and checked
+response log. For calibrated parameters and a prior field read, it
+also supplies the quote and its decoded opening. Successful shared
+lookup openings now identify each original helper ordinal's accepted
+single call, its real framed input, and its log within the combined
+opening stage. The native helper query decodes to the coefficient
+matrices used by the honest helper evaluation. A wrong helper
+evaluation on a nearby coded snapshot now yields the same matching
+cap as a wrong source evaluation. For the calibrated BabyBear helper
+role, the actual accepted single call now selects the first index
+read and its checkpoint. A wrong nearby helper evaluation there
+enters the charged sparse event when the field stream was read
+earlier and checkpoint consistency holds. Successful lookup source
+verification now identifies the actual accepted batch at each used
+representative's ordinal. Each witness retains the registry's decoded
+queries and claims, the framed input transcript, and the batch log
+inside the source stage. Each original claim in an accepted batch now
+has the exact response assignment, checked suffix fold, and encoded
+column-test group for its own query prefix, even when a group is shared.
+A wrong source evaluation against a nearby decoded snapshot at
+any checked claim ordinal now bounds the matching set for the whole
+batch by the decoding radius plus the coefficient block count minus
+one. This bound uses the one actual encoded group selected by the
+claim, so the matching cap is independent of the claim count. The final-helper
+role and other failure branches remain open. At the first batch
+index read, fixed response groups and a retained checkpoint give
+one `2^-141` conditional bound for either calibrated matching cap.
+The atomic draws are still uniform when the disjoint field collector
+completes later. `NativeBabyBearBatchIndexKey` decodes the exact
+query binding, claim list, field receipt, and raw batch responses
+from the actual first index-read key. The decoded binding and responses
+reconstruct the verifier’s response groups. When the native field
+key has already been read, the decoder and observed history determine
+the earlier field checkpoint, which persists at every height in every
+execution with the same index-read packet. With decoded response groups
+and the calibrated index quota, the selected packet now gives the
+conditional `2^-141` bound for either matching cap. For each fixed
+calibrated role, the lifetime theorem sums these charges over all
+adaptive first index reads in an unbounded trace. At the closed
+byte-machine handoff, a finite cover of the verifier’s distinct
+batch index keys now gives the bound `2^-141 * (expectedWork + budget)`.
+A native batch contributes at most one distinct decoded index key,
+including on rejection. The entire lookup source stage is covered by
+the number of supplied source opening packets, since claim collection
+produces no stream output observations. Single-opening helpers add
+zero batch keys under the framing bounds, so the same packet budget
+covers the projected terminal lookup openings. Under the statement and
+round framing bounds, the scalar verifier and terminal guard issue no
+stream reads that decode as index keys, including on rejection or
+suspension. The lookup challenge prelude also reads zero index keys,
+including partial compression, reciprocal, and equality sampling.
+The resulting index-free guarantee covers the complete algebra child,
+including its fork, checkpoint, terminal guard, and finish under the
+framing bounds. The BabyBear lookup verifier composes this guarantee
+with the terminal opening budget, giving at most one batch index key
+per source opening packet. The registered lookup entry point preserves
+this bound under the framing hypotheses. Preflight hashes the request
+contexts and registry without issuing stream reads, and its returned
+parent retains valid frame ancestry. The registered verifier budget
+is also bounded by the original registry size. Claim collection
+preserves that registry, and excess packets fail the sealing count
+check before any batch reads columns. An accepted calibrated native
+batch now supplies the exact response log, index draw, and first index
+read to the lifetime event when the field key was read earlier and the
+matching set meets either cap at the recovered checkpoint. For the
+source and final-source roles, a wrong evaluation against the nearby
+table decoded at that checkpoint gives the sparse cap and enters the
+charged event at the same read. This uses the exact checked query and
+claim ordinal. Each retained registry entry now identifies its actual
+accepted batch and its common query and claim ordinal, which survives
+matrix interpretation. Successful claim collection covers every used
+source slot by a retained entry with the same full context/root key,
+query, and raw row, including deduplicated aliases. Registered preflight
+proves the context consistency required by that invariant. A used
+slot now identifies its actual accepted batch, with the same context
+and root, and its checked claim ordinal. A terminal equation that
+changes under substitution of reference source values identifies a
+concrete job slot and the mismatching raw row. When the job’s slots
+come from a registered request, that mismatch now identifies the actual
+accepted batch and its checked query and claim ordinal. Every job from
+the executed prelude inherits its logical length and ordered source
+slots from a request encoded for the deferred source stage. In a safe root history, the word recovered at the selected first index
+read equals the word at every recorded reference checkpoint for that
+context, root, and height. This transports both proximity and source
+evaluation through the same decoded table. An accepted source batch
+now enters the charged event on the earlier-field branch when its
+checked source value disagrees with the nearby table decoded from the
+final reconstructed word. Reference substitution now uses the
+decoded value of each original registry slot. A changed terminal
+equation identifies an actual checked batch row whose value disagrees
+with the decoded reference for its own commitment. For the calibrated
+source roles under safe reconstruction and framing, an accepted job
+whose reference substitution changes its terminal equation now yields
+the early-index receipt event, the far final word branch, or the
+charged sparse batch event at the same first index read. The receipt
+witness uses the actual completed field collector and consumed-byte
+receipt. A random test lane outside the decoding radius of the final
+reconstructed word now supplies the far matching cap at the selected
+first index read. When all lanes of a completed batch are close but
+the final source word is far, its exact collector now gives the field
+proximity event at the earlier field key’s first read. The terminal
+source mismatch classification now produces the receipt, field
+proximity, or sparse column event from the actual implicated batch.
+An observation-order invariant now makes an early index read
+attacker-owned whenever every verifier batch index output follows its
+canonically identified field read. The invariant composes across
+verifier stages and follows from a zero batch-key budget for stages
+without batch index reads. Successful native batch calls and the
+complete accepted helper-and-source opening phase now satisfy the
+ordering invariant. With the framing bounds it now holds through the
+accepted registered BabyBear verifier, including preflight and the
+algebra child. An early canonical batch receipt in an ordered verifier
+is charged at `2^-142 * expectedWork`. A terminal source mismatch now
+produces the canonical parsed index key and an unseen-field witness in
+exactly the form required by this receipt work bound. At a fixed
+handoff, the source-opening event union charges early receipts,
+field proximity and sparse columns to expected machine work.
+The coefficients are `2^-142`, `2^-137` and `2^-141` respectively.
+The bound also includes the verifier field charge budget and
+`2^-141` times the verifier index-key budget. The complete schedule
+still needs the composed ordering proof and instantiation of both
+verifier budgets. Each calibrated source batch contributes at most one
+field request at its role rate. In the source registry, the weighted
+budget is the role rate times the smaller of the supplied packet
+count and the registered source count. Source-claim collection emits no
+stream output and preserves this budget in the lookup source stage.
+The shared helper-and-source opening stage adds the helper role rate
+times the sum of the lookup repetitions to the source budget. The
+weighted coverage applies on rejection and collector suspension.
+The opening-field decoder excludes framed requests whose final label
+differs from both opening labels. The BabyBear child fork and finish
+carry zero opening-field charge, as do the scalar rounds and terminal
+guard under their framing bounds. The lookup sampling prelude also
+has zero opening-field charge through compression, reciprocal retries,
+and equality sampling. The algebra child composes these zero-charge
+stages. Registered preflight emits no stream output and preserves the
+profile, so the registered verifier inherits the helper-and-source
+opening budget under the framing and calibrated geometry hypotheses.
+A successful registered run identifies its actual source-verifier
+subtrace, and a successful algebra child identifies its scalar terminal
+and guard result. Each accepted source batch retains the profile of
+the source stage through sealing and earlier batches. The three
+source-mismatch events therefore use that shared profile, and their
+calibration only ranges over registered source slots. Under a safe
+root history, a mismatch at an indexed job of the actual accepted
+terminal enters the receipt, field-proximity, or sparse-column event
+for the registered parent's profile. A work bound for events contained
+in this classification uses the verifier's weighted field budget and
+distinct index-key budget, with the accepted trace ordering supplying
+the early receipt charge. The registered invocation can now depend on
+the attacker handoff state. The composed accepting mismatch event
+uses the actual scalar-terminal witness and is covered by uniform
+caps on the invocation's field and index budgets, under the registered
+verifier's framing and calibration hypotheses and a common profile. For
+the representative BabyBear configurations, the four-limb blind
+registries have nine entries each, and the seven-limb final registry
+has fifteen. With one repetition per limb, these caps yield a combined
+source-mismatch allowance of `2^-134 * expectedWork` once the three
+lookup event bounds hold. The arithmetic uses the closed machine's
+minimum initialization work of four. The full verifier trace still
+needs to supply the three stage bounds. Transcript-threaded stages now
+compose weighted field and distinct index-key budgets across rejecting
+and accepting runs. An accepting trace retains the index ordering, and
+each stage's accepted run is a subtrace starting at the result
+of its scheduled prefix. A successful registered lookup extends its
+input transcript. A common-trace work bound for blind and final source
+failures shares the receipt and field charges and accounts for the two
+sparse-column roles. A registered lookup now runs directly as a
+transcript-threaded stage. Its adapter provides both budgets, transcript
+extension and batch-index ordering. A terminal mismatch indexed by a
+stage uses the exact transcript returned by its scheduled prefix and
+is classified in the ambient verifier trace. The schedule now
+places the left and right blind comparison calls before the final
+key-switch comparison and proves their exact list positions. Its
+budget retains the preceding, intervening, and following stages'
+charges explicitly. The comparison field caps and 33 index keys fit
+the shared-trace `2^-134 * expectedWork` allowance when the full
+trace's charges stay within those caps. With additional stages, the bound
+adds their field charge once and their index-key charge at twice
+`2^-141` per key. The accepted registered verifier also identifies
+the actual single opening at each helper ordinal. Its root and proof
+packet match the supplied ordinal and its query and claim are those
+derived by the scalar terminal guard. For a calibrated blind or final key-switch helper
+under safe root history, that call identifies the first index read
+in the full verifier log. When the field key was read earlier and
+the recovered word is nearby, a wrong evaluation against its decoded
+helper table yields the sparse-column event at that same read. When
+the field key is unseen, that same first index read yields the parsed
+single-opening key and the receipt event from the actual completed
+collector. A single-opening field-before-index invariant composes
+across logs, and under that invariant the early receipt event costs
+at most `2^-142 * expectedWork`. An accepted calibrated
+single opening now proves that its positive field output precedes
+every output at its canonical index key. This order composes through
+the framed helper loop and the registered verifier, where preflight,
+algebra, and source verification contribute no single-opening index
+keys. The full PBS trace still needs to carry the ordering through
+the surrounding stages. The accepted helper at the earlier-field cut also
+supplies the column event when a sampled lane is outside the radius
+at the recovered checkpoint. For a far final single-opening word
+with all sampled lanes close, the completed collector and the safe
+checkpoint comparison supply the earlier field-proximity event.
+A safe-history lemma equates the selected checkpoint word with the
+final reconstructed word. For both helper roles, a mismatch against the final reconstructed
+helper evaluation enters one of four events in the full accepting
+trace. An unseen field key yields an early receipt. A nearby word
+yields sparse columns. A far word yields a column event when a lane
+is outside the radius and a field-proximity event when every lane is
+close. The work bound uses single-opening ordering and the field and
+single-index budgets. The full schedule still needs to instantiate
+those budgets for the surrounding stages and combine the helper
+events with the other failures. The registered verifier contributes
+at most one single-opening index key per lookup repetition, including
+on rejection. The transcript-threaded schedule sums this budget and
+retains single-opening ordering on acceptance. The comparison calls
+contribute at most fifteen single-opening index keys, with the other
+stages' key counts tracked separately. The combined comparison bound
+charges the field-proximity event once for helper and source
+failures. At the representative caps of 33 batch and 15 single-opening
+index keys, the accepting comparison mismatch allowance is
+`2^-133 * expectedWork`. Additional stages contribute their field
+budget and `2^-140` per additional key in either index budget.
+The staged theorem uses both orderings on the same accepted trace. A helper mismatch
+now uses an existential witness from the executed scalar terminal
+and the actual helper ordinal. The indexed comparison stage theorem
+classifies either a source or helper mismatch in the enclosing trace
+at the input reached by that stage's scheduled prefix. An accepting
+comparison schedule also supplies those inputs directly for the
+left, right, and final calls, including all intervening stages. The
+three-call classification uses those actual runs to charge any witnessed
+terminal helper or source mismatch in the enclosing trace, with the
+role and profile of the corresponding call. The comparison schedule now
+combines this classification with the work bound for an accepting,
+safe trace with a witnessed mismatch at an executed prefix. It
+derives the three comparison caps from the invocation counts and
+retains explicit budget and ordering hypotheses for the other stages. An
+accepted registered verifier also retains the scalar verifier's log as
+a subtrace. If its initial comparison claim is false and its terminal
+opening evaluations agree with the reference tables, an executed
+scalar round hits an honest healing-root set of size at most four.
+This step uses the reference tables' dimension, degree, and evaluation
+hypotheses. The round's observation log embeds in the registered verifier's
+log. When that log embeds in the ambient oracle program, its first positive
+read of the scalar challenge key has a fresh SHAKE tail. This includes an
+earlier attacker read at any stream offset.
+The parsed challenge key recovers the round packet, degrees, and running
+claims. The completed prior-round receipts determine the earlier scalar
+point on the same history fiber, up to a receipt digest collision. For a
+fixed family of lookup tables, these inputs determine a single healing test
+of size at most four. The accepted lookup prelude supplies the ordered
+compression and reciprocal receipt groups and the equality receipts. For
+two executions with the same parsed scalar key and completed first-read
+history, receipt coverage fixes the coefficient vectors for all those
+draws, up to a receipt digest collision. With the same requests, those
+coefficient vectors fix the actual scalar statement and ordered opening
+jobs. The first and last vectors in each repetition determine compression
+and the accepted reciprocal, and the equality vectors determine the
+equality points. The terminal reference lemmas expose query-independent
+Boolean source tables and extension helper tables from the decoded
+commitment words. The polynomial proof builds each repetition's reference
+from its ordered source slots and its helper table. The source and helper
+mismatch tests now use the same root-indexed tables as the scalar reference.
+Matching evaluations give the guard its reference witness, and equality of
+the reconstructed words for the job's roots transports the entire job table
+between checkpoints. The selected scalar key quotes the actual fork seed
+and all helper roots bound in the accepted prelude. For a root with
+realized ancestry through that seed, the first scalar read retains a
+checkpoint fixed before the returned bytes, outside the seed-order event.
+The accepted registry frame supplies ancestry for every original source
+key through the actual fork read. The resulting scalar first-read
+checkpoint gives the same source word as the final reconstruction under
+the root-history safety condition. A nonempty accepted helper-root vector
+also has a degree-six request binding that supplies its helper context at
+the fork. Combined with the quoted root, this gives the helper the same
+pre-byte checkpoint guarantee. At an accepted scalar terminal, the
+absence of the priced source and helper mismatch events now gives each
+job's honest pair of claims on its final reconstructed tables. The proof
+uses the identity after substituting the reconstructed source evaluations.
+The ordered table family pairs each accepted job's sampler parameters
+with the helper root at the same index. It supplies the native scalar
+degrees, dimension, and entire terminal claim vector outside the same two
+mismatch events. The table constructor decodes the actual compression
+and equality coefficient words at the job index. For executions on the same
+completed first-read history, the pre-byte checkpoint for each common
+root fixes the corresponding word across executions. Equal job metadata,
+root lists, and prelude coefficients then fix the ordered table family.
+The parsed scalar key identifies the exact helper-root binder, including
+repetitions and duplicates. The fork parser recovers the complete original
+source registry in slot order. Outside the seed-order and seed-collision
+events the quoted seed identifies that fork packet on the completed
+first-read history. The common fork packet also recovers the original
+ordered requests and their grouped multiplicities. The wire requests fix
+the tuple tables, slot lists and repetition counts, and the grouped bytes
+fix the multiplicities. A single first-read theorem combines these
+equalities with the receipt and checkpoint equalities. Given the native
+preflight, prelude, and scalar-prefix evidence, the two executions use the
+same parsed healing-root set, up to the receipt-collision event. Completing
+the named parent seeds and receipt digests preserves scalar stream freshness.
+A successful round of the registered algebra child supplies the first-read
+reference from its actual prelude and scalar observations. A fixed root set
+has an eventual hit bound on that same completed history, including
+arbitrary field rejection retries. A false initial claim and the honest
+terminal vector for the reconstructed batch give an executed round that
+hits its parsed healing set of at most four values. The eventual hit test
+is invariant under changing the enclosing transcript while preserving
+the scalar stream key. On each completed history, one attained witness
+covers every good hit for the active scalar key. The conditional charge
+is at most four divided by the sixth power of the BabyBear modulus.
+Summing over read positions charges only fresh positive reads of parsed
+scalar keys. Distinct observed keys bound the charge, and the closed
+attacker's observations are bounded by its work counter. Consequently,
+the good healing event costs at most the per-key rate times expected
+attacker work plus a separate verifier key budget. Each native scalar
+round contributes at most one key, including on rejection paths. The
+lookup dimension bounds the scalar verifier's rounds, and the child
+fork and finish contribute zero scalar keys. The compression, reciprocal,
+and equality samplers read only their own framed requests and unframed
+receipts, so the prelude contributes zero scalar keys even on rejection.
+The complete algebra child is bounded by the lookup dimension. Registry
+preflight and the helper and source openings add no scalar keys. The
+opening proof excludes prime-field requests, atomic index requests, and
+field receipts, and uses the hashes-only column authentication logs.
+The accepted preflight checks a lookup dimension below 64. A registered
+call therefore contributes at most 63 keys, including when it rejects.
+The three registered calls contribute at most 189 keys to the schedule
+bound. The scalar-healing work bound adds this charge and the separate
+budgets of the intervening verifier stages. The remaining proof
+instantiates those stage budgets. An accepted registered lookup with a
+false initial claim on its reconstructed commitment tables now gives
+the charged first-read witness when its terminal openings match those
+tables and the scalar history is good. The proof uses the actual
+accepted preflight, prelude, and terminal. On an accepting comparison
+schedule, a false initial claim at a reached comparison prefix gives
+either a terminal mismatch or a scalar first-read witness under the
+same good-history hypotheses. The measure of this accepting false-claim
+event is bounded by the sum of those two event measures. With fixed
+registered parameters per comparison position, the three healing events
+cost at most three times the single-geometry bound. For the actual
+attacker-to-verifier handoff, the combined false-claim theorem charges
+terminal mismatches at (2^{-133}) times expected work and scalar
+healing at (2^{-170}) times expected work, plus separate terms for
+the surrounding stages. The good-history guard can be removed by adding
+the ambient program's expected charges for receipt coverage, receipt
+collisions, seed order, seed collisions, and the BabyBear root checkpoint
+monitor. Given separate bounds on verifier log entries and input bytes,
+the receipt and seed risks use a single attacker-work tail and the
+masked charges on the full attacker and verifier history. The shared
+first-failure proof applies to either row encoding. A failed completed
+root log identifies its first failing SHA-512 request, whose conditional
+charge is bounded by the prefix entry count and input-byte count. That
+masked root charge uses the same work tail as the receipt and seed
+charges. The resulting bound still takes verifier log caps as inputs.
+The registered lookup now has observation caps for preflight and the
+complete algebra child. These count actual request-binding hashes,
+sampler ticks, scalar candidate retries, the fork, and the finish on
+both accepting and rejecting runs. Helper and source opening counts
+also account for their context hashes, field and index requests, and
+all column authentication queries. The registered verifier combines
+those three caps using its native parameters and proof packets.
+The comparison schedule adds those registered-call caps to the supplied
+caps for its four surrounding stage lists, including when execution
+stops early. The history bound now accepts this schedule-specific count
+and a separate input-byte bound.
+The preflight byte estimate uses the native context encoding, with at
+most 189 bytes of fixed fields and integer headers plus the modulus
+vector. Field readers separately bound the pending input and the
+consumed-byte receipt, including rejected candidates. An atomic index
+request charges two copies of its input key, one for finalization and
+one for the read. Each authenticated column contributes its serialized
+leaf input and at most 128 bytes per path level. The helper and source
+response stages combine the index and column charges, including on
+rejecting paths.
+The completed field receipt increases the pending transcript by a frame
+with an 80-byte payload, independent of the number of consumed bytes.
+The helper and source call bounds use that length to charge their
+context hash, field request and receipt, index key, and column paths.
+The shared opening verifier now combines the helper loop, source-claim
+collection, and source loop byte bounds. The loop bounds follow the
+transcripts returned by successful calls and charge only the visited
+prefix when a call rejects. The algebra budget also follows the actual
+sampler states in the lookup and equality prelude, charging pending
+keys, field reads, receipts, and reciprocal restarts. The complete
+registered verifier now has an execution-dependent input-byte bound
+covering preflight, algebra, and openings. The comparison schedule
+uses this bound for its three registered calls. Each byte-cap obligation
+applies to the transcript actually returned by the preceding stage,
+and rejection discharges obligations for later stages. The history
+bound consumes these stage caps directly. Uniform numeric bounds over
+reachable transcripts and byte bounds for the surrounding stages
+remain open.
+The BabyBear scalar verifier has a uniform input-byte cap in terms of
+the starting transcript length, statement and round payload lengths,
+round count, and sampler fuel. Successful rounds add bounded framing
+and a fixed-size receipt even when rejected candidates precede the
+accepted challenge. The native wire codecs bound a BabyBear extension
+element by 31 bytes. The scalar verifier's byte cap now follows from
+the numbers of instances, evaluations per round message, and rounds,
+together with the starting transcript length and sampler fuel.
+For a successful lookup prelude the cap uses two instances per helper
+root, five evaluations per message, and at most the public dimension
+in rounds. The scalar preflight enforces the certificate dimensions
+before making any oracle calls. The opening-input verifier combines
+this cap with a prelude byte bound and a bound on the returned transcript.
+The equality request now has uniform bounds on those two quantities
+in terms of its incoming transcript, the encoded helper roots, and
+the tick fuel. Suspensions retain the pending key, and each completed
+draw extends the transcript by the fixed-size receipt frame. The lookup
+batch has uniform bounds through request framing and challenge retries.
+Combining both samplers gives a uniform prelude byte cap and a uniform cap
+on its returned transcript. The opening-input verifier now derives its
+combined prelude and scalar cap from the incoming child length and the
+invocation parameters. The typed fork also bounds its total input bytes
+and both returned transcript lengths from the incoming parent length and
+the label and context lengths. The typed finish has a uniform input-byte
+cap in terms of its two input transcript lengths. The scalar verifier
+bounds the transcript returned on success using the public round count
+and packet bounds. The same transcript survives the terminal guard.
+The full algebra child now has a uniform byte cap from the incoming
+parent length and the invocation data, including the encoded values
+added before the typed finish. Its successful output length is bounded
+separately by the retained parent length plus the fixed 64-byte child
+fingerprint and its frame. This bounds the parent of the opening stages
+from the incoming algebra parent length and the invocation framing.
+The registered preflight now bounds its returned transcript from the
+request list, canonical binding frames, and registry frame. This combines
+the uniform preflight and algebra budgets in the registered verifier,
+leaving a cap for the shared openings at the bounded algebra output.
+The shared opening budget now adds the helper loop and the source-claim
+hashes to a supplied bound on the source loop. The source-loop
+hypothesis applies only after successful helpers and claim collection,
+using the helper transcript cap plus the claim and sealing frames.
+The registered packet bound discharges that hypothesis using empty
+initial claims, bounded collection, encoded group sizes, and the
+registry draw counts. The registered theorem now takes an inequality
+on the computed packet budget at a successful algebra output.
+The encoded helper and source queries are now bounded using the public
+variable counts and padded matrix widths. The same successful algebra
+execution bounds each helper claim using its padded row width.
+The registered verifier now has a byte cap computed from the
+invocation and the incoming transcript length bound. It applies across
+oracle worlds and uses the submitted packets and public dimensions
+in place of the sampled query and claim encodings. The comparison
+schedule now computes all three registered lookup byte caps from their
+invocations and supplied bounds on the lengths of their reached parent
+transcripts. The history-risk theorem uses their sum with the byte
+caps of the surrounding stages.
+The BabyBear comparison theorem now composes the history charge,
+the native false-scalar-claim theorem, and the numeric work budget
+to obtain the 128-bit inequality under the schedule and application
+premises. The application reduction still has to identify a false initial claim
+or another charged event from a false accepting output.
+The BabyBear wrapper now binds the grouped and flattened
+multiplicities, forks the classical extension child, and binds the
+encoded source and helper values before finishing the child. On
+success the returned parent extends the input transcript and starts
+the helper and source opening stages with the computed queries.
+The source stage uses the same requests as the algebra child.
+The surrounding registry preflight now checks the public tuple tables,
+slot bounds, common geometry, helper counts, and proof value dimensions
+before forking the algebra child. It binds the canonical requests and
+the source/helper contexts with extension degree six, then registers
+every original source, including unused slots. This prefix has zero
+single-opening index keys. The lookup soundness reduction and full
+Rust correspondence remain open.
+For a view selected from a closed attacker instruction packet, whose key
+matches the actual first read, the corresponding far-source proximity
+event now costs at most `2^-137` times expected instruction work over
+the whole execution. The selector now reconstructs its checkpoint
+from the actual instruction packet and the root named by the field key.
+When the field first read belongs to the attacker, exact prefix
+recovery proves that the composed trace and the instruction packet use
+the same pre-read history and checkpoint. The handoff probability bound
+then applies uniformly over stopping fuel to requests selected by the
+field-key decoder. For a trusted BabyBear geometry, role, and transcript
+profile, the decoder now recovers the bound parent and root from the
+native field input and reconstructs the exact key. The native framing
+round trip connects this decoder to the work bound. The four calibrated
+roles have distinct sample counts, so a single decoder chooses the role
+and obtains the corresponding geometry. Checked verifier geometry
+agrees when the role dimensions and native block layout match. The
+resulting handoff bound is still `2^-137` times expected instruction work
+at a fixed trusted transcript profile. A verifier position relative
+to a replayable handoff carries a single `2^-137` far-source probability
+charge. For a direct native call with an unseen field key at handoff,
+its context hash and field start place the first field read at verifier
+offset two, so the same bound applies with one charge. For an arbitrary
+replayable handoff, summing over all verifier offsets costs at most
+`2^-137` times the expected number of selected field first reads.
+Only offsets selected by the calibrated decoder contribute. A
+pointwise bound on their count instantiates the result with a fixed
+budget or with expected work. Each selected verifier position maps
+injectively to a decoded key with a positive output in the verifier's
+own log, so a distinct-key bound suffices. The decoder rejects receipt
+keys and framed requests ending in an eight-byte index message.
+For a native BabyBear batch with valid framing, only its field key can
+pass the decoder, including on suspended and rejecting executions. The
+sampler reads the field and receipt keys, the batch checker reads the
+index key, and column authentication uses only hashes. A direct call
+therefore incurs at most one verifier-side proximity charge over all
+worlds. Stage budgets now compose by taking the union of covered keys
+from the actual bind path. A sequence that stops on rejection is
+bounded by the sum of its stage budgets, with zero contribution from
+compiled hash-only stages or reads whose keys the field decoder rejects.
+The verifier can now sum role-specific charges instead of assigning
+every field read the largest charge. The certified exponents are 199
+for source, 137 for helper, 207 for final source, and 157 for final
+helper. Each verifier position maps injectively to its distinct key,
+and the decoder's role determines that key's rate. A weighted budget
+over a finite key cover therefore bounds the full verifier-side
+proximity event. The shared lookup verifier uses the single-opening
+path for each helper in `packed_extension_lookup/canonical/shared.rs`.
+Its Brakedown field label is `mw random linear test`, separate from the
+batch label. Lean now parses the BabyBear single-opening field input,
+checks its typed request and modulus, and recovers the root for the
+checkpoint ledger. The combined decoder selects single openings and
+batches and retains the native label in each request. The verifier
+lifetime theorem now sums role-specific charges for both paths using
+the same field law. Both native formats round-trip through the combined
+decoder. The distinct-key accounting now applies the corresponding
+role rate to a finite cover of the mixed verifier trace. Lean now models
+the schedule-5 BabyBear single-opening core, including its context hash,
+field collector, response binding, atomic columns and final claim
+check. An accepted call exposes the completed collector and exact
+continuation log. A single-opening call contributes at most one key to
+the mixed decoder's budget, including rejection and suspension.
+The decoder excludes its receipt and atomic index inputs, and the
+column stage contributes only hash observations. With calibrated
+geometry and valid framing, the single call's exact field key decodes
+at its assigned role. This uses equality of the BabyBear Montgomery
+query and claim bytes with the parser's unsigned wire layout. The
+single-call key theorem names the exact pending key, so its assigned
+role rate supplies a weighted stage budget. These budgets compose
+along the actual bind path and sum over sequences that stop on
+rejection. The native single-opening continuation now returns the
+transcript from its successful atomic index request. Its Boolean
+projection preserves the exact acceptance result and observation log,
+so the role budget also applies when the next helper receives that
+transcript. A successful call appends valid frames and preserves the
+trusted profile. The native helper loop threads those transcripts and
+has a weighted budget of its item count times the helper role rate,
+including when a call rejects. The shared helper model checks the
+roots, normalized claims, and openings against the sum of lookup
+repetitions before zipping. Its budget is the sum of repetitions times
+the role rate. At the representative BabyBear radix widths 8 and 5,
+Lean computes four blind limbs and seven final limbs. Two blind halves
+and one final lookup at one repetition per limb have a helper
+proximity allocation at most `2^-133`. This calculation still needs to
+be connected to the full target schedule and its Rust execution.
+For single-opening column checks, a successful response stage now
+supplies the exact ordered draws and the verified columns. The same
+first-index-read posterior theorem applies to singles and batches, with
+conditional bound `(matching positions / domain size)^draw count`
+under the checkpoint consistency hypothesis. Either calibrated
+matching-set cap gives a conditional column charge of at most
+`2^-141` for a quota of at least 544 ordered draws. The far branch now
+derives that cap for a completed single-opening field request using
+its native challenge label and encoded response. The quota remains a
+hypothesis for this calculation. An accepted parameterized single call
+now supplies the actual first-read witness of its exact index key in
+the enclosing trace, including prequeries. That key retains the
+context and root through the completed field receipt and response
+frames, so the checkpoint ledger recognizes it.
+
+## Weighted opening distance
+
+`AdaptiveTwoOpeningColumns.weighted_distance` handles different weight
+matrices on a common raw source. When two linear combinations agree on the
+raw weighted rows but differ on the coded responses, the union of the two
+sets of disagreeing columns has size at least the code's minimum distance.
+Membership of the response rows in a common linear code suffices.
+
+`AdaptiveTwoOpeningColumns.exists_coded_source` proves the compatible
+case for an arbitrary stacked system of checks. If every dependence among
+the weights also holds among the responses, a single matrix of coded rows
+realizes all the responses. The construction factors the response map
+through the range of the weight map and extends it to the full row space.
+`coded_source_or_distance` combines these cases without asking the caller
+for a cancelling combination. It uses a dependency violated by the coded
+responses to lower-bound the number of distinct columns where any stacked
+check disagrees with the raw matrix.
+
+`disagreement_product_bound` lifts the union distance to two fresh ordered
+column draws. It counts the union of disagreed columns within each phase,
+including any shared-column tests, and allows the second phase's set to
+depend on the first draw. Coverage is required only on the support of
+second responses marked as inconsistent.
+
+`weighted_product_bound` applies that experiment to two coded response
+families with their own weights. Its event is acceptance of both batches
+with no common coded source satisfying their equations. The stacked
+distance dichotomy supplies the union bound on disagreement positions
+internally, and the adaptive second batch may choose its weights and
+responses together.
+
+`BalancedTwoOpeningColumns` now derives the equal-quota weighted bound
+independently of the first batch's disagreement count. The four-coordinate
+Goldilocks final-source geometry gives `2^-180` at 128 draws per batch,
+and the main-source geometry gives `2^-106` at the same quota. Both
+specializations use their exact block-code distance and the two fresh
+ordered samplers.
+
+`NativeGoldBatchSelectedChecks.avoids_disagreements` maps the native
+batch's random lanes and structured query groups to one family of coded
+responses. Each original ordered draw avoids the disagreement set for
+the full family, using the verifier's actual weights and padded messages.
+
+`SingleOpeningRectangularAcceptance.View.avoids_disagreements` gives the
+same interpretation for the single extraction opening. It derives block
+width positivity from the original constructor and retains the ordered
+draw and the authenticated word from the accepted view.
+
+`NativeGoldKeySwitchOutputPair.shared_prepared_word` identifies the two
+raw matrices from full parameter and root equality, context hash results,
+and snapshot membership at the two ordered observation cuts. The owner
+log is stable under extension of the history. The single-opening row
+layout and prepared root then give the same authenticated word as the
+batch layout.
+
+`shared_accepted_word` derives these snapshot premises for both accepted
+calls in a joint history containing the batch's positive field read.
+It produces the single-opening view on the batch's exact raw word, or the
+existing history exception. The pair theorem now embeds both original PCS observation lists into the
+same complete key-switch execution. The batch list is carried through the
+original NTT child and the extraction list through its single-opening
+loop. `shared_first_field_word` starts with the two framed acceptances
+and derives the parser witness and earliest positive batch field read
+in the shared history. That cut can select an earlier partial prequery.
+The two framed acceptances are supplied by
+`NativeGoldKeySwitchOutputPair.framed_pair`. It uses the original
+key-switch entry framing, native dimension bounds and radix width to
+derive both native call domains and retain both traces in a common
+enclosing history. It applies independently of the query quota.
+
+`NativeGoldKeySwitchExtractionFrames.opening_framed` derives framing for
+the actual extraction PCS call from the extraction entry parent and the
+native source dimensions. It follows the executed ZeroCheck to the
+single original receipt and obtains the opening byte bound from successful
+PCS preparation.
+
+`NativeGoldNttFullExtension.coefficient_framed` derives framing for the
+actual coefficient batch within a framed NTT child. The opening loop
+proves that the receipt at the first slot uses the compression parent,
+and the original checked batch supplies the binding byte bound.
+`NativeGoldKeySwitchProductFrames.program_parents` carries the entry
+transcript through the native key-switch input and NTT sequence to every
+retained NTT child's entry, including the final coefficient child.
+
+`initialized_first_field_word` joins these results for the completed
+native key switch in one truthful enclosing history. Starting with
+entry framing, native size bounds, and a constructor origin for the
+terminal code, it derives both accepted calls, their earliest batch field
+cut, and the equality of their authenticated words, or the existing
+history failure event.
+
+`initialized_first_field_word` also returns the coefficient batch's
+original ordered draw and the actual random and structured check equations
+on that word. The extraction view carries the corresponding single
+checks. `paired_source_or_distance` makes the deterministic alternative
+used by the weighted probability theorem available for the two families.
+
+`checked_word_alternative` applies the deterministic distance theorem to
+the native weighted response families on the extraction word. It retains
+both original ordered draw checks and concludes either one coded matrix
+realizes both families or the union of their disagreement sets has size
+at least the native code distance. The completed-run theorem now
+transports the batch checks onto the extraction word using the derived
+parameter and word equalities. It retains the original ordered draw
+through the transport and returns the alternative on those exact checks.
+
+`SingleOpeningRectangularAcceptance.View.claim_eq_coded` shows that
+the extraction claim equals the native matrix evaluation on the table
+recovered from any coded matrix realizing the structured responses.
+The compatible arm of the completed key-switch result now includes this
+equation and the matrix-evaluation equation for every original coefficient
+batch query on that same recovered table. The batch proof uses the
+original query groups, right weights, and native finishing equation.
+
+`NativeGoldExtractionCandidateCipher.table_coverage` turns a table that
+realizes the original extraction claim into an ordered native cube and
+candidate increment. For an accepted extraction with an incorrect
+canonical output, it leaves a wrong increment or a nonvanishing
+extraction relation satisfying the actual terminal equation. The completed paired run now derives the extraction query models, lane
+width, and raw claim identity from the original terminal preparation and
+receipt. It supplies this wrong-output reduction for the common coded
+table in the compatible case.
+
+`NativeGoldExtractionRecovery.algebraic_of_matched` uses the original
+ZeroCheck on the same candidate that realizes the extraction claim. The
+compatible wrong-output branch now yields a wrong increment or the
+native algebraic event, with the equality draw, first-message facts and
+degree witnesses retained. A probability bound still needs to fix the
+candidate used for the algebraic event at the relevant oracle read.
+
+`response_eq_of_mem_span` proves that earlier weighted equations fix
+a later linear response whenever its weight lies in their span.
+`exists_response_of_notMem_span` proves that outside that span, those
+equations alone allow any later response in the same code module.
+This criterion isolates what the native proof must establish to reuse
+a table fixed from earlier equations at the later oracle cut.
+
+`NativeGoldNttCoefficientReceipt.initialized_proper_span` proves that the
+actual final-source coefficient batch has a proper span in its 64-row
+space. Four random lanes and at most four structured groups of four
+lanes give rank at most 20. This rules out fixing the entire compatible
+matrix from these equations alone. The span membership of the specific
+extraction weights remains a separate question.
+
+`finalSource_uniform_span` counts the earlier coefficient batch's
+weight span in a uniform row experiment. Its probability is bounded by
+`q^20/q^64` for Goldilocks modulus `q`. This is a bound on membership
+for a fresh uniform row. The structured extraction weights and their
+native history law need separate analysis.
+
+`NativeGoldPackedChallengePair.challenge_at_nodes` characterizes the
+actual structured challenge matrices at interpolation nodes. Each
+output row selects exactly the branch and input lane of its node.
+This holds independently for each row of the native constructor and
+supplies the node evaluations needed for the structured span argument.
+`NativeGoldPackedChallengePair.challenge_realizes_nodes` constructs
+the canonical u64 input for every such row assignment and proves the
+native constructor returns both validated row-major matrices.
+`NativeGoldPackedChallengePair.pairValue_realizes_nodes` also proves that
+the actual field-value projection of those matrices reads the selected
+entries as one and all other entries as zero.
+`pairValue_coefficients` identifies every projected native matrix entry
+with its Lagrange coefficient for arbitrary raw challenge words.
+`NativeGoldPackedChallengePair.realizes_selector_query` composes this
+across rounds. Each selector query has an ordered list of raw challenge
+vectors whose outputs validate and project to that query’s matrices.
+`NativeGoldPackedChallengePair.interpolation_residual_card` gives the
+one-row root count. If a residual is nonzero on any native interpolation
+node, at most `2 * width - 1` field points make the interpolated residual
+zero. The raw-word version, `interpolation_residual_raw_card`, bounds
+the number of u64 challenges by `2 * (2 * width - 1)`, accounting for
+lazy Goldilocks representatives.
+`weighted_residual_raw_card` identifies the interpolation evaluation
+with the native one-row weighted sum, indexed by branch and input lane,
+and gives the same root count directly for that sum.
+`weighted_residual_suffix_card` gives the same absolute count after
+fixing a little-endian word prefix. With `s` uniformly sampled suffix
+bytes, the count is divided by `256^s` to bound the bad fraction.
+`weighted_residual_vector_card` takes the product of the row root sets
+when every row has a fixed nonzero difference. For a uniform complete
+vector, the bad fraction is at most `(2 * (2 * width - 1) / 2^64)^count`.
+`weighted_residual_selected_card` generalizes this to any chosen set
+of nonzero rows. The exponent is the number of chosen rows, and the
+other raw words are unrestricted.
+`native_residual_selected_card` states the count directly for successful
+native matrix pairs and their projected entries.
+`native_width_four_residual_card` proves a count of at most `2^76`
+out of `2^256` raw vectors when at least three width-four rows have
+fixed nonzero residuals. The resulting uniform-vector bound is `2^-180`.
+`native_fold_residual_card` shows how one nonzero child coordinate in a
+fixed difference table supplies a common residual for every output row
+of the parent. At width four, at most `14^4` out of `2^256` raw vectors
+erase that parent. The same count bounds erasure of the entire fixed
+nonzero difference table by `native_fold_zero_card`. This supplies the
+one-round event for a first-erasure argument across folds.
+`PackedSumcheckSubclaim.Query.exists_erasing_round` locates such a
+round whenever a nonzero initial table folds to zero. The converse
+`fold_eq_zero_of_erasesAt` follows from preservation of zero.
+`native_adaptive_round_card` preserves the one-round bound when the
+incoming table is an arbitrary function of the prefix in a uniform
+prefix-and-fresh-vector experiment.
+The packed verifier actually rejection-samples canonical field values.
+`NativeGoldPackedZeroFieldInvariant.conditional_fold_zero` combines its
+request phase with the canonical collector law on a replayable history
+with a fresh unread SHAKE tail. For a fixed nonzero table it bounds
+eventual erasure by `((2 * width - 1) / q)^width`, with arbitrary finite
+collector completion budgets included in the event.
+The packed field-state invariant now retains reachability from the
+original request across suspend and resume. Its `draw_values` theorem
+identifies any completed draw with the canonical collector output at
+some finite budget. Its `pending_framed` and `fresh_at_first_read`
+theorems preserve a framed request through the typed header and prove
+freshness on the receipt-completed prefix before its first positive
+read, given the original program first-read witness.
+`NativeGoldSingleZeroReturned.completed_round_pair_value` ties each
+completed single ZeroCheck tail round’s stored matrix pair to the
+canonical coefficients of its actual recorded sampler state.
+`completed_round_erasure_event` proves that erasure by the recorded
+round entails the eventual canonical sampler event for that same request.
+The single verifier now tracks the actual collector observations across
+ticks. `completed_round_first_read` recovers the earliest positive
+read of a recorded tail round’s stream in a containing program whose
+observations include the single verifier history in order.
+`NativeGoldKeySwitchOutputPair.extraction_round_first_read` discharges
+that inclusion on the actual enclosing key-switch execution for the
+extraction ZeroCheck, using its recorded program origin.
+`NativeGoldSingleZeroTranscriptExtension.draw_request_pending_extension`
+proves that any completed draw’s original pending request is an extension
+of the single verifier’s parent by valid transcript frames.
+`NativeGoldKeySwitchOutputPair.extraction_round_fresh` uses that framing
+and the enclosing-program first read to prove unread-stream freshness
+on the receipt-completed prefix for the actual extraction round,
+from a framed key-switch entry and the native size bounds. It derives
+the extraction parent’s framing through the preceding product and
+lookup stages.
+`conditional_event_at_first_read` transfers the canonical bound to
+any event that entails erasure of a fixed nonzero table on the same
+receipt-completed first-read fiber. The implication need only hold on
+that fiber.
+`NativeGoldSingleZeroReturned.round_pair_eq_or_receipt_collision` fixes
+earlier round matrices on a receipt-completed replay fiber once the
+corresponding named receipt messages have been matched, with a full
+receipt digest collision as the alternative.
+`draw_receipt_at_later` locates the exact receipt frame by ordinal in
+a later transcript extension, and `draw_receipt_message_eq` identifies
+its message across equal later request bytes at matching ordinals.
+`active_pending_extension` establishes the local transcript extension
+from the current single-verifier state to the active request, including
+after suspension and rejected candidates.
+`execute_forward_extension` proves that the verifier transcript extends
+monotonically across initialized ticks, and `earlier_transcript_to_pending`
+carries any earlier tick’s transcript into the later active request.
+`draw_completion_tick` locates the actual receipt-recording tick of
+each stored draw. `earlier_draw_to_pending` proves that a later active
+request extends the post-draw transcript of every draw already recorded
+in an earlier prefix.
+`indexed_draw_completion_tick` ties the draw-log index to the number
+of draws before the recording tick. The draw count is monotone, so
+`ordered_draw_request_extension` proves that each original request in
+the draw log binds all receipts at strictly smaller draw indices.
+The single ZeroCheck frame bounds now show that shape, first message,
+tail metadata, round message, and typed vector headers preserve the
+decoded receipt list. `initialized_request_receipts` composes them
+along the actual preparation path and proves that a new request sees
+exactly the decoded receipt list of its starting verifier prefix.
+`initialized_receipts` tracks the full decoded list through all ticks,
+and `draw_receipt_ordinal` proves the index of a completed draw’s
+receipt is its draw-log index plus the parent’s receipt count.
+`indexed_receipt_in_request` reads an earlier receipt at this offset in
+the actual later request. `indexed_receipts_match` then matches receipt
+messages across runs with equal later request bytes and absolute ordinals.
+The verifier history invariant also retains each completed draw’s full
+receipt output. `quoted_draw_named` uses that output to prove that a
+receipt quoted in a later request is named at the containing program’s
+first-read cut, outside the existing receipt-coverage event.
+`indexed_round_pair_on_fiber` combines those facts. At matching
+receipt ordinals in a shared later request, the earlier native round
+matrices agree across the receipt-completed first-read fiber, with the
+existing receipt collision event as the alternative. The matching
+absolute ordinals follow from equality of the later request bytes and
+equality of the two relative draw-index gaps. This permits parents with
+different receipt counts. The packed progress invariant now proves
+that the native tail-round draws form the final suffix of the draw log.
+`completed_round_draw_at` gives the exact draw index of a recorded
+single ZeroCheck tail round, so gaps between tail rounds transfer
+to the same gaps in the draw log. `completed_round_pair_on_fiber`
+therefore takes actual round positions and derives the draw-index and
+receipt-ordinal premises internally.
+`completed_round_prefix_on_fiber` fixes the entire ordered tail-matrix
+list before the selected round under those same receipt conditions.
+`NativeGoldSingleFirstData.first_pair_and_mixing_on_fiber` handles the
+separate first draw. At equal widths, its matching named receipt fixes
+both the first reduction matrix pair and the mixing words, up to a
+receipt digest collision. `completed_first_draw_at` identifies that
+initial draw immediately before the tail-round suffix and proves its
+recorded words produce the actual first matrix and mixing words.
+`first_reduction_on_tail_fiber` derives the receipt match from that
+position, so equal-width runs that share a later tail request fix the
+first matrix and mixing on its receipt-completed first-read fiber.
+
+In a positive-length packed sumcheck query, choosing a branch in each
+round and selecting the same input lane in every row yields the
+coordinate functional for that Boolean cell and lane.
+`PackedSumcheckSubclaim.Query.selector_weight` proves this for the
+composed matrix weight at every output row.
+`PackedSumcheckSubclaim.Query.span_selector_weights` shows that for
+each output row these weights span the full cell-and-lane space. Every
+proper earlier span therefore excludes at least one node-selection
+weight. `NativeGoldPackedChallengePair.exists_native_selector_outside`
+realizes that witness with validated native constructor outputs. Thus a
+proof using only the earlier linear equations must use additional facts
+about the actual transcript or source to fix extraction functionals. A probability bound still requires the law of the
+native challenges at the relevant transcript cut.
+
+When actual prefix columns are fixed, `ColumnOpening.eq_of_partial_columns`
+gives a source uniqueness criterion. Two coded words are equal if the
+number of missing columns plus their two error budgets on known columns
+is below the code distance. Applying it still requires an existence and
+distance bound for the native candidate on that prefix.
+`NativeGoldRawAvailability.knownColumns` retains the successfully
+recovered checkpoint columns separately from missing columns. Its
+`frozen_completion_unique` theorem gives at most one coded completion
+when all known columns match and the missing count is below the code
+distance. `BlockEncoder.existsUnique_encode_on_columns` constructs
+the unique coefficient table interpolating any exactly message-length
+set of whole columns. For larger sets this identifies the only possible
+completion, with agreement on the remaining columns still to prove.
+`ResponseCoefficients.existsUnique_source_on_columns` interpolates a
+common coefficient matrix on one chosen set. If a weighted response
+agrees on that set, `response_eq_aggregate_on_columns` proves its
+coefficients are the corresponding aggregate of that fixed matrix.
+`RectangularMatrixOpeningKernel.finish_eq_interpolated_on_columns`
+connects the original structured finish to that table whenever the
+accepted ordered draw covers its defining columns. With a fixed source
+that agrees on all known columns, `finish_eq_of_enough_known_draws`
+requires only a message-length intersection of the draw and the known
+set. The proof selects that intersection subset after the draw while
+keeping the source fixed. `ColumnOpening.too_few_known_draws_le`
+bounds the probability of seeing at most `t` distinct known columns
+by `choose(K,t) * ((N - K + t) / N)^q` for `K` known out of
+`N` columns and `q` fresh ordered draws. For `K = 25`, `N = 32`,
+`q = 128`, and `t = 7`, Lean checks the bound `2^-133` in
+`BalancedTwoOpeningColumns.final_known_coverage` for any known set of
+at least 25. If all accepted draw positions must already be available,
+`final_available_draws_coverage` bounds the joint event of availability
+and fewer than eight distinct checked columns by `2^-258` for any known
+set size. `SingleOpeningAvailability.sampled_columns_known` proves
+that outside the existing checkpoint-disagreement event, each actual
+ordered draw has a recovered payload in the immutable source checkpoint.
+The proof still needs to connect that checkpoint to the earlier
+extraction cut. A finite-family route avoids requiring one candidate to
+fit every recovered column. `ResponseCoefficients.sourceCandidate`
+interpolates each message-length subset of the immutable checkpoint.
+There are `choose(K,m)` such indices, and
+`RectangularMatrixOpeningKernel.finish_eq_some_source_candidate`
+proves that an accepted opening with at least `m` distinct known
+columns agrees with a member of that family.
+`RectangularMatrixOpeningKernel.common_candidate_on_draws` uses the same
+candidate for both accepted weighted response families when their draw
+sets share at least `m` known columns.
+`common_candidate_on_fitting_draws` also allows the second opening to
+use a different set of `m` columns that fit the first candidate.
+`sampled_columns_fit_of_separating_weights` shows that every sampled
+known column fits the first candidate when the first opening's checked
+weights distinguish each discrepant known column.
+`BalancedTwoOpeningColumns.final_candidate_weight_bound` gives a
+`2^-227` simultaneous separation bound for the frozen 32-column
+checkpoint family under four independent uniform Goldilocks rows.
+Its union is over candidates and columns and uses the same matrix for
+all of them.
+`NativeGoldBatchCandidateSeparation.conditional_bound` transfers the
+same rate to the original native batch field first-read event. The
+parsed request binds the root and the preceding history supplies the
+recovered payloads, so neither the candidates nor their discrepancies
+depend on the sampled matrix.
+`failure_le_expected_observations` charges this separation failure once
+per original observation, with zero risk at positions without eligible
+first reads. `private_failure_le_work` transfers that bound to the
+fixed-tape private-coin interpreter's expected lifetime work, including
+the growing union over every fuel limit. This uses the interpreter's
+current work counter. The conversion to the requested 64-bit work and
+the connection to the joint accepted extraction error remain open.
+`accepted_draws_known` proves that each ordered draw occurrence of
+an accepted native batch has a recovered payload in this very
+checkpoint outside checkpoint disagreement.
+`accepted_draws_fit_candidate` then uses the accepted random equations
+and separation to extend an interpolation candidate from any
+message-length subset to the entire batch draw.
+`prepared_matrix_failure` identifies the completed observed test matrix
+with the exact field sampler used in the charged first-read event.
+`NativeGoldKeySwitchOutputPair.accepted_batch_candidate_or_failure`
+combines this identification with the actual accepted random checks
+and ordered draw. Outside checkpoint disagreement, the resulting
+alternatives are separation failure, too few distinct draws, or a
+checkpoint candidate fitting all batch draws. In the candidate case
+the theorem also identifies every original coefficient claim with the
+matrix evaluation of that single candidate table, using the accepted
+grouped response equations and the native constructor's capacity.
+`NativeGoldNttCoefficientReceipt.coefficient_claims` identifies each
+original claim of the accepted coefficient receipt with the retained
+compression of the checked NTT input row. It also recovers the
+corresponding output row and its native forward-transform equality
+at the same index. `initialized_evaluation` recovers the second
+original receipt and its observed subtrace, and `paired_claims`
+proves that both receipts share the original query vector and bind
+the respective compressions of each checked NTT row pair.
+`NativeGoldNttMeaning.forward_canonical_evaluation` identifies the
+original output row's field values with polynomial evaluation on
+the native odd-root domain when the loaded root is primitive.
+`NativeGoldKeySwitchNttHistory.final_evaluation_product_source`
+identifies the final NTT evaluation opening and the last product
+opening as checks of the same full committed source. It selects
+both by original slots and retains their accepted receipts and
+subtraces in the original key-switch prefix. The last factor has
+exact index `2*d`, and the source-index theorem identifies the exact
+row in the ZeroCheck terminal input with its accepted opening value.
+`NativeGoldKeySwitchProductFrames.accepted_product_lanes` derives
+the terminal equation in each lane as the sum of the original
+digit/key products minus that last factor, multiplied by the retained
+equality weight. `accepted_final_factor_lanes` combines the actual
+two receipts with that equation. At a nonzero weight the checked
+factor equals the digit/key sum minus the target divided by the
+weight. At a zero weight the checked target must be zero.
+`original_product_digit_key_receipts` recovers both accepted openings
+for every original digit index `i`. It binds slots `2*i` and `2*i+1`
+to the original digit evaluation and public-key root, the common
+product query, and the exact terminal input rows. The digit product
+opening shares its full source with the evaluation receipt of the
+NTT child at index `i`, whose subtrace is retained in the original
+prefix. `radix_digit_ntt_source` identifies the original radix
+digit source at that index with the NTT coefficient receipt.
+`NativeGoldKeySwitchLookupFrames.known_input_radix_receipts` ties
+the radix reconstruction's first opening to the earlier known-input
+commitment. The earlier accepted value is the direct packed evaluation
+of the duplicated negated accumulator prefix at its original query.
+`NativeGoldKeySwitchInput.known_input_packed_claim` expresses that
+receipt's field values as a typed matrix fold of the packed reference
+ciphertext. The native validation equation determines the table's
+variable count from the degree and packing width, and the typed fold
+retains every sampled matrix in order.
+`compression_agreement_first_read` shows that a different table
+agreeing at that query has an erasing round for its nonzero
+difference. The round index identifies the exact sampled native
+matrix and its first positive stream read in the containing program,
+even with partial prequeries. The witness now retains the original
+request parent and exact ordered matrix prefix. Its incoming nonzero
+difference is the fold of the starting difference by that prefix.
+`NativeGoldKeySwitchSampling.completed_erases` identifies that
+native pair with the canonical field sampler's erasure event.
+`conditional_erases` bounds the event for a fixed nonzero incoming
+difference at a framed first read after earlier receipt completion.
+For four lanes the rate is below `2^-244`.
+`NativeGoldKeySwitchInputFrames.compression_conditional_erasure`
+derives the framing premise from the original known-input binding
+and earlier completed sampler receipts, and applies the rate at the
+selected native first read. Applying this local bound across accepted
+executions still requires fixing the starting table and the prefix
+matrices on the receipt-completed first-read history.
+The canonical values of the remaining commitments and the ZeroCheck target,
+including the treatment of zero weights, still need soundness bounds.
+`NativeGoldBatchCandidateSeparation.SmallSample.accepted_event`
+locates the small-sample alternative at the actual first positive
+column read. The complete input fixes the native response and the
+128-draw request. The local bound is `2^-258`, and
+`SmallSample.failure_le_expected_observations` charges it across
+the original adaptive execution without requiring the field receipt
+to have been observed before the column stream.
+`NativeGoldKeySwitchOutputPair.shared_accepted_known` proves that every
+ordered extraction draw also has a payload in that same checkpoint.
+It identifies the two source logs by the original context and root
+and preserves the actual extraction draw indices. The extraction draws
+still need enough columns fitting the batch candidate.
+`SingleOpeningColumnLaw.conditional_fitting_coverage` gives a
+`2^-133` bound at the native extraction column first read when its
+field parent is known and the fixed candidate fits at least seven
+recovered columns with at most seven recovered discrepancies. It
+counts only draws whose entire ordered vector is recovered.
+`SingleOpeningColumnLaw.conditional_false_response_available`
+sharpens the rate to `2^-152` for a fixed differing coded response:
+one differing lane can pass at most seven fitting columns, so all
+draws must stay within fourteen columns after adding the recovered
+discrepancies. This bound needs no minimum fitting-set cardinality.
+`RectangularMatrixOpeningKernel.finish_eq_of_response_words` relates
+equality of the bound response words to the candidate's matrix
+evaluation.
+`SingleOpeningColumnLaw.accepted_wrong_candidate_bound` instantiates
+the bound on the accepted native extraction receipt. It uses the
+original structured response lanes, the exact typed draw retained by
+the receipt, and the message dimension and code distance of the final
+source. If the original extraction claim differs from the fixed
+candidate's evaluation, the accepted draw lies in the bounded event.
+`NativeGoldBatchCandidateSeparation.nearby_eq_candidate` fixes the
+nearby table at the batch matrix read whenever at least 22 columns
+are recovered and the candidate disagrees with at most seven.
+The uniqueness proof uses the eight common columns left after both
+seven-column discrepancy budgets. Independently,
+`SingleOpeningColumnLaw.conditional_sparse_availability` bounds
+extraction from checkpoints with at most 15 recovered columns by
+`2^-139` at a fresh column first read with the field parent known.
+The intermediate checkpoint sizes, candidates with more discrepancies,
+and the composition of native work charges remain open.
+`ColumnSampling.exists_shared_exception_split` covers small overlaps
+by pairs of allowable column sets whose cardinalities sum to the domain
+size plus the overlap quota. This supplies a deterministic cover for
+counting fresh pairs.
+`BalancedTwoOpeningColumns.final_shared_draws_coverage` uses that cover
+to bound the probability of sharing fewer than eight distinct columns
+by `2^-135` for two independent uniform 128-draw final-opening streams.
+This calculation permits repeated draws within either stream. Applying
+it to accepted original receipts still requires control of adaptive
+first reads and retries. The cutoff lemmas expose the two terms for
+a retry analysis: fewer than 19 distinct columns in a fresh first
+draw has probability at most `2^-77`, and for a fixed first draw
+with at least 19 distinct columns, an independently fresh second
+draw shares fewer than eight with probability at most `2^-71`.
+These per-draw bounds alone leave a gap to the required work rate.
+
+The application still needs to connect the compatible coded source to the
+canonical computation on accepted runs with an incorrect output. The first-read and
+attacker-work bounds for the actual weighted openings remain open.
+
+## Native output pair and adaptive joint columns (2026-11-17)
+
+`NativeGoldKeySwitchOutputPair.initialized` derives two accepted original
+receipts from a completed native key-switch execution: the coefficient batch
+inside NTT child slot `d`, and the single opening used by output extraction.
+Their whole source objects are equal, including full parameters and root.
+Selection uses the original slot even when roots alias. The receipts retain
+their original queries, responses, parents, memory and same-world accepted
+executions. This theorem uses the generic native program and has no calibrated
+role-bundle or query-admission premise; 128-query objects are permitted.
+
+`NativeSingleBatchColumnSeparation` proves that the accepted single and batch
+column-input parsing languages are disjoint. The outer atomic column labels
+are equal. Separation instead follows from the preceding response frames,
+whose labels are `mw linear responses` and `mw batch linear responses`.
+The result also applies to inputs with parsed linked field receipts. It is
+an exact byte-grammar fact, without a hash collision assumption. Unequal keys
+alone do not establish freshness: either key may have been queried earlier.
+
+`AdaptiveTwoOpeningColumns.product_bound` fixes a common raw word and first
+coded response before the first uniform column vector. An arbitrary,
+possibly lossy response procedure then chooses a second response after seeing
+that first vector. The event requires the second response to be coded and
+different from the first. Its joint probability is bounded by
+
+`miss(L, q1, delta) * miss(L, q2, d - delta)`,
+
+where `delta` is the first response's distance from the raw word, `d` is the
+code's minimum distance, and each `miss` uses its own later uniform column
+vector. There is no union over second responses and no independence or
+losslessness requirement on their selection. The two uniform samplers are
+explicit in this semantic experiment.
+
+`BalancedTwoOpeningColumns` proves the joint arithmetic bound
+`((2*L-d)/(2*L))^(2*q)` for equal quotas. At exactly 128 ordered columns per
+opening, the actual Goldilocks block codes give `2^-180` for the final-source
+geometry (`L=32`, message blocks 8, `d=25`), and the weaker `2^-106` for the
+main-source geometry (`L=512`, message blocks 256, `d=257`). Both concrete
+adaptive bounds allow every injective domain of the specified size and
+retain all four symbol coordinates. The main-source estimate is not a
+128-bit application certificate.
+
+The four audits guard all 18 new public declarations and their proof paths.
+Interface guards require both accepted native receipts, whole source identity
+and an actual completed run, without independent source/origin certificates
+or calibrated admission. Three kernel checks verify the two native source
+geometries and equality of the outer column labels.
+
+Validation: `scripts/check` passed with 13,642 build targets and all ten
+standalone checks. Direct warning-as-error checks passed for all four new
+proof modules and four audits. All 18 exact axiom guards use only the existing
+standard Lean axioms; no proof admissions or resource increases were added.
+
+The missing native probability bridge remains substantial. Actual batch and
+single checks apply different weights to the same raw matrix; source identity
+does not turn those weighted words into the common scalar word assumed by the
+semantic two-response experiment. A joint distance argument is needed for
+those actual weighted checks, together with framing, first-read histories,
+adaptive prequeries and actual attacker work. Application falsity must also
+imply the relevant inconsistency event. Sequential retries during proof
+construction require their own work analysis; a product bound for two fresh
+samplers does not automatically amplify expected work against such retries.
+No independent native draw law, work
+charge or completed 128-bit PBS certificate is asserted here. The original
+128-query profile and full application/work goal remain unchanged.
+
+## Native128 fixed-decoder obstruction (2026-11-17)
+
+`FixedDecoderObstruction` and `GoldNative128DecoderObstruction` prove a
+limitation of a generic fixed-decoder column event. This is a semantic
+block-Reed--Solomon and uniform-column result, not a native execution or a
+false PBS application.
+
+For every injective 512-point domain into Goldilocks, the actual block code
+with 256 coefficients per coordinate and four coordinate symbols has minimum
+distance 257. A minimum-weight nonzero codeword exists by minimum-distance
+attainment and submodule subtraction. Keeping only 128 of its nonzero columns
+constructs a raw word at distance 128 from zero and 129 from that codeword.
+The triangle inequality excludes every codeword within radius 85, so the
+common decoder falls back to zero, including for the repeated-row matrix with
+the native source's 512-by-four row indexing.
+
+For one uniform vector of exactly 128 ordered columns, the probability that
+the raw word agrees with this nonzero coded response is exactly
+`(383 / 512)^128`, and this is strictly greater than `2^-64`. Adding arbitrary
+scalar-multiple checks on those same columns leaves this event unchanged.
+`combine_repeated` proves that any row combination of a repeated-row matrix is
+such a scalar multiple. These statements do not assign independent draws to
+checks that share their column vector.
+
+`no_small_bound` consequently disproves a universal `2^-64` upper bound on
+this specified zero-decoder/shared-column event. Thus the native128 gap is
+not solely an unproved numerical tightening of the current generic column
+bound. A proof that requires a tiny, unconditional error term for this event
+must change that intermediate argument. The existing admitted 544-query
+certificates are unaffected.
+
+The two audits guard all 21 new public declarations, their construction and
+probability dependencies, and the absence of a supplied counterexample in
+the native-geometry existence theorem. Two kernel checks tie the geometry to
+degree 1024, LWE dimension 728, source variables 19, split 9, domain 512,
+message blocks 256, test width four and radius 85.
+
+Validation: `scripts/check` passed (13,634 build targets and all ten standalone
+checks). Both new proof modules and both audits also passed direct
+warning-as-error checks. All 21 exact axiom guards contain only the existing
+standard Lean axioms. No proof admissions, native evaluation shortcuts or
+resource increases were introduced.
+
+This is **not a refutation of the requested 128-bit application/work claim**.
+The result uses an explicit uniform column sampler; it does not construct
+native Fiat--Shamir bytes, authenticated commitments, native claimed-value
+responses, a false application output, or a bounded-cost attacker. The
+minimum-word selection is an existence proof, not a billed algorithm. It
+also does not prove a probability for an adaptive ideal-oracle execution.
+The next security step must examine actual application acceptance and the
+joint consistency required across its original source openings, preserving
+the real draws, framing, aliases and attacker costs. Public recomputation
+remains the knowledge target; an analysis decoder alone is insufficient.
+The full goal remains open, with the original 128-query profile unchanged.
+
+## Native source interface migration (2026-11-17)
+
+`ConstructedGoldRectangularSource.descriptor`, its retained-tag/height theorems
+and same-role identity now accept `NativeGoldRoleConstruction.Bundle` directly.
+They require no calibrated admission, so their interfaces cover successfully
+allocated 128-query objects. Existing calibrated lookup and arithmetic callers
+pass `ofCalibrated` explicitly; this view retains the full original objects.
+The fixed three-by-four helper wrapper keeps its existing calibrated policy.
+
+`NativeGoldConstructedSource` now supplies the raw authenticated word,
+rectangular decoder and logical source family used by the padded arithmetic
+framework. Constructor-derived message dimensions identify that decoder with
+the native rectangular table. Public cubes and high-zero padded cubes equal
+the logical family. Equal low addresses, repeated uses of the same allocated
+role, and history extensions after source ownership is established preserve
+the whole source. These statements use construction receipts and the intrinsic
+code-derived radius, with no query-admission premise or replacement of raw
+column bytes by canonical field encodings.
+
+`NativeGoldCalibratedSourceBridge` proves that forgetting admission preserves
+the radius, raw word, complete decoded matrix, logical source at every arity,
+and public cube. Radius equality uses the original constructor's domain size
+and the existing calibrated dimensions. The comparison retains the original
+allocation and full parameters; agreement of geometry alone is insufficient.
+It covers arbitrary history and raw columns, including decoder fallback.
+
+The existing `ConstructedGoldNativeOpening.origin` and `.geometry` now delegate
+to construction-only derivations through this exact allocation view. Its
+security target, radius admission and opening-rate bounds retain their explicit
+calibrated requirements. The bridge and new source statements have fourteen
+additional exact axiom guards; interface guards require the generalized
+descriptor theorems to take construction-only bundles and reject extra
+certificate arguments. Existing source/opening audits remain enabled.
+
+Validation: `scripts/check` passed with 13,630 build targets and all ten
+standalone checks. Direct warning-as-error checks passed for all eight changed
+proof modules and both changed/new audit modules. The additional axiom guards
+retain only the existing standard Lean axioms; no proof admissions or resource
+increases were introduced.
+
+This migrates shared source interfaces, but does not certify the native128 PCS
+query/candidate profile or the final expected attacker-work theorem. Initialized
+linear-compression and application security endpoints still require further
+migration and composition. The full goal remains open.
+
+## Construction-only native query fidelity (2026-11-17)
+
+`NativeGoldRoleConstruction.Bundle` retains the original four-role descriptor,
+its prepared constructor inputs, constructor run lengths and complete allocated
+objects. It has no security-admission field. `allocation_reachable` derives
+reachability from the executed allocations and constructor runs, including warm
+stores, without the security classifier. Header and descriptor identities then
+derive the exact query quota of every borrowed stage. In particular, a descriptor
+with 128 queries retains 128 queries; no quota is rounded up to 544.
+
+`below_calibration` proves that a role below 544 queries fails the existing
+conservative classifier. `native128_ne_calibrated` proves that a retained
+128-query parameter object differs from every currently admitted parameter
+object, even if other geometry agrees. Neither result is an attack or an
+impossibility result for a sharper native128 soundness proof. `ofCalibrated`
+forgets admission while preserving the exact original allocated objects and
+parameters; it does not reconstruct or replace them.
+
+`NativeGoldConstructedSource` derives code provenance and source geometry from
+these construction receipts. Its decoder radius is computed from the retained
+code as `(blocks - messageBlocks) / 3`; the required strict radius inequality
+is proved directly. The public history decoder equals the analysis source cube,
+and actual batch preparation, parsing and first-field recovery identify the
+original opening source with that public cube. Runtime tables, raw opening,
+parent, root, queries, values and fuel are preserved. These source identities
+require no calibrated PCS target or independent source/origin certificate.
+
+The two audit modules guard every new public declaration, including the bundle
+type and constructor, check constructor interfaces and proof dependencies, and
+include eight kernel regressions. The regressions distinguish successful
+descriptor construction and query-preserving preparation at 128 queries from
+failed security admission, verify the separate 544-query admission, and reject
+a mixed quota or a zero-query descriptor.
+
+Validation: `scripts/check` passed (13,628 build targets and all ten standalone
+checks). Direct warning-as-error checks passed for both new proof modules and
+both audits. All 33 exact axiom guards use only the existing standard Lean
+axioms; no admitted proofs or additional axioms were introduced.
+
+This removes an admission dependency from the new construction/source interface.
+The existing initialized stopping and application bounds still use the older
+calibrated role bundle. Porting those endpoints, proving the native128 PCS
+query/candidate bound, converting observation charges to actual attacker work,
+and completing the application theorem remain open. No Rust source or native
+parameter profile was changed.
+
+## Initialized linear-compression stopping ledger (2026-11-17)
+
+`OriginalGoldLinearStoppingLaw` applies the refined coefficient law directly
+to the original stopping table. It derives the allocated width from actual
+context cuts, identifies the native raw matrix at the stopping entry, and
+embeds its zero fold in the same collector event. The original table's
+nonzero proof comes from the actual compression-miss witness. Collector
+input congruence reuses the existing generic coefficient theorem: equal
+stream bytes and cursors preserve values without identifying labels or
+transcript profile metadata.
+
+`OriginalGoldLinearStoppingEvent` groups original stopping witnesses at one
+actual first-positive-read position. It retains the original sources,
+canonical configuration, actual native reader and exact stopping index.
+A safe representative of a nonempty receipt-completed posterior fixes the
+intermediate table for all other safe witnesses in that fiber. The resulting
+conditional bound is the original source-role rate, with no job, relation,
+collector-budget or successful-completion multiplier. Restricting both
+compared executions to the safe event avoids an additional counterfactual
+bad-event charge. Empty fibers and zero-mass cases are retained.
+
+`OracleHistoryOuterBound.average` averages these upper bounds using the
+actual countable measurable history partition and an outer-measure union
+bound. It does not assume that the analysis event is measurable or put a
+discrete sigma algebra on the oracle world. `OriginalGoldLinearStoppingLifetime`
+then supplies one lifetime ledger, charging only eligible first positive
+reads in the original program. Starts, empty reads, reused inputs and halted
+positions contribute zero. Analysis-only receipt completion is absent from
+the charge. These are mixed-program observation charges; a physical split
+between attacker and verifier work has not yet been proved.
+
+`ConstructedGoldClassicalLinearStoppingBound.Miss` ranges over actual
+complete standard executions and an original compression miss in either
+native radix family. The initialized bound derives models, readers and
+canonical configurations from that run, rather than accepting independent
+certificates. Blind-rotation decomposition uses 8 bits; the final key switch
+uses 5 bits. The stopping event is parameterized by those actual configured
+bits, preserving both families.
+
+With the existing repetition-domain premise, the result is:
+
+`Pr[Miss] ≤ Pr[inherited Bad] + E[blind stopping charge]
+             + E[final stopping charge] + E[receipt coverage charge]
+             + E[receipt collision charge]`.
+
+The inherited root/context event and each existing receipt event are
+charged once for the enclosing program. There is no per-receipt or per-job
+union factor. `ClassicalGoldLinearStoppingRate` derives both original source
+widths from allocation and proves their exact rate `((7/q)^4)`, bounded by
+`2^(-240)` per eligible first read for Goldilocks. This numerical result is
+for linear compression only.
+
+The bound continues to use the existing admitted role bundle, whose PCS
+calibration requires at least 544 queries. It is not a certificate for the
+native 128-query profile. No native parameter object, quota or candidate
+budget is changed or silently substituted. Applying the full proof to the
+native128 profile still requires its own parameter/calibration argument.
+
+The remaining work includes converting the observation ledgers to actual
+64-bit operations and SHA/SHAKE block work without billing verifier-side or
+analysis-only operations, composing the PCS, lookup and other native
+relation events, and closing the `CanonicalPBS` application and extraction
+claims. The native128 query/candidate profile and final 128-bit expected
+attacker-work theorem remain uncertified.
+
+Six audit modules guard 33 declarations, including the stopping-witness constructor
+with exact standard axiom sets. Constructor and interface guards retain the
+actual sources, configured bits, original reader/index, complete-run miss
+event, two stage ledgers, and one copy of each existing exceptional charge.
+They also prevent an event-measurability premise in the outer-history bound
+and independent model certificates in the initialized probability endpoint.
+Ten kernel regressions cover label/profile aliases, exact little-endian
+field values, cursor changes and raw consumed aliases, rejected and zero
+budgets, starts, empty reads, a first far-offset read, reused inputs and
+completed program positions.
+
+Validation: `scripts/check` passes all 13,624 build targets and ten
+standalone checks. All twelve new Lean files pass standalone
+`-DwarningAsError=true` checks. Declaration/root-import metadata,
+placeholder/resource hygiene and `git diff --check` pass; the frozen native
+checkout remains clean. Logs:
+
+- `/tmp/hasteboots-stopping-bound-full-check.log`
+  SHA-256 `730696807a0309a8c7ce6fadeae5461ccad3cb3ac872f55f4122dfd579cf4b09`.
+- `/tmp/hasteboots-stopping-bound-strict.log`
+  SHA-256 `fa0a0ad75e8de82ca83f7ba1e48db1f7e3f29609911301dcfebb63054042ef43`.
+
+## Original first-zero witnesses and stopping-table fixation (2026-11-17)
+
+`MatrixFoldFirstZero.At` records a cut in the actual ordered typed query:
+its original table, preceding fold count, remaining query and intermediate
+table are retained. It proves the remaining dimension, exact tail-list
+getter and fold identity. Intermediate tables depend only on the original
+table and preceding query pairs; current and later matrices are excluded
+from that dependency. A nonzero original table that ends at zero has a cut
+with a nonzero intermediate table and a zero next fold. Remaining dimensions
+are derived from cut indices when comparing tables across cuts.
+
+`PackedLinearFirstZero.select` chooses the first nonzero trusted relation
+residual using the source family alone. It does not receive query matrices.
+`Stop` retains that exact selected relation, its original membership, cut,
+nonzero intermediate table and zero fold. Thus every false trusted family
+that passes its one common query has a stopping witness for the same
+source-selected relation, without selecting a new relation after inspecting
+the current challenge or introducing a union over the three relations.
+
+`OriginalGoldLinearFirstZero` instantiates this witness with the complete
+original decoder family and actual `OriginalGoldLinearCompression.Miss`.
+Its selected matrix is the semantic projection of the actual compression
+entry at the witness's original index, through the common query's successful
+native interpretation. Its `reader` endpoint derives an actual ordered
+reader and first-positive-read witness from the original context cuts and
+original allocated parameter identity. No independent stopping table,
+nonzero-relation certificate, matrix list or first-read certificate is an
+input to that endpoint.
+
+`NativeGoldLinearPairFiber` obtains its `Ready` facts from the preceding
+initialized radix models. Equal earlier retained coefficient lists
+reconstruct the literal native raw matrices through the checked native
+constructor. Outside the existing coverage and reference collision events,
+the whole earlier raw pair prefix therefore agrees across the
+receipt-completed first-read fiber, including repeated entries and order.
+It does not assume agreement of semantic matrices or equal internal widths.
+
+`OriginalGoldLinearSourceFiber` derives equality of every corresponding
+original decoder source from the actual matched current input and
+transported old packet. Source counts and canonical digit counts are
+derived from the original layouts and equal pending bytes. The complete
+original linear table factories agree after that derived index reindexing;
+there is no independent source-family equality premise.
+`OriginalGoldLinearResidualFiber.table_heq` combines those actual sources,
+the raw pair prefix, successful original query interpretation and the
+source-only relation selector to fix the actual stopping table. It retains
+the fixed original bundle/stage, equal canonical configuration bits,
+matched current inputs and original stopping-position selectors. The
+receipt-coverage event is excluded in both compared worlds, and the one
+whole-program collision event is excluded in the reference world.
+
+This supplies deterministic stopping witnesses and pointwise stopping-table
+fixation. The later initialized stopping-ledger checkpoint above applies the
+one-fold law to these actual tables, averages over selected first reads and
+bounds original compression misses in the admitted role-bundle model.
+Physical attacker-work conversion and native128 calibration remain open. Cross-role aliases and
+parameter/dimension reindexing must remain tied to actual source objects.
+The full native compression-miss bound, application composition, extraction,
+physical attacker-work conversion, native128 query/candidate certification
+and final 128-bit claim remain uncertified.
+
+Six audit modules guard 29 declarations and constructors with exact standard
+axiom sets. Constructor types retain the original typed query, actual fold,
+source-selected relation and eleven stopping fields. Body guards retain the
+actual query interpretation, original full table factories, derived reader
+and source-count matches, coefficient/receipt fiber comparison and matrix
+prefix dependencies. Ten regressions cover zeroing at distinct phases,
+future-pair changes that preserve an intermediate table but change the final
+result, noncommuting matrix order, and a selector that skips a true relation
+before constructing a stopping witness for the false relation.
+
+Validation: `scripts/check` passes all 13,612 build targets and ten
+standalone checks. All twelve new Lean files pass standalone
+`-DwarningAsError=true` checks. Declaration/root-import metadata,
+placeholder/resource hygiene and `git diff --check` pass; the frozen native
+checkout remains clean. Logs:
+
+- `/tmp/hasteboots-first-zero-full-check.log`
+  SHA-256 `9584ea8b27b41d7c914e6195ed658c9238fe305c60772605c2a73bcb6b8f188b`.
+- `/tmp/hasteboots-first-zero-strict.log`
+  SHA-256 `fa0a0ad75e8de82ca83f7ba1e48db1f7e3f29609911301dcfebb63054042ef43`.
+
+## Ordered linear receipts and refined native fold law (2026-11-17)
+
+`NativeGoldLinearReceiptSequence.trace` derives the complete ordered receipt
+suffix at every original native pending input from the actual compression
+trace. It retains the arbitrary parent receipt prefix, every completed
+receipt and each original entry getter. The initial prefilled entry offset
+is separate from the current native phase ordinal. Requests add no kind-5
+frames; each completed phase adds exactly one actual receipt, including its
+raw rejected candidate bytes. Repeated equal receipts retain multiplicity.
+
+`NativeGoldLinearReceiptMatching` compares these exact sequences. For equal
+pending bytes and the same native phase ordinal, both new receipt suffixes
+have the same length, so equality of the parent receipt counts is derived
+from total list lengths. Corresponding earlier phase positions then have
+equal complete receipt messages, without searching by receipt equality or
+assuming matched parent prefixes. Traced native coefficients are fixed on
+the existing receipt-completed fiber modulo its existing collision event.
+
+`NativeGoldLinearProgramSequence` derives these sequences from actual linear
+and radix program origins. `ConstructedGoldClassicalLinearSequence` supplies
+both initialized families from the complete standard execution and joins
+them with the preceding original source, view and lineage models under the
+same inherited root/context `Bad` alternative. No independent history,
+parent receipt count, framing, reader or sequence certificate is an input
+to the initialized endpoint.
+
+`NativeGoldLinearPrefixFiber.coefficients` derives the current phase ordinal
+from equal actual pending bytes, matches earlier receipts by their original
+position, and obtains both earlier consumed-payload naming facts from the
+actual lineage models. With the existing receipt-coverage event excluded
+in both worlds, earlier raw coefficient lists agree on the analysis-only
+receipt-completed first-read fiber or expose the one existing whole-program
+`ProgramReceiptCollision.Bad` event. The original pre-read packet is
+transported from that refined fiber; independently supplied matching receipt
+messages, digest equalities, payload lists and collector traces are absent.
+
+The same module proves that completing previously named receipt keys leaves
+the current actual framed field stream fresh. Its conditional coefficient
+law uses the refined posterior and the actual preceding hash cache. The
+budgeted law retains the exact completion factor; the union over all
+collector budgets is bounded by the uniform coefficient law without a
+retry factor or success-floor normalization. This completion is analysis
+only and is not billed as attacker or verifier work.
+
+`NativeGoldLinearFoldLaw.conditional_first_zero` applies that law to a fixed
+nonzero residual table. One native fold kills it with conditional probability
+at most `((2*b-1)/card(Goldilocks))^b`. `actual_zero` identifies a zero of the
+actual raw native pair with the same collector event through the original
+reader's coefficient and pair interpretation. The residual table must be
+fixed on the refined fiber; the current coefficient vector is not used to
+select it after sampling.
+
+The later original first-zero checkpoint above now derives deterministic
+stopping witnesses from the actual original decoder family and fixes their
+intermediate tables using the source/PP and coefficient fiber results. The
+global adaptive probability argument must still apply the one-fold law to
+those actual tables and cover actual and counterfactual exceptions in one
+whole-program ledger. This is still not a replacement of
+the complete native query by `MatrixCompression.sample`, nor a priced bound
+for `OriginalGoldLinearCompression.Miss`. Application composition, knowledge
+extraction, physical attacker-work conversion, the native128 query/candidate
+profile and the final 128-bit claim remain uncertified.
+
+Six audit modules guard all 24 new public declarations with exact standard
+axiom sets. Body/interface guards retain original trace getters, current
+byte/ordinal matching, both initialized families, receipt completion,
+transported first reads, existing collision coverage and the native
+one-fold probability theorem. Ten kernel regressions retain identical
+parent/native receipt multiplicities, original offsets after prefilled
+entries, rejected chunks without a premature receipt, and a changed current
+field byte that preserves earlier inputs and coefficients. Completing raw
+receipt keys leaves that framed current field stream unseen.
+
+Validation: `scripts/check` passes all 13,600 build targets and ten
+standalone checks. All twelve new Lean files pass standalone
+`-DwarningAsError=true` checks. Declaration/root-import metadata,
+placeholder/resource hygiene and `git diff --check` pass; the frozen native
+checkout remains clean. Logs:
+
+- `/tmp/hasteboots-linear-sequence-full-check.log`
+  SHA-256 `2a4cbf3b67dede272845403f35df5d0fa9b22b2e0e6a1dedf94988cc143a1119`.
+- `/tmp/hasteboots-linear-sequence-strict.log`
+  SHA-256 `fa0a0ad75e8de82ca83f7ba1e48db1f7e3f29609911301dcfebb63054042ef43`.
+
+## Original linear phase receipt coverage (2026-11-17)
+
+`NativeGoldLinearPhaseLineage.ordered` proves that an earlier original
+completed draw's parent extends to each later original draw's request
+parent. It follows the actual compression trace and original entry getters;
+prefilled entries are excluded by the explicit starting offset. Native phase
+order is not identified with first-read chronology. The module derives each
+collector's retained pending input and label, its actual completed parent,
+its consumed-byte trace and its full native receipt observation. Every
+earlier receipt is quoted in the later phase's actual pending frame stream.
+Rejected candidate chunks remain in the consumed payload.
+
+`QuotedReceiptFirstRead` generalizes the existing first-read coverage
+argument to any actual receipt quoted by a queried framed input. At that
+input's first positive read, the consumed payload is already named, or a
+later actual first receipt read hits the existing fresh-receipt target
+event. This includes an attacker querying a future phase before the earlier
+native receipt has been produced. Receipt keys stay outside the framed
+transcript language. Far-offset positive reads still name the entire raw
+receipt key; starts and empty reads do not expose SHAKE coordinates.
+
+`NativeGoldLinearProgramLineage` derives these facts for all ordered original
+linear readers in an actual successful linear/radix execution. Outside the
+existing `ProgramReceiptCoverage.Bad`, every earlier native phase's consumed
+payload is named at every later native phase's actual first read.
+`ConstructedGoldClassicalLinearLineage.initialized_standard` supplies both
+initialized blind-rotation and final key-switch families from the same
+complete standard run, with no supplied reader, log, framing or lineage
+certificate. Its combined models retain the previous single root/context
+`Bad` alternative; receipt naming inside those models remains conditional
+on absence of the distinct, existing fresh-receipt ledger event.
+
+`ConstructedGoldClassicalLinearLineage.Unnamed` ranges over actual complete
+standard executions and any offending original reader pair in either
+family. `unnamed_subset` covers that entire event by the existing program
+receipt event, and `unnamed_le` gives its one whole-program expected receipt
+charge. There is no added job, phase, collector-budget or selected-pair union
+multiplier. This charge is a probability ledger; its conversion to physical
+attacker work remains unproved.
+
+The later ordered-receipt checkpoint above derives positional matching
+across equal later pending inputs, fixes earlier raw coefficients on the
+analysis-only receipt-completed fiber modulo the existing ledgers, and
+preserves freshness of the current native field stream. It also proves the
+one-fold conditional probability bound. A stopping argument for the first
+zero among all native matrix folds is still needed before pricing
+`OriginalGoldLinearCompression.Miss`.
+The joint native matrix-query law, full application consequence, actual work
+conversion, native128 profile/candidate certification and final 128-bit
+claim remain open.
+
+Four audit modules guard all 22 new public declarations with their exact
+standard axiom sets. Body/interface guards retain actual trace ancestry,
+completed collector origins, quoted receipt targets, both initialized
+families and the single existing whole-program receipt bound. Eight
+regressions cover consumed raw bytes, 80-byte receipt messages, suspension
+without a receipt, all-rejected candidates, a future-input prequery before
+native sampling and a far-offset receipt prequery. The future prequery is
+proved to reach the existing whole-program receipt event.
+
+Validation: `scripts/check` passes all 13,588 build targets and ten
+standalone checks. All eight new Lean files pass standalone
+`-DwarningAsError=true` checks. Declaration/root-import metadata,
+placeholder/resource hygiene and `git diff --check` pass; the frozen native
+checkout remains clean. Logs:
+
+- `/tmp/hasteboots-linear-lineage-full-check.log`
+  SHA-256 `82a5d04ab56bd44facbaa68e92129cc196e0be7463199f1dc4c9681f70d95d13`.
+- `/tmp/hasteboots-linear-lineage-strict.log`
+  SHA-256 `988dd52c9576e37d29785f372cc90ae65d73867725d7443b9cf4cb131065b45a`.
+
+## Native linear frame matching and replay-fiber sources (2026-11-17)
+
+`NativeGoldLinearPhaseFrames` proves the literal three-frame request and
+kind-5 receipt extension of each completed native linear draw. Rejected
+candidate bytes stay in the original collector and its raw receipt. The
+receipt payload has 80 bytes: a 16-byte consumed-length field and a 64-byte
+digest. `NativeGoldLinearFrameView` selects the last literal linear binding
+and counts subsequent field headers after decoding complete frames. It does
+not scan message payloads. Equal successful views identify the complete
+ordered source-key vector, raw relation vector and native phase ordinal.
+
+`NativeGoldLinearPhaseTrace` derives those views from the actual sampler
+trace, including each original entry getter and every completed parent
+extension. A prefilled entry list does not change the phase count after the
+current binding. `NativeGoldLinearProgramViews` obtains the view for every
+actual original reader. `ConstructedGoldClassicalLinearViews.initialized_standard`
+derives both the blind-rotation and final key-switch families from the
+complete standard execution, with no supplied histories, readers, framing
+or view certificates. Its combined models retain exactly the preceding
+single `Bad` event and repetition-domain premise.
+
+`NativeGoldLinearMatchedSlots` uses equal actual pending bytes to derive
+matching source keys, relations, source counts and phase ordinals. It
+transfers the existing first-read cuts to any reader at the same original
+getter. Corresponding positional slots retain the actual root, native
+context computation and full cached parameter object. Across equal pre-read
+program packets, the full parameter objects agree or expose the existing
+whole-history hash event; the head-source result also identifies the actual
+first parameter object. For the same original bundle and stage, complete
+original decoder sources agree across that replay fiber. These results
+preserve source order and aliases; they do not identify parameters from a
+root or dimensions.
+
+This closes the frame/key/ordinal matching obligation left by the previous
+checkpoint. The fiber comparison still conditions on equal actual pending
+inputs, corresponding positional source slots and equal pre-read packets.
+A joint law for the complete native matrix query remains open: native phase
+order need not equal first-read chronology, and future phase inputs may be
+queried before earlier receipts are known. Individual coefficient laws do
+not establish independent private matrix sampling. The later receipt-coverage
+checkpoint above derives earlier receipt quotation and covers unnamed raw
+payloads by the existing ledger. Positional receipt matching on refined
+fibers, the bound for `OriginalGoldLinearCompression.Miss`, the remaining
+application consequences and actual attacker-work conversion still require
+proof. The native 128-query profile, candidate quota and full 128-bit claim
+remain uncertified.
+
+Six audit modules guard all 45 new public declarations with their exact
+standard axiom sets. Body/interface guards retain actual sampler origins,
+initialized families, complete source codecs, transported first cuts and
+the existing exceptional event. Eight kernel regressions cover later-binding
+reset, opaque receipt payloads, kind-sensitive selection, repeated source
+aliases and raw relation terms, successive native ordinals with equal
+coefficient values, distinct pending inputs and prefilled entries.
+
+Validation: `scripts/check` passes all 13,580 build targets and ten
+standalone checks. All twelve new Lean files pass standalone
+`-DwarningAsError=true` checks. Declaration/root-import metadata,
+placeholder/resource hygiene and `git diff --check` pass; the frozen native
+checkout remains clean. Logs:
+
+- `/tmp/hasteboots-linear-views-full-check.log`
+  SHA-256 `92df96789fd666827685825488be7058c70320b1b9f84cb70f6e9fac95ddcfd5`.
+- `/tmp/hasteboots-linear-views-strict.log`
+  SHA-256 `fa0a0ad75e8de82ca83f7ba1e48db1f7e3f29609911301dcfebb63054042ef43`.
+
+## Original linear parameter preimages and decoder cuts (2026-11-17)
+
+`NativeGoldLinearContextCuts` derives the exact context-collection log from
+the original successful linear binding and its inclusion in the actual
+containing run. Every original source slot retains its literal key getter,
+root, full parameter object and native context computation. At each original
+reader ordinal, that parameter preimage is already cached before every
+witness of the actual first positive read, or the existing
+`ProgramContextTarget.Bad` event occurs. The actual head source and complete
+context-collection result are also retained, including a zero-query domain.
+The source vector is not searched by root or deduplicated.
+
+`ConstructedGoldClassicalLinearContextCuts.initialized_standard` supplies
+these cuts for every actual blind-rotation radix receipt and the final
+key-switch radix call from the same complete standard execution. It derives
+reader selection, context observations and containing logs instead of taking
+independent certificates. Direct linear-frame sources need no additional
+seed-ordering exception. The endpoint introduces only the already existing
+context-target alternative and does not require the lookup repetition cap.
+
+`OriginalGoldLinearContextCuts` identifies every source with the full
+original allocated parameter object, including the input source, every digit
+and every borrow source. The original decoder's complete-history table
+equals its first-prefix table at every actual reader cut and source slot.
+The same result is transported to the full original canonical linear table
+family used by `OriginalGoldLinearCompression.tables`, retaining its actual
+radix layout and original factor order. This is the same factory and its
+selected public owner log, not an independently supplied table.
+`ConstructedGoldClassicalLinearTablesAtFirst` derives both original families
+and adds these cuts to the preceding linear-compression models under exactly
+the same single whole-program `Bad` alternative. The combined models retain
+the existing repetition-domain premise; no native query quota is changed.
+
+`ProgramFirstReadFiber.transport` derives the other world's actual first
+positive read from equality of the actual pre-read program packet. Position,
+offset, count and continuation are preserved, while its history and output
+come from its own run. Its ordered source entries equal those in the
+reference packet. `OriginalGoldLinearContextFiber` then identifies full
+parameter objects cached under a matched source key across that fiber, or
+exposes the existing whole-history hash event. For matched original source
+keys and roots, both complete-history original decoder sources equal the
+same prefix decoder across the fiber.
+
+The cross-world lemmas in this checkpoint require a matched native
+input/source key. The later native linear frame-matching checkpoint above
+derives matching current frames, ordered source slots and native phase
+ordinals from equal pending bytes. Cross-phase receipt lineage still needs
+to be connected to a joint native matrix-query law before pricing
+`OriginalGoldLinearCompression.Miss`. The remaining native
+relation stages, final `CanonicalPBS` consequence, extraction and actual
+attacker-work conversion remain open. The native 128-query profile, candidate
+quota and complete 128-bit theorem remain uncertified.
+
+Six audit modules guard 22 declarations with exact standard axiom sets.
+Body/interface guards retain actual binding/context observations, full PP
+identities, original table factories, both initialized families and the same
+existing exceptional event. Nine regressions distinguish raw parameter
+preimages with equal dimensions and field-valued roots, retain duplicate
+root aliases and context-hash order, expose a late-context prequery, check
+early cache availability, and transport a first read whose newly returned
+byte differs between the two worlds.
+
+Validation: `scripts/check` passes all 13,568 build targets and ten
+standalone checks. All twelve new Lean files pass standalone
+`-DwarningAsError=true` checks. Declaration/root-import metadata,
+placeholder/resource hygiene and `git diff --check` pass; the frozen native
+checkout remains clean. Logs:
+
+- `/tmp/hasteboots-linear-context-full-check.log`
+  SHA-256 `e50161123cfe89ead2290f10b1224a305c277d79647ba9c98e138d9ccd69b935`.
+- `/tmp/hasteboots-linear-context-strict.log`
+  SHA-256 `fa0a0ad75e8de82ca83f7ba1e48db1f7e3f29609911301dcfebb63054042ef43`.
+
+## Initialized ordered linear readers and native coefficient laws (2026-11-17)
+
+`NativeGoldLinearReaders` recovers each newly produced draw at the exact
+absolute ordinal `before.entries.length + index`. Its reader retains the
+literal entry getter, original preceding compression state, exact ordered
+entry prefix, prior count, actual native request, checked collector/pair and
+sampler-log inclusion. A prefilled entry equal to the next produced entry
+keeps both original positions; recovery does not search by membership or
+identify equal draws. Native linear program recovery starts from the real
+empty entry list and preserves every original ordinal.
+
+`NativeGoldLinearReaderCuts` derives the nonzero request count and native
+matrix-constructor domains from actual successful pair construction. It
+recovers the exact coefficient collector, including rejected chunks, and the
+actual first positive read of that input in the containing program. This may
+be an earlier partial off-path prequery. The whole input is fresh in the
+preceding observed SHAKE cache, including offset zero when the earliest read
+asks for offset 99. The same first cut retains the literal ordered source
+slots and their stable owner logs through the shared linear source parser.
+
+`NativeGoldLinearProgramReaders` lifts these facts through the actual native
+linear and radix programs. The original radix constructors supply source and
+relation counts, term bounds and framing; no supplied sampler reader, first
+read, positive count or independent source log replaces an execution fact.
+`ConstructedGoldClassicalLinearReaders.initialized_standard` derives both
+families from the same complete initialized standard run: every actual
+blind-rotation radix receipt and the final key-switch radix call. Incoming
+parents, containing observations and scheduler memory come from that run.
+The endpoint needs no independent framing, source, history, entropy or
+first-read certificate and introduces no exceptional event.
+
+`NativeGoldLinearReaderLaw` pins the actual completed coefficient vector and
+proves its conditional value law at the recovered first read. Replay comes
+from the real program prefix; the auxiliary hash monitor is the preceding
+history's actual hash cache, and freshness is derived from the selected read.
+The all-budget result bounds the union over every finite native candidate
+prefix without imposing a retry cap or a success floor.
+`NativeGoldLinearReaderMeaning` identifies the same literal words with both
+the completed field values and the semantic original raw matrix pair, using
+the existing packed interpolation theorem and its field-size domain.
+
+These are laws for fixed coefficient events and a fixed original phase on a
+posterior fiber. They do not by themselves fix adaptive parameter/source
+families across worlds or supply a joint distribution for the full native
+matrix query. Parameter-context fixation, cross-phase receipt lineage and
+native compression-event probability coverage remain to be connected before
+pricing `OriginalGoldLinearCompression.Miss`. The remaining native relation
+stages, final `CanonicalPBS` consequence, extraction and actual attacker-work
+conversion remain open. The native 128-query profile, candidate quota and
+complete 128-bit theorem remain uncertified.
+
+Six new audit modules guard 33 declarations/constructors with exact standard
+axiom sets. Body and interface guards retain original entry ordinals, native
+collector/log derivations, actual cache/replay laws and both initialized
+families without independent certificates. Eight regression proofs exercise
+identical entries at distinct positions, original index recovery, zero and
+all-rejected candidate prefixes, an offset-99 first read and preservation of
+the earlier hash cache.
+
+Validation: `scripts/check` passes all 13,556 build targets and ten
+standalone checks. All twelve new Lean files also pass standalone
+`-DwarningAsError=true` checks. Declaration/root-import metadata,
+placeholder/resource hygiene and `git diff --check` pass; the frozen native
+checkout remains clean. Logs:
+
+- `/tmp/hasteboots-linear-readers-full-check.log`
+  SHA-256 `0fc1df0a9e8c50728badfbb8e0dc06e5ded8dc590a40eb2118e49d754a8d5b80`.
+- `/tmp/hasteboots-linear-readers-strict.log`
+  SHA-256 `fa0a0ad75e8de82ca83f7ba1e48db1f7e3f29609911301dcfebb63054042ef43`.
+
+## Literal linear sources at the first stream read (2026-11-17)
+
+The shared `NativeRootInputView.frameSources` now recognizes the existing
+native linear binding frame. `NativeGoldLinearMessage` describes its exact raw
+source/relations schema, and `NativeGoldLinearRootView` proves recognition
+completeness and soundness against `NativeGoldLinearWire.payload`. A source
+prefix alone does not count: the complete relation suffix, EOF and canonical
+serialization must all pass. Source order, aliases, zero coefficients and
+repeated addresses are retained.
+
+`StoredLinearRelationsCost`, `StoredLinearMessageCost` and
+`StoredLinearFramesCost` implement charged readers, complete encoders and the
+canonicality comparison. Untrusted nested counts terminate by consumed input;
+no assumed relation-count cap or unpriced native decoder callback is used.
+The new branch in `StoredSourceMentionsCost` retains the previous
+`2100 * message.length + 12 * frameLabelBytes + 5000` bound, so the existing
+closed parent-resolution and extraction constants are unchanged. Wire
+encoding and native execution are unchanged; the shared analysis parser and
+its measured implementation both gain the same recognition case. This can
+freeze a source owner earlier than the previous incomplete parser.
+
+`NativeGoldLinearSourceReadCut` proves that the literal ordered source slots
+occur in the appended linear transcript, survive valid transcript extensions,
+and occur in the pending input of the actual typed prime-field request. At
+the actual first positive read of such an input, the ordered slots and their
+owner logs occur in `ProgramSourceReadCut.entries`. The complete-history
+owner equals the selector from that preceding history, including when the
+first read is an earlier partial off-path prequery. These are generic
+same-world structural lemmas with explicit framing, length and ancestry
+premises; they are not an initialized native sampling law or cross-world
+parameter-provenance theorem.
+
+Regression proofs exercise duplicate slots at an earlier offset-99 read,
+owner stability across later observations, malformed and trailing relation
+suffixes, raw zero/repeated terms and rejection of a different frame kind.
+There are 65 exact declaration/constructor axiom guards across six new audit
+modules. They use only standard Lean axioms, with body guards for
+the measured operations and source-cut derivations; the stored constructor
+also has a type guard retaining both the source vector and full relations.
+Nine existing interpreter smoke tests explicitly import the new executable
+codec definitions, following their existing `import all` pattern; their
+assertions are unchanged.
+
+Native ordered sampler-reader recovery and source/parameter fixation across
+worlds still need to be connected to the native adaptive sampling law before
+pricing the original linear compression event. The remaining native relation
+stages, final `CanonicalPBS` consequence, extraction and actual attacker-work
+conversion remain open. The native 128-query profile, candidate quota and
+complete 128-bit theorem remain uncertified.
+
+Validation: `scripts/check` completed successfully with 13,544 build targets
+and all ten standalone checks. All 24 touched Lean files also pass standalone
+`-DwarningAsError=true` checks. Root imports, declaration-guard counts,
+placeholder/resource hygiene and `git diff --check` pass. The frozen sibling
+`HasteBoots` checkout remains clean. Logs:
+
+- `/tmp/hasteboots-linear-source-full-check.log`
+  SHA-256 `2b9612461c458d93397d5d2aa3ff3c6521c3174f86760a9b2ee4128529073e8d`.
+- `/tmp/hasteboots-linear-source-strict.log`
+  SHA-256 `a6453053c8a1ecb8fe6e528527bd11f368734486cabe96fc7766b37a3e99c49f`.
+
+## Original linear compression closes canonical-digit error coverage (2026-11-16)
+
+`NativeGoldLinearFieldCheck` interprets the original received-row getters and
+native residual reads as exact field linear combinations. Missing rows and
+lanes do not become accepted zeroes through the analysis getter's default:
+the native checked read witness is used for every term, including zero
+coefficients. Lazy representatives, zero terms and repeated addresses retain
+their original order. The checked list is then transported to finite source
+indices without replacing the relation words or their source addresses.
+
+`OriginalGoldLinearCompression.checked` derives the actual typed
+`DecompositionLinear.relations` check on the original received rows from the
+accepted native linear run, its original parameter objects, and the previously
+proved literal radix coefficient list. The common-query row witnesses imply
+that all three trusted relations pass on the actual folded original table
+family, or expose an existing single-opening PCS event at an actual original
+receipt and source index.
+
+`Miss` retains a false original relation family **and every trusted relation
+passing the same actual sampled query**. It does not drop the other passing
+constraints and select just one lucky relation after seeing the query. This
+matches the existing fixed-family compression theorem without adding a union
+over the three relations. `miss_witness` also exposes a nonzero residual whose
+actual query fold vanishes. The matrix query remains pinned by `Common` to
+the literal native query and compression pairs; probability pricing is not
+inferred from that deterministic equality alone.
+
+The full source-family reindexing proof identifies the original lookup-body
+radix tables with the same original allocated source family at its actual
+packing width and row arity. Input, digit and borrow roots, lane order and
+full parameter identities are retained. A failed semantic relation in the
+preceding canonical-digit reduction now yields the actual compression event
+or PCS coverage, without a supplied table, polynomial, geometry or query
+identity certificate.
+
+`ConstructedGoldClassicalLinearCompression.initialized_checked` derives both
+blind-rotation and final key-switch checks from the complete accepted standard
+run, with no exceptional event or supplied analysis certificate.
+`initialized_standard` retains all preceding linear-value, canonical-digit and
+lookup models, the same repetition bounds, and exactly the same existing
+single exceptional event. Its `digit_detected` conclusion closes the former
+unresolved linear-failure branch: a wrong active canonical digit forces an
+actual linear compression miss, actual linear PCS coverage, or an original
+repetition-zero lookup job's existing five error alternatives. The initialized
+models already contain a common-query witness, rather than requiring one as
+an input to initialization.
+
+The 21 new public declarations have exact standard-axiom audits, proof-body
+dependencies, all-relation-agreement and initialized-interface guards. Five
+regressions cover missing reads despite zero coefficients, missing unused
+lanes, lazy zero/repeated terms, a real native sampled query missing a nonzero
+residual, and rejection when another relation fails that same received check.
+
+Adaptive source/metadata fixation and probability pricing of the native
+linear compression event remain open. So do the remaining native relation
+stages, final canonical PBS application/output correctness and public
+recomputation knowledge, the joint probability/work theorem and cost
+conversion, and certification of the native query quota. This checkpoint does
+not certify 128-bit security. Validation passed: `scripts/check` completed all 13,532 build jobs and all ten
+standalone checks (terminal exit 0). All six new source/audit files also pass
+`-DwarningAsError=true` (terminal exit 0). Root imports, all 21 exact axiom
+guards, new-file hygiene/whitespace checks and `git diff --check` pass. The
+frozen sibling `HasteBoots` checkout remains clean.
+
+Logs: `/tmp/hasteboots-linear-compression-full-check.log` (SHA-256
+`7110b0c8dfdd94c6f99ea84b234af630f3e58bfbe3b604d1ca2a9a13f1769621`) and
+`/tmp/hasteboots-linear-compression-strict.log` (SHA-256
+`8042e86c6468c811990bd09cdfc9dba9f741299ab4d0e7a22fdc171e0fdf76b6`).
+
+## Original accepted linear rows and their common native query (2026-11-16)
+
+`NativeGoldLinearReceipts` recovers each original linear source index's
+literal sequential PCS receipt, raw source, received row, opening and common
+query. The receipt ordinal is the original source index, including repeated
+source objects. Native count checks and ordered call construction prevent zip
+truncation from leaving a source unverified. The executed opening history is
+included in the actual linear run, whose history is included in the actual
+radix run; accepted receipt coverage retains the same world, parent, scheduler
+memory and containing history.
+
+`NativeGoldLinearReceiptFrames` derives framing and response bounds for every
+accepted original receipt from its real incoming transcript and checked PCS
+preparation. Native binding, common-query collection, borrow-root construction
+and sequential accepted calls supply the extensions used by both initialized
+families. Future or unused proof messages do not require global size premises.
+
+`ConstructedGoldNativeRowOpening` handles full original source rows rather
+than helper scalar packing. Preparation derives the actual received row width.
+A wrong field interpretation of that raw row, on the interpretation of the
+actual native query and original allocated public decoder, implies the actual
+single-opening false-claim obligation. Acceptance then gives the existing
+hash disagreement, early receipt, adaptive field or ordered column event.
+Original lazy words, query matrices and raw hash bytes are unchanged. The
+empty batch adapter identifies only the existing public analysis decoder; it
+is not run as a replacement verification or used for knowledge extraction.
+
+`OriginalGoldLinearValues` derives these value-or-coverage witnesses for every
+source index. Its `Common` output recovers one typed interpreted matrix query
+and pins it both to the original verifier query and to its literal sampled
+compression pairs. Every row equation uses that same query and original root;
+there is no supplied query-equivalence or decoder-table certificate. The
+successful binding proves source nonemptiness, so the common-query witness
+cannot be obtained from vacuous per-source assertions.
+
+`ConstructedGoldClassicalLinearValues.initialized_standard` derives both main
+blind-rotation and final key-switch linear value families from the complete
+accepted standard run. It assumes no independent framing, histories, PCS
+receipts, source identities, query interpretations or security certificates,
+and needs no additional exceptional event. `initialized_models` retains the
+preceding canonical-digit/lookup models together with these linear values and
+common queries under the same repetition bounds and exactly the same existing
+single exceptional event.
+
+All 28 new public declarations have exact permitted-standard-axiom audits,
+proof-body dependencies, constructor-type guards and initialized-interface
+guards. Six regressions cover alias occurrence/order, both zip-truncation
+count failures, lazy raw words versus their field values, missing fourth lanes,
+and retention of the fourth lane through the actual no-post-map query.
+
+The next linear obligation is to combine truthful received rows with the
+native field check and the original radix coefficient list, then show that a
+false original relation forces an actual native compression miss or one of
+these PCS events. Adaptive fixation and probability pricing of those
+compression misses remain open. This checkpoint does not prove final
+canonical PBS output soundness, the joint probability/work bound, the native
+query quota, or 128-bit security. Validation passed: `scripts/check` completed all 13,526 build jobs and all ten
+standalone checks (terminal exit 0). All ten new source/audit files also pass
+`-DwarningAsError=true` (terminal exit 0). Root imports, all 28 exact axiom
+guards, new-file hygiene/whitespace checks and `git diff --check` pass. The
+frozen sibling `HasteBoots` checkout remains clean.
+
+Logs: `/tmp/hasteboots-linear-values-full-check.log` (SHA-256
+`5a053ea7197bf4e57c6fe8d18efafb95357dcee1442279baa7165d54fa23a401`) and
+`/tmp/hasteboots-linear-values-strict.log` (SHA-256
+`56d00782038379e3cc981259752d54fac71051b645a545f561a1c53e15a88978`).
+
+## Original radix source reconstruction and canonical digit failure (2026-11-16)
+
+`NativeGoldRadixLayout` derives the original
+`2*d+2` linear layout from the actual native run: input first, followed by the
+same ordered digit and borrow objects used in the comparison registry. The
+comparison registry has `2*d+1` entries and omits only that input. Typed source
+getters retain the original objects. The literal native relation words,
+including negative one, repeated native multiplication, and checked source
+indices, interpret as `DecompositionLinear.relations`: reconstruction and the
+two zero-borrow endpoints. The initialized standard endpoint derives these
+facts for both lookup families without an exceptional event or supplied layout
+or coefficient certificate.
+
+`OriginalGoldRadixSources` constructs the full table factory from the original
+linear registry roots and original allocated parameter context. Its comparison
+tail equals the preceding original lookup factor factory. Every original job's
+ordered typed slots select precisely the digit/incoming-borrow/outgoing-borrow
+triple for its literal request ordinal. Actual public rows belong to the
+canonical dictionary. A triple outside that dictionary at an active native
+lane becomes the preceding original-job `Nonmember` event. The active-prefix
+proof uses the original little-endian scalar address and packed flattening;
+inactive lanes are not charged as active comparisons.
+
+A noncanonical weighted reconstruction or an incorrect individual canonical
+digit therefore forces a failed linear relation or nonmembership at an actual
+repetition-zero job. The latter also covers out-of-range digits that carry a
+radix while leaving the weighted integer sum unchanged. Job existence and
+positive repetitions come from the preceding original native coverage proof.
+No replacement source allocations, normalized public tables, equality points,
+polynomials, decoder tables or received rows are supplied to that reduction.
+
+`ConstructedGoldClassicalRadixSources` derives full original parameter-object
+identities for every linear source, including the input, in both blind rotation
+and final key switching. Its initialized models retain all previous lookup
+models, the native layout/relations, and those full identities, with exactly
+the same single preceding exceptional event. `digit_detected` turns an incorrect
+active digit into a failed linear relation or the existing five original
+lookup alternatives: healing agreement, actual PCS coverage, EQ miss,
+compression miss, or reciprocal miss, on the same world and program history.
+
+The 27 new public declarations have exact standard-axiom audits and body and
+interface guards. Six regressions cover the native coefficient/endpoint order,
+zero repetitions and logical length, the packed active-prefix boundary, and
+the carry case where weighted reconstruction is insufficient.
+
+The remaining linear-stage obligation is to turn a failed relation into an
+actual accepted linear verifier's arithmetic/PCS error on these same original
+factors. This checkpoint does not prove final canonical PBS output soundness,
+cross-world challenge measurability, the joint probability/work bound, the
+native query quota, or 128-bit security. Validation passed: `scripts/check` completed all 13,516 build jobs and all ten
+standalone checks (terminal exit 0). All six new source/audit files also pass
+`-DwarningAsError=true` (terminal exit 0). Root imports, all 27 exact axiom
+guards, new-file hygiene/whitespace checks and `git diff --check` pass. The
+frozen sibling `HasteBoots` checkout remains clean.
+
+Logs: `/tmp/hasteboots-radix-sources-full-check.log` (SHA-256
+`b777881250029de1244f387d11c52e0ac3f69229d7e47d9ac7b1f919bc6f2b6c`) and
+`/tmp/hasteboots-radix-sources-strict.log` (SHA-256
+`8042e86c6468c811990bd09cdfc9dba9f741299ab4d0e7a22fdc171e0fdf76b6`).
+
+## Native radix dictionaries and original job coverage (2026-11-16)
+
+`NativeGoldRadixComparison` proves that the native division loop supplies
+sufficient radix digits for the Goldilocks modulus. The iterative native
+modulus digit equals the quotient/remainder definition used by
+`RadixCanonicity`. The actual ordered comparison rows, interpreted as field
+values, equal its public table. Successful request construction retains the
+literal three source addresses, logical length and repetitions. Membership
+in those actual public rows implies an integer digit bound, a Boolean incoming
+borrow, and the exact outgoing borrow comparison.
+
+`NativeGoldRadixComparisonOrigin` ties every original prepared job's literal
+request ordinal to the raw request at that address and its constructed
+comparison dictionary. Conversely, every native limb has an actual
+repetition-zero job; positive repetitions come from the constructor's count
+checks. Neither direction selects an equal-looking request or table by search.
+The initialized theorem derives both properties for blind-rotation lookups and
+final key switching from the accepted standard run, without supplied origin,
+dictionary, framing, geometry or history certificates.
+
+`ConstructedGoldClassicalRadixComparison` retains all preceding original
+lookup membership models and adds this dictionary and job coverage. Its
+initialized endpoint preserves the same single existing exceptional event and
+the existing repetition bounds. Twenty public declarations have exact axiom
+audits using only `propext`, `Classical.choice` and `Quot.sound`; body and
+interface guards retain the original constructor, ordinals and initialized
+provenance. Five native regressions cover the digit count, the modulus digit
+boundary, borrow transitions on both sides, and the final limb's source slots.
+
+The next arithmetic obligation is to connect those original decoded comparison
+sources and the input source to the full radix linear registry, then derive
+canonical digits or a concrete linear/lookup failure. This checkpoint does
+not prove canonical PBS output soundness, cross-world challenge measurability,
+the joint probability/work bound, the native query quota, or 128-bit security.
+Validation passed: `scripts/check` completed all 13,510 build jobs and all ten
+standalone checks (terminal exit 0). All six new source/audit files also pass
+`-DwarningAsError=true` (terminal exit 0). Root imports, all twenty exact axiom
+guards, new-file hygiene/whitespace checks and `git diff --check` pass. The
+frozen sibling `HasteBoots` checkout remains clean.
+
+Logs: `/tmp/hasteboots-radix-comparison-full-check.log` (SHA-256
+`a4dc6bc24613bff30aa02470b79ef927a30d29e5fff16c084c62d7bf9943df47`) and
+`/tmp/hasteboots-radix-comparison-strict.log` (SHA-256
+`8042e86c6468c811990bd09cdfc9dba9f741299ab4d0e7a22fdc171e0fdf76b6`).
+
+## Original tuple nonmembership and native public configuration validity (2026-11-16)
+
+`NativeGoldRadixRequestValidity` recovers the public lookup specifications
+from the checks performed by the original native radix request constructor.
+The retained requests have positive lengths, widths and repetitions,
+rectangular and semantically distinct rows, and the native rational/domain
+bounds. The original raw table rows, source addresses, order, logical lengths
+and repetitions are unchanged. Its initialized theorem derives validity for
+both blind-rotation lookups and final key switching from the actual accepted
+run, without supplied validity, framing or reconstruction certificates.
+
+`OriginalGoldLookupInitial.Job` packages the original native origin, full
+source/helper parameter identities, original job ordinal and recovered native
+job. It contains no independent source table, point, geometry, owner log or
+polynomial. The helper/source factories, masked Boolean residual and weighted
+residual use the same original factor tables, compression/offset values and
+native equality point as the preceding covered-healing results. Native
+preparation recovers the literal initial sum and zero claims, including the
+multiplicity row at the original request ordinal rather than the repetition's
+job index. Both full and masked-prefix initial identities equal the original
+EQ-weighted residual. A broken helper sum or Boolean residual therefore gives
+a false original equation or an explicit nonzero residual missed by EQ;
+weighted cancellation is not treated as pointwise validity.
+
+`OriginalGoldLookupMembership` defines original active source tuples, public
+request rows, counts and semantic reciprocal checks without constructing an
+allocation or replacing the native context. Native proof-shape checks recover
+the original finite count row. Trusted public rectangularity and successful
+native production derive the exact public reciprocal total, nonzero offset
+and absence of public poles internally. Original tuple nonmembership is then
+covered by a false initial equation, equality miss, compression miss or
+reciprocal numerator root at the actual native y/r values. The compression
+and reciprocal alternatives retain nonmembership; repeated source occurrences
+and all original source lanes remain in the active tuple family.
+
+The new `Healing` result retains the actual sum or native-branch identity
+polynomial agreement, with original message getters, degrees, retained
+challenge and occurrence. `detected` composes the semantic nonmembership split
+with the preceding native covered-healing consequences. Its alternatives are
+healing agreement, actual original PCS receipt coverage, equality miss,
+compression miss or reciprocal miss. It assumes no false initial equation,
+chosen table/count row, decoded values, public-total identity, nonzero-offset
+certificate or preselected failure branch.
+
+`ConstructedGoldClassicalLookupMembership.initialized_standard` derives that
+inclusion for all original jobs in both blind-rotation lookups and final key
+switching, and retains the full earlier factor/value/round models. Original
+configuration validity is outside the job quantifier. The accepted native
+run and existing repetition bounds supply all initialized prerequisites;
+no semantic job or validity/security certificate is an input. There is still
+one shared earlier whole-program root/hash and ordering exception, with no
+additional configuration exception.
+
+All 38 public declarations have exact standard-axiom guards. Proof-body,
+semantic-job field and initialized-interface guards protect the original
+factories and internally derived validity/production/claim facts. Eight
+regressions cover raw native request order/slots, zero repetitions, original
+multiplicity indexing across repeated jobs and a zero-job request, actual
+helper dimensions 21/11, EQ cancellation, an allowed reciprocal root for
+repeated missing source values, and validity retained outside semantic job
+implications. Default Lean resources suffice throughout.
+
+This is a deterministic inclusion for nonmembership of the original analysis
+decoder's source tuples. Deriving such a failure (or the other arithmetic
+stage failures) from an incorrect `CanonicalPBS` output remains open. So do
+cross-world prior measurability/fixation for the scalar/EQ/compression/offset
+families, joint adaptive probability bounds for the actual alternatives,
+public-recomputation knowledge composition, native/byte refinements and
+conversion to actual attacker work. No new uniform independent draw is
+substituted for the adaptive native execution. The native 128-query profile,
+candidate quota and complete 128-bit theorem remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,504 build jobs and all ten
+standalone checks. All eight new files passed separate warning-as-error checks.
+All four new source/audit pairs are root-imported and all 38 public declarations
+have exact axiom guards. `git diff --check` and new-file whitespace/hygiene
+checks pass; the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-original-membership-full-check.log`, SHA-256
+`4d62cb0be04dc55b37ae14d404487a024f65b22892a4e99e0087235682556a7d`;
+`/tmp/hasteboots-original-membership-strict.log`, SHA-256
+`988dd52c9576e37d29785f372cc90ae65d73867725d7443b9cf4cb131065b45a`.
+
+## Original identity terminal truth with actual PCS coverage (2026-11-16)
+
+`OriginalGoldLookupJobValues.columns` aligns every requested original job with
+the source-value witnesses from the accepted execution. Native origin
+uniqueness fixes preparation, the literal ordered source slots fix each column
+address, and original checked getters fix the exact raw input rows. Repeated
+slots and raw field aliases remain unchanged; a root search does not select a
+replacement response.
+
+For each selected source, `source` proves that the original native post-map
+and padding decoder returns the MLE of the original scalar factor, or yields
+`SourceCovered`. The latter retains an actual source receipt, membership in
+the accepted receipt list, full original parameters and root, the native batch
+terminal/query slot, common raw point/query, original source-row getter and
+raw row equality, plus the existing PCS coverage on the unchanged runtime.
+The proof derives source dimensions, four-lane packing and point transport
+from the original parameters and native job, and uses the actual retained
+post-map/projection. It does not claim coefficient-row equality from scalar
+truth. `helper_value` similarly derives the checked helper's factory MLE or
+its existing ordered helper-receipt coverage.
+
+`OriginalGoldLookupIdentityValues` combines these values with the actual
+native producer powers and terminal decoders. Both masked-prefix and
+full-table identities are truthful at the retained native scalar point or
+have coverage on an original selected source/helper receipt. The full branch
+retains its affine source shift and derives its full logical length from the
+native branch condition and original job dimension. No abstract wrong-opening
+predicate, independent decoded values or terminal-truth premise remains in
+these new results.
+
+`OriginalGoldLookupCoveredHealing` composes those terminal results with the
+native healing-root theorems. All three original equation families now yield
+received/factory polynomial agreement or actual original PCS coverage, with
+their native degrees, message getters, challenge and round occurrence intact.
+The helper-sum alternative remains the stronger helper-only coverage result.
+`ConstructedGoldClassicalLookupCoveredHealing.initialized_standard` derives
+these consequences for every original job in both blind-rotation lookups and
+final key switching, retaining all preceding original factor, causal value
+and producing-round witnesses. It introduces no new whole-program exception:
+the earlier root/hash and ordering exception is still shared across lookups.
+The initialized endpoint assumes only its actual accepted run and the existing
+repetition bounds, without supplied origins, tables, decoded values, terminal
+truth, opening coverage, histories, framing or polynomial certificates.
+
+All 14 added public declarations have exact standard-axiom guards, proof-body
+dependency checks and interface guards. Six regressions cover missing original
+source rows, a receipt with a different root, a native post-map discarding a
+nonzero fourth lane, acceptance changing if that post-map is omitted, repeated
+source slots with lazy helper words, and retention of original helper parameters
+when checked-job consequences are vacuous. Default Lean resources suffice;
+no custom axioms, admitted proofs or native-decision shortcuts are used.
+
+This closes the native identity-terminal coverage gap identified at the
+previous checkpoint. Remaining obligations include deriving a false original
+equation from a false application output, cross-world prior measurability of
+public producer/equality metadata, joint adaptive probability bounds for the
+actual receipt alternatives, public-recomputation knowledge, native/byte
+refinements and conversion to actual attacker work. The native 128-query
+profile, candidate quota and complete 128-bit theorem remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,496 build jobs and all ten
+standalone checks. All eight new files passed separate warning-as-error checks.
+All four new source/audit pairs are root-imported and all 14 public declarations
+have exact axiom guards. `git diff --check` and new-file whitespace checks pass;
+the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-covered-healing-full-check.log`, SHA-256
+`1b5b7c61e709c150f5f5df058fafbff8a4d083a76b1b1cc1eeae609edd1f87ce`;
+`/tmp/hasteboots-covered-healing-strict.log`, SHA-256
+`988dd52c9576e37d29785f372cc90ae65d73867725d7443b9cf4cb131065b45a`.
+
+## Original terminal equations and initialized healing alternatives (2026-11-16)
+
+`OriginalGoldLookupRoundPrefix.output` recovers the terminal subclaims as the
+actual retained machine's expected vector, with the same completed challenge
+list in each claim. `OriginalGoldLookupTerminalEquations.claim_value` uses the
+original optional getter to recover the expected field value and point. This
+closes the last machine-to-returned-claim transport needed by the new native
+terminal reductions; no independent expected vector or point is supplied.
+
+The helper-sum reduction obtains the actual checked job's original guard
+getter and its previously established helper value witness. The native helper
+receipt's original root is aligned with the factor factory by the literal
+proof-root ordinal. Its point list and the derived helper dimension transport
+the original decoder MLE to the same factor table and native completed point.
+The result is terminal sum truth or `HelperCovered`: a receipt at that exact
+ordinal, membership in the actual receipt list, original root/opening getters,
+and the existing single-opening PCS coverage on the unchanged runtime.
+There is no extra helper-root hash exception.
+
+Both identity branches now recover terminal truth or `Wrong` directly from
+the original native guard, producer, equality point, source slots and helper
+factor. `Wrong` keeps the original base-field coefficient-opening alternatives
+for these fixed factor factories, including every source lane. It is not yet
+converted here to a charged original PCS event. A scalar post-map can discard
+a nonzero fourth source lane at a particular point, so equality of scalar
+outputs is not a proof of equality of the full coefficient row.
+
+`OriginalGoldLookupAcceptedHealing` removes the terminal-truth premise from
+the three healing-root reductions. A false original helper sum yields actual
+received/factory polynomial agreement or `HelperCovered`; each false original
+identity yields agreement or `Wrong`. The native branch condition, degree
+metadata, original message getter, literal round occurrence and retained
+challenge all remain in the results. `Consequences` retains the three
+implications for each original job without assuming its initial equation false.
+
+`ConstructedGoldClassicalLookupHealing.initialized_standard` derives these
+consequences for every original job in both blind-rotation lookups and final
+key switching. It retains the preceding factor models, causal decoder/value
+witnesses and native producing-round witnesses. The accepted initialized run
+and existing repetition bounds are its only execution/security premises;
+all three lookups still share the same earlier whole-program exception.
+No origin, terminal truth, model, polynomial, point, history, framing or
+opening-coverage certificate is an initialized input.
+
+Audits cover the 15 added public declarations (including `output`), their
+exact standard axiom sets, proof dependencies and interfaces. Regressions
+reject missing original helper receipt/root/opening slots, exhibit scalar
+loss of a nonzero fourth source lane, and preserve full original helper
+parameters even when all checked-job implications are vacuous.
+
+The subsequent job-value and covered-healing results above close the native
+identity-terminal coverage gap through the scalar-value route. The relation
+between false application output and a false original equation, prior
+measurability of public producer/equality metadata across oracle worlds, joint
+adaptive probability bounds, public-recomputation knowledge and actual
+attacker-work conversion remain open. The native 128-query profile, candidate quota and complete
+128-bit security theorem remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,488 build jobs and all ten
+standalone checks. The six new files and the modified round-prefix source and
+audit passed separate warning-as-error checks. All three new source/audit pairs
+are root-imported and all 15 added public declarations have exact axiom guards.
+`git diff --check` passes; the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-terminal-equations-full-check.log`, SHA-256
+`689e91a1d4241314d7ae0e60416dd295c1d96450e343594998d998f751584226`;
+`/tmp/hasteboots-terminal-equations-strict.log`, SHA-256
+`988dd52c9576e37d29785f372cc90ae65d73867725d7443b9cf4cb131065b45a`.
+
+## Original native round prefixes and healing roots (2026-11-16)
+
+`OriginalGoldLookupRoundPrefix` derives the original scalar machine from the
+actual shared lookup execution. For every retained completed occurrence it
+recovers the original proof packet, native equation meaning, typed challenge
+value and an actual producing tick below the original scalar fuel. The factory
+prefix at the literal packet ordinal is exactly that sampler's retained raw
+point list; its prior expected vector and completed prefix are recovered too.
+The proof uses native occurrence ordinals, so repeated equal challenge values
+do not identify different rounds. The completed round count is derived from
+native preflight and the original job's returned claim, rather than supplied
+as a dimension certificate.
+
+`OriginalGoldLookupHealingRoots` connects a healing round to the received
+native interpolation polynomial and the original factor-derived polynomial.
+It recovers the message and all slot getters, proves both degree bounds and
+proves that the polynomials are distinct but agree at the retained native
+challenge. Separate results cover helper sums, masked-prefix identities and
+full-table identities with the actual native branch condition. Three chain
+results select such an actual round from a false initial equation and a
+truthful terminal equation. Those truth conditions remain explicit premises;
+this step does not establish application truth or a probability bound.
+
+`ConstructedGoldClassicalLookupRounds.initialized_rounds` derives this round
+provenance for both blind-rotation lookups and final key switching from the
+complete accepted initialized execution, without repetition assumptions or
+an exception. `initialized_standard` pairs it with the existing original factor
+models under the existing repetition bounds and preserves their one shared
+whole-program exception. Neither endpoint accepts independent origins,
+polynomials, points, histories, round certificates or framing certificates.
+
+The new audits check all 20 public declarations' exact standard axiom sets,
+proof dependencies, native reader fields and initialized endpoint interfaces.
+Native execution regressions distinguish the empty first prefix from the
+second prefix even when both challenges are zero, recover the second producing
+sampler, reject a missing original packet, and distinguish a healing round
+from a later already-truthful round.
+
+Remaining work includes proving the relevant public job/producer/equality
+metadata is measurable before each challenged draw across worlds, supplying
+application terminal truth or actual exceptions, composing the adaptive
+probability bounds and converting those bounds to actual attacker work.
+These deterministic same-world results do not certify the native 128-query
+profile, the candidate query quota, or 128-bit security.
+
+Validation passed: `scripts/check` completed all 13,482 build jobs and all ten
+standalone checks. All six new files also passed separate warning-as-error
+checks. All three new source/audit pairs are root-imported; all 20 public
+declarations have exact axiom guards. `git diff --check` passes and the frozen
+native checkout remains clean. Logs:
+`/tmp/hasteboots-lookup-rounds-full-check.log`, SHA-256
+`6d69bec3cc34408f16637d122ddfe5f2de2f0f9f57b37eec2a5fa9b78117ee36`;
+`/tmp/hasteboots-lookup-rounds-strict.log`, SHA-256
+`8042e86c6468c811990bd09cdfc9dba9f741299ab4d0e7a22fdc171e0fdf76b6`.
+
+## Original factor factories and native polynomial degrees (2026-11-16)
+
+`OriginalGoldLookupFactors` constructs source and helper factors directly from
+the original native context and recovered job. Source dimensions and width
+come from every original registry slot's full parameter identity and native
+preflight. Helper dimensions come from the original helper parameters and job
+view. The helper root is read at the original proof/job ordinal, with its exact
+getter proved. Equal source roots share a factor while both slot occurrences
+remain in the original registry and column map.
+
+The source and helper scalar factories are proved heterogeneously equal to
+the original scalar tables after these derived dimension conversions. All
+four source lanes, including a potentially nonzero fourth lane, remain part
+of the factor. Helper packing stays three, independently of code-symbol width
+four. No independent source table, geometry, owner log, point list or honest
+polynomial is an input to these factories.
+
+The helper-sum, masked-prefix and full-table polynomial factories use the
+actual job's producer/equality data and original source/helper roots. Their
+prefix is computed from retained completed rounds at the literal packet
+ordinal. `grammar` derives the exact native equation slots `2*i` and `2*i+1`;
+degree bounds use their native sum/identity metadata, giving degrees one,
+four and three for the corresponding branches. The full branch retains the
+native affine shift by `r`, rather than changing the committed source.
+
+`OriginalGoldLookupFactorCuts` proves that the original decoder dependence
+on history is unchanged at a common actual first-read cut. This covers every
+registry slot, the original job helper root, both identity factor families and
+all three polynomial factories. `Models` retains the full earlier source and
+helper value witnesses, one recovered native origin/job family, original
+parameter identities, dimensions, native slots and degree bounds.
+`ConstructedGoldClassicalLookupFactors.initialized_standard` derives these
+models for both blind-rotation lookups and final key switching from the
+complete accepted initialized run under the existing original repetition
+bounds. All lookups share the existing whole-program root/hash and ordering
+exception. No independent model, factors, polynomial, geometry, history,
+origin, framing or security certificate is supplied to this endpoint.
+
+Three source/audit pairs add 34 exact public axiom guards and five regressions.
+Native partial/full request fixtures keep degrees four/three. A missing
+original helper root cannot be replaced at another ordinal. Malformed main
+and final helper points remain impossible with empty reader lists, and empty
+checked lists cannot erase original helper parameters. Body and argument
+guards protect original construction and initialized derivation. Only the
+permitted standard axioms and default Lean resources are used.
+
+These are same-world history identities for a fixed recovered job. They do
+not prove that producer/equality metadata are determined before the first
+exposure across conditional oracle worlds. The subsequent round-prefix and
+healing-root work above identifies the retained prefix with the producing
+sampler's prior and proves the deterministic native false-to-true implication.
+Metadata measurability, joint probability bounds, application knowledge,
+native refinements and actual attacker-work conversion remain open.
+The full 128-bit theorem, native 128-query profile and candidate quotas remain
+uncertified.
+
+Validation passed: `scripts/check` completed all 13,476 build jobs and all ten
+standalone checks. All six new files passed separate warning-as-error checks.
+All 314 added source/audit pairs are root-imported, `git diff --check` passes,
+and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-original-lookup-factors-full-check.log`, SHA-256
+`fc7a18901b9cfa370fa194da36d8ec7e37ae2195536223aea24f4303f8e0158f`;
+`/tmp/hasteboots-original-lookup-factors-strict.log`, SHA-256
+`8042e86c6468c811990bd09cdfc9dba9f741299ab4d0e7a22fdc171e0fdf76b6`.
+
+## Initialized helper values at causal first-read cuts (2026-11-16)
+
+`NativeGoldHelperReceiptFrames` derives every retained helper receipt's
+framing and response bound from the actual accepted PCS prefix. The trace
+proof computes preparation, checked geometry, message lengths and accepted
+transcript extension. Previously accepted receipts retain their original
+parents and bounds when a later helper stops; cancellation adds no receipt.
+No whole-proof serialization domain or bounds on future packets are needed.
+
+`OriginalGoldLookupHelperValues.checked_value` recovers the original terminal,
+then derives preparation, native sampling, parsed challenge, response bounds
+and acceptance from actual lookup/helper execution. Each original checked sum
+equals the allocated helper decoder's MLE at the original raw point, or the
+same actual single-opening runtime has existing PCS event coverage. `Covered`
+fixes its constructor origin through complete parameter identity; an equal
+hash or equal code cannot substitute a different quota. Original root/opening
+ordinals, raw helper words, point order and scheduler memory remain retained.
+
+`ConstructedGoldClassicalHelperValues.initialized_standard` supplies those
+witnesses for both blind-rotation lookups and final key switching from the
+complete accepted initialized run. It derives original helper roles, parent
+framing, request bounds and observed histories internally. It has no additional
+repetition bound or outer ordering exception for the full-history value result.
+Individual wrong helper values retain their actual PCS coverage alternatives.
+
+`initialized_standard_at_first` combines those values with the original
+helper decoder cuts when both original repetition fields are at most `2^14`.
+All three lookups share one whole-program seed-order/late-context exception.
+Each `VerifiedAtFirst` selects one actual receipt and terminal before the
+quantifiers over completed readers and first-read witnesses. It retains the
+full-history outcome even with no completed readers, as well as the outcome
+at every cut. `ValuesAtFirst` retains the complete original helper decoder-cut
+record and full parameter identity. Initialized endpoints take no independent
+sources, polynomials, points, histories, origins, framing, acceptance, parsing,
+sampling, decoder-cut or security certificates.
+
+Three source/audit pairs add 22 exact public axiom guards and eight regressions.
+Actual accepted, stopped and cancelled helper fixtures retain the appropriate
+framing and response bounds. Malformed main/final points remain impossible
+with empty completed-reader lists; empty checked lists and coverage branches
+cannot erase the original quota. Dependency, endpoint-argument and witness-order
+guards protect the derivations. Only permitted standard Lean axioms and default
+resources are used.
+
+This completes initialized helper value/PCS coverage and its causal-cut
+composition. Joint native polynomial construction from the original source and
+helper factors, adaptive field/PCS probability composition, application knowledge
+by public recomputation, native refinements and actual attacker-work conversion
+remain open. The full 128-bit theorem, native 128-query profile and candidate
+quotas remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,470 build jobs and all ten
+standalone checks. All six new files passed separate warning-as-error checks.
+All 311 added source/audit pairs are root-imported, `git diff --check` passes,
+and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-initialized-helper-values-full-check.log`, SHA-256
+`a10961e86f8121cf770f4dde91487eece6ff3a3078f6582c25f93e3026bc774c`;
+`/tmp/hasteboots-initialized-helper-values-strict.log`, SHA-256
+`8042e86c6468c811990bd09cdfc9dba9f741299ab4d0e7a22fdc171e0fdf76b6`.
+
+## Native helper terminal semantics and original receipt recovery (2026-11-16)
+
+`ConstructedGoldNativeHelperOpening` builds the helper's extension-valued
+factor from the original allocation's raw rectangular decoder. Its three
+helper lanes remain distinct from the four code-symbol lanes. `scalar_at_cut`
+connects this factor to the already proved original helper decoder cuts.
+`actualOrigin` retains the original constructor request/configuration, using
+the complete runtime parameter identity rather than code identity alone.
+
+`Terminal` records the original raw point, literal native pair conversion and
+claimed helper vector. The query interpretation is derived from those raw
+matrices. `terminal_wrong_implies_falseClaim` converts a wrong native helper
+value into the actual single-opening causal false claim on the same public
+decoder and immutable source owner. `terminal_truth_or_covered` gives the
+decoder MLE equation or real hash-disagreement, early-receipt, field or column
+events for that same runtime context. A private empty batch reference identifies
+the existing public analysis decoder only; it is never verified or substituted
+for the single-opening failure-event runtime.
+
+`AcceptedSingleProgramCoverage` derives those events at actual prefixes of the
+containing program. First column and earlier field reads, their offsets and
+source logs come from the computed program history. It needs no independent
+whole-execution fuel or inherited packet/history certificate. This is event
+coverage, not a new adaptive probability or physical-work bound.
+
+`OriginalGoldLookupHelperTerminals.checked_terminal` recovers each terminal
+from a successful actual lookup dispatcher and an original checked guard entry.
+It retains the helper receipt's original ordinal, root and opening getters,
+complete raw point order and raw helper word. The checked sum/helper equality
+is used only for their field values; it never rewrites native bytes. No
+terminal, query interpretation, framing or acceptance certificate is supplied
+to this recovery endpoint.
+
+Three source/audit pairs add thirteen exact public axiom guards and five
+regressions. Short main/final helper queries (20/10 instead of 21/11
+coordinates), missing original roots and missing openings cannot recover a
+terminal. The actual accepted noncanonical guard fixture keeps distinct raw
+words at helper width three while their field values agree. Body and argument
+guards require native construction, original decoder compatibility, real first
+reads and guard/receipt recovery. Only permitted standard axioms and default
+Lean resources are used.
+
+The opening-semantic theorems are generic analysis endpoints: their actual
+preparation, sampling, parsing, framing and acceptance premises remain explicit.
+Composing them with derived initialized helper receipt framing and acceptance,
+then with all scalar jobs at their causal cuts, remains open. Complete native
+polynomial construction, joint probability composition, application knowledge,
+native refinements and attacker-work conversion also remain open. The full
+128-bit theorem, native 128-query profile and candidate quotas remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,464 build jobs and all ten
+standalone checks. All six new files passed separate warning-as-error checks.
+All 308 added source/audit pairs are root-imported, `git diff --check` passes,
+and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-native-helper-values-full-check.log`, SHA-256
+`da4735a5d37f7bbefc7f09760ed06a2128af2f7656f399697081609ea75af14f`;
+`/tmp/hasteboots-native-helper-values-strict.log`, SHA-256
+`8042e86c6468c811990bd09cdfc9dba9f741299ab4d0e7a22fdc171e0fdf76b6`.
+
+## Initialized original helper decoder cuts (2026-11-16)
+
+`NativeLookupHelperAtFirst.protocol` connects the actual computed helper
+declaration and seed ancestry to every completed scalar reader and every
+original helper root. It derives native scalar execution, checked headers,
+root-frame membership and an actual first positive read in the containing
+program. Outside the existing shared seed-order/late-context event, the
+original helper parameter preimage is in the pre-read hash cache and its
+selected source owner agrees with the whole-history owner. Earlier off-path
+reads and nonzero read offsets remain part of that containing history.
+
+`cuts` aligns these witnesses at any actual first-read witness for the same
+input, so all helper roots use the same cut. `completed` recovers the native
+run and its observed log from the actual successful lookup dispatcher;
+`radix` derives framing and message bounds from the original radix execution.
+Repeated helper roots are retained, and the computed helper context and its
+observed log remain obligations even when there are no roots or readers.
+
+`ConstructedGoldClassicalHelperAtFirst.initialized_standard` derives helper
+decoder cuts for both blind-rotation lookups and final key switching from the
+complete accepted initialized run, when both original repetition fields are
+at most `2^14`. All lookups share one whole-program ordering exception. The
+theorem identifies each actual helper with its original allocated `.helper`
+or `.finalHelper` role. `DecoderCuts` retains its computed context, original
+roots, owner and cache entries, and proves that every logical low-address view
+of the raw rectangular decoder is unchanged at each cut. Geometry, code,
+radius and fallback are those of the original allocation; helper test packing
+three and code-symbol width four remain distinct. No independent parameters,
+sources, polynomials, points, histories, origins, framing, ancestry or security
+certificates are supplied to the initialized endpoint.
+
+Two new source/audit pairs add twelve exact public axiom guards, dependency
+and endpoint-argument guards, and six regressions. The regressions preserve
+repeated roots, reject missing helper observations despite empty root lists,
+retain the existing collision event for conflicting cached parameters, check
+both helper widths, and reject substitution of the original query quota.
+Only the permitted standard Lean axioms and default resources are used.
+
+This closes the helper causal decoder-cut prerequisite. The actual helper
+terminal value/PCS coverage bridge, construction of the complete native
+polynomial from causal source and helper factors, joint probability bounds,
+application knowledge by public recomputation, native refinements and actual
+attacker-work conversion remain open. The full 128-bit theorem, native
+128-query profile and candidate quotas remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,458 build jobs and all ten
+standalone checks. All four new files passed separate warning-as-error checks.
+All 305 added source/audit pairs are root-imported, `git diff --check` passes,
+and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-helper-first-cut-full-check.log`, SHA-256
+`81177ac8fd3627bf32a0b32474d2a30c0761a8afb8fc5fe412af4f5f8c2d8f13`;
+`/tmp/hasteboots-helper-first-cut-strict.log`, SHA-256
+`09a95b6cd24c767e31d5e43498bb12de4024a19185ea9529295ec111028b71b8`.
+
+## Original helper declaration and actual seed ancestry (2026-11-16)
+
+`NativeLookupHelperDeclaration` derives the original helper context computation
+and its observed log from successful native preflight. It retains the complete
+canonical binding frame in the actual prepared parent, through framing,
+registration and parent extension. `decoded_helper` proves that the native
+parent decoder recognizes this computed helper digest.
+
+`realized` derives the helper ancestry fact at the actual lookup child seed
+from a successful native protocol run. `realized_in` embeds it in a containing
+program's observed history, recomputing the first exposure there. Neither takes
+an independently supplied helper digest, binding, ancestry or security event.
+These are generic analysis theorems: their framing, request-size and registry
+bounds remain explicit premises, rather than an initialized application endpoint.
+
+The source/audit pair adds ten exact public axiom guards, body and argument
+dependency guards, and four regressions for actual declaration, decoder
+recognition, ambient ancestry and original-helper serialization failure. Only
+the permitted standard Lean axioms and default resources are used.
+
+This establishes helper declaration and seed ancestry. It does not yet establish
+the helper decoder at each scalar first-read cut. That bridge, construction of
+the complete native polynomial from causal source and helper factors, joint
+probability composition, application knowledge and actual attacker-work
+conversion remain open. The full 128-bit theorem and candidate quotas remain
+uncertified.
+
+Validation passed: `scripts/check` completed all 13,454 build jobs and all ten
+standalone checks. Both new files passed separate warning-as-error checks.
+All 303 added source/audit pairs are root-imported, `git diff --check` passes,
+and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-helper-declaration-full-check.log`, SHA-256
+`768c77f1e95eeed85e8d0f29d3d8380eb317dc0f7ae724ab4a70d31a50bcac7a`;
+`/tmp/hasteboots-helper-declaration-strict.log`, SHA-256
+`b718ce8af0ea65bf77dcd3e898fa21646560ae6a8fd54612a801477f26460abc`.
+
+## Initialized terminal values at original first-read cuts (2026-11-16)
+
+`OriginalGoldLookupScalarValuesAtFirst` composes the actual terminal value
+bridge with the original registry's causal decoder cuts. `verified_upgrade`
+recovers the original slot's computed context digest and raw root, identifies
+them with the accepted batch owner's digest/root, and transports the decoder
+evaluation from the whole history to the actual pre-read history. The PCS
+coverage branch remains the same actual batch event with its fixed constructor
+origin; its monitor still uses the complete containing program.
+
+`VerifiedAtFirst` chooses one actual receipt and terminal before quantifying
+over all completed scalar readers and their causal first-read witnesses. It
+retains native point/query construction, original claimed row and batch indices,
+the full-history value-or-coverage result, and the pre-read result at every
+such cut. Receipt owners and terminals cannot change with the chosen cut. The
+full-history obligation remains even if there are no completed readers.
+`ValuesAtFirst` also retains the entire `RegistryDecoderCut`, including computed
+source order, duplicate and unused slots, original parameters, pre-read cache
+entries and immutable source owners.
+
+`ConstructedGoldClassicalScalarValuesAtFirst.initialized_standard` derives this
+result for both blind-rotation lookups and final key switching when the original
+two trusted repetition fields are at most `2^14`. Its only execution premise is
+the actual complete accepted initialized run. It combines the already exposed
+root/hash, seed-order and late-context events into one shared whole-program
+`Bad`, with no new per-lookup exception or charge. No independent sources,
+polynomials, points, histories, origins, decoder cuts, value or safety
+certificates are inputs to the initialized endpoint.
+
+Two new source/audit pairs add eight exact public axiom guards and four
+regressions. Malformed main/final points remain impossible even with empty
+reader lists; actual late-context and colliding-parameter fixtures remain in
+the combined event. Body guards require original context computation, retained
+source cuts, actual value witnesses and both initialized derivations. A
+structural guard requires receipt selection outside the cut quantifiers.
+Initialized argument guards reject independent semantic/security certificates
+and require a single shared whole-program exception. Default resources and
+permitted standard Lean axioms suffice.
+
+This establishes the conditional terminal evaluation on original pre-read source
+factors. Joint native polynomial/field/PCS probability composition, pricing the
+exposed events, application knowledge by public recomputation, native refinements
+and actual attacker-work conversion remain open. The full 128-bit theorem,
+native 128-query profile and proposed candidate quotas remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,452 build jobs and all ten
+repository standalone checks. All four new files passed separate
+warning-as-error checks. All 302 added source/audit pairs are root-imported,
+`git diff --check` passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-initialized-values-at-first-full-check.log`, SHA-256
+`fde6bc0dc90a00db114a49346eb0b1a8cbe62e87a1e6c545755e52db678d21dd`;
+`/tmp/hasteboots-initialized-values-at-first-strict.log`, SHA-256
+`3dd3c90661de47a99d6019f924a0ebc18736f8bdc14157082972872d7824d4f2`.
+
+## Initialized decoder equality or actual causal PCS coverage (2026-11-16)
+
+`OriginalGoldLookupScalarValues` connects the actual native scalar terminal
+to the original allocated public-history decoder factor. Each recovered
+terminal equals its scalar MLE evaluation, or the same actual accepted batch
+context has the existing `AcceptedBatchAdaptiveCoverage.Covered` event. The
+proof derives preparation, acceptance, challenge parsing and response framing
+from the original receipt and completed lookup. Raw points, wire queries,
+post-map results, claim rows and paired batch indices are retained.
+
+The coverage predicate uses the actual runtime context and a fixed constructor
+origin derived from the original allocation. `actualOrigin` retains the
+original request, configuration and completed code, transporting only the
+retained-code proof across the derived full-parameter identity. `Covered`
+existentially chooses only that identity proof; it cannot choose independent
+origin data. An old parameter-indexed analysis view is proved identical to the
+actual batch context before its coverage result is transported back. No caller
+context or registry is rebuilt, and no root selects parameters or code.
+
+`Values` retains the recovered actual execution origin and covers every native
+job/source column, including aliased original occurrences. The radix bridge
+derives lookup completion and whole-program log inclusion from actual execution.
+`ConstructedGoldClassicalScalarValues.initialized_standard` supplies this
+value-or-coverage result for both blind-rotation lookups and final key switching,
+outside one shared whole-program `NativeRootFamilyLifetime.Bad` (fixed zero
+analysis fallback digest). Allocation routing and all receipt framing/domains
+are derived. The standard endpoint has only its actual complete accepted-run
+premise; the five-bit key constructor discharges the generic key bit bound.
+No additional repetition/quota bound or source, origin, point, terminal,
+acceptance, framing, history or security certificate is an input.
+
+Two new source/audit pairs add thirteen exact public axiom guards and four
+regressions. Coverage rejects altered query quotas in both source roles;
+changing a public root preserves the fixed constructor data; and a malformed
+20-coordinate main point cannot obtain `Verified`, even through its coverage
+branch. Body guards require native terminal recovery, actual receipt acceptance
+and preparation, parsed challenges, the scalar-opening coverage theorem,
+original allocation and initialized receipt framing. A structural guard checks
+that the coverage existential ranges over a proposition, not origin data.
+Predicate guards preserve actual contexts; initialized argument guards reject
+independent semantic/security certificates and require one shared hash event.
+Default resources and permitted standard Lean axioms suffice.
+
+This establishes conditional terminal decoder equality with the actual causal
+PCS exceptions exposed. Pricing those events and the shared hash event, joint
+adaptive field/PCS probability composition, the first-cut composition,
+application knowledge by public recomputation, native refinements and actual
+attacker-work conversion remain open. The full 128-bit theorem, native
+128-query profile and proposed candidate quotas remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,448 build jobs and all ten
+repository standalone checks. All four new files passed separate
+warning-as-error checks. All 300 added source/audit pairs are root-imported,
+`git diff --check` passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-initialized-scalar-values-full-check.log`, SHA-256
+`f7d62486b26fb3fa684a45f340f7b152512d19cbfbb42d54e6ec11d775b72ee9`;
+`/tmp/hasteboots-initialized-scalar-values-strict.log`, SHA-256
+`f277d828e09fa680cb7cf9de100a22aae3165ded883bde19b6b7fbe59e08658b`.
+
+## Initialized accepted source receipt framing (2026-11-16)
+
+`NativeDeferredBatchReceiptDomains` derives metadata and response bounds for
+every actual accepted deferred batch receipt. Its trace induction preserves
+earlier receipts through a later stopped call and uses that accepted call's
+actual preparation checks, original registry bounds and group cardinality.
+Neither unused packets nor stopped-call responses require a domain certificate.
+The complete-program endpoint starts from the actual empty receipt list.
+
+`ConstructedGoldClassicalLookupReceiptFrames` derives framed source-batch
+parents and complete receipt domains from the original initialized PBS run.
+The helper derives the outer body-parent extension, accepted helper extensions,
+checked source-claim pushes, canonical group counts and deferred batch trace.
+Its `Receipts` predicate retains the framed final parent, each receipt's actual
+framed batch context and both metadata/response bounds. Contexts, original
+source objects, schedulers and memory are preserved.
+
+The initialized blind-rotation endpoint derives the original eight-bit radix
+and all source/helper bounds from actual preparation and allocation. The key
+endpoint uses the original switching key's bit field, with bound `≤ 20` in its
+conclusion. `initialized_standard` discharges that bound using the original
+five-bit key constructor and proves receipt framing/domains for all three
+lookups from the complete accepted execution alone. No repetition or query-quota
+bound, framing/domain/history certificate or probability exception is an input
+to that standard endpoint. The earlier scalar-child and first-read arguments
+retain their own repetition bounds.
+
+Two new source/audit pairs add seven exact public axiom guards and four
+regressions. Actual accepted fixture groups with four queries satisfy the new
+domains, without a singleton assumption. A later rejected-root batch retains
+the earlier accepted owner's domain and receipt. Body guards require actual
+call/preparation checks, original constructors, helper/source extensions,
+canonical group counts, deferred execution and initialized parent recovery.
+Initialized argument guards reject independent framing, domains, source
+origins, histories and security certificates. Default resources and permitted
+standard Lean axioms suffice.
+
+These results supply receipt framing and response-size obligations needed by
+the actual-context PCS coverage bridge. Accepted decoder-value equality, joint
+adaptive field/PCS probability composition, application knowledge by public
+recomputation, native refinements and actual attacker-work conversion remain
+open. The full 128-bit theorem, native 128-query profile and candidate quotas
+remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,444 build jobs and all ten
+repository standalone checks. All four new files passed separate
+warning-as-error checks. All 298 added source/audit pairs are root-imported,
+`git diff --check` passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-initialized-receipt-frames-full-check.log`, SHA-256
+`2c55a919669e3b59f9260b3fb37a3ca48d790f951bd3e14c5cc072609ba419d4`;
+`/tmp/hasteboots-initialized-receipt-frames-strict.log`, SHA-256
+`efc2b124e347dcd28cfec38e7c980c40b9f6e6092e51a457eb0560c68c5f8c91`.
+
+## Initialized actual-context scalar terminal recovery (2026-11-16)
+
+`OriginalGoldLookupScalarTerminals` recovers the scalar terminal from the
+actual executed lookup context. It does not replace the context or rebuild a
+registry from retained parameters. The actual successful native preparation
+supplies its execution origin. Constructor routing identifies each original
+slot's full parameters; actual preflight dimensions and the passed native guard
+then identify the scalar query, point and four-lane width.
+
+`source_terminal_no_bad` recovers an actual completed batch receipt for each
+native job/source column. The receipt keeps the original allocated parameters
+and raw root, an actual paired query/value index, the caller's exact terminal
+point and raw query, and the successful native post-map result on the original
+claimed row. Both the conversion to the wire query and the checked field
+match between inserted and received rows are derived from successful execution.
+No independent terminal, point, projection, query-meaning or job certificate is
+an input to the complete-caller endpoint. `Terminals` existentially retains
+the recovered actual origin and covers every native ordinal and source column.
+
+The generic radix bridge derives actual lookup completion and same-program log
+containment. `ConstructedGoldClassicalScalarTerminals` follows the original
+initialized execution through both blind-rotation receipts and final key
+switching. Its `initialized_standard` endpoint recovers all three collections
+of terminals outside one shared `NativeRootFamilyLifetime.Bad` on the whole
+standard-entry program, using the fixed zero analysis fallback digest. It
+requires no repetition, radix-bit or quota bounds for terminal recovery, and
+no independent source, framing, history, origin or security certificates.
+Original objects, alias order, schedulers and memory remain unchanged.
+
+Two new source/audit pairs add ten exact public axiom guards and four
+regressions. Main and final malformed point lengths (20 and 10) cannot have
+recovered terminals; their native allocations require 21 and 11 coordinates.
+Projection accepts a zero fourth packing lane and rejects a nonzero one. Body
+guards require actual preparation, original geometry, native guard/projection,
+receipt association, query conversion and initialized execution; they reject
+context/registry rebuilding. Initialized argument guards reject supplied
+origins, jobs, terminals, histories and security certificates and require one
+shared whole-program hash event. Default resources and permitted standard Lean
+axioms suffice.
+
+This recovers the actual terminal syntax and checked post-map on claimed rows.
+It does not yet prove equality with the causal decoder factors. That equality,
+joint adaptive field/PCS probability composition, application knowledge by
+public recomputation, native refinements and actual attacker-work conversion
+remain open. The full 128-bit theorem, native 128-query profile and candidate
+quotas remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,440 build jobs and all ten
+repository standalone checks. All four new files passed separate
+warning-as-error checks. All 296 added source/audit pairs are root-imported,
+`git diff --check` passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-initialized-scalar-terminals-full-check.log`, SHA-256
+`a8a0b35ecf7d28fc8d21879af1b1b01133dabe4098d6ad84df851e2251b3a1db`;
+`/tmp/hasteboots-initialized-scalar-terminals-strict.log`, SHA-256
+`e4b6acc40a6377d54cab1479f2c7bf7cd4d636054d6b26b6c70b564e3c3fadd3`.
+
+## Initialized original source receipt association (2026-11-16)
+
+`NativeGoldRadixSourceReceipts` derives original source-to-batch association
+from the actual completed radix lookup. Its `Sources` predicate covers every
+used original registry slot. Each slot has a receipt in the actual completed
+batch dispatcher's receipts, the same full parameter record and raw root,
+the first original owner slot (no later than the inserting slot), and an
+actual paired query/value index. The query is the actual prepared lookup
+query; its inserted row agrees in the field with that slot's original claimed raw
+source row. Lazy word encoding, alias ownership and insertion order are
+retained by the existing `Associated` predicate.
+
+The `completed` bridge recovers actual native lookup execution, completion and
+log containment, then derives both context observations and replay from the
+same containing program. It introduces no independent context, ancestry,
+framing, source-origin or history certificates. Parameter mismatches are
+covered by the existing `NativeRootFamilyLifetime.Bad` on that whole program,
+not a new per-slot collision event.
+
+`ConstructedGoldClassicalSourceReceipts` embeds this result through both
+blind-rotation receipts and final key switching. `AllocatedSources` additionally
+identifies each batch owner's full parameters with the original role allocation.
+The initialized endpoints derive role routing and all log embeddings from the
+actual original constructors and accepted execution. `initialized_standard`
+combines all three lookups with one shared whole-program hash event (using the
+fixed zero analysis fallback digest). No repetition, radix-bit or query-quota
+bound is needed for this deterministic receipt association. No independent
+sources, origins, framing, histories or security certificates are inputs to
+those endpoints.
+
+Two new source/audit pairs add seven exact public axiom guards and four
+regressions against an actual completed batch fixture. The tests retain the
+first original unused alias as owner and all paired claim insertions, reject
+an alias with a different query quota, and reject a changed commitment root.
+Body guards require actual radix completion, lookup log recovery, original
+parameter association, initialized execution and allocation routing. Initialized
+argument guards require one shared hash event and reject independent source,
+framing, history and security certificates. Default resources and permitted
+standard Lean axioms suffice.
+
+This establishes source ownership and actual query/value association, not
+accepted PCS equality to the causal decoder factors. That equality, joint
+adaptive field/PCS probability composition, application knowledge by public
+recomputation, native refinements and actual attacker-work conversion remain
+open. The full 128-bit theorem, native 128-query profile and candidate quotas
+remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,436 build jobs and all ten
+repository standalone checks. All four new files passed separate
+warning-as-error checks. All 294 added source/audit pairs are root-imported,
+`git diff --check` passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-initialized-source-receipts-full-check.log`, SHA-256
+`dceebb9b871dd5d87dd74b9dda94fc0c0d3ea72f38ec61df3c24a4b368c2228e`;
+`/tmp/hasteboots-initialized-source-receipts-strict.log`, SHA-256
+`edde26b17e8949a39a8532d5e9db03b040346c417bcd3e07a2c2ccac5b927505`.
+
+## Initialized original lookup decoder factors (2026-11-16)
+
+`ConstructedGoldClassicalLookupSourceRoles` proves full original parameter
+identity for every native radix registry slot. The generic assembly lemma
+retains digit slices and all original borrow roots. Its initialized endpoints
+recover the actual monomial/accumulator/radix execution and prove that both
+blind-rotation registries borrow the original coefficient allocation (role 0),
+while final key switching borrows the original final coefficient allocation
+(role 2). This identity includes code and query quota, not just dimensions;
+it is unconditional and does not infer parameters from a context digest.
+
+`ConstructedGoldClassicalLookupDecoderCut` combines that routing with the
+verified common causal cut. `RegistryDecoderCut` retains the computed original
+source vector and slot order, raw roots, original allocated parameters, actual
+context computations and pre-read context cache. Every slot uses the original
+allocated scalar factor, with constructor-derived code provenance, decoder
+radius, geometry and four-lane packing. Its full-history factor equals its
+factor at the same actual first-read history, including the fourth coefficient
+lane and deterministic decoder fallback. These are analysis-only factors;
+no committed table is extracted or supplied.
+
+`native_query_at_cut` proves that the checked original native raw query
+evaluates this same pre-read factor. `initialized_standard` establishes the
+factor association for both blind-rotation receipts and final key switching
+when the original two repetition fields are at most `2^14`. Its only execution
+premise is the actual initialized complete-PBS outcome. Source origins, code
+properties, geometry, tables, framing and independent histories are derived.
+The existing seed-order and late-context events remain a single shared
+whole-program disjunction. This is source interpretation and causal stability,
+not a proof that accepted PCS responses equal those factors.
+
+Two new source/audit pairs add ten exact public axiom guards and eight
+regressions. Tests check uniform native assembly, all 17 retained slots,
+different query quotas in equally dimensioned source objects, a first read
+at offset 99, the original 21-coordinate scalar query and rejection of a
+20-coordinate point. Body guards require original assembly/execution, actual
+role routing, causal source selection and the native scalar query bridge.
+Initialized argument guards reject independent source, decoder, geometry,
+framing, history and security certificates. Default resources and permitted
+standard Lean axioms suffice.
+
+Authenticated PCS equality to these factors, joint adaptive field/PCS
+probability composition, application knowledge by public recomputation,
+native refinements and actual attacker-work conversion remain open. The full
+128-bit theorem, native 128-query profile and proposed candidate quotas remain
+uncertified.
+
+Validation passed: `scripts/check` completed all 13,432 build jobs and all ten
+repository standalone checks. All four new files passed separate
+warning-as-error checks. All 292 added source/audit pairs are root-imported,
+`git diff --check` passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-initialized-lookup-decoder-full-check.log`, SHA-256
+`b7efaab3a450c06e13a3cc622d3be6b05ceb57a1021916442a01d3a37945196a`;
+`/tmp/hasteboots-initialized-lookup-decoder-strict.log`, SHA-256
+`bf84ffece41269cebc5e6b4fd4817c27635610f4a00bd846bbe777bc82eabcba`.
+
+## Common first-read cut and parameter identification (2026-11-16)
+
+`NativeLookupCommonFirstCut` aligns every original registry slot at any actual
+first positive read of the completed scalar reader's input. `at_cut` uses causal
+first-position uniqueness; `registry` retains the computed original source
+vector, slot index, raw root and actual parameter-context computation. Its
+`RegistryAtCut` quantifiers put the chosen first-read witness before all slots,
+so callers use one shared history for the whole registry, including aliases and
+unused slots. Earlier off-path reads and arbitrary offsets remain authoritative.
+
+`table_at_cut` identifies the whole-history analysis decoder table with the
+pre-read decoder table for every radius, using the immutable original owner.
+This is an analysis-only decoder with the original parameters; it does not
+extract a committed table. `parameters_unique` proves that any candidate full
+parameter record cached under the same context digest at that cut equals the
+original record, or exposes `NativeRootFamilyLifetime.Bad` on the complete
+containing program. The proof transports both actual cache entries into the
+same final cache and uses injectivity of the complete original serialization.
+It introduces no additional collision event or charge.
+
+The `initialized_standard` endpoint applies the common-cut result to both
+blind-rotation receipts and final key switching, under the original two
+repetition bounds `≤ 2^14`. The original five-bit key constructor still supplies
+the final radix bound. The seed-order and late-context exceptions remain one
+shared whole-program disjunction. No independent sources, parameters, tables,
+geometry, framing, histories or security certificates are inputs to that endpoint.
+
+One new source/audit pair adds seven exact public axiom guards and four
+regressions. The tests retain a first read at offset 99, check a matching cached
+record, and force the existing collision event when distinct query quotas hash
+to the same digest before the read. Body guards require first-position
+uniqueness, original cache association, the actual common table, cache
+persistence and initialized execution. Argument guards reject independent
+source/cache/geometry/history/security certificates. Default resources and the
+permitted standard Lean axioms suffice.
+
+This supplies a common causal cut and parameter identification for subsequent
+source/table authentication. Full adaptive field/PCS composition, knowledge by
+public recomputation, native refinements and actual attacker-work conversion
+remain open. The full 128-bit theorem and native 128-query profile remain
+uncertified; candidate quotas remain proposals rather than certificates.
+
+Validation passed: `scripts/check` completed all 13,428 build jobs and all ten
+repository standalone checks. Both new files passed separate warning-as-error
+checks. All 290 added source/audit pairs are root-imported, `git diff --check`
+passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-common-first-cut-full-check.log`, SHA-256
+`352ecd4895038f30574fc20367e99d67d374ffbad708609da5788d39c99c749b`;
+`/tmp/hasteboots-common-first-cut-strict.log`, SHA-256
+`a08d378674c9ed611286af4ecfdf49dc33f83cba99fd711f4bfd5770b9ae547b`.
+
+## Initialized first-read parameter-cache association (2026-11-16)
+
+`NativeLookupContextAtFirst` combines causal source selection with original
+parameter-context log containment. `RegistryCached` retains the complete computed
+source vector and an explicit original registry index for each key. At every
+actual completed scalar reader, that slot's raw root, actual context computation,
+immutable owner selection and original parameter preimage in the pre-read hash
+cache are associated. Duplicate and unused slots keep their original indices;
+parameters are never reconstructed from digest values.
+
+The generic `upgrade` bridge uses the earlier selection predicate and context
+collector log. Its concrete `completed` endpoint derives both from actual lookup
+completion, registered-helper erasure, original helper execution and
+`NativeRegistryContextLog.protocol`. No separate parameter-context log certificate
+is supplied there. The result exposes the existing seed-order and late-context
+events together, with their containing program unchanged.
+
+`NativeGoldRadixContextAtFirst` derives request sizes, repetitions, registry count,
+linear-parent framing and whole-program lookup-log inclusion from original
+constructors and successful execution. `ConstructedGoldClassicalContextAtFirst`
+then follows both original blind-rotation receipts and the final key switch.
+Its `initialized_standard` endpoint proves the parameter-cache association for
+all three lookups in the whole standard-entry PBS program when both original
+trusted repetition fields are at most `2^14`. The five-bit key constructor
+discharges the final radix bound. Earlier scheduler/prequery activity remains
+in the first-read history. Both ordering exceptions occur in one shared
+whole-program disjunction; no safety premise hides them.
+
+Three new source/audit pairs add nine exact public axiom guards and three
+regressions. Body guards require original slot/context recovery, causal source
+selection, actual native context logs, helper erasure, radix execution and
+initialized parent/log derivation. Initialized argument guards reject independent
+source/cache, framing, ancestry, safety, history and security certificates. Tests
+cover an original parameter preimage cached before the first read at offset 99,
+the explicit late-context event when hashing follows that read, and the actual
+prefix position. All use default resources and permitted standard Lean axioms.
+
+This closes the preceding initialized parameter-log embedding obligation under
+the stated bounds and exceptions. Authenticated source/table interpretation,
+adaptive field/PCS probability composition, application knowledge by public
+recomputation, native refinements and actual attacker-work conversion remain
+open. Both ordering events still require final expected-work accounting. The
+128-bit theorem, native 128-query profile and candidate quotas remain uncertified.
+
+Validation passed: `scripts/check` completed all 13,426 build jobs and all ten
+repository standalone checks. All six new files passed separate warning-as-error
+checks. All 289 added source/audit pairs are root-imported, `git diff --check`
+passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-initialized-context-cache-full-check.log`, SHA-256
+`3f1e44a8c6cfac90148ca2d8a7c0010f38073aa8587ec38d6dd05bd0faf6c31a`;
+`/tmp/hasteboots-initialized-context-cache-strict.log`, SHA-256
+`09f6508dc5ba58f59a8f59f2ae9a55d5c2f215e49921cee3ab991fce0a636584`.
+
+## Native registry context-log containment (2026-11-16)
+
+`NativeRegistryContextLog` derives original context-log containment from actual
+successful native execution. Successful registration emits exactly the original
+registry context collector's observations. Preparation retains that collector,
+and the successful shared-lookup protocol retains preparation in order. Its
+`source` theorem includes each original entry's parameter-context computation,
+including repeated and unused slots, in the actual completed protocol log.
+No separate context-log, source-origin, framing or history certificate is an
+input to these protocol endpoints. Parameters remain the original registry
+objects, never reconstructed from digest values.
+
+One new source/audit pair adds four exact public axiom guards and two regressions
+against the completed native lookup fixture. Body guards require registration,
+preparation, original begin/body recovery and ordered context collection; argument
+guards reject independent origins, framing and history. All use default resources.
+This discharges the preceding bridge's log-containment premise at the native
+protocol boundary. Embedding it through initialized PBS and combining the
+selected-key/context-cache results with adaptive probability and actual-work
+bounds remain open. The full 128-bit theorem remains uncertified.
+
+Validation passed: `scripts/check` completed all 13,420 build jobs and all ten
+repository standalone checks. Both new files passed separate warning-as-error
+checks. All 286 added source/audit pairs are root-imported, `git diff --check`
+passes, and the frozen native checkout remains clean. Logs:
+`/tmp/hasteboots-registry-context-log-full-check.log`, SHA-256
+`809f6ca92014aff465aed0491d4b03676b189668c984559ab8ceadea44f758d7`;
+`/tmp/hasteboots-registry-context-log-strict.log`, SHA-256
+`8572aa3ee26f90586d4003cf99d3fe7a6e8a0cbb54a3048d4098a958e5f120bc`.
+
+## Selected source parameter-context bridge (2026-11-16)
+
+`SelectedSourceContext.contexts_log` proves that successful original registry
+context collection retains every selected parameter-context call's observations,
+including repeated slots. `resolved` recovers old-ledger source membership from
+the actual first-read source-entry predicate. `cached` combines that membership
+with the original context computation and its containing-program observations:
+the original parameter preimage is present in the pre-read hash cache, with the
+same immutable source owner, or `ProgramContextTarget.Bad` holds for that program.
+No parameter object is reconstructed from a root or context digest.
+
+This is an analysis bridge. Its caller must still derive context-log containment
+from the actual initialized registry execution. The existing initialized source
+cuts supply the causal selections; this checkpoint does not claim the complete
+initialized preimage association or its expected-work probability bound.
+
+One new source/audit pair adds three exact public axiom guards and three
+regressions. Tests retain the late-context exception when hashing occurs after
+a named first read, preserve duplicate registry context calls, and verify that
+the original context log occurs in that collection. All use default resources
+and the permitted standard Lean axioms. Global adaptive probability composition,
+application knowledge, native refinements and attacker-work conversion remain
+open; the 128-bit security theorem and native 128-query profile are uncertified.
+
+Validation passed: `scripts/check` completed all 13,418 build jobs and all ten
+repository standalone checks. Both new files passed separate warning-as-error
+checks. All 285 added source/audit pairs are root-imported, `git diff --check`
+passes, and the frozen native HasteBoots checkout remains clean. Logs:
+`/tmp/hasteboots-selected-context-full-check.log`, SHA-256
+`6614afc923cae2e05f477760b755f1a8b2c16edd377488c3f23c7ce1e54b4ca5`;
+`/tmp/hasteboots-selected-context-strict.log`, SHA-256
+`572dec2db1ddb475874a688d7a366e15623a541a40d7037bc9c7489b84ef698e`.
+
+## Initialized scalar first-read source cuts (2026-11-16)
+
+This checkpoint connects the original registry sources of all three initialized
+shared lookups to their scalar inputs' actual first positive reads in the whole
+PBS program. The result is pointwise outside the existing whole-program seed-order
+bad event. Numeric conditions on original trusted repetition fields remain explicit;
+this is not a probability bound or a global security certificate.
+
+`ProgramSeedSourceReadCut` connects executed semantic seed ancestry to the causal
+source view at an actual `ProgramFirstStreamRead.First`. The original source key
+appears in the old parent-metadata/owned-byte-cache resolution and in the ordered
+source/log entries computed before that read, or `SeedQuoteOrder.Bad` holds for the
+same entire program. The selected complete-history owner log equals that pre-read
+selection. The proof derives chronology through the existing program-to-machine
+bridge and uses the real residual read, including partial and far-offset reads.
+It neither assumes native verification is the first reader nor backdates later
+parent discovery into an earlier source view.
+
+`NativeLookupCheckedSeedAncestry` recovers the original registry context/root
+vector from actual successful lookup execution. Original checked request bounds,
+actual launch multiplicities and incoming parent framing derive the preflight,
+registry, grouped and flattened frame domains. Every original registry slot,
+including duplicates and unused slots, is retained in order with its actual
+context computation and raw root. The executed initializer supplies realized
+source facts at its original seed input. Embedding in a containing program
+recomputes exposure positions there, retaining all earlier adversarial activity.
+These generic analysis helpers take incoming numeric/framing bounds; the
+initialized endpoint below derives them from execution and allocation.
+
+`NativeLookupScalarFirstRead` identifies the returned scalar machine with the
+execution recovered from the original body and unique prelude origin. Its
+completed records therefore refer to actual native readers. Positive eight-byte
+read evidence from the real scalar log supplies each input's actual first read
+in the containing program. The checked child-header theorem supplies the exact
+executed parent seed quote. `AtFirst` records source-entry membership and immutable
+owner selection at that cut; `RegistryAtFirst` retains the original ordered
+registry-to-context/root relation and covers every completed scalar reader and
+registry entry. The only escape is the same containing program's seed-order
+event. `completed` follows the original registered-helper erasure, actual helper
+log and lookup completion with the original parent, world and memory handoff.
+No source origin or quote equality is an input to that concrete bridge.
+
+`NativeGoldRadixFirstRead.lookup_log` derives the native lookup log's inclusion
+from the actual binding, assembly, linear and request branches. Its `completed`
+endpoint derives registry count, request sizes, repetition count and linear-parent
+framing from original constructors and successful execution. Radix bits at most
+20, repetitions at most `2^14`, source width at most four and arity at most 21
+suffice; none is a proof-byte or future-owner certificate.
+
+`ConstructedGoldClassicalSourceReadCut` derives the complete log embeddings through
+original radix, accumulator, monomial and final key-switch continuations. The two
+blind-rotation receipts keep their fixed eight-bit configuration and original
+allocated input roles. The final lookup keeps the actual public key's configuration
+and original final input role. Incoming parents are framed by the preceding
+initialized proofs. `initialized_standard` covers both blind-rotation receipts
+and the final key-switch lookup in the entire standard-entry program, when both
+original repetition fields are at most `2^14`. Its five-bit key constructor
+discharges the final bit bound. All three conclusions share one explicit
+`SeedQuoteOrder.Bad` event for that whole program, including its schedulers.
+The endpoint takes no independent source, polynomial, geometry, framing,
+ancestry, quote, history/log, authentication or security certificate.
+
+Five new source/audit pairs add 15 exact public axiom guards and 12 regressions.
+Body guards require checked registry/fork recovery, exposure reindexing, actual
+scalar-machine identity and log inclusion, child-header propagation, first-read
+recovery, old-ledger resolution and immutable owner selection. Initialized guards
+reject independent source/ancestry/framing/history and safety certificates and
+enforce one shared whole-program bad event. Tests cover partial parent-seed reads,
+an inherited source at offset 99, a million-byte-offset early prequery with an
+empty source view and explicit seed-order exception, zero-length reads that do
+not select a source, original native registry recovery, embedding after earlier
+observations, and the completed native lookup fixture with an earlier unrelated
+read. All use default resources and only the permitted standard Lean axioms.
+
+This proves causal selection of registered source keys under the stated bounds
+and exception. Actual parameter-preimage association before those cuts, authenticated
+source/root interpretation, adaptive field/PCS probability composition, application
+knowledge by public recomputation, trusted key-generation and byte/Rust refinements,
+and actual attacker-work conversion remain open. The seed-order event still needs
+to be included in the final expected-work accounting. The global 128-bit theorem,
+native 128-query profile and candidate query quotas remain uncertified. No honest
+verifier work is charged. BabyBear follows Goldilocks.
+
+Validation passed: `scripts/check` completed all 13,416 build jobs and all ten
+repository standalone checks. All ten new source/audit files also passed separate
+warning-as-error checks. The workspace's 284 added source/audit pairs are
+root-imported, `git diff --check` passes, and the frozen native HasteBoots
+checkout remains clean. The complete-check log is
+`/tmp/hasteboots-first-read-source-cuts-full-check.log`, SHA-256
+`916dda852f972c65fc06ecbc6f3138304348905ff6ee1cc75f63d7c29b2e8d33`;
+the strict-check log is `/tmp/hasteboots-first-read-source-cuts-strict.log`, SHA-256
+`4527f4545f4746eb23f5ec43f77ab68f68d5c75ad8472862ee64ae62e7f02ce2`.
+
+## Initialized shared scalar-child framing (2026-11-16)
+
+This checkpoint connects internal scalar-child framing to the three original
+shared radix lookups in initialized PBS execution. The numeric conditions on
+trusted repetition fields remain explicit; the original one-repetition instance
+satisfies them. No claim of adaptive freshness or global security follows yet.
+
+`NativeScalarCheckedFrameBounds` derives raw scalar frame bounds from original
+statement metadata and the native proof-shape gate. With at most `2^21` infos,
+degrees at most four and variable counts below 64, the statement payload uses
+at most `18 + 30*2^21` bytes. Every extracted round packet uses at most
+`18 + 149*2^21` bytes, because each original checked message has at most five
+extension evaluations. Raw extension words use at most 28 bytes, retaining
+lazy/noncanonical representatives. Structural collection preserves the original
+info/message pairing and order for every successfully extracted packet.
+
+Its `verify` theorem covers every finite execution prefix, including suspended
+and rejected runs. A failed initial preflight leaves the original transcript
+unchanged. A successful preflight derives both the statement-count agreement
+and the round-domain bound before the existing transcript-extension theorem is
+used. No complete proof serialization, independent byte source or assumed
+round-domain certificate supplies these bounds.
+
+`NativeLookupScalarCheckedFrames` derives the actual number of prepared jobs
+from successful preflight, launch shape and prelude construction. It equals
+the sum of the original requests' repetitions. A total at most `2^20` yields
+at most `2^21` independently checked equations, the original helper-root frame
+bound, statement metadata and round domains. The actual completed scalar run
+supplies its own successful preflight. Its current transcript and every
+completed coefficient reader preserve the executed fork's exact child header,
+including the original computed prepared-parent profile and seed input. The
+same derivation proves their framing without an incoming child-framing premise.
+These are structural seed-header facts, not first-read freshness statements.
+
+`NativeLookupChildCheckedFraming` reconstructs the original launch/prelude view
+inside the actual successful protocol, rather than accepting an independent
+origin certificate. Native terminal source widths/counts and helper counts
+bound the raw terminal payload by `18 + 45*2^21 + 28*2^20` bytes. The actual
+terminal binding and typed child finish retain the original 64-byte fingerprint
+request and lineage checks. `FramedBody` covers the actual returned scalar
+machine, all its completed readers, and the returned child bytes with the
+spent binding. Its `prepared` and `completed` endpoints follow helper erasure,
+original helper execution and actual lookup completion with the same parent,
+world and attacker-memory handoff. These generic analysis helpers use numeric
+bounds on original requests and registry objects, never proof-byte domains.
+
+`NativeGoldRadixChildFrames` follows the actual request constructor to show
+that its total lookup repetitions are at most 64 times its original configured
+repetition count. Original assembly and checked digit/borrow geometry yield
+at most 129 registry entries and their actual widths. Thus a configured count
+at most `2^14`, with source width at most four, frames the actual completed
+lookup child. This internal-child theorem needs no additional table-bit bound;
+the retained parent is covered separately by the preceding framing checkpoint.
+The repetition bound is an analysis condition, not an added native rejection.
+A regression confirms the original request constructor retains `2^64-1`
+repetitions when its existing guards succeed.
+
+`ConstructedGoldClassicalLookupChildFrames.initialized_blind` follows the actual
+two-call loop receipts and original parameter roles. `initialized_key` follows
+the final key-switch program and its original key's configuration. Both derive
+registry/source facts from execution and allocation. Their numeric conditions
+refer to the original trusted repetition fields. `initialized_standard` combines
+the preceding unconditional retained-parent framing result with internal framing
+for all three children when both original repetition fields are at most `2^14`.
+It does not silently restrict the broader runtime input type or authenticate the
+trusted key fields. The one-repetition instance is included arithmetically.
+
+Five new source/audit pairs add 22 exact public axiom guards and 16 regressions.
+Body guards require native shape checking, ordered collection, preflight and
+job-count recovery, fork-header propagation, terminal construction, actual typed
+finish and initialized loop/key-switch origins. Argument guards reject independent
+proof-byte, round-domain and framing certificates; the concrete/initialized
+endpoints also reject independent source origins, geometry, draws, authentication,
+history and security certificates. Tests include arbitrary-world/fuel framing,
+malformed preflight, actual five-evaluation degree-four messages, 23-byte zero
+and 143-byte raw maximum-word round payloads, and the existing completed native
+lookup fixture. They also cover final-child framing, terminal bytes, the native
+64-digit repetition boundary, ordered request slots and maximal repetitions.
+All use default resources and only the permitted standard Lean axioms.
+
+First-read seed ancestry, source-root slot association, adaptive field/PCS
+probability composition, application knowledge by public recomputation, trusted
+key-generation/preprocess and byte/Rust refinements, and actual attacker-work
+conversion remain open. The global 128-bit expected-work theorem, native
+128-query profile and candidate query quotas remain uncertified. No honest
+verifier work is charged. BabyBear follows Goldilocks.
+
+Validation passed: `scripts/check` completed all 13,406 build jobs and all ten
+repository standalone checks. All ten new source/audit files also passed separate
+warning-as-error checks. The workspace's 279 added source/audit pairs are
+root-imported, `git diff --check` passes, and the frozen native HasteBoots
+checkout remains clean. The complete-check log is
+`/tmp/hasteboots-scalar-child-framing-full-check.log`, SHA-256
+`8be7c8a692ee9fbd84143cdb76af75fae7d991fcc36c27bf3c1d029854d2d1b0`;
+the strict-check log is `/tmp/hasteboots-scalar-child-framing-strict.log`, SHA-256
+`7fc2b534b7fda51828d006d389b8629356e322f791cbd3437c96eedf9ff4f436`.
+
+## Standard initialized PBS retained-parent framing (2026-11-16)
+
+This checkpoint closes the final shared-lookup connection described in the
+preceding implementation checkpoint below, for the standard five-bit trusted
+public switching-key instance. It proves serialization framing of the retained
+PBS parent through extraction; it does not prove the global security target.
+
+`NativeGoldRadixFullExtension.requests_small_bounded` derives request sizes
+from the original checked request constructor for radix widths at most 20.
+Every comparison table has `2 * 2^bits` rows, hence at most `2^21`, and every
+original row and request has three columns/slots. The original count loop
+bounds the number of requests by 64. `completed_bounded` follows the actual
+binding, linear verification and completed shared lookup using the original
+registry, helper, parent and memory. The eight-bit endpoints remain compatible
+with both earlier PBS decompositions and use this generalized proof.
+
+`NativeGoldKeySwitchLookupFrames.original_config` derives the final radix
+configuration from the actual key-switch context constructor: its bits and
+repetitions are the original public key's fields, and its logical length is
+twice that key's ring dimension. `completed` follows actual successful program
+execution and composes the shared-radix extension from the original key-product
+parent. Source and helper objects are the original final roles three and five;
+no digest determines their parameters or identity.
+
+`ConstructedGoldClassicalKeySwitchFrames.initialized_lookup` connects the framed
+product parent to the completed lookup parent. `initialized_full` then composes
+the original extraction extension. Both retain an explicit at-most-20-bit condition on
+the original runtime key. Geometry, source identity and transcript framing are
+derived from execution and allocation rather than supplied as certificates.
+The broader generic entry continues to accept its original configuration range.
+The outer setup's separate five-bit field is not treated as the key's bit field.
+
+`ConstructedGoldClassicalStandardEntry` instantiates the typed runtime public-key
+input with the native standard dimensions 1024/728 and radix width five. These
+constants are also the fields of
+`GOLDILOCKS_BINARY_128_BITS_PARAMETERS` in the frozen
+`../HasteBoots/vfhe/src/bfhe/parameters.rs`. The trusted context digest, ordered
+root vector and lookup repetitions remain original runtime fields. The entry
+constructs this key before PBS execution; it never replaces an incoming key
+object. Its `original` constructor retains the parameter bundle, public statement,
+proof fields, schedulers, fuel and runtime objects and invokes the original
+complete program without extra transcript operations. `retained` records the
+original object equalities.
+
+Its `initialized_full` endpoint proves `Framed progress.parent` directly from
+successful execution through final extraction, with no additional framing or
+radix certificate. The fixed five-bit constructor discharges the numeric bound.
+This is a theorem for the original typed verifier instantiated by those trusted
+public-key fields. Authenticating those fields, native key-generation/preprocess
+refinement and byte/Rust refinement remain separate obligations; the constructor
+does not certify them. Native binding validation still checks the actual key
+context and original root count, and all raw fields and aliases are preserved.
+
+Two new source/audit pairs and two strengthened pairs add 12 public declarations;
+all 16 public declarations across the four modules have exact axiom guards.
+Body guards require original context/configuration construction, lookup execution,
+radix completion and initialized product/extraction framing. Initialized argument
+guards reject independent proof-domain, geometry, source/framing, authentication,
+history or security certificates. The standard constructor additionally rejects
+an arbitrary replacement key/configuration input, and its program body is guarded
+against extra transcript operations. Sixteen new regressions cover five-bit table
+rows/endpoints, the 20/21-bit table-size boundary without enumerating large tables,
+actual 20-bit digit/configuration construction, native 13-digit standard geometry,
+raw repeated roots and repetitions, successful standard binding, key-context
+rejection, root-count rejection after the original five geometry context calls,
+and preservation of an arbitrary key's bits by the broader setup constructor.
+All checks use default resources and only the standard permitted Lean axioms.
+
+Internal scalar-child framing, first-read seed ancestry, source-root slot
+association, adaptive field/PCS probability composition, application knowledge
+by public recomputation, key-generation and byte/Rust refinements, and actual
+attacker-work conversion remain open. The global 128-bit expected-work theorem,
+the native 128-query profile and candidate query quotas remain uncertified.
+No honest verifier work is charged. BabyBear follows Goldilocks.
+
+Validation passed: `scripts/check` completed all 13,396 build jobs and all ten
+repository standalone checks. All eight source/audit files passed separate
+warning-as-error checks. The workspace's 274 added source/audit pairs are
+root-imported, `git diff --check` passes, and the frozen native HasteBoots
+checkout remains clean. The complete-check log is
+`/tmp/hasteboots-final-parent-framing-full-check.log`, SHA-256
+`9a874427d8ae50cc3f1f6a76ca85ce80875294a7b32077c6e8c161edf558af1f`;
+the strict-check log is `/tmp/hasteboots-final-parent-framing-strict.log`, SHA-256
+`063850e3663248ed0b0f006f420788905850f18a930b7eab7ed51495684665f0`.
+
+## Initialized key-product framing and extraction extension (2026-11-16)
+
+`NativeGoldKeySwitchBindingFrames` follows the actual preflight, digit and
+private-count gates, public-key/context checks and original six-context
+collection. The checked digit count is at most 64; both proof-root vectors
+have one additional root. With the original 2048-word accumulator and
+728-word output mask, the complete raw payload uses at most 38,020 bytes.
+The original shared-domain and backend frames extend the incoming parent.
+Raw key/configuration fields, lazy words and duplicate digests are retained.
+
+`NativeGoldKeySwitchInputFrames` follows the actual original negative-mask
+table binding. Its two digest fields and checked word vector use at most
+18,569 bytes for the initialized table. The native public-input challenge
+collector retains its own label and completed parent. Its one original
+single PCS call then extends that parent using actual successful execution.
+No public-input value, source table or proof-byte domain is a certificate
+supplied to the initialized endpoint.
+
+`NativeGoldKeySwitchProductFrames` derives every quadratic term's arity and
+the final linear term from the original checked term constructor. There
+are at most 65 terms and 129 factors. Original key/input geometry and shape
+construction bound all `d+1` NTT links. Actual key collection and product
+source construction retain alternating evaluation/key objects and the final
+evaluation source, including aliases. Binding, known-input authentication,
+all NTT links and the full single-ZeroCheck/PCS relation extend the actual
+same-world parent and attacker-memory handoff through the key product.
+
+`NativeGoldKeySwitchExtractionFrames` proves extension through the original
+single ZeroCheck and one original coefficient-root PCS call. The actual
+public-table terminal check supplies the original source object and adds no
+terminal frame. The extraction's incoming parent still comes from the
+preceding completed shared-radix lookup.
+
+`ConstructedGoldClassicalKeySwitchFrames.initialized_product` derives actual
+endpoint lengths from the complete initialized execution and bounds all six
+final roles through original allocation. It proves framing of the completed
+key-product continuation from the framed monomial parent. Its
+`initialized_extraction` endpoint derives the complete extraction extension
+and makes framing of its actual incoming lookup parent sufficient for final
+framing. Neither initialized theorem accepts a framing, geometry, source,
+authentication, history/log or security certificate.
+
+The intervening final shared-radix lookup remains unconnected. Its key
+configuration is an original trusted runtime input; the current generic
+initialized context does not itself fix that configuration's radix width to
+the standard five-bit instance. The existing full radix framing theorem
+covers the original eight-bit PBS decompositions. Its request-size proof
+must be extended to the actual final key configuration or connected to that
+configuration's original initializer. Neither root digests nor the outer
+setup's separate bit field supplies this fact. No extra native rejection
+gate or replacement key object is introduced here.
+
+Whole-PBS framing, internal scalar-child framing, first-read seed ancestry,
+source-root slot association, adaptive field/PCS probability composition,
+application knowledge by public recomputation, byte refinements and actual
+attacker-work conversion remain open. The global 128-bit expected-work
+theorem and the native 128-query profile remain uncertified. These structural
+bounds do not certify candidate query quotas or charge honest verifier work.
+BabyBear follows Goldilocks.
+
+Five new source/audit pairs add 12 exact public axiom guards and 17 regressions.
+Body guards enforce original preflight/count/context gates, negative-mask
+table construction, public-input sampling, original NTT and term/source
+constructors, actual key collection and relation/extraction continuations.
+The extraction audit rejects an added relation-terminal frame. Initialized
+argument guards reject independent polynomials, geometry, framing,
+authentication, history/log and security certificates. Tests cover parsed
+binding/input frames, six retained context digests, raw accumulator words,
+private-count rejection before binding contexts, public negative-mask bytes,
+two completed public-input draws, zero-fuel suspension, actual 13-digit and
+maximum 64-digit product shapes, and original alternating role order. All
+new checks use default resources. No admitted proofs, custom axioms, resource
+increases or linter suppression are introduced.
+
+Validation passed: `scripts/check` completed all 13,392 build jobs and all ten
+repository standalone checks. All ten new source/audit files also passed
+standalone warning-as-error checks. The workspace's 272 added source/audit
+pairs are imported by the roots, `git diff --check` passes, and the frozen
+native HasteBoots checkout remains clean. The complete-check log is
+`/tmp/hasteboots-keyswitch-frames-full-check.log`, SHA-256
+`d8778c22c33461378d0403101f6357c16148feb6e9a5437e2e25ee43f1e326eb`;
+the strict-check log is `/tmp/hasteboots-keyswitch-frames-strict.log`, SHA-256
+`8d08301da2cc1f5c9a41a32ebcedf19812614ec94f90161be80de8d94956574d`.
+
+## Initialized accumulator and public monomial framing (2026-11-16)
+
+`NativeGoldAccumulatorTranscriptExtension` derives the original binding's
+raw payload bound from its checked endpoint lengths and seven original
+source/context pairs. At degree 1024 the payload uses at most 37,814 bytes.
+Every endpoint word, duplicate digest and original vector header is retained.
+The actual common-query collector keeps the literal accumulator lane label.
+Actual query-family counts, source routing and accepted batch checks then
+prove extension through all seven ordered batch PCS calls. Each source keeps
+its own query family; no common-family substitution or alias removal occurs.
+
+`ConstructedGoldClassicalAccumulatorFrames` obtains the seven source objects
+from actual construction and their bounds from the original retained role
+allocations. The actual shape constructor supplies degree 1024, 728 rounds,
+1024 padded rounds and ten row variables. These give extension from the real
+completed radix parent through the accumulator stage. Its initialized full
+endpoint derives framing of the accumulator continuation from the original
+full PBS run reaching final key-switch extraction.
+
+`NativeGoldPublicPlanBounds` derives the original plan degree and exact
+rotation count from the actual public-input construction. No independent
+plan or mask-length certificate is an input. The initialized original plan
+therefore has degree 1024 and exactly 728 rotations.
+
+`NativeGoldMonomialTranscriptExtension` bounds the original plan encoding
+linearly, with at most `27 + 9 * rotations.length` bytes. Actual binding and
+proof-count checks supply both source/context pairs and the two original
+evaluation roots. Their original frames extend the parent before the two
+NTT links. The fixed two-term product shape supplies the single ZeroCheck's
+framing bounds, then the two actual single PCS calls extend its returned
+parent. The original public-factor terminal check adds no frame. Original
+coefficient/evaluation objects, root aliases, oracle world and attacker-memory
+handoffs are retained.
+
+`ConstructedGoldClassicalMonomialFrames` follows actual initialized
+accumulator, radix, NTT and wrapper origins to recover the same computed
+public plan. Evaluation bounds come from the original monomial role object;
+native binding checks supply the original coefficient dimensions. Its full
+endpoint proves framing of the completed monomial continuation from a full
+PBS run reaching final key-switch extraction. Neither initialized endpoint
+accepts a framing, geometry, source, authentication, history/log or security
+certificate.
+
+Final key-switch framing and internal scalar-child framing remain open,
+along with first-read seed ancestry, source-root slot association, adaptive
+field/PCS probability composition, application knowledge by public
+recomputation, byte refinements and actual attacker-work conversion.
+Whole-PBS framing and the global 128-bit expected-work theorem remain
+unproved. The native 128-query profile remains uncertified; these structural
+results do not certify candidate query quotas or charge honest verifier work.
+BabyBear follows Goldilocks.
+
+Five new source/audit pairs add 18 exact public axiom guards and 17 regressions.
+Body guards enforce actual endpoint/source/context checks, ordered query
+families, original accumulator sampling, native accepted batches, actual
+public-input/plan construction, NTT links, single ZeroCheck and original PCS
+continuations. The monomial audit rejects an added relation-terminal frame.
+Initialized argument guards reject independent polynomials, geometry,
+framing, authentication, history/log and security certificates. Tests cover
+parsed binding/preparation frames, raw endpoint and maximum plan words,
+two successful accumulator draws, zero-fuel suspension, noncanonical public
+mask words, actual 1024/728 plan construction, a small complete public-input
+construction, rejection before the evaluation-root frame and original role
+query counts. The full unchanged 1024 public-input calculation is connected
+by execution-origin proofs without normalizing it in these regressions.
+All new checks use default resources. No admitted proofs, custom axioms,
+resource increases or linter suppression are introduced.
+
+Validation passed: `scripts/check` completed all 13,382 build jobs and all ten
+repository standalone checks. All ten new source/audit files also passed
+standalone warning-as-error checks. The workspace's 267 added source/audit
+pairs are imported by the roots, `git diff --check` passes, and the frozen
+native HasteBoots checkout remains clean. The complete-check log is
+`/tmp/hasteboots-accumulator-monomial-frames-full-check.log`, SHA-256
+`ab6f7bb4e46cf49b7ac62a91677f0b94fa0fa846f6eaa923dbb9f254b1ba2b7c`;
+the strict-check log is `/tmp/hasteboots-accumulator-monomial-frames-strict.log`, SHA-256
+`13f1570dc83a6c7956a70063a478a5299f5a91929eb424e05fbd8260e4c242fb`.
+
+## Complete initialized radix retained-parent framing (2026-11-16)
+
+`NativeLookupCheckedMessageBounds` derives raw request/configuration and
+multiplicity domains from original typed data and the actual launch shape
+gate. The analysis bounds allow at most `2^21` requests, `2^21` table rows,
+four table columns and four selected slots per request. The grouped
+multiplicities keep their original request-to-table pairing, and flattening
+keeps its separate vector header. These bounds are below the original
+64-bit frame limit; no complete serialized-proof domain is assumed.
+
+`NativeGoldLookupParentExtension` follows the real successful body origin and
+the original launch checks to obtain those multiplicity bounds. The retained
+parent extends through preparation, grouped/flat binding, the actual child
+fork and successful child finish. Finishing binds the actual fixed-size
+child fingerprint, so this parent extension does not require framing of the
+scalar child's internal messages. Actual helper PCS calls, source claims and
+deferred batches then extend the same parent. Original registry metadata,
+source objects, root aliases, oracle world and attacker-memory handoffs are
+retained. Source-group cardinality follows the original collected claims.
+
+`NativeGoldRadixFullExtension` derives request sizes from the original
+eight-bit radix constructor: every comparison table has 512 rows of three
+words, and every request retains its three ordered source slots. The actual
+native digit, geometry and assembly checks give the original registry count
+and propagate source dimensions to digit and borrow sources. Together with
+the existing linear-prefix extension and actual completed lookup, these
+prove extension through the whole retained-parent radix call.
+
+`ConstructedGoldClassicalRadixFullFrames` follows both original radix halves
+in their actual trace order. Their eight-bit configuration and source/helper
+dimensions follow the original prepare operation and retained role objects.
+The initialized endpoint proves extension of the real NTT parent through
+both completed radix calls. For a full PBS run reaching final key switch,
+`initialized_full` derives framing of the final radix continuation and every
+actual receipt's incoming, linear and completed lookup parents. This includes
+the second call's incoming parent, closing the retained-parent radix gap in
+the earlier checkpoints below. No framing, geometry, authentication,
+history/log, source or security certificate is an initialized input.
+
+Internal scalar-child framing remains separate. Accumulator, monomial and
+final key-switch framing connections, first-read seed ancestry, source-root
+slot association, adaptive field/PCS probability composition, application
+knowledge by public recomputation, byte refinements and actual attacker-work
+conversion remain open. Whole-PBS framing and the global 128-bit
+expected-work theorem remain unproved. The native 128-query profile remains
+uncertified; structural framing does not certify candidate query quotas or
+charge honest verifier work. BabyBear follows Goldilocks.
+
+Four new source/audit pairs add 13 exact public axiom guards and 14 regressions.
+Body guards
+require original request construction, actual launch/shape/finish origins,
+ordered receipt transitions, retained role bounds and real helper/source/
+batch composition. Initialized argument guards reject independent
+polynomials, geometry, framing, authentication, history/log and security
+certificates. Regressions cover maximum raw typed encodings, repeated source
+slots, launch multiplicity dimensions and a malformed row, parsed retained
+fork frames, radix table/slot boundaries and maximum typed repetitions.
+Codec regressions inspect individual original tables and a small native
+request under default resources. Body guards and initialized proofs connect
+the entire original request constructor and its execution.
+No admitted proofs, custom axioms, resource increases or linter suppression
+are introduced.
+
+Validation passed: `scripts/check` completed all 13,372 build jobs and all ten
+repository standalone checks. All eight new source/audit files also passed
+standalone warning-as-error checks. The workspace's 262 added source/audit
+pairs are imported by the roots, `git diff --check` passes, and the frozen
+native HasteBoots checkout remains clean. The complete-check log is
+`/tmp/hasteboots-radix-full-frames-full-check.log`, SHA-256
+`6749ab9869887f9bdda6595ec4f6881163753543885b8b76c63faaf26d9f72ed`;
+the strict-check log is `/tmp/hasteboots-radix-full-frames-strict.log`, SHA-256
+`a887227992e21e7a61db54d900daf4e245bc3b84c2f61f4a57af53dce8eeccc7`.
+
+## Initialized radix binding and linear-verifier framing (2026-11-16)
+
+`NativeGoldLinearFrameSize` proves raw byte bounds for original ordered
+context/root pairs and linear relations. Each pair keeps both 64-byte
+digests, including aliases. Each original coefficient/index pair uses at most
+18 bytes. Vector headers, noncanonical coefficient words and original term
+order are retained.
+
+`NativeGoldLinearTranscriptExtension` follows the actual linear binding,
+common-query collector and all accepted original single PCS calls. Successful
+sampling extends the real parent through every native independent-challenge
+phase, retaining the linear label and schedule. The proof follows the actual
+program, which samples before checking proof counts and lane identities.
+Bounds for the original source-pair and trusted-relation frames supply their
+domains; no serialized-proof domain is an input.
+
+`NativeGoldRadixPrefixExtension` derives at most 64 digits from the actual
+native count check, at most 65 original source/context pairs and an original
+binding payload of at most 8,523 bytes. Successful assembly supplies at most
+65 borrow roots, whose frame payload uses at most 4,169 bytes. The original
+reconstruction and two endpoint relations have three entries, each with at
+most 65 terms. Original geometry checks propagate the original input source's
+width and variable count to every digit and borrow source. These facts prove
+extension from the radix call's parent through its shared-domain frame,
+backend binding, borrow-root frame and completed linear verifier to the
+registered lookup entry. The original source objects, aliases, same-world
+execution and attacker-memory handoff are retained.
+
+`ConstructedGoldClassicalRadixLinearFrames.initialized` derives the required
+source dimensions from the actual initialized two-half radix execution and
+original input-role allocation. Every actual radix receipt extends its own
+parent through completed linear verification. The `initialized_first`
+endpoint follows a full PBS run reaching final key switch, obtains framing
+of the actual NTT continuation, and identifies the first radix receipt using
+the real loop trace and append-only receipt order. Its incoming parent and
+linear continuation are framed without a framing, geometry, source-log,
+authentication or security certificate supplied as an initialized input.
+
+This does not yet prove framing through the registered lookup's scalar body
+or its complete continuation. The second radix call's parent still depends
+on that first lookup continuation. Whole-radix and whole-PBS framing remain
+open, along with first-read seed ancestry, source-root slot association,
+adaptive field/PCS probability composition, public-recomputation knowledge,
+byte refinements and conversion to actual attacker work. The native 128-query
+profile and global 128-bit expected-work theorem remain uncertified. These
+structural bounds neither certify candidate query quotas nor charge honest
+verifier work. BabyBear follows Goldilocks.
+
+Four new source/audit pairs add 16 exact public axiom guards and 16 regressions.
+Body guards require actual native count, geometry, assembly, relation,
+collector and opening origins. Initialized argument guards reject independent
+polynomials, geometry, framing, authentication, history/log and security
+certificates. Tests cover maximum typed words, raw noncanonical coefficients,
+duplicate digest pairs, two successful native linear draws, zero-fuel
+suspension, the original nine-source radix binding, its parsed five-frame
+parent, the following borrow-root frame and original relation lengths.
+No admitted proofs, custom axioms, resource increases or linter suppression
+are introduced.
+
+Validation passed: `scripts/check` completed all 13,364 build jobs and all ten
+repository standalone checks. All eight new source/audit files also passed
+standalone warning-as-error checks. The workspace's 258 added source/audit
+pairs are imported by the roots, `git diff --check` passes, and the frozen
+native HasteBoots checkout remains clean. The complete-check log is
+`/tmp/hasteboots-radix-linear-frames-full-check.log`, SHA-256
+`563abd6cb687e76f8d59d2d7a45d550830d459f196cfa20ee8298c89f50906d7`;
+the strict-check log is `/tmp/hasteboots-radix-linear-frames-strict.log`, SHA-256
+`7b0a64704b183f515510e1b0d7c7088d01423faae8cc84ed881d73de2fd489d9`.
+
+## Actual profile and inner-binding framing from initialized execution (2026-11-16)
+
+`NativeGoldSetupFrameSize` proves linear raw byte bounds for the original
+configuration, setup, public keys, ciphertext statement, source vectors and
+complete inner-binding payload. Uint64 words use at most nine bytes, digests
+keep all 64 bytes, and every original vector keeps its own length header.
+No canonicalized replacement data or root-derived parameters are introduced.
+
+`NativeGoldProfileFrames` bounds the actual constructed descriptor by 2,048
+bytes. The bound uses the fixed four-role array, bounded optional typed words,
+the original 27 wide basis coordinates and fixed native text fields. A wide
+coordinate uses at most 17 bytes. The original schedule-five profile parent,
+including all typed-prime and atomic-schedule frames, is framed for every
+constructed description and identifier digest.
+
+`NativeGoldKeySwitchPublicKeyBounds` derives at most 64 public switching-key
+roots from the actual final key-switch preflight, its original dimension
+gate and original digit-count computation. This root vector is an immutable
+runtime input already serialized by the earlier inner binding. An accepted
+early prefix alone need not bound it, since its count is checked later.
+Using the real later execution to prove its length does not insert later
+source associations, parent metadata or oracle observations into an earlier
+history.
+
+`NativeGoldInnerBindingFrames` derives the original 17 context digests and
+all source counts from actual successful binding. The original public-input
+gate fixes all three mask lengths. Together with the actual public-key root
+bounds, degree 1024 and LWE dimension 728, these give an inner payload of at
+most 68,749 bytes, below the native frame-length limit. The original binding
+therefore preserves valid transcript ancestry without a serialized-proof
+domain premise.
+
+`ConstructedGoldClassicalInitialFrames.initialized` follows an actual complete
+PBS execution reaching final key switch. It derives the late public-key bound
+and all earlier immutable input counts, the original profile/identifier,
+public-input check, binding, Hadamard construction and NTT run. It proves that
+the actual profile parent, inner-binding parent, Hadamard continuation and
+completed 17-child NTT continuation are framed. The earlier Hadamard/NTT
+framing premise is thus discharged for these initialized executions. No
+framing, size, geometry, source-log, authentication or security certificate
+is an initialized input.
+
+Later radix, accumulator, monomial, lookup and final key-switch stages still
+need their own framing connections. The generic single ZeroCheck theorem
+is available for those calls, whose constructor/routing bounds remain to
+be connected. Whole-PBS framing, first-read source resolution through seed
+ancestry, source-root slot association, full adaptive field/PCS probability
+composition, application knowledge by public recomputation, byte refinements
+and actual attacker-work conversion remain open. The native 128-query
+profile and global 128-bit expected-work theorem remain uncertified. Candidate
+quotas and honest verifier work do not close these obligations. BabyBear
+follows Goldilocks.
+
+Five new source/audit pairs add 16 exact public axiom guards and 15 regressions.
+Body guards enforce original codecs, immutable-key checks, native digit and
+dimension computations, real profile/binding/public-input origins and the
+initialized Hadamard/NTT composition. Argument guards reject independent
+message domains and initialized framing, geometry, authentication, history/log
+or security certificates. Tests cover maximum typed configuration fields,
+the u64/u128 encoding boundary, noncanonical statement words, root aliases,
+the original nine-frame profile parent, actual final key checks and a malformed
+key-root count. They also check the actual 1024/728 binding's serialized
+payload and parser using default resources. The unchanged full public-input
+calculation is not normalized by this codec regression; the initialized
+theorem still consumes its actual successful check. No admitted proofs,
+custom axioms, resource increases or linter suppression are introduced.
+
+Validation passed: `scripts/check` completed all 13,356 build jobs and all ten
+repository standalone checks. All ten new source/audit files also passed
+standalone warning-as-error checks. The workspace's 254 added source/audit
+pairs are imported by the roots, `git diff --check` passes, and the frozen
+native HasteBoots checkout remains clean. The complete-check log is
+`/tmp/hasteboots-initial-frames-full-check.log`, SHA-256
+`7ce74dd5cbb69889d8f27868934a3786e09390756e50810d6642004b0387a7da`;
+the strict-check log is `/tmp/hasteboots-initial-frames-strict.log`, SHA-256
+`6c24954fc49b1e01869f84ed82ebabb159765b4cd7a8eeb6174acd617dd56d78`.
+
+## Initialized Hadamard/NTT framing and all-prefix single ZeroCheck (2026-11-16)
+
+`NativeGoldSingleZeroFrameBounds` derives message domains from the actual
+first and tail shape gates. Its loose numeric analysis bounds are width at
+most four, at most `2^21` terms and maximum original product arity at most
+1024. The original reduction preserves term order and appends exactly the
+public EQ index; its arity is at most 1025. Checked rows therefore have at
+most 7,176 words, each serializing to at most 64,593 bytes; a checked first
+message is at most 258,381 bytes. Original metadata also has a bound below
+the native frame-length limit. These are derived raw serialization bounds,
+not new native rejection gates. Noncanonical words retain their original
+bytes. Tail packet selection is proved to select an original rest row.
+
+`NativeGoldSingleZeroTranscriptExtension.execute_extension` follows every
+prefix of the actual single ZeroCheck driver, including failed and suspended
+runs. Initialization supplies the checked first-message domain. Only an
+actual successful tail-binding transition supplies rest-row domains; no
+future packet certificate is assumed. The invariant tracks the current
+parent, the tail-bound flag and the collector's own valid pending transcript.
+It survives partial reads, canonical-candidate rejection, resumption and
+receipt finalization. Single headers, bare single round rows and original
+labels are retained; no batch ZeroCheck framing or execution is substituted.
+
+`NativeGoldRelationTranscriptExtension` composes original source preflight,
+single ZeroCheck, terminal binding and every actual accepted single PCS call.
+The original context calls fix both digest-vector counts; the native terminal
+guard fixes the factor count and row widths. The original opening trace
+retains query order, source objects, root aliases and attacker-memory handoff.
+No complete serialized-proof domain is an input.
+
+`ConstructedGoldClassicalHadamardFrames.initialized` obtains the literal
+19-variable, width-four, 33-factor Hadamard shape from original initialized
+execution, and obtains every source parameter object from the original role
+allocation. It derives all numeric bounds internally, then proves that the
+whole Hadamard relation extends the real inner-binding parent through all
+33 native single PCS calls. Its `initialized_ntt` endpoint composes this with
+the following 17 original NTT children. Framing of the inner-binding parent
+implies framing after both stages. No shape-size, framing, geometry,
+authentication, source-log or security certificate is an initialized input.
+
+The earlier profile/setup/inner-binding parent and later PBS stages still
+need their own framing proofs. The generic single ZeroCheck theorem is now
+available for other calls, whose initialized constructor/routing connections
+remain to be made. Whole-PBS framing, first-read source resolution through
+seed ancestry, source-root slot association, full adaptive field/PCS
+probability composition, application knowledge by public recomputation,
+byte refinements and actual attacker-work conversion remain open. The native
+128-query profile and global 128-bit expected-work theorem remain uncertified.
+Candidate quotas and honest verifier work do not close these obligations.
+BabyBear follows Goldilocks.
+
+Four new source/audit pairs add 19 exact public axiom guards and 17 regressions.
+Body guards enforce original first/tail checks, single packet selection,
+actual sampler transitions, source preflight, terminal checks, native opening
+traces, original allocation and real initialized shape construction. Argument
+guards reject independent message domains and initialized size, geometry,
+framing, authentication, history/log or security certificates. Tests cover
+noncanonical first words, delayed tail binding, a completed first reduction,
+retained rejected bytes, a suspended pending request, completed tail rounds,
+malformed tails/recurrences and rejected first messages. A deterministic
+functional fixture completes the actual relation verifier, with three tail
+rounds and an accepted PCS receipt; its returned parent is framed. This is
+not a probability or native backend correctness assertion. No admitted
+proofs, custom axioms, resource increases or linter suppression are introduced.
+
+Full `scripts/check` exited 0: 13,346 build jobs and all ten repository
+standalone checks. All eight new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 249 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `d8fcb0ce66c4848a108eeb566dc6aeccaf01196b0319c32259fcf1c4546aaac8`.
+New standalone-check log SHA-256: `88138f4a1f9253ba69cb9d6b6b30cb08bbbe9c5f774033a423c265ec1a6986f6`.
+
+## Full initialized NTT-stage transcript extension (2026-11-16)
+
+`NativeGoldNttTranscriptExtension` derives valid extensions for the original
+NTT binding, checked folded rows, atomic row collection and coefficient
+compression. The binding payload is at most 330 bytes for arbitrary typed
+shape fields, roots and context digests. The original folded-row dimension
+gate fixes both table counts and every row length. Width at most four and
+polynomial size at most 1024 therefore bound each table encoding by 36,909
+bytes. All raw received words retain their native serialization, including
+noncanonical words; no complete serialized-proof domain is assumed.
+
+The actual row request supplies its original before-parent, label and count.
+Successful collection uses the existing prime-field extension theorem,
+including actual rejection retries and receipts. Compression follows the
+original same-world trace and its real successful transitions; it preserves
+every appended challenge pair and returned parent. The complete prepared
+NTT prefix extends its incoming parent through binding, rows, folded data
+and all compression calls.
+
+`NativeGoldNttFullExtension` composes this prefix with the two ordered checked
+batch calls and then with the original sequential NTT child loop. The
+initialized `ConstructedGoldClassicalNttFullExtension` endpoint derives the
+literal coefficient/evaluation parameter objects for every original item
+and obtains width four and polynomial size 1024 from the original shape
+constructor. It proves that all 17 completed NTT children extend the accepted
+Hadamard parent to the completed NTT-stage parent, retaining original root
+aliases, child order and attacker-memory handoffs. Framing of the incoming
+Hadamard parent therefore implies framing of the completed NTT parent. No
+framing, geometry, serialized-proof, source-log or security certificate is an
+initialized input.
+
+This discharges the NTT setup/row/folded/compression framing obligation
+listed in the preceding checkpoint; that entire NTT stage now preserves
+framing. The incoming Hadamard parent and the other PBS stages still need
+their own framing proofs. Whole-PBS framing, scalar-body framing, incoming
+ZeroCheck framing, first-read source resolution through seed ancestry,
+source-root slot association, full adaptive field/PCS probability composition,
+application knowledge by public recomputation, byte refinements and actual
+attacker-work conversion remain open. The native 128-query profile and global
+128-bit expected-work theorem remain uncertified. Candidate quotas and honest
+verifier work do not close these obligations. BabyBear follows Goldilocks.
+
+Three new source/audit pairs add 12 exact public axiom guards and 12 regressions.
+Guards enforce native binding/shape origins, real sampler and compression
+traces, checked batches, literal allocation routing, initialized dimensions
+and the complete child loop. Tests cover original context recomputation with
+aliased roots and distinct query quotas, noncanonical folded words, maximum
+typed shape fields, an actual accepted 16-coefficient NTT verifier, its four
+compression calls and two accepted batch receipts, framing of its returned
+parent, and two original repeated child calls with ordered receipts. Tests
+use a deterministic functional table/oracle fixture, not a probability or
+native backend correctness assertion. All checks use default resources; no
+admitted proofs, custom axioms or linter suppression are introduced.
+
+Full `scripts/check` exited 0: 13,338 build jobs and all ten repository
+standalone checks. All six new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 245 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `11a9e0bb13bfb05311764fc0a7e3e112677fc21df696627cd76bb083443fb7d6`.
+New standalone-check log SHA-256: `5727d980be1e58fe5e0db42add98323d70b58f956b64cf138334250fd591b5a5`.
+
+## Checked batch framing in initialized lookup and NTT callers (2026-11-16)
+
+`NativeGoldBatchCheckedFrames` derives both batch frame domains from the
+actual successful prefix, its checked original queries/values and its checked
+opening shape. Stable grouping produces at most as many response groups as
+original queries, preserving aliases and their first occurrence order. For
+width at most four, variable count at most 21 and at most `2^21` original
+queries, the binding metadata is at most `146 + 20466 * queryCount` bytes and
+the response message is at most `9 + 9 * (4 * 2^21 + 1) * (2^21 + 1)` bytes.
+Both bounds are below the native frame-length limit, including arbitrary
+received raw-word values. Prepared and accepted batch executions therefore
+preserve valid transcript extension without an independent message domain.
+The query bound here is an analysis bound, not a new native rejection gate.
+
+`NativeDeferredBatchCheckedFrames` follows the actual sealed batch trace.
+It gets each passed call's parameter objects from its original registry slot
+and derives its message domains from that call's real successful prefix.
+It preserves the last accepted transcript and receipt framing across done,
+packet mismatch, missing index, cancelled and stopped results. No bounds on
+future or stopped response packets are assumed.
+
+`ConstructedGoldNativeLookupCheckedFrames.initialized` derives the original
+registry bounds from the allocated role object and the query-count bound
+from the actual source collector's at-most-one-claim-per-group invariant.
+It composes checked helper calls, original source-claim pushes, deferred
+sealing and checked batch calls from the scalar body's parent to the actual
+completed lookup parent. Framing of that body's parent implies framing of
+every actual batch receipt. The initialized arguments contain the original
+runtime data and computed execution, with no supplied polynomial, geometry,
+framing, serialized-proof, source-log or security certificates.
+
+`NativeGoldNttCheckedFrames` derives each prepared NTT query count from the
+original sampled points and original obligation construction: it equals the
+NTT shape's row width. It derives message domains and transcript extension
+for the two ordered actual batch calls. The initialized
+`ConstructedGoldClassicalNttCheckedFrames` endpoint applies this to all 17
+original PBS NTT children. The literal call list proves that each child keeps
+the original coefficient and evaluation allocations, including duplicate
+roots; the original checked shape fixes each batch's query count to four.
+Every actual batch receipt has its derived message domain and preserves its
+own parent, and each child's two batch calls extend its compression parent
+to its completed parent.
+
+The scalar-body parent and the NTT transcript before and through row
+sampling, folded rows and coefficient compression still need their framing
+proofs. These results do not yet prove a whole initialized PBS transcript
+framed. Incoming ZeroCheck framing, first-read source resolution through
+seed ancestry, source-root slot association, other dispatcher frames, full
+adaptive field/PCS probability composition, application knowledge by public
+recomputation, byte refinements and actual attacker-work conversion remain
+open. The native 128-query profile and global 128-bit expected-work theorem
+remain uncertified. Candidate quotas and honest verifier work do not close
+these obligations. BabyBear follows Goldilocks.
+
+Five new source/audit pairs add 18 exact public axiom guards and 15 regressions.
+Body guards require the original successful prefix, native shape checks,
+computed grouping and geometry, actual deferred/NTT traces, collector
+cardinality, allocation routing and original initialized shape. Argument
+guards reject independent message domains and initialized geometry, framing,
+authentication, source-log or security certificates. Tests exercise a real
+accepted batch with four queries and two response groups, a zero-length
+grouping prefix, actual deferred acceptance and cancellation, retained receipts
+after a later rejected root, and an accepted original NTT batch-loop call.
+No admitted proofs, custom axioms, resource increases or linter suppression
+are introduced.
+
+Full `scripts/check` exited 0: 13,332 build jobs and all ten repository
+standalone checks. All ten new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 242 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `fa6b070b31758119c589e27a416ad348e0680ff90b849cc7d8495f1c921ffdbe`.
+New standalone-check log SHA-256: `efff19efeef1c2df1ba29e656df1b1627425cfc1efab471c1ec339b6fd726bcd`.
+
+## Checked single-opening framing and inherited-source preservation (2026-11-16)
+
+`ClassicalGoldParameterBounds` derives width at most four and variable count
+at most 21 for every original allocated role object and every literal native
+stage use. The proof follows original allocation and calibration; it does not
+choose parameters from roots or accept a new geometry certificate.
+
+`NativeGoldPcsCheckedFrames` derives both single-opening frame bounds from
+the actual checked prefix. The original opening-shape gate fixes the two
+response lengths, and computed geometry gives
+`responseWords = width * 2^(numVariables-leftVariables)`. For these small
+original parameters, both response rows serialize to at most
+`18 * (4 * 2^21 + 1)` bytes, below the native frame-length limit. The opening
+metadata bound follows the original checked query, values and matrices. These
+results handle arbitrary received raw-word values and actual sampler retries.
+No caller-provided proof-size or serialization-domain certificate is needed.
+The prepared and accepted original single-PCS programs therefore preserve
+append-only transcript ancestry under the derived bounds.
+
+`NativeGoldHelperCheckedExtension` applies those bounds to each actual passed
+helper in the native trace. Accepted, suspended, cancelled and stopped loops
+retain their original last accepted parent. Bounds are needed for actual
+passed calls; no domain assumption is made for a future or stopped helper.
+Call order, original receipt objects and same-world memory transitions are
+those of the original program. The actual prepared lookup helper sequence
+inherits this result without a complete serialized-proof domain premise.
+
+`NativeParentResolutionExtension` proves that a valid transcript extension
+preserves the original parent quote at its fixed header slot and retains every
+compatible old parent. Existing helper-root mentions are retained as well.
+Every directly or indirectly resolved source remains resolved against the
+same old ledger and owned byte cache. The proof neither discovers a future
+parent nor backdates its metadata. Applied to the actual helper extension,
+it carries source resolution from the original lookup body to the actual
+last accepted helper transcript, under that body's structural framing.
+
+`ConstructedGoldClassicalExtractionSingleFrames.initialized` derives the
+actual final single-PCS call, its accepted continuation, message domains and
+transcript extension from the completed PBS execution and original
+final-coefficient allocation. No framing, metadata, source, geometry or
+security certificate is an initialized input. The corrected output reduction
+now has a variant whose structural-framing branch concerns only the incoming
+ZeroCheck transcript; its separate single-opening payload-fit condition is
+discharged from execution. Shared-hash failure and the existing exact source
+and corrected canonical-output coverage remain unchanged.
+
+The incoming ZeroCheck transcript and its original parent/seed ancestry still
+need structural framing and first-read source-resolution proofs. Source-root
+slot association, the other dispatcher message domains, full adaptive
+field/PCS probability composition, application knowledge by public recomputation,
+byte refinements and actual attacker-work conversion remain open. The native
+128-query profile and global 128-bit expected-work theorem remain uncertified.
+Candidate quotas and honest verifier work do not close these obligations.
+BabyBear follows Goldilocks.
+
+Five new source/audit pairs add 20 exact public axiom guards and 17 regressions.
+Guards require original role objects, native preparation and shape checks,
+computed geometry, real helper traces and the corrected initialized output
+reduction. They reject independent serialized-proof domains and initialized
+framing, geometry, authentication, source-log or security certificates. Tests
+exercise original role routing, a real accepted native single-opening prefix,
+its checked response geometry, accepted/suspended/cancelled/stopped helper
+loops, retained receipts, original parent quotes and source inheritance using
+an actual partial old byte cache. No admitted proofs, custom axioms, resource
+increases or linter suppression are introduced.
+
+Full `scripts/check` exited 0: 13,322 build jobs and all ten repository
+standalone checks. All ten new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 237 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `205b04859e625eaef7b714e5d292ad48f70c3c3f4b99c67a10adeae9899e939e`.
+New standalone-check log SHA-256: `a656bc701f31acce9af2f6bf5408a006b66773c3761633f51793b2e58b3d0ecf`.
+
+## Inherited pre-read sources and observed parameter contexts (2026-11-16)
+
+`ProgramSourceReadCut.sourceKeys` now runs the full native source resolver
+against the parent metadata and owned byte cache reconstructed from the actual
+pre-read history. Its view includes direct source mentions, inherited parent
+sources and inherited helper contexts paired with current helper roots. It
+preserves ordering, repeated source slots and all compatible parents. The
+reconstructed state is proved equal to the native all-height history state;
+no supplied ledger or newly invented parent association is used. Replay,
+unobserved-coordinate stability and owner-log equality now cover this full
+resolved family. Direct mentions remain included in their original order.
+
+`ResolvedContextTargets` proves a naming invariant for the original causal
+ledger. Every stored source context and helper context was named in an earlier
+observed input. A context resolved at the current input was either named in
+the old history or in that input. The proof follows every actual discover and
+record transition, including starts, hashes, empty reads and positive reads.
+It allows every cache-compatible parent and makes no authentication or
+hash-preimage assumption about a syntactically named context.
+
+`ContextAtResolvedRead` connects this invariant to the existing lifetime
+late-context event. When the full original execution computes a parameter
+context and its key is resolved at an actual first stream read, the original
+parameter hash is already observed in the pre-read history, or
+`ProgramContextTarget.Bad` occurs. The read itself cannot provide the missing
+hash. Outside that event, the truthful projected cache contains the digest
+at the complete original parameter-input bytes. This covers inherited keys
+and earlier off-path prequeries at arbitrary offsets.
+
+The extraction prefix-source module now exports its original parameter-hash
+subtrace before extraction and in the complete PBS run. These traces come from
+the actual earlier coefficient NTT batch and its original allocation. The
+existing key-selection proof reuses the exported trace instead of duplicating
+its derivation. No framing, source, geometry or context-observation certificate
+is introduced as an initialized argument.
+
+`ConstructedGoldClassicalExtractionReadSource.contextTables` filters the
+actual pre-read source candidates using the digest found in that cache at the
+original allocation's complete parameter preimage. It receives no oracle
+world, future Work, Prepared object, query or opening, and reads no future
+extraction proof or coefficient-root slot. Its replay and measurable-event
+properties hold for whole function-valued tables. Future proof/root replacement
+leaves it unchanged at a fixed packet.
+
+The initialized context endpoint derives the original equality draw and earliest
+read from the completed PBS execution. Every derived accepted final-source view
+either has an unresolved key at that read, enters the existing late-context
+bad event, or has its exact table among these context-filtered pre-read tables.
+The original owner log and common rectangular decoder are retained. The older
+framed-parent/direct-mention endpoint remains available and uses the expanded
+source view.
+
+Resolution of the actual source at its earliest read still needs to be derived
+through the complete original parent/seed ancestry, including reads preceding
+parent discovery. Selection and association of the original root slot must
+also be connected causally to this boundary. The conditional equality bound
+has not yet been composed with all adaptive field/PCS events. Framing
+elimination, other stage associations, application knowledge by public
+recomputation, byte refinements and actual attacker-work conversion remain
+open. The native 128-query profile and global 128-bit expected-work theorem
+remain uncertified. Candidate quotas and honest verifier work do not close
+these obligations. BabyBear follows Goldilocks.
+
+Two new source/audit pairs and updates to three existing pairs add 23 public
+declarations. The five touched audits contain 44 exact axiom guards and add
+15 regressions while retaining the earlier checks. Tests include inherited
+keys after a partial parent-seed read, the original owner across later events,
+no retroactive parent discovery, empty reads, actual context-cache observations,
+a late context prequery entering the explicit bad event, measurable filtered
+tables and future extraction/root replacement. Body and argument guards enforce
+the actual resolver, chronological naming, original context subtrace, pre-read
+cache and common decoder, and reject independent initialized certificates.
+No admitted proofs, custom axioms, resource increases or linter suppression
+are introduced.
+
+Full `scripts/check` exited 0: 13,312 build jobs and all ten repository
+standalone checks. All ten touched source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 232 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `2f4ee60c63eb8c7f1ba3fbc75af98f3eaf0e42a129e386be9ccf5d57ace21992`.
+Touched standalone-check log SHA-256: `4b4a49bacffa9f0546b53ae0ac8609a2430d74969a562749b04642be934dad32`.
+
+## Source tables at the actual first read (2026-11-16)
+
+`SourceHistoryReadCut` connects the existing stored owner selector with the
+original all-height reference selector. If a positive read resolves a source,
+its whole-history selected log equals the selection from before that read.
+A new source uses the old hash log; a source already frozen keeps its original
+snapshot. The response bytes, offset and later observations cannot change
+that selection. This derives pre-read ownership from the existing selector
+and native history reconstruction without introducing a new decoder.
+
+`ProgramSourceReadCut` computes ordered source/log entries from the actual
+residual positive read and its earlier observations. Sources come from the
+existing complete-input parser. Duplicate source slots remain separate.
+Agreement with the prefix observations preserves the complete view, including
+its source keys and logs. Changing an unobserved oracle coordinate preserves
+it as well, and every predicate of the view is measurable. At an actual first
+positive read, all entries agree with the complete program history's selected
+owner logs. Earlier off-path reads at arbitrary offsets are included.
+
+`NativeRootExtensionMentions` proves that valid transcript extensions retain
+all ordered direct source mentions, including existing adjacent single-PCS
+context/opening pairs. Appending may introduce a new pair at the boundary.
+`NativeGoldSingleEqualitySources` applies this to the actual single equality
+request's shape, typed-prime and field headers. It also proves the original
+product-shape payload fits the native frame limit for every parameter object;
+this size fact is derived rather than accepted as a production certificate.
+
+`ConstructedGoldClassicalExtractionReadSource.tables` computes rectangular
+source tables from the actual pre-read packet, using parameters and constructor
+proofs from the original final-coefficient allocation. Context/root identities
+and owner logs come from that packet's residual read and earlier observations.
+The factory receives no oracle world, future extraction Work, Prepared object,
+query or opening. Replacing future extraction proofs or coefficient-root slots
+leaves the factory unchanged at a fixed packet. Its table events are measurable
+even for equality with an entire function-valued reference table.
+
+The initialized endpoint derives the actual equality draw and earliest-read
+witness from the completed PBS execution. For every accepted final-source view,
+it returns either a parent-framing failure, a missing direct source-key mention
+in that parent, or membership of the exact accepted source table in the computed
+pre-read tables. These structural failure branches remain explicit; they are
+not assumed away through initialized certificate arguments. Once the parent
+is framed and directly names the key, the complete accepted table is already
+among the table candidates computed before the earliest read, including when
+that read precedes extraction.
+
+Deriving those parent properties across the intervening original stages is
+still required. The pre-read view currently lists direct mentions; inherited
+source resolution through quoted parent seeds must also be connected to it.
+Selecting the correct key from the original parameter-hash
+preimage at that read, outside the existing late-context event, also remains
+required; membership in a past list alone does not make a future key choice
+past-measurable. The conditional local equality probability bound has not yet
+been composed into the whole adaptive verifier. Remaining obligations include
+other stage associations, framing elimination, application knowledge by public
+recomputation, byte refinements and conversion of actual attacker operations
+to work. The native 128-query profile and global 128-bit expected-work theorem
+remain uncertified. Candidate quotas and honest verifier work do not close
+these obligations. BabyBear follows Goldilocks.
+
+Five source modules and five root-imported audits add 22 exact public axiom
+guards and 24 regressions. Guards enforce original owner selection, native
+history reconstruction, actual program prefixes, ordered source mentions,
+original shape/header construction and the existing common table decoder.
+Initialized argument checks reject independent source, framing, first-read,
+polynomial, geometry, authentication, history and security certificates.
+Regressions cover new and old snapshots, empty reads, later hashes, far-offset
+prequeries, changed unread bytes, repeated roots, adjacent-frame boundaries,
+actual completed single equality runs and future proof/root replacement.
+No admitted proofs, custom axioms, resource increases or linter suppression
+are introduced.
+
+Full `scripts/check` exited 0: 13,308 build jobs and all ten repository
+standalone checks. All ten new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 230 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `491d0ec7c962ad875013614523f424c7c007fc1ea0e0753797c01b1667160348`.
+New standalone-check log SHA-256: `5cde4d316620493c2e0df60ec9814eab6a5de1e6885f597bf5adc33ee09b5681`.
+
+## Original extraction equality sampler and earliest read (2026-11-16)
+
+`NativeFieldCollectorLogs` identifies each native coefficient state with an
+execution of its original canonical collector. Candidate budgets add across
+suspension; rejected candidates retain their bytes, cursor and observations.
+Receipt finalization preserves the collected state. A completed positive draw
+whose observations occur in a program's history yields its actual earliest
+positive read of the complete stream input. An earlier read at any offset
+selects that position; starts, hashes and empty reads remain in the prefix.
+
+`NativeGoldSingleFieldLogs` derives these origins for every active and completed
+draw of the original initialized single ZeroCheck. It follows the actual
+prepare, sampling, rejection, completion and receipt branches. Initialized
+endpoints receive the original runtime inputs and derive collector provenance;
+they do not receive a supplied sampled-word, transcript or freshness certificate.
+
+`NativeGoldSingleEqualityValues` identifies the original stored equality
+points with the same reader's canonical field values in contiguous native
+order. These are base Goldilocks points, not cubic-extension lookup points.
+`ConstructedGoldClassicalExtractionEqualityExposure.initialized` obtains the
+original equality draw from the completed PBS extraction, derives its width
+four and eight coordinates from the original allocation, and hence derives
+its count of 32 words. Its observations occur in the whole original PBS
+history. The theorem recovers the earliest positive read in that history,
+including earlier reads of the same input, and transports the existing
+missed-slice witness to an event on this exact vector. Duplicate values keep
+their original slots. A zero-coordinate draw completes without a positive-read
+claim.
+
+`NativeGoldEqualityVectorLaw` proves that a uniform flattened base-field
+vector becomes independent ordered rows. For fixed Boolean slices, a finite
+union over the two Boolean branches and original lanes bounds the missed-slice
+probability by `2 * width * (vars / p)^width`. The same bound holds for eventual
+completion of the original rejection sampler, conditioned at an actual first
+stream read, **for slices fixed at that read**. At production geometry,
+Lean proves `8 * (8 / p)^4 ≤ 2^-240` for the Goldilocks modulus.
+
+This local numerical bound is not a global security certificate. Prefix source
+measurability does not establish that the source was fixed before a possibly
+earlier attacker prequery. Associating the actual source and polynomial with
+that earliest read, through original framing and ancestry, remains open. The
+initialized exposure theorem deliberately does not apply the conditional bound
+as if this association were already proved. Adaptive composition with the
+remaining field/PCS events, framing elimination, application knowledge by
+public recomputation, byte refinements and conversion of actual attacker work
+remain open. The native 128-query profile and global 128-bit expected-work
+theorem are uncertified; candidate quotas and honest verifier work do not
+close these obligations. BabyBear follows Goldilocks.
+
+Five source modules and five root-imported audits add 29 exact public axiom
+guards and 22 regressions. Body guards require the actual native collector,
+original execution, base-field coordinate order, first-read recovery and
+finite-union proof. Argument guards reject independent initialized source,
+draw, polynomial, geometry, framing, history and security certificates.
+Regressions cover rejected candidates, resumption, retained observations,
+far-offset prequeries, empty reads, repeated coordinates and empty point rows.
+No admitted proofs, custom axioms, resource increases or linter suppression
+are introduced.
+
+Full `scripts/check` exited 0: 13,298 build jobs and all ten repository
+standalone checks. All ten new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 225 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `84201015649366e5d72ec45f35db153285846c0ae706c9000a25b553873e8c64`.
+New standalone-check log SHA-256: `7cb54c1282ca3e74913b82bf8f3a64f37148f9f66ecc15279b4e69636848eeb5`.
+
+## Executable extraction cut and measurable prefix source (2026-11-16)
+
+`NativeGoldKeySwitchCut` and `ConstructedGoldClassicalExtractionCut` factor
+the original complete PBS verifier immediately before final extraction. The
+cut executes the actual preceding stages and returns either their original
+stopped outcome or the original pre-extraction state. Resuming it is proved
+equal to the original program as an oracle tree, including every branch and
+future request. There is no new rejection rule, replayed verifier stage or
+replacement sampler. The extraction parent and worker memory are the original
+radix completion's returned objects.
+
+The initialized cut returns exactly the history used by the preceding source
+ordering theorem. It is itself an oracle program with no world argument in
+its callbacks. Agreement with its actual observations replays its entire
+packet, history and continuation state, without agreement with the later
+extraction execution or any certificate about future acceptance.
+
+`ConstructedGoldClassicalExtractionPrefixSource` computes the source key and
+table from this executable prefix packet and history. Parameters come from
+the original final-coefficient allocation; the coefficient root comes from
+the literal original digit slot `d`. The context digest is read from the
+recorded hash cache at the complete original parameter-input bytes. Actual
+earlier NTT receipts prove this hash was observed in the prefix and that its
+root matches extraction's root. No root search, root-derived parameter choice,
+supplied context digest or new decoder is used. The existing common decoder
+receives the immutable owner log selected from the prefix.
+
+`ConstructedGoldClassicalExtractionPrefixReplay` proves that prefix agreement
+preserves this key and entire table. Changing any unobserved oracle coordinate
+also preserves the table. Every predicate of the prefix-selected table is a
+measurable event, without a measurable-space assumption on private memory or
+the function-valued table. The initialized corrected-output reduction now
+uses this computed table; every derived final single-PCS view agrees with it.
+The source factory does not receive an oracle world, future extraction Work,
+Prepared object, query, claim or opening. Replacing the complete future
+extraction certificate leaves its key and table unchanged at a fixed prefix.
+
+Earlier batch framing, final-single framing and shared-hash `Bad` remain
+explicit branches. These results establish source replay and measurability,
+not freshness or independent uniformity of future Fiat--Shamir coordinates.
+Adaptive field/PCS probability composition, framing elimination, public-key
+increment and other stage associations, application knowledge by public
+recomputation, byte refinements and conversion from actual attacker operations
+to work remain open. The native 128-query profile and global 128-bit
+expected-work theorem remain uncertified. Candidate quotas do not establish a
+global certificate; honest verifier work is not charged as attacker work.
+BabyBear follows Goldilocks.
+
+Four source modules and four root-imported audits add 33 public axiom guards
+and nine regressions. Guards enforce exact continuation factorization, original
+execution/constructor provenance, prefix-only cache selection and the existing
+common decoder, and reject independent initialized certificates and future
+data in source-factory arguments. Checks include native suspended and rejected
+cuts, unchanged resumption logs, unobserved-coordinate updates, future
+certificate replacement and measurable full-table equality. No admitted proofs,
+custom axioms, resource increases or linter suppression are introduced.
+
+Full `scripts/check` exited 0: 13,288 build jobs and all ten repository
+standalone checks. All eight new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 220 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `577b242e8fd574a7eecea1b5401b812b290768adb441bff710830ca69582d9a4`.
+New standalone-check log SHA-256: `a43349760773e334421df8b442ecb5906b44806a76bf3e8eab6b8c404da426e8`.
+
+## Final extraction source frozen before ZeroCheck (2026-11-16)
+
+`ConstructedGoldClassicalExtractionEarlySource.initialized_output` connects the
+corrected output reduction to the owner log frozen by an earlier native NTT
+coefficient opening. It derives the NTT receipt at original digit slot `d`
+and that child's first batch-PCS receipt from the completed PBS execution.
+The original NTT proof, coefficient/evaluation parameter objects, coefficient
+root, batch query, claim, opening, transcript and worker memory remain tied to
+that execution. Repeated roots retain their distinct original slots.
+
+`ConstructedGoldClassicalExtractionEarlyHistory.initialized_cut` identifies
+the whole history as the exact preceding monomial/key-switch-prefix/radix
+history followed by extraction's observations. The earlier batch preparation
+occurs in this prefix. Its first positive random-test read supplies the common
+owner snapshot for all supported Merkle heights. The immutable owner selector
+retains this exact log throughout the later extraction execution; it may
+already have been frozen by an even earlier off-path read.
+
+Every derived final single-opening view uses that same context/root/log and
+the existing `GoldCommonSourceTable.rectangular` decoder. The decoder takes
+the original complete parameters, constructor domain/capacity proofs, fixed
+radius and frozen source identity. It receives no future Prepared object,
+oracle world, ZeroCheck query, claimed value or opening response. No replacement
+decoder is introduced. This identifies the entire final table, rather than
+only its evaluation at the eventual query.
+
+Earlier batch parent/message framing remains an explicit failure branch.
+It is derived neither from a future acceptance certificate nor assumed as an
+initialized input. The existing final-single framing and shared-hash `Bad`
+branches remain in the composed output reduction. This is conditional source
+ordering; it does not yet establish causal-machine measurability or adaptive
+probability bounds. Eliminating framing failures, public-key increment and
+other stage associations, complete application knowledge by public
+recomputation, ideal-oracle composition, byte refinements and proved conversion
+from actual attacker operations to work remain open. The native 128-query
+profile and global 128-bit expected-work theorem remain uncertified. Candidate
+quotas are not a global certificate, and honest verifier work is not charged as
+attacker work. BabyBear follows Goldilocks.
+
+Six source modules and six root-imported audits add twelve public axiom guards
+and twelve regressions. Guards require the actual ordered receipts, exact
+prefix cut, original allocation, first positive read, immutable owner log and
+existing common decoder. Argument checks reject independent source, prefix,
+log, framing, geometry, draw, authentication and security certificates.
+Regressions retain duplicate roots with distinct proofs, both original source
+roles, stopped-call memory, actual batch preparation, insufficient field fuel,
+empty reads and later hash-log growth. No admitted proofs, custom axioms,
+resource increases or linter suppression are introduced.
+
+Full `scripts/check` exited 0: 13,280 build jobs and all ten repository
+standalone checks. All twelve new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 216 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `e03906fc1434ce946808dfae13db35b522fc243183a7a4e101ee4308ed833ad8`.
+New standalone-check log SHA-256: `b43d66de967bcc56080bcf407cc0ef10fa00911bb0509730f00e0737d4a26cf4`.
+
+## Initialized final extraction PCS source bridge (2026-11-16)
+
+`ConstructedGoldClassicalExtractionSourceOutput.initialized` now fixes the
+candidate increment in the corrected output reduction to the table decoded
+from the original accepted final single-PCS call. The endpoint derives the
+call from the complete PBS execution. Its original ZeroCheck parent, preceding
+worker memory, coefficient root at slot `d`, raw query, claim and opening are
+retained. That call's observations form a sublist of the same world's complete
+PBS history. Its full parameter object and code provenance come from the
+original role-eleven allocation, without selecting parameters from a root.
+
+`NativeGoldSingleSourceMeaning` identifies the raw query's fold of this table
+with its actual rectangular matrix evaluation. The source keeps every physical
+row, message cell and lane in native order. The raw claimed row is projected
+only after its original bytes are fixed; successful preparation supplies its
+width. Every derived view of this prepared call selects the same immutable
+owner log by full context and root, decodes the same table at a fixed radius,
+and supplies the same candidate source.
+
+`NativeGoldExtractionCandidateCipher` inverts the complete scalar/cube/lane
+bijection, retaining both cipher halves and cells outside the output prefix.
+The composed reduction uses this increment and this decoded source throughout.
+A wrong corrected output forces an incorrect canonical increment, an original
+algebraic failure from the preceding checkpoint, or an actual rectangular
+false claim on that same source. The accepted view retains the original random
+and structured code checks, draw order and finishing equation.
+
+The initialized endpoint takes the actual execution and constructor-backed
+context, without independent source, framing, authentication, geometry, draw
+or security certificates. It explicitly retains failure of parent/opening
+framing and the shared history hash `Bad` as alternative branches. This step
+does not eliminate framing failures, prove that the source was fixed before
+the ZeroCheck challenges, establish the public-key increment association, or
+bound adaptive probabilities. Application knowledge still uses public
+recomputation. The global 128-bit expected-attacker-work theorem, byte
+refinements and BabyBear remain open. The native 128-query profile remains
+uncertified; candidate quotas are not a global certificate, and honest verifier
+work is not charged as attacker work.
+
+Seven source modules and seven root-imported audits add 45 public axiom guards
+and 18 focused regressions. Body and argument guards enforce the actual
+execution chain, original allocation, common decoder and corrected canonical
+output target. Regression cases cover dense noncommuting matrices, empty
+queries, raw field aliases, native address order, both cipher halves and cells
+outside the checked output prefix. No admitted proofs, custom axioms, resource
+increases or linter suppression are introduced.
+
+Full `scripts/check` exited 0: 13,268 build jobs and all ten repository
+standalone checks. All fourteen new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 210 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling remains clean.
+Full-check log SHA-256: `771b5d7a28fc2ac77eb6464c201f74af78e89c795a4c77a5d44d4051c64ac0d6`.
+New standalone-check log SHA-256: `d6237f8e217453e6fd08384ca21e51e2e6bb894bc9dd4d2497fe3ba5b79c70c4`.
+
+## Initialized extraction algebraic recovery (2026-11-16)
+
+`ConstructedGoldClassicalExtractionRecovery.initialized_output` now connects
+an actual completed protocol-12/schedule-five PBS run to explicit algebraic
+failure witnesses for the original final extraction. A wrong corrected
+`CanonicalKeySwitch` output forces an incorrect candidate increment, an
+original received PCS value different from its candidate fold, or one of
+three native algebraic events. The original 1024/728 dimensions, actual
+public tables, coefficient source and requested output remain retained.
+Candidate increments and coefficient-domain key rows are quantified in the
+conclusion; they are not asserted to be authenticated or correctly derived
+from the public key.
+
+`NativeGoldTailSource` gives an address-preserving interpretation of a single
+source through every preceding query pair. Bounded Boolean cubes determine
+the semantic claims. Prefix composition, the original typed-query fold and
+native successful evaluation all use that same source in native order.
+Finite sources are extended only for analysis; their actual bounded addresses
+retain the original values.
+
+`NativeGoldSingleTailCrossing` composes the actual recorded claim chain. A
+false initial tail claim and a truthful final claim force a crossing at an
+original completed round. The selected prior and next rows are that round's
+actual stored vectors. `NativeGoldSingleTailRecovery` then supplies a nonzero
+bounded-degree difference polynomial from the original checked message and
+the honest polynomial of the source folded by exactly the earlier pairs.
+Every actual lane challenge at that round is a root of that same difference.
+The root-set cardinality bound and original completed field draw are retained.
+There is no replacement query, source, message or sampled-challenge vector.
+
+`NativeGoldSingleFirstTailSource` identifies the source after the special
+first phase with the original factors folded once and the public equality
+table built from its actual stored points and mixing rows.
+`NativeGoldSingleZeroRecovery` composes all three possible algebraic failures:
+
+1. A nonzero original constraint slice has a nonzero multilinear extension
+   which vanishes at every actual equality point. Its degree is at most the
+   native tail dimension.
+2. A nonzero family of first-message differences is hidden by every actual
+   mixing-row/challenge pair. The proof retains row hiding rather than
+   incorrectly requiring each challenge to be a scalar root.
+3. A false tail claim becomes true at an original round, producing the common
+   nonzero difference polynomial and all-lane root witness above.
+
+`NativeGoldSingleTerminalTruth` discharges the composed tail's terminal
+obligation using the actual native terminal check, original received factor
+values and the verifier's computed public equality fold. It proves the exact
+query, final expected row and ordered tail associations from the initialized
+single execution. The public equality adapter retains zero-dimensional
+points and dense noncommuting matrices.
+
+`NativeGoldExtractionRecovery` specializes this composition to the literal
+three-factor extraction relation. Its original candidate, actual computed
+mask and actual computed target occupy the original three factor slots.
+Every nonzero scalar extraction cell yields a false original relation. If
+the original received PCS value equals the candidate fold, the checked native
+terminal discharges terminal truth and one of the three algebraic witnesses
+follows. Otherwise the original wrong-value event remains. No terminal-truth,
+source-truth, polynomial, metadata, geometry, draw, chain, authentication or
+security certificate is an initialized input.
+
+The complete PBS endpoint derives eight actual tail rounds, first degree 14
+and tail degree 21 from the run's original width-four extraction shape and
+its literal reduced term array. Equality and first-phase receipts use the
+same oracle world, actual stored points, original raw words and returned
+single ZeroCheck machine. The original single-PCS receipt and role-eleven
+source association from the preceding checkpoint continue to apply to this
+same completed execution.
+
+Eight source modules and eight root-imported audits add 49 public axiom
+checks and 28 regressions. Checks cover native query order, finite source
+bounds, a false claim persisting through one round and healing at the next,
+an actual completed-round root witness, zero-dimensional equality, first
+mixing failures without scalar roots, lazy raw field representatives, changed
+output cells, original factor slots and production degree/round counts.
+Body guards require the actual execution chain, checked round messages,
+public equality computation, terminal check and corrected output reduction.
+Input guards reject independent certificates; additional guards exclude
+uniform interactive soundness bounds and the frozen positive-mask switching
+evaluator. New modules use default Lean resources without admitted proofs,
+custom axioms, resource increases or linter suppression. Native HasteBoots is
+unchanged.
+
+These are deterministic algebraic witnesses and cardinality bounds, not a
+probability law for adaptive transcript coins. Candidate tables may still
+depend on the execution; original commitment associations and the appropriate
+pre-challenge measurability/conditioning must be established before applying
+probability bounds. Joint adaptive ideal-oracle composition, public-key and
+other stage associations, the complete `CanonicalPBS` application/knowledge
+bridge, production PCS calibration, byte refinements and proved conversion
+from actual attacker operations to work remain open. Honest verifier work
+is not charged as attacker work. The native 128-query profile remains
+uncertified, and retained candidate draw quotas do not establish the global
+128-bit expected-work theorem. BabyBear remains subsequent work.
+
+Full `scripts/check` exited 0: 13,254 build jobs and all ten repository
+standalone checks. All sixteen new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 203 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling is clean.
+Full-check log SHA-256: `6f7ede111405953b40cb3f6affb5b892e81145f700d6ae434383871e385eeb45`.
+New standalone-check log SHA-256: `06dc5533dd123d3e1f8ebed6a98598b4ae47315fabfa0ee5cb1cb00bad86772a`.
+
+## Initialized extraction error reduction (2026-11-16)
+
+`ConstructedGoldClassicalExtractionObligations.initialized_events` now connects
+an actual completed protocol-12/schedule-five PBS run to explicit final
+extraction error events. It derives the production ring/output dimensions,
+the actual public table constructors, the nine ordered query pairs and four
+lanes. No independent polynomial, source-truth, query-validity, layout,
+geometry, draw, authentication or security certificate is an initialized
+input. Candidate increments and coefficient-domain key rows remain universally
+quantified in the conclusion.
+
+`NativeGoldPackedFoldQuery` derives query validity and length from successful
+native evaluation. Its typed query keeps the original matrix pairs in native
+order, including dense matrices. The native raw-word result projects to the
+same ordered field fold; its extraction specialization uses the previously
+proved complete coefficient/lane/half packing. The zero-variable case is
+included, and raw lazy field representatives are preserved.
+
+`NativeGoldExtractionTerminalMeaning` proves the exact three-factor terminal
+equation `(increment * mask - target) * equality = expected` in every lane.
+Factor widths, equality/expected widths and term admissibility follow from
+the actual native check. `NativeGoldExtractionObligations` then identifies
+both public factors with folds of the public tables actually computed by the
+verifier. For any candidate source, acceptance forces either that candidate's
+terminal equation or an original received value different from its fold.
+`TerminalEquation` denotes this equation alone; it does not assert source
+truth or authentication.
+
+`NativeGoldExtractionCells` proves a bijection between every scalar cell in
+the corrected output reduction and the native Boolean-cube/lane addresses.
+Successful execution derives the packing size and both table lengths. After
+complete initialized acceptance, a wrong corrected `CanonicalKeySwitch`
+output is covered by one of three cases:
+
+1. The candidate increment differs from the corrected canonical negative-mask
+   increment.
+2. Some extraction cell is nonzero and the candidate satisfies the accepted
+   terminal equation at the actual query.
+3. The original received opening value differs from the candidate's ordered
+   fold at that query.
+
+`NativeGoldExtractionOpening` derives the unique receipt of the executed
+single PCS call. It retains the original coefficient root at digit slot `d`,
+the original role-eleven parameter object, query, value and opening. The call
+starts with the actual single ZeroCheck's returned parent and the preceding
+lookup batches' memory, in the same oracle world. The final extraction parent
+and memory are the receipt's actual returned parent and worker-pool memory.
+These are consequences of the executed loop, not supplied authentication
+evidence. `initialized_opening` transports them through the complete PBS run.
+
+Six source modules and six root-imported audits add 35 public axiom checks
+and 28 regressions. Checks cover dense noncommuting query order, malformed
+matrices, incomplete queries, zero-variable folding, lazy raw words, the
+literal terminal equation, zero equality factors, changed output cells,
+complete scalar/lane addresses, original source borrows and single-PCS
+parent/query/value provenance. Body guards require the actual constructors,
+folds, terminal checker, output reduction and executed opening loop. Input
+guards reject independent certificates, and corrected-output guards exclude
+the frozen positive-mask/subtraction evaluator. All new modules use default
+Lean resources without admitted proofs, custom axioms or linter suppression.
+Native HasteBoots is unchanged.
+
+This is a deterministic reduction to explicit events. Binding candidate
+sources to original commitments and public-key preprocessing, bounding the
+algebraic and PCS events jointly over adaptive executions, the complete
+`CanonicalPBS` application/knowledge bridge, byte refinements and proved
+conversion from actual attacker operations to work remain open. Honest
+verifier work is not charged as attacker work. The native 128-query profile
+remains uncertified, and retained candidate draw quotas do not establish the
+global 128-bit expected-work theorem. BabyBear remains subsequent work.
+
+Full `scripts/check` exited 0: 13,238 build jobs and all ten repository
+standalone checks. All twelve new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 195 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling is clean.
+Full-check log SHA-256: `8f5458031561b592791f3ee061e20a25e03131aba16d21a9ad64f12a5b700cc0`.
+New standalone-check log SHA-256: `930975519cd93dfcb965d47a543d0867f05e3c13e3e3df428669571178dd425d`.
+
+## Initialized native extraction arithmetic (2026-11-16)
+
+`ConstructedGoldClassicalExtractionMeaning` now derives the final extraction
+arithmetic from an actual completed protocol-12/schedule-five PBS run. The
+native public-table constructors, ring size 1024, output dimension 728 and
+raw endpoint/output lengths come from that run. No independent table layout,
+source-truth, polynomial, geometry, authentication or security certificate is
+an initialized-theorem input.
+
+`NativeGoldKeySwitchWrites` proves invariants of the literal list-write loop
+inside the existing native extraction constructor. Writes preserve both
+buffer lengths and every untouched coordinate. A selected coordinate receives
+the original output word with native negation; repeated writes retain that
+same word. The actual constructor is related definitionally to these helpers,
+and its original accumulator, output, bias, intermediate buffers and checked
+table results are recovered from successful construction.
+
+`NativeGoldKeySwitchLayout` derives the complete scalar layout: mask and
+target at coordinate zero, every reflected position `n-i`, the body at `n`,
+and zeros at every other coordinate. All getters are bounded. The proof uses
+the actual write sequence and checked buffers, rather than a separately
+supplied mask or target. The initialized endpoint derives this layout for
+its actual returned public tables.
+
+`NativeGoldNandBias` proves that the first word of the actual stride-one NAND
+LUT is the public `q/8` value for every supported size at least two. It derives
+the value from both ordered write passes. A size-one regression retains that
+constructor's distinct negative first word, so the production proof does not
+silently assume the statement at an unsupported edge case.
+
+`NativeGoldKeySwitchMeaning` maps only bounded raw-word reads into Goldilocks.
+It proves that the constructed mask equals `KeySwitchExtraction.mask` and the
+constructed target equals `KeySwitchExtraction.target` for the original
+requested output and the accumulator with its public body bias. The two
+native body subtractions become exactly one bias addition in the corrected
+coefficient-domain accumulator. Lazy field representatives keep their raw
+bytes; their arithmetic meaning is established only after projection.
+
+`NativeGoldKeySwitchPacking` proves that this coefficient-domain packing has
+the same complete scalar/lane/half addresses as the native flat source.
+Coefficient bits remain low bits, the half bit remains high, and every lane
+is retained. The dimension transport changes only the spelling of an equal
+dimension. The resulting source is proved equal both to the existing
+semantic extraction packing and to the native raw-table field projection.
+
+`NativeGoldKeySwitchOutputReduction` proves a deterministic reduction for the
+actual constructed public tables. If every scalar extraction cell vanishes,
+the requested output is the original partial sample extraction of
+`initial(biased accumulator) + increment`. A wrong corrected
+`CanonicalKeySwitch` output therefore forces either an incorrect canonical
+negative-mask increment or a nonzero extraction cell. The frozen
+positive-mask/subtraction switching evaluator is excluded by body guards.
+
+`ConstructedGoldClassicalExtractionMeaning.initialized_canonical` derives
+that reduction after actual complete-verifier acceptance. Candidate increment
+tables and coefficient-domain key rows are universally quantified in its
+conclusion; they are not asserted to be authenticated or truthful. Connecting
+them to the original committed sources and public-key preprocessing remains
+required before using the reduction as a full PBS soundness result. The
+theorem does not extract the prover's committed tables or replace public
+recomputation as the application knowledge extractor.
+
+Seven source modules and seven root-imported audits add 42 public axiom checks
+and 28 regressions. Tests cover repeated writes, reflected positions, sparse
+padding, native body bias, lazy field words, complete scalar/lane/half packing
+and false extraction cells for changed output coordinates or body. They also
+show that extraction intentionally leaves unused increment coordinates
+unconstrained; the original product proof must establish those coordinates.
+New modules use default Lean resources, without admitted proofs, custom
+axioms, resource increases or linter suppression. Native HasteBoots is
+unchanged.
+
+The combined algebra/authentication and adaptive ideal-oracle reductions,
+original public-key and private-source associations, full `CanonicalPBS`
+output/knowledge bridge, production calibration, native/adversarial byte
+refinements and actual attacker-work conversion remain unfinished. Honest
+verifier work is not charged as attacker work. The native 128-query profile
+remains uncertified; retained per-role candidate quotas do not prove the
+global 128-bit expected-work theorem. BabyBear remains subsequent work.
+
+Full `scripts/check` exited 0: 13,226 build jobs and all ten repository
+standalone checks. All fourteen new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 189 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling is clean.
+Full-check log SHA-256: `bbc9376d25cc409db9d48eca0f90c6e209d70ee1b6c77f0dbd37db76e2f75a1d`.
+New standalone-check log SHA-256: `73a094cac806bb2d6731a8acdf1571013ba59716e825e1bca71fac1fb119c35a`.
+
+## Initialized complete final key-switch continuation (2026-11-16)
+
+`ConstructedGoldClassicalKeySwitchEntry.program` now continues the actual
+initialized protocol-12/schedule-five PBS execution through the complete
+final key switch. It borrows original parameter roles eleven through sixteen,
+the original public switching key, the already bound final accumulator and
+the requested output ciphertext. The incoming parent and attacker memory are
+the successful monomial verifier's returned objects. No replacement key,
+endpoint, output relation or independent security certificate is supplied.
+
+`NativeGoldKeySwitchWire` retains the native proof fields and their original
+source order. The digit count comes from the original switching-key
+configuration. Its product shape contains the positive digit/key products
+followed by the negative sum-product term. At the native five-bit
+configuration the computed count is thirteen; concrete shape regressions
+check fourteen NTT links and twenty-seven original product factors. Equal
+root bytes retain every source slot and its original parameter object.
+
+`NativeGoldKeySwitchBinding` preserves the shared final-comparison domain,
+five checked geometry/context calls, the public key context check, helper
+context, private-source count guard and six further binding contexts, in
+that order. The full original key, extension degree three, contexts, raw
+accumulator/output words and coefficient/evaluation/input roots enter the
+literal native frame. The NTT proof-count guard runs after that frame. A
+regression distinguishes field-equal raw endpoint encodings in this binding.
+
+`NativeGoldKeySwitchTables` computes two copies of the negated accumulator
+mask for the known input. It independently constructs the public extraction
+mask and target: coordinate zero, reflected positions `n-i`, and the body at
+`n`. The body target performs the two native subtractions of accumulator
+body and public NAND bias in order. All other positions keep their native
+zero padding. Public tables pass the actual checked packed-table constructor.
+
+`NativeGoldKeySwitchSampling` retains each literal public-input challenge
+phase, pending collector and completed raw matrix pair.
+`NativeGoldKeySwitchInput` computes the original parameter context, binds the
+complete known input table, samples its query, folds that actual public table
+and makes one single PCS call on the original input root. Starting a phase
+records its seed hash even with no candidate-draw fuel; resuming the existing
+pending collector does not repeat that hash or restart the phase.
+
+`NativeGoldKeySwitchPrefix` then checks the public key context again,
+constructs the native NTT shape, executes every original coefficient/root
+link and verifies the canonical digit/key product relation. That relation
+uses its native single ZeroCheck, terminal-values frame and single PCS calls.
+`NativeGoldKeySwitchProgram` continues from the relation's actual returned
+parent and memory through shared radix decomposition. Only the actual
+lookup's completed final source batches can start extraction. Its origin
+and observation-order theorems derive the prefix, radix and extraction runs
+in the same oracle world.
+
+`NativeGoldKeySwitchExtraction` constructs both public extraction tables,
+runs the actual single ZeroCheck, folds both public tables at its returned
+query, checks the original received sum-product value and makes one single
+PCS call on coefficient root `d`. This child adds no terminal-values frame.
+Acceptance derives the actual returned machine, public-table computations,
+terminal guard, original source association and single PCS receipt.
+
+The constructed endpoint derives ring size 1024 and output LWE dimension
+728 from the upstream binding/public-input checks and final native
+preflight, rather than accepting these dimensions as new certificates. It
+also derives the nine public-input challenge phases and the extraction
+single ZeroCheck's thirty-two equality coordinates in four points. It keeps
+the preceding monomial, accumulator, radix, NTT and Hadamard receipts and
+links the final input and extraction openings to actual same-world runs.
+
+Nine source modules and nine root-imported audits add 117 public axiom checks
+and 42 regressions. Extraction regressions use fixed original source-table
+values, accept the original requested output and reject changes to its first
+mask coordinate, two reflected mask coordinates and body. Other regressions
+check exact context order and short circuiting, proof counts, source aliases,
+negative-mask duplication, sparse extraction tables, retained lazy endpoint
+bytes, pending samplers and public-input authentication. New modules use
+default Lean resources, without admitted proofs, custom axioms, resource
+increases or linter suppression. The native HasteBoots sibling is unchanged.
+
+All modeled typed native verification children are now connected. Their
+acceptance is not yet a theorem that every committed table is globally true
+or that the requested output equals public `CanonicalPBS` recomputation.
+The combined algebra/authentication reduction, public-key preprocessing and
+application knowledge bridges, concrete production calibration, adaptive
+ideal-oracle analysis, native/adversarial byte refinements and conversion to
+actual attacker work remain open. Honest verifier work has not been charged
+as attacker work. The native 128-query profile remains uncertified, and
+retained per-role draw quotas are not the global 128-bit expected-work
+theorem. BabyBear remains subsequent work.
+
+Full `scripts/check` exited 0: 13,212 build jobs and all ten repository
+standalone checks. All eighteen new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 182 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling is clean.
+Full-check log SHA-256: `98bb614107ccb9153d23718b2aa341a577105531ecb2f2f302632205dece20fe`.
+New standalone-check log SHA-256: `bf3887bc3d135bced4e26970e2b16799afb14ad48f1541649042ae6892bc8c45`.
+
+## Initialized canonical monomial continuation (2026-11-16)
+
+`ConstructedGoldClassicalMonomialEntry.program` continues the actual initialized
+protocol-12/schedule-five PBS execution after accumulator verification. The
+coefficient sources are the first two original constructed accumulator
+objects, in their original order. The public rotation plan is the wrapper's
+computed input plan, and both new evaluation sources use original parameter
+role ten. No replacement plan, source, polynomial, geometry, challenge,
+authentication or security certificate is supplied to an initialized theorem.
+
+`NativeGoldMonomialWire` binds the literal native monomial label, complete
+variable-integer plan encoding, table root, evaluation-parameter context and
+two original coefficient context/root pairs. Backend table generation,
+initialization and loading precede the coefficient contexts; the evaluation
+context follows both coefficient contexts. The proof-count guard runs after
+this binding and before the evaluation-root frame and NTT construction.
+Equal root bytes retain their distinct parameter objects and source slots.
+
+`NativeGoldMonomialPreparation` then verifies both derived-root NTT links in
+sequence using the existing same-world NTT loop. Accepted execution derives
+two NTT receipts, each containing two accepted batch PCS calls. The returned
+parent and attacker memory feed the subsequent single packed ZeroCheck.
+`NativeGoldMonomialPower` implements native repeated squaring and proves its
+field exponentiation meaning for every raw input word and exponent.
+
+`NativeGoldMonomialEvaluation` implements the public evaluator using only
+padded-round-count times width row words. It preserves bit-reversed lane
+exponents, coefficient-matrix order, inactive-row zeros, native row folding
+and the two ordered half products sharing one accumulator. Its row-buffer
+length theorem gives 4096 words at the production dimensions, without
+materializing the complete public table. The native table root is loaded
+again during public evaluation, as in the original verifier.
+
+`NativeGoldMonomialTerminal` computes this public factor at the actual
+ZeroCheck query and checks the original two received vectors against the
+three-factor expression `input * public - output`. Successful terminal
+checks derive the raw expression and each lane's equality-weighted field
+equation. The public vector is recomputed rather than opened or extracted.
+
+`NativeGoldMonomialProgram` executes one single ZeroCheck and then two
+sequential single PCS verifications on the original evaluation roots and
+received vectors. This path emits no terminal-values or public-factor frame.
+The first single PCS call uses the actual returned ZeroCheck transcript and
+NTT memory. Origin, observation-order, call-order and initialized contracts
+derive those operations in the same oracle world. The constructed entry
+retains the preceding seven accumulator, two radix, seventeen NTT and
+thirty-three Hadamard receipts. It derives nineteen variables, width four
+and the actual single equality draw's seventy-two coordinates, stored as
+four original eighteen-coordinate points.
+
+Seven source modules and seven root-imported audits add 77 public axiom
+checks and 44 regressions. The regressions compare the public evaluator
+against a separately materialized size-sixteen native NTT table with a
+primitive thirty-second root, under both orders of noncommuting matrix
+queries. The same independently computed terminal vectors are accepted for
+the original public rotations and rejected after those rotations change.
+Other checks cover padding, malformed queries, backend failures, exact
+bincode plan bytes, original context order despite root aliases, deferred
+proof counts and the first single PCS transcript parent. New modules use
+default Lean resources and introduce no admitted proofs, custom axioms,
+resource increases or linter suppression. The native HasteBoots sibling is
+unchanged.
+
+This completes the modeled operational monomial continuation and its local
+terminal checks. The final key-switch continuation is connected above. The
+combined algebra and
+authentication reduction, application knowledge bridge, concrete production
+calibration, native and adversarial byte refinements, adaptive ideal-oracle
+analysis and conversion to actual attacker work remain open. Honest verifier
+work is not charged as attacker work. The production 128-query profile is
+still uncertified; per-role candidate-draw quotas do not establish the global
+128-bit expected-work theorem. BabyBear remains subsequent work.
+
+Full `scripts/check` exited 0: 13,194 build jobs and all ten repository
+standalone checks. All fourteen new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 173 added
+source/audit pairs, all imported by the repository roots. `git diff --check`
+passes, and the native HasteBoots sibling is clean.
+Full-check log SHA-256: `cddc5cef1dfd7933f0719ed44855f203979e321477b2f68eb2aa4c8a7b6327b5`.
+New standalone-check log SHA-256: `73a094cac806bb2d6731a8acdf1571013ba59716e825e1bca71fac1fb119c35a`.
+
+## Initialized canonical accumulator continuation (2026-11-16)
+
+`ConstructedGoldClassicalAccumulatorEntry.program` now continues the actual
+initialized protocol-12/schedule-five PBS verifier after both decomposition
+lookups finish. It constructs the four accumulator descriptors from original
+parameter roles six through nine, then appends the existing sum-product
+coefficient source at index twice the derived digit count and the original
+two decomposition inputs. All seven source slots remain in native order,
+including aliases. The initial endpoint is the public buffer computed by the
+wrapper; the final endpoint is the original bound proof field. Neither an
+initial-state certificate nor a replacement endpoint is supplied.
+
+`NativeGoldAccumulatorWire` constructs the native shape and binds its exact
+three-field encoding, both complete raw endpoint vectors and the seven
+original context/root pairs. Production dimensions are derived as polynomial
+size 1024, 728 active rounds and 1024 padded rounds. Source geometry gives
+eight coefficient variables, ten row variables and one half variable.
+`NativeGoldAccumulatorSampling` executes nineteen separate four-element
+prime-field challenge phases with the literal accumulator label. Pending
+collectors and completed pairs are retained on suspension; analysis fuel does
+not impose a native retry limit.
+
+`NativeGoldAccumulatorQueries` implements the literal row selectors, cyclic
+shift carry branches, wrap branch and duplicated-half maps. Matrix products
+use the existing checked raw payload program and multiply on the left in
+native order. The maps preserve the coefficient prefix and half suffix.
+The seven query families contain thirteen, one, three, two, one, one and one
+queries, respectively, for twenty-two original claims. Their raw matrix
+payloads pass unchanged through the native query-vector constructor. No
+matrix commutation, source deduplication or common query substitution occurs.
+
+`NativeGoldAccumulatorChecks` folds the actual public endpoint halves with
+the native packed-table evaluator, computes row weights and performs the
+ordered matrix add/multiply sequence used by `mix_halves`. It checks external
+input subtraction, output addition, both decomposition-input links, initial
+and final endpoints, and active-round continuity. Continuity sums every
+carry/wrap branch in its native order and uses separate corrections at padded
+row 1023 and active row 727. Lazy field representatives are compared by native
+field equality, while transcript bytes retain their original encodings.
+Successful checks derive bounded value reads and all seven local field
+relations for each of the four lanes. Endpoint width comes from the actual
+proof row and is proved equal to the original source width.
+
+`NativeGoldAccumulatorOpenings` executes seven sequential native batch PCS
+calls, each with its own computed query family and original source object.
+`NativeGoldAccumulatorProgram` performs the complete base query and query
+maps before inspecting proof dimensions, then performs all local checks
+before opening the sources. Its same-world receipts and observation-inclusion
+proofs come from the actual batch executions and preserve parent and attacker
+memory handoffs. The constructed endpoint derives seven accepted batch
+receipts while retaining the two radix, seventeen NTT and thirty-three
+Hadamard receipts. It also derives the original endpoint-buffer and parameter
+associations. Initialized theorems assume no independent polynomial,
+geometry, challenge, lane-identity, authentication or security certificate.
+
+Seven new source modules and seven root-imported audits add 110 explicit
+public axiom checks and 41 regressions. Tests compare the shift queries with
+a directly rotated source under noncommuting matrices; check row selection
+and half duplication against independent source transformations; and check
+a valid nonzero-endpoint trace with inactive-round padding. They also cover
+the zero-row-variable case, native short circuiting, original-size shape
+arithmetic and context order, raw field-equal endpoint encodings, deferred
+proof-count guards and all seven distinct call families. New modules use
+default Lean resources. No admitted proofs, custom axioms, resource increases
+or linter suppression were introduced. The native HasteBoots sibling is
+unchanged.
+
+This extends the operational verifier and its local field checks. It does
+not yet identify every accepted claim with a globally correct accumulator
+table or prove whole-PBS soundness. The monomial continuation is connected
+above. The final key-switch continuation, combined algebra/authentication
+reduction, application
+knowledge bridge, concrete production calibration, native and adversarial
+byte refinements, adaptive ideal-oracle analysis and actual attacker-work
+conversion remain unfinished. Honest verifier work has not been charged as
+attacker work. The production 128-query profile remains uncertified; retained
+per-role candidate-draw quotas are not a global 128-bit security certificate.
+
+Full `scripts/check` exited 0: 13,180 build jobs and all ten repository
+standalone checks. All fourteen new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 166 added
+source/audit pairs, all imported by the repository roots.
+Full-check log SHA-256: `c7433a293c970e344e1f85671ab76f26b7eac75f4cca2632bead599c94d8d36a`.
+New standalone-check log SHA-256: `73a094cac806bb2d6731a8acdf1571013ba59716e825e1bca71fac1fb119c35a`.
+
+## Initialized shared radix continuation (2026-11-16)
+
+`ConstructedGoldClassicalRadixEntry.program` now continues the initialized
+schedule-five/protocol-12 wrapper through both shared radix decompositions,
+after all seventeen NTT children finish. Each half derives the native
+configuration immediately before its call. The source is original input slot
+zero or one; the digit sources are the original coefficient slices zero
+through seven and eight through fifteen. Borrow and helper parameters come
+from the original allocated roles four and five. Equal roots neither recover
+parameters nor erase original source slots. The accepted NTT parent and
+attacker memory flow into the first decomposition, and the first completed
+comparison lookup supplies the second decomposition's parent and memory.
+
+`NativeGoldLinearWire`, `NativeGoldLinearSampling` and
+`NativeGoldLinearProgram` implement the missing canonical linear verifier.
+They bind all original source contexts and trusted raw relation coefficients,
+then draw nineteen separate four-element challenge vectors. Only afterward
+do they inspect proof counts, evaluation widths and every lane identity.
+They use the native base-field Lagrange matrix-pair constructor and perform
+one single-source PCS verification per original source, including aliases.
+No packed ZeroCheck or batch PCS substitute is introduced. Successful lane
+checks imply zero field sums over exactly the values obtained by the native
+checked reads. Lazy representatives remain unchanged in transcript encodings.
+
+`NativeGoldRadixBinding` appends the empty shared-mode frame before validating
+the radix configuration and source/borrow/helper geometry. It computes the
+nine source/digit contexts in order, then the borrow and helper contexts,
+and binds the native config, modulus string, extension degree and context/root
+pairs. The actual proof must contain nine borrow roots. Their frame precedes
+the linear verifier's eighteen-source binding.
+
+`NativeGoldRadixConstruction` computes reconstruction coefficients with an
+incremental sequence of native multiplications. The three relations are
+negative input plus the radix-weighted digits, zero initial borrow and zero
+final borrow. Their source indices are the original eighteen-source order.
+The native operations' field meanings and power sequence are proved. The
+comparison tables are generated from the literal base-256 digits of p-1:
+four zero limbs followed by four 255 limbs. Each table has 512 ordered triples,
+with digit-major/incoming-borrow-minor order and the actual outgoing-borrow
+comparison. Native tuple-table validation occurs before lookup launch.
+The eight requests retain slots `(i,8+i,9+i)`, the original active length
+2097152 and the configured repetition count. The comparison registry contains
+eight digits followed by nine borrows; it omits only the decomposition input.
+
+`NativeGoldRadixProgram` composes the native binding, borrow frame, linear
+verifier and existing registered shared lookup backend. Lookup execution uses
+the linear verifier's returned transcript and memory. Completion requires the
+actual shared lookup's final deferred source batches to finish. Registry
+metadata, helper execution, original scalar source claims and final batch
+execution are derived from the same actual world; independent authentication
+or source-association certificates are not supplied. The existing native
+lookup grouping retains all original claims and their first original owners.
+
+`NativeGoldPbsRadixLoop` proves the two calls' order and exact source preparation.
+The constructed endpoint derives two decomposition receipts, eighteen linear
+PCS receipts and nineteen common-query phases per half, while retaining the
+prior seventeen NTT receipts and thirty-three Hadamard receipts. It derives
+actual registered lookup preparation, completed source claims and completed
+final batch executions for both halves. Its initialized theorems take the
+actual execution and resulting witnesses, without independent polynomial,
+geometry, challenge, authentication or security certificates.
+
+Eight new source modules and eight root-imported audits add 122 explicit
+public axiom checks and 53 regressions. The cases check raw field-equal words,
+linear guard order, reconstruction weights, borrow endpoint indices, interior
+borrows that still require comparison checks, literal modulus limbs, public
+table rows, distinct original half/slice positions, alias preservation,
+malformed root counts and incomplete outer prefixes. New modules use default
+Lean resources, with no admitted proofs, custom axioms, resource increases
+or linter suppression. The native HasteBoots sibling is unchanged.
+
+This is an operational and local-arithmetic checkpoint, not whole-PBS
+soundness or a 128-bit security certificate. The accumulator continuation above now connects that child. The monomial
+and final key-switch children still need their initialized native continuation.
+The global comparison/algebra/authentication failure reduction, concrete
+production calibration, native root/cache/SIMD/Rust and adversarial byte
+refinements, adaptive ideal-oracle analysis and actual attacker-work
+conversion remain unfinished. Honest verifier execution has not been charged
+as attacker work. The production 128-query profile remains uncertified, and
+the retained per-role candidate-draw quotas are not a global security bound.
+
+Full `scripts/check` exited 0: 13,166 build jobs and all ten repository
+standalone checks. All sixteen new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 159 added
+source/audit pairs, all imported by the repository roots.
+Full-check log SHA-256: `7c0df041c8069f56ad85f9d8db7ab1af4978b370d589ea9c541f048e43bc3d98`.
+New standalone-check log SHA-256: `22d5bfc80cd4ead6fb8ad1425d1eee2bc81785d54c065944f1f5e234cc65770e`.
+
+## Initialized canonical NTT continuation (2026-11-16)
+
+`ConstructedGoldClassicalNttEntry.program` continues the actual constructed
+classical wrapper after all thirty-three single-source Hadamard openings
+finish. It constructs the NTT shape once from the original allocated
+coefficient parameters, then executes all seventeen original NTT children
+in order. Each child inherits the preceding accepted transcript and attacker
+memory. Coefficient and evaluation sources retain their respective parameter
+objects and original root slots; equal roots do not identify parameters or
+remove calls. The existing opaque NTT child type is instantiated with the
+actual raw folded rows and two native batch-opening payloads.
+
+`NativeGoldNttRelationWire` models shape construction, the loaded table root,
+two sequential parameter-context hashes and the exact canonical NTT frame.
+The frame contains the modulus string, three shape fields, root, two fixed
+context digests and both original commitment roots. Folded polynomial frames
+retain both complete raw vector-of-vector encodings, including noncanonical
+Goldilocks spellings. Brakedown value validation is the native no-op.
+
+`NativeGoldNttRelationSampling` uses one atomic row-point request and separate
+coefficient-compression requests. Initialized production geometry is derived
+as polynomial size 1024, width 4, 2048 polynomial blocks, eleven row variables
+and eight coefficient variables. It therefore derives forty-four row-point
+elements and eight distinct four-element compression draws per child.
+Suspended outcomes retain pending collector state and previous compression
+pairs. Resumption drives that collector; `sample_add` proves equivalence to
+the longer original request without restarting its stream or adding a header.
+These fuel bounds are analysis prefixes, not native rejection-retry limits.
+
+`NativeGoldNttRelationData` checks actual row dimensions before loading the
+transform plan, executes the retained scalar forward kernel, and compares
+native field values. Raw field-equal rows can therefore satisfy the local
+check while retaining different transcript bytes. Source queries use the
+native base-field Lagrange challenge pairs followed by diagonal row pairs.
+Claims come from the existing ordered native packed-table evaluator on the
+original folded rows. No independently supplied transform equation or
+replacement polynomial is accepted.
+
+`NativeGoldNttRelationOpenings` and `NativeGoldNttRelationProgram` execute the
+native batch PCS coefficient call, then its evaluation call. This is the NTT
+API's two `verify_many` calls; the preceding Hadamard verifier continues to
+use its distinct sequential single-source API. Same-world execution receipts,
+claim order, transcript handoff, memory handoff and observation inclusion are
+derived from the actual runs. The initialized endpoint derives seventeen NTT
+receipts with exactly two accepted batch calls each and retains the earlier
+Hadamard equation. It assumes no independent polynomial, primitive-root,
+geometry, challenge, authentication or security certificate.
+
+Seven source modules and seven root-imported audits add 118 explicit public
+axiom checks and 43 regressions. They cover original-size shape arithmetic,
+raw versus semantic field equality, malformed dimensions, duplicate roots
+with distinct parameter objects, query ordering, pending draws, resumption
+and rejection of incomplete outer prefixes. Default Lean resources are used.
+
+This extends the operational verifier prefix; it is not whole-PBS soundness
+or a 128-bit certificate. The local transform uses the previously modeled
+scalar kernel domain, which includes size 1024. Native cache/root discovery,
+primitive-root provenance, SIMD/Rust refinement and adversarial byte-decoder
+refinement remain open. The shared radix continuation above now connects both decomposition
+children. The accumulator, monomial and final key-switch continuation remain
+open. Global
+adaptive ideal-oracle soundness, actual attacker-work conversion and concrete
+calibration remain unfinished. The production 128-query profile remains
+uncertified; the retained per-role candidate-draw quotas are not a global
+security bound. The native HasteBoots sibling is unchanged.
+
+Full `scripts/check` exited 0: 13,150 build jobs and all ten repository
+standalone checks. All fourteen new source/audit files also passed direct
+`lean -DwarningAsError=true` checks. The workspace now contains 151 added
+source/audit pairs, all imported by the repository roots.
+Full-check log SHA-256: `00f968143be3f2525296449f13a343d04141cc2220d7d0128898eff100922706`.
+New standalone-check log SHA-256: `73a094cac806bb2d6731a8acdf1571013ba59716e825e1bca71fac1fb119c35a`.
+
+## Constructed profile parent and outer PBS prefix (2026-11-16)
+
+`NativeGoldProfileBasis` preserves the native degree-three `cubic_mul`
+operation order on the original monomial words. Its canonical coordinate
+conversion yields the complete twenty-seven-entry basis table, proved equal
+to the Goldilocks polynomial-basis coordinates. The descriptor uses these
+computed native products; an independent multiplication-table certificate
+is not supplied.
+
+`NativeGoldProfileWire` retains the exact native profile declaration order,
+including u32 versions, u128 basis coordinates, option tags, UTF-8 bytes and
+the fixed four-role array without a vector header. The u128 codec handles
+both the narrow varint cases and the full sixteen-byte case. Structural
+prefix readers establish injectivity without claiming adversarial
+proof-byte deserializer refinement.
+
+`NativeGoldProfileConstruction` executes the schedule-five descriptor guards:
+atomic query byte limits, source/helper packing, checked oracle sizes,
+backend row-code fields and fragment caps. Successful construction preserves
+the exact immutable specification that produced the actual retained roles.
+It fixes the native prime, degree, computed basis, suite strings and version.
+This is descriptor validation, not a security qualification.
+
+`NativeGoldProfileParent` computes the actual SHA-512 identifier input,
+including its leading fixed Rust byte array without a vector header. Parent
+construction recomputes that identifier, binds the typed prime and all four
+native schedule frames, then absorbs the entire trusted descriptor.
+
+`NativeGoldPbsPublicInputs` executes raw input mask/body addition, native
+canonical modulus switching, the public monomial plan, both strided NAND
+LUT write loops and the ordered signed accumulator updates. A proved bound
+shows that Goldilocks modulus switching uses the native u128 fast path.
+The accumulator cannot fail an internal getter on a positive-size buffer,
+LUT writes preserve its native length, and successful initialization has
+exactly twice that length. No plan or initialization certificate is input.
+
+`NativeGoldClassicalPbsEntry` connects the classical field/profile checks,
+both actual identifier calls, payload protocol version 12, first parameter
+validation and public-input computation to the existing native inner prefix.
+`ConstructedGoldClassicalPbsEntry` generates the descriptor from the same
+specification that allocated the actual classical roles. Its runtime has no
+incoming transcript parent. Actual acceptance derives the generated profile
+parent, the original-size Hadamard shape, thirty-three accepted PCS receipts
+and the per-lane equation. Its equality endpoint retains the actual completed
+seventy-two-element draw and traces its request parent through the generated
+profile parent, complete PBS frame, original source frame and single shape
+frame. No independent field, geometry, polynomial, draw, authentication or
+security certificate enters the initialized endpoints.
+
+The seven implementations and matching audits cover ninety-three public
+declarations with only `propext`, `Classical.choice` and `Quot.sound` or fewer
+axioms. Forty-nine deterministic cases include native basis coordinates,
+u128 boundary encodings, array/option spelling, descriptor rejection,
+schedule changes, public modulus switching and LUT stride boundaries.
+The original-size outer-prefix fixture also executes the actual public-input
+loops and reaches the real single relation verifier: its retained execution
+has ninety-seven hash/context observations. Wrong profile IDs stop after one
+hash, wrong payload versions after two, and bad public dimensions after
+twenty-four. These are functional cases and honest-verifier observations,
+not an attacker-work conversion or a production probability bound.
+
+Remaining: trusted configuration and public-key preprocessing refinement;
+the NTT, decomposition, accumulator, monomial and final key-switch verifier
+continuations and their source links; global source fixation before adaptive
+oracle first reads; false-PBS bad-event coverage; and actual attacker-work
+pricing. The full 128-bit ideal-oracle theorem, BabyBear and adversarial
+proof-byte refinement remain open. The production 128-draw profile is
+uncertified; the admitted 544-draw candidate is not a global PBS certificate.
+
+Validation: all seven implementations and all seven audits pass standalone
+Lean with warnings treated as errors at default proof resources. `scripts/check`
+exits 0: all 13,136 root build jobs and all ten repository standalone strict
+checks pass. The complete log is
+`/tmp/hasteboots-native-gold-classical-full-check.log`
+(SHA-256 `f7e2b8e4fbd85271bf0122f6a977f22de9f930d57cc3b057e2d301d3954b42c2`).
+All 288 added Lean files are root-imported and pass proof-bypass/resource,
+linter and whitespace scans. Temporary probes were removed. The native
+HasteBoots sibling remains unchanged.
+
+## Native inner PBS binding and public-key context entry (2026-11-16)
+
+`NativeGoldPbsSetupWire` retains the native declaration order of every setup,
+configuration, expected-key, public-ciphertext and source-array field. The
+version uses its u32 spelling, the extension degree its usize spelling, and
+Goldilocks values their raw u64 spelling. Structural prefix readers prove
+injectivity without canonicalizing lazy representatives. These are typed
+transcript codecs, not adversarial proof-byte decoding.
+
+`NativeGoldPbsParameters` routes all seventeen original role borrows through
+the actual allocated classical bundle. Context collection preserves the
+original order and repeated calls. The public-key adapter recomputes the
+actual parameter context and compares it with the trusted expected context
+before returning any original roots. Equality of roots never identifies
+parameter objects or removes duplicate source slots.
+
+`NativeGoldPbsValidation` represents the Brakedown branch of native canonical
+parameter/setup validation: main sources, both helpers, key/configuration
+checks, final sources, canonical setup contexts, both expected-key context
+checks and opening-schedule arithmetic. Guards are evaluated at their
+original positions between context calls. The native per-owner allowances
+at width four are `[6,5,1,2,3,2,17,5,3,2,5,6,5,1,2,3,2]`.
+Brakedown's absent finite opening limit does not skip that arithmetic.
+Native-size totalizations expose overflow failures; trusted configuration
+construction and Rust/heap refinement remain separate.
+
+`NativeGoldPbsInnerBinding` executes the native `bind_inner` subroutine:
+revalidate, check the actual source/endpoint counts, recompute all seventeen
+contexts, then append the complete version-12 tuple. Its frame contains the
+full setup, ordered contexts, raw public statement, all four original root
+arrays and the complete raw final accumulator. Equal bounded frame inputs
+force equality of that entire typed message.
+
+`NativeGoldPbsHadamardEntry` continues from that binding through the actual
+child-count checks and repeated public bootstrapping-key context check to
+the actual single canonical relation program. NTT and decomposition child
+payloads remain intact and opaque; this prefix reads their original vector
+lengths only. Hadamard key roots come from the trusted public setup after
+its context check, and its parent comes from the newly computed PBS frame.
+
+`ConstructedGoldPbsHadamardEntry` uses original allocated role objects and
+native dimensions 1024/728, with eight-bit blind-rotation and five-bit final
+key-switch configuration. Actual acceptance derives the thirty-three-factor
+shape, thirty-three accepted PCS receipts, original allocation collection,
+the exact parent/key association and the per-lane Hadamard equation.
+`initialized_equality` also recovers the actual completed seventy-two-element
+equality draw and its raw point/receipt facts. Its request parent is the
+actual PBS frame followed by the actual source frame and single shape frame.
+No independent polynomial, geometry, draw, authentication or security
+certificate enters these initialized endpoints, and no batch execution
+endpoint replaces the single caller.
+
+The six implementations and matching audits cover ninety-eight explicit
+public declarations with only `propext`, `Classical.choice` and `Quot.sound`
+or fewer axioms. Fifty-two deterministic component cases cover raw codecs,
+ordered repeated contexts, public-key context mismatch, native allowances,
+source/child count failures and their actual rejection boundaries. In the
+fixture, validation performs twenty-two context calls, complete inner
+binding thirty-nine, and entry into the actual relation verifier seventy-three.
+These counts describe the retained honest-verifier execution; they are not
+an attacker-work conversion or a production security probability.
+
+Remaining: trusted configuration and public-key preprocessing refinement;
+the earlier protocol/profile dispatch, first validation and public-input
+computation; NTT, decomposition, accumulator and final key-switch execution
+and source links; global source fixation before adaptive oracle first reads;
+false-PBS bad-event coverage; and actual attacker-work pricing. The incoming
+profile parent is still a boundary input to this inner prefix. The derived
+equality ancestry does not establish adaptive uniformity or independence.
+The global 128-bit ideal-oracle theorem, BabyBear and adversarial proof-byte
+refinement remain open. The production 128-draw profile is uncertified, and
+the admitted 544-draw candidate is not a global PBS certificate.
+
+Validation: all six implementations and all six audits pass standalone Lean
+with warnings treated as errors at default proof resources. `scripts/check`
+exits 0: all 13,122 root build jobs and all ten repository standalone strict
+checks pass. The complete log is `/tmp/hasteboots-native-pbs-entry-full-check.log`
+(SHA-256 `50746c7c5f5e9ab4bf3deb1e49252f082329eb98d1697dec0e83a4b00642e260`).
+All 274 added Lean files are root-imported and pass proof-bypass/resource,
+linter and whitespace scans. Temporary probes were removed. The native
+HasteBoots sibling remains unchanged.
+
+## Constructed native PBS Hadamard gate and retained sources (2026-11-15)
+
+`NativeGoldPbsDigits` executes the canonical decomposition's characteristic
+integer-division loop, including its radix, logical-length, repetition and
+native-size guards. Positivity and the 64-digit bound are proved for that
+loop. Neither the proof nor an analysis fuel supplies the digit count.
+
+`NativeGoldPbsHadamardShape` builds the native ordered pair terms with raw
+coefficient one and the final output term with native raw negative one.
+`NativeGoldPbsHadamardSources` builds the corresponding original evaluation/key
+array and final evaluation. Its order is proved equal to the native ascending
+pair construction. Checked getters preserve the exact root and full parameter
+object at every slot, including aliases and equal roots with different
+parameters. No source is deduplicated or recovered from its root alone.
+
+`NativeGoldPbsHadamardContext` computes the digits, pair count, shape and source
+array before installing them in the actual single canonical relation caller.
+The runtime supplies the enclosing parent's transcript, proof, table callbacks
+and execution budgets. Actual acceptance derives original source-context/root
+binding, terminal checking and one accepted PCS receipt per original factor.
+Initialization assumes no independent geometry, polynomial, authentication or
+security certificate. The batch relation backend is not substituted.
+
+`ConstructedGoldPbsHadamardContext` specializes this construction to the
+classical bundle's original allocated source role. Its decomposition length
+is the native `1024 * next_power_of_two(728) * 2 = 2097152`. Collection from
+those original allocation entries recovers the complete actual source array.
+For eight-bit Gold decomposition, the resulting gate has eight digits,
+sixteen evaluation/key pairs, thirty-three original factors, nineteen
+variables and source width four. Helper test width three is not substituted.
+
+`ConstructedGoldPbsHadamardContract` proves that this constructed shape is the
+native sum of sixteen evaluation/key products minus the final evaluation.
+Actual acceptance implies that exact equation against the received factor
+vectors in every lane, multiplied by the actual public EQ value and equated
+to the actual expected value. The checked interpolation degrees are fourteen
+for the original shape and twenty-one for the reduced tail shape. All finite
+expression parameters and factor getters come from that same accepted run.
+
+The six implementations and matching audits cover fifty-five explicit public
+declarations, using only `propext`, `Classical.choice` and `Quot.sound` or fewer
+axioms. Forty-one regression cases cover native eight- and five-bit digit
+counts, rejected radix/length/repetition and root-count inputs, the exact
+production shape and degrees, ordered aliases with distinct parameter
+objects, and early malformed-opening rejection before any oracle observation.
+Raw arithmetic cases retain `p + 5168` and `p` where the field values are 5168
+and zero; separate checks verify those canonical values. These are component
+contracts and deterministic cases, not a production security probability.
+
+Remaining: the complete protocol/profile dispatcher and outer PBS transcript
+binding and retained public-key commitment origin; NTT, decomposition,
+accumulator and final key-switch source/acceptance links; source fixation before adaptive oracle reads; false-PBS bad-event
+coverage; and pricing with actual attacker work. The runtime parent above is
+not yet derived from the enclosing PBS program. The global 128-bit
+ideal-oracle bound, BabyBear and adversarial proof-byte refinement remain open.
+The production 128-draw profile is uncertified; the admitted 544-draw candidate
+bundle used here is not a global PBS certificate.
+
+Validation: all six implementations and all six audits pass standalone Lean
+with warnings treated as errors at default proof resources. `scripts/check`
+exits 0: all 13,110 root build jobs and all ten repository standalone strict
+checks pass. The complete log is
+`/tmp/hasteboots-native-pbs-hadamard-full-check.log`
+(SHA-256 `d92c8bc206053f4d8dab3d6df5d98ac60962247a7b6e41ffd546efdfe06b4d25`).
+All 262 added Lean files are root-imported and pass proof-bypass/resource,
+linter and whitespace scans. Temporary probes were removed. The native
+HasteBoots sibling remains unchanged.
+
+## Actual equality-draw history and missed-slice witness (2026-11-15)
+
+`NativeGoldSingleEqualityHistory` retains the original single equality
+request through preparation, suspension, completion and the remaining
+execution. Its parent is the original `packed zerocheck v1` shape binding,
+with the native equality label and exact width-times-tail request count.
+No batch-index frame is inserted. The completed draw populates the stored
+point rows with the original native contiguous chunks. Initialization and
+every actual execution prefix preserve this invariant.
+
+`NativeGoldSingleEqualityData` derives the completed canonical draw/receipt,
+the stored point rows, their dimensions and every original coordinate.
+Flattening those rows recovers the entire raw draw in order. The coordinate
+at row `r`, column `c` reads the original draw at `r * tail + c`, without a
+default or reordered coordinate. Rejected bytes remain in the same actual
+collector. Zero-dimensional points retain all original empty rows.
+
+`NativeGoldSingleEqualityDetection` connects this draw to the honest first
+polynomials constructed from those actual point getters. If their boundary
+misses a nonzero original constraint slice, it derives a nonzero multilinear
+extension of degree at most the native tail dimension that vanishes at
+every actual point. Reindexing between the ordered Boolean cube and native
+equality coordinates preserves the original bit order. The polynomial is
+constructed internally from the original finite expression and tables;
+no independent polynomial certificate enters the initialized endpoint.
+
+`NativeGoldRelationEqualityContract` obtains the data and detection
+contracts from acceptance of the actual canonical relation caller, using
+that run's prepared parent, shape, machine and oracle world. Its initialized
+endpoints assume no independent geometry, metadata, draw, point-origin,
+detection, authentication or security certificate. No initialized batch
+execution endpoint is substituted for the single caller.
+
+The four implementations and matching audits cover twenty-six explicit
+public declarations, using only `propext`, `Classical.choice` and `Quot.sound`
+or fewer axioms. Twenty-four regression cases include the actual rectangular
+draw `[1, 2, 3, 4]` stored as rows `[1, 2]` and `[3, 4]`, a draw preceded by
+rejected bytes with all 40 consumed bytes retained, and a zero-tail draw
+retaining two empty rows. A
+nonzero linear slice has zeros at both of the actual rectangular points.
+These are deterministic component cases, not a production security law.
+
+Remaining: connect the full retained canonical PBS source objects and all
+arithmetic PCS contexts, establish source fixation before adaptive oracle
+reads, prove false PBS acceptance forces native bad events, and price
+those events using actual attacker work. The detection witness does not
+by itself make adaptive equality points independent or uniform. The global
+128-bit ideal-oracle bound, BabyBear and adversarial proof-byte refinement
+remain open; the admitted 544-draw candidate is not a global PBS certificate.
+
+Validation: all four implementations and all four audits pass standalone
+Lean with warnings treated as errors at default proof resources.
+`scripts/check` exits 0: all 13,098 root build jobs and all ten repository
+standalone strict checks pass. The complete log is
+`/tmp/hasteboots-native-equality-full-check.log`
+(SHA-256 `1d60ca289473fa6ca204ae54be4fe2691c9ddfd1388b1b2d7e69fd3e98ce9773`).
+All 250 added Lean files are root-imported and pass proof-bypass/resource,
+linter and whitespace scans. Temporary probes were removed. The native
+HasteBoots sibling remains unchanged.
+
+## Native special first phase and its actual mixed EQ source (2026-11-15)
+
+`NativeGoldSingleFirstData` recovers the actual completed first draw, its
+row-major matrix prefix and point suffix, the actual first query matrix and
+the unique initial claim. That same claim starts the stored tail chain.
+The original equality points retain their stored row/coordinate order,
+including every empty row when the tail has dimension zero. All dimensions
+and the canonical draw/receipt come from the initialized single execution.
+
+`NativeGoldSingleFirstMeaning` derives the original first-message polynomial
+family, its checked degree, its native zero boundary and the actual mixing
+reduction. Its first query matrix has the mathematical challenge-pair
+meaning at those actual point getters. A getter identity connects the
+matrix coefficients used by the raw first reduction to the same original
+row-major words used by the native public EQ computation.
+
+`NativeGoldSingleFirstHealing` constructs honest first polynomials using the
+actual stored equality-point getters. It proves the once-folded source
+identity with the actual first query matrix and the actual mixed EQ table
+appended to every original product. When an honest boundary detects a
+nonzero relation, the sent family differs from it and has a nonzero
+degree-bounded difference component. If the initial claim heals, every
+actual matrix row/challenge pair hides that difference family. Matrix
+cancellation is retained: first-round healing does not imply that every
+challenge is a scalar root.
+
+`NativeGoldSingleFirstPublicEquality` ties the returned native public factor
+to the exact same original point and mixing getters. Its coordinate
+adapter preserves each original coordinate and uses the derived tail
+length for bounds. Only the actual ordered tail matrices fold this EQ
+source; the special first matrix folds the original factors separately.
+
+`NativeGoldRelationFirstContract` obtains first-meaning, healing/source and
+public-factor contracts from acceptance of the actual canonical relation
+caller. Initialized endpoints assume no independent polynomial, metadata,
+draw, mixing, source-identity, authentication or security certificate. No
+initialized batch execution endpoint is substituted for the single caller.
+
+The five implementations and matching audits cover eighteen explicit
+public declarations, using only `propext`, `Classical.choice` and `Quot.sound`
+or fewer axioms. Twenty-nine regression cases include an actual width-two,
+zero-tail execution with matrix rows `[1, -1]` and `[2, -2]`, challenges 4 and
+5, and identical nonzero first messages. The differences evaluate to 23 and 119 at those
+challenges, yet both rows hide them by cancellation. The mixed EQ value is
+zero and the native terminal check accepts a nonzero relation in this
+deterministic oracle world. These component fixtures exercise a real bad
+event; they do not assert a production security probability.
+
+Remaining: recover the equality-point draw association needed by the native
+detection event, connect the full retained canonical PBS source objects and
+all arithmetic PCS contexts, prove that false PBS acceptance forces native
+bad events, and price their adaptive first reads using actual attacker work.
+The global 128-bit ideal-oracle bound remains unproved. The production
+128-draw profile is uncertified, and the admitted 544-draw candidate is not
+a global PBS certificate. BabyBear and adversarial proof-byte refinement
+remain open.
+
+Validation: all five implementations and all five audits pass standalone
+Lean with warnings treated as errors at default proof resources.
+`scripts/check` exits 0: all 13,090 root build jobs and all ten repository
+standalone strict checks pass. The complete log is
+`/tmp/hasteboots-native-first-full-check.log`
+(SHA-256 `180f27d87c5a144226899e2b8b8396bcc4bae35fefb31e267dfbdde0a48f2bfe`).
+All 242 added Lean files are root-imported and pass proof-bypass/resource,
+linter and whitespace scans. Temporary probes were removed. The native
+HasteBoots sibling remains unchanged.
+
+## Native single tail recurrence and deterministic healing (2026-11-15)
+
+`NativeGoldSingleRoundData` recovers the selected original tail message,
+complete prior/updated claim vectors and actual challenge vector from an
+initialized single execution. Widths propagate from its actual first
+reduction along the entire stored update chain. Single-instance packet and
+claim counts eliminate the native zip/truncation cases at each original
+ordinal. The initialized endpoint derives these facts without an incoming
+round, geometry, polynomial or draw certificate.
+
+`NativeGoldSingleRoundMeaning` derives the selected message's polynomial,
+its checked degree, adjacent-node recurrence, actual interpolation output,
+and actual challenge-pair matrix meaning. Original metadata and late tail
+guards supply message shape. Checked getters read every lane from the
+original lists; they reconstruct those lists exactly. The same round also
+retains its initialized canonical draw/receipt provenance.
+
+`NativeGoldSingleRoundHealing` compares that actual sent polynomial to the
+honest polynomial constructed from finite factor tables. A false incoming
+claim forces a nonzero polynomial difference of the checked tail degree.
+If every actual output lane heals, all its actual lane challenges are roots
+of that same difference. The agreement set has at most that many field
+elements. This is a deterministic witness for every oracle world; it does
+not assign a uniform distribution to adaptive Fiat--Shamir challenges.
+
+`NativeGoldRelationRoundContract` recovers both the initialized single run
+and the selected stored round from acceptance of the actual canonical
+relation caller. It supplies the round-meaning and healing contracts at
+that caller boundary, without an independent polynomial, draw, healing,
+authentication or security certificate. No initialized batch execution
+endpoint is used.
+
+The four implementations and matching audits cover twelve explicit public
+declarations, using only `propext`, `Classical.choice` and `Quot.sound` or fewer
+axioms. Twenty-three regression cases include an initialized two-round
+execution whose claim first becomes 2 and then heals to 0 at challenge 2
+using the nonzero polynomial represented by `[2, 0, 0]`. They also exercise
+off-node interpolation, exact original ordinals/getters, complete claim
+chaining, matrix coefficients, and rejection of a nearby invalid message
+before another challenge request.
+
+Remaining: tie honest table values and the special first reduction to the
+full retained canonical PBS source objects; prove false PBS acceptance
+forces one of the native bad events; and price adaptive first reads using
+actual attacker work. The deterministic root witness alone does not prove
+the global 128-bit ideal-oracle bound. Arithmetic PCS source-family coverage,
+BabyBear and adversarial proof-byte refinement remain open.
+
+Validation: all four implementations and all four audits pass standalone
+Lean with warnings treated as errors at default proof resources.
+`scripts/check` exits 0: all 13,080 root build jobs and all ten repository
+standalone strict checks pass. The complete log is
+`/tmp/hasteboots-native-round-full-check.log`
+(SHA-256 `5ac1eefc5bb77104b18b8d8f90a407280768b8450dcad273ae1f3c1554ffa0ea`).
+All 232 added Lean files are root-imported and pass proof-bypass/resource,
+linter and whitespace scans. Temporary probes were removed. The native
+HasteBoots sibling remains unchanged.
+
+## Native single relation finite polynomial contracts (2026-11-15)
+
+`NativeGoldPackedExpressionMeaning` derives the finite sum of products from
+the original raw expression evaluator. Its term arities, coefficients and
+factor indices are checked getters into the original arrays. Reconstruction
+preserves index order and repetitions; factor getters read the received
+vectors without defaults. The proof follows the native coefficient-first
+product, lane addition and ordered term loops. Successful evaluation derives
+all shape, count and width guards at the endpoint.
+
+`NativeGoldPackedTerminalMeaning` turns actual native terminal acceptance
+into `PackedZeroTerminal.check` on those same getters, then derives its
+EQ-augmented finite expression. `NativeGoldPackedPolynomialSchema` derives
+consecutive-node capacity and honest first/tail polynomial degree bounds
+from the checked original and reduced metadata. The reduced layout retains
+every original coefficient and index sequence and appends the original
+factor count as the EQ index. No independent polynomial schema or degree
+certificate is supplied to these acceptance endpoints.
+
+`NativeGoldSinglePublicEquality` derives the public factor from an actual
+initialized single execution. It equals folding `nativeMixedTable` with the
+stored equality points, row-major mixing samples and only the ordered tail
+matrices. It uses the single execution's derived arithmetic contract and
+matrix validity, without a batch execution endpoint. The special first
+round is kept separate from this tail-only EQ fold.
+
+`NativeGoldSingleTailGuards` follows the actual tail-bound flag through
+preparation, sampling, suspension and completion. Successful initialized
+execution derives that `beginTail` passed, then recovers every original tail
+message's count and width from its native guards. This does not validate the
+tail at entry: malformed tails still reach their original rejection point
+after the first challenge and reduction.
+
+`NativeGoldRelationPolynomialContract` composes these results with acceptance
+of the actual canonical relation caller. It derives the finite terminal
+check, augmented expression, public EQ meaning, metadata, message guards,
+and degree bounds for both honest and received-message polynomials. The
+initialized caller endpoints take no independent geometry, metadata,
+polynomial, authentication, tail-guard or security certificate.
+
+The six implementations and matching audits cover forty-nine explicit
+public declarations, using only `propext`, `Classical.choice` and `Quot.sound`
+or fewer axioms. Thirty-one regression cases cover repeated indices, raw
+aliases with distinct transcript bytes, reduced EQ-index layout, separate
+terminal lanes, nonzero public mixing, and late rejection of a malformed
+tail width.
+
+Remaining: connect these finite contracts and actual round histories to the
+probabilistic polynomial soundness argument, the full enclosing native
+`CanonicalPBS`/`CanonicalKeySwitch` source objects, and adaptive source
+families covering their arithmetic PCS contexts. Causal first-read pricing
+and conversion to actual attacker work remain open. The production
+128-draw profile is still uncertified; the admitted 544-draw candidate is
+not a global PBS certificate. BabyBear and external adversarial proof-byte
+refinement remain future work.
+
+Validation: all six implementations and all six audits pass standalone Lean
+with warnings treated as errors at default proof resources. `scripts/check`
+exits 0: all 13,072 root build jobs and all ten repository standalone strict
+checks pass. The complete log is
+`/tmp/hasteboots-native-finite-full-check.log`
+(SHA-256 `ac00bbe0137578a60717b0d2fb4391bb17fce5369fe9add0295c3be141b463b2`).
+All 224 added Lean files are root-imported and pass proof-bypass/resource,
+linter and whitespace scans. This addition's temporary probes were removed.
+The sibling native HasteBoots tree remains unchanged.
+
+## Protocol-12 single arithmetic path and canonical relation caller (2026-11-15)
+
+The native call graph for protocol 12 goes through
+`packed_pbs/canonical/classical.rs`, the shared-comparison PBS stages, and
+`packed_relation.rs::verify_canonical` for its Hadamard relation. That
+caller uses the single `packed_zero::verify` path and sequential single
+PCS verification for every original factor. The distinct shared-relation
+backend API does not supply this caller's transcript or authentication
+schedule. The batch components documented below remain arithmetic/reference
+components; no batch execution or batch framing is used by the single
+composition here.
+
+`NativeGoldSingleZeroWire` and `NativeGoldSingleZeroVerifier` implement the
+atomic single ZeroCheck schedule. They bind one original shape under
+`packed zerocheck v1`, make the equality request without a batch-index
+frame, bind the original first vector under `packed zero first message`,
+and use the single atomic first-coin label. They validate the tail proof
+**after** the first completed reduction, then bind the actual reduced shape
+and claimed sum under `packed sumcheck v1` and `packed claimed sum`.
+Those two bindings also occur with zero tail rounds. Each original tail
+message is bound under `packed round` before `packed independent
+challenges`. Missing original accesses and native guard failures remain
+explicit. Analysis fuel preserves the reader/machine and does not cap
+native rejection sampling.
+
+`NativeGoldSingleZeroProgress` proves the arithmetic phase invariant for
+this actual single preparation/execution. `NativeGoldSingleZeroFieldInvariant`
+derives canonical samples, original typed headers, retained rejected bytes
+and actual receipts for every completed draw in its initialized execution.
+`NativeGoldSingleZeroReturned` derives the unique native subclaim, full
+query length, expected/public-EQ widths, original raw matrix validity and
+each original round's checked packet/update and canonical field draw.
+Shared arithmetic contracts are applied only after their invariants have
+been proved for the single run. Singleton arrays are internal arithmetic
+representations and are never serialized as batch statement/message frames.
+
+`NativeGoldPackedExpression` executes the original raw term/lane loop,
+coefficient-first products and repeated factor indices. Every lane's add
+precedes the next lane. Actual shape and factor guards derive metadata,
+counts and widths. Product/lane lemmas preserve actual raw operands and
+their field meanings. `NativeGoldPackedTerminal` implements the native
+single subclaim guard and derives each original independent lane identity.
+Neither function authenticates supplied factor vectors by itself.
+
+`NativeGoldRelationPreflight` follows the actual canonical single caller:
+proof factor/opening counts and widths are checked before source contexts;
+source geometry is checked against the same original shape. Brakedown's
+value normalization is identity. The one canonical relation frame contains
+that original shape, the ordered vector of computed contexts, and the
+ordered vector of roots. There is no deferred registry frame on this path.
+`NativeGoldRelationTerminal` checks the received factors against the actual
+single subclaim, binds the complete original raw value vector, and proves
+availability of the exact PCS wire query from the initialized single run.
+
+`NativeGoldRelationOpenings` executes `NativeGoldPcsProgram.program` once
+per original source/value/opening tuple, in original order, including
+repeated sources. Its trace and receipts come from actual accepted native
+PCS executions with the same oracle world, parent transcript and worker
+memory. `NativeGoldRelationVerification` composes source binding, single
+ZeroCheck, terminal binding and that exact PCS loop. Its origin/log lemmas
+recover all stages and the ordered oracle observation log from the same
+execution. Suspended prefixes retain the single machine for continuation.
+
+`NativeGoldRelationAccepted` derives original source contexts/roots, the
+initialized single arithmetic contract, the actual raw terminal check,
+query wire equality and one accepted receipt per original factor. Its
+receipt order/count and observation containment are proved from this
+actual caller. No separate authentication predicate or incoming geometry,
+draw, polynomial, algebra or security certificate is supplied at the
+initialized acceptance endpoints.
+
+The twelve implementations and matching audits cover ninety-five explicit
+public declarations using only `propext`, `Classical.choice` and `Quot.sound`
+or fewer axioms. Thirty-eight checked cases cover repeated factors, raw
+aliases with distinct transcript bytes, independent opposite residuals,
+single-versus-batch framing, empty equality receipts, retained rejection
+bytes, zero-tail binding, late tail-shape rejection after two draws,
+recurrence rejection before a draw, and an initialized canonical relation
+that reaches real PCS verification and rejects a malformed opening.
+These small component fixtures do not certify the security profile.
+
+Remaining: compose raw expression semantics with the finite polynomial
+soundness argument; connect the full enclosing native `CanonicalPBS` and
+`CanonicalKeySwitch` calls/retained objects to these components; enlarge
+adaptive source families to their actual single arithmetic PCS contexts;
+prove causal first-read pricing and actual attacker-work conversion.
+BabyBear and external adversarial proof-byte refinement remain future work.
+The production 128-draw profile remains uncertified, and the admitted
+544-draw candidate is not a global PBS certificate.
+
+Validation: all twelve implementations and all twelve audits pass
+standalone Lean with warnings treated as errors at default proof resources.
+The corrected `scripts/check` run exits 0: all 13,060 root build jobs and
+all ten repository standalone strict checks pass. The complete log is
+`/tmp/hasteboots-native-single-full-check.log`
+(SHA-256 `b4dbc4f822c2de06d83c301b18c30f7ddc00a06bd33be155895205d03e82b3ac`).
+All 212 added Lean files are root-imported and pass proof-bypass/resource
+and whitespace scans. Temporary probes were removed. The unused shared
+backend implementation was removed from the delivered worktree; the
+sibling native HasteBoots tree remains unchanged.
+
+## Initialized native packed return and recurrence contract (2026-11-15)
+
+`NativeGoldPackedZeroDimensions` derives the common original batch geometry
+from accepted preflight. Successful first reductions produce one vector per
+original instance with the actual lane width, and native zip updates
+preserve the complete expected-vector count and widths. Equality points
+retain original contiguous chunks, including all empty rows when the tail
+dimension is zero. Successful raw matrix constructors derive payload
+validation; no matrix-correctness input is needed for this result.
+
+`NativeGoldPackedZeroProgress` proves a phase-sensitive invariant for the
+actual executable verifier. Equality requests advance their original
+instance ordinals, first initialization happens after all those requests,
+and tail rounds retain their original ordinals and original proof packets.
+Every completed round records its individual recurrence check, actual
+raw interpolation update, actual challenge-pair construction and completed
+field draw. `Chain` connects every prior expected vector to the preceding
+original update. `FirstHistory` starts that chain at the actual first
+reduction using the mixing prefix and point suffix of its original joint
+draw. Its snapshot is a projection of the current machine; it computes no
+replacement execution. Initialization, request preparation, suspension,
+completion and every actual execution prefix preserve this invariant.
+
+`NativeGoldPackedZeroReturned.returned` derives accepted preflight and its
+geometry from successful completion of an initialized execution. It then
+derives exactly one returned subclaim per original statement, full query
+length equal to the original variable count, expected and public-EQ lane
+widths, the original first pair followed by the ordered tail, and the actual
+ordered claim-to-instance association. No incoming geometry, progress,
+polynomial, sampled-draw or security certificate is an argument at this
+endpoint. Failure at preflight cannot later become a finished result.
+
+`completed_round` derives each stored round's original packet/ordinal,
+recurrence check, raw update, matrix and actual canonical completed field
+draw/receipt. `individual_rounds` proves the original proof-message getters
+for every instance, equal message/prior/update counts, each separate native
+recurrence check and every actual interpolation update. Count preservation
+is derived along the complete chain from the actual first reduction, so
+these zip operations cover all original independent instances.
+
+`NativeGoldPackedZeroPublicFactor.query_valid` derives validation of every
+actual returned raw matrix, using the stored request counts, completed
+canonical samples and successful constructors. `public_factors` composes
+this with the literal native public-EQ computation. Every returned public
+factor equals folding `nativeMixedTable` with its original instance's raw
+equality points, the actual joint mixing draw and only the ordered tail
+matrices. The point and row-major mixing functions are checked getters into
+the original stored lists. Their reconstruction lemmas preserve every
+original coefficient and address. No independent public-factor or query
+correctness certificate is an input at this initialized endpoint.
+
+The four implementation modules and matching audits add forty-eight
+explicit public declarations, using only `propext`, `Classical.choice` and
+`Quot.sound` or fewer axioms. Eighteen kernel-checked examples include two
+instances of width two with two original tail rounds, full returned query
+and lane dimensions, original ordered draw/packet counts, complete expected
+vectors, and second-instance recurrence rejection before a new draw or
+transcript observation. Audit traversals follow private/generated proof
+helpers and reject incoming geometry, progress, draw, polynomial and
+security certificates at the initialized endpoints.
+
+This supplies the typed initialized returned-count, dimension, ordered
+recurrence and public-factor contract. The subsequent implementation above
+adds the actual single canonical relation caller and native PCS execution;
+connection to the enclosing `CanonicalPBS`/`CanonicalKeySwitch` remains
+open. Adaptive causal source/PCS
+linkage, first-read challenge pricing, actual attacker-work conversion and
+BabyBear remain open. External adversarial proof-byte refinement remains
+future work. The production 128-draw profile remains uncertified, and the
+admitted 544-draw candidate is not a global PBS certificate.
+
+Validation: all four implementations and all four audits pass standalone
+Lean with warnings treated as errors at default proof resources.
+`scripts/check` exits 0, including all 13,036 root build jobs and all ten
+repository standalone strict checks. The complete log is
+`/tmp/hasteboots-native-packed-returned-full-check.log`
+(SHA-256 `a12d30c80b001a8969c6641240f84f0cfc28ef732fb8ba19c1126acdb802be6c`).
+All 188 added Lean files are root-imported and pass proof-bypass/resource
+and whitespace scans. Both temporary probes were removed. The sibling
+native HasteBoots tree remains unchanged.
+
+## Online native packed ZeroCheck and public EQ (2026-11-15)
+
+`NativeGoldPackedZeroVerifier` executes the typed atomic native packed
+ZeroCheck batch verifier. It binds the original ordered shapes and checks
+the original proof, requests each instance's equality points, binds the
+original first messages, requests the joint mixing/first-point vector,
+and checks each original tail message before binding its packet and
+requesting that round's independent challenges. A rejected recurrence
+therefore starts no new field request. The initial proof-shape rejection
+retains the original statement binding, matching native operation order.
+The driver returns subclaims; the caller's factor and PCS checks remain
+separate obligations. This uses the authorized typed proof boundary and
+actual raw field/transcript operations; external adversarial proof-byte
+refinement remains future work.
+
+The driver uses `NativePrimeRequest.beginRequest` and the actual resumable
+`NativeFieldVector` collector. It retains both typed/prime-kind frames,
+the same reader across rejected candidates, original raw Gold conversions,
+and the completed request receipt. The equality request of count zero is
+still made when the tail dimension is zero: it emits its start and receipt
+observations without reading a candidate. Fuel bounds an analysis prefix,
+with `run_tick`, `run_steps` and `execute_add` identifying its execution
+and ordered observation concatenation; it does not cap native retries.
+
+`NativeGoldPackedZeroFieldInvariant.initialized` derives canonical sample
+values, requested counts, original field headers, retained byte history and
+world coherence from initialization through every actual execution prefix.
+`completed_draw` derives these facts and exact canonical raw Gold conversion
+for each original stored draw, including rejected candidate bytes and its
+actual receipt transcript. No independently supplied draw/history validity
+or security certificate is an argument at this initialized endpoint.
+
+`NativeGoldPackedBatchRoundPacket` reads the original `rest[round]` from
+every proof instance in order, retaining the original round ordinal.
+`uniform_rounds` and `packet_success` derive availability and batch counts
+from actual accepted native preflight, rather than accepting an independent
+uniform-message certificate.
+
+`NativeGoldPackedPublicEquality` evaluates the public EQ factor from the
+actual mixing columns and original per-instance equality points. It applies
+the ordered raw tail matrices, blends their results with the original raw
+point, and accumulates columns in order. It uses only the tail query; the
+returned subclaim query includes the first pair followed by that tail.
+`NativeGoldPackedPublicEqualityMeaning.evaluate_value` proves that this
+raw computation equals `PackedPublicEquality.evaluatePublic`, using the
+actual validated matrix payloads and raw point/mixing getters.
+`native_fold_value` identifies it with folding `nativeMixedTable`. No
+prover-chosen replacement public factor is assumed.
+
+These five modules and their matching audits add sixty-four explicit public
+declarations, using only `propext`, `Classical.choice` and `Quot.sound` or
+fewer axioms. Audits inspect actual bodies and follow private, generated
+recursion and proof helpers. Thirty-eight kernel-checked examples cover
+empty equality requests and their receipts, retained rejection bytes,
+original instance/round order, recurrence rejection before a draw, raw zip
+behavior, missing point failures, and noncommuting public EQ matrix order.
+These small deterministic fixtures do not establish the security profile.
+
+The subsequent implementation above supplies the typed initialized
+returned-count/dimension/ordered-recurrence and public-factor contract.
+Arithmetic relation callers must then enforce
+their actual authenticated terminal factors and connect these subclaims
+to `CanonicalPBS`/`CanonicalKeySwitch`. Adaptive causal source/PCS linkage,
+first-read challenge pricing, actual attacker-work conversion and BabyBear
+remain open. The production 128-draw profile is still uncertified; the
+admitted 544-draw candidate remains separate from a global PBS certificate.
+
+Validation: all five implementation modules and all five matching audits
+pass standalone Lean with warnings treated as errors at default proof
+resources. `scripts/check` exits 0: all 13,028 build jobs and all ten
+repository standalone strict checks pass. The complete log is
+`/tmp/hasteboots-native-packed-online-full-check.log`
+(SHA-256 `71bec589e38420ca1ff02b988b4a54cf7c8346938f661a289910fff28b90a176`).
+All 180 added Lean files are root-imported and pass proof-bypass/resource
+and whitespace scans. Both temporary probes were removed. The sibling
+native HasteBoots tree remains unchanged.
+
+## Raw native packed challenges and claim reduction (2026-11-15)
+
+`NativeGoldLagrangeWeights` models `packed::lagrange_weights` directly:
+the ascending raw node scan, early unit-vector return, ascending paired
+numerator/denominator products and one raw division per coefficient. It
+does not replace this algorithm with message interpolation. `scan_spec`
+retains the original node ordinal and complete scanned raw vector.
+`weights_value` and `weights_complete` derive every coefficient's
+consecutive-node Lagrange meaning, including node hits. Distinct nodes and
+nonzero denominators are derived internally from the field-size domain.
+The coefficient at each original position remains associated with its
+actual raw computation.
+
+`NativeGoldPackedChallengePair` computes one original weight vector per
+output lane, copies its even/odd entries into the two row-major raw
+matrices, and validates the complete native payloads. `challenge_complete`
+derives both matrices' original field encodings, with every lane and row
+retained. Missing unchecked accesses and invalid allocation geometry are
+explicit failures. `NativeGoldPackedChallengeMeaning` proves that these
+actual matrices are the existing packed sumcheck challenge pair. Its
+`matrix_value` obtains successful original getters from the computed
+payload, and its node reindexing preserves `2*lane+bit`. Neither a different
+field-equivalent matrix nor an incoming matrix-correctness certificate is
+used by `semantic` or `checked_pair`.
+
+`NativeGoldPackedBatchUpdate` executes the native expected/message zip
+update and interpolates each matched original message at every original
+raw lane challenge. Missing messages leave later claims untouched; extra
+messages are ignored. `update_related` derives complete original-order
+association under the native count invariant. `evaluate_value` and
+`evaluate_complete` derive the received polynomial, its pointwise values
+and interpolation success from its actual degree/width domain.
+
+`NativeGoldPackedFirstReduction` evaluates every original first polynomial
+at the output row's one challenge, multiplies by that row's original mixing
+entry, and adds in ascending column order. `initialBatch_related` and
+`initialBatch_length` preserve every original independent instance.
+`checked_initial_value` derives degree, message counts and widths from the
+actual first-message check, then identifies the raw initialized claim with
+`PackedZeroFirst.reduce`. The mixing and challenge functions are read from
+the actual original raw lists. No polynomial, independent matrix,
+evaluation-correctness certificate or security admission is supplied at
+this checked endpoint.
+
+The five modules and matching audits add forty-four explicit public
+declarations, using only the standard `propext`, `Classical.choice` and
+`Quot.sound` axioms or fewer. Audits follow private algebra, generated
+recursion and proof helpers and require the actual raw algorithms and
+internally derived matrix/first-message meanings. Thirty-two checked
+examples cover node hits and lazy aliases, off-node weights, even/odd
+matrix addresses, repeated challenges, native zip truncation behavior,
+malformed arrays, row-major mixing and original batch order.
+
+This supplies the deterministic arithmetic used by the online packed
+ZeroCheck verifier. The subsequent implementation above supplies the actual
+atomic equality/first-round requests, rejection/receipt driver and public
+EQ terminal computation, including the zero-length equality request.
+The complete initialized returned-query contract, causal source/PCS linkage,
+complete accepted-PBS
+enforcement, actual attacker-work conversion and BabyBear remain open.
+The production 128-draw profile is still uncertified; the admitted 544-draw
+candidate is not a global PBS certificate.
+
+Validation: all five implementation modules and all five audits pass
+standalone Lean with warnings treated as errors at default proof resources.
+`scripts/check` passes all 13,018 build jobs and all ten standalone strict
+checks. The complete log is
+`/tmp/hasteboots-native-gold-packed-challenge-full-check.log`
+(SHA-256 `3ef245cc65944387808d63f270dd21a75625dd44bb5a99fd18b66055ab403a8f`).
+All 170 added Lean files are root-imported and pass whitespace and
+proof-bypass/resource-setting scans. The temporary axiom probe was removed.
+The sibling native HasteBoots tree remains unchanged.
+
+## Packed batch API preflight (reference component, 2026-11-15)
+
+The separate shared arithmetic API `sumcheck/src/packed_zero/batch.rs` uses
+base-field packed matrix challenges and a special first message. Protocol
+12's canonical relation uses the single path established above. Lookup
+uses the distinct extension-field scalar batch verifier. The scalar lookup
+round contract therefore does not supply the packed arithmetic contract.
+
+`NativeGoldBaseInterpolation` instantiates the literal native
+scan/factorial/reverse-accumulator interpolation core with raw Goldilocks
+addition, subtraction, multiplication, negation, semantic equality and
+inversion. It proves branch/failure-preserving field interpretation and
+evaluation of the polynomial supplied by each received vector. Every
+checked vector supplies its own degree bound. Node hits retain the original
+raw message word, including lazy representatives. No polynomial or
+interpolation-correctness certificate is a verifier input.
+
+`NativeGoldPackedShape` retains the native raw coefficients and complete
+ordered factor-index lists. Explicit bounded scans validate nonempty
+products, factor indices, dimensions, checked usize degree arithmetic and
+the strict characteristic guard. `admissible_iff` proves their accepted
+domain. The maximum product arity and `(2*width-1)*arity` degree come from
+these original lists. Validation derives enough entries for every adjacent
+lane check and injective consecutive interpolation nodes.
+
+`NativeGoldPackedZeroWire` gives the original nested Vec/usize/raw-u64
+encodings for shapes, first messages, ordered instances and round packets.
+First messages are collected from the actual proof in original order.
+Statement/round prefix identities and framed statement injectivity retain
+every raw coefficient and factor index. These are structural typed codecs;
+adversarial proof-byte decoding/refinement remains separate.
+
+`NativeGoldPackedChecks` implements the raw first-message boundary and
+individual adjacent-lane recurrence checks. Missing unchecked accesses are
+explicit failures. `first_contract` derives all first polynomials, degree
+bounds and the complete special zero boundary from the original successful
+check. `round_polynomial` identifies the actual raw recurrence with the
+packed polynomial check, deriving its interpolation domain from shape
+validation. Independent equations are not combined into one cancellation
+check.
+
+`NativeGoldPackedZeroPreflight` constructs the actual reduced shape by
+appending the EQ factor at the original factor count to every term.
+`reduced_spec` preserves original term order, coefficient spellings and
+factor-index order. Both original and reduced degrees are computed and
+validated internally. Ordered batch preflight checks common geometry,
+instance counts, special first messages, tail-round counts and tail-message
+widths, and binds the original statement. `initialized_at` derives the
+original proof/metadata getters and their checked first/tail guards at any
+original batch position. No degrees, reduced shape, first-message contract
+or security admission is supplied by the caller. Internal usize failures
+are explicit checked-model failures; a Rust graceful-rejection theorem is
+not asserted for unchecked native preconditions.
+
+The five modules and matching audits add eighty-three explicit public
+declarations, using only the standard `propext`, `Classical.choice` and
+`Quot.sound` axioms or fewer. Audits follow generated recursive and proof
+helpers, require the literal raw algorithms and original metadata/getters,
+and reject independent polynomial/security inputs at the checked boundary.
+Thirty-four checked examples exercise raw aliases, standard bincode
+variable-integer lengths, malformed shapes/messages, nonzero first-message
+tails outside the zero boundary, repeated factor indices, original instance
+counts and the EQ-augmented degree.
+
+This supplies the packed arithmetic verifier's typed preflight and message
+semantics. Its online equality/mixing/round sampling, complete returned-query
+contract and causal source/PCS linkage still need implementation and
+composition with the existing application descriptors. Complete accepted
+PBS enforcement, actual attacker-work conversion and BabyBear also remain
+open. The production 128-draw profile is still uncertified; the admitted
+544-draw candidate is not a global PBS certificate.
+
+Validation: all five implementation modules and all five audits pass
+standalone Lean with warnings treated as errors at default proof resources.
+`scripts/check` passes all 13,008 build jobs and all ten standalone strict
+checks. The complete log is
+`/tmp/hasteboots-native-gold-packed-boundary-full-check.log`
+(SHA-256 `c56548bc05321c90a0733beea03cfd5e074e4739b47737accd8e3f1916b00e6c`).
+All 160 added Lean files are root-imported and pass whitespace and
+proof-bypass/resource-setting scans. Both temporary inspection probes were
+removed. The sibling native HasteBoots tree remains unchanged.
+
+## Native lookup and application descriptor source identity (2026-11-15)
+
+`ConstructedGoldNativeLookupSources` identifies the actual canonical native
+lookup source family with `ConstructedGoldNativeSource.logical`, which reads
+the retained rectangular descriptor's raw-authenticated decoded matrix.
+The radius is derived from the original retained parameters. The original
+context/root key, immutable source-history owner, fallback on non-codewords,
+row addresses and every packing lane are preserved. This is equality of the
+complete source functions, without a query, response, truthful-opening,
+hash-safety or application source-equality certificate selecting a table.
+
+`ConstructedGoldNativeLookupSemantics` applies that identity to the actual
+completed typed caller and its internally recovered original job. Its
+`word` directly reads the rectangular decoded physical matrix at row
+`position / 4` and lane `position % 4`, using the original registry slot/root
+and public old source log. `tuple_component` derives these addresses from
+the actual native flattening and active-prefix maps; packing width four is
+derived from the retained original role. All four coefficient lanes remain.
+`word_at_arity` reads the same word in a smaller logical presentation when
+its row address fits, without changing the source or asserting that unused
+high rows are zero. Original repeated roots share the same whole source.
+
+`nonmember_iff` proves that this physical-descriptor tuple nonmembership is
+exactly the earlier canonical native lookup event for the same program and
+history. `ConstructedGoldNativeDescriptorLookupWork.Failure` ranges over
+actual completed native callers at all original stages and dynamic views,
+using this physical word predicate. It supplies no canonical analysis-table
+nonmembership, source equality, geometry, calibration, component security
+bound or event-inclusion certificate. `failure_iff` proves exact agreement
+with the existing all-role event, and `work_128` transports its 128-bit
+specified-work bound onto the physical descriptor event. The execution law,
+work counter and original enclosing-program history are unchanged.
+
+The three modules and matching audits add twenty-two public declarations,
+using only `propext`, `Classical.choice` and `Quot.sound`. Audits require
+parameter-derived radius transport, complete source identity, native
+flattening/active-prefix addresses, old-log physical decoding, and internal
+event transport at the final work boundary.
+
+This closes the lookup source-family correspondence needed by the PBS
+application link. The remaining native arithmetic checks and complete
+accepted-public-PBS implication still need linkage, followed by the actual
+attacker-work conversion and BabyBear development. The enclosing-program
+observation-sublist condition remains explicit. The production 128-draw
+profile remains uncertified; the admitted 544-draw candidate is not yet a
+global PBS security certificate. Encryption privacy and zero knowledge
+remain separate claims.
+
+Validation: all three implementation modules and all three audits pass
+standalone Lean with warnings treated as errors. `scripts/check` passes all
+12,998 build jobs and all ten standalone strict checks. The complete log is
+`/tmp/hasteboots-constructed-gold-native-descriptor-lookup-full-check.log`
+(SHA-256 `2b7f7d4a4e6f01b90c59dd6c368e7ca8c1e1133cc9a2fe99c1a8bba4391d953a`).
+All 150 added Lean files are root-imported and pass whitespace and
+proof-bypass/resource-setting scans. The sibling native HasteBoots tree
+remains unchanged.
+
+## Constructed native all-role lookup membership work bound (2026-11-15)
+
+`IndexedHelperLookupLedger` extends the native opening lifetime event to
+indexed original helpers and sources. The lookup/reference/hash ledger
+retains one common root event and one common reference event. Both are
+excluded from residual PCS costs. `IndexedHelperLookupWork` prices a finite
+family of at most two helper parameter classes. It sums only their original
+helper residual costs; one indexed source bound covers every source role.
+The root, reference, seed-order and lookup-challenge costs are each charged
+once. In particular, source/reference failures are excluded together before
+using the source's adaptive bound, so no second reference charge is added.
+The exact finite rate is proved to satisfy the 128-bit allowance.
+
+`ConstructedGoldNativeLookupRoles` follows the literal native role-index
+routing. All original stage names, root/template views and registry slots
+remain in the indexed source family. The helper-class bit records whether
+the original source role index is zero; the native helper borrow is then
+the retained main helper or final helper. Equality of that bit derives
+equality of the borrowed helper stage, role and complete parameters. Source
+parameters and original stages are not identified with one another.
+
+`ConstructedGoldNativeAllLookupMembershipWork.Failure` is original dynamic
+native tuple nonmembership at any stage. Its helper index contains only
+classes for which an actual failing execution exists. `anchor_exists`
+recovers an accepted original helper receipt from such an execution, and
+`Anchor.realized` keeps its actual caller/job receipt position, membership
+and original tuple nonmembership. The helper index is a subtype of `Bool`,
+so its cardinality is at most two. An absent class has no fabricated empty
+verifier anchor. Every helper origin and calibration is derived from its
+actual retained-role call.
+
+`covered` uses the earlier native event reduction, reanchors only matching
+helper parameters/profile, and includes the actual original source slot in
+the complete stage/view/slot family. `bound` calls the one joint indexed
+ledger, without adding fixed-stage or fixed-context probability bounds.
+Neither stages nor roots/templates, helper anchors, source-family
+certificates, geometry, calibration, cutoffs, component security bounds or
+event-inclusion assumptions are supplied to the final bound. The retained
+Gold bundle and profile remain fixed. `work_128` proves
+
+```
+2^128 * Pr[some completed rebuilt native Gold caller, at any original
+             parameter stage and root/template view of this profile,
+             has original tuple nonmembership]
+  <= PrivateCoinByteWork.expectedWork coins code publicData privateData.
+```
+
+The four modules and matching audits add thirty-nine explicit declarations,
+using only Lean's standard `propext`, `Classical.choice` and `Quot.sound`
+axioms or fewer. Audits retain the actual stage/view/slot family, require
+realized accepted helper receipts, derive the two-class cardinality bound,
+and check that the common source/hash/reference costs are not multiplied
+by the number of roles.
+
+Role composition for native Gold lookup membership is now included.
+Complete public-PBS application/trace enforcement, the actual attacker-work
+conversion and the subsequent BabyBear development remain open. The
+enclosing-program observation-sublist condition is still explicit. The
+production 128-draw profile remains uncertified; the admitted 544-draw
+candidate is not yet a global PBS security certificate. Encryption privacy
+and zero knowledge remain separate claims.
+
+Validation: all four implementation modules and all four audits pass
+standalone Lean with warnings treated as errors. `scripts/check` passes all
+12,992 build jobs and all ten standalone strict checks. The complete log is
+`/tmp/hasteboots-constructed-gold-native-all-membership-full-check.log`
+(SHA-256 `064fd7b21f1026931340a3a85da0870c9587287d96e43ebb310947f588fa1de9`).
+All 144 added Lean files are root-imported and pass whitespace and
+proof-bypass/resource-setting scans. The sibling native HasteBoots tree
+remains unchanged.
+
+## Constructed native dynamic lookup membership work bound (2026-11-15)
+
+`OpeningLifetimeAnchorTransport` reanchors a single-opening lifetime witness
+using equality of its fixed helper parameters and transcript profile.
+`witness_preserved` proves that the actual candidate, constructor origin,
+scheduler, work, sample, receipt and decoded claim are unchanged. The joint
+PCS transport retains the original source family and shared hash event.
+It does not execute a representative verifier or replace an accepted
+opening witness with a different candidate.
+
+`ConstructedGoldNativeLookupViews.View` stores only an actual root vector,
+caller template and its original profile equality. The native context and
+allocation are constructed from the retained Gold bundle. Roots, registry
+length/order, aliases, unused slots, proofs, requests, runtime tables,
+parent input and verifier fuels may all vary. `SourceIndex` retains the
+complete original view and original registry slot; every source context
+keeps its constructor origin, parameter-derived calibration and shared
+profile. Helper parameters, profile, constructor origin and calibration
+are also derived from the same retained objects and actual call data.
+
+`ConstructedGoldNativeDynamicLookupMembershipWork.Failure` ranges jointly
+over all runtime horizons, all such native root/template views, actual
+completed rebuilt callers and original job ordinals with tuple
+nonmembership. `include_fixed` includes each earlier fixed-context failure
+pointwise. `covered` recovers the actual four native failure branches,
+reanchors the helper witness and includes its original source slots in the
+complete dynamic source family. It calls the earlier event reduction,
+without summing separate fixed-context probability bounds. `bound` uses one
+joint lookup/PCS/reference ledger and one seed-order charge for every view
+together. The helper anchor is recovered from an actual original helper
+receipt in an actual failing execution. No fixed roots, template, source
+family certificate, helper target, calibration, security bound, cutoff or
+event-inclusion assumption enters the final bound. `work_128` proves
+
+```
+2^128 * Pr[some completed rebuilt native Gold caller in any root/template
+             view of this profile has original tuple nonmembership]
+  <= PrivateCoinByteWork.expectedWork coins code publicData privateData.
+```
+
+The three modules and matching audits add twenty-one explicit declarations,
+using only Lean's standard `propext`, `Classical.choice` and `Quot.sound`
+axioms or fewer. Statement audits check complete varying views, original
+source-slot provenance, helper receipt preservation, retained constructor
+origins and one joint dynamic work ledger. They forbid using fixed-context
+probability bounds or a probability union over the possible templates.
+
+The retained Gold bundle, stage and profile remain fixed parameters of this
+theorem; caller roots and templates are no longer fixed. Complete public-PBS
+application/trace enforcement, composition across the required original
+parameter roles and the actual attacker-work conversion remain open. The
+enclosing-program observation-sublist condition remains explicit. This
+does not certify the production 128-draw profile or make the admitted
+544-draw candidate a global security certificate. Encryption privacy and
+zero knowledge remain separate claims.
+
+Validation: all three implementation modules and all three audits pass
+standalone Lean with warnings treated as errors. `scripts/check` passes all
+12,984 build jobs and all ten standalone strict checks. The complete log is
+`/tmp/hasteboots-constructed-gold-native-dynamic-membership-full-check.log`
+(SHA-256 `17743f693af38eb7ffdb642c18bcfcbb4df5f4101b082cb404496a6619a67f9e`).
+All 136 added Lean files are root-imported and pass whitespace and
+proof-bypass/resource-setting scans. The sibling native HasteBoots tree
+remains unchanged.
+
+## Constructed native full lookup membership work bound (2026-11-15)
+
+`CanonicalLookupArithmetic` interprets the complete canonical native job's
+initial even/odd statement slots as the sum of its original public helper
+and the actual EQ-weighted masked source/helper residual. Successful native
+preparation recovers both literal claims and their original multiplicity
+row index. A bad reciprocal relation forces an initially false sum/identity
+claim or an explicit nonzero residual missed by the actual equality point;
+a vanishing weighted sum is not treated as pointwise validity.
+
+`CanonicalLookupEquality` recovers the equality-miss event directly from
+that same typed job. It derives the earliest positive coefficient read,
+original parent/root provenance and source/helper ancestry, attaches the
+actual earlier compression/offset factor receipts, and preserves coordinate
+order when transporting the scalar residual to the native point. The result
+is the existing adaptive `EqualityLifetime.Event`; no independently uniform
+point, chosen first read, factor equality or heap execution is an input.
+
+`CanonicalLookupMembership` defines original active source tuples and public
+request rows from the same complete job. Native proof checks recover the
+actual raw count row at the original request ordinal. Producer success and
+constructor-validated rectangular rows recover the literal public total,
+nonzero offset and absence of public poles. Original tuple nonmembership
+then yields one of four branches: an initially false sum/identity pair,
+an actual equality miss, an original compression miss, or an original
+reciprocal root. No algebraic obstruction or priced event is assumed.
+
+`ConstructedGoldNativeLookupMembershipWork.Failure` existentially ranges over
+all runtime horizons, actual completed rebuilt constructed Gold callers and
+original job ordinals with an active tuple outside its public request table.
+`covered` derives all four branches and connects them to the same original
+joint lookup/PCS/reference ledger. The scalar decoder, statement bound,
+round domain and read framing follow from native execution and the original
+caller serialization domains. Request rebuilding supplies public validity;
+retained Gold objects supply every helper/source calibration. The final
+bound recovers its fixed lifetime anchor from an actual original helper
+receipt in an actual failing execution. No independent job, heap buffer,
+geometry, calibration, helper target, security bound, event-inclusion
+certificate, safe seed order or already-false scalar pair is an input to
+`bound` or `work_128`. One shared hash/reference/PCS ledger and one seed-order
+charge cover the branches together. The resulting theorem is
+
+```
+2^128 * Pr[some completed rebuilt constructed native Gold caller
+             has an original source tuple outside its public table]
+  <= PrivateCoinByteWork.expectedWork coins code publicData privateData.
+```
+
+The four modules and matching audits add thirty-five explicit declarations,
+using only `propext`, `Classical.choice` and `Quot.sound`. Statement audits
+check original tuple/table semantics, actual initial slot/count recovery,
+native equality/factor recovery, all four failure branches, and derivation
+of the complete work ledger from the original nonmembership event.
+
+This completes this native lookup membership reduction in the specified
+byte-machine model for the fixed constructed bundle, stage, original root
+vector and template. Dynamic caller-view composition under one shared
+profile, complete public-PBS application/trace enforcement and the actual
+attacker-work conversion remain open; the original enclosing program
+observation-sublist condition is still explicit. This does not
+certify the production 128-draw profile or make the admitted 544-draw
+candidate a global security certificate. Encryption privacy and zero
+knowledge remain separate claims.
+
+Validation: all four implementation modules and all four audits pass
+standalone Lean with warnings treated as errors. `scripts/check` passes all
+12,978 build jobs and all ten standalone strict checks. The complete log is
+`/tmp/hasteboots-constructed-gold-native-membership-full-check.log`
+(SHA-256 `d37bc6f4cc8f3a1d4dd09702cb4be424b852f4c7533029a5b805308fa2e13b27`).
+All 130 added Lean files are root-imported and pass whitespace and
+proof-bypass/resource-setting scans. The sibling native HasteBoots tree
+remains unchanged.
+
+## Constructed native compression and reciprocal work bound (2026-11-15)
+
+`CanonicalLookupSourceRecovery` recovers the original compression/offset
+source candidates from the complete canonical native job and original caller
+domains. It reconstructs the actual allocated packet and enclosing native
+observations, the ordered producer's coefficient reads, both endpoint scalar
+values and earliest positive reads, and all original receipt observations.
+It then derives the helper-seed ancestry and original parent family at a
+draw's earliest read. The grouped raw multiplicity payload is recovered from
+the actual parent parser; the reciprocal candidate retains the original
+last draw and earlier compression receipts on that same job. This interface
+does not require an independent heap execution or serialized proof buffer.
+
+`ConstructedGoldNativeLookupChallenges` discharges read framing from the
+constructed caller and its original domains. `CompressionMiss` and
+`ReciprocalMiss` are defined on its complete original public source family,
+actual native y/r values, original request and original grouped count row.
+`compression_covered` and `reciprocal_covered` recover the actual attained
+adaptive lifetime events, retaining the seed-order exception. No chosen
+challenge, earliest read, independently chosen count row, source equality,
+geometry, calibration or kernel event is an input. Successful native request
+rebuilding supplies the compression degree budget and reciprocal
+characteristic guard, together with the original framed request payload.
+
+`ConstructedGoldNativeLookupChallengeWork.RebuiltCaller` adds only the
+original request constructor's policy, request vector and successful rebuild
+to the existing actual constructed caller. Its `Failure` ranges over all
+runtime horizons and original job ordinals where either original native
+miss holds. `covered` derives the existing adaptive challenge event or
+seed-order exception. `bound` uses the joint lookup/PCS/reference ledger and
+seed-order charge, deriving all helper/source compatibility from retained
+Gold objects and recovering its lifetime anchor from an actual helper
+receipt in an actual failing execution. It supplies no incoming role,
+calibration, helper target, inclusion lemma or component security bound.
+`work_128` proves
+
+```
+2^128 * Pr[some completed rebuilt native caller has a compression
+             or reciprocal miss] <= specified expected byte-machine work.
+```
+
+The three modules and their matching audits add twenty-three explicit
+declarations. All use only `propext`, `Classical.choice` and `Quot.sound`.
+Statement audits forbid independent heap realizations at this typed
+boundary, and check actual endpoint recovery, receipt/count provenance,
+constructor-derived public guards and the original native failure event.
+
+This adds the compression and reciprocal branches needed for native lookup
+membership. The arithmetic obstruction and equality-miss branches still
+need the same typed caller linkage, followed by complete public-PBS
+application/trace enforcement and the actual attacker-work conversion.
+The work theorem remains in the specified byte-machine model with the
+original native observation-sublist condition. It does not certify the
+production 128-draw profile or turn the admitted 544-draw candidate into a
+global certificate. Encryption privacy and zero knowledge remain separate.
+
+Validation: all three implementation modules and all three audits pass
+standalone Lean with warnings treated as errors. `scripts/check` passes all
+12,970 build jobs and all ten standalone strict checks. The complete log is
+`/tmp/hasteboots-constructed-gold-native-lookup-challenges-full-check.log`
+(SHA-256 `9e592c4a63ead42bb09b4319c995a42e214aaeb9c31adb0cb9af9451d709c878`).
+All 122 added Lean files are root-imported and pass whitespace and
+proof-bypass/resource-setting scans. The sibling native HasteBoots tree
+remains unchanged.
+
+## Constructed native identity adaptive work bound (2026-11-15)
+
+`ConstructedGoldNativeLookupHealing.read_framing` derives old-log read
+framing from the actual completed native caller, its original parent frames
+and original serialization domains. `recover` connects the native healing
+event to `CanonicalAttainableEvent.Event` at the actual scalar reader
+position and input, keeping the original job ordinal. Seed-order and shared
+root/hash exceptions remain explicit; neither safety nor a future framing
+certificate is supplied. `false_identity_covered` composes this recovery
+with the native identity reduction, retaining the actual original helper
+receipt and joint helper/source opening alternatives.
+
+`ConstructedGoldNativeIdentityWork.Caller` records only actual native caller
+execution, its observations in the enclosing program, the original stage
+and original serialization domains. Its origin, original-ordinal job,
+allocation and complete canonical job are recovered internally. No job,
+geometry, calibration, scalar decoder, scalar-round domain, read framing,
+opening failure or event-inclusion certificate is stored as an input.
+`Caller.witness` derives every admission of the existing seed-order-aware
+adaptive identity witness. The native initial scalar slot is compared with
+the original public source/helper expression at independent retained radii.
+
+`Failure` existentially ranges over all runtime horizons, such actual native
+callers and original job ordinals. `bound` includes the original scalar,
+helper/source PCS, shared hash/reference and seed-order charges. If the
+failure event is nonempty, the fixed lifetime anchor is recovered from an
+actual original helper receipt in an actual failing execution. Its complete
+call is retained; no representative empty verifier execution, helper target,
+role or calibration premise is an input to the bound. The empty event is
+handled directly. `work_128` proves
+
+```
+2^128 * Pr[some completed native caller has a false original identity]
+  <= PrivateCoinByteWork.expectedWork coins code publicData privateData.
+```
+
+This is a bound in the existing specified byte-machine work model for the
+constructed Gold lookup context. It is not yet the false-public-PBS event
+or the final attacker-work theorem. The original observation-sublist
+condition remains explicit. Relating complete native accepted PBS traces to
+these initial false claims, handling all other lookup checks, and proving
+the actual adversary/work conversion remain open. The 544-draw retained
+profile remains an admitted candidate, not a global security certificate;
+the production 128-draw profile is still uncertified.
+
+The two implementation modules and matching audits add fourteen explicit
+declarations, guarded to use only `propext`, `Classical.choice` and
+`Quot.sound`. Statement audits forbid additional admissions at the work
+boundary and verify recovery from actual execution and original receipts.
+
+Validation: both implementation modules and both audits pass standalone
+Lean with warnings treated as errors. `scripts/check` passes all 12,964
+build jobs and all ten standalone strict checks. The complete log is
+`/tmp/hasteboots-constructed-gold-native-identity-work-full-check.log`
+(SHA-256 `b0918f4981238a5f5afb82dcaadfb05544888af22590a486ac6de7b025f00a54`).
+All 116 added Lean files are root-imported and pass whitespace and
+proof-bypass/resource-setting scans. The sibling native HasteBoots tree
+remains unchanged.
+
+## Constructed native helper and identity reduction (2026-11-15)
+
+`ConstructedGoldNativeLookupAllocation` derives the existing native allocation
+record and every source/helper geometry directly from the retained Gold role
+objects. The helper's actual call data and original parent profile determine
+its lifetime target. Single-opening helper calibration, batch source
+calibration and both independent decoder radii are derived from the same
+objects and their stored query counts. Helpers retain packing width three
+and code-symbol width four; no square-helper identification is introduced.
+
+`ConstructedGoldNativeLookupJob.data` constructs the complete existing
+canonical job from actual native caller execution. Both helper and source
+receipt framing and all response-size bounds follow from the original caller
+serialization domains and constructed parameter metadata. No allocation,
+geometry, calibration, future receipt-framing or response-size certificate
+is supplied independently. The original schedulers, shared private memory,
+observed history, job ordinal and source/helper public tables remain present.
+
+`ConstructedGoldNativeLookupIdentity.helper_truth_or_failure` proves that
+the checked helper word is the MLE of its original public-history helper
+table, or its actual original helper receipt yields a calibrated native
+single-opening lifetime failure. The accepted original receipt and its
+root/query/opening are recovered internally. `all_helpers_truth_or_failure`
+recovers the jobs and applies this alternative at every original helper
+ordinal, without incoming job or receipt witnesses.
+
+`false_identity` reduces a false original native identity claim to an actual
+scalar healing event, the shared source/hash event, or the joint original
+helper/source opening lifetime event. The initial claim is compared against
+the expression built from the original public source/helper families at
+their own retained decoder radii. No opening falsity, honest-polynomial,
+algebraic trace, calibration or component security bound is an input.
+
+The scalar side conditions are also derived internally. `scalar_decoded`
+uses the executed child initializer and lookup/equality prefix to recover
+the actual scalar frame decoder. `statement_fits` uses original root bytes,
+completed job/statement construction and the allocated variable bound.
+`round_domain` derives a nonempty scalar proof from successful completion and
+bounds each actual round packet by the original serialized proof. No separate
+scalar frame, statement-size or round-domain certificate remains at the
+identity-reduction endpoint.
+
+The original caller parent/registry/proof serialization domains remain
+explicit. Connecting native healing to the priced adaptive scalar event at
+this concrete caller, instantiating all caller domains and composing every
+complete native PBS stage into the false-output event remain open. The final
+128-bit expected-work theorem, SHA/SHAKE and abstract 64-bit work conversion,
+BabyBear and native/Rust refinement remain unfinished. The production
+128-query profile remains uncertified.
+
+Validation: all 20 new exported declarations have exact axiom guards using
+only `propext`, `Classical.choice` and `Quot.sound`, or fewer axioms. Interface
+audits reject incoming geometry, role, scalar-domain and opening-failure
+certificates, retain the actual receipt and native healing/joint-opening
+events, and inspect Lean's generated proof fields as well as public bodies.
+All three modules and their audits are imported by the source and test roots.
+Full `scripts/check` exited zero with 12,960 build jobs and every standalone
+strict check. All 112 added Lean files pass whitespace and proof-bypass scans
+and have root imports. No Rust, frozen-reference/vendor, interpreter,
+toolchain or dependency changes, custom axioms, proof-resource increases or
+linter suppressions were introduced.
+
+Full-check log SHA-256: `14b8e98343499b35e00cb39a24b2d869992428b3e147488e2f91b9fad93a49b9`.
+
+## Native lookup caller scalar-source bridge (2026-11-15)
+
+`NativeTerminalProjectionReceipts` recovers the raw post-map return for every
+original source processed by a successful native terminal fold. The native
+producer supplies the complete power vector, so no zip tail is omitted and
+even a source with weight zero must have a successful decoder. `job_projection`
+uses the actual lookup job, pulled query and successful original guard; no
+decoded-source or decoder-success certificate is supplied separately.
+
+`ConstructedGoldNativeLookupContext` collects every ordered root through its
+original retained source handle and borrows the corresponding retained helper
+object. Original source roles use handle zero or two; their helpers use one
+or three, with test width three and code-symbol width four. Runtime tables,
+parent, requests, proof and all five fuels are retained. `assembled` proves
+successful actual store collection/borrowing. `run_allocated` identifies the
+entire allocated-entry result and observation history with execution of the
+same native lookup caller; an empty representative is not executed.
+
+`ConstructedGoldNativeLookupScalarReceipts` recovers the body origin and every
+original job from actual caller execution through completed source batches.
+`source_terminal_no_bad` derives the earlier terminal receipt interface from
+the original source slot, query conversion, inserted row, alias comparison
+and executed raw post-map. Full parameter/root association comes from the
+actual first-original receipt owner outside the existing shared hash bad
+event. `all_terminals_or_bad` covers all original job ordinals, columns and
+aliases with that single complete-history bad event; no per-alias hash union
+or incoming terminal/source-association certificate is introduced.
+
+`source_truth_or_covered` derives native batch preparation, acceptance and
+challenge parsing from the recovered actual receipt, then applies the native
+scalar-terminal bridge. Its result is the public-source scalar MLE or an
+actual first-read authentication/receipt/field/column failure in the same
+outer oracle program. `all_truth_or_covered_or_bad_of_domain` covers every
+original source terminal while deriving all per-receipt framing and response
+size bounds from the retained parameter objects and original caller domains.
+Only the original parent framing, parent/registry serialization sizes and
+proof serialization domain remain explicit at this boundary.
+
+This closes the previously supplied scalar-source terminal receipt interface
+for the complete native lookup caller. Instantiating those original caller
+serialization domains at the complete PBS entry point, connecting helper
+terminals and native scalar-chain failures, and composing the native false-PBS
+reduction remain open. The adaptive expected-work theorem, SHA/SHAKE and
+abstract 64-bit work conversion, BabyBear and native/Rust refinement are also
+unfinished. The production 128-query profile remains uncertified.
+
+Validation: all 27 new exported declarations have exact axiom guards using
+only `propext`, `Classical.choice` and `Quot.sound`, or fewer axioms. Interface
+audits retain actual caller execution, the original ordinal/column/alias
+receipts and the same complete shared history. They reject incoming terminal,
+source/parameter association, native acceptance, decoded-source and
+per-receipt framing certificates at the final caller boundary. The three
+modules and their audits are imported by the source and test roots. Full
+`scripts/check` exited zero with 12,954 build jobs and every standalone strict
+check. All 106 added Lean files pass whitespace and proof-bypass scans and
+have root imports. No Rust, frozen-reference/vendor, interpreter, toolchain
+or dependency changes, custom axioms, proof-resource increases or linter
+suppression were introduced.
+
+Full-check log SHA-256: `4ac3dc4a8bf8e32c4ed50908c8e066b171d41de2ae5d3ad7dd2926dab9dd0961`.
+
+## Native scalar-source terminal coverage (2026-11-15)
+
+`ConstructedGoldNativeScalarSource` constructs degree-three extension scalar
+factors from the same raw native public-history source and allocated original
+role as the PCS bridge. The scalar cube has two low lane bits followed by
+the original row bits. All four original coefficient lanes are retained,
+including a nonzero fourth lane; no source-padding premise is introduced.
+The public scalar extractor, scalar MLE, existing source-query evaluation
+and actual native query constructor are proved to agree.
+
+`point_values` identifies the original raw point list with every coordinate
+of its checked full scalar point. `native_terminal` identifies the honest
+source-derived native terminal with the expression of MLEs of those same
+raw public sources. `scalar_read` proves that a positive resolved read keeps
+the earlier scalar factor, including a source whose first snapshot is created
+by that read. Geometry, packing width and decoding parameters come from the
+original allocation rather than independent source certificates.
+
+`ConstructedGoldNativeScalarOpening.batchQuery_eq_sourceQuery` identifies the
+native scalar query at its original prepared batch index. It uses the actual
+raw constructor return, PCS wire conversion and original query getter. The
+nonempty native row dimension derives the absent local post-matrix, rather
+than assuming it or changing the query. The original batch position remains
+explicit when multiple queries share a response group.
+
+`Terminal` records actual constructor, getter, alias-comparison and post-map
+equations for one scalar-source row. It contains no source truth or query
+meaning certificate. `terminal_wrong_implies_publicWrong` derives a false
+opening of the exact executable public-history source from a wrong computed
+post-map result. Raw row width comes from preparation; alias comparison
+transports field meaning while preserving the original raw representatives.
+`terminal_truth_or_covered` consequently proves that an actual accepted
+batch's scalar terminal equals the public-source scalar MLE, or the same
+program has a covered raw authentication, early-receipt, adaptive-field or
+ordered-column failure. A truthful PCS row is derived inside this argument
+and is not an incoming premise of either endpoint.
+
+This discharges the original-source scalar post-map correspondence at the
+native batch boundary. Extracting all such receipts from the complete native
+PBS/lookup caller, connecting the helper terminals and scalar-chain failure
+events, and composing the whole native false-output reduction remain open.
+The final adaptive expected-work theorem, SHA/SHAKE and abstract 64-bit work
+conversion, BabyBear and native/Rust refinement are also unfinished. The
+production 128-query profile remains uncertified.
+
+Validation: all 21 new exported declarations have exact axiom guards using
+only `propext`, `Classical.choice` and `Quot.sound`, or fewer axioms. Interface
+audits retain the literal native receipts, raw public source, original query
+position, computed extension terminal and same-program causal alternative.
+They reject incoming source/geometry/calibration, truthful-row and covered
+failure certificates at the terminal endpoints. Both modules and their audits
+are imported by the source and test roots. Full `scripts/check` exited zero
+with 12,948 build jobs and every standalone strict check. All 100 added Lean
+files pass whitespace and proof-bypass scans and have root imports. No Rust,
+frozen-reference/vendor, interpreter, toolchain or dependency changes, custom
+axioms, proof-resource increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `4a9c53141ce0f7f2424db46c1a19c9ac8739b93ee7fe84712b51f7f7d6c25dad`.
+
+## Allocated native raw-source and causal opening bridge (2026-11-15)
+
+`ConstructedGoldNativeOpening.context` borrows the actual retained role object
+from `ClassicalGoldRoleBundle` while preserving all seven runtime fields:
+tables, parent transcript, root, queries, values, opening and field fuel.
+It does not execute the empty parameter-only representative used by the
+earlier object-indexing lemmas. The retained constructor receipt derives
+code provenance, primitive root, message capacity, front/suffix geometry,
+unique-decoding radius and role calibration for this call context. No such
+certificates are supplied independently by the caller.
+
+`loss_eq_opening` identifies the sum of native Gold field-proximity and
+ordered-column losses with the exact opening rate used by the whole-PBS
+arithmetic ledger, at the same allocated role and stored query quota.
+`loss_le` derives the Gold-specific bound `2^-164 + 2^-141`. Helper test width
+three remains distinct from code-symbol width four. `accepted_view` derives
+the complete rectangular opening view from actual native acceptance,
+truthful history and absence of raw source disagreement.
+
+Native Gold column hashing serializes raw `u64` representatives, including
+different representatives of the same field element. The new bridge keeps
+those payloads through native authentication and interprets the authenticated
+words in the field afterward. `ConstructedGoldNativeSource.decoded` applies
+the allocated rectangular descriptor to that raw-native word.
+`decoded_eq_native` proves equality with the existing native matrix extractor,
+including its fallback on arbitrary columns. `publicCube_eq_logical` and
+`padded_publicCube` identify the executable public-history cube with this
+matrix's low-address views. The square specializations use exactly the
+four-lane descriptor allocated to original PBS sources; they do not replace
+the native leaf encoding with the abstract `List F` encoding.
+
+`logical_eq_of_role` identifies complete source interpretations that borrow
+the same role allocation and use the same context/root/history. `logical_append`
+preserves the old source after its actual native snapshot has been recorded.
+Neither theorem assumes an equality of decoded tables. Context digest equality
+for different parameter objects is not assumed collision-free.
+
+`batch_source_eq_public` derives the full source identity from actual native
+preparation, challenge parsing and first-field recovery. `PublicWrong` states
+falsity directly against that public-history cube at an original batch index.
+`public_wrong_implies_falseClaim` supplies the existing causal falsity event.
+`ConstructedGoldNativeOpeningCoverage.accepted_public_wrong_covered` then
+covers actual accepted public-cube errors by raw authentication disagreement,
+early receipt, adaptive field or ordered-column events at actual first reads
+in the same oracle program. Native receipts and allocation derive all code,
+radius, source and replay obligations needed by this coverage theorem.
+
+This connects allocated native opening failures to the existing causal
+analysis. It does not identify the entire private-coin PBS experiment with
+the native transcript-driven verifier. A complete native false-PBS reduction
+must still connect every scalar and opening occurrence, actual routing and
+shared history to the joint adaptive event. The authentication and challenge
+charges must then be converted to expected SHA/SHAKE blocks and the specified
+64-bit work model. Native/Rust refinement, BabyBear and the full 128-bit
+expected-work claim remain open; production 128-query parameters remain
+uncertified.
+
+Validation: all 28 additional exported declarations have exact axiom guards
+using only `propext`, `Classical.choice` and `Quot.sound`. Interface audits
+check preservation of every runtime field, constructor-derived admissions,
+the real raw word and decoder, immutable public source selection, and causal
+coverage of the same actual program. They reject incoming decoder/source,
+challenge-distribution and probability certificates. The three modules and
+their audits are imported by the source and test roots. Full `scripts/check`
+exited zero with 12,944 build jobs and every standalone strict check. All 96
+added Lean files pass whitespace and proof-bypass scans and have root imports.
+No Rust, frozen-reference/vendor, interpreter, toolchain or dependency changes,
+custom axioms, proof-resource increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `beb65f124983f4381082e05a6a8cca5d37169abd4a4f9615ea2e4ddf22ce6f43`.
+
+## Operational Gold acceptance-bit bounds (2026-11-15)
+
+`PackedPBSJointSetupPublicExecution.execute` exposes the complete typed PBS
+verifier as a `ProbComp Bool` under the canonical private/cached-hash handler,
+starting from the empty shared cache. It executes both honest key setups and
+the actual reached Hadamard, NTT, comparison, reconstruction and extraction
+stages. Skipped extraction rejects; reached extraction reads its computed
+packet-enable and native opening flags. No ghost checkpoint state, default
+extractor digest, scope certificate or failure probability is an input to
+this operational computation.
+
+`accepted_erase` proves that projection preserves the literal final flag.
+`observe_witness` proves equality of its entire distribution with the
+previous retained-analysis experiment. `wrong_probability_eq` consequently
+identifies the two wrong-public-output probabilities. These are execution
+identities, preserving actual private memory, rejected paths, setup hashes
+and shared cache behavior; no independent rerun or native Fiat--Shamir
+freshness assertion is introduced.
+
+`ConstructedGoldPBSExecution.output_probability_le_132` places the calibrated
+bound directly on that operational verifier bit. Wrong accepted output has
+probability at most one complete-history authentication charge plus `2^-132`.
+`application_knowledge_probability_le_132` gives the same bound for failure of
+the public canonical application-trace extractor on that exact computation.
+Both statements preserve native degree 1024, LWE dimension 728, the actual
+public keys, allocated source families and their separate trusted query
+quotas. Scope and numerical calibrations are derived internally. No ghost
+witness or checkpoint-state event remains in their left-hand experiments.
+
+The operational model still supplies private ideal verifier coins. The native
+transcript/Rust and representation refinements, the causal ideal-oracle
+challenge bridge, adaptive attempts and attacker-work conversion remain
+required. In particular, the authentication charge has not yet been bounded
+by SHA/SHAKE blocks or abstract 64-bit attacker work. BabyBear, the production
+128-query profile and the full 128-bit expected-work claim remain uncertified.
+
+Validation: all 16 additional exported declarations have exact axiom guards,
+using only `propext`, `Classical.choice` and `Quot.sound`. Interface audits
+retain the real complete program and canonical handler, reject ghost execution
+inputs and incoming probability/calibration/scope certificates, and check the
+single operational experiment, corrected canonical output target, public trace
+extractor and `2^-132` remainder. Full `scripts/check` exited zero with 12,938
+build jobs and every standalone strict check. All 90 added Lean files pass
+whitespace and proof-bypass checks and are imported by the source/test roots.
+No Rust, frozen-reference/vendor, interpreter, toolchain or dependency changes,
+custom axioms, proof-resource increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `eda0483d359336b53a84becb0cf8800dc8a80d61eeb35a43f553632b36e809eb`.
+
+## Constructed Gold scope and application knowledge (2026-11-15)
+
+`ConstructedGoldPBSScopedOutputBound.charged_output_probability_le_132`
+proves the same complete accepted-wrong-output bound with no incoming
+recording-scope premise. The probability is at most one full-history
+authentication charge plus `2^-132`. All native dimensions, public keys,
+original source descriptors, separate query quotas and both honest setups
+remain in the actual execution.
+
+`CheckpointRecordErasure` removes analysis-only checkpoint requests from
+callbacks and preserves every private/hash query and adaptive continuation.
+Its `canonical_erase` theorem proves equality under the actual canonical
+private/cached-hash handler, without a freshness or scope assumption.
+`PrivateHashCallbacks` applies this operation to all callback fields of the
+pre-comparison Hadamard, NTT and linear-reconstruction workers, including nested
+opening providers and schedulers. It keeps their data, response checks,
+worker fuel, interleaving and private/hash queries. The trusted enclosing
+verifiers still record their actual returned roots.
+
+`ConstructedGoldPBSRecordingScope.prefix_scoped` derives shape agreement
+for the complete Hadamard-before-NTT-before-reconstruction prefix. Source
+metadata comes from the allocated descriptor, so all trusted recording tags
+have its actual height. This applies to every control-root vector and every
+adaptive callback branch, including branches that do not return. Neither
+callback-scope certificates nor tag/height routing equalities are supplied.
+
+`application_knowledge_probability_le_132` specializes the public canonical
+extractor to this exact complete verifier computation. The probability of
+acceptance with no extracted valid application trace has the same single
+charge and `2^-132` remainder. The extractor recomputes the public application
+output and trace; this theorem does not extract the prover's committed tables
+or establish the native cost of extraction.
+
+This closes the previous callback-scope obligation at the constructed typed
+boundary. The whole native transcript/Rust refinement, causal ideal-oracle
+challenge bridge, adaptive attempts, authentication charge-to-attacker-work
+conversion and SHA/SHAKE-to-64-bit-work conversion still remain. BabyBear
+and the complete 128-bit expected-work claim remain open. The production
+128-query profile remains uncertified.
+
+Validation: all 20 additional exported proof declarations and their exact
+axiom guards compile, using only `propext`, `Classical.choice` and `Quot.sound`.
+The audits reject incoming callback-scope, component probability and
+calibration certificates, retain the actual verifier, and check both the
+public trace extractor and the final single-charge bound. Full `scripts/check`
+exited zero with 12,934 build jobs and every standalone strict check. All 86
+added Lean files pass whitespace and proof-bypass checks and are imported by
+the source/test roots. No Rust, frozen-reference/vendor, interpreter, toolchain
+or dependency changes, custom axioms, proof-resource increases or linter
+suppressions were introduced.
+
+Full-check log SHA-256: `1ce7d94fa733882fc448e632a3032c857b3651980f8627723de4a7c5d3e42453`.
+
+## Constructed Gold complete-verifier arithmetic bound (2026-11-15)
+
+`ConstructedGoldPBSOutputBound.charged_output_probability_le_132` proves the
+probability of an accepted incorrect caller-visible `CanonicalPBS` output is
+at most one full-history authentication charge plus `2^-132`. It instantiates
+the complete typed setup/PBS/switching/extraction verifier, with both actual
+honest setups, generated key roots and the same public input/output keys.
+The theorem has no incoming scalar-error calibration, component-failure
+probability, decoding-margin or source-association certificate.
+
+`ConstructedGoldPBSRates` derives every stage calibration from the retained
+Gold role bundle. The native ring degree remains 1024, the LWE dimension 728,
+the blind radix 256 and switching radix 32. The comparison challenges use the
+actual cubic Gold extension, one independent pair per digit and the full-table
+identity branch. Source and helper decoding margins and their separate query
+quotas follow from the allocated parameter objects. Helpers retain three test
+lanes and four code symbols. The extraction bound holds uniformly over all
+private-memory branches, including an empty memory type.
+
+The final arithmetic expression is matched to the proved ledger, retaining
+both copies of the blind-stage estimate and all five lookup-budget occurrences.
+All four trusted role quotas are derived to be at least 544; no restriction
+on attacker queries, attempts or work is introduced. This discharges the
+complete-verifier numerical specialization left open by the preceding ledger
+checkpoint.
+
+The remaining charge is not yet bounded by attacker work. This theorem uses
+the existing typed private-coin verifier semantics. Callback recording scope
+is now derived by the construction above. The causal transcript and
+ideal-oracle refinement, representation/Rust
+refinements, adaptive attempts and SHA/SHAKE-to-64-bit-work conversion remain
+required for the final expected-work theorem. The BabyBear whole-verifier
+instance also remains open. The production 128-query profile and the complete
+128-bit claim remain uncertified; 544 is still a candidate minimum for the
+proof-security parameters, not a completed global certificate.
+
+Validation: the 44 additional calibration/geometry lemmas and both
+complete-verifier bounds have exact axiom guards, using only `propext`,
+`Classical.choice` and `Quot.sound`. Interface audits reject incoming
+probability, calibration and routing certificates, retain the actual verifier
+constructors and freeze the single charge and the final `2^-132` remainder.
+Full `scripts/check` exited zero with 12,926 build jobs and every standalone
+strict check. All 78 added Lean files pass whitespace and proof-bypass checks
+and are imported by the source/test roots. No Rust, frozen-reference/vendor,
+interpreter, toolchain or dependency changes, custom axioms, proof-resource
+increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `52d08bfa06bb4404bd2fb13bd31149fb2b39ea2df4d26a7c616dfbc3029b1cb3`.
+
+## Gold arithmetic ledger and allocated opening calibration (2026-11-15)
+
+`GoldPBSArithmeticCalibration` records the numerical stage expressions for
+degree 1024, LWE dimension 728, four Gold lanes, blind radix 256, switching
+radix 32 and one independent tuple pair per digit. The canonical digit counts
+are eight and thirteen. The scalar conversion lemmas retain the native cubic
+challenge field, the full-table identity branch and the maximum over repeated
+request errors, without multiplying it by the number of digits.
+
+The ledger includes both blind estimates in the current public-output bound.
+`coefficient_ledger` proves the exact PCS coefficients: 300 original-source,
+32 original-helper, 112 final-source and 13 final-helper opening terms, plus
+the complete scalar remainder. No earlier arithmetic term is removed to
+obtain the bound. `scalarPart_le` bounds all five pair occurrences and the
+other native scalar errors by `2^-156`. A Gold-specific proximity estimate
+and both competing column miss terms give `finiteBudget_le_132` and
+`budget_le_132`: the numerical ledger is at most `2^-132` when each of the four
+trusted role query quotas is at least 544. These quotas may differ and are
+not bounds on attacker queries or attempts.
+
+`ConstructedGoldArithmeticCalibration` connects original semantic matrix
+openings and rectangular source/helper openings to this ledger using the
+actual allocated descriptors, domains and stored query counts. Source and
+helper dimensions, code degree admissions and decoding margins follow from
+native construction and checked role admission. Helpers retain three test
+lanes and four code symbols. `bundle_budget_le_132` derives all four quota
+admissions from the allocated bundle, with no separate calibration,
+source-identity, decoded-value or component-probability certificate.
+
+The complete-verifier specialization, grouped lookup sums and literal ledger
+matching are now implemented in `ConstructedGoldPBSOutputBound` above. The
+ledger bound alone is not a false-acceptance or expected-work theorem. Callback recording scope, production transcript/Rust
+and representation refinements, adaptive attempts, attacker-work conversion
+and the BabyBear whole-verifier instance remain open. The production 128-query
+profile and the complete 128-bit security claim remain uncertified.
+
+Validation: all 20 additional exported declarations and their exact axiom
+guards compile, using only `propext`, `Classical.choice` and `Quot.sound`.
+Interface audits freeze the role coefficients, retain both blind estimates
+and the complete tail, reject incoming numerical/security certificates, and
+check the actual allocated role objects and stored quotas. Full `scripts/check`
+exited zero with 12,922 build jobs and every standalone strict check. All 74
+added Lean files pass whitespace and proof-bypass checks and are imported by
+the source/test roots. No Rust, frozen-reference/vendor, interpreter, toolchain
+or dependency changes, custom axioms, proof-resource increases or linter
+suppressions were introduced.
+
+Full-check log SHA-256: `32fefef8dffc864f54a940f523f78e1cc748a734eb560598dc6f5e0de53596f5`.
+
+## Combined numerical native public-output bound (2026-11-15)
+
+`PackedPBSNativeFactoryOutputBound.safe_tail_probability_le` instantiates the
+canonical switching/extraction estimate with exactly the original-source,
+reconstruction, monomial, comparison and public-accumulator factories from
+the numerical blind bound. The literal complete setup/PBS/switching/extraction
+experiment is shared. Source decoding, public comparison tables and generated
+control-key routing are supplied by constructors; all incoming error
+calibrations bound numerical expressions rather than failure probabilities.
+
+`charged_output_probability_le` combines both estimates. Its conclusion has
+one probability of an accepted incorrect caller-visible `CanonicalPBS` output,
+one complete-history authentication charge and numerical blind/tail rates.
+There is no remaining incorrect-blind-claim probability, operational
+blind-arithmetic event or safe canonical-tail failure probability. Both actual
+honest setups, generated key roots and the public input/output keys remain in
+the same verifier execution. Native degree 1024 and LWE dimension 728 remain
+available without changing the encryption parameters.
+
+The combined scalar formula conservatively includes the earlier arithmetic
+terms retained by the final-stage estimate. Its five lookup-budget occurrences
+are two from the blind estimate and three from the final-stage estimate; they
+must all be included in calibration. This composition closes the preceding
+probability and model-matching gap. Concrete Gold/BabyBear code admissions and
+numerical calibration, callback recording scope, production transcript/Rust
+and representation refinements, adaptive attempts, attacker-work conversion
+and the complete application-security certificate remain open. The production
+128-query profile is uncertified, and 544 ordered draws remain an admitted
+candidate minimum rather than a global 128-bit security quota.
+
+`NativeMatrixOpeningCalibration` connects `JointMatrixOpening.error` to the
+existing rectangular role calibration. The exact homogeneous proximity term
+is bounded by the rectangular proximity expression, retaining both competing
+column miss terms. For either native field and any admitted role, the opening
+rate is at most `17 / 2^141` when the trusted query quota is at least 544.
+The degree admission and both the base block-code and lifted Reed--Solomon
+decoding-radius admissions follow from the literal native role geometry.
+This works for any actual embedded domain and extension field; no component
+failure probability, rate certificate or finite extension-cardinality premise
+is supplied. Applying these bounds to every arithmetic and lookup term in the
+combined whole-verifier formula remains required.
+
+Validation: all seven additional exported declarations compile. Exact axiom guards
+use only `propext`, `Classical.choice` and `Quot.sound`. Interface audits reject
+component failure probabilities, source decoder identities and detached
+setup/history certificates, and check both physical source families, all
+three comparison configurations, the public accumulator, complete verifier,
+single charge and five numerical lookup budgets. The new calibration audit
+checks the actual semantic matrix-opening rate, native field/role dimensions,
+explicit quota and embedded domain. Full `scripts/check` exited zero with
+12,918 build jobs and every standalone strict check. All 70 added Lean files
+pass whitespace and proof-bypass checks and are imported by the source/test
+roots. No Rust, frozen-reference/vendor, interpreter, toolchain or dependency
+changes, custom axioms, proof-resource increases or linter suppressions were
+introduced.
+
+Full-check log SHA-256: `490f96e370d684a8fdc153dd5cdbc4249f90c7eae80972258c6ffa8d451f5bed`.
+
+## Constructed native tail routing and numerical bounds (2026-11-15)
+
+`PublicSourceGeometry` extends retained-source binding to known public input
+and padded public-zero checking. `KeySwitchSourceFactories` supplies the
+known-input, final NTT, product, reconstruction and extraction workers with one
+four-lane retained decoder and a fixed query allocation. The physical worker
+types enforce the configured dimensions. Logical callbacks and commitment work
+are preserved; native arithmetic constructors still install the public roots
+and tables.
+
+`LogicalRectangularSourceGeometry` admits a logical row smaller than the
+original committed table. Both original and helper padding are derived from
+their separate physical descriptors. Original decoding remains the same
+retained source; helpers retain three packed test lanes and four code symbols.
+
+`KeySwitchExtractionSourceAssociation.associated` proves the decoder
+association on the actual complete setup/extraction experiment. The accepted
+final NTT and extraction workers share the descriptor for all runtime memories,
+selected children and checkpoint owners. No source-association, setup-support,
+receipt or authentication-readiness certificate is supplied.
+
+`PackedPBSNativeTailFactoryRiskBound.safe_tail_probability_le` instantiates
+the derived numerical canonical switching/extraction estimate with these
+factories. All setup/product, coefficient/evaluation, known-input and comparison
+routing equalities are derived. Comparison slots, public modulus-digit tables
+and the full active range follow from the constructors. Honest-key degree
+admission follows from the actual comparison
+code-length bound, and its twice-radius margin follows from the stronger
+three-radius code-distance admission. `charged_output_le` retains one complete
+history authentication charge, the safe incorrect blind-claim probability and
+the derived numerical rate. There is no remaining safe tail-failure
+probability in that charged conclusion.
+
+This removes the tail routing and extraction-association premises from the
+numerical public-output bound. The original blind stages are still generic in
+this module. The next composition must substitute the exact original factories
+from `PackedPBSNativeBlindFactoryRiskBound` into this safe tail estimate and
+combine both numerical rates with one history charge. The existing final-stage
+estimate includes earlier blind arithmetic terms; a conservative combined
+budget must include them. Scalar Gold/BabyBear admissions and calibration,
+concrete callback scope, production transcript/Rust and representation
+refinements, adaptive attempts and attacker-work conversion remain open. The
+production 128-query profile and the complete 128-bit claim are uncertified;
+544 ordered draws remain an admitted candidate minimum rather than a global
+security quota.
+
+Validation of these five source modules and five audits: all 19 additional
+exported declarations compile, with exact axiom guards limited to `propext`,
+`Classical.choice` and `Quot.sound`. Interface audits reject incoming tail
+decoder identities, component failure probabilities and detached setup/history
+certificates. They check the actual complete verifier, all five tail source
+factories, padded comparison geometry, native interpolation, public accumulator,
+three derived lookup budgets and the single full-history charge. Full
+`scripts/check` exited zero with 12,914 build jobs and all standalone strict
+checks. All 66 added Lean files pass whitespace and proof-bypass checks and
+are imported by the source/test roots. No Rust, frozen-reference/vendor,
+interpreter, toolchain or dependency changes, custom axioms, proof-resource
+increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `99277070aa6fc67d1809a6a0cd100115b37f5c311d6cf0651960fc1e2becb401`.
+
+## Native numerical blind rate in the public-output bound (2026-11-15)
+
+`NativeBlindSourceGeometry.zero_native` proves that native message
+interpolation and retained-source binding commute. They preserve each other's
+trusted fields and leave the original private callbacks unchanged.
+
+`PackedPBSNativeBlindFactoryRiskBound.native_safe_risk_bound` instantiates the
+derived native arithmetic rate with the retained original-source descriptor,
+both rectangular helper descriptors and the native digit/borrow comparison
+configuration. The same constructors supply the source encodings, heights,
+domains and associations. Original sources use four lanes; lookup helpers keep
+three packed test lanes and four code symbols. Both actual honest setups,
+generated control roots, native message/challenge constructors and every later
+key-switch/extraction continuation remain in the complete experiment. Incoming
+calibrations bound explicit numerical error expressions, not component failure
+probabilities.
+
+`safe_claim_to_risk_probability_le` matches this instance to the complete-return
+public-claim reduction. Control-key degree admission follows from the code
+length bound, and its twice-radius margin follows from the actual source
+lookup's stronger code-distance admission. No separate control-decoder,
+encoding, source-association, setup-support or readiness certificate is supplied.
+
+`safe_claim_probability_le` bounds the actual safe incorrect public blind-claim
+probability by the derived native arithmetic formula: Hadamard checking,
+original NTTs, both reconstructions and comparisons, accumulator checking,
+both monomial NTTs and monomial product checking. The probability uses the
+literal full verifier and its final authentication exclusion.
+
+`charged_output_probability_le` now bounds the caller-visible incorrect
+`CanonicalPBS` output by one complete-history authentication charge, this
+numerical blind rate and the existing safe canonical switching/extraction
+failure probability. Its conclusion has no incorrect-blind-claim probability
+or operational blind-arithmetic event. The degree-1024, dimension-728 target
+and original public keys are preserved.
+
+The remaining numerical composition must match this instance's canonical tail
+event to the already-derived tail rate in `PackedPBSNativePublicOutputBound`,
+then discharge the numerical admissions and calibrations for the actual Gold
+and BabyBear profiles. The existing final-stage estimate includes earlier
+arithmetic terms; the combined scalar budget must account for those as well.
+Concrete callback scope, production transcript/Rust and
+representation refinements, adaptive attempts, attacker-work conversion and
+whole-PBS 128-bit calibration remain open. The production 128-query profile
+is uncertified; the admitted 544-draw minimum is not a completed global
+security quota.
+
+Validation: full `scripts/check` exited zero with 12,904 build jobs and all
+standalone strict checks. The five additional exported declarations have exact
+axiom guards limited to `propext`, `Classical.choice` and `Quot.sound`.
+Interface audits check the literal complete verifier, native interpolation,
+retained-source/public accumulator constructors, both derived lookup budgets,
+and one complete-history charge. They reject incoming failure probabilities,
+source/encoding identities and detached setup/authentication certificates;
+control-decoder admission is derived internally. All 56 new Lean files pass
+whitespace and proof-bypass checks. No Rust, frozen-reference/vendor,
+interpreter, toolchain or dependency changes, custom axioms, proof-resource
+increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `a3943c9d659656762e9a30a23e7c760aa40f53bd6d4f5393581ce6238716e17b`.
+
+## Native blind arithmetic on the complete public output return (2026-11-15)
+
+`PackedPBSBlindFactoryFullRisk.risk_of_safe_public_claim` lifts the trusted
+factory reduction to the literal complete verifier return. Actual accepted
+extraction recovers the accepted monomial product, its retained NTT prefix and
+their inherited authentication-safe history. Support of both honest setups is
+recovered from this same full execution. The generated control roots are
+installed with `HonestControlKeySetup.withKeys`, and the blind prefix starts at
+the actual populated setup end. No separate setup-support, initial-state,
+control-root, source-association, audit or readiness certificate is supplied.
+
+`safe_probability_le` bounds the remaining safe incorrect public blind-claim
+probability by the exact full-return `PackedPBSMonomialRiskTransport.Risk`
+event. Both probabilities use the same complete setup/PBS/key-switch/extraction
+witness and exclude the same final authentication exception. The operational
+arithmetic event retains the actual setup result's generated roots and the
+actual returned monomial prefix, including the surrounding optional branches.
+
+`safe_output_probability_le` applies this implication to the caller-visible
+accepted incorrect `CanonicalPBS` output. `charged_output_probability_le`
+retains one charge for the entire setup and verifier history, followed by the
+safe native blind-arithmetic event and the existing safe canonical
+switching/extraction failure event. There is no remaining incorrect-blind-claim
+probability in these public-output conclusions. No component probability bound
+or arithmetic-failure subset is an incoming premise. The composition checks
+within the existing Lean proof-resource limits.
+
+This uses the native four-lane ring geometry shared by blind rotation and
+switching; the degree-1024, dimension-728 target is preserved. Arithmetic
+dimensions, radix conditions, local control-decoder admission and structural
+recording scope remain explicit. The remaining numerical composition must
+instantiate the exact native comparison/challenge constructors in
+`PackedPBSNativeJointBlindRiskBound`, match its arithmetic event to this one,
+and combine the resulting blind rate with the already-derived canonical tail
+rates in `PackedPBSNativePublicOutputBound`. Concrete callback scope,
+production transcript/Rust and representation refinements, adaptive attempts,
+attacker-work conversion and whole-PBS 128-bit calibration remain open. The
+production 128-query profile is uncertified; the admitted 544-draw minimum is
+still not a completed global security quota.
+
+Validation: full `scripts/check` exited zero with 12,900 build jobs and all
+standalone strict checks. All four new exported declarations have exact axiom
+guards limited to `propext`, `Classical.choice` and `Quot.sound`. Interface audits
+require the literal full verifier, generated control roots and exact native
+arithmetic event; they reject incoming component probabilities, risk/source
+associations and detached setup/authentication invariants. The public-output
+audits require one full-history charge and no incorrect-blind-claim term in the
+conclusion. All 52 new Lean files pass whitespace and proof-bypass checks. No
+Rust, frozen-reference/vendor, interpreter, toolchain or dependency changes,
+custom axioms, proof-resource increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `6c99c006a6365240a3c85fbfb6bfdc2f14d6f99067c21bfdb574de2421fd59bd`.
+
+## Factory-derived public blind-claim reduction (2026-11-15)
+
+`BlindSourceComparisonStage.scheme` constructs the actual private-pair
+comparison from retained original/helper layouts and the native digit/borrow
+configuration. Its original-source registration is fixed before adaptive helper
+work. `fixed_sources` preserves all helper requests, helper commitments and
+continuation callbacks; `fixed_scheme` proves that the constructed comparison
+already has this registration. Instantiating it therefore requires no separate
+source-tag association certificate or change to its comparison computation.
+
+`PackedPBSBlindFactoryAssociations` derives metadata associations for the
+actual reconstruction and accumulator prefix. It uses the runtime-selected
+first and second reconstruction memories, the digit entries selected from the
+original NTT loop and the selected original result coefficient. Both input
+decoders, both digit decoders and the external-product decoder match their
+corresponding retained families. `PackedPBSBlindMonomialAssociations` derives
+the coefficient/accumulator and evaluation/product decoder associations at the
+actual supported monomial prefix. These are identities of complete public
+decoder descriptors; no equality of decoded private source values is assumed.
+
+`PackedPBSBlindFactoryOperationalRisk.risk_of_safe_public_claim` applies the
+public blind-rotation correctness reduction to these trusted four-lane
+factories. A wrong public blind-rotation claim outside the final authentication
+exception implies the exact `PackedPBSMonomialRiskTransport.Risk` event that
+the native arithmetic-rate theorem bounds. The source encodings, heights,
+NTT/Hadamard association, both comparison routings, native tables/slots/ranges,
+accumulator inputs/digits/result and both monomial associations are derived
+inside the proof. None is an incoming association premise. Both actual honest
+setups, generated control roots, literal prefix support and the public
+control/rotation/initial-value constructors remain explicit. Decoder admission,
+arithmetic dimensions, radix conditions and recording scope are still required;
+the actual Gold allocation supplies its already-proved local control admission.
+No component probability bound, arithmetic-risk premise or incoming
+authentication/readiness receipt is supplied.
+
+This proves the operational-risk implication for the factories on the reached
+monomial prefix. Lifting this reduction to the complete verifier return, matching the
+constructed comparison schemes to the full numerical-rate instance and
+substituting that rate into `PackedPBSNativePublicOutputBound` remain open.
+Recording scope must still be derived for the concrete callback compilation.
+Production transcript/Rust and representation refinements, adaptive attempts,
+attacker-work conversion and whole-PBS 128-bit calibration remain open. The
+production 128-query profile is uncertified, and the admitted 544-draw minimum
+is not a completed global security quota.
+
+Validation: full `scripts/check` exited zero with 12,898 build jobs and all
+standalone strict checks. The four new modules have 26 exact exported-declaration
+axiom guards, permitting only `propext`, `Classical.choice` and `Quot.sound`.
+Interface audits require actual setup/prefix support and the exact native risk
+conclusion, preserve the trusted constructors, and reject incoming source
+associations, component probabilities, arithmetic-risk premises and detached
+authentication/readiness receipts. All 50 new Lean files pass the whitespace
+check. No Rust, frozen-reference/vendor, interpreter, toolchain or dependency
+changes, custom axioms, proof-resource increases or linter suppressions were
+introduced.
+
+Full-check log SHA-256: `72aa4c8dcaf803890b743879a62d15717cca562d62f2703d60ca6e606c3af5de`.
+
+## Retained source factories and native lookup routing (2026-11-15)
+
+`AmbientSourceGeometry` installs a retained public decoder descriptor in the
+original NTT, reconstruction, product and accumulator factories. Their original
+commitment computations are preserved. `PackedPBSBlindSourceParameters` proves
+that the actual decoder readers recover that descriptor for every private
+memory and prefix owner, including both reconstruction families, honest-control
+setup, original NTT/Hadamard evaluations, public accumulator binding and native
+monomial checks. No decoded source-value equality, source-association equality
+or incoming authentication receipt is a premise of these identities.
+
+`ConstructedGoldBlindSourceParameters` instantiates the factories with the
+actual retained original-source allocation and its stored query count. Native
+allocation and admitted role construction derive front dimension 9, suffix 10,
+coefficient count 256, tree height 9 and at least 544 ordered column draws.
+Original coefficient, evaluation, key, input and accumulator references resolve
+to that same allocated object, including after actual control-key root
+replacement. The control decoder's degree and radius admissions follow from
+the constructed code at the existing radius 85; no distance certificate is
+supplied separately. This is local decoder admission, not a whole-PBS security
+calibration.
+
+`RectangularSourceGeometry` constructs original-source and helper lookup
+layouts from their retained descriptors and derives routing to both actual
+reconstruction families. Helper packing and code-symbol widths remain separate.
+`ConstructedGoldBlindLookupGeometry` uses the actual original/helper allocations:
+source row dimension 19, helper dimension 21, four source lanes, three helper
+test lanes and four helper code symbols. The original lookup decoder equals
+the retained source descriptor, no extra padding is introduced by these layouts,
+and both query counts come from their stored records with the admitted minimum.
+
+`RadixComparisonParameters` constructs the literal native digit/borrow triples,
+public modulus-digit tables and full physical active range. Its coverage proof
+includes the final outgoing borrow. Prover multiplicity callbacks, the driver,
+extension basis and repetition counts are preserved from the raw parameters.
+
+These results derive the metadata, routing and public lookup-data facts for
+the constructed factories. Assembling these factories in the full-return
+incorrect-public-claim reduction, deriving the remaining scope/code associations
+and substituting the arithmetic rate into `PackedPBSNativePublicOutputBound`
+remain open. Production transcript/Rust and representation refinements,
+adaptive attempts, attacker-work conversion and whole-PBS 128-bit calibration
+are still required. The production 128-query profile is uncertified; the
+544-draw admission remains a candidate minimum rather than a completed global
+security quota.
+
+Validation: full `scripts/check` exited zero with 12,890 build jobs and all
+standalone strict checks. The six new modules have 58 exact exported-declaration
+axiom guards, permitting only `propext`, `Classical.choice` and `Quot.sound`.
+Interface audits require the actual decoder readers and native allocation,
+retain the helper's distinct packed-test and code-symbol widths, and reject
+descriptor-equality or component-probability premises in the constructor
+identities. All 42 new Lean files pass the whitespace check. No Rust,
+frozen-reference/vendor, interpreter, toolchain or dependency changes, custom
+axioms, proof-resource increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `a27774bad0554f3f775661a081d2ed28a577d369566e63d137ffc4b77684f66e`.
+
+## Blind arithmetic rate on the complete verifier return (2026-11-15)
+
+`PackedPBSJointSetupBlindProbability.comparison_earlier_safe_event_le`
+composes the actual known-input, key-switch NTT, product, reconstruction and
+comparison stages. A fixed earlier blind-rotation event outside the final
+history exception has no greater probability after these continuations than
+at the monomial prefix. Private intermediate lemmas keep elaboration within
+the existing Lean resource limits; all are checked by the kernel.
+
+`increment_earlier_safe_event_le` averages this contraction over both actual
+honest key setups. The earlier predicate retains the complete setup result,
+including generated roots and the populated verifier state. `earlier_safe_event_le`
+extends it through optional extraction on the literal full verifier return.
+Rejected and skipped branches are included, and no continuation is assumed
+lossless. The two sides retain the same earlier event and one authentication
+exclusion at their respective final states.
+
+`PackedPBSNativeJointBlindRiskBound.native_safe_risk_bound` applies the derived
+native arithmetic rate to that complete-return event. It installs the actual
+generated control roots in the earlier family and uses the original switching
+key in the two honest setups. All later key-switch/extraction stages remain
+actual continuations of that state. Native schemes, both rectangular lookup
+schemes, code geometry, scope and numerical calibrations are explicit. The
+caller supplies no component probability bound or incoming audit/readiness
+certificate. No additional collision charge is introduced.
+
+The distribution-level lift of the nine arithmetic errors is now proved.
+The remaining public-output step is to derive the trusted source/rotation
+associations for every reached prefix, connect the safe incorrect public claim
+to this full-return arithmetic event, and substitute this numerical rate into
+`PackedPBSNativePublicOutputBound`. The full 128-bit theorem remains open:
+production transcript/Rust and representation refinements, adaptive attempts,
+attacker-work conversion and concrete calibration are still required. The
+production 128-query profile remains uncertified.
+
+Validation: full `scripts/check` exited zero with 12,878 build jobs and all
+standalone strict checks. Four additional exported declarations have exact
+axiom guards limited to `propext`, `Classical.choice` and `Quot.sound`; the
+private intermediate proofs are covered transitively. Interface audits require
+the actual complete witness, generated control roots, retained setup/prefix
+arguments and final authentication exclusion, and reject component probability
+or arithmetic-event premises. No Rust, frozen-reference/vendor, interpreter,
+toolchain or dependency changes, custom axioms, proof-resource increases or
+linter suppressions were introduced.
+
+Full-check log SHA-256: `f4daeca15a7b9cf8059186679ff518f443d6eccc2a34b4c92a3b82c5da5f9baf`.
+
+## Semantic errors in the native bounded event (2026-11-15)
+
+`PackedPBSDecompositionRiskTransport` identifies the actual accepted first and
+second comparisons, their linear children and the completed original NTT loop
+inside a supported accumulator prefix. Its `risk_of_sources` theorem places
+all seven decomposition-side semantic errors in the exact nested operational
+union used by the native arithmetic bound. Predecessor identities and acceptance
+gates are derived from the same execution support.
+
+`PackedPBSMonomialRiskTransport` extends this transport to all nine arithmetic
+errors through the monomial product. Its `Risk` event covers complete returned
+prefixes, including rejected and skipped branches. The selected accumulator is
+identified with the literal optional child retained by the monomial NTT prefix.
+
+`PackedPBSMonomialRiskBound.native_safe_risk_bound` derives the native numerical
+rate for this event together with final authentication exclusion. It uses the
+actual audited initial state, native schemes, both rectangular lookup schemes
+and the existing arithmetic calibrations. The probability law remains the
+logical-ring witness; the event is transported to the physical source interfaces
+through the ring-exponent equality. Native original checks share one radius;
+accumulator, monomial and public-product radii remain independent. No component
+probability bound is supplied by the caller.
+
+`PackedPBSMonomialJointSetupRiskBound.native_safe_risk_bound` averages the
+same rate over both actual honest key setups. The control roots generated by
+the first setup are installed in the native family, and the monomial verifier
+starts at the second setup's populated state. Audit and all later geometry
+compatibility are derived from those supported setup returns. This theorem
+supplies the numerical bound on the joint setup-plus-monomial law, without an
+incoming audit, compatibility certificate or component probability bound.
+
+`PackedPBSPublicBlindRotationOperationalRisk.output_from_joint_setup_or_risk`
+replaces the semantic alternatives in joint-setup public coverage with that same
+operational event. `risk_of_safe_public_claim` then proves that an incorrect
+original public blind-rotation claim on a safe prefix belongs to this event,
+using the public control, rotation and initial-accumulator constructors. Both
+honest setups, their actual returned state and control roots are retained.
+Source/rotation associations, code geometry and distance admissions remain
+explicit; a separate receipt or initial-readiness certificate is not assumed.
+
+The complete-return distribution lift is now proved by
+`PackedPBSJointSetupBlindProbability` and `PackedPBSNativeJointBlindRiskBound`.
+Instantiating the trusted source associations on every reached prefix and
+substituting the resulting rate for the safe blind-claim probability in
+`PackedPBSNativePublicOutputBound` remain open. Production transcript/Rust and representation
+refinements, adaptive attempts, attacker-work conversion and concrete 128-bit
+calibration also remain open. The production 128-query profile is uncertified.
+
+Validation: full `scripts/check` exited zero with 12,874 build jobs and all
+standalone strict checks. Eleven additional declarations have exact axiom
+guards limited to `propext`, `Classical.choice` and `Quot.sound`. Interface
+audits reject assumed component probabilities and separately supplied setup
+readiness, retain the actual joint setup and keyed family, and check the
+single native arithmetic event and final authentication exclusion. No Rust,
+frozen-reference/vendor, interpreter, toolchain or dependency changes, custom
+axioms, proof-resource increases or linter suppressions were introduced.
+
+Full-check log SHA-256: `04eb5ac6ecc8f8b37c405cb3da3441b6b60243ba1e4f6b0d807ea6cd738b18a8`.
+
+## Final safety, public control binding and logical-ring coverage (2026-11-15)
+
+`RetainedContinuationBad` preserves an earlier authentication exception
+through a supported comparison/extraction bind, including skipped and rejected
+continuations. `PackedPBSJointSetupBlindSafety` composes the actual known-input,
+key-switch NTT, product, reconstruction, comparison and extraction stages.
+Its `safe` theorem propagates the complete final authentication exclusion back
+to the actual blind-product predecessor. `monomial_reached_safe` recovers the
+accepted monomial product and native NTT prefix with that same safety exclusion,
+without conditioning on a separately sampled event or assuming losslessness.
+
+`PublicBlindRotationLog` constructs padded control rows from the original public
+key and rotation exponents from the original public NAND inputs. Every active
+row is retained once in native order; inactive padding rows are not executed.
+Its run and claim theorems identify this physical packed computation with the
+original public blind rotation across the proved ring-exponent equality. No
+four-lane restriction, new key distribution or assumed final endpoint is used.
+
+`PackedPBSPublicBlindRotationAtLog` transports the complete raw oracle program,
+interpreted prefix and actual supported returns to the physical source interfaces.
+The logical-ring public claim then satisfies the existing blind-rotation risk
+coverage. `output_from_joint_setup_or_risks` derives its control receipt and
+initial verifier invariants from the actual two honest setups, with factual
+initial-state and control-root equalities. It assumes no separate receipt,
+initial invariant or component probability bound. Source/rotation associations,
+geometry, public tables and distance admissions remain explicit.
+
+`PackedPBSJointSetupPublicBlindPrefix.wrong_claim_safe_reached` applies the
+safety result directly to `PackedPBSJointSetupPublicOutput.wrongClaim` on the
+literal full verifier return. It retains the generated control roots, actual
+post-setup state, accepted monomial/NTT prefix, safe product monitor and the
+same incorrect public claim. Thus the remaining public event has an actual
+safe predecessor suitable for the logical-ring coverage theorem.
+
+Next, instantiate the full verifier with the public control/rotation constructors
+and derive the required source associations from its trusted parameters. Apply
+the arithmetic risk bounds to this same retained predecessor, then replace the
+remaining safe blind-claim probability in the public native output bound. This
+probability substitution is still open; the separate pieces above do not yet
+establish it. Production transcript/Rust and representation refinements,
+adaptive attempts, attacker-work conversion and concrete 128-bit calibration
+also remain open. The production 128-query profile remains uncertified.
+
+
+Validation: full `scripts/check` exited zero with 12,864 build jobs and all
+standalone strict checks. Twenty-nine additional declarations have exact axiom
+guards contained in `propext`, `Classical.choice` and `Quot.sound`. Interface
+audits reject a separately assumed control receipt/readiness in joint coverage
+and check that the concrete public event retains its original keyed monomial
+prefix and authentication exclusion. No Rust, frozen reference/vendor,
+interpreter, toolchain or dependency changes, custom axioms, increased proof
+resources or linter suppressions were introduced.
+
+Full-check log SHA-256: `e0ad12528ec45ff91bdb75417c82da0d98f72854fa0f356595f9a9c6b10432bc`.
+
+## Actual blind prefix and corrected application extraction (2026-11-15)
+
+The accepted implementation target remains protocol 12, schedule 5, non-hiding
+Brakedown, Goldilocks before BabyBear, degree 1024 and LWE dimension 728 with
+the original keys. Proof-security parameters may increase. The final claim
+covers the typed verifier and application-trace knowledge in the explicit
+classical ideal-oracle model, with a proved conversion to abstract 64-bit
+attacker work. External proof-byte decoding, committed-table extraction,
+encryption privacy, zero knowledge and hardware cycle counts are separate.
+
+`RetainedPaddedComparison.before_supported_bind` recovers a supported actual
+predecessor through reached, rejected and skipped comparison continuations.
+It requires neither acceptance nor losslessness.
+`PackedPBSJointSetupBlindPrefix` applies it after both actual honest setups
+and a reached extraction. Its projections recover reconstruction, product,
+NTT, known-input and monomial-prefix support, preserving the generated control
+roots and the final populated setup state. `initialized` derives both setup
+receipts and readiness from that same execution. `monomial_reached` additionally
+recovers the literal accepted monomial product, its native NTT predecessor and
+their actual joint support. No detached prefix or security certificate is a
+premise.
+
+`PackedPBSNativePublicOutputBound` instantiates the existing native final-stage
+bound at the public accumulator factory and the actual public switching key.
+`charged_output_le` replaces the earlier safe canonical final-output
+probability with the derived native increment and extraction rates. It keeps
+the safe public blind-claim probability and exactly one complete history
+charge, including both actual key setups. Native basis, capacity, distance,
+calibration and public source-association admissions remain explicit; the
+caller supplies no component probability bound. The two intermediate proof
+declarations separate elaboration of the existing bounds at default Lean
+resources.
+
+`CanonicalPBSApplicationKnowledge` instantiates the generic public application
+extractor with `CanonicalPBS.evaluate` and `makeTrace`. The computed trace
+satisfies the corrected PBS relation, every returned extraction is valid, and
+extraction succeeds exactly for the correct public output. Its probability
+identity permits arbitrary adaptive inputs and claims on one joint law.
+This extracts an application trace, not the prover's committed tables; native
+extractor cost remains to be proved.
+
+These are execution-provenance and application-extraction results. The public
+blind-claim event still needs its actual control-parameter, row, rotation and
+source associations, propagation of final safety back to this prefix, and
+derived arithmetic bounds. Whole-verifier transcript/Rust refinement,
+physical attacker-work conversion, adaptive attempts and concrete production
+calibration remain open. The existing 544-draw calibration is a candidate
+starting point, not a certified full-PBS quota; the production 128-query
+profile and final 128-bit theorem remain uncertified.
+
+
+Validation passed: full `scripts/check` exited zero with 12,854 build jobs
+and every standalone strict check. Eighteen new declarations have exact
+transitive axiom guards containing only `propext`, `Classical.choice` and
+`Quot.sound`. A strict conclusion audit additionally checks two probability
+terms, one complete history charge, one remaining blind-claim event and no
+residual canonical final-stage failure event. No native Rust or frozen
+reference/vendor files, custom axioms, resource increases or linter
+suppressions were introduced. `git diff --check` passed.
+
+Full-check log SHA-256: `a1427c103b83334fb8a6722f35fb9fd32db2c123ed32e71145deff94a4105f07`.
 
 ## Source wrapper reborrow, call and normal-return cleanup
 
@@ -5087,10 +14171,13 @@ callback executes in these programs.
 `StoredBindingFramesCost` charges exact binding kind/label checks, complete message
 decoding, binding-list construction and outer-frame parsing. Full stored binding
 records retain original configurations, helpers and all source aliases/duplicates.
-The helper projection equals `ExecutableParentInputView.frameHelper`; under the
-binding label the source projection equals `NativeRootInputView.frameSources`.
-Collection from `N` raw bytes costs at most `(4971+6*K)*N+5`, for fixed binding
-label length `K`. Invalid binding payloads contribute no records, while malformed
+The helper projection equals `ExecutableParentInputView.frameHelper` for
+both extension degrees, with a measured fallback to the degree-six decoder.
+Under the binding label the source projection equals
+`NativeRootInputView.frameSources`. For binding label length `K`, collection
+from `N` raw bytes costs at most `(4971+6*K)*N+5` for degree-three binding
+records and `(9921+12*K)*N+5` for helper contexts. Invalid binding payloads
+contribute no records, while malformed
 outer framing rejects the whole stream. These are reference byte/list/word upper
 bounds, not native physical runtime or attacker-work credit.
 
@@ -10225,7 +19312,7 @@ The frontend is the official Aeneas release
 [nightly-2026.07.11-15b9684](https://github.com/AeneasVerif/aeneas/releases/tag/nightly-2026.07.11-15b9684),
 with bundled Charon 0.1.223 (recorded Charon revision
 `ef3748c1a92c6acc402f978770193d34adc0fe6e`). The Linux archive SHA-256 is
-`a3ebfd35c9c77873bcc6e22fa0f1d9965539b6364c6b706a5af8aeca41d`.
+`a3ebfd35c9c77873bcc6e22fa0f1d9965539b6364c6f35c6b706a5af8aeca41d`.
 The harness additionally verifies the three executable hashes and the bundled
 Rust toolchain file. It requires Rust nightly-2026-06-01 with `rustc-dev`,
 `rust-src`, `llvm-tools-preview`, and `miri` installed. Miri's sysroot is

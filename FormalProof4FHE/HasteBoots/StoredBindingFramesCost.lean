@@ -19,29 +19,64 @@ def label : Input := NativeCanonicalLookupWire.label
 def bindingView (frame : Frame) : Option NativeCanonicalLookupWire.Binding :=
   if frame.kind = 1 ∧ frame.label = label then NativeExactCodec.read NativeRootInputView.bindingCodec frame.message else none
 
-def frameBinding (frame : Frame) : Run (Option Stored) :=
+def frameBindingAt (degree : NativeUsizeMessage.Usize) (frame : Frame) : Run (Option Stored) :=
   if frame.kind = 1 then
     let named := BytePrefixMatchCost.equal label frame.label
     if named.value then
-      let binding := StoredCanonicalBindingCost.decode frame.message
+      let binding := StoredCanonicalBindingCost.decodeAt degree frame.message
       ⟨binding.value,named.cost+binding.cost+5⟩
     else ⟨none,named.cost+3⟩
   else ⟨none,2⟩
 
-theorem frameBinding_value (frame : Frame) : (frameBinding frame).value.map view = bindingView frame := by
+theorem frameBinding_valueAt (degree : NativeUsizeMessage.Usize) (frame : Frame) :
+    (frameBindingAt degree frame).value.map view =
+      (if frame.kind = 1 ∧ frame.label = label then
+        NativeExactCodec.read (NativeRootInputView.bindingCodecAt degree) frame.message else none) := by
   by_cases kind : frame.kind = 1 <;> by_cases named : frame.label = label <;>
-    simp only [frameBinding,bindingView,BytePrefixMatchCost.equal_value,
+    simp only [frameBindingAt,BytePrefixMatchCost.equal_value,
       Eq.comm (a := label) (b := frame.label),kind,named,and_true,and_false,ite_true,ite_false,
-      decide_true,decide_false,Bool.false_eq_true,StoredCanonicalBindingCost.decode_value,Option.map_none]
+      decide_true,decide_false,Bool.false_eq_true,StoredCanonicalBindingCost.decode_valueAt,Option.map_none]
+
+def frameBinding := frameBindingAt (⟨3, by decide⟩ : NativeUsizeMessage.Usize)
+
+theorem frameBinding_value (frame : Frame) : (frameBinding frame).value.map view = bindingView frame :=
+  frameBinding_valueAt ⟨3, by decide⟩ frame
+
+def babyDegree : NativeUsizeMessage.Usize := ⟨6, by decide⟩
+
+def helperBinding (frame : Frame) : Run (Option Stored) :=
+  let gold := frameBinding frame
+  match gold.value with
+  | some binding => ⟨some binding, gold.cost + 1⟩
+  | none =>
+    let baby := frameBindingAt babyDegree frame
+    ⟨baby.value, gold.cost + baby.cost + 2⟩
 
 theorem helper_value (frame : Frame) :
-    (frameBinding frame).value.map (fun binding => binding.helper.get) = ExecutableParentInputView.frameHelper frame := by
-  have reference := congrArg (Option.map NativeCanonicalLookupWire.Binding.helper) (frameBinding_value frame)
-  change _ = if frame.kind = 1 ∧ frame.label = label then
-    (NativeExactCodec.read NativeRootInputView.bindingCodec frame.message).map NativeCanonicalLookupWire.Binding.helper else none
-  by_cases accepted : frame.kind = 1 ∧ frame.label = label <;>
-    simpa only [bindingView,accepted,and_true,ite_true,ite_false,Option.map_map,Function.comp_def,
-      view,Option.map_none] using reference
+    (helperBinding frame).value.map (fun binding => binding.helper.get) = ExecutableParentInputView.frameHelper frame := by
+  have gold := frameBinding_value frame
+  have baby := frameBinding_valueAt babyDegree frame
+  unfold ExecutableParentInputView.frameHelper NativeParentInputView.frameHelper
+  change _ = if frame.kind = 1 ∧ frame.label = label then _ else _
+  by_cases recognized : frame.kind = 1 ∧ frame.label = label
+  · rw [bindingView, ite_eq_left recognized] at gold
+    rw [ite_eq_left recognized] at baby ⊢
+    change _ = NativeExactCodec.read NativeRootInputView.babyBindingCodec frame.message at baby
+    rw [← gold, ← baby]
+    cases parsed : (frameBinding frame).value with
+    | none =>
+      simp only [helperBinding, parsed, Option.map_none, Option.orElse_none, Option.map_map]; rfl
+    | some value =>
+      simp only [helperBinding, parsed]; rfl
+  · rw [bindingView, ite_eq_right recognized] at gold
+    rw [ite_eq_right recognized] at baby ⊢
+    cases parsed : (frameBinding frame).value with
+    | some value => simp only [parsed, Option.map_some, reduceCtorEq] at gold
+    | none =>
+      simp only [helperBinding, parsed]
+      cases b : (frameBindingAt babyDegree frame).value with
+      | none => rfl
+      | some value => simp only [b, Option.map_some, reduceCtorEq] at baby
 
 theorem binding_sources_value (frame : Frame) (named : frame.label = label) :
     (frameBinding frame).value.map (fun binding => (StoredSourceVectorReadCost.view binding.sources).val) =
@@ -56,15 +91,26 @@ theorem binding_sources_value (frame : Frame) (named : frame.label = label) :
     simpa only [bindingView,kind,named,and_true,and_self,ite_true,ite_false,Option.map_map,
       Function.comp_def,view,NativeRootInputView.frameSources,notRegistry,label,different,Option.map_none] using reference
 
-theorem frameBinding_cost (frame : Frame) :
-    (frameBinding frame).cost ≤ 302*frame.message.length+1764*(frame.message.length/128+1)+6*label.length+1114 := by
+theorem frameBinding_costAt (degree : NativeUsizeMessage.Usize) (frame : Frame) :
+    (frameBindingAt degree frame).cost ≤ 302*frame.message.length+1764*(frame.message.length/128+1)+6*label.length+1114 := by
   have named := BytePrefixMatchCost.equal_cost label frame.label
   have size := Nat.min_le_left label.length frame.label.length
-  have decoded := StoredCanonicalBindingCost.decode_cost frame.message
-  simp only [frameBinding]
+  have decoded := StoredCanonicalBindingCost.decode_costAt degree frame.message
+  simp only [frameBindingAt]
   split
   · split <;> dsimp only <;> omega
   · dsimp only; omega
+
+theorem frameBinding_cost (frame : Frame) :
+    (frameBinding frame).cost ≤ 302*frame.message.length+1764*(frame.message.length/128+1)+6*label.length+1114 :=
+  frameBinding_costAt ⟨3, by decide⟩ frame
+
+theorem helperBinding_cost (frame : Frame) :
+    (helperBinding frame).cost ≤ 604*frame.message.length+3528*(frame.message.length/128+1)+12*label.length+2230 := by
+  have gold := frameBinding_cost frame
+  have baby := frameBinding_costAt babyDegree frame
+  simp only [helperBinding]
+  split <;> dsimp only <;> omega
 
 def collect : List Frame → Run (List Stored)
   | [] => ⟨[],1⟩

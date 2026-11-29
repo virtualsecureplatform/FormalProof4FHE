@@ -92,6 +92,19 @@ theorem sampling_origin {C : Type} (description : Description C) (parameters : P
         exact ⟨rfl,shape,bound,rfl,same⟩
     · rw [ite_eq_right shape] at success; contradiction
 
+theorem sampling_log {C : Type} (description : Description C) (parameters : Parameters C) (transcript : Transcript)
+    (root : Digest) (query : Query) (values : Row) (opening : Opening) (fuel : ℕ) (world : World)
+    (geometry : Geometry) (field : NativeFieldVector.Status) (bound : Transcript)
+    (success : (run (protocol description parameters transcript root query values opening fuel) world).run.1 = .sampling geometry field)
+    (binding : (run (NativeGoldPcsBinding.protocol description.row parameters transcript root query values) world).run.1 = some bound) :
+    (run (protocol description parameters transcript root query values opening fuel) world).run.2 =
+      (run (NativeGoldPcsBinding.protocol description.row parameters transcript root query values) world).run.2 ++
+        (run (sample geometry fuel bound) world).run.2 := by
+  obtain ⟨constructed, shape, _, _, _⟩ :=
+    sampling_origin description parameters transcript root query values opening fuel world geometry field success
+  rw [run_protocol]
+  simp only [constructed, shape, ite_true, binding]
+
 /-- Every completed random test is canonical and has the constructor's
 computed matrix size, even after arbitrary candidate rejection. -/
 theorem finished_values {C : Type} (description : Description C) (parameters : Parameters C) (transcript : Transcript)

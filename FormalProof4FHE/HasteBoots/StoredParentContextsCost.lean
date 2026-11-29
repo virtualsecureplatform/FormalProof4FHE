@@ -64,7 +64,7 @@ theorem contexts_size (cache : Cache) (parents : List Parent) (input : Input) :
   simp only [contexts,StoredHelperRootsCost.appendRoots_value,List.length_append,inheritHelpers_size]
   omega
 
-def inputFactor : ℕ := 4998+6*StoredBindingFramesCost.label.length
+def inputFactor : ℕ := 9948+12*StoredBindingFramesCost.label.length
 
 theorem contexts_cost (cache : Cache) (parents : List Parent) (input : Input) :
     (contexts cache parents input).cost ≤ inputFactor*input.length+6*StoredChildSeedQuote.seedLabel.length+510+

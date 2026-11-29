@@ -1,6 +1,7 @@
 module
 public import FormalProof4FHE.HasteBoots.NativeRootMessage
 public import FormalProof4FHE.HasteBoots.NativePrequeryIndexLaw
+import all Init.Data.String.Defs
 @[expose] public section
 
 /-! Fail-closed structural recovery of a complete native index request from
@@ -66,6 +67,53 @@ def readFrames : List Frame → Option View
   | _ => none
 
 def parse (input : Input) : Option View := (TranscriptFrame.decodeAll input).bind (fun frames => readFrames frames.reverse)
+
+theorem parse_none_of_last_kind (before : List Frame) (last : Frame)
+    (valid : ∀ frame ∈ before ++ [last], TranscriptFrame.Valid frame) (different : last.kind ≠ 2) :
+    parse (encodeMany (before ++ [last])) = none := by
+  rw [parse, TranscriptFrame.decodeAll_encodeMany _ valid, Option.bind_some, List.reverse_append]
+  change readFrames (last :: before.reverse) = none
+  cases before.reverse <;> simp [readFrames, different]
+
+theorem field_parse_none (transcript : Transcript) (before : List Frame)
+    (encoded : transcript.input = encodeMany before) (valid : ∀ frame ∈ before, TranscriptFrame.Valid frame)
+    (label : Input) (fits : label.length < TranscriptFrame.lengthLimit) (modulus count : ℕ) :
+    parse (NativeTranscript.beginField transcript label modulus count).run.1.pending.input = none := by
+  let last : Frame := ⟨4, label, littleEndian 16 modulus ++ littleEndian 8 count⟩
+  have lastValid : TranscriptFrame.Valid last := by
+    refine ⟨fits, ?_⟩
+    change (littleEndian 16 modulus ++ littleEndian 8 count).length < _
+    simp only [List.length_append, TranscriptFrame.littleEndian_length]
+    decide
+  have appended (frames : List Frame) : encodeMany (frames ++ [last]) =
+      encodeMany frames ++ TranscriptFrame.encode last := by
+    induction frames with
+    | nil => simp [encodeMany]
+    | cons frame tail ih => simp only [List.cons_append, encodeMany, ih, List.append_assoc]
+  change parse (transcript.input ++ TranscriptFrame.encode last) = none
+  rw [encoded, ← appended before]
+  apply parse_none_of_last_kind
+  · intro frame member
+    rcases List.mem_append.mp member with earlier | recent
+    · exact valid frame earlier
+    · have same := List.mem_singleton.mp recent
+      exact same ▸ lastValid
+  · change (4 : Fin 9) ≠ 2
+    decide
+
+theorem receipt_parse_none (consumed : Input) :
+    parse (utf8 "HasteBoots consumed field bytes v1" ++ consumed) = none := by
+  let tag : InputIndexedOracle.Byte := ⟨72, by decide⟩
+  let rest := (utf8 "HasteBoots consumed field bytes v1").drop 1
+  have head : utf8 "HasteBoots consumed field bytes v1" = tag :: rest := by decide +kernel
+  rw [head, List.cons_append, parse, TranscriptFrame.decodeAll]
+  simp only [List.cons_ne_nil, ite_false]
+  split
+  next => rfl
+  next frame suffix decoded =>
+    rw [TranscriptFrame.decode_reject_kind tag (rest ++ consumed) (by decide : 9 ≤ tag.val)] at decoded
+    contradiction
+
 
 theorem readFrames_native (before : List Frame) (label : Input) (domain count : Usize)
     (valid : NativeIndexRequest.check domain count = true) :

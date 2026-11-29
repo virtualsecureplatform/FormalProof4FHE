@@ -84,6 +84,21 @@ theorem accepted {C : Type} (row : RowDescription C) (parameters : Parameters C)
   simp only [protocol,ite_eq_left valid,OracleProgram.run_bind,ObservationReplay.run_bind,
     NativeBrakedownContext.context_success row parameters bytes serialized world,OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil]
 
+theorem output_free {C : Type} (row : RowDescription C) (parameters : Parameters C) (parent : Transcript)
+    (root : Digest) (queries : Vector Query) (values : Vector Row) (world : World) (key raw : Input) (offset : ℕ) :
+    NativeTranscript.Observation.output key offset raw ∉
+      (run (protocol row parameters parent root queries values) world).run.2 := by
+  by_cases valid : check parameters queries values = true
+  · cases serialized : NativeBrakedownContext.input row parameters with
+    | none =>
+      rw [serialization_failure row parameters parent root queries values world valid serialized]
+      simp
+    | some input =>
+      rw [accepted row parameters parent root queries values world valid input serialized]
+      simp
+  · rw [rejected row parameters parent root queries values world valid]
+    simp
+
 theorem appendBound_input (parent : Transcript) (context root : Digest) (queries : Vector Query) (values : Vector Row) :
     (appendBound parent context root queries values).input = parent.input ++
       TranscriptFrame.encode ⟨1,utf8 "mw batched row-code v1",payload context root queries values⟩ := rfl

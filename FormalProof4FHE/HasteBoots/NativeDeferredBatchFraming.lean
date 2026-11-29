@@ -62,6 +62,23 @@ theorem seal_extension (state : NativeDeferredOpeningBatch.State) (packets : ℕ
         simpa only [List.length_append] using Nat.add_le_add first second
   · exact NativeTranscriptExtension.Extends.refl state.parent
 
+theorem seal_avoiding (state : NativeDeferredOpeningBatch.State) (packets : ℕ)
+    (marker : TranscriptFrame.Frame) (safe : marker.label ≠ NativeDeferredOpeningBatch.sealLabel) :
+    NativeTranscriptFraming.AvoidingExtension marker state.parent (NativeDeferredOpeningBatch.sealBatch state packets).1.parent := by
+  unfold NativeDeferredOpeningBatch.sealBatch
+  split
+  · split
+    · exact ⟨[], by simp, by simp [TranscriptFrame.encodeMany], rfl, by simp⟩
+    · refine NativeTranscriptFraming.AvoidingExtension.absorb marker state.parent
+        ⟨1, NativeDeferredOpeningBatch.sealLabel, _⟩ ⟨?_, ?_⟩ (fun equal => safe (congrArg (·.label) equal))
+      · change (utf8 "packed deferred opening seal v1").length < TranscriptFrame.lengthLimit
+        decide +kernel
+      · have first := NativeUsizeMessage.encode_length ⟨state.claims.val.length,state.claims.property⟩
+        have second := NativeUsizeMessage.encode_length ⟨(NativeDeferredOpeningBatch.usedGroups state).length,NativeDeferredOpeningBatch.usedGroups_fits state⟩
+        apply lt_of_le_of_lt (show _ ≤ 18 from ?_) (by decide +kernel : 18 < TranscriptFrame.lengthLimit)
+        simpa only [List.length_append] using Nat.add_le_add first second
+  · exact ⟨[], by simp, by simp [TranscriptFrame.encodeMany], rfl, by simp⟩
+
 theorem trace_framed {Memory : Type} {tables : Tables} {registry : Vector (Oracle Stored)}
     {state : NativeDeferredOpeningBatch.State} {fieldFuel : ℕ} {choose : Scheduler Memory} {workerFuel : ℕ} {world : World}
     {groups : List (Fin (NativeSourceRegistry.groupCount state.sources))} {openings : List NativeGoldBatchOpening.Opening}
