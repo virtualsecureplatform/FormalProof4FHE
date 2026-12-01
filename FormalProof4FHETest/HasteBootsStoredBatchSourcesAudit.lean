@@ -103,7 +103,7 @@ import FormalProof4FHE.HasteBoots.StoredSourceMentionsCost
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredBatchFramesCost.frameBatch_cost
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceMentionsCost.frameSources_value' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceMentionsCost.frameSources_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceMentionsCost.frameSources_value
 
@@ -113,7 +113,7 @@ import FormalProof4FHE.HasteBoots.StoredSourceMentionsCost
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceMentionsCost.frameSources_cost
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceMentionsCost.frameSources_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceMentionsCost.frameSources_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceMentionsCost.frameSources_size
 

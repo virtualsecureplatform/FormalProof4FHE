@@ -24,6 +24,18 @@ def lifetimeWork (code : List Instruction) (publicData : Input) (privateData : T
 def expectedWork (code : List Instruction) (publicData : Input) (privateData : Tape → Input) : ENNReal :=
   ∫⁻ world, lifetimeWork code publicData privateData world ∂law
 
+/-- Even at zero fuel, the specified machine pays its initialization charge. -/
+theorem four_le_expectedWork (code : List Instruction) (publicData : Input) (privateData : Tape → Input) :
+    (4 : ENNReal) ≤ expectedWork code publicData privateData := by
+  calc
+    (4 : ENNReal) = ∫⁻ _ : World, (4 : ENNReal) ∂law := by simp
+    _ ≤ expectedWork code publicData privateData := by
+      apply lintegral_mono
+      intro world
+      refine le_trans ?_ (le_iSup (fun fuel => prefixWork code publicData privateData fuel world) 0)
+      change (4 : ENNReal) ≤ ((initialise code privateData).work : ENNReal)
+      exact Nat.cast_le.mpr (by simp [initialise]; omega)
+
 theorem prefixWork_measurable (code : List Instruction) (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) :
     Measurable (prefixWork code publicData privateData fuel) :=
   OracleExecutionLaw.score_measurable (ClosedByteMachine.prefix_replay code publicData fuel (initialise code privateData))

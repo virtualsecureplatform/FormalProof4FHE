@@ -36,6 +36,21 @@ theorem protocol_parent {C S B : Type} (row : RowDescription C) (registry : Vect
   exact earlier.trans (NativeChildParentFraming.launched_body requests.property.le (NativeSharedLookupParent.models requests) .retain
     (registry.val.map Oracle.geometry) geometry proof lookupFuel equalityFuel scalarFuel _ world launched.1 launched.2 result launch body domain.2.2)
 
+theorem protocol_avoiding {C S B : Type} (row : RowDescription C) (registry : Vector (Oracle C)) (helper : Parameters C)
+    (parent : Transcript) (requests : Vector Request) (proof : NativeSharedLookupProofData.Proof S B)
+    (lookupFuel equalityFuel scalarFuel : ℕ) (world : World) (result : NativeSharedLookupBody.Bound)
+    (executed : (run (NativeSharedLookupExecution.protocol row registry helper parent requests proof lookupFuel equalityFuel scalarFuel) world).run.1 = some (.bound result))
+    (domain : Domain registry requests proof) (marker : TranscriptFrame.Frame) (kind : marker.kind = 1)
+    (safe : NativeLookupParentFraming.Marker marker) (grouped : marker.label ≠ NativeSharedLookupChild.groupedLabel)
+    (flat : marker.label ≠ NativeSharedLookupChild.flatLabel) :
+    NativeTranscriptFraming.AvoidingExtension marker parent result.parent := by
+  obtain ⟨geometry, launched, _, _, launch, body⟩ := NativeSharedLookupExecution.bound_origin row registry helper parent requests proof
+    lookupFuel equalityFuel scalarFuel world result executed
+  have earlier := NativeLookupParentFraming.prepared_avoiding row registry helper parent requests world domain.1 domain.2.1 marker safe
+  exact earlier.trans (NativeChildParentFraming.launched_body_avoiding requests.property.le
+    (NativeSharedLookupParent.models requests) .retain (registry.val.map Oracle.geometry) geometry proof lookupFuel equalityFuel
+    scalarFuel _ world launched.1 launched.2 result launch body domain.2.2 marker kind grouped flat)
+
 theorem protocol_framed {C S B : Type} (row : RowDescription C) (registry : Vector (Oracle C)) (helper : Parameters C)
     (parent : Transcript) (requests : Vector Request) (proof : NativeSharedLookupProofData.Proof S B)
     (lookupFuel equalityFuel scalarFuel : ℕ) (world : World) (result : NativeSharedLookupBody.Bound)

@@ -1,6 +1,7 @@
 module
 public import FormalProof4FHE.HasteBoots.NativeRootMentionSize
 public import FormalProof4FHE.HasteBoots.ClosedByteMachineLogWork
+public import FormalProof4FHE.HasteBoots.NativeRootFamilyHistory
 @[expose] public section
 
 /-! The actual input-byte and registry budgets are bounded by executed
@@ -50,6 +51,22 @@ theorem take_inputWork_le (code : List Instruction) (publicData : Input) (fuel :
     rw [ClosedByteMachine.take_resume code publicData fuel 1,OracleProgram.run_bind,ObservationReplay.run_bind,inputWork_append,
       ClosedByteMachineLogWork.take_one_log,ClosedByteMachine.take_one_work]
     exact Nat.add_le_add ih (tick_inputWork_le _ _ _ _)
+
+/-- The execution work bounds every hash input in the reconstructed root-family log. -/
+theorem reconstructed_hash_input_le_work {Payload : Type}
+    (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
+    (code : List Instruction) (publicData : Input) (fuel : ℕ) (state : State) (world : World) :
+    let result := (OracleProgram.run (take code publicData fuel state) world).run
+    ∀ entry ∈ (NativeRootFamilyHistory.reconstruct enc dummy result.2).2.hash.log,
+      entry.1.length ≤ result.1.work := by
+  intro result entry member
+  obtain ⟨digest, observed⟩ := NativeRootFamilyHistory.hash_log_input_observed enc dummy result.2 entry member
+  refine le_trans ?_ (take_inputWork_le code publicData fuel state world)
+  change entry.1.length ≤ inputWork result.2
+  obtain ⟨before, after, split⟩ := List.mem_iff_append.mp observed
+  rw [split, inputWork_append]
+  change entry.1.length ≤ inputWork before + (entry.1.length + inputWork after)
+  omega
 
 theorem fold_pools_card (history : List Observation) (pools : Pools) :
     (history.foldl recordPools pools).contexts.card ≤ pools.contexts.card+2*inputWork history ∧

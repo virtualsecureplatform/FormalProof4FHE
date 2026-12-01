@@ -62,5 +62,32 @@ theorem identity_or_risk_or_bad
       (ExecutedKeySwitchProduct.sourceFamily_recorded s enc family firstSmall roundSmall nodesEnough capacity radius dummy initial outcome supported))) (fun _ => rfl) (fun _ => rfl) state audited retained
     (RecordedSourceWorld.recorded state) bad passes risky
 
+include supported in
+/-- An accepted product check gives the Hadamard relation on the final
+recorded tables, or yields an existing arithmetic or collision risk. -/
+theorem relation_or_risk_or_bad
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (audited : CheckpointExecution.Audited enc dummy (AmbientMatrixSource.Shape heights) state)
+    (retained : CheckpointHistoryChain.Retains outcome.2.2 state)
+    (passes : PaddedZeroCheck.accepted (KeySwitchPaddedProduct.stage s enc family firstSmall roundSmall nodesEnough) outcome.2.1 = true) :
+    let world := RecordedSourceWorld.family (F := ZMod q) (b := 2^lanes) state
+    let localRecorded := CheckpointHistoryChain.family_recorded (ExecutedKeySwitchProduct.sourceFamily s enc family firstSmall roundSmall nodesEnough capacity radius outcome.1) outcome.2.2 state retained
+      (ExecutedKeySwitchProduct.sourceFamily_recorded s enc family firstSmall roundSmall nodesEnough capacity radius dummy initial outcome supported)
+    let slots := RecordedSourceWorld.slot (ExecutedKeySwitchProduct.sourceFamily s enc family firstSmall roundSmall nodesEnough capacity radius outcome.1) state localRecorded
+    PBSHadamard.Relation
+      (fun factor => RecordedPaddedSourceFamily.logical world enc dummy (c+1) (slots factor)) ∨
+      PaddedZeroCheck.OriginalRisk (KeySwitchPaddedProduct.stage s enc family firstSmall roundSmall nodesEnough) dummy capacity radius outcome ∨
+      CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) state := by
+  dsimp only
+  classical
+  by_cases risky : PaddedZeroCheck.OriginalRisk (KeySwitchPaddedProduct.stage s enc family firstSmall roundSmall nodesEnough) dummy capacity radius outcome
+  · exact Or.inr (Or.inl risky)
+  by_cases bad : CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) state
+  · exact Or.inr (Or.inr bad)
+  left
+  exact ExecutedProductCommonFamily.relation_on_world s enc family firstSmall roundSmall nodesEnough capacity radius dummy initial outcome supported (RecordedSourceWorld.family state) (RecordedSourceWorld.slot (ExecutedKeySwitchProduct.sourceFamily s enc family firstSmall roundSmall nodesEnough capacity radius outcome.1) state (CheckpointHistoryChain.family_recorded (ExecutedKeySwitchProduct.sourceFamily s enc family firstSmall roundSmall nodesEnough capacity radius outcome.1) outcome.2.2 state retained
+      (ExecutedKeySwitchProduct.sourceFamily_recorded s enc family firstSmall roundSmall nodesEnough capacity radius dummy initial outcome supported))) (fun _ => rfl) (fun _ => rfl) state audited retained
+    (RecordedSourceWorld.recorded state) bad passes risky
+
 end
 end FormalProof4FHE.HasteBoots.ExecutedProductWorld

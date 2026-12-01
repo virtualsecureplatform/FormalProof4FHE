@@ -62,5 +62,36 @@ theorem transform_or_risk_or_bad
       (AcceptedKeySwitchNTT.sourceFamily_recorded base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes)))
     (fun _ => rfl) (fun _ => rfl) state audited retained (RecordedSourceWorld.recorded state) bad risky index half
 
+include supported in
+/-- The final audited history supplies the packed relation on every reached
+key-switch source pair, or records one of the existing NTT or collision risks. -/
+theorem packed_relation_or_risk_or_bad
+    (capacity : ∀ index memory side, 2^((base index memory).code side).suffix ≤ ((base index memory).code side).m*(2^lanes))
+    (radius : Fin (d+1) → Memory → Bool → ℕ) (passes : outcome.1.accepted = true)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (audited : CheckpointExecution.Audited enc dummy (AmbientMatrixSource.Shape heights) state)
+    (retained : CheckpointHistoryChain.Retains outcome.2 state) :
+    let world := RecordedSourceWorld.family (F := ZMod q) (b := 2^lanes) state
+    let localRecorded := CheckpointHistoryChain.family_recorded (AcceptedKeySwitchNTT.sourceFamily base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes) outcome.2 state retained
+      (AcceptedKeySwitchNTT.sourceFamily_recorded base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes)
+    let slots := RecordedSourceWorld.slot (AcceptedKeySwitchNTT.sourceFamily base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes) state localRecorded
+    (∀ index, PackedNTT.Relation (Nat.pow_add 2 c lanes).symm psi
+      (NTTCompression.sourceRows c 1 (RecordedPaddedSourceFamily.logical world enc dummy (1+c) (slots (index,false))))
+      (NTTCompression.sourceRows c 1 (RecordedPaddedSourceFamily.logical world enc dummy (1+c) (slots (index,true))))) ∨
+      PaddedNTTSequenceSoundness.AnyOriginalRisk (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) enc dummy capacity radius outcome.1 ∨ CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) state := by
+  dsimp only
+  classical
+  by_cases risky : PaddedNTTSequenceSoundness.AnyOriginalRisk (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) enc dummy capacity radius outcome.1
+  · exact Or.inr (Or.inl risky)
+  by_cases bad : CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) state
+  · exact Or.inr (Or.inr bad)
+  left
+  intro index
+  exact ExecutedNTTCommonFamily.packed_relation_on_world base enc family nodesEnough psi primitive dummy memory initial outcome supported
+    capacity radius passes (RecordedSourceWorld.family state)
+    (RecordedSourceWorld.slot (AcceptedKeySwitchNTT.sourceFamily base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes) state (CheckpointHistoryChain.family_recorded (AcceptedKeySwitchNTT.sourceFamily base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes) outcome.2 state retained
+      (AcceptedKeySwitchNTT.sourceFamily_recorded base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes)))
+    (fun _ => rfl) (fun _ => rfl) state audited retained (RecordedSourceWorld.recorded state) bad risky index
+
 end
 end FormalProof4FHE.HasteBoots.ExecutedNTTWorld

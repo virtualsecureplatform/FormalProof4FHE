@@ -1,5 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.SingleOpeningRectangularChecks
+public import FormalProof4FHE.HasteBoots.AdaptiveTwoOpeningColumns
 @[expose] public section
 
 /-! Actual native single-opening acceptance supplies a complete rectangular
@@ -45,6 +46,33 @@ structure View (dummy : Digest) (ctx : Context) (world : World) (work : Prepared
     (source ctx world work prepared (Frozen dummy context work log)) (RectangularMatrixResponse.weights (left ctx world work prepared))
     (messages ctx ctx.opening.evaluation.val) draw
   finishes : claimed ctx = RectangularMatrixResponse.finishMessage (right ctx world work prepared) (messages ctx ctx.opening.evaluation.val)
+
+/-- All lanes use the ordered draw from the accepted opening view. -/
+theorem View.avoids_disagreements {dummy : Digest} {ctx : Context} {world : World} {work : Prepared}
+    {history : List Observation} {origin : CacheBackedSingleOpening.Origin ctx}
+    (view : View dummy ctx world work history origin) :
+    let spec := NativeGoldBlockCode.build_spec origin.tables origin.request.message origin.request.block
+      origin.request.blowup ctx.parameters.code origin.constructed
+    letI : NeZero ctx.parameters.code.blockWidth.val :=
+      ⟨by rw [spec.blockEq]; exact spec.dimensions.2.1⟩
+    let domain := NTTButterfly.domain (logSize ctx.parameters.code)
+      (goldValue ctx.parameters.code.domainRoot) origin.primitive
+    let C := BlockCode.code domain ctx.parameters.code.messageBlocks.val ctx.parameters.code.blockWidth.val
+    let raw := source ctx world work view.prepared (Frozen dummy view.context work view.log)
+    let weight := Sum.elim (Weights ctx world work view.prepared work.random)
+      (RectangularMatrixResponse.weights (left ctx world work view.prepared))
+    let message := Sum.elim (messages ctx ctx.opening.test.val) (messages ctx ctx.opening.evaluation.val)
+    let response := fun test => (⟨BlockEncoder.encode domain (RowLayout.padded (message test)),
+      BlockEncoder.encode_mem_code domain _⟩ : C)
+    ∀ i, view.draw i ∉ AdaptiveTwoOpeningColumns.disagreementColumns C (fun r j => raw j r) weight response := by
+  dsimp only
+  intro i bad
+  simp only [AdaptiveTwoOpeningColumns.disagreementColumns, Finset.mem_filter, Finset.mem_univ,
+    true_and] at bad
+  obtain ⟨test, fails⟩ := bad
+  cases test with
+  | inl lane => exact fails (view.randomChecks lane i)
+  | inr lane => exact fails (view.structuredChecks lane i)
 
 /-- Neither the typed draw vector nor source/response equations are supplied as
 certificates: the actual accepted call derives every field of the view. -/
@@ -129,6 +157,47 @@ theorem table_encoded (view : View dummy ctx world work history origin)
   rw [encoded]
   exact RectangularMatrixOpeningKernel.extract_encoded _ (by simpa only [Fintype.card_fin] using Nat.le_of_lt dimensions.2.1)
     origin.capacity original
+
+/-- A coded source that realizes the checked structured responses also
+realizes the verifier's original claimed opening value. -/
+theorem claim_eq_coded (view : View dummy ctx world work history origin)
+    (candidate : Fin (2 ^ logSize ctx.parameters.code) → Row ctx →
+      Fin ctx.parameters.code.blockWidth.val → NativeFields.Goldilocks)
+    (coded : CommonSource.RowsIn (BlockCode.code
+      (NTTButterfly.domain (logSize ctx.parameters.code) (goldValue ctx.parameters.code.domainRoot) origin.primitive)
+      ctx.parameters.code.messageBlocks.val ctx.parameters.code.blockWidth.val) candidate)
+    (realizes : ∀ lane, StructuredOpening.combine
+        (RectangularMatrixResponse.weights (left ctx world work view.prepared) lane) candidate =
+      RectangularMatrixOpeningKernel.encodeMessages (m := ctx.parameters.code.messageBlocks.val)
+        (codeWidth := ctx.parameters.code.blockWidth.val)
+        (NTTButterfly.domain (logSize ctx.parameters.code) (goldValue ctx.parameters.code.domainRoot) origin.primitive)
+        (messages ctx ctx.opening.evaluation.val) lane) :
+    claimed ctx = matrixEvaluation (left ctx world work view.prepared) (right ctx world work view.prepared)
+      (RectangularMatrixResponse.extractTable
+        (NTTButterfly.domain (logSize ctx.parameters.code) (goldValue ctx.parameters.code.domainRoot) origin.primitive)
+        origin.capacity candidate) := by
+  have spec := NativeGoldBlockCode.build_spec origin.tables origin.request.message origin.request.block
+    origin.request.blowup ctx.parameters.code origin.constructed
+  have dimensions := NativeGoldBlockCodeMeaning.constructor_dimensions origin.tables origin.request.message
+    origin.request.block origin.request.blowup ctx.parameters.code origin.constructed
+  let : NeZero ctx.parameters.code.messageBlocks.val := ⟨Nat.ne_of_gt dimensions.1⟩
+  let : NeZero ctx.parameters.code.blockWidth.val := ⟨by rw [spec.blockEq]; exact spec.dimensions.2.1⟩
+  let domain := NTTButterfly.domain (logSize ctx.parameters.code)
+    (goldValue ctx.parameters.code.domainRoot) origin.primitive
+  have enough : ctx.parameters.code.messageBlocks.val ≤ Fintype.card (Fin (2 ^ logSize ctx.parameters.code)) := by
+    simpa only [Fintype.card_fin] using Nat.le_of_lt dimensions.2.1
+  calc
+    _ = RectangularMatrixResponse.finishMessage (right ctx world work view.prepared)
+        (messages ctx ctx.opening.evaluation.val) := view.finishes
+    _ = RectangularMatrixResponse.finishEncoded domain origin.capacity (right ctx world work view.prepared)
+        (fun lane => BlockEncoder.encode domain (RowLayout.padded (messages ctx ctx.opening.evaluation.val lane))) :=
+      (RectangularMatrixResponse.finishEncoded_padded domain enough origin.capacity
+        (right ctx world work view.prepared) (messages ctx ctx.opening.evaluation.val)).symm
+    _ = _ := by
+      unfold RectangularMatrixOpeningKernel.encodeMessages at realizes
+      rw [← funext realizes]
+      exact RectangularMatrixResponse.finish_structured_eq_evaluation domain enough origin.capacity
+        (left ctx world work view.prepared) (right ctx world work view.prepared) candidate coded
 
 end View
 

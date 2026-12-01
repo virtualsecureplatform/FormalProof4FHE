@@ -44,6 +44,20 @@ def finish (dummy : Digest) := DependentStageContinuation.program (select base g
 def finalState (outcome : Before × Option (Sigma (Child base comparison))) :=
   DependentStageContinuation.finalState state (fun _ result => result.2.2.2) outcome
 
+/-- Appending a reached or skipped comparison retains a supported predecessor.
+This does not require the comparison to accept or to be lossless. -/
+theorem before_supported_bind (dummy : Digest) (prior : ProbComp Before)
+    (outcome : Before × Option (Sigma (Child base comparison)))
+    (supported : outcome ∈ support (prior >>= finish base comparison get state dummy)) :
+    outcome.1 ∈ support prior := by
+  rw [support_bind] at supported
+  obtain ⟨before, present⟩ := Set.mem_iUnion.mp supported
+  obtain ⟨beforeSupported, laterSupported⟩ := Set.mem_iUnion.mp present
+  have same := DependentStageContinuation.predecessor (select base get) state
+    (child base comparison dummy) before outcome laterSupported
+  rw [same]
+  exact beforeSupported
+
 /-- A reached comparison retains the computed linear gate and the selected
 reconstruction, together with support of the literal comparison execution. -/
 theorem reached (dummy : Digest) (before : Before) (result : Sigma (Child base comparison))

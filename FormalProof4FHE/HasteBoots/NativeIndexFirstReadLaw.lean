@@ -54,8 +54,37 @@ theorem invalid_values (bits : ℕ) (transcript : Transcript) (label : Input) (d
   rw [NativeIndexRequest.invalid_request transcript label domain count world invalid]
   rfl
 
+private theorem unseen_of_selected {S A : Type} (step : S → OracleMachine.Command S A)
+    (packet : (S ⊕ A) × List NativeTranscript.Observation) (input : Input)
+    (selected : CausalStreamExposure.firstRead step packet = some input) :
+    CausalStreamExposure.seen packet.2 input = false := by
+  unfold CausalStreamExposure.firstRead at selected
+  split at selected <;> simp at selected
+  obtain ⟨eligible, rfl⟩ := selected
+  exact eligible.2
+
 /-- Complete native result/log laws at first exposure reuse the original
 framing and raw processing. No verifier-side certificate or draw is added. -/
+theorem request_event_unseen {A : Type}
+    {past : World → NativeTranscript.Execution A} (replay : ObservationReplay.Replayable past) (world : World)
+    (transcript : Transcript) (label : Input) (domain count : Usize)
+    (valid : NativeIndexRequest.check domain count = true)
+    (unseen : CausalStreamExposure.seen (past world).run.2
+      (NativePrequeryIndexLaw.requestInput transcript label domain count) = false)
+    (event : Option NativeIndexRequest.Result × List NativeTranscript.Observation → Prop) :
+    (law[|{other | (past other).run = (past world).run}])
+      {other | event (run (NativeIndexRequest.request transcript label domain count) other).run} =
+      Pr{let raw ← $ᵗ (Fin (count.val*8) → InputIndexedOracle.Byte)}[event (NativePrequeryIndexLaw.outcome transcript label domain count raw)] := by
+  rw [NativePrequeryIndexLaw.request_event replay world transcript label domain count valid event]
+  have identity : CachedOracleResponse.mask (ObservationReplay.footprint (past world).run.2) world
+      (CachedOracleResponse.shakeCoordinates (NativePrequeryIndexLaw.requestInput transcript label domain count) 0 (count.val*8)) = id := by
+    funext raw index
+    unfold CachedOracleResponse.mask
+    apply ite_eq_right
+    simpa only [CachedOracleResponse.shakeCoordinates, Nat.zero_add] using
+      CausalStreamExposure.unseen_coordinates _ _ unseen index.val
+  simp only [identity,id_eq]
+
 theorem request_event {S A : Type} (step : S → OracleMachine.Command S A)
     {past : World → NativeTranscript.Execution (S ⊕ A)} (replay : ObservationReplay.Replayable past) (world : World)
     (transcript : Transcript) (label : Input) (domain count : Usize)
@@ -64,28 +93,18 @@ theorem request_event {S A : Type} (step : S → OracleMachine.Command S A)
     (event : Option NativeIndexRequest.Result × List NativeTranscript.Observation → Prop) :
     (law[|{other | (past other).run = (past world).run}])
       {other | event (run (NativeIndexRequest.request transcript label domain count) other).run} =
-      Pr{let raw ← $ᵗ (Fin (count.val*8) → InputIndexedOracle.Byte)}[event (NativePrequeryIndexLaw.outcome transcript label domain count raw)] := by
-  rw [NativePrequeryIndexLaw.request_event replay world transcript label domain count valid event]
-  have fresh := CausalStreamExposure.firstRead_fresh step (past world).run _ selected world 0
-  have identity : CachedOracleResponse.mask (ObservationReplay.footprint (past world).run.2) world
-      (CachedOracleResponse.shakeCoordinates (NativePrequeryIndexLaw.requestInput transcript label domain count) 0 (count.val*8)) = id := by
-    funext raw index
-    unfold CachedOracleResponse.mask
-    apply ite_eq_right
-    have absent := fresh index.val (by omega)
-    unfold NativeShakeKernel.observed at absent
-    split at absent
-    · contradiction
-    · simpa only [CachedOracleResponse.shakeCoordinates,Nat.zero_add] using (by assumption : Sum.inl (NativePrequeryIndexLaw.requestInput transcript label domain count,index.val) ∉ ObservationReplay.footprint (past world).run.2)
-  simp only [identity,id_eq]
+      Pr{let raw ← $ᵗ (Fin (count.val*8) → InputIndexedOracle.Byte)}[event (NativePrequeryIndexLaw.outcome transcript label domain count raw)] :=
+  request_event_unseen replay world transcript label domain count valid
+    (unseen_of_selected step (past world).run _ selected) event
 
 /-- The full ordered with-replacement draw vector is jointly uniform at
 the actual next first positive read, at any byte offset. -/
-theorem conditional_uniform {S A : Type} (step : S → OracleMachine.Command S A)
-    {past : World → NativeTranscript.Execution (S ⊕ A)} (replay : ObservationReplay.Replayable past) (world : World)
+theorem conditional_uniform_unseen {A : Type}
+    {past : World → NativeTranscript.Execution A} (replay : ObservationReplay.Replayable past) (world : World)
     (bits : ℕ) (transcript : Transcript) (label : Input) (domain count : Usize)
     (valid : NativeIndexRequest.check domain count = true) (power : domain.val = 2^bits)
-    (selected : CausalStreamExposure.firstRead step (past world).run = some (NativePrequeryIndexLaw.requestInput transcript label domain count))
+    (unseen : CausalStreamExposure.seen (past world).run.2
+      (NativePrequeryIndexLaw.requestInput transcript label domain count) = false)
     (event : (Fin count.val → Fin (2^bits)) → Prop) :
     (law[|{other | (past other).run = (past world).run}])
       {other | (values bits transcript label domain count other).elim False event} =
@@ -94,7 +113,7 @@ theorem conditional_uniform {S A : Type} (step : S → OracleMachine.Command S A
     have bound : 2^bits < 2^64 := power ▸ domain.isLt
     have small := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp bound
     omega
-  have actual := request_event step replay world transcript label domain count valid selected
+  have actual := request_event_unseen replay world transcript label domain count valid unseen
     (fun result => (result.1.bind (fun sample => NativeGoldPcsDraws.typed bits count.val sample.draws)).elim False event)
   change _ = _ at actual
   have same : (fun raw => ((NativePrequeryIndexLaw.outcome transcript label domain count raw).1.bind
@@ -104,6 +123,18 @@ theorem conditional_uniform {S A : Type} (step : S → OracleMachine.Command S A
     simp only [NativePrequeryIndexLaw.outcome,Option.bind_some,power,NativeIndexRequest.ordered_ofFn,typed_ofFn,Option.elim_some]
   rw [same] at actual
   exact actual.trans (NativeAtomicIndexLaw.uniform_draws bits count.val fits event)
+
+theorem conditional_uniform {S A : Type} (step : S → OracleMachine.Command S A)
+    {past : World → NativeTranscript.Execution (S ⊕ A)} (replay : ObservationReplay.Replayable past) (world : World)
+    (bits : ℕ) (transcript : Transcript) (label : Input) (domain count : Usize)
+    (valid : NativeIndexRequest.check domain count = true) (power : domain.val = 2^bits)
+    (selected : CausalStreamExposure.firstRead step (past world).run = some (NativePrequeryIndexLaw.requestInput transcript label domain count))
+    (event : (Fin count.val → Fin (2^bits)) → Prop) :
+    (law[|{other | (past other).run = (past world).run}])
+      {other | (values bits transcript label domain count other).elim False event} =
+        Pr{let draw ← $ᵗ (Fin count.val → Fin (2^bits))}[event draw] :=
+  conditional_uniform_unseen replay world bits transcript label domain count valid power
+    (unseen_of_selected step (past world).run _ selected) event
 
 /-- All checks share this one vector. A single disagreeing response gives
 the loss; there is no factor for the number of groups or lanes. -/

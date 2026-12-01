@@ -255,6 +255,102 @@ theorem nativeCandidate_eq (p : ℕ) (fitsWord : p < 2 ^ 128) (raw : Bytes (byte
   rw [nativeCandidate, decode_pad, nativeMask_eq]
   rfl
 
+/-- Fixed-width expressions from the Rust sampler constructor and retry guard.
+The callback provides the bytes for the prefix of the zeroed scratch array. -/
+def rustWordBits (p : BitVec 128) : ℕ := 128 - (p - 1).clz.toNat
+
+def rustWordMask (width : ℕ) : BitVec 128 :=
+  if width = 128 then BitVec.allOnes 128 else ((1 : BitVec 128) <<< width) - 1
+
+def rustWordCandidate (p : ℕ) (fitsWord : p < 2 ^ 128) (raw : Bytes (byteCount p)) : BitVec 128 :=
+  BitVec.ofNat 128 (decode (pad (byteCount_le_sixteen p fitsWord) raw)) &&&
+    rustWordMask (rustWordBits (BitVec.ofNat 128 p))
+
+theorem rustWordBits_eq (p : ℕ) (valid : 1 < p) (fitsWord : p < 2 ^ 128) :
+    rustWordBits (BitVec.ofNat 128 p) = bits p := by
+  let x : BitVec 128 := BitVec.ofNat 128 p - 1
+  have value : x.toNat = p - 1 := by
+    rw [BitVec.toNat_sub_of_le]
+    · simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt fitsWord]
+      rfl
+    · change (1 : ℕ) ≤ (BitVec.ofNat 128 p).toNat
+      rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt fitsWord]
+      omega
+  have nonzero : x ≠ 0 := by
+    intro zero
+    rw [zero] at value
+    change 0 = p - 1 at value
+    omega
+  have positive : x.clz.toNat < 128 := BitVec.clz_lt_iff_ne_zero.mpr nonzero
+  have lower := BitVec.two_pow_sub_clz_le_toNat_of_ne_zero (x := x) (by decide) nonzero
+  have upper := BitVec.toNat_lt_two_pow_sub_clz (x := x)
+  rw [value] at lower upper
+  have upperBits := Nat.size_le.mpr upper
+  have lowerBits := Nat.lt_size.mpr lower
+  change 128 - x.clz.toNat = (p - 1).size
+  omega
+
+/-- The logarithmic expression used by the generated constructor's
+leading-zeros primitive agrees with the sampler width. -/
+theorem bits_eq_log_succ (p : ℕ) (valid : 1 < p) : bits p = Nat.log 2 (p - 1) + 1 := by
+  have lower := Nat.pow_log_le_self 2 (by omega : p - 1 ≠ 0)
+  have upper := Nat.lt_pow_succ_log_self (by decide : 1 < 2) (p - 1)
+  have ltSize := Nat.lt_size.mpr lower
+  have sizeLe := Nat.size_le.mpr upper
+  unfold bits
+  omega
+
+theorem rustWordBits_eq_extracted_arithmetic (p : ℕ) (valid : 1 < p) (fitsWord : p < 2 ^ 128) :
+    rustWordBits (BitVec.ofNat 128 p) = 128 - (128 - Nat.log 2 (p - 1) - 1) := by
+  rw [rustWordBits_eq p valid fitsWord]
+  have fits : bits p ≤ 128 := Nat.size_le.mpr (by omega)
+  rw [bits_eq_log_succ p valid] at fits ⊢
+  omega
+
+/-- The extracted standard-library div_ceil branches on the remainder. -/
+theorem byteCount_eq_div_rem (p : ℕ) :
+    byteCount p = bits p / 8 + if 0 < bits p % 8 then 1 else 0 := by
+  unfold byteCount
+  by_cases positive : 0 < bits p % 8
+  · rw [ite_eq_left positive]
+    omega
+  · rw [ite_eq_right positive]
+    omega
+
+theorem rustWordMask_eq (width : ℕ) (fits : width ≤ 128) :
+    (rustWordMask width).toNat = (2 ^ width - 1) := by
+  unfold rustWordMask
+  split
+  · rename_i full
+    rw [full, BitVec.toNat_allOnes]
+  · rename_i partialWidth
+    have shiftFits : 2 ^ width < 2 ^ 128 :=
+      Nat.pow_lt_pow_right (by decide) (by omega)
+    have shifted : (((1 : BitVec 128) <<< width)).toNat = 2 ^ width := by
+      rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+      change (1 * 2 ^ width) % 2 ^ 128 = 2 ^ width
+      rw [one_mul, Nat.mod_eq_of_lt shiftFits]
+    rw [BitVec.toNat_sub_of_le]
+    · rw [shifted]
+      rfl
+    · change 1 ≤ (((1 : BitVec 128) <<< width)).toNat
+      rw [shifted]
+      exact Nat.succ_le_of_lt (by positivity)
+
+theorem rustWordCandidate_eq (p : ℕ) (valid : 1 < p) (fitsWord : p < 2 ^ 128)
+    (raw : Bytes (byteCount p)) :
+    (rustWordCandidate p fitsWord raw).toNat = nativeCandidate p fitsWord raw := by
+  have width : bits p ≤ 128 := Nat.size_le.mpr (by omega)
+  rw [rustWordCandidate, BitVec.toNat_and, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (decode_pad_lt_u128 (byteCount_le_sixteen p fitsWord) raw),
+    rustWordBits_eq p valid fitsWord, rustWordMask_eq _ width, nativeCandidate, nativeMask_eq]
+
+theorem rustWordGuard_eq (p : ℕ) (valid : 1 < p) (fitsWord : p < 2 ^ 128)
+    (raw : Bytes (byteCount p)) :
+    rustWordCandidate p fitsWord raw < BitVec.ofNat 128 p ↔ masked (bits p) raw < p := by
+  rw [BitVec.lt_def, rustWordCandidate_eq p valid, nativeCandidate_eq,
+    BitVec.toNat_ofNat, Nat.mod_eq_of_lt fitsWord]
+
 /-- Each actually returned canonical word satisfies the native below-modulus
 guard. Suspended prefixes cannot supply a typed field value. -/
 theorem returned_canonical (p fuel : ℕ) (result : RejectionSampling.Result (Bytes (byteCount p)))

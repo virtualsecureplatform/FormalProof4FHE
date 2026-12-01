@@ -36,6 +36,25 @@ def program {Memory : Type} (ctx : Context) (choose : Scheduler Memory) (fuel : 
       .pure (.completed work ⟨pool,NativeGoldPcsAcceptance.finish ctx.parameters ctx.query ctx.opening ctx.claimed work pool⟩))
   | prior => .pure (.prefix prior))
 
+/-- The preparation phase accounts for all SHAKE outputs when the hash
+scheduler issues no SHAKE reads. -/
+theorem output_mem_iff {Memory : Type} (ctx : Context) (choose : Scheduler Memory)
+    (fuel : ℕ) (memory : Memory) (world : World)
+    (quiet : ∀ work workers state current input offset bytes,
+      NativeTranscript.Observation.output input offset bytes ∉ (run (choose work workers state) current).run.2)
+    (input : Input) (offset : ℕ) (bytes : Input) :
+    NativeTranscript.Observation.output input offset bytes ∈ (run (program ctx choose fuel memory) world).run.2 ↔
+      NativeTranscript.Observation.output input offset bytes ∈ (run (ctx.prefix) world).run.2 := by
+  simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind, List.mem_append]
+  cases prepared : (run (ctx.prefix) world).run.1 with
+  | prepared work =>
+    have absent := CausalHashWorkerPool.output_free (choose work)
+      (quiet work) fuel (workers work) memory world input offset bytes
+    simp only [OracleProgram.run_bind, ObservationReplay.run_bind, run,
+      CanonicalTranscriptSampler.run_pure, List.append_nil, absent, or_false]
+  | _ =>
+    simp only [run, CanonicalTranscriptSampler.run_pure, List.not_mem_nil, or_false]
+
 structure Origin {Memory : Type} (ctx : Context) (choose : Scheduler Memory) (fuel : ℕ) (memory : Memory)
     (world : World) (work : Prepared) (completion : NativeGoldPcsAcceptance.Completion Memory work.jobs.length) : Prop where
   prepared : (run ctx.prefix world).run.1 = .prepared work

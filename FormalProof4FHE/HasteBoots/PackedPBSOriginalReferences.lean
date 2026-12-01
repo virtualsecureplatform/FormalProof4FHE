@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.NativeBabyBearKeySwitchBinding
 public import FormalProof4FHE.HasteBoots.NativeGoldParameterStore
 public import FormalProof4FHE.HasteBoots.PBSHadamard
 @[expose] public section
@@ -23,6 +24,14 @@ variable {count : ℕ}
 
 def evaluationFactor (slot : Fin (count+1)) : PBSHadamard.Factor count :=
   if bound : slot.val < count then .inl (⟨slot.val,bound⟩,false) else .inr ()
+
+@[simp] theorem evaluationFactor_castSucc (level : Fin count) :
+    evaluationFactor level.castSucc = .inl (level, false) := by
+  simp [evaluationFactor, level.isLt]
+
+@[simp] theorem evaluationFactor_last (count : ℕ) :
+    evaluationFactor (Fin.last count) = .inr () := by
+  simp [evaluationFactor]
 
 def roleReference (family : Family count) : PBSHadamard.Factor count → Reference
   | .inl (index,false) => ⟨family.evaluationHandle,family.evaluations (Fin.castSucc index)⟩
@@ -148,3 +157,56 @@ theorem context_programs_equal
 
 end
 end FormalProof4FHE.HasteBoots.PackedPBSOriginalReferences
+
+
+namespace FormalProof4FHE.HasteBoots.NativeBabyBearKeySwitchBinding
+open NativeRootMessage (Digest)
+
+/-- Use the binding's original roots for the NTT and Hadamard calls.
+The supplied handles identify the retained parameter objects. -/
+def originalReferences (binding : Binding) (digits : ℕ)
+    (coefficientHandle evaluationHandle keyHandle : ℕ)
+    (coefficients : binding.coefficients.val.length = digits + 1)
+    (evaluations : binding.evaluations.val.length = digits + 1)
+    (keys : binding.key.roots.val.length = digits) : PackedPBSOriginalReferences.Family digits :=
+  ⟨coefficientHandle, evaluationHandle, keyHandle,
+    fun slot => binding.coefficients.val.get (Fin.cast coefficients.symm slot),
+    fun slot => binding.evaluations.val.get (Fin.cast evaluations.symm slot),
+    fun level => binding.key.roots.val.get (Fin.cast keys.symm level)⟩
+
+theorem originalReferences_coefficient_at (binding : Binding) (digits : ℕ)
+    (coefficientHandle evaluationHandle keyHandle : ℕ)
+    (coefficients : binding.coefficients.val.length = digits + 1)
+    (evaluations : binding.evaluations.val.length = digits + 1)
+    (keys : binding.key.roots.val.length = digits) (slot : Fin (digits + 1)) :
+    binding.coefficients.val[slot.val]? = some
+      ((originalReferences binding digits coefficientHandle evaluationHandle keyHandle coefficients evaluations keys).coefficients slot) := by
+  rw [List.getElem?_eq_getElem (coefficients.symm ▸ slot.isLt)]
+  rfl
+
+theorem originalReferences_evaluation_at (binding : Binding) (digits : ℕ)
+    (coefficientHandle evaluationHandle keyHandle : ℕ)
+    (coefficients : binding.coefficients.val.length = digits + 1)
+    (evaluations : binding.evaluations.val.length = digits + 1)
+    (keys : binding.key.roots.val.length = digits) (slot : Fin (digits + 1)) :
+    binding.evaluations.val[slot.val]? = some
+      ((originalReferences binding digits coefficientHandle evaluationHandle keyHandle coefficients evaluations keys).evaluations slot) := by
+  rw [List.getElem?_eq_getElem (evaluations.symm ▸ slot.isLt)]
+  rfl
+
+theorem originalReferences_increment (binding : Binding) (digits : ℕ)
+    (coefficientHandle evaluationHandle keyHandle : ℕ)
+    (coefficients : binding.coefficients.val.length = digits + 1)
+    (evaluations : binding.evaluations.val.length = digits + 1)
+    (keys : binding.key.roots.val.length = digits)
+    (context : Digest) (atContext : binding.contexts.val[0]? = some context) :
+    incrementSource binding digits = some (context,
+      (originalReferences binding digits coefficientHandle evaluationHandle keyHandle coefficients evaluations keys).coefficients
+        (Fin.last digits)) := by
+  have atRoot := originalReferences_coefficient_at binding digits coefficientHandle evaluationHandle keyHandle
+    coefficients evaluations keys (Fin.last digits)
+  rw [Fin.val_last] at atRoot
+  simp only [incrementSource, atContext, atRoot]
+  rfl
+
+end FormalProof4FHE.HasteBoots.NativeBabyBearKeySwitchBinding

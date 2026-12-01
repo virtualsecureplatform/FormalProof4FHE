@@ -3,6 +3,7 @@ module
 public import FormalProof4FHE.HasteBoots.NTTRowOracle
 public import FormalProof4FHE.HasteBoots.NTTSourceQuery
 public import FormalProof4FHE.HasteBoots.GuardedCompression
+public import FormalProof4FHE.HasteBoots.MatrixFoldFirstZero
 
 @[expose] public section
 
@@ -83,6 +84,78 @@ theorem wrong_family (coefficients evaluations : MatrixFold.Cube (r + c) → Fin
   obtain ⟨_, repetition, coefficientWrong | evaluationWrong⟩ := wrong
   · refine ⟨(false, repetition), fun equal => coefficientWrong (pack_injective equal)⟩
   · refine ⟨(true, repetition), fun equal => evaluationWrong (pack_injective equal)⟩
+
+/-- Select a wrong row using only the original tables and the checked
+proposal, before any coefficient-compression values are consulted. -/
+noncomputable def wrongRow (coefficients evaluations : MatrixFold.Cube (r + c) → Fin b → F)
+    (entry : Prefix F Memory c b r k) : Option (Row k) := by
+  classical
+  exact if wrong : ∃ row, proposed entry row ≠ correct coefficients evaluations entry row
+    then some (Classical.choose wrong) else none
+
+theorem wrongRow_spec (coefficients evaluations : MatrixFold.Cube (r + c) → Fin b → F)
+    (entry : Prefix F Memory c b r k)
+    (wrong : ∃ row, proposed entry row ≠ correct coefficients evaluations entry row) :
+    ∃ row, wrongRow coefficients evaluations entry = some row ∧
+      proposed entry row ≠ correct coefficients evaluations entry row := by
+  refine ⟨Classical.choose wrong, ?_, Classical.choose_spec wrong⟩
+  simp only [wrongRow, dite_eq_left wrong]
+
+/-- A checked NTT proposal with authenticated terminals either misses at
+every row point or has a first zero in the compression of a wrong row. -/
+theorem checked_miss_or_first_zero [DecidableEq F]
+    (transform : (Position c b → F) →ₗ[F] (Position c b → F))
+    (coefficients evaluations : MatrixFold.Cube (r + c) → Fin b → F)
+    (entry : Prefix F Memory c b r k) (query : Query F b c)
+    (checked : entry.2.accepted = NTTRowCheck.check transform
+      entry.2.proposal.coefficients entry.2.proposal.evaluations)
+    (accepted : entry.2.accepted = true)
+    (terminal : ∀ row, query.fold (proposed entry row) =
+      (sourceQuery entry query row).fold (source coefficients evaluations row.1)) :
+    NTTRowCheck.RowsPass transform (sourceRows c r coefficients) (sourceRows c r evaluations) entry.1 ∨
+      ∃ (row : Row k) (index remaining : ℕ) (pair : MatrixFold.Pair (F := F) (Lane := Fin b))
+        (tail : Query F b remaining) (residual : MatrixFold.Cube (remaining + 1) → Fin b → F),
+        wrongRow coefficients evaluations entry = some row ∧
+        MatrixFoldFirstZero.At query
+          (fun cell => proposed entry row cell - correct coefficients evaluations entry row cell)
+          index (.cons pair tail) residual ∧ residual ≠ 0 ∧ MatrixFold.foldFirst pair residual = 0 := by
+  rcases NTTRowCheck.checked_miss_or_wrong transform (sourceRows c r coefficients) (sourceRows c r evaluations)
+    entry.1 entry.2.proposal.coefficients entry.2.proposal.evaluations (checked.symm.trans accepted) with
+      missed | wrong
+  · exact Or.inl missed
+  obtain ⟨row, selected, different⟩ := wrongRow_spec coefficients evaluations entry
+    (wrong_family coefficients evaluations entry ⟨accepted, wrong⟩)
+  let difference := fun cell => proposed entry row cell - correct coefficients evaluations entry row cell
+  have nonzero : difference ≠ 0 := by
+    intro zero
+    apply different
+    funext cell
+    exact sub_eq_zero.mp (congrFun zero cell)
+  have folded : query.fold difference = 0 := by
+    rw [show difference = _ from rfl, MatrixCompression.fold_sub, correct_evaluation, terminal row, sub_self]
+  obtain ⟨index, remaining, pair, tail, residual, cut, stillNonzero, killed⟩ :=
+    MatrixFoldFirstZero.stopped query difference nonzero folded
+  exact Or.inr ⟨row, index, remaining, pair, tail, residual, selected, cut, stillNonzero, killed⟩
+
+/-- Equal earlier compression pairs give the same residual for the
+selected wrong row, regardless of the current pair or any later pairs. -/
+theorem wrongRow_residual_heq (coefficients evaluations : MatrixFold.Cube (r + c) → Fin b → F)
+    (entry : Prefix F Memory c b r k) (query other : Query F b c) (index : ℕ)
+    (row otherRow : Row k)
+    (selected : wrongRow coefficients evaluations entry = some row)
+    (otherSelected : wrongRow coefficients evaluations entry = some otherRow)
+    {remaining otherRemaining : ℕ} {tail : Query F b remaining} {otherTail : Query F b otherRemaining}
+    {residual : MatrixFold.Cube remaining → Fin b → F}
+    {otherResidual : MatrixFold.Cube otherRemaining → Fin b → F}
+    (cut : MatrixFoldFirstZero.At query
+      (fun cell => proposed entry row cell - correct coefficients evaluations entry row cell) index tail residual)
+    (otherCut : MatrixFoldFirstZero.At other
+      (fun cell => proposed entry otherRow cell - correct coefficients evaluations entry otherRow cell)
+      index otherTail otherResidual)
+    (samePrefix : query.toList.take index = other.toList.take index) : HEq residual otherResidual := by
+  have sameRow := Option.some.inj (selected.symm.trans otherSelected)
+  subst otherRow
+  exact MatrixFoldFirstZero.table_heq cut otherCut rfl samePrefix
 
 /-- Truthfulness requires every computed terminal at its original source query.
 It is an analysis event, not a certificate supplied to the operational code. -/

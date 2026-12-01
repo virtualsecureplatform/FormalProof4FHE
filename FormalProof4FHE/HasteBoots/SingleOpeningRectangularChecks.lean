@@ -106,7 +106,7 @@ theorem source_combinations (dummy : Digest) (ctx : Context) (world : World) (wo
     simpa only [sameHeight] using inside
   refine ⟨bounded,?_⟩
   apply column_equations ctx world work prepared origin (Frozen dummy context work log) ⟨entry.2.position.val,bounded⟩
-  have equations := (checks entry member).2
+  have equations := (checks entry member).2.1
   have values : Frozen dummy context work log entry.2.position.val =
       NativeGoldRawAvailability.frozenValue dummy height entry.2.tag ⟨entry.2.root,log⟩ entry.2.position := by
     rw [same]

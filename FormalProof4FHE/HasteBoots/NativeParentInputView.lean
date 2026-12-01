@@ -13,13 +13,14 @@ namespace FormalProof4FHE.HasteBoots.NativeParentInputView
 open InputIndexedOracle (Input Byte)
 open NativeRootMessage (Digest)
 open TranscriptFrame (Frame)
-open scoped Classical
-noncomputable section
-
 def frameHelper (frame : Frame) : Option Digest :=
   if frame.kind = 1 ∧ frame.label = NativeCanonicalLookupWire.label then
-    (NativeExactCodec.read NativeRootInputView.bindingCodec frame.message).map (fun binding => binding.helper)
+    ((NativeExactCodec.read NativeRootInputView.bindingCodec frame.message).orElse
+      (fun _ => NativeExactCodec.read NativeRootInputView.babyBindingCodec frame.message)).map (fun binding => binding.helper)
   else none
+
+open scoped Classical
+noncomputable section
 
 def helperRoots (frame : Frame) : Option (List Digest) :=
   if frame.kind = 1 ∧ frame.label = NativeLookupEquality.rootsLabel then
@@ -29,9 +30,29 @@ def helperRoots (frame : Frame) : Option (List Digest) :=
 theorem frameHelper_complete (binding : NativeCanonicalLookupWire.Binding) :
     frameHelper ⟨1,NativeCanonicalLookupWire.label,NativeCanonicalLookupWire.payload binding⟩ = some binding.helper := by
   simp only [frameHelper,and_self,ite_true]
-  change (NativeExactCodec.read NativeRootInputView.bindingCodec (NativeRootInputView.bindingCodec.encode binding)).map _ = _
+  change ((NativeExactCodec.read NativeRootInputView.bindingCodec (NativeRootInputView.bindingCodec.encode binding)).orElse _).map _ = _
   rw [NativeExactCodec.read_encode]
   rfl
+
+theorem frameHelper_baby_complete (binding : NativeCanonicalLookupWire.Binding) :
+    frameHelper ⟨1, NativeCanonicalLookupWire.label, NativeRootInputView.babyBindingCodec.encode binding⟩ =
+      some binding.helper := by
+  have wrongDegree : NativeExactCodec.read NativeRootInputView.bindingCodec
+      (NativeRootInputView.babyBindingCodec.encode binding) = none := by
+    unfold NativeExactCodec.read
+    change (NativeRootInputView.readBinding (NativeRootInputView.babyBindingCodec.encode binding)).bind _ = none
+    have rejected : NativeRootInputView.readBinding (NativeRootInputView.babyBindingCodec.encode binding) = none := by
+      simp only [NativeRootInputView.readBinding, NativeRootInputView.readBindingAt,
+        NativeRootInputView.babyBindingCodec, NativeRootInputView.bindingCodecAt, NativeRootInputView.bindingPayloadAt, List.append_assoc, Option.bind_eq_bind]
+      rw [NativeLookupRequestWire.configCodec.read_encode, Option.bind_some]
+      dsimp only
+      rw [show NativeUsizeMessage.encode (⟨6, by decide⟩ : NativeUsizeMessage.Usize) =
+        NativePrefixCodec.usize.encode ⟨6, by decide⟩ from rfl]
+      rw [NativePrefixCodec.usize.read_encode, Option.bind_some]
+      rfl
+    rw [rejected]
+    rfl
+  simp only [frameHelper, and_self, ite_true, wrongDegree, Option.orElse_none, NativeExactCodec.read_encode, Option.map_some]
 
 theorem helperRoots_complete (roots : List Digest) (fits : roots.length < 2^64) :
     helperRoots ⟨1,NativeLookupEquality.rootsLabel,NativeRootMessage.encode roots fits⟩ = some roots := by

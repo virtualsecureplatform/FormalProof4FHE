@@ -31,6 +31,60 @@ def resolve (enc : MerkleOracle.Encoding Input Digest Payload)
     (log : MerkleTreeExtractor.QueryLog Input Digest) (label : Digest) : Option Payload :=
   (candidates enc log label).head?
 
+omit [DecidableEq Digest] in
+/-- Agreement of the two leaf encodings at one input gives agreement
+of their partial inverse decoders at that input. -/
+theorem decode_map_of_leaf_iff {Other : Type}
+    (enc : MerkleOracle.Encoding Input Digest Payload) (other : MerkleOracle.Encoding Input Digest Other)
+    (values : Payload → Other) (input : Input)
+    (sameLeaf : ∀ value, other.leaf () value = input ↔
+      ∃ payload, enc.leaf () payload = input ∧ values payload = value) :
+    (MerkleTreeHashing.RoleDecoder.ofInjective (other.leaf ()) (other.leaf_injective ())).decode input =
+      ((MerkleTreeHashing.RoleDecoder.ofInjective (enc.leaf ()) (enc.leaf_injective ())).decode input).map values := by
+  let first := MerkleTreeHashing.RoleDecoder.ofInjective (enc.leaf ()) (enc.leaf_injective ())
+  let second := MerkleTreeHashing.RoleDecoder.ofInjective (other.leaf ()) (other.leaf_injective ())
+  change second.decode input = (first.decode input).map values
+  cases recovered : first.decode input with
+  | some payload =>
+    have encoded := first.encode_decode input payload recovered
+    have otherEncoded := (sameLeaf (values payload)).2 ⟨payload, encoded, rfl⟩
+    rw [← otherEncoded]
+    exact second.decode_encode (values payload)
+  | none =>
+    cases alternative : second.decode input with
+    | none => rfl
+    | some value =>
+      obtain ⟨payload, encoded, _⟩ := (sameLeaf value).1 (second.encode_decode input value alternative)
+      have present : first.decode input = some payload := by
+        rw [← encoded]
+        exact first.decode_encode payload
+      rw [recovered] at present
+      cases present
+
+/-- Interpreting leaf payloads through a value map preserves the first
+candidate selected from a shared prefix, if the two leaf decoders agree
+on the inputs in that prefix. -/
+theorem resolve_map {Other : Type} (enc : MerkleOracle.Encoding Input Digest Payload)
+    (other : MerkleOracle.Encoding Input Digest Other) (values : Payload → Other)
+    (log : MerkleTreeExtractor.QueryLog Input Digest) (label : Digest)
+    (aligned : ∀ entry ∈ log,
+      (MerkleTreeHashing.RoleDecoder.ofInjective (other.leaf ()) (other.leaf_injective ())).decode entry.1 =
+        ((MerkleTreeHashing.RoleDecoder.ofInjective (enc.leaf ()) (enc.leaf_injective ())).decode entry.1).map values) :
+    resolve other log label = (resolve enc log label).map values := by
+  have mapped : candidates other log label = (candidates enc log label).map values := by
+    induction log with
+    | nil => rfl
+    | cons entry rest ih =>
+      have head := aligned entry List.mem_cons_self
+      have tail := ih (fun next member => aligned next (List.mem_cons_of_mem _ member))
+      simp only [candidates, List.filterMap_cons] at tail ⊢
+      split_ifs
+      · rw [head, tail]
+        cases (MerkleTreeHashing.RoleDecoder.ofInjective (enc.leaf ())
+          (enc.leaf_injective ())).decode entry.1 <;> rfl
+      · exact tail
+  simp only [resolve, mapped, List.head?_map]
+
 /-- Candidate membership is exactly the corresponding complete leaf query in the log. -/
 theorem mem_candidates_iff (enc : MerkleOracle.Encoding Input Digest Payload)
     (log : MerkleTreeExtractor.QueryLog Input Digest) (label : Digest) (payload : Payload) :

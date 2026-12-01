@@ -297,11 +297,11 @@ import FormalProof4FHE.HasteBoots.StoredHistorySourceResolutionCost
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredParentMetadataHistory.discover_cost
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataHistory.discover_count' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataHistory.discover_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredParentMetadataHistory.discover_count
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataHistory.discover_inputBytes' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataHistory.discover_inputBytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredParentMetadataHistory.discover_inputBytes
 
@@ -357,11 +357,11 @@ import FormalProof4FHE.HasteBoots.StoredHistorySourceResolutionCost
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.bytes_append
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.loop_cache_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.loop_cache_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.loop_cache_size
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.loop_inputBytes' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.loop_inputBytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.loop_inputBytes
 
@@ -394,6 +394,7 @@ import FormalProof4FHE.HasteBoots.StoredHistorySourceResolutionCost
 #print axioms FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.discoverBound_le
 
 /-- info: 'FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.reconstruct_record_value' depends on axioms: [propext,
+ Classical.choice,
  Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredParentMetadataBudget.reconstruct_record_value

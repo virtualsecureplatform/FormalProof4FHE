@@ -187,6 +187,59 @@ theorem columns_log {C : Type} (description : Description C) (parameters : Param
   refine ⟨next,prior,?_⟩
   rw [run_protocol]
   simp only [prior,continuePrelude,run_afterField,computed,drawn,ite_eq_left count]
+/-- The post-field stage reads its literal response-bound column key, including
+when the resulting draw is rejected by the distinct-count check. -/
+theorem afterField_output_key {C : Type} (description : Description C) (parameters : Parameters C)
+    (opening : Opening) (geometry : Geometry) (binding : Bound) (field : NativeFieldVector.Status) (world : World)
+    (key raw : InputIndexedOracle.Input) (offset : ℕ)
+    (observed : NativeTranscript.Observation.output key offset raw ∈
+      (run (afterField description parameters opening geometry binding field) world).run.2) :
+    ∃ state next, field = .finished state next ∧
+      key = NativeTranscript.requestInput
+        (NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses next opening) (description.row.blocks parameters.code))
+        label (parameters.queries.val * 8) := by
+  cases field with
+  | suspended state => cases observed
+  | finished state next =>
+    rw [run_afterField] at observed
+    cases computed : structured parameters binding.queries with
+    | none => simp only [computed, List.not_mem_nil] at observed
+    | some weights =>
+      simp only [computed] at observed
+      let parent := NativeGoldBatchOpening.bindResponses next opening
+      let requested := (run (NativeIndexRequest.request parent label
+        (description.row.blocks parameters.code) parameters.queries) world).run
+      have present : NativeTranscript.Observation.output key offset raw ∈ requested.2 := by
+        dsimp only [requested, parent]
+        cases drawn : (run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next opening) label
+          (description.row.blocks parameters.code) parameters.queries) world).run.1 <;>
+          simpa only [drawn] using observed
+      exact ⟨state, next, rfl, NativeIndexRequest.output_key parent label _ _ world key offset raw present⟩
+
+theorem output_origin {C : Type} (description : Description C) (parameters : Parameters C)
+    (parent : Transcript) (root : Digest) (queries : Vector Query) (values : Vector Row) (opening : Opening)
+    (fuel : ℕ) (world : World) (key raw : InputIndexedOracle.Input) (offset : ℕ)
+    (observed : NativeTranscript.Observation.output key offset raw ∈
+      (run (protocol description parameters parent root queries values opening fuel) world).run.2) :
+    let prior := (run (NativeGoldBatchPrelude.protocol description parameters parent root queries values opening fuel) world).run
+    NativeTranscript.Observation.output key offset raw ∈ prior.2 ∨
+      ∃ geometry binding state next, prior.1 = .sampling geometry binding (.finished state next) ∧
+        key = NativeTranscript.requestInput
+          (NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses next opening) (description.row.blocks parameters.code))
+          label (parameters.queries.val * 8) := by
+  rw [run_protocol] at observed
+  simp only [List.mem_append] at observed
+  rcases observed with early | late
+  · exact Or.inl early
+  · dsimp only
+    generalize priorAt : (run (NativeGoldBatchPrelude.protocol description parameters parent root queries values opening fuel) world).run.1 = prior
+    rw [priorAt] at late
+    cases prior with
+    | rejected => cases late
+    | sampling geometry binding field =>
+      obtain ⟨state, next, rfl, same⟩ := afterField_output_key description parameters opening geometry binding field world key raw offset late
+      exact Or.inr ⟨geometry, binding, state, next, rfl, same⟩
+
 /-- Keep all ordered draws even though transport sends only ascending distinct columns. -/
 theorem columns_draws {C : Type} (description : Description C) (parameters : Parameters C) (parent : Transcript)
     (root : Digest) (queries : Vector Query) (values : Vector Row) (opening : Opening) (fuel : ℕ) (world : World)

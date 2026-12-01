@@ -1,4 +1,12 @@
 module
+import all FormalProof4FHE.HasteBoots.NativeBabyBearAccumulatorWire
+import all FormalProof4FHE.HasteBoots.NativeBabyBearKeySwitchBinding
+import all FormalProof4FHE.HasteBoots.NativeRootInputView
+import all FormalProof4FHE.HasteBoots.NativeGoldPackedShape
+import all FormalProof4FHE.HasteBoots.NativeGoldLinearMessage
+import all FormalProof4FHE.HasteBoots.StoredLinearRelationsCost
+import all FormalProof4FHE.HasteBoots.StoredLinearMessageCost
+import all FormalProof4FHE.HasteBoots.StoredLinearFramesCost
 import all FormalProof4FHE.HasteBoots.VectorWireReadCost
 import all FormalProof4FHE.HasteBoots.VectorWireEncodeCost
 import all FormalProof4FHE.HasteBoots.GoldQueryWireCost

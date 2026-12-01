@@ -43,4 +43,4 @@ if old not in source and new not in source:
     raise SystemExit('Unexpected upstream mathlib dependency declaration')
 (backend / 'lakefile.lean').write_text(source.replace(old, new))
 PY
-"${ROOT}/scripts/in-container" bash -euc 'cd -- "$1"; lake update mathlib; lake build Aeneas.Std; lake env lean -DwarningAsError=true /workspace/interop/aeneas/Probe.lean' _ "${BACKEND}"
+"${ROOT}/scripts/in-container" bash -euc 'cd -- "$1"; lake update mathlib; lake build Aeneas.Std Aeneas.Tactic.RustAttributes; lake env lean -DwarningAsError=true /workspace/interop/aeneas/Probe.lean' _ "${BACKEND}"

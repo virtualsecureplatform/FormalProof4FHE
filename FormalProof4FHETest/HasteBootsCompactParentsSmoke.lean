@@ -1,4 +1,8 @@
 module
+import all FormalProof4FHE.HasteBoots.NativeBabyBearKeySwitchBinding
+import all FormalProof4FHE.HasteBoots.NativeBabyBearAccumulatorWire
+import all FormalProof4FHE.HasteBoots.NativeGoldPackedShape
+import all FormalProof4FHE.HasteBoots.NativeGoldLinearMessage
 import all FormalProof4FHE.HasteBoots.UsizeVectorCost
 import all FormalProof4FHE.HasteBoots.BytePrefixCost
 import all FormalProof4FHE.HasteBoots.IntegerPrefixCost
@@ -20,6 +24,7 @@ import all FormalProof4FHE.HasteBoots.ExecutableSourceSelection
 import all FormalProof4FHE.HasteBoots.ExecutableSourceHistory
 import all FormalProof4FHE.HasteBoots.ExecutableParentLedger
 import all FormalProof4FHE.HasteBoots.ExecutableParentInputView
+import all FormalProof4FHE.HasteBoots.NativeParentInputView
 import all FormalProof4FHE.HasteBoots.NativeRootInputView
 import all FormalProof4FHE.HasteBoots.NativeChildSeedView
 import all FormalProof4FHE.HasteBoots.NativeCanonicalLookupWire

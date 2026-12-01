@@ -23,7 +23,7 @@ import all FormalProof4FHETest.HasteBootsRefinedCompressionSmoke
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LookupInputSeparation.finished_framed
 
-/-- info: 'FormalProof4FHE.HasteBoots.LookupInputSeparation.Separated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.LookupInputSeparation.Separated' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LookupInputSeparation.Separated
 
@@ -35,15 +35,11 @@ import all FormalProof4FHETest.HasteBootsRefinedCompressionSmoke
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LookupInputSeparation.tick
 
-/-- info: 'FormalProof4FHE.HasteBoots.LookupInputSeparation.BatchSeparated' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.LookupInputSeparation.BatchSeparated' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LookupInputSeparation.BatchSeparated
 
-/-- info: 'FormalProof4FHE.HasteBoots.LookupInputSeparation.after_sample' depends on axioms: [propext,
- Classical.choice,
- Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.LookupInputSeparation.after_sample' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LookupInputSeparation.after_sample
 

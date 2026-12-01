@@ -65,11 +65,11 @@ import FormalProof4FHE.HasteBoots.StoredSourceSnapshotSelection
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.append_cost
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_ledger' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_ledger' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_ledger
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_snapshots' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_snapshots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_snapshots
 
@@ -83,15 +83,15 @@ import FormalProof4FHE.HasteBoots.StoredSourceSnapshotSelection
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_value
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_cost' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_cost
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_hashes_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_hashes_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_hashes_size
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_keys' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_keys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.record_keys
 
@@ -101,15 +101,15 @@ import FormalProof4FHE.HasteBoots.StoredSourceSnapshotSelection
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_value
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_ledger' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_ledger' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_ledger
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_keys' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_keys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_keys
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_hashes_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_hashes_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.loop_hashes_size
 
@@ -119,11 +119,11 @@ import FormalProof4FHE.HasteBoots.StoredSourceSnapshotSelection
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_value
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_ledger' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_ledger' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_ledger
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_keys' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_keys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_keys
 
@@ -134,11 +134,13 @@ import FormalProof4FHE.HasteBoots.StoredSourceSnapshotSelection
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_snapshots_size
 
 /-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_hashes_size' depends on axioms: [propext,
+ Classical.choice,
  Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_hashes_size
 
 /-- info: 'FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_record_value' depends on axioms: [propext,
+ Classical.choice,
  Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredSourceSnapshotHistory.reconstruct_record_value

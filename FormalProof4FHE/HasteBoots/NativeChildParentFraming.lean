@@ -91,5 +91,64 @@ theorem launched_body {S B : Type} {count : ℕ} (fits : count ≤ 2^64)
   have retained := start_parent world parent proof.multiplicities domain
   rw [← original] at retained
   exact retained.trans (body_parent requests registry geometry.geometry.2.val state ready proof scalarFuel world result body labelFits)
+open NativeTranscriptFraming (AvoidingExtension)
+
+theorem launched_body_avoiding {S B : Type} {count : ℕ} (fits : count ≤ 2^64)
+    (requests : Fin count → NativeSharedLookupStatement.Request) (policy : NativeSharedLookupValues.Policy)
+    (registry : List NativeLookupBindGeometry.Parameters) (geometry : NativeSharedLookupPreflight.Output)
+    (proof : NativeSharedLookupProofData.Proof S B) (lookupFuel equalityFuel scalarFuel : ℕ)
+    (parent : Transcript) (world : World) (state : NativeSharedLookupChild.State)
+    (ready : NativeSharedLookupPrelude.Ready geometry.geometry.1.val) (result : NativeSharedLookupBody.Bound)
+    (launched : (run (NativeSharedLookupChild.launch fits requests policy registry geometry proof lookupFuel equalityFuel parent) world).run.1 = some (state, ready))
+    (body : (run (NativeSharedLookupBody.body requests registry geometry.geometry.2.val state ready proof scalarFuel) world).run.1 = .bound result)
+    (domain : PacketDomain proof.multiplicities) (marker : TranscriptFrame.Frame) (kind : marker.kind = 1)
+    (grouped : marker.label ≠ NativeSharedLookupChild.groupedLabel) (flat : marker.label ≠ NativeSharedLookupChild.flatLabel) :
+    AvoidingExtension marker parent result.parent := by
+  have original := (NativeSharedLookupChild.launch_spec fits requests policy registry geometry proof lookupFuel equalityFuel
+    parent world state ready launched).1
+  let packet := proof.multiplicities
+  let prepared := NativeSharedLookupChild.prepare parent packet
+  have messages : AvoidingExtension marker parent prepared :=
+    (AvoidingExtension.absorb marker _ ⟨1, NativeSharedLookupChild.groupedLabel, NativeLookupMultiplicityWire.grouped packet⟩
+      ⟨by change NativeSharedLookupChild.groupedLabel.length < _; decide +kernel, domain.1⟩
+      (fun same => grouped (congrArg (·.label) same))).trans
+    (AvoidingExtension.absorb marker _ ⟨1, NativeSharedLookupChild.flatLabel, NativeLookupMultiplicityWire.flattened packet⟩
+      ⟨by change NativeSharedLookupChild.flatLabel.length < _; decide +kernel, domain.2⟩
+      (fun same => flat (congrArg (·.label) same)))
+  have fork : AvoidingExtension marker prepared (NativeSharedLookupChild.startExecute world parent packet).1.1.parent :=
+    (AvoidingExtension.absorb marker prepared ⟨6, NativeSharedLookupChild.childLabel, NativeSharedLookupChild.childContext⟩
+      (by unfold TranscriptFrame.Valid; decide +kernel)
+      (fun same => (by rw [kind]; decide : marker.kind ≠ 6) (congrArg (·.kind) same))).trans
+    (AvoidingExtension.challenge_bytes marker _ (utf8 "classical child seed") 64 world
+      (by decide +kernel) (by decide +kernel) (by rw [kind]; decide) (by rw [kind]; decide))
+  rw [← original] at fork
+  have contract := (NativeSharedLookupBody.body_bound requests registry geometry.geometry.2.val state ready proof scalarFuel world result body).2
+  let child := NativeSharedLookupChild.bindTerminal result.machine.state.transcript proof
+  have success : (TypedTranscriptChild.finishExecute world (some state.parent) ⟨some child, some state.binding⟩).1.outcome = .ok () := by
+    have done := congrArg TypedTranscriptChild.FinishResult.outcome contract.finished
+    change (run (TypedTranscriptChild.finish (some state.parent) ⟨some child, some state.binding⟩) world).run.1.outcome = .ok () at done
+    rw [TypedTranscriptChild.run_finish] at done
+    exact done
+  have returned : (TypedTranscriptChild.finishExecute world (some state.parent) ⟨some child, some state.binding⟩).1.parent = some result.parent := by
+    have done := congrArg TypedTranscriptChild.FinishResult.parent contract.finished
+    change (run (TypedTranscriptChild.finish (some state.parent) ⟨some child, some state.binding⟩) world).run.1.parent = some result.parent at done
+    rw [TypedTranscriptChild.run_finish] at done
+    exact done
+  obtain ⟨parentProfile, childProfile, checkpoint⟩ :=
+    (TypedTranscriptChild.finish_accepts_iff world state.parent child state.binding).mp success
+  rw [TypedTranscriptChild.finish_success world state.parent child state.binding parentProfile childProfile checkpoint] at returned
+  have last : AvoidingExtension marker state.parent result.parent := by
+    rw [← Option.some.inj returned]
+    refine AvoidingExtension.absorb marker state.parent ⟨7, state.binding.label, _⟩ ⟨?_, ?_⟩ ?_
+    · rw [original]
+      change NativeSharedLookupChild.childLabel.length < _
+      decide +kernel
+    · change (InputIndexedOracle.bytes world _ 0 64).length < _
+      rw [InputIndexedOracle.bytes_length]
+      decide +kernel
+    · intro same
+      exact (by rw [kind]; decide : marker.kind ≠ 7) (congrArg (·.kind) same)
+  exact messages.trans (fork.trans last)
+
 end
 end FormalProof4FHE.HasteBoots.NativeChildParentFraming

@@ -34,6 +34,32 @@ theorem execute_only (p fuel : ℕ) (state : State) (world : World) (entry : Obs
         have header := (NativeFieldVector.advance_header p state world).1
         exact ⟨offset,values,by simpa only [header] using equal⟩
 
+/-- A field request reads only its pending challenge key and, on
+completion, the raw consumed-byte receipt key. -/
+theorem request_output_key (p fuel : ℕ) (transcript : NativeTranscript.Transcript) (label : Input)
+    (count : ℕ) (world : World) (key raw : Input) (offset : ℕ)
+    (present : Observation.output key offset raw ∈
+      (OracleProgram.run (NativeFieldVector.request p fuel transcript label count) world).run.2) :
+    key = (NativeTranscript.beginField transcript label p count).run.1.pending.input ∨
+      ∃ consumed, key = NativeTranscript.utf8 "HasteBoots consumed field bytes v1" ++ consumed := by
+  rw [NativeFieldVector.run_request] at present
+  let phase := (NativeTranscript.beginField transcript label p count).run.1
+  let collected := execute p fuel (NativeFieldVector.initial phase count) world
+  change Observation.output key offset raw ∈
+    [.start phase.pending.input] ++ (collected.2 ++ (NativeFieldVector.finishExecute world collected.1).2) at present
+  simp only [List.mem_append, List.mem_singleton, reduceCtorEq, false_or] at present
+  rcases present with trial | receipt
+  · obtain ⟨_, _, same⟩ := execute_only p fuel (NativeFieldVector.initial phase count) world _ trial
+    exact Or.inl (Observation.output.inj same).1
+  · unfold NativeFieldVector.finishExecute at receipt
+    split at receipt
+    next complete =>
+      simp only [NativeTranscript.finishField, NativeTranscript.receipt, ObservationReplay.run_bind,
+        NativeTranscript.query, WriterT.run_mk, CanonicalTranscriptSampler.run_pure, List.append_nil,
+        List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, false_or] at receipt
+      exact Or.inr ⟨collected.1.phase.consumed, (Observation.output.inj receipt).1⟩
+    next => cases receipt
+
 theorem other_unseen (p fuel : ℕ) (state : State) (world : World) (input : Input)
     (apart : state.phase.pending.input ≠ input) : CausalStreamExposure.seen (execute p fuel state world).2 input = false := by
   apply List.any_eq_false.mpr

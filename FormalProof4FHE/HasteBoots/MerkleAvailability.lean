@@ -35,11 +35,40 @@ def tree (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     FullData (Option Digest) s :=
   MerkleTreeExtractor.tree (MerkleOracle.model enc dummy).view s (fun _ => ()) log root
 
+/-- Digest-tree reconstruction uses only the node encoding, so a
+different interpretation of leaf payloads leaves it unchanged. -/
+theorem tree_eq_of_node {Other : Type}
+    (enc : MerkleOracle.Encoding Input Digest Payload) (other : MerkleOracle.Encoding Input Digest Other)
+    (sameNode : other.node = enc.node) (dummy root : Digest) (s : Skeleton)
+    (log : MerkleTreeExtractor.QueryLog Input Digest) :
+    tree other dummy s log root = tree enc dummy s log root := by
+  cases enc
+  cases other
+  dsimp only at sameNode
+  cases sameNode
+  rfl
+
 /-- Reached leaf label followed by prefix-only column-payload recovery. -/
 def payloadAt (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
     {s : Skeleton} (log : MerkleTreeExtractor.QueryLog Input Digest) (root : Digest)
     (idx : SkeletonLeafIndex s) : Option Payload :=
   MerkleTreeExtractor.recoverLeaf (MerklePayload.resolve enc log) (tree enc dummy s log root) idx
+
+/-- The typed payload map commutes with recovery from the same
+partial digest tree and hash prefix. -/
+theorem payloadAt_map {Other : Type}
+    (enc : MerkleOracle.Encoding Input Digest Payload) (other : MerkleOracle.Encoding Input Digest Other)
+    (values : Payload → Other) (dummy root : Digest) {s : Skeleton}
+    (log : MerkleTreeExtractor.QueryLog Input Digest) (index : SkeletonLeafIndex s)
+    (sameTree : tree other dummy s log root = tree enc dummy s log root)
+    (aligned : ∀ entry ∈ log,
+      (MerkleTreeHashing.RoleDecoder.ofInjective (other.leaf ()) (other.leaf_injective ())).decode entry.1 =
+        ((MerkleTreeHashing.RoleDecoder.ofInjective (enc.leaf ()) (enc.leaf_injective ())).decode entry.1).map values) :
+    payloadAt other dummy log root index = (payloadAt enc dummy log root index).map values := by
+  simp only [payloadAt, MerkleTreeExtractor.recoverLeaf, sameTree]
+  cases (tree enc dummy s log root).get index.toNodeIndex with
+  | none => rfl
+  | some label => exact MerklePayload.resolve_map enc other values log label aligned
 
 /-- One fixed exceptional set for ALL subsequent openings of the root. -/
 def targets (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
@@ -51,6 +80,23 @@ def word (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest) (fa
     (height : ℕ) (log : MerkleTreeExtractor.QueryLog Input Digest) (root : Digest)
     (position : Fin (2 ^ height)) : Payload :=
   (payloadAt enc dummy log root (SkeletonLeafIndex.perfectEquiv height position)).getD fallback
+
+/-- Reinterpreting recovered payloads commutes with the total column
+word, with the fallback mapped in the same way as any present payload. -/
+theorem word_map_of_node {Other : Type}
+    (enc : MerkleOracle.Encoding Input Digest Payload) (other : MerkleOracle.Encoding Input Digest Other)
+    (sameNode : other.node = enc.node) (values : Payload → Other) (dummy root : Digest)
+    (fallback : Payload) (height : ℕ) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (position : Fin (2 ^ height))
+    (aligned : ∀ entry ∈ log,
+      (MerkleTreeHashing.RoleDecoder.ofInjective (other.leaf ()) (other.leaf_injective ())).decode entry.1 =
+        ((MerkleTreeHashing.RoleDecoder.ofInjective (enc.leaf ()) (enc.leaf_injective ())).decode entry.1).map values) :
+    word other dummy (values fallback) height log root position =
+      values (word enc dummy fallback height log root position) := by
+  unfold word
+  rw [payloadAt_map enc other values dummy root log _
+    (tree_eq_of_node enc other sameNode dummy root _ log) aligned]
+  cases payloadAt enc dummy log root (SkeletonLeafIndex.perfectEquiv height position) <;> rfl
 
 omit [DecidableEq Digest] in
 /-- Reaching a leaf label puts it in the partial tree's present-label list. -/

@@ -11,12 +11,12 @@ open InputIndexedOracle (Input)
 open TranscriptFrame (Frame)
 open SolverOperationCost (Run)
 open StoredMetadataCost (Root)
-open StoredBindingFramesCost (frameBinding label messageBytes messageBytes_le_encoded)
+open StoredBindingFramesCost (helperBinding label messageBytes messageBytes_le_encoded)
 
 def collect : List Frame → Run (List Root)
   | [] => ⟨[],1⟩
   | head::tail =>
-    let first := frameBinding head
+    let first := helperBinding head
     let rest := collect tail
     ⟨match first.value with | none => rest.value | some binding => binding.helper::rest.value,
       first.cost+rest.cost+3⟩
@@ -27,7 +27,7 @@ theorem collect_value (frames : List Frame) :
   | nil => rfl
   | cons head tail ih =>
     have reference := StoredBindingFramesCost.helper_value head
-    cases parsed : (frameBinding head).value with
+    cases parsed : (helperBinding head).value with
     | none =>
       rw [parsed,Option.map_none] at reference
       simp only [collect,parsed,ih,List.filterMap_cons,← reference]
@@ -36,11 +36,11 @@ theorem collect_value (frames : List Frame) :
       simp only [collect,parsed,List.map_cons,ih,List.filterMap_cons,← reference]
 
 theorem collect_cost (frames : List Frame) :
-    (collect frames).cost ≤ 2066*messageBytes frames+(6*label.length+2881)*frames.length+1 := by
+    (collect frames).cost ≤ 4132*messageBytes frames+(12*label.length+5764)*frames.length+1 := by
   induction frames with
   | nil => simp [collect,messageBytes]
   | cons head tail ih =>
-    have first := StoredBindingFramesCost.frameBinding_cost head
+    have first := StoredBindingFramesCost.helperBinding_cost head
     have size := Nat.div_le_self head.message.length 128
     simp only [collect,messageBytes,List.length_cons]
     nlinarith
@@ -61,7 +61,7 @@ theorem fromInput_value (input : Input) :
   | some frames => simp only [Option.getD_some,collect_value]
 
 theorem fromInput_cost (input : Input) :
-    (fromInput input).cost ≤ (4971+6*label.length)*input.length+5 := by
+    (fromInput input).cost ≤ (9921+12*label.length)*input.length+5 := by
   have decoded := TranscriptFrameStreamCost.decodeAll_cost input
   simp only [fromInput]
   split
@@ -72,7 +72,7 @@ theorem fromInput_cost (input : Input) :
     have messages := messageBytes_le_encoded frames
     rw [← encoded] at count messages
     have bindings := collect_cost frames
-    have visits := Nat.mul_le_mul_left (6*label.length+2881) count
+    have visits := Nat.mul_le_mul_left (12*label.length+5764) count
     dsimp only
     nlinarith
 theorem fromInput_size (input : Input) : (fromInput input).value.length ≤ input.length := by

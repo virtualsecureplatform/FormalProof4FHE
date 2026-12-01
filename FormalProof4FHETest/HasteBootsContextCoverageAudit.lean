@@ -214,7 +214,7 @@ import all FormalProof4FHETest.HasteBootsContextCoverageSmoke
 #print axioms FormalProof4FHE.HasteBoots.AllocatedFirstContextCoverage.at_scalar_first
 
 
-/-- info: 'FormalProof4FHE.HasteBoots.ContextDigestTargets.fromInput_length' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.ContextDigestTargets.fromInput_length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.ContextDigestTargets.fromInput_length
 

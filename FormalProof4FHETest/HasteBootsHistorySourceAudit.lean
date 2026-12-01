@@ -9,7 +9,7 @@ import FormalProof4FHE.HasteBoots.GoldHistoryPublicExtraction
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.SourceHistoryOwnerLog.key_view
 
-/-- info: 'FormalProof4FHE.HasteBoots.SourceHistoryOwnerLog.selected' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.SourceHistoryOwnerLog.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.SourceHistoryOwnerLog.selected
 

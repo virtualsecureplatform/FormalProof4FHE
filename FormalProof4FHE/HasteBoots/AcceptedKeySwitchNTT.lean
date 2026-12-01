@@ -72,6 +72,52 @@ theorem owners_recorded
     entry member _ _ recorded
 
 include supported in
+/-- Every retained accepted native child supplies the packed relation
+on its original decoded tables outside the sequence's original-source risk. -/
+theorem retained_packed_relation
+    (capacity : ∀ index memory side, 2^((base index memory).code side).suffix ≤ ((base index memory).code side).m*(2^lanes))
+    (radius : Fin (d+1) → Memory → Bool → ℕ)
+    (passes : outcome.1.accepted = true)
+    (clear : ¬PaddedNTTSequenceSoundness.AnyOriginalRisk (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) enc dummy capacity radius outcome.1)
+    (entry : Fin (d+1) × PaddedNTTSequence.Child (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive)) (member : entry ∈ outcome.1.results) :
+    PackedNTT.Relation (Nat.pow_add 2 c lanes).symm psi
+      (NTTCompression.sourceRows c 1 (PaddedNTT.originalSources
+        ((KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) entry.2.1.1 entry.2.1.2) dummy
+        (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2)
+        (owners base enc family nodesEnough psi primitive entry) false))
+      (NTTCompression.sourceRows c 1 (PaddedNTT.originalSources
+        ((KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) entry.2.1.1 entry.2.1.2) dummy
+        (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2)
+        (owners base enc family nodesEnough psi primitive entry) true)) ∧
+    ∀ half,
+      BlindRotationNTT.transform (c+lanes) psi
+        (DecodedPaddedNTT.cipher ((KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) entry.2.1.1 entry.2.1.2) dummy
+          (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2)
+          (owners base enc family nodesEnough psi primitive entry) false half) =
+        DecodedPaddedNTT.cipher ((KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) entry.2.1.1 entry.2.1.2) dummy
+          (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2)
+          (owners base enc family nodesEnough psi primitive entry) true half := by
+  have recorded : ∀ side, (owners base enc family nodesEnough psi primitive entry side).root = entry.2.2.1.1.1 side ∧
+      ⟨(base entry.2.1.1 entry.2.1.2).tag side,owners base enc family nodesEnough psi primitive entry side⟩ ∈
+        entry.2.2.2.2.checkpoints.checkpoints := by
+    intro side
+    exact ⟨rfl,(owners_recorded base enc family nodesEnough psi primitive dummy memory initial outcome supported entry member side).2.1⟩
+  have accepted := PaddedNTTSequence.accepted_children (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) enc dummy (List.finRange (d+1)) memory initial outcome supported passes entry member
+  have safe : ¬PaddedNTT.OriginalRisk ((KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) entry.2.1.1 entry.2.1.2) dummy
+      (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2) entry.2.2 := by
+    intro risk
+    exact clear ⟨entry,member,risk⟩
+  refine ⟨DecodedPaddedNTT.packed_relation_of_not_risk (base entry.2.1.1 entry.2.1.2) enc
+    (KeySwitchPaddedNTT.roots family entry.2.1.1) nodesEnough psi primitive dummy
+    (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2) entry.2.2
+    (owners base enc family nodesEnough psi primitive entry) recorded accepted safe, ?_⟩
+  intro half
+  exact DecodedPaddedNTT.native_transform_of_not_risk (base entry.2.1.1 entry.2.1.2) enc
+    (KeySwitchPaddedNTT.roots family entry.2.1.1) nodesEnough psi primitive dummy
+    (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2) entry.2.2
+    (owners base enc family nodesEnough psi primitive entry) recorded accepted safe half
+
+include supported in
 /-- Every retained accepted native child has its actual decoded transform
 outside the existing union of original-owner risks. -/
 theorem retained_transform
@@ -86,21 +132,9 @@ theorem retained_transform
         (owners base enc family nodesEnough psi primitive entry) false half) =
       DecodedPaddedNTT.cipher ((KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) entry.2.1.1 entry.2.1.2) dummy
         (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2)
-        (owners base enc family nodesEnough psi primitive entry) true half := by
-  have recorded : ∀ side, (owners base enc family nodesEnough psi primitive entry side).root = entry.2.2.1.1.1 side ∧
-      ⟨(base entry.2.1.1 entry.2.1.2).tag side,owners base enc family nodesEnough psi primitive entry side⟩ ∈
-        entry.2.2.2.2.checkpoints.checkpoints := by
-    intro side
-    exact ⟨rfl,(owners_recorded base enc family nodesEnough psi primitive dummy memory initial outcome supported entry member side).2.1⟩
-  have accepted := PaddedNTTSequence.accepted_children (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) enc dummy (List.finRange (d+1)) memory initial outcome supported passes entry member
-  have safe : ¬PaddedNTT.OriginalRisk ((KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) entry.2.1.1 entry.2.1.2) dummy
-      (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2) entry.2.2 := by
-    intro risk
-    exact clear ⟨entry,member,risk⟩
-  exact DecodedPaddedNTT.native_transform_of_not_risk (base entry.2.1.1 entry.2.1.2) enc
-    (KeySwitchPaddedNTT.roots family entry.2.1.1) nodesEnough psi primitive dummy
-    (capacity entry.2.1.1 entry.2.1.2) (radius entry.2.1.1 entry.2.1.2) entry.2.2
-    (owners base enc family nodesEnough psi primitive entry) recorded accepted safe half
+        (owners base enc family nodesEnough psi primitive entry) true half :=
+  (retained_packed_relation base enc family nodesEnough psi primitive dummy memory initial outcome supported
+    capacity radius passes clear entry member).2 half
 
 /-- Choose one child that the accepted execution actually reached for this index. -/
 def selected (passes : outcome.1.accepted = true) (index : Fin (d+1)) :
@@ -139,6 +173,51 @@ theorem sourceFamily_recorded
   exact (owners_recorded base enc family nodesEnough psi primitive dummy memory initial outcome supported
     (pair.1,selected base enc family nodesEnough psi primitive dummy memory initial outcome supported passes pair.1)
     (selected_member base enc family nodesEnough psi primitive dummy memory initial outcome supported passes pair.1) pair.2).2.2
+
+include supported in
+/-- The recorded family of the reached NTT children satisfies the packed
+relations on the same complete rows used by subsequent stages. -/
+theorem sourceFamily_packed_relation
+    (capacity : ∀ index memory side, 2^((base index memory).code side).suffix ≤ ((base index memory).code side).m*(2^lanes))
+    (radius : Fin (d+1) → Memory → Bool → ℕ)
+    (passes : outcome.1.accepted = true)
+    (clear : ¬PaddedNTTSequenceSoundness.AnyOriginalRisk (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) enc dummy capacity radius outcome.1)
+    (incomingAudit : CheckpointExecution.Audited enc dummy (AmbientMatrixSource.Shape heights) initial)
+    (noBad : ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) outcome.2)
+    (index : Fin (d+1)) :
+    let world := sourceFamily base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes
+    PackedNTT.Relation (Nat.pow_add 2 c lanes).symm psi
+      (NTTCompression.sourceRows c 1 (RecordedPaddedSourceFamily.logical world enc dummy (1+c) (index,false)))
+      (NTTCompression.sourceRows c 1 (RecordedPaddedSourceFamily.logical world enc dummy (1+c) (index,true))) := by
+  intro world
+  let child := selected base enc family nodesEnough psi primitive dummy memory initial outcome supported passes index
+  have member : (index,child) ∈ outcome.1.results :=
+    selected_member base enc family nodesEnough psi primitive dummy memory initial outcome supported passes index
+  let scheme := (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive)
+    child.1.1 child.1.2
+  let owner := owners base enc family nodesEnough psi primitive (index,child)
+  have audited := PaddedNTTSequence.audited_witness
+    (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive)
+    enc dummy (List.finRange (d+1)) memory initial outcome supported incomingAudit
+  have worldRecorded := sourceFamily_recorded base enc family nodesEnough psi primitive dummy memory initial outcome
+    supported capacity radius passes
+  have same (side : Bool) :
+      PaddedNTT.originalSources scheme dummy (capacity child.1.1 child.1.2) (radius child.1.1 child.1.2) owner side =
+        RecordedPaddedSourceFamily.logical world enc dummy (1+c) (index,side) := by
+    rw [PaddedStageSourceInterpretation.ntt_original]
+    have recorded := owners_recorded base enc family nodesEnough psi primitive dummy memory initial outcome supported
+      (index,child) member side
+    exact (RecordedPaddedSourceFamily.associated_owner_agrees_or_bad world enc dummy (1+c) (index,side)
+      _ rfl outcome.2 audited worldRecorded (owner side) recorded.2.2 recorded.1).resolve_right noBad
+  have packed := (retained_packed_relation base enc family nodesEnough psi primitive dummy memory initial outcome
+    supported capacity radius passes clear (index,child) member).1
+  change PackedNTT.Relation (Nat.pow_add 2 c lanes).symm psi
+    (NTTCompression.sourceRows c 1 (PaddedNTT.originalSources scheme dummy
+      (capacity child.1.1 child.1.2) (radius child.1.1 child.1.2) owner false))
+    (NTTCompression.sourceRows c 1 (PaddedNTT.originalSources scheme dummy
+      (capacity child.1.1 child.1.2) (radius child.1.1 child.1.2) owner true)) at packed
+  rw [same false, same true] at packed
+  exact packed
 
 include supported in
 /-- Acceptance and exclusion of the existing loop risks give all d+1 native

@@ -39,7 +39,7 @@ def tag (bundle : Bundle) (sources : Fin count → Stage) (helpers : Fin repetit
 
 def domain (bundle : Bundle) (sources : Fin count → Stage) (helpers : Fin repetitions → Stage)
     (root : Root count repetitions) : Fin (2^heights (tag bundle sources helpers root)) ↪ NativeFields.Goldilocks :=
-  (ConstructedGoldRectangularSource.descriptor bundle (stage sources helpers root) 0).domain
+  (ConstructedGoldRectangularSource.descriptor (NativeGoldRoleConstruction.ofCalibrated bundle) (stage sources helpers root) 0).domain
 
 theorem capacity (bundle : Bundle) (sources : Fin count → Stage) (helpers : Fin repetitions → Stage)
     (root : Root count repetitions) :

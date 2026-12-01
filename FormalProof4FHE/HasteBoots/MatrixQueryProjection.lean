@@ -20,6 +20,42 @@ def erase : (front skip back : ℕ) → Query F k ((back+skip)+front) → Query 
   | 0, skip, back, query => drop skip back query
   | front+1, skip, back, .cons pair tail => .cons pair (erase front skip back tail)
 
+theorem drop_toList {skip keep : ℕ} (query : Query F k (keep + skip)) :
+    (drop skip keep query).toList = query.toList.drop skip := by
+  induction skip with
+  | zero => rfl
+  | succ skip ih =>
+    cases query with
+    | cons pair tail => exact ih tail
+
+/-- The retained matrices before a projected round are determined by the
+native matrices before its corresponding request. -/
+theorem erase_prefix_congr (front skip back index : ℕ)
+    (query other : Query F k ((back + skip) + front))
+    (equal : let native := if index < front then index else index + skip
+      query.toList.take native = other.toList.take native) :
+    (erase front skip back query).toList.take index = (erase front skip back other).toList.take index := by
+  induction front generalizing index with
+  | zero =>
+    simp only [Nat.not_lt_zero, ite_false] at equal
+    change (drop skip back query).toList.take index = (drop skip back other).toList.take index
+    rw [drop_toList (skip := skip) (keep := back) query, drop_toList (skip := skip) (keep := back) other]
+    have dropped := congrArg (List.drop skip) equal
+    rwa [List.drop_take, List.drop_take, Nat.add_sub_cancel] at dropped
+  | succ front ih =>
+    cases index with
+    | zero => rfl
+    | succ index =>
+      cases query with
+      | cons pair tail =>
+        cases other with
+        | cons otherPair otherTail =>
+          have offset : (if index + 1 < front + 1 then index + 1 else index + 1 + skip) =
+              (if index < front then index else index + skip) + 1 := by
+            split <;> split <;> omega
+          simp only [offset, Query.toList, List.take_succ_cons, List.cons.injEq] at equal
+          exact congrArg₂ List.cons equal.1 (ih index tail otherTail equal.2)
+
 theorem drop_append {skip keep : ℕ} (first : Query F k skip) (last : Query F k keep) :
     drop skip keep (AccumulatorPackedQueries.append first last) = last := by
   induction first with

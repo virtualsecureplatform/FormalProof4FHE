@@ -92,7 +92,7 @@ theorem resolve_value (cache : Cache) (parents : List Parent) (input : Input) :
     StoredSourceMentionsCost.direct_value,StoredParentContributionsCost.inheritSources_value,
     StoredHelperRootsCost.fromInput_value,active_value,ExecutableParentLedger.resolve]
 
-def inputFactor : ℕ := 11127+12*StoredSourceMentionsCost.frameLabelBytes+
+def inputFactor : ℕ := 83027+12*StoredSourceMentionsCost.frameLabelBytes+
   6*StoredSourceMentionsCost.singleLabelBytes+6*StoredHelperRootsCost.label.length
 
 theorem resolve_size (cache : Cache) (parents : List Parent) (input : Input) :

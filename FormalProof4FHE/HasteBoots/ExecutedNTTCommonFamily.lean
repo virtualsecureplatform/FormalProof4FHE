@@ -50,6 +50,45 @@ theorem selected_cipher
 
 variable {Index : Type}
 include supported in
+/-- Transport the complete packed relation to the same audited source
+tables that the later verifier stages read. -/
+theorem packed_relation_on_world
+    (capacity : ∀ index memory side, 2^((base index memory).code side).suffix ≤ ((base index memory).code side).m*(2^lanes))
+    (radius : Fin (d+1) → Memory → Bool → ℕ) (passes : outcome.1.accepted = true)
+    (world : RecordedPaddedSourceFamily.Family (ZMod q) Cfg Input Digest Index heights (2^lanes))
+    (slots : (Fin (d+1) × Bool) → Index)
+    (parameters : ∀ pair, (AcceptedKeySwitchNTT.sourceFamily base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes).parameters pair = world.parameters (slots pair))
+    (roots : ∀ pair, (AcceptedKeySwitchNTT.sourceFamily base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes).roots pair = world.roots (slots pair))
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (audited : CheckpointExecution.Audited enc dummy (AmbientMatrixSource.Shape heights) state)
+    (retained : CheckpointHistoryChain.Retains outcome.2 state)
+    (worldRecorded : RecordedPaddedSourceFamily.Recorded world state)
+    (noBad : ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) state)
+    (clear : ¬PaddedNTTSequenceSoundness.AnyOriginalRisk (KeySwitchPaddedNTT.factory base enc family nodesEnough (Nat.pow_add 2 c lanes).symm psi primitive) enc dummy capacity radius outcome.1)
+    (index : Fin (d+1)) :
+    PackedNTT.Relation (Nat.pow_add 2 c lanes).symm psi
+      (NTTCompression.sourceRows c 1 (RecordedPaddedSourceFamily.logical world enc dummy (1+c) (slots (index,false))))
+      (NTTCompression.sourceRows c 1 (RecordedPaddedSourceFamily.logical world enc dummy (1+c) (slots (index,true)))) := by
+  let localFamily := AcceptedKeySwitchNTT.sourceFamily base enc family nodesEnough psi primitive dummy memory initial outcome supported capacity radius passes
+  have localRecorded := CheckpointHistoryChain.family_recorded localFamily outcome.2 state retained
+    (AcceptedKeySwitchNTT.sourceFamily_recorded base enc family nodesEnough psi primitive dummy memory initial outcome
+      supported capacity radius passes)
+  have same := (RecordedFamilyEmbedding.logical_eq_or_bad localFamily world slots parameters roots enc dummy (1+c)
+    state audited localRecorded worldRecorded).resolve_right noBad
+  let child := AcceptedKeySwitchNTT.selected base enc family nodesEnough psi primitive dummy memory initial outcome
+    supported passes index
+  have member := AcceptedKeySwitchNTT.selected_member base enc family nodesEnough psi primitive dummy memory initial
+    outcome supported passes index
+  have packed := (AcceptedKeySwitchNTT.retained_packed_relation base enc family nodesEnough psi primitive dummy memory
+    initial outcome supported capacity radius passes clear (index,child) member).1
+  simp only [PaddedStageSourceInterpretation.ntt_original] at packed
+  change PackedNTT.Relation (Nat.pow_add 2 c lanes).symm psi
+    (NTTCompression.sourceRows c 1 (RecordedPaddedSourceFamily.logical localFamily enc dummy (1+c) (index,false)))
+    (NTTCompression.sourceRows c 1 (RecordedPaddedSourceFamily.logical localFamily enc dummy (1+c) (index,true))) at packed
+  rw [same] at packed
+  exact packed
+
+include supported in
 theorem transform_on_world
     (capacity : ∀ index memory side, 2^((base index memory).code side).suffix ≤ ((base index memory).code side).m*(2^lanes))
     (radius : Fin (d+1) → Memory → Bool → ℕ) (passes : outcome.1.accepted = true)

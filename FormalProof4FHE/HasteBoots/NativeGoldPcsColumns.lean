@@ -95,6 +95,59 @@ theorem run_afterField {C : Type} (description : Description C) (parameters : Pa
       simp only [OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil]
     split <;> simp only [OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil]
 
+/-- The post-field stage reads its literal response-bound column key, including
+when the resulting draw is rejected by the distinct-count check. -/
+theorem afterField_output_key {C : Type} (description : Description C) (parameters : Parameters C)
+    (query : Query) (opening : Opening) (geometry : Geometry) (field : NativeFieldVector.Status) (world : World)
+    (key raw : InputIndexedOracle.Input) (offset : ℕ)
+    (observed : NativeTranscript.Observation.output key offset raw ∈
+      (run (afterField description parameters query opening geometry field) world).run.2) :
+    ∃ state next, field = .finished state next ∧
+      key = NativeTranscript.requestInput
+        (NativeIndexRequest.prepare (NativeGoldPcsWire.bindResponses next opening.test opening.evaluation) (description.row.blocks parameters.code))
+        label (parameters.queries.val * 8) := by
+  cases field with
+  | suspended state => cases observed
+  | finished state next =>
+    rw [run_afterField] at observed
+    cases computed : NativeGoldPcsArithmetic.structured parameters.width.val parameters.leftVariables.val query.models with
+    | none => simp only [computed, List.not_mem_nil] at observed
+    | some weights =>
+      simp only [computed] at observed
+      let parent := NativeGoldPcsWire.bindResponses next opening.test opening.evaluation
+      let requested := (run (NativeIndexRequest.request parent label
+        (description.row.blocks parameters.code) parameters.queries) world).run
+      have present : NativeTranscript.Observation.output key offset raw ∈ requested.2 := by
+        dsimp only [requested, parent]
+        cases drawn : (run (NativeIndexRequest.request (NativeGoldPcsWire.bindResponses next opening.test opening.evaluation) label
+          (description.row.blocks parameters.code) parameters.queries) world).run.1 <;>
+          simpa only [drawn] using observed
+      exact ⟨state, next, rfl, NativeIndexRequest.output_key parent label _ _ world key offset raw present⟩
+
+theorem output_origin {C : Type} (description : Description C) (parameters : Parameters C)
+    (transcript : Transcript) (root : Digest) (query : Query) (values : Row) (opening : Opening)
+    (fuel : ℕ) (world : World) (key raw : InputIndexedOracle.Input) (offset : ℕ)
+    (observed : NativeTranscript.Observation.output key offset raw ∈
+      (run (protocol description parameters transcript root query values opening fuel) world).run.2) :
+    let prior := (run (NativeGoldPcsPrelude.protocol description parameters transcript root query values opening fuel) world).run
+    NativeTranscript.Observation.output key offset raw ∈ prior.2 ∨
+      ∃ geometry state next, prior.1 = .sampling geometry (.finished state next) ∧
+        key = NativeTranscript.requestInput
+          (NativeIndexRequest.prepare (NativeGoldPcsWire.bindResponses next opening.test opening.evaluation) (description.row.blocks parameters.code))
+          label (parameters.queries.val * 8) := by
+  rw [run_protocol] at observed
+  simp only [List.mem_append] at observed
+  rcases observed with early | late
+  · exact Or.inl early
+  · dsimp only
+    generalize priorAt : (run (NativeGoldPcsPrelude.protocol description parameters transcript root query values opening fuel) world).run.1 = prior
+    rw [priorAt] at late
+    cases prior with
+    | rejected => cases late
+    | sampling geometry field =>
+      obtain ⟨state, next, rfl, same⟩ := afterField_output_key description parameters query opening geometry field world key raw offset late
+      exact Or.inr ⟨geometry, state, next, rfl, same⟩
+
 /-- Suspension performs no structured work or response/index request. -/
 theorem suspended {C : Type} (description : Description C) (parameters : Parameters C) (query : Query)
     (opening : Opening) (geometry : Geometry) (state : NativeFieldVector.State) (world : World) :

@@ -10,7 +10,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = "https://github.com/AeneasVerif/aeneas/releases/download/nightly-2026.07.11-15b9684/aeneas-linux-x86_64.tar.gz"
-BUNDLE_SHA256 = "a3ebfd35c9c77873bcc6e22fa0f1d9965539b6364c6b706a5af8aeca41d"
+BUNDLE_SHA256 = "a3ebfd35c9c77873bcc6e22fa0f1d9965539b6364c6f35c6b706a5af8aeca41d"
 TOOLS = {
     "aeneas": "fc0f92b96a3a3b852c90f6e8327d92aef6b57d697375b74384e4e6c8336d771f",
     "charon": "85b14babd0eeac36c647fef951231fe7c64ad12d4daa1af517b51f2fb60fa700",
@@ -20,6 +20,45 @@ TOOLS = {
 SOURCE_SHA256 = "81886c85a202293286f68f9df97f9b56b86305ad3c296d95c38d656cbf31c048"
 FRAGMENT_SHA256 = "aafbc3fcce81d4d6b7087a73ed2bdeda4c07f2ebe4ed794b378b38f6349c6c6a"
 PIN = "15b968482b0dcd7aae45020b6d1bca39b5024af5"
+CONSTRUCTOR_PROOF = ROOT / "interop/aeneas/sampler-constructor/Proof.lean"
+CONSTRUCTOR_THEOREM = "HasteBootsExtractedSamplerConstructor.constructor_exact"
+
+
+CALLBACK_PROOF = ROOT / "interop/aeneas/sampler-callback/Proof.lean"
+CALLBACK_TRANSCRIPT = ROOT / "interop/aeneas/sampler-callback/Transcript.lean"
+TRANSCRIPT_MODULE = "FormalProof4FHE.HasteBoots.NativeFieldVector"
+CALLBACK_MODE = "sampler-callback-diagnostic"
+
+
+def diagnostic_callback_interface(source):
+    """Repair only the known diagnostic tuple shape, with exact occurrence checks."""
+    old_call = ("let (_, s1) ←\n    "
+                "sample_repeated_block.closure.Insts.CoreOpsFunctionFnMutTupleMutSliceU8Tuple.call_mut")
+    prelude = """
+structure MutSliceFnOnce (State Arg Ret : Type) where
+  call_once : State → Arg → Result (Ret × Arg)
+
+structure MutSliceFnMut (State Arg Ret : Type) where
+  FnOnceInst : MutSliceFnOnce State Arg Ret
+  call_mut : State → Arg → Result (Ret × State × Arg)
+
+"""
+    replacements = (
+        ("namespace hasteboots_sampler\n", "namespace hasteboots_sampler\n" + prelude, 1),
+        ("core.ops.function.FnMut ", "MutSliceFnMut ", 4),
+        ("core.ops.function.FnOnce ", "MutSliceFnOnce ", 1),
+        ("Result (sample_repeated_block.closure × (Slice Std.U8))",
+         "Result (Unit × sample_repeated_block.closure × Slice Std.U8)", 1),
+        ("Result (Slice Std.U8)", "Result (Unit × Slice Std.U8)", 1),
+        ("ok (c, tupled_args1)", "ok ((), c, tupled_args1)", 1),
+        (old_call, old_call.replace("(_, s1)", "(_, _, s1)"), 1),
+        ("  ok s1\n", "  ok ((), s1)\n", 1),
+    )
+    for old, new, count in replacements:
+        if source.count(old) != count:
+            raise RuntimeError(f"Unexpected generated callback shape: {old!r}")
+        source = source.replace(old, new)
+    return source
 
 
 def digest(data):
@@ -49,7 +88,7 @@ def main():
                         help="Owned checkout prepared by scripts/probe-hasteboots-aeneas")
     parser.add_argument("--source", type=Path,
                         default=ROOT.parent / "HasteBoots/helper/src/transcript.rs")
-    parser.add_argument("--mode", choices=["constructor", "sampler"], default="constructor")
+    parser.add_argument("--mode", choices=["constructor", "sampler", CALLBACK_MODE], default="constructor")
     args = parser.parse_args()
     tools, backend = args.tools.resolve(), args.backend.resolve()
     backend_container = container_path(backend / "backends/lean")
@@ -79,7 +118,9 @@ def main():
                 "bundle_sha256": BUNDLE_SHA256, "tools": TOOLS,
                 "backend_revision": PIN, "source_sha256": SOURCE_SHA256,
                 "fragment_sha256": FRAGMENT_SHA256,
-                "commands": [], "claim": "extraction probe only",
+                "commands": [],
+                "claim": ("checked constructor fields" if args.mode == "constructor"
+                          else "extraction probe only"),
                 "backend_diff_sha256": digest(subprocess.check_output(
                     ["git", "-C", str(backend), "diff", "HEAD"])),
                 "patches": {name: digest((ROOT / "interop/aeneas" / name).read_bytes())
@@ -132,25 +173,64 @@ pub fn sample_repeated_block(p: u128, block: [u8; 16]) -> u128 {
             raise RuntimeError("Generated source contains an admitted/opaque declaration")
         if "def CanonicalSampler.new " not in raw or "def core.num.U32.div_ceil" not in raw:
             raise RuntimeError("Required transparent constructor/div_ceil missing")
-        # Only imports change. Preserve every generated declaration and term.
+        # Only the explicit diagnostic mode adjusts generated callback dictionaries.
         imports = "import Aeneas.Std\nimport Aeneas.Tactic.RustAttributes\n"
-        runtime = raw.replace("import Aeneas\n", imports)
-        audit = "\n#print axioms hasteboots_sampler.CanonicalSampler.new\n"
-        if args.mode == "sampler":
+        proof = ""
+        declarations = ["hasteboots_sampler.CanonicalSampler.new"]
+        if args.mode in {"constructor", CALLBACK_MODE}:
+            imports += "import Mathlib.Data.Nat.Size\n"
+            proof = CONSTRUCTOR_PROOF.read_text()
+            manifest["constructor_proof_sha256"] = digest(proof.encode())
+            declarations.append(CONSTRUCTOR_THEOREM)
+        if args.mode != "constructor":
             if not re.search(r"def\s+CanonicalSampler\.sample\s", raw):
                 raise RuntimeError("Required sampler missing")
-            audit += "#print axioms hasteboots_sampler.CanonicalSampler.sample\n"
-        checked = output / "HastebootsSamplerChecked.lean"
-        checked.write_text(runtime + audit)
-        manifest["generated_sha256"] = digest(generated.read_bytes())
+            declarations.append("hasteboots_sampler.CanonicalSampler.sample")
+        if args.mode == CALLBACK_MODE:
+            imports += f"import {TRANSCRIPT_MODULE}\n"
+        runtime = raw.replace("import Aeneas\n", imports)
         manifest["import_only_sha256"] = digest(runtime.encode())
-        run([str(ROOT / "scripts/in-container"), "bash", "-euc",
-             'cd -- "$1"; lake env lean -DwarningAsError=true "$2"', "_",
+        if args.mode == CALLBACK_MODE:
+            runtime = diagnostic_callback_interface(runtime)
+            callback_proof = CALLBACK_PROOF.read_text()
+            transcript_proof = CALLBACK_TRANSCRIPT.read_text()
+            proof += "\n" + callback_proof + "\n" + transcript_proof
+            manifest["callback_transcript_sha256"] = digest(transcript_proof.encode())
+            manifest["claim"] = "diagnostic callback contract; generated sampler correspondence unproved"
+            manifest["diagnostic_runtime_sha256"] = digest(runtime.encode())
+            manifest["callback_proof_sha256"] = digest(callback_proof.encode())
+            declarations.extend(["HasteBootsSamplerDiagnostic.iteration",
+                                 "HasteBootsSamplerDiagnostic.sample_of_successful_reads",
+                                 "HasteBootsSamplerDiagnostic.sample_success_iff",
+                                 "HasteBootsSamplerDiagnostic.maskedValue_canonical",
+                                 "HasteBootsSamplerDiagnostic.SuccessfulReads.first_canonical",
+                                 "HasteBootsSamplerDiagnostic.constructed_sample_first_canonical",
+                                 "HasteBootsSamplerDiagnostic.phase_callback_completed",
+                                 "HasteBootsSamplerDiagnostic.phase_callback_sample",
+                                 "HasteBootsSamplerDiagnostic.phase_trace_replay",
+                                 "HasteBootsSamplerDiagnostic.phase_callback_success_iff",
+                                 "HasteBootsSamplerDiagnostic.phase_callback_coefficients_iff",
+                                 "HasteBootsSamplerDiagnostic.field_vector_one_coefficient",
+                                 "HasteBootsSamplerDiagnostic.completed_coefficients_vector",
+                                 "HasteBootsSamplerDiagnostic.diagnostic_coefficients_replay",
+                                 "HasteBootsSamplerDiagnostic.field_vector_completed_coefficients",
+                                 "HasteBootsSamplerDiagnostic.diagnostic_coefficients_vector_iff",
+                                 "HasteBootsSamplerDiagnostic.diagnostic_field_request",
+                                 "HasteBootsSamplerDiagnostic.field_descriptor_words"])
+        audit = "".join(f"\n#print axioms {declaration}\n" for declaration in declarations)
+        checked = output / "HastebootsSamplerChecked.lean"
+        checked.write_text(runtime + "\n" + proof + audit)
+        manifest["generated_sha256"] = digest(generated.read_bytes())
+        command = 'cd -- "$1"; lake env lean -DwarningAsError=true "$2"'
+        if args.mode == CALLBACK_MODE:
+            run([str(ROOT / "scripts/in-container"), "lake", "build", TRANSCRIPT_MODULE],
+                "transcript-build.log")
+            command = ('project_path=$(lake env printenv LEAN_PATH); cd -- "$1"; '
+                       'backend_path=$(lake env printenv LEAN_PATH); '
+                       'LEAN_PATH="$project_path:$backend_path" lean -DwarningAsError=true "$2"')
+        run([str(ROOT / "scripts/in-container"), "bash", "-euc", command, "_",
              backend_container, container_path(checked)], "lean.log")
         log = (output / "lean.log").read_text()
-        declarations = ["hasteboots_sampler.CanonicalSampler.new"]
-        if args.mode == "sampler":
-            declarations.append("hasteboots_sampler.CanonicalSampler.sample")
         for declaration in declarations:
             match = re.search("'" + re.escape(declaration) +
                               r"' depends on axioms: \[([^\]]*)\]", log)
@@ -160,7 +240,12 @@ pub fn sample_repeated_block(p: u128, block: [u8; 16]) -> u128 {
             if not axioms <= {"propext", "Classical.choice", "Quot.sound"}:
                 raise RuntimeError(f"Disallowed dependencies: {axioms}")
         manifest["status"] = "passed"
-        print(f"{args.mode} extraction and dependency audit passed; security/refinement unproved")
+        if args.mode == "constructor":
+            print("Constructor extraction, field correctness proof, and dependency audit passed")
+        elif args.mode == CALLBACK_MODE:
+            print("Sampler callback diagnostic proofs and dependency audit passed")
+        else:
+            print("Sampler extraction and dependency audit passed")
     except (subprocess.CalledProcessError, RuntimeError, OSError) as error:
         manifest["status"] = "failed"
         manifest["error"] = str(error)

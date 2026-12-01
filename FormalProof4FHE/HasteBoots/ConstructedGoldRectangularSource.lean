@@ -1,16 +1,19 @@
 module
 public import FormalProof4FHE.HasteBoots.ConstructedGoldRoleSourceDescriptors
 public import FormalProof4FHE.HasteBoots.RecordedRectangularSource
+public import FormalProof4FHE.HasteBoots.NativeGoldRoleConstruction
 @[expose] public section
 
 /-! Rectangular source descriptors from completed native allocations. The
 packing width is the retained native test width and the symbol width is the
 retained code width. In particular helpers retain three packed lanes and four
-code symbols. Existing role admission remains an explicit conditional policy. -/
+code symbols. The general descriptor requires only construction receipts.
+The fixed three-by-four helper view retains its explicit calibrated policy. -/
 namespace FormalProof4FHE.HasteBoots.ConstructedGoldRectangularSource
 open NativeGoldParameterStore (Entry GoodEntry)
 open ConstructedGoldSourceDescriptor (Configuration heights layout)
-open ClassicalGoldRoleBundle (Bundle Stage roleIndex entry parameters)
+open NativeGoldRoleConstruction (Bundle entry parameters)
+open ClassicalGoldRoleBundle (Stage roleIndex)
 noncomputable section
 
 theorem capacity (actual : Entry) (good : GoodEntry actual) :
@@ -30,14 +33,14 @@ def source (actual : Entry) (good : GoodEntry actual) (radius : ℕ) :
     capacity actual good,radius⟩
 
 def descriptor (bundle : Bundle) (stage : Stage) (radius : ℕ) :=
-  source (entry bundle (roleIndex stage)) (ClassicalGoldRoleBundle.entry_good bundle (roleIndex stage)) radius
+  source (entry bundle (roleIndex stage)) (NativeGoldRoleConstruction.entry_good bundle (roleIndex stage)) radius
 
 theorem descriptor_tag (bundle : Bundle) (stage : Stage) (radius : ℕ) :
     (descriptor bundle stage radius).tag = parameters bundle stage := rfl
 
 theorem descriptor_height (bundle : Bundle) (stage : Stage) (radius : ℕ) :
     heights (descriptor bundle stage radius).tag = (entry bundle (roleIndex stage)).initialized.geometry.height :=
-  (ConstructedGoldSourceDescriptor.geometry_height _ (ClassicalGoldRoleBundle.entry_good bundle (roleIndex stage))).symm
+  (ConstructedGoldSourceDescriptor.geometry_height _ (NativeGoldRoleConstruction.entry_good bundle (roleIndex stage))).symm
 
 /-- Equality of retained native role allocations identifies the full descriptor;
 heterogeneous equality only transports its two public width indices. -/
@@ -45,8 +48,8 @@ theorem descriptor_eq_of_role (bundle : Bundle) (left right : Stage)
     (same : roleIndex left = roleIndex right) (radius : ℕ) :
     HEq (descriptor bundle left radius) (descriptor bundle right radius) := by
   have indexed (a b : Fin 4) (equal : a = b) :
-      HEq (source (entry bundle a) (ClassicalGoldRoleBundle.entry_good bundle a) radius)
-        (source (entry bundle b) (ClassicalGoldRoleBundle.entry_good bundle b) radius) := by
+      HEq (source (entry bundle a) (NativeGoldRoleConstruction.entry_good bundle a) radius)
+        (source (entry bundle b) (NativeGoldRoleConstruction.entry_good bundle b) radius) := by
     cases equal
     rfl
   exact indexed _ _ same
@@ -74,15 +77,15 @@ theorem reindex_geometry {packing symbols leftPacking leftSymbols : ℕ}
   subst leftPacking leftSymbols
   rfl
 
-def helper (bundle : Bundle) (stage : Stage) (isHelper : roleIndex stage = 1 ∨ roleIndex stage = 3) (radius : ℕ) :
+def helper (bundle : ClassicalGoldRoleBundle.Bundle) (stage : Stage) (isHelper : roleIndex stage = 1 ∨ roleIndex stage = 3) (radius : ℕ) :
     RecordedRectangularSource.Parameters NativeFields.Goldilocks Configuration heights 3 4 :=
-  reindex (descriptor bundle stage radius)
+  reindex (descriptor (NativeGoldRoleConstruction.ofCalibrated bundle) stage radius)
     (ConstructedGoldRoleSourceDescriptors.helper_widths bundle stage isHelper).1
     (ConstructedGoldRoleSourceDescriptors.block_width bundle stage)
 
-theorem helper_tag (bundle : Bundle) (stage : Stage)
+theorem helper_tag (bundle : ClassicalGoldRoleBundle.Bundle) (stage : Stage)
     (isHelper : roleIndex stage = 1 ∨ roleIndex stage = 3) (radius : ℕ) :
-    (helper bundle stage isHelper radius).tag = parameters bundle stage := reindex_tag _ _ _
+    (helper bundle stage isHelper radius).tag = ClassicalGoldRoleBundle.parameters bundle stage := reindex_tag _ _ _
 
 end
 end FormalProof4FHE.HasteBoots.ConstructedGoldRectangularSource

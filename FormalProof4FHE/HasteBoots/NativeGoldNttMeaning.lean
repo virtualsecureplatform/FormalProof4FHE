@@ -206,5 +206,18 @@ theorem forward_evaluation (log : ℕ) (root : Word) (data result : List GoldWor
     · contradiction
   · contradiction
 
+/-- The canonical-residue comparison in the NTT relation transports the
+computed forward semantics to the original serialized evaluation row. -/
+theorem forward_canonical_evaluation (log : ℕ) (root : Word) (data expected evaluation : List GoldWord)
+    (success : NativeGoldNtt.forward log root data = some expected)
+    (canonical : expected.map goldCanonical = evaluation.map goldCanonical)
+    (primitive : IsPrimitiveRoot (value root) (2^(log+1))) :
+    evaluation.map goldValue = List.ofFn (NTTRowCheck.evaluation (NTTButterfly.nodes log (value root))
+      (fun index => goldValue (data[index.val]?.getD 0))) := by
+  have fields := congrArg (List.map (fun n : ℕ => (n : Goldilocks))) canonical
+  have same : expected.map goldValue = evaluation.map goldValue := by
+    simpa only [List.map_map, Function.comp_def, goldCanonical_cast] using fields
+  exact same.symm.trans (forward_evaluation log root data expected success primitive)
+
 end
 end FormalProof4FHE.HasteBoots.NativeGoldNttMeaning

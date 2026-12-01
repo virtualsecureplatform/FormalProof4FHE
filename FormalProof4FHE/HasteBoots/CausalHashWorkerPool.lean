@@ -34,6 +34,35 @@ def program {Memory : Type} {count : ℕ}
       | some index => bind (tick (workers index)) (fun remaining =>
           program choose fuel (Function.update workers index remaining) selected.2))
 
+/-- Each worker tick uses the Merkle hash interface. SHAKE outputs in the
+pool's mixed history can only come from the scheduler. -/
+theorem output_free {Memory : Type} {count : ℕ}
+    (choose : Workers Input Digest count → Memory → Program (Option (Fin count) × Memory))
+    (quiet : ∀ workers memory world input offset bytes,
+      Observation.output input offset bytes ∉ (run (choose workers memory) world).run.2)
+    (fuel : ℕ) (workers : Workers Input Digest count) (memory : Memory) (world : World)
+    (input : Input) (offset : ℕ) (bytes : Input) :
+    Observation.output input offset bytes ∉ (run (program choose fuel workers memory) world).run.2 := by
+  induction fuel generalizing workers memory with
+  | zero => change Observation.output input offset bytes ∉ []; simp
+  | succ fuel ih =>
+    by_cases complete : HashWorkerPool.allAccepted workers = true
+    · simp only [program, complete, ite_true, run, CanonicalTranscriptSampler.run_pure, List.not_mem_nil, not_false_eq_true]
+    · simp only [program, complete, Bool.false_eq_true, ite_false, OracleProgram.run_bind, ObservationReplay.run_bind]
+      cases selected : (run (choose workers memory) world).run.1.1 with
+      | none =>
+        simp only [run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+        exact quiet workers memory world input offset bytes
+      | some index =>
+        simp only [OracleProgram.run_bind, ObservationReplay.run_bind, List.mem_append, not_or]
+        refine ⟨quiet workers memory world input offset bytes, ?_, ih _ _⟩
+        generalize workers index = worker
+        cases worker with
+        | pure value => change Observation.output input offset bytes ∉ []; simp
+        | queryBind key continuation =>
+          change Observation.output input offset bytes ∉ [.hash key (List.ofFn (InputIndexedOracle.sha512 world key))]
+          simp
+
 def Known (cache : (Input →ₒ Digest).QueryCache) (log : List Observation) : Prop :=
   ∀ input digest, Observation.hash input (List.ofFn digest) ∈ log → cache input = some digest
 

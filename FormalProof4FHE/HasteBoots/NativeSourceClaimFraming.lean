@@ -26,16 +26,21 @@ def Domain {C : Type} (registry : Vector (Oracle C)) (requests : Vector Request)
   ∀ slot : Fin registry.val.length, NativeSharedSourceClaims.used requests slot = true → ∀ value,
     values.val[slot.val]? = some value → Fits query value
 
-theorem push_extension {C : Type} (registry : Vector (Oracle C)) (state : NativeDeferredOpeningBatch.State)
-    (slot : NativeUsizeMessage.Usize) (query : Query) (values : Row) (fits : Fits query values) :
-    Extends state.parent (NativeDeferredOpeningBatch.push registry state slot query values).1.parent := by
+private theorem push_using {C : Type} (registry : Vector (Oracle C)) (state : NativeDeferredOpeningBatch.State)
+    (slot : NativeUsizeMessage.Usize) (query : Query) (values : Row) (fits : Fits query values)
+    (relation : NativeTranscript.Transcript → NativeTranscript.Transcript → Prop)
+    (refl : relation state.parent state.parent)
+    (bind : TranscriptFrame.Valid ⟨1, NativeDeferredOpeningBatch.claimLabel,
+      NativeDeferredOpeningBatch.claimPayload ⟨state.claims.val.length, state.claims.property⟩ slot query values⟩ →
+      relation state.parent (NativeDeferredOpeningBatch.bindClaim state slot query values)) :
+    relation state.parent (NativeDeferredOpeningBatch.push registry state slot query values).1.parent := by
   unfold NativeDeferredOpeningBatch.push
   split
-  · exact NativeTranscriptExtension.Extends.refl state.parent
+  · exact refl
   · split
     · split
       · split
-        · apply NativeTranscriptExtension.absorb state.parent 1 NativeDeferredOpeningBatch.claimLabel _
+        · apply bind
           constructor
           · change (NativeTranscript.utf8 "packed deferred opening claim v1").length < TranscriptFrame.lengthLimit
             decide +kernel
@@ -45,9 +50,24 @@ theorem push_extension {C : Type} (registry : Vector (Oracle C)) (state : Native
               (NativeLookupRequestWire.rowCodec.encode values).length from ?_) fits
             simp only [NativeDeferredOpeningBatch.claimPayload,List.length_append]
             omega
-        · exact NativeTranscriptExtension.Extends.refl state.parent
-      · exact NativeTranscriptExtension.Extends.refl state.parent
-    · exact NativeTranscriptExtension.Extends.refl state.parent
+        · exact refl
+      · exact refl
+    · exact refl
+
+theorem push_extension {C : Type} (registry : Vector (Oracle C)) (state : NativeDeferredOpeningBatch.State)
+    (slot : NativeUsizeMessage.Usize) (query : Query) (values : Row) (fits : Fits query values) :
+    Extends state.parent (NativeDeferredOpeningBatch.push registry state slot query values).1.parent :=
+  push_using registry state slot query values fits Extends (Extends.refl _)
+    (fun valid => NativeTranscriptExtension.absorb state.parent 1 _ _ valid)
+
+theorem push_avoiding {C : Type} (registry : Vector (Oracle C)) (state : NativeDeferredOpeningBatch.State)
+    (slot : NativeUsizeMessage.Usize) (query : Query) (values : Row) (fits : Fits query values)
+    (marker : TranscriptFrame.Frame) (safe : marker.label ≠ NativeDeferredOpeningBatch.claimLabel) :
+    NativeTranscriptFraming.AvoidingExtension marker state.parent (NativeDeferredOpeningBatch.push registry state slot query values).1.parent :=
+  push_using registry state slot query values fits (NativeTranscriptFraming.AvoidingExtension marker)
+    ⟨[], by simp, by simp [TranscriptFrame.encodeMany], rfl, by simp⟩
+    (fun valid => NativeTranscriptFraming.AvoidingExtension.absorb marker state.parent
+      ⟨1, NativeDeferredOpeningBatch.claimLabel, _⟩ valid (fun equal => safe (congrArg (·.label) equal)))
 
 theorem after_context {C : Type} (registry : Vector (Oracle C)) (query : Query) (values : Vector Row)
     (slot : Fin registry.val.length) (before : Progress) (context : Option NativeRootMessage.Digest)

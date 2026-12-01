@@ -119,6 +119,17 @@ theorem run_request (transcript : Transcript) (label : Input) (domain count : Us
     OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil]
   rfl
 
+theorem output_key (transcript : Transcript) (label : Input) (domain count : Usize) (world : World)
+    (key : Input) (offset : ℕ) (raw : Input)
+    (observed : NativeTranscript.Observation.output key offset raw ∈ (run (request transcript label domain count) world).run.2) :
+    key = NativeTranscript.requestInput (prepare transcript domain) label (count.val * 8) := by
+  by_cases valid : check domain count = true
+  · rw [run_request _ _ _ _ _ valid] at observed
+    simp only [List.mem_cons, List.not_mem_nil, or_false, reduceCtorEq, false_or] at observed
+    exact (NativeTranscript.Observation.output.inj observed).1
+  · rw [invalid_request _ _ _ _ _ valid] at observed
+    cases observed
+
 theorem accepted_shape (transcript : Transcript) (label : Input) (domain count : Usize) (world : World) (result : Result)
     (success : (run (request transcript label domain count) world).run.1 = some result) :
     result.draws.length = count.val ∧ result.indices = distinct result.draws ∧ result.indices.Nodup ∧ result.indices.Pairwise (fun left right => left ≤ right) ∧

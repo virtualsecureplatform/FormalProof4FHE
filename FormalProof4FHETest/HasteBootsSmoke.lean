@@ -13619,6 +13619,14 @@ end NativeFieldWireSmoke
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeFieldRepresentation.goldValue_eq_iff
 
+/-- info: 'FormalProof4FHE.HasteBoots.NativeFieldRepresentation.goldValue_inj_of_canonical' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.NativeFieldRepresentation.goldValue_inj_of_canonical
+
+/-- info: 'FormalProof4FHE.HasteBoots.NativeFieldRepresentation.goldVector_eq_of_canonical' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.NativeFieldRepresentation.goldVector_eq_of_canonical
+
 /-- info: 'FormalProof4FHE.HasteBoots.NativeFieldRepresentation.monty_remainder' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeFieldRepresentation.monty_remainder

@@ -35,6 +35,36 @@ variable (dummy : Digest)
 
 variable {Index : Type}
 include supported in
+/-- The accepted Hadamard check constrains the complete original tables
+in the final audited history. -/
+theorem relation_on_world
+    (world : RecordedPaddedSourceFamily.Family (ZMod q) Cfg Input Digest Index heights (2^lanes))
+    (slots : PBSHadamard.Factor d → Index)
+    (parameters : ∀ factor, (ExecutedKeySwitchProduct.sourceFamily s enc family firstSmall roundSmall nodesEnough capacity radius outcome.1).parameters factor = world.parameters (slots factor))
+    (roots : ∀ factor, (ExecutedKeySwitchProduct.sourceFamily s enc family firstSmall roundSmall nodesEnough capacity radius outcome.1).roots factor = world.roots (slots factor))
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (audited : CheckpointExecution.Audited enc dummy (AmbientMatrixSource.Shape heights) state)
+    (retained : CheckpointHistoryChain.Retains outcome.2.2 state)
+    (worldRecorded : RecordedPaddedSourceFamily.Recorded world state)
+    (noBad : ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) state)
+    (passes : PaddedZeroCheck.accepted (KeySwitchPaddedProduct.stage s enc family firstSmall roundSmall nodesEnough) outcome.2.1 = true)
+    (clear : ¬PaddedZeroCheck.OriginalRisk (KeySwitchPaddedProduct.stage s enc family firstSmall roundSmall nodesEnough) dummy capacity radius outcome) :
+    PBSHadamard.Relation
+      (fun factor => RecordedPaddedSourceFamily.logical world enc dummy (c+1) (slots factor)) := by
+  let localFamily := ExecutedKeySwitchProduct.sourceFamily s enc family firstSmall roundSmall nodesEnough
+    capacity radius outcome.1
+  have localRecorded := CheckpointHistoryChain.family_recorded localFamily outcome.2.2 state retained
+    (ExecutedKeySwitchProduct.sourceFamily_recorded s enc family firstSmall roundSmall nodesEnough capacity radius
+      dummy initial outcome supported)
+  have same := (RecordedFamilyEmbedding.logical_eq_or_bad localFamily world slots parameters roots enc dummy (c+1)
+    state audited localRecorded worldRecorded).resolve_right noBad
+  have checked := ExecutedKeySwitchProduct.sourceFamily_relation s enc family firstSmall roundSmall nodesEnough
+    capacity radius dummy initial outcome supported passes clear
+  change PBSHadamard.Relation (RecordedPaddedSourceFamily.logical localFamily enc dummy (c+1)) at checked
+  rw [same] at checked
+  exact checked
+
+include supported in
 theorem identity_on_world
     (world : RecordedPaddedSourceFamily.Family (ZMod q) Cfg Input Digest Index heights (2^lanes))
     (slots : PBSHadamard.Factor d → Index)

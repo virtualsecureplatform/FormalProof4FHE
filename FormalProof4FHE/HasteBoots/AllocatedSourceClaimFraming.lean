@@ -31,68 +31,116 @@ theorem checked_fits {C : Type} (parameters : NativeBrakedownContext.Parameters 
     (NativeLookupRequestWire.rowCodec.encode values).length ≤ 20548 from by omega)
     (by decide +kernel : 20548 < TranscriptFrame.lengthLimit)
 
-theorem push_extension {C : Type} (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+private structure Rules {C : Type} (registry : Vector (Oracle C))
+    (relation : NativeTranscript.Transcript → NativeTranscript.Transcript → Prop) : Prop where
+  refl : ∀ state, relation state state
+  trans : ∀ {first middle last}, relation first middle → relation middle last → relation first last
+  push : ∀ state slot query values, NativeSourceClaimFraming.Fits query values →
+    relation state.parent (NativeDeferredOpeningBatch.push registry state slot query values).1.parent
+
+private theorem extends_rules {C : Type} (registry : Vector (Oracle C)) : Rules registry Extends :=
+  ⟨Extends.refl, Extends.trans, NativeSourceClaimFraming.push_extension registry⟩
+
+private theorem push_extension_using {C : Type} {relation : NativeTranscript.Transcript → NativeTranscript.Transcript → Prop} (registry : Vector (Oracle C)) (small : RegistrySmall registry) (rules : Rules registry relation)
     (state : NativeDeferredOpeningBatch.State) (slot : NativeUsizeMessage.Usize) (query : Query) (values : Row) :
-    Extends state.parent (NativeDeferredOpeningBatch.push registry state slot query values).1.parent := by
+    relation state.parent (NativeDeferredOpeningBatch.push registry state slot query values).1.parent := by
   cases found : registry.val[slot.val]? with
   | none =>
     simp only [NativeDeferredOpeningBatch.push,found]
-    exact Extends.refl _
+    exact rules.refl _
   | some oracle =>
     by_cases checked : NativeGoldPcsBinding.check oracle.parameters query values = true
     · obtain ⟨inside,same⟩ := List.getElem?_eq_some_iff.mp found
       have bounds : oracle.parameters.width.val ≤ 4 ∧ oracle.parameters.numVariables.val < 64 := by
         simpa only [List.get_eq_getElem,same] using small ⟨slot.val,inside⟩
-      exact NativeSourceClaimFraming.push_extension registry state slot query values (checked_fits oracle.parameters query values bounds checked)
+      exact rules.push state slot query values (checked_fits oracle.parameters query values bounds checked)
     · simp only [NativeDeferredOpeningBatch.push,found,checked]
-      exact Extends.refl _
+      exact rules.refl _
 
-theorem after_context {C : Type} (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+private theorem after_context_using {C : Type} {relation : NativeTranscript.Transcript → NativeTranscript.Transcript → Prop} (registry : Vector (Oracle C)) (small : RegistrySmall registry) (rules : Rules registry relation)
     (query : Query) (values : Vector Row) (slot : Fin registry.val.length) (before : Progress)
     (context : Option NativeRootMessage.Digest) :
-    Extends before.state.parent (NativeSharedSourceClaims.afterContext registry query values slot before context).progress.state.parent := by
+    relation before.state.parent (NativeSharedSourceClaims.afterContext registry query values slot before context).progress.state.parent := by
   cases context with
-  | none => exact Extends.refl _
+  | none => exact rules.refl _
   | some digest =>
     simp only [NativeSharedSourceClaims.afterContext]
     split
-    · exact Extends.refl _
+    · exact rules.refl _
     next row found =>
       split
-      · split <;> exact Extends.refl _
-      · have extended := push_extension registry small before.state ⟨slot.val,lt_of_lt_of_le slot.isLt registry.property.le⟩ query row
+      · split <;> exact rules.refl _
+      · have extended := push_extension_using registry small rules before.state ⟨slot.val,lt_of_lt_of_le slot.isLt registry.property.le⟩ query row
         split <;> exact extended
 
-theorem step {C : Type} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+private theorem step_using {C : Type} {relation : NativeTranscript.Transcript → NativeTranscript.Transcript → Prop} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry) (rules : Rules registry relation)
     (requests : Vector Request) (query : Query) (values : Vector Row) (slot : Fin registry.val.length)
     (before : Progress) (world : World) :
-    Extends before.state.parent (run (NativeSharedSourceClaims.step description registry requests query values slot before) world).run.1.progress.state.parent := by
+    relation before.state.parent (run (NativeSharedSourceClaims.step description registry requests query values slot before) world).run.1.progress.state.parent := by
   unfold NativeSharedSourceClaims.step
   split
   · simp only [OracleProgram.run_bind,ObservationReplay.run_bind,OracleProgram.run,CanonicalTranscriptSampler.run_pure]
-    exact after_context registry small query values slot before _
-  · exact Extends.refl _
+    exact after_context_using registry small rules query values slot before _
+  · exact rules.refl _
 
-theorem loop {C : Type} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+private theorem loop_using {C : Type} {relation : NativeTranscript.Transcript → NativeTranscript.Transcript → Prop} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry) (rules : Rules registry relation)
     (requests : Vector Request) (query : Query) (values : Vector Row) (slots : List (Fin registry.val.length))
     (before : Progress) (world : World) :
-    Extends before.state.parent (run (NativeSharedSourceClaims.loop description registry requests query values slots before) world).run.1.progress.state.parent := by
+    relation before.state.parent (run (NativeSharedSourceClaims.loop description registry requests query values slots before) world).run.1.progress.state.parent := by
   induction slots generalizing before with
-  | nil => exact Extends.refl _
+  | nil => exact rules.refl _
   | cons slot rest ih =>
-    have extended := step description registry small requests query values slot before world
+    have extended := step_using description registry small rules requests query values slot before world
     simp only [NativeSharedSourceClaims.loop,OracleProgram.run_bind,ObservationReplay.run_bind]
     cases outcome : (run (NativeSharedSourceClaims.step description registry requests query values slot before) world).run.1 with
     | stopped progress reason => simpa only [outcome,OracleProgram.run,CanonicalTranscriptSampler.run_pure,NativeSharedSourceClaims.Result.progress] using extended
     | done after =>
-      have first : Extends before.state.parent after.state.parent := by
+      have first : relation before.state.parent after.state.parent := by
         simpa only [outcome,NativeSharedSourceClaims.Result.progress] using extended
-      exact first.trans (ih after)
+      exact rules.trans first (ih after)
+
+private theorem program_using {C : Type} {relation : NativeTranscript.Transcript → NativeTranscript.Transcript → Prop} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry) (rules : Rules registry relation)
+    (requests : Vector Request) (query : Query) (values : Vector Row) (state : NativeDeferredOpeningBatch.State) (world : World) :
+    relation state.parent (run (NativeSharedSourceClaims.program description registry requests query values state) world).run.1.progress.state.parent :=
+  loop_using description registry small rules requests query values _ ⟨state,[]⟩ world
+
+theorem push_extension {C : Type} (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+    (state : NativeDeferredOpeningBatch.State) (slot : NativeUsizeMessage.Usize) (query : Query) (values : Row) :
+    Extends state.parent (NativeDeferredOpeningBatch.push registry state slot query values).1.parent :=
+  push_extension_using registry small (extends_rules registry) state slot query values
+
+theorem after_context {C : Type} (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+    (query : Query) (values : Vector Row) (slot : Fin registry.val.length) (before : Progress)
+    (context : Option NativeRootMessage.Digest) :
+    Extends before.state.parent (NativeSharedSourceClaims.afterContext registry query values slot before context).progress.state.parent :=
+  after_context_using registry small (extends_rules registry) query values slot before context
+
+theorem step {C : Type} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+    (requests : Vector Request) (query : Query) (values : Vector Row) (slot : Fin registry.val.length)
+    (before : Progress) (world : World) :
+    Extends before.state.parent (run (NativeSharedSourceClaims.step description registry requests query values slot before) world).run.1.progress.state.parent :=
+  step_using description registry small (extends_rules registry) requests query values slot before world
+
+theorem loop {C : Type} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+    (requests : Vector Request) (query : Query) (values : Vector Row) (slots : List (Fin registry.val.length))
+    (before : Progress) (world : World) :
+    Extends before.state.parent (run (NativeSharedSourceClaims.loop description registry requests query values slots before) world).run.1.progress.state.parent :=
+  loop_using description registry small (extends_rules registry) requests query values slots before world
 
 theorem program {C : Type} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry)
     (requests : Vector Request) (query : Query) (values : Vector Row) (state : NativeDeferredOpeningBatch.State) (world : World) :
     Extends state.parent (run (NativeSharedSourceClaims.program description registry requests query values state) world).run.1.progress.state.parent :=
-  loop description registry small requests query values _ ⟨state,[]⟩ world
+  program_using description registry small (extends_rules registry) requests query values state world
+
+theorem program_avoiding {C : Type} (description : RowDescription C) (registry : Vector (Oracle C)) (small : RegistrySmall registry)
+    (requests : Vector Request) (query : Query) (values : Vector Row) (state : NativeDeferredOpeningBatch.State) (world : World)
+    (marker : TranscriptFrame.Frame) (safe : marker.label ≠ NativeDeferredOpeningBatch.claimLabel) :
+    NativeTranscriptFraming.AvoidingExtension marker state.parent (run (NativeSharedSourceClaims.program description registry requests query values state) world).run.1.progress.state.parent :=
+  program_using (relation := NativeTranscriptFraming.AvoidingExtension marker) description registry small
+    ⟨fun _ => ⟨[], by simp, by simp [TranscriptFrame.encodeMany], rfl, by simp⟩,
+      NativeTranscriptFraming.AvoidingExtension.trans,
+      fun state slot query values fits => NativeSourceClaimFraming.push_avoiding registry state slot query values fits marker safe⟩
+    requests query values state world
 
 theorem allocated_small {ctx : NativeGoldHelperVerification.Context (Vector NativeGoldBatchOpening.Opening)}
     (allocation : AllocatedFamilyFunctions.Allocation ctx)

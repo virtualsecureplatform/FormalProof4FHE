@@ -105,11 +105,11 @@ import FormalProof4FHE.HasteBoots.ClosedByteMachineRootBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeRootMentionSize.binding_size
 
-/-- info: 'FormalProof4FHE.HasteBoots.NativeRootMentionSize.frameSources_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.NativeRootMentionSize.frameSources_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeRootMentionSize.frameSources_size
 
-/-- info: 'FormalProof4FHE.HasteBoots.NativeRootMentionSize.frameSources_getD_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.NativeRootMentionSize.frameSources_getD_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeRootMentionSize.frameSources_getD_size
 
@@ -121,7 +121,7 @@ import FormalProof4FHE.HasteBoots.ClosedByteMachineRootBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeRootMentionSize.helperRoots_getD_size
 
-/-- info: 'FormalProof4FHE.HasteBoots.NativeRootMentionSize.mentions_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.NativeRootMentionSize.mentions_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeRootMentionSize.mentions_size
 
@@ -133,7 +133,7 @@ import FormalProof4FHE.HasteBoots.ClosedByteMachineRootBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeRootMentionSize.roots_size
 
-/-- info: 'FormalProof4FHE.HasteBoots.NativeRootMentionSize.direct_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.NativeRootMentionSize.direct_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.NativeRootMentionSize.direct_size
 

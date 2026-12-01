@@ -62,7 +62,53 @@ theorem frameSources_size (frame : Frame) (values : List NativeCanonicalLookupWi
           rw [NativeGoldBatchMessage.encode]
           simp only [List.length_singleton,List.length_append,List.length_ofFn]
           omega
-        · cases parsed
+        · split at parsed
+          · apply exact_list_size NativeGoldLinearMessage.codec (fun value => value.1.val) _ _ _ parsed
+            intro value
+            have bound := source_vector_size value.1
+            change value.1.val.length ≤ (NativeCanonicalLookupWire.sourcesCodec.encode value.1 ++ _).length
+            rw [List.length_append]
+            exact bound.trans (Nat.le_add_right _ _)
+          · split at parsed
+            · exact NativeRootInputView.knownInputSource_size _ _ parsed
+            · split at parsed
+              · obtain ⟨source, found, rfl⟩ := Option.map_eq_some_iff.mp parsed
+                exact NativeBabyBearKeySwitchBinding.readBabyBearIncrementSource_nonempty _ _ found
+              · split at parsed
+                · apply exact_list_size NativeRootInputView.nttBindingCodec
+                    NativeRootInputView.nttBindingSources _ _ _ parsed
+                  rintro ⟨modulus, polynomial, width, count, planRoot, coContext, evContext, coRoot, evRoot⟩
+                  change 2 ≤ (_ ++ (_ ++ (_ ++ (_ ++ (_ ++
+                    (List.ofFn coContext ++ (List.ofFn evContext ++
+                      (List.ofFn coRoot ++ List.ofFn evRoot)))))))).length
+                  simp only [List.length_append, List.length_ofFn]
+                  omega
+                · split at parsed
+                  · apply exact_list_size NativeRootInputView.relationBindingCodec
+                      NativeRootInputView.relationSources _ _ _ parsed
+                    rintro ⟨shape, contexts, roots⟩
+                    have bound : contexts.val.length ≤
+                        ((NativePrefixCodec.vector NativeByteCodec.digest).encode contexts).length := by
+                      apply vector_size
+                      intro digest
+                      change 0 < (List.ofFn digest).length
+                      simp
+                    change (contexts.val.zip roots.val).length ≤
+                      (NativeGoldPackedShape.shapeCodec.encode shape ++
+                        ((NativePrefixCodec.vector NativeByteCodec.digest).encode contexts ++
+                          (NativePrefixCodec.vector NativeByteCodec.digest).encode roots)).length
+                    rw [List.length_zip, List.length_append, List.length_append]
+                    exact (Nat.min_le_left _ _).trans (by omega)
+                  · split at parsed
+                    · apply exact_list_size NativeBabyBearAccumulatorWire.codec (fun fields => fields.2.2.2.val)
+                        _ _ _ parsed
+                      intro fields
+                      have bound := source_vector_size fields.2.2.2
+                      change fields.2.2.2.val.length ≤ (_ ++ (_ ++ (_ ++
+                        NativeCanonicalLookupWire.sourcesCodec.encode fields.2.2.2))).length
+                      simp only [List.length_append]
+                      omega
+                    · cases parsed
   · cases parsed
 
 theorem frameSources_getD_size (frame : Frame) :

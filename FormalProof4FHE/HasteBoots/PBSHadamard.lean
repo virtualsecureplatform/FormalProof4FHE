@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.QueryReindex
 
 public import FormalProof4FHE.HasteBoots.AuthenticatedZeroCheck
 
@@ -100,6 +101,14 @@ result occupying the final source slot. This makes no NTT refinement claim. -/
 def Relation (tables : PackedSumcheckExecution.Tables F (Factor count) n b) : Prop :=
   ∀ cell lane, tables (.inr ()) cell lane =
     ∑ index, tables (.inl (index, false)) cell lane * tables (.inl (index, true)) cell lane
+
+/-- Changing the row dimension by an equality preserves every Hadamard
+constraint on the original tables. -/
+theorem relation_reindex {m : ℕ} (size : m = n)
+    (tables : PackedSumcheckExecution.Tables F (Factor count) n b) :
+    Relation (fun factor => QueryReindex.source size (tables factor)) ↔ Relation tables := by
+  subst m
+  rfl
 
 theorem vanishes_iff (tables : PackedSumcheckExecution.Tables F (Factor count) (n + 1) b) :
     PackedZeroCube.Vanishes arity coefficient indices tables ↔ Relation tables := by

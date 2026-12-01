@@ -112,6 +112,43 @@ def executePrefix (p : ℕ) : ℕ → FieldPhase → World → Outcome × List O
         let tail := executePrefix p fuel next world
         (prepend raw tail.1, step.2 ++ tail.2)
 
+/-- The finite prefix of the fixed-width Rust retry guard, with the
+reader callback interpreted by the shared field phase. -/
+def executeRustWordPrefix (p : ℕ) (fitsWord : p < 2 ^ 128) :
+    ℕ → FieldPhase → World → Outcome × List Observation
+  | 0, phase, _ => (paused phase, [])
+  | fuel + 1, phase, world =>
+      let step := (NativeTranscript.drawField world phase
+        ((CanonicalByteSampler.rustWordBits (BitVec.ofNat 128 p) + 7) / 8)).run
+      let (raw, next) := step.1
+      if CanonicalByteSampler.rustWordCandidate p fitsWord
+          (vector (CanonicalByteSampler.byteCount p) raw) < BitVec.ofNat 128 p then
+        (completed raw next, step.2)
+      else
+        let tail := executeRustWordPrefix p fitsWord fuel next world
+        (prepend raw tail.1, step.2 ++ tail.2)
+
+theorem executeRustWordPrefix_eq (p : ℕ) (valid : 1 < p) (fitsWord : p < 2 ^ 128)
+    (fuel : ℕ) (phase : FieldPhase) (world : World) :
+    executeRustWordPrefix p fitsWord fuel phase world = executePrefix p fuel phase world := by
+  induction fuel generalizing phase with
+  | zero => rfl
+  | succ fuel ih =>
+    have width : (CanonicalByteSampler.rustWordBits (BitVec.ofNat 128 p) + 7) / 8 =
+        CanonicalByteSampler.byteCount p := by
+      rw [CanonicalByteSampler.rustWordBits_eq p valid fitsWord]
+      rfl
+    simp only [executeRustWordPrefix, executePrefix, width]
+    let raw := (NativeTranscript.drawField world phase (CanonicalByteSampler.byteCount p)).run.1.1
+    have length : raw.length = CanonicalByteSampler.byteCount p :=
+      InputIndexedOracle.bytes_length _ _ _ _
+    have guard := CanonicalByteSampler.rustWordGuard_eq p valid fitsWord
+      (vector (CanonicalByteSampler.byteCount p) raw)
+    rw [← candidate_vector p raw length] at guard
+    by_cases good : candidate p raw < p
+    · rw [ite_eq_left (guard.mpr good), ite_eq_left good]
+    · rw [ite_eq_right (fun accepted => good (guard.mp accepted)), ite_eq_right good, ih]
+
 theorem run_pure {A : Type} (value : A) : (pure value : Execution A).run = (value, []) := rfl
 
 theorem run_samplePrefix (p fuel : ℕ) (phase : FieldPhase) (world : World) :
@@ -126,6 +163,11 @@ theorem run_samplePrefix (p fuel : ℕ) (phase : FieldPhase) (world : World) :
     · simp only [OracleProgram.run_bind, OracleProgram.run, ObservationReplay.run_bind, ih,
         run_pure, List.append_nil]
 
+theorem run_samplePrefix_rustWord (p : ℕ) (valid : 1 < p) (fitsWord : p < 2 ^ 128)
+    (fuel : ℕ) (phase : FieldPhase) (world : World) :
+    (run (samplePrefix p fuel phase) world).run = executeRustWordPrefix p fitsWord fuel phase world :=
+  (run_samplePrefix p fuel phase world).trans (executeRustWordPrefix_eq p valid fitsWord fuel phase world).symm
+
 /-- Full raw retention, including every rejected candidate, exactly determines
 the final field phase. Earlier coefficients' consumed bytes remain intact. -/
 theorem phase_retains_chunks (p fuel : ℕ) (phase : FieldPhase) (world : World) :
@@ -139,6 +181,61 @@ theorem phase_retains_chunks (p fuel : ℕ) (phase : FieldPhase) (world : World)
       (CanonicalByteSampler.byteCount p)) < p
     · simp [good, completed]
     · simp only [good, ite_false, prepend, ih, List.flatten_cons, List.append_assoc]
+
+/-- The Rust field callback increments its u128 counter once per raw
+chunk, including rejected candidates. -/
+def rustConsumedLength (initial : BitVec 128) (chunks : List Input) : BitVec 128 :=
+  chunks.foldl (fun length chunk => length + BitVec.ofNat 128 chunk.length) initial
+
+theorem rustConsumedLength_eq (initial : BitVec 128) (chunks : List Input)
+    (fitsWord : initial.toNat + chunks.flatten.length < 2 ^ 128) :
+    (rustConsumedLength initial chunks).toNat = initial.toNat + chunks.flatten.length := by
+  induction chunks generalizing initial with
+  | nil => simp [rustConsumedLength]
+  | cons chunk tail ih =>
+    have total : initial.toNat + (chunk.length + tail.flatten.length) < 2 ^ 128 := by
+      simpa only [List.flatten_cons, List.length_append] using fitsWord
+    have chunkFits : chunk.length < 2 ^ 128 := by omega
+    have nextFits : initial.toNat + chunk.length < 2 ^ 128 := by omega
+    have next : (initial + BitVec.ofNat 128 chunk.length).toNat = initial.toNat + chunk.length := by
+      rw [BitVec.toNat_add, BitVec.toNat_ofNat, Nat.mod_eq_of_lt chunkFits, Nat.mod_eq_of_lt nextFits]
+    have bound : (initial + BitVec.ofNat 128 chunk.length).toNat + tail.flatten.length < 2 ^ 128 := by
+      rw [next, Nat.add_assoc]
+      exact total
+    change (rustConsumedLength (initial + BitVec.ofNat 128 chunk.length) tail).toNat = _
+    rw [ih _ bound, next, List.flatten_cons, List.length_append, Nat.add_assoc]
+
+/-- The receipt expression in Rust's classical field builder. The digest
+callback is the shared oracle on the domain and every consumed byte. -/
+def rustFieldReceipt (world : World) (initial : Input) (chunks : List Input) : Execution Input := do
+  let digest ← NativeTranscript.query world
+    (NativeTranscript.utf8 "HasteBoots consumed field bytes v1" ++ (initial ++ chunks.flatten)) 64
+  pure (TranscriptFrame.littleEndian 16
+    (rustConsumedLength (BitVec.ofNat 128 initial.length) chunks).toNat ++ digest)
+
+theorem rustFieldReceipt_eq (world : World) (initial : Input) (chunks : List Input)
+    (fitsWord : initial.length + chunks.flatten.length < 2 ^ 128) :
+    rustFieldReceipt world initial chunks = NativeTranscript.receipt world (initial ++ chunks.flatten) := by
+  have initialFits : initial.length < 2 ^ 128 := by omega
+  have initialLength : (BitVec.ofNat 128 initial.length).toNat = initial.length := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt initialFits]
+  have count := rustConsumedLength_eq (BitVec.ofNat 128 initial.length) chunks (by rwa [initialLength])
+  simp only [rustFieldReceipt, NativeTranscript.receipt, List.length_append, count, initialLength]
+
+/-- Preparing the receipt from the returned or rejected raw chunks gives
+the same logged digest and receipt bytes as the resulting field phase. -/
+theorem rustWordPrefix_receipt_eq (p : ℕ) (valid : 1 < p) (fitsWord : p < 2 ^ 128)
+    (fuel : ℕ) (phase : FieldPhase) (world : World)
+    (bound : (executePrefix p fuel phase world).1.phase.consumed.length < 2 ^ 128) :
+    let replay := (executeRustWordPrefix p fitsWord fuel phase world).1
+    rustFieldReceipt world phase.consumed replay.chunks = NativeTranscript.receipt world replay.phase.consumed := by
+  rw [executeRustWordPrefix_eq p valid fitsWord]
+  dsimp only
+  have consumed := congrArg FieldPhase.consumed (phase_retains_chunks p fuel phase world)
+  change (executePrefix p fuel phase world).1.phase.consumed =
+    phase.consumed ++ (executePrefix p fuel phase world).1.chunks.flatten at consumed
+  rw [consumed] at bound ⊢
+  exact rustFieldReceipt_eq world _ _ (by simpa only [List.length_append] using bound)
 
 theorem chunks_width (p fuel : ℕ) (phase : FieldPhase) (world : World) :
     ∀ raw ∈ (executePrefix p fuel phase world).1.chunks, raw.length = CanonicalByteSampler.byteCount p := by
@@ -169,6 +266,40 @@ theorem accepted_below (p fuel : ℕ) (phase : FieldPhase) (world : World) (raw 
       simpa only [same] using good
     · apply ih step.1.2
       simpa only [executePrefix, good, ite_false, prepend] using found
+
+theorem accepted_mem_chunks (p fuel : ℕ) (phase : FieldPhase) (world : World) (raw : Input)
+    (found : (executePrefix p fuel phase world).1.accepted = some raw) :
+    raw ∈ (executePrefix p fuel phase world).1.chunks := by
+  induction fuel generalizing phase with
+  | zero => simp [executePrefix, paused] at found
+  | succ fuel ih =>
+    let step := (NativeTranscript.drawField world phase (CanonicalByteSampler.byteCount p)).run
+    by_cases good : candidate p (NativeTranscript.drawField world phase (CanonicalByteSampler.byteCount p)).run.1.1 < p
+    · have same : step.1.1 = raw := Option.some.inj (by
+        simpa only [executePrefix, good, ite_true, completed] using found)
+      simpa only [executePrefix, good, ite_true, completed] using List.mem_singleton.mpr same.symm
+    · have tail : (executePrefix p fuel step.1.2 world).1.accepted = some raw := by
+        simpa only [executePrefix, good, ite_false, prepend] using found
+      simpa only [executePrefix, good, ite_false, prepend] using List.mem_cons_of_mem step.1.1 (ih _ tail)
+
+/-- The actual returned word of the fixed-width retry model. A suspended
+prefix still returns no value. -/
+def rustWordValue (p : ℕ) (fitsWord : p < 2 ^ 128) (outcome : Outcome) : Option (BitVec 128) :=
+  outcome.accepted.map (fun raw => CanonicalByteSampler.rustWordCandidate p fitsWord
+    (vector (CanonicalByteSampler.byteCount p) raw))
+
+theorem rustWordPrefix_value_eq (p : ℕ) (valid : 1 < p) (fitsWord : p < 2 ^ 128)
+    (fuel : ℕ) (phase : FieldPhase) (world : World) :
+    (rustWordValue p fitsWord (executeRustWordPrefix p fitsWord fuel phase world).1).map BitVec.toNat =
+      value p (executePrefix p fuel phase world).1 := by
+  rw [executeRustWordPrefix_eq p valid fitsWord]
+  unfold rustWordValue value
+  cases accepted : (executePrefix p fuel phase world).1.accepted with
+  | none => rfl
+  | some raw =>
+    have length := chunks_width p fuel phase world raw (accepted_mem_chunks p fuel phase world raw accepted)
+    simp only [Option.map_some, CanonicalByteSampler.rustWordCandidate_eq p valid,
+      CanonicalByteSampler.nativeCandidate_eq, candidate_vector p raw length]
 
 theorem final_coherent (p fuel : ℕ) (phase : FieldPhase) (world : World)
     (coherent : NativeTranscript.Coherent world phase) :

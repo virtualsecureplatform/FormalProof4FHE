@@ -16,48 +16,86 @@ open NativeGoldBatchFamilyAvailability (reconstructed)
 open OracleSpec OracleComp MeasureTheory
 noncomputable section
 
-theorem roots_stable (roots : List (Tag × Digest))
+private theorem roots_stable_for {Payload : Type}
+    (enc : MerkleOracle.Encoding Input Digest Payload) (roots : List (Tag × Digest))
     (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) (dummy : Digest)
-    (stable : state.failed = false → MerklePayloadCheckpoints.StableAt encoding dummy shape state.checkpoints state.hash.log) :
+    (stable : state.failed = false → MerklePayloadCheckpoints.StableAt enc dummy shape state.checkpoints state.hash.log) :
     (RecordRoots.state shape roots state).failed = false →
-      MerklePayloadCheckpoints.StableAt encoding dummy shape (RecordRoots.state shape roots state).checkpoints (RecordRoots.state shape roots state).hash.log := by
+      MerklePayloadCheckpoints.StableAt enc dummy shape (RecordRoots.state shape roots state).checkpoints (RecordRoots.state shape roots state).hash.log := by
   induction roots generalizing state with
   | nil => exact stable
   | cons root rest ih =>
     apply ih
     intro clear
-    exact MerklePayloadCheckpoints.stable_record encoding dummy shape state.checkpoints state.hash.log (stable clear) root.1 root.2
+    exact MerklePayloadCheckpoints.stable_record enc dummy shape state.checkpoints state.hash.log (stable clear) root.1 root.2
+
+private theorem record_stable_for {Payload : Type}
+    (enc : MerkleOracle.Encoding Input Digest Payload) (state : State) (entry : Observation) (dummy : Digest)
+    (stable : state.2.failed = false → MerklePayloadCheckpoints.StableAt enc dummy shape state.2.checkpoints state.2.hash.log) :
+    (record enc dummy state entry).2.failed = false →
+      MerklePayloadCheckpoints.StableAt enc dummy shape (record enc dummy state entry).2.checkpoints
+        (record enc dummy state entry).2.hash.log := by
+  cases entry with
+  | start input => exact stable
+  | hash input digest => exact CheckpointExecution.afterHash_clear_stable enc dummy shape state.2 _
+  | output input offset values =>
+    simp only [record]
+    split
+    · exact stable
+    · exact roots_stable_for enc _ state.2 dummy stable
+
+theorem fold_stable_for {Payload : Type}
+    (enc : MerkleOracle.Encoding Input Digest Payload) (state : State) (history : List Observation) (dummy : Digest)
+    (stable : state.2.failed = false → MerklePayloadCheckpoints.StableAt enc dummy shape state.2.checkpoints state.2.hash.log) :
+    (history.foldl (record enc dummy) state).2.failed = false →
+      MerklePayloadCheckpoints.StableAt enc dummy shape (history.foldl (record enc dummy) state).2.checkpoints
+        (history.foldl (record enc dummy) state).2.hash.log := by
+  induction history generalizing state with
+  | nil => exact stable
+  | cons entry rest ih => exact ih _ (record_stable_for enc state entry dummy stable)
+
+
+theorem reconstructed_hash_for {Payload : Type} (enc : MerkleOracle.Encoding Input Digest Payload)
+    (dummy : Digest) (history : List Observation) :
+    (NativeRootFamilyHistory.reconstruct enc dummy history).2.hash = JointHashCache.project history := by
+  unfold NativeRootFamilyHistory.reconstruct
+  simp only [NativeRootFamilyState.fold_hash, NativeRootFamilyHistory.initial, JointHashCache.project,
+    CheckpointExecution.empty]
+
+theorem reconstructed_audited_for {Payload : Type} (enc : MerkleOracle.Encoding Input Digest Payload)
+    (dummy : Digest) (world : World) (history : List Observation)
+    (truthful : ObservationReplay.Agrees world history) :
+    CheckpointExecution.Audited enc dummy shape (NativeRootFamilyHistory.reconstruct enc dummy history).2 := by
+  constructor
+  · rw [reconstructed_hash_for]
+    exact (JointHashCache.project_valid world history truthful).1
+  · exact fold_stable_for enc _ history dummy (fun _ => MerklePayloadCheckpoints.stable_empty enc dummy shape _)
+
+theorem roots_stable (roots : List (Tag × Digest))
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) (dummy : Digest)
+    (stable : state.failed = false → MerklePayloadCheckpoints.StableAt encoding dummy shape state.checkpoints state.hash.log) :
+    (RecordRoots.state shape roots state).failed = false →
+      MerklePayloadCheckpoints.StableAt encoding dummy shape (RecordRoots.state shape roots state).checkpoints (RecordRoots.state shape roots state).hash.log :=
+  roots_stable_for encoding roots state dummy stable
 
 theorem record_stable (state : State) (entry : Observation) (dummy : Digest)
     (stable : state.2.failed = false → MerklePayloadCheckpoints.StableAt encoding dummy shape state.2.checkpoints state.2.hash.log) :
     (record encoding dummy state entry).2.failed = false →
       MerklePayloadCheckpoints.StableAt encoding dummy shape (record encoding dummy state entry).2.checkpoints
-        (record encoding dummy state entry).2.hash.log := by
-  cases entry with
-  | start input => exact stable
-  | hash input digest => exact CheckpointExecution.afterHash_clear_stable encoding dummy shape state.2 _
-  | output input offset values =>
-    simp only [record]
-    split
-    · exact stable
-    · exact roots_stable _ state.2 dummy stable
+        (record encoding dummy state entry).2.hash.log :=
+  record_stable_for encoding state entry dummy stable
 
 theorem fold_stable (state : State) (history : List Observation) (dummy : Digest)
     (stable : state.2.failed = false → MerklePayloadCheckpoints.StableAt encoding dummy shape state.2.checkpoints state.2.hash.log) :
     (history.foldl (record encoding dummy) state).2.failed = false →
       MerklePayloadCheckpoints.StableAt encoding dummy shape (history.foldl (record encoding dummy) state).2.checkpoints
-        (history.foldl (record encoding dummy) state).2.hash.log := by
-  induction history generalizing state with
-  | nil => exact stable
-  | cons entry rest ih => exact ih _ (record_stable state entry dummy stable)
+        (history.foldl (record encoding dummy) state).2.hash.log :=
+  fold_stable_for encoding state history dummy stable
 
 theorem reconstructed_audited (dummy : Digest) (world : World) (history : List Observation)
     (truthful : ObservationReplay.Agrees world history) :
-    CheckpointExecution.Audited encoding dummy shape (reconstructed dummy history) := by
-  constructor
-  · rw [NativeGoldBatchFamilyAvailability.reconstructed_hash]
-    exact (JointHashCache.project_valid world history truthful).1
-  · exact fold_stable _ history dummy (fun _ => MerklePayloadCheckpoints.stable_empty encoding dummy shape _)
+    CheckpointExecution.Audited encoding dummy shape (reconstructed dummy history) :=
+  reconstructed_audited_for encoding dummy world history truthful
 
 theorem roots_failed (roots : List (Tag × Digest))
     (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) :
@@ -66,22 +104,32 @@ theorem roots_failed (roots : List (Tag × Digest))
   | nil => rfl
   | cons root rest ih => exact ih _
 
-theorem record_failed (state : State) (entry : Observation) (dummy : Digest) (failed : state.2.failed = true) :
-    (record encoding dummy state entry).2.failed = true := by
+theorem record_failed_for {Payload : Type} (enc : MerkleOracle.Encoding Input Digest Payload)
+    (state : State) (entry : Observation) (dummy : Digest) (failed : state.2.failed = true) :
+    (record enc dummy state entry).2.failed = true := by
   cases entry with
   | start input => exact failed
-  | hash input digest => exact (CheckpointExecution.afterHash_failed_iff encoding dummy shape state.2 _).mpr (Or.inl failed)
+  | hash input digest => exact (CheckpointExecution.afterHash_failed_iff enc dummy shape state.2 _).mpr (Or.inl failed)
   | output input offset values =>
     simp only [record]
     split
     · exact failed
     · rw [roots_failed]; exact failed
 
-theorem fold_failed (state : State) (history : List Observation) (dummy : Digest) (failed : state.2.failed = true) :
-    (history.foldl (record encoding dummy) state).2.failed = true := by
+theorem fold_failed_for {Payload : Type} (enc : MerkleOracle.Encoding Input Digest Payload)
+    (state : State) (history : List Observation) (dummy : Digest) (failed : state.2.failed = true) :
+    (history.foldl (record enc dummy) state).2.failed = true := by
   induction history generalizing state with
   | nil => exact failed
-  | cons entry rest ih => exact ih _ (record_failed state entry dummy failed)
+  | cons entry rest ih => exact ih _ (record_failed_for enc state entry dummy failed)
+
+theorem record_failed (state : State) (entry : Observation) (dummy : Digest) (failed : state.2.failed = true) :
+    (record encoding dummy state entry).2.failed = true :=
+  record_failed_for encoding state entry dummy failed
+
+theorem fold_failed (state : State) (history : List Observation) (dummy : Digest) (failed : state.2.failed = true) :
+    (history.foldl (record encoding dummy) state).2.failed = true :=
+  fold_failed_for encoding state history dummy failed
 
 theorem cache_mono (world : World) (earlier later : List Observation)
     (truthful : ObservationReplay.Agrees world later) (growing : earlier.IsPrefix later) :
@@ -99,18 +147,26 @@ theorem cache_mono (world : World) (earlier later : List Observation)
   exact NativeHashOracleBridge.cache_known world later truthful input answer (growing.sublist.subset observed)
 
 /-- A true source-failure flag or hash collision cannot be repaired by later truthful native observations. -/
-theorem bad_persistent (dummy : Digest) (world : World) (earlier later : List Observation)
+theorem bad_persistent_for {Payload : Type} (enc : MerkleOracle.Encoding Input Digest Payload)
+    (dummy : Digest) (world : World) (earlier later : List Observation)
     (truthful : ObservationReplay.Agrees world later) (growing : earlier.IsPrefix later)
-    (bad : CheckpointCollision.Bad shape (reconstructed dummy earlier)) :
-    CheckpointCollision.Bad shape (reconstructed dummy later) := by
+    (bad : CheckpointCollision.Bad shape (NativeRootFamilyHistory.reconstruct enc dummy earlier).2) :
+    CheckpointCollision.Bad shape (NativeRootFamilyHistory.reconstruct enc dummy later).2 := by
   rcases bad with failed | collision
   · obtain ⟨suffix,rfl⟩ := growing
     apply Or.inl
-    simpa only [reconstructed,List.foldl_append,NativeRootFamilyHistory.reconstruct,NativeRootFamilyHistory.initial] using
-      fold_failed (NativeRootFamilyHistory.reconstruct encoding dummy earlier) suffix dummy failed
+    simpa only [List.foldl_append, NativeRootFamilyHistory.reconstruct] using
+      fold_failed_for enc (NativeRootFamilyHistory.reconstruct enc dummy earlier) suffix dummy failed
   · apply Or.inr
-    rw [NativeGoldBatchFamilyAvailability.reconstructed_hash] at collision ⊢
+    rw [reconstructed_hash_for enc dummy earlier] at collision
+    rw [reconstructed_hash_for enc dummy later]
     exact CachedHashCollision.collision_mono _ _ (cache_mono world earlier later truthful growing) collision
+
+theorem bad_persistent (dummy : Digest) (world : World) (earlier later : List Observation)
+    (truthful : ObservationReplay.Agrees world later) (growing : earlier.IsPrefix later)
+    (bad : CheckpointCollision.Bad shape (reconstructed dummy earlier)) :
+    CheckpointCollision.Bad shape (reconstructed dummy later) :=
+  bad_persistent_for encoding dummy world earlier later truthful growing bad
 
 theorem disagreement_implies_bad (dummy : Digest) (world : World) (history : List Observation)
     (truthful : ObservationReplay.Agrees world history)

@@ -95,4 +95,21 @@ theorem accepted {C : Type} (row : RowDescription C) (parameters : Parameters C)
   simp only [protocol,ite_eq_left valid,OracleProgram.run_bind,ObservationReplay.run_bind,
     NativeBrakedownContext.context_success row parameters bytes serialized world,OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil]
 
+/-- The binding stage only hashes the serialized code context. -/
+theorem output_free {C : Type} (row : RowDescription C) (parameters : Parameters C) (transcript : Transcript)
+    (root : Digest) (query : Query) (values : Row) (world : World)
+    (key raw : InputIndexedOracle.Input) (offset : ℕ) :
+    NativeTranscript.Observation.output key offset raw ∉
+      (run (protocol row parameters transcript root query values) world).run.2 := by
+  by_cases valid : check parameters query values = true
+  · cases serialized : NativeBrakedownContext.input row parameters with
+    | none =>
+      rw [serialization_failure row parameters transcript root query values world valid (by simp [serialized])]
+      simp
+    | some input =>
+      rw [accepted row parameters transcript root query values world valid input serialized]
+      simp
+  · rw [rejected row parameters transcript root query values world valid]
+    simp
+
 end FormalProof4FHE.HasteBoots.NativeGoldPcsBinding

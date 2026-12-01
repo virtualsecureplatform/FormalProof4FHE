@@ -23,7 +23,7 @@ import all FormalProof4FHETest.HasteBootsRefinedEqualitySmoke
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.EqualityInputSeparation.Separated
 
-/-- info: 'FormalProof4FHE.HasteBoots.EqualityInputSeparation.initial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.EqualityInputSeparation.initial' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.EqualityInputSeparation.initial
 

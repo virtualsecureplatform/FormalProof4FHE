@@ -41,11 +41,11 @@ import FormalProof4FHE.HasteBoots.StoredFrozenLedgerBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenRequestsCost.prepare_distinct
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenRequestsCost.prepare_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenRequestsCost.prepare_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenRequestsCost.prepare_size
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenRequestsCost.prepare_frozen_size' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenRequestsCost.prepare_frozen_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenRequestsCost.prepare_frozen_size
 
@@ -61,7 +61,7 @@ import FormalProof4FHE.HasteBoots.StoredFrozenLedgerBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.ledger_eq
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.record_metadata' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.record_metadata' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.record_metadata
 
@@ -81,7 +81,7 @@ import FormalProof4FHE.HasteBoots.StoredFrozenLedgerBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.record_requests
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.record_cost' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.record_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.record_cost
 
@@ -91,7 +91,7 @@ import FormalProof4FHE.HasteBoots.StoredFrozenLedgerBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.loop_value
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.loop_metadata' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.loop_metadata' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.loop_metadata
 
@@ -101,7 +101,7 @@ import FormalProof4FHE.HasteBoots.StoredFrozenLedgerBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.reconstruct_value
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.reconstruct_metadata' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.reconstruct_metadata' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.reconstruct_metadata
 
@@ -129,7 +129,7 @@ import FormalProof4FHE.HasteBoots.StoredFrozenLedgerBudget
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.reconstruct_frozen_size
 
-/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.reconstruct_record_value' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.reconstruct_record_value' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.StoredFrozenLedgerHistory.reconstruct_record_value
 
