@@ -125,6 +125,26 @@ lookups and the final extraction have both. The existing work theorems place
 the failure witness in the attacker machine's own history, so a composed
 theorem in that form charges verifier and setup queries to the machine.
 
+`ConstructedGoldPbsExperiment` defines the calibrated Goldilocks
+wrong-output event in the self-verifying private-coin form. `WrongOutput`
+holds when, at some fuel, the machine's history contains the history of an
+accepted `ConstructedGoldClassicalStandardEntry.program` run on the given
+bundle whose claimed output differs from `CanonicalPBS.evaluate 8 5` at a
+reference related to the context's public fields by a `Decoding` parameter.
+`wrongOutput_measurable` holds for every decoding. The decoding is not
+constrained there. Binding key roots and the statement to a public key and
+input pair is open, and so is the claim that the accepted shape is the
+verifier's complete acceptance condition.
+
+`ConstructedGoldPbsStageSplit.split` proves that an accepted run with a
+wrong claimed output has `BlindResidual` (the proof's final accumulator
+differs from the reference blind rotation) or `SourceResidual` (unframed
+opening, root-family failure, or a selected source view with a wrong
+increment, an algebraic extraction event or an opening error).
+`wrongOutput_split` lifts this to `WrongOutput`. Both residuals are
+deterministic predicates. No probability bound for either is proved. Lean
+checked both modules and their axiom audit with warnings treated as errors.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.

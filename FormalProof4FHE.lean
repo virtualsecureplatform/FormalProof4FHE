@@ -2501,3 +2501,5 @@ import FormalProof4FHE.HasteBoots.NativeGoldBatchCandidateSeparation
 
 import FormalProof4FHE.HasteBoots.NativeSingleBatchColumnSeparation
 import FormalProof4FHE.HasteBoots.ClassicalGoldRoleBundleExists
+import FormalProof4FHE.HasteBoots.ConstructedGoldPbsExperiment
+import FormalProof4FHE.HasteBoots.ConstructedGoldPbsStageSplit
