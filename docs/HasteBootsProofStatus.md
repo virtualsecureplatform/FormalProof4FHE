@@ -257,6 +257,25 @@ polynomial, the collected lane challenges, and a numeric bound on the tail
 degree. Lean checked the six modules and their axiom audit with warnings
 treated as errors.
 
+`ConstructedGoldPbsTailWork` charges `TailResidual`. The tail kernel has
+rate `8*(21/q)^4`, at most `1/2^235`: a union over eight tail rounds of the
+four-lane root event for a round message of degree at most 21
+(`NativeGoldSingleZeroRoundFixation.message_length_le`,
+`ConstructedGoldPbsTailKernel.conditional`). The round message is fixed by
+the request input (`round_message_eq`) and the reduced source depends only on
+the first pair, points, mixing and source (`reduced_congr`).
+`zeroCase_bound` bounds the hiding and tail cases together, so
+`GlobalReferenceBad.OtherBad` is charged once. The current statement is
+`ConstructedGoldPbsTailWork.wrongOutput_work_128`:
+
+`2^128 * Pr[WrongOutput] ≤ expectedWork * (1/2^8 + 2/2^112 + 1/2^107 + 1/2^31) + 2^128 * Pr[Residual]`
+
+`Residual` holds `BlindResidual`, or `IncrementResidual` for a selected
+history view. All events of the final key-switch extraction are charged.
+Neither remaining case is bounded, the decoding of key roots and statement
+remains a free parameter, and the event is in the self-verifying form.
+`scripts/check` passed on this state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
