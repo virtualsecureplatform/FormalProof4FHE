@@ -194,6 +194,30 @@ identifiers. The current statement is
 `AlgebraicResidual`. None of the three is bounded and the decoding remains a
 free parameter. `scripts/check` passed on this state.
 
+`ConstructedGoldPbsAlgebraicExposure.algebraic_cases` splits
+`AlgebraicResidual` into `EqualityResidual`, `HidingResidual` and
+`TailResidual`. `FirstReadMissKernel.lifetime_bound` is a private-coin work
+bound for a miss at the first positive read of a stream, with rate
+`2*width*(vars/q)^width` per family member and at most one member per input
+byte. `ConstructedGoldPbsAlgebraicWork.algebraicCase_bound` applies it to the
+equality points at rate `1/2^240`, with no hash side condition, but only
+for executions where the coefficient key is directly mentioned by the parent
+transcript (`¬ Unmentioned`) and a function `decode` of the equality stream
+input returns the two public tables (`¬ Undecoded`). `decode` is a free
+parameter of `AlgebraicCase`, the new `Residual` and the headline
+`wrongOutput_work_128`, whose work coefficient is `1/2^8 + 1/2^112`.
+
+No decoder is constructed and neither side condition is proved, so no
+probability has yet provably left the residual through this step. The
+residual now holds `BlindResidual`, `IncrementResidual`, the equality event
+with `Unmentioned` or `Undecoded`, `HidingResidual` and `TailResidual`.
+Open: a decoder of the binding frame with its correctness; the mention of
+the coefficient key by the parent transcript, the same open branch as in
+`ConstructedGoldClassicalExtractionReadSource.initialized`; a native law for
+the first-reduction draw; and a per-round root-count law for the tail
+rounds. The last two need the receipt-completed fibre. Lean checked the
+three modules and their axiom audit with warnings treated as errors.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
