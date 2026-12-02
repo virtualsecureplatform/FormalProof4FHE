@@ -218,6 +218,23 @@ the first-reduction draw; and a per-round root-count law for the tail
 rounds. The last two need the receipt-completed fibre. Lean checked the
 three modules and their axiom audit with warnings treated as errors.
 
+Both side conditions of the equality charge hold for every accepted
+standard-entry run. `NativeGoldKeySwitchTableDecoder.decodeTables` reads the
+two public tables from the last frame carrying the key-switch binding label,
+and `ConstructedGoldPbsTableDecoder.standard` proves it returns them at the
+equality stream input; no later frame up to the equality request carries
+that label (`NativeGoldKeySwitchBindingTail`).
+`ConstructedGoldPbsSourceMention.standard` proves the coefficient key is
+directly mentioned by the extraction parent transcript, through the frame of
+the earlier NTT coefficient batch opening
+(`NativeGoldKeySwitchCoefficientMention.program_mention`).
+`ConstructedGoldPbsEqualityWork.wrongOutput_work_128` therefore has no
+decoder parameter. Its residual holds `BlindResidual`, and for a selected
+history view `IncrementResidual`, `HidingResidual` or `TailResidual`. The
+work coefficient is `1/2^8 + 1/2^112`. None of the four remaining cases is
+bounded and the decoding of key roots and statement remains a free
+parameter. `scripts/check` passed on this state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
