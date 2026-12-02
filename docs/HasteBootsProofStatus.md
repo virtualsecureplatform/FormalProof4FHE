@@ -276,6 +276,37 @@ Neither remaining case is bounded, the decoding of key roots and statement
 remains a free parameter, and the event is in the self-verifying form.
 `scripts/check` passed on this state.
 
+`ConstructedGoldPbsIncrementSplit.split` reduces `IncrementResidual`, on a
+truthful history containing the run, to root-family `Bad` of that history,
+an unframed product opening (`Unframed`), a non-primitive NTT table root, or
+`Links` on history views of the 27 product-relation openings
+(`Factor`, `factor_or_bad`): `WrongKeyRows`, `WrongDigits`, `WrongProduct`
+or `WrongTransform`. The pure step is `increment_cases`.
+`ConstructedGoldPbsIncrementResidual.wrongOutput_work_128` restates the
+headline with that residual and unchanged rates. Nothing new is charged.
+The `Bad` case there is the event already charged; removing it needs
+set-level covers that are internal to the earlier proofs.
+
+Two gaps in the statement, neither a verifier flaw. First,
+`Decoding := Public → Reference → Prop` sees neither world nor history,
+while the key roots are hash roots, so no decoding of this type can exclude
+`WrongKeyRows`, and the same applies to the bootstrapping key in
+`BlindResidual`. A setup model in the machine history, or a reference key
+defined as the rows frozen under the roots, is required. Second,
+`NativeGoldBlockCode.Tables` is an abstract backend and nothing proves that
+`tables.load 10` is a primitive `2^11`-th root.
+
+A reading of `NativeGoldKeySwitchProgram.program` found a check for every
+link from the committed increment to `CanonicalKeySwitch.increment`:
+binding, known input, fourteen NTT links, the key-product ZeroCheck with 27
+single openings, and the radix relations with thirteen borrow-chain lookups
+that force canonical digits. This was read from definitions, not proved.
+Open for the increment: product-relation soundness; constructed-level batch
+views and their identification with single-opening candidates; the
+folded-NTT link; the radix linear relation, lookups and canonical-digit
+identity; known input on the machine history; and `Unframed`. Lean checked
+both modules and their axiom audit with warnings treated as errors.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
