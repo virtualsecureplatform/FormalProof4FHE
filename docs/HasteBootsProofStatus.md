@@ -78,11 +78,37 @@ for 17 and 22. At that work the tail credit is far below one while the
 event has constant probability. The proved `2^-104` rate for the
 attacker-only ranked conflict is consistent with this estimate.
 
-Not established: that the remaining conditions of the tail event
-(`ShortMarkedContinuation`, `¬ ResidualJointScorePays`, quote admission,
-rank above `2^60`) are satisfiable by this machine, and that the conflict
-yields an accepted incorrect output. If both hold, the native 128-draw
-profile does not satisfy the 128-bit expected-work statement.
+A second reading of the definitions, made to refute this, found no
+excluding condition. `ResidualCrossingRead` and `repeatCrossingEligible`
+require a high posterior for the predecessor's confinement and an unpaid
+joint score, which describes a predecessor already observed to be confined.
+Only the first `repeatTrialCap` later reads are paid. Fresh later keys are
+obtained by varying the 80 receipt bytes, which `SingleOpeningChallengeLink.readParts`
+does not tie to the consumed bytes. For sizes 19 and 20 the estimated excess
+over the credit is about `2^21`. Sizes 17 and 22 are within the uncertainty
+of the per-attempt cost and are not claimed. No machine was constructed and
+nothing here was checked by Lean.
+
+This shows the proof route through `tailBudget` is closed. It does not show
+an accepted incorrect output: the tail event has dropped the verifier guard
+(`ReconstructionCutGuard`), and the retries use receipts a verifier would not
+recompute. Whether a verifier-consistent transcript permits retrying the
+second opening without redoing the first is undecided.
+
+### Target moved to the calibrated profile — 2026-12-02
+
+The Goldilocks target is now the calibrated profile with at least 544 draws
+per role (`ClassicalGoldRoleBundle.Bundle`), following the BabyBear theorem
+`NativeBabyBearProfiledSoundness.comparisonProfiled_checkedVerifier_work_128`.
+Open for that target: a native experiment with setup and attacker machine for
+`ConstructedGoldClassicalStandardEntry.program`; a wrong-output inclusion
+from the accepted native run into the stage failure events; a native bound
+for the full-history charge of `ConstructedGoldPBSOutputBound.charged_output_probability_le_132`;
+re-splitting the stage constants, each of which now spends the whole
+`2^-128`; and an inhabitant of `ClassicalGoldRoleBundle.Bundle`. The last
+needs `NativeGoldParameterInitialization.finish` to succeed on the four
+role jobs. `decide +kernel` does not reduce the constructor run, and no
+completion theorem for `NativeGoldBlockCodeProgram` exists.
 
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
