@@ -235,6 +235,28 @@ work coefficient is `1/2^8 + 1/2^112`. None of the four remaining cases is
 bounded and the decoding of key roots and statement remains a free
 parameter. `scripts/check` passed on this state.
 
+`ConstructedGoldPbsHidingWork.hidingCase_bound` charges `HidingResidual`
+at `(15/q)^4 + 1/2^159` per unit of expected work. The first term, at most
+`1/2^240`, is the first-reduction draw on the receipt-completed fibre
+(`CompletedFirstReadKernel`, `NativeGoldVectorEventLaw.hiding_bound`,
+`ConstructedGoldPbsHidingKernel.conditional`). The sent first message is
+fixed by the request input (`first_message_eq`) and the equality points by
+receipts, using `NativeGoldSingleZeroDrawLayout.finished_layout`, which
+orders the draw log as equality, first reduction, then rounds. The second
+term is `GlobalReferenceBad.OtherBad`, a shared event distinct from the
+root-family event and charged once. `wrongOutput_work_128` now has work
+coefficient `1/2^8 + 2/2^112 + 1/2^31`, and its residual holds
+`BlindResidual`, and for a selected history view `IncrementResidual` or
+`TailResidual`.
+
+`TailResidual` is not charged. `NativeGoldVectorEventLaw.roots_bound` and
+`NativeGoldSingleZeroDrawLayout.round_request` are in place for it. Open for
+the tail: fixation of the round message and of the equality points on the
+tail fibre, a congruence form of the reduced source and honest round
+polynomial, the collected lane challenges, and a numeric bound on the tail
+degree. Lean checked the six modules and their axiom audit with warnings
+treated as errors.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
