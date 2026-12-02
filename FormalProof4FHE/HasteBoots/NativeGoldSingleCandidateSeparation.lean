@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.NativeGoldKeySwitchExtraction
 public import FormalProof4FHE.HasteBoots.SingleOpeningRectangularAcceptance
 public import FormalProof4FHE.HasteBoots.BalancedTwoOpeningColumns
 public import FormalProof4FHE.HasteBoots.GoldCommonSourceTable
@@ -442,6 +443,55 @@ theorem sparse_coverage_conditional {S A : Type} {past : World → NativeTranscr
         (ENNReal.div_le_div_right (show (known.card : ENNReal) ≤ 15 by exact_mod_cast sparse) 32) 128).trans cast
     _ = _ := by simp
 
+
+/-- The sole receipt from completed key-switch extraction yields the claimed
+evaluation of a fitting table, or exposes the draw-size, matrix, or root
+exception on that call's recorded history. -/
+theorem extraction_receipt_candidate {Memory : Type} (stage : NativeGoldKeySwitchExtraction.Context)
+    (choose : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory) (world : World)
+    (work : NativeGoldKeySwitchExtraction.Work) (progress : NativeGoldRelationOpenings.Progress Memory)
+    (executed : (OracleProgram.run (NativeGoldKeySwitchExtraction.program stage choose memory) world).run.1 =
+      .verification work (.done progress))
+    (receipt : NativeGoldRelationOpenings.Receipt Memory) (member : receipt ∈ progress.receipts)
+    (dummy : Digest) (history : List Observation) (truthful : ObservationReplay.Agrees world history)
+    (observed : (OracleProgram.run (NativeGoldKeySwitchExtraction.program stage choose memory) world).run.2.Sublist history)
+    (origin : CacheBackedSingleOpening.Origin (receipt.call.context stage.tables stage.fieldFuel receipt.before))
+    (framed : SingleOpeningAvailability.Framed (receipt.call.context stage.tables stage.fieldFuel receipt.before))
+    (safe : ¬ CheckpointAvailability.Disagreement NativeGoldColumnAuthentication.encoding dummy
+      NativeMerkleShapeFamily.shape (NativeGoldBatchFamilyAvailability.reconstructed dummy history)) :
+    let ctx := receipt.call.context stage.tables stage.fieldFuel receipt.before
+    NativeRootFamilyLifetime.Bad dummy history ∨
+      ∃ view : View dummy ctx world receipt.work history origin,
+        let known := knownAt dummy view.context ctx.root ctx.parameters.code view.log
+        let raw := source ctx world receipt.work view.prepared (Frozen dummy view.context receipt.work view.log)
+        (Finset.univ.image view.draw).card < ctx.parameters.code.messageBlocks.val ∨
+        matrixBad ctx origin.primitive known raw (Weights ctx world receipt.work view.prepared receipt.work.random) ∨
+        ∃ selected : known.powersetCard ctx.parameters.code.messageBlocks.val,
+          (∀ i row, candidate ctx origin.primitive known raw selected (view.draw i) row = raw (view.draw i) row) ∧
+          claimed ctx = matrixEvaluation (left ctx world receipt.work view.prepared) (right ctx world receipt.work view.prepared)
+            (RectangularMatrixResponse.extractTable (GoldCommonSourceTable.domain ctx.parameters origin.primitive)
+              origin.capacity (candidate ctx origin.primitive known raw selected)) := by
+  classical
+  intro ctx
+  obtain ⟨r, receipts, _, checked, sublog⟩ :=
+    NativeGoldKeySwitchExtraction.initialized_opening_receipt stage choose memory world work progress executed
+  rw [receipts, List.mem_singleton] at member
+  subst r
+  have accepted : SingleOpeningAvailability.Accepted world history ctx choose stage.workerFuel receipt.memory receipt.work :=
+    ⟨framed, receipt.completion, receipt.after, checked.1, checked.2, sublog.trans observed⟩
+  rcases SingleOpeningRectangularAcceptance.accepted_view_or_bad dummy ctx world receipt.work origin history
+      choose stage.workerFuel receipt.memory accepted truthful with available | bad
+  · let view : View dummy ctx world receipt.work history origin := Classical.choice available
+    refine Or.inr ⟨view, ?_⟩
+    dsimp only
+    by_cases few : (Finset.univ.image view.draw).card < ctx.parameters.code.messageBlocks.val
+    · exact Or.inl few
+    · apply Or.inr
+      apply or_iff_not_imp_left.mpr
+      intro separated
+      exact accepted_checkpoint_candidate view choose stage.workerFuel receipt.memory accepted truthful safe
+        (Nat.le_of_not_gt few) separated
+  · exact Or.inl bad
 
 end
 end FormalProof4FHE.HasteBoots.NativeGoldSingleCandidateSeparation

@@ -1,6 +1,8 @@
 module
 
 public import FormalProof4FHE.HasteBoots.NativeBabyBearLookupRegistry
+public import FormalProof4FHE.HasteBoots.ByteScalarLogWork
+public import FormalProof4FHE.HasteBoots.NativeIndexQuoteView
 public import FormalProof4FHE.HasteBoots.NativeFieldCollectorLogs
 public import FormalProof4FHE.HasteBoots.EqualityInputSeparation
 public import FormalProof4FHE.HasteBoots.LookupBatchReceiptLabels
@@ -2151,6 +2153,119 @@ theorem bindRequests_outputLength_le (registry : Registry) (helper : NativeBabyB
         omega
       · contradiction
 
+open NativeCanonicalLookupWire (Source sourcesCodec sources_encode) in
+open NativePrefixCodec (Vector) in
+theorem registrySourcesBytes_floor (sources : Vector Source) :
+    sources.val.length * 128 ≤ (sourcesCodec.encode sources).length := by
+  rw [sources_encode, List.length_append]
+  suffices h : (sources.val.flatMap (fun pair => List.ofFn pair.1 ++ List.ofFn pair.2)).length =
+      sources.val.length * 128 by omega
+  generalize sources.val = pairs
+  induction pairs with
+  | nil => simp
+  | cons pair rest ih =>
+    simp only [List.flatMap_cons, List.length_append, List.length_ofFn, ih, List.length_cons]
+    omega
+
+open NativeBabyBearLookupRegistry (Registry bindRequests hashSources hashSources_length bindingBytes) in
+open NativeLookupRequestWire (Request) in
+theorem bindRequests_outputLength_floor (registry : Registry) (helper : NativeBabyBearColumnChecks.BatchParameters)
+    (wire : List Request) (parent next : Transcript) (world : World)
+    (accepted : (run (bindRequests registry helper wire parent) world).run.1 = some next) :
+    parent.input.length + (wire.map (fun r => (NativeLookupRequestWire.configCodec.encode r.config).length + r.sourceSlots.val.length * 128)).sum ≤ next.input.length := by
+  induction wire generalizing parent with
+  | nil =>
+    change some parent = some next at accepted
+    cases Option.some.inj accepted
+    exact Nat.le_refl _
+  | cons request rest ih =>
+    unfold bindRequests at accepted
+    split at accepted
+    · contradiction
+    next selected found =>
+      simp only [OracleProgram.run_bind, ObservationReplay.run_bind] at accepted
+      let keys := (run (hashSources selected) world).run.1
+      split at accepted
+      next fits =>
+        let sources : NativePrefixCodec.Vector NativeCanonicalLookupWire.Source := ⟨keys, fits⟩
+        let bound := NativeTranscript.appendBytes parent NativeCanonicalLookupWire.label
+          (bindingBytes request.config (InputIndexedOracle.sha512 world (NativeBabyBearColumnChecks.contextInput helper)) sources)
+        have used : (run (bindRequests registry helper rest bound) world).run.1 = some next := accepted
+        have continued := ih bound used
+        have count : sources.val.length = request.sourceSlots.val.length :=
+          (hashSources_length selected world).trans (selected_length _ _ _ found)
+        have payload := registrySourcesBytes_floor sources
+        rw [count] at payload
+        have length : parent.input.length + (NativeLookupRequestWire.configCodec.encode request.config).length + request.sourceSlots.val.length * 128 ≤ bound.input.length := by
+          change _ ≤ (NativeTranscript.absorb parent 1 NativeCanonicalLookupWire.label
+            (bindingBytes request.config _ sources)).input.length
+          rw [absorb_input_length]
+          unfold bindingBytes
+          simp only [List.length_append, NativeByteCodec.digest_encode, List.length_ofFn]
+          have degree : (NativeUsizeMessage.encode ⟨6, by decide⟩).length = 1 := by decide
+          omega
+        simp only [List.map_cons, List.sum_cons]
+        omega
+      · contradiction
+
+private theorem flatMap_length_floor {A B : Type} (encode : A → List B) (xs : List A) (floor : ℕ)
+    (each : ∀ x ∈ xs, floor ≤ (encode x).length) : xs.length * floor ≤ (xs.flatMap encode).length := by
+  induction xs with
+  | nil => simp
+  | cons x tail ih =>
+    rw [List.length_cons, Nat.add_mul, Nat.one_mul, List.flatMap_cons, List.length_append, Nat.add_comm]
+    exact Nat.add_le_add (each x List.mem_cons_self) (ih (fun y hy => each y (List.mem_cons_of_mem _ hy)))
+
+private theorem usize_byte_floor (value : NativeUsizeMessage.Usize) : 1 ≤ (NativeUsizeMessage.encode value).length := by
+  unfold NativeUsizeMessage.encode
+  split <;> (try split) <;> (try split) <;> simp
+
+open NativeLookupRequestWire in
+/-- Minimum retained request and binding bytes for seven radix-32 comparison tables. -/
+theorem final_comparison_wire_bytes_floor (wire : NativePrefixCodec.Vector Request)
+    (count : wire.val.length = 7)
+    (shape : ∀ r ∈ wire.val, r.config.table.val.length = 64 ∧
+      (∀ row ∈ r.config.table.val, row.val.length = 3) ∧ r.sourceSlots.val.length = 3) :
+    6272 ≤ (requestsCodec.encode wire).length +
+      (wire.val.map (fun r => (configCodec.encode r.config).length + r.sourceSlots.val.length * 128)).sum := by
+  have configs (r : Request) (hr : r ∈ wire.val) : 256 ≤ (configCodec.encode r.config).length := by
+    obtain ⟨rows, widths, _⟩ := shape r hr
+    have bytes := flatMap_length_floor (fun row : Row => NativeFieldWire.goldColumn row.val row.property)
+      r.config.table.val 4 (by
+        intro row member
+        change 4 ≤ (NativeUsizeMessage.encode ⟨row.val.length, row.property⟩ ++ row.val.flatMap NativeUsizeMessage.encode).length
+        rw [List.length_append]
+        have head := usize_byte_floor ⟨row.val.length, row.property⟩
+        have cells := flatMap_length_floor NativeUsizeMessage.encode row.val 1 (fun x _ => usize_byte_floor x)
+        have width := widths row member
+        omega)
+    rw [rows] at bytes
+    rw [config_encode, table_encode]
+    simp only [List.length_append]
+    omega
+  have encoded := flatMap_length_floor requestCodec.encode wire.val 256 (by
+    intro r hr
+    rw [request_encode, List.length_append]
+    exact (configs r hr).trans (Nat.le_add_right _ _))
+  have bindings : ∀ xs : List Request, (∀ r ∈ xs, r ∈ wire.val) →
+      xs.length * 640 ≤ (xs.map (fun r => (configCodec.encode r.config).length + r.sourceSlots.val.length * 128)).sum := by
+    intro xs
+    induction xs with
+    | nil => simp
+    | cons r xs ih =>
+      intro inside
+      have hr := inside r List.mem_cons_self
+      have c := configs r hr
+      have slots := (shape r hr).2.2
+      have tail := ih (fun x hx => inside x (List.mem_cons_of_mem _ hx))
+      simp only [List.length_cons, List.map_cons, List.sum_cons, slots, Nat.succ_mul]
+      rw [Nat.add_comm (xs.length * 640)]
+      exact Nat.add_le_add (Nat.add_le_add_right c 384) tail
+  have bound := bindings wire.val (fun _ h => h)
+  change 6272 ≤ (NativeUsizeMessage.encode ⟨wire.val.length, wire.property⟩ ++ wire.val.flatMap requestCodec.encode).length + _
+  rw [List.length_append]
+  omega
+
 open NativeBabyBearLookupRegistry (Registry) in
 open NativeBabyBearLookupChild (Data wireRequests) in
 open NativeLookupRequestWire (requestsLabel requestsCodec) in
@@ -2204,6 +2319,55 @@ theorem preflight_outputShape (params : Parameters) (helper : NativeBabyBearColu
               (NativeCanonicalLookupWire.sourcesCodec.encode sources)).input.length ≤ _
             rw [absorb_input_length]
             simp only [preflightOutputLengthCap, encoded, Option.map_some, Option.getD_some]
+            omega
+          · contradiction
+        · contradiction
+  · contradiction
+
+open NativeBabyBearLookupRegistry (Registry prepare bindRequests hashSources hashSources_length) in
+open NativeBabyBearLookupChild (Parameters Data) in
+open NativeLookupRequestWire (requestsLabel requestsCodec) in
+theorem preflight_source_bytes_floor (params : Parameters) (helper : NativeBabyBearColumnChecks.BatchParameters)
+    (registry : Registry) (data : Data) (helperOpenings : ℕ) (parent : Transcript) (world : World)
+    (state : NativeDeferredOpeningBatch.State)
+    (accepted : (run (prepare params helper registry data helperOpenings parent) world).run.1 = some state) :
+    ∃ wire, NativeBabyBearLookupChild.wireRequests data.requests = some wire ∧
+      parent.input.length + (requestsCodec.encode wire).length +
+        (wire.val.map (fun r => (NativeLookupRequestWire.configCodec.encode r.config).length + r.sourceSlots.val.length * 128)).sum + registry.val.length * 128 ≤
+        state.parent.input.length := by
+  unfold prepare at accepted
+  split at accepted
+  · split at accepted
+    · contradiction
+    next wire encoded =>
+      simp only [OracleProgram.run_bind, ObservationReplay.run_bind] at accepted
+      let bound := NativeLookupRequestWire.bindRequests parent wire
+      change (run (((run (bindRequests registry helper wire.val bound) world).run.1).elim
+        (.pure none) _) world).run.1 = some state at accepted
+      cases result : (run (bindRequests registry helper wire.val bound) world).run.1 with
+      | none =>
+        rw [result] at accepted
+        contradiction
+      | some next =>
+        rw [result, Option.elim_some] at accepted
+        simp only [OracleProgram.run_bind, ObservationReplay.run_bind] at accepted
+        split at accepted
+        next fits =>
+          split at accepted
+          · cases Option.some.inj accepted
+            let sources : NativePrefixCodec.Vector NativeCanonicalLookupWire.Source :=
+              ⟨(run (hashSources registry.val) world).run.1, fits⟩
+            refine ⟨wire, encoded, ?_⟩
+            have length := bindRequests_outputLength_floor registry helper wire.val bound next world result
+            have boundLength : bound.input.length = parent.input.length +
+                (17 + requestsLabel.length + (requestsCodec.encode wire).length) :=
+              absorb_input_length _ _ _ _
+            rw [boundLength] at length
+            have sourcesLength := registrySourcesBytes_floor sources
+            rw [show sources.val.length = registry.val.length from hashSources_length registry.val world] at sourcesLength
+            change _ ≤ (NativeTranscript.absorb next 1 NativeCanonicalLookupWire.registryLabel
+              (NativeCanonicalLookupWire.sourcesCodec.encode sources)).input.length
+            rw [absorb_input_length]
             omega
           · contradiction
         · contradiction
@@ -2998,10 +3162,10 @@ open NativeBabyBearLookupChild (Parameters Data Finished program prepareParent a
 open NativeSharedLookupChild (groupedLabel flatLabel childLabel childContext terminalLabel) in
 open NativeBabyBearLookupPrelude (prepareOpeningInputs) in
 open NativeTranscript (utf8) in
-theorem algebra_outputLength_le (params : Parameters) (data : Data) (parent : Transcript) (world : World)
-    (finished : Finished params) (parentBytes : ℕ) (parentBound : parent.input.length ≤ parentBytes)
+theorem algebra_outputLength (params : Parameters) (data : Data) (parent : Transcript) (world : World)
+    (finished : Finished params)
     (accepted : (run (program params data parent) world).run.1 = some finished) :
-    finished.parent.input.length ≤ algebraReturnedLengthCap data parentBytes := by
+    finished.parent.input.length = algebraReturnedLengthCap data parent.input.length := by
   simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind, TypedTranscriptChild.run_forkCore] at accepted
   let prepared := prepareParent parent data.requests data.flatFits
   let seeded := (NativeTranscript.forkChild world prepared childLabel childContext).run.1
@@ -3022,13 +3186,21 @@ theorem algebra_outputLength_le (params : Parameters) (data : Data) (parent : Tr
       obtain ⟨returned, named, same⟩ := Option.map_eq_some_iff.mp accepted
       cases same
       rw [finish_returned_input_length world seeded.1 final returned binding success named]
-      change seeded.1.input.length + (17 + childLabel.length + 64) ≤ _
+      change seeded.1.input.length + (17 + childLabel.length + 64) = _
       dsimp only [seeded, algebraReturnedLengthCap]
       rw [forkRetained_input_length]
       unfold prepared prepareParent NativeTranscript.appendBytes
       rw [absorb_input_length, absorb_input_length]
-      unfold forkSeedKeyBytes
-      omega
+
+open NativeBabyBearLookupChild (Parameters Data Finished program) in
+theorem algebra_outputLength_le (params : Parameters) (data : Data) (parent : Transcript) (world : World)
+    (finished : Finished params) (parentBytes : ℕ) (parentBound : parent.input.length ≤ parentBytes)
+    (accepted : (run (program params data parent) world).run.1 = some finished) :
+    finished.parent.input.length ≤ algebraReturnedLengthCap data parentBytes := by
+  rw [algebra_outputLength params data parent world finished accepted]
+  unfold algebraReturnedLengthCap forkSeedKeyBytes
+  dsimp only
+  omega
 
 open InputIndexedOracle (Input) in
 open NativeUsizeMessage (Usize) in
@@ -3241,6 +3413,173 @@ theorem index_returned_input_length (parent : Transcript) (label : Input) (domai
   · rw [NativeIndexRequest.invalid_request _ _ _ _ _ good] at accepted
     contradiction
 
+open InputIndexedOracle (Input World) in
+open NativeUsizeMessage (Usize) in
+/-- A completed index receipt strictly separates its key from every index key
+on a later extension, even if labels, domains, and request counts change. -/
+theorem indexKey_length_lt_after_receipt (parent later : Transcript) (label laterLabel : Input)
+    (domain count laterDomain laterCount : Usize) (world : World) (sampled : NativeIndexRequest.Result)
+    (accepted : (run (NativeIndexRequest.request parent label domain count) world).run.1 = some sampled)
+    (extension : NativeTranscriptExtension.Extends sampled.transcript later) :
+    (NativePrequeryIndexLaw.requestInput parent label domain count).length <
+      (NativePrequeryIndexLaw.requestInput later laterLabel laterDomain laterCount).length := by
+  have receipt := index_returned_input_length parent label domain count world sampled accepted
+  obtain ⟨suffix, _, bytes, _⟩ := extension
+  rw [indexKey_length later, bytes, List.length_append]
+  omega
+
+open InputIndexedOracle (World) in
+open NativeBabyBearColumnAuthentication (Column Row) in
+open NativeBabyBearSingleOpening in
+open NativeBabyBearColumnChecks (BatchParameters RawQuery contextInput) in
+open NativeRootMessage (Digest) in
+/-- The parameterized verifier has an index request between its input and
+returned transcripts. This witness uses the field and response bytes of the run. -/
+theorem helper_call_index_receipt_log (parameters : BatchParameters) (fuel : ℕ)
+    (query : RawQuery) (claim : Row) (raw : Responses) (parent : Transcript)
+    (root : Digest) (columns : List Column) (world : World) (next : Transcript)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (responseFits : (responsesCodec.encode raw).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (verifyFromParametersTranscript parameters fuel query claim raw parent root columns) world).run.1 =
+      some next) :
+    ∃ indexParent sampled, NativeTranscriptExtension.Extends parent indexParent ∧
+      (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks
+        parameters.queries) world).run.1 = some sampled ∧ sampled.transcript = next ∧
+      (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks
+        parameters.queries) world).run.2.Sublist
+        (run (verifyFromParametersTranscript parameters fuel query claim raw parent root columns) world).run.2 := by
+  unfold verifyFromParametersTranscript at accepted
+  split at accepted
+  · split at accepted
+    · contradiction
+    next g built =>
+      split at accepted
+      · split at accepted
+        · contradiction
+        next checked parsed =>
+          simp only [run, OracleProgram.run_bind, ObservationReplay.hash, ObservationReplay.run_bind, WriterT.run_mk] at accepted
+          let context := InputIndexedOracle.sha512 world (contextInput parameters)
+          let bound := bindQuery parent context root query claim
+          split at accepted
+          · contradiction
+          next state collected finished =>
+            have middle := NativePrimeIndexExtension.prime_finished NativeFields.babyBearModulus fuel bound .vector
+              NativeBabyBearSingleFieldInput.label g.randomCount world (by decide +kernel) state collected finished
+            have before := ((bindQuery_extends parent context root query claim queryFits).trans middle).trans
+              (bindResponses_extends collected raw responseFits)
+            unfold verifyResponsesTranscript at accepted
+            dsimp only at accepted
+            split at accepted
+            · contradiction
+            simp only [OracleProgram.run_bind, ObservationReplay.run_bind] at accepted
+            split at accepted
+            · contradiction
+            next sampled sampledAt =>
+              split at accepted
+              · contradiction
+              next draws _ =>
+                simp only [OracleProgram.run_bind, ObservationReplay.run_bind] at accepted
+                split at accepted
+                · refine ⟨_, sampled, before, sampledAt, Option.some.inj accepted, ?_⟩
+                  simp_all only [verifyFromParametersTranscript, verifyResponsesTranscript, ite_true, run,
+                    OracleProgram.run_bind, ObservationReplay.hash, ObservationReplay.run_bind, WriterT.run_mk,
+                    context, bound]
+                  apply List.Sublist.cons
+                  apply List.Sublist.trans _ (List.sublist_append_right (run (random g fuel bound) world).run.2 _)
+                  exact List.sublist_append_left _ _
+                · contradiction
+      · contradiction
+  · contradiction
+
+open InputIndexedOracle (World) in
+open NativeBabyBearColumnAuthentication (Column Row) in
+open NativeBabyBearSingleOpening in
+open NativeBabyBearColumnChecks (BatchParameters RawQuery contextInput) in
+open NativeRootMessage (Digest) in
+theorem helper_call_index_receipt (parameters : BatchParameters) (fuel : ℕ)
+    (query : RawQuery) (claim : Row) (raw : Responses) (parent : Transcript)
+    (root : Digest) (columns : List Column) (world : World) (next : Transcript)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (responseFits : (responsesCodec.encode raw).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (verifyFromParametersTranscript parameters fuel query claim raw parent root columns) world).run.1 =
+      some next) :
+    ∃ indexParent sampled, NativeTranscriptExtension.Extends parent indexParent ∧
+      (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks
+        parameters.queries) world).run.1 = some sampled ∧ sampled.transcript = next := by
+  obtain ⟨ip, sample, ext, idx, returned, _⟩ := helper_call_index_receipt_log parameters fuel query claim raw
+    parent root columns world next queryFits responseFits accepted
+  exact ⟨ip, sample, ext, idx, returned⟩
+
+open NativeBabyBearSingleOpening in
+open NativeBabyBearColumnChecks (BatchParameters RawQuery) in
+/-- In any successful helper loop the first two calls have strictly increasing
+index keys, including when their roots, claims and response bytes agree. -/
+theorem helper_loop_two_index_keys (parameters : BatchParameters) (fuel : ℕ) (query : RawQuery)
+    (first second : HelperOpening) (rest : List HelperOpening) (parent next : Transcript) (world : World)
+    (fits : ∀ item ∈ [first, second], (queryBytes item.root query item.claim).length < TranscriptFrame.lengthLimit ∧
+      (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (verifyHelperLoop parameters fuel query (first :: second :: rest) parent) world).run.1 = some next) :
+    ∃ firstParent secondParent firstSample secondSample,
+      let read := fun p => NativeIndexRequest.request p NativeGoldPcsColumns.label parameters.code.blocks parameters.queries
+      let key := fun p => NativePrequeryIndexLaw.requestInput p NativeGoldPcsColumns.label parameters.code.blocks parameters.queries
+      (run (read firstParent) world).run.1 = some firstSample ∧
+      (run (read secondParent) world).run.1 = some secondSample ∧
+      (run (verifyFromParametersTranscript parameters fuel query first.claim first.responses parent
+        first.root first.columns) world).run.1 = some firstSample.transcript ∧
+      (run (verifyFromParametersTranscript parameters fuel query second.claim second.responses firstSample.transcript
+        second.root second.columns) world).run.1 = some secondSample.transcript ∧
+      NativeTranscriptExtension.Extends firstSample.transcript secondParent ∧
+      (key firstParent).length < (key secondParent).length ∧
+      parameters.queries.val * 8 ≤ (key secondParent).length ∧
+      (NativeTranscriptFraming.Framed parent →
+        NativeIndexQuoteView.response (key firstParent) (key secondParent) =
+          some ⟨3, NativeGoldPcsColumns.label, InputIndexedOracle.bytes world (key firstParent) 0
+            (parameters.queries.val * 8)⟩) := by
+  let call := fun (item : HelperOpening) p => verifyFromParametersTranscript parameters fuel query item.claim
+    item.responses p item.root item.columns
+  have head (item : HelperOpening) (tail : List HelperOpening) (p : Transcript)
+      (ok : (run (verifyHelperLoop parameters fuel query (item :: tail) p) world).run.1 = some next) :
+      ∃ middle, (run (call item p) world).run.1 = some middle ∧
+        (run (verifyHelperLoop parameters fuel query tail middle) world).run.1 = some next := by
+    change (run (OracleProgram.bind (call item p) fun result => match result with
+      | none => .pure none
+      | some current => verifyHelperLoop parameters fuel query tail current) world).run.1 = some next at ok
+    rw [OracleProgram.run_bind, ObservationReplay.run_bind] at ok
+    cases result : (run (call item p) world).run.1 with
+    | none =>
+      rw [result] at ok
+      change none = some next at ok
+      contradiction
+    | some middle =>
+      rw [result] at ok
+      exact ⟨middle, rfl, ok⟩
+  obtain ⟨middle, firstAt, tailOk⟩ := head first _ parent accepted
+  obtain ⟨afterSecond, secondAt, _⟩ := head second rest middle tailOk
+  obtain ⟨fQuery, fResp⟩ := fits first (by simp)
+  obtain ⟨sQuery, sResp⟩ := fits second (by simp)
+  obtain ⟨p, x, before, readX, doneX⟩ := helper_call_index_receipt parameters fuel query first.claim first.responses
+    parent first.root first.columns world middle fQuery fResp firstAt
+  obtain ⟨q, y, ext, readY, doneY⟩ := helper_call_index_receipt parameters fuel query second.claim second.responses
+    middle second.root second.columns world afterSecond sQuery sResp secondAt
+  subst middle
+  subst afterSecond
+  refine ⟨p, q, x, y, readX, readY, firstAt, secondAt, ext,
+    indexKey_length_lt_after_receipt _ _ _ _ _ _ _ _ _ _ readX ext, ?_, ?_⟩
+  · have receipt := index_returned_input_length _ _ _ _ world x readX
+    obtain ⟨suffix, _, bytes, _⟩ := ext
+    rw [indexKey_length q, bytes, List.length_append, receipt]
+    omega
+  intro framed
+  let label := NativeGoldPcsColumns.label
+  have labelFits : label.length < TranscriptFrame.lengthLimit := by decide +kernel
+  let prepared := NativeIndexRequest.prepare q parameters.code.blocks
+  let target := NativeTranscript.absorb prepared 2 label (TranscriptFrame.littleEndian 8 (parameters.queries.val * 8))
+  have descendant := ext.trans ((NativePrimeIndexExtension.index_prepare q parameters.code.blocks).trans
+    (NativeTranscriptExtension.absorb prepared 2 label (TranscriptFrame.littleEndian 8 (parameters.queries.val * 8)) ⟨labelFits, by
+      rw [TranscriptFrame.littleEndian_length]; decide +kernel⟩))
+  exact NativeIndexQuoteView.raw_quote p target label _ _ world x readX labelFits
+    (NativeTranscriptFraming.of_extension framed before) descendant
+
 open InputIndexedOracle (Input) in
 open NativeTranscript (utf8) in
 def primeVectorHeaderBytes (label : Input) : ℕ :=
@@ -3426,6 +3765,406 @@ theorem helper_call_outputLength (parameters : BatchParameters) (fuel : ℕ)
             rw [absorb_input_length, absorb_input_length, List.length_ofFn]
       · contradiction
   · contradiction
+
+open NativeBabyBearColumnAuthentication (Row rowCodec wordCodec) in
+private theorem row_length_floor (row : Row) : row.val.length ≤ (rowCodec.encode row).length := by
+  change _ ≤ (_ ++ row.val.flatMap wordCodec.encode).length
+  rw [List.length_append]
+  have bound := flatMap_length_floor wordCodec.encode row.val 1 (fun word _ => by
+    change 1 ≤ (NativeUsizeMessage.encode (NativeFieldWire.babyU64 word)).length
+    unfold NativeUsizeMessage.encode
+    split <;> (try split) <;> (try split) <;> simp)
+  simpa only [Nat.mul_one] using bound.trans (Nat.le_add_left _ _)
+
+open NativeBabyBearSingleOpening (queryBytes) in
+open NativeBabyBearColumnChecks (rawMatrixCodec) in
+open NativeBabyBearLookupProjection (helperQuery helperPairs rawMatrix) in
+private theorem projected_helper_query_length_floor (root : NativeRootMessage.Digest)
+    (claim : NativeBabyBearColumnAuthentication.Row) (point : List NativeExtensionFields.BabyBear6)
+    (fits : 6 * 6 < 2^64) (pointFits : point.length < 2^64) :
+    64 + point.length * 72 ≤ (queryBytes root (helperQuery 0 fits point pointFits) claim).length := by
+  let encode := (NativePrefixCodec.product rawMatrixCodec rawMatrixCodec).encode
+  have lower := flatMap_length_floor encode (helperPairs 0 fits point) 72 (fun pair member => by
+    have matrixFloor (m : NativeBabyBearColumnChecks.RawMatrix) :
+        m.2.val.length ≤ (rawMatrixCodec.encode m).length := by
+      change _ ≤ (_ ++ NativeBabyBearColumnAuthentication.rowCodec.encode m.2).length
+      rw [List.length_append]
+      exact (row_length_floor _).trans (Nat.le_add_left _ _)
+    change 72 ≤ (rawMatrixCodec.encode pair.1 ++ rawMatrixCodec.encode pair.2).length
+    rw [List.length_append]
+    apply le_trans _ (Nat.add_le_add (matrixFloor pair.1) (matrixFloor pair.2))
+    obtain ⟨x, _, rfl⟩ := List.mem_map.mp member
+    simp only [rawMatrix, List.length_ofFn]
+    decide)
+  have count : (helperPairs 0 fits point).length = point.length := by simp [helperPairs]
+  rw [count] at lower
+  unfold queryBytes
+  simp only [List.length_append, List.length_ofFn]
+  have vectorFloor : point.length * 72 ≤ (NativePrefixCodec.vector
+      (NativePrefixCodec.product rawMatrixCodec rawMatrixCodec) |>.encode (helperQuery 0 fits point pointFits)).length :=
+    lower.trans (by change _ ≤ (_ ++ (helperPairs 0 fits point).flatMap encode).length; simp only [List.length_append]; omega)
+  omega
+
+open NativeBabyBearColumnChecks (BatchParameters RawQuery) in
+open NativeBabyBearSingleOpening (Responses verifyFromParametersTranscript responsesCodec dimensions) in
+private theorem accepted_final_helper_response_length_floor (parameters : BatchParameters) (fuel : ℕ)
+    (query : RawQuery) (claim : NativeBabyBearColumnAuthentication.Row) (raw : Responses) (parent : Transcript)
+    (root : NativeRootMessage.Digest) (columns : List NativeBabyBearColumnAuthentication.Column)
+    (world : World) (next : Transcript)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper)) (width : parameters.width.val = 6)
+    (accepted : (run (verifyFromParametersTranscript parameters fuel query claim raw parent root columns) world).run.1 = some next) :
+    768 ≤ (responsesCodec.encode raw).length := by
+  unfold verifyFromParametersTranscript at accepted
+  split at accepted
+  · rw [built] at accepted
+    dsimp only at accepted
+    split at accepted
+    next valid =>
+      obtain ⟨sizes, _⟩ := Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp valid).1
+      obtain ⟨lhs, rhs, _⟩ := of_decide_eq_true sizes
+      have cols : (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper).columns = 64 := by decide +kernel
+      rw [width, cols] at lhs rhs
+      change 768 ≤ (NativeBabyBearColumnAuthentication.rowCodec.encode raw.1 ++ NativeBabyBearColumnAuthentication.rowCodec.encode raw.2).length
+      rw [List.length_append]
+      have a := row_length_floor raw.1
+      have b := row_length_floor raw.2
+      omega
+    · contradiction
+  · contradiction
+
+set_option maxRecDepth 8192 in
+open NativeBabyBearColumnChecks (BatchParameters) in
+open NativeBabyBearSingleOpening (HelperOpening verifyFromParametersTranscript queryBytes responsesCodec) in
+open NativeBabyBearLookupProjection (helperQuery) in
+theorem final_helper_call_length_floor (parameters : BatchParameters) (fuel : ℕ)
+    (point : List NativeExtensionFields.BabyBear6) (fits : 6 * 6 < 2^64) (pointFits : point.length < 2^64)
+    (vars : point.length = NativeBrakedownCalibration.roleVariables .babyBear .finalHelper)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : parameters.width.val = 6) (quota : parameters.queries.val = 128)
+    (item : HelperOpening) (before after : Transcript) (world : World) :
+    let query := helperQuery 0 fits point pointFits
+    (run (verifyFromParametersTranscript parameters fuel query item.claim item.responses before
+      item.root item.columns) world).run.1 = some after →
+    before.input.length + 2618 ≤ after.input.length := by
+  intro query ok
+  have enough : 10 ≤ point.length := by rw [vars]; decide +kernel
+  rw [helper_call_outputLength parameters fuel query item.claim item.responses before item.root item.columns
+    world after ok]
+  have q := projected_helper_query_length_floor item.root item.claim point fits pointFits
+  change 64 + point.length * 72 ≤ (queryBytes item.root query item.claim).length at q
+  have r := accepted_final_helper_response_length_floor parameters fuel query item.claim item.responses
+    before item.root item.columns world after built width ok
+  unfold openingKeyCap
+  rw [quota]
+  have labelSize : NativeGoldPcsColumns.label.length = 25 := by decide
+  omega
+
+set_option maxRecDepth 8192 in
+open NativeBabyBearColumnChecks (BatchParameters) in
+open NativeBabyBearSingleOpening (HelperOpening verifyFromParametersTranscript queryBytes responsesCodec) in
+open NativeBabyBearLookupProjection (helperQuery) in
+theorem final_helper_loop_length_floor (parameters : BatchParameters) (fuel : ℕ)
+    (point : List NativeExtensionFields.BabyBear6) (fits : 6 * 6 < 2^64) (pointFits : point.length < 2^64)
+    (vars : point.length = NativeBrakedownCalibration.roleVariables .babyBear .finalHelper)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : parameters.width.val = 6) (quota : parameters.queries.val = 128)
+    (items : List HelperOpening) (parent next : Transcript) (world : World) :
+    let query := helperQuery 0 fits point pointFits
+    (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query items parent) world).run.1 = some next →
+    parent.input.length + 2618 * items.length ≤ next.input.length := by
+  intro query
+  induction items generalizing parent with
+  | nil =>
+    intro accepted
+    change some parent = some next at accepted
+    simp [Option.some.inj accepted]
+  | cons item rest ih =>
+    intro accepted
+    unfold NativeBabyBearSingleOpening.verifyHelperLoop at accepted
+    rw [OracleProgram.run_bind, ObservationReplay.run_bind] at accepted
+    split at accepted
+    · contradiction
+    next middle ok =>
+      have first := final_helper_call_length_floor parameters fuel point fits pointFits vars built width quota
+        item parent middle world ok
+      have tail := ih middle accepted
+      rw [List.length_cons, Nat.mul_succ]
+      omega
+
+set_option maxRecDepth 8192 in
+open NativeBabyBearColumnChecks (BatchParameters) in
+open NativeBabyBearSingleOpening (HelperOpening verifyFromParametersTranscript queryBytes responsesCodec) in
+open NativeBabyBearLookupProjection (helperQuery) in
+/-- The actual second index key of two accepted final-helper calls exceeds
+the 4096-byte threshold used by the 22-column forward bound. -/
+theorem consecutive_final_helper_index_length_floor (parameters : BatchParameters) (fuel : ℕ)
+    (point : List NativeExtensionFields.BabyBear6) (fits : 6 * 6 < 2^64) (pointFits : point.length < 2^64)
+    (vars : point.length = NativeBrakedownCalibration.roleVariables .babyBear .finalHelper)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : parameters.width.val = 6) (quota : parameters.queries.val = 128)
+    (first second : HelperOpening) (parent middle indexParent : Transcript)
+    (world : World) (sample : NativeIndexRequest.Result)
+    (indexAt : (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks
+      parameters.queries) world).run.1 = some sample) :
+    let query := helperQuery 0 fits point pointFits
+    (run (verifyFromParametersTranscript parameters fuel query first.claim first.responses parent
+      first.root first.columns) world).run.1 = some middle →
+    (run (verifyFromParametersTranscript parameters fuel query second.claim second.responses middle
+      second.root second.columns) world).run.1 = some sample.transcript →
+    4096 ≤ (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label parameters.code.blocks
+      parameters.queries).length := by
+  intro query firstAt secondAt
+  have growth := final_helper_call_length_floor parameters fuel point fits pointFits vars built width quota
+  have firstSize := growth first parent middle world firstAt
+  have secondSize := growth second middle sample.transcript world secondAt
+  rw [index_returned_input_length _ _ _ _ _ _ indexAt] at secondSize
+  rw [quota] at secondSize
+  have labelSize : NativeGoldPcsColumns.label.length = 25 := by decide
+  omega
+
+set_option maxRecDepth 8192 in
+open NativeBabyBearColumnChecks (BatchParameters) in
+open NativeBabyBearSingleOpening (HelperOpening verifyFromParametersTranscript queryBytes responsesCodec) in
+open NativeBabyBearLookupProjection (helperQuery) in
+/-- The next accepted opening after fourteen calibrated helpers meets the seventeen-column key floor. -/
+theorem final_helper_index_after_loop_length_floor (parameters : BatchParameters) (fuel : ℕ)
+    (point : List NativeExtensionFields.BabyBear6) (fits : 6 * 6 < 2^64) (pointFits : point.length < 2^64)
+    (vars : point.length = NativeBrakedownCalibration.roleVariables .babyBear .finalHelper)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : parameters.width.val = 6) (quota : parameters.queries.val = 128)
+    (items : List HelperOpening) (many : 14 ≤ items.length) (second : HelperOpening) (parent middle indexParent : Transcript)
+    (world : World) (sample : NativeIndexRequest.Result)
+    (indexAt : (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks
+      parameters.queries) world).run.1 = some sample) :
+    let query := helperQuery 0 fits point pointFits
+    (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query items parent) world).run.1 = some middle →
+    (run (verifyFromParametersTranscript parameters fuel query second.claim second.responses middle
+      second.root second.columns) world).run.1 = some sample.transcript →
+    37564 ≤ (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label parameters.code.blocks
+      parameters.queries).length := by
+  intro query firstAt secondAt
+  have growth := final_helper_call_length_floor parameters fuel point fits pointFits vars built width quota
+  have firstSize := final_helper_loop_length_floor parameters fuel point fits pointFits vars built width quota
+    items parent middle world firstAt
+  have secondSize := growth second middle sample.transcript world secondAt
+  rw [index_returned_input_length _ _ _ _ _ _ indexAt] at secondSize
+  rw [quota] at secondSize
+  have labelSize : NativeGoldPcsColumns.label.length = 25 := by decide
+  omega
+
+set_option maxRecDepth 8192 in
+open NativeBabyBearColumnChecks (BatchParameters) in
+open NativeBabyBearSingleOpening (HelperOpening verifyFromParametersTranscript queryBytes responsesCodec) in
+open NativeBabyBearLookupProjection (helperQuery) in
+theorem accepted_final_helper_loop_index (parameters : BatchParameters) (fuel : ℕ)
+    (point : List NativeExtensionFields.BabyBear6) (fits : 6 * 6 < 2^64) (pointFits : point.length < 2^64)
+    (vars : point.length = NativeBrakedownCalibration.roleVariables .babyBear .finalHelper)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : parameters.width.val = 6) (quota : parameters.queries.val = 128)
+    (prior : List HelperOpening) (item : HelperOpening) (suffix : List HelperOpening)
+    (parent next : Transcript) (world : World) :
+    let query := helperQuery 0 fits point pointFits
+    (queryBytes item.root query item.claim).length < TranscriptFrame.lengthLimit →
+    (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit →
+    (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query (prior ++ item :: suffix)
+      parent) world).run.1 = some next →
+    ∃ before indexParent sample,
+      (run (verifyFromParametersTranscript parameters fuel query item.claim item.responses before
+        item.root item.columns) world).run.1 = some sample.transcript ∧
+      (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks
+        parameters.queries) world).run.1 = some sample ∧
+      (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks parameters.queries)
+        world).run.2.Sublist (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query
+          (prior ++ item :: suffix) parent) world).run.2 ∧
+      parent.input.length + 2618 * prior.length + 1552 ≤
+        (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label parameters.code.blocks
+          parameters.queries).length := by
+  intro query queryFits responseFits
+  induction prior generalizing parent with
+  | nil =>
+    intro accepted
+    simp only [List.nil_append, NativeBabyBearSingleOpening.verifyHelperLoop,
+      OracleProgram.run_bind, ObservationReplay.run_bind] at accepted
+    split at accepted
+    · contradiction
+    next current ok =>
+      obtain ⟨ip, sample, _, indexAt, same, logged⟩ := helper_call_index_receipt_log parameters fuel query item.claim
+        item.responses parent item.root item.columns world current queryFits responseFits ok
+      subst current
+      refine ⟨parent, ip, sample, ok, indexAt, ?_, ?_⟩
+      · simp only [List.nil_append, NativeBabyBearSingleOpening.verifyHelperLoop, OracleProgram.run_bind,
+          ObservationReplay.run_bind, ok]
+        exact logged.trans (List.sublist_append_left _ _)
+      have growth := final_helper_call_length_floor parameters fuel point fits pointFits vars built width quota
+        item parent sample.transcript world ok
+      rw [index_returned_input_length _ _ _ _ _ _ indexAt, quota] at growth
+      have size : NativeGoldPcsColumns.label.length = 25 := by decide
+      simp only [List.length_nil, Nat.mul_zero, Nat.add_zero]
+      omega
+  | cons head rest ih =>
+    intro accepted
+    simp only [List.cons_append, NativeBabyBearSingleOpening.verifyHelperLoop, OracleProgram.run_bind,
+      ObservationReplay.run_bind] at accepted
+    split at accepted
+    · contradiction
+    next middle ok =>
+      obtain ⟨before, ip, sample, checked, indexAt, logged, lower⟩ := ih middle accepted
+      refine ⟨before, ip, sample, checked, indexAt, ?_, ?_⟩
+      · simp only [List.cons_append, NativeBabyBearSingleOpening.verifyHelperLoop, OracleProgram.run_bind,
+          ObservationReplay.run_bind, ok]
+        exact logged.trans (List.sublist_append_right _ _)
+      have growth := final_helper_call_length_floor parameters fuel point fits pointFits vars built width quota
+        head parent middle world ok
+      rw [List.length_cons, Nat.mul_succ]
+      omega
+
+set_option maxRecDepth 8192 in
+open NativeBabyBearColumnChecks (BatchParameters) in
+open NativeBabyBearSingleOpening (HelperOpening verifyFromParametersTranscript queryBytes responsesCodec) in
+open NativeBabyBearLookupProjection (helperQuery) in
+theorem accepted_algebra_helper_loop_index (parameters : BatchParameters) (fuel : ℕ)
+    (point : List NativeExtensionFields.BabyBear6) (fits : 6 * 6 < 2^64) (pointFits : point.length < 2^64)
+    (vars : point.length = NativeBrakedownCalibration.roleVariables .babyBear .finalHelper)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : parameters.width.val = 6) (quota : parameters.queries.val = 128)
+    (prior : List HelperOpening) (item : HelperOpening) (suffix : List HelperOpening)
+    (params : NativeBabyBearLookupChild.Parameters) (data : NativeBabyBearLookupChild.Data)
+    (parent next : Transcript) (world : World) (finished : NativeBabyBearLookupChild.Finished params)
+    (algebra : (run (NativeBabyBearLookupChild.program params data parent) world).run.1 = some finished) :
+    let query := helperQuery 0 fits point pointFits
+    (queryBytes item.root query item.claim).length < TranscriptFrame.lengthLimit →
+    (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit →
+    (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query (prior ++ item :: suffix)
+      finished.parent) world).run.1 = some next →
+    ∃ before indexParent sample,
+      (run (verifyFromParametersTranscript parameters fuel query item.claim item.responses before
+        item.root item.columns) world).run.1 = some sample.transcript ∧
+      (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks
+        parameters.queries) world).run.1 = some sample ∧
+      (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label parameters.code.blocks parameters.queries)
+        world).run.2.Sublist (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query
+          (prior ++ item :: suffix) finished.parent) world).run.2 ∧
+      algebraReturnedLengthCap data parent.input.length + 2618 * prior.length + 1552 ≤
+        (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label parameters.code.blocks
+          parameters.queries).length := by
+  rw [← algebra_outputLength params data parent world finished algebra]
+  exact accepted_final_helper_loop_index parameters fuel point fits pointFits vars built width quota
+    prior item suffix finished.parent next world
+
+open NativeBabyBearLookupRegistry (Invocation) in
+open NativeBabyBearSingleOpening (checkedHelperItems verifyHelperLoop verifySharedHelpers) in
+/-- Recover the accepted helper loop and its initial byte floor from the registered verifier. -/
+theorem registered_helper_loop_byte_floor (call : Invocation) (world : World) (next : Transcript)
+    (accepted : (run call.program world).run.1 = some next) :
+    ∃ (wire : NativePrefixCodec.Vector NativeLookupRequestWire.Request) (finished : NativeBabyBearLookupChild.Finished call.params), ∃ items afterHelpers, ∃ (terminal : NativeBabyBearScalarBatch.Terminal) (pointFits : terminal.point.length < 2^64),
+      NativeBabyBearLookupChild.wireRequests call.data.requests = some wire ∧
+      terminal.point.length = call.params.dimension.val ∧
+      finished.inputs.helperQuery = NativeBabyBearLookupProjection.helperQuery call.params.helperPadding call.params.helperFits terminal.point pointFits ∧
+      checkedHelperItems (call.data.requests.val.map NativeBabyBearLookupPrelude.Request.repetitions)
+        call.data.roots.val finished.inputs.helperClaims call.helpers = some items ∧
+      (run (verifyHelperLoop call.helper call.helperFuel finished.inputs.helperQuery items finished.parent)
+        world).run.1 = some afterHelpers ∧
+      (run (verifyHelperLoop call.helper call.helperFuel finished.inputs.helperQuery items finished.parent)
+        world).run.2.Sublist (run call.program world).run.2 ∧
+      algebraReturnedLengthCap call.data (call.parent.input.length + (NativeLookupRequestWire.requestsCodec.encode wire).length +
+        (wire.val.map (fun r => (NativeLookupRequestWire.configCodec.encode r.config).length + r.sourceSlots.val.length * 128)).sum + call.registry.val.length * 128) ≤
+        finished.parent.input.length := by
+  obtain ⟨state, wire, finished, afterHelpers, prepared, encoded, algebra, opened, _, _, helperLog, _⟩ :=
+    NativeBabyBearLookupRegistry.acceptedVerify_sourceRun call.params call.helper call.registry call.data
+      call.parent call.helperFuel call.sourceFuel call.helpers call.openings world next accepted
+  obtain ⟨actual, actualEq, floor⟩ := preflight_source_bytes_floor call.params call.helper call.registry
+    call.data call.helpers.length call.parent world state prepared
+  cases Option.some.inj (actualEq.symm.trans encoded)
+  obtain ⟨ready, terminal, sampled, scalar, guarded, _⟩ := NativeBabyBearLookupChild.program_terminal_origin
+    call.params call.data state.parent world finished algebra
+  obtain ⟨pointFits, projection, _⟩ := NativeBabyBearLookupTerminal.guardOpeningInputs_helperProjection
+    _ _ _ _ _ ready.jobs call.data.helperValues.val call.data.sourceValues.val terminal finished.inputs guarded
+  obtain ⟨info, selected, pointLength⟩ := NativeBabyBearScalarBatch.verify_point_length ready.statement
+    call.data.proof call.params.scalarFuel ready.transcript terminal world scalar
+  have layout := NativeBabyBearLookupPrelude.prepare_info_layout call.params.dimension call.data.requests
+    call.data.roots call.params.lookupFuel call.params.equalityFuel
+    (NativeBabyBearLookupChild.forkedBytes call.data state.parent world) world ready sampled
+  have dimension : info.numVariables.val = call.params.dimension.val := by
+    obtain ⟨job, _, member⟩ := List.mem_flatMap.mp (layout ▸ List.mem_of_head? selected)
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl <;> rfl
+  unfold verifySharedHelpers at opened
+  split at opened
+  · contradiction
+  next items checked =>
+    refine ⟨_, finished, items, afterHelpers, terminal, pointFits, actualEq, pointLength.trans dimension, projection, checked, opened, ?_, ?_⟩
+    · simpa only [Invocation.program, verifySharedHelpers, checked] using helperLog
+    rw [algebra_outputLength call.params call.data state.parent world finished algebra]
+    unfold algebraReturnedLengthCap forkSeedKeyBytes
+    dsimp only
+    omega
+
+open NativeBabyBearLookupRegistry (Invocation) in
+open NativeBabyBearSingleOpening (checkedHelperItems queryBytes responsesCodec verifyFromParametersTranscript) in
+/-- Index-key lengths at every helper position of an accepted calibrated registered invocation. -/
+theorem registered_final_helper_index_floor (call : Invocation) (world : World) (next : Transcript)
+    (padding : call.params.helperPadding = 0)
+    (dimension : call.params.dimension.val = NativeBrakedownCalibration.roleVariables .babyBear .finalHelper)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description call.helper =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : call.helper.width.val = 6) (quota : call.helper.queries.val = 128)
+    (accepted : (run call.program world).run.1 = some next) :
+    ∃ (wire : NativePrefixCodec.Vector NativeLookupRequestWire.Request) (finished : NativeBabyBearLookupChild.Finished call.params), ∃ items,
+      NativeBabyBearLookupChild.wireRequests call.data.requests = some wire ∧
+      checkedHelperItems (call.data.requests.val.map NativeBabyBearLookupPrelude.Request.repetitions)
+        call.data.roots.val finished.inputs.helperClaims call.helpers = some items ∧
+      ∀ prior item suffix, items = prior ++ item :: suffix →
+        (queryBytes item.root finished.inputs.helperQuery item.claim).length < TranscriptFrame.lengthLimit →
+        (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit →
+        ∃ before indexParent sample,
+          (run (verifyFromParametersTranscript call.helper call.helperFuel finished.inputs.helperQuery item.claim
+            item.responses before item.root item.columns) world).run.1 = some sample.transcript ∧
+          (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label call.helper.code.blocks
+            call.helper.queries) world).run.1 = some sample ∧
+          (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label call.helper.code.blocks
+            call.helper.queries) world).run.2.Sublist (run call.program world).run.2 ∧
+          algebraReturnedLengthCap call.data (call.parent.input.length + (NativeLookupRequestWire.requestsCodec.encode wire).length +
+            (wire.val.map (fun r => (NativeLookupRequestWire.configCodec.encode r.config).length + r.sourceSlots.val.length * 128)).sum + call.registry.val.length * 128) +
+            2618 * prior.length + 1552 ≤ (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label
+              call.helper.code.blocks call.helper.queries).length := by
+  obtain ⟨wire, finished, items, afterHelpers, terminal, pointFits, wired, size, projection, checked, loop, helperLog, floor⟩ :=
+    registered_helper_loop_byte_floor call world next accepted
+  refine ⟨wire, finished, items, wired, checked, ?_⟩
+  intro prior item suffix spelling queryFits responseFits
+  have query := projection.trans (show NativeBabyBearLookupProjection.helperQuery call.params.helperPadding
+      call.params.helperFits terminal.point pointFits =
+      NativeBabyBearLookupProjection.helperQuery 0 (by decide) terminal.point pointFits by congr 1)
+  rw [query, spelling] at loop helperLog
+  rw [query] at queryFits ⊢
+  obtain ⟨before, ip, sample, verified, indexAt, logged, bound⟩ := accepted_final_helper_loop_index call.helper
+    call.helperFuel terminal.point (by decide) pointFits (size.trans dimension) built width quota prior item suffix
+    finished.parent afterHelpers world queryFits responseFits loop
+  exact ⟨before, ip, sample, verified, indexAt, logged.trans helperLog,
+    (Nat.add_le_add_right (Nat.add_le_add_right floor _) _).trans bound⟩
+
+open NativeBabyBearLookupRegistry (Invocation) in
+open NativeLookupRequestWire (Request requestsCodec configCodec) in
+/-- For the seven-limb comparison layout the registered lower bound exceeds the
+seventeen-column key threshold already at the first opening. -/
+theorem final_comparison_index_floor_qualifies (call : Invocation)
+    (wire : NativePrefixCodec.Vector Request) (ordinal : ℕ)
+    (count : wire.val.length = 7) (registry : 15 ≤ call.registry.val.length)
+    (shape : ∀ r ∈ wire.val, r.config.table.val.length = 64 ∧
+      (∀ row ∈ r.config.table.val, row.val.length = 3) ∧ r.sourceSlots.val.length = 3) :
+    9391 ≤ algebraReturnedLengthCap call.data (call.parent.input.length + (requestsCodec.encode wire).length +
+      (wire.val.map (fun r => (configCodec.encode r.config).length + r.sourceSlots.val.length * 128)).sum +
+      call.registry.val.length * 128) + 2618 * ordinal + 1552 := by
+  have encoded := final_comparison_wire_bytes_floor wire count shape
+  unfold algebraReturnedLengthCap forkSeedKeyBytes
+  dsimp only
+  omega
 
 open NativeBabyBearColumnAuthentication (Column) in
 open NativeUsizeMessage (Usize) in
@@ -5655,6 +6394,62 @@ theorem comparisonSchedule_inputBytes (schedule : ComparisonSchedule) (parent : 
   exact append_inputBytes _ _ final world _ _
     (comparison_call_inputBytes schedule.finalLookup .finalHelper .finalSource final world _ finalFits) later
 
+open NativeBabyBearLookupRegistry (ComparisonSchedule runVerifierStages) in
+open InputIndexedOracle (law) in
+open MeasureTheory in
+/-- Bound expected scalar bytes even when the comparison schedule depends on the attacker output. -/
+theorem comparisonSchedule_expected_scalar_bytes (schedule : World → ComparisonSchedule)
+    (parent : World → Transcript) (surrounding : World → SurroundingEntries)
+    (parents : World → ComparisonLookupBytes)
+    (covered : ∀ w, ScheduleByteBounds (schedule w) (parent w) w (surrounding w) (parents w)) :
+    (∫⁻ w, (ScalarLogWork.bytes (run (runVerifierStages (schedule w).stages (parent w)) w).run.2 :
+      ENNReal) ∂law) ≤ ∫⁻ w, (scheduleInputBytes (surrounding w)
+        (comparisonFixedLookupCaps (schedule w) (parents w)) : ENNReal) ∂law := by
+  apply lintegral_mono
+  intro w
+  exact Nat.cast_le.mpr ((ByteScalarLogWork.bytes_le_inputWork _).trans
+    (comparisonSchedule_inputBytes _ _ w _ _ (covered w)))
+
+open NativeBabyBearLookupRegistry (ComparisonSchedule runVerifierStages) in
+open NativeBabyBearBatchRandomLaw (finalHelperAgreements returned_seventeen_fit_le_logged_bytes) in
+open NativeFinalColumnOverlap (domain count Draw) in
+open NativeFields (BabyBear) in
+open InputIndexedOracle (Input law) in
+open ClosedByteMachine (Instruction State Tape take initialise) in
+open OracleProgram (runPrefix) in
+open MeasureTheory in
+/-- Price a returned sparse-fit request in a comparison run using attacker lifetime work
+and the input-byte caps for the verifier stages selected at handoff. -/
+theorem comparisonSchedule_returned_seventeen_fit {Row : Type} [Fintype Row] {b : ℕ}
+    (code : List Instruction) (publicData : Input) (privateData : Tape → Input) (fuel : ℕ)
+    (schedule : State → ComparisonSchedule) (parentOf : State → Transcript)
+    (surrounding : World → SurroundingEntries) (parents : World → ComparisonLookupBytes)
+    (nodes : Fin 32 ↪ BabyBear)
+    (word : ((Program (Option Transcript) ⊕ Option Transcript) × List NativeTranscript.Observation) →
+      Input → Fin 32 → Row → Fin b → BabyBear) :
+    let attacker := take code publicData fuel (initialise code privateData)
+    let state := fun w => (run attacker w).run.1
+    let verify := fun s => runVerifierStages (schedule s).stages (parentOf s)
+    let program := OracleProgram.bind attacker verify
+    (∀ w, ScheduleByteBounds (schedule (state w)) (parentOf (state w)) w (surrounding w) (parents w)) →
+    law {world | ∃ (parent : Transcript) (sample : NativeIndexRequest.Result) (draw : Draw),
+      let key := NativePrequeryIndexLaw.requestInput parent NativeGoldPcsColumns.label domain count
+      let request := NativeIndexRequest.request parent NativeGoldPcsColumns.label domain count
+      (run request world).run.1 = some sample ∧
+      (run request world).run.2.Sublist (run program world).run.2 ∧
+      NativeGoldPcsDraws.typed 5 128 sample.draws = some draw ∧ 9391 ≤ key.length ∧
+      ∀ first : ProgramFirstStreamRead.First program world key,
+        let agrees := finalHelperAgreements nodes (word (runPrefix first.position program world).run key)
+        ∃ t, (agrees t).card ≤ 17 ∧ ∀ j, draw j ∈ agrees t} ≤
+      (ClosedByteMachineWork.expectedWork code publicData privateData + ∫⁻ w,
+        (scheduleInputBytes (surrounding w) (comparisonFixedLookupCaps (schedule (state w))
+          (parents w)) : ENNReal) ∂law) * (1 / (2 : ENNReal)^128) := by
+  intro attacker state verify program covered
+  have handoff := NativeBabyBearLookupTerminal.logged_byte_bound_at_handoff code publicData privateData
+    fuel verify _ _ (by norm_num) (returned_seventeen_fit_le_logged_bytes program nodes word)
+  exact handoff.trans (mul_le_mul' (add_le_add le_rfl (comparisonSchedule_expected_scalar_bytes
+    (fun w => schedule (state w)) (fun w => parentOf (state w)) surrounding parents covered)) le_rfl)
+
 theorem OnSuccess.of_result {program : Program (Option Transcript)} {world : World} {P : Transcript → Prop}
     (covered : ∀ next, (run program world).run.1 = some next → P next) : OnSuccess program world P := by
   unfold OnSuccess
@@ -5695,6 +6490,110 @@ def StageListByteBounds (stages : List VerifierStage) (world : World) (parentByt
   ∀ input, input.input.length ≤ parentBytes →
     InputBytes (runVerifierStages stages input) world bytes ∧
       OnSuccess (runVerifierStages stages input) world (fun next => next.input.length ≤ parentBytes + growth)
+
+theorem StageListByteBounds.nil (world : World) (parentBytes : ℕ) :
+    StageListByteBounds [] world parentBytes 0 0 := by
+  intro input fits
+  exact ⟨InputBytes.pure _ _ _, fits⟩
+
+open NativeBabyBearLookupRegistry (Invocation runVerifierStages) in
+theorem StageListByteBounds.registered (call : Invocation)
+    (helperRole sourceRole : NativeBrakedownCalibration.Role) (world : World) (parentBytes : ℕ) :
+    StageListByteBounds [call.stage helperRole sourceRole] world parentBytes
+      (registeredReturnedLengthCap call parentBytes - parentBytes) (registeredFixedCap call parentBytes) := by
+  intro input fits
+  refine ⟨comparison_call_inputBytes call helperRole sourceRole input world parentBytes fits,
+    OnSuccess.of_result ?_⟩
+  intro next accepted
+  have bound := comparison_call_outputLength_le call helperRole sourceRole input world parentBytes fits next accepted
+  omega
+
+open NativeBabyBearLookupRegistry (VerifierStage runVerifierStages) in
+theorem StageListByteBounds.append {first rest : List VerifierStage} {world : World}
+    {parentBytes firstGrowth restGrowth firstBytes restBytes : ℕ}
+    (head : StageListByteBounds first world parentBytes firstGrowth firstBytes)
+    (tail : StageListByteBounds rest world (parentBytes + firstGrowth) restGrowth restBytes) :
+    StageListByteBounds (first ++ rest) world parentBytes (firstGrowth + restGrowth) (firstBytes + restBytes) := by
+  intro input fits
+  obtain ⟨cost, growth⟩ := head input fits
+  refine ⟨append_inputBytes first rest input world _ _ cost
+    (growth.imp fun next bound => (tail next bound).1), ?_⟩
+  rw [runStages_append]
+  unfold OnSuccess at growth ⊢
+  simp only [OracleProgram.run_bind, ObservationReplay.run_bind]
+  cases result : (run (runVerifierStages first input) world).run.1 with
+  | none => exact True.intro
+  | some next =>
+    rw [result] at growth
+    change OnSuccess (runVerifierStages rest next) world _
+    rw [← Nat.add_assoc]
+    exact (tail next growth).2
+
+open NativeBabyBearLookupRegistry (Invocation) in
+/-- Transcript growth and total oracle input bytes, in execution order. -/
+def registeredSequenceCaps : List Invocation → ℕ → ℕ × ℕ
+  | [], _ => (0, 0)
+  | call :: rest, parentBytes =>
+    let growth := registeredReturnedLengthCap call parentBytes - parentBytes
+    let later := registeredSequenceCaps rest (parentBytes + growth)
+    (growth + later.1, registeredFixedCap call parentBytes + later.2)
+
+open NativeBabyBearLookupRegistry (VerifierStage Invocation) in
+theorem registeredSequenceCaps_bound (calls : List Invocation) (stages : List VerifierStage)
+    (matchesCalls : List.Forall₂ (fun (call : Invocation) (stage : VerifierStage) =>
+      ∃ (helperRole sourceRole : NativeBrakedownCalibration.Role), stage = call.stage helperRole sourceRole)
+      calls stages) (parentBytes : ℕ) (world : World) :
+    StageListByteBounds stages world parentBytes (registeredSequenceCaps calls parentBytes).1
+      (registeredSequenceCaps calls parentBytes).2 := by
+  induction matchesCalls generalizing parentBytes with
+  | nil => exact StageListByteBounds.nil world parentBytes
+  | @cons call stage rest stages matchesHead _ ih =>
+    obtain ⟨helperRole, sourceRole, rfl⟩ := matchesHead
+    exact (StageListByteBounds.registered call helperRole sourceRole world parentBytes).append (ih _)
+
+open NativeBabyBearLookupRegistry (VerifierStage Invocation runVerifierStages) in
+open InputIndexedOracle (Input law) in
+open ClosedByteMachine (Instruction State Tape take initialise) in
+open MeasureTheory in
+/-- Transfer a logged-byte probability bound to attacker lifetime work and the
+byte cap computed from the registered calls selected by the attacker output. -/
+theorem registeredSequence_logged_byte_bound (code : List Instruction) (publicData : Input)
+    (privateData : Tape → Input) (fuel : ℕ) (calls : State → List Invocation)
+    (stages : State → List VerifierStage) (start : State → Transcript)
+    (registered : ∀ s, List.Forall₂ (fun (call : Invocation) (stage : VerifierStage) =>
+      ∃ (helperRole sourceRole : NativeBrakedownCalibration.Role), stage = call.stage helperRole sourceRole)
+      (calls s) (stages s)) (event : Set World) (rate : ENNReal) (finite : rate ≠ ⊤) :
+    let attacker := take code publicData fuel (initialise code privateData)
+    let state := fun w => (run attacker w).run.1
+    let verify := fun s => runVerifierStages (stages s) (start s)
+    let program := OracleProgram.bind attacker verify
+    law event ≤ ∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) * rate ∂law →
+    law event ≤ (ClosedByteMachineWork.expectedWork code publicData privateData + ∫⁻ w,
+      ((registeredSequenceCaps (calls (state w)) (start (state w)).input.length).2 : ENNReal) ∂law) * rate := by
+  intro attacker state verify program bounded
+  apply (NativeBabyBearLookupTerminal.logged_byte_bound_at_handoff code publicData privateData fuel
+    verify event rate finite bounded).trans
+  apply mul_le_mul' (add_le_add le_rfl (lintegral_mono ?_)) le_rfl
+  intro w
+  exact Nat.cast_le.mpr ((ByteScalarLogWork.bytes_le_inputWork _).trans
+    ((registeredSequenceCaps_bound _ _ (registered (state w)) _ w (start (state w)) le_rfl).1))
+
+open NativeBabyBearLookupRegistry (VerifierStage Invocation) in
+/-- A list of registered lookups has uniform input-byte and transcript-growth bounds
+for all oracle worlds, including executions that stop at a rejecting stage. -/
+theorem registeredStages_byteBounds (stages : List VerifierStage) (parentBytes : ℕ)
+    (registered : ∀ stage ∈ stages, ∃ (call : Invocation) (helperRole sourceRole : NativeBrakedownCalibration.Role),
+      stage = call.stage helperRole sourceRole) :
+    ∃ growth bytes, ∀ world, StageListByteBounds stages world parentBytes growth bytes := by
+  induction stages generalizing parentBytes with
+  | nil => exact ⟨0, 0, fun world => StageListByteBounds.nil world parentBytes⟩
+  | cons stage rest ih =>
+    obtain ⟨call, helperRole, sourceRole, rfl⟩ := registered stage List.mem_cons_self
+    let growth := registeredReturnedLengthCap call parentBytes - parentBytes
+    obtain ⟨laterGrowth, laterBytes, later⟩ := ih (parentBytes + growth)
+      (fun next member => registered next (List.mem_cons_of_mem _ member))
+    exact ⟨growth + laterGrowth, registeredFixedCap call parentBytes + laterBytes, fun world =>
+      (StageListByteBounds.registered call helperRole sourceRole world parentBytes).append (later world)⟩
 
 open NativeBabyBearLookupRegistry (ComparisonSchedule runVerifierStages) in
 theorem comparisonSchedule_byteBounds_of_growth (schedule : ComparisonSchedule) (parent : Transcript)
@@ -9612,6 +10511,166 @@ def babyBearComparisonRequests (digits : ℕ) (fits : 2 * digits + 1 ≤ 2 ^ 64)
     NativePrefixCodec.Vector Request :=
   ⟨List.ofFn (fun limb => babyBearComparisonRequest limb fits radix logicalLength repetitions (multiplicities limb)),
     by simpa only [List.length_ofFn] using (show digits < 2 ^ 64 by omega)⟩
+
+open NativeBabyBearLookupChild (wireRequest wireRequests wireRequest_spec) in
+theorem final_comparison_constructor_wire_shape (logicalLength : NativeUsizeMessage.Usize) (repetitions : ℕ)
+    (multiplicities : Fin 7 → NativeBabyBearColumnAuthentication.Row)
+    (wire : NativePrefixCodec.Vector NativeLookupRequestWire.Request)
+    (converted : wireRequests (babyBearComparisonRequests 7 (by decide) 32 logicalLength repetitions multiplicities) = some wire) :
+    wire.val.length = 7 ∧ ∀ r ∈ wire.val, r.config.table.val.length = 64 ∧
+      (∀ row ∈ r.config.table.val, row.val.length = 3) ∧ r.sourceSlots.val.length = 3 := by
+  obtain ⟨entries, mapped, result⟩ := Option.bind_eq_some_iff.mp converted
+  split at result
+  · cases Option.some.inj result
+    constructor
+    · simpa only [babyBearComparisonRequests, List.length_ofFn] using selected_length _ _ entries mapped
+    · intro r member
+      have origin (xs : List NativeBabyBearLookupPrelude.Request) (ys : List NativeLookupRequestWire.Request)
+          (ok : xs.mapM wireRequest = some ys) (hr : r ∈ ys) : ∃ x ∈ xs, wireRequest x = some r := by
+        induction xs generalizing ys with
+        | nil => cases Option.some.inj ok; cases hr
+        | cons x xs ih =>
+          simp only [List.mapM_cons] at ok
+          obtain ⟨head, headAt, tail⟩ := Option.bind_eq_some_iff.mp ok
+          obtain ⟨rest, restAt, done_⟩ := Option.bind_eq_some_iff.mp tail
+          cases Option.some.inj done_
+          rcases List.mem_cons.mp hr with rfl | later
+          · exact ⟨x, List.mem_cons_self, headAt⟩
+          · obtain ⟨y, hy, convertedY⟩ := ih rest restAt later
+            exact ⟨y, List.mem_cons_of_mem _ hy, convertedY⟩
+      obtain ⟨request, inside, parsed⟩ := origin _ entries mapped member
+      simp only [babyBearComparisonRequests, List.mem_ofFn] at inside
+      obtain ⟨limb, rfl⟩ := inside
+      obtain ⟨slots, _, _, table⟩ := wireRequest_spec _ _ parsed
+      rw [slots, table]
+      simp [babyBearComparisonRequest, NativeBabyBearBatchRoot.wireRow]
+  · contradiction
+
+open NativeBabyBearLookupRegistry (Invocation geometry requestValid) in
+/-- The outgoing borrow slot of the last comparison limb forces at least fifteen registry entries. -/
+theorem accepted_final_comparison_registry_floor (call : Invocation) (world : World) (next : Transcript)
+    (accepted : (run call.program world).run.1 = some next)
+    (logicalLength : NativeUsizeMessage.Usize) (repetitions : ℕ)
+    (multiplicities : Fin 7 → NativeBabyBearColumnAuthentication.Row)
+    (requests : call.data.requests = babyBearComparisonRequests 7 (by decide) 32 logicalLength repetitions multiplicities) :
+    15 ≤ call.registry.val.length := by
+  obtain ⟨state, _, _, _, prepared, _⟩ := NativeBabyBearLookupRegistry.acceptedVerify_sourceRun
+    call.params call.helper call.registry call.data call.parent call.helperFuel call.sourceFuel call.helpers
+    call.openings world next accepted
+  have geom := (NativeBabyBearLookupRegistry.prepare_checked call.params call.helper call.registry call.data
+    call.helpers.length call.parent world state prepared).1
+  unfold geometry at geom
+  split at geom
+  · contradiction
+  next first _ =>
+    simp only [Bool.and_eq_true] at geom
+    let limb : Fin 7 := 6
+    let last := babyBearComparisonRequest limb (by decide) 32 logicalLength repetitions (multiplicities limb)
+    have member : last ∈ call.data.requests.val := by
+      rw [requests]
+      exact List.mem_ofFn.mpr ⟨limb, rfl⟩
+    have checked := List.all_eq_true.mp geom.2 last member
+    simp only [Bool.and_eq_true] at checked
+    have valid := checked.1
+    unfold requestValid at valid
+    split at valid
+    · contradiction
+    next =>
+      simp only [Bool.and_eq_true] at valid
+      have slots := List.all_eq_true.mp valid.2
+      let slot : NativeUsizeMessage.Usize := ⟨14, by decide⟩
+      have inside : slot ∈ last.sourceSlots := List.mem_ofFn.mpr ⟨2, rfl⟩
+      exact of_decide_eq_true (slots slot inside)
+
+/-- The constructor yields the required key floor without inspecting the wire rows individually. -/
+theorem final_comparison_constructor_index_floor (call : NativeBabyBearLookupRegistry.Invocation)
+    (logicalLength : NativeUsizeMessage.Usize) (repetitions : ℕ)
+    (multiplicities : Fin 7 → NativeBabyBearColumnAuthentication.Row)
+    (requests : call.data.requests = babyBearComparisonRequests 7 (by decide) 32 logicalLength repetitions multiplicities)
+    (wire : NativePrefixCodec.Vector NativeLookupRequestWire.Request)
+    (encoded : NativeBabyBearLookupChild.wireRequests call.data.requests = some wire)
+    (world : World) (next : Transcript) (accepted : (run call.program world).run.1 = some next) (ordinal : ℕ) :
+    9391 ≤ algebraReturnedLengthCap call.data (call.parent.input.length + (NativeLookupRequestWire.requestsCodec.encode wire).length +
+      (wire.val.map (fun r => (NativeLookupRequestWire.configCodec.encode r.config).length + r.sourceSlots.val.length * 128)).sum +
+      call.registry.val.length * 128) + 2618 * ordinal + 1552 := by
+  have registry := accepted_final_comparison_registry_floor call world next accepted logicalLength repetitions multiplicities requests
+  rw [requests] at encoded
+  obtain ⟨count, shape⟩ := final_comparison_constructor_wire_shape logicalLength repetitions multiplicities wire encoded
+  exact final_comparison_index_floor_qualifies call wire ordinal count registry shape
+
+open NativeBabyBearLookupRegistry (Invocation VerifierStage runVerifierStages comparisonStages) in
+open NativeBabyBearSingleOpening (checkedHelperItems queryBytes responsesCodec verifyFromParametersTranscript) in
+/-- Recover the actual index request at each final-helper position of the accepted comparison schedule. -/
+theorem comparison_schedule_final_helper_index_floor (call : Invocation) (world : World) (next : Transcript)
+    (padding : call.params.helperPadding = 0)
+    (dimension : call.params.dimension.val = NativeBrakedownCalibration.roleVariables .babyBear .finalHelper)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description call.helper =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : call.helper.width.val = 6) (quota : call.helper.queries.val = 128)
+    (logicalLength : NativeUsizeMessage.Usize) (repetitions : ℕ)
+    (multiplicities : Fin 7 → NativeBabyBearColumnAuthentication.Row)
+    (requests : call.data.requests = babyBearComparisonRequests 7 (by decide) 32 logicalLength repetitions multiplicities)
+    (leftHalf rightHalf : Invocation) (before between beforeFinal afterFinal : List VerifierStage) (start : Transcript)
+    (accepted : (run (runVerifierStages (comparisonStages before between beforeFinal afterFinal leftHalf rightHalf call)
+      start) world).run.1 = some next) :
+    ∃ (input output : Transcript) (finished : NativeBabyBearLookupChild.Finished call.params), ∃ items,
+      (run (runVerifierStages (before ++ [leftHalf.stage .helper .source] ++ between ++
+        [rightHalf.stage .helper .source] ++ beforeFinal) start) world).run.1 = some input ∧
+      (run ({call with parent := input} : Invocation).program world).run.1 = some output ∧
+      checkedHelperItems (call.data.requests.val.map NativeBabyBearLookupPrelude.Request.repetitions)
+        call.data.roots.val finished.inputs.helperClaims call.helpers = some items ∧
+      ∀ prior item suffix, items = prior ++ item :: suffix →
+        (queryBytes item.root finished.inputs.helperQuery item.claim).length < TranscriptFrame.lengthLimit →
+        (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit →
+        ∃ helperParent indexParent sample,
+          (run (verifyFromParametersTranscript call.helper call.helperFuel finished.inputs.helperQuery item.claim
+            item.responses helperParent item.root item.columns) world).run.1 = some sample.transcript ∧
+          (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label call.helper.code.blocks
+            call.helper.queries) world).run.1 = some sample ∧
+          (run (NativeIndexRequest.request indexParent NativeGoldPcsColumns.label call.helper.code.blocks
+            call.helper.queries) world).run.2.Sublist (run (runVerifierStages
+              (comparisonStages before between beforeFinal afterFinal leftHalf rightHalf call) start) world).run.2 ∧
+          NativeGoldPcsDraws.typed 5 128 sample.draws = some (NativeFinalColumnOverlapLifetime.nativeDraw
+            (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label call.helper.code.blocks
+              call.helper.queries) world) ∧
+          (∀ {A : Type} (program : Program A), (run (runVerifierStages
+              (comparisonStages before between beforeFinal afterFinal leftHalf rightHalf call) start) world).run.2.Sublist
+                (run program world).run.2 →
+            Nonempty (ProgramFirstStreamRead.First program world (NativePrequeryIndexLaw.requestInput indexParent
+              NativeGoldPcsColumns.label call.helper.code.blocks call.helper.queries))) ∧
+          9391 ≤ (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label
+              call.helper.code.blocks call.helper.queries).length := by
+  obtain ⟨input, output, entered, success, stageLog⟩ :=
+    (NativeBabyBearLookupRegistry.comparisonStages_accepted_calls before between beforeFinal afterFinal
+      leftHalf rightHalf call start next world accepted).2.2
+  let invoked : Invocation := {call with parent := input}
+  obtain ⟨wire, finished, items, encoded, checked, keys⟩ := registered_final_helper_index_floor
+    invoked world output padding dimension built width quota success
+  refine ⟨input, output, finished, items, entered, success, checked, ?_⟩
+  intro prior item suffix spelling queryFits responseFits
+  obtain ⟨parent, ip, sample, verified, indexAt, logged, bound⟩ := keys prior item suffix spelling queryFits responseFits
+  have floor := final_comparison_constructor_index_floor invoked logicalLength repetitions multiplicities requests
+    wire encoded world output success prior.length
+  refine ⟨parent, ip, sample, verified, indexAt, logged.trans stageLog, ?_, ?_, floor.trans bound⟩
+  · have blocks : call.helper.code.blocks = NativeFinalColumnOverlap.domain := by
+      apply Fin.ext
+      exact (NativeBrakedownParameters.computed_sizes NativeGoldBlockCode.description call.helper _ built).2.1.symm
+    have count : call.helper.queries = NativeFinalColumnOverlap.count := Fin.ext quota
+    have actual : (run (NativeIndexRequest.request ip NativeGoldPcsColumns.label call.helper.code.blocks
+        call.helper.queries) world).run.1 = some sample := indexAt
+    rw [blocks, count] at actual ⊢
+    have draw := NativeFinalColumnOverlapLifetime.nativeDraw_value ip NativeGoldPcsColumns.label world
+    simpa only [NativeIndexFirstReadLaw.values, actual, Option.bind_some] using draw
+  intro A program enclosing
+  let key := NativePrequeryIndexLaw.requestInput ip NativeGoldPcsColumns.label call.helper.code.blocks call.helper.queries
+  let bytes := List.ofFn (InputIndexedOracle.block world key 0 (call.helper.queries.val * 8))
+  have size : bytes.length = call.helper.queries.val * 8 := List.length_ofFn
+  have positive : bytes ≠ [] := by intro empty; rw [empty, List.length_nil, quota] at size; contradiction
+  apply ProgramFirstStreamRead.of_output program world key 0 bytes positive
+  apply ((logged.trans stageLog).trans enclosing).subset
+  have valid := NativeIndexRequest.accepted_check _ _ _ _ _ _ indexAt
+  rw [NativePrequeryIndexLaw.request_run _ _ _ _ _ valid]
+  exact List.mem_cons_of_mem _ List.mem_cons_self
 
 theorem babyBearComparisonRequests_degree {digits : ℕ} (fits : 2 * digits + 1 ≤ 2 ^ 64)
     (radix : ℕ) (logicalLength : NativeUsizeMessage.Usize) (repetitions : ℕ)

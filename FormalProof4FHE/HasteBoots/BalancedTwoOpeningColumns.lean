@@ -1,5 +1,7 @@
 module
+public import VCVio.EvalDist.ProbabilityBounds
 public import FormalProof4FHE.HasteBoots.AdaptiveTwoOpeningColumns
+public import FormalProof4FHE.HasteBoots.MatrixOpeningCompleteness
 public import FormalProof4FHE.HasteBoots.NativeFields
 public import FormalProof4FHE.HasteBoots.RectangularMatrixOpeningKernel
 @[expose] public section
@@ -108,6 +110,205 @@ theorem final_candidate_weight_bound {Row : Type} [Fintype Row]
   push_cast [ENNReal.coe_div] at rate
   exact bound.trans ((mul_le_mul' count le_rfl).trans (by
     simpa only [Nat.cast_mul, Nat.cast_ofNat] using rate))
+
+open scoped Classical in
+/-- If every interpolated full table fits at most `cap` columns, separated
+test weights impose the same cap on any response fixed before the index draw. -/
+theorem final_test_bound_of_candidate_cap {Row : Type} [Fintype Row]
+    (domain : Fin 32 ↪ NativeFields.Goldilocks)
+    (word : Fin 32 → Row → Fin 4 → NativeFields.Goldilocks)
+    (weights : Fin 4 → Row → NativeFields.Goldilocks)
+    (response : Fin 4 → Fin 8 → Fin 4 → NativeFields.Goldilocks)
+    (cap : ℕ) (minimum : 7 ≤ cap)
+    (limited : ∀ table : Row → Fin 8 → Fin 4 → NativeFields.Goldilocks,
+      (Finset.univ.filter (fun j => ∀ r, BlockEncoder.encode domain (table r) j = word j r)).card ≤ cap)
+    (separated : ∀ (selected : (Finset.univ : Finset (Fin 32)).powersetCard 8) j,
+      let table := ResponseCoefficients.sourceCandidate domain Finset.univ word selected
+      (∀ lane, StructuredOpening.combine (weights lane) (fun p r => BlockEncoder.encode domain (table r) p) j =
+        StructuredOpening.combine (weights lane) word j) →
+      ∀ r, BlockEncoder.encode domain (table r) j = word j r)
+    [SampleableType (Fin 128 → Fin 32)] :
+    Pr{let draw ← $ᵗ (Fin 128 → Fin 32)}[∀ i lane,
+      BlockEncoder.encode domain (response lane) (draw i) = StructuredOpening.combine (weights lane) word (draw i)] ≤
+      ((cap : ENNReal)/32)^128 := by
+  classical
+  let hits := Finset.univ.filter fun j => ∀ lane,
+    BlockEncoder.encode domain (response lane) j = StructuredOpening.combine (weights lane) word j
+  have fits j (hj : j ∈ hits) := (Finset.mem_filter.mp hj).2
+  have bound : hits.card ≤ cap := by
+    by_contra! large
+    obtain ⟨eight, sub, count⟩ := Finset.exists_subset_card_eq (show 8 ≤ hits.card by omega)
+    let selected : (Finset.univ : Finset (Fin 32)).powersetCard 8 :=
+      ⟨eight, Finset.mem_powersetCard.mpr ⟨Finset.subset_univ _, count⟩⟩
+    let table := ResponseCoefficients.sourceCandidate domain Finset.univ word selected
+    have subset : hits ⊆ Finset.univ.filter (fun j => ∀ r, BlockEncoder.encode domain (table r) j = word j r) := by
+      intro j hj
+      refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, separated selected j ?_⟩
+      intro lane
+      have eqn := ResponseCoefficients.response_eq_aggregate_on_columns domain eight word count table
+        (weights lane) (response lane) (ResponseCoefficients.sourceCandidate_fits domain Finset.univ word selected)
+        (fun i hi => fits i (sub hi) lane)
+      have hit := fits j hj lane
+      rwa [eqn, ResponseCoefficients.encode_aggregate] at hit
+    exact (Nat.not_le_of_lt large) ((Finset.card_le_card subset).trans (limited table))
+  refine (prEvent_mono _ _ (fun draw => ∀ i, draw i ∈ hits) (fun draw ok i =>
+    Finset.mem_filter.mpr ⟨Finset.mem_univ _, ok i⟩)).trans ?_
+  rw [ColumnOpening.probability_all_draws_in, Fintype.card_fin]
+  exact pow_le_pow_left' (ENNReal.div_le_div_right (Nat.cast_le.mpr bound) _) _
+
+open scoped Classical in
+/-- The exceptional matrices are charged once even for responses chosen
+after the matrix. The cap is imposed only on full source tables. -/
+theorem final_test_candidate_cap_exception {Row : Type} [Fintype Row]
+    [SampleableType NativeFields.Goldilocks] [SampleableType (Row → NativeFields.Goldilocks)]
+    [SampleableType (Fin 4 → Row → NativeFields.Goldilocks)] [SampleableType (Fin 128 → Fin 32)]
+    (domain : Fin 32 ↪ NativeFields.Goldilocks)
+    (word : Fin 32 → Row → Fin 4 → NativeFields.Goldilocks)
+    (cap : ℕ) (minimum : 7 ≤ cap)
+    (limited : ∀ table : Row → Fin 8 → Fin 4 → NativeFields.Goldilocks,
+      (Finset.univ.filter (fun j => ∀ r, BlockEncoder.encode domain (table r) j = word j r)).card ≤ cap) :
+    Pr{let weights ← $ᵗ (Fin 4 → Row → NativeFields.Goldilocks)}[
+      ∃ response : Fin 4 → Fin 8 → Fin 4 → NativeFields.Goldilocks,
+      ((cap : ENNReal)/32)^128 < Pr{let draw ← $ᵗ (Fin 128 → Fin 32)}[∀ i lane,
+        BlockEncoder.encode domain (response lane) (draw i) = StructuredOpening.combine (weights lane) word (draw i)]] ≤
+      (1 : ENNReal)/2^227 := by
+  classical
+  refine (prEvent_mono _ _ _ ?_).trans (final_candidate_weight_bound domain Finset.univ word)
+  rintro weights ⟨response, high⟩
+  by_contra clear
+  apply (not_lt_of_ge (final_test_bound_of_candidate_cap domain word weights response cap minimum limited ?_)) high
+  intro selected j table projections r
+  by_contra different
+  exact clear ⟨selected, j, fun eqn => different (congrFun eqn r), projections⟩
+
+/-- With a fixed canonical table, four fresh Goldilocks test rows detect a
+wrong full column even if the draw witnessing disagreement is chosen later. -/
+theorem canonical_test_checks_miss_bound {Left : Type} [Fintype Left] {size queries : ℕ}
+    [SampleableType NativeFields.Goldilocks] [SampleableType ((Left × Fin 4) → NativeFields.Goldilocks)]
+    [SampleableType (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)]
+    (domain : Fin 32 ↪ NativeFields.Goldilocks) (table : Left → Fin size → Fin 4 → NativeFields.Goldilocks)
+    (word : Fin 32 → (Left × Fin 4) → Fin 4 → NativeFields.Goldilocks) :
+    let canonical := MatrixOpeningCompleteness.encodedTable (m := 8) domain table
+    Pr{let weights ← $ᵗ (Fin 4 → (Left × Fin 4) → NativeFields.Goldilocks)}[
+      ∃ draw : Fin queries → Fin 32, MatrixOpeningSecurity.Checks (m := 8) domain word weights
+        (MatrixOpeningCompleteness.response weights table) draw ∧ ¬ColumnOpening.Agrees word canonical draw] ≤
+      ((2 : ENNReal)^250)⁻¹ := by
+  classical
+  intro canonical
+  have separation := RectangularMatrixOpeningKernel.uniform_weights_miss_some_candidate_column 4 word
+    (fun _ : Unit => canonical)
+  refine (prEvent_mono _ _ _ ?_).trans (separation.trans ?_)
+  · rintro weights ⟨draw, checked, missed⟩
+    change ¬∀ i, word (draw i) = canonical (draw i) at missed
+    obtain ⟨i, different⟩ := Classical.not_forall.mp missed
+    refine ⟨(), draw i, Ne.symm different, fun lane => ?_⟩
+    have hit := (checked lane i).symm
+    rwa [MatrixOpeningCompleteness.encoded_response] at hit
+  · simp only [Fintype.card_unit, Fintype.card_fin, one_mul, Nat.cast_ofNat, NativeFields.goldilocks_card]
+    unfold NativeFields.goldilocksModulus
+    apply (ENNReal.toReal_le_toReal (by finiteness) (by finiteness)).mp
+    norm_num [ENNReal.toReal_mul, ENNReal.toReal_div, ENNReal.toReal_pow, ENNReal.toReal_inv]
+
+/-- A full-column check against the canonical encoding followed by a fresh
+structured opening has a joint bound for every distance from that encoding.
+The second query and message may depend on the first draw. -/
+theorem reference_then_wrong_matrix {F Left : Type} [Field F] [DecidableEq F] [Fintype Left]
+    {b size queries L m : ℕ} [NeZero L] [NeZero b] [SampleableType (Fin queries → Fin L)]
+    (domain : Fin L ↪ F) (positive : 0 < m) (enough : m ≤ L) (capacity : size ≤ m*b)
+    (table : Left → Fin size → Fin b → F) (word : Fin L → (Left × Fin b) → Fin b → F)
+    (left : (Fin queries → Fin L) → Left → Matrix (Fin b) (Fin b) F)
+    (right : (Fin queries → Fin L) → Fin size → Matrix (Fin b) (Fin b) F)
+    (respond : (Fin queries → Fin L) → ProbComp (Fin b → Fin size → F)) :
+    let canonical := MatrixOpeningCompleteness.encodedTable (m := m) domain table
+    let next := fun first : Fin queries → Fin L => do
+      let msg ← respond first
+      let second ← $ᵗ (Fin queries → Fin L)
+      pure (first, msg, second)
+    Pr{let o ← ($ᵗ (Fin queries → Fin L)) >>= next}[
+      ColumnOpening.Agrees word canonical o.1 ∧
+      MatrixResponse.finishMessage (right o.1) o.2.1 ≠ matrixEvaluation (left o.1) (right o.1) table ∧
+      MatrixOpeningSecurity.Checks (m := m) domain word (MatrixResponse.weights (left o.1)) o.2.1 o.2.2] ≤
+      (balanced L (L-m+1) queries : ENNReal) := by
+  classical
+  intro canonical next
+  let delta := hammingDist word canonical
+  apply le_trans (prEvent_bind_le_prEvent_mul_of_forall_le _ next (ColumnOpening.Agrees word canonical) _
+    (ε := (((L-(L-m+1-delta) : ℕ) : ENNReal)/L)^queries) ?_ ?_)
+  · rw [ColumnOpening.probability_eq, Fintype.card_fin]
+    exact pair_ennreal L (L-m+1) delta queries (Nat.pos_of_ne_zero (NeZero.ne L)) (by omega)
+      (by simpa only [Fintype.card_fin] using (hammingDist_le_card_fintype (x := word) (y := canonical)))
+  · intro first hit
+    unfold next
+    apply prEvent_bind_le_of_forall_le
+    intro msg
+    by_cases wrong : MatrixResponse.finishMessage (right first) msg ≠ matrixEvaluation (left first) (right first) table
+    · simp only [prEvent_norm, hit, true_and]
+      exact (prEvent_mono _ _ _ (fun _ h => h.2)).trans
+        (MatrixOpeningCompleteness.wrong_checks_near_reference domain positive enough capacity (left first) (right first)
+          table word msg delta queries le_rfl wrong)
+    · simp only [prEvent_norm, hit, wrong, false_and, true_and, prEvent_false, zero_le]
+  · intro first missed
+    apply prEvent_eq_zero_of_forall_mem_support
+    intro o supported
+    simp only [next, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff] at supported
+    obtain ⟨msg, _, second, _, rfl⟩ := supported
+    exact fun h => missed h.1
+
+/-- Two incorrect responses against the same nearby reference, with an adaptive second response. -/
+theorem wrong_test_then_wrong_matrix {F Left : Type} [Field F] [DecidableEq F] [Fintype Left]
+    {b size queries L m : ℕ} [NeZero L] [NeZero b] [SampleableType (Fin queries → Fin L)]
+    (domain : Fin L ↪ F) (positive : 0 < m) (enough : m ≤ L) (capacity : size ≤ m*b)
+    (table : Left → Fin size → Fin b → F) (word : Fin L → (Left × Fin b) → Fin b → F)
+    [DecidableEq ((Left × Fin b) → Fin b → F)]
+    (weights : Fin b → (Left × Fin b) → F) (test : Fin b → Fin size → F)
+    (wrongTest : test ≠ MatrixOpeningCompleteness.response weights table)
+    (radius : ℕ) (near : hammingDist word (MatrixOpeningCompleteness.encodedTable (m := m) domain table) ≤ radius)
+    (left : (Fin queries → Fin L) → Left → Matrix (Fin b) (Fin b) F)
+    (right : (Fin queries → Fin L) → Fin size → Matrix (Fin b) (Fin b) F)
+    (respond : (Fin queries → Fin L) → ProbComp (Fin b → Fin size → F)) :
+    let next := fun first : Fin queries → Fin L => do
+      let msg ← respond first
+      let second ← $ᵗ (Fin queries → Fin L)
+      pure (first, msg, second)
+    Pr{let o ← ($ᵗ (Fin queries → Fin L)) >>= next}[
+      MatrixOpeningSecurity.Checks (m := m) domain word weights test o.1 ∧
+      MatrixResponse.finishMessage (right o.1) o.2.1 ≠ matrixEvaluation (left o.1) (right o.1) table ∧
+      MatrixOpeningSecurity.Checks (m := m) domain word (MatrixResponse.weights (left o.1)) o.2.1 o.2.2] ≤
+      ((((L-(L-m+1-radius) : ℕ) : ENNReal)/L)^queries)^2 := by
+  classical
+  intro next
+  apply le_trans (prEvent_bind_le_prEvent_mul_of_forall_le _ next (MatrixOpeningSecurity.Checks (m := m) domain word weights test) _
+    (ε := (((L-(L-m+1-radius) : ℕ) : ENNReal)/L)^queries) ?_ ?_)
+  · rw [pow_two]
+    exact mul_le_mul_of_nonneg_right (MatrixOpeningCompleteness.wrong_test_response_checks_bound
+      domain positive enough capacity weights table word test radius queries near wrongTest) (by positivity)
+  · intro first hit
+    unfold next
+    apply prEvent_bind_le_of_forall_le
+    intro msg
+    by_cases wrong : MatrixResponse.finishMessage (right first) msg ≠ matrixEvaluation (left first) (right first) table
+    · simp only [prEvent_norm, hit, true_and]
+      exact (prEvent_mono _ _ _ (fun _ h => h.2)).trans
+        (MatrixOpeningCompleteness.wrong_checks_near_reference domain positive enough capacity (left first) (right first)
+          table word msg radius queries near wrong)
+    · simp only [prEvent_norm, hit, wrong, false_and, true_and, prEvent_false, zero_le]
+  · intro first missed
+    apply prEvent_eq_zero_of_forall_mem_support
+    intro o supported
+    simp only [next, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff] at supported
+    obtain ⟨msg, _, second, _, rfl⟩ := supported
+    exact fun h => missed h.1
+
+/-- The two-response bound at radius fifteen in the native final-source geometry. -/
+theorem final_two_wrong_radius_fifteen :
+    ((((32-(32-8+1-15) : ℕ) : ENNReal)/32)^128)^2 ≤ (1 : ENNReal)/2^138 := by
+  change (((22 : ENNReal)/32)^128)^2 ≤ _
+  have rate : (((22 : NNReal)/32)^128)^2 ≤ (1 : NNReal)/2^138 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  have cast := ENNReal.coe_le_coe.mpr rate
+  simpa only [ENNReal.coe_pow, ENNReal.coe_div (by norm_num : (32 : NNReal) ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^138 ≠ 0), ENNReal.coe_one, ENNReal.coe_ofNat] using cast
 
 /-- Native final-source geometry: 32 whole columns and eight message blocks. -/
 theorem final_source_rate : balanced 32 25 128 ≤ (1 : NNReal)/2^180 := by
@@ -371,6 +572,50 @@ theorem final_shared_draws_coverage [SampleableType (Fin 128 → Fin 32)] :
 theorem main_source_rate : balanced 512 257 128 ≤ (1 : NNReal)/2^106 := by
   rw [← NNReal.coe_le_coe]
   norm_num [balanced]
+
+open OracleComp in
+/-- Repeating a fixed nine-disagreement opening twice still exceeds the
+128-bit target, even with independent challenges on the second opening. -/
+theorem final_same_candidate_nine {Symbol : Type} [DecidableEq Symbol]
+    (raw claimed : Fin 32 → Symbol) (nine : hammingDist raw claimed = 9)
+    [SampleableType (Fin 128 → Fin 32)] :
+    let both := Pr{let first ← $ᵗ (Fin 128 → Fin 32)
+                   let second ← $ᵗ (Fin 128 → Fin 32)}[
+      ColumnOpening.Agrees raw claimed second ∧ ColumnOpening.Agrees raw claimed first]
+    both = ((23 : ENNReal)/32)^128 * ((23 : ENNReal)/32)^128 ∧
+      ((2 : ENNReal)^128)⁻¹ < both := by
+  classical
+  intro both
+  have one := ColumnOpening.probability_eq raw claimed 128
+  rw [nine, Fintype.card_fin] at one
+  change _ = ((23 : ENNReal)/32)^128 at one
+  have exactRate : both = ((23 : ENNReal)/32)^128 * ((23 : ENNReal)/32)^128 := by
+    exact (prEvent_bind_and_eq_mul ($ᵗ (Fin 128 → Fin 32)) (fun _ => $ᵗ (Fin 128 → Fin 32))
+      (ColumnOpening.Agrees raw claimed) (ColumnOpening.Agrees raw claimed) (fun _ => one)).trans
+      (congrArg (fun mass => ((23 : ENNReal)/32)^128 * mass) one)
+  refine ⟨exactRate, ?_⟩
+  rw [exactRate, ← mul_pow]
+  apply (ENNReal.toReal_lt_toReal (by finiteness) (by finiteness)).mp
+  norm_num [ENNReal.toReal_div, ENNReal.toReal_pow, ENNReal.toReal_mul, ENNReal.toReal_inv]
+
+/-- If the final word is within nine columns of a fixed codeword, an opening
+against any different fixed codeword already costs a full 128 bits. -/
+theorem final_distinct_codeword_of_nine {F : Type} [Field F] [DecidableEq F]
+    (domain : Fin 32 ↪ F) (raw candidate claimed : Fin 32 → Fin 4 → F)
+    (candidateC : candidate ∈ BlockCode.code domain 8 4)
+    (claimedC : claimed ∈ BlockCode.code domain 8 4) (apart : candidate ≠ claimed)
+    (near : hammingDist raw candidate ≤ 9) [SampleableType (Fin 128 → Fin 32)] :
+    Pr{let draw ← $ᵗ (Fin 128 → Fin 32)}[ColumnOpening.Agrees raw claimed draw] ≤
+      ((2 : ENNReal)^128)⁻¹ := by
+  have far := CommonSource.falseResponse_distance (BlockCode.code domain 8 4) 9
+    raw candidate claimed candidateC claimedC apart near
+  rw [BlockCode.minDist domain 8 4 (by decide), Fintype.card_fin] at far
+  have bound := ColumnOpening.probability_le raw claimed 128 16 far
+  rw [Fintype.card_fin] at bound
+  refine bound.trans ?_
+  change ((16 : ENNReal)/32)^128 ≤ _
+  apply (ENNReal.toReal_le_toReal (by finiteness) (by finiteness)).mp
+  norm_num [ENNReal.toReal_div, ENNReal.toReal_pow, ENNReal.toReal_inv]
 
 theorem final_source_bound (domain : Fin 32 ↪ NativeFields.Goldilocks)
     (raw first : Fin 32 → Fin 4 → NativeFields.Goldilocks)

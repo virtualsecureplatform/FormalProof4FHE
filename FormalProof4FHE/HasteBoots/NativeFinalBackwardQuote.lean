@@ -210,6 +210,41 @@ theorem raw_quote_conditional {A : Type} {past : World → NativeTranscript.Exec
   · exact le_rfl
   · exact zero_le
 
+set_option maxRecDepth 8192 in
+/-- For fixed candidate index keys the later key determines a single 1024-byte
+reply. Each previously unobserved byte costs a factor of 1/256, even with
+overlapping or partial reads of the earlier key. -/
+theorem index_receipt_quote_conditional {A : Type} {past : World → NativeTranscript.Execution A}
+    (replay : ObservationReplay.Replayable past) (world : World) (early late : Input) :
+    (law[|{other | (past other).run = (past world).run}])
+      {other | NativeGoldKeySwitchInputRadixQuote.RawQuote other early late} ≤
+      (1 : ENNReal) / 256^(1024 - (knownOffsets (past world).run.2 early 1024).card) := by
+  classical
+  cases parsed : NativeIndexQuoteView.response early late with
+  | none =>
+    simp [NativeGoldKeySwitchInputRadixQuote.RawQuote, parsed]
+  | some frame =>
+    by_cases size : frame.message.length = 1024
+    · let target := fun i : Fin 1024 => frame.message[i.val]'(by rw [size]; exact i.isLt)
+      apply (measure_mono (t := {other | InputIndexedOracle.block other early 0 1024 = target}) ?_).trans
+        (raw_quote_conditional replay world early 1024 target)
+      intro other quote
+      change NativeGoldKeySwitchInputRadixQuote.RawQuote other early late at quote
+      rw [NativeGoldKeySwitchInputRadixQuote.RawQuote, parsed] at quote
+      have message := congrArg TranscriptFrame.Frame.message (Option.some.inj quote)
+      change InputIndexedOracle.block other early 0 1024 = target
+      funext i
+      change (InputIndexedOracle.block other early 0 1024) i = frame.message[i.val]
+      have equal := congrArg (fun bytes : Input => bytes[i.val]?) message
+      simpa only [InputIndexedOracle.bytes, List.getElem?_ofFn, i.isLt, dite_true,
+        List.getElem?_eq_getElem (by rw [size]; exact i.isLt), Option.some.injEq] using equal.symm
+    · have impossible (other : World) : ¬ NativeGoldKeySwitchInputRadixQuote.RawQuote other early late := by
+        intro quote
+        rw [NativeGoldKeySwitchInputRadixQuote.RawQuote, parsed] at quote
+        have length := congrArg (fun f : TranscriptFrame.Frame => f.message.length) (Option.some.inj quote)
+        exact size (length.trans (InputIndexedOracle.bytes_length _ _ _ _))
+      simp [impossible]
+
 theorem raw_quote_seventeen {A : Type} {past : World → NativeTranscript.Execution A}
     (replay : ObservationReplay.Replayable past) (world : World) (key : Input)
     (count : ℕ) (target : Fin count → InputIndexedOracle.Byte)
@@ -548,6 +583,68 @@ theorem lifetime {A : Type} (program : Program A) (ancestor : Input → Option I
       (∫⁻ world, work world ∂law) * ((1 : ENNReal)/2^320) := by
     simp only [div_eq_mul_inv, one_mul]
   rw [lintegral_mul_const _ measurable, lintegral_mul_const _ measurable, workDiv, ← mul_add, double_rate]
+
+set_option exponentiation.threshold 1024 in
+/-- A later helper key may be read before the first read of the key whose
+receipt it contains. Account for every previously read candidate at that cut,
+without an ancestor selector or a fixed pair of keys. -/
+theorem backward_raw_index_quote_lifetime {A : Type} (program : Program A) :
+    law {world | ∃ early late, ∃ (a : ProgramFirstStreamRead.First program world early)
+        (b : ProgramFirstStreamRead.First program world late),
+      b.position < a.position ∧ NativeGoldKeySwitchInputRadixQuote.RawQuote world early late} ≤
+      ∫⁻ world, ((run program world).run.2.length : ENNReal) * ((1 : ENNReal)/2^319) ∂law := by
+  classical
+  let test := fun (packet : (Program A ⊕ A) × List Observation) (key : Input) (draw : Draw) =>
+    packet.2.length ≤ 2^320 ∧ some draw ∈ candidates (fun _ => some key) key packet.2
+  have bound (packet : (Program A ⊕ A) × List Observation) (key : Input) : Pr{let draw ← $ᵗ Draw}[test packet key draw] ≤ (1 : ENNReal)/2^320 := by
+    by_cases short : packet.2.length ≤ 2^320
+    · simp only [test, short, true_and]
+      exact (uniform_candidates _).trans (by
+        simp only [candidates, List.length_map]
+        exact (mul_le_mul' (Nat.cast_le.mpr short) le_rfl).trans_eq cap_rate)
+    · simp only [test, short, false_and, prEvent_false, zero_le]
+  let work := fun world => ((run program world).run.2.length : ENNReal)
+  have measurable : Measurable work :=
+    OracleExecutionLaw.score_measurable (OracleProgram.run_replay program) (fun packet => packet.2.length)
+  let short := {world | ∃ position, NativeFinalColumnOverlapLifetime.firstReadPacketTest test
+    (runPrefix position program world).run world}
+  let long := {world | (2^320 : ENNReal) ≤ work world}
+  apply (measure_mono (t := short ∪ long) ?_).trans
+  · have small := NativeFinalColumnOverlapLifetime.first_read_packet_test_lifetime program test _ bound
+    have tail := meas_ge_le_lintegral_div (μ := law) measurable.aemeasurable
+      (by positivity : (2^320 : ENNReal) ≠ 0) (by simp : (2^320 : ENNReal) ≠ ⊤)
+    change law short ≤ ∫⁻ world, work world * ((1 : ENNReal)/2^320) ∂law at small
+    change law long ≤ (∫⁻ world, work world ∂law) / 2^320 at tail
+    apply ((measure_union_le _ _).trans (add_le_add small tail)).trans
+    change _ ≤ ∫⁻ world, work world * ((1 : ENNReal)/2^319) ∂law
+    rw [lintegral_mul_const _ measurable, lintegral_mul_const _ measurable,
+      show (∫⁻ world, work world ∂law) / 2^320 = (∫⁻ world, work world ∂law) * (1 / 2^320) by
+        simp only [div_eq_mul_inv, one_mul], ← mul_add, double_rate]
+  · rintro world ⟨early, late, a, b, order, raw⟩
+    let packet := (runPrefix a.position program world).run
+    by_cases size : packet.2.length ≤ 2^320
+    · apply Or.inl
+      refine ⟨a.position, ?_⟩
+      simp only [NativeFinalColumnOverlapLifetime.firstReadPacketTest, a.selected, Option.elim_some]
+      refine ⟨size, List.mem_map.mpr ?_⟩
+      have observed := b.outputAt
+      have prior : packet.2[b.position]? = some (.output late b.offset
+          (InputIndexedOracle.bytes world late b.offset b.count)) := by
+        unfold packet
+        rw [a.history, List.getElem?_take_of_lt order]
+        exact observed
+      refine ⟨_, List.mem_of_getElem? prior, ?_⟩
+      unfold NativeGoldKeySwitchInputRadixQuote.RawQuote at raw
+      simp only [NativeIndexQuoteView.draw, raw, Option.bind_eq_bind, Option.bind_some, ↓reduceIte]
+      change NativeGoldPcsDraws.typed 5 128 (NativeIndexRequest.ordered (2^5) 128
+        (List.ofFn (InputIndexedOracle.block world early 0 (128*8)))) = _
+      rw [NativeIndexRequest.ordered_ofFn, NativeIndexFirstReadLaw.typed_ofFn]
+      rfl
+    · apply Or.inr
+      have large := (le_of_lt (Nat.lt_of_not_ge size)).trans (prefix_length_le program a.position world)
+      change (2^320 : ENNReal) ≤ ((run program world).run.2.length : ENNReal)
+      simpa only [Nat.cast_pow, Nat.cast_ofNat] using (Nat.cast_le.mpr large :
+        ((2^320 : ℕ) : ENNReal) ≤ ((run program world).run.2.length : ENNReal))
 
 theorem observed {A : Type} (program : Program A) (world : World) (ancestor : Input → Option Input)
     (cut : NativeGoldKeySwitchInputRadixQuote.Cut program world)

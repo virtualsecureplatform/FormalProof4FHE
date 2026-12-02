@@ -3,7 +3,7 @@ public import FormalProof4FHE.HasteBoots.AuthenticatedPublicZeroCheck
 public import FormalProof4FHE.HasteBoots.AmbientHeterogeneousBatchOpening
 public import FormalProof4FHE.HasteBoots.SingletonOpening
 public import FormalProof4FHE.HasteBoots.HeterogeneousSingleOpening
-public import FormalProof4FHE.HasteBoots.QueryHighZeroPadding
+public import FormalProof4FHE.HasteBoots.PaddedSourceAddress
 public import FormalProof4FHE.HasteBoots.AmbientMatrixSource
 @[expose] public section
 
@@ -127,6 +127,36 @@ theorem source_evaluation (s : S) (dummy : Digest) (capacity : ∀ factor, 2^(s.
   rw [privateSources,originalSources,QueryHighZeroPadding.fold,QueryReindex.fold,AmbientMatrixSource.source,SubclaimSourceLayout.fold_decodedSource]
   rfl
 
+omit [Fintype Term] in
+/-- Bound a discrepancy in the logical terminal value for the exact padded
+opening selected by the packet. The reference is fixed before preparation. -/
+theorem single_reference_safe_bound (s : S) [SampleableType Digest] [NeZero b]
+    (first : Pfx) (packet : PreparedPublicZeroTerminal.Packet F Private Memory b n) (factor : Private)
+    [SampleableType (TestMatrix F (2^(s.code factor).front) b)]
+    [SampleableType (Fin (s.code factor).queries → Fin (2^heights (s.tag factor)))]
+    (positive : 0 < (s.code factor).m) (enough : (s.code factor).m ≤ 2^heights (s.tag factor))
+    (capacity : 2^(s.code factor).suffix ≤ (s.code factor).m*b) (radius : ℕ)
+    (reference : MatrixFold.Cube (n+1) → Fin b → F) (dummy : Digest) (memory : Memory)
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (recorded : ⟨s.tag factor,HeterogeneousBatchOpening.snapshots heights s.tag first factor⟩ ∈
+      initial.checkpoints.checkpoints)
+    (audited : CheckpointExecution.Audited s.encoding dummy (AmbientMatrixSource.Shape heights) initial)
+    (near : hammingDist (AmbientMatrixSource.word s.encoding dummy heights (s.tag factor)
+        (HeterogeneousBatchOpening.snapshots heights s.tag first factor))
+      (MatrixOpeningCompleteness.encodedTable (m := (s.code factor).m) (s.domain factor)
+        (PaddedSourceAddress.physical (s.code factor).front (s.code factor).suffix reference)) ≤ radius) :
+    let length := 2^heights (s.tag factor)
+    Pr{let o ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp)
+      s.encoding dummy (AmbientMatrixSource.Shape heights)) (SingletonOpening.step (single s first.1 packet factor) memory)).run initial}[
+      o.1.accepted = true ∧ packet.data.values factor ≠ (PreparedPublicZeroTerminal.query s.nodes packet).fold reference ∧
+        ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) o.2] ≤
+      (((length - (length-(s.code factor).m+1-radius) : ℕ) : ENNReal) / (length : ℕ))^(s.code factor).queries := by
+  intro length
+  rw [PaddedSourceAddress.fold_physical (s.padding factor) (s.dimensions factor)]
+  exact SingletonOpening.accepted_reference_safe_bound (single s first.1 packet factor) positive enough capacity radius
+    _ dummy heights (s.tag factor) rfl (HeterogeneousBatchOpening.snapshots heights s.tag first factor) rfl
+    memory initial recorded audited near
+
 variable (s : Scheme F Private Public Term FirstMessage Message Input Digest Cfg Response Memory CommitMemory heights b n)
   [SampleableType (Fin b → F)] [SampleableType F] [SampleableType (Fin n → F)]
   [SampleableType (PackedZeroReduction.Points F n b)] [SampleableType (Fin b → Fin b → F)]
@@ -161,6 +191,81 @@ theorem continuation_single (emission : (Private → Digest) × CommitMemory) :
       NativeBatchVerifier.step (SingletonOpening.toBatch (single s emission packet factor)) =
         SingletonOpening.step (single s emission packet factor) := funext (SingletonOpening.step_eq _)
   simp only [continuation,HeterogeneousBatchOpening.continuation,trusted,transition]
+
+omit [SampleableType F] [SampleableType (Fin n → F)] [SampleableType (Fin b → ((Fin b → F) × F))] in
+/-- Average the single-opening bound over the verifier's actual packet selection.
+A disabled packet rejects before the opening, including on the error event. -/
+theorem continuation_reference_safe_bound [NeZero b] (first : Pfx) (factor : Private)
+    (onlyFactor : s.factors = [factor])
+    (positive : 0 < (s.code factor).m) (enough : (s.code factor).m ≤ 2^heights (s.tag factor))
+    (capacity : 2^(s.code factor).suffix ≤ (s.code factor).m*b) (radius : ℕ)
+    (reference : MatrixFold.Cube (n+1) → Fin b → F) (dummy : Digest)
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (recorded : ⟨s.tag factor,HeterogeneousBatchOpening.snapshots heights s.tag first factor⟩ ∈
+      initial.checkpoints.checkpoints)
+    (audited : CheckpointExecution.Audited s.encoding dummy (AmbientMatrixSource.Shape heights) initial)
+    (near : hammingDist (AmbientMatrixSource.word s.encoding dummy heights (s.tag factor)
+        (HeterogeneousBatchOpening.snapshots heights s.tag first factor))
+      (MatrixOpeningCompleteness.encodedTable (m := (s.code factor).m) (s.domain factor)
+        (PaddedSourceAddress.physical (s.code factor).front (s.code factor).suffix reference)) ≤ radius) :
+    let length := 2^heights (s.tag factor)
+    Pr{let o ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp)
+      s.encoding dummy (AmbientMatrixSource.Shape heights)) (continuation s first.1)).run initial}[
+      accepted s o.1 = true ∧ o.1.1.data.values factor ≠ (PreparedPublicZeroTerminal.query s.nodes o.1.1).fold reference ∧
+        ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) o.2] ≤
+      (((length - (length-(s.code factor).m+1-radius) : ℕ) : ENNReal) / (length : ℕ))^(s.code factor).queries := by
+  intro length
+  rw [continuation_single, SharedContinuation.program, simulateQ_bind, StateT.run_bind]
+  apply prEvent_bind_le_of_forall_le_of_support
+  rintro ⟨packet, state⟩ supported
+  cases gate : packet.data.enabled with
+  | false => simp [gate, accepted, prEvent_norm]
+  | true =>
+    have present := CheckpointHistory.recorded_run (QueryImpl.ofLift unifSpec ProbComp) s.encoding dummy
+      (AmbientMatrixSource.Shape heights) (s.tag factor) _ (select s first.1) initial recorded _ supported
+    have audit := CheckpointExecution.audited_run (QueryImpl.ofLift unifSpec ProbComp) s.encoding dummy
+      (AmbientMatrixSource.Shape heights) (select s first.1) initial audited _ supported
+    simpa only [gate, reduceIte, onlyFactor, DependentShortCircuitSequence.program_singleton,
+      simulateQ_bind, StateT.run_bind, simulateQ_map, StateT.run_map, simulateQ_pure, StateT.run_pure,
+      prEvent_norm, accepted, Bool.true_and] using
+      single_reference_safe_bound s first packet factor positive enough capacity radius reference dummy
+        packet.data.memory state present audit near
+
+omit [SampleableType F] [SampleableType (Fin n → F)] [SampleableType (Fin b → ((Fin b → F) × F))] in
+/-- Charge the nearby part of the full commitment-and-opening execution,
+including adaptive commitments whose other prefixes may be arbitrarily far. -/
+theorem witness_near_reference_bound [NeZero b] (factor : Private) (onlyFactor : s.factors = [factor])
+    (positive : 0 < (s.code factor).m) (enough : (s.code factor).m ≤ 2^heights (s.tag factor))
+    (capacity : 2^(s.code factor).suffix ≤ (s.code factor).m*b) (radius : ℕ)
+    (reference : Pfx → MatrixFold.Cube (n+1) → Fin b → F) (dummy : Digest)
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (audited : CheckpointExecution.Audited s.encoding dummy (AmbientMatrixSource.Shape heights) initial) :
+    let near := fun first : Pfx => hammingDist (AmbientMatrixSource.word s.encoding dummy heights (s.tag factor)
+      (HeterogeneousBatchOpening.snapshots heights s.tag first factor))
+      (MatrixOpeningCompleteness.encodedTable (m := (s.code factor).m) (s.domain factor)
+        (PaddedSourceAddress.physical (s.code factor).front (s.code factor).suffix (reference first))) ≤ radius
+    let length := 2^heights (s.tag factor)
+    Pr{let o ← witness s dummy initial}[near o.1 ∧ accepted s o.2.1 = true ∧
+      o.2.1.1.data.values factor ≠ (PreparedPublicZeroTerminal.query s.nodes o.2.1.1).fold (reference o.1) ∧
+      ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) o.2.2] ≤
+      (((length - (length-(s.code factor).m+1-radius) : ℕ) : ENNReal) / (length : ℕ))^(s.code factor).queries := by
+  intro near length
+  unfold witness MultiCommitmentPrefix.witness
+  apply prEvent_bind_le_of_forall_le_of_support
+  intro first supported
+  by_cases close : near first
+  · let roots := HeterogeneousBatchOpening.requests s.tag s.factors first.1
+    have prefixAudit := CheckpointExecution.audited_run (QueryImpl.ofLift unifSpec ProbComp) s.encoding dummy
+      (AmbientMatrixSource.Shape heights) s.commit initial audited first supported
+    have recordedAudit := CheckpointExecution.audited_run (QueryImpl.ofLift unifSpec ProbComp) s.encoding dummy
+      (AmbientMatrixSource.Shape heights) (RecordRoots.program roots) first.2 prefixAudit
+      ((), RecordRoots.state _ roots first.2) (by rw [RecordRoots.run_program, support_pure]; exact Set.mem_singleton _)
+    have present := RecordRoots.recorded (AmbientMatrixSource.Shape heights) roots first.2
+      (s.tag factor,first.1.1 factor) (List.mem_map_of_mem (by simp [onlyFactor] : factor ∈ s.factors))
+    simpa only [prEvent_norm, close, true_and] using
+      continuation_reference_safe_bound s first factor onlyFactor positive enough capacity radius (reference first)
+        dummy _ present recordedAudit close
+  · simp [prEvent_norm, close]
 
 omit [SampleableType F] [SampleableType (Fin n → F)] [SampleableType (Fin b → ((Fin b → F) × F))] in
 theorem project_witness (dummy : Digest)
@@ -222,15 +327,19 @@ theorem bad_persistent (dummy : Digest)
     (program s) initial bad _ actual
 
 omit [SampleableType F] [SampleableType (Fin n → F)] [SampleableType (Fin b → ((Fin b → F) × F))] in
-/-- Actual accepted false logical relations expose ZeroCheck arithmetic
-or an incorrect original-root native single opening. -/
-theorem accepted_implies_risks (dummy : Digest)
-    (capacity : ∀ factor, 2^(s.code factor).suffix ≤ (s.code factor).m*b) (radius : Private → ℕ)
+/-- On an accepted execution, each prefix-fixed reference either explains the
+terminal subclaim or disagrees with a private value on the accepted opening path. -/
+theorem accepted_reference_or_wrong_value (dummy : Digest)
+    (reference : Pfx → Private → MatrixFold.Cube (n+1) → Fin b → F)
     (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
     (outcome : Pfx × RunResult s) (supported : outcome ∈ support (witness s dummy initial))
-    (falseClaim : ¬PackedZeroCube.Vanishes s.arity s.coefficient s.indices (sources s dummy capacity radius outcome.1))
     (passes : accepted s outcome.2.1 = true) :
-    TruthRisk s dummy capacity radius outcome ∨ OpeningRisk s dummy capacity radius outcome := by
+    let packet := outcome.2.1.1
+    PackedZeroOracle.TruthfulResult s.nodes s.arity s.coefficient s.indices
+      (Sum.elim (reference outcome.1) (s.publicTables outcome.1.1)) packet.earlier ∨
+      outcome.2.1.2.accepted = true ∧ ∃ factor, packet.data.values factor ≠
+        (PreparedPublicZeroTerminal.query s.nodes packet).fold (reference outcome.1 factor) := by
+  dsimp only
   simp only [witness, MultiCommitmentPrefix.witness, support_bind, support_pure, Set.mem_iUnion,
     Set.mem_singleton_iff] at supported
   obtain ⟨first, _, last, lastSupported, equal⟩ := supported
@@ -250,14 +359,93 @@ theorem accepted_implies_risks (dummy : Digest)
       (s.send first.1) (s.afterChallenge first.1) (s.initial first.1))
     s.arity s.coefficient s.indices (s.receiveValues first.1) (s.bindValues first.1) (s.initial first.1)
     (RecordRoots.state _ (HeterogeneousBatchOpening.requests s.tag s.factors first.1) first.2) selected selectedSupported flags.1
-  obtain truthful | wrong := PreparedPublicZeroTerminal.checked_truthful_or_wrong_private s.nodes (s.publicTables first.1) s.arity s.coefficient s.indices
-    (privateSources s dummy capacity radius first) selected.1 entry earlier checked
-  · exact Or.inl ⟨falseClaim, truthful⟩
-  · obtain ⟨factor,different⟩ := wrong
-    refine Or.inr ⟨flags.2,factor,0,?_⟩
-    change selected.1.data.values factor ≠ _
-    rwa [source_evaluation s dummy capacity radius first selected.1 factor 0] at different
+  exact (PreparedPublicZeroTerminal.checked_truthful_or_wrong_private s.nodes (s.publicTables first.1)
+    s.arity s.coefficient s.indices (reference first) selected.1 entry earlier checked).imp_right
+    (fun wrong => ⟨flags.2, wrong⟩)
 
+omit [SampleableType F] [SampleableType (Fin n → F)] [SampleableType (Fin b → ((Fin b → F) × F))] in
+/-- Actual accepted false logical relations expose ZeroCheck arithmetic
+or an incorrect original-root native single opening. -/
+theorem accepted_implies_risks (dummy : Digest)
+    (capacity : ∀ factor, 2^(s.code factor).suffix ≤ (s.code factor).m*b) (radius : Private → ℕ)
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (outcome : Pfx × RunResult s) (supported : outcome ∈ support (witness s dummy initial))
+    (falseClaim : ¬PackedZeroCube.Vanishes s.arity s.coefficient s.indices (sources s dummy capacity radius outcome.1))
+    (passes : accepted s outcome.2.1 = true) :
+    TruthRisk s dummy capacity radius outcome ∨ OpeningRisk s dummy capacity radius outcome := by
+  rcases accepted_reference_or_wrong_value s dummy (privateSources s dummy capacity radius) initial
+    outcome supported passes with truthful | ⟨opened, factor, different⟩
+  · exact Or.inl ⟨falseClaim, truthful⟩
+  · refine Or.inr ⟨opened, factor, 0, ?_⟩
+    change outcome.2.1.1.data.values factor ≠ _
+    rwa [source_evaluation s dummy capacity radius outcome.1 outcome.2.1.1 factor 0] at different
+
+/-- Soundness for a reference chosen from the commitment prefix before the verifier draws. -/
+theorem reference_truth_risk_bound [Fintype F]
+    (dummy : Digest) (reference : Pfx → Sum Private Public → MatrixFold.Cube (n+1) → Fin b → F) (productDegree : ℕ)
+    (bounded : ∀ term, s.arity term ≤ productDegree)
+    (firstDegree : ∀ message point, (s.interpretFirst message point).natDegree ≤ (2 * b - 1) * productDegree)
+    (messageDegree : ∀ message, (s.interpret message).natDegree ≤ (2 * b - 1) * (productDegree + 1))
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights)) :
+    Pr{let outcome ← (witness s dummy initial)}[¬PackedZeroCube.Vanishes s.arity s.coefficient s.indices (reference outcome.1) ∧
+      PackedZeroOracle.TruthfulResult s.nodes s.arity s.coefficient s.indices (reference outcome.1) outcome.2.1.1.earlier] ≤
+      ((n : ENNReal) / Fintype.card F) ^ b +
+        ((((((2 * b - 1) * productDegree + 1 : ℕ) : ENNReal) / Fintype.card F) ^ b)) +
+        (n : ENNReal) * ((((((2 * b - 1) * (productDegree + 1) : ℕ) : ENNReal) / Fintype.card F) ^ b)) := by
+  unfold witness MultiCommitmentPrefix.witness
+  apply prEvent_bind_le_of_forall_le
+  intro first
+  by_cases falseClaim : ¬PackedZeroCube.Vanishes s.arity s.coefficient s.indices
+      (reference first)
+  · let initial := RecordRoots.state (AmbientMatrixSource.Shape heights) (HeterogeneousBatchOpening.requests s.tag s.factors first.1) first.2
+    have afterNative := SharedContinuation.earlier_event_le s.encoding dummy (AmbientMatrixSource.Shape heights)
+      (select s first.1) (fun packet => if packet.data.enabled then
+        DependentShortCircuitSequence.program
+          (fun factor => NativeBatchVerifier.step
+            (HeterogeneousBatchOpening.protocol s.encoding heights s.tag (layouts s) s.domain (build s) first.1 packet factor))
+          s.factors packet.data.memory else pure ⟨[], packet.data.memory, false⟩) initial
+      (fun packet => PackedZeroOracle.TruthfulResult s.nodes s.arity s.coefficient s.indices
+        (reference first) packet.earlier)
+    have afterPrepare := PreparedPublicZeroTerminal.earlier_event_le s.nodes (s.publicTables first.1) s.encoding dummy (AmbientMatrixSource.Shape heights)
+      (PackedZeroOracle.program s.nodes s.interpretFirst s.interpret (s.firstRespond first.1) (s.afterFirst first.1)
+        (s.send first.1) (s.afterChallenge first.1) (s.initial first.1))
+      s.arity s.coefficient s.indices (s.receiveValues first.1) (s.bindValues first.1) (s.initial first.1) initial
+      (PackedZeroOracle.TruthfulResult s.nodes s.arity s.coefficient s.indices (reference first))
+    have arithmetic := PackedZeroSharedSoundness.soundness_bound s.encoding dummy (AmbientMatrixSource.Shape heights)
+      s.nodes s.arity s.coefficient s.indices (reference first) productDegree bounded
+      s.interpretFirst s.interpret firstDegree messageDegree (s.firstRespond first.1) (s.afterFirst first.1)
+      (s.send first.1) (s.afterChallenge first.1) (s.initial first.1) initial falseClaim
+    have bound := afterNative.trans (afterPrepare.trans arithmetic)
+    simpa [continuation, HeterogeneousBatchOpening.continuation, initial, prEvent_norm, falseClaim] using bound
+  · have valid := Classical.not_not.mp falseClaim
+    simp [valid, prEvent_norm]
+
+
+/-- Bound accepted false statements relative to the prefix reference, charging
+the opening discrepancy only on accepted runs with a false statement. -/
+theorem accepted_reference_bound [Fintype F] (dummy : Digest)
+    (reference : Pfx → Private → MatrixFold.Cube (n+1) → Fin b → F) (productDegree : ℕ)
+    (bounded : ∀ term, s.arity term ≤ productDegree)
+    (firstDegree : ∀ message point, (s.interpretFirst message point).natDegree ≤ (2 * b - 1) * productDegree)
+    (messageDegree : ∀ message, (s.interpret message).natDegree ≤ (2 * b - 1) * (productDegree + 1))
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights)) :
+    let tables := fun first : Pfx => Sum.elim (reference first) (s.publicTables first.1)
+    let bad := fun o : Pfx × RunResult s => accepted s o.2.1 = true ∧
+      ¬PackedZeroCube.Vanishes s.arity s.coefficient s.indices (tables o.1)
+    Pr{let o ← witness s dummy initial}[bad o] ≤
+      (((n : ENNReal) / Fintype.card F)^b +
+       ((((2*b-1)*productDegree+1 : ℕ) : ENNReal) / Fintype.card F)^b +
+       (n : ENNReal) * ((((2*b-1)*(productDegree+1) : ℕ) : ENNReal) / Fintype.card F)^b) +
+      Pr{let o ← witness s dummy initial}[bad o ∧ ∃ factor, o.2.1.1.data.values factor ≠
+        (PreparedPublicZeroTerminal.query s.nodes o.2.1.1).fold (reference o.1 factor)] := by
+  intro tables bad
+  have arithmetic := reference_truth_risk_bound s dummy tables productDegree bounded firstDegree messageDegree initial
+  apply le_trans (prEvent_mono_of_support (witness s dummy initial) bad _ ?_)
+    ((prEvent_or_le _ _ _).trans (add_le_add arithmetic le_rfl))
+  intro o supported event
+  rcases accepted_reference_or_wrong_value s dummy reference initial o supported event.1 with h | ⟨_, h⟩
+  · exact Or.inl ⟨event.2, h⟩
+  · exact Or.inr ⟨event, h⟩
 
 theorem truth_risk_bound [Fintype F]
     (dummy : Digest) (capacity : ∀ factor, 2^(s.code factor).suffix ≤ (s.code factor).m*b)
@@ -269,34 +457,9 @@ theorem truth_risk_bound [Fintype F]
     Pr{let outcome ← (witness s dummy initial)}[TruthRisk s dummy capacity radius outcome] ≤
       ((n : ENNReal) / Fintype.card F) ^ b +
         ((((((2 * b - 1) * productDegree + 1 : ℕ) : ENNReal) / Fintype.card F) ^ b)) +
-        (n : ENNReal) * ((((((2 * b - 1) * (productDegree + 1) : ℕ) : ENNReal) / Fintype.card F) ^ b)) := by
-  unfold witness MultiCommitmentPrefix.witness
-  apply prEvent_bind_le_of_forall_le
-  intro first
-  by_cases falseClaim : ¬PackedZeroCube.Vanishes s.arity s.coefficient s.indices
-      (sources s dummy capacity radius first)
-  · let initial := RecordRoots.state (AmbientMatrixSource.Shape heights) (HeterogeneousBatchOpening.requests s.tag s.factors first.1) first.2
-    have afterNative := SharedContinuation.earlier_event_le s.encoding dummy (AmbientMatrixSource.Shape heights)
-      (select s first.1) (fun packet => if packet.data.enabled then
-        DependentShortCircuitSequence.program
-          (fun factor => NativeBatchVerifier.step
-            (HeterogeneousBatchOpening.protocol s.encoding heights s.tag (layouts s) s.domain (build s) first.1 packet factor))
-          s.factors packet.data.memory else pure ⟨[], packet.data.memory, false⟩) initial
-      (fun packet => PackedZeroOracle.TruthfulResult s.nodes s.arity s.coefficient s.indices
-        (sources s dummy capacity radius first) packet.earlier)
-    have afterPrepare := PreparedPublicZeroTerminal.earlier_event_le s.nodes (s.publicTables first.1) s.encoding dummy (AmbientMatrixSource.Shape heights)
-      (PackedZeroOracle.program s.nodes s.interpretFirst s.interpret (s.firstRespond first.1) (s.afterFirst first.1)
-        (s.send first.1) (s.afterChallenge first.1) (s.initial first.1))
-      s.arity s.coefficient s.indices (s.receiveValues first.1) (s.bindValues first.1) (s.initial first.1) initial
-      (PackedZeroOracle.TruthfulResult s.nodes s.arity s.coefficient s.indices (sources s dummy capacity radius first))
-    have arithmetic := PackedZeroSharedSoundness.soundness_bound s.encoding dummy (AmbientMatrixSource.Shape heights)
-      s.nodes s.arity s.coefficient s.indices (sources s dummy capacity radius first) productDegree bounded
-      s.interpretFirst s.interpret firstDegree messageDegree (s.firstRespond first.1) (s.afterFirst first.1)
-      (s.send first.1) (s.afterChallenge first.1) (s.initial first.1) initial falseClaim
-    have bound := afterNative.trans (afterPrepare.trans arithmetic)
-    simpa [continuation, HeterogeneousBatchOpening.continuation, initial, prEvent_norm, TruthRisk, falseClaim] using bound
-  · have valid := Classical.not_not.mp falseClaim
-    simp [TruthRisk, valid, prEvent_norm]
+        (n : ENNReal) * ((((((2 * b - 1) * (productDegree + 1) : ℕ) : ENNReal) / Fintype.card F) ^ b)) :=
+  reference_truth_risk_bound s dummy (sources s dummy capacity radius) productDegree bounded
+    firstDegree messageDegree initial
 
 
 omit [SampleableType F] [SampleableType (Fin n → F)] [SampleableType (Fin b → ((Fin b → F) × F))] in

@@ -67,6 +67,23 @@ theorem source_eq_of_stable (enc : MerkleOracle.Encoding Input Digest (List F)) 
 
 variable [DecidableEq Input]
 
+omit [DecidableEq F] in
+/-- Transfer the physical columns, including their distance to every codeword,
+between two retained openings of the same root. -/
+theorem word_eq_or_bad (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
+    (heights : Cfg → ℕ) (tag : Cfg) (geometry : heights tag = height)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) (Shape heights))
+    (audited : CheckpointExecution.Audited enc dummy (Shape heights) state)
+    (first second : Snapshot Input Digest heights tag)
+    (firstRecorded : ⟨tag,first⟩ ∈ state.checkpoints.checkpoints)
+    (secondRecorded : ⟨tag,second⟩ ∈ state.checkpoints.checkpoints) (sameRoot : first.root = second.root) :
+    word (front := front) (b := b) (height := height) enc dummy heights tag first = word enc dummy heights tag second ∨
+      CheckpointCollision.Bad (Shape heights) state := by
+  cases clear : state.failed with
+  | false => exact Or.inl (word_eq_of_stable enc dummy heights tag geometry state
+      (audited.2 clear) first second firstRecorded secondRecorded sameRoot)
+  | true => exact Or.inr (Or.inl clear)
+
 /-- Original owners may be selected after execution; their sources agree
 outside the same ambient final exception, regardless of unrelated helper heights. -/
 theorem source_eq_or_bad (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
@@ -79,10 +96,9 @@ theorem source_eq_or_bad (enc : MerkleOracle.Encoding Input Digest (List F)) (du
     (secondRecorded : ⟨tag,second⟩ ∈ state.checkpoints.checkpoints) (sameRoot : first.root = second.root) :
     source (front := front) enc dummy heights domain capacity radius tag first = source enc dummy heights domain capacity radius tag second ∨
       CheckpointCollision.Bad (Shape heights) state := by
-  cases clear : state.failed with
-  | false => exact Or.inl (source_eq_of_stable enc dummy heights tag geometry domain capacity radius state
-      (audited.2 clear) first second firstRecorded secondRecorded sameRoot)
-  | true => exact Or.inr (Or.inl clear)
+  exact (word_eq_or_bad (front := front) (b := b) enc dummy heights tag geometry state audited
+    first second firstRecorded secondRecorded sameRoot).imp_left
+    (congrArg (SubclaimSourceLayout.decodedSource domain capacity radius))
 
 end
 end FormalProof4FHE.HasteBoots.AmbientMatrixSource

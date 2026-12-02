@@ -76,6 +76,29 @@ theorem extract_of_constraints (shape : dimension ≤ n) (acc increment : Cipher
     change output.body = acc true NativeKeySwitch.zeroIndex + increment true NativeKeySwitch.zeroIndex
     exact eq_add_of_sub_eq' checked.2.symm
 
+/-- On a checked candidate, public output error is exactly disagreement on
+the increment coordinates selected by native extraction. -/
+theorem checked_output_wrong_iff (bits : ℕ) (key : NativeKeySwitch.Key q n levels)
+    (shape : dimension ≤ n) (acc candidate : Cipher q n)
+    (output : NativePublic.Ciphertext q dimension) (checked : Extraction shape acc candidate output) :
+    output ≠ NativeKeySwitch.extract shape (switch bits key acc) ↔
+      NativeKeySwitch.extract shape candidate ≠
+        NativeKeySwitch.extract shape (increment bits key (acc false)) := by
+  rw [extract_of_constraints shape acc candidate output checked]
+  unfold switch
+  apply not_congr
+  constructor <;> intro equal <;> apply ciphertext_ext
+  · have mask := congrArg NativePublic.Ciphertext.mask equal
+    funext i
+    simpa [NativeKeySwitch.extract, NativeKeySwitch.initial] using congrFun mask i
+  · have body := congrArg NativePublic.Ciphertext.body equal
+    exact add_left_cancel (a := acc true NativeKeySwitch.zeroIndex) body
+  · have mask := congrArg NativePublic.Ciphertext.mask equal
+    funext i
+    simpa [NativeKeySwitch.extract, NativeKeySwitch.initial] using congrFun mask i
+  · exact congrArg (fun v => acc true NativeKeySwitch.zeroIndex + v)
+      (congrArg NativePublic.Ciphertext.body equal)
+
 theorem valid_of_extraction (bits : ℕ) (key : NativeKeySwitch.Key q n levels) (shape : dimension ≤ n)
     (acc : Cipher q n) (trace : Trace q n) (output : NativePublic.Ciphertext q dimension)
     (product : trace.increment = increment bits key (acc false))

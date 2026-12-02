@@ -43,6 +43,42 @@ theorem encoded_response (domain : Position → F)
   rw [ResponseCoefficients.padded_aggregate, ResponseCoefficients.encode_aggregate]
   rfl
 
+/-- Any noncanonical response has an offending lane for arbitrary test weights. -/
+theorem wrong_test_response_checks_bound {L : ℕ} [NeZero L] [DecidableEq F] [NeZero b]
+    (domain : Fin L ↪ F) (positive : 0 < m) (enough : m ≤ L) (capacity : size ≤ m*b)
+    (weights : Fin b → (Left × Fin b) → F) (table : Left → Fin size → Fin b → F)
+    (word : Fin L → (Left × Fin b) → Fin b → F) (messages : Fin b → Fin size → F)
+    (radius queries : ℕ) [SampleableType (Fin queries → Fin L)]
+    [DecidableEq ((Left × Fin b) → Fin b → F)]
+    (near : hammingDist word (encodedTable (m := m) domain table) ≤ radius)
+    (wrong : messages ≠ response weights table) :
+    Pr{let draw ← $ᵗ (Fin queries → Fin L)}[
+      MatrixOpeningSecurity.Checks (m := m) domain word weights messages draw] ≤
+      (((L - (L-m+1-radius) : ℕ) : ENNReal) / L)^queries := by
+  have different : ∃ lane, messages lane ≠ response weights table lane := by
+    by_contra! same
+    exact wrong (funext same)
+  obtain ⟨lane, apart⟩ := different
+  let raw := StructuredOpening.combine (weights lane) word
+  let claimed := RowLayout.encode (m := m) (b := b) domain (messages lane)
+  let correct := RowLayout.encode (m := m) (b := b) domain (response weights table lane)
+  have coded := (RowLayout.encode_injective (b := b) domain enough capacity).ne apart
+  have sep := Code.minDist_le_dist (RowLayout.encode_mem_code (m := m) domain (messages lane))
+    (RowLayout.encode_mem_code (m := m) domain (response weights table lane)) coded
+  have dist : L-m+1 ≤ hammingDist claimed correct := by
+    simpa only [BlockCode.minDist domain m b positive, Fintype.card_fin] using sep
+  have close := (StructuredOpening.combine_distance_le (weights lane) word
+    (encodedTable (m := m) domain table)).trans near
+  rw [← encoded_response] at close
+  change hammingDist raw correct ≤ radius at close
+  have triangle := hammingDist_triangle claimed raw correct
+  rw [hammingDist_comm claimed raw] at triangle
+  have distance : L-m+1-radius ≤ hammingDist raw claimed := by omega
+  exact (prEvent_mono _ _ _ (fun draw (all : MatrixOpeningSecurity.Checks
+    (m := m) domain word weights messages draw) => all lane)).trans
+    (by change Pr{let draw ← $ᵗ (Fin queries → Fin L)}[ColumnOpening.Agrees raw claimed draw] ≤ _
+        simpa only [Fintype.card_fin] using ColumnOpening.probability_le raw claimed queries _ distance)
+
 /-- Every sampled native coordinate check passes for honest responses. -/
 theorem checks (domain : Position → F) (weights : Fin b → (Left × Fin b) → F)
     (table : Left → Fin size → Fin b → F) {queries : ℕ} (draw : Fin queries → Position) :
@@ -60,6 +96,30 @@ theorem structured_response (left : Left → Matrix (Fin b) (Fin b) F)
   funext right lane
   simp only [response, MatrixResponse.weights, Fintype.sum_prod_type,
     leftResponse, Matrix.mulVec, dotProduct, Finset.sum_apply]
+
+/-- For a wrong finished value, the structured checks share one column
+draw. All lanes inherit their discrepancy budget from the same physical word. -/
+theorem wrong_checks_near_reference {L : ℕ} [NeZero L] [DecidableEq F] [NeZero b]
+    (domain : Fin L ↪ F) (positive : 0 < m) (enough : m ≤ L) (capacity : size ≤ m*b)
+    (left : Left → Matrix (Fin b) (Fin b) F) (right : Fin size → Matrix (Fin b) (Fin b) F)
+    (table : Left → Fin size → Fin b → F) (word : Fin L → (Left × Fin b) → Fin b → F)
+    (messages : Fin b → Fin size → F) (radius queries : ℕ) [SampleableType (Fin queries → Fin L)]
+    [DecidableEq ((Left × Fin b) → Fin b → F)]
+    (near : hammingDist word (encodedTable (m := m) domain table) ≤ radius)
+    (wrong : MatrixResponse.finishMessage right messages ≠ matrixEvaluation left right table) :
+    Pr{let draw ← $ᵗ (Fin queries → Fin L)}[
+      MatrixOpeningSecurity.Checks (m := m) domain word (MatrixResponse.weights left) messages draw] ≤
+      (((L - (L-m+1-radius) : ℕ) : ENNReal) / L)^queries := by
+  apply MatrixResponse.wrong_finish_shared_draw domain positive enough capacity left right table messages
+    (fun lane => StructuredOpening.combine (MatrixResponse.weights left lane) word) radius queries _ wrong
+  intro lane
+  have projected := (StructuredOpening.combine_distance_le (MatrixResponse.weights left lane)
+    word (encodedTable (m := m) domain table)).trans near
+  rw [← encoded_response] at projected
+  have same : response (MatrixResponse.weights left) table lane = fun r => leftResponse left table r lane :=
+    funext fun r => congrFun (congrFun (structured_response left table) r) lane
+  change hammingDist _ (RowLayout.encode (m := m) domain (response (MatrixResponse.weights left) table lane)) ≤ radius at projected
+  rwa [same] at projected
 
 /-- Honest native finishing gives the claimed ordered matrix evaluation. -/
 theorem finish (left : Left → Matrix (Fin b) (Fin b) F)

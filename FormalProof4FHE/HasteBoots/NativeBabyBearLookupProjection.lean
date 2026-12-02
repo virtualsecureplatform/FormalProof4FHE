@@ -224,6 +224,41 @@ theorem verifyTerminalOpenings_columnKeyBudget (helperPadding sourcePadding : �
       repetitions roots inputs.helperClaims helpers helpersFit state parameters sourceFuel requests inputs.source.query
       sourceValues sourceOpenings sourcesFit framed world batchesFit
 
+theorem verifyTerminalOpenings_suppliedColumnKeyBudget (helperPadding sourcePadding : ℕ)
+    (helperFits : (6 + helperPadding) * (6 + helperPadding) < 2 ^ 64)
+    (sourceFits : (6 + sourcePadding) * (6 + sourcePadding) < 2 ^ 64)
+    (sourceVars : ℕ) (point : List BabyBear6) (pointFits : point.length < 2 ^ 64)
+    (helperValues : List BabyBear6) (helper : BatchParameters) (helperFuel : ℕ)
+    (repetitions : List ℕ) (roots : List Digest) (helpers : List (NativeBabyBearSingleOpening.Responses × List Column))
+    (state : State) (parameters : ℕ → BatchParameters) (sourceFuel : ℕ) (requests : Vector Request)
+    (sourceValues : Vector Row) (sourceOpenings : List SourceOpening)
+    (framed : NativeTranscriptFraming.Framed state.parent) (world : World)
+    (frameFits : ∀ inputs,
+      openingInputs helperPadding sourcePadding sourceVars helperFits sourceFits point pointFits helperValues = some inputs →
+      (∀ items, NativeBabyBearSingleOpening.checkedHelperItems repetitions roots inputs.helperClaims helpers = some items →
+        ∀ item ∈ items, (NativeBabyBearSingleOpening.queryBytes item.root inputs.helperQuery item.claim).length <
+          TranscriptFrame.lengthLimit ∧
+          (NativeBabyBearSingleOpening.responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit) ∧
+      LookupClaimFramesFit inputs.source.query sourceValues ∧
+      (∀ parent after, (run (NativeBabyBearBatchTranscript.collectSourceClaims { state with parent := parent }
+        parameters requests inputs.source.query sourceValues) world).run.1 = some after →
+        SourceFramesFit after.state sourceOpenings)) :
+    ColumnKeyBudget (verifyTerminalOpenings helperPadding sourcePadding helperFits sourceFits sourceVars point pointFits
+      helperValues helper helperFuel repetitions roots helpers state parameters sourceFuel requests sourceValues sourceOpenings)
+      world (if helpers.length = repetitions.sum then helpers.length else 0) := by
+  by_cases size : helpers.length = repetitions.sum
+  · rw [ite_eq_left size, size]
+    exact verifyTerminalOpenings_columnKeyBudget _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ framed world frameFits
+  · rw [ite_eq_right size]
+    unfold verifyTerminalOpenings
+    split
+    · exact ColumnKeyBudget.pure none world 0
+    next inputs built =>
+      simp only [NativeBabyBearBatchTranscript.verifySharedLookupOpenings,
+        NativeBabyBearSingleOpening.verifySharedHelpers, NativeBabyBearSingleOpening.checkedHelperItems,
+        size, and_false, ite_false]
+      exact ColumnKeyBudget.pure none world 0
+
 theorem verifyTerminalOpenings_batchIndexKeyBudget (helperPadding sourcePadding : ℕ)
     (helperFits : (6 + helperPadding) * (6 + helperPadding) < 2 ^ 64)
     (sourceFits : (6 + sourcePadding) * (6 + sourcePadding) < 2 ^ 64)

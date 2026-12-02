@@ -48,11 +48,11 @@ def word (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
 
 /-- Typed native authentication/coordinate acceptance with an incorrect
 finished value. Replay conditions follow from completed interleaved workers. -/
-def AcceptedWrong (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
+def AcceptedWrongReference (enc : MerkleOracle.Encoding Input Digest (List F))
     (height : Cfg → ℕ) (tag : Cfg)
     (checkpoint : Checkpoint Input Digest
       (MerklePayloadCheckpoints.configuration (fun tag => Skeleton.perfect (height tag))) tag)
-    (domain : Fin (2 ^ height tag) ↪ F) (capacity : size ≤ m * b) (radius : ℕ)
+    (domain : Fin (2 ^ height tag) ↪ F) (reference : Fin leftCount → Fin size → Fin b → F)
     (left : Fin leftCount → Matrix (Fin b) (Fin b) F) (right : Fin size → Matrix (Fin b) (Fin b) F)
     (testResponse structuredResponse : TestMatrix F leftCount b → Response → Fin b → Fin size → F)
     (outcome : (SampleData F Response leftCount b (height tag) queries × Columns F Digest leftCount b (height tag)) ×
@@ -60,7 +60,7 @@ def AcceptedWrong (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : D
   let earlier := outcome.1.1
   let columns := outcome.1.2
   MatrixResponse.finishMessage right (structuredResponse earlier.1.1 earlier.1.2) ≠
-    matrixEvaluation left right (MatrixOpeningSecurity.extract domain capacity radius (word enc dummy height tag checkpoint)) ∧
+    matrixEvaluation left right reference ∧
   NativeColumnLayout.Covers columns earlier.2 ∧
   (∀ column ∈ columns, ParallelColumnAvailability.Replays enc height
     (AuthenticatedColumnChecks.request height tag checkpoint.root column) outcome.2.hash.cache) ∧
@@ -71,6 +71,19 @@ def AcceptedWrong (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : D
       (MatrixOpeningSecurity.encodeMessages (m := m) domain (testResponse earlier.1.1 earlier.1.2)))
     (NativeColumnLayout.flattenResponse
       (MatrixOpeningSecurity.encodeMessages (m := m) domain (structuredResponse earlier.1.1 earlier.1.2))) = true
+
+def AcceptedWrong (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
+    (height : Cfg → ℕ) (tag : Cfg)
+    (checkpoint : Checkpoint Input Digest
+      (MerklePayloadCheckpoints.configuration (fun tag => Skeleton.perfect (height tag))) tag)
+    (domain : Fin (2 ^ height tag) ↪ F) (capacity : size ≤ m * b) (radius : ℕ)
+    (left : Fin leftCount → Matrix (Fin b) (Fin b) F) (right : Fin size → Matrix (Fin b) (Fin b) F)
+    (testResponse structuredResponse : TestMatrix F leftCount b → Response → Fin b → Fin size → F)
+    (outcome : (SampleData F Response leftCount b (height tag) queries × Columns F Digest leftCount b (height tag)) ×
+      CheckpointExecution.State (Input := Input) (Digest := Digest) (fun tag => Skeleton.perfect (height tag))) : Prop :=
+  AcceptedWrongReference (m := m) enc height tag checkpoint domain
+    (MatrixOpeningSecurity.extract domain capacity radius (word enc dummy height tag checkpoint)) left right
+    testResponse structuredResponse outcome
 
 omit [SampleableType Digest] in
 /-- Native checks interpreted in the final shared cache imply the arithmetic
@@ -205,6 +218,89 @@ theorem soundness_bound [NeZero m] [NeZero b]
   · intro outcome supported accepted
     exact accepted_wrong_implies_failure enc dummy checkpoint domain capacity radius left right respond next
       testResponse structuredResponse state recorded outcome supported accepted
+
+omit [Fintype F] [Fintype Digest] in
+/-- The arithmetic loss on authenticated executions outside the final cache
+collision event. An enclosing verifier can charge that event globally. -/
+theorem near_reference_safe_bound [NeZero b] (positive : 0 < m)
+    (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
+    (checkpoint : Checkpoint Input Digest
+      (MerklePayloadCheckpoints.configuration (fun tag => Skeleton.perfect (height tag))) tag)
+    (domain : Fin (2 ^ height tag) ↪ F) (enough : m ≤ 2 ^ height tag)
+    (capacity : size ≤ m * b) (radius : ℕ)
+    (left : Fin leftCount → Matrix (Fin b) (Fin b) F) (right : Fin size → Matrix (Fin b) (Fin b) F)
+    (respond : TestMatrix F leftCount b → OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Response)
+    (next : SampleData F Response leftCount b (height tag) queries →
+      OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) (Columns F Digest leftCount b (height tag)))
+    (testResponse structuredResponse : TestMatrix F leftCount b → Response → Fin b → Fin size → F)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) (fun tag => Skeleton.perfect (height tag)))
+    (recorded : ⟨tag, checkpoint⟩ ∈ state.checkpoints.checkpoints)
+    (audited : CheckpointExecution.Audited enc dummy (fun tag => Skeleton.perfect (height tag)) state)
+    (reference : Fin leftCount → Fin size → Fin b → F)
+    (near : hammingDist (word enc dummy height tag checkpoint)
+      (MatrixOpeningCompleteness.encodedTable (m := m) domain reference) ≤ radius) :
+    Pr{let o ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) enc dummy
+      (fun t => Skeleton.perfect (height t))) (game respond next)).run state}[
+      AcceptedWrongReference (m := m) enc height tag checkpoint domain reference left right
+        testResponse structuredResponse o ∧ ¬CheckpointCollision.Bad (fun t => Skeleton.perfect (height t)) o.2] ≤
+      (((2^height tag - (2^height tag-m+1-radius) : ℕ) : ENNReal) / (2^height tag : ℕ))^queries := by
+  classical
+  have arithmetic := SharedMatrixSampling.wrong_reference_after_bound domain positive enough capacity left right reference
+    (word enc dummy height tag checkpoint) radius near enc dummy (fun t => Skeleton.perfect (height t))
+    ($ᵗ _) respond structuredResponse next state
+  apply le_trans (prEvent_mono_of_support _ _ _ ?_) arithmetic
+  rintro o supported ⟨accepted, clear⟩
+  have finalAudit := CheckpointExecution.audited_run (QueryImpl.ofLift unifSpec ProbComp) enc dummy
+    (fun t => Skeleton.perfect (height t)) (game respond next) state audited o supported
+  have fail := fun disagreement => clear (CheckpointAvailability.disagreement_implies_bad enc dummy
+    (fun t => Skeleton.perfect (height t)) o.2 finalAudit disagreement)
+  obtain ⟨wrong, covered, replays, checked⟩ := accepted
+  have present := CheckpointHistory.recorded_run (QueryImpl.ofLift unifSpec ProbComp) enc dummy
+    (fun t => Skeleton.perfect (height t)) tag checkpoint (game respond next) state recorded o supported
+  have both := AuthenticatedColumnChecks.matrix_pair_checks_of_authentication enc dummy height tag checkpoint
+    o.2 present o.1.2 o.1.1.2 covered replays
+    (fun failure => fail (ParallelColumnAvailability.failure_implies_disagreement enc dummy height _ o.2 failure))
+    domain o.1.1.1.1 (MatrixResponse.weights left) (testResponse o.1.1.1.1 o.1.1.1.2)
+    (structuredResponse o.1.1.1.1 o.1.1.1.2) checked
+  exact ⟨wrong, both.2⟩
+
+omit [Fintype F] in
+/-- Against a nearby fixed reference, authenticated wrong acceptance is charged
+to the final structured column draw and the actual game's hash charge. -/
+theorem near_reference_soundness [NeZero b] (positive : 0 < m)
+    (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest)
+    (checkpoint : Checkpoint Input Digest
+      (MerklePayloadCheckpoints.configuration (fun tag => Skeleton.perfect (height tag))) tag)
+    (domain : Fin (2 ^ height tag) ↪ F) (enough : m ≤ 2 ^ height tag)
+    (capacity : size ≤ m * b) (radius : ℕ)
+    (left : Fin leftCount → Matrix (Fin b) (Fin b) F) (right : Fin size → Matrix (Fin b) (Fin b) F)
+    (respond : TestMatrix F leftCount b → OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Response)
+    (next : SampleData F Response leftCount b (height tag) queries →
+      OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) (Columns F Digest leftCount b (height tag)))
+    (testResponse structuredResponse : TestMatrix F leftCount b → Response → Fin b → Fin size → F)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) (fun tag => Skeleton.perfect (height tag)))
+    (recorded : ⟨tag, checkpoint⟩ ∈ state.checkpoints.checkpoints)
+    (safe : CheckpointCollision.Safe enc dummy (fun tag => Skeleton.perfect (height tag)) state)
+    (reference : Fin leftCount → Fin size → Fin b → F)
+    (near : hammingDist (word enc dummy height tag checkpoint)
+      (MatrixOpeningCompleteness.encodedTable (m := m) domain reference) ≤ radius) :
+    Pr{let o ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) enc dummy
+      (fun t => Skeleton.perfect (height t))) (game respond next)).run state}[
+      AcceptedWrongReference (m := m) enc height tag checkpoint domain reference left right
+        testResponse structuredResponse o] ≤
+      (((2^height tag - (2^height tag-m+1-radius) : ℕ) : ENNReal) / (2^height tag : ℕ))^queries +
+      ExpectedHazard.charge
+        (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) enc dummy (fun t => Skeleton.perfect (height t)))
+        (CheckpointCollision.loss unifSpec (fun t => Skeleton.perfect (height t))) (game respond next) state := by
+  have localBound := near_reference_safe_bound positive enc dummy checkpoint domain enough capacity radius left right
+    respond next testResponse structuredResponse state recorded ⟨safe.1.1, fun _ => safe.1.2.2⟩ reference near
+  have hashBound := CheckpointCollision.failure_le_charge (QueryImpl.ofLift unifSpec ProbComp) enc dummy
+    (fun t => Skeleton.perfect (height t)) (game respond next) state safe
+  refine (prEvent_mono _ _ _ ?_).trans ((prEvent_or_le _ _ _).trans (add_le_add localBound hashBound))
+  intro o accepted
+  by_cases bad : CheckpointCollision.Bad (fun t => Skeleton.perfect (height t)) o.2
+  · exact Or.inr bad
+  · exact Or.inl ⟨accepted, bad⟩
 
 end Game
 

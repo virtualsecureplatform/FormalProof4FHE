@@ -1027,9 +1027,31 @@ noncomputable def matchingPositions (g : Geometry) (width : ℕ) (responses : Re
       (BinaryTree.SkeletonLeafIndex.perfectEquiv g.height position)).elim false
       (fun row => check g width position.val responses row.val)
 
+/-- Each draw of an accepted opening passes every response test at its
+authenticated position in the recorded checkpoint, including repeated draws. -/
+theorem accepted_draws_mem_recorded_matchingPositions (g : Geometry) (width : ℕ) (responses : Responses)
+    (dummy context root : Digest) (heightFits : g.height < 64) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    {count : ℕ} (draw : Fin count → Fin (2 ^ g.height)) (columns : List Column) (world : World)
+    (history : List NativeTranscript.Observation) (truthful : ObservationReplay.Agrees world history)
+    (visible : (run (verifyDraws g width responses root draw columns) world).run.2.Sublist history)
+    (accepted : (run (verifyDraws g width responses root draw columns) world).run.1 = true)
+    (recorded : ⟨(context, ⟨g.height, heightFits⟩), ⟨root, log⟩⟩ ∈
+      (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy history).2.checkpoints.checkpoints)
+    (safe : ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy
+      NativeMerkleShapeFamily.shape (NativeRootFamilyHistory.reconstruct
+        NativeBabyBearColumnAuthentication.encoding dummy history).2) :
+    ∀ i, draw i ∈ matchingPositions g width responses dummy root log := by
+  intro i
+  obtain ⟨column, _, checked, observed⟩ := verifyDraws_covers g width responses root draw columns world accepted i
+  rw [verify_run] at checked observed
+  simp only [Bool.and_eq_true] at checked
+  have payload := NativeBabyBearColumnAuthentication.accepted_payload_at_recorded_checkpoint dummy context root
+    ⟨g.height, heightFits⟩ (draw i) column world history truthful (observed.trans visible) checked.1 log recorded safe
+  simpa only [matchingPositions, Finset.mem_filter, Finset.mem_univ, true_and, payload, Option.elim_some] using checked.2
+
 /-- A false coded structured response can match only on columns where the
 reference agrees with it or where the snapshot does not follow the reference. -/
-theorem matchingPositions_card_le_of_false_response (g : Geometry) (width message coefficientBlocks : ℕ)
+theorem matchingPositions_card_le_of_false_response_on_matches (g : Geometry) (width message coefficientBlocks : ℕ)
     [NeZero g.blockWidth] (supported : g.height ≤ 26)
     (positive : 0 < coefficientBlocks) (enough : coefficientBlocks ≤ 2 ^ g.height)
     (stride : g.stride = 2 ^ g.height * g.blockWidth)
@@ -1049,16 +1071,16 @@ theorem matchingPositions_card_le_of_false_response (g : Geometry) (width messag
         (BinaryTree.SkeletonLeafIndex.perfectEquiv g.height position) = some row →
       ∀ coordinate : Fin g.blockWidth,
         dot g.rows g.blockWidth weights row.val lane.val coordinate.val = candidate position coordinate) :
-    (matchingPositions g width responses dummy root log).card ≤ exceptions.card + (coefficientBlocks - 1) := by
+    (matchingPositions g width responses dummy root log).card ≤ (exceptions ∩ matchingPositions g width responses dummy root log).card + (coefficientBlocks - 1) := by
   classical
   let expected := fun (position : Fin (2 ^ g.height)) (coordinate : Fin g.blockWidth) =>
     view (encodeResponses g.height message coefficientBlocks g.blockWidth width raw)
       (lane.val * (2 ^ g.height * g.blockWidth) + position.val * g.blockWidth + coordinate.val)
   let agrees := Finset.univ.filter (fun position => candidate position = expected position)
-  have covered : matchingPositions g width responses dummy root log ⊆ exceptions ∪ agrees := by
+  have covered : matchingPositions g width responses dummy root log ⊆ (exceptions ∩ matchingPositions g width responses dummy root log) ∪ agrees := by
     intro position member
     by_cases exceptional : position ∈ exceptions
-    · exact Finset.mem_union_left _ exceptional
+    · exact Finset.mem_union_left _ (Finset.mem_inter.mpr ⟨exceptional, member⟩)
     apply Finset.mem_union_right
     apply Finset.mem_filter.mpr
     refine ⟨Finset.mem_univ _, ?_⟩
@@ -1087,6 +1109,31 @@ theorem matchingPositions_card_le_of_false_response (g : Geometry) (width messag
     omega
   exact (Finset.card_le_card covered).trans ((Finset.card_union_le _ _).trans (Nat.add_le_add_left count _))
 
+theorem matchingPositions_card_le_of_false_response (g : Geometry) (width message coefficientBlocks : ℕ)
+    [NeZero g.blockWidth] (supported : g.height ≤ 26)
+    (positive : 0 < coefficientBlocks) (enough : coefficientBlocks ≤ 2 ^ g.height)
+    (stride : g.stride = 2 ^ g.height * g.blockWidth)
+    (responses : Responses) (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (weights raw : List BabyWord) (lane : Fin width)
+    (group : (weights, encodeResponses g.height message coefficientBlocks g.blockWidth width raw) ∈ responses.groups)
+    (candidate : Fin (2 ^ g.height) → Fin g.blockWidth → BabyBear)
+    (coded : candidate ∈ BlockCode.code
+      (NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+        (NativeNTTRoots.babyBearRoot_primitive g.height supported)) coefficientBlocks g.blockWidth)
+    (different : candidate ≠ fun position coordinate =>
+      view (encodeResponses g.height message coefficientBlocks g.blockWidth width raw)
+        (lane.val * (2 ^ g.height * g.blockWidth) + position.val * g.blockWidth + coordinate.val))
+    (exceptions : Finset (Fin (2 ^ g.height)))
+    (fits : ∀ position ∉ exceptions, ∀ row : NativeBabyBearColumnAuthentication.Row,
+      MerkleAvailability.payloadAt NativeBabyBearColumnAuthentication.encoding dummy log root
+        (BinaryTree.SkeletonLeafIndex.perfectEquiv g.height position) = some row →
+      ∀ coordinate : Fin g.blockWidth,
+        dot g.rows g.blockWidth weights row.val lane.val coordinate.val = candidate position coordinate) :
+    (matchingPositions g width responses dummy root log).card ≤ exceptions.card + (coefficientBlocks - 1) := by
+  exact (matchingPositions_card_le_of_false_response_on_matches g width message coefficientBlocks supported
+    positive enough stride responses dummy root log weights raw lane group candidate coded different exceptions fits).trans
+    (Nat.add_le_add_right (Finset.card_le_card Finset.inter_subset_left) _)
+
 /-- The checkpoint fixes one entire matrix before any query weights are
 selected. Unavailable positions use zero in the total decoder input. -/
 noncomputable def snapshotWord (g : Geometry) (dummy root : Digest)
@@ -1096,6 +1143,52 @@ noncomputable def snapshotWord (g : Geometry) (dummy root : Digest)
     (MerkleAvailability.payloadAt NativeBabyBearColumnAuthentication.encoding dummy log root
       (BinaryTree.SkeletonLeafIndex.perfectEquiv g.height position)).elim 0
       (fun payload => view payload.val (row.val * g.blockWidth + coordinate.val))
+
+noncomputable def matchingDisagreements (g : Geometry) (width : ℕ) (responses : Responses)
+    (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (source : Fin (2 ^ g.height) → Fin g.rows → Fin g.blockWidth → BabyBear) : Finset (Fin (2 ^ g.height)) :=
+  (Finset.univ.filter fun position => snapshotWord g dummy root log position ≠ source position) ∩
+    matchingPositions g width responses dummy root log
+
+open scoped BigOperators in
+theorem matchingPositions_card_le_on_nearby_disagreements (g : Geometry) (width message coefficientBlocks : ℕ)
+    [NeZero g.blockWidth] (supported : g.height ≤ 26)
+    (positive : 0 < coefficientBlocks) (enough : coefficientBlocks ≤ 2 ^ g.height)
+    (stride : g.stride = 2 ^ g.height * g.blockWidth)
+    (responses : Responses) (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (weights raw : List BabyWord) (lane : Fin width)
+    (group : (weights, encodeResponses g.height message coefficientBlocks g.blockWidth width raw) ∈ responses.groups)
+    (radius : ℕ) :
+    let code := BlockCode.code (NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height supported)) coefficientBlocks g.blockWidth
+    let word := snapshotWord g dummy root log
+    let source := CommonSource.decode (code : Set (Fin (2 ^ g.height) → Fin g.blockWidth → BabyBear)) radius word
+    let candidate := StructuredOpening.combine (fun row : Fin g.rows => view weights (lane.val * g.rows + row.val)) source
+    (∃ nearby, CommonSource.RowsIn code nearby ∧ hammingDist word nearby ≤ radius) →
+    (candidate ≠ fun position coordinate => view
+      (encodeResponses g.height message coefficientBlocks g.blockWidth width raw)
+      (lane.val * (2 ^ g.height * g.blockWidth) + position.val * g.blockWidth + coordinate.val)) →
+    (matchingPositions g width responses dummy root log).card ≤ (matchingDisagreements g width responses dummy root log source).card + (coefficientBlocks - 1) := by
+  classical
+  intro code word source candidate near different
+  have decoded : CommonSource.RowsIn code source ∧ hammingDist word source ≤ radius :=
+    CommonSource.decode_nearby code radius word near
+  have coded : candidate ∈ code := StructuredOpening.combine_mem code _ source decoded.1
+  let exceptions := Finset.univ.filter (fun position => word position ≠ source position)
+  apply matchingPositions_card_le_of_false_response_on_matches g width message coefficientBlocks supported positive enough
+    stride responses dummy root log weights raw lane group candidate coded different exceptions
+  intro position ordinary payload recovered coordinate
+  have equal : word position = source position := by
+    by_contra different
+    exact ordinary (Finset.mem_filter.mpr ⟨Finset.mem_univ _, different⟩)
+  have entry (row : Fin g.rows) :
+      source position row coordinate = view payload.val (row.val * g.blockWidth + coordinate.val) := by
+    rw [← equal]
+    change snapshotWord g dummy root log position row coordinate = _
+    simp only [snapshotWord, recovered, Option.elim_some]
+  change dot g.rows g.blockWidth weights payload.val lane.val coordinate.val =
+    (∑ row : Fin g.rows, view weights (lane.val * g.rows + row.val) • source position row) coordinate
+  simp only [dot, ← List.sum_eq_foldl, List.sum_ofFn, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, entry]
 
 open scoped BigOperators in
 theorem matchingPositions_card_le_of_nearby_decode (g : Geometry) (width message coefficientBlocks : ℕ)
@@ -1116,28 +1209,11 @@ theorem matchingPositions_card_le_of_nearby_decode (g : Geometry) (width message
       (encodeResponses g.height message coefficientBlocks g.blockWidth width raw)
       (lane.val * (2 ^ g.height * g.blockWidth) + position.val * g.blockWidth + coordinate.val)) →
     (matchingPositions g width responses dummy root log).card ≤ radius + (coefficientBlocks - 1) := by
-  classical
   intro code word source candidate near different
-  have decoded : CommonSource.RowsIn code source ∧ hammingDist word source ≤ radius :=
-    CommonSource.decode_nearby code radius word near
-  have coded : candidate ∈ code := StructuredOpening.combine_mem code _ source decoded.1
-  let exceptions := Finset.univ.filter (fun position => word position ≠ source position)
-  have bound : exceptions.card ≤ radius := decoded.2
-  refine (matchingPositions_card_le_of_false_response g width message coefficientBlocks supported positive enough
-    stride responses dummy root log weights raw lane group candidate coded different exceptions ?_).trans
-      (Nat.add_le_add_right bound _)
-  intro position ordinary payload recovered coordinate
-  have equal : word position = source position := by
-    by_contra different
-    exact ordinary (Finset.mem_filter.mpr ⟨Finset.mem_univ _, different⟩)
-  have entry (row : Fin g.rows) :
-      source position row coordinate = view payload.val (row.val * g.blockWidth + coordinate.val) := by
-    rw [← equal]
-    change snapshotWord g dummy root log position row coordinate = _
-    simp only [snapshotWord, recovered, Option.elim_some]
-  change dot g.rows g.blockWidth weights payload.val lane.val coordinate.val =
-    (∑ row : Fin g.rows, view weights (lane.val * g.rows + row.val) • source position row) coordinate
-  simp only [dot, ← List.sum_eq_foldl, List.sum_ofFn, Finset.sum_apply, Pi.smul_apply, smul_eq_mul, entry]
+  have estimate := matchingPositions_card_le_on_nearby_disagreements g width message coefficientBlocks
+    supported positive enough stride responses dummy root log weights raw lane group radius near different
+  have distance : hammingDist word source ≤ radius := (CommonSource.decode_nearby code radius word near).2
+  exact estimate.trans (Nat.add_le_add_right ((Finset.card_le_card Finset.inter_subset_left).trans distance) _)
 
 /-- A false checked claim relative to the common nearby source bounds the
 entire matching set. The differing lane is derived inside the reduction. -/
@@ -1169,6 +1245,190 @@ theorem matchingPositions_card_le_of_nearby_false_claim (g : Geometry) {width : 
   exact matchingPositions_card_le_of_nearby_decode g width (2 ^ suffix.length) coefficientBlocks
     supported positive enough stride responses dummy root log weights response lane group radius near differs
 
+/-- A false checked claim forces a distinct full table fitting every matching column
+whenever a matching set of interpolation size or larger is locally coded. -/
+theorem alternative_table_of_locally_coded_false_claim (g : Geometry) {width : ℕ}
+    (leftVars coefficientBlocks : ℕ) [NeZero g.blockWidth] [NeZero coefficientBlocks] [Nonempty (Fin g.rows)]
+    (supported : g.height ≤ 26) (positive : 0 < coefficientBlocks) (enough : coefficientBlocks ≤ 2 ^ g.height)
+    (stride : g.stride = 2 ^ g.height * g.blockWidth)
+    (responses : Responses) (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (weights response claim : List BabyWord) (query : List (QueryPair width))
+    (finished : Fin width → BabyBear) (computed : finishResponse leftVars query response = some finished)
+    (checked : List.ofFn finished = claim.map babyValue)
+    (capacity : 2 ^ ((query.drop leftVars).map queryPairValue).length ≤ coefficientBlocks * g.blockWidth)
+    (radius : ℕ) :
+    let suffix := (query.drop leftVars).map queryPairValue
+    let domain := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height supported)
+    let code := BlockCode.code domain coefficientBlocks g.blockWidth
+    let word := snapshotWord g dummy root log
+    let source := CommonSource.decode (code : Set (Fin (2 ^ g.height) → Fin g.blockWidth → BabyBear)) radius word
+    let reference := fun (lane : Fin width) =>
+      StructuredOpening.combine (fun row : Fin g.rows => view weights (lane.val * g.rows + row.val)) source
+    (weights, encodeResponses g.height (2 ^ suffix.length) coefficientBlocks g.blockWidth width response) ∈ responses.groups →
+    (∃ nearby, CommonSource.RowsIn code nearby ∧ hammingDist word nearby ≤ radius) →
+    List.ofFn (finishEncodedResponse domain capacity (FlatMatrixFold.weights suffix) reference) ≠ claim.map babyValue →
+    let fitting := matchingPositions g width responses dummy root log
+    let select := Function.Embedding.subtype (fun p => p ∈ fitting)
+    (coefficientBlocks ≤ fitting.card →
+      CommonSource.RowsIn (BlockCode.code (select.trans domain) coefficientBlocks g.blockWidth)
+      (fun p => word (select p))) →
+    ∃ table : Fin g.rows → Fin coefficientBlocks → Fin g.blockWidth → BabyBear,
+      table ≠ (fun r => ResponseCoefficients.decode domain (fun p => source p r)) ∧
+      ∀ p ∈ fitting, ∀ r, BlockEncoder.encode domain (table r) p = word p r := by
+  classical
+  intro suffix domain code word source reference group near wrong fitting select localCode
+  by_cases small : fitting.card < coefficientBlocks
+  · exact ResponseCoefficients.alternative_on_fewer_columns domain fitting word _ small (by simpa using enough)
+  have large : coefficientBlocks ≤ fitting.card := by omega
+  obtain ⟨table, fits, _⟩ := (ResponseCoefficients.locally_coded_iff_unique_extension domain select word
+    (by simpa only [Fintype.card_coe] using large)).mp (localCode large)
+  have agrees p (hp : p ∈ fitting) r := fits ⟨p, hp⟩ r
+  refine ⟨table, ?_, agrees⟩
+  intro same
+  have coded := (CommonSource.decode_nearby code radius word near).1
+  have equal p (hp : p ∈ fitting) : word p = source p := by
+    funext r
+    have atColumn := agrees p hp r
+    rw [same] at atColumn
+    exact atColumn.symm.trans (congrFun (ResponseCoefficients.encode_decode domain _ (coded r)) p)
+  have clean : matchingDisagreements g width responses dummy root log source = ∅ := by
+    apply Finset.eq_empty_iff_forall_notMem.mpr
+    intro p hp
+    obtain ⟨bad, good⟩ := Finset.mem_inter.mp hp
+    exact (Finset.mem_filter.mp bad).2 (equal p good)
+  obtain ⟨lane, differs⟩ := false_claim_differing_lane leftVars g.height coefficientBlocks g.blockWidth
+    supported enough query response claim finished computed checked capacity reference wrong
+  have bound := matchingPositions_card_le_on_nearby_disagreements g width (2 ^ suffix.length) coefficientBlocks
+    supported positive enough stride responses dummy root log weights response lane group radius near differs
+  change fitting.card ≤ (matchingDisagreements g width responses dummy root log source).card + (coefficientBlocks - 1) at bound
+  rw [clean, Finset.card_empty, Nat.zero_add] at bound
+  omega
+
+/-- A false checked claim in the locally coded branch yields a distinct full table
+fitting every actual authenticated draw. -/
+theorem alternative_table_on_accepted_draws (g : Geometry) {width : ℕ}
+    (leftVars coefficientBlocks : ℕ) [NeZero g.blockWidth] [NeZero coefficientBlocks] [Nonempty (Fin g.rows)]
+    (supported : g.height ≤ 26) (positive : 0 < coefficientBlocks) (enough : coefficientBlocks ≤ 2 ^ g.height)
+    (stride : g.stride = 2 ^ g.height * g.blockWidth)
+    (responses : Responses) (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (weights response claim : List BabyWord) (query : List (QueryPair width))
+    (finished : Fin width → BabyBear) (computed : finishResponse leftVars query response = some finished)
+    (checked : List.ofFn finished = claim.map babyValue)
+    (capacity : 2 ^ ((query.drop leftVars).map queryPairValue).length ≤ coefficientBlocks * g.blockWidth)
+    (radius : ℕ) (context : Digest) (heightFits : g.height < 64) {count : ℕ}
+    (draw : Fin count → Fin (2 ^ g.height)) (columns : List Column) (world : World)
+    (history : List NativeTranscript.Observation) (truthful : ObservationReplay.Agrees world history)
+    (visible : (run (verifyDraws g width responses root draw columns) world).run.2.Sublist history)
+    (accepted : (run (verifyDraws g width responses root draw columns) world).run.1 = true)
+    (recorded : ⟨(context, ⟨g.height, heightFits⟩), ⟨root, log⟩⟩ ∈
+      (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy history).2.checkpoints.checkpoints)
+    (safe : ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy
+      NativeMerkleShapeFamily.shape (NativeRootFamilyHistory.reconstruct
+        NativeBabyBearColumnAuthentication.encoding dummy history).2) :
+    let suffix := (query.drop leftVars).map queryPairValue
+    let domain := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height supported)
+    let code := BlockCode.code domain coefficientBlocks g.blockWidth
+    let word := snapshotWord g dummy root log
+    let source := CommonSource.decode (code : Set (Fin (2 ^ g.height) → Fin g.blockWidth → BabyBear)) radius word
+    let reference := fun (lane : Fin width) =>
+      StructuredOpening.combine (fun row : Fin g.rows => view weights (lane.val * g.rows + row.val)) source
+    (weights, encodeResponses g.height (2 ^ suffix.length) coefficientBlocks g.blockWidth width response) ∈ responses.groups →
+    (∃ nearby, CommonSource.RowsIn code nearby ∧ hammingDist word nearby ≤ radius) →
+    List.ofFn (finishEncodedResponse domain capacity (FlatMatrixFold.weights suffix) reference) ≠ claim.map babyValue →
+    let fitting := matchingPositions g width responses dummy root log
+    let select := Function.Embedding.subtype (fun p => p ∈ fitting)
+    (coefficientBlocks ≤ fitting.card →
+      CommonSource.RowsIn (BlockCode.code (select.trans domain) coefficientBlocks g.blockWidth)
+      (fun p => word (select p))) →
+    ∃ table : Fin g.rows → Fin coefficientBlocks → Fin g.blockWidth → BabyBear,
+      table ≠ (fun r => ResponseCoefficients.decode domain (fun p => source p r)) ∧
+      ∀ i r, BlockEncoder.encode domain (table r) (draw i) = word (draw i) r := by
+  intro suffix domain code word source reference group near wrong fitting select localCode
+  obtain ⟨table, different, fits⟩ := alternative_table_of_locally_coded_false_claim g leftVars coefficientBlocks
+    supported positive enough stride responses dummy root log weights response claim query finished computed
+    checked capacity radius group near wrong localCode
+  have membership := accepted_draws_mem_recorded_matchingPositions g width responses dummy context root heightFits log draw
+    columns world history truthful visible accepted recorded safe
+  exact ⟨table, different, fun i => fits (draw i) (membership i)⟩
+
+theorem two_matching_disagreements_of_large_false_claim (g : Geometry) {width : ℕ}
+    (leftVars coefficientBlocks : ℕ) [NeZero g.blockWidth]
+    (supported : g.height ≤ 26) (positive : 0 < coefficientBlocks) (enough : coefficientBlocks ≤ 2 ^ g.height)
+    (stride : g.stride = 2 ^ g.height * g.blockWidth)
+    (responses : Responses) (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (weights response claim : List BabyWord) (query : List (QueryPair width))
+    (finished : Fin width → BabyBear) (computed : finishResponse leftVars query response = some finished)
+    (checked : List.ofFn finished = claim.map babyValue)
+    (capacity : 2 ^ ((query.drop leftVars).map queryPairValue).length ≤ coefficientBlocks * g.blockWidth)
+    (radius : ℕ) :
+    let suffix := (query.drop leftVars).map queryPairValue
+    let domain := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height supported)
+    let code := BlockCode.code domain coefficientBlocks g.blockWidth
+    let word := snapshotWord g dummy root log
+    let source := CommonSource.decode (code : Set (Fin (2 ^ g.height) → Fin g.blockWidth → BabyBear)) radius word
+    let reference := fun (lane : Fin width) =>
+      StructuredOpening.combine (fun row : Fin g.rows => view weights (lane.val * g.rows + row.val)) source
+    (weights, encodeResponses g.height (2 ^ suffix.length) coefficientBlocks g.blockWidth width response) ∈ responses.groups →
+    (∃ nearby, CommonSource.RowsIn code nearby ∧ hammingDist word nearby ≤ radius) →
+    List.ofFn (finishEncodedResponse domain capacity (FlatMatrixFold.weights suffix) reference) ≠ claim.map babyValue →
+    coefficientBlocks < (matchingPositions g width responses dummy root log).card →
+    2 ≤ (matchingDisagreements g width responses dummy root log source).card := by
+  intro suffix domain code word source reference group near different large
+  obtain ⟨lane, differs⟩ := false_claim_differing_lane leftVars g.height coefficientBlocks g.blockWidth
+    supported enough query response claim finished computed checked capacity reference different
+  have estimate := matchingPositions_card_le_on_nearby_disagreements g width (2 ^ suffix.length) coefficientBlocks
+    supported positive enough stride responses dummy root log weights response lane group radius near differs
+  change (matchingPositions g width responses dummy root log).card ≤
+    (matchingDisagreements g width responses dummy root log source).card + (coefficientBlocks - 1) at estimate
+  omega
+
+/-- At code rate at most one half, the higher-probability branch requires two checked snapshot errors. -/
+theorem nearby_false_claim_draw_rate_or_two_matching_disagreements (g : Geometry) {width : ℕ}
+    (leftVars coefficientBlocks : ℕ) [NeZero g.blockWidth]
+    (supported : g.height ≤ 26) (positive : 0 < coefficientBlocks) (enough : coefficientBlocks ≤ 2 ^ g.height)
+    (stride : g.stride = 2 ^ g.height * g.blockWidth)
+    (responses : Responses) (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (weights response claim : List BabyWord) (query : List (QueryPair width))
+    (finished : Fin width → BabyBear) (computed : finishResponse leftVars query response = some finished)
+    (checked : List.ofFn finished = claim.map babyValue)
+    (capacity : 2 ^ ((query.drop leftVars).map queryPairValue).length ≤ coefficientBlocks * g.blockWidth)
+    (radius : ℕ) :
+    let suffix := (query.drop leftVars).map queryPairValue
+    let domain := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height supported)
+    let code := BlockCode.code domain coefficientBlocks g.blockWidth
+    let word := snapshotWord g dummy root log
+    let source := CommonSource.decode (code : Set (Fin (2 ^ g.height) → Fin g.blockWidth → BabyBear)) radius word
+    let reference := fun (lane : Fin width) =>
+      StructuredOpening.combine (fun row : Fin g.rows => view weights (lane.val * g.rows + row.val)) source
+    (weights, encodeResponses g.height (2 ^ suffix.length) coefficientBlocks g.blockWidth width response) ∈ responses.groups →
+    (∃ nearby, CommonSource.RowsIn code nearby ∧ hammingDist word nearby ≤ radius) →
+    List.ofFn (finishEncodedResponse domain capacity (FlatMatrixFold.weights suffix) reference) ≠ claim.map babyValue →
+    2 * coefficientBlocks ≤ 2 ^ g.height →
+    (((matchingPositions g width responses dummy root log).card : ENNReal) / (2 : ENNReal)^g.height)^128 ≤
+      1 / (2 : ENNReal)^128 ∨
+    2 ≤ (matchingDisagreements g width responses dummy root log source).card := by
+  intro suffix domain code word source reference group near different half
+  by_cases large : coefficientBlocks < (matchingPositions g width responses dummy root log).card
+  · exact Or.inr (two_matching_disagreements_of_large_false_claim g leftVars coefficientBlocks supported
+      positive enough stride responses dummy root log weights response claim query finished computed checked capacity
+      radius group near different large)
+  · left
+    let m := (matchingPositions g width responses dummy root log).card
+    have twice : 2 * m ≤ 2 ^ g.height := by dsimp [m]; omega
+    have numeric : (m : NNReal) / (2 : NNReal)^g.height ≤ 1 / 2 := by
+      rw [div_le_div_iff₀ (by positivity) (by norm_num)]
+      rw [one_mul, mul_comm]
+      exact_mod_cast twice
+    have halfPower : (1 / 2 : NNReal)^128 = 1 / 2^128 := by rw [div_pow, one_pow]
+    have powered := ENNReal.coe_le_coe.mpr ((pow_le_pow_left' numeric 128).trans_eq halfPower)
+    simpa only [m, ENNReal.coe_pow, ENNReal.coe_natCast, ENNReal.coe_ofNat,
+      ENNReal.coe_one, ENNReal.coe_div (by positivity : (2 : NNReal)^g.height ≠ 0),
+      ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using powered
+
 theorem random_lane_eq_at_match (g : Geometry) (width : ℕ)
     (responses : Responses) (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
     (position : Fin (2 ^ g.height)) (lane : Fin width)
@@ -1189,6 +1449,30 @@ theorem random_lane_eq_at_match (g : Geometry) (width : ℕ)
       lane.val lane.isLt coordinate.val coordinate.isLt
     simpa only [StructuredOpening.combine, Finset.sum_apply, Pi.smul_apply, smul_eq_mul,
       snapshotWord, available, Option.elim_some, dot, ← List.sum_eq_foldl, List.sum_ofFn] using tested.1
+
+/-- The random lanes of the actual checker are codewords on every
+subset of matching columns, including a fixed set chosen before the matrix. -/
+theorem matching_subset_random_lanes_coded {P : Type} [Fintype P]
+    (g : Geometry) (width message coefficientBlocks : ℕ) [NeZero g.blockWidth]
+    (supported : g.height ≤ 26) (enough : coefficientBlocks ≤ 2 ^ g.height)
+    (stride : g.stride = 2 ^ g.height * g.blockWidth)
+    (responses : Responses) (raw : List BabyWord)
+    (encoded : responses.test = encodeResponses g.height message coefficientBlocks g.blockWidth width raw)
+    (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (positions : P ↪ Fin (2 ^ g.height))
+    (matchAll : ∀ i, positions i ∈ matchingPositions g width responses dummy root log) (lane : Fin width) :
+    let domain := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height supported)
+    StructuredOpening.combine (fun row : Fin g.rows => view responses.random (lane.val * g.rows + row.val))
+      (fun i => snapshotWord g dummy root log (positions i)) ∈
+        BlockCode.code (positions.trans domain) coefficientBlocks g.blockWidth := by
+  intro domain
+  let coefficients := responseCoefficients message coefficientBlocks g.blockWidth raw lane.val
+  convert BlockEncoder.encode_mem_code (positions.trans domain) coefficients using 1
+  funext i c
+  have agreement := congrFun (random_lane_eq_at_match g width responses dummy root log (positions i) lane (matchAll i)) c
+  rw [encoded, stride, encodeResponses_at, NTTBlockEncoder.encode_eq _ (NativeNTTRoots.babyBearRoot_primitive _ supported) enough] at agreement
+  exact agreement
 
 /-- One far random lane suffices for the column loss when test and symbol
 widths differ. The computed test lane is in the code for any raw response. -/

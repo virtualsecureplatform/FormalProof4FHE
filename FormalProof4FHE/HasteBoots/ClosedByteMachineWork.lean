@@ -36,6 +36,36 @@ theorem four_le_expectedWork (code : List Instruction) (publicData : Input) (pri
       change (4 : ENNReal) ≤ ((initialise code privateData).work : ENNReal)
       exact Nat.cast_le.mpr (by simp [initialise]; omega)
 
+/-- A terminal handoff retains the same state and complete attacker log at every later fuel.
+Hence any uniform fixed-fuel bound for a test on these data holds at eventual halting. -/
+theorem eventual_halted_handoff_le (code : List Instruction) (publicData : Input) (privateData : Tape → Input)
+    (test : World → State × List NativeTranscript.Observation → Prop) (bound : ENNReal)
+    (fixed : ∀ fuel, law {world | test world (OracleProgram.run
+      (take code publicData fuel (initialise code privateData)) world).run} ≤ bound) :
+    law {world | ∃ fuel, let packet := (OracleProgram.run (take code publicData fuel (initialise code privateData)) world).run
+      packet.1.stopped = some .halt ∧ test world packet} ≤ bound := by
+  let packet := fun fuel world => (OracleProgram.run (take code publicData fuel (initialise code privateData)) world).run
+  let events := fun fuel => {world | (packet fuel world).1.stopped = some .halt ∧ test world (packet fuel world)}
+  have increasing : Monotone events := by
+    intro first later le world member
+    obtain ⟨extra, rfl⟩ := Nat.exists_eq_add_of_le le
+    have halted := member.1
+    change (packet first world).1.stopped = some .halt at halted
+    have stable : packet (first + extra) world = packet first world := by
+      unfold packet
+      rw [ClosedByteMachine.take_resume, OracleProgram.run_bind, ObservationReplay.run_bind,
+        ClosedByteMachine.stopped_take _ _ extra _ .halt halted]
+      change ((packet first world).1, (packet first world).2 ++ []) = packet first world
+      rw [List.append_nil]
+      exact Prod.mk.eta
+    change (packet (first + extra) world).1.stopped = some .halt ∧ test world (packet (first + extra) world)
+    rwa [stable]
+  have union : {world | ∃ fuel, (packet fuel world).1.stopped = some .halt ∧ test world (packet fuel world)} =
+      ⋃ fuel, events fuel := by ext world; simp [events]
+  change law {world | ∃ fuel, (packet fuel world).1.stopped = some .halt ∧ test world (packet fuel world)} ≤ bound
+  rw [union, increasing.measure_iUnion]
+  exact iSup_le fun fuel => (measure_mono (fun _ h => h.2)).trans (fixed fuel)
+
 theorem prefixWork_measurable (code : List Instruction) (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) :
     Measurable (prefixWork code publicData privateData fuel) :=
   OracleExecutionLaw.score_measurable (ClosedByteMachine.prefix_replay code publicData fuel (initialise code privateData))

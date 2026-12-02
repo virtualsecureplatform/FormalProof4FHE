@@ -2,6 +2,7 @@ module
 
 public import FormalProof4FHE.HasteBoots.InteractiveSampling
 public import FormalProof4FHE.HasteBoots.MatrixOpeningKernel
+public import FormalProof4FHE.HasteBoots.MatrixOpeningCompleteness
 
 @[expose] public section
 
@@ -39,6 +40,44 @@ def ArithmeticBad (domain : Position ↪ F) (capacity : size ≤ m * b) (radius 
   MatrixOpeningSecurity.Checks (m := m) domain word sample.1.1 (testResponse sample.1.1 sample.1.2) sample.2 ∧
   MatrixOpeningSecurity.Checks (m := m) domain word (MatrixResponse.weights left)
     (structuredResponse sample.1.1 sample.1.2) sample.2
+
+omit [Fintype F] in
+/-- A shared-oracle response can depend on the test matrix and private coins.
+Once the response returns, the column draw checks it against the fixed word. -/
+theorem wrong_reference_after_bound {L : ℕ} [NeZero L] [NeZero b]
+    (domain : Fin L ↪ F) (positive : 0 < m) (enough : m ≤ L) (capacity : size ≤ m*b)
+    (left : Left → Matrix (Fin b) (Fin b) F) (right : Fin size → Matrix (Fin b) (Fin b) F)
+    (table : Left → Fin size → Fin b → F) (word : Fin L → (Left × Fin b) → Fin b → F)
+    (radius : ℕ) [DecidableEq ((Left × Fin b) → Fin b → F)]
+    (near : hammingDist word (MatrixOpeningCompleteness.encodedTable (m := m) domain table) ≤ radius)
+    (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest) (shape : Cfg → Skeleton)
+    (coins : ProbComp (Fin b → (Left × Fin b) → F))
+    (respond : (Fin b → (Left × Fin b) → F) →
+      OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Response)
+    (messages : (Fin b → (Left × Fin b) → F) → Response → Fin b → Fin size → F)
+    (next : (((Fin b → (Left × Fin b) → F) × Response) × (Fin queries → Fin L)) →
+      OracleComp (CheckpointExecution.Spec unifSpec Cfg Input Digest) Result)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape)
+    [SampleableType (Fin queries → Fin L)] :
+    let event := fun (sample : (((Fin b → (Left × Fin b) → F) × Response) × (Fin queries → Fin L))) =>
+      MatrixResponse.finishMessage right (messages sample.1.1 sample.1.2) ≠ matrixEvaluation left right table ∧
+      MatrixOpeningSecurity.Checks (m := m) domain word (MatrixResponse.weights left)
+        (messages sample.1.1 sample.1.2) sample.2
+    Pr{let o ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) enc dummy shape)
+      (InteractiveSampling.complete coins respond ($ᵗ (Fin queries → Fin L)) next)).run state}[event o.1.1] ≤
+      (((L - (L-m+1-radius) : ℕ) : ENNReal) / L)^queries := by
+  intro event
+  refine (InteractiveSampling.earlier_event_le enc dummy shape coins respond _ next state event).trans ?_
+  rw [InteractiveSampling.run_program, prEvent_map]
+  unfold InteractiveSampling.experiment
+  apply prEvent_bind_le_of_forall_le
+  rintro ⟨matrix, response, cache⟩
+  by_cases wrong : MatrixResponse.finishMessage right (messages matrix response) ≠ matrixEvaluation left right table
+  · simp only [event, InteractiveSampling.restore, prEvent_norm]
+    exact (prEvent_mono _ _ _ (fun _ h => h.2)).trans
+      (MatrixOpeningCompleteness.wrong_checks_near_reference domain positive enough capacity left right table word
+        (messages matrix response) radius queries near wrong)
+  · simp only [event, InteractiveSampling.restore, prEvent_norm, wrong, false_and, prEvent_false, zero_le]
 
 /-- The actual response interpreter may query the shared oracle, use private
 coins, and record further roots; its entire resulting state is retained by the

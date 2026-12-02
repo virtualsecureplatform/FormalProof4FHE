@@ -334,5 +334,58 @@ theorem radix_digit_ntt_source {Memory : Type} (ctx : NativeGoldKeySwitchProgram
   simp only [NativeGoldKeySwitchWire.sources, NativeGoldPbsParameters.publicSources, List.getElem?_map, root, Option.map_some]
   rw [← parameters]
 
+/-- The coefficient opening of the last NTT child and the sole extraction
+opening use the identical source descriptor in one completed key switch.
+Both worker observation lists occur in that switch's history. -/
+theorem final_coefficient_extraction_source {Memory : Type} (ctx : NativeGoldKeySwitchProgram.Context)
+    (single : NativeGoldPcsProgram.Scheduler Memory) (batch : NativeGoldBatchPcsProgram.Scheduler Memory)
+    (memory : Memory) (world : World) (reached : NativeGoldKeySwitchProgram.Reached Memory)
+    (work : NativeGoldKeySwitchExtraction.Work) (progress : NativeGoldRelationOpenings.Progress Memory)
+    (executed : (run (NativeGoldKeySwitchProgram.program ctx single batch memory) world).run.1 =
+      .verification reached (.verification work (.done progress))) :
+    let history := (run (NativeGoldKeySwitchProgram.program ctx single batch memory) world).run.2
+    ∃ (child : Receipt Memory) (coefficient : NativeGoldNttRelationOpenings.Receipt Memory)
+        (extraction : NativeGoldRelationOpenings.Receipt Memory),
+      child ∈ reached.product.ntt.receipts ∧ child.call.index = reached.product.front.bound.digits.val ∧
+      coefficient ∈ child.completion.receipts ∧ coefficient.call.index = 0 ∧ progress.receipts = [extraction] ∧
+      coefficient.call.source = extraction.call.source ∧
+      extraction.call.value = ctx.front.input.proof.extraction.value ∧
+      NativeGoldNttRelationOpenings.Checked ctx.front.tables ctx.front.fieldFuel batch ctx.front.workerFuel world coefficient ∧
+      NativeGoldRelationOpenings.Checked ctx.front.tables ctx.front.fieldFuel single ctx.front.workerFuel world extraction ∧
+      ((run (NativeGoldBatchPcsProgram.program (coefficient.call.context ctx.front.tables ctx.front.fieldFuel coefficient.before)
+        batch ctx.front.workerFuel coefficient.memory) world).run.2 ++
+      (run (NativeGoldPcsProgram.program (extraction.call.context ctx.front.tables ctx.front.fieldFuel extraction.before)
+        single ctx.front.workerFuel extraction.memory) world).run.2).Sublist history := by
+  intro history
+  have origin := NativeGoldKeySwitchProgram.program_origin ctx single batch memory world reached _ executed
+  let ext := NativeGoldKeySwitchProgram.extractionContext ctx reached
+  obtain ⟨child,hchild,ordinal,params,_,root,_,_,checked,sub⟩ :=
+    initialized ctx.front single batch memory world reached.product.front reached.product.ntt reached.product.context _ origin.front
+  let ntt := child.call.context ctx.front.tables reached.product.front.shape ctx.front.fieldFuel ctx.front.workerFuel child.before
+  obtain ⟨coeff,hcoeff,zero,src,_,_,_,checkedCoeff,coeffLog⟩ :=
+    NativeGoldNttCoefficientReceipt.initialized ntt batch child.memory world child.work child.completion checked
+  obtain ⟨receipt,receipts,call,checkedExt,extLog⟩ :=
+    NativeGoldKeySwitchExtraction.initialized_opening_receipt ext single reached.completed.batches.memory world work progress origin.extraction
+  have facts := NativeGoldKeySwitchExtraction.initialized ext single reached.completed.batches.memory world work progress origin.extraction
+  have equalRoot := Option.some.inj (root.symm.trans facts.2.2.2.1)
+  have equalParams := params.trans facts.2.2.1.symm
+  refine ⟨child,coeff,receipt,hchild,ordinal,hcoeff,zero,receipts,?_,?_,checkedCoeff,checkedExt,?_⟩
+  · rw [call,src]
+    change child.call.coefficients = work.terminal.source
+    cases a : child.call.coefficients with
+    | mk pa ra =>
+      cases b : work.terminal.source with
+      | mk pb rb =>
+        rw [a,b] at equalRoot equalParams
+        exact congrArg₂ NativeSharedLookupParent.Oracle.mk equalParams equalRoot
+  · rw [call]
+    rfl
+  · unfold history
+    rw [NativeGoldKeySwitchProgram.program_observations ctx single batch memory world reached _ executed]
+    have prefixLog := coeffLog.trans (sub.trans (ntt_observed ctx.front single batch memory world
+      reached.product.front reached.product.ntt reached.product.context _ origin.front))
+    exact prefixLog.append (extLog.trans (List.sublist_append_right _ _))
+
+
 end
 end FormalProof4FHE.HasteBoots.NativeGoldKeySwitchNttHistory

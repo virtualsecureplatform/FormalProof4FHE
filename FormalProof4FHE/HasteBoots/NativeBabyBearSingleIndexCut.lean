@@ -1002,6 +1002,103 @@ theorem conditional_native_columns_outside_proximity {A : Type} (program : Progr
 /-- Once a query, response and checkpoint are supplied by the first-read
 packet, the nearby false-claim matching cap gives the same column rate,
 even when the separate field collector completes later. -/
+theorem conditional_native_sparse_columns_of_rate {A : Type} (program : Program A) (world : World)
+    (g : Geometry) (role : NativeBrakedownCalibration.Role)
+    (bound : ENNReal)
+    (left : ℕ) (query : List (QueryPair (NativeBrakedownCalibration.testWidth .babyBear role)))
+    (claim : Row) (raw : NativeBabyBearSingleOpening.Responses)
+    (parent indexParent : Transcript) (dummy context root : Digest)
+    (heightFits : g.height < 64) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (domain count : Usize) (valid : NativeIndexRequest.check domain count = true)
+    (power : domain.val = 2 ^ g.height) (rateBound : ∀ m : ℕ, m ≤ NativeBrakedownCalibration.radius .babyBear role +
+      (NativeBrakedownCalibration.message .babyBear role - 1) →
+      ((m : ENNReal) / (2 : ENNReal)^g.height)^count.val ≤ bound)
+    (apart : (NativePrimeRequest.phase NativeFields.babyBearModulus parent .vector
+      NativeBabyBearSingleFieldInput.label g.randomCount).pending.input ≠
+        NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label domain count)
+    (first : ProgramFirstStreamRead.First program world
+      (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label domain count))
+    (fixed : ∀ other, (OracleProgram.runPrefix first.position program other).run =
+        (OracleProgram.runPrefix first.position program world).run →
+      ⟨(context, ⟨g.height, heightFits⟩), ⟨root, log⟩⟩ ∈
+        (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy
+          (run program other).run.2).2.checkpoints.checkpoints) :
+    let width := NativeBrakedownCalibration.testWidth .babyBear role
+    let blocks := NativeBrakedownCalibration.message .babyBear role
+    let radius := NativeBrakedownCalibration.radius .babyBear role
+    let weights := fun (state : NativeFieldVector.State) =>
+      state.values.map fun (value : ℕ) => NativeFieldRepresentation.babyOfValue (value : NativeFields.BabyBear)
+    let response := fun state =>
+      (⟨weights state,
+        NativeBabyBearColumnChecks.encodeResponses g.height g.columns blocks g.blockWidth width raw.1.val,
+        [(structuredWeights (query.take left),
+          NativeBabyBearColumnChecks.encodeResponses g.height g.columns blocks g.blockWidth width raw.2.val)]⟩ :
+          NativeBabyBearColumnChecks.Responses)
+    let past := fun other => OracleProgram.runPrefix first.position program other
+    (law[|{other | (past other).run = (past world).run}])
+      {other | ∃ fuel state next columns,
+        (run (random g fuel parent) other).run.1 = .finished state next ∧ bindResponses next raw = indexParent ∧
+        (NativeBabyBearColumnChecks.matchingPositions g width (response state) dummy root log).card ≤ radius + (blocks - 1) ∧
+        (run (verifyResponses g width blocks left query claim raw (weights state) next count domain root columns) other).run.2.Sublist
+          (run program other).run.2 ∧
+        (run (verifyResponses g width blocks left query claim raw (weights state) next count domain root columns) other).run.1 = true ∧
+        ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy NativeMerkleShapeFamily.shape
+          (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy (run program other).run.2).2} ≤
+      bound := by
+  intro width blocks radius weights response past
+  let phase := NativePrimeRequest.phase NativeFields.babyBearModulus parent .vector
+    NativeBabyBearSingleFieldInput.label g.randomCount
+  let initial := NativeFieldVector.initial phase g.randomCount.val
+  let matching := fun state => NativeBabyBearColumnChecks.matchingPositions g width (response state) dummy root log
+  let holds := fun state (draw : Fin count.val → Fin (2 ^ g.height)) =>
+    (matching state).card ≤ radius + (blocks - 1) ∧ ∀ i, draw i ∈ matching state
+  have bound := conditional_with_completed_field_collector
+    (OracleProgram.prefix_replay first.position program) world g.height indexParent NativeGoldPcsColumns.label
+    domain count valid power NativeFields.babyBearModulus initial apart first.fresh holds bound
+  refine le_trans ?_ (bound ?_)
+  · apply FactorPosteriorMismatch.conditional_mono (OracleProgram.prefix_replay first.position program) world
+    rintro other same ⟨fuel, state, next, columns, finished, parentEq, sparse, visible, accepted, safe⟩
+    obtain ⟨responses, draw, prepared, drawn, checked, logged, _⟩ :=
+      NativeBabyBearSingleOpening.verifyResponses_accepted g width blocks left query claim raw (weights state) next
+        count domain root columns other accepted
+    have responseEq : responses = response state :=
+      (NativeBabyBearColumnChecks.prepareResponses_spec _ _ _ _ _ _ _ _ _ prepared).2.2.2.2.2
+    obtain ⟨_, collected, _, _⟩ := NativeFieldReceipt.finished_origin NativeFields.babyBearModulus fuel
+      g.randomCount.val (NativePrimeRequest.prepare parent .vector) NativeBabyBearSingleFieldInput.label
+      other state next finished
+    have collector : (run (NativeFieldVector.collect NativeFields.babyBearModulus fuel initial) other).run.1 = state := by
+      rw [NativeFieldVector.run_collect]
+      exact congrArg Prod.fst collected
+    have complete := NativeFieldVector.request_status NativeFields.babyBearModulus fuel
+      (NativePrimeRequest.prepare parent .vector) NativeBabyBearSingleFieldInput.label g.randomCount.val other
+    change NativeFieldVector.StatusValid (run (random g fuel parent) other).run.1 at complete
+    rw [finished] at complete
+    rw [parentEq] at drawn
+    refine ⟨fuel, ?_⟩
+    dsimp only
+    rw [collector, drawn]
+    change state.remaining = 0 ∧ holds state draw
+    refine ⟨complete, sparse, fun i => ?_⟩
+    obtain ⟨column, _, checkedColumn, logColumn⟩ :=
+      NativeBabyBearColumnChecks.verifyDraws_covers g width responses root draw columns other checked i
+    rw [NativeBabyBearColumnChecks.verify_run] at checkedColumn logColumn
+    simp only [Bool.and_eq_true] at checkedColumn
+    have recovered : MerkleAvailability.payloadAt NativeBabyBearColumnAuthentication.encoding dummy log root
+        (BinaryTree.SkeletonLeafIndex.perfectEquiv g.height (draw i)) = some column.values :=
+      NativeBabyBearColumnAuthentication.accepted_payload_at_recorded_checkpoint dummy context root
+        ⟨g.height, heightFits⟩ (draw i) column other (run program other).run.2
+        ((OracleProgram.run_replay program).truthful other) (logColumn.trans (logged.trans visible))
+        checkedColumn.1 log (fixed other same) safe
+    simpa only [matching, NativeBabyBearColumnChecks.matchingPositions, Finset.mem_filter, Finset.mem_univ,
+      true_and, recovered, Option.elim_some, ← responseEq] using checkedColumn.2
+  · intro state _complete
+    by_cases sparse : (matching state).card ≤ radius + (blocks - 1)
+    · have rate := rateBound (matching state).card sparse
+      simp only [holds, sparse, true_and]
+      rw [ColumnOpening.probability_all_draws_in]
+      simpa only [Fintype.card_fin, Nat.cast_pow, Nat.cast_ofNat] using rate
+    · simp [holds, sparse]
+
 theorem conditional_native_sparse_columns {A : Type} (program : Program A) (world : World)
     (g : Geometry) (role : NativeBrakedownCalibration.Role)
     (heightEq : g.height = NativeBrakedownCalibration.height .babyBear role)
@@ -1043,61 +1140,77 @@ theorem conditional_native_sparse_columns {A : Type} (program : Program A) (worl
         ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy NativeMerkleShapeFamily.shape
           (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy (run program other).run.2).2} ≤
       1 / (2 : ENNReal)^141 := by
-  intro width blocks radius weights response past
-  let phase := NativePrimeRequest.phase NativeFields.babyBearModulus parent .vector
-    NativeBabyBearSingleFieldInput.label g.randomCount
-  let initial := NativeFieldVector.initial phase g.randomCount.val
-  let matching := fun state => NativeBabyBearColumnChecks.matchingPositions g width (response state) dummy root log
-  let holds := fun state (draw : Fin count.val → Fin (2 ^ g.height)) =>
-    (matching state).card ≤ radius + (blocks - 1) ∧ ∀ i, draw i ∈ matching state
-  have bound := conditional_with_completed_field_collector
-    (OracleProgram.prefix_replay first.position program) world g.height indexParent NativeGoldPcsColumns.label
-    domain count valid power NativeFields.babyBearModulus initial apart first.fresh holds (1 / (2 : ENNReal)^141)
-  refine le_trans ?_ (bound ?_)
-  · apply FactorPosteriorMismatch.conditional_mono (OracleProgram.prefix_replay first.position program) world
-    rintro other same ⟨fuel, state, next, columns, finished, parentEq, sparse, visible, accepted, safe⟩
-    obtain ⟨responses, draw, prepared, drawn, checked, logged, _⟩ :=
-      NativeBabyBearSingleOpening.verifyResponses_accepted g width blocks left query claim raw (weights state) next
-        count domain root columns other accepted
-    have responseEq : responses = response state :=
-      (NativeBabyBearColumnChecks.prepareResponses_spec _ _ _ _ _ _ _ _ _ prepared).2.2.2.2.2
-    obtain ⟨_, collected, _, _⟩ := NativeFieldReceipt.finished_origin NativeFields.babyBearModulus fuel
-      g.randomCount.val (NativePrimeRequest.prepare parent .vector) NativeBabyBearSingleFieldInput.label
-      other state next finished
-    have collector : (run (NativeFieldVector.collect NativeFields.babyBearModulus fuel initial) other).run.1 = state := by
-      rw [NativeFieldVector.run_collect]
-      exact congrArg Prod.fst collected
-    have complete := NativeFieldVector.request_status NativeFields.babyBearModulus fuel
-      (NativePrimeRequest.prepare parent .vector) NativeBabyBearSingleFieldInput.label g.randomCount.val other
-    change NativeFieldVector.StatusValid (run (random g fuel parent) other).run.1 at complete
-    rw [finished] at complete
-    rw [parentEq] at drawn
-    refine ⟨fuel, ?_⟩
-    dsimp only
-    rw [collector, drawn]
-    change state.remaining = 0 ∧ holds state draw
-    refine ⟨complete, sparse, fun i => ?_⟩
-    obtain ⟨column, _, checkedColumn, logColumn⟩ :=
-      NativeBabyBearColumnChecks.verifyDraws_covers g width responses root draw columns other checked i
-    rw [NativeBabyBearColumnChecks.verify_run] at checkedColumn logColumn
-    simp only [Bool.and_eq_true] at checkedColumn
-    have recovered : MerkleAvailability.payloadAt NativeBabyBearColumnAuthentication.encoding dummy log root
-        (BinaryTree.SkeletonLeafIndex.perfectEquiv g.height (draw i)) = some column.values :=
-      NativeBabyBearColumnAuthentication.accepted_payload_at_recorded_checkpoint dummy context root
-        ⟨g.height, heightFits⟩ (draw i) column other (run program other).run.2
-        ((OracleProgram.run_replay program).truthful other) (logColumn.trans (logged.trans visible))
-        checkedColumn.1 log (fixed other same) safe
-    simpa only [matching, NativeBabyBearColumnChecks.matchingPositions, Finset.mem_filter, Finset.mem_univ,
-      true_and, recovered, Option.elim_some, ← responseEq] using checkedColumn.2
-  · intro state _complete
-    by_cases sparse : (matching state).card ≤ radius + (blocks - 1)
-    · have rate := NativeBabyBearBatchRandomLaw.calibrated_matching_draw_rate role g.height
-        (matching state).card count.val heightEq quota (Or.inl sparse)
-      simp only [holds, sparse, true_and]
-      rw [ColumnOpening.probability_all_draws_in]
-      simpa only [Fintype.card_fin, Nat.cast_pow, Nat.cast_ofNat] using rate
-    · simp [holds, sparse]
+  apply conditional_native_sparse_columns_of_rate program world g role _ left query claim raw parent
+    indexParent dummy context root heightFits log domain count valid power _ apart first fixed
+  intro m sparse
+  exact NativeBabyBearBatchRandomLaw.calibrated_matching_draw_rate role g.height m count.val heightEq quota
+    (Or.inl sparse)
 
+/-- Rounded-down security exponents for the nearby matching cap at 128 ordered draws. -/
+def nearbyColumnBits : NativeBrakedownCalibration.Role → ℕ
+  | .source => 77
+  | .helper => 75
+  | .finalSource => 197
+  | .finalHelper => 139
+
+/-- Conditional probability for the accepted nearby single-opening event at the native quota. -/
+theorem conditional_native_sparse_columns_128 {A : Type} (program : Program A) (world : World)
+    (g : Geometry) (role : NativeBrakedownCalibration.Role)
+    (heightEq : g.height = NativeBrakedownCalibration.height .babyBear role)
+    (left : ℕ) (query : List (QueryPair (NativeBrakedownCalibration.testWidth .babyBear role)))
+    (claim : Row) (raw : NativeBabyBearSingleOpening.Responses)
+    (parent indexParent : Transcript) (dummy context root : Digest)
+    (heightFits : g.height < 64) (log : MerkleTreeExtractor.QueryLog Input Digest)
+    (domain count : Usize) (valid : NativeIndexRequest.check domain count = true)
+    (power : domain.val = 2 ^ g.height) (quota : count.val = 128)
+    (apart : (NativePrimeRequest.phase NativeFields.babyBearModulus parent .vector
+      NativeBabyBearSingleFieldInput.label g.randomCount).pending.input ≠
+        NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label domain count)
+    (first : ProgramFirstStreamRead.First program world
+      (NativePrequeryIndexLaw.requestInput indexParent NativeGoldPcsColumns.label domain count))
+    (fixed : ∀ other, (OracleProgram.runPrefix first.position program other).run =
+        (OracleProgram.runPrefix first.position program world).run →
+      ⟨(context, ⟨g.height, heightFits⟩), ⟨root, log⟩⟩ ∈
+        (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy
+          (run program other).run.2).2.checkpoints.checkpoints) :
+    let width := NativeBrakedownCalibration.testWidth .babyBear role
+    let blocks := NativeBrakedownCalibration.message .babyBear role
+    let radius := NativeBrakedownCalibration.radius .babyBear role
+    let weights := fun (state : NativeFieldVector.State) =>
+      state.values.map fun (value : ℕ) => NativeFieldRepresentation.babyOfValue (value : NativeFields.BabyBear)
+    let response := fun state =>
+      (⟨weights state,
+        NativeBabyBearColumnChecks.encodeResponses g.height g.columns blocks g.blockWidth width raw.1.val,
+        [(structuredWeights (query.take left),
+          NativeBabyBearColumnChecks.encodeResponses g.height g.columns blocks g.blockWidth width raw.2.val)]⟩ :
+          NativeBabyBearColumnChecks.Responses)
+    let past := fun other => OracleProgram.runPrefix first.position program other
+    (law[|{other | (past other).run = (past world).run}])
+      {other | ∃ fuel state next columns,
+        (run (random g fuel parent) other).run.1 = .finished state next ∧ bindResponses next raw = indexParent ∧
+        (NativeBabyBearColumnChecks.matchingPositions g width (response state) dummy root log).card ≤ radius + (blocks - 1) ∧
+        (run (verifyResponses g width blocks left query claim raw (weights state) next count domain root columns) other).run.2.Sublist
+          (run program other).run.2 ∧
+        (run (verifyResponses g width blocks left query claim raw (weights state) next count domain root columns) other).run.1 = true ∧
+        ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy NativeMerkleShapeFamily.shape
+          (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy (run program other).run.2).2} ≤
+      1 / (2 : ENNReal)^nearbyColumnBits role := by
+  apply conditional_native_sparse_columns_of_rate program world g role _ left query claim raw parent
+    indexParent dummy context root heightFits log domain count valid power _ apart first fixed
+  intro m sparse
+  rw [quota, heightEq]
+  apply (pow_le_pow_left' (ENNReal.div_le_div_right (Nat.cast_le.mpr sparse) _) 128).trans
+  have numeric : (((NativeBrakedownCalibration.radius .babyBear role +
+      (NativeBrakedownCalibration.message .babyBear role - 1) : ℕ) : NNReal) /
+      (2 : NNReal)^NativeBrakedownCalibration.height .babyBear role)^128 ≤
+      1 / (2 : NNReal)^nearbyColumnBits role := by
+    cases role <;> rw [← NNReal.coe_le_coe] <;>
+      norm_num [NativeBrakedownCalibration.radius, NativeBrakedownCalibration.height_eq,
+        NativeBrakedownCalibration.message_eq, NativeBrakedownCalibration.dimensions,
+        PCSParameters.distance, nearbyColumnBits]
+  simpa only [ENNReal.coe_pow, ENNReal.coe_natCast, ENNReal.coe_ofNat, ENNReal.coe_one,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^NativeBrakedownCalibration.height .babyBear role ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^nearbyColumnBits role ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
 
 /-- With the batch response groups and source snapshot fixed at the first
 index read, one sparse matching set charges the entire accepted batch.
@@ -1640,12 +1753,14 @@ def sparseColumnEvent {A : Type} (program : Program A) (profile dummy : Digest)
       ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy NativeMerkleShapeFamily.shape
         (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy (run program other).run.2).2
 
-theorem selected_sparse_columns {A : Type} (program : Program A) (world : World)
+private theorem selected_sparse_columns_of_quota {A : Type} (program : Program A) (world : World)
     (position : ℕ) (profile dummy : Digest) (quote : ColumnQuote)
     (role : NativeBrakedownCalibration.Role)
     (sampleCount : quote.field.count = (ClosedByteMachineBabyBearFieldWork.roleGeometry role).randomCount)
     (power : quote.index.domain.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry role).height)
-    (quota : 544 ≤ quote.index.count.val)
+    (bound : ENNReal)
+    (quota : (544 ≤ quote.index.count.val ∧ 1 / (2 : ENNReal)^141 ≤ bound) ∨
+      (quote.index.count.val = 128 ∧ 1 / (2 : ENNReal)^nearbyColumnBits role ≤ bound))
     (selected : selectColumnQuote OracleProgramMachine.step
       (OracleProgram.runPrefix position program world).run = some quote)
     (seen : CausalStreamExposure.seen (OracleProgram.runPrefix position program world).run.2
@@ -1653,7 +1768,7 @@ theorem selected_sparse_columns {A : Type} (program : Program A) (world : World)
     let past := fun other => OracleProgram.runPrefix position program other
     (law[|{other | (past other).run = (past world).run}])
       {other | sparseColumnEvent program profile dummy (past world).run.2 quote role other} ≤
-        1 / (2 : ENNReal)^141 := by
+        bound := by
   dsimp only [sparseColumnEvent]
   let g := ClosedByteMachineBabyBearFieldWork.roleGeometry role
   let parent := NativeGoldPcsBinding.appendBound ⟨TranscriptFrame.encodeMany quote.field.before, profile⟩
@@ -1675,12 +1790,53 @@ theorem selected_sparse_columns {A : Type} (program : Program A) (world : World)
   | none => simp only [Option.elim_none, Set.ofPred_false, measure_empty, zero_le]
   | some packet =>
     obtain ⟨query, claim⟩ := packet
-    have probability := conditional_native_sparse_columns program world g role
-      (ClosedByteMachineBabyBearFieldWork.roleGeometry_height role) (NativeBrakedownCalibration.left .babyBear role)
-      query claim quote.raw parent indexParent dummy quote.field.data.context quote.field.data.root heightFits
-      (columnCheckpoint profile dummy quote (OracleProgram.runPrefix position program world).run.2)
-      quote.index.domain quote.index.count valid power quota (phaseEq ▸ apart) first retained
-    simpa only [positionEq, Option.elim_some] using probability
+    rcases quota with ⟨quota, le_bound⟩ | ⟨quota, le_bound⟩
+    · have probability := conditional_native_sparse_columns program world g role
+        (ClosedByteMachineBabyBearFieldWork.roleGeometry_height role) (NativeBrakedownCalibration.left .babyBear role)
+        query claim quote.raw parent indexParent dummy quote.field.data.context quote.field.data.root heightFits
+        (columnCheckpoint profile dummy quote (OracleProgram.runPrefix position program world).run.2)
+        quote.index.domain quote.index.count valid power quota (phaseEq ▸ apart) first retained
+      simpa only [positionEq, Option.elim_some] using probability.trans le_bound
+    · have probability := conditional_native_sparse_columns_128 program world g role
+        (ClosedByteMachineBabyBearFieldWork.roleGeometry_height role) (NativeBrakedownCalibration.left .babyBear role)
+        query claim quote.raw parent indexParent dummy quote.field.data.context quote.field.data.root heightFits
+        (columnCheckpoint profile dummy quote (OracleProgram.runPrefix position program world).run.2)
+        quote.index.domain quote.index.count valid power quota (phaseEq ▸ apart) first retained
+      simpa only [positionEq, Option.elim_some] using probability.trans le_bound
+
+theorem selected_sparse_columns {A : Type} (program : Program A) (world : World)
+    (position : ℕ) (profile dummy : Digest) (quote : ColumnQuote)
+    (role : NativeBrakedownCalibration.Role)
+    (sampleCount : quote.field.count = (ClosedByteMachineBabyBearFieldWork.roleGeometry role).randomCount)
+    (power : quote.index.domain.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry role).height)
+    (quota : 544 ≤ quote.index.count.val)
+    (selected : selectColumnQuote OracleProgramMachine.step
+      (OracleProgram.runPrefix position program world).run = some quote)
+    (seen : CausalStreamExposure.seen (OracleProgram.runPrefix position program world).run.2
+      (quote.field.phase profile).pending.input = true) :
+    let past := fun other => OracleProgram.runPrefix position program other
+    (law[|{other | (past other).run = (past world).run}])
+      {other | sparseColumnEvent program profile dummy (past world).run.2 quote role other} ≤
+        1 / (2 : ENNReal)^141 :=
+  selected_sparse_columns_of_quota program world position profile dummy quote role sampleCount power _
+    (Or.inl ⟨quota, le_rfl⟩) selected seen
+
+theorem selected_sparse_columns_128 {A : Type} (program : Program A) (world : World)
+    (position : ℕ) (profile dummy : Digest) (quote : ColumnQuote)
+    (role : NativeBrakedownCalibration.Role)
+    (sampleCount : quote.field.count = (ClosedByteMachineBabyBearFieldWork.roleGeometry role).randomCount)
+    (power : quote.index.domain.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry role).height)
+    (quota : quote.index.count.val = 128)
+    (selected : selectColumnQuote OracleProgramMachine.step
+      (OracleProgram.runPrefix position program world).run = some quote)
+    (seen : CausalStreamExposure.seen (OracleProgram.runPrefix position program world).run.2
+      (quote.field.phase profile).pending.input = true) :
+    let past := fun other => OracleProgram.runPrefix position program other
+    (law[|{other | (past other).run = (past world).run}])
+      {other | sparseColumnEvent program profile dummy (past world).run.2 quote role other} ≤
+        1 / (2 : ENNReal)^nearbyColumnBits role :=
+  selected_sparse_columns_of_quota program world position profile dummy quote role sampleCount power _
+    (Or.inr ⟨quota, le_rfl⟩) selected seen
 
 def selectCalibratedColumn {S A : Type} (step : S → OracleMachine.Command S A)
     (profile : Digest) (packet : (S ⊕ A) × List Observation) :
@@ -1714,13 +1870,12 @@ theorem selectCalibratedColumn_sound {S A : Type} (step : S → OracleMachine.Co
 
 /-- Recover both the selected quote and its index parent from the actual
 single-opening collector, with no independently supplied response binding. -/
-theorem calibrated_quote_of_call {A : Type} (program : Program A) (world : World)
+theorem column_quote_of_call {A : Type} (program : Program A) (world : World)
     (role : NativeBrakedownCalibration.Role) (fuel : ℕ)
     (field : NativeBabyBearSingleFieldInput.View) (profile : Digest)
     (sampleCount : field.count = (ClosedByteMachineBabyBearFieldWork.roleGeometry role).randomCount)
     (raw : NativeBabyBearSingleOpening.Responses) (domain count : Usize)
-    (power : domain.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry role).height)
-    (quota : 544 ≤ count.val) (valid : NativeIndexRequest.check domain count = true)
+    (valid : NativeIndexRequest.check domain count = true)
     (state : NativeFieldVector.State) (next : Transcript)
     (finished :
       let parent := NativeGoldPcsBinding.appendBound ⟨TranscriptFrame.encodeMany field.before, profile⟩
@@ -1729,15 +1884,13 @@ theorem calibrated_quote_of_call {A : Type} (program : Program A) (world : World
         .finished state next)
     (first : ProgramFirstStreamRead.First program world
       (NativePrequeryIndexLaw.requestInput (bindResponses next raw) NativeGoldPcsColumns.label domain count))
-    (seen : CausalStreamExposure.seen (OracleProgram.runPrefix first.position program world).run.2
-      (field.phase profile).pending.input = true)
     (framed : ∀ entry ∈ field.frames ++ indexSuffix (NativeTranscript.receipt world state.phase.consumed).run.1
       raw domain count, TranscriptFrame.Valid entry) :
     ∃ quote : ColumnQuote,
       quote.field = field ∧ quote.raw = raw ∧ quote.index.domain = domain ∧ quote.index.count = count ∧
       (quote.index.request profile).transcript = bindResponses next raw ∧
-      selectCalibratedColumn OracleProgramMachine.step profile
-        (OracleProgram.runPrefix first.position program world).run = some (quote, role) := by
+      selectColumnQuote OracleProgramMachine.step
+        (OracleProgram.runPrefix first.position program world).run = some quote := by
   let parent := NativeGoldPcsBinding.appendBound ⟨TranscriptFrame.encodeMany field.before, profile⟩
     field.data.context field.data.root field.data.query field.data.claimed
   let g := ClosedByteMachineBabyBearFieldWork.roleGeometry role
@@ -1761,7 +1914,7 @@ theorem calibrated_quote_of_call {A : Type} (program : Program A) (world : World
       some quote :=
     selectColumnQuote_actual OracleProgramMachine.step _ g fuel parent field actualEncoding positive raw domain count
       world state next finished first.selected valid framed
-  refine ⟨quote, rfl, rfl, rfl, rfl, ?_, ?_⟩
+  refine ⟨quote, rfl, rfl, rfl, rfl, ?_, chosen⟩
   · have parsed : parseColumnQuote (NativePrequeryIndexLaw.requestInput (bindResponses next raw)
         NativeGoldPcsColumns.label domain count) = some quote := by
       simpa only [selectColumnQuote, first.selected, Option.bind_some] using chosen
@@ -1801,15 +1954,45 @@ theorem calibrated_quote_of_call {A : Type} (program : Program A) (world : World
         cases sameInput
         cases profiles
         rfl
-  · simp only [selectCalibratedColumn, Option.bind_eq_bind, chosen, Option.bind_some]
-    have roleEq : ClosedByteMachineBabyBearFieldWork.roleForCount quote.field.count = some role :=
-      sampleCount.symm ▸ ClosedByteMachineBabyBearFieldWork.roleForCount_geometry role
-    rw [roleEq, Option.bind_some]
-    exact ite_eq_left ⟨sampleCount, power, quota, seen⟩
+
+theorem calibrated_quote_of_call {A : Type} (program : Program A) (world : World)
+    (role : NativeBrakedownCalibration.Role) (fuel : ℕ)
+    (field : NativeBabyBearSingleFieldInput.View) (profile : Digest)
+    (sampleCount : field.count = (ClosedByteMachineBabyBearFieldWork.roleGeometry role).randomCount)
+    (raw : NativeBabyBearSingleOpening.Responses) (domain count : Usize)
+    (power : domain.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry role).height)
+    (quota : 544 ≤ count.val) (valid : NativeIndexRequest.check domain count = true)
+    (state : NativeFieldVector.State) (next : Transcript)
+    (finished :
+      let parent := NativeGoldPcsBinding.appendBound ⟨TranscriptFrame.encodeMany field.before, profile⟩
+        field.data.context field.data.root field.data.query field.data.claimed
+      (run (random (ClosedByteMachineBabyBearFieldWork.roleGeometry role) fuel parent) world).run.1 =
+        .finished state next)
+    (first : ProgramFirstStreamRead.First program world
+      (NativePrequeryIndexLaw.requestInput (bindResponses next raw) NativeGoldPcsColumns.label domain count))
+    (seen : CausalStreamExposure.seen (OracleProgram.runPrefix first.position program world).run.2
+      (field.phase profile).pending.input = true)
+    (framed : ∀ entry ∈ field.frames ++ indexSuffix (NativeTranscript.receipt world state.phase.consumed).run.1
+      raw domain count, TranscriptFrame.Valid entry) :
+    ∃ quote : ColumnQuote,
+      quote.field = field ∧ quote.raw = raw ∧ quote.index.domain = domain ∧ quote.index.count = count ∧
+      (quote.index.request profile).transcript = bindResponses next raw ∧
+      selectCalibratedColumn OracleProgramMachine.step profile
+        (OracleProgram.runPrefix first.position program world).run = some (quote, role) := by
+  obtain ⟨quote, fieldEq, rawEq, domainEq, countEq, indexEq, chosen⟩ :=
+    column_quote_of_call program world role fuel field profile sampleCount raw domain count valid state next
+      finished first framed
+  refine ⟨quote, fieldEq, rawEq, domainEq, countEq, indexEq, ?_⟩
+  simp only [selectCalibratedColumn, Option.bind_eq_bind, chosen, Option.bind_some]
+  have roleEq : ClosedByteMachineBabyBearFieldWork.roleForCount quote.field.count = some role :=
+      by rw [fieldEq, sampleCount]; exact ClosedByteMachineBabyBearFieldWork.roleForCount_geometry role
+  rw [roleEq, Option.bind_some]
+  apply ite_eq_left
+  simpa only [fieldEq, domainEq, countEq] using And.intro sampleCount ⟨power, quota, seen⟩
 
 /-- A calibrated accepted call supplies the exact bound field parent,
 decoded opening, and first index cut in any enclosing execution. -/
-theorem accepted_calibrated_quote {A : Type} (program : Program A) (world : World)
+theorem accepted_column_quote {A : Type} (program : Program A) (world : World)
     (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role) (fuel : ℕ)
     (query : RawQuery) (claim : Row) (raw : NativeBabyBearSingleOpening.Responses)
     (parent : Transcript) (root : Digest) (columns : List Column)
@@ -1818,8 +2001,7 @@ theorem accepted_calibrated_quote {A : Type} (program : Program A) (world : Worl
     (widthEq : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
     (leftEq : parameters.leftVariables.val = NativeBrakedownCalibration.left .babyBear role)
     (blocksEq : parameters.code.messageBlocks.val = NativeBrakedownCalibration.message .babyBear role)
-    (power : parameters.code.blocks.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry role).height)
-    (quota : 544 ≤ parameters.queries.val)
+    (positive : 0 < parameters.queries.val)
     (before : List TranscriptFrame.Frame) (encoded : parent.input = TranscriptFrame.encodeMany before)
     (validBefore : ∀ entry ∈ before, TranscriptFrame.Valid entry)
     (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
@@ -1857,8 +2039,8 @@ theorem accepted_calibrated_quote {A : Type} (program : Program A) (world : Worl
           quote.field = field ∧ quote.raw = raw ∧ quote.index.domain = parameters.code.blocks ∧
           quote.index.count = parameters.queries ∧ (quote.index.request parent.profile).transcript = bindResponses next raw ∧
           quote.checkedOpening width = some (checked, claim) ∧
-          selectCalibratedColumn OracleProgramMachine.step parent.profile
-            (OracleProgram.runPrefix first.position program world).run = some (quote, role)) := by
+          selectColumnQuote OracleProgramMachine.step
+            (OracleProgram.runPrefix first.position program world).run = some quote) := by
   intro g context bound field width left blocks
   obtain ⟨actualGeometry, checked, state, next, actualBuilt, interpreted, finished, verified, log⟩ :=
     accepted_origin parameters fuel query claim raw parent root columns world accepted
@@ -1919,13 +2101,76 @@ theorem accepted_calibrated_quote {A : Type} (program : Program A) (world : Worl
       raw parameters.code.blocks parameters.queries world state next finished first.selected
       (by rwa [← phaseEq]) suffixFrames
     exact event
-  · intro seen
+  · intro _
     obtain ⟨quote, fieldEq, rawEq, domainEq, countEq, indexEq, selected⟩ :=
-      calibrated_quote_of_call program world role fuel field parent.profile rfl raw parameters.code.blocks
-        parameters.queries power quota valid state next (by rw [boundEq]; exact finished) first seen framed
+      column_quote_of_call program world role fuel field parent.profile rfl raw parameters.code.blocks
+        parameters.queries valid state next (by rw [boundEq]; exact finished) first framed
     have decoded := quote.checkedOpening_native width query claim checked
       (by rw [fieldEq]; rfl) (by rw [fieldEq]; rfl) interpreted
     exact ⟨quote, fieldEq, rawEq, domainEq, countEq, indexEq, decoded, selected⟩
+
+theorem accepted_calibrated_quote {A : Type} (program : Program A) (world : World)
+    (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role) (fuel : ℕ)
+    (query : RawQuery) (claim : Row) (raw : NativeBabyBearSingleOpening.Responses)
+    (parent : Transcript) (root : Digest) (columns : List Column)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
+    (widthEq : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
+    (leftEq : parameters.leftVariables.val = NativeBrakedownCalibration.left .babyBear role)
+    (blocksEq : parameters.code.messageBlocks.val = NativeBrakedownCalibration.message .babyBear role)
+    (power : parameters.code.blocks.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry role).height)
+    (quota : 544 ≤ parameters.queries.val)
+    (before : List TranscriptFrame.Frame) (encoded : parent.input = TranscriptFrame.encodeMany before)
+    (validBefore : ∀ entry ∈ before, TranscriptFrame.Valid entry)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (responseFits : (responsesCodec.encode raw).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.1 = true)
+    (included : (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.2.Sublist
+      (run program world).run.2) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry role
+    let context := InputIndexedOracle.sha512 world (NativeBabyBearColumnChecks.contextInput parameters)
+    let bound := bindQuery parent context root query claim
+    let field := ClosedByteMachineBabyBearFieldWork.singleWireView role context root query claim before
+    let width := NativeBrakedownCalibration.testWidth .babyBear role
+    let left := NativeBrakedownCalibration.left .babyBear role
+    let blocks := NativeBrakedownCalibration.message .babyBear role
+    ∃ (checked : List (QueryPair width)) (state : NativeFieldVector.State) (next : Transcript)
+      (first : ProgramFirstStreamRead.First program world
+        (NativePrequeryIndexLaw.requestInput (bindResponses next raw) NativeGoldPcsColumns.label
+          parameters.code.blocks parameters.queries)),
+      query.val.mapM (NativeBabyBearColumnChecks.interpretPair width) = some checked ∧
+      (run (random g fuel bound) world).run.1 = .finished state next ∧
+      let call := run (verifyResponses g width blocks left checked claim raw
+        (state.values.map fun (value : ℕ) => NativeFieldRepresentation.babyOfValue (value : NativeFields.BabyBear))
+        next parameters.queries parameters.code.blocks root columns) world
+      call.run.1 = true ∧ call.run.2.Sublist (run program world).run.2 ∧
+      (CausalStreamExposure.seen (OracleProgram.runPrefix first.position program world).run.2
+        (field.phase parent.profile).pending.input = false →
+        ∃ quote : ColumnQuote,
+          parseColumnQuote (NativePrequeryIndexLaw.requestInput (bindResponses next raw) NativeGoldPcsColumns.label
+            parameters.code.blocks parameters.queries) = some quote ∧ quote.field = field ∧
+          NativeBabyBearBatchRoot.receiptQuoteEvent (selectReceiptQuote OracleProgramMachine.step parent.profile)
+            (OracleProgram.runPrefix first.position program world).run world) ∧
+      (CausalStreamExposure.seen (OracleProgram.runPrefix first.position program world).run.2
+        (field.phase parent.profile).pending.input = true →
+        ∃ quote : ColumnQuote,
+          quote.field = field ∧ quote.raw = raw ∧ quote.index.domain = parameters.code.blocks ∧
+          quote.index.count = parameters.queries ∧ (quote.index.request parent.profile).transcript = bindResponses next raw ∧
+          quote.checkedOpening width = some (checked, claim) ∧
+          selectCalibratedColumn OracleProgramMachine.step parent.profile
+            (OracleProgram.runPrefix first.position program world).run = some (quote, role)) := by
+  obtain ⟨checked, state, next, first, interpreted, finished, verified, visible, early, late⟩ :=
+    accepted_column_quote program world parameters role fuel query claim raw parent root columns built widthEq
+      leftEq blocksEq (by omega) before encoded validBefore queryFits responseFits accepted included
+  refine ⟨checked, state, next, first, interpreted, finished, verified, visible, early, ?_⟩
+  intro seen
+  obtain ⟨quote, fieldEq, rawEq, domainEq, countEq, indexEq, decoded, chosen⟩ := late seen
+  refine ⟨quote, fieldEq, rawEq, domainEq, countEq, indexEq, decoded, ?_⟩
+  simp only [selectCalibratedColumn, Option.bind_eq_bind, chosen, Option.bind_some]
+  rw [fieldEq, ClosedByteMachineBabyBearFieldWork.singleWireView, ClosedByteMachineBabyBearFieldWork.roleForCount_geometry,
+    Option.bind_some]
+  apply ite_eq_left
+  exact ⟨rfl, domainEq ▸ power, countEq ▸ quota, seen⟩
 
 def columnEventAt {A : Type} (program : Program A) (profile dummy : Digest) (position : ℕ) (world : World) : Prop :=
   let packet := (OracleProgram.runPrefix position program world).run
@@ -1968,6 +2213,40 @@ def sparseColumnEventAt {A : Type} (program : Program A) (profile dummy : Digest
 
 /-- An accepted check with the matching cap at the selected checkpoint
 belongs to the sparse event charged by the lifetime theorem. -/
+theorem sparseColumnEvent_of_call {A : Type} (program : Program A) (world : World)
+    (profile dummy : Digest) (position : ℕ) (quote : ColumnQuote) (role : NativeBrakedownCalibration.Role)
+    (query : List (QueryPair (NativeBrakedownCalibration.testWidth .babyBear role))) (claim : Row)
+    (decoded : quote.checkedOpening (NativeBrakedownCalibration.testWidth .babyBear role) = some (query, claim))
+    (fuel : ℕ) (state : NativeFieldVector.State) (next : Transcript) (columns : List Column) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry role
+    let width := NativeBrakedownCalibration.testWidth .babyBear role
+    let blocks := NativeBrakedownCalibration.message .babyBear role
+    let radius := NativeBrakedownCalibration.radius .babyBear role
+    let left := NativeBrakedownCalibration.left .babyBear role
+    let weights := state.values.map fun (value : ℕ) => NativeFieldRepresentation.babyOfValue (value : NativeFields.BabyBear)
+    let parent := NativeGoldPcsBinding.appendBound ⟨TranscriptFrame.encodeMany quote.field.before, profile⟩
+      quote.field.data.context quote.field.data.root quote.field.data.query quote.field.data.claimed
+    let actual := run (verifyResponses g width blocks left query claim quote.raw weights next
+      quote.index.count quote.index.domain quote.field.data.root columns) world
+    (run (random g fuel parent) world).run.1 = .finished state next →
+    bindResponses next quote.raw = (quote.index.request profile).transcript →
+    actual.run.1 = true → actual.run.2.Sublist (run program world).run.2 →
+    ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy NativeMerkleShapeFamily.shape
+      (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy (run program world).run.2).2 →
+    (∃ responses,
+      prepareResponses g.height g.columns blocks g.blockWidth width weights quote.raw.1.val
+        [(structuredWeights (query.take left), quote.raw.2.val)] = some responses ∧
+      (NativeBabyBearColumnChecks.matchingPositions g width responses dummy quote.field.data.root
+        (columnCheckpoint profile dummy quote (OracleProgram.runPrefix position program world).run.2)).card ≤
+        radius + (blocks - 1)) →
+    sparseColumnEvent program profile dummy (OracleProgram.runPrefix position program world).run.2 quote role world := by
+  intro g width blocks radius left weights parent actual finished bound accepted visible safe sparse
+  obtain ⟨responses, prepared, cap⟩ := sparse
+  have responseEq := (NativeBabyBearColumnChecks.prepareResponses_spec _ _ _ _ _ _ _ _ _ prepared).2.2.2.2.2
+  rw [responseEq] at cap
+  simp only [sparseColumnEvent, decoded]
+  exact ⟨fuel, state, next, columns, finished, bound, cap, visible, accepted, safe⟩
+
 theorem sparseColumnEventAt_of_call {A : Type} (program : Program A) (world : World)
     (profile dummy : Digest) (position : ℕ) (quote : ColumnQuote) (role : NativeBrakedownCalibration.Role)
     (selected : selectCalibratedColumn OracleProgramMachine.step profile
@@ -1997,12 +2276,8 @@ theorem sparseColumnEventAt_of_call {A : Type} (program : Program A) (world : Wo
         (columnCheckpoint profile dummy quote (OracleProgram.runPrefix position program world).run.2)).card ≤
         radius + (blocks - 1)) →
     sparseColumnEventAt program profile dummy position world := by
-  intro g width blocks radius left weights parent actual finished bound accepted visible safe sparse
-  obtain ⟨responses, prepared, cap⟩ := sparse
-  have responseEq := (NativeBabyBearColumnChecks.prepareResponses_spec _ _ _ _ _ _ _ _ _ prepared).2.2.2.2.2
-  rw [responseEq] at cap
-  simp only [sparseColumnEventAt, selected, Option.elim_some, sparseColumnEvent, decoded]
-  exact ⟨fuel, state, next, columns, finished, bound, cap, visible, accepted, safe⟩
+  simpa only [sparseColumnEventAt, selected, Option.elim_some] using
+    sparseColumnEvent_of_call program world profile dummy position quote role query claim decoded fuel state next columns
 
 /-- The completed collector and accepted response check witness the
 column event when a sampled lane is outside the decoding radius. -/
@@ -2066,14 +2341,15 @@ theorem conditional_sparseColumnEventAt {A : Type} (program : Program A) (profil
       selected_sparse_columns program world position profile dummy quote role count domain quota decoded seen
 
 /-- Sum only the selected first-read charges across an unbounded native trace. -/
-private theorem selected_column_lifetime_le_charge {A : Type} (program : Program A) (profile : Digest)
+private theorem selected_column_lifetime_le_charge {A : Type} (program : Program A)
+    (charge : (Program A ⊕ A) × List Observation → ENNReal)
     (event : ℕ → World → Prop)
     (conditional : ∀ position world,
       let past := fun other => OracleProgram.runPrefix position program other
       (law[|{other | (past other).run = (past world).run}]) {other | event position other} ≤
-        columnCharge OracleProgramMachine.step profile (past world).run) :
+        charge (past world).run) :
     law {world | ∃ position, event position world} ≤
-      ∫⁻ world, (∑' position, columnCharge OracleProgramMachine.step profile
+      ∫⁻ world, (∑' position, charge
         (OracleProgram.runPrefix position program world).run) ∂law := by
   have union : {world | ∃ position, event position world} =
       ⋃ position, {world | event position world} := by
@@ -2082,7 +2358,7 @@ private theorem selected_column_lifetime_le_charge {A : Type} (program : Program
   rw [union]
   calc
     _ ≤ ∑' position, law {world | event position world} := measure_iUnion_le _
-    _ ≤ ∑' position, ∫⁻ world, columnCharge OracleProgramMachine.step profile
+    _ ≤ ∑' position, ∫⁻ world, charge
         (OracleProgram.runPrefix position program world).run ∂law := by
       apply ENNReal.tsum_le_tsum
       intro position
@@ -2095,13 +2371,13 @@ theorem column_lifetime_le_charge {A : Type} (program : Program A) (profile dumm
     law {world | ∃ position, columnEventAt program profile dummy position world} ≤
       ∫⁻ world, (∑' position, columnCharge OracleProgramMachine.step profile
         (OracleProgram.runPrefix position program world).run) ∂law :=
-  selected_column_lifetime_le_charge program profile _ (conditional_columnEventAt program profile dummy)
+  selected_column_lifetime_le_charge program (columnCharge OracleProgramMachine.step profile) _ (conditional_columnEventAt program profile dummy)
 
 theorem sparse_column_lifetime_le_charge {A : Type} (program : Program A) (profile dummy : Digest) :
     law {world | ∃ position, sparseColumnEventAt program profile dummy position world} ≤
       ∫⁻ world, (∑' position, columnCharge OracleProgramMachine.step profile
         (OracleProgram.runPrefix position program world).run) ∂law :=
-  selected_column_lifetime_le_charge program profile _ (conditional_sparseColumnEventAt program profile dummy)
+  selected_column_lifetime_le_charge program (columnCharge OracleProgramMachine.step profile) _ (conditional_sparseColumnEventAt program profile dummy)
 
 /-- Attacker observations and a finite cover of the verifier's decoded
 index keys pay for all charged positions in the composed trace. -/
@@ -2114,10 +2390,10 @@ theorem selected_index_charge_le_attacker_log_and_keys {A B Q : Type} (attacker 
     (covered : ∀ input quote offset bytes,
       decode input = some quote → bytes ≠ [] →
       Observation.output input offset bytes ∈ (run (verify (run attacker world).run.1) world).run.2 →
-      input ∈ keys) :
+      input ∈ keys) (bits : ℕ := 141) :
     (∑' position, (choose (OracleProgram.runPrefix position (OracleProgram.bind attacker verify) world).run).elim 0
-      (fun _ => 1 / (2 : ENNReal)^141)) ≤
-      (1 / (2 : ENNReal)^141) * (((run attacker world).run.2.length : ENNReal) + keys.card) := by
+      (fun _ => 1 / (2 : ENNReal)^bits)) ≤
+      (1 / (2 : ENNReal)^bits) * (((run attacker world).run.2.length : ENNReal) + keys.card) := by
   classical
   let composed := OracleProgram.bind attacker verify
   let attackLog := (run attacker world).run.2
@@ -2178,9 +2454,9 @@ theorem selected_index_charge_le_attacker_log_and_keys {A B Q : Type} (attacker 
     change early.card + late.card = positions.card at split
     omega
   have charge (position : ℕ) :
-      (choose (OracleProgram.runPrefix position composed world).run).elim 0 (fun _ => 1 / (2 : ENNReal)^141) =
-        if position ∈ positions then 1 / (2 : ENNReal)^141 else 0 := by
-    change (select position).elim 0 (fun _ => 1 / (2 : ENNReal)^141) = _
+      (choose (OracleProgram.runPrefix position composed world).run).elim 0 (fun _ => 1 / (2 : ENNReal)^bits) =
+        if position ∈ positions then 1 / (2 : ENNReal)^bits else 0 := by
+    change (select position).elim 0 (fun _ => 1 / (2 : ENNReal)^bits) = _
     cases selected : select position with
     | none => simp [positions, selected]
     | some pair =>
@@ -2189,7 +2465,7 @@ theorem selected_index_charge_le_attacker_log_and_keys {A B Q : Type} (attacker 
   rw [tsum_congr charge]
   rw [tsum_eq_sum (s := positions) (by intro position outside; simp [outside])]
   calc
-    _ = ∑ _position ∈ positions, (1 / (2 : ENNReal)^141) := by
+    _ = ∑ _position ∈ positions, (1 / (2 : ENNReal)^bits) := by
       apply Finset.sum_congr rfl
       intro position member
       rw [ite_eq_left member]
@@ -2211,19 +2487,19 @@ theorem selected_index_charge_le_work_add_budget {B Q : Type} (code : List Instr
       decode input = some quote → bytes ≠ [] →
       Observation.output input offset bytes ∈
         (run (verify (run (take code publicData fuel (initialise code privateData)) world).run.1) world).run.2 →
-      input ∈ keys world) :
+      input ∈ keys world) (bits : ℕ := 141) :
     (∫⁻ world, (∑' position, (choose (OracleProgram.runPrefix position (OracleProgram.bind
         (take code publicData fuel (initialise code privateData)) verify) world).run).elim 0
-          (fun _ => 1 / (2 : ENNReal)^141)) ∂law) ≤
-      (1 / (2 : ENNReal)^141) * (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
+          (fun _ => 1 / (2 : ENNReal)^bits)) ∂law) ≤
+      (1 / (2 : ENNReal)^bits) * (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
   let attacker := take code publicData fuel (initialise code privateData)
   let work := ClosedByteMachineWork.lifetimeWork code publicData privateData
   have workMeasurable : Measurable work := ClosedByteMachineWork.lifetimeWork_measurable code publicData privateData
   have bound (world : World) :
       (∑' position, (choose (OracleProgram.runPrefix position (OracleProgram.bind attacker verify) world).run).elim 0
-        (fun _ => 1 / (2 : ENNReal)^141)) ≤
-      (1 / (2 : ENNReal)^141) * (work world + budget) := by
-    refine (selected_index_charge_le_attacker_log_and_keys attacker verify decode choose selectedRead world (keys world) (covered world)).trans ?_
+        (fun _ => 1 / (2 : ENNReal)^bits)) ≤
+      (1 / (2 : ENNReal)^bits) * (work world + budget) := by
+    refine (selected_index_charge_le_attacker_log_and_keys attacker verify decode choose selectedRead world (keys world) (covered world) bits).trans ?_
     apply mul_le_mul' le_rfl
     apply add_le_add
     · have logCost := ClosedByteMachineLogWork.log_le_work code publicData fuel (initialise code privateData) world
@@ -2236,6 +2512,484 @@ theorem selected_index_charge_le_work_add_budget {B Q : Type} (code : List Instr
   rw [lintegral_const_mul _ measurable, lintegral_add_left workMeasurable (fun _ => (budget : ENNReal)),
     lintegral_const]
   simp [work, ClosedByteMachineWork.expectedWork]
+
+open NativeFields (BabyBear babyBearModulus)
+open NativeBabyBearColumnChecks (snapshotWord matchingPositions encodeResponses)
+
+/-- Evidence fixed by the prefix before sampling a low-rank BabyBear checkpoint.
+The response and the restriction that passes are chosen after the draw. -/
+structure LowRankFieldTest (P I : Type) [Fintype P] where
+  g : Geometry
+  blockPositive : NeZero g.blockWidth
+  role : NativeBrakedownCalibration.Role
+  message : ℕ
+  blocks : ℕ
+  supported : g.height ≤ 26
+  enough : blocks ≤ 2 ^ g.height
+  stride : g.stride = 2 ^ g.height * g.blockWidth
+  parent : Transcript
+  label : Input
+  dummy : Digest
+  root : Digest
+  log : MerkleTreeExtractor.QueryLog Input Digest
+  positions : I → P ↪ Fin (2 ^ g.height)
+  patterns : ℕ
+  amplitude : Fin patterns → Fin g.rows → BabyBear
+  source : I → P → Fin g.rows → Fin g.blockWidth → BabyBear
+  errors : I → Fin patterns → P → Fin g.blockWidth → BabyBear
+  count : g.randomCount.val = NativeBrakedownCalibration.testWidth .babyBear role * g.rows
+  coded : ∀ i, CommonSource.RowsIn (BlockCode.code ((positions i).trans
+    (NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height supported))) blocks g.blockWidth) (source i)
+  decomp : ∀ i p r, snapshotWord g dummy root log (positions i p) r =
+    source i p r + ∑ j, amplitude j r • errors i j p
+  small : Module.finrank BabyBear (LinearMap.range (LinearMap.pi
+    (fun j => Fintype.linearCombination BabyBear (amplitude j)))) ≤ NativeBrakedownCalibration.testWidth .babyBear role - 4
+
+def LowRankFieldTest.key {P I : Type} [Fintype P] (test : LowRankFieldTest P I) : Input :=
+  (NativePrimeRequest.phase babyBearModulus test.parent .vector test.label test.g.randomCount).pending.input
+
+def LowRankFieldTest.passes {P I : Type} [Fintype P] (test : LowRankFieldTest P I) (world : World) : Prop :=
+  let g := test.g
+  let width := NativeBrakedownCalibration.testWidth .babyBear test.role
+  let domain := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+    (NativeNTTRoots.babyBearRoot_primitive g.height test.supported)
+  ∃ fuel state next, ∃ responses : NativeBabyBearColumnChecks.Responses, ∃ raw i,
+    (run (NativePrimeRequest.request babyBearModulus fuel test.parent .vector test.label g.randomCount) world).run.1 =
+      .finished state next ∧
+    responses.random = state.values.map (fun n : ℕ => NativeFieldRepresentation.babyOfValue (n : BabyBear)) ∧
+    responses.test = encodeResponses g.height test.message test.blocks g.blockWidth width raw ∧
+    RectangularBaseProximity.consistentWeights (BlockCode.code ((test.positions i).trans domain) test.blocks g.blockWidth)
+      (fun p => snapshotWord g test.dummy test.root test.log (test.positions i p)) ≠ ⊤ ∧
+    ∀ p, test.positions i p ∈ matchingPositions g width responses test.dummy test.root test.log
+
+/-- Across an adaptive run, count each eligible verifier field input once,
+and charge the remaining fresh requests to attacker work. -/
+private theorem selected_test_lifetime_le_work {B T : Type} (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) (verify : State → Program B)
+    (bits : ℕ) (key : T → Input) (passes : T → World → Prop)
+    (choose : (Program B ⊕ B) × List Observation → Option T)
+    (eligible : Input → Bool) (selected : ∀ packet test, choose packet = some test →
+      CausalStreamExposure.firstRead OracleProgramMachine.step packet = some (key test) ∧ eligible (key test) = true)
+    (budget : ℕ) (keys : World → Finset Input) (card : ∀ world, (keys world).card ≤ budget)
+    (covered : ∀ world input offset bytes, eligible input = true → bytes ≠ [] →
+      Observation.output input offset bytes ∈
+        (run (verify (run (take code publicData fuel (initialise code privateData)) world).run.1) world).run.2 →
+      input ∈ keys world)
+    (single : ∀ position world test,
+      let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+      let past := OracleProgram.runPrefix position program
+      choose (past world).run = some test →
+      (law[|{other | (past other).run = (past world).run}]) {other | passes test other} ≤ 1 / (2 : ENNReal)^bits) :
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (choose (OracleProgram.runPrefix position program world).run).elim False
+      (fun test => passes test world)} ≤
+      (1 / (2 : ENNReal)^bits) * (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
+  intro program
+  let charge := fun packet => (choose packet).elim 0 (fun _ => 1 / (2 : ENNReal)^bits)
+  apply (selected_column_lifetime_le_charge program charge _ ?_).trans
+  · have cost := selected_index_charge_le_work_add_budget code publicData privateData fuel verify
+      (fun input => if eligible input then some input else none) (fun packet => (choose packet).map key)
+      (by
+        intro packet input picked
+        obtain ⟨test, chosen, rfl⟩ := Option.map_eq_some_iff.mp picked
+        obtain ⟨fresh, valid⟩ := selected packet test chosen
+        exact ⟨_, fresh, by simp [valid]⟩) budget keys card
+      (by
+        intro world input quote offset bytes decoded
+        apply covered world input offset bytes
+        split at decoded
+        · assumption
+        · contradiction) bits
+    simpa only [charge, Option.elim_map, Function.comp_def] using cost
+  · intro position world past
+    let packet := (past world).run
+    rw [NativeShakeProjection.conditional_event_congr (OracleProgram.prefix_replay position program) world _
+      (fun other => (choose packet).elim False (fun test => passes test other))
+      (fun other same => by
+        change (choose (past other).run).elim False _ ↔ _
+        rw [same])]
+    change _ ≤ (choose packet).elim 0 _
+    cases chosen : choose packet with
+    | none => simp
+    | some test =>
+      exact single position world test chosen
+
+/-- Across an adaptive run, count each eligible verifier field input once,
+and charge the remaining fresh requests to attacker work. -/
+theorem low_rank_field_lifetime_le_work {B P I : Type} [Fintype P] (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) (verify : State → Program B)
+    (choose : (Program B ⊕ B) × List Observation → Option (LowRankFieldTest P I))
+    (eligible : Input → Bool) (selected : ∀ packet test, choose packet = some test →
+      CausalStreamExposure.firstRead OracleProgramMachine.step packet = some test.key ∧ eligible test.key = true)
+    (budget : ℕ) (keys : World → Finset Input) (card : ∀ world, (keys world).card ≤ budget)
+    (covered : ∀ world input offset bytes, eligible input = true → bytes ≠ [] →
+      Observation.output input offset bytes ∈
+        (run (verify (run (take code publicData fuel (initialise code privateData)) world).run.1) world).run.2 →
+      input ∈ keys world) :
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (choose (OracleProgram.runPrefix position program world).run).elim False
+      (fun test => test.passes world)} ≤
+      (1 / (2 : ENNReal)^154) * (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
+  apply selected_test_lifetime_le_work code publicData privateData fuel verify 154 LowRankFieldTest.key LowRankFieldTest.passes choose eligible selected budget keys card covered
+  intro position world test program past chosen
+  let : NeZero test.g.blockWidth := test.blockPositive
+  exact NativeBabyBearBatchRandomLaw.eventual_low_rank_matching_probability OracleProgramMachine.step
+    (OracleProgram.prefix_replay position program) world test.g test.role test.message test.blocks
+    test.supported test.enough test.stride test.parent test.label test.dummy test.root test.log
+    test.positions test.patterns test.amplitude test.source test.errors test.count (selected _ test chosen).1
+    test.coded test.decomp test.small
+
+structure FinalFieldTest where
+  g : Geometry
+  blockPositive : NeZero g.blockWidth
+  role : NativeBrakedownCalibration.Role
+  message : ℕ
+  blocks : ℕ
+  supported : g.height ≤ 26
+  enough : blocks ≤ 2 ^ g.height
+  stride : g.stride = 2 ^ g.height * g.blockWidth
+  parent : Transcript
+  label : Input
+  dummy : Digest
+  root : Digest
+  log : MerkleTreeExtractor.QueryLog Input Digest
+  finalHeight : g.height = 5
+  count : g.randomCount.val = NativeBrakedownCalibration.testWidth .babyBear role * g.rows
+
+def FinalFieldTest.key (test : FinalFieldTest) : Input :=
+  (NativePrimeRequest.phase babyBearModulus test.parent .vector test.label test.g.randomCount).pending.input
+
+def FinalFieldTest.passes (test : FinalFieldTest) (world : World) : Prop :=
+  let g := test.g
+  let width := NativeBrakedownCalibration.testWidth .babyBear test.role
+  let domain := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+    (NativeNTTRoots.babyBearRoot_primitive g.height test.supported)
+  let positions := fun i : Finset (Fin (2 ^ g.height)) => Function.Embedding.subtype (fun p => p ∈ i)
+  ∃ fuel state next, ∃ responses : NativeBabyBearColumnChecks.Responses, ∃ raw i,
+    (run (NativePrimeRequest.request babyBearModulus fuel test.parent .vector test.label g.randomCount) world).run.1 =
+      .finished state next ∧
+    responses.random = state.values.map (fun n : ℕ => NativeFieldRepresentation.babyOfValue (n : BabyBear)) ∧
+    responses.test = encodeResponses g.height test.message test.blocks g.blockWidth width raw ∧
+    ¬CommonSource.RowsIn (BlockCode.code ((positions i).trans domain) test.blocks g.blockWidth)
+      (fun p => snapshotWord g test.dummy test.root test.log (positions i p)) ∧
+    ∀ p, positions i p ∈ matchingPositions g width responses test.dummy test.root test.log
+
+/-- Across an adaptive run, count each eligible verifier field input once,
+and charge the remaining fresh requests to attacker work. -/
+theorem final_field_lifetime_le_work {B : Type} (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) (verify : State → Program B)
+    (choose : (Program B ⊕ B) × List Observation → Option FinalFieldTest)
+    (eligible : Input → Bool) (selected : ∀ packet test, choose packet = some test →
+      CausalStreamExposure.firstRead OracleProgramMachine.step packet = some test.key ∧ eligible test.key = true)
+    (budget : ℕ) (keys : World → Finset Input) (card : ∀ world, (keys world).card ≤ budget)
+    (covered : ∀ world input offset bytes, eligible input = true → bytes ≠ [] →
+      Observation.output input offset bytes ∈
+        (run (verify (run (take code publicData fuel (initialise code privateData)) world).run.1) world).run.2 →
+      input ∈ keys world) :
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (choose (OracleProgram.runPrefix position program world).run).elim False
+      (fun test => test.passes world)} ≤
+      (1 / (2 : ENNReal)^153) * (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
+  apply selected_test_lifetime_le_work code publicData privateData fuel verify 153 FinalFieldTest.key FinalFieldTest.passes choose eligible selected budget keys card covered
+  intro position world test program past chosen
+  let : NeZero test.g.blockWidth := test.blockPositive
+  exact NativeBabyBearBatchRandomLaw.eventual_final_inconsistent_matching_probability OracleProgramMachine.step
+    (OracleProgram.prefix_replay position program) world test.g test.role test.message test.blocks
+    test.supported test.enough test.stride test.parent test.label test.dummy test.root test.log
+    test.finalHeight test.count (selected _ test chosen).1
+
+open scoped Classical in
+/-- A checkpoint, reference and index request fixed before the first read. -/
+structure FinalAlternativeTest (bits : ℕ) where
+  rows : ℕ
+  blocks : ℕ
+  blockWidth : ℕ
+  agreement : ℕ
+  parent : Transcript
+  label : Input
+  domain : Usize
+  count : Usize
+  valid : NativeIndexRequest.check domain count = true
+  power : domain.val = 32
+  quota : count.val = 128
+  nodes : Fin 32 ↪ BabyBear
+  raw : Fin 32 → Fin rows → Fin blockWidth → BabyBear
+  reference : Fin rows → Fin blocks → Fin blockWidth → BabyBear
+  configuration : (blocks = 2 ∧ agreement = 22 ∧ bits = 195) ∨ (blocks = 8 ∧ agreement = 24 ∧ bits = 139)
+  close : agreement ≤ (Finset.univ.filter (fun p => ∀ r, BlockEncoder.encode nodes (reference r) p = raw p r)).card
+
+open scoped Classical in
+/-- Decoding within radius eight on 32 columns provides the 24 agreements
+required for the final-helper alternative-table estimate. -/
+theorem helper_reference_agreement {rows width : ℕ} [NeZero width]
+    (nodes : Fin 32 ↪ BabyBear) (raw : Fin 32 → Fin rows → Fin width → BabyBear)
+    (near : ∃ source, CommonSource.RowsIn (BlockCode.code nodes 8 width) source ∧ hammingDist raw source ≤ 8) :
+    let source := CommonSource.decode (BlockCode.code nodes 8 width : Set _) 8 raw
+    let reference := fun r => ResponseCoefficients.decode (m := 8) nodes (fun p => source p r)
+    24 ≤ (Finset.univ.filter (fun p => ∀ r, BlockEncoder.encode nodes (reference r) p = raw p r)).card := by
+  classical
+  intro source reference
+  obtain ⟨coded, distance⟩ := CommonSource.decode_nearby _ _ raw near
+  change hammingDist raw source ≤ 8 at distance
+  have partition := Finset.card_filter_add_card_filter_not (s := (Finset.univ : Finset (Fin 32)))
+    (p := fun p => raw p = source p)
+  simp only [Finset.card_univ, Fintype.card_fin] at partition
+  change (Finset.univ.filter (fun p => raw p = source p)).card + hammingDist raw source = 32 at partition
+  apply Nat.le_trans (by omega : 24 ≤ (Finset.univ.filter (fun p => raw p = source p)).card)
+  apply Finset.card_le_card
+  intro p hp
+  apply Finset.mem_filter.mpr
+  refine ⟨Finset.mem_univ _, fun r => ?_⟩
+  exact (congrFun (ResponseCoefficients.encode_decode nodes _ (coded r)) p).trans
+    (congrFun (Finset.mem_filter.mp hp).2 r).symm
+
+/-- Recover the final-helper test from the earlier field checkpoint in the
+index prefix and the decoded request. Proximity determines its reference. -/
+noncomputable def prepareFinalHelperAlternative {B : Type} (profile dummy : Digest)
+    (packet : (Program B ⊕ B) × List Observation) (quote : ColumnQuote) : Option (FinalAlternativeTest 139) := by
+  classical
+  let g := ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper
+  letI : NeZero g.blockWidth := ClosedByteMachineBabyBearFieldWork.roleGeometry_positiveBlock _
+  let size : 32 = 2 ^ g.height := by decide +kernel
+  let nodes := NTTButterfly.domain 5 (NativeNTTRoots.babyBearRoot 5)
+    (NativeNTTRoots.babyBearRoot_primitive 5 (by decide))
+  let log := columnCheckpoint profile dummy quote packet.2
+  let raw := fun p : Fin 32 => snapshotWord g dummy quote.field.data.root log (Fin.cast size p)
+  let code := BlockCode.code nodes 8 g.blockWidth
+  exact if valid : NativeIndexRequest.check quote.index.domain quote.index.count = true then
+    if power : quote.index.domain.val = 32 then
+      if quota : quote.index.count.val = 128 then
+        if near : ∃ source, CommonSource.RowsIn code source ∧ hammingDist raw source ≤ 8 then
+          let source := CommonSource.decode (code : Set _) 8 raw
+          some ⟨g.rows, 8, g.blockWidth, 24, (quote.index.request profile).transcript, quote.index.label,
+            quote.index.domain, quote.index.count, valid, power, quota, nodes, raw,
+            (fun r => ResponseCoefficients.decode nodes (fun p => source p r)), Or.inr ⟨rfl, rfl, rfl⟩,
+            by
+              apply (helper_reference_agreement nodes raw near).trans_eq
+              apply congrArg Finset.card
+              ext p
+              simp only [Finset.mem_filter, Finset.mem_univ, true_and, source, code]
+              rfl⟩
+        else none
+      else none
+    else none
+  else none
+
+def FinalAlternativeTest.key {bits : ℕ} (test : FinalAlternativeTest bits) : Input :=
+  NativePrequeryIndexLaw.requestInput test.parent test.label test.domain test.count
+
+theorem prepareFinalHelperAlternative_of_near {B : Type} (profile dummy : Digest)
+    (packet : (Program B ⊕ B) × List Observation) (quote : ColumnQuote)
+    (valid : NativeIndexRequest.check quote.index.domain quote.index.count = true)
+    (power : quote.index.domain.val = 32) (quota : quote.index.count.val = 128) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper
+    let nodes := NTTButterfly.domain 5 (NativeNTTRoots.babyBearRoot 5)
+      (NativeNTTRoots.babyBearRoot_primitive 5 (by decide))
+    let raw := fun p : Fin 32 => snapshotWord g dummy quote.field.data.root
+      (columnCheckpoint profile dummy quote packet.2) (Fin.cast (by decide +kernel) p)
+    (∃ source, CommonSource.RowsIn (BlockCode.code nodes 8 g.blockWidth) source ∧ hammingDist raw source ≤ 8) →
+    ∃ test, prepareFinalHelperAlternative profile dummy packet quote = some test ∧
+      test.key = NativePrequeryIndexLaw.requestInput (quote.index.request profile).transcript
+        quote.index.label quote.index.domain quote.index.count := by
+  classical
+  intro g nodes raw near
+  unfold prepareFinalHelperAlternative
+  dsimp only
+  rw [dite_eq_left valid, dite_eq_left power, dite_eq_left quota, dite_eq_left near]
+  exact ⟨_, rfl, rfl⟩
+
+def FinalAlternativeTest.passes {bits : ℕ} (test : FinalAlternativeTest bits) (world : World) : Prop :=
+  (NativeIndexFirstReadLaw.values 5 test.parent test.label test.domain test.count world).elim False
+    (fun draw => ∃ t : Fin test.rows → Fin test.blocks → Fin test.blockWidth → BabyBear, t ≠ test.reference ∧
+      ∀ j r, BlockEncoder.encode test.nodes (t r) (draw j) = test.raw (draw j) r)
+
+/-- Sum the final source or helper alternative-table probability across selected fresh index requests. -/
+theorem final_alternative_lifetime_le_work {B : Type} (bits : ℕ) (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) (verify : State → Program B)
+    (choose : (Program B ⊕ B) × List Observation → Option (FinalAlternativeTest bits))
+    (eligible : Input → Bool) (selected : ∀ packet test, choose packet = some test →
+      CausalStreamExposure.firstRead OracleProgramMachine.step packet = some test.key ∧ eligible test.key = true)
+    (budget : ℕ) (keys : World → Finset Input) (card : ∀ world, (keys world).card ≤ budget)
+    (covered : ∀ world input offset bytes, eligible input = true → bytes ≠ [] →
+      Observation.output input offset bytes ∈
+        (run (verify (run (take code publicData fuel (initialise code privateData)) world).run.1) world).run.2 →
+      input ∈ keys world) :
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (choose (OracleProgram.runPrefix position program world).run).elim False
+      (fun test => test.passes world)} ≤
+      (1 / (2 : ENNReal)^bits) * (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
+  apply selected_test_lifetime_le_work code publicData privateData fuel verify bits FinalAlternativeTest.key FinalAlternativeTest.passes choose eligible selected budget keys card covered
+  intro position world test program past chosen
+  apply NativeBabyBearBatchRandomLaw.final_alternative_at_first_index OracleProgramMachine.step
+    (OracleProgram.prefix_replay position program) world test.parent test.label test.domain test.count
+    test.valid test.power test.quota (selected _ test chosen).1 test.nodes test.raw test.reference
+    test.agreement bits test.configuration
+  apply test.close.trans_eq
+  apply congrArg Finset.card
+  ext p
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+
+/-- Eligibility for one BabyBear role at the native ordered column quota. -/
+def selectRoleColumn128 {A : Type} (profile : Digest) (role : NativeBrakedownCalibration.Role)
+    (packet : (Program A ⊕ A) × List Observation) : Option ColumnQuote := do
+  let quote ← selectColumnQuote OracleProgramMachine.step packet
+  let geometry := ClosedByteMachineBabyBearFieldWork.roleGeometry role
+  if quote.field.count = geometry.randomCount ∧ quote.index.domain.val = 2^geometry.height ∧
+      quote.index.count.val = 128 ∧ CausalStreamExposure.seen packet.2 (quote.field.phase profile).pending.input = true
+    then some quote else none
+
+theorem accepted_column_quote_128 {A : Type} (program : Program A) (world : World)
+    (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role) (fuel : ℕ)
+    (query : RawQuery) (claim : Row) (raw : NativeBabyBearSingleOpening.Responses)
+    (parent : Transcript) (root : Digest) (columns : List Column)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
+    (widthEq : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
+    (leftEq : parameters.leftVariables.val = NativeBrakedownCalibration.left .babyBear role)
+    (blocksEq : parameters.code.messageBlocks.val = NativeBrakedownCalibration.message .babyBear role)
+    (power : parameters.code.blocks.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry role).height)
+    (quota : parameters.queries.val = 128)
+    (before : List TranscriptFrame.Frame) (encoded : parent.input = TranscriptFrame.encodeMany before)
+    (validBefore : ∀ entry ∈ before, TranscriptFrame.Valid entry)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (responseFits : (responsesCodec.encode raw).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.1 = true)
+    (included : (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.2.Sublist
+      (run program world).run.2) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry role
+    let context := InputIndexedOracle.sha512 world (NativeBabyBearColumnChecks.contextInput parameters)
+    let bound := bindQuery parent context root query claim
+    let field := ClosedByteMachineBabyBearFieldWork.singleWireView role context root query claim before
+    let width := NativeBrakedownCalibration.testWidth .babyBear role
+    let left := NativeBrakedownCalibration.left .babyBear role
+    let blocks := NativeBrakedownCalibration.message .babyBear role
+    ∃ (checked : List (QueryPair width)) (state : NativeFieldVector.State) (next : Transcript)
+      (first : ProgramFirstStreamRead.First program world
+        (NativePrequeryIndexLaw.requestInput (bindResponses next raw) NativeGoldPcsColumns.label
+          parameters.code.blocks parameters.queries)),
+      query.val.mapM (NativeBabyBearColumnChecks.interpretPair width) = some checked ∧
+      (run (random g fuel bound) world).run.1 = .finished state next ∧
+      let call := run (verifyResponses g width blocks left checked claim raw
+        (state.values.map fun (value : ℕ) => NativeFieldRepresentation.babyOfValue (value : NativeFields.BabyBear))
+        next parameters.queries parameters.code.blocks root columns) world
+      call.run.1 = true ∧ call.run.2.Sublist (run program world).run.2 ∧
+      (CausalStreamExposure.seen (OracleProgram.runPrefix first.position program world).run.2
+        (field.phase parent.profile).pending.input = false →
+        ∃ quote : ColumnQuote,
+          parseColumnQuote (NativePrequeryIndexLaw.requestInput (bindResponses next raw) NativeGoldPcsColumns.label
+            parameters.code.blocks parameters.queries) = some quote ∧ quote.field = field ∧
+          NativeBabyBearBatchRoot.receiptQuoteEvent (selectReceiptQuote OracleProgramMachine.step parent.profile)
+            (OracleProgram.runPrefix first.position program world).run world) ∧
+      (CausalStreamExposure.seen (OracleProgram.runPrefix first.position program world).run.2
+        (field.phase parent.profile).pending.input = true →
+        ∃ quote : ColumnQuote,
+          quote.field = field ∧ quote.raw = raw ∧ quote.index.domain = parameters.code.blocks ∧
+          quote.index.count = parameters.queries ∧ (quote.index.request parent.profile).transcript = bindResponses next raw ∧
+          quote.checkedOpening width = some (checked, claim) ∧
+          selectRoleColumn128 parent.profile role
+            (OracleProgram.runPrefix first.position program world).run = some quote) := by
+  obtain ⟨checked, state, next, first, interpreted, finished, verified, visible, early, late⟩ :=
+    accepted_column_quote program world parameters role fuel query claim raw parent root columns built widthEq
+      leftEq blocksEq (by omega) before encoded validBefore queryFits responseFits accepted included
+  refine ⟨checked, state, next, first, interpreted, finished, verified, visible, early, ?_⟩
+  intro seen
+  obtain ⟨quote, fieldEq, rawEq, domainEq, countEq, indexEq, decoded, chosen⟩ := late seen
+  refine ⟨quote, fieldEq, rawEq, domainEq, countEq, indexEq, decoded, ?_⟩
+  simp only [selectRoleColumn128, Option.bind_eq_bind, chosen, Option.bind_some]
+  apply ite_eq_left
+  rw [fieldEq, domainEq, countEq]
+  exact ⟨rfl, power, quota, seen⟩
+
+private theorem selectRoleColumn128_sound {A : Type} {profile : Digest} {role : NativeBrakedownCalibration.Role}
+    {packet : (Program A ⊕ A) × List Observation} {quote : ColumnQuote}
+    (chosen : selectRoleColumn128 profile role packet = some quote) :
+    selectColumnQuote OracleProgramMachine.step packet = some quote ∧
+      quote.field.count = (ClosedByteMachineBabyBearFieldWork.roleGeometry role).randomCount ∧
+      quote.index.domain.val = 2^(ClosedByteMachineBabyBearFieldWork.roleGeometry role).height ∧
+      quote.index.count.val = 128 ∧ CausalStreamExposure.seen packet.2 (quote.field.phase profile).pending.input = true := by
+  obtain ⟨found, decoded, test⟩ := Option.bind_eq_some_iff.mp chosen
+  dsimp only at test
+  split at test
+  · rename_i eligible
+    cases Option.some.inj test
+    exact ⟨decoded, eligible⟩
+  · contradiction
+
+def sparseRoleEvent128 {A : Type} (program : Program A) (profile dummy : Digest)
+    (role : NativeBrakedownCalibration.Role) (position : ℕ) (world : World) : Prop :=
+  let packet := (OracleProgram.runPrefix position program world).run
+  (selectRoleColumn128 profile role packet).elim False
+    (fun quote => sparseColumnEvent program profile dummy packet.2 quote role world)
+
+theorem sparseRoleEvent128_of_call {A : Type} (program : Program A) (world : World)
+    (profile dummy : Digest) (position : ℕ) (quote : ColumnQuote) (role : NativeBrakedownCalibration.Role)
+    (selected : selectRoleColumn128 profile role
+      (OracleProgram.runPrefix position program world).run = some quote)
+    (query : List (QueryPair (NativeBrakedownCalibration.testWidth .babyBear role))) (claim : Row)
+    (decoded : quote.checkedOpening (NativeBrakedownCalibration.testWidth .babyBear role) = some (query, claim))
+    (fuel : ℕ) (state : NativeFieldVector.State) (next : Transcript) (columns : List Column) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry role
+    let width := NativeBrakedownCalibration.testWidth .babyBear role
+    let blocks := NativeBrakedownCalibration.message .babyBear role
+    let radius := NativeBrakedownCalibration.radius .babyBear role
+    let left := NativeBrakedownCalibration.left .babyBear role
+    let weights := state.values.map fun (value : ℕ) => NativeFieldRepresentation.babyOfValue (value : NativeFields.BabyBear)
+    let parent := NativeGoldPcsBinding.appendBound ⟨TranscriptFrame.encodeMany quote.field.before, profile⟩
+      quote.field.data.context quote.field.data.root quote.field.data.query quote.field.data.claimed
+    let actual := run (verifyResponses g width blocks left query claim quote.raw weights next
+      quote.index.count quote.index.domain quote.field.data.root columns) world
+    (run (random g fuel parent) world).run.1 = .finished state next →
+    bindResponses next quote.raw = (quote.index.request profile).transcript →
+    actual.run.1 = true → actual.run.2.Sublist (run program world).run.2 →
+    ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy NativeMerkleShapeFamily.shape
+      (NativeRootFamilyHistory.reconstruct NativeBabyBearColumnAuthentication.encoding dummy (run program world).run.2).2 →
+    (∃ responses,
+      prepareResponses g.height g.columns blocks g.blockWidth width weights quote.raw.1.val
+        [(structuredWeights (query.take left), quote.raw.2.val)] = some responses ∧
+      (NativeBabyBearColumnChecks.matchingPositions g width responses dummy quote.field.data.root
+        (columnCheckpoint profile dummy quote (OracleProgram.runPrefix position program world).run.2)).card ≤
+        radius + (blocks - 1)) →
+    sparseRoleEvent128 program profile dummy role position world := by
+  simpa only [sparseRoleEvent128, selected, Option.elim_some] using
+    sparseColumnEvent_of_call program world profile dummy position quote role query claim decoded fuel state next columns
+
+theorem sparse_role_lifetime_128_le_work {B : Type} (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) (verify : State → Program B)
+    (profile dummy : Digest) (role : NativeBrakedownCalibration.Role) (budget : ℕ) (keys : World → Finset Input)
+    (card : ∀ world, (keys world).card ≤ budget)
+    (covered : ∀ world input quote offset bytes,
+      parseColumnQuote input = some quote → bytes ≠ [] →
+      Observation.output input offset bytes ∈
+        (run (verify (run (take code publicData fuel (initialise code privateData)) world).run.1) world).run.2 →
+      input ∈ keys world) :
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, sparseRoleEvent128 program profile dummy role position world} ≤
+      (1 / (2 : ENNReal)^nearbyColumnBits role) *
+        (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
+  intro program
+  let charge := fun packet => (selectRoleColumn128 (A := B) profile role packet).elim 0
+    (fun _ => 1 / (2 : ENNReal)^nearbyColumnBits role)
+  apply (selected_column_lifetime_le_charge program charge _ ?_).trans
+  · apply selected_index_charge_le_work_add_budget code publicData privateData fuel verify parseColumnQuote
+      (selectRoleColumn128 profile role) _ budget keys card covered (nearbyColumnBits role)
+    intro packet quote chosen
+    exact Option.bind_eq_some_iff.mp (selectRoleColumn128_sound chosen).1
+  · intro position world past
+    let packet := (past world).run
+    rw [NativeShakeProjection.conditional_event_congr (OracleProgram.prefix_replay position program) world _
+      (fun other => (selectRoleColumn128 profile role packet).elim False
+        (fun quote => sparseColumnEvent program profile dummy packet.2 quote role other))
+      (fun other same => by
+        unfold sparseRoleEvent128
+        change (selectRoleColumn128 profile role (past other).run).elim False _ ↔ _
+        rw [same])]
+    change _ ≤ (selectRoleColumn128 profile role packet).elim 0 _
+    cases chosen : selectRoleColumn128 profile role packet with
+    | none => simp
+    | some quote =>
+      obtain ⟨selected, count, power, quota, seen⟩ := selectRoleColumn128_sound chosen
+      exact selected_sparse_columns_128 program world position profile dummy quote role count power quota selected seen
 
 private theorem single_selected_read {B : Type} (profile : Digest)
     (packet : (Program B ⊕ B) × List Observation) (quote : ColumnQuote)
@@ -2324,6 +3078,512 @@ def ColumnKeyBudget {A : Type} (program : Program A) (world : World) (budget : �
   ∃ keys : Finset Input, keys.card ≤ budget ∧
     ∀ input quote offset bytes, parseColumnQuote input = some quote →
       bytes ≠ [] → Observation.output input offset bytes ∈ (run program world).run.2 → input ∈ keys
+
+/-- Only a decoded native column request can select a final alternative test.
+The prefix supplies its checkpoint and reference; the guard ties the test
+to the actual fresh index input. -/
+def selectFinalAlternative {B : Type} {bits : ℕ}
+    (profile : Digest) (role : NativeBrakedownCalibration.Role)
+    (prepare : (Program B ⊕ B) × List Observation → ColumnQuote → Option (FinalAlternativeTest bits))
+    (packet : (Program B ⊕ B) × List Observation) : Option (FinalAlternativeTest bits) := do
+  let quote ← selectRoleColumn128 profile role packet
+  let test ← prepare packet quote
+  if CausalStreamExposure.firstRead OracleProgramMachine.step packet = some test.key then some test else none
+
+theorem selectFinalAlternative_of_quote {B : Type} {bits : ℕ} (profile : Digest)
+    (role : NativeBrakedownCalibration.Role)
+    (prepare : (Program B ⊕ B) × List Observation → ColumnQuote → Option (FinalAlternativeTest bits))
+    (packet : (Program B ⊕ B) × List Observation) (quote : ColumnQuote) (test : FinalAlternativeTest bits)
+    (decoded : selectRoleColumn128 profile role packet = some quote)
+    (prepared : prepare packet quote = some test)
+    (fresh : CausalStreamExposure.firstRead OracleProgramMachine.step packet = some test.key) :
+    selectFinalAlternative profile role prepare packet = some test := by
+  simp [selectFinalAlternative, decoded, prepared, fresh]
+
+/-- At a decoded final-helper read, the charged event is precisely agreement
+of a distinct coefficient table with the actual draws at the recovered checkpoint. -/
+theorem selected_final_helper_iff {B : Type} (profile dummy : Digest)
+    (packet : (Program B ⊕ B) × List Observation) (quote : ColumnQuote) (world : World)
+    (selected : selectRoleColumn128 profile .finalHelper packet = some quote) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper
+    let nodes := NTTButterfly.domain 5 (NativeNTTRoots.babyBearRoot 5)
+      (NativeNTTRoots.babyBearRoot_primitive 5 (by decide))
+    let raw := fun p : Fin 32 => snapshotWord g dummy quote.field.data.root
+      (columnCheckpoint profile dummy quote packet.2) (Fin.cast (by decide +kernel) p)
+    let code := BlockCode.code nodes 8 g.blockWidth
+    let source := CommonSource.decode (code : Set _) 8 raw
+    let reference := fun r => ResponseCoefficients.decode (m := 8) nodes (fun p => source p r)
+    (∃ s, CommonSource.RowsIn code s ∧ hammingDist raw s ≤ 8) →
+    ((selectFinalAlternative profile .finalHelper (prepareFinalHelperAlternative profile dummy) packet).elim False
+      (fun test => test.passes world) ↔
+      (NativeIndexFirstReadLaw.values 5 (quote.index.request profile).transcript quote.index.label
+        quote.index.domain quote.index.count world).elim False (fun draw =>
+        ∃ t, t ≠ reference ∧ ∀ j r, BlockEncoder.encode nodes (t r) (draw j) = raw (draw j) r)) := by
+  classical
+  intro g nodes raw code source reference near
+  obtain ⟨decoded, _, power, quota, _⟩ := selectRoleColumn128_sound selected
+  obtain ⟨input, fresh, parsed⟩ := Option.bind_eq_some_iff.mp decoded
+  obtain ⟨rebuilt, valid, _⟩ := parseColumnQuote_sound parsed profile
+  have size : quote.index.domain.val = 32 := power.trans (by decide +kernel)
+  unfold selectFinalAlternative
+  simp only [selected, Option.bind_eq_bind, Option.bind_some]
+  unfold prepareFinalHelperAlternative
+  dsimp only
+  rw [dite_eq_left valid, dite_eq_left size, dite_eq_left quota, dite_eq_left near]
+  simp only [Option.bind_some, FinalAlternativeTest.key, rebuilt, fresh, ite_true, Option.elim_some]
+  rfl
+
+private theorem final_helper_transport {rows width q : ℕ} (h : ℕ) (height : h = 5) (supported : h ≤ 26)
+    (raw : Fin (2 ^ h) → Fin rows → Fin width → BabyBear) (draw : Fin q → Fin 32) :
+    let size : 32 = 2 ^ h := by rw [height]; decide
+    let nodes := NTTButterfly.domain h (NativeNTTRoots.babyBearRoot h)
+      (NativeNTTRoots.babyBearRoot_primitive h supported)
+    let finalNodes := NTTButterfly.domain 5 (NativeNTTRoots.babyBearRoot 5)
+      (NativeNTTRoots.babyBearRoot_primitive 5 (by decide))
+    let word := fun p => raw (Fin.cast size p)
+    let near := fun {n : ℕ} (d : Fin n ↪ BabyBear) (w : Fin n → Fin rows → Fin width → BabyBear) =>
+      ∃ s, CommonSource.RowsIn (BlockCode.code d 8 width) s ∧ hammingDist w s ≤ 8
+    let alt := fun {n : ℕ} (d : Fin n ↪ BabyBear) (w : Fin n → Fin rows → Fin width → BabyBear) (v : Fin q → Fin n) =>
+      let s := CommonSource.decode (BlockCode.code d 8 width : Set _) 8 w
+      ∃ t : Fin rows → Fin 8 → Fin width → BabyBear, t ≠ (fun r => ResponseCoefficients.decode d (fun p => s p r)) ∧
+        ∀ i r, BlockEncoder.encode d (t r) (v i) = w (v i) r
+    near nodes raw → alt nodes raw (fun i => Fin.cast size (draw i)) → near finalNodes word ∧ alt finalNodes word draw := by
+  subst h
+  exact fun near alt => ⟨near, alt⟩
+
+open NativeBabyBearColumnChecks in
+/-- A checked false structured claim with an accepted column verification enters the
+concrete final-helper selector event when its matching rows are locally coded. -/
+theorem selected_final_helper_of_accepted_columns {B : Type} (program : Program B) (world : World)
+    (position : ℕ) (profile dummy : Digest) (quote : ColumnQuote)
+    (selected : selectRoleColumn128 profile .finalHelper
+      (OracleProgram.runPrefix position program world).run = some quote)
+    {width : ℕ} (left : ℕ) (query : List (QueryPair width))
+    (weights response claim : List NativeFieldRepresentation.BabyWord)
+    (finished : Fin width → BabyBear) (computed : finishResponse left query response = some finished)
+    (checked : List.ofFn finished = claim.map NativeFieldRepresentation.babyValue)
+    (responses : Responses) (columns : List Column) (draw : Fin quote.index.count.val → Fin 32)
+    (drawn : NativeIndexFirstReadLaw.values 5 (quote.index.request profile).transcript quote.index.label
+      quote.index.domain quote.index.count world = some draw) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper
+    let packet := (OracleProgram.runPrefix position program world).run
+    let log := columnCheckpoint profile dummy quote packet.2
+    let root := quote.field.data.root
+    let suffix := (query.drop left).map queryPairValue
+    let nodes := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height (by decide +kernel))
+    let actual := fun i => Fin.cast (by decide +kernel : 32 = 2 ^ g.height) (draw i)
+    let raw := snapshotWord g dummy root log
+    let code := BlockCode.code nodes 8 g.blockWidth
+    let source := CommonSource.decode (code : Set _) 8 raw
+    let lanes := fun (lane : Fin width) =>
+      StructuredOpening.combine (fun row : Fin g.rows => view weights (lane.val * g.rows + row.val)) source
+    let fitting := matchingPositions g width responses dummy root log
+    let select := Function.Embedding.subtype (fun p => p ∈ fitting)
+    ∀ capacity : 2 ^ suffix.length ≤ 8 * g.blockWidth,
+    (weights, encodeResponses g.height (2 ^ suffix.length) 8 g.blockWidth width response) ∈ responses.groups →
+    (∃ s, CommonSource.RowsIn (code : Set _) s ∧ hammingDist raw s ≤ 8) →
+    List.ofFn (finishEncodedResponse nodes capacity (FlatMatrixFold.weights suffix) lanes) ≠
+      claim.map NativeFieldRepresentation.babyValue →
+    (8 ≤ fitting.card → CommonSource.RowsIn (BlockCode.code (select.trans nodes) 8 g.blockWidth)
+      (fun p => raw (select p))) →
+    (run (verifyDraws g width responses root actual columns) world).run.1 = true →
+    (run (verifyDraws g width responses root actual columns) world).run.2.Sublist (run program world).run.2 →
+    ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy
+      NativeMerkleShapeFamily.shape (NativeRootFamilyHistory.reconstruct
+        NativeBabyBearColumnAuthentication.encoding dummy (run program world).run.2).2 →
+    (selectFinalAlternative profile .finalHelper (prepareFinalHelperAlternative profile dummy) packet).elim False
+      (fun test => test.passes world) := by
+  intro g packet log root suffix nodes actual raw code source lanes fitting select capacity group near wrong localCode accepted visible safe
+  let : NeZero g.blockWidth := ClosedByteMachineBabyBearFieldWork.roleGeometry_positiveBlock _
+  let : Nonempty (Fin g.rows) := ⟨⟨0, by decide +kernel⟩⟩
+  obtain ⟨decoded, _, _, _, seen⟩ := selectRoleColumn128_sound selected
+  obtain ⟨_, _, _, _, recorded⟩ := selectedColumnQuote_checkpoint program world position profile dummy quote decoded seen
+  have alternative := alternative_table_on_accepted_draws g left 8 (by decide +kernel) (by decide) (by decide +kernel)
+    (by decide +kernel) responses dummy root log weights response claim query finished computed checked capacity 8
+    quote.field.data.context (by decide +kernel) actual columns world (run program world).run.2
+    ((OracleProgram.run_replay program).truthful world) visible accepted (recorded world rfl _) safe
+    group near wrong localCode
+
+  obtain ⟨nearFinal, altFinal⟩ := final_helper_transport g.height (by decide +kernel)
+    (by decide +kernel) raw draw near alternative
+  apply (selected_final_helper_iff profile dummy packet quote world selected nearFinal).mpr
+  rw [drawn, Option.elim_some]
+  exact altFinal
+
+private theorem final_helper_draw_transport (h : ℕ) (height : h = 5) (parent : Transcript) (label : Input)
+    (domain count : Usize) (world : World) (native : Fin count.val → Fin (2 ^ h))
+    (sampled : NativeIndexFirstReadLaw.values h parent label domain count world = some native) :
+    ∃ draw : Fin count.val → Fin 32, NativeIndexFirstReadLaw.values 5 parent label domain count world = some draw ∧
+      (fun i => Fin.cast (by rw [height]; decide : 32 = 2 ^ h) (draw i)) = native := by
+  subst h
+  exact ⟨native, sampled, rfl⟩
+
+/-- The field test for the checkpoint used by a native final-helper opening. -/
+def finalHelperFieldTest (parent : Transcript) (dummy root : Digest) (log : MerkleTreeExtractor.QueryLog Input Digest) :
+    FinalFieldTest :=
+  let g := ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper
+  ⟨g, ClosedByteMachineBabyBearFieldWork.roleGeometry_positiveBlock _, .finalHelper, g.columns, 8,
+    ClosedByteMachineBabyBearFieldWork.roleGeometry_supported _, by decide +kernel, by decide +kernel,
+    parent, NativeBabyBearSingleFieldInput.label, dummy, root, log, by decide +kernel, by decide +kernel⟩
+
+def finalHelperFieldParent (profile : Digest) (field : NativeBabyBearSingleFieldInput.View) : Transcript :=
+  NativeGoldPcsBinding.appendBound ⟨TranscriptFrame.encodeMany field.before, profile⟩
+    field.data.context field.data.root field.data.query field.data.claimed
+
+noncomputable def selectFinalHelperField {B : Type} (profile dummy : Digest)
+    (packet : (Program B ⊕ B) × List Observation) : Option FinalFieldTest := by
+  classical
+  exact do
+    let input ← CausalStreamExposure.firstRead OracleProgramMachine.step packet
+    let field ← NativeBabyBearSingleFieldInput.parse input
+    if field.count = (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper).randomCount then
+      if mentioned : (field.data.context, field.data.root) ∈ NativeParentLedger.direct input then
+        let log := NativeBabyBearBatchRoot.fieldReadLog dummy field.data.context field.data.root packet.2 input mentioned
+        some (finalHelperFieldTest (finalHelperFieldParent profile field) dummy field.data.root log)
+      else none
+    else none
+
+open ClosedByteMachineBabyBearFieldWork in
+/-- The concrete final-helper field selector costs one eligible verifier key in a native single opening. -/
+theorem final_helper_adaptive_field_lifetime (code : List Instruction) (publicData : Input) (privateData : Tape → Input)
+    (fuel : ℕ) (parameters : BatchParameters) (verifyFuel : ℕ) (query : State → RawQuery) (claim : State → Row)
+    (raw : State → NativeBabyBearSingleOpening.Responses) (parent : State → Transcript) (profile : Digest) (dummy : Digest) (root : State → Digest)
+    (columns : State → List Column) (framed : ∀ s, NativeTranscriptFraming.Framed (parent s))
+    (queryFits : ∀ s, (queryBytes (root s) (query s) (claim s)).length < TranscriptFrame.lengthLimit)
+    (responsesFit : ∀ s, (responsesCodec.encode (raw s)).length < TranscriptFrame.lengthLimit) :
+    let verify := fun s => verifyFromParameters parameters verifyFuel (query s) (claim s) (raw s) (parent s) (root s) (columns s)
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (selectFinalHelperField profile dummy
+      (OracleProgram.runPrefix position program world).run).elim False (fun test => test.passes world)} ≤
+      (1 / (2 : ENNReal)^153) * (ClosedByteMachineWork.expectedWork code publicData privateData + 1) := by
+  classical
+  intro verify program
+  let s := fun world => (run (take code publicData fuel (initialise code privateData)) world).run.1
+  choose key covers using fun world => single_call_field_key parameters verifyFuel (query (s world)) (claim (s world)) (raw (s world))
+    (parent (s world)) (root (s world)) profile (columns (s world)) (framed _) (queryFits _) (responsesFit _) world
+  let eligible := fun input => decide (∃ req : Request, req.key = input ∧ decodeOpeningFieldRequest profile req.key = some req)
+  have bound := final_field_lifetime_le_work code publicData privateData fuel verify
+    (selectFinalHelperField profile dummy) eligible
+  apply (bound ?_ 1 (fun world => {key world}) (by simp) ?_).trans_eq
+  · rw [Nat.cast_one]
+  · intro packet test chosen
+    obtain ⟨input, first, tail⟩ := Option.bind_eq_some_iff.mp chosen
+    obtain ⟨field, parsed, testEq⟩ := Option.bind_eq_some_iff.mp tail
+    split at testEq
+    next count =>
+      split at testEq
+      next mentioned =>
+        cases Option.some.inj testEq
+        obtain ⟨spelling, positive, valid⟩ := NativeBabyBearSingleFieldInput.parse_sound input field parsed profile
+        let req := singleRequest profile field .finalHelper
+        have same : req.key = input := by
+          change (NativePrimeRequest.phase _ _ _ _ (roleGeometry .finalHelper).randomCount).pending.input = input
+          rw [← count]
+          exact spelling
+        have decoded := decodeOpeningFieldRequest_single profile field .finalHelper count positive valid
+        refine ⟨first.trans (congrArg some same.symm), ?_⟩
+        exact decide_eq_true ⟨req, rfl, decoded⟩
+      next => contradiction
+    next => contradiction
+  · intro world input offset bytes valid _ observed
+    obtain ⟨req, rfl, decoded⟩ := of_decide_eq_true valid
+    exact Finset.mem_singleton.mpr (covers world req offset bytes decoded observed)
+
+theorem final_helper_single_field_lifetime (code : List Instruction) (publicData : Input) (privateData : Tape → Input)
+    (fuel : ℕ) (parameters : BatchParameters) (verifyFuel : ℕ) (query : RawQuery) (claim : Row)
+    (raw : State → NativeBabyBearSingleOpening.Responses) (parent : Transcript) (dummy root : Digest)
+    (columns : State → List Column) (framed : NativeTranscriptFraming.Framed parent)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (responsesFit : ∀ s, (responsesCodec.encode (raw s)).length < TranscriptFrame.lengthLimit) :
+    let verify := fun s => verifyFromParameters parameters verifyFuel query claim (raw s) parent root (columns s)
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (selectFinalHelperField parent.profile dummy
+      (OracleProgram.runPrefix position program world).run).elim False (fun test => test.passes world)} ≤
+      (1 / (2 : ENNReal)^153) * (ClosedByteMachineWork.expectedWork code publicData privateData + 1) := by
+  exact final_helper_adaptive_field_lifetime code publicData privateData fuel parameters verifyFuel (fun _ => query)
+    (fun _ => claim) raw (fun _ => parent) parent.profile dummy (fun _ => root) columns (fun _ => framed)
+    (fun _ => queryFits) responsesFit
+
+/-- Recover the same final-helper field test at the earlier fresh read and the later index prefix. -/
+theorem final_helper_field_selected_before_index {B : Type} (program : Program B) (world : World)
+    (position : ℕ) (profile dummy : Digest) (quote : ColumnQuote)
+    (selected : selectRoleColumn128 profile .finalHelper (OracleProgram.runPrefix position program world).run = some quote) :
+    let key := (quote.field.phase profile).pending.input
+    let log := columnCheckpoint profile dummy quote (OracleProgram.runPrefix position program world).run.2
+    ∃ first : ProgramFirstStreamRead.First program world key, first.position < position ∧
+      selectFinalHelperField profile dummy (OracleProgram.runPrefix first.position program world).run =
+        some (finalHelperFieldTest (finalHelperFieldParent profile quote.field) dummy quote.field.data.root log) := by
+  classical
+  intro key log
+  obtain ⟨decoded, count, _, _, seen⟩ := selectRoleColumn128_sound selected
+  obtain ⟨input, picked, parsed⟩ := Option.bind_eq_some_iff.mp decoded
+  obtain ⟨index, place⟩ := ProgramStreamReadCoverage.first program world position input picked
+  have mentioned := (parseColumnQuote_field parsed profile).2
+  have fieldParsed := (parseColumnQuote_sound parsed profile).2.2.2.1
+  rw [← NativeBabyBearSingleFieldInput.phase_input quote.field profile] at fieldParsed
+  let past := (OracleProgram.runPrefix position program world).run.2
+  let full := (run program world).run.2
+  have prefixEq : past = full.take position := by simpa only [place] using index.history
+  obtain ⟨prior, recovered⟩ : ∃ prior, CausalFirstStreamPrefix.recover key past = some prior := by
+    cases h : CausalFirstStreamPrefix.recover key past with
+    | none => exact False.elim (Bool.noConfusion (seen.symm.trans ((CausalFirstStreamPrefix.recover_none _ _).mp h)))
+    | some prior => exact ⟨prior, rfl⟩
+  obtain ⟨_, off, bytes, after, positive, split⟩ := CausalFirstStreamPrefix.recover_sound key past prior recovered
+  have member : Observation.output key off bytes ∈ full := by
+    apply (List.take_sublist position full).subset
+    rw [← prefixEq, split]
+    exact List.mem_append_right _ List.mem_cons_self
+  obtain ⟨first⟩ := ProgramFirstStreamRead.of_output program world key off bytes positive member
+  have found := CausalFirstStreamPrefix.recover_append key past (full.drop position) prior recovered
+  rw [prefixEq, List.take_append_drop] at found
+  have inside := (List.getElem?_eq_some_iff.mp first.outputAt).1
+  have atPosition := (List.getElem?_eq_some_iff.mp first.outputAt).2
+  have parts := List.take_append_drop first.position full
+  rw [List.drop_eq_getElem_cons inside, atPosition, ← first.history] at parts
+  have hit : CausalStreamExposure.touches key
+      (.output key first.offset (InputIndexedOracle.bytes world key first.offset first.count)) = true := by
+    simpa only [CausalStreamExposure.touches, decide_eq_true_eq, true_and, InputIndexedOracle.bytes_length] using first.positive
+  have old := CausalFirstStreamPrefix.recover_at key _ (full.drop (first.position + 1)) _ first.fresh hit
+  rw [parts] at old
+  have same := Option.some.inj (found.symm.trans old)
+  have priorLen : prior.length = first.position := by
+    rw [same, first.history, List.length_take, Nat.min_eq_left (by omega)]
+  have earlier : first.position < position := by
+    have shorter : prior.length < past.length := by simp [split]
+    have limit : past.length ≤ position := by simp [prefixEq]
+    omega
+  refine ⟨first, earlier, ?_⟩
+  have logEq : log = NativeBabyBearBatchRoot.fieldReadLog dummy quote.field.data.context quote.field.data.root
+      prior key mentioned := by
+    change columnCheckpoint profile dummy quote past = _
+    unfold columnCheckpoint
+    rw [dite_eq_left mentioned]
+    change (match CausalFirstStreamPrefix.recover key past with
+      | some initial => NativeBabyBearBatchRoot.fieldReadLog dummy quote.field.data.context quote.field.data.root initial key mentioned
+      | none => []) = _
+    rw [recovered]
+  change NativeBabyBearSingleFieldInput.parse key = some quote.field at fieldParsed
+  change (quote.field.data.context, quote.field.data.root) ∈ NativeParentLedger.direct key at mentioned
+  simp only [selectFinalHelperField, first.selected, Option.bind_eq_bind, Option.bind_some, fieldParsed,
+    ite_eq_left count, dite_eq_left mentioned, logEq, same]
+
+open NativeBabyBearColumnChecks in
+/-- A false nearby response accepted by the native verifier either enters the
+final-helper index event or supplies an inconsistent restriction of its prepared response. -/
+theorem final_helper_accepted_response_cases {B : Type} (program : Program B) (world : World)
+    (position : ℕ) (profile dummy : Digest) (quote : ColumnQuote)
+    (selected : selectRoleColumn128 profile .finalHelper (OracleProgram.runPrefix position program world).run = some quote)
+    (left : ℕ) (query : List (QueryPair (NativeBrakedownCalibration.testWidth .babyBear .finalHelper))) (claim : Row)
+    (fieldParent parent : Transcript) (fuel : ℕ) (state : NativeFieldVector.State) (columns : List Column)
+    (sample : (run (random (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper) fuel fieldParent) world).run.1 =
+      .finished state parent)
+    (parentEq : bindResponses parent quote.raw = (quote.index.request profile).transcript) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper
+    let width := NativeBrakedownCalibration.testWidth .babyBear .finalHelper
+    let randomValues := state.values.map fun n : ℕ => NativeFieldRepresentation.babyOfValue (n : BabyBear)
+    let packet := (OracleProgram.runPrefix position program world).run
+    let root := quote.field.data.root
+    let log := columnCheckpoint profile dummy quote packet.2
+    let weights := structuredWeights (query.take left)
+    let suffix := (query.drop left).map queryPairValue
+    let nodes := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+      (NativeNTTRoots.babyBearRoot_primitive g.height (by decide +kernel))
+    let raw := snapshotWord g dummy root log
+    let code := BlockCode.code nodes 8 g.blockWidth
+    let source := CommonSource.decode (code : Set _) 8 raw
+    let lanes := fun (lane : Fin width) =>
+      StructuredOpening.combine (fun row : Fin g.rows => view weights (lane.val * g.rows + row.val)) source
+    let call := verifyResponses g width 8 left query claim quote.raw randomValues parent quote.index.count
+      quote.index.domain root columns
+    g.columns = 2 ^ suffix.length →
+    ∀ capacity : 2 ^ suffix.length ≤ 8 * g.blockWidth,
+    (∃ s, CommonSource.RowsIn (code : Set _) s ∧ hammingDist raw s ≤ 8) →
+    List.ofFn (finishEncodedResponse nodes capacity (FlatMatrixFold.weights suffix) lanes) ≠
+      claim.val.map NativeFieldRepresentation.babyValue →
+    (run call world).run.1 = true → (run call world).run.2.Sublist (run program world).run.2 →
+    ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy
+      NativeMerkleShapeFamily.shape (NativeRootFamilyHistory.reconstruct
+        NativeBabyBearColumnAuthentication.encoding dummy (run program world).run.2).2 →
+    (selectFinalAlternative profile .finalHelper (prepareFinalHelperAlternative profile dummy) packet).elim False
+      (fun test => test.passes world) ∨
+    ((finalHelperFieldTest fieldParent dummy root log).passes world ∧
+      (fieldParent = finalHelperFieldParent profile quote.field →
+        ∃ earlier < position, (selectFinalHelperField profile dummy
+          (OracleProgram.runPrefix earlier program world).run).elim False (fun test => test.passes world))) := by
+  classical
+  intro g width randomValues packet root log weights suffix nodes raw code source lanes call size capacity near wrong accepted visible safe
+  obtain ⟨responses, native, prepared, sampled, passed, logged, _⟩ :=
+    NativeBabyBearSingleOpening.verifyResponses_accepted _ _ _ _ _ _ _ _ _ _ _ _ _ _ accepted
+  obtain ⟨finished, computed, checked⟩ := NativeBabyBearSingleOpening.verifyResponses_claim
+    _ _ _ _ _ _ _ _ _ _ _ _ _ _ accepted
+  let fitting := matchingPositions g width responses dummy root log
+  let select := Function.Embedding.subtype (fun p => p ∈ fitting)
+  by_cases localCode : 8 ≤ fitting.card → CommonSource.RowsIn (BlockCode.code (select.trans nodes) 8 g.blockWidth)
+      (fun p => raw (select p))
+  · left
+    have shape := (prepareResponses_spec _ _ _ _ _ _ _ _ _ prepared).2.2.2.2.2
+    have group : (weights, encodeResponses g.height (2 ^ suffix.length) 8 g.blockWidth width quote.raw.2.val) ∈
+        responses.groups := by rw [shape, ← size]; simp [weights]
+    obtain ⟨input, _, parsed⟩ := Option.bind_eq_some_iff.mp (selectRoleColumn128_sound selected).1
+    have label := (parseColumnQuote_sound parsed profile).2.2.1
+    rw [parentEq, ← label] at sampled
+    obtain ⟨draw, drawn, equal⟩ := final_helper_draw_transport g.height (by decide +kernel) _ _ _ _ world native sampled
+    exact selected_final_helper_of_accepted_columns program world position profile dummy quote selected left query
+      weights quote.raw.2.val claim.val finished computed checked responses columns draw drawn capacity group near wrong
+      localCode (equal.symm ▸ passed) (equal.symm ▸ logged.trans visible) safe
+  · right
+    push Not at localCode
+    have shape := (prepareResponses_spec _ _ _ _ _ _ _ _ _ prepared).2.2.2.2.2
+    have witness : (finalHelperFieldTest fieldParent dummy root log).passes world := by
+      refine ⟨fuel, state, parent, responses, quote.raw.1.val, fitting, sample, ?_, ?_, localCode.2, fun p => p.property⟩
+      · change responses.random = randomValues
+        rw [shape]
+      · change responses.test = encodeResponses g.height g.columns 8 g.blockWidth width quote.raw.1.val
+        rw [shape]
+    refine ⟨witness, fun equal => ?_⟩
+    obtain ⟨first, earlier, same⟩ := final_helper_field_selected_before_index program world position profile dummy quote selected
+    exact ⟨first.position, earlier, by simpa only [same, Option.elim_some, ← equal] using witness⟩
+
+/-- Cover a parameterized final-helper opening using its actual decoded parent, query and response. -/
+theorem final_helper_parameterized_cases {A : Type} (program : Program A) (world : World)
+    (parameters : BatchParameters) (fuel : ℕ)
+    (query : RawQuery) (claim : Row) (raw : NativeBabyBearSingleOpening.Responses)
+    (parent : Transcript) (dummy root : Digest) (columns : List Column)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (widthEq : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear .finalHelper)
+    (leftEq : parameters.leftVariables.val = NativeBrakedownCalibration.left .babyBear .finalHelper)
+    (blocksEq : parameters.code.messageBlocks.val = NativeBrakedownCalibration.message .babyBear .finalHelper)
+    (power : parameters.code.blocks.val = 2 ^ (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper).height)
+    (quota : parameters.queries.val = 128)
+    (before : List TranscriptFrame.Frame) (encoded : parent.input = TranscriptFrame.encodeMany before)
+    (validBefore : ∀ entry ∈ before, TranscriptFrame.Valid entry)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (responseFits : (responsesCodec.encode raw).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.1 = true)
+    (included : (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.2.Sublist
+      (run program world).run.2) :
+    let g := ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper
+    let width := NativeBrakedownCalibration.testWidth .babyBear .finalHelper
+    let left := NativeBrakedownCalibration.left .babyBear .finalHelper
+    ∃ (checked : List (QueryPair width)) (position : ℕ),
+      query.val.mapM (NativeBabyBearColumnChecks.interpretPair width) = some checked ∧
+      let packet := (OracleProgram.runPrefix position program world).run
+      (∃ input quote, ∃ first : ProgramFirstStreamRead.First program world input,
+        first.position = position ∧ parseColumnQuote input = some quote ∧
+        CausalStreamExposure.seen packet.2 (quote.field.phase parent.profile).pending.input = false ∧
+        NativeBabyBearBatchRoot.receiptQuoteEvent (selectReceiptQuote OracleProgramMachine.step parent.profile) packet world) ∨
+      ∃ quote : ColumnQuote, selectRoleColumn128 parent.profile .finalHelper packet = some quote ∧
+        quote.raw = raw ∧ quote.field.data.root = root ∧
+        let log := columnCheckpoint parent.profile dummy quote packet.2
+        let word := snapshotWord g dummy root log
+        let nodes := NTTButterfly.domain g.height (NativeNTTRoots.babyBearRoot g.height)
+          (NativeNTTRoots.babyBearRoot_primitive g.height (by decide +kernel))
+        let code := BlockCode.code nodes 8 g.blockWidth
+        let source := CommonSource.decode (code : Set _) 8 word
+        let weights := structuredWeights (checked.take left)
+        let lanes := fun (lane : Fin width) => StructuredOpening.combine
+          (fun row : Fin g.rows => NativeBabyBearColumnChecks.view weights (lane.val * g.rows + row.val)) source
+        let suffix := (checked.drop left).map NativeBabyBearColumnChecks.queryPairValue
+        ∃ capacity : 2 ^ suffix.length ≤ 8 * g.blockWidth,
+          (∃ nearby, CommonSource.RowsIn (code : Set _) nearby ∧ hammingDist word nearby ≤ 8) →
+          List.ofFn (NativeBabyBearColumnChecks.finishEncodedResponse nodes capacity (FlatMatrixFold.weights suffix) lanes) ≠
+            claim.val.map NativeFieldRepresentation.babyValue →
+          ¬CheckpointAvailability.Disagreement NativeBabyBearColumnAuthentication.encoding dummy
+            NativeMerkleShapeFamily.shape (NativeRootFamilyHistory.reconstruct
+              NativeBabyBearColumnAuthentication.encoding dummy (run program world).run.2).2 →
+          (selectFinalAlternative parent.profile .finalHelper (prepareFinalHelperAlternative parent.profile dummy) packet).elim
+            False (fun test => test.passes world) ∨
+          ∃ earlier < position, (selectFinalHelperField parent.profile dummy
+            (OracleProgram.runPrefix earlier program world).run).elim False (fun test => test.passes world) := by
+  intro g width left
+  let context := InputIndexedOracle.sha512 world (NativeBabyBearColumnChecks.contextInput parameters)
+  let bound := bindQuery parent context root query claim
+  let field := ClosedByteMachineBabyBearFieldWork.singleWireView .finalHelper context root query claim before
+  obtain ⟨checked, state, next, first, interpreted, finished, verified, visible, early, late⟩ :=
+    accepted_column_quote_128 program world parameters .finalHelper fuel query claim raw parent root columns built widthEq
+      leftEq blocksEq power quota before encoded validBefore queryFits responseFits accepted included
+  refine ⟨checked, first.position, interpreted, ?_⟩
+  intro packet
+  cases seen : CausalStreamExposure.seen packet.2 (field.phase parent.profile).pending.input with
+  | false =>
+    obtain ⟨quote, parsed, fieldEq, receipt⟩ := early seen
+    exact Or.inl ⟨_, quote, first, rfl, parsed, fieldEq.symm ▸ seen, receipt⟩
+  | true =>
+    obtain ⟨quote, fieldEq, rawEq, domainEq, countEq, requestEq, _, selected⟩ := late seen
+    have rootEq : quote.field.data.root = root := by rw [fieldEq]; rfl
+    have transcriptEq : (⟨TranscriptFrame.encodeMany before, parent.profile⟩ : Transcript) = parent := by
+      cases parent
+      simp_all
+    have boundEq : bound = finalHelperFieldParent parent.profile quote.field := by
+      rw [fieldEq]
+      change bound = NativeGoldPcsBinding.appendBound ⟨TranscriptFrame.encodeMany before, parent.profile⟩ context root
+        (NativeBabyBearBatchRoot.wireQuery query) (NativeBabyBearBatchRoot.wireRow claim)
+      rw [transcriptEq]
+      simp only [NativeGoldPcsBinding.appendBound, ← single_queryBytes_wire, bindQuery, bound]
+    refine Or.inr ⟨quote, selected, rawEq, rootEq, ?_⟩
+    intro log word nodes code source weights lanes suffix
+    have querySize : query.val.length = parameters.numVariables.val := by
+      by_contra bad
+      unfold verifyFromParameters at accepted
+      split at accepted
+      · rw [built] at accepted
+        simp [bad, OracleProgram.run] at accepted
+      · contradiction
+    have len {α β : Type} (f : α → Option β) (xs : List α) (ys : List β) (found : xs.mapM f = some ys) :
+        ys.length = xs.length := by
+      induction xs generalizing ys with
+      | nil =>
+        cases Option.some.inj found
+        rfl
+      | cons x xs ih =>
+        simp only [List.mapM_cons, Option.bind_eq_bind] at found
+        obtain ⟨y, _, computed⟩ := Option.bind_eq_some_iff.mp found
+        obtain ⟨tail, named, built⟩ := Option.bind_eq_some_iff.mp computed
+        change some (y :: tail) = some ys at built
+        cases Option.some.inj built
+        simp only [List.length_cons, ih tail named]
+    have size : g.columns = 2 ^ suffix.length := by
+      rw [(NativeBrakedownParameters.computed_sizes NativeGoldBlockCode.description parameters g built).1]
+      simp only [suffix, List.length_map, List.length_drop, len _ _ _ interpreted, querySize, leftEq, left]
+    have capacity : 2 ^ suffix.length ≤ 8 * g.blockWidth := by rw [← size]; decide +kernel
+    refine ⟨capacity, fun near wrong safe => ?_⟩
+    have casesOf := final_helper_accepted_response_cases program world first.position parent.profile dummy quote selected left
+      checked claim bound next fuel state columns finished (by rw [rawEq, requestEq])
+    rw [rawEq, rootEq, countEq, domainEq] at casesOf
+    rcases casesOf size capacity near wrong verified visible safe with indexEvent | ⟨_, earlier⟩
+    · exact Or.inl indexEvent
+    · exact Or.inr (earlier boundEq)
+
+theorem final_alternative_lifetime_of_column_budget {B : Type} (bits : ℕ) (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ) (verify : State → Program B)
+    (profile : Digest) (role : NativeBrakedownCalibration.Role)
+    (prepare : (Program B ⊕ B) × List Observation → ColumnQuote → Option (FinalAlternativeTest bits))
+    (budget : ℕ) (scope : ∀ state world, ColumnKeyBudget (verify state) world budget) :
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (selectFinalAlternative profile role prepare
+      (OracleProgram.runPrefix position program world).run).elim False (fun test => test.passes world)} ≤
+      (1 / (2 : ENNReal)^bits) * (ClosedByteMachineWork.expectedWork code publicData privateData + budget) := by
+  classical
+  let state := fun world => (run (take code publicData fuel (initialise code privateData)) world).run.1
+  choose keys size cover using fun world => scope (state world) world
+  apply final_alternative_lifetime_le_work bits code publicData privateData fuel verify _
+    (fun input => (parseColumnQuote input).isSome) _ budget keys size
+  · intro world input offset bytes eligible positive observed
+    obtain ⟨quote, parsed⟩ := Option.isSome_iff_exists.mp eligible
+    exact cover world input quote offset bytes parsed positive observed
+  · intro packet test chosen
+    obtain ⟨quote, picked, tail⟩ := Option.bind_eq_some_iff.mp chosen
+    obtain ⟨candidate, _, guard⟩ := Option.bind_eq_some_iff.mp tail
+    split at guard
+    · rename_i fresh
+      cases Option.some.inj guard
+      obtain ⟨input, first, parsed⟩ := Option.bind_eq_some_iff.mp (selectRoleColumn128_sound picked).1
+      rw [fresh] at first
+      cases Option.some.inj first
+      exact ⟨fresh, by simp [parsed]⟩
+    · contradiction
 
 private theorem column_pure_log {A : Type} (value : A) (world : World) :
     (run (.pure value : Program A) world).run.2 = [] := rfl
@@ -2483,6 +3743,67 @@ theorem ColumnKeyBudget.single (parameters : BatchParameters) (fuel : ℕ)
   intro input quote offset bytes decoded _ observed
   obtain ⟨index, parsed, _⟩ := Option.bind_eq_some_iff.mp decoded
   exact (scope input index offset bytes parsed observed).1
+
+/-- A native single opening adds at most one decoded index key to the attacker's work. -/
+theorem final_alternative_single_lifetime (bits : ℕ) (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ)
+    (parameters : BatchParameters) (verifyFuel : ℕ) (query : RawQuery) (claim : Row)
+    (raw : State → NativeBabyBearSingleOpening.Responses) (parent : Transcript)
+    (root : Digest) (columns : State → List Column) (framed : NativeTranscriptFraming.Framed parent)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (role : NativeBrakedownCalibration.Role)
+    (prepare : (Program Bool ⊕ Bool) × List Observation → ColumnQuote → Option (FinalAlternativeTest bits)) :
+    let verify := fun state => verifyFromParameters parameters verifyFuel query claim (raw state) parent root (columns state)
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (selectFinalAlternative parent.profile role prepare
+      (OracleProgram.runPrefix position program world).run).elim False (fun test => test.passes world)} ≤
+      (1 / (2 : ENNReal)^bits) * (ClosedByteMachineWork.expectedWork code publicData privateData + 1) := by
+  intro verify
+  simpa only [Nat.cast_one] using final_alternative_lifetime_of_column_budget bits code publicData privateData fuel verify parent.profile role
+    prepare 1 (fun state world => ColumnKeyBudget.single parameters verifyFuel query claim (raw state) parent root
+      (columns state) framed queryFits world)
+
+/-- Lifetime bound for the checkpoint and reference recovered by the native final-helper selector. -/
+theorem final_helper_checkpoint_lifetime (dummy : Digest) (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ)
+    (parameters : BatchParameters) (verifyFuel : ℕ) (query : RawQuery) (claim : Row)
+    (raw : State → NativeBabyBearSingleOpening.Responses) (parent : Transcript)
+    (root : Digest) (columns : State → List Column) (framed : NativeTranscriptFraming.Framed parent)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    :
+    let verify := fun state => verifyFromParameters parameters verifyFuel query claim (raw state) parent root (columns state)
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    law {world | ∃ position, (selectFinalAlternative parent.profile .finalHelper (prepareFinalHelperAlternative parent.profile dummy)
+      (OracleProgram.runPrefix position program world).run).elim False (fun test => test.passes world)} ≤
+      (1 / (2 : ENNReal)^139) * (ClosedByteMachineWork.expectedWork code publicData privateData + 1) := by
+  exact final_alternative_single_lifetime 139 code publicData privateData fuel parameters verifyFuel query claim
+    raw parent root columns framed queryFits .finalHelper (prepareFinalHelperAlternative parent.profile dummy)
+
+/-- Joint contribution of the two final-helper events for one native opening. -/
+theorem final_helper_field_or_index_lifetime (dummy : Digest) (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ)
+    (parameters : BatchParameters) (verifyFuel : ℕ) (query : RawQuery) (claim : Row)
+    (raw : State → NativeBabyBearSingleOpening.Responses) (parent : Transcript)
+    (root : Digest) (columns : State → List Column) (framed : NativeTranscriptFraming.Framed parent)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (responsesFit : ∀ s, (responsesCodec.encode (raw s)).length < TranscriptFrame.lengthLimit) :
+    let verify := fun state => verifyFromParameters parameters verifyFuel query claim (raw state) parent root (columns state)
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    let fields := {world | ∃ position, (selectFinalHelperField parent.profile dummy
+      (OracleProgram.runPrefix position program world).run).elim False (fun test => test.passes world)}
+    let indices := {world | ∃ position, (selectFinalAlternative parent.profile .finalHelper
+      (prepareFinalHelperAlternative parent.profile dummy) (OracleProgram.runPrefix position program world).run).elim False
+      (fun test => test.passes world)}
+    law (fields ∪ indices) ≤ (1 / (2 : ENNReal)^153 + 1 / (2 : ENNReal)^139) *
+      (ClosedByteMachineWork.expectedWork code publicData privateData + 1) := by
+  intro verify program fields indices
+  rw [add_mul]
+  apply (measure_union_le fields indices).trans
+  exact add_le_add
+    (final_helper_single_field_lifetime code publicData privateData fuel parameters verifyFuel query claim raw parent
+      dummy root columns framed queryFits responsesFit)
+    (final_helper_checkpoint_lifetime dummy code publicData privateData fuel parameters verifyFuel query claim raw
+      parent root columns framed queryFits)
 
 theorem ColumnKeyBudget.singleTranscript (parameters : BatchParameters) (fuel : ℕ)
     (query : RawQuery) (claim : Row) (raw : NativeBabyBearSingleOpening.Responses) (parent : Transcript)
@@ -2928,18 +4249,18 @@ theorem early_read_attacker_owned {A B : Type} (attacker : Program A) (verify : 
 
 /-- An accepted calibrated single opening emits its own positive field
 output before any output recognized as its canonical column key. -/
-theorem accepted_single_fieldBeforeIndex (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role)
+theorem accepted_single_fieldBeforeIndex_of_build (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role)
     (fuel : ℕ) (query : RawQuery) (claim : Row) (raw : NativeBabyBearSingleOpening.Responses)
     (parent : Transcript) (root : Digest) (columns : List Column) (world : World)
     (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
       some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
     (width : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
-    (quota : 544 ≤ parameters.queries.val)
     (framed : NativeTranscriptFraming.Framed parent)
     (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
     (responseFits : (responsesCodec.encode raw).length < TranscriptFrame.lengthLimit)
     (accepted : (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.1 = true) :
     FieldBeforeIndex parent.profile (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.2 := by
+  have queryPositive := (NativeBrakedownParameters.build_spec _ _ _ built).basic.2.2.2
   let call := verifyFromParameters parameters fuel query claim raw parent root columns
   let context := InputIndexedOracle.sha512 world (NativeBabyBearColumnChecks.contextInput parameters)
   let bound := bindQuery parent context root query claim
@@ -3039,15 +4360,31 @@ theorem accepted_single_fieldBeforeIndex (parameters : BatchParameters) (role : 
   exact List.any_eq_true.mpr ⟨entry, List.mem_of_getElem? inPrefix, by
     simp [entry, CausalStreamExposure.touches, InputIndexedOracle.bytes_length]⟩
 
+-- Retain the named quota argument used by the 544-draw API.
+set_option linter.unusedVariables false in
+theorem accepted_single_fieldBeforeIndex (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role)
+    (fuel : ℕ) (query : RawQuery) (claim : Row) (raw : NativeBabyBearSingleOpening.Responses)
+    (parent : Transcript) (root : Digest) (columns : List Column) (world : World)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
+    (width : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
+    (quota : 544 ≤ parameters.queries.val)
+    (framed : NativeTranscriptFraming.Framed parent)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (responseFits : (responsesCodec.encode raw).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.1 = true) :
+    FieldBeforeIndex parent.profile (run (verifyFromParameters parameters fuel query claim raw parent root columns) world).run.2 :=
+  accepted_single_fieldBeforeIndex_of_build parameters role fuel query claim raw parent root columns world built width framed queryFits responseFits accepted
+
 /-- Successful helper calls preserve the single-opening ordering
 invariant as the loop advances its transcript. -/
-theorem accepted_helperLoop_fieldBeforeIndex (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role)
+theorem accepted_helperLoop_fieldBeforeIndex_of_build (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role)
     (fuel : ℕ) (query : RawQuery) (items : List NativeBabyBearSingleOpening.HelperOpening)
     (parent next : Transcript) (world : World)
     (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
       some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
     (width : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
-    (quota : 544 ≤ parameters.queries.val) (framed : NativeTranscriptFraming.Framed parent)
+    (framed : NativeTranscriptFraming.Framed parent)
     (fits : ∀ item ∈ items, (queryBytes item.root query item.claim).length < TranscriptFrame.lengthLimit ∧
       (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit)
     (accepted : (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query items parent) world).run.1 =
@@ -3076,8 +4413,8 @@ theorem accepted_helperLoop_fieldBeforeIndex (parameters : BatchParameters) (rol
         item.root item.columns) world).run.1 = true := by
         rw [original, result]
         rfl
-      have head := accepted_single_fieldBeforeIndex parameters role fuel query item.claim item.responses parent
-        item.root item.columns world built width quota framed queryFits responseFits checked
+      have head := accepted_single_fieldBeforeIndex_of_build parameters role fuel query item.claim item.responses parent
+        item.root item.columns world built width framed queryFits responseFits checked
       rw [original] at head
       have extended := NativeBabyBearSingleOpening.verifyFromParametersTranscript_extends parameters fuel query
         item.claim item.responses parent item.root item.columns world current queryFits responseFits result
@@ -3090,6 +4427,48 @@ theorem accepted_helperLoop_fieldBeforeIndex (parameters : BatchParameters) (rol
       rw [result]
       exact orderedTail
 
+-- Retain the named quota argument used by the 544-draw API.
+set_option linter.unusedVariables false in
+theorem accepted_helperLoop_fieldBeforeIndex (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role)
+    (fuel : ℕ) (query : RawQuery) (items : List NativeBabyBearSingleOpening.HelperOpening)
+    (parent next : Transcript) (world : World)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
+    (width : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
+    (quota : 544 ≤ parameters.queries.val) (framed : NativeTranscriptFraming.Framed parent)
+    (fits : ∀ item ∈ items, (queryBytes item.root query item.claim).length < TranscriptFrame.lengthLimit ∧
+      (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query items parent) world).run.1 =
+      some next) :
+    FieldBeforeIndex parent.profile
+      (run (NativeBabyBearSingleOpening.verifyHelperLoop parameters fuel query items parent) world).run.2 :=
+  accepted_helperLoop_fieldBeforeIndex_of_build parameters role fuel query items parent next world built width framed fits accepted
+
+theorem accepted_sharedHelpers_fieldBeforeIndex_of_build (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role)
+    (fuel : ℕ) (query : RawQuery) (repetitions : List ℕ) (roots : List Digest) (claims : List Row)
+    (openings : List (NativeBabyBearSingleOpening.Responses × List Column))
+    (parent next : Transcript) (world : World)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
+    (width : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
+    (framed : NativeTranscriptFraming.Framed parent)
+    (fits : ∀ items, NativeBabyBearSingleOpening.checkedHelperItems repetitions roots claims openings = some items →
+      ∀ item ∈ items, (queryBytes item.root query item.claim).length < TranscriptFrame.lengthLimit ∧
+        (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit)
+    (accepted : (run (NativeBabyBearSingleOpening.verifySharedHelpers parameters fuel query repetitions roots claims
+      openings parent) world).run.1 = some next) :
+    FieldBeforeIndex parent.profile
+      (run (NativeBabyBearSingleOpening.verifySharedHelpers parameters fuel query repetitions roots claims
+        openings parent) world).run.2 := by
+  unfold NativeBabyBearSingleOpening.verifySharedHelpers at accepted ⊢
+  split at accepted
+  · contradiction
+  next items decoded =>
+    exact accepted_helperLoop_fieldBeforeIndex_of_build parameters role fuel query items parent next world
+      built width framed (fits items decoded) accepted
+
+-- Retain the named quota argument used by the 544-draw API.
+set_option linter.unusedVariables false in
 theorem accepted_sharedHelpers_fieldBeforeIndex (parameters : BatchParameters) (role : NativeBrakedownCalibration.Role)
     (fuel : ℕ) (query : RawQuery) (repetitions : List ℕ) (roots : List Digest) (claims : List Row)
     (openings : List (NativeBabyBearSingleOpening.Responses × List Column))
@@ -3105,13 +4484,8 @@ theorem accepted_sharedHelpers_fieldBeforeIndex (parameters : BatchParameters) (
       openings parent) world).run.1 = some next) :
     FieldBeforeIndex parent.profile
       (run (NativeBabyBearSingleOpening.verifySharedHelpers parameters fuel query repetitions roots claims
-        openings parent) world).run.2 := by
-  unfold NativeBabyBearSingleOpening.verifySharedHelpers at accepted ⊢
-  split at accepted
-  · contradiction
-  next items decoded =>
-    exact accepted_helperLoop_fieldBeforeIndex parameters role fuel query items parent next world
-      built width quota framed (fits items decoded) accepted
+        openings parent) world).run.2 :=
+  accepted_sharedHelpers_fieldBeforeIndex_of_build parameters role fuel query repetitions roots claims openings parent next world built width framed fits accepted
 
 theorem ordered_early_receipt_le_work {A : Type} (code : List Instruction)
     (publicData : Input) (privateData : Tape → Input) (verify : State → Program A) (profile : Digest) :
@@ -3134,5 +4508,128 @@ theorem ordered_early_receipt_le_work {A : Type} (code : List Instruction)
     parsed first unseen ordered
   refine ⟨fuel, input, first, ?_, receipt⟩
   simpa only [ClosedByteMachineGoldRisk.history_run, ClosedByteMachineGoldRisk.packet, attacker] using touched
+
+/-- Joint bound for the early receipt and the two later final-helper events of a single native opening. -/
+theorem final_helper_adaptive_receipt_field_or_index_lifetime (dummy : Digest) (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ)
+    (parameters : BatchParameters) (verifyFuel : ℕ) (query : State → RawQuery) (claim : State → Row)
+    (raw : State → NativeBabyBearSingleOpening.Responses) (parent : State → Transcript) (profile : Digest)
+    (root : State → Digest) (columns : State → List Column) (framed : ∀ s, NativeTranscriptFraming.Framed (parent s))
+    (queryFits : ∀ s, (queryBytes (root s) (query s) (claim s)).length < TranscriptFrame.lengthLimit)
+    (profiles : ∀ s, (parent s).profile = profile)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear .finalHelper)
+    (responsesFit : ∀ s, (responsesCodec.encode (raw s)).length < TranscriptFrame.lengthLimit) :
+    let verify := fun state => verifyFromParameters parameters verifyFuel (query state) (claim state) (raw state) (parent state) (root state) (columns state)
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    let fields := {world | ∃ position, (selectFinalHelperField profile dummy
+      (OracleProgram.runPrefix position program world).run).elim False (fun test => test.passes world)}
+    let indices := {world | ∃ position, (selectFinalAlternative profile .finalHelper
+      (prepareFinalHelperAlternative profile dummy) (OracleProgram.runPrefix position program world).run).elim False
+      (fun test => test.passes world)}
+    let receipts := {world | (run program world).run.1 = true ∧
+      ∃ input quote, ∃ first : ProgramFirstStreamRead.First program world input,
+        parseColumnQuote input = some quote ∧
+        CausalStreamExposure.seen (OracleProgram.runPrefix first.position program world).run.2
+          (quote.field.phase profile).pending.input = false ∧
+        NativeBabyBearBatchRoot.receiptQuoteEvent (selectReceiptQuote OracleProgramMachine.step profile)
+          (OracleProgram.runPrefix first.position program world).run world}
+    law (receipts ∪ (fields ∪ indices)) ≤
+      (1 / (2 : ENNReal)^142) * ClosedByteMachineWork.expectedWork code publicData privateData +
+      (1 / (2 : ENNReal)^153 + 1 / (2 : ENNReal)^139) *
+      (ClosedByteMachineWork.expectedWork code publicData privateData + 1) := by
+  intro verify program fields indices receipts
+  apply (measure_union_le receipts (fields ∪ indices)).trans
+  refine add_le_add ?_ ((measure_union_le fields indices).trans ?_)
+  swap
+  · rw [add_mul]
+    apply add_le_add (final_helper_adaptive_field_lifetime code publicData privateData fuel parameters verifyFuel
+      query claim raw parent profile dummy root columns framed queryFits responsesFit)
+    simpa only [Nat.cast_one] using final_alternative_lifetime_of_column_budget 139 code publicData privateData fuel verify
+      profile .finalHelper (prepareFinalHelperAlternative profile dummy) 1
+      (fun s world => ColumnKeyBudget.single parameters verifyFuel (query s) (claim s) (raw s) (parent s) (root s)
+        (columns s) (framed s) (queryFits s) world)
+  apply (measure_mono ?_).trans (ordered_early_receipt_le_work code publicData privateData verify profile)
+  rintro world ⟨accepted, input, quote, first, parsed, unseen, receipt⟩
+  let state := (run (take code publicData fuel (initialise code privateData)) world).run.1
+  have success : (run (verify state) world).run.1 = true := by
+    simpa only [program, OracleProgram.run_bind, ObservationReplay.run_bind, state] using accepted
+  have ordered := accepted_single_fieldBeforeIndex_of_build parameters .finalHelper verifyFuel (query state) (claim state) (raw state)
+    (parent state) (root state) (columns state) world built width (framed state) (queryFits state) (responsesFit state) success
+  rw [profiles state] at ordered
+  exact ⟨fuel, input, quote, first, parsed, unseen, ordered, receipt⟩
+
+theorem final_helper_receipt_field_or_index_lifetime (dummy : Digest) (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (fuel : ℕ)
+    (parameters : BatchParameters) (verifyFuel : ℕ) (query : RawQuery) (claim : Row)
+    (raw : State → NativeBabyBearSingleOpening.Responses) (parent : Transcript)
+    (root : Digest) (columns : State → List Column) (framed : NativeTranscriptFraming.Framed parent)
+    (queryFits : (queryBytes root query claim).length < TranscriptFrame.lengthLimit)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry .finalHelper))
+    (width : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear .finalHelper)
+    (responsesFit : ∀ s, (responsesCodec.encode (raw s)).length < TranscriptFrame.lengthLimit) :
+    let verify := fun state => verifyFromParameters parameters verifyFuel query claim (raw state) parent root (columns state)
+    let program := OracleProgram.bind (take code publicData fuel (initialise code privateData)) verify
+    let fields := {world | ∃ position, (selectFinalHelperField parent.profile dummy
+      (OracleProgram.runPrefix position program world).run).elim False (fun test => test.passes world)}
+    let indices := {world | ∃ position, (selectFinalAlternative parent.profile .finalHelper
+      (prepareFinalHelperAlternative parent.profile dummy) (OracleProgram.runPrefix position program world).run).elim False
+      (fun test => test.passes world)}
+    let receipts := {world | (run program world).run.1 = true ∧
+      ∃ input quote, ∃ first : ProgramFirstStreamRead.First program world input,
+        parseColumnQuote input = some quote ∧
+        CausalStreamExposure.seen (OracleProgram.runPrefix first.position program world).run.2
+          (quote.field.phase parent.profile).pending.input = false ∧
+        NativeBabyBearBatchRoot.receiptQuoteEvent (selectReceiptQuote OracleProgramMachine.step parent.profile)
+          (OracleProgram.runPrefix first.position program world).run world}
+    law (receipts ∪ (fields ∪ indices)) ≤
+      (1 / (2 : ENNReal)^142) * ClosedByteMachineWork.expectedWork code publicData privateData +
+      (1 / (2 : ENNReal)^153 + 1 / (2 : ENNReal)^139) *
+      (ClosedByteMachineWork.expectedWork code publicData privateData + 1) := by
+  exact final_helper_adaptive_receipt_field_or_index_lifetime dummy code publicData privateData fuel parameters verifyFuel
+    (fun _ => query) (fun _ => claim) raw (fun _ => parent) parent.profile (fun _ => root) columns (fun _ => framed)
+    (fun _ => queryFits) (fun _ => rfl) built width responsesFit
+
+/-- An accepted helper stage pays for an index quote made before its field
+input is seen, uniformly across all attacker fuels. -/
+theorem sharedHelpers_early_receipt_le_work (code : List Instruction)
+    (publicData : Input) (privateData : Tape → Input) (parameters : BatchParameters)
+    (role : NativeBrakedownCalibration.Role) (helperFuel : ℕ) (query : State → RawQuery)
+    (repetitions : State → List ℕ) (roots : State → List Digest) (claims : State → List Row)
+    (openings : State → List (NativeBabyBearSingleOpening.Responses × List Column))
+    (parent : State → Transcript) (profile : Digest)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description parameters =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
+    (width : parameters.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
+    (framed : ∀ s, NativeTranscriptFraming.Framed (parent s))
+    (profiles : ∀ s, (parent s).profile = profile)
+    (fits : ∀ s items, NativeBabyBearSingleOpening.checkedHelperItems (repetitions s) (roots s) (claims s)
+      (openings s) = some items → ∀ item ∈ items,
+      (queryBytes item.root (query s) item.claim).length < TranscriptFrame.lengthLimit ∧
+      (responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit) :
+    let verify := fun s => NativeBabyBearSingleOpening.verifySharedHelpers parameters helperFuel (query s)
+      (repetitions s) (roots s) (claims s) (openings s) (parent s)
+    law {world | ∃ fuel input quote,
+      let attacker := take code publicData fuel (initialise code privateData)
+      let composed := OracleProgram.bind attacker verify
+      ∃ first : ProgramFirstStreamRead.First composed world input,
+        parseColumnQuote input = some quote ∧
+        CausalStreamExposure.seen (OracleProgram.runPrefix first.position composed world).run.2
+          (quote.field.phase profile).pending.input = false ∧
+        (run (verify (run attacker world).run.1) world).run.1.isSome = true ∧
+        NativeBabyBearBatchRoot.receiptQuoteEvent (selectReceiptQuote OracleProgramMachine.step profile)
+          (OracleProgram.runPrefix first.position composed world).run world} ≤
+      (1 / (2 : ENNReal)^142) * ClosedByteMachineWork.expectedWork code publicData privateData := by
+  intro verify
+  refine (measure_mono ?_).trans (ordered_early_receipt_le_work code publicData privateData verify profile)
+  rintro world ⟨fuel, input, quote, first, parsed, unseen, accepted, receipt⟩
+  let s := (run (take code publicData fuel (initialise code privateData)) world).run.1
+  obtain ⟨next, result⟩ := Option.isSome_iff_exists.mp accepted
+  have ordered := accepted_sharedHelpers_fieldBeforeIndex_of_build parameters role helperFuel (query s)
+    (repetitions s) (roots s) (claims s) (openings s) (parent s) next world built width (framed s) (fits s) result
+  rw [profiles] at ordered
+  exact ⟨fuel, input, quote, first, parsed, unseen, ordered, receipt⟩
 
 end FormalProof4FHE.HasteBoots.NativeBabyBearSingleIndexCut

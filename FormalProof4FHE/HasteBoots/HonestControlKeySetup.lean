@@ -1,5 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.PackedPBSOriginalReferences
+public import FormalProof4FHE.HasteBoots.HonestMatrixTranscript
 public import FormalProof4FHE.HasteBoots.HonestControlKeyTable
 public import FormalProof4FHE.HasteBoots.HonestMatrixSetupTrace
 public import FormalProof4FHE.HasteBoots.HonestSetupInitialHistory
@@ -46,6 +47,79 @@ theorem mono (parameters : Fin (2*levels) → RecordedPaddedSource.Parameters (Z
     Receipt parameters enc psi controls roots after := by
   obtain ⟨labels,root,logged⟩ := receipt
   exact ⟨labels,root,fun slot entry member => growing.sublist.subset (logged slot entry member)⟩
+
+/-- All available words at the setup roots are the encodings of the public
+control tables, read in the native column layout against this shared log. -/
+def EncodedWords [DecidableEq Digest]
+    (parameters : Fin (2*levels) → RecordedPaddedSource.Parameters (ZMod q) Cfg H (2^lanes))
+    (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (dummy : Digest) (psi : ZMod q)
+    (controls : HonestControlKeyTable.Controls (q := q) (cells := cells) (lanes := lanes) (rows := rows) (levels := levels))
+    (roots : Fin (2*levels) → Digest) (log : MerkleTreeExtractor.QueryLog Input Digest) : Prop :=
+  ∀ slot, let p := parameters slot
+    AmbientMatrixSource.word (front := p.front) (b := 2^lanes) (height := H p.tag)
+      enc dummy H p.tag ⟨roots slot, log⟩ =
+      HonestRecordedMatrix.encoded p (HonestControlKeyTable.table parameters psi controls slot)
+
+/-- Each admissible key slot decodes to the NTT of the corresponding public
+control polynomial, with both component indices in native order. -/
+def DecodesControls [DecidableEq Digest]
+    (parameters : Fin (2*levels) → RecordedPaddedSource.Parameters (ZMod q) Cfg H (2^lanes))
+    (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (dummy : Digest) (psi : ZMod q)
+    (controls : HonestControlKeyTable.Controls (q := q) (cells := cells) (lanes := lanes) (rows := rows) (levels := levels))
+    (roots : Fin (2*levels) → Digest) (log : MerkleTreeExtractor.QueryLog Input Digest) : Prop :=
+  ∀ (position : Fin (2^rows)) (half source : Bool) (level : Fin levels),
+    let slot := PBSHadamardBlindRotation.digitIndex (source,level)
+    let p := parameters slot
+    p.degree ≤ 2^H p.tag →
+    2*p.radius < 2^H p.tag - p.degree + 1 →
+    (rows+1)+cells ≤ p.front+p.suffix →
+    PackedMonomialRotation.polynomial
+      (RecordedPaddedSource.logical p enc dummy ((rows+1)+cells) ⟨roots slot,log⟩) position half =
+      BlindRotationNTT.transform (cells+lanes) psi (controls position source level half)
+
+theorem EncodedWords.decodes [DecidableEq Digest]
+    {parameters : Fin (2*levels) → RecordedPaddedSource.Parameters (ZMod q) Cfg H (2^lanes)}
+    {enc : MerkleOracle.Encoding Input Digest (List (ZMod q))} {dummy : Digest} {psi : ZMod q}
+    {controls : HonestControlKeyTable.Controls (q := q) (cells := cells) (lanes := lanes) (rows := rows) (levels := levels)}
+    {roots : Fin (2*levels) → Digest} {log : MerkleTreeExtractor.QueryLog Input Digest}
+    (words : EncodedWords parameters enc dummy psi controls roots log) :
+    DecodesControls parameters enc dummy psi controls roots log := by
+  intro position half source level slot p enough margin fits
+  have positive : 0 < p.degree := by
+    by_contra! zero
+    have cap := p.capacity
+    simp [Nat.eq_zero_of_le_zero zero] at cap
+  have distance := BlockCode.minDist p.domain p.degree (2^lanes) positive
+  have decoded : RecordedPaddedSource.decoded p enc dummy ⟨roots slot, log⟩ =
+      HonestControlKeyTable.table parameters psi controls slot := by
+    unfold RecordedPaddedSource.decoded
+    rw [words slot]
+    exact MatrixOpeningCompleteness.extract p.domain (by simpa only [Fintype.card_fin] using enough)
+      p.capacity p.radius (by simpa only [distance, Fintype.card_fin] using margin) _
+  unfold RecordedPaddedSource.logical
+  rw [decoded, HonestControlKeyTable.logical_table parameters psi controls slot fits]
+  exact HonestControlKeyTable.polynomial psi controls position half source level
+
+/-- A discrepancy at any setup root entails a collision in this same cache. -/
+theorem encoded_or_collision [DecidableEq Input] [DecidableEq Digest]
+    (parameters : Fin (2*levels) → RecordedPaddedSource.Parameters (ZMod q) Cfg H (2^lanes))
+    (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (dummy : Digest) (psi : ZMod q)
+    (controls : HonestControlKeyTable.Controls (q := q) (cells := cells) (lanes := lanes) (rows := rows) (levels := levels))
+    (roots : Fin (2*levels) → Digest) (state : CachedHashHandler.State Input Digest)
+    (receipt : Receipt parameters enc psi controls roots state.log)
+    (coherent : CachedHashHandler.Coherent state) :
+    EncodedWords parameters enc dummy psi controls roots state.log ∨ CacheHasCollision state.cache := by
+  classical
+  by_cases collision : CacheHasCollision state.cache
+  · exact Or.inr collision
+  left
+  obtain ⟨labels, rooted, logged⟩ := receipt
+  have injective := MerkleTreeExtractability.responseInjectiveOn_of_cache_noCollision
+    state.log state.cache (fun entry member => coherent.log_agrees entry.1 entry.2 member) collision
+  intro slot
+  exact HonestMatrixTranscript.word (parameters slot) enc dummy
+    (HonestControlKeyTable.table parameters psi controls slot) (labels slot)
+    ⟨roots slot, state.log⟩ (rooted slot) (logged slot) injective
 
 variable [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
 

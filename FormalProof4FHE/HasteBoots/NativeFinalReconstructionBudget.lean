@@ -1,5 +1,6 @@
 module
 public import Mathlib.Algebra.Order.Floor.Div
+public import FormalProof4FHE.HasteBoots.ReceiptHistoryWork
 public import FormalProof4FHE.HasteBoots.NativeFinalPublicReconstruction
 public import FormalProof4FHE.HasteBoots.NativeFinalBackwardQuote
 public import FormalProof4FHE.HasteBoots.NativeFinalColumnWork
@@ -928,6 +929,50 @@ theorem selected_output_bytes_sum_le_all_returned_bytes {A : Type} (program : Pr
   rw [← Nat.cast_sum]
   exact Nat.cast_le.mpr ((prefixBound limit).trans (by rw [← extended, all_returned_bytes_append]; exact Nat.le_add_right _ _))
 
+/-- Each selected first positive read after the returned-byte threshold consumes
+one additional output byte, even for overlapping or adaptively chosen requests. -/
+private theorem first_read_count_after_return_threshold {A : Type}
+    (program : Program A) (world : World) (threshold : ℕ) (live : ℕ → Prop)
+    [DecidablePred live]
+    (eligible : ∀ i, live i → threshold ≤ allReturnedBytes (runPrefix i program world).run.2 ∧
+      ∃ key, CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix i program world).run = some key) :
+    (∑' i, if live i then (1 : ENNReal) else 0) ≤
+      ((allReturnedBytes (run program world).run.2 - threshold : ℕ) : ENNReal) := by
+  let cost := fun i => if live i then 1 else 0
+  have bound (n : ℕ) : (∑ i ∈ Finset.range n, cost i) ≤
+      allReturnedBytes (runPrefix n program world).run.2 - threshold := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [Finset.sum_range_succ]
+      have stepCost := selected_output_bytes_le_next_log OracleProgramMachine.step
+        (runPrefix n program world).run.1 world
+      have next : allReturnedBytes (runPrefix (n+1) program world).run.2 =
+          allReturnedBytes (runPrefix n program world).run.2 +
+          allReturnedBytes (run (OracleMachine.resume OracleProgramMachine.step 1
+            (runPrefix n program world).run.1) world).run.2 := by
+        simp only [← OracleProgramMachine.take_run, OracleMachine.take_resume OracleProgramMachine.step n 1 program,
+          OracleProgram.run_bind, ObservationReplay.run_bind, all_returned_bytes_append]
+      rw [next]
+      by_cases h : live n
+      · obtain ⟨enough, key, read⟩ := eligible n h
+        have pos : 0 < selectedOutputBytes OracleProgramMachine.step (runPrefix n program world).run.1 := by
+          unfold CausalStreamExposure.firstRead at read
+          split at read <;> simp_all [selectedOutputBytes]
+        rw [show cost n = 1 from ite_eq_left h]
+        omega
+      · rw [show cost n = 0 from ite_eq_right h, add_zero]
+        exact ih.trans (Nat.sub_le_sub_right (Nat.le_add_right _ _) _)
+  rw [ENNReal.tsum_eq_iSup_nat]
+  apply iSup_le
+  intro n
+  obtain ⟨suffix, extended⟩ := OracleProgramMachine.log_prefix_run n program world
+  rw [OracleProgramMachine.take_run] at extended
+  have le := bound n
+  rw [← extended, all_returned_bytes_append]
+  exact_mod_cast (show (∑ i ∈ Finset.range n, if live i then 1 else 0) ≤ _ from
+    le.trans (Nat.sub_le_sub_right (Nat.le_add_right _ _) threshold))
+
 /-- An input unseen by the first-read selector has no returned bytes in the prefix. -/
 theorem returned_bytes_eq_zero_of_unseen (history : List NativeTranscript.Observation) (key : Input)
     (unseen : CausalStreamExposure.seen history key = false) : returnedBytes key history = 0 := by
@@ -1408,6 +1453,25 @@ theorem private_observations_add_read_work_bytes_le_work (code : List PrivateCoi
     change added.length + allReadWorkBytes added ≤ _ at step
     change before.length + allReadWorkBytes before ≤ current.work at ih
     omega
+
+/-- Returned oracle bytes are additional to the input bytes used by the scalar log. -/
+theorem scalar_log_add_returned_bytes_le_read_work (log : List NativeTranscript.Observation) :
+    ScalarLogWork.bytes log + allReturnedBytes log ≤ allReadWorkBytes log := by
+  induction log with
+  | nil => exact le_rfl
+  | cons entry rest ih =>
+    change ScalarLogWork.bytes ([entry] ++ rest) + allReturnedBytes ([entry] ++ rest) ≤ allReadWorkBytes ([entry] ++ rest)
+    rw [ScalarLogWork.bytes_append, all_returned_bytes_append, all_read_work_bytes_append]
+    have single : ScalarLogWork.bytes [entry] + allReturnedBytes [entry] ≤ allReadWorkBytes [entry] := by
+      cases entry <;> simp [ScalarLogWork.bytes, ScalarLogWork.weight, allReturnedBytes, allReadWorkBytes]
+      split_ifs <;> omega
+    omega
+
+private theorem scalar_log_integral_le_read_work {A : Type} (program : Program A) (price : ENNReal) :
+    (∫⁻ world, (ScalarLogWork.bytes (run program world).run.2 : ENNReal) * price ∂law) ≤
+      ∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * price ∂law :=
+  lintegral_mono fun world => mul_le_mul' (Nat.cast_le.mpr
+    ((Nat.le_add_right _ _).trans (scalar_log_add_returned_bytes_le_read_work (run program world).run.2))) le_rfl
 
 theorem private_all_read_work_bytes_le_work (code : List PrivateCoinByteMachine.Instruction)
     (publicData : InputIndexedOracle.Input) (tape : PrivateCoinReplay.Tape)
@@ -1994,8 +2058,223 @@ def shortRankExceeded {A : Type} (attacker : Program A) (dummy : Digest) (alloca
       dummy (shortRequestThreshold left) first)
     (later - first - 1) (runPrefix later attacker world).run
 
+/-- Every continuation counted toward an exceeded rank returned at least one
+byte before the later cut. The bound uses the same adaptive oracle log. -/
+theorem short_rank_exceeded_returned_bytes {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (world : World) (left cap first later : ℕ)
+    (ordered : first < later)
+    (eligible : NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+      dummy (shortRequestThreshold left) first (runPrefix later program world).run)
+    (beyond : shortRankExceeded program dummy allocated world left cap first later) :
+    allReturnedBytes (runPrefix (first + 1) program world).run.2 + cap ≤
+      allReturnedBytes (runPrefix later program world).run.2 := by
+  classical
+  let accepts := fun i => NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+    dummy (shortRequestThreshold left) first (runPrefix (first + i + 1) program world).run
+  let counted := fun i => if accepts i then 1 else 0
+  let returns := fun n => allReturnedBytes (runPrefix n program world).run.2
+  have prefixBound (n : ℕ) : returns (first + 1) + (∑ i ∈ Finset.range n, counted i) ≤
+      returns (first + n + 1) := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      let pos := first + n + 1
+      let packet := (runPrefix pos program world).run
+      have paid : counted n ≤ selectedOutputBytes OracleProgramMachine.step packet.1 := by
+        by_cases h : accepts n
+        · rw [show counted n = 1 from ite_eq_left h]
+          obtain ⟨_, key, _, _, _, _, _, _, read, _⟩ := h
+          change CausalStreamExposure.firstRead OracleProgramMachine.step packet = some key at read
+          unfold CausalStreamExposure.firstRead at read
+          split at read <;> simp_all [selectedOutputBytes]
+          exact read.1.1
+        · rw [show counted n = 0 from ite_eq_right h]
+          exact Nat.zero_le _
+      have stepCost := paid.trans (selected_output_bytes_le_next_log OracleProgramMachine.step packet.1 world)
+      have next : returns (pos + 1) = returns pos +
+          allReturnedBytes (run (OracleMachine.resume OracleProgramMachine.step 1 packet.1) world).run.2 := by
+        simp only [returns, packet, ← OracleProgramMachine.take_run,
+          OracleMachine.take_resume OracleProgramMachine.step pos 1 program,
+          OracleProgram.run_bind, ObservationReplay.run_bind, all_returned_bytes_append]
+      rw [Finset.sum_range_succ, ← Nat.add_assoc, show first + n.succ + 1 = pos + 1 by dsimp [pos]; omega, next]
+      exact Nat.add_le_add ih stepCost
+  let n := later - first - 1
+  have atLater : first + n + 1 = later := by dsimp [n]; omega
+  have rank : cap ≤ ∑ i ∈ Finset.range n, counted i := by
+    apply Nat.le_of_not_gt
+    intro fewer
+    apply beyond
+    change NativeFinalColumnWork.rankedContinuation _ _ _ _ n _
+    rw [← atLater, NativeFinalColumnWork.rankedContinuation_at_prefix]
+    exact ⟨by rwa [atLater], fewer⟩
+  exact (Nat.add_le_add_left rank _).trans (atLater ▸ prefixBound n)
+
+private theorem ranked_predecessor_work_charges {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (world : World) (firsts : Finset ℕ)
+    (left rank later : ℕ → ℕ) (horizon : ℕ)
+    (witness : ∀ first ∈ firsts, first < later first ∧ later first ≤ horizon ∧
+      NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+        dummy (shortRequestThreshold (left first)) first (runPrefix (later first) program world).run ∧
+      shortRankExceeded program dummy allocated world (left first) (rank first) first (later first)) (price : ℕ) (cost : ℕ → ℕ)
+    (pays : ∀ first ∈ firsts, ∀ j, NativeFinalColumnWork.ShortMarkedContinuation allocated
+      NativeGoldKeySwitchInputAncestor.marker dummy (shortRequestThreshold (left first)) first
+      (runPrefix j program world).run → price ≤ cost j) :
+    (∑ first ∈ firsts, rank first) * price ≤ ∑ j ∈ Finset.range horizon, cost j := by
+  classical
+  let packet := fun j => (runPrefix j program world).run
+  let accepts := fun first j => NativeFinalColumnWork.ShortMarkedContinuation allocated
+    NativeGoldKeySwitchInputAncestor.marker dummy (shortRequestThreshold (left first)) first (packet j)
+  let count := fun first j => if accepts first j then 1 else 0
+  have funded (first : ℕ) (inside : first ∈ firsts) :
+      rank first ≤ ∑ j ∈ Finset.range horizon, count first j := by
+    obtain ⟨ordered, before, eligible, beyond⟩ := witness first inside
+    let n := later first - first - 1
+    have atLater : first + n + 1 = later first := by dsimp [n]; omega
+    have enough : rank first ≤ ∑ i ∈ Finset.range n, count first (first + i + 1) := by
+      apply Nat.le_of_not_gt
+      intro fewer
+      apply beyond
+      change NativeFinalColumnWork.rankedContinuation _ _ _ _ n _
+      rw [← atLater, NativeFinalColumnWork.rankedContinuation_at_prefix]
+      exact ⟨by rwa [atLater], fewer⟩
+    have interval : rank first ≤ ∑ j ∈ Finset.Ico (first + 1) (later first), count first j := by
+      rw [Finset.sum_Ico_eq_sum_range]
+      simpa only [Nat.sub_add_eq, Nat.add_right_comm, n] using enough
+    exact interval.trans (Finset.sum_le_sum_of_subset_of_nonneg
+      (fun j hj => Finset.mem_range.mpr ((Finset.mem_Ico.mp hj).2.trans_le before))
+      (fun _ _ _ => Nat.zero_le _))
+  have one (j : ℕ) : (∑ first ∈ firsts, count first j) * price ≤ cost j := by
+    by_cases present : ∃ first ∈ firsts, accepts first j
+    · obtain ⟨first, inside, active⟩ := present
+      have unique (other : ℕ) (otherActive : accepts other j) : other = first := by
+        let limit := max (shortRequestThreshold (left first)) (shortRequestThreshold (left other))
+        have widen (i : ℕ) (hit : accepts i j) (bound : shortRequestThreshold (left i) ≤ limit) :
+            NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+              dummy limit i (packet j) := by
+          obtain ⟨key, late, off, raw, seen, pos, fresh, short, rest⟩ := hit
+          exact ⟨key, late, off, raw, seen, pos, fresh, short.trans_le bound, rest⟩
+        exact NativeFinalColumnWork.ShortMarkedContinuation.first_unique (widen other otherActive (le_max_right _ _))
+          (widen first active (le_max_left _ _))
+      rw [Finset.sum_eq_single_of_mem first inside (fun other _ different =>
+        show count other j = 0 from ite_eq_right (fun h => different (unique other h)))]
+      rw [show count first j = 1 from ite_eq_left active]
+      rw [one_mul]
+      exact pays first inside j active
+    · have zero (first : ℕ) (inside : first ∈ firsts) : count first j = 0 :=
+        ite_eq_right (fun h => present ⟨first, inside, h⟩)
+      rw [Finset.sum_eq_zero zero, zero_mul]
+      exact Nat.zero_le _
+  calc
+    _ ≤ (∑ first ∈ firsts, ∑ j ∈ Finset.range horizon, count first j) * price :=
+      Nat.mul_le_mul_right _ (Finset.sum_le_sum funded)
+    _ = ∑ j ∈ Finset.range horizon, (∑ first ∈ firsts, count first j) * price := by
+      rw [Finset.sum_comm, Finset.sum_mul]
+    _ ≤ _ := Finset.sum_le_sum fun j _ => one j
+
+/-- Distinct predecessor ordinals pay for their continuation ranks from
+disjoint first reads in the same prefix. Each such read returned a byte. -/
+theorem ranked_predecessors_returned_bytes {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (world : World) (firsts : Finset ℕ)
+    (left rank later : ℕ → ℕ) (horizon : ℕ)
+    (witness : ∀ first ∈ firsts, first < later first ∧ later first ≤ horizon ∧
+      NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+        dummy (shortRequestThreshold (left first)) first (runPrefix (later first) program world).run ∧
+      shortRankExceeded program dummy allocated world (left first) (rank first) first (later first)) :
+    ∑ first ∈ firsts, rank first ≤ allReturnedBytes (runPrefix horizon program world).run.2 := by
+  let packet := fun j => (runPrefix j program world).run
+  have charge := ranked_predecessor_work_charges program dummy allocated world firsts left rank later horizon witness
+    1 (fun j => selectedOutputBytes OracleProgramMachine.step (packet j).1) (by
+      intro first _ j active
+      obtain ⟨_, key, _, _, _, _, _, _, read, _⟩ := active
+      change CausalStreamExposure.firstRead OracleProgramMachine.step (packet j) = some key at read
+      unfold CausalStreamExposure.firstRead at read
+      split at read <;> simp_all [selectedOutputBytes]
+      exact read.1.1)
+  rw [Nat.mul_one] at charge
+  have total (n : ℕ) : (∑ j ∈ Finset.range n, selectedOutputBytes OracleProgramMachine.step (packet j).1) ≤
+      allReturnedBytes (packet n).2 := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [Finset.sum_range_succ]
+      have next : allReturnedBytes (packet (n+1)).2 = allReturnedBytes (packet n).2 +
+          allReturnedBytes (run (OracleMachine.resume OracleProgramMachine.step 1 (packet n).1) world).run.2 := by
+        simp only [packet, ← OracleProgramMachine.take_run, OracleMachine.take_resume OracleProgramMachine.step n 1 program,
+          OracleProgram.run_bind, ObservationReplay.run_bind, all_returned_bytes_append]
+      rw [next]
+      exact Nat.add_le_add ih (selected_output_bytes_le_next_log OracleProgramMachine.step _ world)
+  exact charge.trans (total horizon)
+
+theorem ranked_predecessors_input_bytes {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (world : World) (firsts : Finset ℕ)
+    (left rank later : ℕ → ℕ) (horizon : ℕ)
+    (witness : ∀ first ∈ firsts, first < later first ∧ later first ≤ horizon ∧
+      NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+        dummy (shortRequestThreshold (left first)) first (runPrefix (later first) program world).run ∧
+      shortRankExceeded program dummy allocated world (left first) (rank first) first (later first)) :
+    (∑ first ∈ firsts, rank first) * 256 ≤ ScalarLogWork.bytes (runPrefix horizon program world).run.2 := by
+  let packet := fun j => (runPrefix j program world).run
+  have charge := ranked_predecessor_work_charges program dummy allocated world firsts left rank later horizon witness
+    256 (fun j => ScalarEquationWork.selectedBytes OracleProgramMachine.step (packet j)) (by
+      rintro first _ j ⟨_, _, _, _, _, _, _, _, _, _, view, chosen, _⟩
+      obtain ⟨input, read, parsed, _, _, _, _, _⟩ :=
+        SingleOpeningProfileColumnExposure.selected_link allocated OracleProgramMachine.step (packet j) view chosen
+      simpa only [ScalarEquationWork.selectedBytes, read] using NativeFinalColumnWork.key_length input view parsed)
+  refine charge.trans ?_
+  have segment := NativeFinalColumnWork.prefix_segment_selected_bytes_le program world 0 horizon
+  simp only [Nat.zero_add] at segment
+  exact (Nat.le_add_left _ _).trans segment
+
 /-- Continuation rank covered by the reference reconstruction charge. -/
 def referenceConflictRank : ℕ := 2^60
+
+/-- The later cut names the predecessor and has more eligible continuations
+than the positions already covered by the finite-rank charge. -/
+def RankedCrossingCut {A : Type} (program : Program A) (dummy : Digest) (allocated : Context)
+    (world : World) (first left later : ℕ) : Prop :=
+  first < later ∧
+    NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker dummy
+      (shortRequestThreshold left) first (runPrefix later program world).run ∧
+    shortRankExceeded program dummy allocated world left referenceConflictRank first later
+
+theorem RankedCrossingCut.first_unique {A : Type} {program : Program A} {dummy : Digest}
+    {allocated : Context} {w : World} {first other l m j : ℕ}
+    (a : RankedCrossingCut program dummy allocated w first l j)
+    (b : RankedCrossingCut program dummy allocated w other m j) : first = other := by
+  let limit := max (shortRequestThreshold l) (shortRequestThreshold m)
+  have widen {i n : ℕ} (cut : RankedCrossingCut program dummy allocated w i n j)
+      (le : shortRequestThreshold n ≤ limit) :
+      NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+        dummy limit i (runPrefix j program w).run := by
+    obtain ⟨key, late, off, raw, seen, pos, fresh, short, rest⟩ := cut.2.1
+    exact ⟨key, late, off, raw, seen, pos, fresh, short.trans_le le, rest⟩
+  exact NativeFinalColumnWork.ShortMarkedContinuation.first_unique (widen a (le_max_left _ _))
+    (widen b (le_max_right _ _))
+
+theorem RankedCrossingCut.bind {A B : Type} {program : Program A} (next : A → Program B)
+    {dummy : Digest} {allocated : Context} {world : World} {first left later : ℕ}
+    (hit : RankedCrossingCut program dummy allocated world first left later) :
+    RankedCrossingCut (OracleProgram.bind program next) dummy allocated world first left later := by
+  classical
+  obtain ⟨ordered, eligible, beyond⟩ := hit
+  let n := later - first - 1
+  have last : first + n + 1 = later := by dsimp [n]; omega
+  have before : later < (run program world).run.2.length := by
+    obtain ⟨_, late, _, _, _, _, _, _, read, _⟩ := eligible
+    obtain ⟨active, pos⟩ := ProgramStreamReadCoverage.first program world later late read
+    exact pos ▸ (List.getElem?_eq_some_iff.mp active.outputAt).1
+  have same (i : ℕ) (le : i ≤ later) := NativeFinalColumnWork.shortMarked_before_bind program next world
+    allocated NativeGoldKeySwitchInputAncestor.marker dummy (shortRequestThreshold left) first i (le.trans_lt before)
+  refine ⟨ordered, (same later le_rfl).mp eligible, ?_⟩
+  intro ranked
+  apply beyond
+  change NativeFinalColumnWork.rankedContinuation _ _ _ _ n _ at ranked ⊢
+  rw [← last, NativeFinalColumnWork.rankedContinuation_at_prefix] at ranked ⊢
+  refine ⟨last.symm ▸ eligible, ?_⟩
+  convert ranked.2 using 1
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [same (first + i + 1) (by have := Finset.mem_range.mp hi; omega)]
 
 private theorem handoff_rank_coefficient_le (rank exponent : ℕ)
     (rate : (1 : NNReal)/2^132 + 43/2^138 +
@@ -2570,6 +2849,45 @@ theorem ranked_attacker_conflict_implies_work_tail {B : Type}
       exact guarded.1
   exact ⟨fuel, stop, stopped, short_attacker_residual_rank_work code publicData privateData next execution
     dummy allocated origin fuel left right rank (rank + 1) noLong ⟨cut, first, before, ordered, marked, firstTest, secondTest, known, distance, exceeded⟩⟩
+
+/-- A genuine over-rank conflict on the stopped attacker has returned at least
+the rank in bytes. In particular its native rank excludes both low-return bands. -/
+theorem ranked_attacker_conflict_implies_returned_bytes {B : Type}
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : Input)
+    (privateData : ClosedByteMachine.Tape → Input) (next : PrivateCoinByteMachine.State → Program B)
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (rank : ℕ) (execution : PrivateCoinReplay.Tape × World)
+    {cutGuard : ExecutionCutGuard code publicData privateData next}
+    (conflict : RankedAttackerConflict code publicData privateData next dummy allocated origin rank execution cutGuard) :
+    ∃ fuel stop, let attacker := InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel
+      (run attacker execution.2).run.1.machine.stopped = some stop ∧
+      rank ≤ allReturnedBytes (run attacker execution.2).run.2 := by
+  obtain ⟨fuel, stop, left, right, stopped, _, _, _, _, _, pair, noLong, _⟩ := conflict
+  obtain ⟨cut, first, before, ordered, marked, firstTest, secondTest, known, distance, guarded⟩ := pair
+  have exceeded : shortRankExceeded
+      (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel)
+      dummy allocated execution.2 left rank first.position cut.first.position := by
+    cases selected : cutGuard execution fuel with
+    | none => simpa only [selected] using guarded
+    | some predicate =>
+      rw [selected] at guarded
+      exact guarded.1
+  let attacker := InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel
+  have short := attacker_request_length_lt_of_no_long code publicData privateData next execution
+    dummy allocated origin fuel left (shortRequestThreshold left) first.position cut.earlier
+    noLong (ordered.trans before) first.selected firstTest
+  obtain ⟨eligible, _, _⟩ := NativeFinalColumnWork.short_attacker_pair_at_cuts attacker next
+    NativeGoldKeySwitchInputAncestor.marker dummy allocated origin.primitive left right (shortRequestThreshold left)
+    execution.2 first.position cut.first.position cut.earlier _ ordered before
+    first.selected cut.first.selected marked short firstTest secondTest
+  have paid := short_rank_exceeded_returned_bytes attacker dummy allocated execution.2 left rank
+    first.position cut.first.position ordered eligible exceeded
+  obtain ⟨suffix, extended⟩ := OracleProgramMachine.log_prefix_run cut.first.position attacker execution.2
+  rw [OracleProgramMachine.take_run] at extended
+  refine ⟨fuel, stop, stopped, ?_⟩
+  change rank ≤ allReturnedBytes (run attacker execution.2).run.2
+  rw [← extended, all_returned_bytes_append]
+  exact ((Nat.le_add_left _ _).trans paid).trans (Nat.le_add_right _ _)
 
 /-- The handoff budget holds up to the probability of a stopped execution
 whose work reaches the minimum cost of the remaining attacker pairs. -/
@@ -5833,82 +6151,6 @@ theorem guarded_receipt_probability_le_observations {A : Type} (program : Progra
     ← lintegral_mul_const _ (OracleExecutionLaw.score_measurable (OracleProgram.run_replay program)
       (fun packet => (packet.2.length : ENNReal)))]
   exact lintegral_mono (fun world => ProgramObservationClock.score_sum program world score _ scoreBound absent)
-
-/-- The receipt charges on a complete run count at most one fresh trial
-per observation, against only the target bytes and keys already present. -/
-theorem receipt_charges_le_history {A : Type} (program : Program A) (world : World) :
-    let history := (run program world).run.2
-    ProgramReceiptCoverage.totalCharge program world + ProgramReceiptCollision.totalCharge program world ≤
-      (history.length : ENNReal) *
-        (((ReceiptDigestTargets.inputBytes history : ENNReal) + history.length) / 2^512) := by
-  intro history
-  have prefixLog (position : ℕ) : (runPrefix position program world).run.2.IsPrefix history := by
-    simpa only [history, OracleProgramMachine.take_run] using
-      OracleProgramMachine.log_prefix_run position program world
-  have bytes (position : ℕ) :
-      ReceiptDigestTargets.inputBytes (runPrefix position program world).run.2 ≤ ReceiptDigestTargets.inputBytes history := by
-    obtain ⟨tail, same⟩ := prefixLog position
-    rw [← same]
-    simp only [ReceiptDigestTargets.inputBytes, List.map_append, List.sum_append]
-    exact Nat.le_add_right _ _
-  have bound (score : (Program A ⊕ A) × List NativeTranscript.Observation → ENNReal) (cap : ENNReal)
-      (bounded : ∀ position, score (runPrefix position program world).run ≤ cap)
-      (absent : ∀ position, (run program world).run.2.length ≤ position →
-        score (runPrefix position program world).run = 0) :
-      (∑' position : ℕ, score (runPrefix position program world).run) ≤ (history.length : ENNReal) * cap := by
-    rw [tsum_eq_sum (s := Finset.range history.length) (fun position outside =>
-      absent position (Nat.le_of_not_gt (by simpa only [Finset.mem_range] using outside)))]
-    exact (Finset.sum_le_sum (fun position _ => bounded position)).trans (by simp [nsmul_eq_mul])
-  have coverage := bound (FreshReceiptTargetRisk.risk OracleProgramMachine.step)
-    ((ReceiptDigestTargets.inputBytes history : ENNReal) / 2^512) (by
-      intro position
-      unfold FreshReceiptTargetRisk.risk
-      split
-      · exact zero_le
-      · exact ENNReal.div_le_div_right (Nat.cast_le.mpr
-          ((ReceiptDigestTargets.card _).trans (bytes position))) _) (by
-      intro position outside
-      have noRequest := ProgramObservationClock.request_after_length program world position outside
-      simp [FreshReceiptTargetRisk.risk, FreshReceiptTargetRisk.select, CausalStreamExposure.firstRead, noRequest])
-  have collision := bound (ReceiptCollisionRisk.risk OracleProgramMachine.step)
-    ((history.length : ENNReal) / 2^512) (by
-      intro position
-      unfold ReceiptCollisionRisk.risk
-      split
-      · exact zero_le
-      · exact ENNReal.div_le_div_right (Nat.cast_le.mpr
-          ((ReceiptPayloadView.card _).trans (prefixLog position).length_le)) _) (by
-      intro position outside
-      have noRequest := ProgramObservationClock.request_after_length program world position outside
-      simp [ReceiptCollisionRisk.risk, ReceiptCollisionRisk.select, noRequest])
-  rw [ENNReal.add_div, mul_add]
-  exact add_le_add coverage collision
-
-/-- A cap on the total named input bytes and observations gives a linear
-receipt charge in the actual observation count. -/
-theorem receipt_charges_le_of_history_cap {A : Type} (program : Program A) (world : World)
-    (cap : ℕ) (bounded : let history := (run program world).run.2
-      ReceiptDigestTargets.inputBytes history + history.length ≤ cap) :
-    ProgramReceiptCoverage.totalCharge program world + ProgramReceiptCollision.totalCharge program world ≤
-      ((run program world).run.2.length : ENNReal) * ((cap : ENNReal) / 2^512) := by
-  apply (receipt_charges_le_history program world).trans
-  apply mul_le_mul' le_rfl
-  apply ENNReal.div_le_div_right
-  exact_mod_cast bounded
-
-private theorem receipt_named_bytes_le_input_work (history : List NativeTranscript.Observation) :
-    ReceiptDigestTargets.inputBytes history ≤ ClosedByteMachineRootBudget.inputWork history := by
-  induction history with
-  | nil => exact le_rfl
-  | cons entry rest ih =>
-    simp only [ReceiptDigestTargets.inputBytes, ClosedByteMachineRootBudget.inputWork, List.map_cons, List.sum_cons] at *
-    apply Nat.add_le_add ?_ ih
-    cases entry with
-    | start => exact Nat.zero_le _
-    | output input offset raw =>
-      simp only [ReceiptDigestTargets.namedBytes, NativeParentLedgerPools.inputOf]
-      split <;> simp
-    | hash => exact le_rfl
 
 /-- Attacker observations and receipt target bytes are paid by byte-machine
 work. The remaining terms come from the verifier selected at handoff. -/
@@ -29605,7 +29847,20 @@ def ReconstructionOrderAfterRank {A : Type} (program : Program A) (dummy : Diges
     NativeFinalNoNearbyColumns.event dummy allocated origin.primitive right OracleProgramMachine.step
       (runPrefix later program world).run world ∧
     ScalarLogWork.bytes (runPrefix first program world).run.2 + early.length +
-      referenceConflictRank * max 256 early.length ≤ ScalarLogWork.bytes (runPrefix later program world).run.2
+      referenceConflictRank * max 256 early.length ≤ ScalarLogWork.bytes (runPrefix later program world).run.2 ∧
+    allReturnedBytes (runPrefix (first + 1) program world).run.2 + referenceConflictRank ≤
+      allReturnedBytes (runPrefix later program world).run.2 ∧
+    NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker dummy
+      (shortRequestThreshold left) first (runPrefix later program world).run ∧
+    shortRankExceeded program dummy allocated world left referenceConflictRank first later
+
+theorem ReconstructionOrderAfterRank.returned_floor {A : Type} {program : Program A} {dummy : Digest}
+    {allocated : Context} {origin : CacheBackedSingleOpening.Origin allocated}
+    {world : World} {later : ℕ} {early : Input} {left right : ℕ}
+    (ranked : ReconstructionOrderAfterRank program dummy allocated origin world later early left right) :
+    referenceConflictRank ≤ allReturnedBytes (runPrefix later program world).run.2 := by
+  obtain ⟨_, _, _, _, _, _, paid, _⟩ := ranked
+  exact (Nat.le_add_left _ _).trans paid
 
 theorem ReconstructionOrderAfterRank.ordered {A : Type} {program : Program A} {dummy : Digest}
     {allocated : Context} {origin : CacheBackedSingleOpening.Origin allocated}
@@ -29683,7 +29938,7 @@ theorem ReconstructionOrderAfterRank.replayed_floor {A : Type} {program : Progra
     let history := (runPrefix later program world).run.2
     predecessorLoggedBytes history early + early.length + referenceConflictRank * max 256 early.length ≤
       ScalarLogWork.bytes history := by
-  obtain ⟨first, ordered, initial, _, _, floor⟩ := ranked
+  obtain ⟨first, ordered, initial, _, _, floor, _⟩ := ranked
   dsimp only
   rw [predecessor_logged_bytes_at_later_read program world first later early late ordered initial read]
   exact floor
@@ -30558,7 +30813,9 @@ theorem ranked_reconstruction_conflict_affordable_family_byte_hit {Memory : Type
     have beforeCharge := NativeFinalColumnWork.prefix_segment_selected_bytes_le attacker execution.2 first.position 1
     rw [Finset.sum_range_one, Nat.add_zero, ScalarEquationWork.selectedBytes, firstRead] at beforeCharge
     exact ⟨first.position, ordered, firstRead, pair.2.1, pair.2.2,
-      (Nat.add_le_add_right beforeCharge _).trans afterPredecessor⟩
+      (Nat.add_le_add_right beforeCharge _).trans afterPredecessor,
+      short_rank_exceeded_returned_bytes attacker dummy allocated execution.2 left referenceConflictRank
+        first.position cut.first.position ordered pair.1 beyond, pair.1, beyond⟩
 
 /-- The checked conflict belongs to the joint quote and family event when its discounted rate is affordable. -/
 theorem ranked_reconstruction_conflict_quote_family_byte_hit {Memory : Type}
@@ -36215,6 +36472,58 @@ def ResidualCrossingRead {A : Type} (program : Program A) (dummy : Digest)
     NativeFinalNoNearbyColumns.event dummy allocated origin.primitive (17 + r.val) OracleProgramMachine.step packet world ∧
     quoteReadAdmitted (nonpayingPredecessorQuoteAdmit dummy allocated origin size slot (17 + l.val) (17 + r.val)) packet ∧
     ReconstructionQuoteSupportRead program dummy allocated origin size world position early late (17 + r.val)
+
+/-- Packet evidence used to classify a native top-band reconstruction trial. -/
+def nativeRankedQuote {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (later : ℕ) (packet : NativeIndexExposureRisk.Packet (Program A) A) (key : ℕ × ℕ) : Prop :=
+  key.1 < later ∧
+    NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+      dummy (shortRequestThreshold key.2) key.1 packet ∧
+    (¬ NativeFinalColumnWork.rankedContinuation program key.1 referenceConflictRank
+      (fun _ => NativeFinalColumnWork.ShortMarkedContinuation allocated NativeGoldKeySwitchInputAncestor.marker
+        dummy (shortRequestThreshold key.2) key.1) (later - key.1 - 1) packet) ∧
+    ∃ l r : Fin 6, key.2 = 17 + l.val ∧ quoteReadAdmitted
+      (nonpayingPredecessorQuoteAdmit dummy allocated origin size 5 key.2 (17 + r.val)) packet
+
+open scoped Classical in
+noncomputable def nativeRankedCandidate {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (j : ℕ) (packet : NativeIndexExposureRisk.Packet (Program A) A) : Option (ℕ × ℕ) :=
+  if h : ∃ key, nativeRankedQuote program dummy allocated origin size j packet key
+  then some h.choose else none
+
+theorem nativeRankedCandidate_valid {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (w : World) (j i l : ℕ)
+    (found : nativeRankedCandidate program dummy allocated origin size j (runPrefix j program w).run = some (i,l)) :
+    RankedCrossingCut program dummy allocated w i l j := by
+  unfold nativeRankedCandidate at found
+  split at found
+  · rename_i h
+    have ev := h.choose_spec
+    rw [Option.some.inj found] at ev
+    exact ⟨ev.1, ev.2.1, ev.2.2.1⟩
+  · contradiction
+
+theorem nativeRankedCandidate_covers {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (first offset : ℕ) (l r : Fin 6) (threshold : Input → ENNReal) (w : World)
+    (ranked : RankedCrossingCut program dummy allocated w first (17 + l.val) (first + offset + 1))
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first offset l r threshold w) :
+    ∃ key, nativeRankedCandidate program dummy allocated origin size (first + offset + 1)
+      (runPrefix (first + offset + 1) program w).run = some key := by
+  obtain ⟨_, _, _, _, _, _, _, admitted, _⟩ := hit
+  have witness : nativeRankedQuote program dummy allocated origin size (first + offset + 1)
+      (runPrefix (first + offset + 1) program w).run (first, 17 + l.val) :=
+    ⟨ranked.1, ranked.2.1, ranked.2.2, l, r, rfl, admitted⟩
+  unfold nativeRankedCandidate
+  rw [dite_eq_left ⟨_, witness⟩]
+  exact ⟨_, rfl⟩
 
 /-- The work band at a selected request includes its bytes and all logged bytes before it. -/
 def residualCrossingPacketInWorkBand {A : Type} (band : Fin 6)
@@ -48897,6 +49206,52 @@ theorem private_residual_crossing_probability_le_matching_charge
     residualCrossingMatchingProgramCharge program dummy allocated origin size slot threshold world) fuel
 
 /-- A direct bound for each finite crossing event suffices for the lifetime probability. -/
+private theorem private_crossing_probability_of_filtered_budget
+    (coins : Measure PrivateCoinReplay.Tape)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : Input)
+    (privateData : ClosedByteMachine.Tape → Input) (dummy : Digest) (allocated : Context)
+    (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (slot : Fin 6)
+    (threshold : Fin 6 → Input → ENNReal) (price : ENNReal) (gate : ∀ {A : Type}, Program A → World → ℕ → ℕ → ℕ → Prop)
+    (extendGate : ∀ {A B : Type} {p : Program A} (next : A → Program B) {world first left later},
+      gate p world first left later → gate (OracleProgram.bind p next) world first left later)
+    (crossingBound : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      law {world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+      gate program world first (17 + l.val) (first + offset + 1) ∧
+      ResidualCrossingRead program dummy allocated origin size slot first offset l r
+        (threshold l) world} ≤
+        (∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * price ∂law)) :
+    (coins.prod law) {execution | ∃ (fuel first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+      gate (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel) execution.2
+        first (17 + l.val) (first + offset + 1) ∧
+      ResidualCrossingRead (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel)
+        dummy allocated origin size slot first offset l r (threshold l) execution.2} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * price := by
+  let work := PrivateCoinByteWork.lifetimeWork code publicData privateData
+  let event := fun (program : Program PrivateCoinByteMachine.State) world =>
+    ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+      gate program world first (17 + l.val) (first + offset + 1) ∧
+      ResidualCrossingRead program dummy allocated origin size slot first offset l r (threshold l) world
+  have measurable := PrivateCoinByteWork.lifetimeWork_measurable code publicData privateData
+  change (coins.prod law) {execution | ∃ fuel, event
+    (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel) execution.2} ≤
+      (∫⁻ execution, work execution ∂coins.prod law) * price
+  rw [← lintegral_mul_const _ measurable]
+  apply private_trace_event_probability_of_budget coins code publicData privateData event
+    (by
+      rintro program next world ⟨first, l, offset, r, admitted, hit⟩
+      exact ⟨first, l, offset, r, extendGate next admitted, hit.bind next⟩)
+    (fun execution => work execution * price) (measurable.mul_const _)
+  intro tape fuel
+  apply (crossingBound tape fuel).trans
+  apply lintegral_mono
+  intro world
+  apply mul_le_mul' ?_ le_rfl
+  exact (Nat.cast_le.mpr (private_all_read_work_bytes_le_work code publicData tape fuel _ world)).trans
+    (le_iSup (fun horizon => PrivateCoinByteWork.prefixWork code publicData privateData horizon (tape, world)) fuel)
+
 theorem private_residual_crossing_probability_of_finite_probability_budget
     (coins : Measure PrivateCoinReplay.Tape)
     (code : List PrivateCoinByteMachine.Instruction) (publicData : Input)
@@ -48914,24 +49269,12 @@ theorem private_residual_crossing_probability_of_finite_probability_budget
       ResidualCrossingRead (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel)
         dummy allocated origin size slot first offset l r (threshold l) execution.2} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData * price := by
-  let work := PrivateCoinByteWork.lifetimeWork code publicData privateData
-  let event := fun (program : Program PrivateCoinByteMachine.State) world =>
-    ∃ first l offset r, ResidualCrossingRead program dummy allocated origin size slot first offset l r (threshold l) world
-  have measurable := PrivateCoinByteWork.lifetimeWork_measurable code publicData privateData
-  change (coins.prod law) {execution | ∃ fuel, event
-    (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel) execution.2} ≤
-      (∫⁻ execution, work execution ∂coins.prod law) * price
-  rw [← lintegral_mul_const _ measurable]
-  apply private_trace_event_probability_of_budget coins code publicData privateData event
-    (by rintro program next world ⟨first, l, offset, r, hit⟩; exact ⟨first, l, offset, r, hit.bind next⟩)
-    (fun execution => work execution * price) (measurable.mul_const _)
-  intro tape fuel
-  apply (crossingBound tape fuel).trans
-  apply lintegral_mono
-  intro world
-  apply mul_le_mul' ?_ le_rfl
-  exact (Nat.cast_le.mpr (ByteScalarLogWork.private_prefix_bytes code publicData tape fuel _ world)).trans
-    (le_iSup (fun horizon => PrivateCoinByteWork.prefixWork code publicData privateData horizon (tape, world)) fuel)
+  simpa only [true_and] using private_crossing_probability_of_filtered_budget
+    coins code publicData privateData dummy allocated origin size slot threshold price (fun _ _ _ _ _ => True) (by intros; trivial)
+    (by
+      intro tape fuel
+      simpa only [true_and] using
+        (crossingBound tape fuel).trans (scalar_log_integral_le_read_work _ _))
 
 theorem private_residual_crossing_probability_of_expected_matching_budget
     (coins : Measure PrivateCoinReplay.Tape)
@@ -49298,7 +49641,7 @@ theorem reference_nonpaying_outside_low_posterior_witness {Memory : Type}
       let attacker := InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel
       let packet := (runPrefix position attacker execution.2).run
       execution ∈ reconstructionWorkBand (PrivateCoinByteWork.lifetimeWork code publicData privateData) slot ∧
-      first < position ∧
+      RankedCrossingCut attacker dummy allocated execution.2 first (17 + l.val) position ∧ first < position ∧
       CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix first attacker execution.2).run = some early ∧
       NativeFinalNoNearbyColumns.event dummy allocated origin.primitive (17 + l.val) OracleProgramMachine.step
         (runPrefix first attacker execution.2).run execution.2 ∧
@@ -49309,14 +49652,14 @@ theorem reference_nonpaying_outside_low_posterior_witness {Memory : Type}
       quoteReadAdmitted (residualOrderedQuoteAdmit dummy allocated origin size 5 (17 + l.val) (17 + r.val)) packet ∧
       ¬ ResidualJointScorePays attacker dummy allocated origin size first (17 + l.val) position packet := by
   obtain ⟨slot, band, fuel, pair, position, early, late, admitted, ranked, quote⟩ := member.1.2
-  obtain ⟨first, ordered, firstRead, leftHit, rightHit, _⟩ := ranked
+  obtain ⟨first, ordered, firstRead, leftHit, rightHit, _, _, marked, exceeded⟩ := ranked
   let attacker := InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel
   have last : quoteReadAdmitted (residualOrderedQuoteAdmit dummy allocated origin size 5
       (17 + pair.1.val) (17 + pair.2.val)) (runPrefix position attacker execution.2).run := by
     obtain ⟨pred, key, target, read, quoted, ⟨named, support, selected, card⟩, _⟩ := admitted
     exact ⟨pred, key, target, read, quoted, named, support,
       select_residual_quote_supports_subset_last dummy allocated origin size slot _ key selected, card⟩
-  refine ⟨slot, fuel, first, position, pair.1, pair.2, early, late, band, ordered, firstRead, leftHit, rightHit, quote, admitted, last, ?_⟩
+  refine ⟨slot, fuel, first, position, pair.1, pair.2, early, late, band, ⟨ordered, marked, exceeded⟩, ordered, firstRead, leftHit, rightHit, quote, admitted, last, ?_⟩
   intro paid
   exact member.2 ⟨fuel, position, first, pair.1, pair.2, ordered, leftHit, rightHit, last, paid, early, late, firstRead, quote⟩
 
@@ -49339,7 +49682,7 @@ private theorem nonpaying_residual_quote_admit_last (dummy : Digest) (allocated 
   unfold ResidualPredecessorPays at paid ⊢
   exact (ENNReal.div_le_div_right (mul_le_mul' window le_rfl) _).trans paid
 
-private theorem reference_nonpaying_subset_crossing_reads {Memory : Type}
+private theorem reference_nonpaying_subset_ranked_crossing_reads {Memory : Type}
     (code : List PrivateCoinByteMachine.Instruction) (publicData : Input)
     (privateData : ClosedByteMachine.Tape → Input)
     (next : PrivateCoinByteMachine.State → Program (Option
@@ -49348,11 +49691,13 @@ private theorem reference_nonpaying_subset_crossing_reads {Memory : Type}
     (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32) :
     (referenceNonpayingReconstructionResidual code publicData privateData next dummy allocated origin size \
       privateSmallPosteriorResidualEvent code publicData privateData dummy allocated origin size) ⊆
-      {execution | ∃ fuel first l offset r,
+      {execution | ∃ (fuel first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel)
+          dummy allocated execution.2 first (17 + l.val) (first + offset + 1) ∧
         ResidualCrossingRead (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel)
           dummy allocated origin size 5 first offset l r (residualQuoteCrossingThreshold l) execution.2} := by
   intro execution remaining
-  obtain ⟨slot, fuel, first, position, l, r, early, late, _, ordered, firstRead, leftHit, rightHit, quote, admitted, last, unpaid⟩ :=
+  obtain ⟨slot, fuel, first, position, l, r, early, late, _, cutRank, ordered, firstRead, leftHit, rightHit, quote, admitted, last, unpaid⟩ :=
     reference_nonpaying_outside_low_posterior_witness code publicData privateData next dummy allocated origin size execution remaining
   let attacker := InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel
   let packet := (runPrefix position attacker execution.2).run
@@ -49373,10 +49718,27 @@ private theorem reference_nonpaying_subset_crossing_reads {Memory : Type}
     obtain ⟨pred, key, target, selected, quoted, gate⟩ := admitted
     exact ⟨pred, key, target, selected, quoted,
       nonpaying_residual_quote_admit_last dummy allocated origin size slot _ _ _ _ _ gate⟩
-  refine ⟨fuel, first, l, offset, r, ?_⟩
+  refine ⟨fuel, first, l, offset, r, exactPos.symm ▸ cutRank, ?_⟩
   unfold ResidualCrossingRead
   rw [exactPos]
   exact ⟨early, late, firstRead, crosses, unpaid, leftHit, rightHit, shared, quote⟩
+
+private theorem reference_nonpaying_subset_crossing_reads {Memory : Type}
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : Input)
+    (privateData : ClosedByteMachine.Tape → Input)
+    (next : PrivateCoinByteMachine.State → Program (Option
+      (NativeGoldPbsFinalMarker.Ready Memory × NativeGoldKeySwitchProgram.Outcome Memory)))
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32) :
+    (referenceNonpayingReconstructionResidual code publicData privateData next dummy allocated origin size \
+      privateSmallPosteriorResidualEvent code publicData privateData dummy allocated origin size) ⊆
+      {execution | ∃ fuel first l offset r,
+        ResidualCrossingRead (InterpreterScalarLifetime.privateProgram code publicData execution.1 privateData fuel)
+          dummy allocated origin size 5 first offset l r (residualQuoteCrossingThreshold l) execution.2} := by
+  intro execution member
+  obtain ⟨fuel, first, l, offset, r, _, hit⟩ := reference_nonpaying_subset_ranked_crossing_reads
+    code publicData privateData next dummy allocated origin size member
+  exact ⟨fuel, first, l, offset, r, hit⟩
 
 /-- The uncharged reconstruction residual is covered by one measured qualifying-read budget. -/
 theorem private_reference_nonpaying_residual_le_crossing_charge {Memory : Type}
@@ -49435,6 +49797,61 @@ theorem private_reference_nonpaying_residual_le_matching_crossing_charge {Memory
 
 /-- The 128-bit reference bound accepts the actual crossing event probability,
 which allows charging an execution only for its first successful crossing. -/
+theorem private_reference_reconstruction_failure_probability_128_of_ranked_crossing_probability_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (crossingBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      law {world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world} ≤
+        ∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * ((22 : ENNReal)/2^136) ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_nonpaying_residual
+    coins dummy allocated origin size quota code publicData privateData verify memory resources domain width
+    allocation messages allocatedWidth
+  let next := fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)
+  let residual := referenceNonpayingReconstructionResidual code publicData privateData next dummy allocated origin size
+  let small := privateSmallPosteriorResidualEvent code publicData privateData dummy allocated origin size
+  have split : residual ⊆ small ∪ (residual \ small) := by
+    intro execution inside
+    by_cases low : execution ∈ small
+    · exact Or.inl low
+    · exact Or.inr ⟨inside, low⟩
+  have low := private_small_posterior_residual_probability coins code publicData privateData dummy allocated origin size quota
+  have crossing := (measure_mono (reference_nonpaying_subset_ranked_crossing_reads code publicData privateData next
+    dummy allocated origin size)).trans
+    (private_crossing_probability_of_filtered_budget coins code publicData privateData dummy allocated
+      origin size 5 residualQuoteCrossingThreshold _ (fun p => RankedCrossingCut p dummy allocated)
+      (fun {_ _ _} next {_ _ _ _} ranked => RankedCrossingCut.bind next ranked) crossingBudget)
+  change (coins.prod law) residual ≤ _
+  calc
+    _ ≤ (coins.prod law) small + (coins.prod law) (residual \ small) :=
+      (measure_mono split).trans (measure_union_le _ _)
+    _ ≤ _ := (add_le_add low crossing).trans (by
+      rw [← mul_add]
+      apply mul_le_mul' le_rfl
+      have numeric : (1 : NNReal)/2^134 + 22/2^136 ≤ 26/2^136 := by
+        rw [← NNReal.coe_le_coe]
+        norm_num
+      simpa only [ENNReal.coe_add, ENNReal.coe_pow, ENNReal.coe_one, ENNReal.coe_ofNat,
+        ENNReal.coe_div (by positivity : (2 : NNReal)^134 ≠ 0),
+        ENNReal.coe_div (by positivity : (2 : NNReal)^136 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric)
+
 theorem private_reference_reconstruction_failure_probability_128_of_crossing_probability_budget {Memory : Type}
     (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
     (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
@@ -49457,35 +49874,13 @@ theorem private_reference_reconstruction_failure_probability_128_of_crossing_pro
     (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
       (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
       PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
-  apply private_reference_reconstruction_failure_probability_128_of_nonpaying_residual
+  apply private_reference_reconstruction_failure_probability_128_of_ranked_crossing_probability_budget
     coins dummy allocated origin size quota code publicData privateData verify memory resources domain width
     allocation messages allocatedWidth
-  let next := fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)
-  let residual := referenceNonpayingReconstructionResidual code publicData privateData next dummy allocated origin size
-  let small := privateSmallPosteriorResidualEvent code publicData privateData dummy allocated origin size
-  have split : residual ⊆ small ∪ (residual \ small) := by
-    intro execution inside
-    by_cases low : execution ∈ small
-    · exact Or.inl low
-    · exact Or.inr ⟨inside, low⟩
-  have low := private_small_posterior_residual_probability coins code publicData privateData dummy allocated origin size quota
-  have crossing := (measure_mono (reference_nonpaying_subset_crossing_reads code publicData privateData next
-    dummy allocated origin size)).trans
-    (private_residual_crossing_probability_of_finite_probability_budget coins code publicData privateData dummy allocated
-      origin size 5 residualQuoteCrossingThreshold _ crossingBudget)
-  change (coins.prod law) residual ≤ _
-  calc
-    _ ≤ (coins.prod law) small + (coins.prod law) (residual \ small) :=
-      (measure_mono split).trans (measure_union_le _ _)
-    _ ≤ _ := (add_le_add low crossing).trans (by
-      rw [← mul_add]
-      apply mul_le_mul' le_rfl
-      have numeric : (1 : NNReal)/2^134 + 22/2^136 ≤ 26/2^136 := by
-        rw [← NNReal.coe_le_coe]
-        norm_num
-      simpa only [ENNReal.coe_add, ENNReal.coe_pow, ENNReal.coe_one, ENNReal.coe_ofNat,
-        ENNReal.coe_div (by positivity : (2 : NNReal)^134 ≠ 0),
-        ENNReal.coe_div (by positivity : (2 : NNReal)^136 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric)
+  intro tape fuel
+  refine (measure_mono ?_).trans ((crossingBudget tape fuel).trans (scalar_log_integral_le_read_work _ _))
+  rintro world ⟨first, l, offset, r, _, hit⟩
+  exact ⟨first, l, offset, r, hit⟩
 
 theorem private_reference_reconstruction_failure_probability_128_of_expected_matching_crossing_budget {Memory : Type}
     (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
@@ -51378,6 +51773,79 @@ private theorem residual_first_read_test_le_logged_bytes {A : Type}
   intro world
   simp only [score, ENNReal.tsum_mul_right]
   exact mul_le_mul' (ScalarLogWork.program_bytes program world) le_rfl
+
+open OracleSpec OracleComp ProbabilityTheory in
+/-- Exact cumulative probability for the number of distinct columns in a fresh native draw. -/
+noncomputable def nativeOccupancyCDF (columns : ℕ) : ENNReal :=
+  Pr{let draw ← $ᵗ (Fin 128 → Fin 32)}[(Finset.univ.image draw).card ≤ columns]
+
+open OracleSpec OracleComp ProbabilityTheory in
+private theorem fresh_occupancy_cdf_calibrated (budget : ENNReal) :
+    Pr{let draw ← $ᵗ (Fin 128 → Fin 32)}[nativeOccupancyCDF (Finset.univ.image draw).card ≤ budget] ≤ budget := by
+  classical
+  let levels := (Finset.range 33).filter fun k => nativeOccupancyCDF k ≤ budget
+  have member (draw : Fin 128 → Fin 32) (cheap : nativeOccupancyCDF (Finset.univ.image draw).card ≤ budget) :
+      (Finset.univ.image draw).card ∈ levels := by
+    have width := Finset.card_le_univ (Finset.univ.image draw)
+    exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (by simpa using Nat.lt_succ_of_le width), cheap⟩
+  by_cases live : levels.Nonempty
+  · let top := levels.max' live
+    have cheap := (Finset.mem_filter.mp (levels.max'_mem live)).2
+    exact (prEvent_mono _ _ (fun draw => (Finset.univ.image draw).card ≤ top)
+      (fun draw ok => levels.le_max' _ (member draw ok))).trans cheap
+  · rw [SampleableType.prEvent_uniformSample_eq_zero_iff _ |>.mpr (fun draw ok => live ⟨_, member draw ok⟩)]
+    exact zero_le
+
+def PricedOccupancy (key : Input) (w : World) : Prop :=
+  nativeOccupancyCDF (Finset.univ.image (NativeFinalColumnOverlapLifetime.nativeDraw key w)).card ≤
+    (key.length : ENNReal) * (1 / 2^139)
+
+def pricedOccupancyEvent {A : Type} (program : Program A) : Set World :=
+  {w | ∃ j key, CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix j program w).run =
+    some key ∧ PricedOccupancy key w}
+
+/-- One byte tariff covers all fresh reads whose realized occupancy is rare
+enough for the length of their own request. -/
+theorem priced_occupancy_probability {A : Type} (program : Program A) :
+    law {w | ∃ j key, CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix j program w).run =
+      some key ∧ PricedOccupancy key w} ≤
+      ∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) * (1 / 2^139) ∂law :=
+  residual_first_read_test_le_logged_bytes program
+    (fun key draw => nativeOccupancyCDF (Finset.univ.image draw).card ≤ (key.length : ENNReal) * (1 / 2^139))
+    _ (fun key => fresh_occupancy_cdf_calibrated ((key.length : ENNReal) * _))
+
+/-- Sufficient request lengths for charging a fresh draw visiting at
+most 13, 14, 15, or 16 columns. -/
+def occupancyPriceBytes (level : Fin 4) : ℕ :=
+  (![3, 36458, 299403555, 1231012638720] : Fin 4 → ℕ) level
+
+open OracleSpec OracleComp ProbabilityTheory in
+theorem pricedOccupancy_of_small_support (key : Input) (w : World) (level : Fin 4)
+    (long : occupancyPriceBytes level ≤ key.length)
+    (small : (Finset.univ.image (NativeFinalColumnOverlapLifetime.nativeDraw key w)).card ≤ 13 + level.val) :
+    PricedOccupancy key w := by
+  let k := 13 + level.val
+  have uniform : nativeOccupancyCDF (Finset.univ.image (NativeFinalColumnOverlapLifetime.nativeDraw key w)).card ≤
+      nativeOccupancyCDF k := prEvent_mono _ _ _ (fun _ actual => actual.trans small)
+  have combin := residual_predecessor_support_uniform_le k (by dsimp [k]; have := level.isLt; omega)
+  have numeric : (Nat.choose 32 k : NNReal) * ((k : NNReal) / 32)^128 ≤
+      (occupancyPriceBytes level : NNReal) * (1 / 2^139) := by
+    rw [← NNReal.coe_le_coe]
+    fin_cases level <;> norm_num [k, occupancyPriceBytes, Nat.choose]
+  have price : (Nat.choose 32 k : ENNReal) * NativeFinalNoNearbyColumns.rate k ≤
+      (occupancyPriceBytes level : ENNReal) * (1 / 2^139) := by
+    simpa only [NativeFinalNoNearbyColumns.rate, ENNReal.coe_mul, ENNReal.coe_pow, ENNReal.coe_natCast,
+      ENNReal.coe_ofNat, ENNReal.coe_one, ENNReal.coe_div (by norm_num : (32 : NNReal) ≠ 0),
+      ENNReal.coe_div (by positivity : (2 : NNReal)^139 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+  exact uniform.trans (combin.trans (price.trans (mul_le_mul' (Nat.cast_le.mpr long) le_rfl)))
+
+theorem unpriced_read_occupancy_gt {A : Type} (program : Program A) (w : World)
+    (ordinary : w ∉ pricedOccupancyEvent program) (j : ℕ) (key : Input)
+    (read : CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix j program w).run = some key)
+    (level : Fin 4) (long : occupancyPriceBytes level ≤ key.length) :
+    13 + level.val < (Finset.univ.image (NativeFinalColumnOverlapLifetime.nativeDraw key w)).card := by
+  by_contra! small
+  exact ordinary ⟨j, key, read, pricedOccupancy_of_small_support key w level long small⟩
 
 open OracleSpec OracleComp ProbabilityTheory in
 /-- Charge the support-occupancy event to the byte length of each eligible first read. -/
@@ -85317,19 +85785,6 @@ noncomputable def residualRankTailUnassignedSuffix {A : Type}
     (program : Program A) (cap : ℕ) (price : ENNReal) (work : ENNReal) (world : World) : ENNReal :=
   (work - (cap : ENNReal)) * price -
     ∑' position, (residualRankTailRequestBytes cap (runPrefix position program world).run : ENNReal) * price
-
-/-- Returned oracle bytes are additional to the input bytes used by the scalar log. -/
-theorem scalar_log_add_returned_bytes_le_read_work (log : List NativeTranscript.Observation) :
-    ScalarLogWork.bytes log + allReturnedBytes log ≤ allReadWorkBytes log := by
-  induction log with
-  | nil => exact le_rfl
-  | cons entry rest ih =>
-    change ScalarLogWork.bytes ([entry] ++ rest) + allReturnedBytes ([entry] ++ rest) ≤ allReadWorkBytes ([entry] ++ rest)
-    rw [ScalarLogWork.bytes_append, all_returned_bytes_append, all_read_work_bytes_append]
-    have single : ScalarLogWork.bytes [entry] + allReturnedBytes [entry] ≤ allReadWorkBytes [entry] := by
-      cases entry <;> simp [ScalarLogWork.bytes, ScalarLogWork.weight, allReturnedBytes, allReadWorkBytes]
-      split_ifs <;> omega
-    omega
 
 /-- Returned bytes beyond the cap can fund a deficit in addition to the assigned request payments. -/
 theorem residual_rank_tail_returned_bytes_credit_le_unassigned_suffix {A : Type}
@@ -138086,57 +138541,228 @@ private theorem observed_quote_discount_sum_le_key_count {A : Type} (program : P
     _ ≤ ∑ _key ∈ keys, (1 : ENNReal) := Finset.sum_le_sum fun key _ => fiberLe key
     _ = _ := by rw [Finset.sum_const, nsmul_one]
 
-private theorem reconstruction_tariff_arithmetic_1 : (476 : NNReal) * (1 / 2^129) = 238 * (1 / 2^128) := by
-  apply NNReal.coe_injective
-  norm_num
+open scoped Classical in
+private theorem capped_quote_pair_support {A : Type} (program : Program A) (world : World)
+    (first earlier : ℕ) (rate : ℕ → ENNReal) (capacity : ENNReal) :
+    let packetAt := fun i => (runPrefix i program world).run
+    let allowed := fun i => rate i ≠ 0
+    let weight := residualRankTailRepeatDistinctWeight program allowed first world
+    let debit := rate first * residualRankTailCappedRepeatDebit first capacity weight earlier
+    debit ≠ 0 →
+      earlier < first ∧ rate earlier ≠ 0 ∧
+        rate first ≠ 0 ∧
+        ∃ earlyRequest laterRequest earlyKey laterKey earlyTarget laterTarget,
+          CausalStreamExposure.firstRead OracleProgramMachine.step (packetAt earlier) = some earlyRequest ∧
+          reconstructionQuote earlyRequest = some (earlyKey, earlyTarget) ∧
+          CausalStreamExposure.firstRead OracleProgramMachine.step (packetAt first) = some laterRequest ∧
+          reconstructionQuote laterRequest = some (laterKey, laterTarget) ∧
+          earlyKey.length = laterKey.length ∧ earlyKey ≠ laterKey ∧
+          ScalarLogWork.bytes (packetAt earlier).2 + earlyRequest.length ≤
+            ScalarLogWork.bytes (packetAt first).2 ∧
+          ScalarLogWork.bytes (packetAt first).2 + laterRequest.length ≤ ScalarLogWork.bytes (run program world).run.2 ∧
+          debit ≤ rate first *
+            (observedRawQuoteDiscount (packetAt first).2 earlyKey earlyTarget *
+              observedRawQuoteDiscount (packetAt first).2 laterKey laterTarget) := by
+  intro packetAt allowed weight debit live
+  have debitLe := residual_rank_tail_capped_repeat_debit_le_weight first
+    capacity weight earlier
+  have pairLe : debit ≤ rate first * weight earlier :=
+    mul_le_mul' le_rfl debitLe
+  have laterLive : rate first ≠ 0 := by
+    intro empty
+    apply live
+    dsimp only [debit]
+    rw [empty, zero_mul]
+  have weightLive : weight earlier ≠ 0 := by
+    intro empty
+    apply live
+    exact le_antisymm (pairLe.trans_eq (by rw [empty, mul_zero])) zero_le
+  obtain ⟨ordered, earlyLive, earlyRequest, laterRequest, earlyKey, laterKey, earlyTarget, laterTarget,
+    earlyRead, earlyQuote, laterRead, laterQuote, lengthEq, distinct, _, weightEq⟩ :=
+    residual_rank_tail_repeat_distinct_weight_support program allowed first world earlier weightLive
+  have beforeLater : ScalarLogWork.bytes (packetAt (earlier + 1)).2 ≤ ScalarLogWork.bytes (packetAt first).2 := by
+    exact ScalarLogWork.bytes_mono (OraclePrefixTrace.log_prefix_mono program world (earlier + 1) first ordered)
+  have earlyCost : ScalarLogWork.bytes (packetAt earlier).2 + earlyRequest.length ≤
+      ScalarLogWork.bytes (packetAt first).2 := by
+    have step := prefix_next_bytes_le program world earlier
+    dsimp only at step
+    rw [ScalarEquationWork.selectedBytes, earlyRead] at step
+    exact step.trans beforeLater
+  have laterCost := prefix_and_next_read_bytes_le program world first laterRequest laterRead
+  refine ⟨ordered, earlyLive, laterLive, earlyRequest, laterRequest, earlyKey, laterKey, earlyTarget, laterTarget,
+    earlyRead, earlyQuote, laterRead, laterQuote, lengthEq, distinct, earlyCost, laterCost, ?_⟩
+  exact pairLe.trans_eq (congrArg (fun value => rate first * value) weightEq)
 
-private theorem reconstruction_tariff_arithmetic_2 : ((17 : NNReal) / 32)^128 ≤ (1 / 2^128) * 2345 := by
-  rw [← NNReal.coe_le_coe]
-  norm_num
+open scoped Classical in
+private theorem prefix_fiber_ae_nonzero {A : Type} (program : Program A) (first : ℕ) :
+    ∀ᵐ world ∂law, law {other | (runPrefix first program other).run = (runPrefix first program world).run} ≠ 0 := by
+  let past := runPrefix first program
+  let replay := OracleProgram.prefix_replay first program
+  let := OracleHistoryCharge.histories_countable replay
+  let nullFibers := fun history : OracleHistoryCharge.Histories past =>
+    if law (OracleHistoryCharge.fiber past history) = 0 then OracleHistoryCharge.fiber past history else ∅
+  have null (history : OracleHistoryCharge.Histories past) : law (nullFibers history) = 0 := by
+    dsimp only [nullFibers]
+    split_ifs with empty
+    · exact empty
+    · exact measure_empty
+  rw [ae_iff]
+  have included : {world | ¬ law {other | (runPrefix first program other).run = (runPrefix first program world).run} ≠ 0} ⊆ ⋃ history, nullFibers history := by
+    intro world empty
+    let history : OracleHistoryCharge.Histories past := ⟨(past world).run, ⟨world, rfl⟩⟩
+    have zero : law (OracleHistoryCharge.fiber past history) = 0 := Classical.not_not.mp empty
+    exact Set.mem_iUnion.mpr ⟨history, by rw [show nullFibers history = _ from ite_eq_left zero]; rfl⟩
+  exact le_antisymm ((measure_mono included).trans ((measure_iUnion_le nullFibers).trans_eq
+    (by simp only [null, tsum_zero]))) zero_le
 
-private theorem reconstruction_tariff_arithmetic_3 : ((1 : NNReal) / 10) * 2345 ≤ 239 := by
-  rw [← NNReal.coe_le_coe]
-  norm_num
+open scoped Classical in
+private theorem live_reads_count_le_input_suffix {A : Type} (program : Program A) (world : World)
+    (cap width : ℕ) (positive : 0 < width) (live : ℕ → Prop)
+    (profile : ∀ first, live first →
+      cap ≤ ScalarLogWork.bytes (runPrefix first program world).run.2 ∧
+      width ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run) :
+    (∑' first, @ite ENNReal (live first) (Classical.propDecidable _) 1 0) ≤
+      (((ScalarLogWork.bytes (run program world).run.2 - cap) / width : ℕ) : ENNReal) := by
+  rw [ENNReal.tsum_eq_iSup_nat]
+  apply iSup_le
+  intro limit
+  let positions := (Finset.range limit).filter fun first => live first
+  have countEq :
+      (∑ first ∈ Finset.range limit, @ite ENNReal (live first)
+        (Classical.propDecidable _) 1 0) = (positions.card : ENNReal) := by
+    calc
+      _ = ∑ _first ∈ positions, (1 : ENNReal) := by
+        rw [Finset.sum_filter]
+      _ = _ := by rw [Finset.sum_const, nsmul_one]
+  rw [countEq]
+  apply Nat.cast_le.mpr
+  apply (Nat.le_div_iff_mul_le positive).mpr
+  have prefixBound := selected_first_read_bytes_le_prefix_suffix program world positions limit cap
+    (fun first inside => Finset.mem_range.mp (Finset.mem_filter.mp inside).1)
+    (fun first inside => (profile first (Finset.mem_filter.mp inside).2).1)
+  have prefixWork := ScalarLogWork.bytes_mono (OracleProgramMachine.log_prefix_run limit program world)
+  rw [OracleProgramMachine.take_run] at prefixWork
+  calc
+    _ = ∑ _first ∈ positions, width := by rw [Finset.sum_const, nsmul_eq_mul, Nat.cast_id]
+    _ ≤ ∑ first ∈ positions, ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run :=
+      Finset.sum_le_sum fun first inside => (profile first (Finset.mem_filter.mp inside).2).2
+    _ ≤ _ := prefixBound.trans (Nat.sub_le_sub_right prefixWork cap)
 
-private theorem reconstruction_tariff_arithmetic_4 : (9 : NNReal) / 10 + 1 / 10 = 1 := by
-  apply NNReal.coe_injective
-  norm_num
+private theorem reconstruction_tariff_arithmetic_1 : (476 : ENNReal) * (1 / 2^129) = 238 * (1 / 2^128) := by
+  have numeric : (476 : NNReal) * (1 / 2^129) = 238 * (1 / 2^128) := by
+    apply NNReal.coe_injective
+    norm_num
+  simpa only [ENNReal.coe_ofNat, ENNReal.coe_one, ENNReal.coe_mul, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^129 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
+    congrArg ((↑) : NNReal → ENNReal) numeric
 
-private theorem reconstruction_tariff_arithmetic_5 : (491521 : NNReal) / 2^147 + 32767 / 2^147 = 1 / 2^128 := by
-  apply NNReal.coe_injective
-  norm_num
+private theorem reconstruction_tariff_arithmetic_2 : ((17 : ENNReal) / 32)^128 ≤ (1 / 2^128) * 2345 := by
+  have numeric : ((17 : NNReal) / 32)^128 ≤ (1 / 2^128) * 2345 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  simpa only [ENNReal.coe_ofNat, ENNReal.coe_one, ENNReal.coe_pow, ENNReal.coe_mul,
+    ENNReal.coe_div (by positivity : (32 : NNReal) ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
+    ENNReal.coe_le_coe.mpr numeric
 
-private theorem reconstruction_tariff_arithmetic_6 : (9 : NNReal) / 2^132 + 7 / 2^132 = 1 / 2^128 := by
-  apply NNReal.coe_injective
-  norm_num
+private theorem reconstruction_tariff_arithmetic_3 : ((1 : ENNReal) / 10) * 2345 ≤ 239 := by
+  have numeric : ((1 : NNReal) / 10) * 2345 ≤ 239 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  simpa only [ENNReal.coe_mul, ENNReal.coe_one, ENNReal.coe_ofNat,
+    ENNReal.coe_div (by positivity : (10 : NNReal) ≠ 0)] using
+    ENNReal.coe_le_coe.mpr numeric
 
-private theorem reconstruction_tariff_arithmetic_7 : ((1 : NNReal) / 2^128) * 2345 + (1 / 2^128) * 238 ≤ (7 / 2^132) * 6000 := by
-  rw [← NNReal.coe_le_coe]
-  norm_num
+private theorem reconstruction_tariff_arithmetic_4 : (9 : ENNReal) / 10 + 1 / 10 = 1 := by
+  have numeric : (9 : NNReal) / 10 + 1 / 10 = 1 := by
+    apply NNReal.coe_injective
+    norm_num
+  simpa only [ENNReal.coe_add, ENNReal.coe_one, ENNReal.coe_ofNat,
+    ENNReal.coe_div (by positivity : (10 : NNReal) ≠ 0)] using
+    congrArg ((↑) : NNReal → ENNReal) numeric
 
-private theorem reconstruction_tariff_arithmetic_8 : ((1 : NNReal) / 2^128) * 238 ≤ (7 / 2^132 + 32767 / 2^147) * 477 := by
-  rw [← NNReal.coe_le_coe]
-  norm_num
+private theorem reconstruction_tariff_arithmetic_5 : (491521 : ENNReal) / 2^147 + 32767 / 2^147 = 1 / 2^128 := by
+  have numeric : (491521 : NNReal) / 2^147 + 32767 / 2^147 = 1 / 2^128 := by
+    apply NNReal.coe_injective
+    norm_num
+  simpa only [ENNReal.coe_add, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^147 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
+    congrArg ((↑) : NNReal → ENNReal) numeric
 
-private theorem reconstruction_tariff_arithmetic_9 : ((1 : NNReal) / 2^128) * 238 ≤ (7 / 2^132) * 544 := by
-  rw [← NNReal.coe_le_coe]
-  norm_num
+private theorem reconstruction_tariff_arithmetic_6 : (9 : ENNReal) / 2^132 + 7 / 2^132 = 1 / 2^128 := by
+  have numeric : (9 : NNReal) / 2^132 + 7 / 2^132 = 1 / 2^128 := by
+    apply NNReal.coe_injective
+    norm_num
+  simpa only [ENNReal.coe_add, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
+    congrArg ((↑) : NNReal → ENNReal) numeric
 
-private theorem reconstruction_tariff_arithmetic_10 : ((9 : NNReal) / 2^132) * 2504 ≤ (1 / 2^128) * 1409 := by
-  rw [← NNReal.coe_le_coe]
-  norm_num
+private theorem reconstruction_tariff_arithmetic_7 : ((1 : ENNReal) / 2^128) * 2345 + (1 / 2^128) * 238 ≤ (7 / 2^132) * 6000 := by
+  have numeric : ((1 : NNReal) / 2^128) * 2345 + (1 / 2^128) * 238 ≤ (7 / 2^132) * 6000 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  simpa only [ENNReal.coe_add, ENNReal.coe_mul, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
+    ENNReal.coe_le_coe.mpr numeric
 
-private theorem reconstruction_tariff_arithmetic_11 : (1 : NNReal) / 256^7 ≤ (37 / 100) / 2^48 := by
-  rw [← NNReal.coe_le_coe]
-  norm_num
+private theorem reconstruction_tariff_arithmetic_8 : ((1 : ENNReal) / 2^128) * 238 ≤ (7 / 2^132 + 32767 / 2^147) * 477 := by
+  have numeric : ((1 : NNReal) / 2^128) * 238 ≤ (7 / 2^132 + 32767 / 2^147) * 477 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  simpa only [ENNReal.coe_add, ENNReal.coe_mul, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^147 ≠ 0)] using
+    ENNReal.coe_le_coe.mpr numeric
 
-private theorem reconstruction_tariff_arithmetic_12 : ((13 : NNReal) / 2^132) * (9 / 13) = 9 / 2^132 := by
-  apply NNReal.coe_injective
-  norm_num
+private theorem reconstruction_tariff_arithmetic_9 : ((1 : ENNReal) / 2^128) * 238 ≤ (7 / 2^132) * 544 := by
+  have numeric : ((1 : NNReal) / 2^128) * 238 ≤ (7 / 2^132) * 544 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  simpa only [ENNReal.coe_mul, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0)] using
+    ENNReal.coe_le_coe.mpr numeric
 
-private theorem reconstruction_tariff_arithmetic_13 : (1 : NNReal) / 256 * 125440 = 490 := by
-  apply NNReal.coe_injective
-  norm_num
+private theorem reconstruction_tariff_arithmetic_10 : ((9 : ENNReal) / 2^132) * 2504 ≤ (1 / 2^128) * 1409 := by
+  have numeric : ((9 : NNReal) / 2^132) * 2504 ≤ (1 / 2^128) * 1409 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  simpa only [ENNReal.coe_mul, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
+    ENNReal.coe_le_coe.mpr numeric
+
+private theorem reconstruction_tariff_arithmetic_11 : (1 : ENNReal) / 256^7 ≤ (37 / 100) / 2^48 := by
+  have numeric : (1 : NNReal) / 256^7 ≤ (37 / 100) / 2^48 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  simpa only [ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (256 : NNReal)^7 ≠ 0),
+    ENNReal.coe_div (by positivity : (100 : NNReal) ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^48 ≠ 0)] using
+    ENNReal.coe_le_coe.mpr numeric
+
+private theorem reconstruction_tariff_arithmetic_12 : ((13 : ENNReal) / 2^132) * (9 / 13) = 9 / 2^132 := by
+  have numeric : ((13 : NNReal) / 2^132) * (9 / 13) = 9 / 2^132 := by
+    apply NNReal.coe_injective
+    norm_num
+  simpa only [ENNReal.coe_mul, ENNReal.coe_ofNat, ENNReal.coe_pow,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
+    ENNReal.coe_div (by positivity : (13 : NNReal) ≠ 0)] using
+    congrArg ((↑) : NNReal → ENNReal) numeric
+
+private theorem reconstruction_tariff_arithmetic_13 : (1 : ENNReal) / 256 * 125440 = 490 := by
+  have numeric : (1 : NNReal) / 256 * 125440 = 490 := by
+    apply NNReal.coe_injective
+    norm_num
+  simpa only [ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_mul,
+    ENNReal.coe_div (by norm_num : (256 : NNReal) ≠ 0)] using
+    congrArg ((↑) : NNReal → ENNReal) numeric
 
 private theorem split_reconstruction_read_price : (13 : ENNReal) / 2^132 = 4 / 2^132 + 9 / 2^132 := by
   have numeric : (13 : NNReal) / 2^132 = 4 / 2^132 + 9 / 2^132 := by
@@ -138153,6 +138779,1934 @@ private theorem rate22_read_price : NativeFinalNoNearbyColumns.rate 22 ≤ ((7 :
   simpa only [NativeFinalNoNearbyColumns.rate, Nat.cast_ofNat, ENNReal.coe_ofNat,
       ENNReal.coe_mul, ENNReal.coe_pow, ENNReal.coe_div (by positivity : (32 : NNReal) ≠ 0),
       ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+/-- The returned-byte fee funds one size-22 quote per distinct genuinely
+ranked predecessor key in a prefix. The selected cuts may overlap. -/
+theorem ranked_predecessor_quote_sum_le_return_fee {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (world : World) (keys : Finset Input) (later left right : Input → ℕ) (horizon : ℕ)
+    (witness : ∀ key ∈ keys, later key ≤ horizon ∧
+      ReconstructionOrderAfterRank program dummy allocated origin world (later key) key (left key) (right key)) :
+    (keys.card : ENNReal) * NativeFinalNoNearbyColumns.rate 22 ≤
+      ((7 : ENNReal) / 2^132) * allReturnedBytes (runPrefix horizon program world).run.2 := by
+  classical
+  let firstKey (key : Input) := if h : key ∈ keys then Classical.choose (witness key h).2 else 0
+  have facts (key : Input) (h : key ∈ keys) := Classical.choose_spec (witness key h).2
+  have firstEq (key : Input) (h : key ∈ keys) : firstKey key = Classical.choose (witness key h).2 :=
+    dite_eq_left h
+  have injective : Set.InjOn firstKey (keys : Set Input) := by
+    intro a ha b hb same
+    have ra := (facts a ha).2.1
+    have rb := (facts b hb).2.1
+    rw [← firstEq a ha, same, firstEq b hb] at ra
+    exact Option.some.inj (ra.symm.trans rb)
+  let positions := keys.image firstKey
+  let keyAt (i : ℕ) := if hi : i ∈ positions then Classical.choose (Finset.mem_image.mp hi) else []
+  have inverse (i : ℕ) (hi : i ∈ positions) : keyAt i ∈ keys ∧ firstKey (keyAt i) = i := by
+    dsimp only [keyAt]
+    rw [dite_eq_left hi]
+    exact Classical.choose_spec (Finset.mem_image.mp hi)
+  have paid := ranked_predecessors_returned_bytes program dummy allocated world positions
+    (fun i => left (keyAt i)) (fun _ => referenceConflictRank) (fun i => later (keyAt i)) horizon (by
+      intro i hi
+      obtain ⟨hk, index⟩ := inverse i hi
+      have evidence := facts (keyAt i) hk
+      rw [← firstEq (keyAt i) hk, index] at evidence
+      exact ⟨evidence.1, (witness _ hk).1, evidence.2.2.2.2.2.2⟩)
+  have count : keys.card * referenceConflictRank ≤ allReturnedBytes (runPrefix horizon program world).run.2 := by
+    simpa only [positions, Finset.sum_const, nsmul_eq_mul, Nat.cast_id,
+      Finset.card_image_of_injOn injective] using paid
+  calc
+    _ ≤ (keys.card : ENNReal) * (((7 : ENNReal) / 2^132) * 2^60) :=
+      mul_le_mul' le_rfl rate22_read_price
+    _ = ((7 : ENNReal) / 2^132) * ((keys.card * referenceConflictRank : ℕ) : ENNReal) := by
+      rw [Nat.cast_mul, referenceConflictRank, Nat.cast_pow, Nat.cast_ofNat, mul_left_comm]
+    _ ≤ _ := mul_le_mul' le_rfl (Nat.cast_le.mpr count)
+
+private theorem fifty_ranked_read_prices :
+    50 * NativeFinalNoNearbyColumns.rate 22 ≤ ((22 : ENNReal) / 2^136) * (2^60 * 256) := by
+  refine (mul_le_mul' (le_refl (50 : ENNReal)) rate22_read_price).trans ?_
+  have bound : (50 : NNReal) * (7 / 2^132 * 2^60) ≤ (22 / 2^136) * (2^60 * 256) := by
+    rw [← NNReal.coe_le_coe]
+    norm_num
+  simpa only [ENNReal.coe_mul, ENNReal.coe_pow, ENNReal.coe_ofNat,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^136 ≠ 0)] using ENNReal.coe_le_coe.mpr bound
+
+/-- Up to fifty later tests per distinct ranked predecessor fit the finite
+crossing charge at the native rate. All input charges use one prefix. -/
+theorem ranked_crossing_trial_fees_le_input_work {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (world : World) (horizon : ℕ)
+    (trials : Finset ℕ) (owner left : ℕ → ℕ)
+    (valid : ∀ j ∈ trials, j < horizon ∧ RankedCrossingCut program dummy allocated world (owner j) (left j) j)
+    (limited : ∀ i ∈ trials.image owner, (trials.filter (fun j => owner j = i)).card ≤ 50) :
+    (trials.card : ENNReal) * NativeFinalNoNearbyColumns.rate 22 ≤
+      ((22 : ENNReal) / 2^136) * ScalarLogWork.bytes (runPrefix horizon program world).run.2 := by
+  classical
+  let owners := trials.image owner
+  let later := fun i => if h : i ∈ owners then Classical.choose (Finset.mem_image.mp h) else 0
+  have named (i : ℕ) (h : i ∈ owners) : later i ∈ trials ∧ owner (later i) = i := by
+    dsimp only [later]
+    rw [dite_eq_left h]
+    exact Classical.choose_spec (Finset.mem_image.mp h)
+  have paid := ranked_predecessors_input_bytes program dummy allocated world owners
+    (fun i => left (later i)) (fun _ => referenceConflictRank) later horizon (by
+      intro i hi
+      obtain ⟨member, eq⟩ := named i hi
+      obtain ⟨before, ranked⟩ := valid (later i) member
+      rw [eq] at ranked
+      exact ⟨ranked.1, before.le, ranked.2⟩)
+  have work : owners.card * referenceConflictRank * 256 ≤ ScalarLogWork.bytes (runPrefix horizon program world).run.2 := by
+    simpa only [Finset.sum_const, nsmul_eq_mul, Nat.cast_id] using paid
+  have count : trials.card ≤ 50 * owners.card := Finset.card_le_mul_card_image trials 50 limited
+  calc
+    _ ≤ ((50 * owners.card : ℕ) : ENNReal) * NativeFinalNoNearbyColumns.rate 22 :=
+      mul_le_mul' (Nat.cast_le.mpr count) le_rfl
+    _ = (owners.card : ENNReal) * (50 * NativeFinalNoNearbyColumns.rate 22) := by
+      rw [Nat.cast_mul, Nat.cast_ofNat]
+      ac_rfl
+    _ ≤ (owners.card : ENNReal) * (((22 : ENNReal) / 2^136) * (2^60 * 256)) :=
+      mul_le_mul' le_rfl fifty_ranked_read_prices
+    _ = ((22 : ENNReal) / 2^136) * ((owners.card * referenceConflictRank * 256 : ℕ) : ENNReal) := by
+      simp only [Nat.cast_mul, referenceConflictRank, Nat.cast_pow, Nat.cast_ofNat, mul_assoc, mul_comm]
+    _ ≤ _ := mul_le_mul' le_rfl (Nat.cast_le.mpr work)
+
+open scoped Classical in
+/-- Adaptive confinement tests selected from the prefix before each draw
+can share the calibrated crossing budget when each ranked predecessor is
+used at most fifty times. -/
+theorem ranked_crossing_confined_trials_probability {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (horizon : ℕ)
+    (gate : ℕ → (Program A ⊕ A) × List NativeTranscript.Observation → Prop)
+    (owner left : World → ℕ → ℕ) :
+    let trials := fun w => (Finset.range horizon).filter fun j => gate j (runPrefix j program w).run
+    (∀ w j, j ∈ trials w → RankedCrossingCut program dummy allocated w (owner w j) (left w j) j) →
+    (∀ w i, i ∈ (trials w).image (owner w) → ((trials w).filter (fun j => owner w j = i)).card ≤ 50) →
+    law {w | ∃ j ∈ trials w, NativeFinalNoNearbyColumns.FailureAt dummy allocated origin.primitive program w j 22} ≤
+      ∫⁻ w, ((22 : ENNReal) / 2^136) * ScalarLogWork.bytes (runPrefix horizon program w).run.2 ∂law := by
+  intro trials valid limited
+  let event := fun j => {w | gate j (runPrefix j program w).run ∧
+    NativeFinalNoNearbyColumns.FailureAt dummy allocated origin.primitive program w j 22}
+  let fee := fun j (packet : (Program A ⊕ A) × List NativeTranscript.Observation) =>
+    if gate j packet then NativeFinalNoNearbyColumns.rate 22 else 0
+  have union : {w | ∃ j ∈ trials w, NativeFinalNoNearbyColumns.FailureAt dummy allocated origin.primitive program w j 22} =
+      ⋃ j ∈ Finset.range horizon, event j := by
+    ext w
+    simp only [trials, event, Set.mem_ofPred_eq, Finset.mem_filter, Set.mem_iUnion]
+    exact ⟨fun ⟨j, ⟨before, admitted⟩, hit⟩ => ⟨j, before, admitted, hit⟩,
+      fun ⟨j, before, admitted, hit⟩ => ⟨j, ⟨before, admitted⟩, hit⟩⟩
+  rw [union]
+  refine (measure_biUnion_finset_le _ event).trans ((Finset.sum_le_sum (fun j _ =>
+    residual_rank_tail_confinement_of_prefix_gate_le_rate program dummy allocated origin size quota 22 j (gate j))).trans ?_)
+  change (∑ j ∈ Finset.range horizon, ∫⁻ w, fee j (runPrefix j program w).run ∂law) ≤ _
+  rw [← lintegral_finsetSum _ (fun j _ => OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay j program) (fee j))]
+  apply lintegral_mono
+  intro w
+  have sumEq : (∑ j ∈ Finset.range horizon, fee j (runPrefix j program w).run) =
+      ((trials w).card : ENNReal) * NativeFinalNoNearbyColumns.rate 22 := by
+    calc
+      _ = ∑ _j ∈ trials w, NativeFinalNoNearbyColumns.rate 22 := (Finset.sum_filter ..).symm
+      _ = _ := by rw [Finset.sum_const, nsmul_eq_mul]
+  apply sumEq.le.trans
+  exact ranked_crossing_trial_fees_le_input_work program dummy allocated w horizon (trials w) (owner w) (left w)
+    (fun j hj => ⟨Finset.mem_range.mp (Finset.mem_filter.mp hj).1, valid w j hj⟩) (limited w)
+
+/-- Count earlier candidate reads for the same predecessor using only
+information available at the current read. -/
+noncomputable def priorRankedTrials {A : Type} (program : Program A)
+    (candidate : ℕ → NativeIndexExposureRisk.Packet (Program A) A → Option (ℕ × ℕ))
+    (owner position : ℕ) (packet : NativeIndexExposureRisk.Packet (Program A) A) : ℕ :=
+  ∑ j : Fin position, if (candidate j.val (NativeFinalColumnWork.earlierPacket program j.val
+    position j.isLt.le packet)).map Prod.fst = some owner then 1 else 0
+
+private theorem prior_ranked_trials_at_prefix {A : Type} (program : Program A)
+    (candidate : ℕ → NativeIndexExposureRisk.Packet (Program A) A → Option (ℕ × ℕ)) (owner position : ℕ) (w : World) :
+    priorRankedTrials program candidate owner position (runPrefix position program w).run =
+      ((Finset.range position).filter (fun j => (candidate j (runPrefix j program w).run).map Prod.fst = some owner)).card := by
+  have replay (j : Fin position) : NativeFinalColumnWork.earlierPacket program j.val position j.isLt.le
+      (runPrefix position program w).run = (runPrefix j.val program w).run :=
+    Classical.choose_spec (OraclePrefixTrace.packet_projection program j.val position j.isLt.le) w
+  simp only [priorRankedTrials, replay]
+  rw [Fin.sum_univ_eq_sum_range (fun j => if (candidate j (runPrefix j program w).run).map Prod.fst = some owner then 1 else 0)]
+  simp only [Finset.sum_boole, Nat.cast_id]
+
+private theorem prior_count_window_card (tag : ℕ → Option ℕ) (owner cap horizon : ℕ) :
+    ((Finset.range horizon).filter fun j => tag j = some owner ∧
+      ((Finset.range j).filter fun k => tag k = some owner).card < cap).card ≤ cap := by
+  let chosen := (Finset.range horizon).filter fun j => tag j = some owner ∧
+    ((Finset.range j).filter fun k => tag k = some owner).card < cap
+  change chosen.card ≤ cap
+  by_cases existsLast : chosen.Nonempty
+  · let last := chosen.max' existsLast
+    have inside := (Finset.mem_filter.mp (chosen.max'_mem existsLast)).2
+    let prior := (Finset.range last).filter fun k => tag k = some owner
+    have included : chosen ⊆ insert last prior := by
+      intro j hj
+      by_cases same : j = last
+      · exact Finset.mem_insert.mpr (Or.inl same)
+      · have before : j < last := lt_of_le_of_ne (Finset.le_max' chosen j hj) same
+        exact Finset.mem_insert.mpr (Or.inr (Finset.mem_filter.mpr
+          ⟨Finset.mem_range.mpr before, (Finset.mem_filter.mp hj).2.1⟩))
+    exact (Finset.card_le_card included).trans ((Finset.card_insert_le last prior).trans inside.2)
+  · rw [Finset.not_nonempty_iff_eq_empty.mp existsLast, Finset.card_empty]
+    exact Nat.zero_le _
+
+open scoped Classical in
+/-- Bound the first fifty qualified trials for each ranked predecessor
+even when the execution makes arbitrarily many subsequent trials. -/
+theorem first_fifty_ranked_trials_probability {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (horizon : ℕ)
+    (candidate : ℕ → NativeIndexExposureRisk.Packet (Program A) A → Option (ℕ × ℕ))
+    (valid : ∀ w j i l, candidate j (runPrefix j program w).run = some (i, l) →
+      RankedCrossingCut program dummy allocated w i l j) :
+    law {w | ∃ j < horizon, ∃ i l, let packet := (runPrefix j program w).run
+      candidate j packet = some (i, l) ∧ priorRankedTrials program candidate i j packet < 50 ∧
+      NativeFinalNoNearbyColumns.FailureAt dummy allocated origin.primitive program w j 22} ≤
+      ∫⁻ w, ((22 : ENNReal) / 2^136) * ScalarLogWork.bytes (runPrefix horizon program w).run.2 ∂law := by
+  let gate := fun j packet => ∃ i l, candidate j packet = some (i, l) ∧
+    priorRankedTrials program candidate i j packet < 50
+  let value := fun w j => (candidate j (runPrefix j program w).run).getD (0, 0)
+  let owner := fun w j => (value w j).1
+  let left := fun w j => (value w j).2
+  let trials := fun w => (Finset.range horizon).filter fun j => gate j (runPrefix j program w).run
+  have named (w j i l) (found : candidate j (runPrefix j program w).run = some (i,l)) :
+      owner w j = i ∧ left w j = l := by simp only [owner, left, value, found, Option.getD_some, and_self]
+  have selected (w j) (inside : j ∈ trials w) :
+      RankedCrossingCut program dummy allocated w (owner w j) (left w j) j := by
+    obtain ⟨i, l, found, _⟩ := (Finset.mem_filter.mp inside).2
+    obtain ⟨rfl, rfl⟩ := named w j i l found
+    exact valid w j _ _ found
+  have limited (w i) : ((trials w).filter (fun j => owner w j = i)).card ≤ 50 := by
+    let tag := fun j => (candidate j (runPrefix j program w).run).map Prod.fst
+    refine (Finset.card_le_card ?_).trans (prior_count_window_card tag i 50 horizon)
+    intro j hj
+    obtain ⟨inside, same⟩ := Finset.mem_filter.mp hj
+    obtain ⟨before, key, l, found, within⟩ := Finset.mem_filter.mp inside
+    have eq := (named w j key l found).1.symm.trans same
+    subst key
+    refine Finset.mem_filter.mpr ⟨before, ?_, ?_⟩
+    · simp [tag, found]
+    · exact (prior_ranked_trials_at_prefix program candidate i j w) ▸ within
+  refine (measure_mono ?_).trans (ranked_crossing_confined_trials_probability program dummy allocated origin
+    size quota horizon gate owner left selected (fun w i _ => limited w i))
+  rintro w ⟨j, before, i, l, found, within, hit⟩
+  exact ⟨j, Finset.mem_filter.mpr ⟨Finset.mem_range.mpr before, i, l, found, within⟩, hit⟩
+
+/-- Each classified native trial reads a quote with its full predecessor frame. -/
+theorem nativeRankedCandidate_selected_bytes {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (j : ℕ) (packet : NativeIndexExposureRisk.Packet (Program A) A) (key : ℕ × ℕ)
+    (found : nativeRankedCandidate program dummy allocated origin size j packet = some key) :
+    1517 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step packet := by
+  unfold nativeRankedCandidate at found
+  split at found
+  · rename_i h
+    obtain ⟨_, _, _, _, _, _, early, fresh, target, selected, quote, admitted, _⟩ := h.choose_spec
+    obtain ⟨_, support, member, _⟩ := admitted
+    exact residual_rank_tail_admitted_selected_bytes_ge_1517 dummy allocated origin size packet 5
+      fresh early target support selected quote member
+  · contradiction
+
+/-- Input work spent on classified trials in any interval is additional to
+the bytes already logged at the interval's start. -/
+private theorem selected_interval_work {A : Type} (program : Program A)
+    (w : World) (start length price : ℕ) (selected : Finset ℕ)
+    (inside : selected ⊆ Finset.Ico start (start + length))
+    (priced : ∀ j ∈ selected, price ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix j program w).run) :
+    ScalarLogWork.bytes (runPrefix start program w).run.2 + selected.card * price ≤
+      ScalarLogWork.bytes (runPrefix (start + length) program w).run.2 := by
+  let work := fun n => ScalarLogWork.bytes (runPrefix n program w).run.2
+  let cost := fun n => ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix n program w).run
+  have step (n : ℕ) : work n + cost n ≤ work (n + 1) := by
+    have next := ScalarLogWork.next_bytes OracleProgramMachine.step (runPrefix n program w).run w
+    change work n + cost n ≤ ScalarLogWork.bytes (runPrefix (n + 1) program w).run.2
+    rw [← OracleProgramMachine.take_run, OracleMachine.take_resume OracleProgramMachine.step n 1,
+      OracleProgram.run_bind, ObservationReplay.run_bind, ScalarLogWork.bytes_append, OracleProgramMachine.take_run]
+    exact Nat.add_le_add_left next _
+  have total : work start + ∑ j ∈ Finset.Ico start (start + length), cost j ≤ work (start + length) := by
+    clear inside
+    induction length with
+    | zero => simp
+    | succ n ih =>
+      rw [Nat.add_succ, Finset.sum_Ico_succ_top (by omega : start ≤ start + n), ← Nat.add_assoc]
+      exact (Nat.add_le_add_right ih _).trans (step _)
+  apply le_trans _ total
+  apply Nat.add_le_add_left
+  calc
+    selected.card * price = ∑ _j ∈ selected, price := by simp
+    _ ≤ ∑ j ∈ selected, cost j := Finset.sum_le_sum priced
+    _ ≤ _ := Finset.sum_le_sum_of_subset_of_nonneg inside (fun _ _ _ => Nat.zero_le _)
+
+theorem nativeRankedCandidate_interval_work {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (w : World) (start length : ℕ) (selected : Finset ℕ)
+    (inside : selected ⊆ Finset.Ico start (start + length))
+    (qualified : ∀ j ∈ selected, ∃ key, nativeRankedCandidate program dummy allocated origin size j
+      (runPrefix j program w).run = some key) :
+    ScalarLogWork.bytes (runPrefix start program w).run.2 + selected.card * 1517 ≤
+      ScalarLogWork.bytes (runPrefix (start + length) program w).run.2 := by
+  apply selected_interval_work program w start length 1517 selected inside
+  intro j hj
+  obtain ⟨key, found⟩ := qualified j hj
+  exact nativeRankedCandidate_selected_bytes program dummy allocated origin size j _ key found
+
+/-- A classified request contains the predecessor read at its named
+ordinal, followed by its encoded response frame. -/
+theorem nativeRankedCandidate_literal_bytes {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (w : World) (first j left : ℕ) (early : Input)
+    (firstRead : CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix first program w).run = some early)
+    (found : nativeRankedCandidate program dummy allocated origin size j (runPrefix j program w).run = some (first, left)) :
+    early.length + 1041 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix j program w).run := by
+  obtain ⟨_, eligible, _⟩ := nativeRankedCandidate_valid program dummy allocated origin size w j first left found
+  obtain ⟨recorded, fresh, start, raw, atFirst, _, _, _, read, marked, _⟩ := eligible
+  obtain ⟨entry, ordinal⟩ := ProgramStreamReadCoverage.first program w first early firstRead
+  have actual := entry.outputAt
+  rw [ordinal] at actual
+  obtain ⟨suffix, logEq⟩ := OracleProgramMachine.log_prefix_run j program w
+  rw [OracleProgramMachine.take_run] at logEq
+  have before := (List.getElem?_eq_some_iff.mp atFirst).1
+  rw [← logEq, List.getElem?_append_left before, atFirst] at actual
+  have eqKey : recorded = early := by injection actual with eq; injection eq
+  subst recorded
+  unfold nativeRankedCandidate at found
+  split at found
+  · rename_i h
+    obtain ⟨_, _, _, _, _, _, key, late, target, selected, quoted, _⟩ := h.choose_spec
+    have eqLate := Option.some.inj (read.symm.trans selected)
+    subst late
+    have keyEq : key = early := by
+      unfold reconstructionQuote at quoted
+      obtain ⟨named, captured, remaining⟩ := Option.bind_eq_some_iff.mp quoted
+      have sameName := Option.some.inj (captured.symm.trans marked)
+      subst named
+      obtain ⟨frame, _, parsed⟩ := Option.bind_eq_some_iff.mp remaining
+      split at parsed
+      · exact (congrArg Prod.fst (Option.some.inj parsed)).symm
+      · contradiction
+    subst key
+    rw [ScalarEquationWork.selectedBytes, read]
+    exact reconstruction_quote_key_length_ge_predecessor_add_frame quoted
+  · contradiction
+
+/-- Input and output already logged before a classified native trial. -/
+private theorem nativeRankedCandidate_prior_volume {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32) (w : World) (j : ℕ) (key : ℕ × ℕ)
+    (found : nativeRankedCandidate program dummy allocated origin size j (runPrefix j program w).run = some key) :
+    477 * referenceConflictRank ≤ ScalarLogWork.bytes (runPrefix j program w).run.2 +
+      allReturnedBytes (runPrefix j program w).run.2 := by
+  obtain ⟨first, left⟩ := key
+  have cut := nativeRankedCandidate_valid program dummy allocated origin size w j first left found
+  have returned := short_rank_exceeded_returned_bytes program dummy allocated w left referenceConflictRank
+    first j cut.1 cut.2.1 cut.2.2
+  unfold nativeRankedCandidate at found
+  split at found
+  · rename_i h
+    obtain ⟨_, _, _, _, _, _, early, late, target, _, quote, ⟨named, support, member, _⟩, _⟩ := h.choose_spec
+    have length := reconstruction_selected_predecessor_key_length_ge_476 dummy allocated origin size _ _ _ _ quote _ named
+    simp only [selectResidualQuoteSupports, quote, Option.elim_some, Finset.mem_filter] at member
+    have paid := member.2.2.1
+    have floor := Nat.mul_le_mul_left referenceConflictRank (length.trans (le_max_right 256 early.length))
+    rw [show 477 * referenceConflictRank = referenceConflictRank * 476 + referenceConflictRank by decide]
+    exact Nat.add_le_add (floor.trans ((Nat.le_add_left _ _).trans paid))
+      ((Nat.le_add_left _ _).trans returned)
+  · contradiction
+
+theorem nativeRankedCandidate_volume_floor {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32) (w : World) (endCut : ℕ)
+    (reads : Finset ℕ) (nonempty : reads.Nonempty) (before : ∀ j ∈ reads, j < endCut)
+    (qualified : ∀ j ∈ reads, ∃ key, nativeRankedCandidate program dummy allocated origin size j
+      (runPrefix j program w).run = some key) :
+    477 * referenceConflictRank + reads.card * 1518 ≤
+      ScalarLogWork.bytes (runPrefix endCut program w).run.2 + allReturnedBytes (runPrefix endCut program w).run.2 := by
+  classical
+  let start := reads.min' nonempty
+  have present : start ∈ reads := reads.min'_mem nonempty
+  obtain ⟨key, found⟩ := qualified start present
+  have prepaid := nativeRankedCandidate_prior_volume program dummy allocated origin size w start key found
+  have startLe := (before start present).le
+  let length := endCut - start
+  have stop : start + length = endCut := Nat.add_sub_of_le startLe
+  have inside : reads ⊆ Finset.Ico start (start + length) := fun j hj =>
+    Finset.mem_Ico.mpr ⟨reads.min'_le j hj, stop ▸ before j hj⟩
+  have input := nativeRankedCandidate_interval_work program dummy allocated origin size w start length reads inside qualified
+  rw [stop] at input
+  let cost := fun j => selectedOutputBytes OracleProgramMachine.step (runPrefix j program w).run.1
+  let returned := fun j => allReturnedBytes (runPrefix j program w).run.2
+  have step (j : ℕ) : returned j + cost j ≤ returned (j + 1) := by
+    change _ ≤ allReturnedBytes (runPrefix (j + 1) program w).run.2
+    rw [← OracleProgramMachine.take_run, OracleMachine.take_resume OracleProgramMachine.step j 1,
+      OracleProgram.run_bind, ObservationReplay.run_bind, all_returned_bytes_append, OracleProgramMachine.take_run]
+    exact Nat.add_le_add_left (selected_output_bytes_le_next_log _ _ _) _
+  have total (n : ℕ) : returned start + ∑ j ∈ Finset.Ico start (start + n), cost j ≤ returned (start + n) := by
+    induction n with
+    | zero => simp
+    | succ n ih =>
+      rw [Nat.add_succ, Finset.sum_Ico_succ_top (by omega : start ≤ start + n), ← Nat.add_assoc]
+      exact (Nat.add_le_add_right ih _).trans (step _)
+  have count : reads.card ≤ ∑ j ∈ Finset.Ico start (start + length), cost j := by
+    calc
+      _ = ∑ _j ∈ reads, 1 := by simp
+      _ ≤ ∑ j ∈ reads, cost j := Finset.sum_le_sum fun j hj => by
+        obtain ⟨⟨i,l⟩, classified⟩ := qualified j hj
+        obtain ⟨_, key, _, _, _, _, _, _, read, _⟩ :=
+          (nativeRankedCandidate_valid program dummy allocated origin size w j i l classified).2.1
+        unfold CausalStreamExposure.firstRead at read
+        dsimp only [cost]
+        split at read <;> simp_all [selectedOutputBytes]
+        exact read.1.1
+      _ ≤ _ := Finset.sum_le_sum_of_subset_of_nonneg inside (fun _ _ _ => Nat.zero_le _)
+  have output := (Nat.add_le_add_left count (returned start)).trans (total length)
+  rw [stop] at output
+  dsimp only [returned] at output
+  omega
+
+open ProbabilityTheory NativeFinalNoNearbyColumns in
+/-- Count trials separately for one proposed literal. The first-event
+factor includes the probability that the oracle actually has that literal. -/
+theorem ordered_quoted_ranked_target_budget {A : Type} (program : Program A) (dummy : Digest) (ctx : Context)
+    (primitive : GoldCommonSourceTable.Primitive ctx.parameters)
+    (size : 2^NativeGoldBlockCode.logSize ctx.parameters.code = 32) (quota : ctx.parameters.queries.val = 128)
+    (first left right cap : ℕ) (key : Input) (target : Fin 1024 → InputIndexedOracle.Byte)
+    (gate : ℕ → NativeIndexExposureRisk.Packet (Program A) A → Prop)
+    (names : ∀ off w, gate off (runPrefix (first + off + 1) program w).run →
+      CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix first program w).run = some key)
+    (w : World) :
+    let past := law[|{v | (runPrefix first program v).run = (runPrefix first program w).run}]
+    let matched := {v | InputIndexedOracle.block v key 0 1024 = target ∧ FailureAt dummy ctx primitive program v first left}
+    past {v | ∃ off, NativeFinalColumnWork.rankedContinuation program first cap gate off
+      (runPrefix (first + off + 1) program v).run ∧ v ∈ matched ∧
+      FailureAt dummy ctx primitive program v (first + off + 1) right} ≤
+      rate right * cap * past matched := by
+  classical
+  intro past matched
+  let later := fun off => runPrefix (first + off + 1) program
+  let admitted := fun off => {v | NativeFinalColumnWork.rankedContinuation program first cap gate off (later off v).run}
+  let both := fun off => admitted off ∩ (matched ∩ {v | FailureAt dummy ctx primitive program v (first + off + 1) right})
+  have mea : MeasurableSet matched :=
+    ((InputIndexedOracle.block_measurable key 0 1024) (MeasurableSet.singleton target)).inter
+      (event_measurable program dummy ctx primitive left first)
+  have adm (off) : MeasurableSet (admitted off) := OracleExecutionLaw.event_measurable
+    (OracleProgram.prefix_replay (first + off + 1) program) _
+  have proj (off : ℕ) := OraclePrefixTrace.packet_projection program first (first + off + 1) (by omega)
+  choose project projects using proj
+  refine (measure_mono (t := ⋃ off, both off) ?_).trans (OracleHistoryComposition.refinement_union_mul_le
+    (OracleProgram.prefix_replay first program) (fun off => OracleProgram.prefix_replay (first + off + 1) program)
+    project projects w matched mea admitted both adm (fun off => (adm off).inter (mea.inter
+      (event_measurable program dummy ctx primitive right (first + off + 1)))) (rate right) cap
+    (NativeFinalColumnWork.rankedContinuation_budget program first cap gate) ?_)
+  · rintro v ⟨off, eligible, targetHit, lateHit⟩
+    exact Set.mem_iUnion.mpr ⟨off, eligible, targetHit, lateHit⟩
+  · intro off v
+    let replay := OracleProgram.prefix_replay (first + off + 1) program
+    let lateHit := fun u => FailureAt dummy ctx primitive program u (first + off + 1) right
+    have freeze (u : World) (same : (later off u).run = (later off v).run) :
+        u ∈ admitted off ↔ v ∈ admitted off := by
+      change NativeFinalColumnWork.rankedContinuation _ _ _ _ _ _ ↔ _
+      rw [same]
+      rfl
+    change (law[|{u | (later off u).run = (later off v).run}]) {u | u ∈ admitted off ∧ u ∈ matched ∧ lateHit u} ≤
+      rate right * (law[|{u | (later off u).run = (later off v).run}]) {u | u ∈ matched ∧ u ∈ admitted off}
+    rw [NativeShakeProjection.conditional_event_congr replay v _ (fun u => v ∈ admitted off ∧ u ∈ matched ∧ lateHit u)
+      (fun u same => and_congr_left' (freeze u same)), NativeShakeProjection.conditional_event_congr replay v _
+      (fun u => u ∈ matched ∧ v ∈ admitted off) (fun u same => and_congr_right' (freeze u same))]
+    by_cases active : v ∈ admitted off
+    · simp only [active, true_and, and_true]
+      exact ordered_quoted_pair_conditional program dummy ctx primitive size quota first (first + off + 1)
+        left right (by omega) v key target (names off v active.1)
+    · simp [active]
+
+open ProbabilityTheory NativeFinalNoNearbyColumns in
+/-- Restarting the continuation count for each distinct proposed literal
+preserves the joint rate, since exactly one literal matches the oracle. -/
+theorem ordered_quoted_target_windows_budget {A : Type} (program : Program A) (dummy : Digest) (ctx : Context)
+    (primitive : GoldCommonSourceTable.Primitive ctx.parameters)
+    (size : 2^NativeGoldBlockCode.logSize ctx.parameters.code = 32) (quota : ctx.parameters.queries.val = 128)
+    (first left right cap : ℕ) (key : Input)
+    (gate : (Fin 1024 → InputIndexedOracle.Byte) → ℕ → NativeIndexExposureRisk.Packet (Program A) A → Prop)
+    (names : ∀ target off w, gate target off (runPrefix (first + off + 1) program w).run →
+      CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix first program w).run = some key)
+    (w : World) :
+    let past := law[|{v | (runPrefix first program v).run = (runPrefix first program w).run}]
+    past {v | ∃ target off, NativeFinalColumnWork.rankedContinuation program first cap (gate target) off
+      (runPrefix (first + off + 1) program v).run ∧ InputIndexedOracle.block v key 0 1024 = target ∧
+      FailureAt dummy ctx primitive program v first left ∧ FailureAt dummy ctx primitive program v (first + off + 1) right} ≤
+      (cap : ENNReal) * (rate left * rate right) := by
+  classical
+  intro past
+  let confined := {v | FailureAt dummy ctx primitive program v first left}
+  let matched := fun target => {v | InputIndexedOracle.block v key 0 1024 = target ∧ v ∈ confined}
+  let tested := fun target => {v | ∃ off, NativeFinalColumnWork.rankedContinuation program first cap (gate target) off
+    (runPrefix (first + off + 1) program v).run ∧ v ∈ matched target ∧
+    FailureAt dummy ctx primitive program v (first + off + 1) right}
+  have bounded (target) : past (tested target) ≤ rate right * cap * past (matched target) :=
+    ordered_quoted_ranked_target_budget program dummy ctx primitive size quota first left right cap key target
+      (gate target) (names target) w
+  have disjoint : Pairwise (fun a b => Disjoint (matched a) (matched b)) := by
+    intro a b ne
+    exact Set.disjoint_left.mpr fun _ ha hb => ne (ha.1.symm.trans hb.1)
+  have measured (target) : MeasurableSet (matched target) :=
+    ((InputIndexedOracle.block_measurable key 0 1024) (MeasurableSet.singleton target)).inter
+      (event_measurable program dummy ctx primitive left first)
+  have early : past confined ≤ rate left := by
+    refine (conditional_score program dummy ctx primitive left size quota first w).trans ?_
+    unfold score
+    cases SingleOpeningProfileColumnExposure.select ctx OracleProgramMachine.step (runPrefix first program w).run <;> simp
+  refine (measure_mono (t := ⋃ target, tested target) ?_).trans
+    ((measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum bounded).trans ?_))
+  · rintro v ⟨target, off, gateHit, same, firstHit, laterHit⟩
+    exact Set.mem_iUnion.mpr ⟨target, off, gateHit, ⟨same, firstHit⟩, laterHit⟩
+  · rw [ENNReal.tsum_mul_left, ← measure_iUnion disjoint measured]
+    have cover : (⋃ target, matched target) ⊆ confined := by
+      rintro v hv
+      obtain ⟨_, h⟩ := Set.mem_iUnion.mp hv
+      exact h.2
+    exact (mul_le_mul' le_rfl ((measure_mono cover).trans early)).trans (le_of_eq (by ac_rfl))
+
+open ProbabilityTheory in
+/-- The number of qualifying continuations can depend on the packet at
+the predecessor. Conditioning on that packet fixes the trial count. -/
+theorem native_pair_packet_cap_probability {A : Type} (program : Program A) (dummy : Digest) (ctx : Context)
+    (primitive : GoldCommonSourceTable.Primitive ctx.parameters)
+    (size : 2^NativeGoldBlockCode.logSize ctx.parameters.code = 32) (quota : ctx.parameters.queries.val = 128)
+    (left right : ℕ) (limit : NativeIndexExposureRisk.Packet (Program A) A → ℕ) (coefficient : ENNReal)
+    (eligible : ℕ → ℕ → NativeIndexExposureRisk.Packet (Program A) A → Prop)
+    (affordable : ∀ packet, (limit packet : ENNReal) *
+        (NativeFinalNoNearbyColumns.rate left * NativeFinalNoNearbyColumns.rate right) ≤
+      (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * coefficient) :
+    law {w | ∃ first off,
+      NativeFinalColumnWork.rankedContinuation program first (limit (runPrefix first program w).run)
+        (eligible first) off (runPrefix (first + off + 1) program w).run ∧
+      NativeFinalNoNearbyColumns.FailureAt dummy ctx primitive program w first left ∧
+      NativeFinalNoNearbyColumns.FailureAt dummy ctx primitive program w (first + off + 1) right} ≤
+      ∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) * coefficient ∂law := by
+  let trace := fun j w => (runPrefix j program w).run
+  let tested := fun first cap w => ∃ off, NativeFinalColumnWork.rankedContinuation program first cap
+    (eligible first) off (trace (first + off + 1) w) ∧
+    NativeFinalNoNearbyColumns.FailureAt dummy ctx primitive program w first left ∧
+    NativeFinalNoNearbyColumns.FailureAt dummy ctx primitive program w (first + off + 1) right
+  let charge := fun packet => (limit packet : ENNReal) *
+    (NativeFinalNoNearbyColumns.rate left * NativeFinalNoNearbyColumns.rate right)
+  have localBound (first : ℕ) (w : World) :
+      (law[|{v | trace first v = trace first w}]) {v | tested first (limit (trace first v)) v} ≤
+        charge (trace first w) := by
+    rw [NativeShakeProjection.conditional_event_congr (OracleProgram.prefix_replay first program) w
+      (fun v => tested first (limit (trace first v)) v) (tested first (limit (trace first w)))]
+    · exact NativeFinalNoNearbyColumns.ordered_pair_product_budget program dummy ctx primitive size quota first
+        left right _ _ (NativeFinalColumnWork.rankedContinuation_budget program first _ (eligible first)) w
+    · intro v same
+      change trace first v = trace first w at same
+      rw [same]
+  change law {w | ∃ first, tested first (limit (trace first w)) w} ≤ _
+  rw [show {w | ∃ first, tested first (limit (trace first w)) w} =
+    ⋃ first, {w | tested first (limit (trace first w)) w} by ext; simp]
+  calc
+    _ ≤ ∑' first, law {w | tested first (limit (trace first w)) w} := measure_iUnion_le _
+    _ ≤ ∑' first, ∫⁻ w, charge (trace first w) ∂law :=
+      ENNReal.tsum_le_tsum fun first => OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay first program)
+        _ charge (localBound first)
+    _ = ∫⁻ w, ∑' first, charge (trace first w) ∂law :=
+      (lintegral_tsum fun first => (OracleExecutionLaw.score_measurable
+        (OracleProgram.prefix_replay first program) charge).aemeasurable).symm
+    _ ≤ _ := by
+      apply lintegral_mono
+      intro w
+      have counted := ENNReal.tsum_le_tsum fun first => affordable (trace first w)
+      apply counted.trans
+      rw [ENNReal.tsum_mul_right]
+      exact mul_le_mul' (ScalarLogWork.program_bytes program w) le_rfl
+
+open ProbabilityTheory NativeFinalNoNearbyColumns in
+/-- Charge a packet-dependent allowance separately for each literal
+response quoted for the predecessor. -/
+theorem native_quoted_packet_cap_probability {A : Type} (program : Program A) (dummy : Digest) (ctx : Context)
+    (primitive : GoldCommonSourceTable.Primitive ctx.parameters)
+    (size : 2^NativeGoldBlockCode.logSize ctx.parameters.code = 32) (quota : ctx.parameters.queries.val = 128)
+    (left right : ℕ) (limit : NativeIndexExposureRisk.Packet (Program A) A → ℕ) (coefficient : ENNReal)
+    (keyAt : NativeIndexExposureRisk.Packet (Program A) A → Input)
+    (gate : ℕ → Input → (Fin 1024 → InputIndexedOracle.Byte) → ℕ → NativeIndexExposureRisk.Packet (Program A) A → Prop)
+    (names : ∀ first key target off w, gate first key target off (runPrefix (first + off + 1) program w).run →
+      CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix first program w).run = some key)
+    (affordable : ∀ packet, (limit packet : ENNReal) * (rate left * rate right) ≤
+      (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) * coefficient) :
+    law {w | ∃ first target off, let packet := (runPrefix first program w).run
+      let key := keyAt packet
+      NativeFinalColumnWork.rankedContinuation program first (limit packet) (gate first key target) off
+        (runPrefix (first + off + 1) program w).run ∧ InputIndexedOracle.block w key 0 1024 = target ∧
+      FailureAt dummy ctx primitive program w first left ∧ FailureAt dummy ctx primitive program w (first + off + 1) right} ≤
+      ∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) * coefficient ∂law := by
+  let trace := fun j w => (runPrefix j program w).run
+  let tested := fun first cap key w => ∃ target off, NativeFinalColumnWork.rankedContinuation program first cap
+    (gate first key target) off (trace (first + off + 1) w) ∧ InputIndexedOracle.block w key 0 1024 = target ∧
+    FailureAt dummy ctx primitive program w first left ∧ FailureAt dummy ctx primitive program w (first + off + 1) right
+  let charge := fun packet => (limit packet : ENNReal) *
+    (NativeFinalNoNearbyColumns.rate left * NativeFinalNoNearbyColumns.rate right)
+  have localBound (first : ℕ) (w : World) :
+      (law[|{v | trace first v = trace first w}]) {v | tested first (limit (trace first v)) (keyAt (trace first v)) v} ≤
+        charge (trace first w) := by
+    rw [NativeShakeProjection.conditional_event_congr (OracleProgram.prefix_replay first program) w
+      (fun v => tested first (limit (trace first v)) (keyAt (trace first v)) v) (tested first (limit (trace first w)) (keyAt (trace first w)))]
+    · exact ordered_quoted_target_windows_budget program dummy ctx primitive size quota first left right _ _
+        (gate first (keyAt (trace first w))) (names first (keyAt (trace first w))) w
+    · intro v same
+      change trace first v = trace first w at same
+      rw [same]
+  change law {w | ∃ first, tested first (limit (trace first w)) (keyAt (trace first w)) w} ≤ _
+  rw [show {w | ∃ first, tested first (limit (trace first w)) (keyAt (trace first w)) w} =
+    ⋃ first, {w | tested first (limit (trace first w)) (keyAt (trace first w)) w} by ext; simp]
+  calc
+    _ ≤ ∑' first, law {w | tested first (limit (trace first w)) (keyAt (trace first w)) w} := measure_iUnion_le _
+    _ ≤ ∑' first, ∫⁻ w, charge (trace first w) ∂law :=
+      ENNReal.tsum_le_tsum fun first => OracleFiberOuterBound.score_bound (OracleProgram.prefix_replay first program)
+        _ charge (localBound first)
+    _ = ∫⁻ w, ∑' first, charge (trace first w) ∂law :=
+      (lintegral_tsum fun first => (OracleExecutionLaw.score_measurable
+        (OracleProgram.prefix_replay first program) charge).aemeasurable).symm
+    _ ≤ _ := by
+      apply lintegral_mono
+      intro w
+      have counted := ENNReal.tsum_le_tsum fun first => affordable (trace first w)
+      apply counted.trans
+      rw [ENNReal.tsum_mul_right]
+      exact mul_le_mul' (ScalarLogWork.program_bytes program w) le_rfl
+
+/-- A longer predecessor request funds proportionally more trials. -/
+def scaledRepeatCap {A : Type} (base : ℕ) (packet : NativeIndexExposureRisk.Packet (Program A) A) : ℕ :=
+  base * ScalarEquationWork.selectedBytes OracleProgramMachine.step packet / 476
+
+private theorem scaledRepeatCap_affordable {A : Type} (base left right : ℕ) (packet : NativeIndexExposureRisk.Packet (Program A) A) :
+    (scaledRepeatCap base packet : ENNReal) * (NativeFinalNoNearbyColumns.rate left * NativeFinalNoNearbyColumns.rate right) ≤
+      (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal) *
+        ((base : ENNReal) * (NativeFinalNoNearbyColumns.rate left * NativeFinalNoNearbyColumns.rate right / 476)) := by
+  let n := ScalarEquationWork.selectedBytes OracleProgramMachine.step packet
+  have castLe : (scaledRepeatCap base packet : ENNReal) ≤ ((base : ENNReal) * n) / 476 := by
+    apply (ENNReal.le_div_iff_mul_le (Or.inl (by norm_num)) (Or.inl (by finiteness))).mpr
+    exact_mod_cast Nat.div_mul_le_self (base * n) 476
+  exact (mul_le_mul' castLe le_rfl).trans (le_of_eq (by simp only [div_eq_mul_inv, n]; ac_rfl))
+
+/-- Keep the first `cap` classified native quotes per predecessor. Both
+ordered confinement tests enter the probability bound. -/
+theorem native_ranked_crossing_pair_gate_probability {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (cap : ℕ) (l r : Fin 6) (threshold : Input → ENNReal)
+    (eligible : ℕ → ℕ → NativeIndexExposureRisk.Packet (Program A) A → Prop) :
+    law {w | ∃ first off, NativeFinalColumnWork.rankedContinuation program first cap (eligible first) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w} ≤
+      ∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) *
+        ((cap : ENNReal) * (NativeFinalNoNearbyColumns.rate (17 + l.val) *
+          NativeFinalNoNearbyColumns.rate (17 + r.val) / 476)) ∂law := by
+  refine (measure_mono ?_).trans (NativeFinalColumnWork.attacker_pair_product_bytes_with_request_floor
+    program dummy allocated origin.primitive size quota (17 + l.val) (17 + r.val) cap 476 (by decide)
+    (fun first => NativeFinalColumnWork.rankedContinuation program first cap (eligible first))
+    (fun first => NativeFinalColumnWork.rankedContinuation_budget program first cap (eligible first)))
+  rintro w ⟨first, off, chosen, early, late, firstRead, _, _, leftHit, rightHit, admitted, support⟩
+  obtain ⟨_, key, _, selected, _, allowed, _⟩ := admitted
+  obtain ⟨read, _, quoted, _⟩ := support
+  have same := Option.some.inj (selected.symm.trans read)
+  subst key
+  refine ⟨first, off, chosen, ?_, leftHit, rightHit⟩
+  rw [ScalarEquationWork.selectedBytes, firstRead]
+  exact reconstruction_selected_predecessor_key_length_ge_476 dummy allocated origin size _ late early _ quoted _ allowed.1
+
+/-- A packet predicate can remove earlier trials from a ranked window.
+At a current packet satisfying the predicate the original window still fits. -/
+private theorem rankedContinuation_filter {A : Type} (program : Program A) (first cap off : ℕ)
+    (eligible : ℕ → NativeIndexExposureRisk.Packet (Program A) A → Prop)
+    (gate : ℕ → NativeIndexExposureRisk.Packet (Program A) A → Prop)
+    (packet : NativeIndexExposureRisk.Packet (Program A) A)
+    (inside : NativeFinalColumnWork.rankedContinuation program first cap eligible off packet)
+    (now : gate off packet) :
+    NativeFinalColumnWork.rankedContinuation program first cap (fun k p => eligible k p ∧ gate k p) off packet := by
+  classical
+  refine ⟨⟨inside.1, now⟩, lt_of_le_of_lt (Finset.sum_le_sum ?_) inside.2⟩
+  intro k _
+  split_ifs <;> simp_all
+
+/-- Admission for the support sizes used at this particular native crossing
+is a predicate of the replay packet. -/
+def repeatCrossingEligible {A : Type} (program : Program A) (dummy : Digest) (allocated : Context)
+    (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32) (l r : Fin 6)
+    (threshold : Input → ENNReal) (first off : ℕ) (packet : NativeIndexExposureRisk.Packet (Program A) A) : Prop :=
+  let j := first + off + 1
+  (∃ early late target, CausalStreamExposure.firstRead OracleProgramMachine.step packet = some late ∧
+    reconstructionQuote late = some (early, target) ∧
+    threshold early < residualPredecessorPosterior program dummy allocated origin first (17 + l.val) j packet) ∧
+  ¬ ResidualJointScorePays program dummy allocated origin size first (17 + l.val) j packet ∧
+  quoteReadAdmitted (nonpayingPredecessorQuoteAdmit dummy allocated origin size 5 (17 + l.val) (17 + r.val)) packet
+
+private theorem ResidualCrossingRead.repeatEligible {A : Type} {program : Program A} {dummy : Digest}
+    {allocated : Context} {origin : CacheBackedSingleOpening.Origin allocated}
+    {size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32} {first off : ℕ}
+    {l r : Fin 6} {threshold : Input → ENNReal} {w : World}
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w) :
+    repeatCrossingEligible program dummy allocated origin size l r threshold first off (runPrefix (first + off + 1) program w).run := by
+  obtain ⟨early, late, _, high, unpaid, _, _, admitted, read, _, quoted, _⟩ := hit
+  exact ⟨⟨early, late, _, read, quoted, high⟩, unpaid, admitted⟩
+
+theorem native_ranked_crossing_pair_window_probability {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (cap : ℕ) (l r : Fin 6) (threshold : Input → ENNReal) :
+    let eligible := fun first off packet =>
+      (nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first
+    law {w | ∃ first off, NativeFinalColumnWork.rankedContinuation program first cap (eligible first) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w} ≤
+      ∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) *
+        ((cap : ENNReal) * (NativeFinalNoNearbyColumns.rate (17 + l.val) *
+          NativeFinalNoNearbyColumns.rate (17 + r.val) / 476)) ∂law := by
+  exact native_ranked_crossing_pair_gate_probability program dummy allocated origin size quota cap l r threshold _
+
+open scoped Classical in
+private theorem rankedContinuation_exceeded_iff_card {A : Type} (program : Program A) (first cap off : ℕ)
+    (gate : ℕ → NativeIndexExposureRisk.Packet (Program A) A → Prop) (w : World)
+    (now : gate off (runPrefix (first + off + 1) program w).run) :
+    ¬ NativeFinalColumnWork.rankedContinuation program first cap gate off (runPrefix (first + off + 1) program w).run ↔
+      cap ≤ ((Finset.range off).filter fun k => gate k (runPrefix (first + k + 1) program w).run).card := by
+  rw [NativeFinalColumnWork.rankedContinuation_at_prefix]
+  simp [now, Finset.sum_boole]
+
+/-- Joint confinement is rarer for smaller compatible supports, allowing
+more trials to be charged to the same predecessor request. -/
+def repeatTrialCap (l r : Fin 6) : ℕ :=
+  2 ^ max 58 (52 + 9 * (39 - (17 + l.val + (17 + r.val))))
+
+open scoped Classical in
+/-- At a genuine crossing, running out of ranked positions certifies a
+finite set of earlier reads that met the same posterior and quote tests. -/
+theorem repeat_crossing_matching_count_at_cap {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (first off cap : ℕ) (l r : Fin 6) (threshold : Input → ENNReal) (w : World)
+    (ranked : RankedCrossingCut program dummy allocated w first (17 + l.val) (first + off + 1))
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w) :
+    let gate := fun k packet =>
+      (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first ∧
+      repeatCrossingEligible program dummy allocated origin size l r threshold first k packet
+    ¬ NativeFinalColumnWork.rankedContinuation program first cap gate off
+      (runPrefix (first + off + 1) program w).run ↔
+      cap ≤ ((Finset.range off).filter fun k => gate k
+        (runPrefix (first + k + 1) program w).run).card := by
+  dsimp only
+  obtain ⟨⟨i, left⟩, found⟩ := nativeRankedCandidate_covers program dummy allocated origin size first off l r threshold w ranked hit
+  have same := RankedCrossingCut.first_unique (nativeRankedCandidate_valid program dummy allocated origin size w _ i left found) ranked
+  rw [NativeFinalColumnWork.rankedContinuation_at_prefix]
+  simp [found, same, hit.repeatEligible, Finset.sum_boole]
+
+open scoped Classical in
+theorem repeat_crossing_matching_count {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (first off : ℕ) (l r : Fin 6) (threshold : Input → ENNReal) (w : World)
+    (ranked : RankedCrossingCut program dummy allocated w first (17 + l.val) (first + off + 1))
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w) :
+    let gate := fun k packet =>
+      (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first ∧
+      repeatCrossingEligible program dummy allocated origin size l r threshold first k packet
+    ¬ NativeFinalColumnWork.rankedContinuation program first (repeatTrialCap l r) gate off
+      (runPrefix (first + off + 1) program w).run ↔
+      repeatTrialCap l r ≤ ((Finset.range off).filter fun k => gate k
+        (runPrefix (first + k + 1) program w).run).card := by
+  exact repeat_crossing_matching_count_at_cap program dummy allocated origin size first off _ l r threshold w ranked hit
+
+private theorem occupancy_and_window_price :
+    (111 : ENNReal) / 2^139 + 1 / 2^139 ≤ 14 / 2^136 := by
+  have numeric : (111 : NNReal) / 2^139 + 1 / 2^139 ≤ 14 / 2^136 := by
+    rw [← NNReal.coe_le_coe]; norm_num
+  simpa only [ENNReal.coe_add, ENNReal.coe_pow, ENNReal.coe_ofNat, ENNReal.coe_one,
+    ENNReal.coe_div (by positivity : (2 : NNReal)^139 ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^136 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+
+private theorem repeat_trial_cap_price :
+    (∑ l : Fin 6, ∑ r : Fin 6, ((repeatTrialCap l r : ENNReal) / 476) *
+      (NativeFinalNoNearbyColumns.rate (17 + l.val) *
+        (if 17 + l.val + (17 + r.val) ≤ 39 then NativeFinalNoNearbyColumns.rate (17 + r.val) else 0))) ≤
+      111 / 2^139 := by
+  have numeric : (∑ l : Fin 6, ∑ r : Fin 6, ((repeatTrialCap l r : NNReal) / 476) *
+      (((((17 + l.val : ℕ) : NNReal) / 32)^128) *
+      (if 17 + l.val + (17 + r.val) ≤ 39 then ((((17 + r.val : ℕ) : NNReal) / 32)^128) else 0))) ≤
+      111 / 2^139 := by
+    rw [← NNReal.coe_le_coe]
+    norm_num [Fin.sum_univ_succ, repeatTrialCap, max_def]
+  simpa only [NativeFinalNoNearbyColumns.rate, ENNReal.ofNNReal_finsetSum, ENNReal.coe_natCast,
+    ENNReal.coe_mul, ENNReal.coe_pow, ENNReal.coe_ofNat, ENNReal.coe_zero, apply_ite,
+    ENNReal.coe_div (by norm_num : (32 : NNReal) ≠ 0), ENNReal.coe_div (by norm_num : (476 : NNReal) ≠ 0),
+    ENNReal.coe_div (by positivity : (2 : NNReal)^139 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+
+private theorem ResidualCrossingRead.base_le_scaled {A : Type} {program : Program A} {dummy : Digest}
+    {allocated : Context} {origin : CacheBackedSingleOpening.Origin allocated}
+    {size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32} {first off : ℕ}
+    {l r : Fin 6} {threshold : Input → ENNReal} {w : World}
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w) (base : ℕ) :
+    base ≤ scaledRepeatCap base (runPrefix first program w).run := by
+  obtain ⟨early, late, firstRead, _, _, _, _, admitted, support⟩ := hit
+  obtain ⟨_, key, _, selected, _, allowed, _⟩ := admitted
+  obtain ⟨read, _, quoted, _⟩ := support
+  have same := Option.some.inj (selected.symm.trans read)
+  subst key
+  apply (Nat.le_div_iff_mul_le (by decide : 0 < 476)).mpr
+  apply Nat.mul_le_mul_left
+  rw [ScalarEquationWork.selectedBytes, firstRead]
+  exact reconstruction_selected_predecessor_key_length_ge_476 dummy allocated origin size _ late early _ quoted _ allowed.1
+
+def repeatPredecessorKey {A : Type} (packet : NativeIndexExposureRisk.Packet (Program A) A) : Input :=
+  (CausalStreamExposure.firstRead OracleProgramMachine.step packet).getD []
+
+def repeatLiteralAt {A : Type} (program : Program A) (first : ℕ) (key : Input)
+    (target : Fin 1024 → InputIndexedOracle.Byte) (off : ℕ)
+    (packet : NativeIndexExposureRisk.Packet (Program A) A) : Prop :=
+  CausalStreamExposure.firstRead OracleProgramMachine.step
+    (NativeFinalColumnWork.earlierPacket program first (first + off + 1) (by omega) packet) = some key ∧
+    ∃ late, CausalStreamExposure.firstRead OracleProgramMachine.step packet = some late ∧
+      reconstructionQuote late = some (key, target)
+
+private theorem repeatLiteralAt.read {A : Type} {program : Program A} {first off : ℕ} {key : Input}
+    {target : Fin 1024 → InputIndexedOracle.Byte} {w : World}
+    (h : repeatLiteralAt program first key target off (runPrefix (first + off + 1) program w).run) :
+    CausalStreamExposure.firstRead OracleProgramMachine.step (runPrefix first program w).run = some key := by
+  have same := Classical.choose_spec (OraclePrefixTrace.packet_projection program first (first + off + 1) (by omega)) w
+  exact same ▸ h.1
+
+private theorem ResidualCrossingRead.literalAt {A : Type} {program : Program A} {dummy : Digest}
+    {allocated : Context} {origin : CacheBackedSingleOpening.Origin allocated}
+    {size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32} {first off : ℕ}
+    {l r : Fin 6} {threshold : Input → ENNReal} {w : World}
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w) :
+    let key := repeatPredecessorKey (runPrefix first program w).run
+    repeatLiteralAt program first key (InputIndexedOracle.block w key 0 1024) off
+      (runPrefix (first + off + 1) program w).run := by
+  obtain ⟨early, late, firstRead, _, _, _, _, _, read, _, quoted, _⟩ := hit
+  simp only [repeatPredecessorKey, firstRead, Option.getD_some]
+  have same := Classical.choose_spec (OraclePrefixTrace.packet_projection program first (first + off + 1) (by omega)) w
+  change NativeFinalColumnWork.earlierPacket program first (first + off + 1) (by omega)
+    (runPrefix (first + off + 1) program w).run = (runPrefix first program w).run at same
+  exact ⟨by rw [same]; exact firstRead, late, read, quoted⟩
+
+theorem native_ranked_crossing_literal_window_probability_tight {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Fin 6 → Input → ENNReal) :
+    let eligible := fun (l r : Fin 6) first key target off packet =>
+      ((nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first ∧
+        repeatCrossingEligible program dummy allocated origin size l r (threshold l) first off packet) ∧ repeatLiteralAt program first key target off packet
+    law {w | ∃ first off l r, NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) (runPrefix first program w).run) (eligible l r first (repeatPredecessorKey (runPrefix first program w).run)
+          (InputIndexedOracle.block w (repeatPredecessorKey (runPrefix first program w).run) 0 1024)) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r (threshold l) w} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (111 / 2^139) := by
+  classical
+  let eligible := fun (l r : Fin 6) first key target off packet =>
+    ((nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first ∧
+        repeatCrossingEligible program dummy allocated origin size l r (threshold l) first off packet) ∧ repeatLiteralAt program first key target off packet
+  let events := fun (l r : Fin 6) => {w | ∃ first off,
+    NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) (runPrefix first program w).run) (eligible l r first (repeatPredecessorKey (runPrefix first program w).run)
+          (InputIndexedOracle.block w (repeatPredecessorKey (runPrefix first program w).run) 0 1024)) off
+      (runPrefix (first + off + 1) program w).run ∧
+    ResidualCrossingRead program dummy allocated origin size 5 first off l r (threshold l) w}
+  let work := ∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law
+  let price := fun (l r : Fin 6) => if 17 + l.val + (17 + r.val) ≤ 39
+    then NativeFinalNoNearbyColumns.rate (17 + r.val) else 0
+  have each (l r : Fin 6) : law (events l r) ≤ work * (((repeatTrialCap l r : ENNReal) / 476) *
+      (NativeFinalNoNearbyColumns.rate (17 + l.val) * price l r)) := by
+    by_cases good : 17 + l.val + (17 + r.val) ≤ 39
+    · have bound := native_quoted_packet_cap_probability program dummy allocated origin.primitive size quota
+        (17 + l.val) (17 + r.val) (scaledRepeatCap (repeatTrialCap l r)) _ repeatPredecessorKey (eligible l r)
+        (fun _ _ _ _ _ hit => repeatLiteralAt.read hit.2)
+        (scaledRepeatCap_affordable (repeatTrialCap l r) (17 + l.val) (17 + r.val))
+      have subset : events l r ⊆ {w | ∃ first target off,
+          let packet := (runPrefix first program w).run
+          let key := repeatPredecessorKey packet
+          NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) packet)
+            (eligible l r first key target) off (runPrefix (first + off + 1) program w).run ∧
+          InputIndexedOracle.block w key 0 1024 = target ∧
+          NativeFinalNoNearbyColumns.FailureAt dummy allocated origin.primitive program w first (17 + l.val) ∧
+          NativeFinalNoNearbyColumns.FailureAt dummy allocated origin.primitive program w (first + off + 1) (17 + r.val)} := by
+        rintro w ⟨first, off, chosen, _, _, _, _, _, leftHit, rightHit, _, _⟩
+        exact ⟨first, _, off, chosen, rfl, leftHit, rightHit⟩
+      replace bound := (measure_mono subset).trans bound
+      rw [lintegral_mul_const _ (OracleExecutionLaw.score_measurable (OracleProgram.run_replay program)
+        (fun packet => (ScalarLogWork.bytes packet.2 : ENNReal)))] at bound
+      simpa only [events, eligible, price, ite_eq_left good, work,
+        div_eq_mul_inv, mul_assoc, mul_comm, mul_left_comm] using bound
+    · have empty : events l r = ∅ := by
+        apply Set.eq_empty_iff_forall_notMem.mpr
+        rintro w ⟨_, _, _, _, _, _, _, _, _, _, admitted, _⟩
+        obtain ⟨_, _, _, _, quote, ⟨predecessor, support, member, card⟩, _⟩ := admitted
+        simp only [selectResidualQuoteSupports, quote, Option.elim_some, Finset.mem_filter, card] at member
+        obtain ⟨_, _, _, _, _, _, _, _, _, _, _, predecessor', _, _, _, total, _⟩ := member
+        exact good ((Option.some.inj (predecessor'.symm.trans predecessor)) ▸ total)
+      rw [empty, measure_empty]
+      exact zero_le
+  refine (measure_mono (t := ⋃ l, ⋃ r, events l r) ?_).trans ?_
+  · rintro w ⟨f, o, l, r, chosen, hit⟩
+    exact Set.mem_iUnion.mpr ⟨l, Set.mem_iUnion.mpr ⟨r, f, o, chosen, hit⟩⟩
+  refine (measure_iUnion_le _).trans ((ENNReal.tsum_le_tsum fun l =>
+    (measure_iUnion_le _).trans (ENNReal.tsum_le_tsum (each l))).trans ?_)
+  simp only [tsum_fintype, ← Finset.mul_sum]
+  apply mul_le_mul' le_rfl
+  exact repeat_trial_cap_price
+
+theorem native_ranked_crossing_literal_window_probability {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Fin 6 → Input → ENNReal) :
+    let eligible := fun (l r : Fin 6) first key target off packet =>
+      ((nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first ∧
+        repeatCrossingEligible program dummy allocated origin size l r (threshold l) first off packet) ∧ repeatLiteralAt program first key target off packet
+    law {w | ∃ first off l r, NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) (runPrefix first program w).run) (eligible l r first (repeatPredecessorKey (runPrefix first program w).run)
+          (InputIndexedOracle.block w (repeatPredecessorKey (runPrefix first program w).run) 0 1024)) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r (threshold l) w} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (14 / 2^136) := by
+  apply (native_ranked_crossing_literal_window_probability_tight program dummy allocated origin size quota threshold).trans
+  exact mul_le_mul' le_rfl ((le_add_of_nonneg_right zero_le).trans occupancy_and_window_price)
+
+theorem native_ranked_crossing_scaled_window_probability {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Fin 6 → Input → ENNReal) :
+    let eligible := fun (l r : Fin 6) first off packet =>
+      (nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first ∧
+        repeatCrossingEligible program dummy allocated origin size l r (threshold l) first off packet
+    law {w | ∃ first off l r, NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) (runPrefix first program w).run) (eligible l r first) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r (threshold l) w} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (14 / 2^136) := by
+  refine (measure_mono ?_).trans (native_ranked_crossing_literal_window_probability program dummy allocated origin size quota threshold)
+  rintro w ⟨first, off, l, r, chosen, hit⟩
+  exact ⟨first, off, l, r, rankedContinuation_filter program first _ off _ _ _ chosen
+    (ResidualCrossingRead.literalAt hit), hit⟩
+
+theorem native_ranked_crossing_matching_window_probability {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Fin 6 → Input → ENNReal) :
+    let eligible := fun (l r : Fin 6) first off packet =>
+      (nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first ∧
+        repeatCrossingEligible program dummy allocated origin size l r (threshold l) first off packet
+    law {w | ∃ first off l r, NativeFinalColumnWork.rankedContinuation program first (repeatTrialCap l r) (eligible l r first) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r (threshold l) w} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (14 / 2^136) := by
+  refine (measure_mono ?_).trans (native_ranked_crossing_scaled_window_probability program dummy allocated origin size quota threshold)
+  rintro w ⟨first, off, l, r, chosen, hit⟩
+  exact ⟨first, off, l, r, ⟨chosen.1, chosen.2.trans_le (ResidualCrossingRead.base_le_scaled hit _)⟩, hit⟩
+
+theorem native_ranked_crossing_support_window_probability {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Fin 6 → Input → ENNReal) :
+    let eligible := fun first off packet =>
+      (nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first
+    law {w | ∃ first off l r, NativeFinalColumnWork.rankedContinuation program first (repeatTrialCap l r) (eligible first) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r (threshold l) w} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (14 / 2^136) := by
+  refine (measure_mono ?_).trans (native_ranked_crossing_matching_window_probability program dummy allocated origin size quota threshold)
+  rintro w ⟨first, off, l, r, chosen, hit⟩
+  exact ⟨first, off, l, r, rankedContinuation_filter program first _ off _ _ _ chosen
+    (ResidualCrossingRead.repeatEligible hit), hit⟩
+
+/-- Jointly charge all compatible native size pairs through the first
+2^58 classified continuations of each predecessor. -/
+theorem native_ranked_crossing_window_probability_by_size {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Fin 6 → Input → ENNReal) :
+    let eligible := fun first off packet =>
+      (nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first
+    law {w | ∃ first off l r, NativeFinalColumnWork.rankedContinuation program first (2^58) (eligible first) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r (threshold l) w} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (14 / 2^136) := by
+  refine (measure_mono ?_).trans (native_ranked_crossing_support_window_probability program dummy allocated origin size quota threshold)
+  rintro w ⟨first, off, l, r, chosen, hit⟩
+  have le : 2^58 ≤ repeatTrialCap l r := Nat.pow_le_pow_right (by decide) (le_max_left ..)
+  exact ⟨first, off, l, r, ⟨chosen.1, chosen.2.trans_le le⟩, hit⟩
+
+theorem native_ranked_crossing_window_probability {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Input → ENNReal) :
+    let eligible := fun first off packet =>
+      (nativeRankedCandidate program dummy allocated origin size (first + off + 1) packet).map Prod.fst = some first
+    law {w | ∃ first off l r, NativeFinalColumnWork.rankedContinuation program first (2^58) (eligible first) off
+        (runPrefix (first + off + 1) program w).run ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (22 / 2^136) := by
+  exact (native_ranked_crossing_window_probability_by_size program dummy allocated origin size quota (fun _ => threshold)).trans
+    (mul_le_mul' le_rfl (ENNReal.div_le_div_right (by norm_num : (14 : ENNReal) ≤ 22) _))
+
+/-- Beyond the classified window, the intervening qualified reads alone
+add at least `1517 * cap` input bytes after the predecessor's cut. -/
+theorem native_ranked_crossing_window_exceeded_literal_cost {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (w : World) (first off cap : ℕ) (l r : Fin 6) (threshold : Input → ENNReal)
+    (ranked : RankedCrossingCut program dummy allocated w first (17 + l.val) (first + off + 1))
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w)
+    (beyond : ¬ NativeFinalColumnWork.rankedContinuation program first cap
+      (fun k packet => (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first)
+      off (runPrefix (first + off + 1) program w).run) :
+    ScalarLogWork.bytes (runPrefix (first + 1) program w).run.2 + cap * 1517 ≤
+      ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2 ∧
+    (0 < cap → 477 * referenceConflictRank + cap * 1518 ≤ ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2 +
+      allReturnedBytes (runPrefix (first + off + 1) program w).run.2) ∧
+    ScalarLogWork.bytes (runPrefix (first + 1) program w).run.2 +
+      cap * (ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program w).run + 1041) ≤
+      ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2 := by
+  classical
+  let candidate := nativeRankedCandidate program dummy allocated origin size
+  let pos := fun k => first + k + 1
+  let prior := (Finset.range off).filter fun k =>
+    (candidate (pos k) (runPrefix (pos k) program w).run).map Prod.fst = some first
+  obtain ⟨⟨i,left⟩, found⟩ := nativeRankedCandidate_covers program dummy allocated origin size
+    first off l r threshold w ranked hit
+  have same := RankedCrossingCut.first_unique (nativeRankedCandidate_valid program dummy allocated origin size w _ i left found) ranked
+  have enough : cap ≤ prior.card := by
+    by_contra! few
+    apply beyond
+    apply (NativeFinalColumnWork.rankedContinuation_at_prefix ..).mpr
+    refine ⟨by simp [found, same], ?_⟩
+    calc
+      _ = ∑ k ∈ Finset.range off, (if (candidate (pos k) (runPrefix (pos k) program w).run).map Prod.fst =
+          some first then 1 else 0 : ℕ) := by
+        apply Finset.sum_congr rfl
+        intro k _
+        by_cases named : (candidate (pos k) (runPrefix (pos k) program w).run).map Prod.fst = some first <;>
+          simp only [candidate, pos] at named ⊢ <;> simp [named]
+      _ = prior.card := by rw [Finset.sum_boole]; rfl
+      _ < cap := few
+  let reads := prior.image pos
+  have inject : Function.Injective pos := fun a b e => by dsimp [pos] at e; omega
+  have count : cap ≤ reads.card := by simpa only [reads, Finset.card_image_of_injective _ inject] using enough
+  have inside : reads ⊆ Finset.Ico (first + 1) (first + 1 + off) := by
+    intro j hj
+    obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hj
+    have lt := Finset.mem_range.mp (Finset.mem_filter.mp hk).1
+    apply Finset.mem_Ico.mpr
+    dsimp [pos]; omega
+  have qualified : ∀ j ∈ reads, ∃ key, candidate j (runPrefix j program w).run = some key := by
+    intro j hj
+    obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hj
+    have named := (Finset.mem_filter.mp hk).2
+    cases e : candidate (pos k) (runPrefix (pos k) program w).run with
+    | none => simp [e] at named
+    | some key => exact ⟨key, rfl⟩
+  have bound := nativeRankedCandidate_interval_work program dummy allocated origin size w (first + 1) off reads inside qualified
+  have eq : first + off + 1 = first + 1 + off := by omega
+  refine ⟨?_, ?_, ?_⟩
+  · rw [eq]
+    exact (Nat.add_le_add_left (Nat.mul_le_mul_right _ count) _).trans bound
+  · intro positive
+    have nonempty := Finset.card_pos.mp (positive.trans_le count)
+    have paid := nativeRankedCandidate_volume_floor program dummy allocated origin size w (first + 1 + off)
+      reads nonempty (fun j hj => (Finset.mem_Ico.mp (inside hj)).2) qualified
+    rw [eq]
+    exact (Nat.add_le_add_left (Nat.mul_le_mul_right _ count) _).trans paid
+
+  · obtain ⟨early, _, firstRead, _⟩ := hit
+    have priced : ∀ j ∈ reads, early.length + 1041 ≤
+        ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix j program w).run := by
+      intro j hj
+      obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hj
+      have named := (Finset.mem_filter.mp hk).2
+      obtain ⟨⟨owner, left⟩, classified⟩ := qualified (pos k) (Finset.mem_image_of_mem pos hk)
+      simp only [classified, Option.map_some, Option.some.injEq] at named
+      subst owner
+      exact nativeRankedCandidate_literal_bytes program dummy allocated origin size w first (pos k) left early firstRead classified
+    have total := selected_interval_work program w (first + 1) off (early.length + 1041) reads inside priced
+    rw [ScalarEquationWork.selectedBytes, firstRead, eq]
+    exact (Nat.add_le_add_left (Nat.mul_le_mul_right _ count) _).trans total
+
+theorem native_ranked_crossing_window_exceeded_cost {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (w : World) (first off cap : ℕ) (l r : Fin 6) (threshold : Input → ENNReal)
+    (ranked : RankedCrossingCut program dummy allocated w first (17 + l.val) (first + off + 1))
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w)
+    (beyond : ¬ NativeFinalColumnWork.rankedContinuation program first cap
+      (fun k packet => (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first)
+      off (runPrefix (first + off + 1) program w).run) :
+    ScalarLogWork.bytes (runPrefix (first + 1) program w).run.2 + cap * 1517 ≤
+      ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2 ∧
+    (0 < cap → 477 * referenceConflictRank + cap * 1518 ≤ ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2 +
+      allReturnedBytes (runPrefix (first + off + 1) program w).run.2) := by
+  have cost := native_ranked_crossing_window_exceeded_literal_cost program dummy allocated origin size w first off cap l r threshold ranked hit beyond
+  exact ⟨cost.1, cost.2.1⟩
+
+theorem native_ranked_crossing_window_exceeded_work {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (w : World) (first off cap : ℕ) (l r : Fin 6) (threshold : Input → ENNReal)
+    (ranked : RankedCrossingCut program dummy allocated w first (17 + l.val) (first + off + 1))
+    (hit : ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w)
+    (beyond : ¬ NativeFinalColumnWork.rankedContinuation program first cap
+      (fun k packet => (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first)
+      off (runPrefix (first + off + 1) program w).run) :
+    ScalarLogWork.bytes (runPrefix (first + 1) program w).run.2 + cap * 1517 ≤
+      ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2 := by
+  exact (native_ranked_crossing_window_exceeded_cost program dummy allocated origin size w first off cap l r threshold
+    ranked hit beyond).1
+
+/-- A native top-band ranked crossing below the repeat-work threshold is
+charged at the joint confinement rate, with no classifier hypothesis. -/
+theorem native_ranked_crossing_below_work_probability_by_size {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Fin 6 → Input → ENNReal) :
+    law {w | ∃ first off l r,
+      RankedCrossingCut program dummy allocated w first (17 + Fin.val l) (first + off + 1) ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r (threshold l) w ∧
+      ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2 <
+        ScalarLogWork.bytes (runPrefix (first + 1) program w).run.2 + 2^58 * 1517} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (14 / 2^136) := by
+  refine (measure_mono ?_).trans (native_ranked_crossing_window_probability_by_size program dummy allocated origin size quota threshold)
+  rintro w ⟨first, off, l, r, ranked, crossing, below⟩
+  refine ⟨first, off, l, r, ?_, crossing⟩
+  by_contra beyond
+  exact below.not_ge (native_ranked_crossing_window_exceeded_work program dummy allocated origin size
+    w first off _ l r (threshold l) ranked crossing beyond)
+
+theorem native_ranked_crossing_below_work_probability {A : Type} (program : Program A) (dummy : Digest)
+    (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (threshold : Input → ENNReal) :
+    law {w | ∃ first off l r,
+      RankedCrossingCut program dummy allocated w first (17 + Fin.val l) (first + off + 1) ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first off l r threshold w ∧
+      ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2 <
+        ScalarLogWork.bytes (runPrefix (first + 1) program w).run.2 + 2^58 * 1517} ≤
+      (∫⁻ w, (ScalarLogWork.bytes (run program w).run.2 : ENNReal) ∂law) * (22 / 2^136) := by
+  exact (native_ranked_crossing_below_work_probability_by_size program dummy allocated origin size quota (fun _ => threshold)).trans
+    (mul_le_mul' le_rfl (ENNReal.div_le_div_right (by norm_num : (14 : ENNReal) ≤ 22) _))
+
+/-- The remaining finite-fuel obligation concerns crossings above the repeat-work floor. -/
+theorem private_reference_reconstruction_failure_probability_128_of_occupancy_filtered_literal_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      law ({world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        ¬ NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run) (fun k packet =>
+          ((nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first ∧
+          repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet) ∧
+          repeatLiteralAt program first (repeatPredecessorKey (runPrefix first program world).run)
+            (InputIndexedOracle.block world (repeatPredecessorKey (runPrefix first program world).run) 0 1024) k packet)
+          offset (runPrefix (first + offset + 1) program world).run ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2} \ pricedOccupancyEvent program) ≤
+        ∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * ((8 : ENNReal)/2^136) +
+          ((allReadWorkBytes (run program world).run.2 - ScalarLogWork.bytes (run program world).run.2 : ℕ) : ENNReal) *
+            (14 / 2^136) ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_ranked_crossing_probability_budget
+    coins dummy allocated origin size quota code publicData privateData verify memory resources domain width
+    allocation messages allocatedWidth
+  intro tape fuel
+  let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+  let readWork := fun w => (allReadWorkBytes (run program w).run.2 : ENNReal)
+  let logged := fun w => (ScalarLogWork.bytes (run program w).run.2 : ENNReal)
+  let slack := fun w => ((allReadWorkBytes (run program w).run.2 - ScalarLogWork.bytes (run program w).run.2 : ℕ) : ENNReal)
+  let window := fun w first off (l r : Fin 6) => NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) (runPrefix first program w).run) (fun k packet =>
+    ((nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first ∧
+          repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet) ∧
+          repeatLiteralAt program first (repeatPredecessorKey (runPrefix first program w).run)
+            (InputIndexedOracle.block w (repeatPredecessorKey (runPrefix first program w).run) 0 1024) k packet)
+    off (runPrefix (first + off + 1) program w).run
+  let crossing := fun w first (l : Fin 6) off (r : Fin 6) =>
+    RankedCrossingCut program dummy allocated w first (17 + l.val) (first + off + 1) ∧
+    ResidualCrossingRead program dummy allocated origin size 5 first off l r (residualQuoteCrossingThreshold l) w
+  let floor := fun w first off (l r : Fin 6) => ScalarLogWork.bytes (runPrefix (first + 1) program w).run.2 + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program w).run * 1517 ≤
+    ScalarLogWork.bytes (runPrefix (first + off + 1) program w).run.2
+  let low := {w | ∃ first off l r, crossing w first l off r ∧ window w first off l r}
+  let high := {w | ∃ first l off r, crossing w first l off r ∧ ¬ window w first off l r ∧ floor w first off l r}
+  have covered : {w | ∃ first l off r, crossing w first l off r} ⊆ low ∪ high := by
+    rintro w ⟨first, l, off, r, hit⟩
+    by_cases early : window w first off l r
+    · exact Or.inl ⟨first, off, l, r, hit, early⟩
+    · exact Or.inr ⟨first, l, off, r, hit, early, native_ranked_crossing_window_exceeded_work
+        program dummy allocated origin size w first off _ l r _ hit.1 hit.2 (fun original => early (rankedContinuation_filter program first _ off _ _ _
+          (rankedContinuation_filter program first _ off _ _ _ original (ResidualCrossingRead.repeatEligible hit.2))
+          (ResidualCrossingRead.literalAt hit.2)))⟩
+  have small := native_ranked_crossing_literal_window_probability_tight program dummy allocated origin size quota
+    residualQuoteCrossingThreshold
+  rw [← lintegral_mul_const _ (OracleExecutionLaw.score_measurable (OracleProgram.run_replay program)
+    (fun packet => (ScalarLogWork.bytes packet.2 : ENNReal)))] at small
+  have lowBound : law low ≤ ∫⁻ w, logged w * (111 / 2^139) ∂law := by
+    refine (measure_mono ?_).trans small
+    rintro w ⟨first, off, l, r, ⟨_, hit⟩, early⟩
+    exact ⟨first, off, l, r, early, hit⟩
+  have highBound : law (high \ pricedOccupancyEvent program) ≤ ∫⁻ w, readWork w * (8 / 2^136) + slack w * (14 / 2^136) ∂law := by
+    refine (measure_mono ?_).trans (tailBudget tape fuel)
+    rintro w ⟨⟨first, l, off, r, ⟨ranked, hit⟩, large⟩, ordinary⟩
+    exact ⟨⟨first, l, off, r, ranked, hit, large⟩, ordinary⟩
+  have measurable : Measurable logged := OracleExecutionLaw.score_measurable (OracleProgram.run_replay program)
+    (fun packet => (ScalarLogWork.bytes packet.2 : ENNReal))
+  have split : low ∪ high ⊆ (low ∪ pricedOccupancyEvent program) ∪ (high \ pricedOccupancyEvent program) := by
+    rintro w (h | h)
+    · exact Or.inl (Or.inl h)
+    · by_cases rare : w ∈ pricedOccupancyEvent program
+      · exact Or.inl (Or.inr rare)
+      · exact Or.inr ⟨h, rare⟩
+  have both : law (low ∪ pricedOccupancyEvent program) ≤ ∫⁻ w, logged w * (14 / 2^136) ∂law := by
+    refine (measure_union_le _ _).trans ((add_le_add lowBound (priced_occupancy_probability program)).trans ?_)
+    change (∫⁻ w, logged w * (111 / 2^139) ∂law) + (∫⁻ w, logged w * (1 / 2^139) ∂law) ≤ _
+    rw [lintegral_mul_const _ measurable, lintegral_mul_const _ measurable, lintegral_mul_const _ measurable, ← mul_add]
+    exact mul_le_mul' le_rfl occupancy_and_window_price
+  refine (measure_mono (covered.trans split)).trans ((measure_union_le _ _).trans ((add_le_add both highBound).trans ?_))
+  change _ ≤ ∫⁻ w, readWork w * (22 / 2^136) ∂law
+  rw [← lintegral_add_left (measurable.mul_const _)]
+  apply lintegral_mono
+  intro w
+  have le : ScalarLogWork.bytes (run program w).run.2 ≤ allReadWorkBytes (run program w).run.2 :=
+    (Nat.le_add_right _ _).trans (scalar_log_add_returned_bytes_le_read_work _)
+  have sum : logged w + slack w = readWork w := by
+    dsimp [logged, slack, readWork]
+    rw [← Nat.cast_add, Nat.add_sub_of_le le]
+  calc
+    _ = (logged w + slack w) * (14 / 2^136) + readWork w * (8 / 2^136) := by rw [add_mul]; ac_rfl
+    _ ≤ readWork w * (22 / 2^136) := by rw [sum, ← mul_add, ← ENNReal.add_div]; norm_num
+
+theorem private_reference_reconstruction_failure_probability_128_of_repeated_literal_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      law {world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        ¬ NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run) (fun k packet =>
+          ((nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first ∧
+          repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet) ∧
+          repeatLiteralAt program first (repeatPredecessorKey (runPrefix first program world).run)
+            (InputIndexedOracle.block world (repeatPredecessorKey (runPrefix first program world).run) 0 1024) k packet)
+          offset (runPrefix (first + offset + 1) program world).run ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2} ≤
+        ∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * ((8 : ENNReal)/2^136) +
+          ((allReadWorkBytes (run program world).run.2 - ScalarLogWork.bytes (run program world).run.2 : ℕ) : ENNReal) *
+            (14 / 2^136) ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_occupancy_filtered_literal_budget coins dummy
+    allocated origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  exact (measure_mono Set.sdiff_subset).trans (tailBudget tape fuel)
+
+theorem private_reference_reconstruction_failure_probability_128_of_scaled_matching_repeat_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      law {world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        ¬ NativeFinalColumnWork.rankedContinuation program first (scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run) (fun k packet =>
+          (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first ∧
+          repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet)
+          offset (runPrefix (first + offset + 1) program world).run ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2} ≤
+        ∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * ((8 : ENNReal)/2^136) +
+          ((allReadWorkBytes (run program world).run.2 - ScalarLogWork.bytes (run program world).run.2 : ℕ) : ENNReal) *
+            (14 / 2^136) ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_repeated_literal_budget coins dummy allocated origin
+    size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨first, l, off, r, ranked, hit, outside, spent⟩
+  exact ⟨first, l, off, r, ranked, hit, fun inside => outside (rankedContinuation_filter _ first _ off _ _ _ inside
+    (ResidualCrossingRead.literalAt hit)), spent⟩
+
+theorem private_reference_reconstruction_failure_probability_128_of_matching_repeat_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      law {world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        ¬ NativeFinalColumnWork.rankedContinuation program first (repeatTrialCap l r) (fun k packet =>
+          (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first ∧
+          repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet)
+          offset (runPrefix (first + offset + 1) program world).run ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + repeatTrialCap l r * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2} ≤
+        ∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * ((8 : ENNReal)/2^136) +
+          ((allReadWorkBytes (run program world).run.2 - ScalarLogWork.bytes (run program world).run.2 : ℕ) : ENNReal) *
+            (14 / 2^136) ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_scaled_matching_repeat_tail_budget coins dummy allocated
+    origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨first, l, off, r, ranked, hit, outside, spent⟩
+  have le := ResidualCrossingRead.base_le_scaled hit (repeatTrialCap l r)
+  exact ⟨first, l, off, r, ranked, hit, fun inside => outside ⟨inside.1, inside.2.trans_le le⟩,
+    (Nat.add_le_add_left (Nat.mul_le_mul_right _ le) _).trans spent⟩
+
+theorem private_reference_reconstruction_failure_probability_128_of_support_repeat_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      law {world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        ¬ NativeFinalColumnWork.rankedContinuation program first (repeatTrialCap l r) (fun k packet =>
+          (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first)
+          offset (runPrefix (first + offset + 1) program world).run ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + repeatTrialCap l r * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2} ≤
+        ∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * ((8 : ENNReal)/2^136) +
+          ((allReadWorkBytes (run program world).run.2 - ScalarLogWork.bytes (run program world).run.2 : ℕ) : ENNReal) *
+            (14 / 2^136) ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_matching_repeat_tail_budget coins dummy allocated
+    origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨first, l, off, r, ranked, hit, outside, spent⟩
+  exact ⟨first, l, off, r, ranked, hit, fun inside => outside (rankedContinuation_filter _ first _ off _ _ _ inside
+    (ResidualCrossingRead.repeatEligible hit)), spent⟩
+
+theorem private_reference_reconstruction_failure_probability_128_of_repeat_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      law {world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        ¬ NativeFinalColumnWork.rankedContinuation program first (2^58) (fun k packet =>
+          (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first)
+          offset (runPrefix (first + offset + 1) program world).run ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + 2^58 * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2} ≤
+        ∫⁻ world, (allReadWorkBytes (run program world).run.2 : ENNReal) * ((8 : ENNReal)/2^136) +
+          ((allReadWorkBytes (run program world).run.2 - ScalarLogWork.bytes (run program world).run.2 : ℕ) : ENNReal) *
+            (14 / 2^136) ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_support_repeat_tail_budget coins dummy allocated
+    origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨first, l, off, r, ranked, hit, outside, spent⟩
+  have le : 2^58 ≤ repeatTrialCap l r := Nat.pow_le_pow_right (by decide) (le_max_left ..)
+  refine ⟨first, l, off, r, ranked, hit, fun inside => outside ⟨inside.1, inside.2.trans_le le⟩, ?_⟩
+  exact (Nat.add_le_add_left (Nat.mul_le_mul_right _ le) _).trans spent
+
+/-- The part of the reconstruction budget available on one finite run
+after paying for its classified predecessor trials. -/
+def repeatTailCredit (history : List NativeTranscript.Observation) : ENNReal :=
+  (allReadWorkBytes history : ENNReal) * (8 / 2^136) +
+    ((allReadWorkBytes history - ScalarLogWork.bytes history : ℕ) : ENNReal) * (14 / 2^136)
+
+theorem repeatTailCredit_lt_one_iff (history : List NativeTranscript.Observation) :
+    repeatTailCredit history < 1 ↔
+      allReadWorkBytes history * 8 + (allReadWorkBytes history - ScalarLogWork.bytes history) * 14 < 2^136 := by
+  have cancel (a b : ℕ) : (a : ENNReal) * (8 / 2^136) + (b : ENNReal) * (14 / 2^136) =
+      ((a * 8 + b * 14 : ℕ) : ENNReal) / 2^136 := by
+    push_cast
+    rw [ENNReal.add_div]
+    simp only [div_eq_mul_inv, mul_assoc]
+  rw [repeatTailCredit, cancel, ENNReal.div_lt_iff (.inl (by positivity)) (.inl (by finiteness)), one_mul]
+  exact_mod_cast Iff.rfl
+
+private theorem repeat_tail_probability_of_credit_below_one (event : Set World) (fee : World → ENNReal)
+    (measured : Measurable fee)
+    (below : law (event ∩ {w | fee w < 1}) ≤ ∫⁻ w in {w | fee w < 1}, fee w ∂law) :
+    law event ≤ ∫⁻ w, fee w ∂law := by
+  let low := {w | fee w < 1}
+  have lowMeas : MeasurableSet low := measurableSet_lt measured measurable_const
+  have cover : event ⊆ (event ∩ low) ∪ lowᶜ := by
+    intro w hit
+    by_cases h : w ∈ low
+    · exact Or.inl ⟨hit, h⟩
+    · exact Or.inr h
+  have paid : law lowᶜ ≤ ∫⁻ w in lowᶜ, fee w ∂law := by
+    calc
+      _ = ∫⁻ _w in lowᶜ, (1 : ENNReal) ∂law := by simp
+      _ ≤ _ := setLIntegral_mono' lowMeas.compl (fun w outside => le_of_not_gt outside)
+  exact (measure_mono cover).trans ((measure_union_le _ _).trans
+    ((add_le_add below paid).trans (lintegral_add_compl fee lowMeas).le))
+
+open scoped Classical in
+/-- Runs with enough read work to pay one full failure need no probability estimate. -/
+theorem private_reference_reconstruction_failure_probability_128_of_scaled_matching_tail_volume_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      let credit := fun world => repeatTailCredit (run program world).run.2
+      law ({world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run ≤ ((Finset.range offset).filter fun k =>
+          let position := first + k + 1
+          let packet := (runPrefix position program world).run
+          (nativeRankedCandidate program dummy allocated origin size position packet).map Prod.fst = some first ∧
+            repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet).card ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 ∧
+        477 * referenceConflictRank + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1518 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 +
+          allReturnedBytes (runPrefix (first + offset + 1) program world).run.2} ∩ {world | credit world < 1}) ≤
+        ∫⁻ world in {w | credit w < 1}, credit world ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_scaled_matching_repeat_tail_budget coins dummy allocated origin
+    size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+  apply repeat_tail_probability_of_credit_below_one _ (fun w => repeatTailCredit (run program w).run.2)
+    (OracleExecutionLaw.score_measurable (OracleProgram.run_replay program) (fun packet => repeatTailCredit packet.2))
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨⟨first, l, off, r, ranked, hit, outside, spent⟩, below⟩
+  have unfiltered := fun original => outside (rankedContinuation_filter program first _ off _ _ _ original
+    (ResidualCrossingRead.repeatEligible hit))
+  have volume := (native_ranked_crossing_window_exceeded_cost program dummy allocated origin size w first off
+    _ l r _ ranked hit unfiltered).2
+    ((show 0 < repeatTrialCap l r by unfold repeatTrialCap; positivity).trans_le (ResidualCrossingRead.base_le_scaled hit _))
+  exact ⟨⟨first, l, off, r, ranked, hit, (repeat_crossing_matching_count_at_cap program dummy allocated origin size
+    first off _ l r _ w ranked hit).mp outside, spent, volume⟩, below⟩
+
+/-- Length above which the funded trials would already exhaust the
+remaining read-work budget for this pair of support sizes. -/
+def repeatTailLengthLimit (l r : Fin 6) : ℕ :=
+  2 ^ ((143 - max 58 (52 + 9 * (39 - (17 + l.val + (17 + r.val))))) / 2)
+
+theorem repeatTailLength_lt_of_literal_cost (l r : Fin 6) (n : ℕ)
+    (small : (repeatTrialCap l r * n / 476) * (n + 1041) < 2^133) :
+    n < repeatTailLengthLimit l r := by
+  by_contra! long
+  have numeric : 2^133 ≤ (repeatTrialCap l r * repeatTailLengthLimit l r / 476) * repeatTailLengthLimit l r := by
+    fin_cases l <;> fin_cases r <;> decide
+  have cap := Nat.div_le_div_right (Nat.mul_le_mul_left (repeatTrialCap l r) long) (c := 476)
+  exact small.not_ge (numeric.trans (Nat.mul_le_mul cap (long.trans (Nat.le_add_right _ _))))
+
+open scoped Classical in
+theorem private_reference_reconstruction_failure_probability_128_of_literal_length_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      let credit := fun world => repeatTailCredit (run program world).run.2
+      law ({world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run ≤ ((Finset.range offset).filter fun k =>
+          let position := first + k + 1
+          let packet := (runPrefix position program world).run
+          (nativeRankedCandidate program dummy allocated origin size position packet).map Prod.fst = some first ∧
+            repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet).card ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 ∧
+        477 * referenceConflictRank + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1518 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 +
+          allReturnedBytes (runPrefix (first + offset + 1) program world).run.2 ∧
+        scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run *
+          (ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run + 1041) <
+            2^133 ∧
+        ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run <
+          repeatTailLengthLimit l r} ∩ {world | credit world < 1}) ≤
+        ∫⁻ world in {w | credit w < 1}, credit world ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_scaled_matching_tail_volume_budget coins dummy
+    allocated origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨⟨first, l, off, r, ranked, hit, count, spent, volume⟩, below⟩
+  have outside := (repeat_crossing_matching_count_at_cap program dummy allocated origin size first off
+    _ l r _ w ranked hit).mpr count
+  have broad := fun original => outside (rankedContinuation_filter program first _ off _ _ _ original
+    (ResidualCrossingRead.repeatEligible hit))
+  have literal := (native_ranked_crossing_window_exceeded_literal_cost program dummy allocated origin size w first off
+    _ l r _ ranked hit broad).2.2
+  have logs := ScalarLogWork.bytes_mono (OracleProgramMachine.log_prefix_run (first + off + 1) program w)
+  rw [OracleProgramMachine.take_run] at logs
+  have readWork : ScalarLogWork.bytes (run program w).run.2 ≤ allReadWorkBytes (run program w).run.2 :=
+    (Nat.le_add_right _ _).trans (scalar_log_add_returned_bytes_le_read_work _)
+  have subunit := (repeatTailCredit_lt_one_iff (run program w).run.2).mp below
+  have upper : allReadWorkBytes (run program w).run.2 < 2^133 := by omega
+  have small := lt_of_le_of_lt ((Nat.le_add_left _ _).trans (literal.trans (logs.trans readWork))) upper
+  exact ⟨⟨first, l, off, r, ranked, hit, count, spent, volume, small,
+    repeatTailLength_lt_of_literal_cost l r _ small⟩, below⟩
+
+open scoped Classical in
+theorem private_reference_reconstruction_failure_probability_128_of_occupancy_filtered_length_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      let credit := fun world => repeatTailCredit (run program world).run.2
+      law (({world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        (let key := repeatPredecessorKey (runPrefix first program world).run
+         scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run ≤ ((Finset.range offset).filter fun k =>
+          let position := first + k + 1
+          let packet := (runPrefix position program world).run
+          ((nativeRankedCandidate program dummy allocated origin size position packet).map Prod.fst = some first ∧
+            repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet) ∧
+            repeatLiteralAt program first key (InputIndexedOracle.block world key 0 1024) k packet).card) ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 ∧
+        477 * referenceConflictRank + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1518 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 +
+          allReturnedBytes (runPrefix (first + offset + 1) program world).run.2 ∧
+        scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run *
+          (ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run + 1041) <
+            2^133 ∧
+        ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run <
+          repeatTailLengthLimit l r} \ pricedOccupancyEvent program) ∩ {world | credit world < 1}) ≤
+        ∫⁻ world in {w | credit w < 1}, credit world ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_occupancy_filtered_literal_budget coins dummy allocated
+    origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+  apply repeat_tail_probability_of_credit_below_one _ (fun w => repeatTailCredit (run program w).run.2)
+    (OracleExecutionLaw.score_measurable (OracleProgram.run_replay program) (fun packet => repeatTailCredit packet.2))
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨⟨⟨first, l, off, r, ranked, hit, outside, spent⟩, ordinary⟩, below⟩
+  obtain ⟨⟨i, left⟩, found⟩ := nativeRankedCandidate_covers program dummy allocated origin size first off l r _ w ranked hit
+  have same := RankedCrossingCut.first_unique (nativeRankedCandidate_valid program dummy allocated origin size w _ i left found) ranked
+  have named : (nativeRankedCandidate program dummy allocated origin size (first + off + 1)
+      (runPrefix (first + off + 1) program w).run).map Prod.fst = some first := by simp [found, same]
+  have count := (rankedContinuation_exceeded_iff_card program first _ off _ w
+    ⟨⟨named, ResidualCrossingRead.repeatEligible hit⟩, ResidualCrossingRead.literalAt hit⟩).mp outside
+  have broad := fun original => outside (rankedContinuation_filter program first _ off _ _ _
+    (rankedContinuation_filter program first _ off _ _ _ original (ResidualCrossingRead.repeatEligible hit))
+    (ResidualCrossingRead.literalAt hit))
+  have cost := native_ranked_crossing_window_exceeded_literal_cost program dummy allocated origin size w first off _ l r _ ranked hit broad
+  have volume := cost.2.1 ((show 0 < repeatTrialCap l r by unfold repeatTrialCap; positivity).trans_le
+    (ResidualCrossingRead.base_le_scaled hit _))
+  have literal := cost.2.2
+  have logs := ScalarLogWork.bytes_mono (OracleProgramMachine.log_prefix_run (first + off + 1) program w)
+  rw [OracleProgramMachine.take_run] at logs
+  have readWork : ScalarLogWork.bytes (run program w).run.2 ≤ allReadWorkBytes (run program w).run.2 :=
+    (Nat.le_add_right _ _).trans (scalar_log_add_returned_bytes_le_read_work _)
+  have subunit := (repeatTailCredit_lt_one_iff (run program w).run.2).mp below
+  have upper : allReadWorkBytes (run program w).run.2 < 2^133 := by omega
+  have small := lt_of_le_of_lt ((Nat.le_add_left _ _).trans (literal.trans (logs.trans readWork))) upper
+  refine ⟨⟨⟨first, l, off, r, ranked, hit, count.trans (Finset.card_le_card ?_), spent, volume, small,
+    repeatTailLength_lt_of_literal_cost l r _ small⟩, ordinary⟩, below⟩
+  intro k hk
+  simp only [Finset.mem_filter] at hk ⊢
+  exact hk
+
+open scoped Classical in
+theorem private_reference_reconstruction_failure_probability_128_of_repeated_literal_length_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      let credit := fun world => repeatTailCredit (run program world).run.2
+      law ({world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        (let key := repeatPredecessorKey (runPrefix first program world).run
+         scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run ≤ ((Finset.range offset).filter fun k =>
+          let position := first + k + 1
+          let packet := (runPrefix position program world).run
+          ((nativeRankedCandidate program dummy allocated origin size position packet).map Prod.fst = some first ∧
+            repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet) ∧
+            repeatLiteralAt program first key (InputIndexedOracle.block world key 0 1024) k packet).card) ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 ∧
+        477 * referenceConflictRank + scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run * 1518 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 +
+          allReturnedBytes (runPrefix (first + offset + 1) program world).run.2 ∧
+        scaledRepeatCap (repeatTrialCap l r) (runPrefix first program world).run *
+          (ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run + 1041) <
+            2^133 ∧
+        ScalarEquationWork.selectedBytes OracleProgramMachine.step (runPrefix first program world).run <
+          repeatTailLengthLimit l r} ∩ {world | credit world < 1}) ≤
+        ∫⁻ world in {w | credit w < 1}, credit world ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_occupancy_filtered_length_tail_budget coins dummy
+    allocated origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  exact (measure_mono (Set.inter_subset_inter_left _ Set.sdiff_subset)).trans (tailBudget tape fuel)
+
+open scoped Classical in
+theorem private_reference_reconstruction_failure_probability_128_of_matching_tail_volume_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      let credit := fun world => repeatTailCredit (run program world).run.2
+      law ({world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        repeatTrialCap l r ≤ ((Finset.range offset).filter fun k =>
+          let position := first + k + 1
+          let packet := (runPrefix position program world).run
+          (nativeRankedCandidate program dummy allocated origin size position packet).map Prod.fst = some first ∧
+            repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet).card ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + repeatTrialCap l r * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 ∧
+        477 * referenceConflictRank + repeatTrialCap l r * 1518 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2 +
+          allReturnedBytes (runPrefix (first + offset + 1) program world).run.2} ∩ {world | credit world < 1}) ≤
+        ∫⁻ world in {w | credit w < 1}, credit world ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_scaled_matching_tail_volume_budget coins dummy allocated
+    origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨⟨first, l, off, r, ranked, hit, count, spent, volume⟩, below⟩
+  have le := ResidualCrossingRead.base_le_scaled hit (repeatTrialCap l r)
+  exact ⟨⟨first, l, off, r, ranked, hit, le.trans count,
+    (Nat.add_le_add_left (Nat.mul_le_mul_right _ le) _).trans spent,
+    (Nat.add_le_add_left (Nat.mul_le_mul_right _ le) _).trans volume⟩, below⟩
+
+open scoped Classical in
+theorem private_reference_reconstruction_failure_probability_128_of_subunit_matching_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      let credit := fun world => repeatTailCredit (run program world).run.2
+      law ({world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        repeatTrialCap l r ≤ ((Finset.range offset).filter fun k =>
+          let position := first + k + 1
+          let packet := (runPrefix position program world).run
+          (nativeRankedCandidate program dummy allocated origin size position packet).map Prod.fst = some first ∧
+            repeatCrossingEligible program dummy allocated origin size l r (residualQuoteCrossingThreshold l) first k packet).card ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + repeatTrialCap l r * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2} ∩ {world | credit world < 1}) ≤
+        ∫⁻ world in {w | credit w < 1}, credit world ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_matching_tail_volume_budget coins dummy allocated
+    origin size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  refine (measure_mono ?_).trans (tailBudget tape fuel)
+  rintro w ⟨⟨first, l, off, r, ranked, hit, count, spent, _⟩, below⟩
+  exact ⟨⟨first, l, off, r, ranked, hit, count, spent⟩, below⟩
+
+theorem private_reference_reconstruction_failure_probability_128_of_subunit_repeat_tail_budget {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (tailBudget : ∀ tape fuel,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      let credit := fun world => repeatTailCredit (run program world).run.2
+      law ({world | ∃ (first : ℕ) (l : Fin 6) (offset : ℕ) (r : Fin 6),
+        RankedCrossingCut program dummy allocated world first (17 + l.val) (first + offset + 1) ∧
+        ResidualCrossingRead program dummy allocated origin size 5 first offset l r
+        (residualQuoteCrossingThreshold l) world ∧
+        ¬ NativeFinalColumnWork.rankedContinuation program first (repeatTrialCap l r) (fun k packet =>
+          (nativeRankedCandidate program dummy allocated origin size (first + k + 1) packet).map Prod.fst = some first)
+          offset (runPrefix (first + offset + 1) program world).run ∧
+        ScalarLogWork.bytes (runPrefix (first + 1) program world).run.2 + repeatTrialCap l r * 1517 ≤
+          ScalarLogWork.bytes (runPrefix (first + offset + 1) program world).run.2} ∩ {world | credit world < 1}) ≤
+        ∫⁻ world in {w | credit w < 1}, credit world ∂law) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_support_repeat_tail_budget coins dummy allocated origin
+    size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+  exact repeat_tail_probability_of_credit_below_one _ (fun w => repeatTailCredit (run program w).run.2)
+    (OracleExecutionLaw.score_measurable (OracleProgram.run_replay program) (fun packet => repeatTailCredit packet.2))
+    (tailBudget tape fuel)
+
+/-- The repeat tail is empty for private machines below the native trial-work floor. -/
+theorem private_reference_reconstruction_failure_probability_128_of_combined_work_cap {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (workCap : ∀ tape fuel world,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      (run program world).run.1.work < 477 * referenceConflictRank + 2^58 * 1518) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_repeat_tail_budget coins dummy allocated origin
+    size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel
+  let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+  refine (measure_mono (t := ∅) ?_).trans ?_
+  · rintro world ⟨first, l, off, r, ranked, hit, beyond, _⟩
+    exfalso
+    have large := (native_ranked_crossing_window_exceeded_cost program dummy allocated origin size world first off
+      (2^58) l r _ ranked hit beyond).2 (by decide)
+    have paid := large.trans (scalar_log_add_returned_bytes_le_read_work _)
+    have logs := OracleProgramMachine.log_prefix_run (first + off + 1) program world
+    rw [OracleProgramMachine.take_run] at logs
+    obtain ⟨suffix, eq⟩ := logs
+    have full : allReadWorkBytes (runPrefix (first + off + 1) program world).run.2 ≤
+        allReadWorkBytes (run program world).run.2 := by
+      rw [← eq, all_read_work_bytes_append]
+      exact Nat.le_add_right _ _
+    have machine := private_all_read_work_bytes_le_work code publicData tape fuel
+      (PrivateCoinByteMachine.initialise code privateData) world
+    change allReadWorkBytes (run program world).run.2 ≤ (run program world).run.1.work at machine
+    have limit := workCap tape fuel world
+    change (run program world).run.1.work < 477 * referenceConflictRank + 2^58 * 1518 at limit
+    omega
+  · rw [measure_empty]
+    exact zero_le
+
+theorem private_reference_reconstruction_failure_probability_128_of_work_cap {Memory : Type}
+    (coins : Measure PrivateCoinReplay.Tape) [IsProbabilityMeasure coins]
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128)
+    (code : List PrivateCoinByteMachine.Instruction) (publicData : InputIndexedOracle.Input)
+    (privateData : ClosedByteMachine.Tape → InputIndexedOracle.Input)
+    (verify : PrivateCoinByteMachine.State → NativeGoldPbsFinalMarker.Context Memory)
+    (memory : PrivateCoinByteMachine.State → Memory)
+    (resources : ∀ a, ReferenceVerifierResourceBounds (verify a) (memory a))
+    (domain : ∀ a, (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).code.blocks.val = 32)
+    (width : ∀ a, 3 ≤ (NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14).width.val)
+    (allocation : ∀ a, allocated.parameters = NativeGoldPbsPrefixMarker.roles (verify a).prefixContext.bundle 14)
+    (messages : allocated.parameters.code.messageBlocks.val = 8) (allocatedWidth : allocated.parameters.width.val = 4)
+    (workCap : ∀ tape fuel world,
+      let program := InterpreterScalarLifetime.privateProgram code publicData tape privateData fuel
+      (run program world).run.1.work < 2^58 * 1517) :
+    (coins.prod law) {execution | StoppedReconstructionFailure code publicData privateData
+      (fun a => NativeGoldPbsFinalMarker.program (verify a) (memory a)) execution} ≤
+      PrivateCoinByteWork.expectedWork coins code publicData privateData * ((1 : ENNReal)/2^128) := by
+  apply private_reference_reconstruction_failure_probability_128_of_combined_work_cap coins dummy allocated origin
+    size quota code publicData privateData verify memory resources domain width allocation messages allocatedWidth
+  intro tape fuel world
+  exact (workCap tape fuel world).trans_le (by decide)
+
+/-- A genuine ranked top-band crossing either falls under the first-fifty
+bound or names a predecessor with fifty earlier classified reads. -/
+theorem native_ranked_crossings_outside_repeat_tail_probability {A : Type} (program : Program A)
+    (dummy : Digest) (allocated : Context) (origin : CacheBackedSingleOpening.Origin allocated)
+    (size : 2^NativeGoldBlockCode.logSize allocated.parameters.code = 32)
+    (quota : allocated.parameters.queries.val = 128) (horizon : ℕ) (threshold : Input → ENNReal) :
+    let candidate := nativeRankedCandidate program dummy allocated origin size
+    law {w | ∃ (first offset : ℕ) (l r : Fin 6), let j := first + offset + 1
+      j < horizon ∧ RankedCrossingCut program dummy allocated w first (17 + l.val) j ∧
+      ResidualCrossingRead program dummy allocated origin size 5 first offset l r threshold w ∧
+      ((Finset.range j).filter fun k =>
+        (candidate k (runPrefix k program w).run).map Prod.fst = some first).card < 50} ≤
+      ∫⁻ w, ((22 : ENNReal) / 2^136) * ScalarLogWork.bytes (runPrefix horizon program w).run.2 ∂law := by
+  let candidate := nativeRankedCandidate program dummy allocated origin size
+  refine (measure_mono ?_).trans (first_fifty_ranked_trials_probability program dummy allocated origin
+    size quota horizon candidate (nativeRankedCandidate_valid program dummy allocated origin size))
+  rintro w ⟨first, offset, l, r, before, ranked, crossing, limited⟩
+  obtain ⟨⟨i, left⟩, found⟩ := nativeRankedCandidate_covers program dummy allocated origin size
+    first offset l r threshold w ranked crossing
+  obtain ⟨_, _, _, _, _, _, rightHit, _, _⟩ := crossing
+  refine ⟨_, before, i, left, found, ?_, ?_⟩
+  · rw [prior_ranked_trials_at_prefix]
+    have same := RankedCrossingCut.first_unique (nativeRankedCandidate_valid program dummy allocated origin size w _ i left found) ranked
+    exact same ▸ limited
+  · exact NativeFinalNoNearbyColumns.event_limit_mono dummy allocated origin.primitive (17 + r.val) 22
+      (by have := r.isLt; omega) OracleProgramMachine.step _ _ rightHit
+
 private theorem return_allowance_integral (band : Set World) (fee : ENNReal) (returned count : World → ℕ)
     (debit : World → ℕ → ENNReal) (meas : Measurable returned)
     (bound : ∀ w limit, (∑' i, debit w i) ≤ limit * count w + ∑' i, (debit w i - limit)) :
@@ -139372,13 +141926,14 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           ((7 : ENNReal) / 2^132) * (∫⁻ world in traceEnoughForDistinctᶜ, (traceReturnedTotal world : ENNReal) ∂law) →
       traceQuoteBudget ≤ tariff * (∫⁻ world, readBytes world ∂law)) ∧
     (∀ world, traceShortReuseCount world ≤ (((logged world - cap) / 1517 : ℕ) : ENNReal)) ∧
+    (∀ world, traceShortReuseCount world ≤ ((traceReturnedTotal world - 1018 : ℕ) : ENNReal)) ∧
     (∀ world unread, traceReturnedTotal world + unread ≤ 1024 →
       traceShortReuseMatchSum world ≤ ((1 : ENNReal) / 256^unread) *
         (((logged world - cap) / 1517 : ℕ) : ENNReal)) ∧
     (traceUnpaidAfterMiddleScalar ≤ (∫⁻ world in traceEnoughForRepeat \ traceEnoughForDistinct,
         ((2 : ENNReal)^60 * ((7 : ENNReal) / 2^132)) *
-          (((1 : ENNReal) / 256^(1024 - traceReturnedTotal world)) *
-            (((logged world - cap) / 1517 : ℕ) : ENNReal) - 490) ∂law) + traceHighReturnRepeatBudget) ∧
+          (min (((1 : ENNReal) / 256^(1024 - traceReturnedTotal world)) *
+            (((logged world - cap) / 1517 : ℕ) : ENNReal)) ((traceReturnedTotal world - 1018 : ℕ) : ENNReal) - 490) ∂law) + traceHighReturnRepeatBudget) ∧
     (traceShortReuseExcessBudget ≤ traceShortReuseScalarBudget) ∧
     (traceUnpaidAfterMiddleScalar ≤ traceShortReuseScalarBudget + traceHighReturnRepeatBudget) ∧
     (∀ world, traceShortReuseMatchSum world ≤ traceShortReuseCount world) ∧
@@ -139616,25 +142171,8 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     split_ifs <;> simp
   have refundFull : ∀ᵐ world : World ∂law, ∀ first : ℕ,
       refundAt first world = fullCredit first world - wideScore first world := by
-    have nonnull (first : ℕ) : ∀ᵐ world ∂law, law {other | packetAt first other = packetAt first world} ≠ 0 := by
-      let past := runPrefix first program
-      let replay := OracleProgram.prefix_replay first program
-      let := OracleHistoryCharge.histories_countable replay
-      let nullFibers := fun history : OracleHistoryCharge.Histories past =>
-        if law (OracleHistoryCharge.fiber past history) = 0 then OracleHistoryCharge.fiber past history else ∅
-      have null (history : OracleHistoryCharge.Histories past) : law (nullFibers history) = 0 := by
-        dsimp only [nullFibers]
-        split_ifs with empty
-        · exact empty
-        · exact measure_empty
-      rw [ae_iff]
-      have included : {world | ¬ law {other | packetAt first other = packetAt first world} ≠ 0} ⊆ ⋃ history, nullFibers history := by
-        intro world empty
-        let history : OracleHistoryCharge.Histories past := ⟨(past world).run, ⟨world, rfl⟩⟩
-        have zero : law (OracleHistoryCharge.fiber past history) = 0 := Classical.not_not.mp empty
-        exact Set.mem_iUnion.mpr ⟨history, by rw [show nullFibers history = _ from ite_eq_left zero]; rfl⟩
-      exact le_antisymm ((measure_mono included).trans ((measure_iUnion_le nullFibers).trans_eq
-        (by simp only [null, tsum_zero]))) zero_le
+    have nonnull (first : ℕ) : ∀ᵐ world ∂law, law {other | packetAt first other = packetAt first world} ≠ 0 :=
+      prefix_fiber_ae_nonzero program first
     filter_upwards [ae_all_iff.mpr nonnull] with world live
     intro first
     let packet := packetAt first world
@@ -139696,15 +142234,9 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
   have exactBound := (residual_rank_tail_wide_first_witness_scores program dummy allocated origin size quota
     threshold cap retained below gate retainedMeas (measurableSet_lt workMeas measurable_const)).2
   have priceEq : price = (238 : ENNReal) * tariff := by
-    have numeric := reconstruction_tariff_arithmetic_1
-    simpa only [price, tariff, ENNReal.coe_ofNat, ENNReal.coe_one, ENNReal.coe_mul, ENNReal.coe_pow,
-      ENNReal.coe_div (by positivity : (2 : NNReal)^129 ≠ 0),
-      ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using congrArg ((↑) : NNReal → ENNReal) numeric
+    exact reconstruction_tariff_arithmetic_1
   have rateLe : NativeFinalNoNearbyColumns.rate 17 ≤ tariff * 2345 := by
-    have numeric := reconstruction_tariff_arithmetic_2
-    simpa only [tariff, NativeFinalNoNearbyColumns.rate, Nat.cast_ofNat, ENNReal.coe_ofNat, ENNReal.coe_one,
-      ENNReal.coe_pow, ENNReal.coe_mul, ENNReal.coe_div (by positivity : (32 : NNReal) ≠ 0),
-      ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+    exact reconstruction_tariff_arithmetic_2
   let masked := fun first world =>
     let cost := residualRankTailMarkedPredecessorReadCost (packetAt first world)
     if 477 ≤ cost ∧ cost < 2583 then wideScore first world else 0
@@ -139796,19 +142328,14 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         have debitFinite := ne_top_of_le_ne_top (by dsimp only [price]; finiteness) debitPrice
         have roomLower : tariff * 239 ≤ room :=
           ENNReal.le_sub_of_add_le_right debitFinite (by simpa only [add_comm] using creditLe)
-        have numeric := reconstruction_tariff_arithmetic_3
         have tenth : ((1 : ENNReal) / 10) * 2345 ≤ 239 := by
-          simpa only [ENNReal.coe_mul, ENNReal.coe_one, ENNReal.coe_ofNat,
-            ENNReal.coe_div (by positivity : (10 : NNReal) ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+          exact reconstruction_tariff_arithmetic_3
         have part : ((1 : ENNReal) / 10) * demand ≤ room := by
           refine (mul_le_mul' le_rfl (scoreCap.trans rateLe)).trans ?_
           rw [mul_left_comm]
           exact (mul_le_mul' le_rfl tenth).trans roomLower
         have sum : ((9 : ENNReal) / 10) + 1 / 10 = 1 := by
-          have numeric := reconstruction_tariff_arithmetic_4
-          simpa only [ENNReal.coe_add, ENNReal.coe_one, ENNReal.coe_ofNat,
-            ENNReal.coe_div (by positivity : (10 : NNReal) ≠ 0)] using
-              congrArg ((↑) : NNReal → ENNReal) numeric
+          exact reconstruction_tariff_arithmetic_4
         have remaining : demand - room ≤ ((9 : ENNReal) / 10) * demand := by
           apply tsub_le_iff_right.mpr
           calc
@@ -139978,11 +142505,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     exact lintegral_mono fun world =>
       residual_rank_tail_disjoint_scalar_tariffs_le_log_work (logged world) headFloor headLimit
   have rateSplit : ((491521 : ENNReal) / 2^147) + 32767 / 2^147 = tariff := by
-    have numeric := reconstruction_tariff_arithmetic_5
-    simpa only [tariff, ENNReal.coe_add, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
-      ENNReal.coe_div (by positivity : (2 : NNReal)^147 ≠ 0),
-      ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
-        congrArg ((↑) : NNReal → ENNReal) numeric
+    exact reconstruction_tariff_arithmetic_5
   have scalarWithMargin : split + straddle + (∫⁻ world, loggedScalar world ∂law) + scalarMargin ≤
       loggedWork * tariff := by
     calc
@@ -140042,12 +142565,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     let headPremium := (196609 : ENNReal) / 2^147
     let suffixMargin := (7 : ENNReal) / 2^132
     have sumRate : suffixRate + suffixMargin = tariff := by
-      have numeric := reconstruction_tariff_arithmetic_6
-      simpa only [suffixRate, suffixMargin, tariff, ENNReal.coe_add, ENNReal.coe_one,
-        ENNReal.coe_ofNat, ENNReal.coe_pow,
-        ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
-        ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
-          congrArg ((↑) : NNReal → ENNReal) numeric
+      exact reconstruction_tariff_arithmetic_6
     have headMeas : Measurable (fun world => ((min headLimit (logged world) : ℕ) : ENNReal)) :=
       OracleExecutionLaw.score_measurable (OracleProgram.run_replay program)
         (fun packet => ((min headLimit (ScalarLogWork.bytes packet.2) : ℕ) : ENNReal))
@@ -140114,12 +142632,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         ((9 : ENNReal) / 2^132) * overlapAt first world else 0
     let coveredOverlap := ∫⁻ world, ∑' first, paidOverlap first world ∂law
     have rateSplit : rate + margin = tariff := by
-      have numeric := reconstruction_tariff_arithmetic_6
-      simpa only [rate, margin, tariff, ENNReal.coe_add, ENNReal.coe_one,
-        ENNReal.coe_ofNat, ENNReal.coe_pow,
-        ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
-        ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
-          congrArg ((↑) : NNReal → ENNReal) numeric
+      exact reconstruction_tariff_arithmetic_6
     have longLe : ∀ᵐ world : World ∂law, ∀ first,
         longOverlap first world ≤ refundAt first world - halfDebit first world := by
       filter_upwards [refundFull] with world refundAtFull
@@ -140152,12 +142665,8 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           · exact le_rfl
           · exact zero_le
         have reserveLe : tariff * 2345 + tariff * 238 ≤ margin * cost := by
-          have numeric := reconstruction_tariff_arithmetic_7
           have minimum : tariff * 2345 + tariff * 238 ≤ margin * 6000 := by
-            simpa only [tariff, margin, ENNReal.coe_add, ENNReal.coe_mul, ENNReal.coe_one,
-              ENNReal.coe_ofNat, ENNReal.coe_pow,
-              ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
-              ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+            exact reconstruction_tariff_arithmetic_7
           exact minimum.trans (mul_le_mul' le_rfl long)
         have full : longOverlap first world + (wideScore first world + halfDebit first world) ≤
             fullCredit first world := by
@@ -140291,17 +142800,9 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     have bandScoreEq : (∫⁻ world, ∑' first, bandScore first world ∂law) = law markedBand :=
       residual_rank_tail_wide_first_witness_cost_band_score_eq_mass program dummy allocated origin size wide wideMeas 477 6000
     have extraCredit : tariff * 238 ≤ (margin + extraRate) * 477 := by
-      have numeric := reconstruction_tariff_arithmetic_8
-      simpa only [tariff, margin, extraRate, ENNReal.coe_add, ENNReal.coe_mul, ENNReal.coe_one,
-        ENNReal.coe_ofNat, ENNReal.coe_pow,
-        ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0),
-        ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
-        ENNReal.coe_div (by positivity : (2 : NNReal)^147 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+      exact reconstruction_tariff_arithmetic_8
     have halfCovered : tariff * 238 ≤ margin * 544 := by
-      have numeric := reconstruction_tariff_arithmetic_9
-      simpa only [tariff, margin, ENNReal.coe_mul, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
-        ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0),
-        ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+      exact reconstruction_tariff_arithmetic_9
     let wideDebt := fun first world => shortfall first world + spentDebit first world
     have spentMeas (first : ℕ) : Measurable (spentDebit first) :=
       OracleExecutionLaw.score_measurable (OracleProgram.prefix_replay first program) (fun packet =>
@@ -140595,10 +143096,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
               _ ≤ rate * work + margin * work := add_le_add le_rfl load
               _ = _ := by rw [← add_mul, rateSplit]
           · have priceLe : rate * 2504 ≤ tariff * 1409 := by
-              have numeric := reconstruction_tariff_arithmetic_10
-              simpa only [rate, tariff, ENNReal.coe_mul, ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_pow,
-                ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
-                ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+              exact reconstruction_tariff_arithmetic_10
             have overlapLe : overlapAt first world ≤ (2504 : ENNReal) := by
               dsimp only [overlapAt]
               split_ifs
@@ -140991,11 +143489,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         simp only [topCharge, top_add, le_top]
     have cappedEq : realizedQuoteBudget = cappedRealizedBudget := by
       have thresholdSeven : (1 : ENNReal) / 256^7 ≤ residualRankTailDiscountedMatchThreshold := by
-        have numeric := reconstruction_tariff_arithmetic_11
-        simpa only [residualRankTailDiscountedMatchThreshold, ENNReal.coe_one, ENNReal.coe_ofNat,
-          ENNReal.coe_pow, ENNReal.coe_div (by positivity : (256 : NNReal)^7 ≠ 0),
-          ENNReal.coe_div (by positivity : (100 : NNReal) ≠ 0),
-          ENNReal.coe_div (by positivity : (2 : NNReal)^48 ≠ 0)] using ENNReal.coe_le_coe.mpr numeric
+        exact reconstruction_tariff_arithmetic_11
       apply lintegral_congr
       intro world
       apply tsum_congr
@@ -141756,11 +144250,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     have sharedReadPayment (world : World) (first : ℕ) (shared : traceShared (packetAt first world)) :=
       repeatReadPayment world first (1792 * 256^6) (9 / 2^132) _ (unionLe world first (fun earlier => traceRepeatCap earlier (packetAt earlier world) ≠ 0)) shared residual_rank_tail_shared_repeat_price
     have rate : (9 : ENNReal) / 2^132 + 7 / 2^132 = 1 / 2^128 := by
-      have numeric := reconstruction_tariff_arithmetic_6
-      simpa only [ENNReal.coe_ofNat, ENNReal.coe_one, ENNReal.coe_pow, ENNReal.coe_add,
-        ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
-        ENNReal.coe_div (by positivity : (2 : NNReal)^128 ≠ 0)] using
-        congrArg ((↑) : NNReal → ENNReal) numeric
+      exact reconstruction_tariff_arithmetic_6
     have sharedReadTotal (world : World) (first : ℕ) (shared : traceShared (packetAt first world)) :
         let packet := packetAt first world
         let bytes := (ScalarEquationWork.selectedBytes OracleProgramMachine.step packet : ENNReal)
@@ -142327,11 +144817,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
         (small : traceRepeatFraction first world ≤ (9 : ENNReal) / 13) :
         traceOtherRepeatAt first world - ((9 : ENNReal) / 2^132) * traceMiddleBytes first world = 0 := by
       have rateEq : ((13 : ENNReal) / 2^132) * (9 / 13) = 9 / 2^132 := by
-        have numeric := reconstruction_tariff_arithmetic_12
-        simpa only [ENNReal.coe_mul, ENNReal.coe_ofNat, ENNReal.coe_pow,
-          ENNReal.coe_div (by positivity : (2 : NNReal)^132 ≠ 0),
-          ENNReal.coe_div (by positivity : (13 : NNReal) ≠ 0)] using
-          congrArg ((↑) : NNReal → ENNReal) numeric
+        exact reconstruction_tariff_arithmetic_12
       have below := (mul_le_mul' (le_rfl : ((13 : ENNReal) / 2^132) ≤ _) small).trans_eq rateEq
       have shortZero : traceShortRepeatAt first world = 0 := ite_eq_left scaled
       have bound := weightedDeferredAtLe world first
@@ -144493,10 +146979,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
           exact discount first live
         · rw [ite_eq_right live, ite_eq_right live, mul_zero]
       refine estimate.trans ((mul_le_mul' le_rfl count).trans_eq ?_)
-      have numeric := reconstruction_tariff_arithmetic_13
-      simpa only [ENNReal.coe_one, ENNReal.coe_ofNat, ENNReal.coe_mul,
-        ENNReal.coe_div (by norm_num : (256 : NNReal) ≠ 0)] using
-        congrArg ((↑) : NNReal → ENNReal) numeric
+      exact reconstruction_tariff_arithmetic_13
     have unpaidAfterMiddleScalarOfShortCount
         (count : ∀ world ∈ traceEnoughForRepeat \ traceEnoughForDistinct, traceShortReuseCount world ≤ 490) :
         traceUnpaidAfterMiddleScalar = traceHighReturnRepeatBudget :=
@@ -144504,59 +146987,29 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     have liveRepeatCountFitsSuffix : ∀ world, (∑' first, @ite ENNReal (traceRepeatCap first (packetAt first world) ≠ 0)
       (Classical.propDecidable _) 1 0) ≤ (((logged world - cap) / 1517 : ℕ) : ENNReal) := by
       intro world
-      rw [ENNReal.tsum_eq_iSup_nat]
-      apply iSup_le
-      intro limit
-      let positions := (Finset.range limit).filter fun first => traceRepeatCap first (packetAt first world) ≠ 0
-      have countEq :
-          (∑ first ∈ Finset.range limit, @ite ENNReal (traceRepeatCap first (packetAt first world) ≠ 0)
-            (Classical.propDecidable _) 1 0) = (positions.card : ENNReal) := by
-        calc
-          _ = ∑ _first ∈ positions, (1 : ENNReal) := by
-            rw [Finset.sum_filter]
-            apply Finset.sum_congr rfl
-            intro first _
-            by_cases live : traceRepeatCap first (packetAt first world) ≠ 0
-            · simp only [ite_eq_left live]
-            · simp only [ite_eq_right live]
-          _ = _ := by rw [Finset.sum_const, nsmul_one]
-      rw [countEq]
-      apply Nat.cast_le.mpr
-      apply (Nat.le_div_iff_mul_le (by decide : 0 < 1517)).mpr
-      have profile (first : ℕ) (inside : first ∈ positions) :
-          cap ≤ ScalarLogWork.bytes (packetAt first world).2 ∧
-            1517 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step (packetAt first world) := by
-        let packet := packetAt first world
-        have live : traceRepeatCap first packet ≠ 0 := (Finset.mem_filter.mp inside).2
-        have sep : separated packet := by
-          by_contra absent
-          exact live (ite_eq_right absent)
-        have rawLive : residualRankTailFreshTestRate dummy allocated origin size packet ≠ 0 := by
-          intro absent
-          apply live
-          dsimp only [traceRepeatCap, realizedRateAt]
-          split_ifs
-          · rw [absent, zero_tsub, min_eq_left zero_le, min_eq_left zero_le]
-          · rfl
-        obtain ⟨fresh, key, target, selected, quote, _, _, _⟩ :=
-          residual_rank_tail_live_test_quote_bounds dummy allocated origin size packet rawLive
-        have minimum := residual_rank_tail_live_quote_predecessor_ge_476 dummy allocated origin size packet rawLive
-          fresh key target selected quote
-        refine ⟨sep.1, ?_⟩
-        change 1517 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step packet
-        rw [ScalarEquationWork.selectedBytes, selected]
-        have width := reconstruction_quote_key_length_ge_predecessor_add_frame quote
-        exact (Nat.add_le_add_right minimum 1041).trans width
-      have prefixBound := selected_first_read_bytes_le_prefix_suffix program world positions limit cap
-        (fun first inside => Finset.mem_range.mp (Finset.mem_filter.mp inside).1)
-        (fun first inside => (profile first inside).1)
-      have prefixWork := ScalarLogWork.bytes_mono (OracleProgramMachine.log_prefix_run limit program world)
-      rw [OracleProgramMachine.take_run] at prefixWork
-      calc
-        _ = ∑ _first ∈ positions, 1517 := by rw [Finset.sum_const, nsmul_eq_mul, Nat.cast_id]
-        _ ≤ ∑ first ∈ positions, ScalarEquationWork.selectedBytes OracleProgramMachine.step (packetAt first world) :=
-          Finset.sum_le_sum fun first inside => (profile first inside).2
-        _ ≤ _ := prefixBound.trans (Nat.sub_le_sub_right prefixWork cap)
+      refine live_reads_count_le_input_suffix program world cap 1517 (by decide)
+        (fun i => traceRepeatCap i (packetAt i world) ≠ 0) ?_
+      intro first live
+      let packet := packetAt first world
+      change traceRepeatCap first packet ≠ 0 at live
+      have sep : separated packet := by
+        by_contra absent
+        exact live (ite_eq_right absent)
+      have rawLive : residualRankTailFreshTestRate dummy allocated origin size packet ≠ 0 := by
+        intro absent
+        apply live
+        dsimp only [traceRepeatCap]
+        rw [ite_eq_left sep]
+        split <;> simp [realizedRateAt, absent]
+      obtain ⟨fresh, key, target, selected, quote, _, _, _⟩ :=
+        residual_rank_tail_live_test_quote_bounds dummy allocated origin size packet rawLive
+      have minimum := residual_rank_tail_live_quote_predecessor_ge_476 dummy allocated origin size packet rawLive
+        fresh key target selected quote
+      refine ⟨sep.1, ?_⟩
+      change 1517 ≤ ScalarEquationWork.selectedBytes OracleProgramMachine.step packet
+      rw [ScalarEquationWork.selectedBytes, selected]
+      have width := reconstruction_quote_key_length_ge_predecessor_add_frame quote
+      exact (Nat.add_le_add_right minimum 1041).trans width
     have repeatDebitsByCount (world : World) (limit : ENNReal) :
         (∑' first, (traceJointRepeatAt first world - ((9 : ENNReal) / 2^132) * traceUnusedSeparatedAt first world)) ≤
           limit * (((logged world - cap) / 1517 : ℕ) : ENNReal) +
@@ -144640,6 +147093,24 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       · rw [ite_eq_left active, ite_eq_left active.2.2]
       · rw [ite_eq_right active]
         exact zero_le
+    have shortReuseCountFitsReturns (world : World) :
+        traceShortReuseCount world ≤ ((traceReturnedTotal world - 1018 : ℕ) : ENNReal) := by
+      classical
+      dsimp only [traceShortReuseCount, traceReturnedTotal]
+      refine @first_read_count_after_return_threshold A program world 1018
+        (fun i => traceShortReuseLive i world) (fun _ => Classical.propDecidable _) ?_
+      intro i active
+      let packet := packetAt i world
+      obtain ⟨small, reused, live⟩ := active
+      cases decoded : (CausalStreamExposure.firstRead OracleProgramMachine.step packet).bind reconstructionQuote with
+      | none =>
+        change ((CausalStreamExposure.firstRead OracleProgramMachine.step packet).bind reconstructionQuote).elim False _ at reused
+        simp [decoded] at reused
+      | some quote =>
+        obtain ⟨fresh, read, _⟩ := Option.bind_eq_some_iff.mp decoded
+        have returned := liveQuoteReturned world i quote.1 quote.2 live decoded
+        exact ⟨returned.trans (by simpa using sum_returned_bytes_le_all_returned_bytes {quote.1} packet.2),
+          fresh, read⟩
     have shortReuseMatchesFitReturnedSuffix (world : World) (unread : ℕ)
         (budget : traceReturnedTotal world + unread ≤ 1024) :
         traceShortReuseMatchSum world ≤ ((1 : ENNReal) / 256^unread) *
@@ -144663,17 +147134,19 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
       · rw [ite_eq_right live, ite_eq_right live, mul_zero]
     have unpaidAfterReturnedSuffix : traceUnpaidAfterMiddleScalar ≤ (∫⁻ world in traceEnoughForRepeat \ traceEnoughForDistinct,
         ((2 : ENNReal)^60 * ((7 : ENNReal) / 2^132)) *
-          (((1 : ENNReal) / 256^(1024 - traceReturnedTotal world)) *
-            (((logged world - cap) / 1517 : ℕ) : ENNReal) - 490) ∂law) + traceHighReturnRepeatBudget := by
+          (min (((1 : ENNReal) / 256^(1024 - traceReturnedTotal world)) *
+            (((logged world - cap) / 1517 : ℕ) : ENNReal)) ((traceReturnedTotal world - 1018 : ℕ) : ENNReal) - 490) ∂law) + traceHighReturnRepeatBudget := by
       refine unpaidAfterMiddleScalarLeOfMatches.trans (add_le_add ?_ le_rfl)
       apply lintegral_mono
       intro world
       apply mul_le_mul' le_rfl
       apply tsub_le_tsub_right
-      by_cases enough : traceReturnedTotal world ≤ 1024
-      · exact shortReuseMatchesFitReturnedSuffix world _ (by omega)
-      · rw [Nat.sub_eq_zero_of_le (by omega : 1024 ≤ traceReturnedTotal world), pow_zero, div_one, one_mul]
-        exact (shortReuseMatchesLeCount world).trans (shortReuseCountFitsSuffix world)
+      apply le_min
+      · by_cases enough : traceReturnedTotal world ≤ 1024
+        · exact shortReuseMatchesFitReturnedSuffix world _ (by omega)
+        · rw [Nat.sub_eq_zero_of_le (by omega : 1024 ≤ traceReturnedTotal world), pow_zero, div_one, one_mul]
+          exact (shortReuseMatchesLeCount world).trans (shortReuseCountFitsSuffix world)
+      · exact (shortReuseMatchesLeCount world).trans (shortReuseCountFitsReturns world)
     have shortReuseExcessFitsScalar : traceShortReuseExcessBudget ≤ traceShortReuseScalarBudget := by
       apply lintegral_mono
       intro world
@@ -144984,37 +147457,9 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
             ScalarLogWork.bytes (packetAt first world).2 + laterRequest.length ≤ logged world ∧
             tracePairDebit first world earlier ≤ traceRepeatCap first (packetAt first world) *
               (observedRawQuoteDiscount (packetAt first world).2 earlyKey earlyTarget *
-                observedRawQuoteDiscount (packetAt first world).2 laterKey laterTarget) := by
-      let allowed := fun index => traceRepeatCap index (packetAt index world) ≠ 0
-      let weight := residualRankTailRepeatDistinctWeight program allowed first world
-      have debitLe := residual_rank_tail_capped_repeat_debit_le_weight first
-        ((tracePairParts first world).1 - (tracePairParts first world).2.1) weight earlier
-      have pairLe : tracePairDebit first world earlier ≤ traceRepeatCap first (packetAt first world) * weight earlier :=
-        mul_le_mul' le_rfl debitLe
-      have laterLive : traceRepeatCap first (packetAt first world) ≠ 0 := by
-        intro empty
-        apply live
-        dsimp only [tracePairDebit]
-        rw [empty, zero_mul]
-      have weightLive : weight earlier ≠ 0 := by
-        intro empty
-        apply live
-        exact le_antisymm (pairLe.trans_eq (by rw [empty, mul_zero])) zero_le
-      obtain ⟨ordered, earlyLive, earlyRequest, laterRequest, earlyKey, laterKey, earlyTarget, laterTarget,
-        earlyRead, earlyQuote, laterRead, laterQuote, lengthEq, distinct, _, weightEq⟩ :=
-        residual_rank_tail_repeat_distinct_weight_support program allowed first world earlier weightLive
-      have beforeLater : ScalarLogWork.bytes (packetAt (earlier + 1) world).2 ≤ ScalarLogWork.bytes (packetAt first world).2 := by
-        exact ScalarLogWork.bytes_mono (OraclePrefixTrace.log_prefix_mono program world (earlier + 1) first ordered)
-      have earlyCost : ScalarLogWork.bytes (packetAt earlier world).2 + earlyRequest.length ≤
-          ScalarLogWork.bytes (packetAt first world).2 := by
-        have step := prefix_next_bytes_le program world earlier
-        dsimp only at step
-        rw [ScalarEquationWork.selectedBytes, earlyRead] at step
-        exact step.trans beforeLater
-      have laterCost := prefix_and_next_read_bytes_le program world first laterRequest laterRead
-      refine ⟨ordered, earlyLive, laterLive, earlyRequest, laterRequest, earlyKey, laterKey, earlyTarget, laterTarget,
-        earlyRead, earlyQuote, laterRead, laterQuote, lengthEq, distinct, earlyCost, laterCost, ?_⟩
-      exact pairLe.trans_eq (congrArg (fun value => traceRepeatCap first (packetAt first world) * value) weightEq)
+                observedRawQuoteDiscount (packetAt first world).2 laterKey laterTarget) :=
+      capped_quote_pair_support program world first earlier (fun i => traceRepeatCap i (packetAt i world))
+        ((tracePairParts first world).1 - (tracePairParts first world).2.1) live
     have traceWindowBudget :
       (∫⁻ world, ∑' start, (stop start).indicator (score start) world ∂law) +
           unusedHigh + (windowAllowance - stoppedQuote combinedQuoteCharge) + remainingQuoteCredit + remainingRefund +
@@ -145029,7 +147474,7 @@ theorem residual_rank_tail_first_cutoff_shared_read_budget_with_disjoint_scalar_
     refine ⟨overlapRefundBound _ suffixPriced, shortLe, decomposed, jointDecomposed, jointlyPriced,
       quoteResidualLe, quoteRefunded, quoteLoadEq, discountedQuoteLe, combinedEq, combinedLe, windowRefunded, remainingWindowEq, deficitWindowEq, windowLoadBudget, realizedQuoteLe, realizedWindowBudget, cappedEq, ?_, packetBudgetEq, ?_, traceBudgetEq, traceSupport, traceWindowBudget, splitTraceBudget, (fun world first => repeatSupport world first (fun _ => True) (fun _ _ => trivial)), traceQuoteEq, repeatAllowanceLe, rawRepeatLe, rawWorkLe, repeatSuffixLe, unpricedRepeatSupport, splitPricedLe, splitWorkLe, sharedReadTotal, sharedTotalLe, sharedWorkLe, sharedFullReadTotal, chargedReadPartition, sharedAllQuotesLe, otherQuoteEq, otherQuotePartition, otherFirstSlotsLe, firstSlotsTariffLe, otherFirstChargeLe, otherQuoteSplit, otherRepeatAllowanceLe, middleRepeatLe, middleDeferredLe, repeatFractionLe, noDeferredOfFraction, noDeferredOfUnreadDistinct, distinctCandidateWork, noDeferredOfCandidateWork, deferredOfPrefixWork, otherRepeatScoreEq, otherRepeatPartition, deferredPartition, reuseFundingAtLe, reuseFundingLe, reuseDeferredAfterCredit, distinctDeferredOfWork, netReuseLe, netReuseFundingLe, (combinedNetReuseLe.trans (add_le_add (add_le_add (add_le_add le_rfl otherFirstChargeLe) le_rfl) le_rfl)),
       distinctWorkLe, (combinedRepeatWorkLe.trans (add_le_add (add_le_add (add_le_add le_rfl otherFirstChargeLe) le_rfl) le_rfl)), jointRepeatLe, jointRepeatWeightedLe, (combinedJointRepeatLe.trans (add_le_add (add_le_add le_rfl otherFirstChargeLe) le_rfl)),
-      combinedJointRepeatLe, netQuoteWorkLe, quoteFitsReadWork, firstPlusReturnedLe, quoteFitsReadWorkOfRepeat, remainingChargedPartition, smallWorkFitsRemaining, jointRepeatAfterLocalPayment, quoteFitsReadWorkOfUnpaidRepeat, jointRepeatAfterCappedPayment, localPaymentBalance, quoteFitsReadWorkOfRepeatSurplus, noUnpaidDistinctOfPrefixWork, noUnpaidRepeatOfFewReturns, quoteFitsReadWorkOfFewReturns, replayLiveKeysPaid, uniqueLiveKeyInMiddle, unpaidRepeatByReturnedBand, unpaidRepeatOfFundedMiddleBand, quoteFitsReadWorkOfReturnedBand, unpaidRepeatSupport, quoteFitsReadWorkOfSupportedRepeat, middleBytesFitSuffix, highUnreadDistinctUnpaidLe, highUnreadDistinctPrefixLe, unreadPrefixBudgetLe, highUnreadDistinctRampLe, highUnreadDistinctByteBudgetLe, highUnreadAfterFreeBytesLe, highUnreadLifetimeWorkLe, distinctCandidateKeysPaid, rawMatchAfterCandidateReturns, candidateSumAfterCurrentReturns, scaledDistinctPaidByCandidates, smallFamilyReusePaid, calibratedReusePaid, unpaidTwoUnreadUnique, unpaidSingletonRank, unpaidReuseWitness, reusePaidByCombinedBytes, reusePaidByReadBytes, sixUnreadReusePaid, highBudgetAfterDistinctPayments, highBudgetAfterReusePayments, highBudgetByReuseDeficit, distinctProbabilityLeReturned, distinctProbabilityAfterCurrentReturn, noUnpaidDistinctOfReturned, highUnreadAboveLiveCapZero, firstChargeInMiddleBand, scaledReuseAndFirstFitMiddle, firstAndUnpaidAfterMiddleScalarLe, quoteWorkAfterMiddleScalarLe, quoteFitsReadWorkAfterMiddleScalar, scaledReuseAndFirstFitMiddleWithReserve, liveRepeatCountFitsSuffix, highBudgetByCountAndExcess, highBudgetAfterReturnAllowance, quoteFitsDisjointReturnAllowances, quoteFitsPooledReturnCredit, shortReuseCountFitsSuffix, shortReuseMatchesFitReturnedSuffix, unpaidAfterReturnedSuffix, shortReuseExcessFitsScalar, unpaidAfterMiddleScalarLeOfSuffix, shortReuseMatchesLeCount, unpaidAfterMiddleScalarLeOfMatches, unpaidAfterMiddleScalarOfOneUnread, unpaidAfterMiddleScalarOfShortMatches, unpaidAfterMiddleScalarLe, unpaidAfterMiddleScalarOfShortCount, weightedDeferredLe, weightedLe, deferredLe, (sharedQuoteDeferredLe.trans (add_le_add (add_le_add (add_le_add le_rfl otherFirstChargeLe) le_rfl) le_rfl)),
+      combinedJointRepeatLe, netQuoteWorkLe, quoteFitsReadWork, firstPlusReturnedLe, quoteFitsReadWorkOfRepeat, remainingChargedPartition, smallWorkFitsRemaining, jointRepeatAfterLocalPayment, quoteFitsReadWorkOfUnpaidRepeat, jointRepeatAfterCappedPayment, localPaymentBalance, quoteFitsReadWorkOfRepeatSurplus, noUnpaidDistinctOfPrefixWork, noUnpaidRepeatOfFewReturns, quoteFitsReadWorkOfFewReturns, replayLiveKeysPaid, uniqueLiveKeyInMiddle, unpaidRepeatByReturnedBand, unpaidRepeatOfFundedMiddleBand, quoteFitsReadWorkOfReturnedBand, unpaidRepeatSupport, quoteFitsReadWorkOfSupportedRepeat, middleBytesFitSuffix, highUnreadDistinctUnpaidLe, highUnreadDistinctPrefixLe, unreadPrefixBudgetLe, highUnreadDistinctRampLe, highUnreadDistinctByteBudgetLe, highUnreadAfterFreeBytesLe, highUnreadLifetimeWorkLe, distinctCandidateKeysPaid, rawMatchAfterCandidateReturns, candidateSumAfterCurrentReturns, scaledDistinctPaidByCandidates, smallFamilyReusePaid, calibratedReusePaid, unpaidTwoUnreadUnique, unpaidSingletonRank, unpaidReuseWitness, reusePaidByCombinedBytes, reusePaidByReadBytes, sixUnreadReusePaid, highBudgetAfterDistinctPayments, highBudgetAfterReusePayments, highBudgetByReuseDeficit, distinctProbabilityLeReturned, distinctProbabilityAfterCurrentReturn, noUnpaidDistinctOfReturned, highUnreadAboveLiveCapZero, firstChargeInMiddleBand, scaledReuseAndFirstFitMiddle, firstAndUnpaidAfterMiddleScalarLe, quoteWorkAfterMiddleScalarLe, quoteFitsReadWorkAfterMiddleScalar, scaledReuseAndFirstFitMiddleWithReserve, liveRepeatCountFitsSuffix, highBudgetByCountAndExcess, highBudgetAfterReturnAllowance, quoteFitsDisjointReturnAllowances, quoteFitsPooledReturnCredit, shortReuseCountFitsSuffix, shortReuseCountFitsReturns, shortReuseMatchesFitReturnedSuffix, unpaidAfterReturnedSuffix, shortReuseExcessFitsScalar, unpaidAfterMiddleScalarLeOfSuffix, shortReuseMatchesLeCount, unpaidAfterMiddleScalarLeOfMatches, unpaidAfterMiddleScalarOfOneUnread, unpaidAfterMiddleScalarOfShortMatches, unpaidAfterMiddleScalarLe, unpaidAfterMiddleScalarOfShortCount, weightedDeferredLe, weightedLe, deferredLe, (sharedQuoteDeferredLe.trans (add_le_add (add_le_add (add_le_add le_rfl otherFirstChargeLe) le_rfl) le_rfl)),
       (combinedQuoteWorkLe.trans (add_le_add (add_le_add le_rfl otherFirstChargeLe) le_rfl)), combinedReadPartition,
       (combinedLoggedReadLe.trans (add_le_add (add_le_add le_rfl otherFirstChargeLe) le_rfl)), middleWorkEq,
       (splitSharedQuoteWorkLe.trans (add_le_add (add_le_add (add_le_add le_rfl otherFirstChargeLe) le_rfl) le_rfl)),

@@ -27,6 +27,60 @@ def error (q b height m queries radius : ℕ) : ENNReal :=
   (distance height m : ENNReal) / (q : ENNReal) ^ b +
     max (miss height queries (distance height m - radius)) (miss height queries (radius + 1))
 
+/-- Exact disagreement threshold for one earlier native opening to supply the
+68-bit history budget used by radius-eight extraction. -/
+theorem extraction_history_miss_iff (delta : ℕ) :
+    miss 5 128 delta ≤ ((2 : ENNReal)^68)⁻¹ ↔ 10 ≤ delta := by
+  have mono {a b : ℕ} (h : a ≤ b) : miss 5 128 b ≤ miss 5 128 a := by
+    unfold miss
+    apply pow_le_pow_left'
+    apply ENNReal.div_le_div_right
+    exact_mod_cast Nat.sub_le_sub_left h (2^5)
+  have ten : miss 5 128 10 ≤ ((2 : ENNReal)^68)⁻¹ := by
+    change ((22 : ENNReal)/32)^128 ≤ _
+    apply (ENNReal.toReal_le_toReal (by finiteness) (by finiteness)).mp
+    norm_num [ENNReal.toReal_div, ENNReal.toReal_pow, ENNReal.toReal_inv]
+  have nine : ((2 : ENNReal)^68)⁻¹ < miss 5 128 9 := by
+    change _ < ((23 : ENNReal)/32)^128
+    apply (ENNReal.toReal_lt_toReal (by finiteness) (by finiteness)).mp
+    norm_num [ENNReal.toReal_div, ENNReal.toReal_pow, ENNReal.toReal_inv]
+  constructor
+  · intro small
+    by_contra! h
+    exact (not_lt_of_ge small) (nine.trans_le (mono (by omega)))
+  · intro h
+    exact (mono h).trans ten
+
+/-- For the native 32-column extraction source, optimizing the radius alone
+still leaves at least 19 of 32 columns in one of the two miss estimates. -/
+theorem extraction_miss_floor (queries radius : ℕ) :
+    ((19 : ENNReal) / 32)^queries ≤
+      max (miss 5 queries (distance 5 8 - radius)) (miss 5 queries (radius+1)) := by
+  have estimate (delta : ℕ) (small : delta ≤ 13) :
+      ((19 : ENNReal) / 32)^queries ≤ miss 5 queries delta := by
+    apply pow_le_pow_left'
+    change (19 : ENNReal) / 32 ≤ ((32-delta : ℕ) : ENNReal) / 32
+    apply ENNReal.div_le_div_right
+    exact_mod_cast (show 19 ≤ 32-delta by omega)
+  by_cases low : radius ≤ 12
+  · exact (estimate _ (by omega)).trans (le_max_right _ _)
+  · exact (estimate _ (by unfold distance; norm_num; omega)).trans (le_max_left _ _)
+
+/-- The relaxed minimum is attained at radius twelve. -/
+theorem extraction_miss_floor_attained (queries : ℕ) :
+    max (miss 5 queries (distance 5 8 - 12)) (miss 5 queries (12+1)) =
+      ((19 : ENNReal)/32)^queries := by
+  norm_num [miss, distance]
+
+/-- The native query count cannot reach the target using the two-case PCS
+estimate, even if its radius constraint is relaxed. -/
+theorem extraction_native128_error_above_target (q b radius : ℕ) :
+    ((2 : ENNReal)^97)⁻¹ < error q b 5 8 128 radius := by
+  have strict : ((2 : ENNReal)^97)⁻¹ < ((19 : ENNReal)/32)^128 := by
+    apply (ENNReal.toReal_lt_toReal (by finiteness) (by finiteness)).mp
+    norm_num [ENNReal.toReal_div, ENNReal.toReal_inv, ENNReal.toReal_pow]
+  exact (strict.trans_le (extraction_miss_floor 128 radius)).trans_le (le_add_left le_rfl)
+
 /-- The same expression in finite nonnegative reals, for arithmetic checking. -/
 def finiteError (q b height m queries radius : ℕ) : NNReal :=
   (distance height m : NNReal) / (q : NNReal) ^ b +

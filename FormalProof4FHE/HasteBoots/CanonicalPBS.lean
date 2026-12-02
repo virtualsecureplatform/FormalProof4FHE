@@ -55,6 +55,41 @@ theorem makeTrace_valid (brBits ksBits stride : ℕ) (shape : dimension ≤ n)
     Relation brBits ksBits stride shape key input (evaluate brBits ksBits stride shape key input) (makeTrace brBits ksBits stride key input) :=
   ⟨NativeBlindRotation.makeTrace_valid _ _ _,CanonicalKeySwitch.makeTrace_valid _ _ _ _⟩
 
+/-- Recompute the corrected application trace from the public key and inputs. -/
+def extract (brBits ksBits stride : ℕ) (shape : dimension ≤ n)
+    (key : NativePBS.PublicKey q n dimension brLevels ksLevels) (input : NativePBS.Inputs q dimension)
+    (claimed : NativePublic.Ciphertext q dimension) : Option (Trace q n) :=
+  if evaluate brBits ksBits stride shape key input = claimed then
+    some (makeTrace brBits ksBits stride key input)
+  else none
+
+theorem extraction_succeeds_iff (brBits ksBits stride : ℕ) (shape : dimension ≤ n)
+    (key : NativePBS.PublicKey q n dimension brLevels ksLevels) (input : NativePBS.Inputs q dimension)
+    (claimed : NativePublic.Ciphertext q dimension) :
+    (∃ trace, extract brBits ksBits stride shape key input claimed = some trace ∧
+      Relation brBits ksBits stride shape key input claimed trace) ↔
+      evaluate brBits ksBits stride shape key input = claimed := by
+  constructor
+  · rintro ⟨trace, _, valid⟩
+    exact (relation_output _ _ _ _ _ _ _ _ valid).symm
+  · rintro rfl
+    exact ⟨_, by simp [extract], makeTrace_valid _ _ _ _ _ _⟩
+
+/-- Pointwise extraction preserves the entire false-acceptance probability,
+including when keys, inputs and claims depend on the same execution. -/
+theorem extractionFailure_measure_eq {Ω : Type*} [MeasurableSpace Ω]
+    (μ : MeasureTheory.Measure Ω) (brBits ksBits stride : ℕ) (shape : dimension ≤ n)
+    (keys : Ω → NativePBS.PublicKey q n dimension brLevels ksLevels)
+    (inputs : Ω → NativePBS.Inputs q dimension) (claims : Ω → NativePublic.Ciphertext q dimension)
+    (accept : Ω → Prop) :
+    μ {ω | accept ω ∧ ¬ ∃ trace,
+      extract brBits ksBits stride shape (keys ω) (inputs ω) (claims ω) = some trace ∧
+      Relation brBits ksBits stride shape (keys ω) (inputs ω) (claims ω) trace} =
+    μ {ω | accept ω ∧ evaluate brBits ksBits stride shape (keys ω) (inputs ω) ≠ claims ω} := by
+  congr 1
+  ext ω
+  simp only [Set.mem_ofPred_eq, extraction_succeeds_iff]
+
 /-- A false corrected PBS output violates the complete blind trace or the
 canonical negative-mask final stage; no acceptance premise is hidden here. -/
 theorem wrong_output_coverage (brBits ksBits stride : ℕ) (shape : dimension ≤ n)

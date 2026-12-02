@@ -152,6 +152,37 @@ theorem initialized {Memory : Type} (ctx : Context) (single : NativeGoldPcsProgr
   rcases trace.receipts progress origin.opened receipt member with impossible | checked
   · cases impossible
   · exact checked.1
+/-- Completion identifies the sole original call, including its query, root,
+claimed row and proof, and retains its observations in the extraction run. -/
+theorem initialized_opening_receipt {Memory : Type} (ctx : Context) (single : NativeGoldPcsProgram.Scheduler Memory)
+    (memory : Memory) (world : World) (work : Work) (progress : Progress Memory)
+    (computed : (run (program ctx single memory) world).run.1 = .verification work (.done progress)) :
+    ∃ receipt : NativeGoldRelationOpenings.Receipt Memory, progress.receipts = [receipt] ∧
+      receipt.call = ⟨0, work.terminal.source, work.terminal.query, ctx.input.proof.extraction.value,
+        ctx.input.proof.extraction.opening⟩ ∧
+      NativeGoldRelationOpenings.Checked ctx.tables ctx.fieldFuel single ctx.workerFuel world receipt ∧
+      (run (NativeGoldPcsProgram.program (receipt.call.context ctx.tables ctx.fieldFuel receipt.before)
+        single ctx.workerFuel receipt.memory) world).run.2.Sublist (run (program ctx single memory) world).run.2 := by
+  have origin := program_origin ctx single memory world work (.done progress) computed
+  have trace := NativeGoldRelationOpenings.loop_trace ctx.tables work.terminal.query ctx.fieldFuel single ctx.workerFuel
+    0 (items ctx work) ⟨work.machine.inner.state.transcript,memory,[]⟩ world
+  have calls := trace.done_calls progress origin.opened
+  change progress.receipts.map NativeGoldRelationOpenings.Receipt.call = [_] at calls
+  obtain ⟨receipt, listEq, callEq⟩ := List.map_eq_singleton_iff.mp calls
+  refine ⟨receipt, listEq, callEq, ?_⟩
+  rcases trace.receipts progress origin.opened receipt (by simp [listEq]) with old | ⟨checked, observed⟩
+  · cases old
+  refine ⟨checked, observed.trans ?_⟩
+  change (run (openings ctx work single memory) world).run.2.Sublist _
+  rw [program, origin.tables, OracleProgram.run_bind, ObservationReplay.run_bind,
+    NativeGoldSingleZeroVerifier.run_steps, ← origin.machine]
+  apply List.Sublist.trans _ (List.sublist_append_right _ _)
+  have finished := origin.finished
+  have terminal := origin.terminal
+  simp only [afterZero,finished,terminal,OracleProgram.run_bind,ObservationReplay.run_bind,
+    run,CanonicalTranscriptSampler.run_pure,List.append_nil]
+  exact List.Sublist.refl _
+
 theorem initialized_equalities {Memory : Type} (ctx : Context) (single : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory)
     (world : World) (work : Work) (progress : Progress Memory)
     (computed : (run (program ctx single memory) world).run.1 = .verification work (.done progress)) :

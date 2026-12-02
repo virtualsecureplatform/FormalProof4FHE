@@ -1,6 +1,7 @@
 module
 
 public import FormalProof4FHE.HasteBoots.ResponseCoefficients
+public import FormalProof4FHE.HasteBoots.ColumnOpening
 public import FormalProof4FHE.HasteBoots.MatrixOpening
 
 @[expose] public section
@@ -49,6 +50,55 @@ def finishEncoded (domain : Position → F) (capacity : size ≤ m * b)
 def finishMessage (right : Fin size → Matrix (Fin b) (Fin b) F)
     (messages : Fin b → Fin size → F) : Fin b → F :=
   ∑ r, right r *ᵥ (fun lane => messages lane r)
+
+/-- A wrong finished response differs from the reference left aggregation
+on a lane whose encoded words disagree on at least the block-code distance. -/
+theorem wrong_finish_lane_distance {L : ℕ} [NeZero L] [DecidableEq F] [NeZero b]
+    (domain : Fin L ↪ F) (positive : 0 < m) (enough : m ≤ L)
+    (capacity : size ≤ m*b) (left : Left → Matrix (Fin b) (Fin b) F)
+    (right : Fin size → Matrix (Fin b) (Fin b) F) (table : Left → Fin size → Fin b → F)
+    (messages : Fin b → Fin size → F)
+    (wrong : finishMessage right messages ≠ matrixEvaluation left right table) :
+    ∃ lane, L - m + 1 ≤
+      hammingDist (RowLayout.encode (m := m) (b := b) domain (messages lane))
+        (RowLayout.encode (m := m) (b := b) domain (fun r => leftResponse left table r lane)) := by
+  classical
+  have different : ∃ lane, messages lane ≠ fun r => leftResponse left table r lane := by
+    by_contra! same
+    apply wrong
+    have eqn : messages = fun lane r => leftResponse left table r lane := funext same
+    rw [eqn]
+    exact foldedOpening_eq_matrixEvaluation left right table
+  obtain ⟨lane, apart⟩ := different
+  have coded := (RowLayout.encode_injective domain enough capacity).ne apart
+  have distance := Code.minDist_le_dist (RowLayout.encode_mem_code (m := m) domain (messages lane))
+    (RowLayout.encode_mem_code (m := m) domain (fun r => leftResponse left table r lane)) coded
+  exact ⟨lane, by simpa only [BlockCode.minDist domain m b positive, Fintype.card_fin] using distance⟩
+
+/-- The shared draw must miss the disagreement on a single offending lane.
+The reference tolerance counts columns and the response precedes this draw. -/
+theorem wrong_finish_shared_draw {L : ℕ} [NeZero L] [DecidableEq F] [NeZero b]
+    (domain : Fin L ↪ F) (positive : 0 < m) (enough : m ≤ L)
+    (capacity : size ≤ m*b) (left : Left → Matrix (Fin b) (Fin b) F)
+    (right : Fin size → Matrix (Fin b) (Fin b) F) (table : Left → Fin size → Fin b → F)
+    (messages : Fin b → Fin size → F) (raw : Fin b → Fin L → Fin b → F)
+    (radius queries : ℕ) [SampleableType (Fin queries → Fin L)]
+    (near : ∀ lane, hammingDist (raw lane)
+      (RowLayout.encode (m := m) domain (fun r => leftResponse left table r lane)) ≤ radius)
+    (wrong : finishMessage right messages ≠ matrixEvaluation left right table) :
+    Pr{let draw ← $ᵗ (Fin queries → Fin L)}[∀ lane, ColumnOpening.Agrees (raw lane)
+      (RowLayout.encode (m := m) domain (messages lane)) draw] ≤
+      (((L - (L-m+1-radius) : ℕ) : ENNReal) / L)^queries := by
+  obtain ⟨lane, apart⟩ := wrong_finish_lane_distance domain positive enough capacity left right table messages wrong
+  let claimed := RowLayout.encode (m := m) (b := b) domain (messages lane)
+  let correct := RowLayout.encode (m := m) (b := b) domain (fun r => leftResponse left table r lane)
+  have triangle := hammingDist_triangle claimed (raw lane) correct
+  have close : hammingDist (raw lane) correct ≤ radius := near lane
+  change L-m+1 ≤ hammingDist claimed correct at apart
+  rw [hammingDist_comm claimed (raw lane)] at triangle
+  have distance : L-m+1-radius ≤ hammingDist (raw lane) claimed := by omega
+  exact (prEvent_mono _ _ _ (fun draw all => all lane)).trans
+    (by simpa only [Fintype.card_fin] using ColumnOpening.probability_le (raw lane) claimed queries _ distance)
 
 /-- Analysis finishing recovers exactly the native messages, including zero padding. -/
 theorem finishEncoded_padded [Fintype Position] (domain : Position ↪ F)

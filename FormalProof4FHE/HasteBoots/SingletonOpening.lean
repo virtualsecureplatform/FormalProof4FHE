@@ -1,6 +1,8 @@
 module
 
 public import FormalProof4FHE.HasteBoots.NativeBatchVerifier
+public import FormalProof4FHE.HasteBoots.AmbientSingleChecks
+public import FormalProof4FHE.HasteBoots.SharedMatrixSampling
 public import FormalProof4FHE.HasteBoots.NativeColumnWorkerPool
 
 @[expose] public section
@@ -160,6 +162,33 @@ def step (p : Protocol F Input Digest Cfg Response Memory b front suffix m queri
   let prepared ← p.prepare memory
   sampledStep p prepared
 
+/-- The preparation phase can change both memory and the hash cache. The
+shared-column bound holds for every resulting state with the same fixed word. -/
+theorem prepared_reference_bound [SampleableType Digest] [NeZero b]
+    (p : Protocol F Input Digest Cfg Response Memory b front suffix m queries height)
+    (positive : 0 < m) (enough : m ≤ 2^height) (capacity : 2^suffix ≤ m*b) (radius : ℕ)
+    (reference : Fin (2^front) → Fin (2^suffix) → Fin b → F)
+    (word : Fin (2^height) → (Fin (2^front) × Fin b) → Fin b → F)
+    (near : hammingDist word (MatrixOpeningCompleteness.encodedTable (m := m) p.domain reference) ≤ radius)
+    (dummy : Digest) (shape : Cfg → Skeleton) (memory : Memory)
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) :
+    let left := SubclaimSourceLayout.leftWeights (front := front) (suffix := suffix) p.query
+    let right := SubclaimSourceLayout.rightWeights (front := front) (suffix := suffix) p.query
+    Pr{let o ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp)
+      p.encoding dummy shape) (step p memory)).run initial}[
+      MatrixResponse.finishMessage right (p.structuredResponse o.1.result.1.1.1 o.1.result.1.1.2) ≠
+        matrixEvaluation left right reference ∧ MatrixOpeningSecurity.Checks (m := m) p.domain word
+          (MatrixResponse.weights left) (p.structuredResponse o.1.result.1.1.1 o.1.result.1.1.2) o.1.result.1.2] ≤
+      (((2^height - (2^height-m+1-radius) : ℕ) : ENNReal) / (2^height : ℕ))^queries := by
+  intro left right
+  rw [step, simulateQ_bind, StateT.run_bind]
+  apply prEvent_bind_le_of_forall_le
+  rintro ⟨prepared, state⟩
+  rw [sampledStep, StoppingJointMatrixOpening.step, simulateQ_map, StateT.run_map, prEvent_map]
+  exact SharedMatrixSampling.wrong_reference_after_bound p.domain positive enough capacity left right reference word
+    radius near p.encoding dummy shape ($ᵗ _) (p.respond prepared) p.structuredResponse
+    (StoppingJointMatrixOpening.checkedNext (fun _ : Unit => checks p) (fun _ : Unit => next p) () prepared) state
+
 omit [DecidableEq Input] in
 /-- Exact transition equality, including binding, rejection and worker work. -/
 theorem step_eq (p : Protocol F Input Digest Cfg Response Memory b front suffix m queries height) (memory : Memory) :
@@ -172,6 +201,43 @@ theorem step_eq (p : Protocol F Input Digest Cfg Response Memory b front suffix 
   unfold NativeBatchVerifier.sampledStep sampledStep
   rw [checked, continuation]
   rfl
+
+/-- The actual one-claim batch worker checks its supplied value against the
+reference, including preparation, stopping, and replay in the returned cache. -/
+theorem accepted_reference_safe_bound [SampleableType Digest] [NeZero b]
+    (p : Protocol F Input Digest Cfg Response Memory b front suffix m queries height)
+    (positive : 0 < m) (enough : m ≤ 2^height) (capacity : 2^suffix ≤ m*b) (radius : ℕ)
+    (reference : Fin (2^front) → Fin (2^suffix) → Fin b → F)
+    (dummy : Digest) (heights : Cfg → ℕ) (tag : Cfg) (geometry : heights tag = height)
+    (checkpoint : AmbientMatrixSource.Snapshot Input Digest heights tag) (root : checkpoint.root = p.root)
+    (memory : Memory) (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (recorded : ⟨tag,checkpoint⟩ ∈ initial.checkpoints.checkpoints)
+    (audited : CheckpointExecution.Audited p.encoding dummy (AmbientMatrixSource.Shape heights) initial)
+    (near : hammingDist (AmbientMatrixSource.word p.encoding dummy heights tag checkpoint)
+      (MatrixOpeningCompleteness.encodedTable (m := m) p.domain reference) ≤ radius) :
+    let left := SubclaimSourceLayout.leftWeights (front := front) (suffix := suffix) p.query
+    let right := SubclaimSourceLayout.rightWeights (front := front) (suffix := suffix) p.query
+    Pr{let o ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp)
+      p.encoding dummy (AmbientMatrixSource.Shape heights)) (step p memory)).run initial}[
+      o.1.accepted = true ∧ p.value ≠ matrixEvaluation left right reference ∧
+      ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) o.2] ≤
+      (((2^height - (2^height-m+1-radius) : ℕ) : ENNReal) / (2^height : ℕ))^queries := by
+  intro left right
+  refine (prEvent_mono_of_support _ _ _ ?_).trans (prepared_reference_bound p positive enough capacity radius
+    reference _ near dummy (AmbientMatrixSource.Shape heights) memory initial)
+  rintro o supported ⟨passed, different, clear⟩
+  have present := CheckpointHistory.recorded_run (QueryImpl.ofLift unifSpec ProbComp) p.encoding dummy
+    (AmbientMatrixSource.Shape heights) tag checkpoint _ initial recorded o supported
+  have audit := CheckpointExecution.audited_run (QueryImpl.ofLift unifSpec ProbComp) p.encoding dummy
+    (AmbientMatrixSource.Shape heights) _ initial audited o supported
+  rw [← step_eq] at supported
+  have worker := NativeBatchVerifier.step_accepts_later (toBatch p) dummy (AmbientMatrixSource.Shape heights)
+    tag memory initial o supported passed o.2.hash.cache le_rfl
+  rcases AmbientSingleChecks.wrong_reference_or_disagreement p.encoding dummy heights tag geometry checkpoint
+    p.domain left right p.value reference p.testResponse p.structuredResponse o.1.result o.2 present
+    (by simpa only [root, toBatch] using worker.2) ((checks_eq p o.1.result) ▸ worker.1) different with h | failure
+  · exact ⟨h.1, h.2.2⟩
+  · exact (clear (CheckpointAvailability.disagreement_implies_bad p.encoding dummy _ _ audit failure)).elim
 
 end
 

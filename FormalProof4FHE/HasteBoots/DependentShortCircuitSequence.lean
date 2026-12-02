@@ -33,6 +33,21 @@ def program (run : (index : Index) → Memory →
     (indices : List Index) (memory : Memory) :=
   ShortCircuitSequence.program (step run) indices memory
 
+/-- A single-factor loop returns the worker's flag and memory on both paths.
+Packing its result performs no further oracle calls. -/
+theorem program_singleton (run : (index : Index) → Memory →
+    OracleComp (SharedSequence.Shared Cfg Input Digest) (ShortCircuitSequence.StepResult (Result index) Memory))
+    (index : Index) (memory : Memory) :
+    program run [index] memory = (fun r =>
+      (⟨[(index,⟨index,r.result⟩)], r.memory, r.accepted⟩ : ShortCircuitSequence.Outcome Index (Sigma Result) Memory))
+      <$> run index memory := by
+  simp only [program, ShortCircuitSequence.program, step, bind_map_left, pack]
+  rw [← bind_pure_comp]
+  congr 1
+  funext r
+  rcases r with ⟨value, returned, flag⟩
+  cases flag <;> simp
+
 variable [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest]
 
 /-- Packing is passive: the native result, memory, flag and shared state are

@@ -2,6 +2,7 @@ module
 public import FormalProof4FHE.HasteBoots.PaddedPublicZeroCheck
 public import FormalProof4FHE.HasteBoots.PackedPBSOriginalReferences
 public import FormalProof4FHE.HasteBoots.AuthenticatedExtraction
+public import FormalProof4FHE.HasteBoots.PaddedSourceAddress
 public import FormalProof4FHE.HasteBoots.NativePBS
 @[expose] public section
 
@@ -111,6 +112,33 @@ theorem extraction_of_relation (enc : MerkleOracle.Encoding Input Digest (List (
   AuthenticatedExtraction.extraction_of_relation shape positive _ _ _
     ((relation s enc family positive acc output firstSmall roundSmall nodesEnough emission _).mp checked)
 
+omit [DecidableEq Input] [DecidableEq Digest] in
+/-- A wrong native output forces every proposed coefficient candidate to
+violate the stage equation or to disagree on the public extraction. -/
+theorem wrong_output_coverage (enc : MerkleOracle.Encoding Input Digest (List (ZMod q)))
+    (family : PackedPBSOriginalReferences.Family d) (shape : dimension ≤ 2^(c+lanes)) (positive : 0 < dimension)
+    (acc : ((Unit → Digest) × CommitMemory) → NativeBlindRotation.Cipher q (2^(c+lanes)))
+    (output : ((Unit → Digest) × CommitMemory) → NativePublic.Ciphertext q dimension)
+    (firstSmall : (2*(2^lanes)-1)*2+1 ≤ q) (roundSmall : (2*(2^lanes)-1)*3+1 ≤ q)
+    (nodesEnough : 2*(2^lanes) ≤ (2*(2^lanes)-1)*2+1)
+    (emission : (Unit → Digest) × CommitMemory)
+    (bits : ℕ) (key : NativeKeySwitch.Key q (2^(c+lanes)) d)
+    (candidate : NativeBlindRotation.Cipher q (2^(c+lanes)))
+    (wrong : output emission ≠ NativeKeySwitch.extract shape
+      (CanonicalKeySwitch.switch bits key (NativePBS.bias (acc emission)))) :
+    let native := stage s enc family positive acc output firstSmall roundSmall nodesEnough
+    ¬PackedZeroCube.Vanishes native.arity native.coefficient native.indices
+      (Sum.elim (fun _ : Unit => KeySwitchExtraction.pack (c := c) (lanes := lanes) candidate)
+        (native.publicTables emission)) ∨
+      NativeKeySwitch.extract shape candidate ≠ NativeKeySwitch.extract shape
+        (CanonicalKeySwitch.increment bits key ((NativePBS.bias (acc emission)) false)) := by
+  dsimp only
+  apply or_iff_not_imp_left.mpr
+  intro checked
+  exact (CanonicalKeySwitch.checked_output_wrong_iff bits key shape _ candidate _ <|
+    extraction_of_relation s enc family shape positive acc output firstSmall roundSmall nodesEnough
+      emission candidate (Classical.not_not.mp checked)).mp wrong
+
 omit [DecidableEq Input] in
 /-- Accepted incorrect extraction is the original-owner risk already bounded
 below, once the retained physical source is interpreted as the increment. -/
@@ -171,6 +199,108 @@ variable {K : Type} [Field K] [Algebra (ZMod q) K] [Fintype K] [DecidableEq K]
   [SampleableType (ZMod q)] [SampleableType (Fin c → ZMod q)]
   [SampleableType (Fin (2^lanes) → ((Fin (2^lanes) → ZMod q) × ZMod q))]
   [∀ factor, SampleableType ((Fin (2^(s.code factor).front) × Fin (2^lanes)) → K)]
+
+/-- Bound a wrong accepted native output using the actual terminal query of
+the canonical increment fixed by the commitment emission. -/
+theorem accepted_wrong_output_bound
+    (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (family : PackedPBSOriginalReferences.Family d)
+    (shape : dimension ≤ 2^(c+lanes)) (positive : 0 < dimension)
+    (acc : ((Unit → Digest) × CommitMemory) → NativeBlindRotation.Cipher q (2^(c+lanes)))
+    (output : ((Unit → Digest) × CommitMemory) → NativePublic.Ciphertext q dimension)
+    (firstSmall : (2*(2^lanes)-1)*2+1 ≤ q) (roundSmall : (2*(2^lanes)-1)*3+1 ≤ q)
+    (nodesEnough : 2*(2^lanes) ≤ (2*(2^lanes)-1)*2+1)
+    (bits : ℕ) (key : NativeKeySwitch.Key q (2^(c+lanes)) d) (dummy : Digest)
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights)) :
+    let native := stage s enc family positive acc output firstSmall roundSmall nodesEnough
+    let candidate := fun emission => CanonicalKeySwitch.increment bits key ((NativePBS.bias (acc emission)) false)
+    let bad := fun o : PaddedPublicZeroCheck.Prefix (Private := Unit) (Input := Input) (Digest := Digest)
+        (CommitMemory := CommitMemory) heights × PaddedPublicZeroCheck.RunResult native =>
+      PaddedPublicZeroCheck.accepted native o.2.1 = true ∧ output o.1.1 ≠ NativeKeySwitch.extract shape
+        (CanonicalKeySwitch.switch bits key (NativePBS.bias (acc o.1.1)))
+    Pr{let o ← PaddedPublicZeroCheck.witness native dummy initial}[bad o] ≤
+      (((c : ENNReal)/Fintype.card (ZMod q))^(2^lanes) +
+        (((((2*(2^lanes)-1)*2+1 : ℕ) : ENNReal)/Fintype.card (ZMod q))^(2^lanes)) +
+        (c : ENNReal)*(((((2*(2^lanes)-1)*3 : ℕ) : ENNReal)/Fintype.card (ZMod q))^(2^lanes))) +
+      Pr{let o ← PaddedPublicZeroCheck.witness native dummy initial}[bad o ∧ o.2.1.1.data.values () ≠
+        matrixEvaluation
+          (NativeBatchChecks.left (PaddedPublicZeroCheck.build native o.1.1 o.2.1.1 ()).query 0)
+          (NativeBatchChecks.right (PaddedPublicZeroCheck.build native o.1.1 o.2.1.1 ()).query 0)
+          (PaddedSourceAddress.physical (s.code ()).front (s.code ()).suffix
+            (KeySwitchExtraction.pack (c := c) (lanes := lanes) (candidate o.1.1)))] := by
+  intro native candidate bad
+  let reference := fun (p : PaddedPublicZeroCheck.Prefix (Private := Unit) (Input := Input)
+      (Digest := Digest) (CommitMemory := CommitMemory) heights) (_ : Unit) =>
+    KeySwitchExtraction.pack (c := c) (lanes := lanes) (candidate p.1)
+  have arithmetic := PaddedPublicZeroCheck.reference_truth_risk_bound native dummy
+    (fun p => Sum.elim (reference p) (native.publicTables p.1)) 2 (PBSHadamard.degree_bound (count := 1))
+    (fun _ _ => NativePackedInterpolation.messagePolynomial_degree _ _)
+    (fun _ => NativePackedInterpolation.messagePolynomial_degree _ _) initial
+  apply le_trans (prEvent_mono_of_support (PaddedPublicZeroCheck.witness native dummy initial) bad _ ?_)
+    ((prEvent_or_le _ _ _).trans (add_le_add arithmetic le_rfl))
+  intro o supported event
+  rcases PaddedPublicZeroCheck.accepted_reference_or_wrong_value native dummy reference initial o supported event.1
+    with truthful | ⟨_, factor, different⟩
+  · have coverage := wrong_output_coverage s enc family shape positive acc output firstSmall roundSmall nodesEnough
+      o.1.1 bits key (candidate o.1.1) event.2
+    exact Or.inl ⟨coverage.resolve_right (fun ne => ne rfl), truthful⟩
+  · cases factor
+    refine Or.inr ⟨event, fun same => different ?_⟩
+    exact same.trans (PaddedSourceAddress.fold_physical (s.padding ()) (s.dimensions ())
+      (PreparedPublicZeroTerminal.query native.nodes o.2.1.1) (reference o.1 ())).symm
+
+/-- End-to-end extraction-stage error on nearby commitment prefixes with a clean final cache.
+The reference is the actual canonical signed key-switch increment. -/
+theorem accepted_wrong_output_near_bound [NeZero (2^lanes)]
+    (enc : MerkleOracle.Encoding Input Digest (List (ZMod q))) (family : PackedPBSOriginalReferences.Family d)
+    (shape : dimension ≤ 2^(c+lanes)) (positive : 0 < dimension)
+    (acc : ((Unit → Digest) × CommitMemory) → NativeBlindRotation.Cipher q (2^(c+lanes)))
+    (output : ((Unit → Digest) × CommitMemory) → NativePublic.Ciphertext q dimension)
+    (firstSmall : (2*(2^lanes)-1)*2+1 ≤ q) (roundSmall : (2*(2^lanes)-1)*3+1 ≤ q)
+    (nodesEnough : 2*(2^lanes) ≤ (2*(2^lanes)-1)*2+1)
+    (bits : ℕ) (key : NativeKeySwitch.Key q (2^(c+lanes)) d) (dummy : Digest)
+    (codePositive : 0 < (s.code ()).m) (enough : (s.code ()).m ≤ 2^heights (s.tag ()))
+    (capacity : 2^(s.code ()).suffix ≤ (s.code ()).m*(2^lanes)) (radius : ℕ)
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (audited : CheckpointExecution.Audited enc dummy (AmbientMatrixSource.Shape heights) initial) :
+    let native := stage s enc family positive acc output firstSmall roundSmall nodesEnough
+    let candidate := fun emission => CanonicalKeySwitch.increment bits key ((NativePBS.bias (acc emission)) false)
+    let bad := fun o : PaddedPublicZeroCheck.Prefix (Private := Unit) (Input := Input) (Digest := Digest)
+        (CommitMemory := CommitMemory) heights × PaddedPublicZeroCheck.RunResult native =>
+      PaddedPublicZeroCheck.accepted native o.2.1 = true ∧ output o.1.1 ≠ NativeKeySwitch.extract shape
+        (CanonicalKeySwitch.switch bits key (NativePBS.bias (acc o.1.1)))
+    let near := fun first : PaddedPublicZeroCheck.Prefix (Private := Unit) (Input := Input) (Digest := Digest)
+        (CommitMemory := CommitMemory) heights =>
+      hammingDist (AmbientMatrixSource.word enc dummy heights (s.tag ())
+        (HeterogeneousBatchOpening.snapshots heights s.tag first ()))
+        (MatrixOpeningCompleteness.encodedTable (m := (s.code ()).m) (s.domain ())
+          (PaddedSourceAddress.physical (s.code ()).front (s.code ()).suffix
+            (KeySwitchExtraction.pack (c := c) (lanes := lanes) (candidate first.1)))) ≤ radius
+    let length := 2^heights (s.tag ())
+    Pr{let o ← PaddedPublicZeroCheck.witness native dummy initial}[
+      near o.1 ∧ bad o ∧ ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) o.2.2] ≤
+      (((c : ENNReal)/Fintype.card (ZMod q))^(2^lanes) +
+        (((((2*(2^lanes)-1)*2+1 : ℕ) : ENNReal)/Fintype.card (ZMod q))^(2^lanes)) +
+        (c : ENNReal)*(((((2*(2^lanes)-1)*3 : ℕ) : ENNReal)/Fintype.card (ZMod q))^(2^lanes))) +
+      (((length - (length-(s.code ()).m+1-radius) : ℕ) : ENNReal) / (length : ℕ))^(s.code ()).queries := by
+  intro native candidate bad near length
+  let reference := fun (p : PaddedPublicZeroCheck.Prefix (Private := Unit) (Input := Input)
+      (Digest := Digest) (CommitMemory := CommitMemory) heights) (_ : Unit) =>
+    KeySwitchExtraction.pack (c := c) (lanes := lanes) (candidate p.1)
+  have arithmetic := PaddedPublicZeroCheck.reference_truth_risk_bound native dummy
+    (fun p => Sum.elim (reference p) (native.publicTables p.1)) 2 (PBSHadamard.degree_bound (count := 1))
+    (fun _ _ => NativePackedInterpolation.messagePolynomial_degree _ _)
+    (fun _ => NativePackedInterpolation.messagePolynomial_degree _ _) initial
+  have opening := PaddedPublicZeroCheck.witness_near_reference_bound native () rfl codePositive enough
+    capacity radius (fun p => reference p ()) dummy initial audited
+  apply le_trans (prEvent_mono_of_support _ _ _ ?_) ((prEvent_or_le _ _ _).trans (add_le_add arithmetic opening))
+  rintro o supported ⟨close, event, clear⟩
+  rcases PaddedPublicZeroCheck.accepted_reference_or_wrong_value native dummy reference initial o supported event.1
+    with truthful | ⟨_, factor, different⟩
+  · have coverage := wrong_output_coverage s enc family shape positive acc output firstSmall roundSmall nodesEnough
+      o.1.1 bits key (candidate o.1.1) event.2
+    exact Or.inl ⟨coverage.resolve_right (fun ne => ne rfl), truthful⟩
+  · cases factor
+    exact Or.inr ⟨close, event.1, different, clear⟩
 
 /-- The extraction's native original-owner rate is derived from typed
 messages and actual source-specific single workers, with no degree, replay or

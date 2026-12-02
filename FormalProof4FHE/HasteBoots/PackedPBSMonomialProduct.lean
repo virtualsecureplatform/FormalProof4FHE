@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.CheckpointQueryHistory
 public import FormalProof4FHE.HasteBoots.PackedPBSMonomialNTT
 public import FormalProof4FHE.HasteBoots.AmbientMonomialProduct
 @[expose] public section
@@ -564,6 +565,48 @@ theorem audited_witness (dummy : Digest) (first : PackedPBSComparisonStage.Schem
   have incoming := CheckpointShapeTransport.audited hs.encoding dummy (RecordedSourceCoherence.Shape Cfg height)
     (AmbientMatrixSource.Shape first.heights) initial compatible audited
   exact CheckpointExecution.audited_run (QueryImpl.ofLift unifSpec ProbComp) hs.encoding dummy _ _ _ incoming _ actual
+
+omit [SampleableType (ZMod q)] [SampleableType (Fin (cells+rows) → ZMod q)]
+  [SampleableType (Fin (2^lanes) → ((Fin (2^lanes) → ZMod q) × ZMod q))] in
+/-- The product prefix retains all setup queries and every frozen checkpoint
+agrees with the cache at its final state. -/
+theorem query_history (dummy : Digest) (first : PackedPBSComparisonStage.Scheme Cfg Input Memory Helper Return d)
+    (second : PackedPBSComparisonStage.Scheme Cfg Input Memory SecondHelper Return2 d)
+    (secondBase : Memory → AuthenticatedLinear.Scheme (ZMod q) Input Digest Cfg Response Memory CommitMemory
+      (2*d+2) b front suffix m queries height)
+    (accumulators : Fin 4 → NativeGoldParameterStore.Reference) (factory : Memory → AccScheme)
+    (monoLength : 2^cells*(2^lanes) = 2^log) (evaluations : PackedPBSMonomialReferences.Evaluations)
+    (monoBase : Bool → Memory → MonoScheme)
+    (firstSmall : (2*(2^lanes)-1)*2+1 ≤ q) (roundSmall : (2*(2^lanes)-1)*3+1 ≤ q)
+    (zeroNodesEnough : 2*(2^lanes) ≤ (2*(2^lanes)-1)*2+1)
+    (rotations : Fin rounds → Fin (2*(2^(cells+lanes)))) (zeroBase : Memory → ZeroScheme)
+    (initial : CheckpointExecution.State (Input := Input) (Digest := Digest) (RecordedSourceCoherence.Shape Cfg height))
+    (compatible : CheckpointShapeTransport.Compatible (RecordedSourceCoherence.Shape Cfg height)
+      (AmbientMatrixSource.Shape first.heights) initial.checkpoints)
+    (restricted : CheckpointRecordScope.Scoped
+      (fun tag => RecordedSourceCoherence.Shape Cfg height tag = BinaryTree.Skeleton.perfect (first.heights tag))
+      (PackedPBSFirstReconstruction.program length psi primitive family inputs base hs nodesEnough radix linearBase))
+    (coherent : CachedHashHandler.Coherent initial.hash)
+    (sound : RecordedCheckpointQueries.Sound (RecordedSourceCoherence.Shape Cfg height) initial)
+    (outcome : NTTBefore first second × Option (ProductChild first.heights))
+    (supported : outcome ∈ support (witness length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase initial)) :
+    initial.hash.log <+: (finalState first second outcome).hash.log ∧
+      CachedHashHandler.Coherent (finalState first second outcome).hash ∧
+      RecordedCheckpointQueries.Sound (AmbientMatrixSource.Shape first.heights) (finalState first second outcome) := by
+  have actual : ((eraseBefore first second outcome.1,outcome.2.map (fun product => (product.1.1,product.2.1))),finalState first second outcome) ∈ support
+      ((simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) hs.encoding dummy (AmbientMatrixSource.Shape first.heights))
+        (program length psi primitive family inputs base hs nodesEnough radix linearBase first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase)).run
+        (CheckpointShapeTransport.state (RecordedSourceCoherence.Shape Cfg height) (AmbientMatrixSource.Shape first.heights) initial)) := by
+    rw [←project_witness length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase initial compatible restricted,support_map]
+    exact Set.mem_image_of_mem _ supported
+  have receipt := CheckpointQueryHistory.transport_sound (RecordedSourceCoherence.Shape Cfg height)
+    (AmbientMatrixSource.Shape first.heights) initial sound
+  have grown := CheckpointQueryHistory.run (QueryImpl.ofLift unifSpec ProbComp) hs.encoding dummy
+    (AmbientMatrixSource.Shape first.heights)
+    (program length psi primitive family inputs base hs nodesEnough radix linearBase first second secondBase accumulators factory monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase)
+    (CheckpointShapeTransport.state (RecordedSourceCoherence.Shape Cfg height) (AmbientMatrixSource.Shape first.heights) initial)
+    ⟨coherent, receipt⟩ _ actual
+  exact grown
 
 omit [SampleableType (ZMod q)] [SampleableType (Fin (cells+rows) → ZMod q)]
   [SampleableType (Fin (2^lanes) → ((Fin (2^lanes) → ZMod q) × ZMod q))] in

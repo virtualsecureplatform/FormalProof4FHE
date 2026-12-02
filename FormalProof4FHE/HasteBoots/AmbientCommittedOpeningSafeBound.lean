@@ -43,6 +43,50 @@ theorem step_arithmetic_bound [NeZero m] [NeZero b]
     (p.testResponse factor) (p.structuredResponse factor)
     (StoppingJointMatrixOpening.checkedNext (NativeMatrixVerifier.checks p) (NativeMatrixVerifier.next p) factor memory) state small
 
+omit [Fintype F] in
+/-- A successful native single step against a nearby reference pays only
+the shared column loss when its returned ambient cache is clean. -/
+theorem step_reference_safe_bound [NeZero b] (positive : 0 < m)
+    (p : NativeMatrixVerifier.Protocol F Factor Input Digest Cfg Response Memory (2^front) b m (2^suffix) queries height)
+    (dummy : Digest) (heights : Cfg → ℕ) (tag : Cfg) (geometry : heights tag = height)
+    (checkpoint : AmbientMatrixSource.Snapshot Input Digest heights tag)
+    (enough : m ≤ 2^height) (capacity : 2^suffix ≤ m*b) (radius : ℕ)
+    (reference : Fin (2^front) → Fin (2^suffix) → Fin b → F) (factor : Factor) (memory : Memory)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape heights))
+    (audited : CheckpointExecution.Audited p.encoding dummy (AmbientMatrixSource.Shape heights) state)
+    (recorded : ⟨tag,checkpoint⟩ ∈ state.checkpoints.checkpoints) (root : checkpoint.root = p.root factor)
+    (near : hammingDist (AmbientMatrixSource.word p.encoding dummy heights tag checkpoint)
+      (MatrixOpeningCompleteness.encodedTable (m := m) p.domain reference) ≤ radius) :
+    Pr{let o ← (simulateQ (CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) p.encoding dummy
+      (AmbientMatrixSource.Shape heights)) (NativeMatrixVerifier.step p factor memory)).run state}[
+      o.1.accepted = true ∧ p.value factor ≠ matrixEvaluation (p.left factor) (p.right factor) reference ∧
+      ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape heights) o.2] ≤
+      (((2^height - (2^height-m+1-radius) : ℕ) : ENNReal) / (2^height : ℕ))^queries := by
+  let source := AmbientMatrixSource.word (front := front) (b := b) (height := height) p.encoding dummy heights tag checkpoint
+  let event := fun (data : JointMatrixOpening.Data F Digest Response (2^front) b height queries) =>
+    MatrixResponse.finishMessage (p.right factor) (p.structuredResponse factor data.1.1.1 data.1.1.2) ≠
+      matrixEvaluation (p.left factor) (p.right factor) reference ∧
+    MatrixOpeningSecurity.Checks (m := m) p.domain source (MatrixResponse.weights (p.left factor))
+      (p.structuredResponse factor data.1.1.1 data.1.1.2) data.1.2
+  apply le_trans (prEvent_mono_of_support _ _ (fun o => event o.1.result) ?_)
+  · rw [NativeMatrixVerifier.step,StoppingJointMatrixOpening.step,simulateQ_map,StateT.run_map,prEvent_map]
+    exact SharedMatrixSampling.wrong_reference_after_bound p.domain positive enough capacity (p.left factor)
+      (p.right factor) reference source radius near p.encoding dummy (AmbientMatrixSource.Shape heights)
+      ($ᵗ _) (p.respond factor memory) (p.structuredResponse factor)
+      (StoppingJointMatrixOpening.checkedNext (NativeMatrixVerifier.checks p) (NativeMatrixVerifier.next p) factor memory) state
+  · rintro o supported ⟨passed, wrong, clear⟩
+    have checked := NativeMatrixVerifier.step_accepts_later p dummy (AmbientMatrixSource.Shape heights) tag
+      factor memory state o supported passed o.2.hash.cache le_rfl
+    have present := CheckpointHistory.recorded_run (QueryImpl.ofLift unifSpec ProbComp) p.encoding dummy
+      (AmbientMatrixSource.Shape heights) tag checkpoint _ state recorded o supported
+    rcases AmbientSingleChecks.wrong_reference_or_disagreement p.encoding dummy heights tag geometry checkpoint
+      p.domain (p.left factor) (p.right factor) (p.value factor) reference (p.testResponse factor)
+      (p.structuredResponse factor) o.1.result o.2 present (by simpa only [root] using checked.2) checked.1 wrong
+      with checks | failure
+    · exact ⟨checks.1, checks.2.2⟩
+    · exact False.elim (clear (CheckpointAvailability.disagreement_implies_bad p.encoding dummy _ o.2
+        (CheckpointExecution.audited_run (QueryImpl.ofLift unifSpec ProbComp) p.encoding dummy _ _ state audited o supported) failure))
+
 def Wrong (enc : MerkleOracle.Encoding Input Digest (List F)) (dummy : Digest) (heights : Cfg → ℕ) (tag : Factor → Cfg)
     (domain : Fin (2^height) ↪ F) (capacity : 2^suffix ≤ m*b) (radius : ℕ)
     (left : QueryData → Factor → Fin (2^front) → Matrix (Fin b) (Fin b) F)

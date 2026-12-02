@@ -15,6 +15,27 @@ def logical (n : ℕ) (table : Fin (2^front) → Fin (2^suffix) → Fin b → F)
     MatrixFold.Cube n → Fin b → F :=
   fun cell => SubclaimSourceLayout.lookup table (FlatMatrixFold.index n cell).val
 
+/-- Place a logical reference at the native addresses and zero-fill the
+remaining physical entries. This choice depends only on the reference. -/
+def physical (front suffix : ℕ) (table : MatrixFold.Cube n → Fin b → F)
+    (left : Fin (2^front)) (right : Fin (2^suffix)) : Fin b → F :=
+  let address := left.val + 2^front * right.val
+  if h : address < 2^n then table ((FlatMatrixFold.index n).symm ⟨address,h⟩) else 0
+
+theorem logical_physical (fits : n ≤ front + suffix) (table : MatrixFold.Cube n → Fin b → F) :
+    logical n (physical front suffix table) = table := by
+  funext cell
+  let address := FlatMatrixFold.index n cell
+  have bound : address.val < 2^front * 2^suffix := by
+    rw [← pow_add]
+    exact lt_of_lt_of_le address.isLt (Nat.pow_le_pow_right (by decide) fits)
+  have quotient := (Nat.div_lt_iff_lt_mul (by positivity : 0 < 2^front)).mpr
+    (show address.val < 2^suffix * 2^front by simpa only [Nat.mul_comm] using bound)
+  change SubclaimSourceLayout.lookup _ address.val = _
+  simp only [SubclaimSourceLayout.lookup, quotient, dite_true, physical, Nat.mod_add_div,
+    address.isLt, address]
+  exact congrArg table ((FlatMatrixFold.index n).symm_apply_apply cell)
+
 /-- Dimension equality transports the type, without permuting native bits. -/
 theorem index_transport (equal : n = m) (cell : MatrixFold.Cube n) :
     (FlatMatrixFold.index m (equal ▸ cell)).val = (FlatMatrixFold.index n cell).val := by
@@ -31,6 +52,16 @@ theorem padded_source (padding : ℕ) (dimensions : padding+n = front+suffix)
     (FlatMatrixFold.index (front+suffix) (dimensions ▸ NTTSourceQuery.join n padding cell (QueryHighZeroPadding.zeroCell padding))).val lane = _
   rw [index_transport,QueryHighZeroPadding.source_address]
   rfl
+
+/-- The verifier's padded physical fold evaluates the original logical reference. -/
+theorem fold_physical (padding : ℕ) (dimensions : padding+n = front+suffix)
+    (q : PackedSumcheckSubclaim.Query F b n) (table : MatrixFold.Cube n → Fin b → F) :
+    q.fold table = matrixEvaluation
+      (SubclaimSourceLayout.leftWeights (QueryReindex.query dimensions (QueryHighZeroPadding.query padding q)))
+      (SubclaimSourceLayout.rightWeights (QueryReindex.query dimensions (QueryHighZeroPadding.query padding q)))
+      (physical front suffix table) := by
+  rw [← SubclaimSourceLayout.fold_source, ← QueryReindex.fold, ← QueryHighZeroPadding.fold,
+    padded_source, logical_physical (by omega)]
 
 /-- Reindexing a logical dimension preserves all source values. -/
 theorem logical_reindex (equal : n = m)

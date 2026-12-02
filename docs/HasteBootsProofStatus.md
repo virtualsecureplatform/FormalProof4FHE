@@ -15,7 +15,643 @@ rows. Earlier claims that those old evaluators already matched native key
 switching are superseded by the correction documented at the end of this file.
 The old modules remain retained-source artifacts, not the corrected target.
 
-## Session handoff — 2026-11-29
+## BabyBear single openings at 128 ordered draws
+
+For a selected first index read whose field request has already been seen,
+`NativeBabyBearSingleIndexCut.selected_sparse_columns_128` bounds the
+conditional probability of accepting a single opening with at most
+`radius + messageBlocks - 1` matching columns at its recorded checkpoint
+and no checkpoint disagreement. The caps and resulting exponents are:
+
+| Role | Matching columns / domain | Upper bound |
+| --- | --- | --- |
+| Source | 84 / 128 | 2⁻⁷⁷ |
+| Helper | 340 / 512 | 2⁻⁷⁵ |
+| Final source | 11 / 32 | 2⁻¹⁹⁷ |
+| Final helper | 15 / 32 | 2⁻¹³⁹ |
+
+For a false checked claim against a common nearby decoded source, the
+matching-column cap sharpens to `messageBlocks - 1` plus the number of
+matching positions where the checkpoint word differs from that source.
+For ordinary BabyBear source and helper roles, the domain size is twice
+the number of message blocks. Consequently, either the 128-draw
+confinement probability for the fixed matching set is at most `2^-128`,
+or the set contains at least two distinct positions with authenticated
+payloads that differ from the decoded source and pass the response checks.
+These are positions in the matching set. A draw need not visit them.
+Bounding this latter event across adaptive runs remains open.
+
+For any fixed set of columns, consider the subspace of row weights whose
+projection of the checkpoint word belongs to the code restricted to that
+set. If this subspace has codimension `d`, the probability that all
+`w` independent uniform lanes project to codewords there is exactly
+`p^(-d*w)`. Every locally inconsistent set has `d ≥ 1`. For BabyBear
+this gives less than `2^-185` at width six and `2^-247` at width eight.
+The native checker requires the projection whenever the fixed columns
+all belong to its matching set.
+
+For selection after the matrix draw from a family fixed before it,
+`consistent_matrix_family_le` sums these probabilities with each member's
+own codimension. An adaptive execution still needs a bound on the family
+that can witness a false acceptance. Disagreement with a global decoded
+source alone does not establish local inconsistency.
+
+The family bound can count only distinct inclusion-maximal subspaces of
+consistent weights. If the checkpoint differs from a coded source by a
+single column-error pattern scaled by a fixed amplitude for each row, every
+locally inconsistent restriction has the same hyperplane of consistent
+weights. The probability of passing any such restriction is at most
+`p^(-width)`, with no factor for the number of restrictions. The row
+amplitudes and family are fixed before drawing the matrix. For several fixed error patterns, let `r` be the rank of the map from
+test weights to their amplitudes. The same event costs at most
+`(1 + p + ... + p^(r-1)) / p^width` (zero if `r=0`). The proof counts
+one hyperplane for each projective direction in the annihilator of the
+shared kernel. For BabyBear the bound is at most `2^-154` through rank
+two at helper width six and rank four at source width eight. At the first native field request, `eventual_low_rank_matching_probability`
+proves the same conditional bound given the observed prefix, over all
+completion fuels, response words, and matching restrictions in the family.
+The checkpoint and row amplitudes are fixed at that prefix. `low_rank_field_lifetime_le_work` now sums those
+events over every selected fresh field read in the composed attacker and
+verifier run at fixed attacker fuel. The bound is `(W + K) / 2^154`, where
+`W` is expected attacker lifetime work and `K` bounds the distinct eligible
+verifier keys. The selector must determine one certified checkpoint and
+restriction family from each observed prefix. It may change them at the
+next request. Coverage of actual false acceptances by these selectors,
+larger ranks and locally consistent restrictions remain open.
+
+For a locally consistent restriction on at least `m` distinct columns,
+where `m` is the message dimension, `locally_coded_iff_unique_extension`
+gives the unique coefficient table that fits those columns. Distinct
+tables cannot share an interpolating subset of size `m`. In a checkpoint
+of `n` columns, if the reference fits `a` columns, a family of `L` different
+alternative tables each fitting at least `t` columns therefore satisfies
+`L * choose(t,m) + choose(a,m) ≤ choose(n,m)`. For uniform ordered draws, `alternative_draw_probability_le` now sums
+the confinement probability at each support size, using this count with
+integer division. Supports below the interpolation dimension are covered
+by the probability that at most `m-1` distinct columns are visited. For
+32 columns and 128 draws the final source count (reference fits at least
+22, alternatives fit at most 11) costs at most `2^-195`; the final helper
+count (reference fits at least 24, alternatives fit at most 15) costs at
+most `2^-129` by that count alone. For the final helper, at most one
+alternative can fit 15 columns. It shares at most seven agreements with
+the reference and must therefore fit all eight reference errors, which
+uniquely determine its coefficients. Counting that table once and summing
+the interpolation counts through 14 columns gives `2^-139`. The alternative agreement caps follow from interpolation once the
+reference meets its agreement threshold. Two distinct tables agree with
+the checkpoint on fewer than `m` common columns. At a fresh native
+index read, `final_alternative_at_first_index` gives these same bounds
+conditionally on the prefix (using the sharper helper count) for the existence of any distinct table
+fitting all 128 actual draws. The checkpoint and reference are fixed at
+the prefix. For a checked structured claim that differs from the nearby
+reference, `alternative_table_of_locally_coded_false_claim` proves that
+a distinct full table fits every matching column in either of two cases.
+Below `m` matching columns, choose one fresh column, prescribe a value
+different from the reference there, and interpolate. At or above `m`,
+each row on the matching set must be a codeword for the restricted
+domain for this argument to apply. For either case,
+`alternative_table_on_accepted_draws` transfers the full-table agreement
+to every actual draw of an accepted column verifier, including duplicates,
+given a truthful enclosing history with the specified checkpoint and no
+checkpoint disagreement. For the final geometry, a large matching set
+with a row outside the restricted code is covered separately at the first
+fresh field request. For any fixed subset, all random lanes project into
+its restricted code with probability at most `p^(-width)` when it contains
+an inconsistent row. There are at most `2^32` subsets. Thus
+`eventual_final_inconsistent_matching_probability` bounds the conditional
+probability of any such matching restriction by `2^-153`, for arbitrary
+row rank and over all completion fuels. This count uses the final geometry's
+32 columns. At fixed attacker fuel, `final_field_lifetime_le_work` bounds
+the chance of an inconsistent restriction at any selected fresh field request
+by `(W + K) / 2^153`. For final index requests,
+`final_alternative_lifetime_le_work` gives `(W + K) / 2^195` for a source
+and `(W + K) / 2^139` for a helper. In each bound the prefix selects one
+test, `W` is expected attacker lifetime work, and `K` bounds the number of
+distinct eligible verifier keys. For a native single opening,
+`final_alternative_single_lifetime` takes `K = 1` directly from the
+verifier trace. The selector decodes a role-specific column request with
+quota 128 and checks that the prepared test uses that exact fresh key.
+The opening's responses and supplied columns may depend on the attacker
+output. For the final helper, `prepareFinalHelperAlternative` recovers the
+checkpoint from the earlier field read in that prefix and decodes its
+32-column word within radius eight. Proximity supplies at least 24
+agreements with the resulting reference. A valid 32-column, 128-draw
+request with such a nearby word produces a test with the decoded index
+key. `final_helper_checkpoint_lifetime` instantiates the one-key bound
+with this selector. `selected_final_helper_of_accepted_columns` shows that
+a checked false structured claim enters this event at the selected decoded
+read when the actual column verification accepts, its observations occur
+in the enclosing run, the checkpoint is nearby, and no checkpoint
+disagreement occurs. Its local code condition is required only when the
+matching set has at least eight positions. The selected prefix supplies
+the recorded checkpoint. At the enclosing response verifier,
+`final_helper_accepted_response_cases` derives the checked fold,
+prepared response group, authenticated draws, and their inclusion from
+acceptance. Given the completed field request, a nearby checkpoint, a
+false structured claim, and no checkpoint disagreement, either the
+concrete index selector passes or the same matching set witnesses the
+inconsistent field test for that checkpoint. For the field parent reconstructed from the quote,
+`final_helper_field_selected_before_index` identifies that same test at
+the strictly earlier first positive read of its field input.
+`final_helper_single_field_lifetime` bounds this selected event across a
+single native opening by `(W + 1) / 2^153`, including attacker-chosen
+responses and columns satisfying the framing bounds. Together the two
+selected events cost at most `(W + 1) * (2^-153 + 2^-139)` for this opening.
+For an accepted parameterized final-helper call,
+`final_helper_parameterized_cases` recovers the canonical field parent
+and the response binding from the actual wire data, and derives the
+suffix capacity from the checked query length and geometry. When the
+field is unseen at the index read, the call supplies the early receipt
+witness instead. For one native opening, the union of accepted early
+receipts and the later field and index events costs at most
+`W * 2^-142 + (W + 1) * (2^-153 + 2^-139)`.
+At the lookup terminal, `nearby_final_helper_mismatch_probability`
+bounds accepted disagreement with the final-helper extension-field
+evaluation of the reconstructed reference table by that same expression.
+The event requires a collision-safe history and a reference word within
+radius eight of the code. The proof transfers the reference from the final
+history to the selected opening checkpoint and uses the actual projected
+query matrices to derive the false structured claim. In `adaptive_nearby_final_helper_mismatch_probability`, the point,
+advertised value, root, parent, response bytes, and columns can all depend
+on the attacker's state at handoff. The parent must be framed and have
+the fixed protocol profile. The verifier sees these choices after the
+attacker's prefix of arbitrary fixed fuel, and the same bound applies
+without summing over possible statements. For an attacker that reaches
+halt after any finite number of steps,
+`halted_nearby_final_helper_mismatch_probability` bounds the same event
+by `W * 2^-138`. Once the attacker halts, further fuel preserves its state
+and transcript, so the fixed-fuel events increase to the eventual event.
+Initialization costs at least four units, giving `W + 1 ≤ 5W/4`.
+Composing all lookup roles and
+the remaining application-level branches is open.
+
+For two ordered 128-draw vectors on the same fixed 32-column word,
+`final_helper_distinct_pair_draw_count` bounds the count for fitting
+distinct dimension-eight tables by `32^256 / 2^136`, including words
+outside the decoding radius. Distinct tables share at most seven
+agreement positions, so their agreement counts sum to at most 39 and
+their product is at most 380. Each table with eight or more agreements
+occupies a distinct interpolation subset. The count also covers either
+vector confined to a seven-column subset, regardless of the other
+vector. Applying this count to native openings requires a joint law for
+the selected index reads and a common checkpoint word. A false
+application acceptance still has to imply an event covered by the count.
+
+When two distinct final-helper tables must agree on the *same* ordered
+index vector, eight distinct positions already determine every row.
+`final_helper_shared_index_ambiguity` bounds this event at the first
+native read of the selected key by `2^-258`, conditional on its observed
+prefix. Both tables may be selected after the draw.
+`final_helper_shared_index_ambiguity_lifetime` bounds the event at any
+first read by the expected number of observations times `2^-258`.
+For the first two entries in any successful native helper loop,
+`helper_loop_two_index_keys` extracts the index receipts returned by
+both calls and proves that the second literal key is strictly longer
+than the first. This holds even if both entries use the same root,
+claim, and response bytes. For a framed input transcript the second key
+decodes to the complete first index reply immediately after the first
+request. At quota 128 this reply is 1024 bytes.
+`backward_raw_index_quote_lifetime` bounds the probability that *any*
+such descendant has its first positive read before its ancestor's by
+the expected number of observations times `2^-319`. At the ancestor's
+first read, each previously read key supplies at most one guess for its
+640-bit ordered vector. A cutoff of `2^320` observations and an
+expected-length tail bound account for all candidate keys and run lengths.
+For a fixed key pair at a replayable prefix, `index_receipt_quote_conditional`
+also bounds a correct raw receipt by `256^-u`, where `u` counts unread
+byte positions.
+
+For the forward order, `final_helper_forward_pair_at_first_index`
+allows the prefix at the descendant's first read to select the earlier
+draw and a common checkpoint word. If the earlier draw visits at least
+23 columns, any fitting table is unique, and a distinct table fits at
+most 16 of the 32 columns. Counting all such tables by their
+eight-column interpolation subsets gives a conditional bound of
+`2^-118`. With 22 first-draw positions, every distinct table fits at most
+17 columns. Each table fitting at least 15 must fit eight of the at most
+ten positions outside the reference agreements, so there are at most 45
+such tables. A table fitting 17 must fit all ten, hence is unique. Counting
+the smaller tables separately gives `2^-116`.
+
+At quota 128, `consecutive_final_helper_index_length_floor` derives at
+least 4096 bytes for the second key from the two accepted parameterized
+calls, their projected queries, response sizes, and the first receipt.
+Across adaptive first reads, `final_helper_forward_pair_le_logged_bytes`
+charges expected logged key bytes times `2^-128` for supports of at
+least 23 on 1024-byte keys and 22 on 4096-byte keys. Supports of
+21, 20, 19 and 18 are covered for key lengths of at least `2^30`,
+`2^39`, `2^48` and `2^56` bytes, respectively. The bound includes
+words outside radius eight.
+
+`final_helper_sparse_fit_probability` bounds a draw fitting any table with
+at most 16 complete agreements with a fixed word by `11 × 2^-128`. Tables with exactly sixteen agreements overlap pairwise on at most seven
+columns. Counting incidences and applying Cauchy–Schwarz gives at most nine
+such tables. Interpolation bounds all smaller supports together by twice
+`2^-128`. The successful table may be selected after the draw. Across adaptive reads,
+`final_helper_sparse_fit_le_logged_bytes` charges expected logged bytes
+times `2^-128` for keys of at least 11 bytes. This covers the sparse
+candidate even if other tables fit more columns.
+
+For exactly 17 agreements, the same incidence count allows at most four
+tables. Including every smaller support gives a per-draw bound of
+`9391 × 2^-128`. The theorem `final_helper_seventeen_fit_le_logged_bytes`
+lifts this to adaptive first reads. Charging at `2^-128` per logged byte
+requires a key of at least 9391 bytes for this bound.
+
+`final_helper_candidate_sets_le_logged_bytes` covers a family of matching
+sets fixed by the first-read prefix whenever the sum of their
+cardinalities to the 128th power is at most the key length times `16^128`.
+For a single set of at most 17 columns, 2345 bytes suffice, below the
+consecutive-helper floor of 4096. Applying this result to an opening
+requires identifying its matching set from the prefix or covering it by
+such a family. For a seen field request,
+`final_helper_available_seventeen_le_logged_bytes` uses the set of
+columns with authenticated payloads in the selected checkpoint. If the set
+has at most 17 columns and the full history has no checkpoint disagreement,
+a successful logged native column check puts every sampled index in it.
+This bound allows arbitrary response values.
+`final_helper_structured_seventeen_le_logged_bytes` also works with more
+available payloads when at most 17 satisfy the six-lane structured group
+decoded from the quote. The checked responses must contain that group.
+Its membership tests use the retained checkpoint and the quoted response
+bytes, independently of the random lane weights.
+`final_helper_accepted_responses_seventeen_le_logged_bytes` takes a
+successful logged `verifyResponses` call on the checked opening and the
+corresponding index key. Native response preparation gives the required
+group membership, and index decoding gives the ordered 128 draws.
+`final_helper_structured_card_of_different_lane` derives the cap if a
+coded reference lane differs from the quoted lane and at most ten
+exceptional positions pass the structured check. Outside those exceptions,
+the reference lane must equal the weighted authenticated payload. Distinct
+codewords agree on at most seven of the 32 columns.
+`final_helper_structured_card_of_wrong_claim` derives that differing lane
+from a checked claim unequal to the coded source evaluation. Its structured
+match count is at most seven plus the checkpoint word’s Hamming distance
+from the source. A source within ten columns therefore suffices.
+`final_helper_accepted_nearby_wrong_claim_le_logged_bytes` combines this
+with the logged native response verifier. Its event quantifies over all
+coded sources within ten columns whose evaluation contradicts the checked
+claim, at the same expected-byte rate and 2345-byte floor.
+`final_helper_accepted_nearby_wrong_evaluation_le_logged_bytes` states
+this event for the advertised extension-field evaluation of the decoded
+helper table. The checked query matrices determine the suffix length,
+and the final-helper geometry supplies its encoding capacity.
+`final_helper_accepted_reference_mismatch_le_logged_bytes` uses the
+terminal’s own `HelperReferenceMismatch` predicate and the interpreted
+wire query. In a collision-safe history the checkpoint equals the final
+word at the quoted root. A coded source within the configured radius of
+eight supplies the terminal’s decoded reference for this bound. At that
+radius a mismatching claim passes at most 15 columns. Its confinement
+probability is already below `2^-128` per first read, and framing ensures
+the index key is nonempty. The terminal-reference theorem therefore needs
+no external key-length floor. For accepted structured checks,
+`final_helper_structured_le_observations` bounds the lifetime event by
+the expected number of oracle observations times `(m/32)^128` when at
+most `m` columns pass. This retains the exact confinement factor at
+`m = 15` and does not require pricing the literal key bytes.
+`final_helper_structured_le_machine_work` bounds this event at the
+closed-machine handoff by the same factor times expected attacker
+instruction work plus a verifier observation budget (the factor multiplies
+the sum). It applies to a state-dependent verifier with a uniform bound on
+its own observation count.
+`final_helper_structured_le_work_and_index_keys` charges only distinct
+verifier index keys that parse as column quotes. For a native single
+opening, `final_helper_structured_single_le_work` derives a budget of one
+from the framed parent and query size. With at most 15 structured matches
+the bound is `2^-139 * (expected attacker work + 1)`.
+For shared helpers followed by the source batch,
+`final_helper_structured_shared_then_batch_le_work` replaces one with
+the sum of the helper repetitions. The event covers all qualifying reads
+in the composed run and the source batch adds no helper index keys.
+`final_helper_nearby_mismatch_subset_structured` gives the pointwise
+inclusion from the actual logged nearby reference mismatch into this same
+15-column event. The single-opening and shared-helper stage bounds thus
+apply to the mismatch without a second probability charge.
+`projected_terminal_nearby_mismatch_le_work` instantiates the bound for
+fixed inputs to `verifyTerminalOpenings`, including deferred source claim
+collection and all source batches. For a repetition sum at most 8188,
+`helper_repetition_charge_le_128` absorbs the extra keys into the
+`2^-128` work rate using the four-unit initialization cost. This last
+numerical bound is conditional on the configured repetition sum.
+`adaptive_projected_terminal_nearby_mismatch_le_work` allows the terminal
+point, helper values, roots, opening data, deferred state, source requests,
+and repetitions to depend on the attacker’s final state. The additive
+term is a uniform bound on the resulting repetition sums.
+`adaptive_projected_terminal_nearby_mismatch_le_expected_repetitions`
+charges the expected number of supplied helper openings on runs where
+the supplied length equals the declared repetition sum. A length mismatch
+rejects before any helper index query and contributes zero to this term.
+The attacker work term still covers those runs.
+
+For a collision-safe run, `final_helper_sparse_fit_final_word_le_logged_bytes`
+covers a table that matches at most 16 columns of the reconstructed word at
+the quoted root and fits every sampled column. The field request must have
+been seen before the selected index read. The two index frames guarantee
+at least 44 bytes per parsed key, yielding expected logged bytes times
+`2^-130` without a separate key-length hypothesis, including
+when the reconstructed word has no codeword within radius eight. At keys
+of at least 37,564 bytes the same event includes fits on 17 columns. The
+key length selects the bound before the draw, so the two cases share one
+logged-byte charge. The theorem `columnQuote_seventeen_of_prior_receipts`
+derives the long-key condition from 35 earlier 128-column output frames
+in the quoted field transcript. Each contributes 1066 bytes, regardless
+of the root. Earlier reads still require a separate size or probability bound.
+
+For the calibrated width-six, 128-draw final-helper loop,
+`final_helper_loop_length_floor` proves that each accepted helper adds at
+least 2618 transcript bytes. After fourteen such helpers, the next accepted
+opening's index key meets the 37,564-byte threshold by
+`final_helper_index_after_loop_length_floor`.
+
+The accepted registry preparation also gives a lower bound on the starting
+transcript. `preflight_source_bytes_floor` includes the initial parent
+bytes, the encoded request vector, 128 bytes per requested source slot,
+and 128 bytes per registry entry. Slot occurrences in separate requests
+each contribute their own binding bytes.
+
+The comparison schedule budgets at most seven final helpers. Its count
+alone cannot supply fourteen preceding helpers. At the alternative
+`2^-128` logged-byte rate, `final_helper_sparse_fit_final_word_128_le_logged_bytes`
+includes seventeen agreements at 9391 bytes. Even with zero initial
+transcript bytes, the fourth accepted calibrated helper has at least
+`3 × 2618 + 1552 = 9406` key bytes. The first three positions need
+initial transcript floors of 7839, 5221, and 2603 bytes respectively
+to use this particular bound. This rate still needs to fit the joint
+failure budget.
+
+For the seven-limb radix-32 comparison layout, each request contains 64
+three-word rows and three source slots. The request vector and its per-request
+bindings retain the config bytes twice. Together they contribute at least
+6272 bytes, and a 15-entry registry contributes another 1920 bytes.
+`final_comparison_index_floor_qualifies` derives the 9391-byte threshold at
+every ordinal, including zero, under those wire-layout hypotheses. The
+modeled seven-limb constructor now supplies the wire-layout hypotheses
+through `final_comparison_constructor_wire_shape`. For accepted invocations of that constructor,
+`accepted_final_comparison_registry_floor` derives the registry lower bound
+from the final outgoing borrow at slot 14. The production invocation still
+needs identification with the modeled constructor.
+
+For any prefix-selected word admitting a table that fits 22 columns,
+`finalHelperClose_unique` identifies that table uniquely.
+`final_helper_nonclose_fit_le_logged_bytes` charges any first read on a
+key of at least 4096 bytes whose draw fits a different table. The bound is
+expected logged bytes times `2^-128` and has no earlier-draw or support
+hypothesis. In a collision-safe run,
+`final_helper_nonclose_final_word_le_logged_bytes` applies this bound to
+the final reconstructed word at the selected quote’s root whenever the
+field request was seen before the index read. Thus either opening can supply the exceptional read if its own
+prefix fixes the common word and its key meets the length floor.
+
+At the 4096-byte floor, `final_helper_close_pair_le_logged_bytes` also
+covers earlier draws with just eight distinct columns if their fitting
+table agrees with the prefix-selected word on at least 22 of all 32
+columns. Interpolation forces every earlier fitting table to equal the
+same reference before the later draw. In a collision-safe run with a seen
+field request, `final_helper_close_final_word_le_logged_bytes` uses the
+previous draw decoded from the selected quote and checks all agreements
+against the final reconstructed word at that quote’s root. Establishing the 22 agreements for
+a concrete accepted opening remains a separate obligation.
+
+For consecutive helpers, `accepted_helper_recovers_previous_draw` recovers
+the complete ordered first vector from the last frame of the second
+opening's parent at the actual first index read. This works even if that
+index was prequeried. In a collision-safe history where each field request
+has been seen, `final_helper_same_root_pair_le_logged_bytes` bounds distinct
+tables fitting their respective checkpoint words at the same root by the
+same logged-byte rate. Each snapshot equals the final reconstruction at
+that root, so the probability theorem requires no externally supplied
+checkpoint word. The native loop takes its roots from the ordered helper
+list, and adjacent entries can name different roots.
+`final_helper_compatible_pair_le_logged_bytes` extends the bound to
+different roots whenever their final reconstructed words agree on the
+earlier sampled columns. It permits arbitrary disagreement outside those
+columns. The application proof
+still needs to identify which false claims force a covered pair, handle
+smaller supports and other roots, and charge verifier bytes to attacker
+work.
+
+At quota 128, `accepted_column_quote_128` derives the actual first index
+read from the accepted parameterized single-opening verifier and inclusion
+of its observations in the enclosing run. If the field input was already
+seen, the selected quote reproduces the response, role, query, claim and
+index parent. If it was unseen, the call witnesses the receipt-quote event.
+For the seen branch, `sparseRoleEvent128_of_call` takes the accepted response
+check, its checkpoint matching cap and absence of disagreement into the
+event used by the lifetime bound.
+
+For an accepted shared-helper stage, `sharedHelpers_early_receipt_le_work`
+bounds the probability of the unseen-field receipt event at **any attacker
+fuel** by expected attacker lifetime work divided by `2^142`. This holds
+at 128 draws. Successful parameter construction supplies the positivity
+of the query count needed to prove field-before-index order. Helper inputs,
+claims, openings and the parent transcript can depend on the attacker state.
+
+For each role, `sparse_role_lifetime_128_le_work` bounds the probability
+of this event at any selected position in the composed attacker and
+verifier run. Multiply the table entry by expected attacker lifetime work
+plus an upper bound on the number of distinct decoded verifier column keys.
+The theorem applies at every fixed attacker fuel. A verifier key appearing
+at multiple positions is charged once for its first read.
+
+For a sequence of verifier stages, `runVerifierStages_sparse_role_128_le_work`
+uses the sum of the stages' column-key budgets for the verifier term. The
+stage coverage and transcript-preservation hypotheses apply at each valid
+input transcript. For a registered lookup invocation,
+`Invocation.stage_coverage_of_build` supplies the field, batch-index and
+single-opening key budgets and both field-before-index ordering properties
+from the role geometry and framing hypotheses, including at quota 128.
+
+These bounds condition on the observed program prefix. A separate field
+collector can complete later. The first two rates still require a joint
+or work-based argument for a 128-bit application theorem. The table only
+covers the nearby matching condition for single openings.
+
+## Application extraction for the corrected evaluator
+
+`CanonicalPBS.extractionFailure_measure_eq` identifies the probability of
+acceptance without successful public trace extraction with the probability
+of accepting a ciphertext different from the corrected evaluator's output.
+The extractor uses the canonical negative-mask key switch. The identity
+holds even when the public key, inputs and claim depend on the same run.
+It transfers any false-acceptance bound to application knowledge with zero
+additional probability loss. Bounding false acceptance for the complete
+native verifier remains open.
+
+## Occupancy of fresh draws in the remaining tail
+
+For a 128-draw sample over 32 columns, let `F(d)` be the probability of
+visiting at most `d` distinct columns. The event that **any** fresh
+request of length `n` realizes `F(d) ≤ n / 2^139` costs at most expected
+logged input bytes divided by `2^139`, over the entire program.
+The sum over the earlier joint trials fits `111 / 2^139` per byte, so
+the two estimates together preserve the existing `14 / 2^136` charge.
+
+The remaining stopped reconstruction obligation excludes all executions
+with such a fresh read. On every remaining execution, a fresh request
+of length at least 3 bytes visits at least 14 columns. At 36,458 bytes
+it visits at least 15, at 299,403,555 bytes at least 16, and at
+1,231,012,638,720 bytes at least 17. These sufficient length thresholds
+use a union bound. The theorem uses the exact cumulative probability.
+The probability of the resulting repeated-correct-response tail remains open.
+
+## Repeated trials for the same literal response
+
+The trial allowance restarts for each proposed 1,024-byte response for a
+given predecessor. For a fixed proposal, the conditional joint bound is
+the later confinement rate times the trial count times the posterior
+mass of earlier confinement with that exact response. The response values
+are disjoint, so summing this bound costs only the earlier confinement
+probability. The full sum over compatible support pairs still costs at
+most `14 / 2^136` times expected logged input bytes.
+
+In `private_reference_reconstruction_failure_probability_128_of_repeated_literal_length_tail_budget`,
+every earlier read counted toward the residual tail quotes the actual
+1,024-byte predecessor response. The read must also satisfy the earlier
+support-size, posterior and payment conditions. The remaining probability
+estimate is open for executions that repeat this same correct response
+enough times. No limit on the number of different proposals is assumed.
+
+## Trial counts funded by the predecessor's actual request
+
+For a support pair with base trial count `B` and a predecessor requesting
+`n` input bytes, the joint confinement estimate covers `floor(B*n/476)`
+matching trials. The count is fixed by the packet at the predecessor cut.
+Conditioning on that packet preserves the joint probability bound while
+making the number of trials proportional to the logged request length.
+
+The later input contains the predecessor's literal request and a response
+frame, costing at least `n + 1041` bytes at every classified read of that
+predecessor. If `C = floor(B*n/476)`, the remaining tail therefore requires
+`C * (n + 1041) < 2^133`. The maximum possible predecessor lengths in
+this tail are strictly below `2^23, 2^27, 2^32, 2^36, 2^41, 2^42` for
+support totals 34 through 39 respectively. The bound uses the length of
+the request at the actual predecessor ordinal.
+
+Before the earliest classified trial the log already contains at least
+`476 * 2^60` input bytes and `2^60` returned bytes. Each classified trial
+adds at least 1,517 input bytes and one returned byte. Consequently, an
+exceeded window of `C` matching trials requires at least
+`477 * 2^60 + 1518 * C` combined logged bytes by the crossing. The two
+charges apply to disjoint parts of the execution. The stopped reconstruction
+bound now holds for machines staying below `477 * 2^60 + 1518 * 2^58`
+units of work on every finite run, under the reference verifier hypotheses.
+The probability bound for the unrestricted remaining tail is open.
+
+## Remaining Goldilocks repeat tail by support size
+
+The trial count in `private_reference_reconstruction_failure_probability_128_of_subunit_matching_tail_budget`
+uses earlier reads of the same predecessor that admit the crossing's
+specific support sizes. At each counted read the posterior probability
+of earlier confinement exceeds the threshold for the quoted key, and
+the joint score exceeds the amount paid by the selected input bytes.
+These conditions use the packet available at that read. The crossing
+still requires both native confinement events. The tail hypothesis now
+states the cardinality of the qualifying set of earlier offsets directly.
+
+For earlier and later support sizes with total `s`, the joint confinement
+estimate covers the first `2^max(58, 52 + 9*(39-s))` classified trials of
+each predecessor. The exponents for totals 34 through 39 are 97, 88, 79,
+70, 61 and 58 respectively. The sum over all compatible pairs still fits
+`14 / 2^136` times expected logged input bytes.
+
+The finite-fuel obligation for stopped reconstruction now requires a
+crossing beyond that pair's window and at least 1,517 additional logged
+input bytes for each trial in the window. Write `W` for all read work
+and `L` for logged positive-read input bytes at the end of the run. If
+`8 W + 14 (W - L) ≥ 2^136`, that run's remaining credit pays for its
+entire contribution to the tail probability. The open estimate is
+restricted to runs below this threshold, using the credit from those
+same runs. In particular they have `W < 2^133`. This upper bound concerns
+read work, not total interpreter work.
+
+## Stopped private-coin Goldilocks reconstruction
+
+The joint bound permits a different posterior threshold for each left
+support size. At the thresholds used by the verifier reduction, the first
+`2^58` classified trials per predecessor cost at most `14 / 2^136` times
+expected logged input bytes. The remaining finite-fuel obligation is on
+crossings after this window. Each such crossing also carries the intervening
+input-work floor. Its available charge is `(8 W + 14 (W - L)) / 2^136`,
+where `W` is total read work and `L` is logged positive-read input bytes.
+The pointwise sum with the first-window charge is exactly `22 W / 2^136`.
+
+For machines whose work stays strictly below `1517 * 2^58` at every
+finite fuel, the tail is empty. The modeled stopped reconstruction failure
+then has probability at most expected machine work divided by `2^128`,
+under the reference verifier's resource, domain and allocation hypotheses.
+The unrestricted repeat-tail estimate and end-to-end application soundness
+remain open.
+
+## Ordered confinement tests at ranked Goldilocks crossings
+
+At native quota 128, `native_ranked_crossing_window_probability` charges
+the first `2^58` classified trials per predecessor at most `22 / 2^136`
+times expected logged input bytes over the program run. This uses both
+the predecessor and later confinement events. A selected predecessor
+request has at least 476 input bytes. The admitted pairs of support sizes
+sum to at most 39, so their aggregate product rate is at most
+`101 / 2^188` before scaling by the trial cap and request length.
+This estimate and the earlier first-fifty estimate cover overlapping events.
+
+Each classified later request accounts for at least 1,517 input bytes.
+The remaining repeat tail requires at least `1517 * 2^58` additional
+logged input bytes between the prefix immediately after the predecessor
+and the crossing prefix. The unrestricted probability of this tail and
+the whole-verifier composition remain open. Lean checked the complete
+reconstruction module with warnings treated as errors after these additions.
+
+## First fifty trials per ranked predecessor
+
+For any finite observation horizon, `first_fifty_ranked_trials_probability`
+bounds the probability of a size-22 Goldilocks failure among the first fifty
+qualified trials for each ranked predecessor by 22 / 2^136 times expected
+logged input bytes. The classifier must depend only on the current replay
+packet and every positive classification must identify a genuine ranked
+crossing. The proof establishes the fifty-trial cap from the trace itself.
+Executions may continue past the cap.
+
+The native classifier uses the current packet's ranked continuation and
+admitted top-band quote. The proof of `nativeRankedCandidate_covers`
+extracts those conditions from a ranked `ResidualCrossingRead`.
+`RankedCrossingCut.first_unique` identifies the same predecessor even
+when two witnesses use different column limits. The resulting probability
+statement counts earlier classified reads of the actual predecessor.
+The remaining tail starts at fifty such earlier reads. Extending the bound
+to this tail and composing it through the typed verifier remain open.
+Lean checked the complete reconstruction module with warnings treated as
+errors, including the pooled-credit argument and the native classifier.
+
+## Returned-byte lower bound for the native ranked conflict
+
+The full 128-bit result remains open. In `NativeFinalReconstructionBudget`,
+`short_rank_exceeded_returned_bytes` proves that the output log grows by at
+least the exceeded rank between the first and later cuts. Each counted
+`ShortMarkedContinuation` is a first positive read and returns at least one
+byte on that same adaptive trace. The proof applies at arbitrary offsets.
+
+`ranked_attacker_conflict_implies_returned_bytes` transfers this bound to
+the stopped private-coin attacker's own log, including executions with a cut
+guard. At native rank, every actual witness has at least `2^60` returned
+bytes. Lean checked this implication and the finite-fuel-to-stopping
+reduction carrying the returned-byte floor at the actual crossing prefix.
+The finite-run budget in that reduction can use the sum of input and
+output read work. That work is charged to the same interpreter execution.
+
+`ranked_predecessors_returned_bytes` proves that the sum of the exceeded
+ranks for a finite set of distinct predecessor ordinals fits one prefix's
+returned-byte count. A counted positive read can name only one predecessor.
+`ranked_predecessor_quote_sum_le_return_fee` applies this at native rank.
+For a finite set of distinct genuinely ranked keys, one size-22 quote per
+key costs at most `(7 / 2^132) * returnedBytes`. Both proofs passed a
+focused Lean check with warnings treated as errors. For adaptive tests selected by the current replay packet,
+`ranked_crossing_confined_trials_probability` charges the size-22
+confinement event at most `22 / 2^136` times expected logged input bytes
+through a finite horizon, when at most 50 selected trials name each
+predecessor. The proof sums the actual conditional rates and uses the
+minimum 256 input bytes per counted marked continuation. A focused Lean
+check passed with warnings treated as errors. The unrestricted number of
+trials per predecessor and the whole-verifier bound remain open.
+
+## Historical session handoff — 2026-11-29
 
 **Paused, with the full 128-bit theorem open.** Resume from the head of
 `checkpoint/hasteboots-reconstruction-handoff`. The base commit is

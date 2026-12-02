@@ -19,8 +19,10 @@ public import FormalProof4FHE.HasteBoots.RetainedPaddedExtractionProjection
 public import FormalProof4FHE.HasteBoots.PackedPBSJointSetupIncrementHistoryProgram
 public import FormalProof4FHE.HasteBoots.PackedPBSPublicExtractionEndpointAtLog
 public import FormalProof4FHE.HasteBoots.CanonicalPBS
+public import FormalProof4FHE.HasteBoots.JointHashKernel
 public import FormalProof4FHE.HasteBoots.RetainedCanonicalOutput
 public import FormalProof4FHE.HasteBoots.PackedPBSJointSetupExtractionHistoryProgram
+public import FormalProof4FHE.HasteBoots.PackedPBSJointSetupExtractionAssociatedNativeBound
 @[expose] public section
 
 /-! Public full-PBS output failure is separated from incorrect canonical
@@ -32,6 +34,352 @@ open PackedPBSKeySwitchExtraction
 open NativeRootMessage (Digest)
 open PackedPBSSecondComparisons (sharedScheme)
 noncomputable section
+section Authentication
+
+open BinaryTree MeasureTheory
+variable {ι Input Cfg Result : Type} (base : OracleSpec ι) (shape : Cfg → Skeleton)
+
+/-- Number of possible digest targets charged at this step of the shared checkpoint history. -/
+def authenticationTargets (query : (CheckpointExecution.Spec base Cfg Input Digest).Domain)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) : ENNReal :=
+  match query with
+  | .inr (.inl key) =>
+    if state.hash.cache key = none then
+      (min state.checkpoints.totalNodeBudget (2 * state.hash.keys.card + state.checkpoints.checkpoints.length)
+        + state.hash.keys.card : ℕ)
+    else 0
+  | _ => 0
+
+private abbrev wireDigestFintype : Fintype Digest := inferInstance
+
+theorem authentication_charge_eq [digestType : Fintype Digest]
+    (impl : QueryImpl (CheckpointExecution.Spec base Cfg Input Digest)
+      (StateT (CheckpointExecution.State (Input := Input) (Digest := Digest) shape) ProbComp))
+    (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) :
+    ExpectedHazard.charge impl (CheckpointCollision.loss base shape) program state =
+      ((2 : ENNReal)^512)⁻¹ * ExpectedHazard.charge impl (authenticationTargets base shape) program state := by
+  have card : Fintype.card Digest = 2^512 := by
+    have equal : digestType = wireDigestFintype := Subsingleton.elim _ _
+    rw [equal]
+    exact JointHashKernel.digest_card
+  induction program using OracleComp.inductionOn generalizing state with
+  | pure result => simp
+  | query_bind query next ih =>
+    rw [ExpectedHazard.charge_query_bind, ExpectedHazard.charge_query_bind, mul_add]
+    apply congrArg₂ (· + ·)
+    · rcases query with privateQuery | (key | snapshot)
+      · simp [CheckpointCollision.loss, CheckpointCollision.collisionLoss, CheckpointExecution.loss,
+          authenticationTargets]
+      · rw [CheckpointCollision.hash_loss, card, Nat.cast_pow, Nat.cast_ofNat]
+        by_cases fresh : state.hash.cache key = none <;>
+          simp [authenticationTargets, fresh, div_eq_mul_inv, mul_comm]
+      · simp [CheckpointCollision.loss, CheckpointCollision.collisionLoss, CheckpointExecution.loss,
+          authenticationTargets]
+    · simp only [ih]
+      let : MeasurableSpace ((CheckpointExecution.Spec base Cfg Input Digest).Range query ×
+        CheckpointExecution.State (Input := Input) (Digest := Digest) shape) := ⊤
+      rw [lintegral_id_evalDist_map, lintegral_id_evalDist_map]
+      exact lintegral_const_mul _ Measurable.of_discrete
+
+/-- Distinct hash inputs and all roots recorded in the shared history. -/
+def authenticationHistorySize
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape) : ℕ :=
+  state.hash.keys.card + state.checkpoints.checkpoints.length
+
+private theorem historySize_step [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+    (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
+    (query : (CheckpointExecution.Spec base Cfg Input Digest).Domain)
+    (state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape)
+    (outcome) (member : outcome ∈ support ((CheckpointExecution.handler impl enc dummy shape query).run state)) :
+    authenticationHistorySize shape state ≤ authenticationHistorySize shape outcome.2 ∧
+    authenticationHistorySize shape outcome.2 ≤ authenticationHistorySize shape state +
+      (if query.isRight then 1 else 0) := by
+  rcases query with privateQuery | (key | snapshot)
+  · change outcome ∈ support ((fun answer => (answer, state)) <$> impl privateQuery) at member
+    rw [support_map, Set.mem_image] at member
+    obtain ⟨_, _, rfl⟩ := member
+    exact ⟨le_rfl, le_rfl⟩
+  · change outcome ∈ support ((fun next => (next.1, CheckpointExecution.afterHash enc dummy shape state next.2)) <$>
+      (CachedHashHandler.handler key).run state.hash) at member
+    rw [support_map, Set.mem_image] at member
+    obtain ⟨next, hashed, rfl⟩ := member
+    change next ∈ support ((fun result => (result.1, CachedHashHandler.observe state.hash key result.1 result.2)) <$>
+      ((Input →ₒ Digest).randomOracle key).run state.hash.cache) at hashed
+    rw [support_map, Set.mem_image] at hashed
+    obtain ⟨_, _, rfl⟩ := hashed
+    have lower := Finset.card_le_card (Finset.subset_insert key state.hash.keys)
+    have upper := Finset.card_insert_le key state.hash.keys
+    change _ + _ ≤ (insert key state.hash.keys).card + state.checkpoints.checkpoints.length ∧
+      (insert key state.hash.keys).card + state.checkpoints.checkpoints.length ≤ _ + _ + 1
+    omega
+  · change outcome ∈ support (pure ((), CheckpointExecution.record shape state snapshot.1 snapshot.2) : ProbComp _) at member
+    obtain rfl := eq_of_mem_support_pure _ member
+    simp [authenticationHistorySize, CheckpointExecution.record, MerkleTreeMultiExtractability.ExtractorState.recordCumulative_checkpoints, Nat.add_assoc]
+
+def isAuthenticationHash (query : (CheckpointExecution.Spec base Cfg Input Digest).Domain) : Bool :=
+  match query with
+  | .inr (.inl _) => true
+  | _ => false
+
+/-- Below the history threshold, the joint authentication failure is paid per hash query.
+The expectation still ranges over the complete program, including long runs. -/
+theorem authentication_short_le_count [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+    (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
+    (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (limit : ℕ) :
+    let handler := CheckpointExecution.handler impl enc dummy shape
+    let start := CheckpointExecution.empty (Input := Input) (Digest := Digest) shape
+    Pr{let outcome ← (simulateQ handler program).run start}[
+      CheckpointCollision.Bad shape outcome.2 ∧ authenticationHistorySize shape outcome.2 ≤ limit] ≤
+      ((3 * limit : ℕ) : ENNReal) / (2 : ENNReal)^512 *
+        expectedSimulatedQueryCount handler (fun query => isAuthenticationHash base query = true) program start := by
+  intro handler start
+  let good := fun state => CheckpointCollision.Safe enc dummy shape state ∨ limit < authenticationHistorySize shape state
+  rw [← ExpectedHazard.charge_const_eq_expected_count]
+  refine le_trans (prEvent_mono _ _ (fun outcome => ¬good outcome.2) ?_)
+    (ExpectedHazard.terminal_failure_le_charge handler _ good ?_ program start
+      (Or.inl (CheckpointCollision.safe_empty enc dummy shape)))
+  · rintro outcome ⟨bad, small⟩ (safe | large)
+    · rcases bad with failed | collision
+      · exact Bool.noConfusion (safe.1.2.1.symm.trans failed)
+      · exact safe.2 collision
+    · omega
+  · intro query state valid
+    by_cases large : limit < authenticationHistorySize shape state
+    · refine le_trans (le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ ?_)) zero_le
+      intro outcome member outside
+      exact outside (Or.inr (large.trans_le (historySize_step base shape impl enc dummy query state outcome member).1))
+    · have safe := valid.resolve_right large
+      refine le_trans (prEvent_mono _ _ _ (fun outcome failed h => failed (Or.inl h)))
+        ((CheckpointCollision.step_loss_bound impl enc dummy shape query state safe).trans ?_)
+      rcases query with privateQuery | (key | snapshot)
+      · simp [CheckpointCollision.loss, CheckpointCollision.collisionLoss, CheckpointExecution.loss, isAuthenticationHash]
+      · rw [CheckpointCollision.hash_loss, JointHashKernel.digest_card, Nat.cast_pow, Nat.cast_ofNat]
+        simp only [isAuthenticationHash, ite_true]
+        split
+        · apply ENNReal.div_le_div_right
+          apply Nat.cast_le.mpr
+          unfold authenticationHistorySize at large
+          omega
+        · exact zero_le
+      · simp [CheckpointCollision.loss, CheckpointCollision.collisionLoss, CheckpointExecution.loss, isAuthenticationHash]
+
+/-- Split the joint failure event at any final history length. -/
+theorem authentication_le_cutoff [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+    (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
+    (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (limit : ℕ) :
+    let handler := CheckpointExecution.handler impl enc dummy shape
+    let start := CheckpointExecution.empty (Input := Input) (Digest := Digest) shape
+    let run := (simulateQ handler program).run start
+    Pr{let outcome ← run}[CheckpointCollision.Bad shape outcome.2] ≤
+      ((3 * limit : ℕ) : ENNReal) / (2 : ENNReal)^512 * expectedSimulatedQueryCount handler
+        (fun query => isAuthenticationHash base query = true) program start +
+      Pr{let outcome ← run}[limit < authenticationHistorySize shape outcome.2] := by
+  intro handler start run
+  let short := fun outcome : Result × CheckpointExecution.State (Input := Input) (Digest := Digest) shape => CheckpointCollision.Bad shape outcome.2 ∧
+    authenticationHistorySize shape outcome.2 ≤ limit
+  let long := fun outcome : Result × CheckpointExecution.State (Input := Input) (Digest := Digest) shape => limit < authenticationHistorySize shape outcome.2
+  refine (prEvent_mono run _ (fun outcome => short outcome ∨ long outcome) ?_).trans
+    ((prEvent_or_le run short long).trans (add_le_add ?_ le_rfl))
+  · intro outcome bad
+    by_cases fits : authenticationHistorySize shape outcome.2 ≤ limit
+    · exact Or.inl ⟨bad, fits⟩
+    · exact Or.inr (Nat.lt_of_not_ge fits)
+  · exact authentication_short_le_count base shape impl enc dummy program limit
+
+/-- For a 512-bit digest, histories of at most 2^254 hash inputs and records
+cost at most 2^-256 per expected hash call. Longer executions retain their own probability. -/
+theorem authentication_le_hash_count_and_tail [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+    (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
+    (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) :
+    let handler := CheckpointExecution.handler impl enc dummy shape
+    let start := CheckpointExecution.empty (Input := Input) (Digest := Digest) shape
+    let run := (simulateQ handler program).run start
+    Pr{let outcome ← run}[CheckpointCollision.Bad shape outcome.2] ≤
+      ((2 : ENNReal)^256)⁻¹ * expectedSimulatedQueryCount handler
+        (fun query => isAuthenticationHash base query = true) program start +
+      Pr{let outcome ← run}[2^254 < authenticationHistorySize shape outcome.2] := by
+  intro handler start run
+  apply (authentication_le_cutoff base shape impl enc dummy program (2^254)).trans
+  apply add_le_add _ le_rfl
+  refine mul_le_mul' ?_ le_rfl
+  apply (ENNReal.toReal_le_toReal (by finiteness) (by finiteness)).mp
+  norm_num [ENNReal.toReal_div, ENNReal.toReal_inv, ENNReal.toReal_pow]
+  rw [show (512 : ℕ) = 256 + 256 from rfl, pow_add]
+  norm_num
+
+/-- Charge large histories to their terminal size on returning executions.
+The cutoff may be zero and the interpreter may lose probability mass. -/
+theorem authentication_le_final_history [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+    (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
+    (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (limit : ℕ) :
+    let handler := CheckpointExecution.handler impl enc dummy shape
+    let start := CheckpointExecution.empty (Input := Input) (Digest := Digest) shape
+    let run := (simulateQ handler program).run start
+    Pr{let outcome ← run}[CheckpointCollision.Bad shape outcome.2] ≤
+      ((3 * limit : ℕ) : ENNReal) / (2 : ENNReal)^512 * expectedSimulatedQueryCount handler
+        (fun query => isAuthenticationHash base query = true) program start +
+      (∫⁻ value, value ∂𝒟[(fun outcome =>
+        (authenticationHistorySize shape outcome.2 : ENNReal) / (limit + 1 : ℕ)) <$> run]) := by
+  intro handler start run
+  apply (authentication_le_cutoff base shape impl enc dummy program limit).trans
+  apply add_le_add le_rfl
+  apply prEvent_le_lintegral_id_evalDist_map
+  intro outcome large
+  apply (ENNReal.le_div_iff_mul_le (.inl (by positivity)) (.inl (by finiteness))).2
+  simpa only [one_mul] using (Nat.cast_le (α := ENNReal)).mpr (Nat.succ_le_of_lt large)
+
+/-- Markov bound for a large shared history. Each hash or root registration
+increases its size by at most one, and private oracle queries preserve it. -/
+theorem authentication_history_tail_le_count [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+    (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
+    (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (limit : ℕ) (positive : 0 < limit) :
+    let handler := CheckpointExecution.handler impl enc dummy shape
+    let start := CheckpointExecution.empty (Input := Input) (Digest := Digest) shape
+    Pr{let outcome ← (simulateQ handler program).run start}[limit < authenticationHistorySize shape outcome.2] ≤
+      (limit : ENNReal)⁻¹ * expectedSimulatedQueryCount handler (fun query => query.isRight = true) program start := by
+  intro handler start
+  let risk := fun state : CheckpointExecution.State (Input := Input) (Digest := Digest) shape =>
+    (authenticationHistorySize shape state : ENNReal) / limit
+  apply ExpectedHazard.terminal_event_le_mul_expected_count handler _ _ risk
+  · intro query state
+    let : MeasurableSpace ((CheckpointExecution.Spec base Cfg Input Digest).Range query ×
+      CheckpointExecution.State (Input := Input) (Digest := Digest) shape) := ⊤
+    rw [lintegral_id_evalDist_map]
+    refine (lintegral_mono_ae (g := fun _ => risk state + if query.isRight then (limit : ENNReal)⁻¹ else 0) ?_).trans ?_
+    · apply evalDist.ae_of_forall_mem_support _ _ MeasurableSet.of_discrete
+      intro outcome member
+      have bound := (historySize_step base shape impl enc dummy query state outcome member).2
+      unfold risk
+      cases h : query.isRight <;> simp only [h, Bool.false_eq_true, ite_false, ite_true, add_zero] at bound ⊢
+      · exact ENNReal.div_le_div_right (Nat.cast_le.mpr bound) _
+      · have lifted := ENNReal.div_le_div_right (c := (limit : ENNReal)) (Nat.cast_le (α := ENNReal) |>.mpr bound)
+        simpa [Nat.cast_add, ENNReal.add_div, one_div] using lifted
+    · rw [lintegral_const]
+      exact mul_le_of_le_one_right' (evalDist_apply_univ_le_one _)
+  · intro outcome large
+    apply (ENNReal.le_div_iff_mul_le (.inl (by exact_mod_cast positive.ne')) (.inl (by finiteness))).2
+    simpa using (Nat.cast_le (α := ENNReal) |>.mpr large.le)
+  · simp [risk, start, authenticationHistorySize, CheckpointExecution.empty, CachedHashHandler.empty,
+      MerkleTreeMultiExtractability.ExtractorState.empty]
+
+/-- Authentication failure over the entire run is bounded by expected hash and
+root-registration counts, with no residual event for long histories. -/
+theorem authentication_le_expected_operations [DecidableEq Input] [DecidableEq Digest] [SampleableType Digest] {Payload : Type}
+    (impl : QueryImpl base ProbComp) (enc : MerkleOracle.Encoding Input Digest Payload) (dummy : Digest)
+    (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) :
+    let handler := CheckpointExecution.handler impl enc dummy shape
+    let start := CheckpointExecution.empty (Input := Input) (Digest := Digest) shape
+    let run := (simulateQ handler program).run start
+    Pr{let outcome ← run}[CheckpointCollision.Bad shape outcome.2] ≤
+      ((2 : ENNReal)^256)⁻¹ * expectedSimulatedQueryCount handler
+        (fun query => isAuthenticationHash base query = true) program start +
+      ((2 : ENNReal)^254)⁻¹ * expectedSimulatedQueryCount handler (fun query => query.isRight = true) program start := by
+  intro handler start run
+  apply (authentication_le_hash_count_and_tail base shape impl enc dummy program).trans
+  apply add_le_add le_rfl
+  rw [← Nat.cast_ofNat (R := ENNReal) (n := 2), ← Nat.cast_pow]
+  exact authentication_history_tail_le_count base shape impl enc dummy program (2^254) (by decide)
+
+/-- Counting every call in the same stateful interpretation dominates any
+filtered expected count, including calls made before a failing branch. -/
+theorem filtered_count_le_all {State : Type} (impl : QueryImpl base (StateT State ProbComp))
+    (charged : base.Domain → Prop) [DecidablePred charged]
+    (program : OracleComp base Result) (start : State) :
+    expectedSimulatedQueryCount impl charged program start ≤
+      expectedSimulatedQueryCount impl (fun _ => True) program start := by
+  induction program using OracleComp.inductionOn generalizing start with
+  | pure x => simp
+  | query_bind t k ih =>
+    simp only [expectedSimulatedQueryCount_query_bind, ite_true]
+    apply add_le_add
+    · split_ifs <;> simp
+    · let : MeasurableSpace (base.Range t × State) := ⊤
+      rw [lintegral_id_evalDist_map, lintegral_id_evalDist_map]
+      exact lintegral_mono fun z => ih z.1 z.2
+
+/-- The two authentication charges together cost at most five units of
+2^-256 per expected oracle call in the same run. -/
+theorem authentication_charges_le_total {State : Type}
+    (impl : QueryImpl (CheckpointExecution.Spec base Cfg Input Digest) (StateT State ProbComp))
+    (program : OracleComp (CheckpointExecution.Spec base Cfg Input Digest) Result) (start : State) :
+    ((2 : ENNReal)^256)⁻¹ * expectedSimulatedQueryCount impl
+        (fun query => isAuthenticationHash base query = true) program start +
+      ((2 : ENNReal)^254)⁻¹ * expectedSimulatedQueryCount impl (fun query => query.isRight = true) program start ≤
+      (5 / (2 : ENNReal)^256) * expectedSimulatedQueryCount impl (fun _ => True) program start := by
+  refine (add_le_add (mul_le_mul' le_rfl (filtered_count_le_all _ impl _ program start))
+    (mul_le_mul' le_rfl (filtered_count_le_all _ impl _ program start))).trans ?_
+  rw [← add_mul]
+  apply mul_le_mul' _ le_rfl
+  apply (ENNReal.toReal_le_toReal (by finiteness) (by finiteness)).mp
+  simp (disch := finiteness) only [ENNReal.toReal_add, ENNReal.toReal_inv, ENNReal.toReal_pow,
+    ENNReal.toReal_div, ENNReal.toReal_ofNat]
+  norm_num
+
+end Authentication
+
+section PublicRounds
+
+variable {q cells lanes rows ringLog dimension levels keyLevels : ℕ}
+
+/-- Place public blind-rotation controls in their active rows and zero-fill the padding. -/
+def publicControlRows (same : cells + lanes = ringLog)
+    (key : NativePBS.PublicKey q (2^ringLog) dimension levels keyLevels) :
+    HonestControlKeyTable.Controls (q := q) (cells := cells) (lanes := lanes) (rows := rows) (levels := levels) :=
+  fun row => if active : row.val < dimension then
+    fun side level => PublicAccumulatorLog.cast same.symm (key.blind ⟨row.val, active⟩ side level)
+  else fun _ _ _ _ => 0
+
+/-- The public frontend supplies the verifier's bounded rotation for each active round. -/
+def publicRotations (same : cells + lanes = ringLog) (stride : ℕ)
+    (input : NativePBS.Inputs q dimension) (i : Fin dimension) : Fin (2 * 2^(cells+lanes)) :=
+  ⟨(NativePublic.frontend (n := 2^ringLog) stride input.1 input.2).rotations i, by
+    rw [same]
+    exact NativePublic.frontend_rotation_lt stride input.1 input.2 (by positivity) i⟩
+
+/-- Executing the packed active rows selected by the public key and inputs gives the
+public blind rotation at the caller's ring size, including the public initial accumulator. -/
+theorem public_rounds_eq (same : cells + lanes = ringLog) (rounds : PackedAccumulatorTrace.Rounds rows)
+    (count : rounds.count = dimension) (bits stride : ℕ)
+    (key : NativePBS.PublicKey q (2^ringLog) dimension levels keyLevels) (input : NativePBS.Inputs q dimension) :
+    let front := NativePublic.frontend (n := 2^ringLog) stride input.1 input.2
+    PublicAccumulatorLog.cast same (NativeBlindRotation.run bits
+      (List.ofFn fun i : Fin rounds.count =>
+        (publicControlRows same key (AccumulatorTrace.active rounds.shape i),
+          (publicRotations same stride input (Fin.cast count i)).val))
+      (PublicAccumulatorLog.cast same.symm (NativePBS.initial front))) =
+      NativeBlindRotation.run bits (NativePBS.controls key front) (NativePBS.initial front) := by
+  subst ringLog
+  subst dimension
+  intro front
+  rw [PublicAccumulatorLog.cast_refl, PublicAccumulatorLog.cast_refl]
+  unfold NativePBS.controls
+  congr 1
+  apply congrArg List.ofFn
+  funext i
+  simp [publicControlRows, publicRotations, AccumulatorTrace.active, i.isLt, PublicAccumulatorLog.cast_refl, front]
+
+/-- A false public claim also fails the packed endpoint equality for the
+publicly constructed setup rows and rotations. -/
+theorem packed_claim_ne_of_public_ne (same : cells + lanes = ringLog)
+    (rounds : PackedAccumulatorTrace.Rounds rows) (count : rounds.count = dimension)
+    (bits stride : ℕ) (key : NativePBS.PublicKey q (2^ringLog) dimension levels keyLevels)
+    (input : NativePBS.Inputs q dimension) (claimed : NativeBlindRotation.Cipher q (2^ringLog)) :
+    let front := NativePublic.frontend (n := 2^ringLog) stride input.1 input.2
+    claimed ≠ NativeBlindRotation.run bits (NativePBS.controls key front) (NativePBS.initial front) →
+    PublicAccumulatorLog.cast same.symm claimed ≠ NativeBlindRotation.run bits
+      (List.ofFn fun i : Fin rounds.count =>
+        (publicControlRows same key (AccumulatorTrace.active rounds.shape i),
+          (publicRotations same stride input (Fin.cast count i)).val))
+      (PublicAccumulatorLog.cast same.symm (NativePBS.initial front)) := by
+  intro front wrong packed
+  apply wrong
+  have transported := congrArg (PublicAccumulatorLog.cast same) packed
+  rw [PublicAccumulatorLog.cast_roundtrip] at transported
+  exact transported.trans (public_rounds_eq same rounds count bits stride key input)
+
+end PublicRounds
+
 attribute [local irreducible] MonadAttach.support SelectedNTT.known SelectedNTT.ntt Frame.comparison
 attribute [local irreducible] AcceptedKeySwitchNTT.sourceFamily
 attribute [local irreducible] PaddedPublicZeroCheck.witness
@@ -171,6 +519,66 @@ def wrong (shape : dimension ≤ 2^(finalC+2)) (returned : PackedPBSJointSetupIn
 def wrongClaim (returned : PackedPBSJointSetupIncrement.ExecutionResult (PackedPBSJointSetupExtraction.witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters controls)) : Prop :=
   accepted (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (rounds := rounds) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (rotations := rotations) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (controls := controls) (returned := returned) ∧ claimed ≠ (NativeBlindRotation.run brBits (NativePBS.controls publicKey (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)))
 
+/-- In the execution using public setup rows and frontend rotations, an accepted
+wrong blind-rotation claim fails the packed equality used by the monomial proof. -/
+theorem wrongClaim_packed_endpoint (count : traceRounds.count = dimension)
+    (returned : PackedPBSJointSetupIncrement.ExecutionResult (PackedPBSJointSetupExtraction.witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)))
+    (wrongPublic : wrongClaim (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (rounds := traceRounds.count) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (rotations := (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i))) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (controls := (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)) (brBits := brBits) (returned := returned)) :
+    let same := PublicAccumulatorLog.exponent_eq accLength
+    let front := NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2
+    PublicAccumulatorLog.cast same.symm claimed ≠ NativeBlindRotation.run brBits
+      (List.ofFn fun i : Fin traceRounds.count =>
+        (publicControlRows same publicKey (AccumulatorTrace.active traceRounds.shape i),
+          (publicRotations same stride publicInput (Fin.cast count i)).val))
+      (PublicAccumulatorLog.cast same.symm (NativePBS.initial front)) :=
+  packed_claim_ne_of_public_ne (PublicAccumulatorLog.exponent_eq accLength) traceRounds count
+    brBits stride publicKey publicInput claimed wrongPublic.2
+
+/-- A selected public extraction retains an accumulator return, an accepted comparison
+with the extraction memory, and the control-key receipt from that same execution. -/
+theorem selected_control_receipt
+    (previous : (PackedPBSJointSetupIncrement.JointResult (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase))
+    (child : Sigma (RetainedPaddedExtraction.Child (fun _ : (PackedPBSJointSetupIncrement.JointResult (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase) => extractionBase)))
+    (supported : (previous,some child) ∈ support (PackedPBSJointSetupExtraction.witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters controls)) :
+    HonestControlKeySetup.Receipt controlParameters hs.encoding psi controls
+      previous.1.1.1 previous.1.2.2.hash.log ∧
+    HonestSetupContinuation.Ready hs.encoding dummy (RecordedSourceCoherence.Shape Cfg height) previous.1.2.2 ∧
+    (∃ ntts product, previous.2.1.1.1.1.1.1.2 = some ntts ∧ previous.2.1.1.1.1.1.2 = some product ∧
+      ntts.1.accepted = true ∧ AmbientPublicZeroCheck.accepted product.2.1 = true ∧
+      ((previous.2.1.1.1.1.1.1.1,some ntts),some product) ∈ support (PackedPBSMonomialProduct.witness length psi primitive (HonestControlKeySetup.withKeys family previous.1.1.1) inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase previous.1.2.2)) ∧
+    previous.2.1.1.1.1.1.1.1 ∈ support (PackedPBSAccumulator.witness length psi primitive (HonestControlKeySetup.withKeys family previous.1.1.1) inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) previous.1.2.2) ∧
+    (∃ acc, previous.2.1.1.1.1.1.1.1.2 = some acc) ∧
+    ∃ compared, previous.2.2 = some compared ∧ compared.2.2.2.1.2.accepted = true ∧
+      compared.2.2.2.1.2.memory = child.1.2 := by
+  have reached := PackedPBSJointSetupExtraction.reached (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters controls previous child supported
+  have parts := PackedPBSJointSetupIncrement.parts (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase publicKey.switching
+    setupParameters controlParameters controls previous reached.1
+  have initialized := HonestJointKeySetup.initialized controlParameters setupParameters hs.encoding psi
+    controls publicKey.switching (QueryImpl.ofLift unifSpec ProbComp) dummy
+    (RecordedSourceCoherence.Shape Cfg height) previous.1 parts.1
+  have selected := PackedPBSKeySwitchExtraction.get_spec first second finalBase productBase
+    reconstructionBase comparisonBase previous.2 child.1.2 reached.2.2.1
+  obtain ⟨compared, present, passed, memory⟩ := selected.2
+  have same : previous.2 = (previous.2.1,some compared) := Prod.ext rfl present
+  have facts := PackedPBSReachedKeySwitch.input_facts length psi primitive (HonestControlKeySetup.withKeys family previous.1.1.1) inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase (ExecutedHonestProductKey.withKeys finalFamily previous.1.2.1) finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase (2^bits : ZMod q) reconstructionBase comparisonBase previous.1.2.2
+    previous.2.1 compared (same ▸ parts.2)
+  obtain ⟨_, _, _, _, _, next⟩ := facts.1
+  obtain ⟨_, _, _, _, _, next⟩ := next
+  obtain ⟨_, _, _, _, _, next⟩ := next
+  obtain ⟨product, acc, productPresent, accPresent, productPassed, productSupport, _⟩ := next
+  have productEq : previous.2.1.1.1.1.1 = (previous.2.1.1.1.1.1.1,some product) := Prod.ext rfl productPresent
+  have mono := PackedPBSMonomialProduct.reached_product length psi primitive (HonestControlKeySetup.withKeys family previous.1.1.1) inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase previous.1.2.2
+    _ product (productEq ▸ productSupport)
+  obtain ⟨ntts, nttPresent, nttPassed, nttSupport, _⟩ := mono
+  have nttEq : previous.2.1.1.1.1.1.1 = (previous.2.1.1.1.1.1.1.1,some ntts) := Prod.ext rfl nttPresent
+  have accRun := PackedPBSMonomialNTT.reached_ntt length psi primitive (HonestControlKeySetup.withKeys family previous.1.1.1) inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase previous.1.2.2
+    _ ntts (nttEq ▸ nttSupport)
+  obtain ⟨_, _, _, accSupported, _⟩ := accRun
+  exact ⟨initialized.1, initialized.2.2,
+    ⟨ntts, product, nttPresent, productPresent, nttPassed, productPassed,
+      by simpa only [←nttEq, ←productEq] using productSupport⟩,
+    accSupported, ⟨acc, accPresent⟩, compared, present, passed, memory⟩
+
 /-- Actual extraction selection reads the public claim in every private-memory
 branch. Neither an endpoint-value equality nor a decoder certificate is assumed. -/
 theorem endpoint_eq_claim
@@ -210,6 +618,63 @@ theorem wrong_implies_failures (shape : dimension ≤ 2^(finalC+2))
     rw [endpoint,blind] at switched
     exact switched
   · exact Or.inl ⟨⟨child,present,passed⟩,blind⟩
+
+/-- Transfer an accepted wrong public blind claim to the setup and comparison predecessor,
+retaining the accepted monomial prefix, its receipt, and its packed endpoint mismatch. -/
+theorem wrongClaim_safe_le_prefix (count : traceRounds.count = dimension)
+    (restricted : ∀ controlRoots : Fin (2*d) → Digest, CheckpointRecordScope.Scoped
+      (fun tag => RecordedSourceCoherence.Shape Cfg height tag = BinaryTree.Skeleton.perfect (first.heights tag))
+      (PackedPBSFirstReconstruction.program length psi primitive (HonestControlKeySetup.withKeys family controlRoots)
+        inputs base hs nodesEnough radix linearBase)) :
+    let event := fun previous : (PackedPBSJointSetupIncrement.JointResult (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase) =>
+      HonestControlKeySetup.Receipt (rows := rows) controlParameters hs.encoding psi (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+        previous.1.1.1 previous.1.2.2.hash.log ∧
+      HonestSetupContinuation.Ready hs.encoding dummy (RecordedSourceCoherence.Shape Cfg height) previous.1.2.2 ∧
+      (∃ ntts product, previous.2.1.1.1.1.1.1.2 = some ntts ∧ previous.2.1.1.1.1.1.2 = some product ∧
+        ntts.1.accepted = true ∧ AmbientPublicZeroCheck.accepted product.2.1 = true ∧
+        ((previous.2.1.1.1.1.1.1.1,some ntts),some product) ∈ support (PackedPBSMonomialProduct.witness length psi primitive (HonestControlKeySetup.withKeys family previous.1.1.1) inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase previous.1.2.2) ∧
+        RecordedCheckpointQueries.Sound (AmbientMatrixSource.Shape first.heights) product.2.2 ∧
+        HonestControlKeySetup.Receipt (rows := rows) controlParameters hs.encoding psi
+          (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+          previous.1.1.1 product.2.2.hash.log ∧
+        (HonestControlKeySetup.EncodedWords (rows := rows) controlParameters hs.encoding dummy psi
+          (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+          previous.1.1.1 product.2.2.hash.log ∧
+         HonestControlKeySetup.DecodesControls (rows := rows) controlParameters hs.encoding dummy psi
+          (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+          previous.1.1.1 product.2.2.hash.log ∨ CacheHasCollision product.2.2.hash.cache)) ∧
+        (let same := PublicAccumulatorLog.exponent_eq accLength
+        let front := NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2
+        PublicAccumulatorLog.cast same.symm claimed ≠ NativeBlindRotation.run brBits
+          (List.ofFn fun i : Fin traceRounds.count =>
+            (publicControlRows same publicKey (AccumulatorTrace.active traceRounds.shape i),
+              (publicRotations same stride publicInput (Fin.cast count i)).val))
+          (PublicAccumulatorLog.cast same.symm (NativePBS.initial front)))
+    Pr{let returned ← (PackedPBSJointSetupExtraction.witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey))}[(wrongClaim (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (rounds := traceRounds.count) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (rotations := (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i))) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (controls := (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)) (brBits := brBits)) returned ∧ ¬(fun returned => CheckpointCollision.Bad (AmbientMatrixSource.Shape first.heights) ((PackedPBSJointSetupExtraction.finalState (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase) returned)) returned] ≤
+      Pr{let previous ← (PackedPBSJointSetupIncrement.witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey))}[event previous ∧
+        ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape first.heights)
+          (PackedPBSKeySwitchComparisons.finalState first second finalBase productBase
+            reconstructionBase comparisonBase previous.2)] := by
+  intro event
+  refine le_trans ?_ (PackedPBSJointSetupExtraction.earlier_safe_event_le (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey) event)
+  apply prEvent_mono_of_support
+  intro returned supported bad
+  obtain ⟨child, present, _⟩ := bad.1.1
+  have equal : returned = (returned.1,some child) := Prod.ext rfl present
+  have retained := selected_control_receipt (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (rounds := traceRounds.count) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (rotations := (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i))) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (controls := (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey))
+    returned.1 child (equal ▸ supported)
+  obtain ⟨ntts, product, nttPresent, productPresent, nttPassed, productPassed, productSupported⟩ := retained.2.2.1
+  have history := PackedPBSMonomialProduct.query_history length psi primitive (HonestControlKeySetup.withKeys family returned.1.1.1.1) inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase returned.1.1.2.2
+    (retained.2.1.compatible _) (restricted returned.1.1.1.1) retained.2.1.coherent retained.2.1.sound
+    ((returned.1.2.1.1.1.1.1.1.1,some ntts),some product) productSupported
+  have receipt := HonestControlKeySetup.mono (rows := rows) controlParameters hs.encoding psi
+    (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey) returned.1.1.1.1
+    returned.1.1.2.2.hash.log product.2.2.hash.log history.1 retained.1
+  have words := HonestControlKeySetup.encoded_or_collision (rows := rows) controlParameters hs.encoding dummy psi
+    (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey) returned.1.1.1.1
+    product.2.2.hash receipt history.2.1
+  exact ⟨⟨retained.1, retained.2.1, ⟨ntts, product, nttPresent, productPresent, nttPassed, productPassed, productSupported, history.2.2, receipt, words.imp_left (fun exactWords => ⟨exactWords, exactWords.decodes⟩)⟩, wrongClaim_packed_endpoint (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters)
+    (brBits := brBits) count returned bad.1⟩, bad.2⟩
 
 /-- Both remaining obligations are safe events on the same literal final
 return; the authentication exception is not duplicated between stages. -/
@@ -254,6 +719,121 @@ theorem charged_probability_le [Fintype Digest] (shape : dimension ≤ 2^(finalC
   have collision := PackedPBSJointSetupExtractionHistoryProgram.bad_le_charge (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough rotations zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters controls restricted
   exact covered.trans (add_le_add collision le_rfl)
 
+
+/-- Bound a false public PBS output using the blind-rotation event before extraction,
+the safe final-stage error, and the single authentication charge for the full run. -/
+theorem public_output_le_prefix_and_extraction (count : traceRounds.count = dimension) (shape : dimension ≤ 2^(finalC+2))
+    (restricted : ∀ controlRoots : Fin (2*d) → Digest, CheckpointRecordScope.Scoped
+      (fun tag => RecordedSourceCoherence.Shape Cfg height tag = BinaryTree.Skeleton.perfect (first.heights tag))
+      (PackedPBSFirstReconstruction.program length psi primitive (HonestControlKeySetup.withKeys family controlRoots)
+        inputs base hs nodesEnough radix linearBase)) (historyCutoff : Option ℕ := none) :
+    let event := fun previous : (PackedPBSJointSetupIncrement.JointResult (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase) =>
+      HonestControlKeySetup.Receipt (rows := rows) controlParameters hs.encoding psi (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+        previous.1.1.1 previous.1.2.2.hash.log ∧
+      HonestSetupContinuation.Ready hs.encoding dummy (RecordedSourceCoherence.Shape Cfg height) previous.1.2.2 ∧
+      (∃ ntts product, previous.2.1.1.1.1.1.1.2 = some ntts ∧ previous.2.1.1.1.1.1.2 = some product ∧
+        ntts.1.accepted = true ∧ AmbientPublicZeroCheck.accepted product.2.1 = true ∧
+        ((previous.2.1.1.1.1.1.1.1,some ntts),some product) ∈ support (PackedPBSMonomialProduct.witness length psi primitive (HonestControlKeySetup.withKeys family previous.1.1.1) inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase previous.1.2.2) ∧
+        RecordedCheckpointQueries.Sound (AmbientMatrixSource.Shape first.heights) product.2.2 ∧
+        HonestControlKeySetup.Receipt (rows := rows) controlParameters hs.encoding psi
+          (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+          previous.1.1.1 product.2.2.hash.log ∧
+        (HonestControlKeySetup.EncodedWords (rows := rows) controlParameters hs.encoding dummy psi
+          (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+          previous.1.1.1 product.2.2.hash.log ∧
+         HonestControlKeySetup.DecodesControls (rows := rows) controlParameters hs.encoding dummy psi
+          (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+          previous.1.1.1 product.2.2.hash.log ∨ CacheHasCollision product.2.2.hash.cache)) ∧
+        (let same := PublicAccumulatorLog.exponent_eq accLength
+        let front := NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2
+        PublicAccumulatorLog.cast same.symm claimed ≠ NativeBlindRotation.run brBits
+          (List.ofFn fun i : Fin traceRounds.count =>
+            (publicControlRows same publicKey (AccumulatorTrace.active traceRounds.shape i),
+              (publicRotations same stride publicInput (Fin.cast count i)).val))
+          (PublicAccumulatorLog.cast same.symm (NativePBS.initial front)))
+    let program := PackedPBSJointSetupExtractionHistoryProgram.program (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)
+    let handler := CheckpointExecution.handler (QueryImpl.ofLift unifSpec ProbComp) hs.encoding dummy
+      (AmbientMatrixSource.Shape first.heights)
+    let start := CheckpointExecution.empty (Input := Input) (Digest := Digest) (AmbientMatrixSource.Shape first.heights)
+    Pr{let returned ← (PackedPBSJointSetupExtraction.witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey))}[(wrong (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (rounds := traceRounds.count) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (rotations := (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i))) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (controls := (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)) (brBits := brBits) (shape := shape)) returned] ≤
+      (match historyCutoff with
+       | none => (((2 : ENNReal)^256)⁻¹ * expectedSimulatedQueryCount handler
+        (fun query => isAuthenticationHash unifSpec query = true) program start +
+        ((2 : ENNReal)^254)⁻¹ * expectedSimulatedQueryCount handler (fun query => query.isRight = true) program start)
+       | some limit =>
+         ((3 * limit : ℕ) : ENNReal) / (2 : ENNReal)^512 * expectedSimulatedQueryCount handler
+           (fun query => isAuthenticationHash unifSpec query = true) program start +
+         (∫⁻ value, value ∂𝒟[(fun outcome =>
+           (authenticationHistorySize (AmbientMatrixSource.Shape first.heights) outcome.2 : ENNReal) /
+             (limit + 1 : ℕ)) <$> (simulateQ handler program).run start])) +
+        (Pr{let previous ← (PackedPBSJointSetupIncrement.witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey))}[event previous ∧
+        ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape first.heights)
+          (PackedPBSKeySwitchComparisons.finalState first second finalBase productBase
+            reconstructionBase comparisonBase previous.2)] +
+         Pr{let returned ← (PackedPBSJointSetupExtraction.witness (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey))}[(RetainedCanonicalOutput.Wrong (fun (previous : (PackedPBSJointSetupIncrement.JointResult (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase)) (memory : Memory) => KeySwitchPaddedExtraction.stage (extractionBase memory) hs.encoding finalFamily positive (fun _ => PackedPBSKeySwitchExtraction.endpoint first second finalBase productBase reconstructionBase comparisonBase (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) accLength extractionLog previous.2) (fun _ => output) extractionFirstSmall extractionRoundSmall extractionNodes) bits shape publicKey.switching output (fun previous : (PackedPBSJointSetupIncrement.JointResult (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase) => PackedPBSKeySwitchExtraction.endpoint first second finalBase productBase reconstructionBase comparisonBase (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) accLength extractionLog previous.2)) returned ∧ ¬(fun returned => CheckpointCollision.Bad (AmbientMatrixSource.Shape first.heights) ((PackedPBSJointSetupExtraction.finalState (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase) returned)) returned]) := by
+  intro event program handler start
+  have full := probability_le (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (rounds := traceRounds.count) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (rotations := (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i))) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (controls := (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey)) (brBits := brBits) shape
+  have earlier := wrongClaim_safe_le_prefix (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (brBits := brBits) count restricted
+  rw [PackedPBSJointSetupExtractionHistoryProgram.bad_event_eq (bits := bits) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey) restricted] at full
+  cases historyCutoff with
+  | none =>
+    have auth := authentication_le_expected_operations unifSpec (AmbientMatrixSource.Shape first.heights)
+      (QueryImpl.ofLift unifSpec ProbComp) hs.encoding dummy program
+    exact full.trans (add_le_add auth (add_le_add earlier le_rfl))
+  | some limit =>
+    have auth := authentication_le_final_history unifSpec (AmbientMatrixSource.Shape first.heights)
+      (QueryImpl.ofLift unifSpec ProbComp) hs.encoding dummy program limit
+    exact full.trans (add_le_add auth (add_le_add earlier le_rfl))
+
+
+variable (count : traceRounds.count = dimension)
+variable (finalCapacity : ∀ index memory side, 2^((finalBase index memory).code side).suffix ≤ ((finalBase index memory).code side).m*4)
+    (finalRadius : Fin (finalD+1) → Memory → Bool → ℕ)
+    (extractionCapacity : ∀ memory factor, 2^((extractionBase memory).code factor).suffix ≤ ((extractionBase memory).code factor).m*4)
+    (extractionRadius : Memory → Unit → ℕ)
+    (shape : dimension ≤ 2^(finalC+2))
+variable
+    (restricted : ∀ controlRoots : Fin (2*d) → Digest, CheckpointRecordScope.Scoped
+      (fun tag => RecordedSourceCoherence.Shape Cfg height tag = BinaryTree.Skeleton.perfect (first.heights tag))
+      (PackedPBSFirstReconstruction.program length psi primitive (HonestControlKeySetup.withKeys family controlRoots) inputs base hs nodesEnough radix linearBase))
+    (associated : PackedPBSJointSetupExtractionAssociation.SourceAssociation (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (AccResponse := AccResponse) (accB := (2^lanes)) (accC := cells) (accR := rows) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (lanes := lanes) (cells := cells) (rows := rows) (rounds := traceRounds.count) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey) finalCapacity finalRadius extractionCapacity extractionRadius)
+
+
+variable {K : Type} [Field K] [Algebra (ZMod q) K] [Fintype K] [DecidableEq K]
+    [SampleableType (ZMod q)] [SampleableType (Fin finalC → ZMod q)]
+    [SampleableType (Fin 4 → ((Fin 4 → ZMod q) × ZMod q))]
+    [∀ memory factor, NeZero ((extractionBase memory).code factor).m]
+    [∀ memory factor, SampleableType ((Fin (2^((extractionBase memory).code factor).front) × Fin 4) → K)]
+    (basis : Module.Basis (Fin 4) (ZMod q) K)
+    (enough : ∀ memory factor, ((extractionBase memory).code factor).m ≤ Fintype.card (Fin (2^first.heights ((extractionBase memory).tag factor))))
+    (small : ∀ memory factor, (extractionRadius memory factor : ℚ≥0) <
+      (Code.minDist (ReedSolomon.code (SymbolLift.liftedDomain (K := K) ((extractionBase memory).domain factor)) ((extractionBase memory).code factor).m :
+        Set (Fin (2^first.heights ((extractionBase memory).tag factor)) → K)) : ℚ≥0)/3)
+
+
+
+/-- The public false-output bound with the reached extraction check charged at its
+native rate and the safe canonical increment error retained on its predecessor. -/
+abbrev public_output_le_native_extraction :=
+  (public_output_le_prefix_and_extraction (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (brBits := brBits) count shape restricted).trans
+    (add_le_add le_rfl (add_le_add le_rfl
+      (PackedPBSJointSetupExtractionAssociatedNativeBound.safe_output_le (bits := bits) (K := K)
+        length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey) finalCapacity finalRadius extractionCapacity extractionRadius shape restricted associated basis enough small)))
+
+/-- The public false-output bound with the reached extraction check charged at its
+probability-weighted native rate and the safe canonical increment error retained on its predecessor. -/
+abbrev public_output_le_weighted_extraction (historyCutoff : Option ℕ := none) :=
+  (public_output_le_prefix_and_extraction (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (brBits := brBits) count shape restricted historyCutoff).trans
+    (add_le_add le_rfl (add_le_add le_rfl
+      (PackedPBSJointSetupExtractionAssociatedNativeBound.weighted_safe_output_le (bits := bits) (K := K)
+        length psi primitive family inputs base hs nodesEnough radix linearBase dummy first second secondBase accumulators (PublicAccumulatorLog.factory (PublicAccumulatorLog.exponent_eq accLength) traceRounds (NativePBS.initial (NativePublic.frontend (n := 2^(finalC+2)) stride publicInput.1 publicInput.2)) claimed behavior) monoLength evaluations monoBase firstSmall roundSmall zeroNodesEnough (fun i : Fin traceRounds.count => publicRotations (PublicAccumulatorLog.exponent_eq accLength) stride publicInput (Fin.cast count i)) zeroBase accLength inputReference inputLength inputSmall inputBase finalFamily finalNodes finalLength finalBase productFirstSmall productRoundSmall productNodes productBase reconstructionBase comparisonBase extractionLog positive output extractionFirstSmall extractionRoundSmall extractionNodes extractionBase publicKey.switching setupParameters controlParameters (publicControlRows (PublicAccumulatorLog.exponent_eq accLength) publicKey) finalCapacity finalRadius extractionCapacity extractionRadius shape restricted associated basis enough small)))
+
+/-- Public false-output probability with authentication charged against the
+expected number of calls to the complete shared oracle handler. -/
+abbrev public_output_le_expected_calls :=
+  (public_output_le_weighted_extraction (q := q) (finalC := finalC) (bits := bits) (d := d) (b := b) (c := c) (r := r) (k := k) (n := n) (front := front) (suffix := suffix) (m := m) (queries := queries) (height := height) (Input := Input) (Cfg := Cfg) (Response := Response) (Memory := Memory) (CommitMemory := CommitMemory) (FirstMessage := FirstMessage) (Message := Message) (length := length) (psi := psi) (primitive := primitive) (family := family) (inputs := inputs) (base := base) (hs := hs) (nodesEnough := nodesEnough) (radix := radix) (linearBase := linearBase) (Helper := Helper) (Selection := Selection) (Root := Root) (Data := Data) (SecondHelper := SecondHelper) (SecondSelection := SecondSelection) (SecondRoot := SecondRoot) (SecondData := SecondData) (lanes := lanes) (cells := cells) (rows := rows) (AccResponse := AccResponse) (accFront := accFront) (accSuffix := accSuffix) (accM := accM) (accQueries := accQueries) (accHeight := accHeight) (MonoResponse := MonoResponse) (MonoCommitMemory := MonoCommitMemory) (monoK := monoK) (monoFront := monoFront) (monoSuffix := monoSuffix) (monoM := monoM) (monoQueries := monoQueries) (monoHeight := monoHeight) (ZeroResponse := ZeroResponse) (ZeroCommitMemory := ZeroCommitMemory) (zeroFront := zeroFront) (zeroSuffix := zeroSuffix) (zeroM := zeroM) (zeroQueries := zeroQueries) (zeroHeight := zeroHeight) (InputResponse := InputResponse) (InputCommitMemory := InputCommitMemory) (inputFront := inputFront) (inputSuffix := inputSuffix) (inputM := inputM) (inputQueries := inputQueries) (inputHeight := inputHeight) (FinalResponse := FinalResponse) (FinalCommitMemory := FinalCommitMemory) (finalD := finalD) (ProductResponse := ProductResponse) (ProductCommitMemory := ProductCommitMemory) (ReconstructionResponse := ReconstructionResponse) (ReconstructionCommitMemory := ReconstructionCommitMemory) (RetainedMemory := RetainedMemory) (FinalSelectionValue := FinalSelectionValue) (FinalRootValue := FinalRootValue) (FinalDataValue := FinalDataValue) (repetitions := repetitions) (dimension := dimension) (ExtractionResponse := ExtractionResponse) (ExtractionCommitMemory := ExtractionCommitMemory) (dummy := dummy) (first := first) (second := second) (secondBase := secondBase) (accumulators := accumulators) (accLength := accLength) (traceRounds := traceRounds) (stride := stride) (publicKey := publicKey) (publicInput := publicInput) (claimed := claimed) (behavior := behavior) (monoLength := monoLength) (evaluations := evaluations) (monoBase := monoBase) (firstSmall := firstSmall) (roundSmall := roundSmall) (zeroNodesEnough := zeroNodesEnough) (zeroBase := zeroBase) (inputReference := inputReference) (inputLength := inputLength) (inputSmall := inputSmall) (inputBase := inputBase) (finalFamily := finalFamily) (finalNodes := finalNodes) (finalLength := finalLength) (finalBase := finalBase) (productFirstSmall := productFirstSmall) (productRoundSmall := productRoundSmall) (productNodes := productNodes) (productBase := productBase) (reconstructionBase := reconstructionBase) (comparisonBase := comparisonBase) (extractionLog := extractionLog) (positive := positive) (output := output) (extractionFirstSmall := extractionFirstSmall) (extractionRoundSmall := extractionRoundSmall) (extractionNodes := extractionNodes) (extractionBase := extractionBase) (setupParameters := setupParameters) (controlParameters := controlParameters) (brBits := brBits)
+    (count := count) (shape := shape) (restricted := restricted) (finalCapacity := finalCapacity) (finalRadius := finalRadius) (extractionCapacity := extractionCapacity) (extractionRadius := extractionRadius) (associated := associated) (basis := basis) (enough := enough) (small := small)).trans
+    (add_le_add (authentication_charges_le_total _ _ _ _) le_rfl)
 
 end
 end FormalProof4FHE.HasteBoots.PackedPBSJointSetupPublicOutput

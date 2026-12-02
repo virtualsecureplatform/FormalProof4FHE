@@ -3100,6 +3100,107 @@ theorem verify_columnKeyBudget (params : Parameters) (helper : BatchParameters) 
 open NativeBabyBearSingleIndexCut (FieldBeforeIndex fieldBeforeIndex_of_zero_column_budget) in
 /-- On accepted registered runs, the helper loop supplies single-opening
 order and the other phases issue no decodable single-opening indices. -/
+theorem acceptedVerify_singleFieldBeforeIndex_of_build (params : Parameters) (helper : BatchParameters) (registry : Registry)
+    (data : Data) (parent : Transcript) (helperFuel sourceFuel : ℕ)
+    (helpers : List (NativeBabyBearSingleOpening.Responses × List NativeBabyBearColumnAuthentication.Column))
+    (openings : List NativeBabyBearBatchTranscript.SourceOpening) (world : World)
+    (framed : NativeTranscriptFraming.Framed parent) (prepareFits : PrepareFramesFit data registry)
+    (groupFits : (NativeBabyBearLookupChild.grouped data.requests).length < TranscriptFrame.lengthLimit)
+    (flatFits : (NativeBabyBearColumnAuthentication.rowCodec.encode
+      ⟨NativeBabyBearLookupChild.multiplicities data.requests, data.flatFits⟩).length < TranscriptFrame.lengthLimit)
+    (rootsFit : (NativeRootMessage.encode data.roots.val data.roots.property).length < TranscriptFrame.lengthLimit)
+    (statementFits : ∀ state ready,
+      (run (prepare params helper registry data helpers.length parent) world).run.1 = some state →
+      (run (NativeBabyBearLookupPrelude.prepare params.dimension data.requests data.roots params.lookupFuel
+        params.equalityFuel (NativeBabyBearLookupChild.forkedBytes data state.parent world)) world).run.1 = some ready →
+      (NativeBabyBearScalarBatch.statementBytes ready.statement).length < TranscriptFrame.lengthLimit)
+    (roundFits : ∀ index messages, NativeBabyBearScalarBatch.roundMessages index data.proof = some messages →
+      (NativeBabyBearScalarBatch.roundBytes index messages).length < TranscriptFrame.lengthLimit)
+    (terminalFits : (NativeBabyBearLookupChild.terminalBytes data.sourceValues data.helperValues).length <
+      TranscriptFrame.lengthLimit)
+    (openingFits : ∀ state requests finished,
+      (run (prepare params helper registry data helpers.length parent) world).run.1 = some state →
+      NativeBabyBearLookupChild.wireRequests data.requests = some requests →
+      (run (NativeBabyBearLookupChild.program params data state.parent) world).run.1 = some finished →
+      (∀ items, NativeBabyBearSingleOpening.checkedHelperItems (data.requests.val.map Request.repetitions)
+        data.roots.val finished.inputs.helperClaims helpers = some items →
+        ∀ item ∈ items, (NativeBabyBearSingleOpening.queryBytes item.root finished.inputs.helperQuery item.claim).length <
+          TranscriptFrame.lengthLimit ∧
+          (NativeBabyBearSingleOpening.responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit) ∧
+      NativeBabyBearBatchTranscript.LookupClaimFramesFit finished.inputs.source.query data.sourceValues ∧
+      (∀ next after,
+        (run (NativeBabyBearBatchTranscript.collectSourceClaims { state with parent := next }
+          (fun slot => ((registry.val[slot]?).map Source.parameters).getD helper)
+          requests finished.inputs.source.query data.sourceValues) world).run.1 = some after →
+        NativeBabyBearBatchTranscript.SourceFramesFit after.state openings))
+    (role : NativeBrakedownCalibration.Role)
+    (built : NativeBrakedownParameters.build NativeGoldBlockCode.description helper =
+      some (ClosedByteMachineBabyBearFieldWork.roleGeometry role))
+    (width : helper.width.val = NativeBrakedownCalibration.testWidth .babyBear role)
+    (terminal : Transcript)
+    (accepted : (run (verify params helper registry data parent helperFuel sourceFuel helpers openings) world).run.1 =
+      some terminal) :
+    FieldBeforeIndex parent.profile
+      (run (verify params helper registry data parent helperFuel sourceFuel helpers openings) world).run.2 := by
+  unfold verify at accepted ⊢
+  rw [OracleProgram.run_bind, ObservationReplay.run_bind] at accepted ⊢
+  cases prepared : (run (prepare params helper registry data helpers.length parent) world).run.1 with
+  | none => simp [prepared, run] at accepted
+  | some state =>
+    simp only [prepared, Option.elim_some] at accepted ⊢
+    unfold NativeBabyBearLookupChild.verify at accepted ⊢
+    cases wired : NativeBabyBearLookupChild.wireRequests data.requests with
+    | none => simp [wired, run] at accepted
+    | some requests =>
+      simp only [wired, OracleProgram.run_bind, ObservationReplay.run_bind] at accepted ⊢
+      cases executed : (run (NativeBabyBearLookupChild.program params data state.parent) world).run.1 with
+      | none => simp [executed, run] at accepted
+      | some finished =>
+        simp only [executed, Option.elim_some, NativeBabyBearBatchTranscript.verifySharedLookupOpenings,
+          OracleProgram.run_bind, ObservationReplay.run_bind] at accepted ⊢
+        let helperProgram := NativeBabyBearSingleOpening.verifySharedHelpers helper helperFuel
+          finished.inputs.helperQuery (data.requests.val.map Request.repetitions) data.roots.val
+          finished.inputs.helperClaims helpers finished.parent
+        cases opened : (run helperProgram world).run.1 with
+        | none =>
+          change (run ((run helperProgram world).run.1.elim (.pure none) _) world).run.1 = some terminal at accepted
+          rw [opened] at accepted
+          contradiction
+        | some afterHelpers =>
+          have pre := prepare_extends params helper registry data helpers.length parent world state prepareFits prepared
+          have child := NativeBabyBearLookupChild.program_extends params data state.parent world finished groupFits flatFits executed
+          have stateFramed := NativeTranscriptFraming.of_extension framed pre
+          have finishedFramed := NativeTranscriptFraming.of_extension stateFramed child
+          obtain ⟨helperFits, sourceFits, batchFits⟩ := openingFits state requests finished prepared wired executed
+          have helperExt := NativeBabyBearSingleOpening.verifySharedHelpers_extends helper helperFuel
+            finished.inputs.helperQuery (data.requests.val.map Request.repetitions) data.roots.val
+            finished.inputs.helperClaims helpers finished.parent world afterHelpers helperFits opened
+          have helperOrdered := NativeBabyBearSingleIndexCut.accepted_sharedHelpers_fieldBeforeIndex_of_build helper role
+            helperFuel finished.inputs.helperQuery (data.requests.val.map Request.repetitions) data.roots.val
+            finished.inputs.helperClaims helpers finished.parent afterHelpers world built width finishedFramed helperFits opened
+          obtain ⟨_, _, _, profileEq⟩ := pre.trans child
+          rw [profileEq] at helperOrdered
+          have preOrdered := FieldBeforeIndex.of_noIndex parent.profile _
+            (fun input offset bytes _ _ _ => prepare_noOutput params helper registry data helpers.length parent world input offset bytes)
+          obtain ⟨keys, size, covered⟩ := NativeBabyBearLookupChild.program_index_free params data state.parent
+            world stateFramed groupFits flatFits rootsFit (fun ready => statementFits state ready prepared) roundFits terminalFits
+          have childBudget : NativeBabyBearSingleIndexCut.ColumnKeyBudget
+              (NativeBabyBearLookupChild.program params data state.parent) world 0 := by
+            refine ⟨keys, size, ?_⟩
+            intro input quote offset bytes parsed _ observed
+            obtain ⟨index, indexParsed, _⟩ := Option.bind_eq_some_iff.mp parsed
+            exact covered input offset bytes (by simp [indexParsed]) observed
+          have childOrdered := fieldBeforeIndex_of_zero_column_budget parent.profile _ world childBudget
+          have sourceBudget := NativeBabyBearBatchTranscript.lookupSources_columnKeyBudget
+            { state with parent := afterHelpers } (fun slot => ((registry.val[slot]?).map Source.parameters).getD helper)
+            sourceFuel requests finished.inputs.source.query data.sourceValues openings sourceFits
+            (NativeTranscriptFraming.of_extension finishedFramed helperExt) world (batchFits afterHelpers)
+          have sourceOrdered := fieldBeforeIndex_of_zero_column_budget parent.profile _ world sourceBudget
+          exact preOrdered.append (childOrdered.append (helperOrdered.append sourceOrdered))
+
+open NativeBabyBearSingleIndexCut (FieldBeforeIndex fieldBeforeIndex_of_zero_column_budget) in
+-- Preserve the named quota argument of the calibrated interface.
+set_option linter.unusedVariables false in
 theorem acceptedVerify_singleFieldBeforeIndex (params : Parameters) (helper : BatchParameters) (registry : Registry)
     (data : Data) (parent : Transcript) (helperFuel sourceFuel : ℕ)
     (helpers : List (NativeBabyBearSingleOpening.Responses × List NativeBabyBearColumnAuthentication.Column))
@@ -3142,62 +3243,10 @@ theorem acceptedVerify_singleFieldBeforeIndex (params : Parameters) (helper : Ba
     (accepted : (run (verify params helper registry data parent helperFuel sourceFuel helpers openings) world).run.1 =
       some terminal) :
     FieldBeforeIndex parent.profile
-      (run (verify params helper registry data parent helperFuel sourceFuel helpers openings) world).run.2 := by
-  unfold verify at accepted ⊢
-  rw [OracleProgram.run_bind, ObservationReplay.run_bind] at accepted ⊢
-  cases prepared : (run (prepare params helper registry data helpers.length parent) world).run.1 with
-  | none => simp [prepared, run] at accepted
-  | some state =>
-    simp only [prepared, Option.elim_some] at accepted ⊢
-    unfold NativeBabyBearLookupChild.verify at accepted ⊢
-    cases wired : NativeBabyBearLookupChild.wireRequests data.requests with
-    | none => simp [wired, run] at accepted
-    | some requests =>
-      simp only [wired, OracleProgram.run_bind, ObservationReplay.run_bind] at accepted ⊢
-      cases executed : (run (NativeBabyBearLookupChild.program params data state.parent) world).run.1 with
-      | none => simp [executed, run] at accepted
-      | some finished =>
-        simp only [executed, Option.elim_some, NativeBabyBearBatchTranscript.verifySharedLookupOpenings,
-          OracleProgram.run_bind, ObservationReplay.run_bind] at accepted ⊢
-        let helperProgram := NativeBabyBearSingleOpening.verifySharedHelpers helper helperFuel
-          finished.inputs.helperQuery (data.requests.val.map Request.repetitions) data.roots.val
-          finished.inputs.helperClaims helpers finished.parent
-        cases opened : (run helperProgram world).run.1 with
-        | none =>
-          change (run ((run helperProgram world).run.1.elim (.pure none) _) world).run.1 = some terminal at accepted
-          rw [opened] at accepted
-          contradiction
-        | some afterHelpers =>
-          have pre := prepare_extends params helper registry data helpers.length parent world state prepareFits prepared
-          have child := NativeBabyBearLookupChild.program_extends params data state.parent world finished groupFits flatFits executed
-          have stateFramed := NativeTranscriptFraming.of_extension framed pre
-          have finishedFramed := NativeTranscriptFraming.of_extension stateFramed child
-          obtain ⟨helperFits, sourceFits, batchFits⟩ := openingFits state requests finished prepared wired executed
-          have helperExt := NativeBabyBearSingleOpening.verifySharedHelpers_extends helper helperFuel
-            finished.inputs.helperQuery (data.requests.val.map Request.repetitions) data.roots.val
-            finished.inputs.helperClaims helpers finished.parent world afterHelpers helperFits opened
-          have helperOrdered := NativeBabyBearSingleIndexCut.accepted_sharedHelpers_fieldBeforeIndex helper role
-            helperFuel finished.inputs.helperQuery (data.requests.val.map Request.repetitions) data.roots.val
-            finished.inputs.helperClaims helpers finished.parent afterHelpers world built width quota finishedFramed helperFits opened
-          obtain ⟨_, _, _, profileEq⟩ := pre.trans child
-          rw [profileEq] at helperOrdered
-          have preOrdered := FieldBeforeIndex.of_noIndex parent.profile _
-            (fun input offset bytes _ _ _ => prepare_noOutput params helper registry data helpers.length parent world input offset bytes)
-          obtain ⟨keys, size, covered⟩ := NativeBabyBearLookupChild.program_index_free params data state.parent
-            world stateFramed groupFits flatFits rootsFit (fun ready => statementFits state ready prepared) roundFits terminalFits
-          have childBudget : NativeBabyBearSingleIndexCut.ColumnKeyBudget
-              (NativeBabyBearLookupChild.program params data state.parent) world 0 := by
-            refine ⟨keys, size, ?_⟩
-            intro input quote offset bytes parsed _ observed
-            obtain ⟨index, indexParsed, _⟩ := Option.bind_eq_some_iff.mp parsed
-            exact covered input offset bytes (by simp [indexParsed]) observed
-          have childOrdered := fieldBeforeIndex_of_zero_column_budget parent.profile _ world childBudget
-          have sourceBudget := NativeBabyBearBatchTranscript.lookupSources_columnKeyBudget
-            { state with parent := afterHelpers } (fun slot => ((registry.val[slot]?).map Source.parameters).getD helper)
-            sourceFuel requests finished.inputs.source.query data.sourceValues openings sourceFits
-            (NativeTranscriptFraming.of_extension finishedFramed helperExt) world (batchFits afterHelpers)
-          have sourceOrdered := fieldBeforeIndex_of_zero_column_budget parent.profile _ world sourceBudget
-          exact preOrdered.append (childOrdered.append (helperOrdered.append sourceOrdered))
+      (run (verify params helper registry data parent helperFuel sourceFuel helpers openings) world).run.2 :=
+  acceptedVerify_singleFieldBeforeIndex_of_build params helper registry data parent helperFuel sourceFuel
+    helpers openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits terminalFits
+    openingFits role built width terminal accepted
 
 open NativeBrakedownCalibration (left roleVariables)
 open NativeBabyBearLookupTerminal (sourceReferenceLog registrySourceValue terminalValue SourceBatchCalibration)
@@ -4095,6 +4144,73 @@ theorem Invocation.stage_scalarCoverage (call : Invocation) (helperRole role : N
       call.helpers call.openings world prepareFits groupFits flatFits openingFits returned accepted)
 
 open ClosedByteMachineBabyBearFieldWork (OpeningKeyBudget roleGeometry) in
+theorem Invocation.stage_coverage_of_build (call : Invocation) (helperRole role : NativeBrakedownCalibration.Role)
+    (parent : Transcript) (world : World)
+    (framed : NativeTranscriptFraming.Framed parent) (prepareFits : PrepareFramesFit call.data call.registry)
+    (groupFits : (NativeBabyBearLookupChild.grouped call.data.requests).length < TranscriptFrame.lengthLimit)
+    (flatFits : (NativeBabyBearColumnAuthentication.rowCodec.encode
+      ⟨NativeBabyBearLookupChild.multiplicities call.data.requests, call.data.flatFits⟩).length < TranscriptFrame.lengthLimit)
+    (rootsFit : (NativeRootMessage.encode call.data.roots.val call.data.roots.property).length < TranscriptFrame.lengthLimit)
+    (statementFits : ∀ state ready,
+      (run (prepare call.params call.helper call.registry call.data call.helpers.length parent) world).run.1 = some state →
+      (run (NativeBabyBearLookupPrelude.prepare call.params.dimension call.data.requests call.data.roots call.params.lookupFuel
+        call.params.equalityFuel (NativeBabyBearLookupChild.forkedBytes call.data state.parent world)) world).run.1 = some ready →
+      (NativeBabyBearScalarBatch.statementBytes ready.statement).length < TranscriptFrame.lengthLimit)
+    (roundFits : ∀ index messages, NativeBabyBearScalarBatch.roundMessages index call.data.proof = some messages →
+      (NativeBabyBearScalarBatch.roundBytes index messages).length < TranscriptFrame.lengthLimit)
+    (terminalFits : (NativeBabyBearLookupChild.terminalBytes call.data.sourceValues call.data.helperValues).length <
+      TranscriptFrame.lengthLimit)
+    (helperBuilt : NativeBrakedownParameters.build NativeGoldBlockCode.description call.helper =
+      some (roleGeometry helperRole))
+    (helperWidth : call.helper.width.val = NativeBrakedownCalibration.testWidth .babyBear helperRole)
+    (sourceBuilt : ∀ slot < call.registry.val.length,
+      NativeBrakedownParameters.build NativeGoldBlockCode.description
+        (((call.registry.val[slot]?).map Source.parameters).getD call.helper) = some (roleGeometry role))
+    (openingFits : ∀ state requests finished,
+      (run (prepare call.params call.helper call.registry call.data call.helpers.length parent) world).run.1 = some state →
+      NativeBabyBearLookupChild.wireRequests call.data.requests = some requests →
+      (run (NativeBabyBearLookupChild.program call.params call.data state.parent) world).run.1 = some finished →
+      (∀ items, NativeBabyBearSingleOpening.checkedHelperItems (call.data.requests.val.map Request.repetitions)
+        call.data.roots.val finished.inputs.helperClaims call.helpers = some items →
+        ∀ item ∈ items, (NativeBabyBearSingleOpening.queryBytes item.root finished.inputs.helperQuery item.claim).length <
+          TranscriptFrame.lengthLimit ∧
+          (NativeBabyBearSingleOpening.responsesCodec.encode item.responses).length < TranscriptFrame.lengthLimit) ∧
+      NativeBabyBearBatchTranscript.LookupClaimFramesFit finished.inputs.source.query call.data.sourceValues ∧
+      (∀ next after,
+        (run (NativeBabyBearBatchTranscript.collectSourceClaims { state with parent := next }
+          (fun slot => ((call.registry.val[slot]?).map Source.parameters).getD call.helper)
+          requests finished.inputs.source.query call.data.sourceValues) world).run.1 = some after →
+        NativeBabyBearBatchTranscript.SourceFramesFit after.state call.openings)) :
+    let stage := call.stage helperRole role
+    OpeningKeyBudget parent.profile (stage.runFrom parent) world stage.fieldBudget ∧
+      NativeBabyBearBatchIndexKey.KeyBudget (stage.runFrom parent) world stage.indexBudget ∧
+      NativeBabyBearSingleIndexCut.ColumnKeyBudget (stage.runFrom parent) world stage.columnBudget ∧
+      (∀ returned, (run (stage.runFrom parent) world).run.1 = some returned →
+        NativeTranscriptExtension.Extends parent returned ∧
+        NativeBabyBearBatchIndexKey.FieldBeforeIndex (run (stage.runFrom parent) world).run.2 ∧
+        NativeBabyBearSingleIndexCut.FieldBeforeIndex parent.profile (run (stage.runFrom parent) world).run.2) := by
+  refine ⟨verify_openingKeyBudget call.params call.helper call.registry helperRole role helperBuilt sourceBuilt
+    call.data parent call.helperFuel call.sourceFuel call.helpers call.openings world framed
+    prepareFits groupFits flatFits rootsFit statementFits roundFits terminalFits openingFits,
+    verify_batchIndexKeyBudget_min call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
+      call.helpers call.openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits
+      terminalFits openingFits,
+    verify_columnKeyBudget call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
+      call.helpers call.openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits
+      terminalFits openingFits, ?_⟩
+  intro returned accepted
+  exact ⟨verify_extends call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
+    call.helpers call.openings world prepareFits groupFits flatFits openingFits returned accepted,
+    acceptedVerify_fieldBeforeIndex call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
+      call.helpers call.openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits
+      terminalFits openingFits returned accepted,
+    acceptedVerify_singleFieldBeforeIndex_of_build call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
+      call.helpers call.openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits
+      terminalFits openingFits helperRole helperBuilt helperWidth returned accepted⟩
+
+open ClosedByteMachineBabyBearFieldWork (OpeningKeyBudget roleGeometry) in
+-- Preserve the named quota argument of the calibrated interface.
+set_option linter.unusedVariables false in
 theorem Invocation.stage_coverage (call : Invocation) (helperRole role : NativeBrakedownCalibration.Role)
     (parent : Transcript) (world : World)
     (framed : NativeTranscriptFraming.Framed parent) (prepareFits : PrepareFramesFit call.data call.registry)
@@ -4140,25 +4256,9 @@ theorem Invocation.stage_coverage (call : Invocation) (helperRole role : NativeB
       (∀ returned, (run (stage.runFrom parent) world).run.1 = some returned →
         NativeTranscriptExtension.Extends parent returned ∧
         NativeBabyBearBatchIndexKey.FieldBeforeIndex (run (stage.runFrom parent) world).run.2 ∧
-        NativeBabyBearSingleIndexCut.FieldBeforeIndex parent.profile (run (stage.runFrom parent) world).run.2) := by
-  refine ⟨verify_openingKeyBudget call.params call.helper call.registry helperRole role helperBuilt sourceBuilt
-    call.data parent call.helperFuel call.sourceFuel call.helpers call.openings world framed
-    prepareFits groupFits flatFits rootsFit statementFits roundFits terminalFits openingFits,
-    verify_batchIndexKeyBudget_min call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
-      call.helpers call.openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits
-      terminalFits openingFits,
-    verify_columnKeyBudget call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
-      call.helpers call.openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits
-      terminalFits openingFits, ?_⟩
-  intro returned accepted
-  exact ⟨verify_extends call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
-    call.helpers call.openings world prepareFits groupFits flatFits openingFits returned accepted,
-    acceptedVerify_fieldBeforeIndex call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
-      call.helpers call.openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits
-      terminalFits openingFits returned accepted,
-    acceptedVerify_singleFieldBeforeIndex call.params call.helper call.registry call.data parent call.helperFuel call.sourceFuel
-      call.helpers call.openings world framed prepareFits groupFits flatFits rootsFit statementFits roundFits
-      terminalFits openingFits helperRole helperBuilt helperWidth helperQuota returned accepted⟩
+        NativeBabyBearSingleIndexCut.FieldBeforeIndex parent.profile (run (stage.runFrom parent) world).run.2) :=
+  Invocation.stage_coverage_of_build call helperRole role parent world framed prepareFits groupFits flatFits
+    rootsFit statementFits roundFits terminalFits helperBuilt helperWidth sourceBuilt openingFits
 
 def runVerifierStages (stages : List VerifierStage) (parent : Transcript) : Program (Option Transcript) :=
   match stages with
@@ -4274,6 +4374,33 @@ theorem runVerifierStages_singleCoverage (stages : List VerifierStage) (parent :
       apply fieldBeforeIndex_bind profile _ tail world (firstOrder next result).2
       rw [result]
       exact tailOrder returned accepted
+
+open MeasureTheory ProbabilityTheory in
+open ClosedByteMachine (Instruction State Tape take initialise) in
+open InputIndexedOracle (law) in
+open NativeBabyBearSingleIndexCut (ColumnKeyBudget FieldBeforeIndex sparseRoleEvent128 nearbyColumnBits) in
+/-- The registered stage budgets pay for nearby native-quota column events
+anywhere in an adaptive verifier schedule. -/
+theorem runVerifierStages_sparse_role_128_le_work (code : List Instruction) (publicData : Input)
+    (privateData : Tape → Input) (fuel : ℕ) (stages : List VerifierStage) (parent : State → Transcript)
+    (profile dummy : Digest) (role : NativeBrakedownCalibration.Role) (valid : Transcript → Prop)
+    (validParent : ∀ s, valid (parent s))
+    (covered : ∀ world stage, stage ∈ stages → ∀ input, valid input →
+      ColumnKeyBudget (stage.runFrom input) world stage.columnBudget ∧
+      (∀ returned, (run (stage.runFrom input) world).run.1 = some returned →
+        valid returned ∧ FieldBeforeIndex profile (run (stage.runFrom input) world).run.2)) :
+    let attacker := take code publicData fuel (initialise code privateData)
+    let verify := fun s => runVerifierStages stages (parent s)
+    law {world | ∃ position, sparseRoleEvent128 (bind attacker verify) profile dummy role position world} ≤
+      (1 / (2 : ENNReal)^nearbyColumnBits role) *
+        (ClosedByteMachineWork.expectedWork code publicData privateData + (stages.map VerifierStage.columnBudget).sum) := by
+  classical
+  intro attacker verify
+  have cover world := (runVerifierStages_singleCoverage stages (parent (run attacker world).run.1) world
+    profile valid (validParent _) (covered world)).1
+  exact NativeBabyBearSingleIndexCut.sparse_role_lifetime_128_le_work code publicData privateData fuel verify
+    profile dummy role _ (fun world => Classical.choose (cover world))
+    (fun world => (Classical.choose_spec (cover world)).1) (fun world => (Classical.choose_spec (cover world)).2)
 
 /-- An accepting full trace contains the actual accepted run of each
 scheduled stage, at the transcript that stage received. -/

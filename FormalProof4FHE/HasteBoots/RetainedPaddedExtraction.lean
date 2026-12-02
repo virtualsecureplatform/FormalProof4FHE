@@ -1,4 +1,5 @@
 module
+public import VCVio.OracleComp.EvalDist.Sum
 public import FormalProof4FHE.HasteBoots.PaddedPublicZeroCheck
 public import FormalProof4FHE.HasteBoots.DependentStageContinuation
 @[expose] public section
@@ -37,8 +38,49 @@ def child (dummy : Digest) (selected : Before × Memory)
 
 def finish (dummy : Digest) := DependentStageContinuation.program (select get) state (child base dummy)
 
+/-- Decompose any retained extraction event over the actual comparison
+returns. A missing or rejected comparison contributes zero; an accepted
+comparison supplies both the child memory and its predecessor cache. -/
+theorem finish_event_probability (dummy : Digest) (prior : ProbComp Before)
+    (event : (item : Before × Memory) → Child base item → Prop) :
+    Pr{let outcome ← (prior >>= finish base get state dummy)}[
+      ∃ result, outcome.2 = some result ∧ event result.1 result.2] =
+      ∑' before, Pr{let x ← prior}[x = before] * (select get before).elim 0
+        (fun item => Pr{let result ← child base dummy item (state before)}[event item result]) := by
+  classical
+  rw [prEvent_bind_eq_tsum]
+  congr 1
+  funext before
+  cases selected : select get before with
+  | none =>
+    simp [finish, DependentStageContinuation.program, selected, prEvent_norm]
+  | some item =>
+    simp only [finish, DependentStageContinuation.program, selected, Option.elim_some, prEvent_norm,
+      Option.some.injEq, exists_eq_left']
+
 def finalState (outcome : Before × Option (Sigma (Child base))) :=
   DependentStageContinuation.finalState state (fun _ result => result.2.2) outcome
+
+/-- Exact contribution of original extraction errors on runs with a safe
+final cache. The collision predicate is evaluated on the returned child. -/
+theorem original_safe_probability (dummy : Digest) (prior : ProbComp Before)
+    (capacity : ∀ before memory factor, 2^((base before memory).code factor).suffix ≤
+      ((base before memory).code factor).m * b) (radius : Before → Memory → Unit → ℕ) :
+    let risk := fun (item : Before × Memory) (result : Child base item) =>
+      PaddedPublicZeroCheck.OriginalRisk (base item.1 item.2) dummy (capacity item.1 item.2)
+        (radius item.1 item.2) result
+    Pr{let outcome ← (prior >>= finish base get state dummy)}[
+      ∃ result, outcome.2 = some result ∧ risk result.1 result.2 ∧
+        ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape H) (finalState base state outcome)] =
+      ∑' before, Pr{let x ← prior}[x = before] * (select get before).elim 0
+        (fun item => Pr{let result ← child base dummy item (state before)}[
+          risk item result ∧ ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape H) result.2.2]) := by
+  intro risk
+  refine (prEvent_congr _ _ _ ?_).trans (finish_event_probability base get state dummy prior
+    (fun item result => risk item result ∧ ¬CheckpointCollision.Bad (AmbientMatrixSource.Shape H) result.2.2))
+  rintro ⟨before,returned⟩
+  cases returned <;> simp only [finalState, DependentStageContinuation.finalState,
+    Option.some.injEq, exists_eq_left', reduceCtorEq, false_and, exists_false]
 
 /-- The child uses the returned comparison memory and the same predecessor state. -/
 theorem reached (dummy : Digest) (before : Before) (result : Sigma (Child base))
