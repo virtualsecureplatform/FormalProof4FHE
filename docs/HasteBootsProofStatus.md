@@ -395,6 +395,33 @@ modules.
 opened only by batch PCS, for which no constructed-level history views
 exist. `scripts/check` passed on this state.
 
+The fourteen NTT links of the key switch are charged.
+`ConstructedGoldPbsNttWork.wrongOutput_work_128` adds, at the `2^128`
+scale, `expectedWork/2^110` for the compression rounds (rate
+`64*(7/q)^4`), `expectedWork/2^127` for the row points (rate `(1/q)^4`) and
+`(9/4096)*expectedWork` for a batch opening error
+(`ConstructedGoldPbsNttOpenings.batchCase_bound`, one registered family for
+all 28 batch openings, rate `18/2^141` including its own hash event). The
+total work coefficient is `1/2^8 + 9/4096 + 1/2^31 + 4/2^112 + 2/2^107 +
+1/2^110 + 1/2^127`. The batch and single opening families are charged
+separately.
+
+`ConstructedGoldPbsNttLinks.table` is the candidate table of a committed
+source as a function of the history and its key; it equals the reading of
+every single-opening view of that source (`table_view`,
+`coefficient_extraction`). `NativeGoldNttLinkMeaning.link_cases` proves that
+the fold is linear across polynomial rows, so an accepted folded-row check
+with correct batch claims gives the per-row transform relation outside the
+row and compression events (`ConstructedGoldPbsNttSplit.link_split`).
+`increment_split` removes `WrongTransform` and replaces `WrongDigits` by
+`WrongCoefficientDigits`: some coefficient source of level below 13 does not
+read as `digit 5 level (-mask)`.
+
+`Residual` now holds `BlindResidual` or `WrongCoefficientDigits`, with no
+views or factors. Neither is bounded. The second needs the radix linear
+relations, the thirteen lookups, the known-input opening and the
+canonical-digit identity. `scripts/check` passed on this state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
