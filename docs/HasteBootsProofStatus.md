@@ -347,6 +347,27 @@ views `WrongDigits`, `WrongProduct` or `WrongTransform`. None of these is
 bounded. Lean checked the three modules and their axiom audit with warnings
 treated as errors.
 
+`WrongProduct` is reduced but not charged.
+`ConstructedGoldPbsProductOpeningWork.joint_bound` charges an opening error
+at the extraction opening or at any of the 27 product openings as one
+family at the unchanged rate `17/2^141 + 1/2^255`, because every factor
+source carries the final-coefficient parameter object.
+`ConstructedGoldPbsProductExposure.standard` shows that `WrongProduct`
+implies such an opening error or `Algebraic factors`: an equality miss, a
+first-reduction hiding event or a tail-round root event of the product
+ZeroCheck (`NativeGoldRelationRecovery.initialized`, generic in the shape).
+`ConstructedGoldPbsProductResidual.wrongOutput_work_128` keeps the rates;
+its residual holds `BlindResidual`, or for a selected view and factor views
+`WrongDigits`, `Algebraic factors` or `WrongTransform`.
+
+Open for the product ZeroCheck: mention of the 27 source keys by the parent
+transcript, a decoder of the ordered keys from the relation frame, frozen
+table equality per factor, and versions of the equality, hiding and tail
+kernels over a source family with the degrees of the product shape.
+`ConstructedGoldPbsProductEqualityExposure.ambient` supplies the first read
+and collector event for the equality stream. `scripts/check` passed on this
+state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
