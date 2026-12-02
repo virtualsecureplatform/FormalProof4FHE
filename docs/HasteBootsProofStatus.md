@@ -368,6 +368,33 @@ kernels over a source family with the degrees of the product shape.
 and collector event for the equality stream. `scripts/check` passed on this
 state.
 
+The key-product ZeroCheck is charged.
+`ConstructedGoldPbsProductWork.wrongOutput_work_128` is the current
+statement:
+
+`2^128 * Pr[WrongOutput] ≤ expectedWork * (1/2^8 + 4/2^112 + 2/2^107 + 1/2^31) + 2^128 * Pr[Residual]`
+
+The product equality miss is charged at `8*(8/q)^4` per unit of work, once
+per stream (`ConstructedGoldPbsProductEqualityWork.equalityCase_bound`); the
+first-reduction hiding event at `(15/q)^4` and the tail rounds at
+`8*(21/q)^4` (`zero_bound`), sharing `GlobalReferenceBad.OtherBad` with the
+extraction. The product shape has arity exactly 2, first-round degree 14 and
+tail degree at most 21. The 27 ordered source keys are decoded from the last
+relation frame of the stream input (`NativeGoldRelationKeyDecoder`), and
+`ConstructedGoldPbsProductCandidates.member` identifies the frozen factor
+tables with that candidate. `NativeGoldRelationHidingKernel` and
+`NativeGoldRelationTailKernel` are stated over a candidate decoder and
+apply to any packed relation of committed sources; the extraction bounds
+still use their specialised kernels. The mention and slice-family items
+listed as open in the header of
+`ConstructedGoldPbsProductEqualityExposure.lean` are proved in these
+modules.
+
+`Residual` holds `BlindResidual`, or for a selected view and factor views
+`WrongDigits` or `WrongTransform`. Neither is bounded; both concern sources
+opened only by batch PCS, for which no constructed-level history views
+exist. `scripts/check` passed on this state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
