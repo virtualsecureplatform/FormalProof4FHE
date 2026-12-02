@@ -145,6 +145,34 @@ increment, an algebraic extraction event or an opening error).
 deterministic predicates. No probability bound for either is proved. Lean
 checked both modules and their axiom audit with warnings treated as errors.
 
+The root-family case of `ConstructedGoldPbsStageSplit.SourceResidual` is
+stated on the verifier's own history and has no work bound.
+`NativeRootFamilyAudit.bad_persistent` gives persistence along prefixes
+only, and the checkpoint-failure half of `Bad` depends on the hash log
+frozen at the first positive read, so it does not transfer along `Sublist`.
+`ConstructedGoldPbsAmbientSplit.split` therefore restates the split on a
+truthful ambient history containing the verifier history: root-family `Bad`
+of that history, `BlindResidual`, an unframed opening, or `ViewResidual`
+with views, selected log and candidate taken in the ambient history.
+
+`ConstructedGoldPbsResidualWork.wrongOutput_bound` proves
+
+`Pr[WrongOutput] ≤ rate * expectedWork + Pr[Residual]`, with `rate = 1/2^159`
+
+from `PrivateCoinSharedHash.lifetime_bound`, and `wrongOutput_work_128`
+gives the same at scale `2^128` with hash term `expectedWork / 2^31`.
+`Residual` is contained in `WrongOutput` and keeps, for one fuel, witness
+and reference, `BlindResidual`, the unframed opening, or `ViewResidual`
+(wrong increment, algebraic extraction event, opening error). No bound for
+`Residual` is proved and its measurability is not proved. The unframed
+case is deterministic and needs a framing proof for the ZeroCheck transcript
+of an accepted run. The opening error needs a
+`SingleOpeningLifetimeSoundness.Witness` for the final-coefficients role.
+The algebraic event has no private-coin work kernel. The increment and
+blind-rotation residuals need the earlier stages and the decoding binding.
+Lean checked both modules and their axiom audit with warnings treated as
+errors.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
