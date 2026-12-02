@@ -331,6 +331,22 @@ is the transformed key row are not constructed. There is no Goldilocks setup
 program. The bootstrapping key, `switchingContext`, `id` and `repetitions`
 are not constrained. `scripts/check` passed on this state.
 
+The setup hypothesis is satisfiable.
+`ConstructedGoldPbsSetupExists.setupDecoding_exists` gives, for every
+bundle, table root, world and public key, thirteen roots and a truthful
+history for which `SetupDecoding` holds. It uses that the role-two flat
+layout has `2*2^10` cells (`layout`) and that a column fits a row
+(`column_fits`). It does not show that this history is a machine history or
+that an accepted run with these roots exists.
+
+`ConstructedGoldPbsProductFrames.standard` proves `¬Unframed reached` for
+accepted runs: every product-relation opening has a framed context.
+`ConstructedGoldPbsFramedProductResidual.wrongOutput_work_128` keeps the
+rates; its residual holds `BlindResidual`, or for a selected view and factor
+views `WrongDigits`, `WrongProduct` or `WrongTransform`. None of these is
+bounded. Lean checked the three modules and their axiom audit with warnings
+treated as errors.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
