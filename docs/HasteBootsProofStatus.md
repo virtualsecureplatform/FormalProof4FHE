@@ -173,6 +173,27 @@ blind-rotation residuals need the earlier stages and the decoding binding.
 Lean checked both modules and their axiom audit with warnings treated as
 errors.
 
+`ConstructedGoldClassicalExtractionZeroFrames.standard_single` proves that
+an accepted standard-entry run has a framed single-opening context, so the
+unframed case leaves the residual (`ConstructedGoldPbsFramedResidual`).
+`ConstructedGoldPbsOpeningWork.openingCase_bound` charges the opening error
+of a history view, outside the shared hash event, at
+`OriginalHelperJointProbability.rate = 17/2^141 + 1/2^255` per unit of
+expected work. The witness for the final-coefficients call is built from the
+ambient view, the accepted run and the bundle (`witness`,
+`SingleOpeningViewFalseClaim.false_claim`). The transcript profile depends on
+the oracle, so `SingleOpeningProfileErasure` and
+`OriginalHelperAnyProfile.joint_bound` give one bound for all profile
+identifiers. The current statement is
+
+`2^128 * Pr[WrongOutput] ≤ expectedWork / 2^8 + 2^128 * Pr[Residual'']`
+
+(`wrongOutput_work_128''`), with combined rate
+`1/2^159 + 17/2^141 + 1/2^255 ≤ 1/2^136`. `Residual''` keeps
+`BlindResidual`, and for a selected history view `IncrementResidual` or
+`AlgebraicResidual`. None of the three is bounded and the decoding remains a
+free parameter. `scripts/check` passed on this state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.

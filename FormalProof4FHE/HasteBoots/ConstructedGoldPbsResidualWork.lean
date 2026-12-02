@@ -15,7 +15,9 @@ partial union bound. Not claimed: any bound for `Residual` (wrong claimed
 accumulator, single-opening framing, and the increment, ZeroCheck and opening
 events of the source frozen in the machine history). `decoding` remains a free
 parameter, and the hash event is that of the machine history, not the
-verifier-local event of `ConstructedGoldPbsStageSplit.SourceResidual`. -/
+verifier-local event of `ConstructedGoldPbsStageSplit.SourceResidual`.
+`ConstructedGoldPbsFramedResidual` removes the framing case and
+`ConstructedGoldPbsOpeningWork` charges the opening event. -/
 namespace FormalProof4FHE.HasteBoots.ConstructedGoldPbsResidualWork
 open ConstructedGoldPbsExperiment (Run Decoding WrongOutput publicFields claimedOutput)
 open ConstructedGoldPbsStageSplit (BlindResidual)

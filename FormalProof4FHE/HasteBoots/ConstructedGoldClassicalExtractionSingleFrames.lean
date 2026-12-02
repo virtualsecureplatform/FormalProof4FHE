@@ -6,8 +6,8 @@ public import FormalProof4FHE.HasteBoots.NativeGoldPcsCheckedFrames
 
 /-! The original final single-PCS opening derives its message bounds and
 transcript extension from actual successful execution and its allocated role.
-Only the incoming ZeroCheck transcript's structural framing remains open;
-no proof-size, metadata or geometry certificate is an initialized input. -/
+The incoming ZeroCheck transcript's structural framing is proved in
+`ConstructedGoldClassicalExtractionZeroFrames`; no proof-size, metadata or geometry certificate is an initialized input. -/
 namespace FormalProof4FHE.HasteBoots.ConstructedGoldClassicalExtractionSingleFrames
 open ConstructedGoldClassicalKeySwitchEntry (Context Prefix program)
 open ConstructedGoldClassicalExtractionObligations (nativeContext)
