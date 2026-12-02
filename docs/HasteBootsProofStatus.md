@@ -104,11 +104,26 @@ Open for that target: a native experiment with setup and attacker machine for
 `ConstructedGoldClassicalStandardEntry.program`; a wrong-output inclusion
 from the accepted native run into the stage failure events; a native bound
 for the full-history charge of `ConstructedGoldPBSOutputBound.charged_output_probability_le_132`;
-re-splitting the stage constants, each of which now spends the whole
-`2^-128`; and an inhabitant of `ClassicalGoldRoleBundle.Bundle`. The last
-needs `NativeGoldParameterInitialization.finish` to succeed on the four
-role jobs. `decide +kernel` does not reduce the constructor run, and no
-completion theorem for `NativeGoldBlockCodeProgram` exists.
+and re-splitting the stage constants, each of which now spends the whole
+`2^-128`.
+
+`ClassicalGoldRoleBundleExists.nonempty` proves that
+`ClassicalGoldRoleBundle.Bundle` is inhabited. The witness has the native
+role geometry with 544 queries for every role and six constructor steps
+(`exists_calibrated`, `witness_queries`). The kernel evaluates preflight, the
+Goldilocks root search and the parameter checks; table construction and the
+six constructor ticks are proved symbolically (`newTable_created`,
+`advance_six`, `build_root_irrelevant`). The code domains have log sizes 9,
+10, 5 and 5. This certifies admission and allocation of the four role
+objects only. Lean checked the module and its axiom audit with warnings
+treated as errors.
+
+A source survey of the calibrated chain found no accepted-and-wrong lemma
+and no work bound for the Hadamard relation, the NTT children, the
+accumulator, the monomial product and the key-switch product. The radix
+lookups and the final extraction have both. The existing work theorems place
+the failure witness in the attacker machine's own history, so a composed
+theorem in that form charges verifier and setup queries to the machine.
 
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and

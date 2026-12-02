@@ -2500,3 +2500,4 @@ import FormalProof4FHE.HasteBoots.NativeGoldSingleCandidateSeparation
 import FormalProof4FHE.HasteBoots.NativeGoldBatchCandidateSeparation
 
 import FormalProof4FHE.HasteBoots.NativeSingleBatchColumnSeparation
+import FormalProof4FHE.HasteBoots.ClassicalGoldRoleBundleExists
