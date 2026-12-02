@@ -403,7 +403,7 @@ theorem extraction_rate_le (bundle : Bundle)
       (fun _ _ => (finalSource bundle).radius) ≤ (A.zero 8 1 (finalPCS bundle) : ENNReal) := by
   apply iSup_le
   intro memory
-  rw [ExtractionNativeRate.rate,NativeFields.goldilocks_card]
+  rw [ExtractionNativeRate.rate,ExtractionNativeRate.arithmetic,NativeFields.goldilocks_card]
   change (((8 : ENNReal)/goldilocksModulus)^4+(15/(goldilocksModulus : ENNReal))^4+
     8*(21/(goldilocksModulus : ENNReal))^4) +
     (([()]).map (fun _ => JointMatrixOpening.error (K := K) (m := (finalSource bundle).degree)

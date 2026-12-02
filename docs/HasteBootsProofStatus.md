@@ -15,6 +15,81 @@ rows. Earlier claims that those old evaluators already matched native key
 switching are superseded by the correction documented at the end of this file.
 The old modules remain retained-source artifacts, not the corrected target.
 
+## Goldilocks feasibility at 128 ordered draws — 2026-12-02
+
+Scope decision: the finish line is `ExpectedWorkSecurity … 128` for the Lean
+model of the native Goldilocks verifier at the native 128-draw profile.
+Proof-security parameters are not raised; an unprovable step is reported
+rather than worked around. BabyBear and typed Rust correspondence are
+separate later work. This supersedes "Proof-security parameters may
+increase" in the 2026-11-15 section.
+
+This section is a source survey, not a Lean result. No Lean theorem or
+passage in this file gives a counterexample to the target at 128 draws.
+`NativeGoldRoleConstruction.below_calibration`,
+`GoldNative128DecoderObstruction.no_small_bound`,
+`ExtractionNativeRate.goldilocks_final_source_quota` and
+`final_source_work_budget_needed` limit the conservative classifier, a
+static fixed-decoder bound and the radius-8 static-rate accounting. None
+exhibits a false `CanonicalPBS` acceptance.
+
+Stage status at 128 draws:
+
+| Stage | Status |
+| --- | --- |
+| Entry, public inputs, zero-check | calibrated ledger only (544 draws or more) |
+| Prefix NTT | calibrated ledger only |
+| Radix and decomposition lookups | `ConstructedGoldNative*Work.work_128`, admitted bundle only |
+| Accumulator, monomial product | calibrated ledger only |
+| Main-source and helper openings | no bound; fixed-decoder technique blocked |
+| Final source and helper openings | pieces at quota 128, not composed |
+| Extraction arithmetic | static, conditional on a `2^-68` premise |
+| Key-switch reconstruction | work-proportional under work caps or the open tail hypothesis |
+| Root family, receipts | work-proportional under verifier caps |
+| Whole-verifier composition | absent |
+
+The theorems stated on `ClassicalGoldRoleBundle.Bundle` cannot be
+instantiated at 128 draws, since no admitted bundle exists below 544.
+
+An unverified estimate, not a Lean result: one column test against a fixed
+different codeword passes with probability about `(255/512)^128` for the
+main source and `(511/1024)^128` for the helper, each within one bit of
+`2^-128`, and their sum exceeds it. The target at 128 draws therefore
+depends on charging several work units to each such attempt, with no slack
+in the constants for these two roles. The reconstruction theorems currently
+spend the whole `1/2^128`; composition must use their `146/2^136` paid part
+and re-split the remainder.
+
+### Suspected obstruction in the repeat tail (unverified)
+
+Work on the repeat tail is paused. The `tailBudget` hypothesis of
+`private_reference_reconstruction_failure_probability_128_of_subunit_matching_tail_budget`
+appears false at 128 draws. This is an estimate from the definitions, not a
+Lean result.
+
+A machine can search sequentially: repeat the earlier read until its draws
+are confined to the first fixed set, observe that, and only then repeat the
+later quoting read until its draws are confined to the second. The cost is
+the sum of the two searches. With confinement rates `(a/32)^128` and
+`(b/32)^128`, a minimum 476-byte key and the prices in
+`ClosedByteMachine.price`, the estimated expected work for the conflict is
+about `2^106` for set sizes 19 and 20, `2^116` for 18 and 21, and `2^127`
+for 17 and 22. At that work the tail credit is far below one while the
+event has constant probability. The proved `2^-104` rate for the
+attacker-only ranked conflict is consistent with this estimate.
+
+Not established: that the remaining conditions of the tail event
+(`ShortMarkedContinuation`, `¬ ResidualJointScorePays`, quote admission,
+rank above `2^60`) are satisfiable by this machine, and that the conflict
+yields an accepted incorrect output. If both hold, the native 128-draw
+profile does not satisfy the 128-bit expected-work statement.
+
+Integration checkpoint: `main` and the former worktree state are combined on
+`proof/hasteboots-128-final`. `ReceiptHistoryWork` and
+`VerifierColumnInspection` are in the root import list.
+`ConstructedGoldPBSRates.extraction_rate_le` unfolds
+`ExtractionNativeRate.arithmetic`. `scripts/check` passed on this state.
+
 ## BabyBear single openings at 128 ordered draws
 
 For a selected first index read whose field request has already been seen,
