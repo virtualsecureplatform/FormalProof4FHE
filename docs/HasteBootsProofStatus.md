@@ -307,6 +307,30 @@ folded-NTT link; the radix linear relation, lookups and canonical-digit
 identity; known input on the machine history; and `Unframed`. Lean checked
 both modules and their axiom audit with warnings treated as errors.
 
+The switching key is now bound by an honest-setup hypothesis in the event.
+`ConstructedGoldPbsSetup` defines, new for Goldilocks, the honest SHA-512
+Merkle `commitment` of column payloads in the oracle world, `Hashed` (every
+hash query of that tree occurs in the history) and `KeyCommitment`.
+`ConstructedGoldPbsSetupResidual.WrongOutput` requires that the thirteen
+switching roots are such commitments of the reference key's transformed rows
+with their queries in the machine history, that `tables.load 10` gives a
+primitive `2^11`-th root, and that the claimed output differs from the
+reference output. `ConstructedGoldPbsKeyBinding.wrongKeyRows_bad` shows that
+`WrongKeyRows` then implies root-family `Bad`, at the calibrated decoder
+radius. `wrongOutput_work_128` keeps the rates
+`1/2^8 + 2/2^112 + 1/2^107 + 1/2^31`; its residual holds `BlindResidual`,
+`Unframed`, `WrongDigits`, `WrongProduct` or `WrongTransform`. The `Bad`
+case is absorbed in the existing hash charge.
+
+Limits. The table-root hypothesis is not provable from an accepted run: the
+verifier loads the root from the abstract `Tables` backend and does not call
+`NTTRootCheck.check`. `ConstructedGoldPbsTableRoot.observed_primitive`
+proves it for the cache-backed backend. Satisfiability of the setup
+hypothesis is not proved: an encoding payload and a table whose flat reading
+is the transformed key row are not constructed. There is no Goldilocks setup
+program. The bootstrapping key, `switchingContext`, `id` and `repetitions`
+are not constrained. `scripts/check` passed on this state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
