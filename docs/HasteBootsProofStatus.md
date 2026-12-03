@@ -422,6 +422,32 @@ views or factors. Neither is bounded. The second needs the radix linear
 relations, the thirteen lookups, the known-input opening and the
 canonical-digit identity. `scripts/check` passed on this state.
 
+The known input and the radix linear relations are charged.
+`ConstructedGoldPbsRadixSplit.canonical` proves that a correct input table,
+the reconstruction `Σ 32^i C_i = I` with zero end borrows, and membership of
+every cell triple in `RadixCanonicity.table` give the canonical digits; it
+rests on the existing `RadixCanonicity.digits_of_constraints`. `split`
+reduces `WrongCoefficientDigits` to `WrongInput`, `WrongReconstruction` or
+`WrongLookup`. The role index of the final coefficient, evaluation, key,
+input and borrow stages is 2, so these sources share one candidate table,
+and the linear check uses 28 single openings. The 29 new opening errors
+therefore fall in the single-opening family already charged
+(`ConstructedGoldPbsRadixWork.joint_bound`). The known-input compression
+points add `expectedWork/2^116` and the linear common-query points
+`expectedWork/2^112`, each at rate `(7/q)^4`.
+`ConstructedGoldPbsRadixWork.wrongOutput_work_128` has work coefficient
+`1/2^8 + 9/4096 + 1/2^31 + 5/2^112 + 2/2^107 + 1/2^110 + 1/2^116 + 1/2^127`.
+
+`Residual` holds `BlindResidual` or `WrongLookup`. `WrongLookup` is reduced
+to `OriginalGoldLookupMembership.Nonmember`
+(`ConstructedGoldPbsRadixLookup.nonmember_origin`) but not charged. Missing
+to reach `ConstructedGoldNativeAllLookupMembershipWork.bound`: equality of
+the radix lookup context with the constructed lookup context; uniqueness of
+`Caller.job`; producers for `Caller.parentDomain`, `registryFits` and
+`proofDomain`; the `RebuiltCaller.rebuilt` field for radix requests; and an
+any-profile form, since the lookup theorem fixes one transcript profile.
+`scripts/check` passed on this state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
