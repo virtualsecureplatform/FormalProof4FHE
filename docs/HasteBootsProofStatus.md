@@ -478,6 +478,35 @@ switching key with its queries in the machine history; a primitive table
 root for size 1024; and `Budgeted`. Open: `BlindResidual` and the binding
 of the bootstrapping key.
 
+`BlindResidual` is split and the bootstrapping key is bound.
+`ConstructedGoldPbsBlindSplit.split` reduces a wrong final accumulator to
+`WrongFrontend` or one of ten link failures on role-0 candidate tables:
+`WrongArithmetic`, `WrongLinkage`, `WrongDuplicate`, `WrongProduct`,
+`WrongDigitTransform`, `WrongResultTransform`, `WrongMonomialTransform`,
+`WrongMonomialProduct`, `WrongCoefficientDigits` and `WrongKeyRows`, over
+the 728 active rounds. `ConstructedGoldPbsBlindFrontend.frontend` excludes
+`WrongFrontend` for accepted runs, using
+`NativeGoldPbsFrontendMeaning.build_frontend`.
+`ConstructedGoldPbsBlindSetup.blindCommitted` is the honest commitment of
+the sixteen bootstrapping-key sources, shown satisfiable by
+`blindCommitted_exists`, and
+`ConstructedGoldPbsBlindKeyBinding.wrongKeyRows_bad` shows that
+`WrongKeyRows` then implies root-family `Bad`.
+`ConstructedGoldPbsBlindKeyWork.wrongOutput_work_128` bounds
+`Budgeted ∧ BlindHonest ∧ WrongOutput` with the unchanged work terms and a
+residual holding the nine remaining link failures. None is charged.
+
+Before this step `WrongOutput` included accepted runs with honest switching
+roots and arbitrary bootstrapping roots, so its residual could not be
+bounded. `Budgeted` and `BlindHonest` quantify over every accepted run of
+the execution, not over the forging run. An execution containing one
+further accepted run that violates either is outside the event. A
+witness-preserving form of the case chain is needed to attach both
+conditions to the forging run. That the native accumulator, monomial, radix
+and Hadamard checks read their sources in the `poly` layout of the
+sub-residuals is read from definitions, not proved. `scripts/check` passed
+on this state.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
