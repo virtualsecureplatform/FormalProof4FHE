@@ -448,6 +448,36 @@ the radix lookup context with the constructed lookup context; uniqueness of
 any-profile form, since the lookup theorem fixes one transcript profile.
 `scripts/check` passed on this state.
 
+The radix lookups are charged, which completes the key-switch increment.
+`ConstructedGoldPbsLookupWork.wrongOutput_work_128` bounds
+`2^128 * Pr[Budgeted ∧ WrongOutput]` by `expectedWork` times
+`1/2^3 + 2/2^8 + 9/4096 + 2/2^31 + 1/2^56 + 2/2^107 + 1/2^110 + 5/2^112 +
+1/2^116 + 1/2^127`, about `0.135`, plus `2^128 * Pr[Residual]`. `Residual`
+holds only `BlindResidual` for an accepted run with the setup decoding.
+
+`Budgeted` is a new hypothesis in the event: every accepted calibrated run
+in the machine history has `switchingRepetitions ≤ 2^14`. It is needed for
+`SharedProofSerializationDomain.Domain` of the radix lookup proof
+(`ConstructedGoldPbsLookupProofDomain.standard`); the field is an
+unconstrained word of the standard context and the bound does not follow
+from acceptance. No bound is claimed outside `Budgeted`.
+
+`WrongLookup` implies a canonical lookup non-member for a rebuilt caller
+(`ConstructedGoldPbsLookupFailure.rebuilt_nonmember`); context equality,
+parent domain, registry fit, framing and rebuilt requests follow from the
+run. The cover `ConstructedGoldNativeLookupMembershipWork.covered` is
+bounded in any-profile form (`ConstructedGoldPbsLookupFamily.covered`).
+New charges: seed order `1/2^159`, lookup challenges at most
+`1/2^131 + 1/2^184`, and final-helper single openings bounded by `1/2^136`.
+The hash family, `OtherBad` and the source batch openings share existing
+charges. `scripts/check` passed on this state.
+
+Assumptions of the current statement: the ideal oracle and the Lean model
+of the verifier; an admitted calibrated bundle; honest commitment of the
+switching key with its queries in the machine history; a primitive table
+root for size 1024; and `Budgeted`. Open: `BlindResidual` and the binding
+of the bootstrapping key.
+
 Integration checkpoint: `main` and the former worktree state are combined on
 `proof/hasteboots-128-final`. `ReceiptHistoryWork` and
 `VerifierColumnInspection` are in the root import list.
