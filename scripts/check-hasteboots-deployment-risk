@@ -52,6 +52,8 @@ def main():
         "HasteBootsExtractedStatement.rayon_register_join_exact",
         "HasteBootsExtractedStatement.rayon_register_cancel_exact",
         "HasteBootsExtractedStatement.rayon_register_callback_atPath",
+        "HasteBootsExtractedStatement.rayon_register_folder_clear",
+        "HasteBootsExtractedStatement.rayon_register_folder_last",
         "HasteBootsExtractedStatement.rayon_register_return_exact",
         "HasteBootsExtractedStatement.rayon_register_bridge_return",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsProgram.registerProgram_run",

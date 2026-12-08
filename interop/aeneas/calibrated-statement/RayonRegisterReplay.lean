@@ -151,6 +151,40 @@ inductive RayonRegisterReturn :
       (first : RayonRegisterReturn left a) (second : RayonRegisterReturn right b) :
       RayonRegisterReturn (.join left right) (NativeGoldPcsPaths.registerJoin a b)
 
+/-- Exhaustion or cancellation after only successful callbacks returns
+the null error pointer. The length register is immaterial on success. -/
+theorem rayon_register_folder_clear
+    (items : List (statement.rayon_control.Flow (BitVec 64 × BitVec 64)))
+    (result : BitVec 64 × BitVec 64) (null : result.1 = 0)
+    (clear : items.foldlM statement.rayon_control.consume (.Continue ()) = ok (.Continue ())) :
+    RayonRegisterReturn (.folder items) result := by
+  apply RayonRegisterReturn.folder
+  rw [RayonReduction.returned, clear, bind_tc_ok]
+  have decoded : NativeGoldPcsPaths.decodeRegisterError result = none := ite_eq_left null
+  rw [decoded]
+  rfl
+
+/-- Once a folder has processed only successful callbacks, its last
+callback's registers also represent the returned reduction result. -/
+theorem rayon_register_folder_last
+    (items : List (statement.rayon_control.Flow (BitVec 64 × BitVec 64)))
+    (result : BitVec 64 × BitVec 64) (flow : statement.rayon_control.Flow (BitVec 64 × BitVec 64))
+    (clear : items.foldlM statement.rayon_control.consume (.Continue ()) = ok (.Continue ()))
+    (branched : statement.rayon_control.result_branch
+      (rayonRegisterResult (NativeGoldPcsPaths.decodeRegisterError result)) = ok flow) :
+    RayonRegisterReturn (.folder (items ++ [flow])) result := by
+  apply RayonRegisterReturn.folder
+  rw [RayonReduction.returned, List.foldlM_append, clear, bind_tc_ok]
+  cases decoded : NativeGoldPcsPaths.decodeRegisterError result with
+  | none =>
+    rw [decoded] at branched
+    cases branched
+    rfl
+  | some error =>
+    rw [decoded] at branched
+    cases branched
+    rfl
+
 theorem rayon_register_return_exact {tree : RayonReduction (BitVec 64 × BitVec 64)}
     {result : BitVec 64 × BitVec 64} (returned : RayonRegisterReturn tree result) :
     tree.returned = ok (rayonRegisterResult (NativeGoldPcsPaths.decodeRegisterError result)) := by
