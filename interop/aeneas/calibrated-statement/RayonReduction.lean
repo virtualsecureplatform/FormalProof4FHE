@@ -3122,16 +3122,21 @@ theorem recorded_accumulator_stage_trace_verdict {E F M : Type}
     rw [NativeGoldAccumulatorProgram.openings, loop] at calls
     refine calls.trans ?_
     change (∃ after, result = .done after) ↔
-      (match ConstructedGoldClassicalAccumulatorEntry.build ctx.accumulator prior with
-       | none => none
-       | some value => match (OracleProgram.run (NativeGoldAccumulatorProgram.program
-           (ConstructedGoldClassicalAccumulatorEntry.nativeContext ctx.accumulator value radix)
-           batch radix.memory) world).run.1 with
-         | .verification work (.done progress) =>
-           some (ClassicalPrefixStage.accumulator ⟨prior, shape, ntt, radix, value, work, progress⟩)
-         | _ => none).isSome = true
+      (do
+        let value ← ConstructedGoldClassicalAccumulatorEntry.build ctx.accumulator prior
+        match (OracleProgram.run (NativeGoldAccumulatorProgram.program
+          (ConstructedGoldClassicalAccumulatorEntry.nativeContext ctx.accumulator value radix)
+          batch radix.memory) world).run.1 with
+        | .verification work (.done progress) =>
+          some (ClassicalPrefixStage.accumulator ⟨prior, shape, ntt, radix, value, work, progress⟩)
+        | _ => none).isSome = true
     rw [builtAt]
-    simp only [verified]
+    change _ ↔ (match (OracleProgram.run (NativeGoldAccumulatorProgram.program accumulator batch radix.memory)
+      world).run.1 with
+      | .verification work (.done progress) =>
+        some (ClassicalPrefixStage.accumulator ⟨prior, shape, ntt, radix, built, work, progress⟩)
+      | _ => none).isSome = true
+    rw [verified]
     cases result <;> simp
 
 /-- The monomial trace keeps preparation, NTT, and zerocheck observations
@@ -3202,7 +3207,12 @@ theorem recorded_monomial_stage_trace_verdict {E F M : Type}
         some (ClassicalPrefixStage.monomial ⟨prior, found, reached, progress⟩)
       | _ => none).isSome = true
   rw [contextAt]
-  simp only [Option.bind_some, computed]
+  change _ ↔ (match (OracleProgram.run (NativeGoldMonomialProgram.program context ntt.batch ntt.single
+    prior.progress.memory) world).run.1 with
+    | .verification reached (.done progress) =>
+      some (ClassicalPrefixStage.monomial ⟨prior, context, reached, progress⟩)
+    | _ => none).isSome = true
+  rw [computed]
   cases result <;> simp
 
 /-- The final key-switch opening keeps its exact trace and determines
