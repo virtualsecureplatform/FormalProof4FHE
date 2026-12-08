@@ -252,10 +252,10 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
     _, body = disassemble(
         r"rayon::iter::plumbing::bridge_producer_consumer::helper::<rayon::iter::zip::ZipProducer<"
         r".*rayon::slice::IterProducer<usize>>.*", entry=rf"0*{bridge}")
-    split, leaf = unique(
+    returned, split, leaf = unique(
         rf"{line} mov 0x10\(%r9\),%r10\n{line} movzbl \(%r10\),%eax\n"
         rf"{line} test %al,%al\n{line} je [a-f0-9]+ <[^\n]*\n"
-        rf"{line} xor %eax,%eax\n{line} jmp [^\n]*\n"
+        rf"{line} xor %eax,%eax\n{line} jmp ([a-f0-9]+) <[^\n]*\n"
         rf"{line} shr \$1,%rdi\n{line} cmp %rcx,%rdi\n{line} jae ([a-f0-9]+) <[^\n]*\n"
         rf"([a-f0-9]+): mov \(%r8\),%rcx", body)
     unique(rf"^{split}: test %sil,%sil", body)
@@ -269,8 +269,9 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
            rf"{line} mov 0x10\(%r8\),%rsi\n{line} mov 0x18\(%r8\),%rax\n"
            rf"{line} mov 0x18\(%r9\),%rdi\n{line} mov %rdi,0x18\(%rsp\)\n"
            rf"{line} cmp %rdx,%rax\n{line} cmovb %rax,%rdx", body)
-    check = unique(rf"^([a-f0-9]+): cmp %rdx,%rdi\n{line} je [^\n]*\n"
-                   rf"{line} lea \(%rdi,%rdi,2\),%rax\n{line} shl \$0x4,%rax", body)
+    check, clear = unique(
+        rf"^([a-f0-9]+): cmp %rdx,%rdi\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} lea \(%rdi,%rdi,2\),%rax\n{line} shl \$0x4,%rax", body)
     failure = unique(
         rf"{line} add %rcx,%rax\n{line} mov %rdi,0x60\(%rsp\)\n"
         rf"{line} mov \(%rsi,%rdi,8\),%r15\n"
@@ -295,7 +296,8 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
            rf"{line} mov 0x30\(%rsp\),%r10\n{line} movzbl \(%r10\),%eax\n"
            rf"{line} test %al,%al\n{line} mov 0x58\(%rsp\),%rcx\n"
            rf"{line} mov 0x50\(%rsp\),%rdx\n{line} mov 0x48\(%rsp\),%rsi\n"
-           rf"{line} je {check} <", body)
+           rf"{line} je {check} <[^\n]*\n"
+           rf"{clear}: xor %eax,%eax\n{line} jmp {returned} <", body)
 
     # Both closure records retain the shared flag. The join returns the
     # left result first, and the reduction takes its error if it has one.
@@ -304,12 +306,15 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
     unique(rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,0x190\(%rsp\)\n"
            rf"{line} mov %r11,0x198\(%rsp\)", body)
     unique(rf"^{cancel}: mov 0x30\(%rsp\),%rax\n{line} movb \$0x1,\(%rax\)\n"
-           rf"{line} mov %rcx,%rax", body)
+           rf"{line} mov %rcx,%rax\n{line} jmp {returned} <", body)
     join = unique(rf"{line} lea 0x1f0\(%rsp\),%rdi\n{line} lea 0xf8\(%rsp\),%rsi\n"
                   rf"{line} xor %ecx,%ecx\n{line} call ([a-f0-9]+) <[^\n]*\n"
                   rf"{line} mov 0x1f0\(%rsp\),%rax\n{line} mov 0x208\(%rsp\),%r14\n"
                   rf"{line} test %rax,%rax\n{line} cmovne 0x1f8\(%rsp\),%r14\n"
-                  rf"{line} cmove 0x200\(%rsp\),%rax\n{line} mov %r14,%rdx", body)
+                  rf"{line} cmove 0x200\(%rsp\),%rax\n{returned}: mov %r14,%rdx", body)
+    unique(rf"^{returned}: mov %r14,%rdx\n{line} add \$0x2d8,%rsp\n"
+           rf"{line} pop %rbx\n{line} pop %r12\n{line} pop %r13\n"
+           rf"{line} pop %r14\n{line} pop %r15\n{line} pop %rbp\n{line} ret$", body)
     check_opening_join(disassemble, bridge, join)
 
 
