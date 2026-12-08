@@ -302,6 +302,7 @@ def main():
             "HasteBootsExtractedStatement.replayCapturedRayon_sound",
             "HasteBootsExtractedStatement.replayCapturedRayon_success",
             "HasteBootsExtractedStatement.replayCapturedRayon_jobs",
+            "HasteBootsExtractedStatement.replayCapturedRayon_finRange",
         )
 
     if args.parallel_rayon_trace is not None:

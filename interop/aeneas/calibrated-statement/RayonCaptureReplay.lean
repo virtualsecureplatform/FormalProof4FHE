@@ -202,6 +202,39 @@ theorem replayCapturedRayon_jobs {J E : Type} [BEq E] (workers length : Nat)
   · rw [RayonDrive.mapJobs_completed, ← completed]
     simp [List.map_map, Function.comp_def]
 
+/-- Opening verifiers index their prepared workers by finite slots.
+Relabel the checked run with those indices and preserve the exact
+completed slots, including when rejection leaves jobs outstanding. -/
+theorem replayCapturedRayon_finRange {E : Type} [BEq E] (workers length : Nat) [NeZero length]
+    (capture : List (List Bool × RayonCapturedEvent E)) (result : core.result.Result Unit E)
+    (slots : List Nat) (accepted : replayCapturedRayon workers length capture = some (result, slots)) :
+    ∃ (flag : Bool) (drive : RayonDrive (Fin length) E),
+      RayonRun (List.finRange length) flag drive ∧ drive.finished flag ∧
+      drive.reduction.returned = ok result ∧ drive.completed.map (fun entry => entry.1.val) = slots := by
+  let jobAt := Fin.ofNat length
+  have enumeration : (List.range length).map jobAt = List.finRange length := by
+    apply List.ext_getElem
+    · simp
+    · intro i hi _
+      have within : i < length := by simpa using hi
+      apply Fin.ext
+      simp [jobAt, Fin.ofNat, Nat.mod_eq_of_lt within]
+  obtain ⟨flag, drive, run, finished, returned, completed⟩ :=
+    replayCapturedRayon_jobs workers length capture result slots accepted jobAt
+  rw [enumeration] at run
+  obtain ⟨_, _, _, _, natDrive, _, _, _, natRun, _, _, natCompleted⟩ :=
+    replayCapturedRayon_sound workers length capture result slots accepted
+  have within : slots.Sublist (List.range length) :=
+    natCompleted ▸ rayon_run_completed_sublist natDrive natRun
+  have values : (slots.map jobAt).map Fin.val = slots := by
+    apply List.ext_getElem
+    · simp
+    · intro i _ hi
+      have bound := List.mem_range.mp (within.subset (List.getElem_mem hi))
+      simp [jobAt, Fin.ofNat, Nat.mod_eq_of_lt bound]
+  exact ⟨flag, drive, run, finished, returned,
+    by simpa only [List.map_map, Function.comp_def] using (congrArg (List.map Fin.val) completed).trans values⟩
+
 /-- A checked successful return supplies the full callback sequence in
 producer order, with no cancellation at the join. -/
 theorem replayCapturedRayon_success {E : Type} [BEq E] (workers length : Nat)
