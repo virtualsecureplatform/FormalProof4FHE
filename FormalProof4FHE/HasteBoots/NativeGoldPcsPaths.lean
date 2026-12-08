@@ -21,6 +21,82 @@ open InputIndexedOracle (World)
 open OracleProgram (run)
 open OracleSpec OracleComp
 
+/-- The producer retains both halves of the remaining length and advances
+the right column and index pointers by their compiled byte strides. -/
+def registerSplit (length : BitVec 64) : BitVec 64 × BitVec 64 × BitVec 64 × BitVec 64 :=
+  let middle := length >>> (1 : ℕ)
+  (middle, length - middle, (middle + middle * 2) <<< (4 : ℕ), middle <<< (3 : ℕ))
+
+theorem registerSplit_exact (length : BitVec 64) (allocated : length.toNat * 48 < 2^64) :
+    let split := registerSplit length
+    split.1.toNat = length.toNat / 2 ∧
+      split.2.1.toNat = length.toNat - length.toNat / 2 ∧
+      split.2.2.1.toNat = (length.toNat / 2)*48 ∧
+      split.2.2.2.toNat = (length.toNat / 2)*8 := by
+  let middle := length >>> (1 : ℕ)
+  have midpoint : middle.toNat = length.toNat / 2 := by
+    simp only [middle, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, pow_one]
+  have half : middle.toNat ≤ length.toNat := by rw [midpoint]; exact Nat.div_le_self _ _
+  have order : middle ≤ length := BitVec.le_def.mpr half
+  have cols : middle.toNat * 48 < 2^64 := by omega
+  have indices : middle.toNat * 8 < 2^64 := by omega
+  have two : (2 : BitVec 64).toNat = 2 := by decide
+  have triple : (middle + middle * 2).toNat = middle.toNat * 3 := by
+    simp only [BitVec.toNat_add, BitVec.toNat_mul, two]
+    rw [Nat.mod_eq_of_lt (by omega : middle.toNat * 2 < 2^64)]
+    rw [Nat.mod_eq_of_lt (by omega : middle.toNat + middle.toNat*2 < 2^64)]
+    omega
+  change middle.toNat = _ ∧ (length-middle).toNat = _ ∧
+    ((middle + middle * 2) <<< (4 : ℕ)).toNat = _ ∧ (middle <<< (3 : ℕ)).toNat = _
+  refine ⟨midpoint, (BitVec.toNat_sub_of_le order).trans (congrArg (length.toNat - ·) midpoint), ?_, ?_⟩
+  · rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, triple]
+    have scale : middle.toNat * 3 * 2^4 = middle.toNat * 48 := by ring
+    rw [scale, Nat.mod_eq_of_lt cols, midpoint]
+  · rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    change middle.toNat * 8 % 2^64 = _
+    rw [Nat.mod_eq_of_lt indices, midpoint]
+
+private theorem attach_mapped (jobs : List NativeGoldColumnWorker.Job) :
+    NativeGoldPcsWorkers.attach (jobs.map NativeGoldColumnWorker.Job.index)
+      (jobs.map NativeGoldColumnWorker.Job.column) = some jobs := by
+  induction jobs with
+  | nil => rfl
+  | cons job tail ih =>
+    cases job
+    simp only [List.map_cons, NativeGoldPcsWorkers.attach, ih, Option.map_some]
+
+/-- Splitting the two physical producer slices at the register midpoint
+gives exactly the model's ordered left and right job lists. -/
+theorem registerSplit_jobs (indices : List ℕ) (columns : List NativeGoldColumnAuthentication.Column)
+    (jobs : List NativeGoldColumnWorker.Job)
+    (attached : NativeGoldPcsWorkers.attach indices columns = some jobs)
+    (length : BitVec 64) (count : length.toNat = jobs.length)
+    (allocated : length.toNat * 48 < 2^64) :
+    let mid := (registerSplit length).1.toNat
+    NativeGoldPcsWorkers.attach (indices.take mid) (columns.take mid) = some (jobs.take (jobs.length / 2)) ∧
+      NativeGoldPcsWorkers.attach (indices.drop mid) (columns.drop mid) = some (jobs.drop (jobs.length / 2)) := by
+  obtain ⟨indexMap, columnMap⟩ := NativeGoldPcsWorkers.attach_spec indices columns jobs attached
+  have middle : (registerSplit length).1.toNat = jobs.length / 2 :=
+    (registerSplit_exact length allocated).1.trans (congrArg (· / 2) count)
+  dsimp only
+  rw [middle, ← indexMap, ← columnMap, ← List.map_take, ← List.map_take, ← List.map_drop, ← List.map_drop]
+  exact ⟨attach_mapped _, attach_mapped _⟩
+
+/-- Rayon returns an error pointer and length. The null pointer represents
+success, and the conditional moves keep the left error when both fail. -/
+def registerJoin (left right : BitVec 64 × BitVec 64) : BitVec 64 × BitVec 64 :=
+  (if left.1 = 0 then right.1 else left.1, if left.1 = 0 then right.2 else left.2)
+
+def decodeRegisterError (result : BitVec 64 × BitVec 64) : Option (BitVec 64 × BitVec 64) :=
+  if result.1 = 0 then none else some result
+
+theorem registerJoin_exact (left right : BitVec 64 × BitVec 64) :
+    decodeRegisterError (registerJoin left right) =
+      (decodeRegisterError left).orElse (fun () => decodeRegisterError right) := by
+  by_cases success : left.1 = 0
+  · simp only [registerJoin, decodeRegisterError, ite_eq_left success, Option.orElse_none]
+  · simp only [registerJoin, decodeRegisterError, ite_eq_right success, Option.orElse_some]
+
 theorem prepared_paths (tables : Tables) (parameters : Parameters Stored) (transcript : Transcript)
     (root : Digest) (query : Query) (values : Row) (opening : Opening) (fuel : ℕ) (world : World) (work : Prepared)
     (success : (run (NativeGoldPcsWorkers.protocol tables parameters transcript root query values opening fuel) world).run.1 = .prepared work) :
