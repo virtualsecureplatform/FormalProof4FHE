@@ -135,6 +135,42 @@ theorem verifyDecoded_compile (height index : ℕ) (root leaf : Digest) (values 
     rfl
   · simp only [same,ite_false,NativeHashOracleBridge.compile_pure]
 
+/-- Model the two byte comparisons around the register-indexed sibling
+fold. A failing leaf comparison returns before the first node hash. -/
+def registerAuthentication (index : BitVec 64) (root leaf : Digest) (values : Row)
+    (siblings : List Digest) : OracleComp (Input →ₒ Digest) Bool := do
+  let observed ← liftM ((Input →ₒ Digest).query (leafInput values))
+  if List.ofFn observed = List.ofFn leaf then
+    let computed ← siblings.zipIdx.foldlM (fun acc item =>
+      if ((index.toNat >>> (item.2 % 64)) &&& 1) = 0
+      then NativeMerkleVerifier.nodeHash encoding acc item.1
+      else NativeMerkleVerifier.nodeHash encoding item.1 acc) leaf
+    pure (decide (List.ofFn computed = List.ofFn root))
+  else pure false
+
+theorem registerAuthentication_eq (height : ℕ) (index : BitVec 64) (root leaf : Digest)
+    (values : Row) (siblings : List.Vector Digest height) (bounded : height ≤ 64) :
+    registerAuthentication index root leaf values siblings.toList =
+      NativeMerkleVerifier.verifyPayload encoding height index.toNat values leaf root siblings := by
+  have length : siblings.toList.length ≤ 64 := by
+    change siblings.val.length ≤ 64
+    rw [siblings.property]
+    exact bounded
+  simp only [registerAuthentication, NativeMerkleVerifier.verifyPayload, NativeMerkleVerifier.verifyNodes,
+    NativeMerklePathM.register_path_fold _ _ _ _ length, List.ofFn_inj]
+  rfl
+
+/-- Authentication of the decoded column preserves rejection and the
+ordered hash trace for every interpretation of the hash oracle. -/
+theorem registerAuthentication_compile (height : ℕ) (index : BitVec 64) (root leaf : Digest)
+    (column : Column) (siblings : List.Vector Digest height) (bounded : height ≤ 64)
+    (decoded : decodePath height column.path.val = some (leaf, siblings)) :
+    NativeHashOracleBridge.compile (registerAuthentication index root leaf column.values siblings.toList) =
+      verify height index.toNat root column := by
+  rw [registerAuthentication_eq height index root leaf column.values siblings bounded,
+    ← verifyDecoded_compile]
+  simp only [verify, decoded]
+
 theorem run_verifyDecoded (height index : ℕ) (root leaf : Digest) (values : Row) (siblings : List.Vector Digest height) (world : World) :
     run (verifyDecoded height index root leaf values siblings) world =
       simulateQ (NativeHashOracleBridge.implementation world) (NativeMerkleVerifier.verifyPayload encoding height index values leaf root siblings) := by

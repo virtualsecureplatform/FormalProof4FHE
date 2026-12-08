@@ -64,6 +64,24 @@ theorem worker_openingCheck (geometry : Geometry) (width : ℕ) (random structur
   simpa only [NativeGoldColumnChecks.openingCheck_eq] using
     worker_compile geometry width random structured test evaluation root index column
 
+/-- One decoded worker has the same oracle program when it uses the
+register-indexed authentication loop and the modeled response arithmetic. -/
+theorem worker_register_compile (geometry : Geometry) (width : ℕ) (random structured test evaluation : List GoldWord)
+    (root : Digest) (index : BitVec 64) (column : Column) (leaf : Digest)
+    (siblings : List.Vector Digest geometry.height) (bounded : geometry.height ≤ 64)
+    (decoded : decodePath geometry.height column.path.val = some (leaf, siblings)) :
+    NativeHashOracleBridge.compile (worker geometry width random structured test evaluation root index.toNat column) =
+      NativeHashOracleBridge.compile (do
+        let accepted ← NativeGoldColumnAuthentication.registerAuthentication index root leaf column.values siblings.toList
+        if accepted then pure (NativeGoldColumnChecks.openingCheck geometry width random structured test evaluation
+          column.values.val index.toNat)
+        else pure false) := by
+  rw [worker_openingCheck, NativeHashOracleBridge.compile_bind,
+    NativeGoldColumnAuthentication.registerAuthentication_compile geometry.height index root leaf column siblings bounded decoded]
+  congr 1
+  funext accepted
+  cases accepted <;> rfl
+
 /-- A well-shaped column whose first digest differs from its computed
 leaf hash fails after exactly one hash observation. -/
 theorem worker_leaf_mismatch (geometry : Geometry) (width : ℕ) (random structured test evaluation : List GoldWord)
