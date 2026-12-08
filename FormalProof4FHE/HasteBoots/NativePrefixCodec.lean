@@ -47,6 +47,13 @@ theorem usize_read_eq_reference (bytes : Input) :
       if fits : pair.1 < 2^64 then some (⟨pair.1,fits⟩,pair.2) else none) :=
   IntegerPrefixCost.readUsize_value bytes
 
+/-- Use the audited count-prefix branch model in any structural vector
+reader, retaining the same dependent word bound and unread suffix. -/
+theorem usize_read_eq_count_prefix64 (bytes : Input) :
+    usize.read bytes = (NativeIntegerPrefix.readCountPrefix64 bytes).bind (fun pair =>
+      if fits : pair.1 < 2^64 then some (⟨pair.1,fits⟩,pair.2) else none) := by
+  rw [NativeIntegerPrefix.readCountPrefix64_eq_read, usize_read_eq_reference]
+
 def product {A B : Type} (first : Codec A) (second : Codec B) : Codec (A × B) where
   encode := fun pair => first.encode pair.1 ++ second.encode pair.2
   read := fun bytes => (first.read bytes).bind (fun left =>
@@ -90,6 +97,26 @@ def vector {A : Type} (codec : Codec A) : Codec (Vector A) where
     intro values suffix
     rw [List.append_assoc, usize.read_encode, Option.bind_some, readCount_encode,
       Option.bind_some, dite_eq_left values.property]
+
+/-- A compiled length prefix followed by each element's serializer stream
+is the canonical vector encoding whenever the element serializers agree. -/
+theorem vector_serialized_chunks {A : Type} (codec : Codec A) (values : Vector A)
+    (word : BitVec 64) (count : word.toNat = values.val.length) (elementChunks : A → List Input)
+    (elementBytes : ∀ element ∈ values.val, (elementChunks element).flatten = codec.encode element) :
+    (NativeUsizeMessage.encodeWord word :: values.val.flatMap elementChunks).flatten =
+      (vector codec).encode values := by
+  have prefixEq : word.toFin = (⟨values.val.length, values.property⟩ : Usize) := Fin.ext count
+  have payloadEq : (values.val.flatMap elementChunks).flatten = values.val.flatMap codec.encode := by
+    generalize equation : values.val = elements at elementBytes ⊢
+    clear equation
+    induction elements with
+    | nil => rfl
+    | cons head tail ih =>
+      rw [List.flatMap_cons, List.flatten_append, List.flatMap_cons,
+        elementBytes head List.mem_cons_self, ih]
+      exact fun element mem => elementBytes element (List.mem_cons_of_mem _ mem)
+  simp only [List.flatten_cons, NativeUsizeMessage.encodeWord_eq, prefixEq, payloadEq]
+  rfl
 
 def fixed {A : Type} (codec : Codec A) (count : ℕ) (fits : count < 2 ^ 64) : Codec (Fin count → A) where
   encode := fun value => (vector codec).encode ⟨List.ofFn value, by simpa only [List.length_ofFn] using fits⟩

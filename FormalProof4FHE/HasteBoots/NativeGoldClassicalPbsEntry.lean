@@ -68,6 +68,26 @@ def program {NttChild RadixChild Memory : Type} (profile : Profile) (pp : Roles)
           | none => .pure .parentRejected
           | some parent => afterParent pp setup statement proof runtime parent choose memory))
 
+/-- After the outer guards pass, the classical prefix preserves the
+initial validation observations before those of the Hadamard entry. -/
+theorem afterParent_observations {N R M : Type} (pp : Roles) (setup : Expected) (statement : Statement)
+    (proof : Proof N R) (runtime : Runtime) (parent : Transcript)
+    (choose : NativeGoldPcsProgram.Scheduler M) (memory : M) (world : World)
+    (version : proof.protocolVersion = 12)
+    (valid : (run (NativeGoldPbsValidation.validate pp setup.inner) world).run.1 = true)
+    (geometry : ∃ result, NativeGoldPbsValidation.decomposition setup.inner.config = some result)
+    (prepared : ∃ inputs, NativeGoldPbsPublicInputs.build setup.inner.config statement = some inputs) :
+    (run (afterParent pp setup statement proof runtime parent choose memory) world).run.2 =
+      (run (NativeGoldPbsValidation.validate pp setup.inner) world).run.2 ++
+      (run (NativeGoldPbsHadamardEntry.program pp setup.inner statement proof.payload
+        (execution runtime parent) choose memory) world).run.2 := by
+  obtain ⟨result, geometry⟩ := geometry
+  obtain ⟨inputs, prepared⟩ := prepared
+  have accepted : ¬ proof.protocolVersion ≠ 12 := fun bad => bad version
+  simp only [afterParent, ite_eq_right accepted, ite_false, OracleProgram.run_bind,
+    ObservationReplay.run_bind, valid, Bool.not_true, Bool.false_eq_true, geometry, prepared,
+    run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+
 theorem after_origin {NttChild RadixChild Memory : Type} (pp : Roles) (setup : Expected) (statement : Statement)
     (proof : Proof NttChild RadixChild) (runtime : Runtime) (before : Transcript)
     (choose : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory) (world : World)

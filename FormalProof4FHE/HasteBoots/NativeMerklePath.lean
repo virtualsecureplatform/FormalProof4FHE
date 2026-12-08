@@ -30,6 +30,22 @@ theorem direction (index level : ℕ) :
     ((index >>> level) &&& 1) = (index / 2 ^ level) % 2 := by
   rw [Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
 
+/-- For a representable padded tree, each sibling of a dimension-checked
+path uses a valid machine shift and selects the modeled branch bit. -/
+theorem checked_path_direction (bits height : ℕ) (index : BitVec bits)
+    (path : List Digest) (fits : 2^height < (2:ℕ)^bits)
+    (dimension : path.length = height+1) (level : Fin path.tail.length) :
+    level.val < bits ∧
+      ((index >>> level.val).toNat &&& 1) = index.toNat / 2^level.val % 2 := by
+  have h : height < bits := by
+    by_contra! opposite
+    exact (Nat.not_le_of_gt fits) (Nat.pow_le_pow_right (by decide) opposite)
+  have inside := level.isLt
+  have tailSize : path.tail.length = height := by simp [List.length_tail, dimension]
+  constructor
+  · omega
+  · rw [BitVec.toNat_ushiftRight, direction]
+
 /-- Bottom-up path evaluation, dropping one index bit at each level. -/
 def root (hash : Digest → Digest → Digest) : ℕ → Digest → List Digest → Digest
   | _, leaf, [] => leaf

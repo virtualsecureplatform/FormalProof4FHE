@@ -117,6 +117,28 @@ theorem retry_origin (logSize : ℕ) (machine : Machine) (ticket : Fin machine.s
       cases executed
       exact ⟨rfl,stale⟩
 
+/-- The guarded pointer comparison in the RCU loop is equivalent to the
+modeled version comparison if addresses identify the two live publications.
+The supplied address map concerns only the retained guard and the guard
+returned by compare-and-swap at its linearization point. -/
+theorem attempt_with_guard_addresses {Address : Type} (address : ℕ → Address)
+    (logSize : ℕ) (machine : Machine) (ticket : Fin machine.snapshots.size)
+    (distinct : machine.snapshots[ticket.val].version ≠ machine.version →
+      address machine.snapshots[ticket.val].version ≠ address machine.version)
+    [DecidableEq Address] :
+    attempt logSize machine ticket =
+      match ConcreteNTTGoldCache.publish logSize machine.snapshots[ticket.val].tables with
+      | .assertionFailure => .assertionFailure
+      | .indexFailure => .indexFailure
+      | .published proposal =>
+        if address machine.snapshots[ticket.val].version = address machine.version then
+          .committed {machine with version := machine.version + 1, current := {machine.current with tables := proposal}}
+        else .retry proposal := by
+  have same : address machine.snapshots[ticket.val].version = address machine.version ↔
+      machine.snapshots[ticket.val].version = machine.version :=
+    ⟨fun equal => Classical.byContradiction (fun different => distinct different equal), congrArg address⟩
+  simp only [attempt, same]
+
 theorem root_body_valid (logSize : ℕ) (machine : Machine) (after : ConcreteNTTGoldCache.State)
     (root : Limb) (valid : Valid machine)
     (executed : ConcreteNTTGoldCache.getRoot logSize machine.current = .success root after) :
@@ -192,6 +214,20 @@ theorem retained_table_origin (machine : Machine) (reachable : Reachable machine
     (found : lookup machine.current.tables logSize = some table) : newTable logSize = .created table :=
   (reachable_valid machine reachable).cache.tables logSize table (ConcreteNTTCacheLookup.member _ _ _ found)
 
+/-- A successful table lookup through a captured view returns the same table
+as a lookup in the current cache, even after intervening publications. -/
+theorem snapshot_table_read (machine : Machine) (reachable : Reachable machine)
+    (ticket : Fin machine.snapshots.size) (logSize : ℕ) (table : Table)
+    (found : lookup machine.snapshots[ticket.val].tables logSize = some table) :
+    lookup machine.current.tables logSize = some table ∧ newTable logSize = .created table := by
+  have snapshot := (reachable_valid machine reachable).captured
+    machine.snapshots[ticket.val] (Array.getElem_mem_toList ticket.isLt)
+  obtain ⟨added, shape⟩ := snapshot.2.2.2
+  have current : lookup machine.current.tables logSize = some table := by
+    rw [shape]
+    exact ConcreteNTTCacheLookup.append_preserves _ added logSize table found
+  exact ⟨current, retained_table_origin machine reachable logSize table current⟩
+
 theorem retained_root_origin (machine : Machine) (reachable : Reachable machine) (logSize : ℕ) (root : Limb)
     (found : lookup machine.current.roots logSize = some root) :
     ∃ table, newTable logSize = .created table ∧ root = table.root :=
@@ -256,5 +292,126 @@ theorem committed_read_preserved (logSize : ℕ) (before after : Machine) (ticke
   obtain ⟨_,_,added,shape⟩ := commit_post logSize before after ticket (reachable_valid before reachable) executed
   rw [shape]
   exact ConcreteNTTCacheLookup.append_preserves _ _ key table found
+
+/-- Once generation succeeds, a cache hit retains that exact table and a
+miss publishes it using a fresh snapshot. Existing table and root entries
+survive either branch. -/
+theorem initialize_after_generation (logSize : ℕ) (before : Machine) (reachable : Reachable before)
+    (table : Table) (generated : newTable logSize = .created table) :
+    ∃ after, Reachable after ∧ lookup after.current.tables logSize = some table ∧
+      after.current.roots = before.current.roots ∧
+      (∀ key old, lookup before.current.tables key = some old →
+        lookup after.current.tables key = some old) ∧
+      (lookup before.current.tables logSize ≠ none → after = before) ∧
+      (lookup before.current.tables logSize = none →
+        attempt logSize (capture before) (newest before) = .committed after) := by
+  cases found : lookup before.current.tables logSize with
+  | some cached =>
+    have cachedOrigin := retained_table_origin before reachable logSize cached found
+    have same : cached = table := ConcreteNTTGoldTable.Outcome.created.inj (cachedOrigin.symm.trans generated)
+    subst cached
+    exact ⟨before, reachable, found, rfl, fun _ _ h => h, fun _ => rfl, fun h => by cases h⟩
+  | none =>
+    let after : Machine :=
+      { capture before with
+        version := before.version + 1
+        current := { before.current with tables := before.current.tables ++ [(logSize, table)] } }
+    have published : attempt logSize (capture before) (newest before) = .committed after := by
+      unfold attempt
+      rw [capture_value]
+      simp [ConcreteNTTGoldCache.publish, found, generated, capture, after]
+    refine ⟨after, .commit logSize (newest before) (.capture reachable) published, ?_, rfl, ?_, ?_, fun _ => published⟩
+    · exact ConcreteNTTCacheLookup.append_new before.current.tables logSize table found
+    · intro key old kept
+      exact ConcreteNTTCacheLookup.append_preserves _ _ key old kept
+    · intro present
+      exact (present rfl).elim
+
+/-- After fallback initialization, the fresh read finds the generated table
+and does not change the initialized cache. -/
+theorem fresh_read_after_initialization (logSize : ℕ) (before : Machine) (reachable : Reachable before)
+    (table : Table) (generated : newTable logSize = .created table) :
+    ∃ initialized, Reachable (capture initialized) ∧
+      lookup (capture initialized).snapshots[(newest initialized).val].tables logSize = some table ∧
+      (capture initialized).current.roots = before.current.roots ∧
+      ∀ key old, lookup before.current.tables key = some old →
+        lookup (capture initialized).current.tables key = some old := by
+  obtain ⟨initialized, ready, found, roots, preserved, _, _⟩ :=
+    initialize_after_generation logSize before reachable table generated
+  refine ⟨initialized, .capture ready, ?_, roots, preserved⟩
+  rw [capture_value]
+  exact found
+
+/-- A callback that retries after another writer published the same key
+proposes the current table list unchanged. Its successful compare and swap
+advances the publication version and preserves the winning table. -/
+theorem retry_after_stale_miss (logSize : ℕ) (before : Machine) (reachable : Reachable before)
+    (ticket : Fin before.snapshots.size) (table : Table)
+    (miss : lookup before.snapshots[ticket.val].tables logSize = none)
+    (stale : before.snapshots[ticket.val].version ≠ before.version)
+    (present : lookup before.current.tables logSize = some table) :
+    attempt logSize before ticket =
+      .retry (before.snapshots[ticket.val].tables ++ [(logSize, table)]) ∧
+    ∃ after, attempt logSize (capture before) (newest before) = .committed after ∧
+      Reachable after ∧ after.current = before.current ∧ after.version = before.version + 1 := by
+  have generated := retained_table_origin before reachable logSize table present
+  refine ⟨by simp [attempt, ConcreteNTTGoldCache.publish, miss, stale, generated], ?_⟩
+  let after : Machine := { capture before with version := before.version + 1 }
+  have committed : attempt logSize (capture before) (newest before) = .committed after := by
+    unfold attempt
+    rw [capture_value]
+    simp [ConcreteNTTGoldCache.publish, present, capture, after]
+  exact ⟨after, committed, .commit logSize (newest before) (.capture reachable) committed, rfl, rfl⟩
+
+/-- If the requested key is still absent, the retry appends it to the
+current list, including any entries added since the stale snapshot. -/
+theorem retry_after_stale_miss_unfilled (logSize : ℕ) (before : Machine) (reachable : Reachable before)
+    (ticket : Fin before.snapshots.size) (table : Table)
+    (miss : lookup before.snapshots[ticket.val].tables logSize = none)
+    (stale : before.snapshots[ticket.val].version ≠ before.version)
+    (missing : lookup before.current.tables logSize = none)
+    (generated : newTable logSize = .created table) :
+    attempt logSize before ticket =
+      .retry (before.snapshots[ticket.val].tables ++ [(logSize, table)]) ∧
+    ∃ after, attempt logSize (capture before) (newest before) = .committed after ∧
+      Reachable after ∧ after.current.tables = before.current.tables ++ [(logSize, table)] ∧
+      after.current.roots = before.current.roots ∧ after.version = before.version + 1 := by
+  refine ⟨by simp [attempt, ConcreteNTTGoldCache.publish, miss, stale, generated], ?_⟩
+  let after : Machine :=
+    { capture before with
+      version := before.version + 1
+      current := { before.current with tables := before.current.tables ++ [(logSize, table)] } }
+  have committed : attempt logSize (capture before) (newest before) = .committed after := by
+    unfold attempt
+    rw [capture_value]
+    simp [ConcreteNTTGoldCache.publish, missing, generated, capture, after]
+  exact ⟨after, committed, .commit logSize (newest before) (.capture reachable) committed, rfl, rfl, rfl⟩
+
+/-- Finite cache activity while a caller holds a table. Rejected attempts
+leave the machine unchanged and can be omitted from this state history. -/
+inductive Interleaving (start : Machine) : Machine → Prop where
+  | idle : Interleaving start start
+  | capture {before : Machine} (prior : Interleaving start before) : Interleaving start (capture before)
+  | commit {before after : Machine} (prior : Interleaving start before)
+      (logSize : ℕ) (ticket : Fin before.snapshots.size)
+      (executed : attempt logSize before ticket = .committed after) : Interleaving start after
+  | rootSnapshot {before after : Machine} (prior : Interleaving start before)
+      (logSize : ℕ) (ticket : Fin before.snapshots.size) (root : Limb)
+      (executed : readRootSnapshot logSize before ticket = .success root after) : Interleaving start after
+
+theorem interleaving_preserves_table {start after : Machine} (trace : Interleaving start after)
+    (reachable : Reachable start) (key : ℕ) (table : Table)
+    (found : lookup start.current.tables key = some table) :
+    Reachable after ∧ lookup after.current.tables key = some table := by
+  induction trace with
+  | idle => exact ⟨reachable, found⟩
+  | capture _ ih => exact ⟨.capture ih.1, ih.2⟩
+  | commit _ logSize ticket executed ih =>
+    exact ⟨.commit logSize ticket ih.1 executed, committed_read_preserved logSize _ _ ticket ih.1 executed key table ih.2⟩
+  | rootSnapshot _ logSize ticket root executed ih =>
+    have post := root_snapshot_post logSize _ _ ticket (reachable_valid _ ih.1) root executed
+    refine ⟨.rootSnapshot logSize ticket root ih.1 executed, ?_⟩
+    rw [post.2.1]
+    exact ih.2
 
 end FormalProof4FHE.HasteBoots.ConcreteNTTGoldCacheRCU

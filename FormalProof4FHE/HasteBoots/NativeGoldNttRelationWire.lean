@@ -70,6 +70,20 @@ def proofCodec : Codec Proof := transport
   (product NativeLookupRequestWire.tableCodec (product NativeLookupRequestWire.tableCodec
     (product NativeGoldBatchOpening.codec NativeGoldBatchOpening.codec))) proofEquiv
 
+/-- The complete NTT child serializer emits both folded tables and
+both authenticated batch openings in wire order. -/
+def proofChunks (proof : Proof) : List Input :=
+  NativeLookupRequestWire.tableWordChunks proof.coefficients ++
+    NativeLookupRequestWire.tableWordChunks proof.evaluations ++
+    NativeGoldBatchOpening.openingChunks proof.coefficientOpening ++
+    NativeGoldBatchOpening.openingChunks proof.evaluationOpening
+
+theorem proof_serialized_chunks (proof : Proof) :
+    (proofChunks proof).flatten = proofCodec.encode proof := by
+  simp only [proofChunks, List.flatten_append, NativeLookupRequestWire.table_word_chunks_encode,
+    NativeGoldBatchOpening.opening_serialized_chunks, List.append_assoc]
+  rfl
+
 def payload (shape : Shape) (root : NativeGoldSolinas.Word) (contexts : Digest × Digest)
     (co ev : Oracle Stored) : Input :=
   NativeByteCodec.bytes.encode NativeBrakedownContext.modulus ++

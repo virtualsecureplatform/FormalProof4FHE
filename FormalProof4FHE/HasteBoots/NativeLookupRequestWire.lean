@@ -62,6 +62,47 @@ theorem rowCodec_read_eq_reference (bytes : Input) :
     rowCodec.read bytes = (vector usize).read bytes := UsizeVectorCost.read_value bytes
 
 def tableCodec : Codec Table := vector rowCodec
+/-- Length prefix and exact raw u64 words of a Goldilocks row. -/
+def rowWordChunks (row : Row) : List Input :=
+  NativeUsizeMessage.encodeWord (BitVec.ofNat 64 row.val.length) ::
+    row.val.map (fun word => NativeUsizeMessage.encodeWord (BitVec.ofNat 64 word.val))
+
+theorem row_word_chunks_encode (row : Row) : (rowWordChunks row).flatten = rowCodec.encode row := by
+  unfold rowWordChunks
+  change (NativeUsizeMessage.encodeWord (BitVec.ofNat 64 row.val.length) ::
+    row.val.map (fun word => NativeUsizeMessage.encodeWord (BitVec.ofNat 64 word.val))).flatten =
+      (vector usize).encode row
+  have payload : row.val.map (fun word => NativeUsizeMessage.encodeWord (BitVec.ofNat 64 word.val)) =
+      row.val.flatMap (fun word => [NativeUsizeMessage.encodeWord (BitVec.ofNat 64 word.val)]) := by
+    generalize row.val = words
+    induction words with
+    | nil => rfl
+    | cons word rest ih => simp only [List.map_cons, List.flatMap_cons, List.singleton_append, ih]
+  rw [payload]
+  apply NativePrefixCodec.vector_serialized_chunks
+  · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt row.property]
+  · intro word _
+    simp only [List.flatten_cons, List.flatten_nil, List.append_nil, NativeUsizeMessage.encodeWord_eq]
+    have exact : (BitVec.ofNat 64 word.val).toFin = word := by
+      apply Fin.ext
+      exact Nat.mod_eq_of_lt word.isLt
+    rw [exact]
+    rfl
+
+/-- Length prefix and serialized rows of a folded Goldilocks table. -/
+def tableWordChunks (table : Table) : List Input :=
+  NativeUsizeMessage.encodeWord (BitVec.ofNat 64 table.val.length) ::
+    table.val.flatMap rowWordChunks
+
+/-- The folded-table serializer retains the raw spelling of every word. -/
+theorem table_word_chunks_encode (table : Table) :
+    (tableWordChunks table).flatten = tableCodec.encode table := by
+  unfold tableWordChunks
+  apply NativePrefixCodec.vector_serialized_chunks
+  · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt table.property]
+  · intro row _
+    exact row_word_chunks_encode row
+
 def configCodec : Codec Config := transport (product usize (product tableCodec usize)) configEquiv
 def requestCodec : Codec Request := transport (product configCodec (vector usize)) requestEquiv
 def requestsCodec : Codec (NativePrefixCodec.Vector Request) := vector requestCodec

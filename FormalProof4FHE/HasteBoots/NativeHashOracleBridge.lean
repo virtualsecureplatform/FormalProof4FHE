@@ -73,6 +73,25 @@ theorem replay_of_known {A : Type} (program : OracleComp (Input →ₒ Digest) A
       exact List.mem_cons_of_mem _ member)
     simpa only [simulateQ_bind,simulateQ_spec_query,implementation,ObservationReplay.hash,ObservationReplay.run_bind,WriterT.run_mk,Option.bind_some] using remaining
 
+/-- A successful partial replay in a truthful cache has the same value
+as the total execution, even when the cache is missing unrelated answers. -/
+theorem value_of_replay {A : Type} (program : OracleComp (Input →ₒ Digest) A) (world : World)
+    (state : JointHashCache.State) (agrees : JointHashCache.AgreesWorld world state)
+    (value : A) (replayed : simulateQ state.cache.toPartialImpl program = some value) :
+    (simulateQ (implementation world) program).run.1 = value := by
+  induction program using OracleComp.inductionOn with
+  | pure result =>
+    exact Option.some.inj replayed
+  | query_bind input next ih =>
+    rw [simulateQ_bind, simulateQ_spec_query, QueryCache.toPartialImpl_apply] at replayed
+    cases cached : state.cache input with
+    | none => simp [cached] at replayed
+    | some answer =>
+      have correct := agrees input answer cached
+      simp only [cached] at replayed
+      simpa only [simulateQ_bind, simulateQ_spec_query, implementation, ObservationReplay.hash,
+        ObservationReplay.run_bind, WriterT.run_mk, correct] using ih answer replayed
+
 theorem truthful {A : Type} (program : OracleComp (Input →ₒ Digest) A) (world : World) :
     ObservationReplay.Agrees world (simulateQ (implementation world) program).run.2 := by
   induction program using OracleComp.inductionOn with

@@ -63,6 +63,29 @@ theorem checked_valid (p degree w fuel : ℕ) (transcript : Transcript) (label :
       some (request p degree w fuel transcript label count) := by
   simp [checkedRequest, Nat.ne_of_gt positive, fits]
 
+/-- The degree-three native request fits exactly through the largest
+64-bit count whose triple is representable. -/
+theorem checked_degree_three (p w fuel : ℕ) (transcript : Transcript) (label : Input)
+    (count : BitVec 64) :
+    checkedRequest p 3 w fuel transcript label count.toNat =
+      if count.toNat ≤ 6148914691236517205 then
+        some (request p 3 w fuel transcript label count.toNat)
+      else none := by
+  have fits : count.toNat * 3 < TranscriptFrame.lengthLimit ↔
+      count.toNat ≤ 6148914691236517205 := by
+    change count.toNat * 3 < 18446744073709551616 ↔ _
+    omega
+  simp [checkedRequest, fits]
+
+/-- On the nonoverflowing branch the native 64-bit multiply supplies
+the exact natural coefficient count to the descriptor serializer. -/
+theorem degree_three_coefficient_word (count : BitVec 64)
+    (fits : count.toNat ≤ 6148914691236517205) :
+    (count * (3 : BitVec 64)).toNat = count.toNat * 3 := by
+  rw [BitVec.toNat_mul]
+  change count.toNat * 3 % 18446744073709551616 = _
+  exact Nat.mod_eq_of_lt (by omega)
+
 theorem request_count (p degree w fuel : ℕ) (transcript : Transcript) (label : Input) (count : ℕ) (world : World) :
     let result := stateOf (run (request p degree w fuel transcript label count) world).run.1
     result.remaining + result.values.length = count * degree :=

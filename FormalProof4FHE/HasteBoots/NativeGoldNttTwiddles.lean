@@ -113,12 +113,68 @@ theorem subtree_exponent (log depth half : ℕ) (positive : log ≠ 0) (halfBoun
   conv_lhs => lhs; lhs; rw [split,pow_succ]
   ring
 
+/-- The scalar stage adds the group ordinal to its shifted subtree address.
+The resulting exponent includes the reversed local group bits above the
+reversed recursion path, followed by the odd-root factor. -/
+theorem scalar_group_exponent (remaining depth stage : ℕ)
+    (node : Fin (2^depth)) (group : Fin (2^stage)) :
+    reverse ((remaining+1)+(stage+depth)) ((2^depth+node.val)*2^stage+group.val) =
+      (2*(2^depth*reverse stage group.val+reverse depth node.val)+1)*2^remaining := by
+  let child := group.val + 2^stage * node.val
+  have childBound : child < 2^(stage+depth) := calc
+    child < 2^stage + 2^stage * node.val := Nat.add_lt_add_right group.isLt _
+    _ = 2^stage * (node.val+1) := by ring
+    _ ≤ 2^stage * 2^depth := Nat.mul_le_mul_left _ node.isLt
+    _ = _ := (pow_add ..).symm
+  have slot : (2^depth+node.val)*2^stage+group.val = 2^(stage+depth)+child := by
+    dsimp [child]
+    rw [pow_add]
+    ring
+  rw [slot, subtree_exponent _ _ _ (by omega) childBound]
+  simp only [child, reverse_append stage depth _ _ group.isLt, Nat.add_sub_cancel]
+
 noncomputable section
 
 theorem twiddles_value (log : ℕ) (root : Word) (index : Fin (2^log)) :
     NativeGoldSolinas.value ((twiddles log root)[index.val]'(by rw [NativeGoldNtt.twiddles_length]; exact index.isLt)) =
       NativeGoldSolinas.value root^(reverse log index.val) := by
   rw [twiddles_get,NativeGoldSolinas.pow_value]
+
+/-- Both outputs of the scalar butterfly use the group-specific odd root.
+The table read uses the same optional lookup as the executable stage. -/
+theorem scalar_group_butterfly (remaining depth stage : ℕ)
+    (node : Fin (2^depth)) (group : Fin (2^stage)) (root low high : Word) :
+    let log := (remaining+1)+(stage+depth)
+    let slot := (2^depth+node.val)*2^stage+group.val
+    let weighted := NativeGoldSolinas.mul high ((twiddles log root)[slot]?.getD 0)
+    let exponent := (2*(2^depth*reverse stage group.val+reverse depth node.val)+1)*2^remaining
+    let term := NativeGoldSolinas.value high * NativeGoldSolinas.value root ^ exponent
+    (NativeGoldSolinas.value (NativeGoldSolinas.add low weighted),
+     NativeGoldSolinas.value (NativeGoldSolinas.sub low weighted)) =
+    (NativeGoldSolinas.value low + term, NativeGoldSolinas.value low - term) := by
+  dsimp only
+  let log := (remaining+1)+(stage+depth)
+  let slot := (2^depth+node.val)*2^stage+group.val
+  have bound : slot < 2^log := calc
+    slot < (2^depth+node.val+1)*2^stage := by
+      dsimp [slot]
+      rw [Nat.succ_mul]
+      exact Nat.add_lt_add_left group.isLt _
+    _ ≤ (2^depth*2)*2^stage := by
+      apply Nat.mul_le_mul_right
+      have := node.isLt
+      omega
+    _ = 2^(1+(stage+depth)) := by simp only [pow_add, pow_one]; ring
+    _ ≤ 2^log := Nat.pow_le_pow_right (by decide) (by dsimp [log]; omega)
+  have lookup := twiddles_value log root ⟨slot,bound⟩
+  have present : slot < (twiddles log root).length := by
+    rwa [NativeGoldNtt.twiddles_length]
+  change NativeGoldSolinas.value ((twiddles log root)[slot]) =
+      NativeGoldSolinas.value root ^ reverse log slot at lookup
+  dsimp only [log,slot] at lookup present
+  rw [scalar_group_exponent] at lookup
+  simp only [List.getElem?_eq_getElem present, Option.getD_some, NativeGoldSolinas.add_value,
+    NativeGoldSolinas.sub_value, NativeGoldSolinas.mul_value, lookup]
 
 end
 end FormalProof4FHE.HasteBoots.NativeGoldNttTwiddles

@@ -67,14 +67,14 @@ theorem relationSources_value (message : Input) :
 coefficient rows, and one source vector. Charge for parsing and canonical
 reencoding, byte comparison, and storing the decoded source pairs. -/
 def accumulatorSources (message : Input) : Run (Option (List Source)) :=
-  let decoded := NativeExactCodec.read NativeBabyBearAccumulatorWire.codec message
+  let decoded := NativeExactCodec.read NativeAccumulatorSourceWire.codec message
   ⟨decoded.map (fun fields => fields.2.2.2.val.map storeSource), 100 * message.length + 4000⟩
 
 theorem accumulatorSources_value (message : Input) :
     (accumulatorSources message).value.map (List.map sourceView) =
-      (NativeExactCodec.read NativeBabyBearAccumulatorWire.codec message).map (fun fields => fields.2.2.2.val) := by
+      (NativeExactCodec.read NativeAccumulatorSourceWire.codec message).map (fun fields => fields.2.2.2.val) := by
   unfold accumulatorSources
-  cases NativeExactCodec.read NativeBabyBearAccumulatorWire.codec message with
+  cases NativeExactCodec.read NativeAccumulatorSourceWire.codec message with
   | none => rfl
   | some fields => simp [List.map_map, Function.comp_def, storeSource_view]
 

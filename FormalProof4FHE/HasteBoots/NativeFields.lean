@@ -21,6 +21,16 @@ namespace FormalProof4FHE.HasteBoots.NativeFields
 def goldilocksModulus : ℕ := 18446744069414584321
 def babyBearModulus : ℕ := 2013265921
 
+/-- The signed LLVM literal and its unsigned decimal spelling represent
+the same Goldilocks characteristic. The decimal digit loop uses a 128-bit
+accumulator and ASCII subtraction before each multiply-add. -/
+theorem goldilocks_characteristic_decimal :
+    ((-4294967295 : BitVec 64).toNat = goldilocksModulus) ∧
+      (([49, 56, 52, 52, 54, 55, 52, 52, 48, 54, 57, 52, 49, 52, 53, 56, 52, 51, 50, 49] : List Nat).foldl
+        (fun acc byte => acc * 10 + BitVec.ofNat 128 (byte - 48)) (0 : BitVec 128)).toNat =
+        goldilocksModulus := by
+  decide
+
 theorem goldilocks_prime : goldilocksModulus.Prime := by
   change Nat.Prime 18446744069414584321
   apply lucas_primality _ (7 : ZMod 18446744069414584321)

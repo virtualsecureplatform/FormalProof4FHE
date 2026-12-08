@@ -36,7 +36,7 @@ theorem payload_length (shape : Shape) (initial final : Row) (keys : Vector Nati
   simp only [List.length_append]
   omega
 
-private theorem binding_frame (ctx : Context) (world : World) (bound : Bound)
+theorem binding_frame (ctx : Context) (world : World) (bound : Bound)
     (executed : (run (NativeGoldAccumulatorWire.binding ctx.parent ctx.shape ctx.initial ctx.final ctx.sources) world).run.1 = some bound)
     (polynomial : ctx.shape.polynomialSize.val ≤ 1024) : bound.parent = NativeTranscript.absorb ctx.parent 1 (utf8 "packed accumulator canonical linkage v1")
       (NativeGoldAccumulatorWire.payload ctx.shape ctx.initial ctx.final bound.keys) ∧

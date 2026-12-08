@@ -29,6 +29,22 @@ theorem address (block : Fin m) (lane : Fin b) :
   change lane.val + b * block.val = block.val * b + lane.val
   ac_rfl
 
+/-- Mapping stored words into the field commutes with the encoder's
+flat-address lookup and supplies field zero for each missing coefficient. -/
+theorem padded_stored {W : Type} (words : List W) (decode : W → F) (zero : W)
+    (decodeZero : decode zero = 0) (input : Fin words.length → F)
+    (stored : ∀ i, decode words[i.val] = input i)
+    (block : Fin m) (lane : Fin b) :
+    decode (words[block.val*b+lane.val]?.getD zero) = padded input block lane := by
+  unfold padded
+  rw [address]
+  split
+  · rename_i inside
+    rw [List.getElem?_eq_getElem inside, Option.getD_some]
+    exact stored ⟨_,inside⟩
+  · rename_i outside
+    rw [List.getElem?_eq_none (Nat.le_of_not_gt outside), Option.getD_none, decodeZero]
+
 /-- Recover the original flat message; padded coordinates are not returned. -/
 def recover (capacity : size ≤ m * b) (coefficients : Fin m → Fin b → F)
     (index : Fin size) : F :=

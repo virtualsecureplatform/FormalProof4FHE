@@ -35,6 +35,23 @@ def loopFrom (hash : Digest → Digest → M Digest) (index : ℕ) : ℕ → Dig
       loopFrom hash index (level + 1) next rest
 
 omit [LawfulMonad M] in
+/-- The enumerated sibling fold in the native checker performs the same
+ordered hash calls as the path model, starting at any enumeration offset. -/
+theorem enumerated_fold (hash : Digest → Digest → M Digest) (index level : ℕ)
+    (leaf : Digest) (siblings : List Digest) :
+    (siblings.zipIdx level).foldlM (fun acc item =>
+      if ((index >>> item.2) &&& 1) = 0 then hash acc item.1 else hash item.1 acc) leaf =
+    loopFrom hash index level leaf siblings := by
+  induction siblings generalizing level leaf with
+  | nil => rfl
+  | cons sibling rest ih =>
+    simp only [List.zipIdx_cons, List.foldlM_cons, loopFrom, branch,
+      Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
+    apply congrArg (fun k => _ >>= k)
+    funext next
+    simpa only [Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow] using ih (level+1) next
+
+omit [LawfulMonad M] in
 theorem loopFrom_root (hash : Digest → Digest → M Digest) (index level : ℕ) (leaf : Digest)
     (siblings : List Digest) :
     loopFrom hash index level leaf siblings = root hash (index / 2 ^ level) leaf siblings := by

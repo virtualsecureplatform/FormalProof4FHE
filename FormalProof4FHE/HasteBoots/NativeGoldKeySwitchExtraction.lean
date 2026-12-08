@@ -135,6 +135,19 @@ theorem program_origin {Memory : Type} (ctx : Context) (single : NativeGoldPcsPr
       refine ⟨tablesAt.trans (congrArg some facts.1.symm),facts.2.1,?_,?_,facts.2.2.2.2⟩
       · rw [facts.2.1]; exact facts.2.2.1
       · simpa only [facts.1] using facts.2.2.2.1
+/-- The extraction tables, returned ZeroCheck, terminal check and output
+opening determine the final extraction outcome in both directions. -/
+theorem program_verification_iff {Memory : Type}
+    (ctx : Context) (single : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory)
+    (world : World) (work : Work) (result : Result Memory) :
+    (run (program ctx single memory) world).run.1 = .verification work result ↔
+      Origin ctx single memory world work result := by
+  refine ⟨program_origin ctx single memory world work result, ?_⟩
+  intro origin
+  simp only [program, origin.tables, OracleProgram.run_bind, ObservationReplay.run_bind,
+    NativeGoldSingleZeroVerifier.run_steps, ← origin.machine, afterZero, origin.finished,
+    origin.terminal, run, CanonicalTranscriptSampler.run_pure, origin.opened]
+
 theorem initialized {Memory : Type} (ctx : Context) (single : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory)
     (world : World) (work : Work) (progress : Progress Memory)
     (computed : (run (program ctx single memory) world).run.1 = .verification work (.done progress)) :

@@ -44,6 +44,23 @@ theorem prepare_spec (tables : Tables) (plan : Plan) (pp : Parameters Stored) (p
     exact ⟨by rw [NativeGoldNttRelationData.vector_spec _ _ packedAt]; exact publicAt,
       firstAt,lastAt,checked,NativeGoldPcsWire.fromPairs_spec _ _ queryAt⟩
   · cases rest
+/-- The successful terminal check starts openings on the packed
+ZeroCheck query and the original proof rows. -/
+theorem prepare_of_checked (tables : Tables) (plan : Plan) (pp : Parameters Stored)
+    (proof : Proof) (claim : Subclaim) (work : Prepared)
+    (evaluated : NativeGoldMonomialEvaluation.evaluate tables plan pp.width claim.query =
+      some work.publicValue.val)
+    (first : proof.values.val[0]? = some work.first)
+    (last : proof.values.val[1]? = some work.last)
+    (checked : NativeGoldPackedTerminal.check (productShape pp) claim (factors work) = true)
+    (query : NativeGoldPcsWire.fromPairs claim.query = some work.query) :
+    prepare tables plan pp proof claim = some work := by
+  have packed : NativeGoldNttRelationData.vector work.publicValue.val = some work.publicValue := by
+    rw [NativeGoldNttRelationData.vector, dite_eq_left work.publicValue.property]
+  simp only [factors] at checked
+  simp only [prepare, evaluated, Option.bind_some, packed, first, last, checked,
+    ite_true, query, Option.map_some]
+
 theorem lane_checked (tables : Tables) (plan : Plan) (pp : Parameters Stored) (proof : Proof) (claim : Subclaim) (work : Prepared)
     (computed : prepare tables plan pp proof claim = some work) :
     ∃ actual, NativeGoldPackedExpression.evaluate (productShape pp) (factors work) = some actual ∧

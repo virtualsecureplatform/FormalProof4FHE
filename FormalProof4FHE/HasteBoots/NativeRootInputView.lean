@@ -5,7 +5,7 @@ public import FormalProof4FHE.HasteBoots.NativeExactCodec
 public import FormalProof4FHE.HasteBoots.NativeGoldBatchMessage
 public import FormalProof4FHE.HasteBoots.NativeGoldLinearMessage
 public import FormalProof4FHE.HasteBoots.NativeBabyBearKeySwitchBinding
-public import FormalProof4FHE.HasteBoots.NativeBabyBearAccumulatorWire
+public import FormalProof4FHE.HasteBoots.NativeAccumulatorSourceWire
 public import FormalProof4FHE.HasteBoots.NativeGoldPackedShape
 import all Init.Data.String.Defs
 @[expose] public section
@@ -144,7 +144,7 @@ def frameSources (frame : TranscriptFrame.Frame) : Option (List NativeCanonicalL
     else if frame.label = relationLabel then
       (NativeExactCodec.read relationBindingCodec frame.message).map relationSources
     else if frame.label = NativeBabyBearAccumulatorWire.label then
-      (NativeExactCodec.read NativeBabyBearAccumulatorWire.codec frame.message).map (fun fields => fields.2.2.2.val)
+      (NativeExactCodec.read NativeAccumulatorSourceWire.codec frame.message).map (fun fields => fields.2.2.2.val)
     else none
   else none
 
@@ -268,9 +268,9 @@ theorem babyBearIncrement_complete (binding : NativeBabyBearKeySwitchBinding.Bin
     NativeBabyBearKeySwitchBinding.readBabyBearIncrementSource_encode binding degree, selected,
     Option.map_some]
 
-theorem babyBearAccumulator_complete (fields : NativeBabyBearAccumulatorWire.Fields) :
-    frameSources (NativeBabyBearAccumulatorWire.frame fields) = some fields.2.2.2.val := by
-  simp only [frameSources, NativeBabyBearAccumulatorWire.frame,
+theorem accumulator_complete (fields : NativeAccumulatorSourceWire.Fields) :
+    frameSources ⟨1, NativeBabyBearAccumulatorWire.label, NativeAccumulatorSourceWire.codec.encode fields⟩ = some fields.2.2.2.val := by
+  simp only [frameSources,
     show NativeBabyBearAccumulatorWire.label ≠ NativeCanonicalLookupWire.registryLabel by decide +kernel,
     show NativeBabyBearAccumulatorWire.label ≠ NativeCanonicalLookupWire.label by decide +kernel,
     show NativeBabyBearAccumulatorWire.label ≠ NativeTranscript.utf8 "mw batched row-code v1" by decide +kernel,
@@ -280,6 +280,13 @@ theorem babyBearAccumulator_complete (fields : NativeBabyBearAccumulatorWire.Fie
     show NativeBabyBearAccumulatorWire.label ≠ nttLabel by decide +kernel,
     show NativeBabyBearAccumulatorWire.label ≠ relationLabel by decide +kernel, ite_false, ite_true,
     NativeExactCodec.read_encode, Option.map_some]
+
+theorem babyBearAccumulator_complete (fields : NativeBabyBearAccumulatorWire.Fields) :
+    frameSources (NativeBabyBearAccumulatorWire.frame fields) = some fields.2.2.2.val := by
+  have parsed := accumulator_complete (fields.1,NativeAccumulatorSourceWire.widen fields.2.1,
+    NativeAccumulatorSourceWire.widen fields.2.2.1,fields.2.2.2)
+  rw [NativeAccumulatorSourceWire.baby_encode] at parsed
+  exact parsed
 
 theorem registry_complete (sources : NativePrefixCodec.Vector NativeCanonicalLookupWire.Source) :
     frameSources ⟨1,NativeCanonicalLookupWire.registryLabel,NativeCanonicalLookupWire.sourcesCodec.encode sources⟩ =

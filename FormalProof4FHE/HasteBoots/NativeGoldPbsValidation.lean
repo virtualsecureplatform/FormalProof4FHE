@@ -135,6 +135,129 @@ theorem checkTasks_origin (tasks : List (Parameters Stored × (Unit → Bool))) 
             · exact ih computed selected later
       · cases computed
 
+/-- A context check records one SHA-512 observation for the parameter. -/
+def contextObservation (world : World) (parameter : Parameters Stored) : NativeTranscript.Observation :=
+  let input := NativeGoldPbsParameters.contextInput parameter
+  .hash input (List.ofFn (InputIndexedOracle.sha512 world input))
+
+/-- A successful validation task list records the contexts in task order,
+including repeated visits to the same parameter. -/
+theorem checkTasks_success_observations (tasks : List (Parameters Stored × (Unit → Bool)))
+    (world : World) (success : (run (checkTasks tasks) world).run.1 = true) :
+    (run (checkTasks tasks) world).run.2 =
+      tasks.map (fun task => contextObservation world task.1) := by
+  induction tasks with
+  | nil => rfl
+  | cons task rest ih =>
+    by_cases allowed : task.2 () = true
+    · simp only [checkTasks, allowed, ite_true, OracleProgram.run_bind, ObservationReplay.run_bind,
+        NativeGoldPbsParameters.context_exact] at success ⊢
+      rw [ih success]
+      rfl
+    · simp [checkTasks, allowed, run] at success
+
+/-- Public-key validation always hashes its context once. The equality test
+that follows contributes no observation even when the supplied digest differs. -/
+theorem publicKey_observations (parameter : Parameters Stored)
+    (expected : NativeRootMessage.Digest) (roots : NativePrefixCodec.Vector NativeRootMessage.Digest)
+    (world : World) :
+    (run (publicKey parameter expected roots) world).run.2 = [contextObservation world parameter] := by
+  simp only [publicKey, OracleProgram.run_bind, ObservationReplay.run_bind,
+    NativeGoldPbsParameters.context_exact, run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+  rfl
+
+/-- Successful canonical setup validation checks four parameter contexts,
+then hashes the bootstrap and switching key contexts in that order. -/
+theorem canonicalSetup_success_observations (pp : Roles) (setup : Setup) (world : World)
+    (success : (run (canonicalSetup pp setup) world).run.1 = true) :
+    (run (canonicalSetup pp setup) world).run.2 =
+      [pp 2, pp 5, pp 13, pp 16, pp 2, pp 13].map (contextObservation world) := by
+  cases geometry : dimensions setup.config (pp 2).width with
+  | none => simp [canonicalSetup, geometry, run] at success
+  | some dims =>
+    simp only [canonicalSetup, geometry] at success ⊢
+    let tasks := List.ofFn (fun index : Fin 4 =>
+      let parameter := (![pp 2,pp 5,pp 13,pp 16] : Fin 4 → Parameters Stored) index
+      (parameter, fun _ : Unit => (if index.val%2 = 0 then decide (parameter.width = (pp 2).width)
+        else decide (0 < parameter.width.val ∧ parameter.width.val ≤ (pp 2).width.val)) &&
+        decide (parameter.numVariables = dims index)))
+    change (run (bind (checkTasks tasks) _) world).run.1 = true at success
+    change (run (bind (checkTasks tasks) _) world).run.2 = _
+    simp only [OracleProgram.run_bind, ObservationReplay.run_bind] at success ⊢
+    cases valid : (run (checkTasks tasks) world).run.1 with
+    | false => simp [valid, run] at success
+    | true =>
+      rw [checkTasks_success_observations tasks world valid]
+      simp only [valid, ite_true, OracleProgram.run_bind, ObservationReplay.run_bind] at success ⊢
+      cases binary : (run (publicKey (pp 2) setup.br.context setup.br.roots) world).run.1 with
+      | none => simp [binary, run] at success
+      | some keys =>
+        simp only [OracleProgram.run_bind, ObservationReplay.run_bind,
+          publicKey_observations, run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+        rfl
+
+/-- Successful validation records the main, helper, final-source and
+canonical-setup context hashes in verifier order. -/
+theorem validate_success_observations (pp : Roles) (setup : Setup) (world : World)
+    (success : (run (validate pp setup) world).run.1 = true) :
+    (run (validate pp setup) world).run.2 =
+      (NativeGoldPbsParameters.main pp ++ [pp 5, pp 16] ++ NativeGoldPbsParameters.finalSources pp ++
+        [pp 2, pp 5, pp 13, pp 16, pp 2, pp 13]).map (contextObservation world) := by
+  cases geometry : dimensions setup.config (pp 0).width with
+  | none => simp [validate, geometry, run] at success
+  | some dims =>
+    by_cases width : (pp 0).width.val < 3
+    · simp [validate, geometry, width, run] at success
+    · let mainTasks := sourceTasks (pp 0).width (dims 0) (NativeGoldPbsParameters.main pp)
+      let helperTasks := [helperTask (pp 0).width (dims 1) (pp 5), helperTask (pp 0).width (dims 3) (pp 16)]
+      let finalTasks := sourceTasks (pp 0).width (dims 2) (NativeGoldPbsParameters.finalSources pp)
+      simp only [validate, geometry, ite_eq_right width] at success ⊢
+      change (run (bind (checkTasks mainTasks) _) world).run.1 = true at success
+      change (run (bind (checkTasks mainTasks) _) world).run.2 = _
+      simp only [OracleProgram.run_bind, ObservationReplay.run_bind] at success ⊢
+      cases main : (run (checkTasks mainTasks) world).run.1 with
+      | false => simp [main, run] at success
+      | true =>
+        rw [checkTasks_success_observations mainTasks world main]
+        simp only [main, Bool.not_true, Bool.false_eq_true, ite_false] at success ⊢
+        simp only [OracleProgram.run_bind, ObservationReplay.run_bind] at success ⊢
+        cases helpers : (run (checkTasks helperTasks) world).run.1 with
+        | false => simp [helperTasks, helpers, run] at success
+        | true =>
+          have helpersLog := checkTasks_success_observations helperTasks world helpers
+          dsimp only [helperTasks] at helpers helpersLog
+          rw [helpersLog]
+          simp only [helpers, Bool.not_true, Bool.false_eq_true, ite_false] at success ⊢
+          cases digitsAt : decomposition setup.config with
+          | none => simp [digitsAt, run] at success
+          | some result =>
+            rcases result with ⟨length, digits⟩
+            by_cases bad : setup.br.roots.val.length ≠ 2 * digits.val ∨
+                setup.br.polynomialSize ≠ setup.config.n ∨ setup.br.rounds ≠ setup.config.lwe ∨
+                setup.br.basisBits ≠ setup.config.brBits
+            · simp [digitsAt, bad, run] at success
+            · simp only [digitsAt, ite_eq_right bad, OracleProgram.run_bind, ObservationReplay.run_bind] at success ⊢
+              cases final : (run (checkTasks finalTasks) world).run.1 with
+              | false => simp [finalTasks, final, run] at success
+              | true =>
+                have finalLog := checkTasks_success_observations finalTasks world final
+                dsimp only [finalTasks] at final finalLog
+                rw [finalLog]
+                simp only [final, Bool.not_true, Bool.false_eq_true, ite_false,
+                  OracleProgram.run_bind, ObservationReplay.run_bind] at success ⊢
+                cases canonical : (run (canonicalSetup pp setup) world).run.1 with
+                | false => simp [canonical, run] at success
+                | true =>
+                  rw [canonicalSetup_success_observations pp setup world canonical]
+                  simp [run, mainTasks, sourceTasks, helperTask, List.map_map, Function.comp_def, List.append_assoc]
+                  rfl
+
+theorem validate_success_observation_count (pp : Roles) (setup : Setup) (world : World)
+    (success : (run (validate pp setup) world).run.1 = true) :
+    (run (validate pp setup) world).run.2.length = 22 := by
+  rw [validate_success_observations pp setup world success]
+  rfl
+
 theorem replay (pp : Roles) (setup : Setup) : ObservationReplay.Replayable (run (validate pp setup)) :=
   OracleProgram.run_replay _
 

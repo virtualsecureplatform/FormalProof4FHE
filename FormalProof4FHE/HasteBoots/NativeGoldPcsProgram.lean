@@ -36,6 +36,37 @@ def program {Memory : Type} (ctx : Context) (choose : Scheduler Memory) (fuel : 
       .pure (.completed work ⟨pool,NativeGoldPcsAcceptance.finish ctx.parameters ctx.query ctx.opening ctx.claimed work pool⟩))
   | prior => .pure (.prefix prior))
 
+/-- A distinct-column mismatch stops at sampling. Encoding, worker
+scheduling and Merkle authentication add no work on this path. -/
+theorem distinct_count_rejection {Memory : Type} (ctx : Context) (choose : Scheduler Memory)
+    (workerFuel : ℕ) (memory : Memory) (world : World)
+    (geometry : NativeBrakedownParameters.Geometry) (state : NativeFieldVector.State)
+    (afterField : Transcript) (preludeLog : List Observation)
+    (prelude : (run (NativeGoldPcsPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.transcript ctx.root ctx.query ctx.claimed ctx.opening ctx.fieldFuel) world).run =
+        (.sampling geometry (.finished state afterField), preludeLog))
+    (weights : List NativeFieldRepresentation.GoldWord)
+    (structured : NativeGoldPcsArithmetic.structured ctx.parameters.width.val ctx.parameters.leftVariables.val
+      ctx.query.models = some weights)
+    (sample : NativeIndexRequest.Result) (sampleLog : List Observation)
+    (sampled : (run (NativeIndexRequest.request
+      (NativeGoldPcsWire.bindResponses afterField ctx.opening.test ctx.opening.evaluation)
+      NativeGoldPcsColumns.label (NativeGoldBlockCode.description.row.blocks ctx.parameters.code)
+      ctx.parameters.queries) world).run = (some sample, sampleLog))
+    (mismatch : ctx.opening.columns.val.length ≠ sample.indices.length) :
+    (run (program ctx choose workerFuel memory) world).run =
+      (.prefix (.prefix (.prefix (.rejected .distinctCount))), preludeLog ++ sampleLog) := by
+  have columns : (run (NativeGoldPcsColumns.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.transcript ctx.root ctx.query ctx.claimed ctx.opening ctx.fieldFuel) world).run =
+        (.rejected .distinctCount, preludeLog ++ sampleLog) := by
+    rw [NativeGoldPcsColumns.run_protocol, prelude]
+    simp only [NativeGoldPcsColumns.continuePrelude, NativeGoldPcsColumns.run_afterField,
+      structured, sampled, ite_eq_right mismatch]
+  simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind, Context.prefix,
+    NativeGoldPcsWorkers.run_protocol, NativeGoldPcsEncoding.run_protocol, columns,
+    NativeGoldPcsEncoding.continueColumns, NativeGoldPcsWorkers.advance,
+    run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+
 /-- The preparation phase accounts for all SHAKE outputs when the hash
 scheduler issues no SHAKE reads. -/
 theorem output_mem_iff {Memory : Type} (ctx : Context) (choose : Scheduler Memory)
@@ -86,6 +117,29 @@ theorem accepted_flags {Memory : Type} (ctx : Context) (choose : Scheduler Memor
   have origin := completed_origin ctx choose fuel memory world work completion executed
   rw [origin.status] at accepted
   exact (NativeGoldPcsAcceptance.accepted_iff _ _ _ _ _ _ _).mp accepted
+
+/-- Preparing the opening, accepting every column worker and verifying
+the reconstructed claim are sufficient as well as necessary for acceptance. -/
+theorem accepted_iff {Memory : Type} (ctx : Context) (choose : Scheduler Memory)
+    (fuel : ℕ) (memory : Memory) (world : World) (work : Prepared) (next : Transcript) :
+    (∃ completion, (run (program ctx choose fuel memory) world).run.1 = .completed work completion ∧
+      completion.status = .accepted next) ↔
+    (run ctx.prefix world).run.1 = .prepared work ∧
+      HashWorkerPool.allAccepted
+        (run (CausalHashWorkerPool.program (choose work) fuel (workers work) memory) world).run.1.workers = true ∧
+      NativeGoldPcsClaim.verify ctx.parameters ctx.query ctx.opening.evaluation.val ctx.claimed = .ok () ∧
+      next = work.transcript := by
+  constructor
+  · rintro ⟨completion, executed, accepted⟩
+    have origin := completed_origin ctx choose fuel memory world work completion executed
+    have flags := accepted_flags ctx choose fuel memory world work completion executed next accepted
+    exact ⟨origin.prepared, by simpa only [origin.pool] using flags.1, flags.2⟩
+  · rintro ⟨prepared, workersAccepted, claim, transcript⟩
+    let pool := (run (CausalHashWorkerPool.program (choose work) fuel (workers work) memory) world).run.1
+    refine ⟨⟨pool, NativeGoldPcsAcceptance.finish ctx.parameters ctx.query ctx.opening ctx.claimed work pool⟩, ?_, ?_⟩
+    · simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind, prepared, run,
+        CanonicalTranscriptSampler.run_pure, pool]
+    · exact (NativeGoldPcsAcceptance.accepted_iff _ _ _ _ _ _ _).mpr ⟨workersAccepted, claim, transcript⟩
 
 theorem accepted_value {Memory : Type} (ctx : Context) (choose : Scheduler Memory) (fuel : ℕ) (memory : Memory)
     (world : World) (work : Prepared) (completion : NativeGoldPcsAcceptance.Completion Memory work.jobs.length)

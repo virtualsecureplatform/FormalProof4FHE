@@ -35,12 +35,58 @@ def read (bytes : Input) : Option (ℕ × Input) :=
   (NativeUsizeMessage.read (bytes.take (headerSize (bytes.headD 0)))).map
     (fun value => (value, bytes.drop (headerSize (bytes.headD 0))))
 
+/-- Value and remaining input after the audited 64-bit count load.
+The first byte is either the value itself or a width discriminant. -/
+def readCountPrefix64 : Input → Option (ℕ × Input)
+  | [] => none
+  | tag :: tail =>
+    if tag.val < 251 then some (tag.val, tail)
+    else
+      let width := if tag = 251 then 2 else if tag = 252 then 4 else if tag = 253 then 8 else 0
+      if width = 0 ∨ tail.length < width then none
+      else some (TranscriptFrame.fromLittleEndian (tail.take width), tail.drop width)
+
+/-- The branch model for the count load agrees with the structural prefix
+reader, including truncated input and wider encodings of small values. -/
+theorem readCountPrefix64_eq_read (bytes : Input) : readCountPrefix64 bytes = read bytes := by
+  cases bytes with
+  | nil => rfl
+  | cons tag tail =>
+    by_cases short : tag.val < 251
+    · simp [readCountPrefix64, read, headerSize, short, NativeUsizeMessage.read]
+    · by_cases w16 : tag = 251
+      · by_cases fits : 2 ≤ tail.length
+        · simp [readCountPrefix64, read, headerSize, w16, NativeUsizeMessage.read,
+            Nat.min_eq_left fits, Nat.not_lt.mpr fits]
+        · have tooShort : tail.length < 2 := by omega
+          simp [readCountPrefix64, read, headerSize, w16, NativeUsizeMessage.read,
+            Nat.min_eq_right (Nat.le_of_lt tooShort), tooShort, show tail.length ≠ 2 by omega]
+      · by_cases w32 : tag = 252
+        · by_cases fits : 4 ≤ tail.length
+          · simp [readCountPrefix64, read, headerSize, w32, NativeUsizeMessage.read,
+              Nat.min_eq_left fits, Nat.not_lt.mpr fits]
+          · have tooShort : tail.length < 4 := by omega
+            simp [readCountPrefix64, read, headerSize, w32, NativeUsizeMessage.read,
+              Nat.min_eq_right (Nat.le_of_lt tooShort), tooShort, show tail.length ≠ 4 by omega]
+        · by_cases w64 : tag = 253
+          · by_cases fits : 8 ≤ tail.length
+            · simp [readCountPrefix64, read, headerSize, w64, NativeUsizeMessage.read,
+                Nat.min_eq_left fits, Nat.not_lt.mpr fits]
+            · have tooShort : tail.length < 8 := by omega
+              simp [readCountPrefix64, read, headerSize, w64, NativeUsizeMessage.read,
+                Nat.min_eq_right (Nat.le_of_lt tooShort), tooShort, show tail.length ≠ 8 by omega]
+          · simp [readCountPrefix64, read, headerSize, short, w16, w32, w64, NativeUsizeMessage.read]
+
 theorem read_encode (value : Usize) (suffix : Input) :
     read (NativeUsizeMessage.encode value ++ suffix) = some (value.val, suffix) := by
   rw [read, encoded_header, List.take_append_of_le_length le_rfl, List.take_of_length_le le_rfl,
     List.drop_append_of_le_length le_rfl, List.drop_of_length_le le_rfl, List.nil_append,
     NativeUsizeMessage.read_encode]
   rfl
+
+theorem readCountPrefix64_encode (value : Usize) (suffix : Input) :
+    readCountPrefix64 (NativeUsizeMessage.encode value ++ suffix) = some (value.val, suffix) := by
+  rw [readCountPrefix64_eq_read, read_encode]
 
 def words (values : List Usize) : Input := values.flatMap NativeUsizeMessage.encode
 

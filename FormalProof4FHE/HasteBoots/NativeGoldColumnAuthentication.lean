@@ -59,6 +59,17 @@ def encoding : MerkleOracle.Encoding Input Digest Row where
 theorem column_encode (column : Column) : columnCodec.encode column =
     rowCodec.encode column.values ++ NativeRootMessage.encode column.path.val column.path.property := rfl
 
+/-- The column's raw word chunks followed by its split Merkle digests. -/
+def columnChunks (column : Column) : List Input :=
+  NativeLookupRequestWire.rowWordChunks column.values ++
+    (NativeUsizeMessage.encodeWord (BitVec.ofNat 64 column.path.val.length) ::
+      column.path.val.flatMap (fun root => [(List.ofFn root).take 32, (List.ofFn root).drop 32]))
+
+theorem column_serialized_chunks (column : Column) :
+    (columnChunks column).flatten = columnCodec.encode column := by
+  rw [columnChunks, List.flatten_append, NativeLookupRequestWire.row_word_chunks_encode,
+    NativeRootMessage.encode_split_digest_chunks column.path.val column.path.property, column_encode]
+
 theorem column_prefix (column : Column) (suffix : Input) :
     columnCodec.read (columnCodec.encode column ++ suffix) = some (column,suffix) := columnCodec.read_encode _ _
 

@@ -52,6 +52,22 @@ theorem worker_compile (geometry : Geometry) (width : ℕ) (random structured te
   funext accepted
   cases accepted <;> rfl
 
+/-- A well-shaped column whose first digest differs from its computed
+leaf hash fails after exactly one hash observation. -/
+theorem worker_leaf_mismatch (geometry : Geometry) (width : ℕ) (random structured test evaluation : List GoldWord)
+    (root : Digest) (index : ℕ) (column : Column) (world : World)
+    (leaf : Digest) (siblings : List.Vector Digest geometry.height)
+    (parsed : decodePath geometry.height column.path.val = some (leaf, siblings))
+    (mismatch : InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.leafInput column.values) ≠ leaf) :
+    let input := NativeGoldColumnAuthentication.leafInput column.values
+    (OracleProgram.run (NativeHashOracleBridge.compile
+      (worker geometry width random structured test evaluation root index column)) world).run =
+      (false, [.hash input (List.ofFn (InputIndexedOracle.sha512 world input))]) := by
+  rw [worker_compile]
+  simp only [NativeGoldColumnAuthentication.verify, parsed, NativeGoldColumnAuthentication.verifyDecoded,
+    OracleProgram.run_bind, ObservationReplay.run_bind, OracleProgram.run, ObservationReplay.hash, WriterT.run_mk,
+    mismatch, CanonicalTranscriptSampler.run_pure, Bool.false_eq_true, ite_false, List.append_nil]
+
 theorem worker_accepts (geometry : Geometry) (width : ℕ) (random structured test evaluation : List GoldWord)
     (root : Digest) (index : ℕ) (column : Column) (cache : (Input →ₒ Digest).QueryCache)
     (accepted : simulateQ cache.toPartialImpl (worker geometry width random structured test evaluation root index column) = some true) :

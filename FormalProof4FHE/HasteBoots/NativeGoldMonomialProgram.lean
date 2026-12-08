@@ -60,6 +60,23 @@ def program {Memory : Type} (ctx : Context) (batch : NativeGoldBatchPcsProgram.S
     (single : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory) : Program (Outcome Memory) :=
   bind (NativeGoldMonomialPreparation.program ctx) (afterPreparation ctx batch single memory)
 
+/-- Count rejection after monomial binding preserves exactly the binding
+observations and prevents the NTT and opening continuations from running. -/
+theorem program_count_rejection {Memory : Type}
+    (ctx : Context) (batch : NativeGoldBatchPcsProgram.Scheduler Memory)
+    (single : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory) (world : World)
+    (bound : NativeGoldMonomialWire.Bound)
+    (boundAt : (run (NativeGoldMonomialWire.binding ctx.tables ctx.parent ctx.plan ctx.evaluations
+      ctx.coefficients) world).run.1 = some bound)
+    (rejected : NativeGoldMonomialWire.counts ctx.evaluations ctx.proof = false) :
+    (run (program ctx batch single memory) world).run =
+      (.preparation (.countsRejected bound),
+        (run (NativeGoldMonomialWire.binding ctx.tables ctx.parent ctx.plan ctx.evaluations
+          ctx.coefficients) world).run.2) := by
+  simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind,
+    NativeGoldMonomialPreparation.program_count_rejection ctx world bound boundAt rejected,
+    afterPreparation, run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+
 theorem afterZero_origin {Memory : Type} (ctx : Context) (start : Start) (ntt : NativeGoldPbsNttLoop.Progress Memory)
     (machine : Machine) (single : NativeGoldPcsProgram.Scheduler Memory) (world : World) (work : Work Memory) (result : Result Memory)
     (computed : (run (afterZero ctx start ntt machine single) world).run.1 = .verification work result) :
@@ -137,6 +154,20 @@ theorem afterZero_run {Memory : Type} (ctx : Context) (work : Work Memory) (sing
       (.verification work (run (openings ctx work single) world).run.1,(run (openings ctx work single) world).run.2) := by
   simp only [afterZero,finished,terminal,OracleProgram.run_bind,ObservationReplay.run_bind,run,
     CanonicalTranscriptSampler.run_pure,List.append_nil]
+/-- The stage facts also suffice to produce the verifier's outcome.
+In particular, a completed opening loop yields monomial success. -/
+theorem program_verification_iff {Memory : Type}
+    (ctx : Context) (batch : NativeGoldBatchPcsProgram.Scheduler Memory)
+    (single : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory) (world : World)
+    (work : Work Memory) (result : Result Memory) :
+    (run (program ctx batch single memory) world).run.1 = .verification work result ↔
+      Origin ctx batch single memory world work result := by
+  refine ⟨program_origin ctx batch single memory world work result, ?_⟩
+  intro origin
+  simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind, origin.prepared,
+    afterPreparation, origin.ntt, afterNTT, NativeGoldSingleZeroVerifier.run_steps, ← origin.machine,
+    afterZero_run ctx work single world origin.finished origin.terminal, origin.opened]
+
 theorem program_observations {Memory : Type} (ctx : Context) (batch : NativeGoldBatchPcsProgram.Scheduler Memory)
     (single : NativeGoldPcsProgram.Scheduler Memory) (memory : Memory) (world : World) (work : Work Memory) (result : Result Memory)
     (computed : (run (program ctx batch single memory) world).run.1 = .verification work result) :

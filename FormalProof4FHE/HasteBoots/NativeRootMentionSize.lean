@@ -100,7 +100,7 @@ theorem frameSources_size (frame : Frame) (values : List NativeCanonicalLookupWi
                     rw [List.length_zip, List.length_append, List.length_append]
                     exact (Nat.min_le_left _ _).trans (by omega)
                   · split at parsed
-                    · apply exact_list_size NativeBabyBearAccumulatorWire.codec (fun fields => fields.2.2.2.val)
+                    · apply exact_list_size NativeAccumulatorSourceWire.codec (fun fields => fields.2.2.2.val)
                         _ _ _ parsed
                       intro fields
                       have bound := source_vector_size fields.2.2.2

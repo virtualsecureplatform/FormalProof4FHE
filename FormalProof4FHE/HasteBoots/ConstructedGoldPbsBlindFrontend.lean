@@ -32,11 +32,18 @@ noncomputable section
 
 variable {Memory : Type}
 
-/-- An accepted run computed its public inputs from the calibrated configuration and the statement. -/
-theorem inputs (ctx : Context Memory) (memory : Memory) (world : World)
+/-- An accepted run checked its proof header and source counts and computed the public inputs. -/
+theorem header_inputs_and_counts (ctx : Context Memory) (memory : Memory) (world : World)
     (prior : Prefix Memory) (result : NativeGoldKeySwitchProgram.Outcome Memory)
     (computed : (run (program ctx memory) world).run.1 = .verification prior result) :
-    publicInputs ctx = some prior.prior.prior.inputs := by
+    ctx.proof.profileId = ctx.id ∧ ctx.proof.protocolVersion = 12 ∧
+      publicInputs ctx = some prior.prior.prior.inputs ∧
+      ∃ length digits, NativeGoldPbsValidation.decomposition
+        (ConstructedGoldPbsHadamardEntry.config ctx.lutStep ctx.repetitions) = some (length,digits) ∧
+        NativeGoldPbsInnerBinding.counts
+          (ConstructedGoldPbsHadamardEntry.setup ctx.lutStep ctx.repetitions ctx.binary
+            (original ctx).monomial.accumulator.radix.ntt.switching) ctx.proof.payload.sources digits = true ∧
+        ctx.proof.payload.ntt.val.length = 2*digits.val+1 ∧ ctx.proof.payload.decomposition.val.length = 2 := by
   let before := prior.prior.prior
   let first := (original ctx).monomial.accumulator.radix.ntt
   have actual := ConstructedGoldClassicalKeySwitchEntry.program_origin (original ctx) memory world prior _ computed
@@ -46,10 +53,65 @@ theorem inputs (ctx : Context Memory) (memory : Memory) (world : World)
   have radix := ConstructedGoldClassicalRadixEntry.program_origin (original ctx).monomial.accumulator.radix memory world before
     prior.prior.shape prior.prior.ntt (.done prior.prior.radix) accumulator.1
   have ntt := ConstructedGoldClassicalNttEntry.program_origin first memory world before prior.prior.shape (.done prior.prior.ntt) radix.1
-  have facts := ConstructedGoldClassicalPbsEntry.initialized first.bundle first.id first.lutStep first.repetitions first.binary first.switching
-    first.statement first.proof first.runtime first.single memory world before.profile before.parent before.inputs before.binding before.keys
-    before.built before.prepared before.machine before.claim before.query before.terminal before.progress ntt.1
-  exact facts.2.2.2.1
+  have origin := ConstructedGoldClassicalPbsEntry.program_origin first.bundle first.id first.lutStep first.repetitions
+    first.binary first.switching first.statement first.proof first.runtime first.single memory world before.profile _ ntt.1
+  have outer := NativeGoldClassicalPbsEntry.program_origin before.profile (NativeGoldPbsParameters.retained first.bundle)
+    (ConstructedGoldClassicalPbsEntry.expected first.id first.lutStep first.repetitions first.binary first.switching)
+    first.statement first.proof first.runtime first.single memory world before.parent before.inputs _ origin.2
+  let setup := (ConstructedGoldClassicalPbsEntry.expected first.id first.lutStep first.repetitions first.binary first.switching).inner
+  let execution := NativeGoldClassicalPbsEntry.execution first.runtime before.parent
+  have entered := NativeGoldPbsHadamardEntry.program_origin (NativeGoldPbsParameters.retained first.bundle)
+    setup first.statement first.proof.payload execution first.single memory world before.binding before.keys before.built _
+    outer.2.2.2.2.2.2.2
+  have binding := NativeGoldPbsInnerBinding.start_origin (NativeGoldPbsParameters.retained first.bundle)
+    setup first.statement first.proof.payload.sources execution.parent world before.binding entered.1
+  obtain ⟨length,digits,decomposed,counted⟩ := binding.2.1
+  obtain ⟨_,_,childDecomposition,nttCount,radixCount,_⟩ := entered.2.1
+  rw [decomposed] at childDecomposition
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Option.some.inj childDecomposition)
+  exact ⟨outer.2.2.1.trans outer.2.1.symm,outer.2.2.2.2.1,outer.2.2.2.2.2.2.1,
+    length,digits,decomposed,counted,nttCount,radixCount⟩
+
+/-- An accepted run checked its proof header and computed the public inputs. -/
+theorem header_and_inputs (ctx : Context Memory) (memory : Memory) (world : World)
+    (prior : Prefix Memory) (result : NativeGoldKeySwitchProgram.Outcome Memory)
+    (computed : (run (program ctx memory) world).run.1 = .verification prior result) :
+    ctx.proof.profileId = ctx.id ∧ ctx.proof.protocolVersion = 12 ∧
+      publicInputs ctx = some prior.prior.prior.inputs := by
+  obtain ⟨id,version,built,_⟩ := header_inputs_and_counts ctx memory world prior result computed
+  exact ⟨id,version,built⟩
+
+/-- The accepted single-repetition run checked all five calibrated source lengths. -/
+theorem calibrated_header_inputs_sources (ctx : Context Memory) (memory : Memory) (world : World)
+    (prior : Prefix Memory) (result : NativeGoldKeySwitchProgram.Outcome Memory)
+    (computed : (run (program ctx memory) world).run.1 = .verification prior result)
+    (repetitions : ctx.repetitions.val = 1) :
+    let sources := ctx.proof.payload.sources
+    ctx.proof.profileId = ctx.id ∧ ctx.proof.protocolVersion = 12 ∧
+      publicInputs ctx = some prior.prior.prior.inputs ∧
+      sources.coefficients.val.length = 17 ∧ sources.evaluations.val.length = 17 ∧
+      sources.inputs.val.length = 2 ∧ sources.accumulators.val.length = 4 ∧
+      sources.finalAccumulator.val.length = 2048 := by
+  obtain ⟨id,version,built,length,digits,decomposed,counts,_,_⟩ :=
+    header_inputs_and_counts ctx memory world prior result computed
+  have repeatOne : ctx.repetitions = 1 := Fin.ext repetitions
+  rw [repeatOne] at decomposed
+  have fixed : NativeGoldPbsValidation.decomposition
+      (ConstructedGoldPbsHadamardEntry.config ctx.lutStep 1) = some (2097152,8) := by
+    change NativeGoldPbsValidation.decomposition (ConstructedGoldPbsHadamardEntry.config 1 1) = _
+    decide +kernel
+  rw [fixed] at decomposed
+  obtain ⟨_,rfl⟩ := Prod.mk.inj (Option.some.inj decomposed)
+  simp only [NativeGoldPbsInnerBinding.counts,Bool.and_eq_true,decide_eq_true_eq] at counts
+  obtain ⟨⟨⟨⟨coefficients,evaluations⟩,inputs⟩,accumulators⟩,finalAccumulator⟩ := counts
+  exact ⟨id,version,built,coefficients,evaluations,inputs,accumulators,finalAccumulator⟩
+
+/-- An accepted run computed its public inputs from the calibrated configuration and the statement. -/
+theorem inputs (ctx : Context Memory) (memory : Memory) (world : World)
+    (prior : Prefix Memory) (result : NativeGoldKeySwitchProgram.Outcome Memory)
+    (computed : (run (program ctx memory) world).run.1 = .verification prior result) :
+    publicInputs ctx = some prior.prior.prior.inputs :=
+  (header_and_inputs ctx memory world prior result computed).2.2
 
 /-- The public inputs of an accepted run are the reference frontend of a
 reference with the statement's stride and inputs. -/

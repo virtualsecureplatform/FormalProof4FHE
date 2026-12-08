@@ -53,6 +53,19 @@ theorem entry_build (entry : Entry) (good : GoodEntry entry) :
   rw [NativeGoldEncodedParameters.retained_code entry.header result.code entry.initialized encoded]
   exact NativeGoldBlockCodeBackend.completed_build entry.request entry.config good.1 result finished
 
+/-- Initialization retains the exact calibrated domain root in the code
+record used to construct the commitment parameters. -/
+theorem entry_calibrated_root_word (entry : Entry) (good : GoodEntry entry) :
+    let code := entry.initialized.parameters.code
+    (NativeGoldBlockCode.logSize code = 5 → code.domainRoot.val = 549755813888) ∧
+    (NativeGoldBlockCode.logSize code = 9 → code.domainRoot.val = 11353340290879379826) ∧
+    (NativeGoldBlockCode.logSize code = 10 → code.domainRoot.val = 455906449640507599) := by
+  obtain ⟨result,finished,encoded⟩ :=
+    NativeGoldParameterInitialization.finish_origin entry.header entry.config entry.initialized good.2
+  dsimp only
+  rw [NativeGoldEncodedParameters.retained_code entry.header result.code entry.initialized encoded]
+  exact NativeGoldBlockCodeBackend.completed_calibrated_root_word entry.request entry.config good.1 result finished
+
 theorem entry_matches (entry : Entry) (good : GoodEntry entry) (role : Role)
     (accepted : admitted role entry.request entry.header = true) (ctx : Context)
     (same : ctx.parameters = entry.initialized.parameters) : NativeGoldBatchCalibration.Matches ctx role := by

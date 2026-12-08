@@ -141,6 +141,20 @@ theorem afterRadix_run {Memory : Type} (ctx : Context) (single : NativeGoldPcsPr
       (.verification reached (run (NativeGoldKeySwitchExtraction.program (extractionContext ctx reached) single reached.completed.batches.memory) world).run.1,
         (run (NativeGoldKeySwitchExtraction.program (extractionContext ctx reached) single reached.completed.batches.memory) world).run.2) := by
   simp only [afterRadix,completed,OracleProgram.run_bind,ObservationReplay.run_bind,run,CanonicalTranscriptSampler.run_pure,List.append_nil]
+/-- The recorded product, radix and extraction results are sufficient
+as well as necessary for the key-switch verifier's outcome. -/
+theorem program_verification_iff {Memory : Type}
+    (ctx : Context) (single : NativeGoldPcsProgram.Scheduler Memory)
+    (batch : NativeGoldBatchPcsProgram.Scheduler Memory) (memory : Memory) (world : World)
+    (reached : Reached Memory) (result : NativeGoldKeySwitchExtraction.Outcome Memory) :
+    (run (program ctx single batch memory) world).run.1 = .verification reached result ↔
+      Origin ctx single batch memory world reached result := by
+  refine ⟨program_origin ctx single batch memory world reached result, ?_⟩
+  intro origin
+  simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind, origin.front,
+    Product.outcome, afterPrefix, origin.context, origin.radix,
+    afterRadix_run ctx single world reached origin.completed, origin.extraction]
+
 theorem program_observations {Memory : Type} (ctx : Context) (single : NativeGoldPcsProgram.Scheduler Memory)
     (batch : NativeGoldBatchPcsProgram.Scheduler Memory) (memory : Memory) (world : World) (reached : Reached Memory)
     (result : NativeGoldKeySwitchExtraction.Outcome Memory)

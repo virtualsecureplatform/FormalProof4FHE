@@ -26,6 +26,28 @@ def openingEquiv : (Row × Vector Row × Vector Column) ≃ Opening where
 
 def codec : Codec Opening := transport (product rowCodec (product (vector rowCodec) (vector columnCodec))) openingEquiv
 
+/-- The test row, response table, and authenticated column sequence
+are written in the same order as the batch-opening codec. -/
+def openingChunks (opening : Opening) : List InputIndexedOracle.Input :=
+  NativeLookupRequestWire.rowWordChunks opening.test ++
+    NativeLookupRequestWire.tableWordChunks opening.evaluations ++
+    (NativeUsizeMessage.encodeWord (BitVec.ofNat 64 opening.columns.val.length) ::
+      opening.columns.val.flatMap NativeGoldColumnAuthentication.columnChunks)
+
+theorem opening_serialized_chunks (opening : Opening) :
+    (openingChunks opening).flatten = codec.encode opening := by
+  have columns : (NativeUsizeMessage.encodeWord (BitVec.ofNat 64 opening.columns.val.length) ::
+      opening.columns.val.flatMap NativeGoldColumnAuthentication.columnChunks).flatten =
+      (vector columnCodec).encode opening.columns := by
+    apply NativePrefixCodec.vector_serialized_chunks
+    · rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt opening.columns.property]
+    · intro column _
+      exact NativeGoldColumnAuthentication.column_serialized_chunks column
+  rw [openingChunks, List.flatten_append, List.flatten_append,
+    NativeLookupRequestWire.row_word_chunks_encode, NativeLookupRequestWire.table_word_chunks_encode, columns,
+    List.append_assoc]
+  rfl
+
 /-- The group count comes from checked caller queries, never from the proof. -/
 def check (geometry : Geometry) (queries : NativeUsizeMessage.Usize) (groups : ℕ) (opening : Opening) : Bool :=
   decide (opening.test.val.length = geometry.responseWords) &&

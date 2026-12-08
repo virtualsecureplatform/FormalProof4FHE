@@ -64,6 +64,25 @@ theorem payload_injective : Function.Injective payload := by
 def encode (roots : List Digest) (fits : roots.length < 2 ^ 64) : Input :=
   NativeUsizeMessage.encode ⟨roots.length, fits⟩ ++ payload roots
 
+/-- The compiled writer compares each digest as two consecutive 32-byte
+chunks. Their flattened stream, preceded by the word-sized count, is the
+canonical root-vector message. -/
+theorem encode_split_digest_chunks (roots : List Digest) (fits : roots.length < 2 ^ 64) :
+    (NativeUsizeMessage.encodeWord (BitVec.ofNat 64 roots.length) ::
+      roots.flatMap (fun root => [(List.ofFn root).take 32, (List.ofFn root).drop 32])).flatten =
+      encode roots fits := by
+  have word : (BitVec.ofNat 64 roots.length).toFin = (⟨roots.length, fits⟩ : NativeUsizeMessage.Usize) :=
+    Fin.ext (Nat.mod_eq_of_lt fits)
+  have payloadEq : (roots.flatMap (fun root => [(List.ofFn root).take 32, (List.ofFn root).drop 32])).flatten =
+      payload roots := by
+    clear word fits
+    induction roots with
+    | nil => rfl
+    | cons root rest ih =>
+      simp only [List.flatMap_cons, List.flatten_append, List.flatten_cons, List.flatten_nil,
+        List.append_nil, List.take_append_drop, ih, payload]
+  simp only [List.flatten_cons, NativeUsizeMessage.encodeWord_eq, word, payloadEq, encode]
+
 theorem encode_length (roots : List Digest) (fits : roots.length < 2 ^ 64) :
     (encode roots fits).length = (NativeUsizeMessage.encode ⟨roots.length, fits⟩).length + 64 * roots.length := by
   rw [encode, List.length_append, payload_length]

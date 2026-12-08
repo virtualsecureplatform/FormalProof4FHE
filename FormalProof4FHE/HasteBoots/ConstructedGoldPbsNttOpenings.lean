@@ -90,6 +90,46 @@ theorem query_fold {n w : ℕ} (models : List Pair) (length : models.length = n)
   rw [same]
   exact (NativeGoldKeySwitchProductCandidates.natural_fold rfl models models rfl cube).symm
 
+/-- A correctly opened query returns the native fold of the selected public cube. -/
+theorem claims_public (bundle : Bundle) (stage : Stage) (dummy : Digest) (runtime : Context) (world : World) (work : Prepared)
+    (history : List Observation)
+    (prepared : (run (NativeGoldBatchPcsProgram.prepareProgram (context bundle stage runtime)) world).run.1 = .prepared work)
+    (right : ¬PublicWrong bundle stage runtime dummy world work prepared history)
+    (j : ℕ) (query : NativeGoldPcsWire.Query) (value : NativeLookupRequestWire.Row)
+    (queryAt : runtime.queries.val[j]? = some query) (valueAt : runtime.values.val[j]? = some value)
+    (length : value.val.length = (ClassicalGoldRoleBundle.parameters bundle stage).width.val) :
+    value.val.map goldValue = List.ofFn (NativeGoldTailSource.fold (ClassicalGoldRoleBundle.parameters bundle stage).width.val query.models
+      (natural (publicCube bundle stage runtime dummy
+        (InputIndexedOracle.sha512 world (GoldContextInput.bytes (ClassicalGoldRoleBundle.parameters bundle stage))) runtime.root history)
+        (ClassicalGoldRoleBundle.parameters bundle stage).width.val) 0) := by
+  have binding := (NativeGoldBatchPcsProgram.prepared_binding (context bundle stage runtime) world work prepared).2.2
+  have queries : work.binding.queries = runtime.queries := binding.1
+  have values : work.binding.values = runtime.values := binding.2
+  obtain ⟨inside,selected⟩ := List.getElem?_eq_some_iff.mp queryAt
+  have bound : j < work.binding.queries.val.length := by rw [queries]; exact inside
+  have agree := not_not.mp (fun different => right ⟨⟨j,bound⟩,different⟩)
+  have got : work.binding.queries.val.get ⟨j,bound⟩ = query := by
+    rw [List.get_eq_getElem]
+    simp only [queries]
+    exact selected
+  have read := BatchOpeningNativeObligation.query_read (context bundle stage runtime) world work prepared ⟨j,bound⟩
+  have arity := NativeGoldBatchFinishingMeaning.prepared_query_length (context bundle stage runtime) world work prepared ⟨j,bound⟩
+  rw [got] at read arity
+  have folded : List.ofFn ((BatchOpeningNativeObligation.query (context bundle stage runtime) world work prepared
+        ⟨j,bound⟩).query.fold (publicCube bundle stage runtime dummy
+          (InputIndexedOracle.sha512 world (GoldContextInput.bytes (ClassicalGoldRoleBundle.parameters bundle stage))) runtime.root history)) =
+      List.ofFn (NativeGoldTailSource.fold (ClassicalGoldRoleBundle.parameters bundle stage).width.val query.models
+        (natural (publicCube bundle stage runtime dummy
+          (InputIndexedOracle.sha512 world (GoldContextInput.bytes (ClassicalGoldRoleBundle.parameters bundle stage))) runtime.root history)
+          (ClassicalGoldRoleBundle.parameters bundle stage).width.val) 0) := query_fold query.models arity _ read _
+  refine (Eq.trans ?_ (congrArg List.ofFn agree)).trans folded
+  apply List.ext_getElem
+  · rw [List.length_map,List.length_ofFn,length]
+  · intro lane first second
+    rw [List.getElem_map,List.getElem_ofFn]
+    simp only [NativeGoldBatchFixedResponseData.claimed,values,valueAt,Option.map_some,Option.getD_some]
+    rw [List.getElem?_eq_getElem (by rw [List.length_map] at first; exact first),Option.getD_some]
+
 /-- Without `Wrong`, every claimed row of full width is the native packed
 fold of the candidate table of the source at its query. -/
 theorem claims (bundle : Bundle) (dummy : Digest) (runtime : Context) (world : World) (work : Prepared)
@@ -102,34 +142,8 @@ theorem claims (bundle : Bundle) (dummy : Digest) (runtime : Context) (world : W
     value.val.map goldValue = List.ofFn (NativeGoldTailSource.fold (parameters bundle).width.val query.models
       (table bundle dummy history
         (InputIndexedOracle.sha512 world (GoldContextInput.bytes (parameters bundle)),runtime.root) (parameters bundle).width.val) 0) := by
-  have binding := (NativeGoldBatchPcsProgram.prepared_binding (context bundle .finalCoefficients runtime) world work prepared).2.2
-  have queries : work.binding.queries = runtime.queries := binding.1
-  have values : work.binding.values = runtime.values := binding.2
-  obtain ⟨inside,selected⟩ := List.getElem?_eq_some_iff.mp queryAt
-  have bound : j < work.binding.queries.val.length := by rw [queries]; exact inside
-  have agree := not_not.mp (fun different => right ⟨prepared,⟨j,bound⟩,different⟩)
-  have got : work.binding.queries.val.get ⟨j,bound⟩ = query := by
-    rw [List.get_eq_getElem]
-    simp only [queries]
-    exact selected
-  have read := BatchOpeningNativeObligation.query_read (context bundle .finalCoefficients runtime) world work prepared ⟨j,bound⟩
-  have arity := NativeGoldBatchFinishingMeaning.prepared_query_length (context bundle .finalCoefficients runtime) world work prepared ⟨j,bound⟩
-  rw [got] at read arity
-  have folded : List.ofFn ((BatchOpeningNativeObligation.query (context bundle .finalCoefficients runtime) world work prepared
-        ⟨j,bound⟩).query.fold (publicCube bundle .finalCoefficients runtime dummy
-          (InputIndexedOracle.sha512 world (GoldContextInput.bytes (parameters bundle))) runtime.root history)) =
-      List.ofFn (NativeGoldTailSource.fold (parameters bundle).width.val query.models
-        (natural (publicCube bundle .finalCoefficients runtime dummy
-          (InputIndexedOracle.sha512 world (GoldContextInput.bytes (parameters bundle))) runtime.root history)
-          (parameters bundle).width.val) 0) := query_fold query.models arity _ read _
-  rw [natural_public] at folded
-  refine (Eq.trans ?_ (congrArg List.ofFn agree)).trans folded
-  apply List.ext_getElem
-  · rw [List.length_map,List.length_ofFn,length]
-  · intro lane first second
-    rw [List.getElem_map,List.getElem_ofFn]
-    simp only [NativeGoldBatchFixedResponseData.claimed,values,valueAt,Option.map_some,Option.getD_some]
-    rw [List.getElem?_eq_getElem (by rw [List.length_map] at first; exact first),Option.getD_some]
+  simpa only [natural_public] using claims_public bundle .finalCoefficients dummy runtime world work history
+    prepared (fun wrong => right ⟨prepared,wrong⟩) j query value queryAt valueAt length
 
 /-- An accepted framed batch opening with a wrong claim in `history` is an
 executable batch-soundness witness on `history`, for any goal context with the

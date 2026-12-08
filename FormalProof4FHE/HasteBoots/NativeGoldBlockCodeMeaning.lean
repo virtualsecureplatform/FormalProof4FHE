@@ -78,6 +78,24 @@ theorem constructor_log (tables : Tables) (message block blowup : Usize) (code :
     simp only [logSize,count,Nat.size_pow,Nat.add_sub_cancel_right]
   exact ⟨exponent,by rw [exponent]; exact count⟩
 
+/-- Every sibling of a dimension-checked opening of a constructed code
+uses a valid 64-bit shift. Its branch bit is the one used by the path model. -/
+theorem constructor_path_direction {Digest : Type} (tables : Tables)
+    (message block blowup : Usize) (code : Stored)
+    (success : build tables message block blowup = .ok code) (index : BitVec 64)
+    (path : List Digest) (dimension : path.length = logSize code + 1)
+    (level : Fin path.tail.length) :
+    level.val < 64 ∧ ((index >>> level.val).toNat &&& 1) =
+      index.toNat / 2^level.val % 2 := by
+  have power := (constructor_log tables message block blowup code success).2
+  have fits : 2^(logSize code) < (2:ℕ)^64 := power ▸ code.blocks.isLt
+  have height := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp fits
+  have tailSize : path.tail.length = logSize code := by simp [List.length_tail, dimension]
+  have inside := level.isLt
+  constructor
+  · omega
+  · rw [BitVec.toNat_ushiftRight, Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
+
 /-- Exact native padded coefficient count, strict expansion, and complete
 message coverage are consequences of constructor success. -/
 theorem constructor_dimensions (tables : Tables) (message block blowup : Usize) (code : Stored)

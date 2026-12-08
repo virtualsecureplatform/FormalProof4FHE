@@ -17,6 +17,32 @@ theorem distance (domain : Fin 512 ↪ Goldilocks) :
     Code.minDist (code domain : Set (Fin 512 → Fin 4 → Goldilocks)) = 257 := by
   simpa only [code,Fintype.card_fin] using BlockCode.minDist domain 256 4 (by decide +kernel)
 
+/-- The fixed-codeword rates for both native roles follow from whole-symbol
+minimum distance when the sampled row itself is a codeword. -/
+theorem fixed_codeword_probability {n m width : ℕ} [NeZero n] [NeZero width]
+    (domain : Fin n ↪ Goldilocks) (positive : 0 < m)
+    (fits : m ≤ n) (raw claimed : Fin n → Fin width → Goldilocks)
+    (leftC : raw ∈ BlockCode.code domain m width)
+    (rightC : claimed ∈ BlockCode.code domain m width) (different : raw ≠ claimed)
+    [SampleableType (Fin 128 → Fin n)] :
+    Pr{let draw ← $ᵗ (Fin 128 → Fin n)}[ColumnOpening.Agrees raw claimed draw] ≤
+      (((m - 1 : ℕ) : ENNReal) / n)^128 := by
+  classical
+  let C : Set (Fin n → Fin width → Goldilocks) := BlockCode.code domain m width
+  have lower := Code.minDist_le_dist (C := C) leftC rightC different
+  have bound := ColumnOpening.probability_le raw claimed 128 (Code.minDist C) lower
+  have dist : Code.minDist C = n - m + 1 := by
+    simpa [C] using BlockCode.minDist domain m width positive
+  simpa only [Fintype.card_fin, dist, show n - (n - m + 1) = m - 1 by omega] using bound
+
+/-- With denominator 1024^128 the two fixed-codeword column rates have
+numerators 510^128 and 511^128. Two units of work cover their union
+bound at 128 bits, while one unit does not. -/
+theorem fixed_codeword_two_role_budget :
+    1024^128 < (510^128 + 511^128) * (2:Nat)^128 ∧
+    (510^128 + 511^128) * (2:Nat)^128 ≤ 2 * 1024^128 := by
+  decide +kernel
+
 def rate : NNReal := (383/512)^128
 
 theorem rate_gt_nnreal : (1 : NNReal)/2^64 < rate := by

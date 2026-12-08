@@ -18,6 +18,42 @@ open NativeGoldNttTwiddles
 
 noncomputable section
 
+/-- Read any output cell of a local scalar stage using its row address.
+The quotient chooses the group twiddle and the half-stride bit chooses
+the sum or difference of the two original coefficient words. -/
+theorem scalar_stage_cell_value (remaining depth localStage : ℕ) (node : Fin (2^depth))
+    (root : Word) (data : List Word) (index : Fin (2^((remaining+1)+localStage))) :
+    let half := 2^remaining
+    let group := index.val / (2*half)
+    let first := group*(2*half) + index.val%half
+    let low := value (data[first]?.getD 0)
+    let high := value (data[first+half]?.getD 0)
+    let exponent := (2*(2^depth*NativeGoldNtt.reverse localStage group +
+      NativeGoldNtt.reverse depth node.val)+1)*half
+    let row := stage ((remaining+1)+localStage) remaining ((2^depth+node.val)*2^localStage)
+      (twiddles ((remaining+1)+(localStage+depth)) root) data
+    value (row[index.val]'(by rw [NativeGoldNtt.stage_length]; exact index.isLt)) =
+      if index.val/half%2 = 0 then low + high * value root^exponent
+      else low - high * value root^exponent := by
+  dsimp only
+  let half := 2^remaining
+  have pos : 0 < 2*half := by dsimp [half]; positivity
+  have bound : index.val / (2*half) < 2^localStage := by
+    apply (Nat.div_lt_iff_lt_mul pos).2
+    convert index.isLt using 1
+    simp only [pow_add, pow_one, half]
+    ring
+  let group : Fin (2^localStage) := ⟨_,bound⟩
+  let first := group.val*(2*half) + index.val%half
+  have pair := scalar_group_butterfly remaining depth localStage node group root
+    (data[first]?.getD 0) (data[first+half]?.getD 0)
+  rw [NativeGoldNttStages.stage_get _ _ _ _ _ index]
+  dsimp only [NativeGoldNttStages.entry]
+  split_ifs
+  · exact congrArg Prod.fst pair
+  · exact congrArg Prod.snd pair
+
+
 def base (root : Word) (depth half : ℕ) : Goldilocks := value root^(2*NativeGoldNtt.reverse depth half+1)
 def omega (root : Word) (depth : ℕ) : Goldilocks := value root^(2^(depth+1))
 def view (data : List Word) (index : ℕ) : Goldilocks := value (data[index]?.getD 0)

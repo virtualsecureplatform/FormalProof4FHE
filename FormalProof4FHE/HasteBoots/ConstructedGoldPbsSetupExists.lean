@@ -1,5 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.ConstructedGoldPbsSetup
+public import FormalProof4FHE.HasteBoots.NTTBlockEncoder
 @[expose] public section
 
 /-! Satisfiability of the honest-setup hypothesis of
@@ -48,14 +49,10 @@ def word (value : Goldilocks) : GoldWord :=
 theorem word_value (value : Goldilocks) : goldValue (word value) = value :=
   ZMod.natCast_zmod_val value
 
-/-- Every table has a column payload with the encoded field values, when one
-column fits a native vector. -/
-theorem encodes_exists (parameters : Parameters Stored)
-    (fits : 2^parameters.leftVariables.val*parameters.width.val*parameters.code.blockWidth.val < 2^64)
-    (table : Fin (2^parameters.leftVariables.val) → Fin parameters.code.messageLength.val → Fin parameters.width.val → Goldilocks) :
-    ∃ payload : Fin (2^logSize parameters.code) → Row, Encodes parameters table payload := by
+def encodedCell (parameters : Parameters Stored)
+    (table : Fin (2^parameters.leftVariables.val) → Fin parameters.code.messageLength.val → Fin parameters.width.val → Goldilocks) : Fin (2^logSize parameters.code) → ℕ → ℕ → ℕ → Goldilocks := by
   classical
-  let cell : Fin (2^logSize parameters.code) → ℕ → ℕ → ℕ → Goldilocks := fun position left lane component =>
+  exact fun position left lane component =>
     if primitive : IsPrimitiveRoot (goldValue parameters.code.domainRoot) (2^(logSize parameters.code+1)) then
       if leftBound : left < 2^parameters.leftVariables.val then
         if laneBound : lane < parameters.width.val then
@@ -67,10 +64,204 @@ theorem encodes_exists (parameters : Parameters Stored)
         else 0
       else 0
     else 0
-  refine ⟨fun position => ⟨List.ofFn (fun index : Fin (2^parameters.leftVariables.val*parameters.width.val*parameters.code.blockWidth.val) =>
-    word (cell position (index.val/parameters.code.blockWidth.val/parameters.width.val)
+
+/-- Evaluation of a stored table row yields the cell committed at the
+corresponding column, table lane, and block component. -/
+theorem encodedCell_stored (p : Parameters Stored)
+    (table : Fin (2^p.leftVariables.val) → Fin p.code.messageLength.val → Fin p.width.val → Goldilocks)
+    (left : Fin (2^p.leftVariables.val)) (lane : Fin p.width.val)
+    (pos : Fin (2^logSize p.code)) (component : Fin p.code.blockWidth.val)
+    (raw : List GoldWord)
+    (stored : raw.map goldValue = List.ofFn (fun i => table left i lane))
+    (fits : p.code.messageLength.val ≤ p.code.messageBlocks.val*p.code.blockWidth.val)
+    (enough : p.code.messageBlocks.val ≤ 2^logSize p.code)
+    (primitive : IsPrimitiveRoot (goldValue p.code.domainRoot) (2^(logSize p.code+1))) :
+    NTTButterfly.evaluate (fun i : Fin (2^logSize p.code) =>
+      goldValue (raw[i.val*p.code.blockWidth.val+component.val]?.getD 0))
+      (NTTButterfly.nodes (logSize p.code) (goldValue p.code.domainRoot) pos) =
+      encodedCell p table pos left.val lane.val component.val := by
+  have length : raw.length = p.code.messageLength.val := by
+    simpa using congrArg List.length stored
+  let input := fun i : Fin raw.length => table left (Fin.cast length i) lane
+  have reads (i : Fin raw.length) : goldValue raw[i.val] = input i := by
+    have h := congrArg (fun xs : List Goldilocks => xs[i.val]?) stored
+    have bound : i.val < p.code.messageLength.val := length ▸ i.isLt
+    simp only [List.getElem?_map,List.getElem?_eq_getElem i.isLt,Option.map_some,
+      List.getElem?_ofFn,dite_eq_left bound,Option.some.injEq] at h
+    exact h.trans (congrArg (fun j => table left j lane) (Fin.ext rfl))
+  rw [NTTBlockEncoder.encode_stored raw goldValue 0 (by simp [goldValue]) input reads
+    (length.symm ▸ fits) enough _ primitive]
+  simp only [encodedCell,dite_eq_left primitive,dite_eq_left left.isLt,dite_eq_left lane.isLt,
+    dite_eq_left component.isLt]
+  congr 1
+  funext i j
+  simp [RowLayout.padded,input,length]
+
+/-- Column words in native left-row, lane and block-component order. -/
+def encodedPayload (parameters : Parameters Stored)
+    (fits : 2^parameters.leftVariables.val*parameters.width.val*parameters.code.blockWidth.val < 2^64)
+    (table : Fin (2^parameters.leftVariables.val) → Fin parameters.code.messageLength.val → Fin parameters.width.val → Goldilocks) : Fin (2^logSize parameters.code) → Row :=
+  fun position => ⟨List.ofFn (fun index : Fin (2^parameters.leftVariables.val*parameters.width.val*parameters.code.blockWidth.val) =>
+    word (encodedCell parameters table position (index.val/parameters.code.blockWidth.val/parameters.width.val)
       (index.val/parameters.code.blockWidth.val%parameters.width.val) (index.val%parameters.code.blockWidth.val))),
-    by rw [List.length_ofFn]; exact fits⟩,?_⟩
+    by rw [List.length_ofFn]; exact fits⟩
+
+@[simp] theorem encodedPayload_length (parameters : Parameters Stored)
+    (fits : 2^parameters.leftVariables.val*parameters.width.val*parameters.code.blockWidth.val < 2^64)
+    (table : Fin (2^parameters.leftVariables.val) → Fin parameters.code.messageLength.val → Fin parameters.width.val → Goldilocks) (column : Fin (2^logSize parameters.code)) :
+    (encodedPayload parameters fits table column).val.length =
+      2^parameters.leftVariables.val*parameters.width.val*parameters.code.blockWidth.val :=
+  List.length_ofFn
+
+/-- The commitment payload stores the canonical word at the row-major
+address selected by the native column gather. -/
+theorem encodedPayload_cell_word (p : Parameters Stored)
+    (fits : 2^p.leftVariables.val*p.width.val*p.code.blockWidth.val < 2^64)
+    (table : Fin (2^p.leftVariables.val) → Fin p.code.messageLength.val → Fin p.width.val → Goldilocks)
+    (pos : Fin (2^logSize p.code)) (left : Fin (2^p.leftVariables.val))
+    (lane : Fin p.width.val) (component : Fin p.code.blockWidth.val) :
+    (encodedPayload p fits table pos).val[
+      (left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val]? =
+        some (word (encodedCell p table pos left.val lane.val component.val)) := by
+  have row : left.val*p.width.val+lane.val < 2^p.leftVariables.val*p.width.val := by
+    have h := Nat.mul_le_mul_right p.width.val (Nat.succ_le_of_lt left.isLt)
+    rw [Nat.succ_mul] at h
+    omega
+  have atCell : (left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val <
+      2^p.leftVariables.val*p.width.val*p.code.blockWidth.val := by
+    have h := Nat.mul_le_mul_right p.code.blockWidth.val (Nat.succ_le_of_lt row)
+    rw [Nat.succ_mul] at h
+    omega
+  have divBlock : ((left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val) /
+      p.code.blockWidth.val = left.val*p.width.val+lane.val := by
+    rw [Nat.add_comm,Nat.add_mul_div_right _ _ (Nat.zero_lt_of_lt component.isLt),
+      Nat.div_eq_of_lt component.isLt,Nat.zero_add]
+  have divLane : (left.val*p.width.val+lane.val)/p.width.val = left.val := by
+    rw [Nat.add_comm,Nat.add_mul_div_right _ _ (Nat.zero_lt_of_lt lane.isLt),
+      Nat.div_eq_of_lt lane.isLt,Nat.zero_add]
+  simp [encodedPayload,atCell,divBlock,divLane,Nat.mod_eq_of_lt component.isLt,
+    Nat.mod_eq_of_lt lane.isLt]
+
+/-- A canonically stored encoder output is the exact word read from the
+Merkle payload at the corresponding table row and block component. -/
+theorem encodedPayload_stored_word (p : Parameters Stored)
+    (capacity : 2^p.leftVariables.val*p.width.val*p.code.blockWidth.val < 2^64)
+    (table : Fin (2^p.leftVariables.val) → Fin p.code.messageLength.val → Fin p.width.val → Goldilocks)
+    (left : Fin (2^p.leftVariables.val)) (lane : Fin p.width.val)
+    (pos : Fin (2^logSize p.code)) (component : Fin p.code.blockWidth.val)
+    (raw : List GoldWord)
+    (stored : raw.map goldValue = List.ofFn (fun i => table left i lane))
+    (fits : p.code.messageLength.val ≤ p.code.messageBlocks.val*p.code.blockWidth.val)
+    (enough : p.code.messageBlocks.val ≤ 2^logSize p.code)
+    (primitive : IsPrimitiveRoot (goldValue p.code.domainRoot) (2^(logSize p.code+1))) :
+    (encodedPayload p capacity table pos).val[
+      (left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val]? =
+      some (word (NTTButterfly.evaluate (fun i : Fin (2^logSize p.code) =>
+        goldValue (raw[i.val*p.code.blockWidth.val+component.val]?.getD 0))
+        (NTTButterfly.nodes (logSize p.code) (goldValue p.code.domainRoot) pos))) := by
+  rw [encodedCell_stored p table left lane pos component raw stored fits enough primitive]
+  exact encodedPayload_cell_word p capacity table pos left lane component
+
+/-- The verifier's polynomial evaluation and the encoder's transform
+evaluation select the same canonical word from the commitment payload. -/
+theorem encodedPayload_evaluation_word (p : Parameters Stored)
+    (capacity : 2^p.leftVariables.val*p.width.val*p.code.blockWidth.val < 2^64)
+    (table : Fin (2^p.leftVariables.val) → Fin p.code.messageLength.val → Fin p.width.val → Goldilocks)
+    (left : Fin (2^p.leftVariables.val)) (lane : Fin p.width.val)
+    (pos : Fin (2^logSize p.code)) (component : Fin p.code.blockWidth.val)
+    (raw : List GoldWord)
+    (stored : raw.map goldValue = List.ofFn (fun i => table left i lane))
+    (fits : p.code.messageLength.val ≤ p.code.messageBlocks.val*p.code.blockWidth.val)
+    (enough : p.code.messageBlocks.val ≤ 2^logSize p.code)
+    (primitive : IsPrimitiveRoot (goldValue p.code.domainRoot) (2^(logSize p.code+1))) :
+    (encodedPayload p capacity table pos).val[
+      (left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val]? =
+      some (word (NTTRowCheck.evaluation
+        (NTTButterfly.nodes (logSize p.code) (goldValue p.code.domainRoot))
+        (fun i => goldValue (raw[i.val*p.code.blockWidth.val+component.val]?.getD 0)) pos)) :=
+  encodedPayload_stored_word p capacity table left lane pos component raw stored fits enough primitive
+
+/-- Compare an observed canonical encoder output to the word at the
+corresponding commitment payload address. -/
+theorem encodedPayload_matches_output (p : Parameters Stored)
+    (capacity : 2^p.leftVariables.val*p.width.val*p.code.blockWidth.val < 2^64)
+    (table : Fin (2^p.leftVariables.val) → Fin p.code.messageLength.val → Fin p.width.val → Goldilocks)
+    (left : Fin (2^p.leftVariables.val)) (lane : Fin p.width.val)
+    (pos : Fin (2^logSize p.code)) (component : Fin p.code.blockWidth.val)
+    (raw : List GoldWord)
+    (stored : raw.map goldValue = List.ofFn (fun i => table left i lane))
+    (fits : p.code.messageLength.val ≤ p.code.messageBlocks.val*p.code.blockWidth.val)
+    (enough : p.code.messageBlocks.val ≤ 2^logSize p.code)
+    (primitive : IsPrimitiveRoot (goldValue p.code.domainRoot) (2^(logSize p.code+1)))
+    (output : GoldWord)
+    (evaluated : output = word (NTTRowCheck.evaluation
+      (NTTButterfly.nodes (logSize p.code) (goldValue p.code.domainRoot))
+      (fun i => goldValue (raw[i.val*p.code.blockWidth.val+component.val]?.getD 0)) pos)) :
+    (encodedPayload p capacity table pos).val[
+      (left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val]? = some output := by
+  rw [evaluated]
+  exact encodedPayload_evaluation_word p capacity table left lane pos component raw stored fits enough primitive
+
+/-- Pointwise agreement at every physical column address determines the
+complete serialized row payload. -/
+theorem encodedPayload_eq_of_cells (p : Parameters Stored)
+    (capacity : 2^p.leftVariables.val*p.width.val*p.code.blockWidth.val < 2^64)
+    (table : Fin (2^p.leftVariables.val) → Fin p.code.messageLength.val → Fin p.width.val → Goldilocks)
+    (pos : Fin (2^logSize p.code)) (gathered : Row)
+    (size : gathered.val.length = 2^p.leftVariables.val*p.width.val*p.code.blockWidth.val)
+    (cells : ∀ (left : Fin (2^p.leftVariables.val)) (lane : Fin p.width.val)
+      (component : Fin p.code.blockWidth.val),
+      gathered.val[(left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val]? =
+        some (word (encodedCell p table pos left.val lane.val component.val))) :
+    gathered = encodedPayload p capacity table pos := by
+  apply Subtype.ext
+  apply List.ext_getElem (size.trans (encodedPayload_length p capacity table pos).symm)
+  intro i hi hp
+  let j : Fin (2^p.leftVariables.val*p.width.val*p.code.blockWidth.val) := ⟨i,size ▸ hi⟩
+  let pair := (finProdFinEquiv.symm j : Fin (2^p.leftVariables.val*p.width.val) × Fin p.code.blockWidth.val)
+  let left := (finProdFinEquiv.symm pair.1 : Fin (2^p.leftVariables.val) × Fin p.width.val).1
+  let lane := (finProdFinEquiv.symm pair.1 : Fin (2^p.leftVariables.val) × Fin p.width.val).2
+  let component := pair.2
+  have inner : left.val*p.width.val+lane.val = pair.1.val :=
+    (RowLayout.address left lane).symm.trans (congrArg Fin.val (finProdFinEquiv.apply_symm_apply pair.1))
+  have outer : (left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val = i := by
+    rw [inner]
+    exact (RowLayout.address pair.1 component).symm.trans (congrArg Fin.val (finProdFinEquiv.apply_symm_apply j))
+  have same := (cells left lane component).trans
+    (encodedPayload_cell_word p capacity table pos left lane component).symm
+  rw [outer,List.getElem?_eq_getElem hi,List.getElem?_eq_getElem hp] at same
+  exact Option.some.inj same
+
+/-- A complete column of canonical transform outputs is exactly the
+payload supplied to the modeled leaf hash. -/
+theorem encodedPayload_eq_of_evaluations (p : Parameters Stored)
+    (capacity : 2^p.leftVariables.val*p.width.val*p.code.blockWidth.val < 2^64)
+    (table : Fin (2^p.leftVariables.val) → Fin p.code.messageLength.val → Fin p.width.val → Goldilocks)
+    (pos : Fin (2^logSize p.code)) (gathered : Row)
+    (size : gathered.val.length = 2^p.leftVariables.val*p.width.val*p.code.blockWidth.val)
+    (raw : Fin (2^p.leftVariables.val) → Fin p.width.val → List GoldWord)
+    (stored : ∀ left lane, (raw left lane).map goldValue = List.ofFn (fun i => table left i lane))
+    (fits : p.code.messageLength.val ≤ p.code.messageBlocks.val*p.code.blockWidth.val)
+    (enough : p.code.messageBlocks.val ≤ 2^logSize p.code)
+    (primitive : IsPrimitiveRoot (goldValue p.code.domainRoot) (2^(logSize p.code+1)))
+    (evaluated : ∀ (left : Fin (2^p.leftVariables.val)) (lane : Fin p.width.val)
+      (component : Fin p.code.blockWidth.val),
+      gathered.val[(left.val*p.width.val+lane.val)*p.code.blockWidth.val+component.val]? =
+        some (word (NTTRowCheck.evaluation
+          (NTTButterfly.nodes (logSize p.code) (goldValue p.code.domainRoot))
+          (fun j => goldValue ((raw left lane)[j.val*p.code.blockWidth.val+component.val]?.getD 0)) pos))) :
+    gathered = encodedPayload p capacity table pos := by
+  apply encodedPayload_eq_of_cells p capacity table pos gathered size
+  intro left lane component
+  have cell := encodedCell_stored p table left lane pos component (raw left lane)
+    (stored left lane) fits enough primitive
+  exact (evaluated left lane component).trans (congrArg (fun x => some (word x)) cell)
+
+theorem encodedPayload_encodes (parameters : Parameters Stored)
+    (fits : 2^parameters.leftVariables.val*parameters.width.val*parameters.code.blockWidth.val < 2^64)
+    (table : Fin (2^parameters.leftVariables.val) → Fin parameters.code.messageLength.val → Fin parameters.width.val → Goldilocks) :
+    Encodes parameters table (encodedPayload parameters fits table) := by
+  classical
   intro primitive position left lane component
   have rowBound : left.val*parameters.width.val+lane.val+1 ≤ 2^parameters.leftVariables.val*parameters.width.val := by
     have step := Nat.mul_le_mul_right parameters.width.val (Nat.succ_le_of_lt left.isLt)
@@ -95,8 +286,16 @@ theorem encodes_exists (parameters : Parameters Stored)
     rw [Nat.add_comm,Nat.add_mul_div_right _ _ widthPositive,Nat.div_eq_of_lt lane.isLt,Nat.zero_add]
   have middle : (left.val*parameters.width.val+lane.val)%parameters.width.val = lane.val := by
     rw [Nat.add_comm,Nat.add_mul_mod_self_right,Nat.mod_eq_of_lt lane.isLt]
-  simp only [NativeGoldColumnChecks.view,List.getElem?_ofFn,inside,↓reduceDIte,Option.getD_some,word_value,row,inner,outer,middle]
-  simp only [cell,primitive,left.isLt,lane.isLt,component.isLt,↓reduceDIte,Fin.eta]
+  simp only [NativeGoldColumnChecks.view,encodedPayload,List.getElem?_ofFn,inside,↓reduceDIte,Option.getD_some,word_value,row,inner,outer,middle]
+  simp only [encodedCell,primitive,left.isLt,lane.isLt,component.isLt,↓reduceDIte,Fin.eta]
+
+/-- Every table has a column payload with the encoded field values, when one
+column fits a native vector. -/
+theorem encodes_exists (parameters : Parameters Stored)
+    (fits : 2^parameters.leftVariables.val*parameters.width.val*parameters.code.blockWidth.val < 2^64)
+    (table : Fin (2^parameters.leftVariables.val) → Fin parameters.code.messageLength.val → Fin parameters.width.val → Goldilocks) :
+    ∃ payload : Fin (2^logSize parameters.code) → Row, Encodes parameters table payload := by
+  exact ⟨encodedPayload parameters fits table,encodedPayload_encodes parameters fits table⟩
 
 /-- The table whose flat scalar/lane reading is `values`. -/
 def grid (parameters : Parameters Stored) (values : ℕ → Goldilocks) :

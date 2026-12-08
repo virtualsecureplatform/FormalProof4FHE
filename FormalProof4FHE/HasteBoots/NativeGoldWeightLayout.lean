@@ -30,6 +30,36 @@ theorem blocks_get {α : Type} {n m : ℕ} (f : Fin n → List α)
       exact ih (fun a => f a.succ) (fun a => size a.succ) i
 
 
+/-- The flat store copies the original word, including its stored representation. -/
+theorem layout_raw_word (width : ℕ) (matrices : List NativeGoldMatrix.Matrix)
+    (valid : NativeGoldMatrixWeights.Valid width matrices)
+    (lane : Fin width) (cell : Fin matrices.length) (channel : Fin width) :
+    (NativeGoldPcsArithmetic.layout width matrices)[lane.val*(matrices.length*width)+cell.val*width+channel.val]? =
+      (matrices.get cell).values[lane.val*width+channel.val]? := by
+  let rows (a : Fin width) (c : Fin matrices.length) := NativeGoldMatrix.row (matrices.get c) a.val
+  have sizes (a : Fin width) (c : Fin matrices.length) : (rows a c).length = width :=
+    NativeGoldMatrixMeaning.row_length _ _ _ (valid _ (List.get_mem _ _))
+  have layout : NativeGoldPcsArithmetic.layout width matrices =
+      (List.ofFn (fun a => (List.ofFn (rows a)).flatten)).flatten := by
+    unfold NativeGoldPcsArithmetic.layout
+    congr 1
+    apply congrArg List.ofFn
+    funext a
+    conv_lhs => rw [← List.ofFn_get matrices]
+    simp only [List.flatMap,List.map_ofFn,Function.comp_def,rows]
+  let pos : Fin (matrices.length*width) := ⟨cell.val*width+channel.val,by
+    have := cell.isLt
+    have := channel.isLt
+    nlinarith⟩
+  rw [layout,Nat.add_assoc]
+  change _[lane.val*(matrices.length*width)+pos.val]? = _
+  rw [blocks_get _ (fun a => by simp [List.length_flatten,List.map_ofFn,Function.comp_def,sizes]) lane pos]
+  change (List.ofFn (rows lane)).flatten[cell.val*width+channel.val]? = _
+  rw [blocks_get _ (sizes lane) cell channel]
+  unfold rows
+  rw [NativeGoldMatrixMeaning.row_ofFn width _ lane (valid _ (List.get_mem _ _))]
+  simp [channel.isLt]
+
 theorem row_value (width : ℕ) (matrix : NativeGoldMatrix.Matrix) (lane : Fin width)
     (valid : NativeGoldMatrix.validate matrix width = true) :
     (NativeGoldMatrix.row matrix lane.val).map goldValue = List.ofFn (fun channel => value width matrix lane channel) := by

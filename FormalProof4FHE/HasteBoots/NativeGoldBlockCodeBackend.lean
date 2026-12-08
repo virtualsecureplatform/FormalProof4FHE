@@ -89,6 +89,25 @@ theorem completed_primitive (request : Request) (config : Config) (reachable : N
   rw [origin.2.2.2.2]
   exact ConcreteNTTGoldTable.root_primitive _ result.loaded origin.2.2.1
 
+/-- The completed code stores the calibrated root word from the table it
+loaded, at the code's actual transform height. -/
+theorem completed_calibrated_root_word (request : Request) (config : Config)
+    (reachable : NativeGoldBlockCodeProgram.Reachable request config)
+    (result : Completed) (finished : config.phase = .done result) :
+    (NativeGoldBlockCode.logSize result.code = 5 → result.code.domainRoot.val = 549755813888) ∧
+    (NativeGoldBlockCode.logSize result.code = 9 → result.code.domainRoot.val = 11353340290879379826) ∧
+    (NativeGoldBlockCode.logSize result.code = 10 → result.code.domainRoot.val = 455906449640507599) := by
+  have origin := NativeGoldBlockCodeProgram.completed_origin request config reachable result finished
+  have stored : result.code.domainRoot.val = result.loaded.root.val := by
+    rw [origin.2.2.2.2]
+    rfl
+  have height := completed_log request config reachable result finished
+  have roots := ConcreteNTTGoldTable.calibrated_root_words result.loaded
+  rw [stored,height]
+  exact ⟨fun h => roots.1 (h ▸ origin.2.2.1),
+    fun h => roots.2.1 (h ▸ origin.2.2.1),
+    fun h => roots.2.2 (h ▸ origin.2.2.1)⟩
+
 def planRoot (request : Request) (config : Config) (reachable : NativeGoldBlockCodeProgram.Reachable request config)
     (result : Completed) (finished : config.phase = .done result) : NativeGoldSolinas.Word :=
   canonicalRoot (NativeGoldBlockCodeLayout.logSize result.layout) result.loaded

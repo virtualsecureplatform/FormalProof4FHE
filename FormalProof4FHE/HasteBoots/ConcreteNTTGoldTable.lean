@@ -56,6 +56,53 @@ theorem root_primitive (logSize : ℕ) (table : Table) (returned : newTable logS
   rw [constructed.2]
   exact (plan_certified logSize table returned).root
 
+/-- A successful table retains the output of the word-level root search.
+The later twiddle construction cannot change that root. -/
+theorem root_from_search (logSize expected : Nat) (table : Table)
+    (returned : newTable logSize = .created table)
+    (search : ConcreteNTTWordRootConstruction.construct NativeFields.goldilocksModulus logSize = .root expected) :
+    table.root.val = expected := by
+  obtain ⟨built,root⟩ := origin logSize table returned
+  obtain ⟨stage,staged,plan⟩ := ConcreteNTTGoldPlan.origin logSize table.plan built
+  have prepared := ConcreteNTTConstructedTwiddles.goldilocks_origin logSize stage staged
+  let modulus := ConcreteNTTPlanRootPowers.goldilocksDivisor
+  have valid : 1 < modulus.val := by decide
+  let state := ConcreteNTTDiv64Initialization.buildState modulus valid
+  have initialized : ConcreteNTTDiv64Initialization.new modulus = .initialized state := by
+    simp only [ConcreteNTTDiv64Initialization.new,dite_eq_left valid]
+    rfl
+  change ConcreteNTTPlanRootPowers.goldilocks logSize = _ at prepared
+  unfold ConcreteNTTPlanRootPowers.goldilocks at prepared
+  rw [initialized] at prepared
+  simp only at prepared
+  split at prepared
+  · cases prepared
+  rw [ConcreteNTTPlanRootPowers.goldilocks_prime_gate] at prepared
+  have known := ConcreteNTTInitializedRootConstruction.construct_eq state
+    (ConcreteNTTDiv64Initialization.initialize_correct modulus valid) logSize (by change 3 ≤ NativeFields.goldilocksModulus; decide)
+  change ConcreteNTTInitializedRootConstruction.construct state logSize =
+    ConcreteNTTWordRootConstruction.construct NativeFields.goldilocksModulus logSize at known
+  rw [search] at known
+  simp only [ConcreteNTTPlanRootPowers.finish,known] at prepared
+  split at prepared
+  · cases prepared
+  · have value := congrArg (fun t : ConcreteNTTPlanRootPowers.Table => t.root.val)
+      (ConcreteNTTPlanRootPowers.Outcome.prepared.inj prepared)
+    rw [root,plan]
+    change stage.rootPowers.root.val = expected
+    rw [← value]
+    apply ConcreteNTTInitializedSearch.word_value
+    exact (ConcreteNTTWordRootConstruction.construct_root_lt _ _ _ (by decide) (by decide) search).trans (by decide)
+
+/-- The retained table roots agree with the calibrated SIMD root words. -/
+theorem calibrated_root_words (table : Table) :
+    (newTable 5 = .created table → table.root.val = 549755813888) ∧
+    (newTable 9 = .created table → table.root.val = 11353340290879379826) ∧
+    (newTable 10 = .created table → table.root.val = 455906449640507599) := by
+  refine ⟨fun run => root_from_search 5 _ table run ?_,
+    fun run => root_from_search 9 _ table run ?_,
+    fun run => root_from_search 10 _ table run ?_⟩ <;> decide +kernel
+
 theorem original_initialization (logSize : ℕ) (table : Table) (returned : newTable logSize = .created table) :
     ConcreteNTTDiv64Initialization.new table.plan.modulus = .initialized table.plan.divisor :=
   ConcreteNTTGoldPlan.original_initialization logSize table.plan (origin logSize table returned).1

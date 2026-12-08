@@ -155,6 +155,24 @@ def bindResponses (transcript : NativeTranscript.Transcript) (test evaluation : 
 
 theorem responses_encode (test evaluation : Row) : responses test evaluation = rowCodec.encode test ++ rowCodec.encode evaluation := rfl
 
+/-- The response frame serializes the two stored word arrays before field arithmetic. -/
+theorem responses_stored_words (test evaluation : Row) :
+    responses test evaluation =
+      (NativeUsizeMessage.encode ⟨test.val.length,test.property⟩ ++
+        test.val.flatMap NativeUsizeMessage.encode) ++
+      (NativeUsizeMessage.encode ⟨evaluation.val.length,evaluation.property⟩ ++
+        evaluation.val.flatMap NativeUsizeMessage.encode) := rfl
+
+theorem responses_eq_iff (test evaluation otherTest otherEvaluation : Row) :
+    responses test evaluation = responses otherTest otherEvaluation ↔
+      test = otherTest ∧ evaluation = otherEvaluation := by
+  constructor
+  · intro same
+    have pairs : (test,evaluation) = (otherTest,otherEvaluation) := responseCodec.encode_injective same
+    exact ⟨congrArg Prod.fst pairs,congrArg Prod.snd pairs⟩
+  · rintro ⟨rfl,rfl⟩
+    rfl
+
 theorem responses_prefix (test evaluation : Row) (suffix : Input) :
     responseCodec.read (responses test evaluation ++ suffix) = some ((test,evaluation),suffix) := responseCodec.read_encode _ _
 

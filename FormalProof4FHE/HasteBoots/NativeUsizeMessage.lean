@@ -26,6 +26,39 @@ def encode (value : Usize) : Input :=
   else if value.val < 2 ^ 32 then 252 :: littleEndian 4 value.val
   else 253 :: littleEndian 8 value.val
 
+/-- The four audited branches of the compiled little-endian u64 encoder.
+Narrow stores use the low bits of the source word. -/
+def encodeWord (word : BitVec 64) : Input :=
+  if word.toNat < 251 then [(word.truncate 8).toFin]
+  else if word.toNat < 65536 then 251 :: littleEndian 2 (word.truncate 16).toNat
+  else if word.toNat < 4294967296 then 252 :: littleEndian 4 (word.truncate 32).toNat
+  else 253 :: littleEndian 8 word.toNat
+
+theorem encodeWord_eq (word : BitVec 64) : encodeWord word = encode word.toFin := by
+  have small (fits : word.toNat < 251) : (word.truncate 8).toNat = word.toNat :=
+    Nat.mod_eq_of_lt (by omega)
+  have medium (fits : word.toNat < 65536) : (word.truncate 16).toNat = word.toNat :=
+    Nat.mod_eq_of_lt fits
+  have large (fits : word.toNat < 4294967296) : (word.truncate 32).toNat = word.toNat :=
+    Nat.mod_eq_of_lt fits
+  unfold encodeWord encode
+  change (if word.toNat < 251 then [(word.truncate 8).toFin]
+    else if word.toNat < 65536 then 251 :: littleEndian 2 (word.truncate 16).toNat
+    else if word.toNat < 4294967296 then 252 :: littleEndian 4 (word.truncate 32).toNat
+    else 253 :: littleEndian 8 word.toNat) =
+    (if h : word.toNat < 251 then [⟨word.toNat, by omega⟩]
+    else if word.toNat < 65536 then 251 :: littleEndian 2 word.toNat
+    else if word.toNat < 4294967296 then 252 :: littleEndian 4 word.toNat
+    else 253 :: littleEndian 8 word.toNat)
+  by_cases h : word.toNat < 251
+  · simp only [h, ↓reduceIte]
+    exact congrArg (fun byte : Byte => [byte]) (Fin.ext (small h))
+  · by_cases h16 : word.toNat < 65536
+    · simp [h, h16, medium h16]
+    · by_cases h32 : word.toNat < 4294967296
+      · simp [h, h16, h32, large h32]
+      · simp [h, h16, h32]
+
 /-- Structural numeral reader; acceptance of noncanonical wider encodings
 is not a strict proof-byte decoder. -/
 def read : Input → Option ℕ

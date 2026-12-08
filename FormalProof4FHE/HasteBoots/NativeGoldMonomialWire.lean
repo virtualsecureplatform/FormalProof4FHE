@@ -47,6 +47,15 @@ def productShape (pp : Parameters Stored) : NativeGoldPackedShape.Shape :=
 def bindRoots (parent : Transcript) (proof : Proof) : Transcript :=
   NativeTranscript.appendBytes parent (NativeTranscript.utf8 "public canonical monomial NTT roots")
     ((vector NativeByteCodec.digest).encode proof.evaluations)
+/-- The monomial root message is a one-byte count followed by the
+two 64-byte digests in proof order. -/
+theorem bindRoots_two (parent : Transcript) (proof : Proof) (left right : Digest)
+    (roots : proof.evaluations.val = [left, right]) :
+    bindRoots parent proof =
+      NativeTranscript.appendBytes parent (NativeTranscript.utf8 "public canonical monomial NTT roots")
+        ([2] ++ List.ofFn left ++ List.ofFn right) := by
+  simp [bindRoots, vector, roots, usize, NativeUsizeMessage.encode, NativeByteCodec.digest_encode]
+
 def valid (pp : Parameters Stored) (coefficients : Vector (Oracle Stored)) (vars : Usize) : Bool :=
   decide (coefficients.val.length = 2 ∧ pp.numVariables = vars) && coefficients.val.all (fun source =>
     decide (source.parameters.width = pp.width ∧ source.parameters.numVariables = vars))
@@ -93,6 +102,24 @@ theorem counts_spec (pp : Parameters Stored) (proof : Proof) (computed : counts 
     proof.evaluations.val.length = 2 ∧ proof.ntt.val.length = 2 ∧ proof.values.val.length = 2 ∧ proof.openings.val.length = 2 ∧
       ∀ row ∈ proof.values.val, row.val.length = pp.width.val := by
   simpa only [counts,Bool.and_eq_true,List.all_eq_true,decide_eq_true_eq,and_assoc] using computed
+/-- Once the value vector has length two, the monomial guard checks
+both stored row widths in order. -/
+theorem counts_two_rows (pp : Parameters Stored) (proof : Proof) :
+    counts pp proof =
+      match proof.values.val with
+      | [left, right] => decide (proof.evaluations.val.length = 2 ∧ proof.ntt.val.length = 2 ∧
+          proof.openings.val.length = 2 ∧ left.val.length = pp.width.val ∧ right.val.length = pp.width.val)
+      | _ => false := by
+  cases rows : proof.values.val with
+  | nil => simp [counts, rows]
+  | cons left tail =>
+    cases tail with
+    | nil => simp [counts, rows]
+    | cons right tail =>
+      cases tail with
+      | nil => simp [counts, rows, Bool.and_assoc]
+      | cons extra tail => simp [counts, rows]
+
 theorem binding_origin (tables : Tables) (parent : Transcript) (plan : Plan) (pp : Parameters Stored)
     (coefficients : Vector (Oracle Stored)) (world : World) (out : Bound)
     (computed : (run (binding tables parent plan pp coefficients) world).run.1 = some out) :

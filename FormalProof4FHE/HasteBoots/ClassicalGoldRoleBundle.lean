@@ -131,6 +131,48 @@ def roleIndex : Stage → Fin 4
 
 def parameters (bundle : Bundle) (stage : Stage) := (entry bundle (roleIndex stage)).initialized.parameters
 
+/-- Every calibrated stage selects a stored code with the expected
+transform height and the corresponding constructor root word. -/
+theorem stage_calibrated_domain (bundle : Bundle) (stage : Stage) :
+    let code := (parameters bundle stage).code
+    (NativeGoldBlockCode.logSize code = 5 ∧ code.domainRoot.val = 549755813888) ∨
+    (NativeGoldBlockCode.logSize code = 9 ∧ code.domainRoot.val = 11353340290879379826) ∨
+    (NativeGoldBlockCode.logSize code = 10 ∧ code.domainRoot.val = 455906449640507599) := by
+  dsimp only [parameters]
+  obtain ⟨root5,root9,root10⟩ := ConstructedGoldTargets.entry_calibrated_root_word
+    (entry bundle (roleIndex stage)) (entry_good bundle (roleIndex stage))
+  have height : NativeGoldBlockCode.logSize (parameters bundle stage).code =
+      NativeBrakedownCalibration.height .goldilocks (calibrationRole (roleIndex stage)) :=
+    (target bundle (roleIndex stage)).compatible.height
+  have allowed (index : Fin 4) :
+      NativeBrakedownCalibration.height .goldilocks (calibrationRole index) = 5 ∨
+      NativeBrakedownCalibration.height .goldilocks (calibrationRole index) = 9 ∨
+      NativeBrakedownCalibration.height .goldilocks (calibrationRole index) = 10 := by
+    fin_cases index <;> decide
+  rcases allowed (roleIndex stage) with h | h | h
+  · exact Or.inl ⟨height.trans h,root5 (height.trans h)⟩
+  · exact Or.inr (Or.inl ⟨height.trans h,root9 (height.trans h)⟩)
+  · exact Or.inr (Or.inr ⟨height.trans h,root10 (height.trans h)⟩)
+
+/-- The retained code dimensions discharge the padding and transform
+allocation premises for encoding the stage's stored rows. -/
+theorem stage_encoder_dimensions (bundle : Bundle) (stage : Stage) :
+    let code := (parameters bundle stage).code
+    0 < code.blockWidth.val ∧
+      code.messageLength.val ≤ code.messageBlocks.val*code.blockWidth.val ∧
+      code.messageBlocks.val ≤ 2^NativeGoldBlockCode.logSize code ∧
+      2^NativeGoldBlockCode.logSize code*code.blockWidth.val < 2^64 := by
+  let entry := entry bundle (roleIndex stage)
+  let good := entry_good bundle (roleIndex stage)
+  have built := ConstructedGoldTargets.entry_build entry good
+  have layout := NativeGoldBlockCode.build_spec _ _ _ _ _ built
+  have dimensions := NativeGoldBlockCodeMeaning.constructor_dimensions _ _ _ _ _ built
+  dsimp only [parameters]
+  refine ⟨?_,dimensions.2.2.1,dimensions.2.1.le,dimensions.2.2.2.2⟩
+  change 0 < entry.initialized.parameters.code.blockWidth.val
+  rw [layout.blockEq]
+  exact Nat.pos_of_ne_zero layout.dimensions.2.1
+
 theorem stage_geometry (bundle : Bundle) (stage : Stage) :
     (parameters bundle stage).numVariables.val = NativeBrakedownCalibration.roleVariables .goldilocks (calibrationRole (roleIndex stage)) ∧
     (parameters bundle stage).width.val = NativeBrakedownCalibration.testWidth .goldilocks (calibrationRole (roleIndex stage)) ∧

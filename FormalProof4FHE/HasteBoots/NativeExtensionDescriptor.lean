@@ -113,6 +113,19 @@ theorem goldilocks_descriptor : basisDescriptor goldilocksBasis = descriptor 3 7
     goldilocksBasis (root goldilocksPolynomial) goldilocks_basis_power
   exact root_X_pow_sub_C_pow 3 (7 : Goldilocks)
 
+set_option maxRecDepth 4096 in
+/-- Degree-three Goldilocks stores each product as three consecutive
+little-endian u128 coefficients, ordered by the two monomial indices. -/
+theorem goldilocks_descriptor_words :
+    descriptor 3 7 = littleEndian 8 3 ++
+      ([1, 0, 0, 0, 1, 0, 0, 0, 1,
+        0, 1, 0, 0, 0, 1, 7, 0, 0,
+        0, 0, 1, 7, 0, 0, 0, 7, 0] : List Nat).flatMap (littleEndian 16) := by
+  decide
+
+theorem goldilocks_descriptor_size : (descriptor 3 7).length = 440 := by
+  exact tableBytes_length 3 (entry 3 7)
+
 theorem babyBear_descriptor : basisDescriptor babyBearBasis = descriptor 6 31 := by
   apply basisDescriptor_eq (by decide : 1 < babyBearModulus) 31 (by decide)
     babyBearBasis (root babyBearPolynomial) babyBear_basis_power
