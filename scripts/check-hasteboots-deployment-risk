@@ -2,6 +2,7 @@
 """Check the deployment risk statement against both generated Lean proofs."""
 
 import argparse
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -18,10 +19,92 @@ def proof_parts(path):
     return imports, "".join(body)
 
 
+def serial_capture_proof(path):
+    trace = json.loads(path.read_text())
+    if trace["elf_sha256"] != "92ae9f43f7ba23e295853fc6b3fbe3961cbd4983cdce4e3ea812e89eac764244":
+        raise SystemExit("Serial trace does not identify the audited replay ELF")
+
+    def natural(value):
+        if type(value) is not int or value < 0:
+            raise SystemExit("Expected a natural number in the serial trace")
+        return str(value)
+
+    def boolean(value):
+        if type(value) is not bool:
+            raise SystemExit("Expected a Boolean in the serial trace")
+        return str(value).lower()
+
+    def string(value):
+        if not isinstance(value, str) or not value.isascii() or not value.isprintable():
+            raise SystemExit("Expected a printable ASCII error in the serial trace")
+        return json.dumps(value)
+
+    def reify(event):
+        match event:
+            case {"event": "enter", "length": length, "budget": budget,
+                  "migrated": migrated, "cancel": cancel}:
+                return f".enter {natural(length)} {natural(budget)} {boolean(migrated)} {natural(cancel)}"
+            case {"event": "fork", "midpoint": midpoint, "right_budget": right_budget,
+                  "left_budget": left_budget, "right_length": right, "left_length": left,
+                  "shared_flag": shared}:
+                return (f".fork {natural(midpoint)} {natural(right_budget)} {natural(left_budget)} "
+                        f"{natural(right)} {natural(left)} {boolean(shared)}")
+            case {"event": "publish", "cancel_before": before, "error": error}:
+                return f".publish {natural(before)} {string(error)}"
+            case {"event": "return", "error": error}:
+                return ".returned none" if error is None else f".returned (some {string(error)})"
+            case _:
+                raise SystemExit("Unknown serial trace event")
+
+    events = trace["events"]
+    if not events or events[0].get("event") != "enter":
+        raise SystemExit("Missing serial trace root entry")
+    length = natural(events[0]["length"])
+    captured = ",\n  ".join(map(reify, events))
+    return f"""
+namespace HasteBootsExtractedStatement
+
+open Aeneas Aeneas.Std Result
+
+private inductive SerialRegisterEvent where
+  | enter (length budget : Nat) (migrated : Bool) (cancel : Nat)
+  | fork (midpoint rightBudget leftBudget rightLength leftLength : Nat) (shared : Bool)
+  | publish (cancelBefore : Nat) (error : String)
+  | returned (error : Option String)
+  deriving DecidableEq
+
+private def capturedSerialRegisters : List SerialRegisterEvent := [
+  {captured}]
+
+private def serialCaptureExpected (count : Nat) (error : String) : List SerialRegisterEvent :=
+  [.enter count 1 false 0, .fork (count / 2) 0 0 (count - count / 2) (count / 2) true,
+   .enter (count / 2) 0 false 0, .publish 0 error, .returned (some error),
+   .enter (count - count / 2) 0 false 1, .returned none, .returned (some error)]
+
+theorem captured_serial_rayon_rejection :
+    let len := {length}#usize
+    let error := "invalid column authentication"
+    let rest := (List.range (len.val - 1)).map Nat.succ
+    capturedSerialRegisters = serialCaptureExpected len.val error ∧
+    ∃ drive, replayRayonBridgeEvents (0 :: rest) 1#usize len len 1#usize
+        (rayonSerialRejectionEvents len 0 error) = some (true, drive) ∧
+      drive.reduction.returned = ok (.Err error) := by
+  dsimp only
+  refine ⟨by decide, ?_⟩
+  have replay := rayon_serial_rejection_replay {length}#usize 0
+    ((List.range (({length}#usize : Std.Usize).val - 1)).map Nat.succ)
+    "invalid column authentication" (by decide) (by decide)
+  exact ⟨_, replay.1, replay.2⟩
+
+end HasteBootsExtractedStatement
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("statement", type=Path, help="assembled Lean statement proof")
     parser.add_argument("sampler", type=Path, help="assembled Lean sampler callback proof")
+    parser.add_argument("--serial-rayon-trace", type=Path, help="native one-worker trace JSON")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[1]
@@ -115,10 +198,16 @@ def main():
         "HasteBootsExtractedStatement.calibrated_guarded_execution_modeled_hash_risk",
         "HasteBootsExtractedStatement.calibrated_recorded_execution_modeled_hash_risk",
     )
+    capture = ""
+    if args.serial_rayon_trace is not None:
+        capture = serial_capture_proof(args.serial_rayon_trace)
+        declarations += ("HasteBootsExtractedStatement.captured_serial_rayon_rejection",)
+
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"
         + (root / "interop/aeneas/calibrated-statement/RayonRegisterReplay.lean").read_text()
         + (root / "interop/aeneas/calibrated-statement/DeploymentRisk.lean").read_text()
+        + capture
         + "".join(f"\n#print axioms {name}\n" for name in declarations)
     )
 
