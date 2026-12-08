@@ -123,16 +123,24 @@ private def capturedResultError {E : Type} : core.result.Result Unit E → Optio
   | .Ok _ => none
   | .Err error => some error
 
-/-- Match the observed root return against the joined bridge result. -/
-def replayCapturedRayon {E : Type} [BEq E] (workers length : Nat)
+/-- Match the observed root return against the joined bridge result
+and expose the checked callback outcomes. -/
+def replayCapturedRayonDrive {E : Type} [BEq E] (workers length : Nat)
     (capture : List (CapturedPath × RayonCapturedEvent E)) :
-    Option (core.result.Result Unit E × List Nat) := do
+    Option (core.result.Result Unit E × Bool × RayonDrive Nat E) := do
   let threads ← captureUsize workers
   let len ← captureUsize length
   let (recorded, events) ← lowerCapturedRayon threads workers length capture
-  let (_, drive) ← replayRayonBridgeEvents (List.range length) 1#usize len len threads events
+  let (flag, drive) ← replayRayonBridgeEvents (List.range length) 1#usize len len threads events
   let ok result := drive.reduction.returned | none
-  if recorded == capturedResultError result then some (result, drive.completed.map Prod.fst) else none
+  if recorded == capturedResultError result then some (result, flag, drive) else none
+
+/-- Project a checked capture to its joined result and completed slots. -/
+def replayCapturedRayon {E : Type} [BEq E] (workers length : Nat)
+    (capture : List (CapturedPath × RayonCapturedEvent E)) :
+    Option (core.result.Result Unit E × List Nat) :=
+  (replayCapturedRayonDrive workers length capture).map fun (result, _, drive) =>
+    (result, drive.completed.map Prod.fst)
 
 /-- Lower the capture, then run the bridge and publication checkers.
 Return the joined error and the completed job slots in producer order. -/
@@ -154,8 +162,39 @@ private theorem captureUsize_value (n : Nat) (word : Std.Usize)
     rfl
   · contradiction
 
-/-- Checked captures supply the completed run and its joined result, for
-both acceptance and rejection. -/
+/-- The returned callback outcomes belong to a finished run, with the
+same joined verdict as the checked capture. -/
+theorem replayCapturedRayonDrive_sound {E : Type} [BEq E] (workers length : Nat)
+    (capture : List (List Bool × RayonCapturedEvent E)) (result : core.result.Result Unit E)
+    (flag : Bool) (drive : RayonDrive Nat E)
+    (accepted : replayCapturedRayonDrive workers length capture = some (result, flag, drive)) :
+    ∃ threads len events,
+      threads.val = workers ∧ len.val = length ∧
+      replayRayonBridgeEvents (List.range length) 1#usize len len threads events = some (flag, drive) ∧
+      RayonRun (List.range length) flag drive ∧ drive.finished flag ∧ drive.reduction.returned = ok result := by
+  obtain ⟨threads, threadWord, afterThreads⟩ := Option.bind_eq_some_iff.mp accepted
+  obtain ⟨len, lengthWord, afterLength⟩ := Option.bind_eq_some_iff.mp afterThreads
+  obtain ⟨⟨recorded, events⟩, _, checked⟩ := Option.bind_eq_some_iff.mp afterLength
+  obtain ⟨⟨observedFlag, observedDrive⟩, replayed, returned⟩ := Option.bind_eq_some_iff.mp checked
+  change (do
+    let ok joined := observedDrive.reduction.returned | none
+    if recorded == capturedResultError joined then some (joined, observedFlag, observedDrive) else none) =
+      some (result, flag, drive) at returned
+  split at returned
+  next joined verdict =>
+    by_cases same : (recorded == capturedResultError joined) = true
+    · rw [ite_eq_left same] at returned
+      cases returned
+      obtain ⟨run, finished⟩ :=
+        replayRayonBridgeEvents_sound (List.range length) 1#usize len len threads events flag drive replayed
+      exact ⟨threads, len, events, captureUsize_value _ _ threadWord,
+        captureUsize_value _ _ lengthWord, replayed, run, finished, verdict⟩
+    · rw [ite_eq_right same] at returned
+      contradiction
+  next => contradiction
+
+/-- Checked captures supply a finished run whose callbacks occupy the
+reported slots. -/
 theorem replayCapturedRayon_sound {E : Type} [BEq E] (workers length : Nat)
     (capture : List (List Bool × RayonCapturedEvent E)) (result : core.result.Result Unit E)
     (slots : List Nat) (accepted : replayCapturedRayon workers length capture = some (result, slots)) :
@@ -164,26 +203,15 @@ theorem replayCapturedRayon_sound {E : Type} [BEq E] (workers length : Nat)
       replayRayonBridgeEvents (List.range length) 1#usize len len threads events = some (flag, drive) ∧
       RayonRun (List.range length) flag drive ∧ drive.finished flag ∧
       drive.reduction.returned = ok result ∧ drive.completed.map Prod.fst = slots := by
-  obtain ⟨threads, threadWord, afterThreads⟩ := Option.bind_eq_some_iff.mp accepted
-  obtain ⟨len, lengthWord, afterLength⟩ := Option.bind_eq_some_iff.mp afterThreads
-  obtain ⟨⟨recorded, events⟩, _, checked⟩ := Option.bind_eq_some_iff.mp afterLength
-  obtain ⟨⟨flag, drive⟩, replayed, returned⟩ := Option.bind_eq_some_iff.mp checked
-  change (do
-    let ok joined := drive.reduction.returned | none
-    if recorded == capturedResultError joined then some (joined, drive.completed.map Prod.fst) else none) =
-      some (result, slots) at returned
-  split at returned
-  next joined verdict =>
-    by_cases same : (recorded == capturedResultError joined) = true
-    · rw [ite_eq_left same] at returned
-      cases returned
-      obtain ⟨run, finished⟩ :=
-        replayRayonBridgeEvents_sound (List.range length) 1#usize len len threads events flag drive replayed
-      exact ⟨threads, len, events, flag, drive, captureUsize_value _ _ threadWord,
-        captureUsize_value _ _ lengthWord, replayed, run, finished, verdict, rfl⟩
-    · rw [ite_eq_right same] at returned
-      contradiction
-  next => contradiction
+  cases checked : replayCapturedRayonDrive workers length capture with
+  | none => simp [replayCapturedRayon, checked] at accepted
+  | some found =>
+    obtain ⟨joined, flag, drive⟩ := found
+    simp only [replayCapturedRayon, checked, Option.map_some, Option.some.injEq, Prod.mk.injEq] at accepted
+    obtain ⟨threads, len, events, threadWord, lengthWord, replayed, run, finished, verdict⟩ :=
+      replayCapturedRayonDrive_sound workers length capture joined flag drive checked
+    exact ⟨threads, len, events, flag, drive, threadWord, lengthWord, replayed, run, finished,
+      accepted.1 ▸ verdict, accepted.2⟩
 
 /-- A checker result certifies the same completed reduction over any
 producer whose jobs are supplied in slot order. -/
@@ -202,6 +230,29 @@ theorem replayCapturedRayon_jobs {J E : Type} [BEq E] (workers length : Nat)
   · rw [RayonDrive.mapJobs_completed, ← completed]
     simp [List.map_map, Function.comp_def]
 
+private theorem capture_finRange (length : Nat) [NeZero length] :
+    (List.range length).map (Fin.ofNat length) = List.finRange length := by
+  apply List.ext_getElem
+  · simp
+  · intro i hi _
+    have within : i < length := by simpa using hi
+    apply Fin.ext
+    simp [Fin.ofNat, Nat.mod_eq_of_lt within]
+
+/-- The exact checked callback outcomes can index the prepared worker pool. -/
+theorem replayCapturedRayonDrive_finRange {E : Type} [BEq E] (workers length : Nat) [NeZero length]
+    (capture : List (List Bool × RayonCapturedEvent E)) (result : core.result.Result Unit E)
+    (flag : Bool) (drive : RayonDrive Nat E)
+    (checked : replayCapturedRayonDrive workers length capture = some (result, flag, drive)) :
+    let indexed := drive.mapJobs (Fin.ofNat length)
+    RayonRun (List.finRange length) flag indexed ∧ indexed.finished flag ∧
+      indexed.reduction.returned = ok result := by
+  obtain ⟨_, _, _, _, _, _, run, finished, returned⟩ :=
+    replayCapturedRayonDrive_sound workers length capture result flag drive checked
+  exact ⟨capture_finRange length ▸ run.mapJobs (Fin.ofNat length),
+    (RayonDrive.mapJobs_finished (Fin.ofNat length) flag drive).mpr finished,
+    by simpa only [RayonDrive.mapJobs_reduction] using returned⟩
+
 /-- Opening verifiers index their prepared workers by finite slots.
 Relabel the checked run with those indices and preserve the exact
 completed slots, including when rejection leaves jobs outstanding. -/
@@ -212,13 +263,7 @@ theorem replayCapturedRayon_finRange {E : Type} [BEq E] (workers length : Nat) [
       RayonRun (List.finRange length) flag drive ∧ drive.finished flag ∧
       drive.reduction.returned = ok result ∧ drive.completed.map (fun entry => entry.1.val) = slots := by
   let jobAt := Fin.ofNat length
-  have enumeration : (List.range length).map jobAt = List.finRange length := by
-    apply List.ext_getElem
-    · simp
-    · intro i hi _
-      have within : i < length := by simpa using hi
-      apply Fin.ext
-      simp [jobAt, Fin.ofNat, Nat.mod_eq_of_lt within]
+  have enumeration : (List.range length).map jobAt = List.finRange length := capture_finRange length
   obtain ⟨flag, drive, run, finished, returned, completed⟩ :=
     replayCapturedRayon_jobs workers length capture result slots accepted jobAt
   rw [enumeration] at run
@@ -289,5 +334,42 @@ theorem replayCapturedRayonRejection_sound {E : Type} [BEq E] (workers length : 
       next => contradiction
     next => contradiction
   next => contradiction
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- A checked capture and per-callback agreement with the prepared pool
+supply the native return gate for the modeled batch verifier. -/
+theorem replayCapturedRayon_batch_verdict {M E : Type} [BEq E]
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared) [NeZero work.jobs.length]
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest M work.jobs.length)
+    (workers : Nat) (capture : List (List Bool × RayonCapturedEvent E))
+    (result : core.result.Result Unit E) (flag : Bool) (drive : RayonDrive Nat E)
+    (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
+    (callbacks : ∀ slot flow, (slot, flow) ∈ drive.completed →
+      (flow = .Continue () ↔ pool.workers (Fin.ofNat work.jobs.length slot) = pure true))
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
+    (match result with
+      | .Ok _ => batchClaimLoop (preparedBatchComparison target ctx work c width cols)
+          (List.finRange work.binding.queries.val.length)
+      | .Err _ => ok false) = ok true ↔
+      NativeGoldBatchPcsProgram.status ctx work pool = .accepted work.sample.transcript := by
+  let indexed := drive.mapJobs (Fin.ofNat work.jobs.length)
+  obtain ⟨run, finished, returned⟩ :=
+    replayCapturedRayonDrive_finRange workers work.jobs.length capture result flag drive checked
+  have refines : ∀ slot flow, (slot, flow) ∈ indexed.completed →
+      (flow = .Continue () ↔ pool.workers slot = pure true) := by
+    intro slot flow member
+    rw [RayonDrive.mapJobs_completed] at member
+    obtain ⟨⟨source, control⟩, present, mapped⟩ := List.mem_map.mp member
+    cases mapped
+    exact callbacks source control present
+  have gate := rayon_batch_suffix_verdict target ctx world work prepared pool indexed flag run finished
+    refines c width cols w right
+  rw [← rayon_reduction_returned_gate, returned, bind_tc_ok] at gate
+  cases result <;> exact gate
 
 end HasteBootsExtractedStatement
