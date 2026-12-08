@@ -1054,6 +1054,54 @@ def RayonDrive.finished {J E : Type} (flag : Bool) : RayonDrive J E → Prop
   | .folder _ rest => rest = [] ∨ flag = true
   | .split a b => a.finished flag ∧ b.finished flag
 
+/-- Replace producer slots with their jobs while retaining callback controls
+and the original split tree. -/
+def RayonDrive.mapJobs {J K E : Type} (jobAt : J → K) : RayonDrive J E → RayonDrive K E
+  | .folder consumed rest => .folder (consumed.map (fun entry => (jobAt entry.1, entry.2))) (rest.map jobAt)
+  | .split left right => .split (left.mapJobs jobAt) (right.mapJobs jobAt)
+
+theorem RayonDrive.mapJobs_reduction {J K E : Type} (jobAt : J → K) (drive : RayonDrive J E) :
+    (drive.mapJobs jobAt).reduction = drive.reduction := by
+  induction drive with
+  | folder => simp [mapJobs, reduction, List.map_map, Function.comp_def]
+  | split left right ihLeft ihRight => simp [mapJobs, reduction, ihLeft, ihRight]
+
+theorem RayonDrive.mapJobs_completed {J K E : Type} (jobAt : J → K) (drive : RayonDrive J E) :
+    (drive.mapJobs jobAt).completed = drive.completed.map (fun entry => (jobAt entry.1, entry.2)) := by
+  induction drive with
+  | folder => rfl
+  | split left right ihLeft ihRight => simp [mapJobs, completed, ihLeft, ihRight]
+
+theorem RayonDrive.mapJobs_finished {J K E : Type} (jobAt : J → K) (flag : Bool) (drive : RayonDrive J E) :
+    (drive.mapJobs jobAt).finished flag ↔ drive.finished flag := by
+  induction drive with
+  | folder => simp [mapJobs, finished]
+  | split left right ihLeft ihRight => simp [mapJobs, finished, ihLeft, ihRight]
+
+theorem RayonStep.mapJobs {J K E : Type} (jobAt : J → K)
+    {flag next : Bool} {before after : RayonDrive J E}
+    (step : RayonStep flag before next after) :
+    RayonStep flag (before.mapJobs jobAt) next (after.mapJobs jobAt) := by
+  induction step with
+  | split left right flag =>
+    simpa [RayonDrive.mapJobs] using (RayonStep.split (E := E) (left.map jobAt) (right.map jobAt) flag)
+  | consume done job rest item flag control ran =>
+    have mapped :
+        ((done.map (fun entry => (jobAt entry.1, entry.2))).map Prod.snd ++ [item]).foldlM
+          statement.rayon_control.consume (.Continue ()) = ok control := by
+      simpa [List.map_map, Function.comp_def] using ran
+    cases control <;> simpa [RayonDrive.mapJobs] using
+      (RayonStep.consume _ (jobAt job) (rest.map jobAt) item flag _ mapped)
+  | left sibling step ih => exact .left (sibling.mapJobs jobAt) ih
+  | right sibling step ih => exact .right (sibling.mapJobs jobAt) ih
+
+theorem RayonRun.mapJobs {J K E : Type} (jobAt : J → K)
+    {jobs : List J} {flag : Bool} {drive : RayonDrive J E} (run : RayonRun jobs flag drive) :
+    RayonRun (jobs.map jobAt) flag (drive.mapJobs jobAt) := by
+  induction run with
+  | initial => exact .initial
+  | advance prior step ih => exact .advance ih (step.mapJobs jobAt)
+
 /-- A returned folder either exhausted its inputs or recorded a full check.
 The shared value is the value observed by that folder, which may be stale. -/
 def RayonDrive.folderStops {J E : Type} (flag : Bool) : RayonDrive J E → Prop

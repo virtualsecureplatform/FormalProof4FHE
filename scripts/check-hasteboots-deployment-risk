@@ -298,7 +298,11 @@ def main():
 
     if args.parallel_rayon_trace is not None or args.successful_rayon_trace is not None:
         capture += (root / "interop/aeneas/calibrated-statement/RayonCaptureReplay.lean").read_text()
-        declarations += ("HasteBootsExtractedStatement.replayCapturedRayon_sound",)
+        declarations += (
+            "HasteBootsExtractedStatement.replayCapturedRayon_sound",
+            "HasteBootsExtractedStatement.replayCapturedRayon_success",
+            "HasteBootsExtractedStatement.replayCapturedRayon_jobs",
+        )
 
     if args.parallel_rayon_trace is not None:
         capture += parallel_capture_proof(args.parallel_rayon_trace)

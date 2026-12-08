@@ -185,6 +185,43 @@ theorem replayCapturedRayon_sound {E : Type} [BEq E] (workers length : Nat)
       contradiction
   next => contradiction
 
+/-- A checker result certifies the same completed reduction over any
+producer whose jobs are supplied in slot order. -/
+theorem replayCapturedRayon_jobs {J E : Type} [BEq E] (workers length : Nat)
+    (capture : List (List Bool × RayonCapturedEvent E)) (result : core.result.Result Unit E)
+    (slots : List Nat) (accepted : replayCapturedRayon workers length capture = some (result, slots))
+    (jobAt : Nat → J) :
+    ∃ (flag : Bool) (drive : RayonDrive J E),
+      RayonRun ((List.range length).map jobAt) flag drive ∧ drive.finished flag ∧
+      drive.reduction.returned = ok result ∧ drive.completed.map Prod.fst = slots.map jobAt := by
+  obtain ⟨_, _, _, flag, drive, _, _, _, run, finished, returned, completed⟩ :=
+    replayCapturedRayon_sound workers length capture result slots accepted
+  refine ⟨flag, drive.mapJobs jobAt, run.mapJobs jobAt,
+    (RayonDrive.mapJobs_finished jobAt flag drive).mpr finished, ?_, ?_⟩
+  · simpa only [RayonDrive.mapJobs_reduction] using returned
+  · rw [RayonDrive.mapJobs_completed, ← completed]
+    simp [List.map_map, Function.comp_def]
+
+/-- A checked successful return supplies the full callback sequence in
+producer order, with no cancellation at the join. -/
+theorem replayCapturedRayon_success {E : Type} [BEq E] (workers length : Nat)
+    (capture : List (List Bool × RayonCapturedEvent E)) (slots : List Nat)
+    (accepted : replayCapturedRayon workers length capture = some (.Ok (), slots)) :
+    slots = List.range length ∧
+      ∃ (threads len : Std.Usize) (events : CapturedBridgeEvents E) (drive : RayonDrive Nat E),
+        threads.val = workers ∧ len.val = length ∧
+        replayRayonBridgeEvents (List.range length) 1#usize len len threads events = some (false, drive) ∧
+        drive.completed = (List.range length).map (fun slot => (slot, statement.rayon_control.Flow.Continue ())) := by
+  obtain ⟨threads, len, events, flag, drive, threadValue, lengthValue, replayed, _, _, returned, done⟩ :=
+    replayCapturedRayon_sound workers length capture (.Ok ()) slots accepted
+  obtain ⟨_, _, timeline, _, _, native⟩ :=
+    replayRayonBridgeEvents_refines (List.range length) 1#usize len len threads events flag drive replayed
+  have clear := (rayon_timeline_join_return (List.range length) timeline flag drive native).mp returned
+  have completed :=
+    (rayon_timeline_success_iff_clear (List.range length) timeline flag drive native).2 clear
+  refine ⟨?_, threads, len, events, drive, threadValue, lengthValue, clear ▸ replayed, completed⟩
+  simpa [completed, List.map_map, Function.comp_def] using done.symm
+
 /-- A successful capture check supplies a finished bridge replay over
 the full producer, with the reported error and completed job slots. -/
 theorem replayCapturedRayonRejection_sound {E : Type} [BEq E] (workers length : Nat)
