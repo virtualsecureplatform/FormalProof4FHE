@@ -15,6 +15,51 @@ def unique(pattern, text):
     return matches[0]
 
 
+def check_relation_handoff(body, relation, disassemble):
+    line = r"[a-f0-9]+:"
+    accepted, convert, drop, cleanup = unique(
+        rf"{line} lea 0xa0\(%rsp\),%rdi\n{line} lea 0x660\(%rsp\),%rsi\n"
+        rf"{line} lea 0x2e0\(%rsp\),%rdx\n{line} mov %rcx,0x88\(%rsp\)\n"
+        rf"{line} call {relation:x} <[^\n]*\n"
+        rf"{line} cmpq \$0xffffffffffffffff,0xa0\(%rsp\)\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov 0xb0\(%rsp\),%rax\n{line} mov %rax,0x50\(%rsp\)\n"
+        rf"{line} movups 0xa0\(%rsp\),%xmm0\n{line} movaps %xmm0,0x40\(%rsp\)\n"
+        rf"{line} lea 0x10\(%rsp\),%rdi\n{line} lea 0x40\(%rsp\),%rsi\n"
+        rf"{line} call ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov 0x20\(%rsp\),%rax\n{line} mov 0x8\(%rsp\),%rcx\n"
+        rf"{line} mov %rax,0x10\(%rcx\)\n{line} movups 0x10\(%rsp\),%xmm0\n"
+        rf"{line} movups %xmm0,\(%rcx\)\n{line} lea 0x2e0\(%rsp\),%rdi\n"
+        rf"{line} call ([a-f0-9]+) <[^\n]*\n{line} jmp ([a-f0-9]+) <", body)
+    disassemble(r"snarks::packed_pbs::convert::<snarks::packed_relation::Error>", entry=rf"0*{convert}")
+    disassemble(r"core::ptr::drop_glue::<sumcheck::packed::PackedShape<algebra::goldilocks::Goldilocks>>",
+                entry=rf"0*{drop}")
+    unique(rf"^{cleanup}: cmpq \$0x0,0x228\(%rsp\)", body)
+    unique(rf"^{accepted}: lea 0x2e0\(%rsp\),%rdi\n{line} call {drop} <[^\n]*\n"
+           rf"{line} lea 0x2e0\(%rsp\),%rdi\n{line} mov %r13,%rsi\n"
+           rf"{line} mov 0xd8\(%rsp\),%rdx\n{line} mov 0x38\(%rsp\),%rcx\n"
+           rf"{line} call [a-f0-9]+ <[^\n]*packed_ntt[^\n]*new_canonical", body)
+
+
+def check_request_verdict(body, verifier):
+    line = r"[a-f0-9]+:"
+    accepted, cleanup = unique(
+        rf"{line} lea 0x58\(%rsp\),%rdi\n{line} lea 0x1bf0\(%rsp\),%rcx\n"
+        rf"{line} lea 0x70\(%rsp\),%r8\n{line} mov %r12,%rsi\n"
+        rf"{line} mov 0x50\(%rsp\),%rdx\n{line} call {verifier:x} <[^\n]*\n"
+        rf"{line} mov 0x58\(%rsp\),%r12\n{line} cmp \$0xffffffffffffffff,%r12\n"
+        rf"{line} je ([a-f0-9]+) <[^\n]*\n{line} mov 0x60\(%rsp\),%r15\n"
+        rf"{line} mov 0x68\(%rsp\),%rbx\n{line} call [a-f0-9]+ <[^\n]*box_new_uninit[^\n]*\n"
+        rf"{line} mov %r12,\(%rax\)\n{line} mov %r15,0x8\(%rax\)\n"
+        rf"{line} mov %rbx,0x10\(%rax\)\n{line} mov %rax,0x8\(%r14\)\n"
+        rf"{line} lea [^\n]*,%rax[^\n]*\n{line} mov %rax,0x10\(%r14\)\n"
+        rf"{line} movq \$0x1,\(%r14\)\n{line} jmp ([a-f0-9]+) <", body)
+    unique(rf"^{accepted}: mov 0x48\(%rsp\),%rax\n{line} mov 0x40\(%rsp\),%rcx\n"
+           rf"{line} sub %rax,%rcx\n{line} sub 0x30\(%rsp\),%rax\n"
+           rf"{line} mov %rax,0x8\(%r14\)\n{line} mov %rcx,0x10\(%r14\)\n"
+           rf"{line} movq \$0x0,\(%r14\)\n{cleanup}: lea 0x70\(%rsp\),%rdi\n"
+           rf"{line} call [a-f0-9]+ <[^\n]*drop_glue[^\n]*BackendProof", body)
+
+
 def check_profile_hash_calls(body, identifier, identifier_body, read_rodata):
     line = r"[a-f0-9]+:"
     # The first identifier is checked against both setup and proof digests.
@@ -784,7 +829,7 @@ def main():
     column_hash, update, hash_finish = check_column_hash(disassemble, read_rodata)
     check_opening_zip(reduce_body, disassemble, column_hash, update, hash_finish, read_rodata)
     check_batch_opening(batch_body, disassemble, read_rodata, sampler, encoder, finish, column_hash, update, hash_finish)
-    unique(rf"{address} call {relation:x} <", body)
+    check_relation_handoff(body, relation, disassemble)
     stopped = unique(rf"{address} push %rbx\n{address} push 0x0\(%rbp\)\n"
                      rf"{address} call {opening:x} <[^\n]*\n"
                      rf"{address} add \$0x10,%rsp\n{address} test %rax,%rax\n"
@@ -817,9 +862,7 @@ def main():
            rf"{address} movups 0x8\(%rsp\),%xmm0\n{address} movups %xmm0,\(%rbx\)\n"
            rf"{address} add \$0x40,%rsp\n{address} pop %rbx\n{address} ret$", converter)
     _, caller = disassemble(r"calibrated_replay::entry::verify_request")
-    unique(rf"{address} lea 0x70\(%rsp\),%r8\n"
-           rf"{address} mov %r12,%rsi\n{address} mov 0x50\(%rsp\),%rdx\n"
-           rf"{address} call {verifier:x} <", caller)
+    check_request_verdict(caller, verifier)
     reader, reader_body = disassemble(
         r"calibrated_replay::entry::read::<snarks::packed_pbs::canonical::classical::Proof<.*>")
     decoded, source, destination, length, memcpy = unique(
