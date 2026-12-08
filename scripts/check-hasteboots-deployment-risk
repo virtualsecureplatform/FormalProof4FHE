@@ -62,6 +62,7 @@ def main():
         "HasteBootsExtractedStatement.rayon_register_folder_last",
         "HasteBootsExtractedStatement.rayon_register_return_exact",
         "HasteBootsExtractedStatement.rayon_register_bridge_return",
+        "HasteBootsExtractedStatement.rayon_register_bridge_gate",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsProgram.registerProgram_run",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchColumnWorker.worker_register_compile",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning.prepared_register_worker",

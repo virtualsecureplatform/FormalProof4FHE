@@ -437,4 +437,33 @@ theorem rayon_register_bridge_return {J : Type} [DecidableEq J] (jobs : List J)
     have impossible := verdict.mpr clear
     cases impossible
 
+/-- The compiled return registers select the same verifier continuation
+as the completed replay. A null pointer certifies that every assigned
+job ran successfully in producer order in the reduction. -/
+theorem rayon_register_bridge_gate {J A : Type} [DecidableEq J] (jobs : List J)
+    (minimum maximum len threads : Std.Usize)
+    (events : List (List Bool × RayonBridgeEvent J (BitVec 64 × BitVec 64)))
+    (flag : Bool) (drive : RayonDrive J (BitVec 64 × BitVec 64))
+    (replayed : replayRayonBridgeEvents jobs minimum maximum len threads events = some (flag, drive))
+    (result : BitVec 64 × BitVec 64) (returned : RayonRegisterReturn drive.reduction result)
+    (suffix : Result A) (rejected : BitVec 64 × BitVec 64 → Result A) :
+    (if result.1 = 0 then suffix else rejected result) =
+      (drive.reduction.returned >>= fun | .Ok _ => suffix | .Err error => rejected error) ∧
+    (result.1 = 0 → drive.completed = jobs.map (fun job => (job, statement.rayon_control.Flow.Continue ()))) := by
+  constructor
+  · rw [rayon_register_return_exact returned, bind_tc_ok]
+    by_cases success : result.1 = 0
+    · have decoded : NativeGoldPcsPaths.decodeRegisterError result = none := ite_eq_left success
+      rw [ite_eq_left success, decoded]
+      rfl
+    · have decoded : NativeGoldPcsPaths.decodeRegisterError result = some result := ite_eq_right success
+      rw [ite_eq_right success, decoded]
+      rfl
+  · intro success
+    have clear := (rayon_register_bridge_return jobs minimum maximum len threads events flag drive replayed
+      result returned).mp success
+    obtain ⟨_, _, timeline, _, _, native⟩ :=
+      replayRayonBridgeEvents_refines jobs minimum maximum len threads events flag drive replayed
+    exact (rayon_timeline_success_iff_clear jobs timeline flag drive native).2 clear
+
 end HasteBootsExtractedStatement
