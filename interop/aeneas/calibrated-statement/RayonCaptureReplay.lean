@@ -80,18 +80,25 @@ private def lowerCapturedEvent {E : Type} [BEq E] (threads : Std.Usize)
         some (save next (emit (.publication (.observe (.exit none)))))
       else none
 
-/-- Check recorded branch geometry and returns, then run the bridge and
-publication checkers on the resulting events. Return the joined error
-and the completed job slots in producer order. -/
+/-- Check branch geometry and returns, and recover the recorded root error
+and the events needed for the bridge replay. -/
+private def lowerCapturedRayonRejection {E : Type} [BEq E] (threads : Std.Usize)
+    (workers length : Nat) (capture : List (CapturedPath × RayonCapturedEvent E)) :
+    Option (E × CapturedBridgeEvents E) := do
+  let (branches, events) ← capture.foldlM (lowerCapturedEvent threads capture)
+    ([([], ⟨0, length, workers, none, false, none, none⟩)], [])
+  let root ← capturedBranchAt branches []
+  let error ← root.returned.join
+  some (error, events.reverse)
+
+/-- Lower the capture, then run the bridge and publication checkers.
+Return the joined error and the completed job slots in producer order. -/
 def replayCapturedRayonRejection {E : Type} [BEq E] (workers length : Nat)
     (capture : List (CapturedPath × RayonCapturedEvent E)) : Option (E × List Nat) := do
   let threads ← captureUsize workers
   let len ← captureUsize length
-  let (branches, events) ← capture.foldlM (lowerCapturedEvent threads capture)
-    ([([], ⟨0, length, workers, none, false, none, none⟩)], [])
-  let root ← capturedBranchAt branches []
-  let some (some error) := root.returned | none
-  let some (true, drive) := replayRayonBridgeEvents (List.range length) 1#usize len len threads events.reverse
+  let (error, events) ← lowerCapturedRayonRejection threads workers length capture
+  let some (true, drive) := replayRayonBridgeEvents (List.range length) 1#usize len len threads events
     | none
   let ok (.Err joined) := drive.reduction.returned | none
   if error == joined then some (joined, drive.completed.map Prod.fst) else none
@@ -116,23 +123,25 @@ theorem replayCapturedRayonRejection_sound {E : Type} [BEq E] (workers length : 
       drive.reduction.returned = ok (.Err error) ∧ drive.completed.map Prod.fst = slots := by
   obtain ⟨threads, threadWord, afterThreads⟩ := Option.bind_eq_some_iff.mp accepted
   obtain ⟨len, lengthWord, afterLength⟩ := Option.bind_eq_some_iff.mp afterThreads
-  obtain ⟨⟨branches, events⟩, _, afterLowering⟩ := Option.bind_eq_some_iff.mp afterLength
-  obtain ⟨root, _, checked⟩ := Option.bind_eq_some_iff.mp afterLowering
+  obtain ⟨⟨recordedError, events⟩, _, checked⟩ := Option.bind_eq_some_iff.mp afterLength
+  change (do
+    let some (true, drive) :=
+      replayRayonBridgeEvents (List.range length) 1#usize len len threads events | none
+    let ok (.Err joined) := drive.reduction.returned | none
+    if recordedError == joined then some (joined, drive.completed.map Prod.fst) else none) =
+      some (error, slots) at checked
   split at checked
-  next recordedError rootReturned =>
+  next drive replayed =>
     split at checked
-    next drive replayed =>
+    next joined verdict =>
       split at checked
-      next joined verdict =>
-        split at checked
-        next =>
-          cases checked
-          obtain ⟨run, finished⟩ :=
-            replayRayonBridgeEvents_sound (List.range length) 1#usize len len threads events.reverse
-              true drive replayed
-          exact ⟨threads, len, events.reverse, drive, captureUsize_value _ _ threadWord,
-            captureUsize_value _ _ lengthWord, replayed, run, finished, verdict, rfl⟩
-        next => contradiction
+      next =>
+        cases checked
+        obtain ⟨run, finished⟩ :=
+          replayRayonBridgeEvents_sound (List.range length) 1#usize len len threads events
+            true drive replayed
+        exact ⟨threads, len, events, drive, captureUsize_value _ _ threadWord,
+          captureUsize_value _ _ lengthWord, replayed, run, finished, verdict, rfl⟩
       next => contradiction
     next => contradiction
   next => contradiction

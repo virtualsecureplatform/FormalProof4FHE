@@ -127,6 +127,15 @@ namespace HasteBootsExtractedStatement
 private def capturedParallelRegisters : List (List Bool × RayonCapturedEvent String) := [
   {captured}]
 
+open Aeneas Aeneas.Std Result
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 0 in
+theorem captured_parallel_rayon_root_error :
+    (lowerCapturedRayonRejection 4#usize 4 {length} capturedParallelRegisters).map Prod.fst =
+      some "invalid column authentication" := by
+  decide +kernel
+
 #eval do
   let verdict := replayCapturedRayonRejection 4 {length} capturedParallelRegisters
   unless verdict == some ("invalid column authentication", [{slots}]) do
@@ -244,7 +253,10 @@ def main():
     if args.parallel_rayon_trace is not None:
         capture += (root / "interop/aeneas/calibrated-statement/RayonCaptureReplay.lean").read_text()
         capture += parallel_capture_proof(args.parallel_rayon_trace)
-        declarations += ("HasteBootsExtractedStatement.replayCapturedRayonRejection_sound",)
+        declarations += (
+            "HasteBootsExtractedStatement.replayCapturedRayonRejection_sound",
+            "HasteBootsExtractedStatement.captured_parallel_rayon_root_error",
+        )
 
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"
