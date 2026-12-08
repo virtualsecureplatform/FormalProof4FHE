@@ -191,14 +191,80 @@ theorem reduceRegisters_eq (model : NativeGoldArithmetic.WideWord)
   exact (reduceRegisters_of_values lo hiLo hiHi modulus correction a b c p eps).trans
     (transport.trans (reduceRegisterValues_eq model lowProduct highFits))
 
+def reduceWideRegister (wide : BitVec 128) : BitVec 64 :=
+  reduceRegisters (wide.truncate 64)
+    (BitVec.ofNat 64 ((wide >>> (64 : ℕ)).truncate 32).toNat)
+    (BitVec.ofNat 64 (wide >>> (96 : ℕ)).toNat)
+    (BitVec.ofNat 64 goldilocksModulus) (BitVec.ofNat 64 epsilon)
+
+private theorem wideRegisterHighLow (wide : BitVec 128) :
+    (BitVec.ofNat 64 ((wide >>> (64 : ℕ)).truncate 32).toNat).toNat =
+      NativeGoldArithmetic.highLow wide.toFin := by
+  have bound : ((wide >>> (64 : ℕ)).truncate 32).toNat < 2^32 := BitVec.isLt _
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (bound.trans (by decide : 2^32 < 2^64))]
+  change (wide >>> (64 : ℕ)).toNat % 2^32 = _
+  rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  rfl
+
+private theorem wideRegisterHighHigh_lt (wide : BitVec 128) :
+    (wide >>> (96 : ℕ)).toNat < 2^32 := by
+  rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  have bound := wide.isLt
+  omega
+
+private theorem wideRegisterHighHigh (wide : BitVec 128) :
+    (BitVec.ofNat 64 (wide >>> (96 : ℕ)).toNat).toNat = NativeGoldArithmetic.highHigh wide.toFin := by
+  rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt ((wideRegisterHighHigh_lt wide).trans (by decide : 2^32 < 2^64)),
+    BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  unfold NativeGoldArithmetic.highHigh
+  rw [Nat.div_div_eq_div_mul]
+  change wide.toNat / 2^96 = wide.toNat / (2^64 * 2^32)
+  rw [← Nat.pow_add]
+
+private theorem wideRegisterProductBound (wide : BitVec 128) :
+    NativeGoldArithmetic.highLow wide.toFin * epsilon < NativeFieldRepresentation.wordModulus := by
+  have lowBound : NativeGoldArithmetic.highLow wide.toFin < 2^32 :=
+    Nat.mod_lt _ (by decide : 0 < 2^32)
+  unfold NativeFieldRepresentation.wordModulus epsilon
+  omega
+
+private theorem wideRegisterHighBound (wide : BitVec 128) :
+    NativeGoldArithmetic.highHigh wide.toFin ≤ NativeFieldRepresentation.wordModulus := by
+  have fits : (BitVec.ofNat 64 (wide >>> (96 : ℕ)).toNat).toNat < 2^32 := by
+    rw [BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt ((wideRegisterHighHigh_lt wide).trans (by decide : 2^32 < 2^64))]
+    exact wideRegisterHighHigh_lt wide
+  rw [wideRegisterHighHigh wide] at fits
+  unfold NativeFieldRepresentation.wordModulus
+  omega
+
+theorem reduceWideRegister_toNat (wide : BitVec 128) :
+    (reduceWideRegister wide).toNat = NativeGoldArithmetic.reduceRaw wide.toFin :=
+  reduceRegisters_eq wide.toFin (wide.truncate 64)
+    (BitVec.ofNat 64 ((wide >>> (64 : ℕ)).truncate 32).toNat)
+    (BitVec.ofNat 64 (wide >>> (96 : ℕ)).toNat)
+    (BitVec.ofNat 64 goldilocksModulus) (BitVec.ofNat 64 epsilon)
+    rfl (wideRegisterHighLow wide) (wideRegisterHighHigh wide)
+    (Nat.mod_eq_of_lt (by decide : goldilocksModulus < 2^64))
+    (Nat.mod_eq_of_lt (by decide : epsilon < 2^64))
+    (wideRegisterProductBound wide) (wideRegisterHighBound wide)
+
+theorem reduceWideRegister_toFin (wide : BitVec 128) :
+    (⟨(reduceWideRegister wide).toNat, (reduceWideRegister wide).isLt⟩ : GoldWord) =
+      NativeGoldArithmetic.reduce wide.toFin := by
+  apply Fin.ext
+  exact reduceWideRegister_toNat wide
+
 def openingRegisterProduct (coefficient column : GoldWord) : GoldWord :=
-  NativeGoldArithmetic.reduce (openingWideRegister coefficient column).toFin
+  let reduced := reduceWideRegister (openingWideRegister coefficient column)
+  ⟨reduced.toNat, reduced.isLt⟩
 
 theorem openingRegisterProduct_eq (coefficient column : GoldWord) :
     openingRegisterProduct coefficient column = NativeGoldArithmetic.mul coefficient column := by
   have wide : (openingWideRegister coefficient column).toFin =
       NativeGoldArithmetic.mulWide coefficient column := Fin.ext (openingWideRegister_toNat coefficient column)
-  exact congrArg NativeGoldArithmetic.reduce wide
+  exact (reduceWideRegister_toFin (openingWideRegister coefficient column)).trans
+    (congrArg NativeGoldArithmetic.reduce wide)
 
 /-- Fold the addressed coefficient and payload words with the arithmetic
 modeled from the compiled single-opening worker. -/
