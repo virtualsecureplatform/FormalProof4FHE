@@ -177,6 +177,63 @@ def check_merkle_path(body, message, cancel, update, finish):
            rf"{line} mov \$0x1d,%r14d\n{line} jmp {cancel} <", body)
 
 
+def check_linear_responses(body, cancel, read_rodata):
+    line = r"[a-f0-9]+:"
+    # Both dot products inline the same Goldilocks multiply and add.
+    def fold(word, narrow, total):
+        return (
+            rf"{line} mov %edx,%{narrow}\n{line} shr \$0x20,%rdx\n"
+            rf"{line} sub %rdx,%rax\n{line} movabs \$0xffffffff00000000,%rdx\n"
+            rf"{line} lea 0x1\(%rdx,%rax,1\),%rdx\n{line} cmovae %rax,%rdx\n"
+            rf"{line} imul %rbp,%{word}\n{line} add %{word},%rdx\n"
+            rf"{line} sbb %{narrow},%{narrow}\n{line} add %{total},%{word}\n"
+            rf"{line} add %rdx,%{word}\n{line} cmp %{total},%{word}\n"
+            rf"{line} mov \$0x0,%eax\n{line} cmovb %rbp,%rax\n"
+            rf"{line} add %{word},%rax\n{line} lea \(%rax,%rbp,1\),%{total}\n"
+            rf"{line} cmovae %rax,%{total}\n"
+        )
+
+    unique(rf"{line} mov \$0xffffffff,%ebp$", body)
+    random_loop = unique(
+        rf"^([a-f0-9]+): cmp %r12,%r8\n{line} jae [^\n]*\n"
+        rf"{line} mov 0x0\(%r13,%r8,8\),%rax\n{line} mulq \(%r10,%r15,8\)\n"
+        + fold("r14", "r14d", "rcx") + rf"{line} inc %r15\n{line} add %rbx,%r8", body)
+    structured_loop = unique(
+        rf"^([a-f0-9]+): cmp %r12,%rcx\n{line} jae [^\n]*\n"
+        rf"{line} mov 0x0\(%r13,%rcx,8\),%rax\n{line} mulq \(%rsi,%r8,8\)\n"
+        + fold("r10", "r10d", "rdi") + rf"{line} inc %r8\n{line} add %rbx,%rcx", body)
+    unique(rf"{line} inc %r15\n{line} add %rbx,%r8\n"
+           rf"{line} cmp %r15,%r9\n{line} jne {random_loop} <", body)
+    unique(rf"{line} inc %r8\n{line} add %rbx,%rcx\n"
+           rf"{line} cmp %r8,%r9\n{line} jne {structured_loop} <", body)
+    mismatch = unique(
+        rf"{line} mov \(%rax,%r11,8\),%rax\n"
+        rf"{line} lea \(%rcx,%rbp,1\),%rdx\n{line} movabs \$0xffffffff00000000,%r8\n"
+        rf"{line} cmp %r8,%rcx\n{line} cmovbe %rcx,%rdx\n"
+        rf"{line} lea \(%rax,%rbp,1\),%rcx\n{line} cmp %r8,%rax\n"
+        rf"{line} cmovbe %rax,%rcx\n{line} mov \$0x31,%r14d\n"
+        rf"{line} cmp %rcx,%rdx\n{line} jne ([a-f0-9]+) <", body)
+    next_coordinate = unique(
+        rf"{line} lea \(%rdi,%rbp,1\),%rax\n{line} movabs \$0xffffffff00000000,%rsi\n"
+        rf"{line} cmp %rsi,%rdi\n{line} cmovbe %rdi,%rax\n"
+        rf"{line} mov 0x8\(%r8\),%rcx\n{line} mov \(%rcx,%r11,8\),%rcx\n"
+        rf"{line} lea \(%rcx,%rbp,1\),%rdx\n{line} cmp %rsi,%rcx\n"
+        rf"{line} cmovbe %rcx,%rdx\n{line} cmp %rdx,%rax\n"
+        rf"{line} mov 0x78\(%rsp\),%r10\n{line} lea 0x1\(%r10\),%rcx\n"
+        rf"{line} je ([a-f0-9]+) <[^\n]*\n{line} jmp {mismatch} <", body)
+    lane_end = unique(rf"^{next_coordinate}: cmp %rbx,%r9\n{line} je ([a-f0-9]+) <", body)
+    next_lane = unique(rf"^{lane_end}: addq \$0x8,0x20\(%rsp\)\n"
+                       rf"{line} mov 0x40\(%rsp\),%rdx\n{line} cmp %rdx,%rcx\n"
+                       rf"{line} jne ([a-f0-9]+) <[^\n]*\n"
+                       rf"{line} mov 0x60\(%rsp\),%rdi", body)
+    unique(rf"^{next_lane}: mov %rcx,%r10\n{line} inc %rcx\n{line} xor %r9d,%r9d", body)
+    message = unique(rf"^{mismatch}: lea -?0x[a-f0-9]+\(%rip\),%rcx # "
+                     rf"([a-f0-9]+) <[^\n]*\n{cancel}: mov 0x30\(%rsp\),%rax", body)
+    expected = b"linear response inconsistent with committed block"
+    if read_rodata(int(message, 16), len(expected)) != expected:
+        raise SystemExit("Unexpected compiled linear response error")
+
+
 def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, read_rodata):
     line = r"[a-f0-9]+:"
     unique(rf"{line} movb \$0x0,0xe\(%rsp\)$", reduce_body)
@@ -232,6 +289,7 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
     if read_rodata(int(message, 16), len(expected)) != expected:
         raise SystemExit("Unexpected compiled column authentication error")
     check_merkle_path(body, message, cancel, update, finish)
+    check_linear_responses(body, cancel, read_rodata)
     unique(rf"{line} mov 0x60\(%rsp\),%rdi\n{line} inc %rdi\n"
            rf"{line} mov 0x30\(%rsp\),%r10\n{line} movzbl \(%r10\),%eax\n"
            rf"{line} test %al,%al\n{line} mov 0x58\(%rsp\),%rcx\n"
@@ -574,7 +632,7 @@ def main():
     expected = b"child proof counts"
     if read_rodata(message, len(expected)) != expected:
         raise SystemExit("Unexpected count error message")
-    print(f"Verified profile hash calls, single-opening dispatch and column authentication, "
+    print(f"Verified profile hash calls, single-opening dispatch, column authentication and linear responses, "
           f"and child-count branches at 0x{guard} with shared error at 0x{failure}.")
 
 
