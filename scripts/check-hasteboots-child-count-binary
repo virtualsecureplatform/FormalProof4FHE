@@ -789,9 +789,33 @@ def main():
                      rf"{address} call {opening:x} <[^\n]*\n"
                      rf"{address} add \$0x10,%rsp\n{address} test %rax,%rax\n"
                      rf"{address} jne ([a-f0-9]+) <[^\n]*\n"
-                     rf"{address} add \$0x48,%rbx\n{address} add \$0x18,%rbp", relation_body)
-    unique(rf"^{stopped}: lea 0x40\(%rsp\),%rdi\n{address} mov %rax,%rsi\n"
-           rf"{address} call [a-f0-9]+ <[^\n]*packed_ntt7convert", relation_body)
+                     rf"{address} add \$0x48,%rbx\n{address} add \$0x18,%rbp\n"
+                     rf"{address} add \$0x10,%r13\n{address} cmp %r13,%r15\n"
+                     rf"{address} jne [a-f0-9]+ <[^\n]*\n"
+                     rf"{address} mov 0x18\(%rsp\),%rax\n"
+                     rf"{address} movq \$0xffffffffffffffff,\(%rax\)", relation_body)
+    # The error path passes the pointer and unchanged rdx length to the
+    # converter, then copies its full result into the relation's return slot.
+    convert, drop, cleanup = unique(
+        rf"^{stopped}: lea 0x40\(%rsp\),%rdi\n{address} mov %rax,%rsi\n"
+        rf"{address} call ([a-f0-9]+) <[^\n]*packed_ntt7convert[^\n]*\n"
+        rf"{address} mov 0x18\(%rsp\),%rcx\n{address} mov 0x50\(%rsp\),%rax\n"
+        rf"{address} mov %rax,0x10\(%rcx\)\n{address} movups 0x40\(%rsp\),%xmm0\n"
+        rf"{address} movups %xmm0,\(%rcx\)\n{address} lea 0x140\(%rsp\),%rdi\n"
+        rf"{address} call ([a-f0-9]+) <[^\n]*\n{address} jmp ([a-f0-9]+) <", relation_body)
+    disassemble(r"core::ptr::drop_glue::<sumcheck::packed_zero::ZeroSubclaim<algebra::goldilocks::Goldilocks>>",
+                entry=rf"0*{drop}")
+    unique(rf"^{cleanup}: cmp \$0xffffffffffffffff,%r14", relation_body)
+    _, converter = disassemble(r"snarks::packed_ntt::convert::<pcs::matrix_weighted::Error>", entry=rf"0*{convert}")
+    unique(rf"{address} mov %rdi,%rbx\n{address} movq \$0x0,0x8\(%rsp\)\n"
+           rf"{address} movq \$0x1,0x10\(%rsp\)\n{address} movq \$0x0,0x18\(%rsp\)\n"
+           rf"{address} mov %rsi,0x20\(%rsp\)\n{address} mov %rdx,0x28\(%rsp\)\n"
+           rf"{address} lea 0x20\(%rsp\),%rax\n{address} mov %rax,0x30\(%rsp\)", converter)
+    unique(rf"{address} call [a-f0-9]+ <[^\n]*core3fmt5write[^\n]*\n"
+           rf"{address} test %al,%al\n{address} jne [^\n]*\n"
+           rf"{address} mov 0x18\(%rsp\),%rax\n{address} mov %rax,0x10\(%rbx\)\n"
+           rf"{address} movups 0x8\(%rsp\),%xmm0\n{address} movups %xmm0,\(%rbx\)\n"
+           rf"{address} add \$0x40,%rsp\n{address} pop %rbx\n{address} ret$", converter)
     _, caller = disassemble(r"calibrated_replay::entry::verify_request")
     unique(rf"{address} lea 0x70\(%rsp\),%r8\n"
            rf"{address} mov %r12,%rsi\n{address} mov 0x50\(%rsp\),%rdx\n"
