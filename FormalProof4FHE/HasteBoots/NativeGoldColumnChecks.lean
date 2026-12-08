@@ -90,16 +90,61 @@ theorem openingRegisterAdd_eq (acc term : GoldWord) :
     openingRegisterAdd acc term = NativeGoldArithmetic.add acc term :=
   Fin.ext (accumulateRegister_toNat acc term)
 
+/-- The full result of the worker's unsigned 64-by-64 multiply. -/
+def openingWideRegister (coefficient column : GoldWord) : BitVec 128 :=
+  BitVec.ofNat 128 coefficient.val * BitVec.ofNat 128 column.val
+
+theorem openingWideRegister_toNat (coefficient column : GoldWord) :
+    (openingWideRegister coefficient column).toNat =
+      (NativeGoldArithmetic.mulWide coefficient column).val := by
+  have widen : 2 ^ 64 < 2 ^ 128 := by decide
+  have c : coefficient.val < 2 ^ 128 := coefficient.isLt.trans widen
+  have x : column.val < 2 ^ 128 := column.isLt.trans widen
+  simp only [openingWideRegister, BitVec.toNat_mul, BitVec.toNat_ofNat, Nat.mod_eq_of_lt c, Nat.mod_eq_of_lt x]
+  exact Nat.mod_eq_of_lt (NativeGoldArithmetic.mulWide coefficient column).isLt
+
+/-- Reduction reads RAX and the two halves of RDX in the multiply result. -/
+theorem openingWideRegister_parts (coefficient column : GoldWord) :
+    let wide := openingWideRegister coefficient column
+    let model := NativeGoldArithmetic.mulWide coefficient column
+    (wide.truncate 64).toNat = NativeGoldArithmetic.low model ∧
+      ((wide >>> (64 : ℕ)).truncate 32).toNat = NativeGoldArithmetic.highLow model ∧
+      (wide >>> (96 : ℕ)).toNat = NativeGoldArithmetic.highHigh model := by
+  dsimp only
+  have value := openingWideRegister_toNat coefficient column
+  have twoPowers : (2 : ℕ)^64 * 2^32 = 2^96 := by rw [← Nat.pow_add]
+  refine ⟨?_, ?_, ?_⟩
+  · change (openingWideRegister coefficient column).toNat % 2^64 = _
+    rw [value]
+    rfl
+  · change ((openingWideRegister coefficient column) >>> (64 : ℕ)).toNat % 2^32 = _
+    rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, value]
+    rfl
+  · rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, value]
+    unfold NativeGoldArithmetic.highHigh
+    rw [Nat.div_div_eq_div_mul]
+    change _ / 2^96 = _ / (2^64 * 2^32)
+    rw [twoPowers]
+
+def openingRegisterProduct (coefficient column : GoldWord) : GoldWord :=
+  NativeGoldArithmetic.reduce (openingWideRegister coefficient column).toFin
+
+theorem openingRegisterProduct_eq (coefficient column : GoldWord) :
+    openingRegisterProduct coefficient column = NativeGoldArithmetic.mul coefficient column := by
+  have wide : (openingWideRegister coefficient column).toFin =
+      NativeGoldArithmetic.mulWide coefficient column := Fin.ext (openingWideRegister_toNat coefficient column)
+  exact congrArg NativeGoldArithmetic.reduce wide
+
 /-- Fold the addressed coefficient and payload words with the arithmetic
 modeled from the compiled single-opening worker. -/
 def openingDot (rows block : ℕ) (weights values : List GoldWord) (lane component : ℕ) : GoldWord :=
   (List.ofFn (fun row : Fin rows =>
     (weights[lane*rows+row.val]?.getD 0, values[row.val*block+component]?.getD 0))).foldl
-    (fun acc pair => openingRegisterAdd acc (NativeGoldArithmetic.mul pair.1 pair.2)) 0
+    (fun acc pair => openingRegisterAdd acc (openingRegisterProduct pair.1 pair.2)) 0
 
 theorem openingDot_eq (rows block : ℕ) (weights values : List GoldWord) (lane component : ℕ) :
     openingDot rows block weights values lane component = dot rows block weights values lane component := by
-  simp only [openingDot, dot, NativeGoldArithmetic.sum, openingRegisterAdd_eq]
+  simp only [openingDot, dot, NativeGoldArithmetic.sum, openingRegisterAdd_eq, openingRegisterProduct_eq]
   rw [← List.foldl_map, List.map_ofFn]
   rfl
 
