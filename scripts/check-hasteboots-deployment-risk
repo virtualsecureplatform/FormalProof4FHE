@@ -45,6 +45,9 @@ def main():
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerSplit_exact",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerSplit_jobs",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerJoin_exact",
+        "HasteBootsExtractedStatement.rayon_register_split_replay",
+        "HasteBootsExtractedStatement.rayon_register_join_exact",
+        "HasteBootsExtractedStatement.rayon_register_cancel_exact",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsProgram.registerProgram_run",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchColumnWorker.worker_register_compile",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning.prepared_register_worker",
@@ -94,6 +97,7 @@ def main():
     )
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"
+        + (root / "interop/aeneas/calibrated-statement/RayonRegisterReplay.lean").read_text()
         + (root / "interop/aeneas/calibrated-statement/DeploymentRisk.lean").read_text()
         + "".join(f"\n#print axioms {name}\n" for name in declarations)
     )
