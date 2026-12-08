@@ -19,48 +19,57 @@ def proof_parts(path):
     return imports, "".join(body)
 
 
-def serial_capture_proof(path):
+def load_rayon_capture(path):
     trace = json.loads(path.read_text())
     if trace["elf_sha256"] != "92ae9f43f7ba23e295853fc6b3fbe3961cbd4983cdce4e3ea812e89eac764244":
-        raise SystemExit("Serial trace does not identify the audited replay ELF")
+        raise SystemExit("Trace does not identify the audited replay ELF")
 
-    def natural(value):
-        if type(value) is not int or value < 0:
-            raise SystemExit("Expected a natural number in the serial trace")
-        return str(value)
+    return trace
 
-    def boolean(value):
-        if type(value) is not bool:
-            raise SystemExit("Expected a Boolean in the serial trace")
-        return str(value).lower()
 
-    def string(value):
-        if not isinstance(value, str) or not value.isascii() or not value.isprintable():
-            raise SystemExit("Expected a printable ASCII error in the serial trace")
-        return json.dumps(value)
+def natural(value):
+    if type(value) is not int or value < 0:
+        raise SystemExit("Expected a natural number in the serial trace")
+    return str(value)
 
-    def reify(event):
-        match event:
-            case {"event": "enter", "length": length, "budget": budget,
-                  "migrated": migrated, "cancel": cancel}:
-                return f".enter {natural(length)} {natural(budget)} {boolean(migrated)} {natural(cancel)}"
-            case {"event": "fork", "midpoint": midpoint, "right_budget": right_budget,
-                  "left_budget": left_budget, "right_length": right, "left_length": left,
-                  "shared_flag": shared}:
-                return (f".fork {natural(midpoint)} {natural(right_budget)} {natural(left_budget)} "
-                        f"{natural(right)} {natural(left)} {boolean(shared)}")
-            case {"event": "publish", "cancel_before": before, "error": error}:
-                return f".publish {natural(before)} {string(error)}"
-            case {"event": "return", "error": error}:
-                return ".returned none" if error is None else f".returned (some {string(error)})"
-            case _:
-                raise SystemExit("Unknown serial trace event")
 
+def boolean(value):
+    if type(value) is not bool:
+        raise SystemExit("Expected a Boolean in the serial trace")
+    return str(value).lower()
+
+
+def string(value):
+    if not isinstance(value, str) or not value.isascii() or not value.isprintable():
+        raise SystemExit("Expected a printable ASCII error in the serial trace")
+    return json.dumps(value)
+
+
+def reify_rayon_event(event):
+    match event:
+        case {"event": "enter", "length": length, "budget": budget,
+              "migrated": migrated, "cancel": cancel}:
+            return f".enter {natural(length)} {natural(budget)} {boolean(migrated)} {natural(cancel)}"
+        case {"event": "fork", "midpoint": midpoint, "right_budget": right_budget,
+              "left_budget": left_budget, "right_length": right, "left_length": left,
+              "shared_flag": shared}:
+            return (f".fork {natural(midpoint)} {natural(right_budget)} {natural(left_budget)} "
+                    f"{natural(right)} {natural(left)} {boolean(shared)}")
+        case {"event": "publish", "cancel_before": before, "error": error}:
+            return f".publish {natural(before)} {string(error)}"
+        case {"event": "return", "error": error}:
+            return ".returned none" if error is None else f".returned (some {string(error)})"
+        case _:
+            raise SystemExit("Unknown Rayon trace event")
+
+
+def serial_capture_proof(path):
+    trace = load_rayon_capture(path)
     events = trace["events"]
     if not events or events[0].get("event") != "enter":
         raise SystemExit("Missing serial trace root entry")
     length = natural(events[0]["length"])
-    captured = ",\n  ".join(map(reify, events))
+    captured = ",\n  ".join(map(reify_rayon_event, events))
     return f"""
 namespace HasteBootsExtractedStatement
 
@@ -81,6 +90,7 @@ private def serialCaptureExpected (count : Nat) (error : String) : List SerialRe
    .enter (count / 2) 0 false 0, .publish 0 error, .returned (some error),
    .enter (count - count / 2) 0 false 1, .returned none, .returned (some error)]
 
+set_option maxRecDepth 4096 in
 theorem captured_serial_rayon_rejection :
     let len := {length}#usize
     let error := "invalid column authentication"
@@ -100,11 +110,39 @@ end HasteBootsExtractedStatement
 """
 
 
+def parallel_capture_proof(path):
+    trace = load_rayon_capture(path)
+    if trace["workers"] != 4 or not trace["events"] or trace["events"][0].get("event") != "enter":
+        raise SystemExit("Expected the captured four-worker root entry")
+    length = natural(trace["events"][0]["length"])
+    rows = []
+    for event in trace["events"]:
+        path = ", ".join(map(boolean, event["path"]))
+        rows.append(f"([{path}], {reify_rayon_event(event)})")
+    captured = ",\n  ".join(rows)
+    slots = ", ".join(map(natural, sorted(trace["hashed_slots"])))
+    return f"""
+namespace HasteBootsExtractedStatement
+
+private def capturedParallelRegisters : List (List Bool × RayonCapturedEvent) := [
+  {captured}]
+
+#eval do
+  let verdict := replayCapturedRayonRejection 4 {length} capturedParallelRegisters
+  unless verdict == some ("invalid column authentication", [{slots}]) do
+    throw (IO.userError s!"Four-worker replay differs from the capture: {{repr verdict}}")
+  IO.println "Captured four-worker rejection replay matched the joined error and hash slots."
+
+end HasteBootsExtractedStatement
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("statement", type=Path, help="assembled Lean statement proof")
     parser.add_argument("sampler", type=Path, help="assembled Lean sampler callback proof")
     parser.add_argument("--serial-rayon-trace", type=Path, help="native one-worker trace JSON")
+    parser.add_argument("--parallel-rayon-trace", type=Path, help="native four-worker trace JSON")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[1]
@@ -202,6 +240,10 @@ def main():
     if args.serial_rayon_trace is not None:
         capture = serial_capture_proof(args.serial_rayon_trace)
         declarations += ("HasteBootsExtractedStatement.captured_serial_rayon_rejection",)
+
+    if args.parallel_rayon_trace is not None:
+        capture += (root / "interop/aeneas/calibrated-statement/RayonCaptureReplay.lean").read_text()
+        capture += parallel_capture_proof(args.parallel_rayon_trace)
 
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"

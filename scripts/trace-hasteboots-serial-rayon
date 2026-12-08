@@ -173,8 +173,12 @@ def check_parallel_rejection(events, replay_log):
         rf"With 4 Rayon workers, authentication rejected after hashing slots (\[[^\n]*\]) of {root['length']}\.",
         replay_log)
     predicted = {expected[path][0] for path in errors}
-    if slots is None or sorted(ast.literal_eval(slots[1])) != sorted(predicted):
+    if slots is None:
+        raise RuntimeError("Missing native hash slots")
+    hashed = ast.literal_eval(slots[1])
+    if sorted(hashed) != sorted(predicted):
         raise RuntimeError("Native leaf paths disagree with recorded hash slots")
+    return hashed
 
 
 def capture(binary, directory, parallel):
@@ -283,10 +287,13 @@ def main():
         shutil.copyfile(args.fixture / filename, output / filename)
     events = capture(binary, output, args.parallel)
     trace = output / ("parallel-rayon.json" if args.parallel else "serial-rayon.json")
-    trace.write_text(json.dumps({"elf_sha256": ELF_SHA256, "workers": 4 if args.parallel else 1,
-                                 "events": events}, indent=2) + "\n")
-    check = check_parallel_rejection if args.parallel else check_serial_rejection
-    check(events, (output / "replay.log").read_text())
+    record = {"elf_sha256": ELF_SHA256, "workers": 4 if args.parallel else 1, "events": events}
+    log = (output / "replay.log").read_text()
+    if args.parallel:
+        record["hashed_slots"] = check_parallel_rejection(events, log)
+    else:
+        check_serial_rejection(events, log)
+    trace.write_text(json.dumps(record, indent=2) + "\n")
     print(trace)
 
 
