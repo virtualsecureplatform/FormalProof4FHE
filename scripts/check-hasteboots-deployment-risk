@@ -63,6 +63,7 @@ def main():
         "HasteBootsExtractedStatement.rayon_register_folder_clear",
         "HasteBootsExtractedStatement.rayon_register_folder_last",
         "HasteBootsExtractedStatement.rayon_register_return_exact",
+        "HasteBootsExtractedStatement.rayon_register_polled_join",
         "HasteBootsExtractedStatement.rayon_register_bridge_return",
         "HasteBootsExtractedStatement.rayon_register_bridge_gate",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsProgram.registerProgram_run",

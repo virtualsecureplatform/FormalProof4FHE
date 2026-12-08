@@ -416,6 +416,26 @@ theorem rayon_register_return_exact {tree : RayonReduction (BitVec 64 × BitVec 
     simpa only [RayonReduction.returned, first, second, bind_tc_ok] using
       (rayon_register_join_exact _ _)
 
+/-- A completed join keeps the left return and uses the right return
+from the execution selected by its poll. Only that right execution
+needs a reduction witness. -/
+theorem rayon_register_polled_join
+    (left right : RayonReduction (BitVec 64 × BitVec 64))
+    (latch tag : BitVec 64) (queued own : BitVec 64 × BitVec 64)
+    (first localResult stolenResult selected : BitVec 64 × BitVec 64)
+    (leftReturned : RayonRegisterReturn left first)
+    (polled : NativeGoldPcsPaths.registerRightResult latch tag queued own localResult stolenResult =
+      some selected)
+    (localReturned : latch ≠ 3#64 → queued = own → RayonRegisterReturn right localResult)
+    (stolenReturned : latch = 3#64 → tag = 1#64 → RayonRegisterReturn right stolenResult) :
+    RayonRegisterReturn (.join left right) (NativeGoldPcsPaths.registerJoin first selected) := by
+  have routes :=
+    (NativeGoldPcsPaths.registerRightResult_exact latch tag queued own localResult stolenResult selected).mp polled
+  apply RayonRegisterReturn.join leftReturned
+  rcases routes with ⟨complete, ordinary, rfl⟩ | ⟨pending, same, rfl⟩
+  · exact stolenReturned complete ordinary
+  · exact localReturned pending same
+
 /-- The compiled root's null pointer implements the success gate of a
 completed bridge replay, including when both subtrees return errors. -/
 theorem rayon_register_bridge_return {J : Type} [DecidableEq J] (jobs : List J)
