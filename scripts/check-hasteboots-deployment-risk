@@ -46,6 +46,7 @@ def main():
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerZipSplit_exact",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerRightLength_exact",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerSplit_jobs",
+        "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerJobMatch_exact",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerJoin_exact",
         "HasteBootsExtractedStatement.rayon_register_split_replay",
         "HasteBootsExtractedStatement.rayon_register_initial_bounds",

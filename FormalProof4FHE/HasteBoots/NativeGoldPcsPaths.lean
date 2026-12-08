@@ -119,6 +119,14 @@ theorem registerSplit_jobs (indices : List ℕ) (columns : List NativeGoldColumn
   rw [middle, ← indexMap, ← columnMap, ← List.map_take, ← List.map_take, ← List.map_drop, ← List.map_drop]
   exact ⟨attach_mapped _, attach_mapped _⟩
 
+/-- The deque match compares the code pointer and environment pointer.
+The two XORs followed by OR set the zero flag exactly for the same job. -/
+theorem registerJobMatch_exact (queued own : BitVec 64 × BitVec 64) :
+    ((queued.1 ^^^ own.1) ||| (queued.2 ^^^ own.2)) = 0#64 ↔ queued = own := by
+  rw [BitVec.or_eq_zero_iff, BitVec.xor_eq_zero_iff, BitVec.xor_eq_zero_iff]
+  exact ⟨fun same => Prod.ext same.1 same.2,
+    fun same => ⟨congrArg Prod.fst same, congrArg Prod.snd same⟩⟩
+
 /-- Rayon returns an error pointer and length. The null pointer represents
 success, and the conditional moves keep the left error when both fail. -/
 def registerJoin (left right : BitVec 64 × BitVec 64) : BitVec 64 × BitVec 64 :=
