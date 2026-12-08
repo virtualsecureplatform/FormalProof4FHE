@@ -40,6 +40,38 @@ def check_relation_handoff(body, relation, disassemble):
            rf"{line} call [a-f0-9]+ <[^\n]*packed_ntt[^\n]*new_canonical", body)
 
 
+def check_request_slices(body, disassemble, read_rodata):
+    line = r"[a-f0-9]+:"
+    # The borrowed statement option is a pointer/length pair. A null
+    # pointer makes the request buffer supply both input slices.
+    unique(rf"{line} mov %r9,0x10\(%rsp\)\n{line} mov %r8,%rbx\n"
+           rf"{line} mov %rcx,%r15\n{line} mov %rdx,0x50\(%rsp\)", body)
+    unique(rf"{line} mov %r15,0x20\(%rsp\)\n{line} mov %rbx,0x18\(%rsp\)", body)
+    joined, fields, statement = unique(
+        rf"{line} mov 0x10\(%rsp\),%rax\n{line} mov 0x8\(%rax\),%rcx\n"
+        rf"{line} mov %rcx,0x38\(%rsp\)\n{line} mov 0x10\(%rax\),%r13\n"
+        rf"{line} cmpq \$0x0,0x20\(%rsp\)\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov 0x38\(%rsp\),%rax\n{line} mov %rax,0x8\(%rsp\)\n"
+        rf"([a-f0-9]+): lea 0x1bf0\(%rsp\),%rdi\n{line} mov 0x20\(%rsp\),%rsi\n"
+        rf"{line} mov 0x18\(%rsp\),%rdx\n{line} call ([a-f0-9]+) <", body)
+    disassemble(r"calibrated_replay::entry::statement_fields", entry=rf"0*{statement}")
+    prefix, rejected, split = unique(
+        rf"^{joined}: lea 0x1bf0\(%rsp\),%rdi\n{line} mov 0x38\(%rsp\),%rsi\n"
+        rf"{line} mov %r13,%rdx\n{line} call ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} cmpl \$0x1,0x1bf0\(%rsp\)\n{line} jne ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov 0x6050\(%rsp\),%rcx\n{line} mov %rcx,0x18\(%rsp\)\n"
+        rf"{line} sub %rcx,%r13\n{line} jae ([a-f0-9]+) <[^\n]*\n\2:", body)
+    disassemble(r"calibrated_replay::statement_reader::statement_prefix", entry=rf"0*{prefix}")
+    message = unique(rf"^{rejected}: lea -?0x[a-f0-9]+\(%rip\),%rdi # ([a-f0-9]+) <[^\n]*\n"
+                     rf"{line} mov \$0x1c,%esi\n{line} call [a-f0-9]+ <", body)
+    expected = b"invalid calibrated statement"
+    if read_rodata(int(message, 16), len(expected)) != expected:
+        raise SystemExit("Unexpected compiled joined statement error")
+    unique(rf"^{split}: mov 0x38\(%rsp\),%rax\n{line} mov 0x18\(%rsp\),%rcx\n"
+           rf"{line} add %rax,%rcx\n{line} mov %rcx,0x8\(%rsp\)\n"
+           rf"{line} mov %rax,0x20\(%rsp\)\n{line} jmp {fields} <", body)
+
+
 def check_request_verdict(body, verifier):
     line = r"[a-f0-9]+:"
     accepted, cleanup = unique(
@@ -862,6 +894,7 @@ def main():
            rf"{address} movups 0x8\(%rsp\),%xmm0\n{address} movups %xmm0,\(%rbx\)\n"
            rf"{address} add \$0x40,%rsp\n{address} pop %rbx\n{address} ret$", converter)
     _, caller = disassemble(r"calibrated_replay::entry::verify_request")
+    check_request_slices(caller, disassemble, read_rodata)
     check_request_verdict(caller, verifier)
     reader, reader_body = disassemble(
         r"calibrated_replay::entry::read::<snarks::packed_pbs::canonical::classical::Proof<.*>")
