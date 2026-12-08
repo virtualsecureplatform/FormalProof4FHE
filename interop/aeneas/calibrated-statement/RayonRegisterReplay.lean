@@ -486,4 +486,58 @@ theorem rayon_register_bridge_gate {J A : Type} [DecidableEq J] (jobs : List J)
       replayRayonBridgeEvents_refines jobs minimum maximum len threads events flag drive replayed
     exact (rayon_timeline_success_iff_clear jobs timeline flag drive native).2 clear
 
+/-- A one-worker bridge with a nontrivial producer forks once. On a
+left-head error, its right sibling can return at the entry cancellation
+load, without entering a folder or calling its worker. -/
+theorem rayon_serial_rejection_bridge {J E : Type} (len : Std.Usize)
+    (nontrivial : 2 ≤ len.val) (job : J) (error : E) :
+    let events : List (List Bool × RayonBridgeEvent J E) :=
+      [([], .publication (.loadCancel false)),
+       ([], .decision false 1#usize true 0#usize),
+       ([], .publication (.observe (.step (.split len)))),
+       ([false], .publication (.loadCancel false)),
+       ([false], .decision false 1#usize false 0#usize),
+       ([false], .publication (.returnedError job error)),
+       ([false], .publication .publishError),
+       ([false], .publication (.observe (.exit none))),
+       ([true], .publication (.loadCancel true)),
+       ([true], .publication (.observe (.exit (some true))))]
+    checkRayonBridgeEvents 1#usize len len 1#usize events =
+      some [([], .loadCancel false), ([], .observe (.step (.split len))),
+        ([false], .loadCancel false), ([false], .returnedError job error),
+        ([false], .publishError), ([false], .observe (.exit none)),
+        ([true], .loadCancel true), ([true], .observe (.exit (some true)))] := by
+  have one : (1#usize : Std.Usize).val = 1 := by decide
+  have zero : (0#usize : Std.Usize).val = 0 := by decide
+  obtain ⟨bound, initialized, boundVal⟩ :=
+    rayon_splitter_large_maximum (minimum := 1#usize) (maximum := len) (len := len)
+      (threads := 1#usize) (Nat.le_refl _) (by decide)
+  have boundEq : bound = 1#usize := UScalar.eq_of_val_eq (by simpa only [one, Nat.max_self] using boundVal)
+  rw [boundEq] at initialized
+  obtain ⟨fork, after, stepped, decision, remaining⟩ :=
+    rayon_splitter_step_exact 1#usize 1#usize len false 1#usize
+  have enough : 1 ≤ len.val / 2 := by omega
+  have enabled : fork = true := by rw [decision, one]; simp [enough]
+  have afterEq : after = 0#usize := by
+    apply UScalar.eq_of_val_eq
+    rw [remaining, enabled, one, zero]
+    decide
+  rw [enabled, afterEq] at stepped
+  have divisor : (2#usize : Std.Usize).val ≠ 0 := by decide
+  obtain ⟨left, divided, leftVal⟩ := WP.spec_imp_exists (Usize.div_spec len divisor)
+  change left.val = len.val / 2 at leftVal
+  have bounded : left.val ≤ len.val := by rw [leftVal]; exact Nat.div_le_self _ _
+  obtain ⟨right, subtracted, _⟩ := WP.spec_imp_exists (Usize.sub_spec (x := len) (y := left) bounded)
+  have forked : statement.rayon_control.bridge_choice false 1#usize 1#usize len false 1#usize =
+      ok (.Fork left right 0#usize) := by
+    simp [statement.rayon_control.bridge_choice, stepped, divided, subtracted]
+  obtain ⟨childFork, childBudget, childStep, childDecision, childRemaining⟩ :=
+    rayon_splitter_step_exact 1#usize 0#usize left false 1#usize
+  have disabled : childFork = false := by rw [childDecision, zero]; simp
+  have childEq : childBudget = 0#usize := UScalar.eq_of_val_eq (by rw [childRemaining, disabled]; rfl)
+  rw [disabled, childEq] at childStep
+  have folded : statement.rayon_control.bridge_choice false 1#usize 0#usize left false 1#usize = ok .Fold := by
+    simp [statement.rayon_control.bridge_choice, childStep]
+  simp [checkRayonBridgeEvents, initialized, checkRayonBridgeEvent, forked, folded]
+
 end HasteBootsExtractedStatement
