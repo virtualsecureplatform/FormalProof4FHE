@@ -2,6 +2,7 @@ module
 
 public import FormalProof4FHE.HasteBoots.CausalHashWorkerPool
 public import FormalProof4FHE.HasteBoots.NativeGoldPcsExecution
+public import FormalProof4FHE.HasteBoots.NativeGoldPcsPaths
 @[expose] public section
 
 /-! The original checked native PCS prefix, interleaved raw workers and
@@ -35,6 +36,35 @@ def program {Memory : Type} (ctx : Context) (choose : Scheduler Memory) (fuel : 
   | .prepared work => bind (CausalHashWorkerPool.program (choose work) fuel (workers work) memory) (fun pool =>
       .pure (.completed work ⟨pool,NativeGoldPcsAcceptance.finish ctx.parameters ctx.query ctx.opening ctx.claimed work pool⟩))
   | prior => .pure (.prefix prior))
+
+/-- The single-opening verifier with the register worker array behind the
+same checked prefix and final claim check. -/
+def registerProgram {Memory : Type} (ctx : Context) (choose : Scheduler Memory) (fuel : ℕ)
+    (memory : Memory) : Program (Outcome Memory) :=
+  bind ctx.prefix (fun prior => match prior with
+  | .prepared work =>
+    bind (CausalHashWorkerPool.program (choose work) fuel (NativeGoldPcsPaths.registerWorkers work) memory)
+      (fun pool => .pure (.completed work ⟨pool,
+        NativeGoldPcsAcceptance.finish ctx.parameters ctx.query ctx.opening ctx.claimed work pool⟩))
+  | prior => .pure (.prefix prior))
+
+/-- The register worker substitution preserves the complete single-opening
+result and mixed-oracle trace, including prefix and suffix rejections. -/
+theorem registerProgram_run {Memory : Type} (ctx : Context) (choose : Scheduler Memory) (fuel : ℕ)
+    (memory : Memory) (world : World) (constructorTables : NativeGoldBlockCode.Tables)
+    (message block blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build constructorTables message block blowup = .ok ctx.parameters.code) :
+    (run (registerProgram ctx choose fuel memory) world).run =
+      (run (program ctx choose fuel memory) world).run := by
+  simp only [registerProgram, program, OracleProgram.run_bind, ObservationReplay.run_bind]
+  cases prefixResult : (run ctx.prefix world).run.1 with
+  | «prefix» prior => rfl
+  | pairingUnavailable => rfl
+  | prepared work =>
+    have pool := NativeGoldPcsPaths.prepared_register_pool ctx.tables ctx.parameters ctx.transcript ctx.root
+      ctx.query ctx.claimed ctx.opening ctx.fieldFuel world work prefixResult constructorTables message block blowup
+      constructed (choose work) fuel memory
+    simp only [pool, workers]
 
 /-- A distinct-column mismatch stops at sampling. Encoding, worker
 scheduling and Merkle authentication add no work on this path. -/
