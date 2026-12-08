@@ -1526,7 +1526,7 @@ shared cancellation store. Other folders may advance between these events. -/
 inductive RayonPublicationEvent (J E : Type) where
   | observe (event : NativeRayonObservation J E)
   | returnedError (job : J) (error : E)
-  | publishError
+  | publishError (before : Option Bool := none)
   | loadCancel (observed : Bool)
 
 private structure RayonPublicationState (J E : Type) where
@@ -1573,7 +1573,8 @@ private def expandRayonPublicationStep {J E : Type} (requireLoads : Bool) (state
       | .returnedError job error =>
         if waiting.isSome then none else
           some { state with pending := (path, (job, error)) :: state.pending }
-      | .publishError =>
+      | .publishError before =>
+        if before.any (· != state.published) then none else
         let some (_, job, error) := waiting | none
         some { state with
           pending := state.pending.filter (fun pair => pair.1 != path)
@@ -1588,8 +1589,9 @@ private def expandRayonPublicationStep {J E : Type} (requireLoads : Bool) (state
           else some state
 
 /-- Turn each pending error into a replay callback at publication.
-A recorded true load requires an earlier publication and forces the
-next event on that path to be its exit. A false load may be stale.
+An observed pre-store flag must match earlier publications. A recorded
+true load forces an exit and requires an earlier publication. A false
+load may be stale.
 Complete logs must include the entry load and each post-success load. -/
 def expandRayonPublications {J E : Type} (events : List (List Bool × RayonPublicationEvent J E))
     (requireLoads : Bool := false) :

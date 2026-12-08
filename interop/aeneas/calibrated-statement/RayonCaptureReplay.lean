@@ -40,7 +40,8 @@ private def lowerCapturedEvent {E : Type} [BEq E] (threads : Std.Usize)
   let emit := fun e => (path, e) :: events
   match event with
   | .enter length budget migrated cancel =>
-    if branch.entered.isSome || length != branch.length || budget != branch.budget || cancel > 1 then none else
+    if branch.entered.isSome || length != branch.length || budget != branch.budget || cancel > 1 ||
+        (migrated && path.getLast? != some true) then none else
     let full := cancel == 1
     let next := { branch with entered := some (migrated, full) }
     let loads := emit (.publication (.loadCancel full))
@@ -63,7 +64,7 @@ private def lowerCapturedEvent {E : Type} [BEq E] (threads : Std.Usize)
     let some (_, false) := branch.entered | none
     if branch.children || branch.error.isSome || before > 1 then none else
     some (save { branch with error := some error }
-      ((path, .publication .publishError) :: emit (.publication (.returnedError branch.start error))))
+      ((path, .publication (.publishError (some (before == 1)))) :: emit (.publication (.returnedError branch.start error))))
   | .returned value =>
     let (_, full) ← branch.entered
     let next := { branch with returned := some value }
