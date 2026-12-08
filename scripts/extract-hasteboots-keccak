@@ -1,0 +1,480 @@
+#!/usr/bin/env python3
+"""Check the locked Keccak 24-round LLVM loop and prove its lane equations in Lean."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+CRATE = "keccak-0.1.6"
+CHECKSUM = "cb26cec98cce3a3d96cbb7bced3c4b16e3d13f27ec56dbd62cbc8f39cfb9d653"
+TARGET = "x86_64-unknown-linux-gnu"
+
+
+def ordered(expressions):
+    return tuple(sorted(expressions, key=repr))
+
+
+def xor(*expressions):
+    terms = set()
+    for term in expressions:
+        terms.symmetric_difference_update(term[1:] if term[0] == "xor" else (term,))
+    return next(iter(terms)) if len(terms) == 1 else ("xor", *ordered(terms))
+
+
+def rot(value, count):
+    return value if count == 0 else ("rotate", value, count)
+
+
+def bit_and(left, right):
+    return ("and", *ordered((left, right)))
+
+
+def read_round(ir, xor_op, and_op):
+    body, = re.findall(r"^define void @keccak_round\([^\n]+\{\n(.*?)^\}", ir, re.M | re.S)
+    values = {"%rc": ("round_constant",), "-1": ("constant", 2**64 - 1)}
+    addresses = {"%state": 0}
+    loads = set()
+    stores = {}
+    for line in body.strip().splitlines():
+        line = line.strip()
+        if line in {"start:", "ret void"}:
+            continue
+        m = re.fullmatch(r"(%\S+) = getelementptr inbounds nuw i8, ptr %state, i64 (\d+)", line)
+        if m:
+            name, offset = m.groups()
+            lane, spill = divmod(int(offset), 8)
+            if spill or lane >= 25:
+                raise ValueError(line)
+            addresses[name] = lane
+            continue
+        m = re.fullmatch(r"(%\S+) = load i64, ptr (%[^,]+), align 8(?:, !noundef !\d+)?", line)
+        if m:
+            name, pointer = m.groups()
+            lane = addresses[pointer]
+            if lane in stores or lane in loads:
+                raise ValueError(line)
+            loads.add(lane)
+            values[name] = ("lane", lane)
+            continue
+        m = re.fullmatch(r"(%\S+) = (xor|and) i64 (\S+), (\S+)", line)
+        if m:
+            name, op, left, right = m.groups()
+            values[name] = (xor_op if op == "xor" else and_op)(values[left], values[right])
+            continue
+        m = re.fullmatch(r"(%\S+) = tail call noundef i64 @llvm.fshl.i64\(i64 (\S+), i64 (\S+), i64 (\d+)\)", line)
+        if m:
+            name, left, right, count = m.groups()
+            if left != right or int(count) >= 64:
+                raise ValueError(line)
+            values[name] = rot(values[left], int(count))
+            continue
+        m = re.fullmatch(r"store i64 (\S+), ptr (%[^,]+), align 8(?:, !noundef !\d+)?", line)
+        if m:
+            src, pointer = m.groups()
+            lane = addresses[pointer]
+            if lane in stores:
+                raise ValueError(line)
+            stores[lane] = values[src]
+            continue
+        raise ValueError(line)
+    if loads != set(range(25)) or stores.keys() != loads:
+        raise ValueError("incomplete Keccak state access")
+    return stores
+
+
+def specification(xor_op, and_op):
+    # Keccak's x coordinate is the low index. Generate rho offsets by
+    # the triangular schedule, independently of the Rust constant table.
+    offsets = {(0, 0): 0}
+    x, y = 1, 0
+    for step in range(24):
+        offsets[x, y] = ((step + 1) * (step + 2) // 2) % 64
+        x, y = y, (2*x + 3*y) % 5
+    assert len(offsets) == 25
+    parities = [xor_op(*( ("lane", x + 5*y) for y in range(5))) for x in range(5)]
+    moved = {}
+    for x in range(5):
+        delta = xor_op(parities[(x-1) % 5], rot(parities[(x+1) % 5], 1))
+        for y in range(5):
+            moved[y, (2*x + 3*y) % 5] = rot(xor_op(("lane", x + 5*y), delta), offsets[x, y])
+    out = {}
+    for y in range(5):
+        for x in range(5):
+            complement = xor_op(moved[(x+1) % 5, y], ("constant", 2**64 - 1))
+            out[x + 5*y] = xor_op(moved[x, y], and_op(complement, moved[(x+2) % 5, y]))
+    out[0] = xor_op(out[0], ("round_constant",))
+    return out
+
+
+
+def check_loop(ir, source):
+    if not re.search(r'^target datalayout = "e-', ir, re.M):
+        raise ValueError("expected little-endian data layout")
+    wrapper, = re.findall(r"^@keccak_fixed_24 = unnamed_addr alias void \(ptr\), ptr @(\w+)$", ir, re.M)
+    wrapper_body, = re.findall(rf"^define void @{wrapper}\([^\n]+\{{\n(.*?)^\}}", ir, re.M | re.S)
+    kernel, = re.fullmatch(r"start:\ntail call fastcc void @(\w+)\(ptr noalias noundef align 8 "
+                          r"dereferenceable\(200\) %state, i64 noundef 24\)\nret void",
+                          clean(wrapper_body)).groups()
+    body, = re.findall(rf"^define internal fastcc void @{kernel}\([^\n]+\{{\n(.*?)^\}}", ir, re.M | re.S)
+    return check_kernel(ir, source, body)
+
+
+def clean(text):
+    return "\n".join(line.strip() for line in re.sub(r";[^\n]*", "", text).splitlines() if line.strip())
+
+
+def check_archive_loop(ir, source, symbol):
+    """Check the actual archive member supplying the SHAKE reader's call."""
+    if not re.search(r'^target datalayout = "e-', ir, re.M):
+        raise ValueError("expected little-endian archive data layout")
+    wrapper, = re.findall(rf"^define void @{re.escape(symbol)}\([^\n]+\{{\n(.*?)^\}}", ir, re.M | re.S)
+    kernel, = re.fullmatch(
+        r"tail call fastcc void @(\w+)\(ptr noalias nofree noundef align 8 "
+        r"dereferenceable\(200\) %0, i64 noundef %1\)\nret void", clean(wrapper)).groups()
+    return check_archive_kernel(ir, source, kernel)
+
+
+def check_archive_kernel(ir, source, kernel):
+    body, = re.findall(rf"^define internal fastcc void @{re.escape(kernel)}\([^\n]+\{{\n(.*?)^\}}",
+                       ir, re.M | re.S)
+    # Normalize the pinned release build's numeric SSA and block names. The
+    # instruction checks below still follow every load, phi, and exit store.
+    blocks = {"4": "bb1", "5": "bb209", "7": "bb211.lr.ph", "59": "bb211",
+              "245": "bb3.bb210_crit_edge", "246": "bb210"}
+    values = {"0": "state", "1": "round_count", "3": "_3", "6": "_483269",
+              "8": "0", "9": "_472.idx", "84": "iter.sroa.0.0.idx270",
+              "86": "iter.sroa.0.0.ptr", "87": "rc", "88": "iter.sroa.0.0.add",
+              "244": "_483", **blocks}
+    body = re.sub(r"^(\d+):", lambda match: blocks[match[1]] + ":", clean(body), flags=re.M)
+    body = re.sub(r"%(\d+)\b", lambda match: "%" + values.get(match[1], match[1]), body)
+    return check_kernel(ir, source, "start:\n" + body)
+
+
+def check_kernel(ir, source, body):
+    prefix, entry, round_loop, finish, exit_block = re.split(
+        r"^(?:bb211\.lr\.ph|bb211|bb3\.bb210_crit_edge|bb210):[^\n]*\n", body, flags=re.M)
+    if clean(exit_block) != "ret void":
+        raise ValueError("unexpected return")
+    if not re.fullmatch(
+        r"start:\n%_3 = icmp ugt i64 %round_count, 24\n"
+        r"br i1 %_3, label %bb1, label %bb209, !prof !\d+\n"
+        r"bb1:\ntail call (?:fastcc )?void [^\n]+\nunreachable\n"
+        r"bb209:\n%_483269 = icmp eq i64 %round_count, 0\n"
+        r"br i1 %_483269, label %bb210, label %bb211.lr.ph", clean(prefix)):
+        raise ValueError("unexpected loop entry")
+    entry = clean(entry).splitlines()
+    if entry[:2] != ["%0 = shl nuw nsw i64 %round_count, 3", "%_472.idx = sub nuw nsw i64 192, %0"] or entry[-1] != "br label %bb211":
+        raise ValueError("unexpected first round constant offset")
+    entry = entry[2:-1]
+    loads = {}
+    pointers = {"%state": 0}
+    for instruction in entry:
+        address = re.fullmatch(r"(%\S+) = getelementptr inbounds nuw i8, ptr %state, i64 (\d+)", instruction)
+        if address:
+            name, offset = address.groups()
+            lane, misaligned = divmod(int(offset), 8)
+            if misaligned or lane >= 25:
+                raise ValueError(instruction)
+            pointers[name] = lane
+        else:
+            load, pointer = re.fullmatch(r"(%\S+) = load i64, ptr (%[^,]+), align (?:1|8)", instruction).groups()
+            loads[load] = pointers[pointer]
+    if sorted(loads.values()) != list(range(25)):
+        raise ValueError("incorrect initial state loads")
+    round_loop = clean(round_loop).splitlines()
+    counter_phi = "%iter.sroa.0.0.idx270 = phi i64 [ %_472.idx, %bb211.lr.ph ], [ %iter.sroa.0.0.add, %bb211 ]"
+    if round_loop.count(counter_phi) != 1:
+        raise ValueError("missing round constant offset phi")
+    round_loop.remove(counter_phi)
+    phis = {}
+    for instruction in round_loop[:25]:
+        current, initial, following = re.fullmatch(
+            r"(%\S+) = phi i64 \[ (%\S+), %bb211.lr.ph \], \[ (%\S+), %bb211 \]", instruction).groups()
+        phis[loads[initial]] = (current, following)
+    if sorted(phis) != list(range(25)):
+        raise ValueError("incorrect loop-carried states")
+    constant_address, = re.fullmatch(
+        r"%iter.sroa.0.0.ptr = getelementptr inbounds nuw i8, ptr (@[-\w.$]+), i64 %iter.sroa.0.0.idx270",
+        round_loop[25]).groups()
+    if not re.fullmatch(r"%rc = load i64, ptr %iter.sroa.0.0.ptr, align 8, !noundef !\d+", round_loop[26]):
+        raise ValueError("incorrect round constant load")
+    if round_loop[27] != "%iter.sroa.0.0.add = add nuw nsw i64 %iter.sroa.0.0.idx270, 8" or round_loop[-2:] != [
+            "%_483 = icmp eq i64 %iter.sroa.0.0.add, 192",
+            "br i1 %_483, label %bb3.bb210_crit_edge, label %bb211"]:
+        raise ValueError("incorrect round count")
+    array, = re.findall(rf'^{constant_address} = private unnamed_addr constant \[192 x i8\] c"([^"]+)", align 8$', ir, re.M)
+    compiled_constants = bytes.fromhex(array.replace("\\", ""))
+    constants, = re.findall(r"^const RC: \[u64; 24\] = \[(.*?)^\];", source, re.M | re.S)
+    native_constants = b"".join(int(value, 16).to_bytes(8, "little") for value in re.findall(r"0x[0-9a-f]+", constants))
+    if len(native_constants) != 192 or len(compiled_constants) != 192 or native_constants != compiled_constants:
+        raise ValueError("round constants do not match pinned source")
+    finish = clean(finish).splitlines()
+    if finish.pop() != "br label %bb210":
+        raise ValueError("unexpected loop exit")
+    stored = {}
+    exit_values = {}
+    for instruction in finish:
+        forwarded = re.fullmatch(r"(%\S+) = phi i64 \[ (%\S+), %bb211 \]", instruction)
+        if forwarded and not stored:
+            name, value = forwarded.groups()
+            if name in exit_values or value not in {value for _, value in phis.values()}:
+                raise ValueError("unexpected exit phi")
+            exit_values[name] = value
+            continue
+        value, pointer = re.fullmatch(r"store i64 (%\S+), ptr (%[^,]+), align 8", instruction).groups()
+        lane = pointers[pointer]
+        if lane in stored:
+            raise ValueError("duplicate exit store")
+        stored[lane] = exit_values.get(value, value)
+    if stored != {lane: following for lane, (_, following) in phis.items()}:
+        raise ValueError("exit does not publish the final loop state")
+    synthetic = ["define void @keccak_round() {", "start:"]
+    synthetic += [f"%lane{lane} = getelementptr inbounds nuw i8, ptr %state, i64 {lane * 8}" for lane in phis]
+    synthetic += [f"{current} = load i64, ptr %lane{lane}, align 8" for lane, (current, _) in phis.items()]
+    synthetic += round_loop[28:-2]
+    synthetic += [f"store i64 {following}, ptr %lane{lane}, align 8" for lane, (_, following) in phis.items()]
+    synthetic += ["ret void", "}"]
+    # Compare the symbolic expressions before generating the independent Lean proof.
+    loop_ir = "\n".join(synthetic)
+    if read_round(loop_ir, xor, bit_and) != specification(xor, bit_and):
+        raise ValueError("production LLVM lane equations differ from Keccak round")
+    return loop_ir, compiled_constants, native_constants
+
+
+def raw_xor(*terms):
+    result = terms[0]
+    for term in terms[1:]:
+        result = ("xor", result, term)
+    return result
+
+
+def render(term):
+    op, *args = term
+    if op == "lane":
+        return f"(state {args[0]})"
+    if op == "constant":
+        return f"({args[0]}#64)"
+    if op == "round_constant":
+        return "rc"
+    if op == "rotate":
+        return f"({render(args[0])}.rotateLeft {args[1]})"
+    operator = {"xor": "^^^", "and": "&&&"}[op]
+    return "(" + f" {operator} ".join(map(render, args)) + ")"
+
+
+def lean_proof(actual, expected, compiled, native):
+    lines = [
+        "import Std.Tactic.BVDecide", "", "namespace KeccakFixed24",
+        "set_option maxHeartbeats 600000",
+        "set_option linter.unusedVariables false",
+        "private theorem congrArg₂ (f : BitVec 64 → BitVec 64 → BitVec 64)",
+        "    {a b c d : BitVec 64} (h : a = b) (k : c = d) : f a c = f b d := by",
+        "  cases h",
+        "  cases k",
+        "  rfl",
+        "local instance : Std.Associative (fun x y : BitVec 64 => x ^^^ y) := ⟨BitVec.xor_assoc⟩",
+        "local instance : Std.Commutative (fun x y : BitVec 64 => x ^^^ y) := ⟨BitVec.xor_comm⟩",
+        "local instance : Std.Commutative (fun x y : BitVec 64 => x &&& y) := ⟨BitVec.and_comm⟩",
+    ]
+
+    def atoms(expression):
+        if expression[0] == "xor":
+            return atoms(expression[1]) + atoms(expression[2])
+        return [expression]
+
+    def fold_xor(terms):
+        value = terms[-1]
+        for term in reversed(terms[:-1]):
+            value = ("xor", term, value)
+        return value
+
+    def normalize(expression, memo):
+        if expression in memo:
+            return memo[expression]
+        op, *parts = expression
+        if op in {"lane", "round_constant", "constant"}:
+            return expression, "rfl"
+        if op == "rotate":
+            child, proof = normalize(parts[0], memo)
+            congruent = ("rotate", child, parts[1])
+            target = congruent
+            congruence = f"congrArg (fun x : BitVec 64 => x.rotateLeft {parts[1]}) {proof}"
+        else:
+            (left, left_proof), (right, right_proof) = (normalize(part, memo) for part in parts)
+            congruent = (op, left, right)
+            if op == "xor":
+                target = fold_xor(sorted(atoms(congruent), key=repr))
+            else:
+                target = (op, *sorted((left, right), key=repr))
+            operator = {"xor": "^^^", "and": "&&&"}[op]
+            congruence = f"congrArg₂ (fun x y : BitVec 64 => x {operator} y) {left_proof} {right_proof}"
+        if target == expression:
+            return expression, "rfl"
+        name = f"eq{len(memo)}"
+        lines.append(f"private theorem {name} (state : Fin 25 → BitVec 64) (rc : BitVec 64) : {render(expression)} = {render(target)} := by")
+        if congruent == target:
+            lines.append(f"    exact {congruence}")
+        else:
+            lines.extend([
+                "    calc",
+                f"      _ = {render(congruent)} := {congruence}",
+                "      _ = _ := by ac_rfl",
+            ])
+        memo[expression] = target, f"({name} state rc)"
+        return memo[expression]
+
+    memo = {}
+    for i in range(25):
+        left, left_proof = normalize(actual[i], memo)
+        right, right_proof = normalize(expected[i], memo)
+        if left != right:
+            raise ValueError(i)
+        lines += ["", f"theorem roundLane{i} (state : Fin 25 → BitVec 64) (rc : BitVec 64) :",
+                  f"    {render(actual[i])} = {render(expected[i])} := by"]
+        lines += [f"  exact Eq.trans {left_proof} (Eq.symm {right_proof})", f"#print axioms roundLane{i}"]
+    lines += ["", "abbrev State := Fin 25 → BitVec 64", ""]
+    for name, words in (("llvmRound", actual), ("referenceRound", expected)):
+        lines += [f"def {name} (state : State) (rc : BitVec 64) (lane : Fin 25) : BitVec 64 :=",
+                  "  match lane.val with"]
+        lines += [f"  | {i} => {render(words[i])}" for i in range(25)]
+        lines += ["  | _ => 0", ""]
+    lines += [
+        "theorem round_eq (state : State) (rc : BitVec 64) : llvmRound state rc = referenceRound state rc := by",
+        "  funext lane",
+        "  have valid := lane.isLt",
+        "  have indices : " + " ∨ ".join(f"lane.val = {i}" for i in range(25)) + " := by omega",
+        "  rcases indices with " + " | ".join("indexEq" for _ in range(25)),
+    ]
+    for i in range(25):
+        lines += [f"  · simpa only [llvmRound, referenceRound, indexEq] using roundLane{i} state rc"]
+    for name, raw in (("llvmConstants", compiled), ("referenceConstants", native)):
+        values = [int.from_bytes(raw[offset:offset+8], "little") for offset in range(0, 192, 8)]
+        lines += ["", f"def {name} : List (BitVec 64) :=",
+                  "  [" + ", ".join(f"{n}#64" for n in values) + "]"]
+    lines += [
+        "",
+        "private theorem round_fold (constants : List (BitVec 64)) (state : State) :",
+        "    constants.foldl llvmRound state = constants.foldl referenceRound state := by",
+        "  induction constants generalizing state with",
+        "  | nil => rfl",
+        "  | cons rc rest ih =>",
+        "    simp only [List.foldl_cons, round_eq, ih]",
+        "",
+        "theorem permutation_eq (state : State) :",
+        "    llvmConstants.foldl llvmRound state = referenceConstants.foldl referenceRound state := by",
+        "  exact round_fold llvmConstants state",
+        "",
+        "#print axioms permutation_eq",
+        "end KeccakFixed24",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def build_permutation(output, toolchain, helpers, run):
+    helpers["checked_hash"](toolchain, helpers["TOOLS"]["rust-toolchain"])
+    channel = tomllib.loads(toolchain.read_text())["toolchain"]["channel"]
+    source, unroll = helpers["locked_crate_sources"](CRATE, CHECKSUM, ("lib", "unroll"))
+    wrapper = output / "full_ir.rs"
+    wrapper.write_text(source + """
+
+/// Fix the 24-round call used by the SHAKE256 state.
+#[unsafe(no_mangle)]
+pub fn keccak_fixed_24(state: &mut [u64; 25]) {
+    p1600(state, 24);
+}
+""")
+    (output / "unroll.rs").write_text(unroll)
+    ir = output / "full.ll"
+    rustc = ["rustc", "+" + channel, "--edition=2018", "--crate-type", "lib", "--emit=llvm-ir",
+             "--target", TARGET, "-Copt-level=3", "-Cno-vectorize-slp", "-Cno-vectorize-loops",
+             str(wrapper), "-o", str(ir)]
+    run(rustc, "keccak-rustc.log")
+    loop_ir, compiled, native = check_loop(ir.read_text(), source)
+
+    def raw_and(left, right):
+        return ("and", left, right)
+
+    proof = output / "Permutation.lean"
+    proof.write_text(lean_proof(read_round(loop_ir, raw_xor, raw_and),
+                                specification(raw_xor, raw_and), compiled, native))
+    manifest = {"crate": CRATE, "crate_sha256": CHECKSUM, "target": TARGET,
+                "files": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                          for path in (wrapper, output / "unroll.rs", ir, proof)}}
+    return proof, manifest
+
+
+def build_archive_permutation(output, archive_ir, symbol, locked_crate_sources, linked=None, verifier_linked=None):
+    source, = locked_crate_sources(CRATE, CHECKSUM, ("lib",))
+    archive = output / "archive.ll"
+    archive.write_bytes(archive_ir.read_bytes())
+    loop, compiled, native = check_archive_loop(archive.read_text(), source, symbol)
+
+    def raw_and(left, right):
+        return ("and", left, right)
+
+    equations = read_round(loop, raw_xor, raw_and)
+    proof = output / "Permutation.lean"
+    proof.write_text(lean_proof(equations, specification(raw_xor, raw_and), compiled, native))
+    manifest = {"crate": CRATE, "crate_sha256": CHECKSUM, "target": TARGET, "symbol": symbol,
+                "files": {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                          for path in (archive, proof)}}
+    for field, binding in (("linked_permutation", linked), ("verifier_linked_permutation", verifier_linked)):
+        if binding is None:
+            continue
+        module, kernel = binding
+        linked_loop, linked_compiled, linked_native = check_archive_kernel(module, source, kernel)
+        if ((linked_compiled, linked_native) != (compiled, native) or
+                read_round(linked_loop, raw_xor, raw_and) != equations):
+            raise ValueError("Linked digest permutation differs from the Keccak archive equations")
+        manifest[field] = {"symbol": kernel, "sha256": hashlib.sha256(module.encode()).hexdigest()}
+    return proof, manifest
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive-ir", type=Path, help="disassembled Keccak archive member from the verifier build")
+    parser.add_argument("--symbol", help="p1600 symbol called by the reader")
+    args = parser.parse_args()
+    if (args.archive_ir is None) != (args.symbol is None):
+        parser.error("--archive-ir and --symbol must be supplied together")
+    helpers = runpy.run_path(str(ROOT / "scripts/extract-hasteboots-sampler"))
+    output = Path(tempfile.mkdtemp(prefix="keccak-", dir=ROOT / "build"))
+    print(f"Keccak proof artifacts: {output}", flush=True)
+    commands = []
+
+    def run(command, log):
+        commands.append(command)
+        with (output / log).open("w") as stream:
+            subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, check=True)
+
+    if args.archive_ir is None:
+        proof, manifest = build_permutation(output, ROOT / "build/aeneas-release/rust-toolchain", helpers, run)
+    else:
+        proof, manifest = build_archive_permutation(
+            output, args.archive_ir, args.symbol, helpers["locked_crate_sources"])
+    lean = [str(ROOT / "scripts/in-container"), "lake", "env", "lean",
+            "-DwarningAsError=true", str(proof.relative_to(ROOT))]
+    report = output / "lean.log"
+    run(lean, report.name)
+    results = re.findall(r"'KeccakFixed24\.(roundLane\d+|permutation_eq)' depends on axioms: \[([^]]*)\]",
+                         report.read_text())
+    expected_names = [f"roundLane{i}" for i in range(25)] + ["permutation_eq"]
+    if [name for name, _ in results] != expected_names:
+        raise RuntimeError("Incomplete Keccak Lean axiom audit")
+    for name, dependencies in results:
+        if not {item.strip() for item in dependencies.split(",")} <= {"propext", "Quot.sound", "Classical.choice"}:
+            raise RuntimeError(f"Unexpected dependencies for {name}: {dependencies}")
+    manifest.update(status="passed", commands=commands)
+    manifest["files"][report.name] = hashlib.sha256(report.read_bytes()).hexdigest()
+    (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print("Keccak LLVM loop and Lean permutation dependency audit passed")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Rebuild and fingerprint the inspected LLVM body for the locked SHAKE256 reader."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+TARGET = "x86_64-unknown-linux-gnu"
+CHECKED_IR = "bd9c630330ecb978c04a119a390ca7374606bd348b02306589386f889c56f987"
+SOURCE = """use sha3::{Shake256Reader, digest::XofReader};
+
+#[unsafe(no_mangle)]
+pub fn read_shake256(reader: &mut Shake256Reader, out: &mut [u8]) {
+    reader.read(out);
+}
+"""
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sha3_rlib", type=Path, help="release sha3 artifact from the locked verifier build")
+    parser.add_argument("--keccak-rlib", type=Path, help="release Keccak artifact from the same build")
+    parser.add_argument("--nm", default="llvm-nm", help="symbol reader supporting the Keccak archive format")
+    parser.add_argument("--llvm-dis", help="disassemble the Keccak bitcode member for the permutation audit")
+    parser.add_argument("--rustc", default="rustc", help="compiler used for that release build")
+    args = parser.parse_args()
+    if args.llvm_dis and args.keccak_rlib is None:
+        parser.error("--llvm-dis requires --keccak-rlib")
+    sha3 = args.sha3_rlib.resolve(strict=True)
+
+    root = Path(__file__).resolve().parents[1]
+    output = Path(tempfile.mkdtemp(prefix="shake-reader-", dir=root / "build"))
+    print(f"Probe artifacts: {output}", flush=True)
+    source = output / "reader.rs"
+    ir = output / "reader.ll"
+    source.write_text(SOURCE)
+    command = [
+        args.rustc, "--edition=2024", "--crate-type", "lib", "--emit=llvm-ir",
+        "-C", "opt-level=3", "--target", TARGET, "-L", f"dependency={sha3.parent}",
+        "--extern", f"sha3={sha3}", str(source), "-o", str(ir),
+    ]
+    version = subprocess.check_output([args.rustc, "--version", "--verbose"], text=True)
+    subprocess.run(command, check=True)
+    actual = digest(ir)
+    if actual != CHECKED_IR:
+        raise SystemExit(f"SHAKE256 reader LLVM IR differs from the inspected artifact: {actual}")
+    manifest = {
+        "compiler": version,
+        "command": command,
+        "target": TARGET,
+        "sha3_artifact": str(sha3),
+        "sha3_artifact_sha256": digest(sha3),
+        "source_sha256": digest(source),
+        "ir_sha256": actual,
+        "expected_ir_sha256": CHECKED_IR,
+        "matches_inspected_ir": actual == CHECKED_IR,
+    }
+    if args.keccak_rlib is not None:
+        keccak = args.keccak_rlib.resolve(strict=True)
+        calls = re.findall(r"^\s*tail call void @([^\s(]+_6keccak5p1600)\(", ir.read_text(), re.MULTILINE)
+        symbols = subprocess.check_output(
+            [args.nm, "--defined-only", "--format=posix", str(keccak)], text=True, stderr=subprocess.PIPE)
+        definitions = [line.split()[0] for line in symbols.splitlines() if len(line.split()) >= 2]
+        if len(calls) != 2 or calls[0] != calls[1] or definitions.count(calls[0]) != 1:
+            raise SystemExit("The reader's two permutation calls must resolve to one Keccak archive symbol")
+        manifest.update(keccak_artifact=str(keccak), keccak_artifact_sha256=digest(keccak),
+                        keccak_symbol=calls[0], keccak_call_sites=len(calls))
+        if args.llvm_dis:
+            members = subprocess.check_output(["ar", "t", str(keccak)], text=True).splitlines()
+            code = [member for member in members if member.endswith(".rcgu.o")]
+            if len(code) != 1:
+                raise SystemExit("Expected exactly one Keccak code-generation member")
+            bitcode = output / "keccak-linked.bc"
+            disassembly = output / "keccak-linked.ll"
+            bitcode.write_bytes(subprocess.check_output(["ar", "p", str(keccak), code[0]]))
+            with bitcode.open("rb") as stream:
+                subprocess.run([args.llvm_dis, "-", "-o", str(disassembly)], stdin=stream, check=True)
+            manifest.update(keccak_member=code[0], keccak_member_sha256=digest(bitcode),
+                            keccak_ir_sha256=digest(disassembly))
+    (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    print("SHAKE256 reader LLVM IR matches the inspected artifact")
+
+
+if __name__ == "__main__":
+    main()
