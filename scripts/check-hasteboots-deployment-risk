@@ -31,11 +31,13 @@ def main():
     print(f"Deployment proof output: {out}", flush=True)
     statement_imports, statement = proof_parts(args.statement)
     sampler_imports, sampler = proof_parts(args.sampler)
-    imports = "".join(dict.fromkeys(statement_imports + sampler_imports))
+    worker_imports = ["import FormalProof4FHE.HasteBoots.NativeGoldPcsPaths\n"]
+    imports = "".join(dict.fromkeys(statement_imports + sampler_imports + worker_imports))
     declarations = (
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_openingCheck",
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_register_compile",
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_register_loads_compile",
+        "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.prepared_register_worker",
         "HasteBootsExtractedStatement.recorded_rejected_leaf_schedule",
         "HasteBootsExtractedStatement.recorded_interleaved_hash_prefixes",
         "HasteBootsExtractedStatement.recorded_single_rejected_leaf_verdict",
