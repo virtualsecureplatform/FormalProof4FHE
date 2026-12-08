@@ -1,0 +1,368 @@
+namespace HasteBootsExtractedStatement
+open FormalProof4FHE.HasteBoots
+open Aeneas Aeneas.Std Result
+open statement
+
+/-- The successful native scan consumes the encoding of a modeled field. -/
+def ScanSound {R A : Type} (scanner : statement.Scan R) (codec : NativePrefixCodec.Codec A) : Prop :=
+  ∀ input pos stop, scanner.«end» input pos = ok (some stop) →
+    ∃ value, suffix input pos = codec.encode value ++ suffix input stop
+
+theorem scanWord : ScanSound statement.U64.Insts.StatementScan NativePrefixCodec.usize := by
+  intro input pos stop run
+  change statement.U64.Insts.StatementScan.end input pos = _ at run
+  unfold statement.U64.Insts.StatementScan.end at run
+  obtain ⟨opt,read,run⟩ := successfulBind run
+  obtain _ | ⟨v,next⟩ := opt <;> try cases Result.ok.inj run
+  cases run
+  exact ⟨wireWord v,word_prefixes input _ _ _ read⟩
+
+theorem scanDigest : ScanSound ArrayU864.Insts.StatementScan NativeByteCodec.digest := by
+  intro input pos stop run
+  change ArrayU864.Insts.StatementScan.end input pos = _ at run
+  simp only [ArrayU864.Insts.StatementScan.end] at run
+  split at run <;> try cases Result.ok.inj run
+  obtain ⟨remaining,sub,run⟩ := successfulBind run
+  split at run <;> try cases Result.ok.inj run
+  rename_i enough
+  obtain ⟨next,add,run⟩ := successfulBind run
+  cases run
+  have off : stop.val = pos.val + 64 := cursorOffset add
+  have hs := UScalar.sub_equiv input.len pos
+  rw [sub] at hs
+  have len : input.val.length = remaining.val + pos.val := hs.2.1
+  have capacity : 64 ≤ remaining.val := by simpa using enough
+  obtain ⟨roots,size,frame⟩ := digestBlock (suffix input pos) 1
+    (by simp only [suffix,List.length_map,List.length_drop]; omega)
+  obtain _ | ⟨d,rest⟩ := roots
+  · simp at size
+  cases rest with
+  | cons _ _ => simp at size
+  | nil =>
+    refine ⟨d,?_⟩
+    simpa [suffix,List.flatMap_cons,← List.map_drop,List.drop_drop,off] using frame
+
+theorem scanPair {R S A B : Type} {x : statement.Scan R} {y : statement.Scan S}
+    {a : NativePrefixCodec.Codec A} {b : NativePrefixCodec.Codec B} (hx : ScanSound x a) (hy : ScanSound y b) :
+    ScanSound (Pair.Insts.StatementScan x y) (NativePrefixCodec.product a b) := by
+  intro input pos stop run
+  change Pair.Insts.StatementScan.end x y input pos = _ at run
+  unfold Pair.Insts.StatementScan.end at run
+  obtain ⟨opt,first,run⟩ := successfulBind run
+  obtain _ | next := opt <;> try cases Result.ok.inj run
+  obtain ⟨l,hl⟩ := hx _ _ _ first
+  obtain ⟨r,hr⟩ := hy _ _ _ run
+  exact ⟨(l,r),by rw [hl,hr]; exact (List.append_assoc ..).symm⟩
+
+theorem scanTransport {R A B : Type} {x : statement.Scan R} {a : NativePrefixCodec.Codec A}
+    (e : A ≃ B) (h : ScanSound x a) : ScanSound x (NativePrefixCodec.transport a e) := by
+  intro input pos stop run
+  obtain ⟨v,bytes⟩ := h _ _ _ run
+  exact ⟨e v,by simpa only [NativePrefixCodec.transport,Equiv.symm_apply_apply] using bytes⟩
+
+open statement.alloc.vec.Vec.Insts.StatementScan
+
+private theorem scanLoopStep {R : Type} (x : statement.Scan R) (input : Slice Std.U8) (count : Std.U64)
+    (pos : Std.Usize) : end_loop x input count pos =
+    match end_loop.body x input count pos with
+    | ok (.cont (c,next)) => end_loop x input c next
+    | ok (.done result) => ok result
+    | fail e => fail e
+    | div => div := by
+  unfold end_loop
+  rw [loop]
+  dsimp only
+  cases step : end_loop.body x input count pos with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+private theorem scanElements {R A : Type} {x : statement.Scan R} {codec : NativePrefixCodec.Codec A}
+    (sound : ScanSound x codec) (input : Slice Std.U8) (count : Std.U64) (pos stop : Std.Usize)
+    (run : end_loop x input count pos = ok (some stop)) :
+    ∃ vs : List A, vs.length = count.val ∧ suffix input pos = vs.flatMap codec.encode ++ suffix input stop := by
+  rw [scanLoopStep] at run
+  by_cases positive : count > 0#u64
+  · have bound : 0 < count.val := (UScalar.lt_equiv ..).mp positive
+    obtain ⟨c,sub,offset⟩ := WP.spec_imp_exists (U64.sub_spec (x := count) (y := 1#u64) (by scalar_tac))
+    have off : c.val = count.val - 1 := offset.1
+    cases first : x.«end» input pos with
+    | fail _ | div => simp [end_loop.body,positive,first] at run
+    | ok result =>
+      cases result with
+      | none => simp [end_loop.body,positive,first] at run
+      | some next =>
+        simp only [end_loop.body,positive,↓reduceIte,first,bind_tc_ok,sub] at run
+        obtain ⟨v,bytes⟩ := sound input pos next first
+        obtain ⟨vs,len,tail⟩ := scanElements sound input c next stop run
+        refine ⟨v::vs,by simp only [List.length_cons]; omega,?_⟩
+        rw [bytes,tail,List.flatMap_cons,List.append_assoc]
+  · simp [end_loop.body,positive] at run
+    subst stop
+    have zero : count.val ≤ 0 := by simpa using positive
+    exact ⟨[],by simp; omega,by simp⟩
+termination_by count.val
+decreasing_by omega
+
+/-- The extracted vector scanner reads the length of the same vector witnessed
+by its codec frame, at the original cursor. -/
+theorem scanVectorCount {R A : Type} {x : statement.Scan R} {codec : NativePrefixCodec.Codec A}
+    (sound : ScanSound x codec) (input : Slice Std.U8) (pos stop : Std.Usize)
+    (run : (statement.alloc.vec.Vec.Insts.StatementScan x).«end» input pos = ok (some stop)) :
+    ∃ (vs : NativePrefixCodec.Vector A), ∃ count next,
+      statement.word input pos = ok (some (count,next)) ∧ vs.val.length = count.val ∧
+      suffix input pos = (NativePrefixCodec.vector codec).encode vs ++ suffix input stop := by
+  change statement.alloc.vec.Vec.Insts.StatementScan.end x input pos = _ at run
+  unfold statement.alloc.vec.Vec.Insts.StatementScan.end at run
+  obtain ⟨opt,read,run⟩ := successfulBind run
+  obtain _ | ⟨count,next⟩ := opt <;> try cases Result.ok.inj run
+  obtain ⟨vs,len,tail⟩ := scanElements sound input count next stop run
+  have fits : vs.length < 2^64 := len ▸ count.bv.isLt
+  have num : wireWord count = ⟨vs.length,fits⟩ := Fin.ext len.symm
+  refine ⟨⟨vs,fits⟩,count,next,read,len,?_⟩
+  have head := word_prefixes input _ _ _ read
+  change suffix input pos = _ ++ suffix input next at head
+  rw [head,num,tail]
+  exact (List.append_assoc ..).symm
+
+theorem scanVector {R A : Type} {x : statement.Scan R} {codec : NativePrefixCodec.Codec A}
+    (sound : ScanSound x codec) :
+    ScanSound (statement.alloc.vec.Vec.Insts.StatementScan x) (NativePrefixCodec.vector codec) := by
+  intro input pos stop run
+  obtain ⟨vs,_,_,_,_,frame⟩ := scanVectorCount sound input pos stop run
+  exact ⟨vs,frame⟩
+
+/-- The native scanner accepts a canonical field and leaves its suffix unread. -/
+def ScanComplete {R A : Type} (scanner : statement.Scan R) (codec : NativePrefixCodec.Codec A) : Prop :=
+  ∀ input pos value tail, suffix input pos = codec.encode value ++ tail →
+    ∃ stop, scanner.«end» input pos = ok (some stop) ∧ suffix input stop = tail ∧ stop.val ≤ input.val.length
+
+private theorem wordEncodingPositive (value : NativeUsizeMessage.Usize) :
+    0 < (NativeUsizeMessage.encode value).length := by
+  unfold NativeUsizeMessage.encode
+  split
+  · simp
+  · split
+    · simp
+    · split <;> simp
+
+theorem scanWord_complete : ScanComplete statement.U64.Insts.StatementScan NativePrefixCodec.usize := by
+  intro input pos value tail frame
+  obtain ⟨raw,stop,read,meaning,offset⟩ := word_canonical input pos value tail frame
+  have actual := word_prefixes input pos raw stop read
+  rw [meaning] at actual
+  have space := framed_length input pos _ tail (wordEncodingPositive value) frame
+  exact ⟨stop,by simp [statement.U64.Insts.StatementScan.end,read],
+    List.append_cancel_left (actual.symm.trans frame),by rw [offset]; exact space⟩
+
+theorem scanDigest_complete : ScanComplete ArrayU864.Insts.StatementScan NativeByteCodec.digest := by
+  intro input pos value tail frame
+  have width : (NativeByteCodec.digest.encode value).length = 64 := List.length_ofFn
+  have space := framed_length input pos _ tail (by rw [width]; decide) frame
+  rw [width] at space
+  have bound := input.length_ineq
+  obtain ⟨remaining,sub,remainingVal,_⟩ :=
+    WP.spec_imp_exists (UScalar.sub_spec (x := input.len) (y := pos) (by
+      rw [Slice.len_val]
+      change pos.val ≤ input.val.length
+      omega))
+  obtain ⟨stop,advance,offset⟩ :=
+    WP.spec_imp_exists (Usize.add_spec (x := pos) (y := 64#usize) (by scalar_tac))
+  have cursor : stop.val = pos.val + 64 := offset
+  have inside : ¬ pos.val > input.val.length := by omega
+  have enough : ¬ remaining.val < 64 := by
+    rw [remainingVal,Slice.len_val]
+    change ¬ input.val.length - pos.val < 64
+    omega
+  refine ⟨stop,by simp [ArrayU864.Insts.StatementScan.end,inside,sub,enough,advance],?_,by omega⟩
+  change (input.val.drop stop.val).map wireByte = tail
+  rw [cursor,← List.drop_drop,List.map_drop]
+  change (suffix input pos).drop 64 = tail
+  have dropAt := congrArg (List.drop 64) frame
+  exact dropAt.trans
+    ((congrArg (fun n => (NativeByteCodec.digest.encode value ++ tail).drop n) width).symm.trans List.drop_left)
+
+theorem scanPair_complete {R S A B : Type} {x : statement.Scan R} {y : statement.Scan S}
+    {a : NativePrefixCodec.Codec A} {b : NativePrefixCodec.Codec B}
+    (hx : ScanComplete x a) (hy : ScanComplete y b) :
+    ScanComplete (Pair.Insts.StatementScan x y) (NativePrefixCodec.product a b) := by
+  intro input pos value tail frame
+  obtain ⟨mid,first,rest,_⟩ := hx input pos value.1 (b.encode value.2 ++ tail)
+    (by simpa only [NativePrefixCodec.product,List.append_assoc] using frame)
+  obtain ⟨stop,last,unread,fit⟩ := hy input mid value.2 tail rest
+  exact ⟨stop,by simp [Pair.Insts.StatementScan.end,first,last],unread,fit⟩
+
+theorem scanTransport_complete {R A B : Type} {x : statement.Scan R} {a : NativePrefixCodec.Codec A}
+    (e : A ≃ B) (complete : ScanComplete x a) : ScanComplete x (NativePrefixCodec.transport a e) := by
+  intro input pos value tail frame
+  exact complete input pos (e.symm value) tail frame
+
+private theorem scanElements_complete {R A : Type} {x : statement.Scan R} {codec : NativePrefixCodec.Codec A}
+    (complete : ScanComplete x codec) (input : Slice Std.U8) (vs : List A) (count : Std.U64)
+    (pos : Std.Usize) (tail : InputIndexedOracle.Input) (length : count.val = vs.length)
+    (bound : pos.val ≤ input.val.length)
+    (frame : suffix input pos = vs.flatMap codec.encode ++ tail) :
+    ∃ stop, end_loop x input count pos = ok (some stop) ∧ suffix input stop = tail ∧ stop.val ≤ input.val.length := by
+  induction vs generalizing count pos with
+  | nil =>
+    have done : ¬ count > 0#u64 := by simp [length]
+    refine ⟨pos,?_,by simpa using frame,bound⟩
+    rw [scanLoopStep]
+    simp [end_loop.body,done]
+  | cons v vs ih =>
+    have positive : count > 0#u64 := (UScalar.lt_equiv ..).mpr (by
+      change 0 < count.val
+      simp [length])
+    obtain ⟨next,first,rest,fit⟩ := complete input pos v _ (by
+      simpa only [List.flatMap_cons,List.append_assoc] using frame)
+    obtain ⟨c,sub,offset,_⟩ :=
+      WP.spec_imp_exists (U64.sub_spec (x := count) (y := 1#u64) (by scalar_tac))
+    have remaining : c.val = vs.length := by
+      change c.val = count.val - 1 at offset
+      simp only [List.length_cons] at length
+      omega
+    obtain ⟨stop,run,unread,finalFit⟩ := ih c next remaining fit rest
+    refine ⟨stop,?_,unread,finalFit⟩
+    rw [scanLoopStep]
+    simp only [end_loop.body,positive,↓reduceIte,first,bind_tc_ok,sub]
+    exact run
+
+theorem scanVector_complete {R A : Type} {x : statement.Scan R} {codec : NativePrefixCodec.Codec A}
+    (complete : ScanComplete x codec) :
+    ScanComplete (statement.alloc.vec.Vec.Insts.StatementScan x) (NativePrefixCodec.vector codec) := by
+  intro input pos vs tail frame
+  let count : NativeUsizeMessage.Usize := ⟨vs.val.length,vs.property⟩
+  have bytes : suffix input pos = NativeUsizeMessage.encode count ++ (vs.val.flatMap codec.encode ++ tail) := by
+    simpa only [NativePrefixCodec.vector,NativePrefixCodec.usize,count,List.append_assoc] using frame
+  obtain ⟨raw,next,read,meaning,offset⟩ := word_canonical input pos count _ bytes
+  have actual := word_prefixes input pos raw next read
+  rw [meaning] at actual
+  have rest := List.append_cancel_left (actual.symm.trans bytes)
+  have space := framed_length input pos _ _ (wordEncodingPositive count) bytes
+  obtain ⟨stop,run,unread,fit⟩ :=
+    scanElements_complete complete input vs.val raw next tail (congrArg Fin.val meaning) (by rw [offset]; exact space) rest
+  exact ⟨stop,by simp [statement.alloc.vec.Vec.Insts.StatementScan.end,read,run],unread,fit⟩
+
+private abbrev wordScanner := statement.U64.Insts.StatementScan
+private abbrev rowScanner := statement.alloc.vec.Vec.Insts.StatementScan wordScanner
+private abbrev rowsScanner := statement.alloc.vec.Vec.Insts.StatementScan rowScanner
+private abbrev columnScanner := Pair.Insts.StatementScan rowScanner
+  (statement.alloc.vec.Vec.Insts.StatementScan ArrayU864.Insts.StatementScan)
+private abbrev openingScanner := Pair.Insts.StatementScan rowScanner
+  (Pair.Insts.StatementScan rowScanner (statement.alloc.vec.Vec.Insts.StatementScan columnScanner))
+
+private theorem scanColumn : ScanSound columnScanner NativeGoldColumnAuthentication.columnCodec := by
+  have row : ScanSound rowScanner NativeLookupRequestWire.rowCodec := scanVector scanWord
+  exact scanTransport NativeGoldColumnAuthentication.columnEquiv (scanPair row (scanVector scanDigest))
+
+private theorem scanOpening : ScanSound openingScanner NativeGoldPcsOpening.codec := by
+  have row : ScanSound rowScanner NativeLookupRequestWire.rowCodec := scanVector scanWord
+  exact scanTransport NativeGoldPcsOpening.openingEquiv (scanPair row (scanPair row (scanVector scanColumn)))
+
+private theorem scanColumn_complete : ScanComplete columnScanner NativeGoldColumnAuthentication.columnCodec := by
+  have row : ScanComplete rowScanner NativeLookupRequestWire.rowCodec := scanVector_complete scanWord_complete
+  exact scanTransport_complete NativeGoldColumnAuthentication.columnEquiv
+    (scanPair_complete row (scanVector_complete scanDigest_complete))
+
+private theorem scanOpening_complete : ScanComplete openingScanner NativeGoldPcsOpening.codec := by
+  have row : ScanComplete rowScanner NativeLookupRequestWire.rowCodec := scanVector_complete scanWord_complete
+  exact scanTransport_complete NativeGoldPcsOpening.openingEquiv
+    (scanPair_complete row (scanPair_complete row (scanVector_complete scanColumn_complete)))
+
+/-- The extracted Hadamard scanner accepts a canonical relation proof. -/
+theorem canonical_hadamard_end (input : Slice Std.U8) (pos : Std.Usize)
+    (proof : NativeGoldRelationVerification.Proof) (tail : InputIndexedOracle.Input)
+    (frame : suffix input pos = ConstructedGoldPbsExternalPacketCodec.relationCodec.encode proof ++ tail) :
+    ∃ stop, statement.hadamard_end input pos = ok (some stop) ∧ suffix input stop = tail := by
+  have matrix : ScanComplete rowsScanner NativeGoldPackedZeroWire.firstCodec :=
+    scanVector_complete (scanVector_complete scanWord_complete)
+  have zero := scanTransport_complete NativeGoldPackedZeroWire.instanceEquiv (scanPair_complete matrix matrix)
+  let scanner := Pair.Insts.StatementScan (Pair.Insts.StatementScan rowsScanner rowsScanner)
+    (Pair.Insts.StatementScan rowsScanner (statement.alloc.vec.Vec.Insts.StatementScan openingScanner))
+  have relation : ScanComplete scanner ConstructedGoldPbsExternalPacketCodec.relationCodec := by
+    apply scanTransport_complete
+    exact scanPair_complete zero (scanPair_complete matrix (scanVector_complete scanOpening_complete))
+  obtain ⟨stop,run,unread,_⟩ := relation input pos proof tail frame
+  exact ⟨stop,run,unread⟩
+
+/-- Every successful native Hadamard scan consumes one canonical relation
+proof, including every word, opening column and authentication path. -/
+theorem hadamard_frame (input : Slice Std.U8) (pos stop : Std.Usize)
+    (run : statement.hadamard_end input pos = ok (some stop)) :
+    ∃ h, suffix input pos = ConstructedGoldPbsExternalPacketCodec.relationCodec.encode h ++ suffix input stop := by
+  have matrix : ScanSound rowsScanner NativeGoldPackedZeroWire.firstCodec := scanVector (scanVector scanWord)
+  have zero := scanTransport NativeGoldPackedZeroWire.instanceEquiv (scanPair matrix matrix)
+  let scanner := Pair.Insts.StatementScan (Pair.Insts.StatementScan rowsScanner rowsScanner)
+    (Pair.Insts.StatementScan rowsScanner (statement.alloc.vec.Vec.Insts.StatementScan openingScanner))
+  have relation : ScanSound scanner ConstructedGoldPbsExternalPacketCodec.relationCodec := by
+    apply scanTransport
+    exact scanPair zero (scanPair matrix (scanVector scanOpening))
+  exact relation input pos stop run
+
+theorem hadamard_decode (input : Slice Std.U8) (pos stop : Std.Usize)
+    (run : statement.hadamard_end input pos = ok (some stop)) :
+    ∃ h, ConstructedGoldPbsExternalPacketCodec.relationCodec.read ((input.val.drop pos.val).map wireByte) =
+      some (h,(input.val.drop stop.val).map wireByte) := by
+  obtain ⟨h,frame⟩ := hadamard_frame input pos stop run
+  refine ⟨h,?_⟩
+  change ConstructedGoldPbsExternalPacketCodec.relationCodec.read (suffix input pos) = _
+  rw [frame,ConstructedGoldPbsExternalPacketCodec.relationCodec.read_encode]
+
+private abbrev batchScanner := Pair.Insts.StatementScan rowScanner
+  (Pair.Insts.StatementScan rowsScanner (statement.alloc.vec.Vec.Insts.StatementScan columnScanner))
+
+private theorem scanBatch : ScanSound batchScanner NativeGoldBatchOpening.codec := by
+  have row : ScanSound rowScanner NativeLookupRequestWire.rowCodec := scanVector scanWord
+  exact scanTransport NativeGoldBatchOpening.openingEquiv (scanPair row (scanPair (scanVector row) (scanVector scanColumn)))
+
+private theorem scanBatch_complete : ScanComplete batchScanner NativeGoldBatchOpening.codec := by
+  have row : ScanComplete rowScanner NativeLookupRequestWire.rowCodec := scanVector_complete scanWord_complete
+  exact scanTransport_complete NativeGoldBatchOpening.openingEquiv
+    (scanPair_complete row (scanPair_complete (scanVector_complete row) (scanVector_complete scanColumn_complete)))
+
+/-- The extracted NTT scanner accepts the canonical proof vector. -/
+theorem canonical_ntts_end (input : Slice Std.U8) (pos : Std.Usize)
+    (proofs : NativePrefixCodec.Vector NativeGoldNttRelationWire.Proof) (tail : InputIndexedOracle.Input)
+    (frame : suffix input pos = (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).encode proofs ++ tail) :
+    ∃ stop, statement.ntts_end input pos = ok (some stop) ∧ suffix input stop = tail := by
+  have table : ScanComplete rowsScanner NativeLookupRequestWire.tableCodec :=
+    scanVector_complete (scanVector_complete scanWord_complete)
+  have transform := scanTransport_complete NativeGoldNttRelationWire.proofEquiv
+    (scanPair_complete table (scanPair_complete table (scanPair_complete scanBatch_complete scanBatch_complete)))
+  obtain ⟨stop,run,unread,_⟩ := scanVector_complete transform input pos proofs tail frame
+  exact ⟨stop,run,unread⟩
+
+/-- The vector of native transform proofs includes both folded tables and
+both complete batch openings per element. -/
+theorem ntts_count_frame (input : Slice Std.U8) (pos stop : Std.Usize)
+    (run : statement.ntts_end input pos = ok (some stop)) :
+    ∃ (ts : NativePrefixCodec.Vector NativeGoldNttRelationWire.Proof), ∃ count next,
+      statement.word input pos = ok (some (count,next)) ∧ ts.val.length = count.val ∧
+      suffix input pos = (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).encode ts ++ suffix input stop := by
+  have table : ScanSound rowsScanner NativeLookupRequestWire.tableCodec := scanVector (scanVector scanWord)
+  have transform := scanTransport NativeGoldNttRelationWire.proofEquiv
+    (scanPair table (scanPair table (scanPair scanBatch scanBatch)))
+  exact scanVectorCount transform input pos stop run
+
+theorem ntts_frame (input : Slice Std.U8) (pos stop : Std.Usize)
+    (run : statement.ntts_end input pos = ok (some stop)) :
+    ∃ ts, suffix input pos = (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).encode ts ++ suffix input stop := by
+  obtain ⟨ts,_,_,_,_,frame⟩ := ntts_count_frame input pos stop run
+  exact ⟨ts,frame⟩
+
+/-- The payload immediately following the five source vectors decodes to the
+same Hadamard proof and NTT vector and ends at the Rust cursor. -/
+theorem relation_ntts_decode (input : Slice Std.U8) (pos next stop : Std.Usize)
+    (relation : statement.hadamard_end input pos = ok (some next))
+    (transforms : statement.ntts_end input next = ok (some stop)) :
+    ∃ h ts, (NativePrefixCodec.product ConstructedGoldPbsExternalPacketCodec.relationCodec
+      (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec)).read ((input.val.drop pos.val).map wireByte) =
+        some ((h,ts),(input.val.drop stop.val).map wireByte) := by
+  obtain ⟨h,left⟩ := hadamard_frame input pos next relation
+  obtain ⟨ts,right⟩ := ntts_frame input next stop transforms
+  refine ⟨h,ts,?_⟩
+  change (NativePrefixCodec.product _ _).read (suffix input pos) = _
+  rw [left,right,← List.append_assoc]
+  exact (NativePrefixCodec.product ConstructedGoldPbsExternalPacketCodec.relationCodec
+    (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec)).read_encode (h,ts) _
+
+end HasteBootsExtractedStatement

@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""Audit the child-count branch in a baseline x86-64 calibrated_replay ELF."""
+
+import argparse
+from pathlib import Path
+import re
+import struct
+import subprocess
+
+
+def unique(pattern, text):
+    matches = re.findall(pattern, text, re.MULTILINE)
+    if len(matches) != 1:
+        raise SystemExit(f"Expected one match for {pattern}, found {len(matches)}")
+    return matches[0]
+
+
+def check_profile_hash_calls(body, identifier, identifier_body, read_rodata):
+    line = r"[a-f0-9]+:"
+    # The first identifier is checked against both setup and proof digests.
+    unique(rf"{line} mov %rbp,%rsi\n{line} call {identifier:x} <[^\n]*\n"
+           rf"{line} lea 0x110\(%r13\),%rsi\n{line} mov \$0x40,%edx\n"
+           rf"{line} mov %r14,%rdi\n{line} call [^\n]*<bcmp[^\n]*\n"
+           rf"{line} test %eax,%eax\n{line} jne [^\n]*\n"
+           rf"{line} lea 0x480\(%r12\),%rsi\n{line} lea 0xce8\(%rsp\),%rdi\n"
+           rf"{line} mov \$0x40,%edx\n{line} call [^\n]*<bcmp[^\n]*\n"
+           rf"{line} test %eax,%eax\n{line} je ", body)
+    # Version five selects case 5 - 2. Follow the signed ELF table entry
+    # to the second identifier call and check that the constructor takes its result.
+    table = int(unique(
+        rf"{line} mov 0x158\(%r13\),%eax\n{line} add \$0xfffffffe,%eax\n"
+        rf"{line} cmp \$0x3,%eax\n{line} mov 0xb8\(%rsp\),%r15\n{line} ja [^\n]*\n"
+        rf"{line} lea -0x[a-f0-9]+\(%rip\),%rcx # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} movslq \(%rcx,%rax,4\),%rax\n{line} add %rcx,%rax\n"
+        rf"{line} jmp \*%rax$", body), 16)
+    version_five, = struct.unpack("<i", read_rodata(table + 12, 4))
+    unique(rf"^{table + version_five:x}: lea 0x1c8\(%rsp\),%r14\n"
+           rf"{line} mov %r14,%rdi\n{line} mov %r13,%rsi\n{line} call {identifier:x} <[^\n]*\n"
+           rf"{line} lea 0x660\(%rsp\),%rdi\n{line} mov %r14,%rsi\n"
+           rf"{line} call [a-f0-9]+ <[^\n]*new_classical_atomic_phases", body)
+    # The identifier's serializer copies the domain before the profile fields.
+    domain, loop = unique(
+        rf"{line} lea -0x[a-f0-9]+\(%rip\),%rbx # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} lea 0x10\(%rsp\),%r15\n{line} xor %r12d,%r12d\n{line} nopl [^\n]*\n"
+        rf"([a-f0-9]+): movzbl \(%r12,%rbx,1\),%ebp", identifier_body)
+    unique(rf"{line} inc %r12\n{line} mov %bpl,\(%rax,%rsi,1\)\n"
+           rf"{line} inc %rsi\n{line} mov %rsi,0x20\(%rsp\)\n"
+           rf"{line} cmp \$0x1f,%r12\n{line} jne {loop} <", identifier_body)
+    expected = b"HasteBoots classical profile v1"
+    if read_rodata(int(domain, 16), len(expected)) != expected:
+        raise SystemExit("Unexpected compiled profile identifier domain")
+
+
+def check_single_opening_guard(body, sampler, encoder, finish, symbols, read_rodata):
+    line = r"[a-f0-9]+:"
+    unique(rf"{line} mov 0x1d8\(%rsp\),%r12\n{line} mov 0x10\(%r12\),%rbp", body)
+    unique(rf"{line} mov 0x40\(%r12\),%rsi\n{line} test %rsi,%rsi", body)
+    unique(rf"{line} mov %rsi,0x180\(%rsp\)\n{line} shl \$0x4,%rsi", body)
+    failure = unique(
+        rf"{line} lea 0xd8\(%rsp\),%rdi\n{line} mov %r14,%rsi\n"
+        rf"{line} mov %rbx,%rdx\n{line} mov 0x178\(%rsp\),%rcx\n"
+        rf"{line} call {sampler:x} <[^\n]*\n{line} mov 0x180\(%rsp\),%r13\n"
+        rf"{line} cmp 0xe8\(%rsp\),%r13\n{line} jne ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} lea 0x110\(%rsp\),%r14\n{line} mov %r14,%rdi\n"
+        rf"{line} mov 0x8\(%rsp\),%rsi\n{line} mov %r15,%rdx\n{line} mov %rbp,%rcx\n"
+        rf"{line} call {encoder:x} <",
+        body)
+    # The two encoded response buffers and the equal-length column/index
+    # sources are passed to the single-opening Rayon reduction.
+    unique(rf"{line} mov %r9,0x170\(%rsp\)$", body)
+    reduce, accepted = unique(
+        rf"{line} call {encoder:x} <[^\n]*\n{line} mov 0x20\(%r12\),%r15\n"
+        rf"{line} lea 0x90\(%rsp\),%r12\n{line} mov %r12,%rdi\n"
+        rf"{line} mov 0x8\(%rsp\),%rsi\n{line} mov %r15,%rdx\n{line} mov %rbp,%rcx\n"
+        rf"{line} call {encoder:x} <[^\n]*\n{line} mov 0xe0\(%rsp\),%rbx\n"
+        rf"{line} mov 0x170\(%rsp\),%rax\n{line} mov %rax,0x20\(%rsp\)\n"
+        rf"{line} mov %r13,0x28\(%rsp\)\n{line} mov %rbx,0x30\(%rsp\)\n"
+        rf"{line} mov %r13,0x38\(%rsp\)\n"
+        rf"(?:{line} (?:mov|lea) [^\n]*\n)*?"
+        rf"{line} mov %r14,0x70\(%rsp\)\n{line} lea 0xf8\(%rsp\),%rax\n"
+        rf"{line} mov %rax,0x78\(%rsp\)\n{line} mov %r12,0x80\(%rsp\)\n"
+        rf"{line} lea 0x20\(%rsp\),%rdi\n{line} call ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov %rax,%r14\n{line} test %rax,%rax\n{line} je ([a-f0-9]+) <",
+        body)
+    unique(rf"^0*{reduce} [a-f0-9]+ t rayon::iter::try_reduce::try_reduce::<.*"
+           rf"rayon::slice::Iter<usize>>.*::verify<.*$", symbols)
+    unique(rf"^{accepted}: lea 0x20\(%rsp\),%rdi\n{line} mov 0x8\(%rsp\),%rsi\n"
+           rf"{line} mov 0x18\(%rsp\),%rdx\n{line} mov \(%rsp\),%rcx\n"
+           rf"{line} mov %r15,%r8\n{line} mov %rbp,%r9\n{line} call {finish:x} <", body)
+    message, cleanup = unique(
+        rf"^{failure}: lea -0x[a-f0-9]+\(%rip\),%r14 # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov \$0x1f,%r13d\n([a-f0-9]+): cmpq ",
+        body)
+    expected = b"incorrect distinct column count"
+    if read_rodata(int(message, 16), len(expected)) != expected:
+        raise SystemExit("Unexpected compiled opening count error")
+    # The failure edge frees the three temporary allocations and returns
+    # the error directly, with no encoding or Rayon calls along that path.
+    for capacity, pointer in ((0xd8, 0xe0), (0xf8, 0x100), (0x158, 0x160)):
+        cleanup = unique(
+            rf"^{cleanup}: cmpq \$0x0,{capacity:#x}\(%rsp\)\n"
+            rf"{line} je ([a-f0-9]+) <[^\n]*\n"
+            rf"{line} mov {pointer:#x}\(%rsp\),%rdi\n"
+            rf"{line} call [^\n]*<free@[^\n]*\n\1:",
+            body)
+    unique(rf"^{cleanup}: mov %r14,%rax\n{line} mov %r13,%rdx\n"
+           rf"{line} add \$0x198,%rsp\n(?:{line} pop %[a-z0-9]+\n){{6}}{line} ret$", body)
+
+    return reduce
+
+
+def check_opening_zip(reduce_body, disassemble):
+    line = r"[a-f0-9]+:"
+    unique(rf"{line} movb \$0x0,0xe\(%rsp\)$", reduce_body)
+    unique(rf"{line} mov \(%rdi\),%rcx\n{line} mov 0x8\(%rdi\),%r14\n"
+           rf"{line} mov 0x10\(%rdi\),%rdx\n{line} mov 0x18\(%rdi\),%rsi\n"
+           rf"{line} cmp %r14,%rsi\n{line} mov %rcx,0x30\(%rsp\)\n"
+           rf"{line} mov %r14,0x38\(%rsp\)\n{line} mov %rcx,0x10\(%rsp\)\n"
+           rf"{line} mov %r14,0x18\(%rsp\)\n{line} cmovb %rsi,%r14", reduce_body)
+    unique(rf"{line} lea 0xe\(%rsp\),%rcx\n{line} mov %rcx,0x50\(%rsp\)\n"
+           rf"{line} mov %rax,0x58\(%rsp\)\n{line} mov %r14,0x60\(%rsp\)\n"
+           rf"{line} mov %rdx,0x20\(%rsp\)\n{line} mov %rsi,0x28\(%rsp\)$", reduce_body)
+    bridge = unique(rf"{line} lea 0x10\(%rsp\),%r8\n{line} mov \$0x1,%ecx\n"
+                    rf"{line} mov %r14,%rdi\n{line} xor %esi,%esi\n{line} mov %rbx,%r9\n"
+                    rf"{line} call ([a-f0-9]+) <", reduce_body)
+    _, body = disassemble(
+        r"rayon::iter::plumbing::bridge_producer_consumer::helper::<rayon::iter::zip::ZipProducer<"
+        r".*rayon::slice::IterProducer<usize>>.*", entry=rf"0*{bridge}")
+    split, leaf = unique(
+        rf"{line} mov 0x10\(%r9\),%r10\n{line} movzbl \(%r10\),%eax\n"
+        rf"{line} test %al,%al\n{line} je [a-f0-9]+ <[^\n]*\n"
+        rf"{line} xor %eax,%eax\n{line} jmp [^\n]*\n"
+        rf"{line} shr \$1,%rdi\n{line} cmp %rcx,%rdi\n{line} jae ([a-f0-9]+) <[^\n]*\n"
+        rf"([a-f0-9]+): mov \(%r8\),%rcx", body)
+    unique(rf"^{split}: test %sil,%sil", body)
+    unique(rf"{line} mov %rdi,0x1a0\(%rsp\)\n{line} mov 0x8\(%r8\),%rax\n"
+           rf"{line} sub %rdi,%rax\n{line} jb [^\n]*\n"
+           rf"{line} mov 0x18\(%r8\),%rcx\n{line} sub %rdi,%rcx\n{line} jb [^\n]*\n"
+           rf"{line} mov \(%r8\),%rdx\n{line} mov 0x10\(%r8\),%rsi\n"
+           rf"{line} lea \(%rdi,%rdi,2\),%r8\n{line} shl \$0x4,%r8\n"
+           rf"{line} add %rdx,%r8\n{line} lea \(%rsi,%rdi,8\),%r10", body)
+    unique(rf"^{leaf}: mov \(%r8\),%rcx\n{line} mov 0x8\(%r8\),%rdx\n"
+           rf"{line} mov 0x10\(%r8\),%rsi\n{line} mov 0x18\(%r8\),%rax\n"
+           rf"{line} mov 0x18\(%r9\),%rdi\n{line} mov %rdi,0x18\(%rsp\)\n"
+           rf"{line} cmp %rdx,%rax\n{line} cmovb %rax,%rdx", body)
+    check = unique(rf"^([a-f0-9]+): cmp %rdx,%rdi\n{line} je [^\n]*\n"
+                   rf"{line} lea \(%rdi,%rdi,2\),%rax\n{line} shl \$0x4,%rax", body)
+    unique(rf"{line} add %rcx,%rax\n{line} mov %rdi,0x60\(%rsp\)\n"
+           rf"{line} mov \(%rsi,%rdi,8\),%r15", body)
+    unique(rf"{line} mov 0x60\(%rsp\),%rdi\n{line} inc %rdi\n"
+           rf"{line} mov 0x30\(%rsp\),%r10\n{line} movzbl \(%r10\),%eax\n"
+           rf"{line} test %al,%al\n{line} mov 0x58\(%rsp\),%rcx\n"
+           rf"{line} mov 0x50\(%rsp\),%rdx\n{line} mov 0x48\(%rsp\),%rsi\n"
+           rf"{line} je {check} <", body)
+
+    # Both closure records retain the shared flag. The join returns the
+    # left result first, and the reduction takes its error if it has one.
+    unique(rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,0x140\(%rsp\)\n"
+           rf"{line} mov %r11,0x148\(%rsp\)", body)
+    unique(rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,0x190\(%rsp\)\n"
+           rf"{line} mov %r11,0x198\(%rsp\)", body)
+    unique(rf"{line} mov 0x30\(%rsp\),%rax\n{line} movb \$0x1,\(%rax\)\n"
+           rf"{line} mov %rcx,%rax", body)
+    join = unique(rf"{line} lea 0x1f0\(%rsp\),%rdi\n{line} lea 0xf8\(%rsp\),%rsi\n"
+                  rf"{line} xor %ecx,%ecx\n{line} call ([a-f0-9]+) <[^\n]*\n"
+                  rf"{line} mov 0x1f0\(%rsp\),%rax\n{line} mov 0x208\(%rsp\),%r14\n"
+                  rf"{line} test %rax,%rax\n{line} cmovne 0x1f8\(%rsp\),%r14\n"
+                  rf"{line} cmove 0x200\(%rsp\),%rax\n{line} mov %r14,%rdx", body)
+    _, joined = disassemble(r"rayon_core::join::join_context::<.*", entry=rf"0*{join}")
+    unique(rf"{line} mov 0x58\(%r15\),%rax\n{line} mov 0x60\(%r15\),%rcx\n"
+           rf"{line} lea 0x68\(%r15\),%r8\n{line} mov \(%rax\),%rdi\n"
+           rf"{line} mov \(%rcx\),%rdx\n{line} mov 0x8\(%rcx\),%rcx\n"
+           rf"{line} add \$0x88,%r15\n{line} movzbl 0x4\(%rsp\),%ebp\n"
+           rf"{line} mov %ebp,%esi\n{line} mov %r15,%r9\n"
+           rf"{line} call {bridge} <[^\n]*\n{line} mov %rax,%r15\n{line} mov %rdx,%rbx", joined)
+    unique(rf"{line} mov \(%rax\),%rdi\n{line} sub \(%rcx\),%rdi\n"
+           rf"{line} mov \(%rsi\),%rdx\n{line} mov 0x8\(%rsi\),%rcx\n"
+           rf"{line} lea 0xa0\(%rsp\),%r8\n{line} lea 0xc0\(%rsp\),%r9\n"
+           rf"{line} mov %ebp,%esi\n{line} call {bridge} <[^\n]*\n"
+           rf"{line} mov %rax,%r14\n{line} mov %rdx,%r13", joined)
+    unique(rf"{line} mov 0x8\(%rsp\),%rax\n{line} mov %r15,\(%rax\)\n"
+           rf"{line} mov %rbx,0x8\(%rax\)\n{line} mov %r14,0x10\(%rax\)\n"
+           rf"{line} mov %r13,0x18\(%rax\)$", joined)
+    stolen = unique(rf"{line} lea 0x[a-f0-9]+\(%rip\),%r13 # ([a-f0-9]+) <[^\n]*StackJob[^\n]*>$", joined)
+    _, job = disassemble(r"<.*StackJob<.*> as rayon_core::job::Job>::execute", entry=rf"0*{stolen}")
+    unique(rf"{line} lea 0x18\(%rsp\),%r8\n{line} lea 0x38\(%rsp\),%r9\n"
+           rf"{line} mov \(%rcx\),%rdi\n{line} sub \(%rax\),%rdi\n"
+           rf"{line} mov \(%rsi\),%rdx\n{line} mov 0x8\(%rsi\),%rcx\n"
+           rf"{line} mov \$0x1,%esi\n{line} call {bridge} <", job)
+
+
+def check_cold_varint(body, read_rodata):
+    line = r"[a-f0-9]+:"
+    empty, short, invalid, table = unique(
+        rf"{line} mov 0x8\(%rsi\),%rax\n{line} test %rax,%rax\n"
+        rf"{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov \(%rsi\),%rcx\n{line} lea 0x1\(%rcx\),%r8\n"
+        rf"{line} lea -0x1\(%rax\),%r9\n{line} movzbl \(%rcx\),%edx\n"
+        rf"{line} mov %r8,\(%rsi\)\n{line} mov %r9,0x8\(%rsi\)\n"
+        rf"{line} cmp \$0xfb,%rdx\n{line} jb ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} add \$0xffffff05,%edx\n{line} cmp \$0x3,%edx\n"
+        rf"{line} ja ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} lea -0x[a-f0-9]+\(%rip\),%r8 # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} movslq \(%r8,%rdx,4\),%rdx\n"
+        rf"{line} add %r8,%rdx\n{line} jmp \*%rdx$", body)
+    unique(rf"^{empty}: movb \$0x0,\(%rdi\)\n"
+           rf"{line} movq \$0x1,0x8\(%rdi\)\n{line} ret$", body)
+    finish = unique(rf"^([a-f0-9]+): mov %rcx,\(%rsi\)\n"
+                    rf"{line} mov %rax,0x8\(%rsi\)\n"
+                    rf"{short}: mov %rdx,0x8\(%rdi\)\n"
+                    rf"{line} movb \$0xff,\(%rdi\)\n{line} ret$", body)
+    table = int(table, 16)
+    offsets = struct.unpack("<4i", read_rodata(table, 16))
+    for delta, consumed, load in zip(offsets[:3], (3, 5, 9),
+                                     ("movzwl", "mov", "mov"), strict=True):
+        success = unique(
+            rf"^{table + delta:x}: cmp \$0x{consumed:x},%rax\n"
+            rf"{line} jae ([a-f0-9]+) <[^\n]*\n"
+            rf"{line} mov \$0x{consumed:x},%ecx\n{line} sub %rax,%rcx\n"
+            rf"{line} movb \$0x0,\(%rdi\)\n"
+            rf"{line} mov %rcx,0x8\(%rdi\)\n{line} ret$", body)
+        register = "%rdx" if consumed == 9 else "%edx"
+        next_instruction = rf"{finish}:" if consumed == 5 else rf"{line} jmp {finish} <"
+        unique(rf"^{success}: add \$0x{(1 << 64) - consumed:x},%rax\n"
+               rf"{line} {load} 0x1\(%rcx\),{register}\n"
+               rf"{line} add \$0x{consumed:x},%rcx\n{next_instruction}", body)
+    for address, code in ((f"{table + offsets[3]:x}", 4), (invalid, 12)):
+        unique(rf"^{address}: mov \$0x{code:x},%esi\n"
+               rf"{line} jmp [a-f0-9]+ <[^\n]*invalid_varint_discriminant", body)
+
+
+def check_vector_varint_dispatch(body, dispatch, advance, pointer, value, width, read_rodata):
+    line = r"[a-f0-9]+:"
+    value32 = {"%rax": "%eax", "%rsi": "%esi"}[value]
+    table = int(unique(
+        rf"^{dispatch}: add \$0xffffff05,{value32}\n"
+        rf"{line} cmp \$0x3,{value32}\n{line} ja [^\n]*\n"
+        rf"{line} lea -0x[a-f0-9]+\(%rip\),{width} # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} movslq \({width},{value},4\),{value}\n"
+        rf"{line} add {width},{value}\n{line} jmp \*{value}$", body), 16)
+    offsets = struct.unpack("<4i", read_rodata(table, 16))
+    for delta, load, consumed in zip(offsets[:3],
+                                     (f"movzwl 0x1({pointer}),{value32}",
+                                      f"mov 0x1({pointer}),{value32}",
+                                      f"mov 0x1({pointer}),{value}"),
+                                     (3, 5, 9), strict=True):
+        width32 = {"%rdx": "%edx", "%rsi": "%esi"}[width]
+        finish = rf"\n{line} jmp {advance} <" if consumed != 5 else rf"\n{advance}:"
+        unique(rf"^{table + delta:x}: {re.escape(load)}\n"
+               rf"{line} mov \$0x{consumed:x},{width32}{finish}", body)
+    # Marker 254 represents 128 bits and cannot be a usize on this target.
+    unique(rf"^{table + offsets[3]:x}: lea 0x[a-f0-9]+\(%rsp\),%rdi\n"
+           rf"{line} mov \$0x4,%esi\n{line} jmp ", body)
+
+
+def check_vector_count(body, proof_type, memcpy, cold_decoder, read_rodata):
+    # Match the varint fast paths and successful length writeback.
+    # The fallback decoder is audited separately. Individual proof element
+    # decoders still require separate evidence.
+    line = r"[a-f0-9]+:"
+    if proof_type == "packed_ntt::CanonicalProof":
+        cold = unique(rf"{line} mov 0x8\(%r13\),%rax\n{line} cmp \$0x8,%rax\n"
+                      rf"{line} mov %r13,0x50\(%rsp\)\n{line} mov %rdi,0x48\(%rsp\)\n"
+                      rf"{line} jbe ([a-f0-9]+) <", body)
+        cold_result = unique(rf"^{cold}: lea 0x98\(%rsp\),%rdi\n{line} mov %r13,%rsi\n"
+                             rf"{line} call {cold_decoder:x} <[^\n]*\n"
+                             rf"{line} jmp ([a-f0-9]+) <", body)
+        decoded = unique(rf"^{cold_result}: movzbl 0x98\(%rsp\),%r13d\n"
+                         rf"{line} cmp \$0xff,%r13b\n{line} je ([a-f0-9]+) <", body)
+        merged = unique(rf"^{decoded}: mov 0xa0\(%rsp\),%rsi\n"
+               rf"{line} mov 0x50\(%rsp\),%r13\n"
+                        rf"{line} jmp ([a-f0-9]+) <", body)
+        unique(rf"^{merged}: cmp \$0x1555,%rsi$", body)
+        dispatch, advance = unique(
+            rf"{line} mov 0x0\(%r13\),%rcx\n{line} movzbl \(%rcx\),%esi\n"
+            rf"{line} cmp \$0xfb,%rsi\n{line} jae ([a-f0-9]+) <[^\n]*\n"
+            rf"{line} mov \$0x1,%edx\n{line} jmp ([a-f0-9]+) <", body)
+        check_vector_varint_dispatch(body, dispatch, advance, "%rcx", "%rsi", "%rdx", read_rodata)
+        unique(rf"^{advance}: add %rdx,%rcx\n{line} sub %rdx,%rax\n"
+               rf"{line} mov %rcx,0x0\(%r13\)\n{line} mov %rax,0x8\(%r13\)\n"
+               rf"{line} cmp \$0x1555,%rsi\n{line} mov \$0x1555,%ebx\n"
+               rf"{line} cmovb %rsi,%rbx\n{line} test %rsi,%rsi\n{line} je [^\n]*\n"
+               rf"{line} mov %rsi,0x58\(%rsp\)$", body)
+        unique(rf"{line} movq \$0x0,0x28\(%rsp\)\n{line} lea 0xc0\(%rsp\),%r14\n"
+               rf"{line} xor %ebp,%ebp$", body)
+        done = unique(rf"{line} call \*0x[a-f0-9]+\(%rip\) # {memcpy} <[^\n]*\n"
+                      rf"{line} inc %rbp\n{line} mov %rbp,0x28\(%rsp\)\n"
+                      rf"{line} add \$0xc0,%r15\n{line} cmp %rbp,0x58\(%rsp\)\n"
+                      rf"{line} lea 0xc0\(%rsp\),%r14\n{line} je ([a-f0-9]+) <", body)
+        unique(rf"^{done}: mov 0x18\(%rsp\),%r14\n{line} mov 0x20\(%rsp\),%rax\n"
+               rf"{line} mov %rax,0x30\(%rsp\)\n{line} mov 0x28\(%rsp\),%rax\n"
+               rf"{line} mov %rax,0x38\(%rsp\)\n{line} movaps 0x30\(%rsp\),%xmm0\n"
+               rf"{line} movaps %xmm0,0x70\(%rsp\)\n{line} mov 0x48\(%rsp\),%rax\n"
+               rf"{line} movups %xmm0,0x10\(%rax\)$", body)
+    else:
+        cold = unique(rf"{line} mov 0x8\(%r14\),%rcx\n{line} cmp \$0x8,%rcx\n"
+                      rf"{line} jbe ([a-f0-9]+) <", body)
+        cold_result = unique(rf"^{cold}: lea 0xb8\(%rsp\),%rdi\n{line} mov %r14,%rsi\n"
+                             rf"{line} call {cold_decoder:x} <[^\n]*\n"
+                             rf"{line} jmp ([a-f0-9]+) <", body)
+        decoded = unique(rf"^{cold_result}: movzbl 0xb8\(%rsp\),%edx\n"
+                         rf"{line} cmp \$0xff,%dl\n{line} je ([a-f0-9]+) <", body)
+        merged = unique(rf"^{decoded}: mov 0xc0\(%rsp\),%rax\n"
+                        rf"{line} jmp ([a-f0-9]+) <", body)
+        unique(rf"^{merged}: mov %r14,0x88\(%rsp\)$", body)
+        dispatch, advance = unique(
+            rf"{line} mov \(%r14\),%rdx\n{line} movzbl \(%rdx\),%eax\n"
+            rf"{line} cmp \$0xfb,%rax\n{line} jae ([a-f0-9]+) <[^\n]*\n"
+            rf"{line} mov \$0x1,%esi\n{line} jmp ([a-f0-9]+) <", body)
+        check_vector_varint_dispatch(body, dispatch, advance, "%rdx", "%rax", "%rsi", read_rodata)
+        unique(rf"^{advance}: add %rsi,%rdx\n{line} sub %rsi,%rcx\n"
+               rf"{line} mov %rdx,\(%r14\)\n{line} mov %rcx,0x8\(%r14\)\n"
+               rf"{line} mov %r14,0x88\(%rsp\)\n{line} lea 0x88\(%rsp\),%rcx\n"
+               rf"{line} mov %rcx,0x90\(%rsp\)\n{line} mov %rax,0x98\(%rsp\)$", body)
+        access = unique(rf"{line} lea 0x90\(%rsp\),%rbp\n"
+                        rf"{line} mov 0x[a-f0-9]+\(%rip\),%r14 # {memcpy} <[^\n]*\n"
+                        rf"{line} lea 0xb8\(%rsp\),%rbx\n{line} movq \$0x0,0x18\(%rsp\)\n"
+                        rf"{line} jmp ([a-f0-9]+) <", body)
+        element, done = unique(rf"^{access}: mov %r15,%rdi\n{line} mov %rbp,%rsi\n"
+                               rf"{line} call ([a-f0-9]+) <[^\n]*\n"
+                               rf"{line} mov 0x1a8\(%rsp\),%rax\n"
+                               rf"{line} cmp \$0xffffffffffffffff,%rax\n{line} je ([a-f0-9]+) <", body)
+        unique(rf"{line} call \*%r14\n{line} mov 0x18\(%rsp\),%rcx\n{line} inc %rcx\n"
+               rf"{line} mov %rcx,0x18\(%rsp\)\n{line} mov %rcx,0x38\(%rsp\)\n"
+               rf"{line} add \$0xf0,%r13\n{access}: mov %r15,%rdi$", body)
+        unique(rf"^{done}: mov 0x28\(%rsp\),%rsi\n{line} lea 0x30\(%rsp\),%rax\n"
+               rf"{line} movups \(%rax\),%xmm0\n{line} movaps %xmm0,0x50\(%rsp\)\n"
+               rf"{line} mov 0x40\(%rsp\),%r15\n{line} movaps 0x50\(%rsp\),%xmm0\n"
+               rf"{line} movaps %xmm0,0xa0\(%rsp\)\n{line} movups %xmm0,0x10\(%r15\)$", body)
+        return element
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    binary = parser.parse_args().binary.resolve(strict=True)
+
+    def run(*command):
+        return subprocess.check_output([*command, binary], text=True)
+
+    symbols = run("nm", "-nSC")
+    sections = run("objdump", "-h")
+    unique(r"file format elf64-x86-64$", sections)
+
+    size, virtual, section_offset = (int(word, 16) for word in unique(
+        r"^\s*\d+\s+\.rodata\s+([a-f0-9]+)\s+([a-f0-9]+)\s+[a-f0-9]+\s+([a-f0-9]+) ", sections))
+    binary_bytes = binary.read_bytes()
+
+    def read_rodata(address, length):
+        relative = address - virtual
+        if not 0 <= relative <= size - length:
+            raise SystemExit(f"Read at {address:#x} lies outside .rodata")
+        return binary_bytes[section_offset + relative:section_offset + relative + length]
+
+    def disassemble(symbol, entry="[a-f0-9]+"):
+        start, size = unique(rf"^({entry}) ([a-f0-9]+) t {symbol}$", symbols)
+        end = int(start, 16) + int(size, 16)
+        lines = run("objdump", "-dw", "--no-show-raw-insn",
+                    f"--start-address=0x{start}", f"--stop-address=0x{end:x}")
+        return int(start, 16), "\n".join(" ".join(line.split()) for line in lines.splitlines())
+
+    cold_decoder, cold_body = disassemble(
+        r"bincode::varint::decode_unsigned::deserialize_varint_cold_usize::<bincode::de::read::SliceReader>")
+    check_cold_varint(cold_body, read_rodata)
+    address = r"[a-f0-9]+:"
+    verifier, body = disassemble(r"snarks::packed_pbs::canonical::classical::verify::<.*>")
+    identifier, identifier_body = disassemble(r"<pcs::classical_profile::ClassicalProfile>::id")
+    check_profile_hash_calls(body, identifier, identifier_body, read_rodata)
+    relation, relation_body = disassemble(r"snarks::packed_relation::verify_canonical::<.*>")
+    opening, opening_body = disassemble(
+        r"<pcs::matrix_weighted::Parameters<pcs::utils::code::block::BlockReedSolomonCode<"
+        r"algebra::goldilocks::Goldilocks>> as pcs::matrix_weighted::backend::CanonicalPcs<.*>>::verify")
+    sampler, _ = disassemble(r"pcs::matrix_weighted::sample_columns::<algebra::goldilocks::Goldilocks>")
+    encoder, _ = disassemble(r"<pcs::matrix_weighted::Parameters<.*>>::encode_responses::<.*>")
+    finish, _ = disassemble(r"<pcs::matrix_weighted::Parameters<.*>>::finish::<.*>")
+    reduce = check_single_opening_guard(opening_body, sampler, encoder, finish, symbols, read_rodata)
+    _, reduce_body = disassemble(r"rayon::iter::try_reduce::try_reduce::<.*", entry=rf"0*{reduce}")
+    check_opening_zip(reduce_body, disassemble)
+    unique(rf"{address} call {relation:x} <", body)
+    stopped = unique(rf"{address} push %rbx\n{address} push 0x0\(%rbp\)\n"
+                     rf"{address} call {opening:x} <[^\n]*\n"
+                     rf"{address} add \$0x10,%rsp\n{address} test %rax,%rax\n"
+                     rf"{address} jne ([a-f0-9]+) <[^\n]*\n"
+                     rf"{address} add \$0x48,%rbx\n{address} add \$0x18,%rbp", relation_body)
+    unique(rf"^{stopped}: lea 0x40\(%rsp\),%rdi\n{address} mov %rax,%rsi\n"
+           rf"{address} call [a-f0-9]+ <[^\n]*packed_ntt7convert", relation_body)
+    _, caller = disassemble(r"calibrated_replay::entry::verify_request")
+    unique(rf"{address} lea 0x70\(%rsp\),%r8\n"
+           rf"{address} mov %r12,%rsi\n{address} mov 0x50\(%rsp\),%rdx\n"
+           rf"{address} call {verifier:x} <", caller)
+    reader, reader_body = disassemble(
+        r"calibrated_replay::entry::read::<snarks::packed_pbs::canonical::classical::Proof<.*>")
+    decoded, source, destination, length, memcpy = unique(
+        rf"^{address} lea (0x[a-f0-9]+)\(%rsp\),%rdi\n"
+        rf"{address} mov 0x8\(%rsp\),%rsi\n{address} mov %r13,%rdx\n"
+        rf"{address} call {reader:x} <[^\n]*\n"
+        rf"{address} mov \1\(%rsp\),%rbx\n"
+        rf"{address} mov 0x1bf8\(%rsp\),%rax\n"
+        rf"{address} mov %rax,0x28\(%rsp\)\n"
+        rf"{address} mov 0x1c00\(%rsp\),%r15\n"
+        rf"{address} cmp \$0xffffffffffffffff,%rbx\n"
+        rf"{address} je [a-f0-9]+ <[^\n]*\n"
+        rf"{address} lea (0x[a-f0-9]+)\(%rsp\),%rsi\n"
+        rf"{address} lea (0x[a-f0-9]+)\(%rsp\),%rdi\n"
+        rf"{address} mov \$(0x[a-f0-9]+),%edx\n"
+        rf"{address} call \*0x[a-f0-9]+\(%rip\) # ([a-f0-9]+) <", caller)
+    unique(rf"^0*{memcpy}[ \t]+R_X86_64_GLOB_DAT[ \t]+memcpy(?:@\S+)?$",
+           run("objdump", "-R"))
+    decoded, source, destination, length = map(lambda value: int(value, 16),
+                                               (decoded, source, destination, length))
+    for offset in (0xe8, 0x100):
+        slot = 0x70 + offset
+        if not destination <= slot <= destination + length - 8:
+            raise SystemExit(f"Count slot {offset:#x} is outside the decoded proof copy")
+        if source + slot - destination != decoded + offset:
+            raise SystemExit(f"Count slot {offset:#x} changes offset in the proof copy")
+    backend, backend_body = disassemble(
+        r"<snarks::packed_pbs::canonical::BackendProof<.*> as serde_core::de::Deserialize>::deserialize.*")
+    unique(rf"{address} mov %rdi,%rbx\n{address} mov %rsi,0x78\(%rsp\)", reader_body)
+    unique(rf"{address} lea 0x610\(%rsp\),%rdi\n"
+           rf"{address} lea 0x78\(%rsp\),%rsi\n"
+           rf"{address} call {backend:x} <[^\n]*\n"
+           rf"{address} mov 0x610\(%rsp\),%r13", reader_body)
+    unique(rf"{address} mov %rbx,0x48\(%rsp\)$", reader_body)
+    unique(rf"{address} lea 0x638\(%rsp\),%rsi\n"
+           rf"{address} lea 0x138\(%rsp\),%r12\n"
+           rf"{address} mov 0x[a-f0-9]+\(%rip\),%rbp # {memcpy} <[^\n]*\n"
+           rf"{address} mov \$0x458,%edx\n"
+           rf"{address} mov %r12,%rdi\n{address} call \*%rbp$", reader_body)
+    unique(rf"{address} lea 0x638\(%rsp\),%rdi\n"
+           rf"{address} mov 0x80\(%rsp\),%rbx\n{address} mov \$0x498,%edx\n"
+           rf"{address} mov %r12,%rsi\n{address} call \*%rbp$", reader_body)
+    unique(rf"{address} lea 0x610\(%rsp\),%rsi\n{address} mov \$0x4c0,%edx\n"
+           rf"{address} mov 0x48\(%rsp\),%rdi\n"
+           rf"{address} call \*0x[a-f0-9]+\(%rip\) # {memcpy} <", reader_body)
+    unique(rf"{address} mov %rdi,%r15\n{address} mov %rsi,0x78\(%rsp\)", backend_body)
+    # Each successful child reader returns a Vec with its length in the upper
+    # half of the pair at rsp+0xc0. Follow that pair into the backend result.
+    for proof_type, temporary, pair, length_slot, output in (
+        ("packed_ntt::CanonicalProof", 0x380, 0x88, 0x90, 0xe8),
+        ("packed_decomposition::canonical::shared::Proof", 0x390, 0xa0, 0xa8, 0x100),
+    ):
+        child, success = unique(
+            rf"{address} lea 0xb0\(%rsp\),%rdi\n{address} lea 0x20\(%rsp\),%rsi\n"
+            rf"{address} call ([a-f0-9]+) <[^\n]*\n"
+            rf"{address} movzbl 0xb0\(%rsp\),%eax\n"
+            rf"{address} cmp \$0xff,%al\n{address} je ([a-f0-9]+) <[^\n]*\n"
+            rf"{address} mov 0xb1\(%rsp\),%ecx\n{address} mov 0xb4\(%rsp\),%edx\n"
+            rf"{address} mov %edx,0xc\(%r15\)\n{address} mov %ecx,0x9\(%r15\)\n"
+            rf"{address} mov 0xb8\(%rsp\),%rcx\n{address} movups 0xc0\(%rsp\),%xmm0\n"
+            rf"{address} movaps %xmm0,{temporary:#x}\(%rsp\)$",
+            backend_body)
+        _, child_body = disassemble(
+            rf".*SeqAccess>::next_element::<alloc::vec::Vec<snarks::{proof_type}<.*>",
+            entry=rf"0*{child}")
+        element = check_vector_count(child_body, proof_type, memcpy, cold_decoder, read_rodata)
+        if element:
+            _, element_body = disassemble(
+                r".*SeqAccess>::next_element::<snarks::packed_decomposition::canonical::shared::Proof<.*>",
+                entry=rf"0*{element}")
+            unique(rf"{address} mov 0x8\(%rsi\),%rax\n{address} test %rax,%rax\n"
+                   rf"{address} je ([a-f0-9]+) <[^\n]*\n{address} dec %rax\n"
+                   rf"{address} mov %rax,0x8\(%rsi\)[\s\S]*?^\1: "
+                   rf"movq \$0xffffffffffffffff,\(%r14\)$", element_body)
+        unique(rf"^{success}: mov 0xb8\(%rsp\),%rax\n"
+               rf"{address} movups 0xc0\(%rsp\),%xmm0\n"
+               rf"{address} movaps %xmm0,{temporary:#x}\(%rsp\)\n"
+               rf"{address} cmp \$0xffffffffffffffff,%rax\n{address} je [^\n]*\n"
+               rf"{address} movaps {temporary:#x}\(%rsp\),%xmm0\n"
+               rf"{address} movups %xmm0,{pair:#x}\(%rsp\)$", backend_body)
+        unique(rf"{address} mov {length_slot:#x}\(%rsp\),%rax\n"
+               rf"{address} mov %rax,{output:#x}\(%r15\)$", backend_body)
+    unique(rf"{address} mov %r8,%r12\n{address} mov %rcx,%rbx", body)
+    unique(rf"{address} mov %r12,0x68\(%rsp\)$", body)
+    guard, failure = unique(
+        rf"^([a-f0-9]+): mov 0x68\(%rsp\),%rax\n"
+        rf"{address} mov 0xe8\(%rax\),%r14\n"
+        rf"{address} mov 0x118\(%rsp\),%rax\n"
+        rf"{address} lea 0x1\(,%rax,2\),%rax\n"
+        rf"{address} cmp %rax,%r14\n{address} jne ([a-f0-9]+) <[^\n]*\n"
+        rf"{address} mov 0x68\(%rsp\),%rax\n"
+        rf"{address} cmpq \$0x2,0x100\(%rax\)\n"
+        rf"{address} jne \2 <", body)
+    message = int(unique(
+        rf"^{failure}: lea -0x[a-f0-9]+\(%rip\),%rsi # ([a-f0-9]+) <[^\n]*\n"
+        rf"{address} lea 0x2e0\(%rsp\),%rdi\n{address} mov \$0x12,%edx\n"
+        rf"{address} call [a-f0-9]+ <[^\n]*packed_pbs5error>", body), 16)
+    expected = b"child proof counts"
+    if read_rodata(message, len(expected)) != expected:
+        raise SystemExit("Unexpected count error message")
+    print(f"Verified profile hash calls, single-opening dispatch, and child-count branches at 0x{guard}, and shared error at 0x{failure}.")
+
+
+if __name__ == "__main__":
+    main()

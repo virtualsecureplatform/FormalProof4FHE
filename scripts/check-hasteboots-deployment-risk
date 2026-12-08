@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Check the deployment risk statement against both generated Lean proofs."""
+
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def proof_parts(path):
+    imports, body = [], []
+    for line in path.read_text().splitlines(keepends=True):
+        if line.startswith("import "):
+            imports.append(line)
+        elif not line.startswith("#print axioms "):
+            body.append(line)
+    return imports, "".join(body)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("statement", type=Path, help="assembled Lean statement proof")
+    parser.add_argument("sampler", type=Path, help="assembled Lean sampler callback proof")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    out = Path(tempfile.mkdtemp(prefix="deployment-risk-", dir=root / "build"))
+    checked = out / "Checked.lean"
+    log = out / "lean.log"
+    print(f"Deployment proof output: {out}", flush=True)
+    statement_imports, statement = proof_parts(args.statement)
+    sampler_imports, sampler = proof_parts(args.sampler)
+    imports = "".join(dict.fromkeys(statement_imports + sampler_imports))
+    declarations = (
+        "HasteBootsExtractedStatement.recorded_rejected_leaf_schedule",
+        "HasteBootsExtractedStatement.recorded_interleaved_hash_prefixes",
+        "HasteBootsExtractedStatement.recorded_single_rejected_leaf_verdict",
+        "HasteBootsExtractedStatement.recorded_single_leaf_mismatch",
+        "HasteBootsExtractedStatement.recorded_relation_first_leaf_mismatch",
+        "HasteBootsExtractedStatement.recorded_relation_first_opening_stop",
+        "FormalProof4FHE.HasteBoots.NativeGoldRelationVerification.afterZero_trace_exact",
+        "HasteBootsExtractedStatement.rayon_failed_callback_slots",
+        "HasteBootsExtractedStatement.recorded_rayon_single_leaf_mismatch",
+        "HasteBootsExtractedStatement.recorded_single_program_exact",
+        "HasteBootsExtractedStatement.recorded_opening_program_exact",
+        "HasteBootsExtractedStatement.checked_batch_opening_interleaved_hashes",
+        "HasteBootsExtractedStatement.recorded_ntt_relation_program_exact",
+        "HasteBootsExtractedStatement.recorded_ntt_child_trace_exact",
+        "HasteBootsExtractedStatement.recorded_ntt_stage_trace_verdict",
+        "HasteBootsExtractedStatement.recorded_radix_stage_trace_verdict",
+        "HasteBootsExtractedStatement.recorded_accumulator_stage_trace_verdict",
+        "HasteBootsExtractedStatement.recorded_monomial_stage_trace_verdict",
+        "HasteBootsExtractedStatement.recorded_key_switch_output_trace_verdict",
+        "HasteBootsExtractedStatement.recorded_relation_opening_step",
+        "HasteBootsExtractedStatement.checked_relation_opening_advances",
+        "HasteBootsExtractedStatement.pcs_opening_callback_agreement_of_verdict",
+        "HasteBootsExtractedStatement.calibrated_relation_opening_calls_acceptance",
+        "HasteBootsExtractedStatement.classical_hadamard_opening_stage_verdict",
+        "HasteBootsExtractedStatement.classical_stage_callback_handoff",
+        "HasteBootsExtractedStatement.classical_bound_stage_calls_hadamard_error",
+        "HasteBootsExtractedStatement.classical_parent_rejects_with_hadamard",
+        "HasteBootsExtractedStatement.recorded_opening_status_exact",
+        "HasteBootsExtractedStatement.recorded_single_rayon_verdict",
+        "HasteBootsExtractedStatement.recorded_single_rayon_interleaved_hashes",
+        "HasteBootsExtractedStatement.checked_single_rayon_interleaved_hashes",
+        "HasteBootsExtractedStatement.prepared_single_rayon_interleaved_hashes",
+        "HasteBootsExtractedStatement.recorded_single_rayon_one_hash",
+        "HasteBootsExtractedStatement.sha512_unix_x86_oracle_refines",
+        "HasteBootsExtractedStatement.native_typed_child_rejection_observations",
+        "HasteBootsExtractedStatement.calibrated_classical_typed_child_rejection_count",
+        "HasteBootsExtractedStatement.calibrated_entry_typed_child_rejection_count",
+        "HasteBootsSamplerDiagnostic.shake256_native_finalize_prefix_refines",
+        "HasteBootsExtractedStatement.calibrated_guarded_verifier_modeled_hash_risk",
+        "HasteBootsExtractedStatement.calibrated_typed_verifier_modeled_hash_risk",
+        "HasteBootsExtractedStatement.calibrated_guarded_execution_modeled_hash_risk",
+        "HasteBootsExtractedStatement.calibrated_recorded_execution_modeled_hash_risk",
+    )
+    checked.write_text(
+        imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"
+        + (root / "interop/aeneas/calibrated-statement/DeploymentRisk.lean").read_text()
+        + "".join(f"\n#print axioms {name}\n" for name in declarations)
+    )
+
+    command = (
+        'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+        'backend=$(lake env printenv LEAN_PATH); '
+        'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"'
+    )
+    with log.open("w") as stream:
+        result = subprocess.run(
+            [root / "scripts/in-container", "bash", "-euc", command, "_",
+             "/workspace/" + str(checked.relative_to(root))],
+            cwd=root, stdout=stream, stderr=subprocess.STDOUT, check=False,
+        )
+    if result.returncode:
+        raise SystemExit(f"Lean rejected the joint deployment proof. See {log}")
+    audited = log.read_text()
+    for name in declarations:
+        match = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", audited)
+        if not match:
+            raise SystemExit(f"Missing axiom report for {name}. See {log}")
+        unexpected = {value.strip() for value in match[1].split(",") if value.strip()} - {
+            "propext", "Classical.choice", "Quot.sound",
+        }
+        if unexpected:
+            raise SystemExit(f"Unexpected axioms for {name}: {sorted(unexpected)}")
+    print("Both modeled hash functions and the joint risk statement passed the axiom audit.")
+
+
+if __name__ == "__main__":
+    main()

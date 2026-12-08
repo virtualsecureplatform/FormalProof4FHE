@@ -1,0 +1,127 @@
+namespace HasteBootsExtractedStatement
+open FormalProof4FHE.HasteBoots
+open Aeneas Aeneas.Std Result
+
+def wireByte (byte : Std.U8) : InputIndexedOracle.Byte := byte.bv.toFin
+
+/-- Aeneas' little-endian integer assembly and the wire codec give the same
+natural number for an arbitrary list of payload bytes. -/
+theorem fromLEBytes_wire (bytes : List Std.U8) :
+    (BitVec.fromLEBytes (bytes.map fun b => b.bv)).toNat =
+      TranscriptFrame.fromLittleEndian (bytes.map wireByte) := by
+  induction bytes with
+  | nil => rfl
+  | cons b bytes ih =>
+    let n := 2^(8 * bytes.length)
+    let value := (BitVec.fromLEBytes (bytes.map fun b => b.bv)).toNat
+    have tailBound : value < n := by
+      simpa [value,n] using (BitVec.fromLEBytes (bytes.map fun b => b.bv)).isLt
+    have byteBound : b.bv.toNat < 256 := b.bv.isLt
+    have positive : 0 < n := by dsimp [n]; positivity
+    have grow : 2^(8*(bytes.length+1)) = n*256 := by rw [Nat.mul_add,Nat.pow_add]
+    change (BitVec.fromLEBytes (b.bv :: bytes.map fun x => x.bv)).toNat = _
+    simp only [List.map_cons,BitVec.fromLEBytes,BitVec.toNat_or,BitVec.toNat_setWidth,
+      BitVec.toNat_shiftLeft,List.length_cons,List.length_map,grow,Nat.shiftLeft_eq,
+      TranscriptFrame.fromLittleEndian]
+    change b.bv.toNat % (n*256) ||| (value % (n*256) * 256 % (n*256)) =
+      b.bv.toNat + 256 * TranscriptFrame.fromLittleEndian (List.map wireByte bytes)
+    rw [Nat.mod_eq_of_lt (by omega : b.bv.toNat < n*256),
+      Nat.mod_eq_of_lt (by omega : value < n*256),Nat.mod_eq_of_lt (by omega : value*256 < n*256)]
+    change value = _ at ih
+    rw [←ih,Nat.or_comm,Nat.mul_comm value 256,←Nat.two_pow_add_eq_or_of_lt (i := 8) byteBound]
+    omega
+
+
+def wireWord (value : Std.U64) : NativeUsizeMessage.Usize := value.bv.toFin
+
+theorem small_encoding (tag : Std.U8) (small : tag.val < 251) :
+    NativeUsizeMessage.encode (wireWord (core.convert.num.FromU64U8.from tag)) = [wireByte tag] := by
+  have eqVal : (wireWord (core.convert.num.FromU64U8.from tag)).val = tag.val :=
+    core.convert.num.FromU64U8.from_val_eq tag
+  unfold NativeUsizeMessage.encode
+  rw [dite_eq_left (eqVal.trans_lt small)]
+  congr 1
+
+/-- Relate a successful native byte load to the exact suffix of the wire input. -/
+theorem index_prefix {input : Slice Std.U8} {pos : Std.Usize} {tag : Std.U8}
+    (read : input.index_usize pos = ok tag) :
+    (input.val.drop pos.val).map wireByte =
+      wireByte tag :: (input.val.drop (pos.val+1)).map wireByte := by
+  by_cases inside : pos.val < input.val.length
+  · obtain ⟨loaded,exec,eqTag⟩ := WP.spec_imp_exists (Slice.index_usize_spec input pos inside)
+    have same := Result.ok.inj (read.symm.trans exec)
+    rw [List.drop_eq_getElem_cons inside, List.map_cons, same.trans eqTag]
+  · simp [Slice.index_usize,Slice.getElem?_Usize_eq,List.getElem?_eq_none (by omega : input.val.length ≤ pos.val)] at read
+
+/-- Arbitrary single-byte values return the exact canonical prefix and the
+remaining slice. Both the load and the checked cursor increment succeed. -/
+theorem word_small_prefix (input : Slice Std.U8) (pos : Std.Usize) (inside : pos.val < input.val.length)
+    (small : (input.val[pos.val]).val < 251) :
+    ∃ value next, statement.word input pos = ok (some (value,next)) ∧
+      ((input.val.drop pos.val).map wireByte = NativeUsizeMessage.encode (wireWord value) ++
+        (input.val.drop next.val).map wireByte) ∧ next.val = pos.val + 1 := by
+  obtain ⟨tag,read,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec input pos inside)
+  have fits := input.length_ineq
+  obtain ⟨next,advance,offset⟩ := WP.spec_imp_exists (Usize.add_spec (x := pos) (y := 1#usize) (by scalar_tac))
+  refine ⟨_,next,word_small _ _ _ _ (by simpa using inside) read advance ((UScalar.le_equiv ..).mpr (show (input.val[pos.val]).val ≤ 250 from by omega)),?_,offset⟩
+  have valNext : next.val = pos.val + 1 := offset
+  rw [small_encoding _ small,valNext]
+  exact index_prefix read
+
+theorem word_reserved_tag (input : Slice Std.U8) (pos : Std.Usize)
+    (inside : pos.val < input.val.length)
+    (reserved : input.val[pos.val] = 254#u8 ∨ input.val[pos.val] = 255#u8) :
+    statement.word input pos = ok none := by
+  obtain ⟨tag,read,atPos⟩ := WP.spec_imp_exists (Slice.index_usize_spec input pos inside)
+  have bound := input.length_ineq
+  obtain ⟨next,advance,_⟩ := WP.spec_imp_exists (Usize.add_spec (x := pos) (y := 1#usize) (by scalar_tac))
+  have live : ¬pos ≥ input.len := not_le_of_gt (by simpa using inside)
+  rw [←atPos] at reserved
+  rcases reserved with rfl | rfl <;> simp [statement.word,live,read,advance] <;> rfl
+
+theorem payload16_encoding (bytes : Array Std.U8 2#usize)
+    (minimum : 251 ≤ (core.num.U16.from_le_bytes bytes).val) :
+    NativeUsizeMessage.encode (wireWord (core.convert.num.FromU64U16.from (core.num.U16.from_le_bytes bytes))) =
+      251 :: bytes.val.map wireByte := by
+  let n := (core.num.U16.from_le_bytes bytes).val
+  have eqVal : (wireWord (core.convert.num.FromU64U16.from (core.num.U16.from_le_bytes bytes))).val = n := core.convert.num.FromU64U16.from_val_eq _
+  have number : n = TranscriptFrame.fromLittleEndian (bytes.val.map wireByte) := fromLEBytes_wire _
+  have width : (bytes.val.map wireByte).length = 2 := by rw [List.length_map]; exact bytes.property
+  have canonical := TranscriptFrame.littleEndian_fromLittleEndian (bytes.val.map wireByte)
+  rw [width,←number] at canonical
+  have bound : n < 2^16 := (core.num.U16.from_le_bytes bytes).bv.isLt
+  change 251 ≤ n at minimum
+  simp only [NativeUsizeMessage.encode,eqVal]
+  rw [dite_eq_right (by omega),ite_eq_left bound,canonical]
+
+theorem payload32_encoding (bytes : Array Std.U8 4#usize)
+    (minimum : 2^16 ≤ (core.num.U32.from_le_bytes bytes).val) :
+    NativeUsizeMessage.encode (wireWord (core.convert.num.FromU64U32.from (core.num.U32.from_le_bytes bytes))) =
+      252 :: bytes.val.map wireByte := by
+  let n := (core.num.U32.from_le_bytes bytes).val
+  have eqVal : (wireWord (core.convert.num.FromU64U32.from (core.num.U32.from_le_bytes bytes))).val = n := core.convert.num.FromU64U32.from_val_eq _
+  have number : n = TranscriptFrame.fromLittleEndian (bytes.val.map wireByte) := fromLEBytes_wire _
+  have width : (bytes.val.map wireByte).length = 4 := by rw [List.length_map]; exact bytes.property
+  have canonical := TranscriptFrame.littleEndian_fromLittleEndian (bytes.val.map wireByte)
+  rw [width,←number] at canonical
+  have bound : n < 2^32 := (core.num.U32.from_le_bytes bytes).bv.isLt
+  change 2^16 ≤ n at minimum
+  simp only [NativeUsizeMessage.encode,eqVal]
+  rw [dite_eq_right (by omega),ite_eq_right (by omega),ite_eq_left bound,canonical]
+
+theorem payload64_encoding (bytes : Array Std.U8 8#usize)
+    (minimum : 2^32 ≤ (core.num.U64.from_le_bytes bytes).val) :
+    NativeUsizeMessage.encode (wireWord (core.num.U64.from_le_bytes bytes)) =
+      253 :: bytes.val.map wireByte := by
+  let n := (core.num.U64.from_le_bytes bytes).val
+  have eqVal : (wireWord (core.num.U64.from_le_bytes bytes)).val = n := rfl
+  have number : n = TranscriptFrame.fromLittleEndian (bytes.val.map wireByte) := fromLEBytes_wire _
+  have width : (bytes.val.map wireByte).length = 8 := by rw [List.length_map]; exact bytes.property
+  have canonical := TranscriptFrame.littleEndian_fromLittleEndian (bytes.val.map wireByte)
+  rw [width,←number] at canonical
+  have bound : n < 2^64 := (core.num.U64.from_le_bytes bytes).bv.isLt
+  change 2^32 ≤ n at minimum
+  simp only [NativeUsizeMessage.encode,eqVal]
+  rw [dite_eq_right (by omega),ite_eq_right (by omega),ite_eq_right (by omega),canonical]
+
+end HasteBootsExtractedStatement

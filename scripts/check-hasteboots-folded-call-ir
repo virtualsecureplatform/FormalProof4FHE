@@ -1,0 +1,682 @@
+#!/usr/bin/env python3
+"""Check buffer operands in the optimized Goldilocks check_folded audit instance."""
+import re
+import sys
+from pathlib import Path
+
+ir = Path(sys.argv[1]).read_text()
+ssa = r"%[-\w.]+"
+
+def one(text, pattern):
+    matches = re.findall(pattern, text, re.MULTILINE)
+    if len(matches) != 1:
+        raise SystemExit(f"Expected one folded-row IR match for {pattern}, found {len(matches)}")
+    return matches[0]
+
+body = one(ir, r"^define [^\n]*@\w*12check_folded\w*Goldilocks\w*\([^\n]*\{\n([\s\S]*?)^\}")
+# Read the scalar Solinas data argument and its length, separately from twiddles.
+base, length = one(body, rf"invoke fastcc void @\w*22fwd_depth_first_scalar\w*7Solinas\w*"
+                   rf"\(ptr [^,]*align 8 ({ssa}), i64 [^%\n]*({ssa}), ptr ")
+# The empty slice uses a dangling aligned pointer. All other incoming edges
+# of this phi must name the same allocation as the coefficient memcpy.
+edges = one(body, rf"^  {re.escape(base)} = phi ptr (.*)$")
+empty, rest = one(edges, rf"^\[ inttoptr \(i64 8 to ptr\), ({ssa}) \], (.*)$")
+incoming = re.fullmatch(rf"\[ ({ssa}), {ssa} \](?:, \[ \1, {ssa} \])*", rest)
+if not incoming:
+    raise SystemExit("Nonempty transform paths do not share a single clone allocation")
+clone = re.escape(incoming[1])
+length = re.escape(length)
+zero = one(body, rf"^  ({ssa}) = icmp eq i64 {length}, 0$")
+empty_block = one(body, rf"^{re.escape(empty[1:])}:[^\n]*\n((?:  [^\n]*\n)+)")
+merge = one(body, rf"^([-\w.]+):[^\n]*\n  {re.escape(base)} = phi ptr")
+one(empty_block, rf"br i1 {re.escape(zero)}, label %{re.escape(merge)}, label {ssa}$")
+size = re.escape(one(body, rf"^  ({ssa}) = shl i64 {length}, 3$"))
+one(body, rf"^  {clone} = [^\n]*@malloc\(i64 [^%\n]*{size}\)")
+source = one(body, rf"@llvm.memcpy.p0.p0.i64\(ptr nonnull align 8 {clone}, ptr nonnull readonly align 8 ({ssa}), i64 {size}, i1 false\)")
+# Confirm both memcpy source and length come from the same coefficient Vec.
+row = re.escape(one(empty_block, rf'^  ({ssa}) = getelementptr [^\n]*, ptr %coefficients\.0, i64 {ssa}$'))
+for offset, ty, operand in [(8, "ptr", re.escape(source)), (16, "i64", length)]:
+    slot = re.escape(one(empty_block, rf"^  ({ssa}) = getelementptr i8, ptr {row}, i64 {offset}$"))
+    one(empty_block, rf"^  {operand} = load {ty}, ptr {slot},")
+# Track normalization stores through byte offsets inside the clone.
+addresses = {incoming[1]}
+for result, parent in re.findall(rf"^  ({ssa}) = getelementptr [^\n]*?, ptr ({ssa}),", body, re.MULTILINE):
+    if parent in addresses:
+        addresses.add(result)
+loads = [(word, addr) for word, addr in re.findall(
+    rf"^  ({ssa}) = load <4 x i64>, ptr ({ssa}),", body, re.MULTILINE) if addr in addresses]
+if len(loads) != 5:
+    raise SystemExit("Expected five vector loads in the compiled normalization loops")
+for word, addr in loads:
+    word = re.escape(word)
+    pred = re.escape(one(body, rf"^  ({ssa}) = icmp ugt <4 x i64> {word}, splat \(i64 -4294967296\)$"))
+    sub = re.escape(one(body, rf"^  ({ssa}) = add nsw <4 x i64> {word}, splat \(i64 4294967295\)$"))
+    selected = re.escape(one(body, rf"^  ({ssa}) = select <4 x i1> {pred}, <4 x i64> {sub}, <4 x i64> {word}$"))
+    one(body, rf"^  store <4 x i64> {selected}, ptr {re.escape(addr)},")
+# AVX2 passes the pointer bits in an integer register.
+bits = re.escape(one(body, rf"^  ({ssa}) = ptrtoint ptr {re.escape(base)} to i64$"))
+# The expected operand of the element comparison is loaded from this base.
+cell = re.escape(one(body, rf"^  ({ssa}) = getelementptr inbounds nuw i64, ptr {re.escape(base)}, i64 {ssa}$"))
+word = re.escape(one(body, rf"^  ({ssa}) = load i64, ptr {cell},"))
+predicate = re.escape(one(body, rf"^  ({ssa}) = icmp ugt i64 {word}, -4294967296$"))
+reduced = re.escape(one(body, rf"^  ({ssa}) = add nsw i64 {word}, 4294967295$"))
+canonical = re.escape(one(body, rf"^  ({ssa}) = select i1 {predicate}, i64 {reduced}, i64 {word}$"))
+one(body, rf"= icmp eq i64 {canonical}, {ssa}$")
+
+# Follow the dispatch from the normalized slice, preserving branch polarity.
+# Labels and SSA temporaries come from the current compilation.
+def block(label):
+    return one(body, rf"^{re.escape(label)}:[^\n]*\n([\s\S]*?)(?=\n[-\w.]+:|\Z)")
+
+def successors(code, predicate):
+    yes, no = one(code, rf"^  br i1 {re.escape(predicate)}, label ({ssa}), label ({ssa})(?:, [^\n]*)?$")
+    return yes[1:], no[1:]
+
+at_merge = block(merge)
+length_test, plan_length = one(at_merge, rf"^  ({ssa}) = icmp eq i64 {length}, ({ssa})$")
+dispatch, bad_length = successors(at_merge, length_test)
+one(block(bad_length), r"invoke [^\n]*13assert_failed")
+length_slot = one(at_merge, rf"^  {re.escape(plan_length)} = load i64, ptr ({ssa}),")
+plan = one(body, rf"^  {re.escape(length_slot)} = getelementptr inbounds nuw i8, ptr ({ssa}), i64 120$")
+mod_slot = one(body, rf"^  ({ssa}) = getelementptr inbounds nuw i8, ptr {re.escape(plan)}, i64 184$")
+
+first = block(dispatch)
+modulus = re.escape(one(first, rf"^  ({ssa}) = load i64, ptr {re.escape(mod_slot)},"))
+small = one(first, rf"^  ({ssa}) = icmp ult i64 {modulus}, 4611686018427387904$")
+_, high = successors(first, small)
+second = block(high)
+positive_signed = one(second, rf"^  ({ssa}) = icmp sgt i64 {modulus}, -1$")
+_, large = successors(second, positive_signed)
+third = block(large)
+gold = one(third, rf"^  ({ssa}) = icmp eq i64 {modulus}, -4294967295$")
+features, generic = successors(third, gold)
+one(block(generic), r"invoke fastcc void @\w*22fwd_depth_first_scalary\w*\(")
+
+probe = block(features)
+cached = re.escape(one(probe, rf"^  ({ssa}) = load atomic i8, ptr @\w*2V318___static_available9AVAILABLE\.0 monotonic,"))
+unknown = one(probe, rf"^  ({ssa}) = icmp eq i8 {cached}, -1$")
+cold, known = successors(probe, unknown)
+known_code = block(known)
+disabled = one(known_code, rf"^  ({ssa}) = icmp eq i8 {cached}, 0$")
+scalar, avx2 = successors(known_code, disabled)
+# Both kernels receive the twiddle slice of the length-checked plan.
+# Root depth and node index must both be zero.
+table_slot = re.escape(one(body, rf"^  ({ssa}) = getelementptr inbounds nuw i8, ptr {re.escape(plan)}, i64 112$"))
+def table_load(code):
+    return re.escape(one(code, rf"^  ({ssa}) = load ptr, ptr {table_slot}, align 16,"))
+
+cached_table = table_load(known_code)
+cold_table = table_load(block(cold))
+scalar_name = r"@\w*22fwd_depth_first_scalar\w*7Solinas\w*"
+one(block(scalar), rf"invoke fastcc void {scalar_name}\(ptr [^%\n]*{re.escape(base)}, "
+                   rf"i64 [^%\n]*{length}, ptr [^%\n]*{cached_table}, "
+                   rf"i64 [^%\n]*{length}, i64 noundef 0, i64 noundef 0\)")
+vector_code = block(avx2)
+table = re.escape(one(vector_code, rf"^  ({ssa}) = phi ptr \[ {cold_table}, %{re.escape(cold)} \], "
+                                   rf"\[ {cached_table}, %{re.escape(known)} \]$"))
+table_bits = re.escape(one(vector_code, rf"^  ({ssa}) = ptrtoint ptr {table} to i64$"))
+one(vector_code, rf"invoke fastcc void @\w*20fwd_depth_first_avx24Impl\w*7Solinas\w*"
+                 rf"\(i64 {bits}, i64 [^%\n]*{length}, i64 {table_bits}, i64 [^%\n]*{length}, i64 0, i64 0\)")
+one(block(cold), r"call fastcc void @\w*2V321___detect_is_available\(")
+one(block(cold), rf"^  br label %{re.escape(avx2)}$")
+
+# Normal returns from either specialized transform enter the same row check.
+def normal_return(code):
+    return one(code, rf"^ +to label %([-\w.]+) unwind label {ssa}$")
+
+compare_len = normal_return(block(scalar))
+if normal_return(vector_code) != compare_len:
+    raise SystemExit("AVX2 transform bypasses the scalar row check")
+length_code = block(compare_len)
+eval_row, row_index = one(body, rf'^  ({ssa}) = getelementptr inbounds nuw %"alloc::vec::Vec<algebra::goldilocks::Goldilocks>", ptr %evaluations\.0, i64 ({ssa})$')
+one(empty_block, rf"^  {row} = getelementptr [^\n]*, ptr %coefficients\.0, i64 {re.escape(row_index)}$")
+eval_len_slot = re.escape(one(length_code, rf"^  ({ssa}) = getelementptr inbounds nuw i8, ptr {re.escape(eval_row)}, i64 16$"))
+eval_len = re.escape(one(length_code, rf"^  ({ssa}) = load i64, ptr {eval_len_slot},"))
+same_len = one(length_code, rf"^  ({ssa}) = icmp eq i64 {length}, {eval_len}$")
+matched_len, mismatch = successors(length_code, same_len)
+ready = block(matched_len)
+eval_ptr_slot = re.escape(one(ready, rf"^  ({ssa}) = getelementptr inbounds nuw i8, ptr {re.escape(eval_row)}, i64 8$"))
+eval_ptr = re.escape(one(ready, rf"^  ({ssa}) = load ptr, ptr {eval_ptr_slot},"))
+next_row, compare_cell = successors(ready, zero)
+comparison = block(compare_cell)
+index = re.escape(one(comparison, rf"^  {cell} = getelementptr inbounds nuw i64, ptr {re.escape(base)}, i64 ({ssa})$"))
+eval_cell = re.escape(one(comparison, rf"^  ({ssa}) = getelementptr inbounds nuw i64, ptr {eval_ptr}, i64 {index}$"))
+eval_word = re.escape(one(comparison, rf"^  ({ssa}) = load i64, ptr {eval_cell},"))
+eval_large = re.escape(one(comparison, rf"^  ({ssa}) = icmp ugt i64 {eval_word}, -4294967296$"))
+eval_reduced = re.escape(one(comparison, rf"^  ({ssa}) = add nsw i64 {eval_word}, 4294967295$"))
+eval_canonical = re.escape(one(comparison, rf"^  ({ssa}) = select i1 {eval_large}, i64 {eval_reduced}, i64 {eval_word}$"))
+equal = one(comparison, rf"^  ({ssa}) = icmp eq i64 {canonical}, {eval_canonical}$")
+advance, unequal = successors(comparison, equal)
+if unequal != mismatch:
+    raise SystemExit("Length and coefficient mismatches must select the same error")
+step = re.escape(one(comparison, rf"^  {index} = phi i64 \[ ({ssa}), %{re.escape(advance)} \], \[ 0, %{re.escape(matched_len)} \]$"))
+advanced = block(advance)
+one(advanced, rf"^  {step} = add nuw i64 {index}, 1$")
+complete = one(advanced, rf"^  ({ssa}) = icmp eq i64 {step}, {length}$")
+release, repeat = successors(advanced, complete)
+if repeat != compare_cell:
+    raise SystemExit("Equal coefficient skips the next cell")
+one(block(release), rf"^  br label %{re.escape(next_row)}$")
+error_code = block(mismatch)
+message = re.escape(one(ir, r'^(@\w+) = private unnamed_addr constant \[26 x i8\] c"folded NTT identity failed", align 1$'))
+buffer = re.escape(one(error_code, rf"^  ({ssa}) = [^\n]*@malloc\(i64 noundef 26\)"))
+failed_alloc = one(error_code, rf"^  ({ssa}) = icmp eq ptr {buffer}, null$")
+_, emit = successors(error_code, failed_alloc)
+error_result = block(emit)
+one(error_result, rf"@llvm.memcpy.p0.p0.i64\(ptr [^%\n]*{buffer}, ptr [^@\n]*{message}, i64 26, i1 false\)")
+one(error_result, r"^  store i64 26, ptr %_0, align 8$")
+for offset, val in [(8, rf"ptr {buffer}"), (16, "i64 26")]:
+    slot = re.escape(one(error_result, rf"^  ({ssa}) = getelementptr inbounds nuw i8, ptr %_0, i64 {offset}$"))
+    one(error_result, rf"^  store {val}, ptr {slot}, align 8$")
+
+# On a normal return the mismatch result survives both optional drops.
+# Match complete cleanup instruction lists to reject an extra result store.
+def instructions(label):
+    return "\n".join(line.strip() for line in block(label).splitlines()
+                     if line.strip() and not line.lstrip().startswith(";"))
+
+def exact_block(label, pattern):
+    if not re.fullmatch(pattern, instructions(label)):
+        raise SystemExit(f"Unexpected folded-row cleanup in {label}")
+
+cleanup_flag = one(error_code, rf"^  ({ssa}) = phi i1 \[ false, %{re.escape(compare_cell)} \], \[ {re.escape(zero)}, %{re.escape(compare_len)} \]$")
+saved_clone = one(error_code, rf"^  ({ssa}) = phi ptr \[ {re.escape(base)}, %{re.escape(compare_cell)} \], \[ {re.escape(base)}, %{re.escape(compare_len)} \]$")
+drop_arc, free_row = successors(error_result, cleanup_flag)
+exact_block(free_row, rf"tail call void @free\(ptr noundef nonnull {re.escape(saved_clone)}\) #\d+, !dbg !\d+\nbr label %{re.escape(drop_arc)}")
+ret_label = one(body, r"^([-\w.]+):[^\n]*\n  ret void$")
+exact_block(ret_label, "ret void")
+
+def arc_return(label, prefix=""):
+    arc_code = block(label)
+    refcount = one(arc_code, rf"^  ({ssa}) = atomicrmw sub ptr {re.escape(plan)}, i64 1 release, align 8, !noalias !\d+$")
+    last = one(arc_code, rf"^  ({ssa}) = icmp eq i64 {re.escape(refcount)}, 1$")
+    slow, direct = successors(arc_code, last)
+    if direct != ret_label:
+        raise SystemExit("Arc cleanup redirects the folded-row result")
+    exact_block(label, prefix + rf"{re.escape(refcount)} = atomicrmw sub ptr {re.escape(plan)}, i64 1 release, align 8, !noalias !\d+\n"
+                rf"{re.escape(last)} = icmp eq i64 {re.escape(refcount)}, 1\n"
+                rf"br i1 {re.escape(last)}, label %{re.escape(slow)}, label %{re.escape(ret_label)}")
+    exact_block(slow, rf"fence acquire\ncall fastcc void @\w*9drop_slow\w*\(ptr {re.escape(plan)}\) #\d+\nbr label %{re.escape(ret_label)}")
+
+arc_return(drop_arc)
+# The specialization visits row zero and row one, returning success only
+# after the comparison has finished for row one.
+finished_rows = one(block(next_row), rf"^  br i1 ({ssa}), label {ssa}, label {ssa}$")
+success, row_header = successors(block(next_row), finished_rows)
+first_edge = one(block(row_header), rf"^  {re.escape(row_index)} = phi i64 \[ 1, %{re.escape(next_row)} \], \[ 0, ({ssa}) \]$")
+one(block(row_header), rf"^  {re.escape(finished_rows)} = phi i1 \[ true, %{re.escape(next_row)} \], \[ false, {re.escape(first_edge)} \]$")
+arc_return(success, r"store i64 -1, ptr %_0, align 8\n")
+
+# Check the sum/difference writeback at every store site of the scalar kernel,
+# including its auto-vectorized loops. Bind operands separately in each block.
+kernel = one(ir, r"^define [^\n]*@\w*22fwd_depth_first_scalar\w*7Solinas\w*\([^\n]*\{\n([\s\S]*?)^\}")
+# LLVM lowered the right recursive call to a loop. Both dispatch targets
+# must receive the right child on the backedge and the original node on entry.
+def kernel_block(label):
+    return one(kernel, rf"^{re.escape(label)}:[^\n]*\n([\s\S]*?)(?=\n[-\w.]+:|\Z)")
+
+entry = kernel.split("\n\n", 1)[0]
+small_node = one(entry, rf"^  ({ssa}) = icmp samesign ult i64 %1, 1025$")
+base_label, recursive_label = successors(entry, small_node)
+recursive = kernel_block(recursive_label)
+base_case = kernel_block(base_label)
+back_label, entry_label = one(recursive,
+    rf"^  {ssa} = phi ptr \[ {ssa}, ({ssa}) \], \[ %0, ({ssa}) \]$")
+backedge = kernel_block(back_label[1:])
+
+def node_field(ty, param):
+    current, child = one(recursive,
+        rf"^  ({ssa}) = phi {ty} \[ ({ssa}), {re.escape(back_label)} \], \[ {param}, {re.escape(entry_label)} \]$")
+    base = one(base_case, rf"^  ({ssa}) = phi {ty} \[ {param}, {re.escape(entry_label)} \], "
+                          rf"\[ {re.escape(child)}, {re.escape(back_label)} \]$")
+    return tuple(map(re.escape, (current, child, base)))
+
+data, right_data, small_data = node_field("ptr", "%0")
+size, right_size, small_size = node_field("i64", "%1")
+level, child_level, small_level = node_field("i64", "%4")
+node, right_node, small_index = node_field("i64", "%5")
+split = re.escape(one(recursive, rf"^  ({ssa}) = lshr i64 {size}, 1$"))
+one(backedge, rf"^  {right_data} = getelementptr inbounds nuw i64, ptr {data}, i64 {split}$")
+one(backedge, rf"^  {right_size} = sub nuw nsw i64 {size}, {split}$")
+one(backedge, rf"^  {child_level} = add i64 {level}, 1$")
+left_node = re.escape(one(backedge, rf"^  ({ssa}) = shl i64 {node}, 1$"))
+one(backedge, rf"^  {right_node} = or disjoint i64 {left_node}, 1$")
+callee = re.escape(one(ir, r"^define [^\n]*@(\w*22fwd_depth_first_scalar\w*7Solinas\w*)\("))
+one(backedge, rf"^  tail call fastcc void @{callee}\(ptr [^%\n]*{data}, i64 noundef {split}, "
+              rf"ptr [^%\n]*%2, i64 noundef %3, i64 noundef {child_level}, i64 noundef {left_node}\)$")
+small_child = one(backedge, rf"^  ({ssa}) = icmp samesign ult i64 {right_size}, 1025$")
+if successors(backedge, small_child) != (base_label, recursive_label):
+    raise SystemExit("Right child uses different recursion dispatch")
+
+widths = []
+for code in re.split(r"^[-\w.]+:[^\n]*\n", kernel, flags=re.MULTILINE):
+    if "  store " not in code:
+        continue
+    stores = re.findall(rf"^  store (i64|<4 x i64>) ({ssa}), ptr ({ssa}), align 8", code, re.MULTILINE)
+    if len(stores) != 2 or code.count("  store ") != 2:
+        raise SystemExit("Expected a pair of butterfly stores")
+    (ty, total, left), (other_ty, difference, right) = stores
+    if ty != other_ty or left == right:
+        raise SystemExit("Inconsistent butterfly destinations")
+    widths.append(ty)
+    pred = "i1" if ty == "i64" else "<4 x i1>"
+    def constant(value):
+        return str(value) if ty == "i64" else re.escape(f"splat (i64 {value})")
+    def operand(instruction):
+        return re.escape(one(code, rf"^  {instruction}$"))
+    x = operand(rf"({ssa}) = load {ty}, ptr {re.escape(left)}, align 8[^\n]*")
+    adjusted = operand(rf"{re.escape(total)} = add {ty} ({ssa}), {x}")
+    condition, product, corrected = map(re.escape, one(code,
+        rf"^  {adjusted} = select {pred} ({ssa}), {ty} ({ssa}), {ty} ({ssa})$"))
+    threshold = operand(rf"{condition} = icmp ult {ty} {x}, ({ssa})")
+    one(code, rf"^  {threshold} = sub {ty} {constant(-4294967295)}, {product}$")
+    one(code, rf"^  {corrected} = add {ty} {product}, {constant(4294967295)}$")
+    borrow, wrapped, raw = map(re.escape, one(code,
+        rf"^  {re.escape(difference)} = select {pred} ({ssa}), {ty} ({ssa}), {ty} ({ssa})$"))
+    one(code, rf"^  {borrow} = icmp ult {ty} {x}, {product}$")
+    one(code, rf"^  {raw} = sub {ty} {x}, {product}$")
+    one(code, rf"^  {wrapped} = add {ty} {raw}, {constant(-4294967295)}$")
+    gep = "getelementptr inbounds nuw i64"
+    left_base, index = map(re.escape, one(code,
+        rf"^  {re.escape(left)} = {gep}, ptr ({ssa}), i64 ({ssa})$"))
+    right_base = operand(rf"{re.escape(right)} = {gep}, ptr ({ssa}), i64 {index}")
+    half = re.escape(one(kernel, rf"^  {right_base} = {gep}, ptr {left_base}, i64 ({ssa})$"))
+    stage_length = re.escape(one(kernel, rf"^  {half} = lshr i64 ({ssa}), 1$"))
+
+    # Follow the multiply from the second butterfly cell through the two
+    # corrections in the Goldilocks reduction and into both output words.
+    def result(instruction):
+        return operand(rf"({ssa}) = {instruction}")
+
+    wide = "i128" if ty == "i64" else "<4 x i128>"
+    y = result(rf"load {ty}, ptr {re.escape(right)}, align 8[^\n]*")
+    y_wide = result(rf"zext {ty} {y} to {wide}")
+    if ty == "i64":
+        full, twiddle = map(re.escape, one(code, rf"^  ({ssa}) = mul nuw i128 {y_wide}, ({ssa})$"))
+    else:
+        full, broadcast = map(re.escape, one(code, rf"^  ({ssa}) = mul nuw {wide} ({ssa}), {y_wide}$"))
+        inserted = re.escape(one(kernel, rf"^  {broadcast} = shufflevector {wide} ({ssa}), {wide} poison, <4 x i32> zeroinitializer$"))
+        twiddle = re.escape(one(kernel, rf"^  {inserted} = insertelement {wide} poison, i128 ({ssa}), i64 0$"))
+    table_word = re.escape(one(kernel, rf"^  {twiddle} = zext i64 ({ssa}) to i128$"))
+    slot = re.escape(one(kernel, rf"^  {table_word} = load i64, ptr ({ssa}), align 8,"))
+    group, ordinal = map(re.escape, one(kernel,
+        rf"^  {slot} = {gep}, ptr ({ssa}), i64 ({ssa})$"))
+    stage_start = re.escape(one(kernel, rf"^  {group} = {gep}, ptr %2, i64 ({ssa})$"))
+
+    # The twiddle ordinal counts from zero. The same ordinal times the
+    # even stage length addresses the first cell of that butterfly group.
+    step = re.escape(one(kernel,
+        rf"^  {ordinal} = phi i64 \[ ({ssa}), {ssa} \], \[ 0, {ssa} \]$"))
+    one(kernel, rf"^  {step} = add nuw(?: nsw)? i64 {ordinal}, 1$")
+    row_base, offset = map(re.escape, one(kernel, rf"^  {left_base} = {gep}, ptr ({ssa}), i64 ({ssa})$"))
+    stride = re.escape(one(kernel,
+        rf"^  {offset} = mul(?: nuw nsw)? i64 {ordinal}, ({ssa})$"))
+    # The breadth-first base case doubles its table offset on each stage.
+    # The recursive case starts directly at 2^depth + half-index.
+    if re.search(rf"^  {stage_start} = phi ", kernel, re.MULTILINE):
+        doubled, initial = map(re.escape, one(kernel,
+            rf"^  {stage_start} = phi i64 \[ ({ssa}), {ssa} \], \[ ({ssa}), {ssa} \]$"))
+        one(kernel, rf"^  {doubled} = shl nuw nsw i64 {stage_start}, 1$")
+        expected_state = (small_data, small_level, small_index)
+        one(kernel, rf"^  {stage_length} = phi i64 \[ {half}, {ssa} \], \[ {small_size}, {ssa} \]$")
+        stride_mask = 2046
+    else:
+        expected_state = (data, level, node)
+        if stage_length != size:
+            raise SystemExit("Butterfly stage uses a different recursive length")
+        initial = stage_start
+        stride_mask = 1152921504606846974
+    one(kernel, rf"^  {stride} = and i64 {stage_length}, {stride_mask}$")
+    # zip(chunks, twiddles) stops at the shorter iterator. Check the
+    # actual bound and follow the taken backedge to the ordinal's phi.
+    breadth_first = expected_state[0] == small_data
+    row_length = small_size if breadth_first else size
+    def kernel_result(instruction):
+        return re.escape(one(kernel, rf"^  ({ssa}) = {instruction}$"))
+    remaining = kernel_result(rf"sub nuw nsw i64 %3, {stage_start}")
+    chunks = kernel_result(rf"udiv i64 {row_length}, {stride}")
+    ranged = r"i64 range\(i64 0, 1152921504606846976\)"
+    groups = kernel_result(rf"tail call noundef i64 @llvm\.umin\.i64\({ranged} {remaining}, i64 {chunks}\)")
+    loop_test = one(kernel, rf"^  ({ssa}) = icmp (?:samesign )?ult i64 {step}, {groups}$")
+    header, exit_label = successors(kernel, loop_test)
+    one(kernel_block(header), rf"^  {ordinal} = phi i64 ")
+    no_groups = one(kernel, rf"^  ({ssa}) = icmp eq i64 {groups}, 0$")
+    empty_exit, _ = successors(kernel, no_groups)
+    if empty_exit != exit_label:
+        raise SystemExit("Empty and completed group loops have different continuations")
+
+    remainder = kernel_result(rf"sub (?:nuw )?nsw i64 {stride}, {half}")
+    available = kernel_result(rf"tail call i64 @llvm\.umin\.i64\({ranged} {remainder}, {ranged} {half}\)")
+    no_pairs = one(kernel, rf"^  ({ssa}) = icmp eq i64 {available}, 0$")
+    if successors(kernel, no_pairs)[0] != exit_label:
+        raise SystemExit("Empty lane loop continues at a different stage")
+    limit = half if breadth_first else available
+    loop_label = one(kernel, rf"^([-\w.]+):[^\n]*\n  {index} = phi i64 ")
+    mask = 1020 if breadth_first else 9223372036854775804
+    vector_end = kernel_result(rf"and i64 {limit}, {mask}")
+    if ty == "i64":
+        following = result(rf"add nuw nsw i64 {index}, 1")
+        initial_lane, preheader = one(code,
+            rf"^  {index} = phi i64 \[ {following}, %{re.escape(loop_label)} \], \[ ({ssa}), ({ssa}) \]$")
+        init_edges = one(kernel_block(preheader[1:]), rf"^  {re.escape(initial_lane)} = phi i64 (.*)$")
+        if len(re.findall(rf"\[ (?:0|{vector_end}), {ssa} \]", init_edges)) != 2 or not (
+            "[ 0," in init_edges and re.search(rf"\[ {vector_end},", init_edges)
+        ):
+            raise SystemExit("Scalar tail must start at zero or at the vector end")
+        finished = one(code, rf"^  ({ssa}) = icmp eq i64 {following}, {limit}$")
+        latch, repeat = successors(code, finished)
+        one(kernel_block(latch), rf"^  {step} = add ")
+    else:
+        following = result(rf"add nuw i64 {index}, 4")
+        one(code, rf"^  {index} = phi i64 \[ 0, {ssa} \], \[ {following}, %{re.escape(loop_label)} \]$")
+        finished = one(code, rf"^  ({ssa}) = icmp eq i64 {following}, {vector_end}$")
+        middle, repeat = successors(code, finished)
+        no_tail = one(kernel, rf"^  ({ssa}) = icmp eq i64 {limit}, {vector_end}$")
+        latch, tail = successors(kernel_block(middle), no_tail)
+        one(kernel_block(latch), rf"^  {step} = add ")
+        one(kernel_block(tail), rf"^  {ssa} = phi i64 [^\n]*\[ {vector_end}, %{re.escape(middle)} \]")
+    if repeat != loop_label:
+        raise SystemExit("Lane loop does not repeat at its own induction variable")
+    power, half_index = map(re.escape, one(kernel,
+        rf"^  {initial} = add i64 ({ssa}), ({ssa})$"))
+    depth_bits = re.escape(one(kernel, rf"^  {power} = shl nuw i64 1, ({ssa})$"))
+    depth = re.escape(one(kernel, rf"^  {depth_bits} = and i64 ({ssa}), 63$"))
+    if (row_base, depth, half_index) != expected_state:
+        raise SystemExit("Butterfly operands do not belong to the dispatched node")
+
+    lo = result(rf"trunc {wide} {full} to {ty}")
+    shift = "64" if ty == "i64" else re.escape("splat (i128 64)")
+    shifted = result(rf"lshr {wide} {full}, {shift}")
+    hi = result(rf"trunc nuw {wide} {shifted} to {ty}")
+    mask = constant(4294967295)
+    hi_lo = result(rf"and {ty} {hi}, {mask}")
+    hi_hi = result(rf"lshr {ty} {hi}, {constant(32)}")
+    delta = result(rf"sub {ty} {lo}, {hi_hi}")
+    underflow = result(rf"icmp ugt {ty} {hi_hi}, {lo}")
+    adjusted_delta = result(rf"add {ty} {delta}, {constant(-4294967295)}")
+    base_word = result(rf"select {pred} {underflow}, {ty} {adjusted_delta}, {ty} {delta}")
+    term = result(rf"mul nuw {ty} {hi_lo}, {mask}")
+    folded = result(rf"add {ty} {base_word}, {term}")
+    carry = result(rf"icmp ult {ty} {folded}, {term}")
+    above = result(rf"icmp ugt {ty} {folded}, {constant(-4294967296)}")
+    reduce_word = result(rf"or {pred} {carry}, {above}")
+    reduced = result(rf"add {ty} {folded}, {mask}")
+    one(code, rf"^  {product} = select {pred} {reduce_word}, {ty} {reduced}, {ty} {folded}$")
+if sorted(widths) != ["<4 x i64>"] * 2 + ["i64"] * 2:
+    raise SystemExit("Missing scalar kernel butterfly writeback sites")
+
+# Trace every AVX2 memory operand through the recursive row slices.
+vector_name, vector = one(ir, r"^define [^\n]*@(\w*20fwd_depth_first_avx24Impl\w*7Solinas\w*)\([^\n]*\{\n([\s\S]*?)^\}")
+defs = dict(re.findall(rf"^  ({ssa}) = (.*)$", vector, re.MULTILINE))
+def vector_result(rhs):
+    return one(vector, rf"^  ({ssa}) = {rhs}$")
+
+row_ptr = vector_result("inttoptr i64 %0 to ptr")
+table_ptr = vector_result("inttoptr i64 %2 to ptr")
+# This kernel passes the row address as an integer to its left child.
+row_bits, split, child_depth, left_index = one(vector,
+    rf"^  tail call fastcc void @{vector_name}\(i64 ({ssa}), i64 ({ssa}), i64 %2, i64 %3, i64 ({ssa}), i64 ({ssa})\)")
+def vector_arg(value, kind, initial):
+    return one(defs[value], rf"^phi {kind} \[ ({ssa}), ({ssa}) \], \[ {re.escape(initial)}, ({ssa}) \]$")
+
+right_bits, back, entry = vector_arg(row_bits, "i64", "%0")
+right_ptr = one(defs[right_bits], rf"^ptrtoint ptr ({ssa}) to i64$")
+row = vector_result(rf"phi ptr \[ {re.escape(right_ptr)}, {re.escape(back)} \], \[ {re.escape(row_ptr)}, {re.escape(entry)} \]")
+base_row = vector_result(rf"phi ptr \[ {re.escape(row_ptr)}, {re.escape(entry)} \], \[ {re.escape(right_ptr)}, {re.escape(back)} \]")
+one(defs[right_ptr], rf"^getelementptr inbounds nuw i64, ptr {re.escape(row)}, i64 {re.escape(split)}$")
+size = one(defs[split], rf"^lshr i64 ({ssa}), 1$")
+depth = one(defs[child_depth], rf"^add i64 ({ssa}), 1$")
+node = one(defs[left_index], rf"^shl i64 ({ssa}), 1$")
+base_fields = {}
+for current, initial, rhs in [(size, "%1", rf"sub nuw nsw i64 {re.escape(size)}, {re.escape(split)}"),
+                              (depth, "%4", re.escape(defs[child_depth])),
+                              (node, "%5", rf"or disjoint i64 {re.escape(left_index)}, 1")]:
+    child, latch, first = vector_arg(current, "i64", initial)
+    if (latch, first) != (back, entry):
+        raise SystemExit("Inconsistent AVX2 recursive child edges")
+    one(defs[child], rf"^{rhs}$")
+    if current == depth and child != child_depth:
+        raise SystemExit("AVX2 children must use the same depth")
+    base_fields[current] = vector_result(rf"phi i64 \[ {initial}, {re.escape(entry)} \], \[ {re.escape(child)}, {re.escape(back)} \]")
+
+# Each store updates a vector loaded in the same block. All other loads
+# must resolve to the immutable twiddle pointer.
+parents = dict(re.findall(rf"^  ({ssa}) = getelementptr [^\n]*?, ptr ({ssa}),", vector, re.MULTILINE))
+def vector_origin(ptr):
+    while ptr in parents:
+        ptr = parents[ptr]
+    return ptr
+
+def check_packed_group(code, writes, first_twiddle, width):
+    # Each iteration updates eight words with two or four consecutive
+    # twiddles. The row and table chunks share the same induction variable.
+    first, second = [ptr for _, ptr in writes]
+    ordinal = one(defs[first], rf"^getelementptr inbounds nuw \[2 x \[4 x i64\]\], ptr {re.escape(base_row)}, i64 ({ssa})$")
+    one(defs[second], rf"^getelementptr inbounds nuw i8, ptr {re.escape(first)}, i64 32$")
+    table_group = one(defs[first_twiddle], rf"^getelementptr inbounds nuw \[{width} x i64\], ptr ({ssa}), i64 {re.escape(ordinal)}$")
+    start = one(defs[table_group], rf"^getelementptr inbounds nuw i64, ptr {re.escape(table_ptr)}, i64 ({ssa})$")
+    stage_start = start if width == 2 else one(defs[start], rf"^shl nuw nsw i64 ({ssa}), 1$")
+    initial, base_edge, doubled, loop_edge = one(defs[stage_start],
+        rf"^phi i64 \[ ({ssa}), ({ssa}) \], \[ ({ssa}), ({ssa}) \]$")
+    bits = vector_result(rf"and i64 {re.escape(base_fields[depth])}, 63")
+    power = vector_result(rf"shl nuw i64 1, {re.escape(bits)}")
+    one(defs[initial], rf"^add i64 {re.escape(power)}, {re.escape(base_fields[node])}$")
+    stage = one(defs[doubled], rf"^shl nuw nsw i64 ({ssa}), 1$")
+    one(defs[stage], rf"^phi i64 \[ {re.escape(doubled)}, {re.escape(loop_edge)} \], \[ {re.escape(initial)}, {re.escape(base_edge)} \]$")
+
+    def block_body(label):
+        return one(vector, rf"^{re.escape(label)}:[^\n]*\n([\s\S]*?)(?=\n[-\w.]+:|\Z)")
+    begin = block_body(base_edge[1:])
+    latch = block_body(loop_edge[1:])
+    row_len = re.escape(base_fields[size])
+    begin_test = vector_result(rf"icmp samesign ugt i64 {row_len}, 7")
+    regular, packed = successors(begin, begin_test)
+    one(block_body(packed), rf"^  {re.escape(stage_start)} = phi i64 ")
+    regular_code = block_body(regular)
+    one(regular_code, rf"^  {re.escape(stage)} = phi i64 ")
+    groups, next_groups = one(regular_code, rf"^  ({ssa}) = phi i64 \[ ({ssa}), {re.escape(loop_edge)} \], \[ 1, {re.escape(base_edge)} \]$")
+    one(latch, rf"^  {re.escape(next_groups)} = shl nuw nsw i64 {re.escape(groups)}, 1$")
+    one(latch, rf"^  {re.escape(doubled)} = shl nuw nsw i64 {re.escape(stage)}, 1$")
+    quarter = vector_result(rf"lshr i64 {row_len}, 2")
+    more = vector_result(rf"icmp samesign ult i64 {re.escape(next_groups)}, {re.escape(quarter)}")
+    if successors(latch, more) != (regular, packed):
+        raise SystemExit("AVX2 stage counter must exit at the packed-stage threshold")
+
+    remaining = vector_result(rf"sub nuw nsw i64 %3, {re.escape(start)}")
+    table_chunks = vector_result(rf"lshr i64 {re.escape(remaining)}, {width.bit_length()-1}")
+    row_chunks = vector_result(rf"lshr i64 {re.escape(base_fields[size])}, 3")
+    arg = r"i64 range\(i64 0, [0-9]+\)"
+    count = vector_result(rf"tail call noundef i64 @llvm\.umin\.i64\({arg} {re.escape(table_chunks)}, {arg} {re.escape(row_chunks)}\)")
+    step, loop, initial_edge = one(defs[ordinal], rf"^phi i64 \[ ({ssa}), ({ssa}) \], \[ 0, ({ssa}) \]$")
+    one(defs[step], rf"^add nuw nsw i64 {re.escape(ordinal)}, 1$")
+    done = vector_result(rf"icmp eq i64 {re.escape(step)}, {re.escape(count)}")
+    exit_label, again = successors(code, done)
+    empty = vector_result(rf"icmp eq i64 {re.escape(count)}, 0")
+    init_code = one(vector, rf"^{re.escape(initial_edge[1:])}:[^\n]*\n([\s\S]*?)(?=\n[-\w.]+:)")
+    if again != loop[1:] or successors(init_code, empty) != (exit_label, again):
+        raise SystemExit("Packed AVX2 loop has inconsistent entry and repeat edges")
+
+def check_broadcast_group(code, writes, twiddle):
+    gep = "getelementptr inbounds nuw"
+    first, second = [ptr for _, ptr in writes]
+    left_base, lane = one(defs[first], rf"^{gep} \[4 x i64\], ptr ({ssa}), i64 ({ssa})$")
+    right_base = one(defs[second], rf"^{gep} \[4 x i64\], ptr ({ssa}), i64 {re.escape(lane)}$")
+    half = one(defs[right_base], rf"^{gep} i64, ptr {re.escape(left_base)}, i64 ({ssa})$")
+    stage_size = one(defs[half], rf"^lshr i64 ({ssa}), 1$")
+    data, offset = one(defs[left_base], rf"^{gep} i64, ptr ({ssa}), i64 ({ssa})$")
+    table, group = one(defs[twiddle], rf"^{gep} i64, ptr ({ssa}), i64 ({ssa})$")
+    start = one(defs[table], rf"^{gep} i64, ptr {re.escape(table_ptr)}, i64 ({ssa})$")
+    stride = one(defs[offset], rf"^mul i64 {re.escape(group)}, ({ssa})$")
+    if data == row:
+        if stage_size != size:
+            raise SystemExit("AVX2 recursive butterfly uses a different node length")
+        mask, row_length = -2, size
+        bits = vector_result(rf"and i64 {re.escape(depth)}, 63")
+        power = vector_result(rf"shl nuw i64 1, {re.escape(bits)}")
+        one(defs[start], rf"^add i64 {re.escape(power)}, {re.escape(node)}$")
+    else:
+        if data != base_row:
+            raise SystemExit("Unrecognized AVX2 stage row")
+        mask, row_length = 2046, base_fields[size]
+        edge, begin = one(defs[stage_size], rf"^phi i64 \[ {re.escape(half)}, ({ssa}) \], \[ {re.escape(row_length)}, ({ssa}) \]$")
+        doubled, initial = one(defs[start], rf"^phi i64 \[ ({ssa}), {re.escape(edge)} \], \[ ({ssa}), {re.escape(begin)} \]$")
+        one(defs[doubled], rf"^shl nuw nsw i64 {re.escape(start)}, 1$")
+        bits = vector_result(rf"and i64 {re.escape(base_fields[depth])}, 63")
+        power = vector_result(rf"shl nuw i64 1, {re.escape(bits)}")
+        one(defs[initial], rf"^add i64 {re.escape(power)}, {re.escape(base_fields[node])}$")
+    one(defs[stride], rf"^and i64 {re.escape(stage_size)}, {mask}$")
+    remaining = vector_result(rf"sub nuw nsw i64 %3, {re.escape(start)}")
+    chunks = vector_result(rf"udiv i64 {re.escape(row_length)}, {re.escape(stride)}")
+    groups = vector_result(rf"tail call noundef i64 @llvm\.umin\.i64\(i64 range\(i64 0, 1152921504606846976\) {re.escape(remaining)}, i64 {re.escape(chunks)}\)")
+    group_step, latch = one(defs[group], rf"^phi i64 \[ ({ssa}), ({ssa}) \], \[ 0, {ssa} \]$")
+    one(defs[group_step], rf"^add nuw i64 {re.escape(group)}, 1$")
+    more = vector_result(rf"icmp ult i64 {re.escape(group_step)}, {re.escape(groups)}")
+    header, exit_label = successors(vector, more)
+    lane_step, repeat = one(defs[lane], rf"^phi i64 \[ 0, %{re.escape(header)} \], \[ ({ssa}), ({ssa}) \]$")
+    one(defs[lane_step], rf"^add nuw nsw i64 {re.escape(lane)}, 1$")
+    blocks = vector_result(rf"lshr i64 {re.escape(stage_size)}, 3")
+    done = vector_result(rf"icmp eq i64 {re.escape(lane_step)}, {re.escape(blocks)}")
+    if successors(code, done) != (latch[1:], repeat[1:]):
+        raise SystemExit("AVX2 lane backedge or group advance is inconsistent")
+    empty = vector_result(rf"icmp eq i64 {re.escape(groups)}, 0")
+    if successors(vector, empty)[0] != exit_label:
+        raise SystemExit("AVX2 empty group range exits to a different stage")
+
+def check_vector_outputs(code, writes):
+    word = "<4 x i64>"
+    byte = "<32 x i8>"
+    def value(rhs):
+        return re.escape(one(code, rf"^  ({ssa}) = {rhs}$"))
+    def shuffle(ty, first, second, indices):
+        mask = ", ".join(f"i32 {i}" for i in indices)
+        return value(rf"shufflevector {ty} {first}, {ty} {second}, <{len(indices)} x i32> <{mask}>")
+    def blend(condition, yes, no):
+        wide = value(rf"sext <4 x i1> {condition} to {word}")
+        bits = value(rf"bitcast {word} {wide} to {byte}")
+        pred = value(rf"icmp slt {byte} {bits}, zeroinitializer")
+        a = value(rf"bitcast {word} {yes} to {byte}")
+        b = value(rf"bitcast {word} {no} to {byte}")
+        return value(rf"select <32 x i1> {pred}, {byte} {a}, {byte} {b}")
+
+    left, right = [value(rf"load {word}, ptr {re.escape(ptr)}, align 8[^\n]*") for _, ptr in writes]
+    types = [ty for ty, _ in writes]
+    if types == [byte, byte]:
+        low, high = left, right
+    else:
+        even = [0, 1, 4, 5] if types[0] == byte else [0, 4, 2, 6]
+        odd = [2, 3, 6, 7] if types[0] == byte else [1, 5, 3, 7]
+        low = shuffle(word, left, right, even)
+        high = shuffle(word, left, right, odd)
+    # The sign-bit flip implements the unsigned threshold test in signed lanes.
+    product = re.escape(one(code, rf"^  {ssa} = icmp ult {word} {low}, ({ssa})$"))
+    def binary(op, a, b):
+        return value(rf"{op} {word} (?:{a}, {b}|{b}, {a})")
+    def splat(n):
+        return re.escape(f"splat (i64 {n})")
+    mask = splat(4294967295)
+    shift = splat(32)
+    def limbs(v, original_ty=word, original=None):
+        original = original or v
+        lo = re.escape(vector_result(rf"and {word} {v}, {mask}"))
+        parts = re.escape(vector_result(rf"bitcast {original_ty} {original} to <8 x i32>"))
+        keep = ", ".join(["i32 0, i32 -1"] * 4)
+        upper = re.escape(vector_result(rf"and <8 x i32> {parts}, <{keep}>"))
+        swap = ", ".join(f"i32 {i ^ 1}" for i in range(8))
+        shifted = re.escape(vector_result(rf"shufflevector <8 x i32> {upper}, <8 x i32> poison, <8 x i32> <{swap}>"))
+        return lo, re.escape(vector_result(rf"bitcast <8 x i32> {shifted} to {word}"))
+
+    # Start at the coefficient's low limb to identify its twiddle partner.
+    x0, x1 = limbs(high)
+    partners = re.findall(rf"^  {ssa} = mul nuw {word} (?:{x0}, ({ssa})|({ssa}), {x0})$", code, re.MULTILINE)
+    candidates = [a or b for a, b in partners if defs[a or b].startswith(f"and {word} ")]
+    if len(candidates) != 1:
+        raise SystemExit("Expected one low-limb twiddle multiplier")
+    tw = one(defs[candidates[0]], rf"^and {word} ({ssa}), {mask}$")
+    if types == [word, word]:
+        ordered = one(defs[tw], rf"^bitcast <4 x double> ({ssa}) to {word}$")
+        loaded = one(defs[ordered], rf"^shufflevector <4 x double> ({ssa}), <4 x double> poison, <4 x i32> <i32 0, i32 2, i32 1, i32 3>$")
+        sources = [(loaded, "<4 x double>")]
+        w0, w1 = limbs(re.escape(tw), "<4 x double>", re.escape(ordered))
+    else:
+        if types == [byte, byte]:
+            inserted = one(defs[tw], rf"^shufflevector {word} ({ssa}), {word} poison, <4 x i32> zeroinitializer$")
+            sources = [(one(defs[inserted], rf"^insertelement {word} poison, i64 ({ssa}), i64 0$"), "i64")]
+        else:
+            pair = one(defs[tw], rf"^shufflevector <2 x i64> ({ssa}), <2 x i64> ({ssa}), <4 x i32> <i32 0, i32 0, i32 2, i32 2>$")
+            sources = [(one(defs[v], rf"^insertelement <2 x i64> poison, i64 ({ssa}), i64 0$"), "i64") for v in pair]
+        w0, w1 = limbs(re.escape(tw))
+    pointers = [one(defs[v], rf"^load {ty}, ptr ({ssa}), align 8,") for v, ty in sources]
+    if any(vector_origin(ptr) != table_ptr for ptr in pointers):
+        raise SystemExit("AVX2 multiplier must come from the twiddle table")
+    if len(pointers) == 2:
+        one(defs[pointers[1]], rf"^getelementptr inbounds nuw i8, ptr {re.escape(pointers[0])}, i64 8$")
+
+    if types == [byte, byte]:
+        check_broadcast_group(code, writes, pointers[0])
+    else:
+        check_packed_group(code, writes, pointers[0], 2 if len(pointers) == 2 else 4)
+
+    ll = binary("mul nuw", x0, w0)
+    lh = binary("mul nuw", x0, w1)
+    hl = binary("mul nuw", x1, w0)
+    hh = binary("mul nuw", x1, w1)
+    def op(name, a, b):
+        return value(rf"{name} {word} {a}, {b}")
+    carry = binary("add nuw", lh, op("lshr", ll, shift))
+    middle = binary("add nuw", op("and", carry, mask), hl)
+    upper = binary("add nuw", binary("add nuw", op("lshr", carry, shift), hh), op("lshr", middle, shift))
+    lower = binary("add", op("shl", binary("add", hl, lh), shift), ll)
+    top = op("lshr", upper, shift)
+    delta = op("sub", lower, top)
+    sign = splat(-9223372036854775808)
+    borrow_in = op("icmp sgt", op("or disjoint", top, sign), op("xor", lower, sign))
+    neg = splat(-4294967295)
+    corrected = blend(borrow_in, op("add", delta, neg), delta)
+    term = op("mul nuw", op("and", upper, mask), mask)
+    folded = binary("add", term, value(rf"bitcast {byte} {corrected} to {word}"))
+    below = op("icmp ult", folded, neg)
+    no_wrap = op("icmp ule", term, folded)
+    keep_fold = value(rf"and <4 x i1> {below}, {no_wrap}")
+    residue = blend(keep_fold, folded, op("add", folded, mask))
+    one(code, rf"^  {product} = bitcast {byte} {residue} to {word}$")
+    complement = value(rf"sub {word} splat \(i64 -4294967295\), {product}")
+    threshold = value(rf"sub {word} splat \(i64 9223372032559808513\), {product}")
+    signed_low = value(rf"xor {word} {low}, splat \(i64 -9223372036854775808\)")
+    fits = value(rf"icmp sgt {word} {threshold}, {signed_low}")
+    total = blend(fits, value(rf"add {word} {low}, {product}"), value(rf"sub {word} {low}, {complement}"))
+    borrow = value(rf"icmp ult {word} {low}, {product}")
+    diff = blend(borrow, value(rf"add {word} {complement}, {low}"), value(rf"sub {word} {low}, {product}"))
+    if types == [byte, byte]:
+        outputs = [total, diff]
+    else:
+        sums = value(rf"bitcast {byte} {total} to {word}")
+        diffs = value(rf"bitcast {byte} {diff} to {word}")
+        first = (shuffle(byte, total, diff, [*range(16), *range(32, 48)])
+                 if types[0] == byte else shuffle(word, sums, diffs, even))
+        outputs = [first, shuffle(word, sums, diffs, odd)]
+    for (ty, ptr), result in zip(writes, outputs):
+        one(code, rf"^  store {ty} {result}, ptr {re.escape(ptr)}, align 8,")
+
+store_blocks = 0
+table_reads = 0
+for code in re.split(r"^[-\w.]+:[^\n]*\n", vector, flags=re.MULTILINE):
+    reads = re.findall(rf"^  {ssa} = load ([^,]+), ptr ({ssa}),", code, re.MULTILINE)
+    writes = re.findall(rf"^  store (<4 x i64>|<32 x i8>) {ssa}, ptr ({ssa}),", code, re.MULTILINE)
+    if len(writes) != code.count("  store "):
+        raise SystemExit("Unexpected AVX2 store")
+    row_reads = []
+    for ty, ptr in reads:
+        origin = vector_origin(ptr)
+        if origin == table_ptr:
+            table_reads += 1
+        elif origin in (row, base_row) and ty == "<4 x i64>":
+            row_reads.append(ptr)
+        else:
+            raise SystemExit("Unexpected AVX2 load origin or row width")
+    if writes or row_reads:
+        if len(writes) != 2 or len(set(row_reads)) != 2 or row_reads != [ptr for _, ptr in writes]:
+            raise SystemExit("AVX2 butterfly must write its two input vectors in place")
+        check_vector_outputs(code, writes)
+        store_blocks += 1
+if (store_blocks, table_reads) != (4, 5):
+    raise SystemExit("Missing AVX2 butterfly blocks or twiddle loads")
