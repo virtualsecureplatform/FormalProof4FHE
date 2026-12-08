@@ -5,6 +5,8 @@ open Aeneas Aeneas.Std Result
 inductive RayonCapturedEvent (E : Type) where
   | enter (length budget : Nat) (migrated : Bool) (cancel : Nat)
   | fork (midpoint rightBudget leftBudget rightLength leftLength : Nat) (shared : Bool)
+  | succeeded (slot : Nat)
+  | poll (cancel : Nat)
   | publish (cancelBefore : Nat) (error : E)
   | returned (error : Option E)
 
@@ -16,6 +18,8 @@ private structure CapturedBranch (E : Type) where
   children : Bool := false
   error : Option E := none
   returned : Option (Option E) := none
+  consumed : Nat := 0
+  awaitingPoll : Bool := false
 
 private abbrev CapturedPath := List Bool
 private abbrev CapturedBranches (E : Type) := List (CapturedPath × CapturedBranch E)
@@ -52,19 +56,32 @@ private def lowerCapturedEvent {E : Type} [BEq E] (threads : Std.Usize)
       some (save next ((path, .decision migrated threads false budget) :: loads))
   | .fork midpoint rightBudget leftBudget rightLength leftLength shared =>
     let some (migrated, false) := branch.entered | none
-    if branch.children || branch.error.isSome || !shared || midpoint != branch.length / 2 ||
+    if branch.children || branch.error.isSome || branch.consumed != 0 || !shared || midpoint != branch.length / 2 ||
         leftLength != midpoint || rightLength != branch.length - midpoint || leftBudget != rightBudget then none else
     let budget ← captureUsize leftBudget
     let length ← captureUsize branch.length
     let (updated, recorded) := save { branch with children := true } (emit (.decision migrated threads true budget))
-    some (((path ++ [false]), ⟨branch.start, leftLength, leftBudget, none, false, none, none⟩) ::
-      ((path ++ [true]), ⟨branch.start + midpoint, rightLength, rightBudget, none, false, none, none⟩) ::
+    some (((path ++ [false]), { start := branch.start, length := leftLength, budget := leftBudget }) ::
+      ((path ++ [true]), { start := branch.start + midpoint, length := rightLength, budget := rightBudget }) ::
       updated, (path, .publication (.observe (.step (.split length)))) :: recorded)
+  | .succeeded slot =>
+    let some (_, false) := branch.entered | none
+    if branch.children || branch.error.isSome || branch.awaitingPoll ||
+        branch.consumed ≥ branch.length || slot != branch.start + branch.consumed then none else
+    some (save { branch with consumed := branch.consumed + 1, awaitingPoll := true }
+      (emit (.publication (.observe (.step (.callback slot (.Ok ())))))))
+  | .poll cancel =>
+    let some (migrated, false) := branch.entered | none
+    if !branch.awaitingPoll || cancel > 1 then none else
+    let full := cancel == 1
+    some (save { branch with entered := some (migrated, full), awaitingPoll := false }
+      (emit (.publication (.loadCancel full))))
   | .publish before error =>
     let some (_, false) := branch.entered | none
-    if branch.children || branch.error.isSome || before > 1 then none else
+    if branch.children || branch.error.isSome || branch.awaitingPoll ||
+        branch.consumed ≥ branch.length || before > 1 then none else
     some (save { branch with error := some error }
-      ((path, .publication (.publishError (some (before == 1)))) :: emit (.publication (.returnedError branch.start error))))
+      ((path, .publication (.publishError (some (before == 1)))) :: emit (.publication (.returnedError (branch.start + branch.consumed) error))))
   | .returned value =>
     let (_, full) ← branch.entered
     let next := { branch with returned := some value }
@@ -77,20 +94,43 @@ private def lowerCapturedEvent {E : Type} [BEq E] (threads : Std.Usize)
     else if full then
       if value.isNone then some (save next (emit (.publication (.observe (.exit (some true)))))) else none
     else
-      if branch.error.isSome && value == branch.error then
+      if !branch.awaitingPoll && value == branch.error &&
+          (branch.error.isSome || branch.consumed == branch.length) then
         some (save next (emit (.publication (.observe (.exit none)))))
       else none
 
-/-- Check branch geometry and returns, and recover the recorded root error
-and the events needed for the bridge replay. -/
+/-- Check branch geometry and returns, and recover the recorded root
+result and the events needed for bridge replay. -/
+private def lowerCapturedRayon {E : Type} [BEq E] (threads : Std.Usize)
+    (workers length : Nat) (capture : List (CapturedPath × RayonCapturedEvent E)) :
+    Option (Option E × CapturedBridgeEvents E) := do
+  let (branches, events) ← capture.foldlM (lowerCapturedEvent threads capture)
+    ([([], { start := 0, length, budget := workers })], [])
+  let root ← capturedBranchAt branches []
+  let result ← root.returned
+  some (result, events.reverse)
+
 private def lowerCapturedRayonRejection {E : Type} [BEq E] (threads : Std.Usize)
     (workers length : Nat) (capture : List (CapturedPath × RayonCapturedEvent E)) :
     Option (E × CapturedBridgeEvents E) := do
-  let (branches, events) ← capture.foldlM (lowerCapturedEvent threads capture)
-    ([([], ⟨0, length, workers, none, false, none, none⟩)], [])
-  let root ← capturedBranchAt branches []
-  let error ← root.returned.join
-  some (error, events.reverse)
+  let (result, events) ← lowerCapturedRayon threads workers length capture
+  let error ← result
+  some (error, events)
+
+private def capturedResultError {E : Type} : core.result.Result Unit E → Option E
+  | .Ok _ => none
+  | .Err error => some error
+
+/-- Match the observed root return against the joined bridge result. -/
+def replayCapturedRayon {E : Type} [BEq E] (workers length : Nat)
+    (capture : List (CapturedPath × RayonCapturedEvent E)) :
+    Option (core.result.Result Unit E × List Nat) := do
+  let threads ← captureUsize workers
+  let len ← captureUsize length
+  let (recorded, events) ← lowerCapturedRayon threads workers length capture
+  let (_, drive) ← replayRayonBridgeEvents (List.range length) 1#usize len len threads events
+  let ok result := drive.reduction.returned | none
+  if recorded == capturedResultError result then some (result, drive.completed.map Prod.fst) else none
 
 /-- Lower the capture, then run the bridge and publication checkers.
 Return the joined error and the completed job slots in producer order. -/
@@ -111,6 +151,37 @@ private theorem captureUsize_value (n : Nat) (word : Std.Usize)
   · cases converted
     rfl
   · contradiction
+
+/-- Checked captures supply the completed run and its joined result, for
+both acceptance and rejection. -/
+theorem replayCapturedRayon_sound {E : Type} [BEq E] (workers length : Nat)
+    (capture : List (List Bool × RayonCapturedEvent E)) (result : core.result.Result Unit E)
+    (slots : List Nat) (accepted : replayCapturedRayon workers length capture = some (result, slots)) :
+    ∃ threads len events flag drive,
+      threads.val = workers ∧ len.val = length ∧
+      replayRayonBridgeEvents (List.range length) 1#usize len len threads events = some (flag, drive) ∧
+      RayonRun (List.range length) flag drive ∧ drive.finished flag ∧
+      drive.reduction.returned = ok result ∧ drive.completed.map Prod.fst = slots := by
+  obtain ⟨threads, threadWord, afterThreads⟩ := Option.bind_eq_some_iff.mp accepted
+  obtain ⟨len, lengthWord, afterLength⟩ := Option.bind_eq_some_iff.mp afterThreads
+  obtain ⟨⟨recorded, events⟩, _, checked⟩ := Option.bind_eq_some_iff.mp afterLength
+  obtain ⟨⟨flag, drive⟩, replayed, returned⟩ := Option.bind_eq_some_iff.mp checked
+  change (do
+    let ok joined := drive.reduction.returned | none
+    if recorded == capturedResultError joined then some (joined, drive.completed.map Prod.fst) else none) =
+      some (result, slots) at returned
+  split at returned
+  next joined verdict =>
+    by_cases same : (recorded == capturedResultError joined) = true
+    · rw [ite_eq_left same] at returned
+      cases returned
+      obtain ⟨run, finished⟩ :=
+        replayRayonBridgeEvents_sound (List.range length) 1#usize len len threads events flag drive replayed
+      exact ⟨threads, len, events, flag, drive, captureUsize_value _ _ threadWord,
+        captureUsize_value _ _ lengthWord, replayed, run, finished, verdict, rfl⟩
+    · rw [ite_eq_right same] at returned
+      contradiction
+  next => contradiction
 
 /-- A successful capture check supplies a finished bridge replay over
 the full producer, with the reported error and completed job slots. -/

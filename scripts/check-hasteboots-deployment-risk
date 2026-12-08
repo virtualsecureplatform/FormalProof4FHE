@@ -55,6 +55,10 @@ def reify_rayon_event(event):
               "shared_flag": shared}:
             return (f".fork {natural(midpoint)} {natural(right_budget)} {natural(left_budget)} "
                     f"{natural(right)} {natural(left)} {boolean(shared)}")
+        case {"event": "succeeded", "slot": slot}:
+            return f".succeeded {natural(slot)}"
+        case {"event": "poll", "cancel": cancel}:
+            return f".poll {natural(cancel)}"
         case {"event": "publish", "cancel_before": before, "error": error}:
             return f".publish {natural(before)} {string(error)}"
         case {"event": "return", "error": error}:
@@ -263,6 +267,7 @@ def main():
         capture += (root / "interop/aeneas/calibrated-statement/RayonCaptureReplay.lean").read_text()
         capture += parallel_capture_proof(args.parallel_rayon_trace)
         declarations += (
+            "HasteBootsExtractedStatement.replayCapturedRayon_sound",
             "HasteBootsExtractedStatement.replayCapturedRayonRejection_sound",
             "HasteBootsExtractedStatement.captured_parallel_rayon_root_error",
             "HasteBootsExtractedStatement.captured_parallel_rayon_rejection",
