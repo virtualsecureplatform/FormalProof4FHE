@@ -136,10 +136,48 @@ def check_column_hash(disassemble, read_rodata):
            rf"{line} call {update:x} <", body)
     unique(rf"{line} lea 0x40\(%rsp\),%rsi\n{line} mov %rbx,%rdi\n"
            rf"{line} call {finish:x} <", body)
-    return column_hash
+    return column_hash, update, finish
 
 
-def check_opening_zip(reduce_body, disassemble, column_hash, read_rodata):
+def check_merkle_path(body, message, cancel, update, finish):
+    line = r"[a-f0-9]+:"
+    root_check = unique(
+        rf"{line} mov 0x8\(%rsp\),%rcx\n{line} cmp \$0x1,%rcx\n"
+        rf"{line} lea 0x1f0\(%rsp\),%r12\n{line} lea 0x1a0\(%rsp\),%rdx\n"
+        rf"{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} add \$0x40,%rbx\n{line} dec %rcx", body)
+    loop = unique(
+        rf"^([a-f0-9]+): movaps 0xb0\(%rsp\),%xmm0\n"
+        rf"{line} movaps 0xc0\(%rsp\),%xmm1\n"
+        rf"{line} movaps 0xd0\(%rsp\),%xmm2\n"
+        rf"{line} movaps 0xe0\(%rsp\),%xmm3\n"
+        rf"{line} movaps %xmm3,0x1d0\(%rsp\)\n"
+        rf"{line} movaps %xmm2,0x1c0\(%rsp\)\n"
+        rf"{line} movaps %xmm1,0x1b0\(%rsp\)\n"
+        rf"{line} movaps %xmm0,0x1a0\(%rsp\)\n"
+        rf"{line} mov %r14,0x1e0\(%rsp\)\n"
+        rf"{line} bt %r14,%r15\n{line} mov %rbx,%rsi\n"
+        rf"{line} cmovae %rdx,%rsi\n{line} mov %rbx,0x1e8\(%rsp\)\n"
+        rf"{line} mov %rdx,%r15\n{line} cmovae %rbx,%r15\n"
+        rf"{line} mov \$0x40,%edx\n{line} mov %r12,%rdi\n"
+        rf"{line} call {update:x} <[^\n]*\n"
+        rf"{line} mov \$0x40,%edx\n{line} mov %r12,%rdi\n"
+        rf"{line} mov %r15,%rsi\n{line} mov 0x28\(%rsp\),%r15\n"
+        rf"{line} call {update:x} <[^\n]*\n"
+        rf"{line} lea 0xb0\(%rsp\),%rdi\n{line} mov %r12,%rsi\n"
+        rf"{line} call {finish:x} <", body)
+    root_failure = unique(
+        rf"{line} inc %r14\n{line} add \$0x40,%rbx\n"
+        rf"{line} cmp %r14,%rcx\n{line} jne {loop} <[^\n]*\n"
+        rf"{root_check}: mov \$0x40,%edx\n{line} lea 0xb0\(%rsp\),%rdi\n"
+        rf"{line} mov 0x10\(%rsp\),%rsi\n"
+        rf"{line} call \*0x[a-f0-9]+\(%rip\) # [a-f0-9]+ <bcmp@GLIBC_[^\n]*\n"
+        rf"{line} test %eax,%eax\n{line} jne ([a-f0-9]+) <", body)
+    unique(rf"^{root_failure}: lea -?0x[a-f0-9]+\(%rip\),%rcx # {message} <[^\n]*\n"
+           rf"{line} mov \$0x1d,%r14d\n{line} jmp {cancel} <", body)
+
+
+def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, read_rodata):
     line = r"[a-f0-9]+:"
     unique(rf"{line} movb \$0x0,0xe\(%rsp\)$", reduce_body)
     unique(rf"{line} mov \(%rdi\),%rcx\n{line} mov 0x8\(%rdi\),%r14\n"
@@ -193,6 +231,7 @@ def check_opening_zip(reduce_body, disassemble, column_hash, read_rodata):
     expected = b"invalid column authentication"
     if read_rodata(int(message, 16), len(expected)) != expected:
         raise SystemExit("Unexpected compiled column authentication error")
+    check_merkle_path(body, message, cancel, update, finish)
     unique(rf"{line} mov 0x60\(%rsp\),%rdi\n{line} inc %rdi\n"
            rf"{line} mov 0x30\(%rsp\),%r10\n{line} movzbl \(%r10\),%eax\n"
            rf"{line} test %al,%al\n{line} mov 0x58\(%rsp\),%rcx\n"
@@ -421,8 +460,8 @@ def main():
     finish, _ = disassemble(r"<pcs::matrix_weighted::Parameters<.*>>::finish::<.*>")
     reduce = check_single_opening_guard(opening_body, sampler, encoder, finish, symbols, read_rodata)
     _, reduce_body = disassemble(r"rayon::iter::try_reduce::try_reduce::<.*", entry=rf"0*{reduce}")
-    column_hash = check_column_hash(disassemble, read_rodata)
-    check_opening_zip(reduce_body, disassemble, column_hash, read_rodata)
+    column_hash, update, hash_finish = check_column_hash(disassemble, read_rodata)
+    check_opening_zip(reduce_body, disassemble, column_hash, update, hash_finish, read_rodata)
     unique(rf"{address} call {relation:x} <", body)
     stopped = unique(rf"{address} push %rbx\n{address} push 0x0\(%rbp\)\n"
                      rf"{address} call {opening:x} <[^\n]*\n"
