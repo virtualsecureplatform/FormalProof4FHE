@@ -142,6 +142,28 @@ theorem registerJoin_exact (left right : BitVec 64 × BitVec 64) :
   · simp only [registerJoin, decodeRegisterError, ite_eq_left success, Option.orElse_none]
   · simp only [registerJoin, decodeRegisterError, ite_eq_right success, Option.orElse_some]
 
+/-- Read the ordinary right result of one poll of the compiled join.
+A completed stack job takes priority over deque work. A pending poll
+runs the right closure locally only if the deque entry is its own job. -/
+def registerRightResult (latch tag : BitVec 64)
+    (queued own localResult stolenResult : BitVec 64 × BitVec 64) :
+    Option (BitVec 64 × BitVec 64) :=
+  if latch = 3#64 then
+    if tag = 1#64 then some stolenResult else none
+  else if ((queued.1 ^^^ own.1) ||| (queued.2 ^^^ own.2)) = 0#64 then
+    some localResult
+  else none
+
+theorem registerRightResult_exact (latch tag : BitVec 64)
+    (queued own localResult stolenResult right : BitVec 64 × BitVec 64) :
+    registerRightResult latch tag queued own localResult stolenResult = some right ↔
+      (latch = 3#64 ∧ tag = 1#64 ∧ stolenResult = right) ∨
+      (latch ≠ 3#64 ∧ queued = own ∧ localResult = right) := by
+  simp only [registerRightResult, registerJobMatch_exact]
+  by_cases completed : latch = 3#64
+  · by_cases ordinary : tag = 1#64 <;> simp [completed, ordinary]
+  · by_cases same : queued = own <;> simp [completed, same]
+
 theorem prepared_paths (tables : Tables) (parameters : Parameters Stored) (transcript : Transcript)
     (root : Digest) (query : Query) (values : Row) (opening : Opening) (fuel : ℕ) (world : World) (work : Prepared)
     (success : (run (NativeGoldPcsWorkers.protocol tables parameters transcript root query values opening fuel) world).run.1 = .prepared work) :
