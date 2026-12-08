@@ -38,6 +38,7 @@ def main():
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_register_compile",
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_register_loads_compile",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.prepared_register_worker",
+        "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.prepared_register_pool",
         "HasteBootsExtractedStatement.recorded_rejected_leaf_schedule",
         "HasteBootsExtractedStatement.recorded_interleaved_hash_prefixes",
         "HasteBootsExtractedStatement.recorded_single_rejected_leaf_verdict",

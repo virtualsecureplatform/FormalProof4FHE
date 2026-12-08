@@ -1,6 +1,7 @@
 module
 
 public import FormalProof4FHE.HasteBoots.NativeGoldPcsWorkers
+public import FormalProof4FHE.HasteBoots.CausalHashWorkerPool
 
 @[expose] public section
 
@@ -18,6 +19,7 @@ open NativeRootMessage (Digest)
 open NativeTranscript (Transcript)
 open InputIndexedOracle (World)
 open OracleProgram (run)
+open OracleSpec OracleComp
 
 theorem prepared_paths (tables : Tables) (parameters : Parameters Stored) (transcript : Transcript)
     (root : Digest) (query : Query) (values : Row) (opening : Opening) (fuel : ℕ) (world : World) (work : Prepared)
@@ -141,5 +143,88 @@ theorem prepared_register_worker (tables : Tables) (parameters : Parameters Stor
     simpa only [registerIndex] using NativeGoldColumnWorker.worker_register_loads_compile geometry
       parameters.width.val (NativeGoldPcsColumns.random state) weights test evaluation root (BitVec.ofNat 64 job.index)
       job.column leaf siblings heightBound decoded columnsShape rowsPositive randomFits valueFits testFits
+
+/-- Compilation preserves the full hash query tree, including all residual
+workers that the scheduler may inspect after a hash response. -/
+private theorem compile_injective {A : Type} :
+    Function.Injective (@NativeHashOracleBridge.compile A) := by
+  intro left right equal
+  induction left using OracleComp.inductionOn generalizing right with
+  | pure value =>
+    cases right with
+    | pure other =>
+      change OracleProgram.Program.pure value = OracleProgram.Program.pure other at equal
+      injection equal with same
+      subst other
+      rfl
+    | queryBind input next =>
+      cases equal
+  | query_bind input next ih =>
+    cases right with
+    | pure value =>
+      cases equal
+    | queryBind other tail =>
+      change OracleProgram.Program.hash input (fun digest => NativeHashOracleBridge.compile (next digest)) =
+        OracleProgram.Program.hash other (fun digest => NativeHashOracleBridge.compile (tail digest)) at equal
+      injection equal with key tails
+      subst other
+      have same : next = tail := funext (fun digest => ih digest (congrFun tails digest))
+      subst tail
+      rfl
+
+/-- Decode each assigned path and then run the register authentication and
+coordinate loops. Prepared paths always pass this decoding check. -/
+def registerWorker (work : Prepared) (job : NativeGoldColumnWorker.Job) :
+    OracleComp (InputIndexedOracle.Input →ₒ Digest) Bool :=
+  match NativeGoldColumnAuthentication.decodePath work.geometry.height job.column.path.val with
+  | none => pure false
+  | some (leaf, siblings) => do
+    let accepted ← NativeGoldColumnAuthentication.registerAuthentication (BitVec.ofNat 64 job.index)
+      work.root leaf job.column.values siblings.toList
+    if accepted then pure (NativeGoldColumnChecks.openingRegisterCheck work.geometry work.width work.random
+      work.structured work.test work.evaluation job.column.values.val job.index)
+    else pure false
+
+noncomputable def registerWorkers (work : Prepared) :
+    HashWorkerPool.Workers InputIndexedOracle.Input Digest work.jobs.length :=
+  fun slot => registerWorker work (work.jobs.get slot)
+
+/-- The entire prepared worker array can be passed to the scheduler with
+identical residual computations for every sequence of hash answers. -/
+theorem prepared_register_workers (tables : Tables) (parameters : Parameters Stored) (transcript : Transcript)
+    (root : Digest) (query : Query) (values : Row) (opening : Opening) (fuel : ℕ) (world : World) (work : Prepared)
+    (success : (run (NativeGoldPcsWorkers.protocol tables parameters transcript root query values opening fuel) world).run.1 = .prepared work)
+    (constructorTables : Tables) (message block blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build constructorTables message block blowup = .ok parameters.code) :
+    registerWorkers work = NativeGoldColumnWorker.workers work.geometry work.width work.random work.structured
+      work.test work.evaluation work.root work.jobs := by
+  funext slot
+  let job := work.jobs.get slot
+  have member : job ∈ work.jobs := List.get_mem _ _
+  obtain ⟨leaf, siblings, decoded, equal⟩ :=
+    prepared_register_worker tables parameters transcript root query values opening fuel world work success
+      constructorTables message block blowup constructed job member
+  apply compile_injective
+  simpa only [registerWorkers, NativeGoldColumnWorker.workers, registerWorker, decoded, job] using equal.symm
+
+/-- Substituting the register workers leaves the entire causal pool
+program unchanged, for arbitrary scheduler and analysis fuel. -/
+theorem prepared_register_pool {Memory : Type} (tables : Tables) (parameters : Parameters Stored)
+    (transcript : Transcript) (root : Digest) (query : Query) (values : Row) (opening : Opening)
+    (fieldFuel : ℕ) (world : World) (work : Prepared)
+    (success : (run (NativeGoldPcsWorkers.protocol tables parameters transcript root query values opening fieldFuel) world).run.1 =
+      .prepared work)
+    (constructorTables : Tables) (message block blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build constructorTables message block blowup = .ok parameters.code)
+    (choose : HashWorkerPool.Workers InputIndexedOracle.Input Digest work.jobs.length → Memory →
+      OracleProgram.Program (Option (Fin work.jobs.length) × Memory))
+    (workerFuel : ℕ) (memory : Memory) :
+    CausalHashWorkerPool.program choose workerFuel (registerWorkers work) memory =
+      CausalHashWorkerPool.program choose workerFuel
+        (NativeGoldColumnWorker.workers work.geometry work.width work.random work.structured
+          work.test work.evaluation work.root work.jobs) memory :=
+  congrArg (fun workers => CausalHashWorkerPool.program choose workerFuel workers memory)
+    (prepared_register_workers tables parameters transcript root query values opening fieldFuel world work success
+      constructorTables message block blowup constructed)
 
 end FormalProof4FHE.HasteBoots.NativeGoldPcsPaths
