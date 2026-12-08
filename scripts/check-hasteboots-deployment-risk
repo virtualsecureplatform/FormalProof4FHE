@@ -43,6 +43,8 @@ def main():
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.prepared_register_worker",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.prepared_register_pool",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerSplit_exact",
+        "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerZipSplit_exact",
+        "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerRightLength_exact",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerSplit_jobs",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerJoin_exact",
         "HasteBootsExtractedStatement.rayon_register_split_replay",

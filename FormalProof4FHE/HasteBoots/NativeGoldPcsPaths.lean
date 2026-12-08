@@ -56,6 +56,43 @@ theorem registerSplit_exact (length : BitVec 64) (allocated : length.toNat * 48 
     change middle.toNat * 8 % 2^64 = _
     rw [Nat.mod_eq_of_lt indices, midpoint]
 
+/-- The compiled bridge takes the unsigned minimum of the two producer
+lengths. For a checked zip both lengths coincide, so each subtraction
+is in bounds and both right closure records retain the same length. -/
+theorem registerZipSplit_exact (columns indices : BitVec 64)
+    (sameLength : columns.toNat = indices.toNat)
+    (allocated : columns.toNat * 48 < 2^64) :
+    let length := if indices < columns then indices else columns
+    let middle := (registerSplit length).1
+    middle ≤ columns ∧ middle ≤ indices ∧
+      (columns - middle).toNat = columns.toNat - columns.toNat / 2 ∧
+      (indices - middle).toNat = indices.toNat - indices.toNat / 2 := by
+  have same : indices = columns := BitVec.eq_of_toNat_eq sameLength.symm
+  subst indices
+  simp only [ite_self]
+  have split := registerSplit_exact columns allocated
+  have bound : (registerSplit columns).1 ≤ columns := by
+    apply BitVec.le_def.mpr
+    rw [split.1]
+    exact Nat.div_le_self _ _
+  exact ⟨bound, bound, split.2.1, split.2.1⟩
+
+/-- The local and stolen right closures recover the right length by
+subtracting the midpoint from the original end index. The recovery
+also holds for a producer starting at a nonzero index. -/
+theorem registerRightLength_exact (start length : BitVec 64)
+    (allocated : length.toNat * 48 < 2^64) :
+    ((start + length) - (start + (registerSplit length).1)).toNat =
+      length.toNat - length.toNat / 2 := by
+  have recover (middle : BitVec 64) :
+      start + length - (start + middle) = length - middle := by
+    have sum : length - middle + (start + middle) = start + length := by
+      rw [BitVec.add_comm start middle, ← BitVec.add_assoc, BitVec.sub_add_cancel,
+        BitVec.add_comm length start]
+    rw [← sum, BitVec.add_sub_cancel]
+  rw [recover]
+  exact (registerSplit_exact length allocated).2.1
+
 private theorem attach_mapped (jobs : List NativeGoldColumnWorker.Job) :
     NativeGoldPcsWorkers.attach (jobs.map NativeGoldColumnWorker.Job.index)
       (jobs.map NativeGoldColumnWorker.Job.column) = some jobs := by
