@@ -35,6 +35,7 @@ def main():
     declarations = (
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_openingCheck",
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_register_compile",
+        "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_register_loads_compile",
         "HasteBootsExtractedStatement.recorded_rejected_leaf_schedule",
         "HasteBootsExtractedStatement.recorded_interleaved_hash_prefixes",
         "HasteBootsExtractedStatement.recorded_single_rejected_leaf_verdict",

@@ -82,6 +82,27 @@ theorem worker_register_compile (geometry : Geometry) (width : ℕ) (random stru
   funext accepted
   cases accepted <;> rfl
 
+/-- The register-indexed worker also preserves the verdict when its
+coordinate loads use the compiled word offsets on shaped buffers. -/
+theorem worker_register_loads_compile (geometry : Geometry) (width : ℕ)
+    (random structured test evaluation : List GoldWord) (root : Digest) (index : BitVec 64)
+    (column : Column) (leaf : Digest) (siblings : List.Vector Digest geometry.height)
+    (bounded : geometry.height ≤ 64)
+    (decoded : decodePath geometry.height column.path.val = some (leaf, siblings))
+    (shape : NativeGoldColumnChecks.Shape geometry width index.toNat random structured test evaluation column.values.val)
+    (rowsPositive : 0 < geometry.rows)
+    (randomFits : random.length ≤ 2^64) (valueFits : column.values.val.length ≤ 2^64)
+    (testFits : test.length ≤ 2^64) :
+    NativeHashOracleBridge.compile (worker geometry width random structured test evaluation root index.toNat column) =
+      NativeHashOracleBridge.compile (do
+        let accepted ← NativeGoldColumnAuthentication.registerAuthentication index root leaf column.values siblings.toList
+        if accepted then pure (NativeGoldColumnChecks.openingRegisterCheck geometry width random structured test evaluation
+          column.values.val index.toNat)
+        else pure false) := by
+  simpa only [NativeGoldColumnChecks.openingRegisterCheck_eq geometry width index.toNat _ _ _ _ _
+      shape rowsPositive randomFits valueFits testFits, NativeGoldColumnChecks.openingCheck_eq] using
+    worker_register_compile geometry width random structured test evaluation root index column leaf siblings bounded decoded
+
 /-- A well-shaped column whose first digest differs from its computed
 leaf hash fails after exactly one hash observation. -/
 theorem worker_leaf_mismatch (geometry : Geometry) (width : ℕ) (random structured test evaluation : List GoldWord)

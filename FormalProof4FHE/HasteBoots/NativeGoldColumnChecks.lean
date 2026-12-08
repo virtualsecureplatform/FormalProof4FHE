@@ -419,6 +419,143 @@ theorem addresses (geometry : Geometry) (width index : ℕ) (random structured t
   exact ⟨by rw [rSize]; exact weight,by rw [sSize]; exact weight,by rw [vSize]; exact payload,
     by rw [tSize]; exact response,by rw [eSize]; exact response⟩
 
+/-- The index computation emitted as a word multiplication and addition. -/
+def offsetRegister (index stride : ℕ) (offset : BitVec 64) : BitVec 64 :=
+  BitVec.ofNat 64 index * BitVec.ofNat 64 stride + offset
+
+theorem offsetRegister_toNat (index stride : ℕ) (offset : BitVec 64)
+    (fits : index*stride+offset.toNat < 2^64) :
+    (offsetRegister index stride offset).toNat = index*stride+offset.toNat := by
+  simp only [offsetRegister, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]
+  rw [← Nat.mul_mod, Nat.mod_eq_of_lt (by omega : index*stride < 2^64)]
+  exact Nat.mod_eq_of_lt fits
+
+/-- The three effective word offsets used by the two dot products and the
+encoded response comparisons. -/
+def openingOffsets (geometry : Geometry) (index lane component row : ℕ) :
+    BitVec 64 × BitVec 64 × BitVec 64 :=
+  (offsetRegister lane geometry.rows (BitVec.ofNat 64 row),
+   offsetRegister row geometry.blockWidth (BitVec.ofNat 64 component),
+   offsetRegister lane geometry.stride (offsetRegister index geometry.blockWidth (BitVec.ofNat 64 component)))
+
+/-- A live coordinate in a shaped opening uses the modeled word offsets.
+The length bounds are those of the allocated buffers. -/
+theorem openingOffsets_exact (geometry : Geometry) (width index : ℕ)
+    (random structured test evaluation values : List GoldWord)
+    (shape : Shape geometry width index random structured test evaluation values)
+    (randomFits : random.length ≤ 2^64) (valueFits : values.length ≤ 2^64) (testFits : test.length ≤ 2^64)
+    (lane : Fin width) (component : Fin geometry.blockWidth) (row : Fin geometry.rows) :
+    let offsets := openingOffsets geometry index lane.val component.val row.val
+    offsets.1.toNat = lane.val*geometry.rows+row.val ∧
+      offsets.2.1.toNat = row.val*geometry.blockWidth+component.val ∧
+      offsets.2.2.toNat = lane.val*geometry.stride+index*geometry.blockWidth+component.val := by
+  obtain ⟨weight, _, payload, response, _⟩ :=
+    addresses geometry width index random structured test evaluation values shape lane component row
+  have weightFits := weight.trans_le randomFits
+  have payloadFits := payload.trans_le valueFits
+  have responseFits := response.trans_le testFits
+  have rowFits : row.val < 2^64 := by omega
+  have componentFits : component.val < 2^64 := by omega
+  have rowWord : (BitVec.ofNat 64 row.val).toNat = row.val := Nat.mod_eq_of_lt rowFits
+  have componentWord : (BitVec.ofNat 64 component.val).toNat = component.val := Nat.mod_eq_of_lt componentFits
+  have withinBlock : (offsetRegister index geometry.blockWidth (BitVec.ofNat 64 component.val)).toNat =
+      index*geometry.blockWidth+component.val := by
+    have fits : index*geometry.blockWidth+(BitVec.ofNat 64 component.val).toNat < 2^64 := by
+      rw [componentWord]
+      omega
+    exact (offsetRegister_toNat _ _ _ fits).trans (congrArg (fun x => index*geometry.blockWidth+x) componentWord)
+  simp only [openingOffsets]
+  refine ⟨?_, ?_, ?_⟩
+  · have fits : lane.val*geometry.rows+(BitVec.ofNat 64 row.val).toNat < 2^64 := rowWord.symm ▸ weightFits
+    exact (offsetRegister_toNat _ _ _ fits).trans (congrArg (fun x => lane.val*geometry.rows+x) rowWord)
+  · have fits : row.val*geometry.blockWidth+(BitVec.ofNat 64 component.val).toNat < 2^64 :=
+      componentWord.symm ▸ payloadFits
+    exact (offsetRegister_toNat _ _ _ fits).trans (congrArg (fun x => row.val*geometry.blockWidth+x) componentWord)
+  · have fits : lane.val*geometry.stride+
+        (offsetRegister index geometry.blockWidth (BitVec.ofNat 64 component.val)).toNat < 2^64 := by
+      rw [withinBlock, ← Nat.add_assoc]
+      exact responseFits
+    exact (offsetRegister_toNat _ _ _ fits).trans
+      ((congrArg (fun x => lane.val*geometry.stride+x) withinBlock).trans (Nat.add_assoc _ _ _).symm)
+
+/-- Load a coordinate's operands using the compiled word-index arithmetic. -/
+def openingRegisterDot (geometry : Geometry) (weights values : List GoldWord)
+    (index lane component : ℕ) : GoldWord :=
+  (List.ofFn (fun row : Fin geometry.rows =>
+    let offsets := openingOffsets geometry index lane component row.val
+    (weights[offsets.1.toNat]?.getD 0, values[offsets.2.1.toNat]?.getD 0))).foldl
+    (fun acc pair => openingFusedRegister acc pair.1 pair.2) 0
+
+/-- Both operand loads select the same words as the verifier's dot
+product, independently of which response's coefficient array is used. -/
+theorem openingRegisterDot_eq (geometry : Geometry) (width index : ℕ)
+    (random structured test evaluation values weights : List GoldWord)
+    (shape : Shape geometry width index random structured test evaluation values)
+    (randomFits : random.length ≤ 2^64) (valueFits : values.length ≤ 2^64) (testFits : test.length ≤ 2^64)
+    (lane : Fin width) (component : Fin geometry.blockWidth) :
+    openingRegisterDot geometry weights values index lane.val component.val =
+      openingDot geometry.rows geometry.blockWidth weights values lane.val component.val := by
+  have loads :
+      (fun row : Fin geometry.rows =>
+        let offsets := openingOffsets geometry index lane.val component.val row.val
+        (weights[offsets.1.toNat]?.getD 0, values[offsets.2.1.toNat]?.getD 0)) =
+      (fun row : Fin geometry.rows =>
+        (weights[lane.val*geometry.rows+row.val]?.getD 0,
+         values[row.val*geometry.blockWidth+component.val]?.getD 0)) := by
+    funext row
+    obtain ⟨weight, payload, _⟩ := openingOffsets_exact geometry width index random structured test evaluation
+      values shape randomFits valueFits testFits lane component row
+    dsimp only
+    rw [weight, payload]
+  simp only [openingRegisterDot, openingDot, loads]
+
+/-- The response comparison uses the register-computed address and performs
+the random comparison before the structured comparison. -/
+def openingRegisterCoordinate (geometry : Geometry) (random structured test evaluation values : List GoldWord)
+    (index lane component : ℕ) : Bool :=
+  let address := (openingOffsets geometry index lane component 0).2.2.toNat
+  let compare := fun weights response =>
+    decide (compareRegister ⟨openingRegisterDot geometry weights values index lane component⟩ =
+      compareRegister ⟨response[address]?.getD 0⟩)
+  compare random test && compare structured evaluation
+
+theorem openingRegisterCoordinate_eq (geometry : Geometry) (width index : ℕ)
+    (random structured test evaluation values : List GoldWord)
+    (shape : Shape geometry width index random structured test evaluation values)
+    (rowsPositive : 0 < geometry.rows)
+    (randomFits : random.length ≤ 2^64) (valueFits : values.length ≤ 2^64) (testFits : test.length ≤ 2^64)
+    (lane : Fin width) (component : Fin geometry.blockWidth) :
+    openingRegisterCoordinate geometry random structured test evaluation values index lane.val component.val =
+      coordinate geometry random structured test evaluation values index lane.val component.val := by
+  have address := (openingOffsets_exact geometry width index random structured test evaluation values
+    shape randomFits valueFits testFits lane component ⟨0, rowsPositive⟩).2.2
+  calc
+    openingRegisterCoordinate geometry random structured test evaluation values index lane.val component.val =
+        openingCoordinate geometry random structured test evaluation values index lane.val component.val := by
+      simp only [openingRegisterCoordinate, openingCoordinate, address, openingRegisterDot_eq geometry width index
+        random structured test evaluation values _ shape randomFits valueFits testFits lane component]
+    _ = _ := openingCoordinate_eq geometry random structured test evaluation values index lane.val component.val
+
+def openingRegisterCheck (geometry : Geometry) (width : ℕ)
+    (random structured test evaluation values : List GoldWord) (index : ℕ) : Bool :=
+  (List.range width).all (fun lane => (List.range geometry.blockWidth).all
+    (fun component => openingRegisterCoordinate geometry random structured test evaluation values index lane component))
+
+theorem openingRegisterCheck_eq (geometry : Geometry) (width index : ℕ)
+    (random structured test evaluation values : List GoldWord)
+    (shape : Shape geometry width index random structured test evaluation values)
+    (rowsPositive : 0 < geometry.rows)
+    (randomFits : random.length ≤ 2^64) (valueFits : values.length ≤ 2^64) (testFits : test.length ≤ 2^64) :
+    openingRegisterCheck geometry width random structured test evaluation values index =
+      check geometry width random structured test evaluation values index := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [openingRegisterCheck, check, List.all_eq_true, List.mem_range]
+  have same (lane component : ℕ) (l : lane < width) (c : component < geometry.blockWidth) :=
+    openingRegisterCoordinate_eq geometry width index random structured test evaluation values shape
+      rowsPositive randomFits valueFits testFits ⟨lane, l⟩ ⟨component, c⟩
+  exact ⟨fun h l hl c hc => (same l c hl hc).symm.trans (h l hl c hc),
+    fun h l hl c hc => (same l c hl hc).trans (h l hl c hc)⟩
+
 noncomputable section
 open scoped BigOperators
 
