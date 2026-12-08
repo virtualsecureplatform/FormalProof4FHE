@@ -72,6 +72,55 @@ def check_request_slices(body, disassemble, read_rodata):
            rf"{line} mov %rax,0x20\(%rsp\)\n{line} jmp {fields} <", body)
 
 
+def check_request_word(body, read_rodata):
+    line = r"[a-f0-9]+:"
+    rejected, tagged, returned, done = unique(
+        rf"{line} cmp %rdx,%rcx\n{line} jae ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} movzbl \(%rsi,%rcx,1\),%r10d\n{line} lea 0x1\(%rcx\),%rax\n"
+        rf"{line} cmp \$0xfb,%r10\n{line} jae ([a-f0-9]+) <[^\n]*\n"
+        rf"([a-f0-9]+): mov %r10,0x8\(%rdi\)\n{line} mov %rax,0x10\(%rdi\)\n"
+        rf"{line} mov \$0x1,%eax\n{line} jmp ([a-f0-9]+) <", body)
+    widths, load = unique(
+        rf"^{tagged}: add \$0x5,%r10b\n{line} cmp \$0x3,%r10b\n{line} jae {rejected} <[^\n]*\n"
+        rf"{line} movzbl %r10b,%r9d\n{line} shl \$0x3,%r9d\n"
+        rf"{line} lea -?0x[a-f0-9]+\(%rip\),%r8 # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov \(%r9,%r8,1\),%r11\n{line} mov %rdx,%r8\n"
+        rf"{line} sub %rax,%r8\n{line} cmp %r8,%r11\n{line} jbe ([a-f0-9]+) <[^\n]*\n"
+        rf"{rejected}: xor %eax,%eax\n{done}: mov %rax,\(%rdi\)\n"
+        rf"{line} add \$0x8,%rsp\n(?:{line} pop %[a-z0-9]+\n){{6}}{line} ret$", body)
+    minima, short, wide, end = unique(
+        rf"^{load}: cmp %rax,%rdx\n{line} jbe [^\n]*\n"
+        rf"{line} lea 0x2\(%rcx\),%r8\n{line} cmp %rdx,%r8\n{line} jae [^\n]*\n"
+        rf"{line} lea -?0x[a-f0-9]+\(%rip\),%r10 # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov \(%r9,%r10,1\),%rbx\n{line} movzbl 0x1\(%rsi,%rcx,1\),%r14d\n"
+        rf"{line} movzbl \(%rsi,%r8,1\),%r10d\n"
+        rf"{line} cmp \$0x2,%r11\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} cmp \$0x4,%r11\n{line} jne ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} movzbl 0x3\(%rsi,%rcx,1\),%edx\n{line} movzbl 0x4\(%rsi,%rcx,1\),%ecx\n"
+        rf"{line} shl \$0x18,%ecx\n{line} shl \$0x10,%edx\n{line} shl \$0x8,%r10d\n"
+        rf"{line} or %r14,%r10\n{line} or %rdx,%r10\n{line} or %rcx,%r10\n"
+        rf"{line} cmp %rbx,%r10\n{line} jb {rejected} <[^\n]*\n{line} jmp ([a-f0-9]+) <", body)
+    unique(rf"^{short}: shl \$0x8,%r10d\n{line} or %r14,%r10\n"
+           rf"{line} cmp %rbx,%r10\n{line} jb {rejected} <[^\n]*\n{line} jmp {end} <", body)
+    checks = "".join(
+        rf"{line} lea {byte:#x}\(%rcx\),%{register}\n{line} cmp %rdx,%{register}\n{line} jae [^\n]*\n"
+        for byte, register in enumerate(("r8", "r8", "r8", "r8", "r8", "r9"), 3))
+    unique(
+        rf"^{wide}: " + checks.removeprefix(line + " ")
+        + rf"{line} movzbl 0x3\(%rsi,%rcx,1\),%ebp\n{line} movzbl 0x4\(%rsi,%rcx,1\),%r13d\n"
+        rf"{line} movzbl 0x5\(%rsi,%rcx,1\),%r12d\n{line} movzbl 0x6\(%rsi,%rcx,1\),%r15d\n"
+        rf"{line} movzbl \(%rsi,%r8,1\),%edx\n{line} movzbl \(%rsi,%r9,1\),%ecx\n"
+        + "".join(rf"{line} shl [$]{shift:#x},%{register}\n" for shift, register in
+                  ((56, "rcx"), (48, "rdx"), (40, "r15"), (32, "r12"), (24, "r13d"), (16, "ebp"), (8, "r10d")))
+        + "".join(rf"{line} or %{register},%r10\n" for register in
+                  ("r14", "rbp", "r13", "r12", "r15", "rdx", "rcx"))
+        + rf"{line} cmp %rbx,%r10\n{line} jb {rejected} <[^\n]*\n"
+        rf"{end}: add %r11,%rax\n{line} jmp {returned} <", body)
+    for table, expected in ((widths, (2, 4, 8)), (minima, (251, 1 << 16, 1 << 32))):
+        if struct.unpack("<3Q", read_rodata(int(table, 16), 24)) != expected:
+            raise SystemExit("Unexpected compiled request word table")
+
+
 def check_request_typed_header(body, verifier, disassemble, read_rodata):
     line = r"[a-f0-9]+:"
     # Compare all 64 decoded profile bytes with the wire prefix, then
@@ -99,7 +148,8 @@ def check_request_typed_header(body, verifier, disassemble, read_rodata):
         rf"([a-f0-9]+): lea 0x6058\(%rsp\),%rax", body)
     if released != typed:
         raise SystemExit("Unexpected compiled request cleanup target")
-    disassemble(r"calibrated_replay::statement_reader::word", entry=rf"0*{word}")
+    _, word_body = disassemble(r"calibrated_replay::statement_reader::word", entry=rf"0*{word}")
+    check_request_word(word_body, read_rodata)
     unique(rf"^{typed}: lea 0x6058\(%rsp\),%rax\n"
            rf"(?:{line} (?:lea|mov|movq) [^\n]*\n)*?"
            rf"{line} call {verifier:x} <", body)
