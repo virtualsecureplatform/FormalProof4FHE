@@ -302,6 +302,7 @@ def main():
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_finRange",
             "HasteBootsExtractedStatement.replayCapturedRayon_batch_verdict",
+            "HasteBootsExtractedStatement.replayCapturedRayon_batch_interleaved_hashes",
             "HasteBootsExtractedStatement.replayCapturedRayon_sound",
             "HasteBootsExtractedStatement.replayCapturedRayon_success",
             "HasteBootsExtractedStatement.replayCapturedRayon_jobs",

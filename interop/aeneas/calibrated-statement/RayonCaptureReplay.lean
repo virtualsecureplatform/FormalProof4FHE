@@ -372,4 +372,61 @@ theorem replayCapturedRayon_batch_verdict {M E : Type} [BEq E]
   rw [← rayon_reduction_returned_gate, returned, bind_tc_ok] at gate
   cases result <;> exact gate
 
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- With the per-worker observations, a checked Rayon capture gives both
+the batch verdict and the interleaved hash history used by the scheduler. -/
+theorem replayCapturedRayon_batch_interleaved_hashes {E : Type} [BEq E]
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared) [NeZero work.jobs.length]
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (workers : Nat) (capture : List (List Bool × RayonCapturedEvent E))
+    (result : core.result.Result Unit E) (flag : Bool) (drive : RayonDrive Nat E)
+    (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (value : Fin work.jobs.length → Bool) (remaining : Fin work.jobs.length → List NativeTranscript.Observation)
+    (observed : ∀ slot, (OracleProgram.run
+      (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run =
+        (value slot, (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot))
+    (callbacks : ∀ slot flow, (slot, flow) ∈ drive.completed →
+      let index := Fin.ofNat work.jobs.length slot
+      remaining index = [] ∧ (flow = .Continue () ↔ value index = true))
+    (extra : Nat) (memory : RecordedOpeningSchedules)
+    (pending : memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val))
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
+    let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
+      recordedBatchOpeningScheduler (extra + events.length) memory) world).run
+    ((match result with
+      | .Ok _ => batchClaimLoop (preparedBatchComparison target ctx work c width cols)
+          (List.finRange work.binding.queries.val.length)
+      | .Err _ => ok false) = ok true ↔
+      (match execution.1 with
+       | .completed _ completion => completion.status = .accepted work.sample.transcript
+       | .prior _ => False)) ∧
+    execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
+      events.map Prod.snd := by
+  dsimp only
+  obtain ⟨final, trace, residual⟩ := recorded_interleaved_hash_prefixes world
+    (NativeGoldBatchPcsProgram.workers work) events value remaining observed
+  have refines : ∀ slot flow, (slot, flow) ∈ drive.completed →
+      (flow = .Continue () ↔ final (Fin.ofNat work.jobs.length slot) = pure true) := by
+    intro slot flow member
+    obtain ⟨exhausted, agrees⟩ := callbacks slot flow member
+    have localResult := residual (Fin.ofNat work.jobs.length slot)
+    rw [exhausted] at localResult
+    rw [recorded_worker_finished _ world _ localResult, agrees]
+    cases value (Fin.ofNat work.jobs.length slot) <;> simp
+  have queued : memory (recordedBatchOpeningScheduleKey work) = (events.map Prod.fst).map Fin.val := by
+    simpa only [List.map_map, Function.comp_def] using pending
+  have replay := recorded_batch_opening_program_exact ctx world work prepared trace extra memory queued
+  dsimp only at replay
+  simp only [List.length_map] at replay
+  rw [replay]
+  have verdict := replayCapturedRayon_batch_verdict target ctx world work prepared
+    ⟨final, Function.update memory (recordedBatchOpeningScheduleKey work) []⟩
+    workers capture result flag drive checked refines c width cols w right
+  cases result <;> exact ⟨verdict, rfl⟩
+
 end HasteBootsExtractedStatement
