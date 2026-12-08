@@ -235,20 +235,39 @@ def check_linear_responses(body, cancel, read_rodata):
         raise SystemExit("Unexpected compiled linear response error")
 
 
+def check_opening_reducer(body):
+    # The copied ranges preserve both slice lengths. The bridge receives
+    # their minimum, the registry's split budget, and a fresh clear flag.
+    line = r"[a-f0-9]+:"
+    _, _, bridge = unique(
+        rf"{line} movb \$0x0,0xe\(%rsp\)\n{line} lea 0x20\(%rdi\),%rax\n"
+        rf"{line} mov \(%rdi\),%rcx\n{line} mov 0x8\(%rdi\),%r14\n"
+        rf"{line} mov 0x10\(%rdi\),%rdx\n{line} mov 0x18\(%rdi\),%rsi\n"
+        rf"{line} cmp %r14,%rsi\n{line} mov %rcx,0x30\(%rsp\)\n"
+        rf"{line} mov %r14,0x38\(%rsp\)\n{line} mov %rcx,0x10\(%rsp\)\n"
+        rf"{line} mov %r14,0x18\(%rsp\)\n{line} cmovb %rsi,%r14\n"
+        rf"{line} lea 0x40\(%rsp\),%rbx\n{line} lea 0xf\(%rsp\),%rcx\n"
+        rf"{line} mov %rcx,0x40\(%rsp\)\n{line} mov %rcx,0x48\(%rsp\)\n"
+        rf"{line} lea 0xe\(%rsp\),%rcx\n{line} mov %rcx,0x50\(%rsp\)\n"
+        rf"{line} mov %rax,0x58\(%rsp\)\n{line} mov %r14,0x60\(%rsp\)\n"
+        rf"{line} mov %rdx,0x20\(%rsp\)\n{line} mov %rsi,0x28\(%rsp\)\n"
+        rf"{line} mov %fs:0xffffffffffffffb0,%rax\n{line} test %rax,%rax\n"
+        rf"{line} je (?P<global>[a-f0-9]+) <[^\n]*\n{line} add \$0x110,%rax\n"
+        rf"{line} jmp (?P<registry>[a-f0-9]+) <[^\n]*\n"
+        rf"(?P=global): call [a-f0-9]+ <[^\n]*global_registry[^\n]*\n"
+        rf"(?P=registry): mov \(%rax\),%rax\n{line} mov 0x208\(%rax\),%rdx\n"
+        rf"{line} xor %eax,%eax\n{line} cmp \$0xffffffffffffffff,%r14\n"
+        rf"{line} sete %al\n{line} cmp %rdx,%rax\n{line} cmova %rax,%rdx\n"
+        rf"{line} lea 0x10\(%rsp\),%r8\n{line} mov \$0x1,%ecx\n"
+        rf"{line} mov %r14,%rdi\n{line} xor %esi,%esi\n{line} mov %rbx,%r9\n"
+        rf"{line} call ([a-f0-9]+) <[^\n]*\n{line} add \$0x68,%rsp\n"
+        rf"{line} pop %rbx\n{line} pop %r14\n{line} ret$", body)
+    return bridge
+
+
 def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, read_rodata):
     line = r"[a-f0-9]+:"
-    unique(rf"{line} movb \$0x0,0xe\(%rsp\)$", reduce_body)
-    unique(rf"{line} mov \(%rdi\),%rcx\n{line} mov 0x8\(%rdi\),%r14\n"
-           rf"{line} mov 0x10\(%rdi\),%rdx\n{line} mov 0x18\(%rdi\),%rsi\n"
-           rf"{line} cmp %r14,%rsi\n{line} mov %rcx,0x30\(%rsp\)\n"
-           rf"{line} mov %r14,0x38\(%rsp\)\n{line} mov %rcx,0x10\(%rsp\)\n"
-           rf"{line} mov %r14,0x18\(%rsp\)\n{line} cmovb %rsi,%r14", reduce_body)
-    unique(rf"{line} lea 0xe\(%rsp\),%rcx\n{line} mov %rcx,0x50\(%rsp\)\n"
-           rf"{line} mov %rax,0x58\(%rsp\)\n{line} mov %r14,0x60\(%rsp\)\n"
-           rf"{line} mov %rdx,0x20\(%rsp\)\n{line} mov %rsi,0x28\(%rsp\)$", reduce_body)
-    bridge = unique(rf"{line} lea 0x10\(%rsp\),%r8\n{line} mov \$0x1,%ecx\n"
-                    rf"{line} mov %r14,%rdi\n{line} xor %esi,%esi\n{line} mov %rbx,%r9\n"
-                    rf"{line} call ([a-f0-9]+) <", reduce_body)
+    bridge = check_opening_reducer(reduce_body)
     _, body = disassemble(
         r"rayon::iter::plumbing::bridge_producer_consumer::helper::<rayon::iter::zip::ZipProducer<"
         r".*rayon::slice::IterProducer<usize>>.*", entry=rf"0*{bridge}")
@@ -475,9 +494,7 @@ def check_batch_opening(body, disassemble, read_rodata, sampler, encoder, finish
            rf"{line} lea 0xa8\(%rsp\),%rdi\n{line} call {finish:x} <", body)
 
     _, reducer = disassemble(r"rayon::iter::try_reduce::try_reduce::<.*::verify_many<.*", entry=rf"0*{reduce}")
-    bridge = unique(rf"{line} lea 0x10\(%rsp\),%r8\n{line} mov \$0x1,%ecx\n"
-                    rf"{line} mov %r14,%rdi\n{line} xor %esi,%esi\n{line} mov %rbx,%r9\n"
-                    rf"{line} call ([a-f0-9]+) <", reducer)
+    bridge = check_opening_reducer(reducer)
     _, worker = disassemble(
         r"rayon::iter::plumbing::bridge_producer_consumer::helper::<rayon::iter::zip::ZipProducer<"
         r".*::verify_many<.*", entry=rf"0*{bridge}")
