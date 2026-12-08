@@ -190,6 +190,119 @@ theorem mul_value (left right : GoldWord) :
     goldValue (mul left right) = goldValue left * goldValue right := by
   simpa only [mul, mulWide, Nat.cast_mul, goldValue] using reduce_value (mulWide left right)
 
+/-- The opening worker detects unsigned addition carry by comparing the
+wrapped sum with the original accumulator. -/
+theorem opening_carry (acc term : GoldWord) :
+    (acc.val + term.val) % wordModulus < acc.val ↔ wordModulus ≤ acc.val + term.val := by
+  have a := acc.isLt
+  have t := term.isLt
+  change acc.val < wordModulus at a
+  change term.val < wordModulus at t
+  by_cases carry : wordModulus ≤ acc.val + term.val
+  · rw [Nat.mod_eq_sub_mod carry, Nat.mod_eq_of_lt (by omega)]
+    omega
+  · rw [Nat.mod_eq_of_lt (by omega)]
+    omega
+
+/-- The opening worker compares both operands after a conditional wrapping
+addition of `0xffffffff`, selected above `0xffffffff00000000`. -/
+def openingCompareWord (word : GoldWord) : ℕ :=
+  if word.val ≤ 0xffffffff00000000 then word.val else (word.val + epsilon) % wordModulus
+
+theorem openingCompareWord_eq (word : GoldWord) : openingCompareWord word = goldCanonical word := by
+  have bound := word.isLt
+  unfold openingCompareWord goldCanonical epsilon wordModulus goldilocksModulus
+  norm_num only [Nat.reducePow] at bound ⊢
+  split_ifs with small canonical
+  · omega
+  · rfl
+  · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
+  · omega
+
+theorem opening_compare_iff (left right : GoldWord) :
+    openingCompareWord left = openingCompareWord right ↔ goldValue left = goldValue right := by
+  rw [openingCompareWord_eq, openingCompareWord_eq, goldValue_eq_iff]
+
+/-- The two correction words of the inlined accumulator addition, with the
+first carry detected by comparison and the second by the addition flag. -/
+def openingAccumulate (acc term : GoldWord) : ℕ :=
+  let wrapped := (acc.val + term.val) % wordModulus
+  let corrected := wrapped + if wrapped < acc.val then epsilon else 0
+  corrected % wordModulus + if wordModulus ≤ corrected then epsilon else 0
+
+theorem openingAccumulate_eq (acc term : GoldWord) : openingAccumulate acc term = addRaw acc term := by
+  simp only [openingAccumulate, addRaw, addLow, addCorrection, opening_carry]
+  rfl
+
+/-- Product reduction in the opening loop uses a borrow-selected wrapped
+subtraction, then a carry-selected correction of the low word. -/
+def openingReduce (word : WideWord) : ℕ :=
+  let difference := (low word + wordModulus - highHigh word) % wordModulus
+  let selected := if low word < highHigh word then
+      (difference + goldilocksModulus) % wordModulus
+    else difference
+  let total := selected + highLow word * epsilon
+  (total % wordModulus + if wordModulus ≤ total then epsilon else 0) % wordModulus
+
+theorem openingReduce_eq (word : WideWord) : openingReduce word = reduceRaw word := by
+  have bounds := reduce_bounds word
+  have selected :
+      (if low word < highHigh word then
+        ((low word + wordModulus - highHigh word) % wordModulus + goldilocksModulus) % wordModulus
+      else (low word + wordModulus - highHigh word) % wordModulus) = reduceLow word := by
+    unfold reduceLow
+    split_ifs with borrow
+    · have lower := bounds.1 borrow
+      have upper := Nat.mod_lt (low word + wordModulus - highHigh word)
+        (by decide : 0 < wordModulus)
+      have constants : goldilocksModulus + epsilon = wordModulus := by decide
+      rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]
+      omega
+    · exact (Nat.sub_zero _).symm
+  dsimp only [openingReduce]
+  rw [selected]
+  change reduceRaw word % wordModulus = reduceRaw word
+  exact Nat.mod_eq_of_lt bounds.2.2.1
+
+def openingMulAdd (acc coefficient column : GoldWord) : GoldWord :=
+  let product := openingReduce (mulWide coefficient column)
+  let term : GoldWord := ⟨product, by
+    dsimp only [product]
+    rw [openingReduce_eq]
+    exact (reduce_bounds _).2.2.1⟩
+  ⟨openingAccumulate acc term, by rw [openingAccumulate_eq]; exact (add_bounds _ _).1⟩
+
+theorem openingMulAdd_eq (acc coefficient column : GoldWord) :
+    openingMulAdd acc coefficient column = add acc (mul coefficient column) := by
+  have product : (⟨openingReduce (mulWide coefficient column), by
+      rw [openingReduce_eq]; exact (reduce_bounds _).2.2.1⟩ : GoldWord) = mul coefficient column :=
+    Fin.ext (openingReduce_eq _)
+  apply Fin.ext
+  change openingAccumulate acc _ = _
+  rw [openingAccumulate_eq, product]
+  rfl
+
+/-- The comparison after the multiply-add fold tests the field sum, even
+when the accumulator and response are lazy words. -/
+theorem opening_fold_compare (terms : List (GoldWord × GoldWord)) (acc response : GoldWord) :
+    openingCompareWord (terms.foldl (fun a (c, x) => openingMulAdd a c x) acc) =
+      openingCompareWord response ↔
+    goldValue acc + (terms.map (fun (c, x) => goldValue c * goldValue x)).sum = goldValue response := by
+  rw [opening_compare_iff]
+  have fold (xs : List (GoldWord × GoldWord)) (a : GoldWord) :
+      goldValue (xs.foldl (fun a (c, x) => openingMulAdd a c x) a) =
+        goldValue a + (xs.map (fun (c, x) => goldValue c * goldValue x)).sum := by
+    induction xs generalizing a with
+    | nil => simp
+    | cons pair xs ih =>
+      obtain ⟨c, x⟩ := pair
+      simp only [List.foldl_cons, List.map_cons]
+      rw [ih]
+      simp only [openingMulAdd_eq, add_value, mul_value,
+        List.sum_cons, add_assoc]
+  rw [fold]
+
 /-- Left-to-right addition accumulates from raw zero without normalization. -/
 def sum (values : List GoldWord) : GoldWord := values.foldl add 0
 
