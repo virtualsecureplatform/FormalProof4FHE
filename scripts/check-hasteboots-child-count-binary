@@ -40,7 +40,39 @@ def check_relation_handoff(body, relation, disassemble):
            rf"{line} call [a-f0-9]+ <[^\n]*packed_ntt[^\n]*new_canonical", body)
 
 
-def check_request_slices(body, disassemble, read_rodata):
+def check_statement_prefix(body, word):
+    line = r"[a-f0-9]+:"
+    call = rf"{line} call {word:x} <[^\n]*\n"
+    rejected = unique(rf"{line} xor %ecx,%ecx\n{call}"
+                      rf"{line} cmpl \$0x1,0x38\(%rsp\)\n{line} jne ([a-f0-9]+) <", body)
+    unique(rf"^{rejected}: movq \$0x0,\(%rbx\)", body)
+    for field, slot, counter in ((0, 0x38, "r13"), (1, 0x38, "rbp"), (2, 0, "rbp")):
+        tag = rf"{slot:#x}\(%rsp\)" if slot else r"\(%rsp\)"
+        value = rf"{slot + 8:#x}\(%rsp\)"
+        cursor = rf"{slot + 16:#x}\(%rsp\)"
+        count_args = (rf"{line} lea 0x38\(%rsp\),%rdi\n{line} xor %ecx,%ecx\n" if field == 0 else
+                      rf"{line} " + (r"lea 0x38\(%rsp\),%rdi" if slot else r"mov %rsp,%rdi") + "\n"
+                      + rf"{line} mov %r15,%rsi\n{line} mov %r14,%rdx\n{line} mov %r12,%rcx\n")
+        reject_short = (rf"{line} je [^\n]*\n{rejected}: movq \$0x0,\(%rbx\)" if field == 0 else
+                        rf"{line} jne {rejected} <")
+        unique(count_args + call + rf"{line} cmpl \$0x1,{tag}\n{line} jne {rejected} <[^\n]*\n"
+               rf"{line} mov {cursor},%rax\n{line} cmpq \$0x2d8,{value}\n"
+               rf"{line} setne %cl\n{line} mov %r14,%rdx\n{line} sub %rax,%rdx\n"
+               rf"{line} cmp \$0x2d9,%rdx\n{line} setb %dl\n{line} or %cl,%dl\n" + reject_short, body)
+        unique(rf"^([a-f0-9]+): mov %r12,%rdi\n{line} mov %r15,%rsi\n{line} mov %r14,%rdx\n"
+               + call + rf"{line} cmpl \$0x1,{tag}\n{line} jne {rejected} <[^\n]*\n"
+               rf"{line} mov {value},%rax\n{line} mov {cursor},%rcx\n"
+               rf"{line} mov %rax,0x16f8\(%rsp,%{counter},8\)\n{line} inc %{counter}\n"
+               rf"{line} cmp \$0x2d8,%{counter}\n{line} jne \1 <[^\n]*\n"
+               rf"{line} " + (r"lea 0x38\(%rsp\),%rdi" if slot else r"mov %rsp,%rdi") + "\n"
+               + rf"{line} mov %r15,%rsi\n{line} mov %r14,%rdx\n" + call
+               + rf"{line} cmpb \$0x0,{tag}\n{line} je {rejected} <", body)
+    unique(rf"{line} mov %r13,0x16c8\(%rbx\)\n{line} mov 0x18\(%rsp\),%rax\n"
+           rf"{line} mov %rax,0x2d90\(%rbx\)\n{line} movaps 0x20\(%rsp\),%xmm0\n"
+           rf"{line} movups %xmm0,0x4458\(%rbx\)\n{line} movq \$0x1,\(%rbx\)", body)
+
+
+def check_request_slices(body, word, disassemble, read_rodata):
     line = r"[a-f0-9]+:"
     # The borrowed statement option is a pointer/length pair. A null
     # pointer makes the request buffer supply both input slices.
@@ -54,14 +86,20 @@ def check_request_slices(body, disassemble, read_rodata):
         rf"{line} mov 0x38\(%rsp\),%rax\n{line} mov %rax,0x8\(%rsp\)\n"
         rf"([a-f0-9]+): lea 0x1bf0\(%rsp\),%rdi\n{line} mov 0x20\(%rsp\),%rsi\n"
         rf"{line} mov 0x18\(%rsp\),%rdx\n{line} call ([a-f0-9]+) <", body)
-    disassemble(r"calibrated_replay::entry::statement_fields", entry=rf"0*{statement}")
+    _, fields_body = disassemble(r"calibrated_replay::entry::statement_fields", entry=rf"0*{statement}")
     prefix, rejected, split = unique(
         rf"^{joined}: lea 0x1bf0\(%rsp\),%rdi\n{line} mov 0x38\(%rsp\),%rsi\n"
         rf"{line} mov %r13,%rdx\n{line} call ([a-f0-9]+) <[^\n]*\n"
         rf"{line} cmpl \$0x1,0x1bf0\(%rsp\)\n{line} jne ([a-f0-9]+) <[^\n]*\n"
         rf"{line} mov 0x6050\(%rsp\),%rcx\n{line} mov %rcx,0x18\(%rsp\)\n"
         rf"{line} sub %rcx,%r13\n{line} jae ([a-f0-9]+) <[^\n]*\n\2:", body)
-    disassemble(r"calibrated_replay::statement_reader::statement_prefix", entry=rf"0*{prefix}")
+    _, prefix_body = disassemble(r"calibrated_replay::statement_reader::statement_prefix", entry=rf"0*{prefix}")
+    check_statement_prefix(prefix_body, word)
+    unique(rf"{line} mov %rdx,%rbp\n{line} mov %rsi,%r12\n{line} mov %rdi,%rbx\n"
+           rf"{line} lea 0x4450\(%rsp\),%rdi\n{line} call {prefix} <[^\n]*\n"
+           rf"{line} cmpl \$0x1,0x4450\(%rsp\)\n{line} jne ([a-f0-9]+) <[^\n]*\n"
+           rf"(?:{line} (?:mov|lea|call) [^\n]*\n)*?"
+           rf"{line} cmp %rbp,0x88b0\(%rsp\)\n{line} jne \1 <", fields_body)
     message = unique(rf"^{rejected}: lea -?0x[a-f0-9]+\(%rip\),%rdi # ([a-f0-9]+) <[^\n]*\n"
                      rf"{line} mov \$0x1c,%esi\n{line} call [a-f0-9]+ <", body)
     expected = b"invalid calibrated statement"
@@ -148,7 +186,7 @@ def check_request_typed_header(body, verifier, disassemble, read_rodata):
         rf"([a-f0-9]+): lea 0x6058\(%rsp\),%rax", body)
     if released != typed:
         raise SystemExit("Unexpected compiled request cleanup target")
-    _, word_body = disassemble(r"calibrated_replay::statement_reader::word", entry=rf"0*{word}")
+    word_address, word_body = disassemble(r"calibrated_replay::statement_reader::word", entry=rf"0*{word}")
     check_request_word(word_body, read_rodata)
     unique(rf"^{typed}: lea 0x6058\(%rsp\),%rax\n"
            rf"(?:{line} (?:lea|mov|movq) [^\n]*\n)*?"
@@ -161,6 +199,7 @@ def check_request_typed_header(body, verifier, disassemble, read_rodata):
     expected = b"typed proof header differs from the wire"
     if read_rodata(int(message, 16), len(expected)) != expected:
         raise SystemExit("Unexpected compiled typed proof header error")
+    return word_address
 
 
 def check_request_verdict(body, verifier):
@@ -985,8 +1024,8 @@ def main():
            rf"{address} movups 0x8\(%rsp\),%xmm0\n{address} movups %xmm0,\(%rbx\)\n"
            rf"{address} add \$0x40,%rsp\n{address} pop %rbx\n{address} ret$", converter)
     _, caller = disassemble(r"calibrated_replay::entry::verify_request")
-    check_request_slices(caller, disassemble, read_rodata)
-    check_request_typed_header(caller, verifier, disassemble, read_rodata)
+    word = check_request_typed_header(caller, verifier, disassemble, read_rodata)
+    check_request_slices(caller, word, disassemble, read_rodata)
     check_request_verdict(caller, verifier)
     reader, reader_body = disassemble(
         r"calibrated_replay::entry::read::<snarks::packed_pbs::canonical::classical::Proof<.*>")
