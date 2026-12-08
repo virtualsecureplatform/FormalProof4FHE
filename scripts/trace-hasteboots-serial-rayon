@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Capture the first single-opening Rayon run in the pinned Linux x86-64 replay."""
+"""Capture a one- or four-worker single opening in the pinned Linux x86-64 replay."""
 
 import argparse
+import ast
 import ctypes
 import hashlib
 import json
 import os
 import platform
+import re
 from pathlib import Path
 import shutil
 import signal
@@ -118,7 +120,64 @@ def check_serial_rejection(events, replay_log):
         raise RuntimeError("Native hash trace differs from the one-worker rejection replay")
 
 
-def capture(binary, directory):
+def check_parallel_rejection(events, replay_log):
+    root = events[0]
+    expected = {(): (0, root["length"], 4)}
+    entered = {}
+    branches = {}
+    finished = {}
+    errors = {}
+    for event in events:
+        path = tuple(event["path"])
+        kind = event["event"]
+        start, length, budget = expected[path]
+        if kind == "enter":
+            if (path in entered or event["cancel"] not in (0, 1) or
+                    (event["length"], event["budget"]) != (length, budget)):
+                raise RuntimeError("Wrong native child length or budget")
+            if event["migrated"] and (not path or not path[-1]):
+                raise RuntimeError("Unexpected migration on root or left child")
+            entered[path] = event
+        elif kind == "fork":
+            entry = entered[path]
+            midpoint = length // 2
+            restored = max(budget // 2, 4) if entry["migrated"] else budget // 2
+            if (entry["cancel"] or midpoint == 0 or not (budget or entry["migrated"]) or
+                    event["midpoint"] != midpoint or event["left_length"] != midpoint or
+                    event["right_length"] != length - midpoint or
+                    event["left_budget"] != restored or event["right_budget"] != restored or
+                    not event["shared_flag"]):
+                raise RuntimeError("Wrong native fork arguments")
+            children = (path + (False,), path + (True,))
+            branches[path] = children
+            expected[children[0]] = (start, midpoint, restored)
+            expected[children[1]] = (start + midpoint, length - midpoint, restored)
+        elif kind == "publish":
+            if path in errors or path in branches or entered[path]["cancel"]:
+                raise RuntimeError("Unexpected native error publication")
+            errors[path] = event["error"]
+        elif kind == "return":
+            if path in branches:
+                left, right = (finished[child] for child in branches[path])
+                error = left if left is not None else right
+            else:
+                error = errors.get(path)
+                if error is None and not entered[path]["cancel"]:
+                    raise RuntimeError("Native leaf returned without failure or entry cancellation")
+            if path in finished or event["error"] != error:
+                raise RuntimeError("Wrong native join result")
+            finished[path] = error
+    if finished.keys() != expected.keys() or finished[()] != "invalid column authentication":
+        raise RuntimeError("Incomplete native rejection trace")
+    slots = re.search(
+        rf"With 4 Rayon workers, authentication rejected after hashing slots (\[[^\n]*\]) of {root['length']}\.",
+        replay_log)
+    predicted = {expected[path][0] for path in errors}
+    if slots is None or sorted(ast.literal_eval(slots[1])) != sorted(predicted):
+        raise RuntimeError("Native leaf paths disagree with recorded hash slots")
+
+
+def capture(binary, directory, parallel):
     child = os.fork()
     if child == 0:
         try:
@@ -137,10 +196,12 @@ def capture(binary, directory):
     ptrace(PTRACE_SETOPTIONS, child, data=PTRACE_O_TRACECLONE | PTRACE_O_EXITKILL)
     arm(child, base)
     ptrace(PTRACE_CONT, child)
-    owner = None
-    depth = 0
-    finished = False
+    runs = []
     events = []
+    stacks = {}
+    pending = {}
+    flag = None
+    target = 2 if parallel else 1
     exit_code = None
     while True:
         try:
@@ -157,33 +218,51 @@ def capture(binary, directory):
         if event == PTRACE_EVENT_CLONE:
             delivery = 0
         elif received == signal.SIGSTOP:
-            if not finished:
+            if len(runs) < target:
                 arm(pid, base)
             delivery = 0
         elif received == signal.SIGTRAP:
             regs = registers(pid)
             site = regs["rip"] - base
             if site in SITES:
-                if not finished:
-                    if owner is None:
-                        if site != SITES[0]:
-                            raise RuntimeError("Observed a bridge event before entry")
-                        owner = pid
-                    if pid != owner:
-                        raise RuntimeError("Another worker entered the first bridge run")
-                    events.append(observe(pid, site, regs))
+                if len(runs) < target:
+                    entry = observe(pid, site, regs)
+                    stack = stacks.setdefault(pid, [])
                     if site == SITES[0]:
-                        depth += 1
-                    elif site == SITES[3]:
-                        depth -= 1
-                        finished = depth == 0
-                if finished:
+                        consumer_flag = word(pid, regs["r9"] + 16)
+                        producer = word(pid, regs["r8"])
+                        key = (producer, entry["length"])
+                        if flag is None:
+                            flag = consumer_flag
+                            path = ()
+                        else:
+                            if flag != consumer_flag or key not in pending:
+                                raise RuntimeError("Cannot associate the native child with its fork")
+                            path = pending.pop(key)
+                        stack.append(path)
+                    if not stack:
+                        raise RuntimeError("Observed a bridge event before entry")
+                    path = stack[-1]
+                    if site == SITES[1]:
+                        closure = regs["rsi"]
+                        pending[word(pid, closure + 104), entry["left_length"]] = path + (False,)
+                        pending[word(pid, closure + 24), entry["right_length"]] = path + (True,)
+                    events.append(dict(entry, path=path) if parallel else entry)
+                    if site == SITES[3]:
+                        stack.pop()
+                        if not path:
+                            if pending or any(stacks.values()):
+                                raise RuntimeError("Root returned with outstanding child calls")
+                            runs.append(events)
+                            events = []
+                            flag = None
+                if len(runs) == target:
                     ptrace(PTRACE_POKEUSER, pid, DEBUG_REGISTER_OFFSET + 8 * 7, 0)
                 delivery = 0
         ptrace(PTRACE_CONT, pid, data=delivery)
-    if exit_code != 0 or not finished:
-        raise RuntimeError(f"Replay exit {exit_code}, finished trace {finished}")
-    return events
+    if exit_code != 0 or len(runs) != target:
+        raise RuntimeError(f"Replay exit {exit_code}, captured {len(runs)} of {target} runs")
+    return runs[-1]
 
 
 def main():
@@ -191,6 +270,7 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("fixture", type=Path, help="directory with descriptor.bin, setup.bin, and statement.bin")
     parser.add_argument("output", type=Path, help="new directory for the capture and replay log")
+    parser.add_argument("--parallel", action="store_true", help="capture the four-worker rejection instead")
     args = parser.parse_args()
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise SystemExit("This trace requires Linux x86-64")
@@ -201,10 +281,12 @@ def main():
     output.mkdir()
     for filename in ("descriptor.bin", "setup.bin", "statement.bin"):
         shutil.copyfile(args.fixture / filename, output / filename)
-    events = capture(binary, output)
-    trace = output / "serial-rayon.json"
-    trace.write_text(json.dumps({"elf_sha256": ELF_SHA256, "events": events}, indent=2) + "\n")
-    check_serial_rejection(events, (output / "replay.log").read_text())
+    events = capture(binary, output, args.parallel)
+    trace = output / ("parallel-rayon.json" if args.parallel else "serial-rayon.json")
+    trace.write_text(json.dumps({"elf_sha256": ELF_SHA256, "workers": 4 if args.parallel else 1,
+                                 "events": events}, indent=2) + "\n")
+    check = check_parallel_rejection if args.parallel else check_serial_rejection
+    check(events, (output / "replay.log").read_text())
     print(trace)
 
 
