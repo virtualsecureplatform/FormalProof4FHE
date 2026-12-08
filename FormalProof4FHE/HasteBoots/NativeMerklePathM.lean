@@ -52,6 +52,37 @@ theorem enumerated_fold (hash : Digest → Digest → M Digest) (index level : �
     simpa only [Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow] using ih (level+1) next
 
 omit [LawfulMonad M] in
+/-- The 64-bit register form of x86 `bt` masks the bit offset modulo 64.
+For a bounded path the mask changes no offset, so the sibling loop
+performs the same ordered hash calls as the native path model. -/
+theorem masked_enumerated_fold (hash : Digest → Digest → M Digest) (index level : ℕ)
+    (leaf : Digest) (siblings : List Digest) (bounded : level + siblings.length ≤ 64) :
+    (siblings.zipIdx level).foldlM (fun acc item =>
+      if ((index >>> (item.2 % 64)) &&& 1) = 0 then hash acc item.1 else hash item.1 acc) leaf =
+    loopFrom hash index level leaf siblings := by
+  induction siblings generalizing level leaf with
+  | nil => rfl
+  | cons sibling rest ih =>
+    have offset : level < 64 := by simp only [List.length_cons] at bounded; omega
+    have tail : level + 1 + rest.length ≤ 64 := by simp only [List.length_cons] at bounded; omega
+    simp only [List.zipIdx_cons, List.foldlM_cons, loopFrom, branch,
+      Nat.mod_eq_of_lt offset, Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
+    apply congrArg (fun k => _ >>= k)
+    funext next
+    simpa only [Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow] using ih (level+1) next tail
+
+omit [LawfulMonad M] in
+/-- Starting at the supplied leaf, the bounded register-indexed loop has the
+same root and effects as the native checker on the unsigned column index. -/
+theorem register_path_fold (hash : Digest → Digest → M Digest) (index : BitVec 64)
+    (leaf : Digest) (siblings : List Digest) (bounded : siblings.length ≤ 64) :
+    siblings.zipIdx.foldlM (fun acc item =>
+      if ((index.toNat >>> (item.2 % 64)) &&& 1) = 0
+      then hash acc item.1 else hash item.1 acc) leaf =
+    loopFrom hash index.toNat 0 leaf siblings :=
+  masked_enumerated_fold hash index.toNat 0 leaf siblings (by simpa only [Nat.zero_add] using bounded)
+
+omit [LawfulMonad M] in
 theorem loopFrom_root (hash : Digest → Digest → M Digest) (index level : ℕ) (leaf : Digest)
     (siblings : List Digest) :
     loopFrom hash index level leaf siblings = root hash (index / 2 ^ level) leaf siblings := by
