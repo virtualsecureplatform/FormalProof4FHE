@@ -662,12 +662,35 @@ def check_opening_join(disassemble, bridge, join):
            rf"{line} add \$0x88,%r15\n{line} movzbl 0x4\(%rsp\),%ebp\n"
            rf"{line} mov %ebp,%esi\n{line} mov %r15,%r9\n"
            rf"{line} call {bridge} <[^\n]*\n{line} mov %rax,%r15\n{line} mov %rdx,%rbx", joined)
+    # A completed stack job supplies the right result directly. Otherwise
+    # only the matching code/environment pair takes the local-right path.
+    local, completed = unique(
+        rf"{line} mov %r12,%rcx\n{line} xor %rdx,%rcx\n{line} mov %rax,%rsi\n"
+        rf"{line} xor %r13,%rsi\n{line} or %rcx,%rsi\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov %rdx,%rdi\n{line} call \*%rax\n{line} jmp [^\n]*\n"
+        rf"{line} mov 0x88\(%rsp\),%rax\n{line} cmp \$0x3,%rax\n{line} jne [^\n]*\n"
+        rf"([a-f0-9]+): mov 0x68\(%rsp\),%rax", joined)
+    unique(rf"{line} mov 0x88\(%rsp\),%rax\n{line} cmp \$0x3,%rax\n"
+           rf"{line} je {completed} <[^\n]*\n{line} mov %r14,%rdi\n"
+           rf"{line} call [^\n]*take_local_job[^\n]*\n{line} test %rax,%rax", joined)
+    merged = unique(rf"^{completed}: mov 0x68\(%rsp\),%rax\n{line} mov 0x70\(%rsp\),%r14\n"
+                    rf"{line} mov 0x78\(%rsp\),%r13\n{line} cmp \$0x1,%rax\n"
+                    rf"{line} je ([a-f0-9]+) <", joined)
+    unique(rf"^{local}: lea 0xe8\(%rsp\),%rdi\n{line} lea 0x10\(%rsp\),%rsi\n"
+           rf"{line} mov \$0x90,%edx\n{line} call [^\n]*<memcpy@[^\n]*\n"
+           rf"{line} mov 0xe8\(%rsp\),%rax\n{line} test %rax,%rax\n{line} je [^\n]*\n"
+           rf"{line} mov 0xf0\(%rsp\),%rcx\n{line} mov 0xf8\(%rsp\),%rsi\n"
+           rf"{line} movups 0x28\(%rsp\),%xmm0\n{line} movups 0x38\(%rsp\),%xmm1\n"
+           rf"{line} movups 0x48\(%rsp\),%xmm2\n{line} movups 0x58\(%rsp\),%xmm3\n"
+           rf"{line} movaps %xmm1,0xb0\(%rsp\)\n{line} movaps %xmm0,0xa0\(%rsp\)\n"
+           rf"{line} movaps %xmm3,0xd0\(%rsp\)\n{line} movaps %xmm2,0xc0\(%rsp\)\n"
+           rf"{line} mov \(%rax\),%rdi", joined)
     unique(rf"{line} mov \(%rax\),%rdi\n{line} sub \(%rcx\),%rdi\n"
            rf"{line} mov \(%rsi\),%rdx\n{line} mov 0x8\(%rsi\),%rcx\n"
            rf"{line} lea 0xa0\(%rsp\),%r8\n{line} lea 0xc0\(%rsp\),%r9\n"
            rf"{line} mov %ebp,%esi\n{line} call {bridge} <[^\n]*\n"
            rf"{line} mov %rax,%r14\n{line} mov %rdx,%r13", joined)
-    unique(rf"{line} mov 0x8\(%rsp\),%rax\n{line} mov %r15,\(%rax\)\n"
+    unique(rf"^{merged}: mov 0x8\(%rsp\),%rax\n{line} mov %r15,\(%rax\)\n"
            rf"{line} mov %rbx,0x8\(%rax\)\n{line} mov %r14,0x10\(%rax\)\n"
            rf"{line} mov %r13,0x18\(%rax\)$", joined)
     stolen = unique(
@@ -675,7 +698,7 @@ def check_opening_join(disassemble, bridge, join):
         rf"{line} mov %r13,\(%rax,%rsi,1\)\n{line} lea 0x10\(%rsp\),%r12\n"
         rf"{line} mov %r12,0x8\(%rax,%rsi,1\)", joined)
     _, job = disassemble(r"<.*StackJob<.*> as rayon_core::job::Job>::execute", entry=rf"0*{stolen}")
-    unique(rf"{line} mov \(%rdi\),%rcx\n{line} mov 0x8\(%rdi\),%rax\n"
+    publish = unique(rf"{line} mov \(%rdi\),%rcx\n{line} mov 0x8\(%rdi\),%rax\n"
            rf"{line} movq \$0x0,\(%rdi\)\n{line} test %rcx,%rcx\n{line} je [^\n]*\n"
            rf"{line} mov %rdi,%rbx\n{line} movups 0x10\(%rdi\),%xmm0\n"
            rf"{line} movups 0x20\(%rdi\),%xmm1\n{line} movups 0x30\(%rdi\),%xmm2\n"
@@ -687,7 +710,13 @@ def check_opening_join(disassemble, bridge, join):
            rf"{line} lea 0x18\(%rsp\),%r8\n{line} lea 0x38\(%rsp\),%r9\n"
            rf"{line} mov \(%rcx\),%rdi\n{line} sub \(%rax\),%rdi\n"
            rf"{line} mov \(%rsi\),%rdx\n{line} mov 0x8\(%rsi\),%rcx\n"
-           rf"{line} mov \$0x1,%esi\n{line} call {bridge} <", job)
+           rf"{line} mov \$0x1,%esi\n{line} call {bridge} <[^\n]*\n"
+           rf"{line} mov %rax,%r14\n{line} mov %rdx,%r15\n{line} mov \$0x1,%r13d\n"
+           rf"{line} cmpl \$0x2,0x58\(%rbx\)\n{line} jb ([a-f0-9]+) <", job)
+    unique(rf"^{publish}: mov %r13,0x58\(%rbx\)\n{line} mov %r14,0x60\(%rbx\)\n"
+           rf"{line} mov %r15,0x68\(%rbx\)", job)
+    unique(rf"{line} mov 0x80\(%rbx\),%rsi\n{line} mov \$0x3,%eax\n"
+           rf"{line} xchg %rax,0x78\(%rbx\)", job)
 
 
 def check_batch_linear_responses(body, cancel, read_rodata):
