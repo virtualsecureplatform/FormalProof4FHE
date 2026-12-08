@@ -139,4 +139,46 @@ theorem rayon_register_callback_atPath {J : Type} [DecidableEq J]
   cases stored
   exact ⟨flow, after, branched, replayed, localAt⟩
 
+/-- Each folder supplies its returned register pair. Every internal node
+uses the compiled conditional moves on the ordered child pairs. -/
+inductive RayonRegisterReturn :
+    RayonReduction (BitVec 64 × BitVec 64) → BitVec 64 × BitVec 64 → Prop where
+  | folder (items) (result)
+      (returned : (RayonReduction.folder items).returned =
+        ok (rayonRegisterResult (NativeGoldPcsPaths.decodeRegisterError result))) :
+      RayonRegisterReturn (.folder items) result
+  | join {left right a b}
+      (first : RayonRegisterReturn left a) (second : RayonRegisterReturn right b) :
+      RayonRegisterReturn (.join left right) (NativeGoldPcsPaths.registerJoin a b)
+
+theorem rayon_register_return_exact {tree : RayonReduction (BitVec 64 × BitVec 64)}
+    {result : BitVec 64 × BitVec 64} (returned : RayonRegisterReturn tree result) :
+    tree.returned = ok (rayonRegisterResult (NativeGoldPcsPaths.decodeRegisterError result)) := by
+  induction returned with
+  | folder _ _ returned => exact returned
+  | join _ _ first second =>
+    simpa only [RayonReduction.returned, first, second, bind_tc_ok] using
+      (rayon_register_join_exact _ _)
+
+/-- The compiled root's null pointer implements the success gate of a
+completed bridge replay, including when both subtrees return errors. -/
+theorem rayon_register_bridge_return {J : Type} [DecidableEq J] (jobs : List J)
+    (minimum maximum len threads : Std.Usize)
+    (events : List (List Bool × RayonBridgeEvent J (BitVec 64 × BitVec 64)))
+    (flag : Bool) (drive : RayonDrive J (BitVec 64 × BitVec 64))
+    (replayed : replayRayonBridgeEvents jobs minimum maximum len threads events = some (flag, drive))
+    (result : BitVec 64 × BitVec 64) (returned : RayonRegisterReturn drive.reduction result) :
+    result.1 = 0 ↔ flag = false := by
+  have verdict := rayon_bridge_events_join_return jobs minimum maximum len threads events flag drive replayed
+  rw [rayon_register_return_exact returned] at verdict
+  by_cases success : result.1 = 0
+  · have decoded : NativeGoldPcsPaths.decodeRegisterError result = none := ite_eq_left success
+    rw [decoded] at verdict
+    exact ⟨fun _ => verdict.mp rfl, fun _ => success⟩
+  · have decoded : NativeGoldPcsPaths.decodeRegisterError result = some result := ite_eq_right success
+    rw [decoded] at verdict
+    refine ⟨fun zero => (success zero).elim, fun clear => ?_⟩
+    have impossible := verdict.mpr clear
+    cases impossible
+
 end HasteBootsExtractedStatement
