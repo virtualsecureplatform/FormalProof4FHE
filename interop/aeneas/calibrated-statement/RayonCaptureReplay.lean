@@ -2,36 +2,36 @@ namespace HasteBootsExtractedStatement
 
 open Aeneas Aeneas.Std Result
 
-inductive RayonCapturedEvent where
+inductive RayonCapturedEvent (E : Type) where
   | enter (length budget : Nat) (migrated : Bool) (cancel : Nat)
   | fork (midpoint rightBudget leftBudget rightLength leftLength : Nat) (shared : Bool)
-  | publish (cancelBefore : Nat) (error : String)
-  | returned (error : Option String)
+  | publish (cancelBefore : Nat) (error : E)
+  | returned (error : Option E)
 
-private structure CapturedBranch where
+private structure CapturedBranch (E : Type) where
   start : Nat
   length : Nat
   budget : Nat
   entered : Option (Bool × Bool) := none
   children : Bool := false
-  error : Option String := none
-  returned : Option (Option String) := none
+  error : Option E := none
+  returned : Option (Option E) := none
 
 private abbrev CapturedPath := List Bool
-private abbrev CapturedBranches := List (CapturedPath × CapturedBranch)
-private abbrev CapturedBridgeEvents := List (CapturedPath × RayonBridgeEvent Nat String)
+private abbrev CapturedBranches (E : Type) := List (CapturedPath × CapturedBranch E)
+private abbrev CapturedBridgeEvents (E : Type) := List (CapturedPath × RayonBridgeEvent Nat E)
 
 private def captureUsize (n : Nat) : Option Std.Usize :=
   if h : n ≤ UScalar.cMax .Usize then some (UScalar.ofNat n h) else none
 
-private def capturedBranchAt (branches : CapturedBranches) (path : CapturedPath) :
-    Option CapturedBranch :=
+private def capturedBranchAt {E : Type} (branches : CapturedBranches E) (path : CapturedPath) :
+    Option (CapturedBranch E) :=
   (branches.find? (fun entry => entry.1 == path)).map Prod.snd
 
-private def lowerCapturedEvent (threads : Std.Usize)
-    (capture : List (CapturedPath × RayonCapturedEvent))
-    (state : CapturedBranches × CapturedBridgeEvents)
-    (entry : CapturedPath × RayonCapturedEvent) : Option (CapturedBranches × CapturedBridgeEvents) := do
+private def lowerCapturedEvent {E : Type} [BEq E] (threads : Std.Usize)
+    (capture : List (CapturedPath × RayonCapturedEvent E))
+    (state : CapturedBranches E × CapturedBridgeEvents E)
+    (entry : CapturedPath × RayonCapturedEvent E) : Option (CapturedBranches E × CapturedBridgeEvents E) := do
   let (branches, events) := state
   let (path, event) := entry
   let branch ← capturedBranchAt branches path
@@ -83,8 +83,8 @@ private def lowerCapturedEvent (threads : Std.Usize)
 /-- Check recorded branch geometry and returns, then run the bridge and
 publication checkers on the resulting events. Return the joined error
 and the completed job slots in producer order. -/
-def replayCapturedRayonRejection (workers length : Nat)
-    (capture : List (CapturedPath × RayonCapturedEvent)) : Option (String × List Nat) := do
+def replayCapturedRayonRejection {E : Type} [BEq E] (workers length : Nat)
+    (capture : List (CapturedPath × RayonCapturedEvent E)) : Option (E × List Nat) := do
   let threads ← captureUsize workers
   let len ← captureUsize length
   let (branches, events) ← capture.foldlM (lowerCapturedEvent threads capture)
@@ -106,8 +106,8 @@ private theorem captureUsize_value (n : Nat) (word : Std.Usize)
 
 /-- A successful capture check supplies a finished bridge replay over
 the full producer, with the reported error and completed job slots. -/
-theorem replayCapturedRayonRejection_sound (workers length : Nat)
-    (capture : List (List Bool × RayonCapturedEvent)) (error : String) (slots : List Nat)
+theorem replayCapturedRayonRejection_sound {E : Type} [BEq E] (workers length : Nat)
+    (capture : List (List Bool × RayonCapturedEvent E)) (error : E) (slots : List Nat)
     (accepted : replayCapturedRayonRejection workers length capture = some (error, slots)) :
     ∃ threads len events drive,
       threads.val = workers ∧ len.val = length ∧

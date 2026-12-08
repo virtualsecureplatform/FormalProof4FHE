@@ -124,7 +124,7 @@ def parallel_capture_proof(path):
     return f"""
 namespace HasteBootsExtractedStatement
 
-private def capturedParallelRegisters : List (List Bool × RayonCapturedEvent) := [
+private def capturedParallelRegisters : List (List Bool × RayonCapturedEvent String) := [
   {captured}]
 
 #eval do
