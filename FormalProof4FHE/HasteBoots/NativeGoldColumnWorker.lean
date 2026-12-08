@@ -52,6 +52,18 @@ theorem worker_compile (geometry : Geometry) (width : ℕ) (random structured te
   funext accepted
   cases accepted <;> rfl
 
+/-- The arithmetic model for the compiled coordinate loop can follow the
+same authentication computation with identical verdict and hash trace. -/
+theorem worker_openingCheck (geometry : Geometry) (width : ℕ) (random structured test evaluation : List GoldWord)
+    (root : Digest) (index : ℕ) (column : Column) :
+    NativeHashOracleBridge.compile (worker geometry width random structured test evaluation root index column) =
+      OracleProgram.bind (NativeGoldColumnAuthentication.verify geometry.height index root column)
+        (fun accepted => .pure (if accepted then
+          NativeGoldColumnChecks.openingCheck geometry width random structured test evaluation column.values.val index
+          else false)) := by
+  simpa only [NativeGoldColumnChecks.openingCheck_eq] using
+    worker_compile geometry width random structured test evaluation root index column
+
 /-- A well-shaped column whose first digest differs from its computed
 leaf hash fails after exactly one hash observation. -/
 theorem worker_leaf_mismatch (geometry : Geometry) (width : ℕ) (random structured test evaluation : List GoldWord)

@@ -35,6 +35,47 @@ def check (geometry : Geometry) (width : ℕ) (random structured test evaluation
   (List.range width).all (fun lane => (List.range geometry.blockWidth).all
     (fun component => coordinate geometry random structured test evaluation values index lane component))
 
+/-- Fold the addressed coefficient and payload words with the arithmetic
+modeled from the compiled single-opening worker. -/
+def openingDot (rows block : ℕ) (weights values : List GoldWord) (lane component : ℕ) : GoldWord :=
+  (List.ofFn (fun row : Fin rows =>
+    (weights[lane*rows+row.val]?.getD 0, values[row.val*block+component]?.getD 0))).foldl
+    (fun acc pair => NativeGoldArithmetic.openingMulAdd acc pair.1 pair.2) 0
+
+theorem openingDot_eq (rows block : ℕ) (weights values : List GoldWord) (lane component : ℕ) :
+    openingDot rows block weights values lane component = dot rows block weights values lane component := by
+  simp only [openingDot, dot, NativeGoldArithmetic.sum, NativeGoldArithmetic.openingMulAdd_eq]
+  rw [← List.foldl_map, List.map_ofFn]
+  rfl
+
+/-- Compare both compiled dot products at their shared encoded address, in
+the worker's random-then-structured order. -/
+def openingCoordinate (geometry : Geometry) (random structured test evaluation values : List GoldWord)
+    (index lane component : ℕ) : Bool :=
+  let address := lane*geometry.stride+index*geometry.blockWidth+component
+  let compare := fun weights response =>
+    decide (NativeGoldArithmetic.openingCompareWord
+      (openingDot geometry.rows geometry.blockWidth weights values lane component) =
+      NativeGoldArithmetic.openingCompareWord (response[address]?.getD 0))
+  compare random test && compare structured evaluation
+
+theorem openingCoordinate_eq (geometry : Geometry) (random structured test evaluation values : List GoldWord)
+    (index lane component : ℕ) :
+    openingCoordinate geometry random structured test evaluation values index lane component =
+      coordinate geometry random structured test evaluation values index lane component := by
+  simp only [openingCoordinate, openingDot_eq, NativeGoldArithmetic.openingCompareWord_eq, coordinate, equal]
+
+def openingCheck (geometry : Geometry) (width : ℕ) (random structured test evaluation values : List GoldWord)
+    (index : ℕ) : Bool :=
+  (List.range width).all (fun lane => (List.range geometry.blockWidth).all
+    (fun component => openingCoordinate geometry random structured test evaluation values index lane component))
+
+theorem openingCheck_eq (geometry : Geometry) (width : ℕ) (random structured test evaluation values : List GoldWord)
+    (index : ℕ) :
+    openingCheck geometry width random structured test evaluation values index =
+      check geometry width random structured test evaluation values index := by
+  simp only [openingCheck, check, openingCoordinate_eq]
+
 /-- These are the existing checked prefix's array preconditions, not additional
 verifier inputs or code/response correctness certificates. -/
 def Shape (geometry : Geometry) (width index : ℕ) (random structured test evaluation values : List GoldWord) : Prop :=

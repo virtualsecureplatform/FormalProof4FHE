@@ -33,6 +33,7 @@ def main():
     sampler_imports, sampler = proof_parts(args.sampler)
     imports = "".join(dict.fromkeys(statement_imports + sampler_imports))
     declarations = (
+        "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_openingCheck",
         "HasteBootsExtractedStatement.recorded_rejected_leaf_schedule",
         "HasteBootsExtractedStatement.recorded_interleaved_hash_prefixes",
         "HasteBootsExtractedStatement.recorded_single_rejected_leaf_verdict",
