@@ -142,7 +142,7 @@ def registerAuthentication (index : BitVec 64) (root leaf : Digest) (values : Ro
   let observed ← liftM ((Input →ₒ Digest).query (leafInput values))
   if List.ofFn observed = List.ofFn leaf then
     let computed ← siblings.zipIdx.foldlM (fun acc item =>
-      if ((index.toNat >>> (item.2 % 64)) &&& 1) = 0
+      if index.getLsbD (item.2 % 64) = false
       then NativeMerkleVerifier.nodeHash encoding acc item.1
       else NativeMerkleVerifier.nodeHash encoding item.1 acc) leaf
     pure (decide (List.ofFn computed = List.ofFn root))

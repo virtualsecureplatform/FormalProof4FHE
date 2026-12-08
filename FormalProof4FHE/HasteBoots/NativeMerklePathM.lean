@@ -77,10 +77,14 @@ same root and effects as the native checker on the unsigned column index. -/
 theorem register_path_fold (hash : Digest → Digest → M Digest) (index : BitVec 64)
     (leaf : Digest) (siblings : List Digest) (bounded : siblings.length ≤ 64) :
     siblings.zipIdx.foldlM (fun acc item =>
-      if ((index.toNat >>> (item.2 % 64)) &&& 1) = 0
+      if index.getLsbD (item.2 % 64) = false
       then hash acc item.1 else hash item.1 acc) leaf =
-    loopFrom hash index.toNat 0 leaf siblings :=
-  masked_enumerated_fold hash index.toNat 0 leaf siblings (by simpa only [Nat.zero_add] using bounded)
+    loopFrom hash index.toNat 0 leaf siblings := by
+  have clear (offset : ℕ) :
+      index.getLsbD offset = false ↔ ((index.toNat >>> offset) &&& 1) = 0 := by
+    simp [BitVec.getLsbD, Nat.testBit, Nat.and_comm]
+  simp only [clear]
+  exact masked_enumerated_fold hash index.toNat 0 leaf siblings (by simpa only [Nat.zero_add] using bounded)
 
 omit [LawfulMonad M] in
 theorem loopFrom_root (hash : Digest → Digest → M Digest) (index level : ℕ) (leaf : Digest)
