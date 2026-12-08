@@ -604,12 +604,7 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
            rf"{line} je {check} <[^\n]*\n"
            rf"{clear}: xor %eax,%eax\n{line} jmp {returned} <", body)
 
-    # Both closure records retain the shared flag. The join returns the
-    # left result first, and the reduction takes its error if it has one.
-    unique(rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,0x140\(%rsp\)\n"
-           rf"{line} mov %r11,0x148\(%rsp\)", body)
-    unique(rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,0x190\(%rsp\)\n"
-           rf"{line} mov %r11,0x198\(%rsp\)", body)
+    check_fork_closures(body, base=0xf8, original_length=0x98, midpoint=0x1a0, budget=0xa0)
     unique(rf"^{cancel}: mov 0x30\(%rsp\),%rax\n{line} movb \$0x1,\(%rax\)\n"
            rf"{line} mov %rcx,%rax\n{line} jmp {returned} <", body)
     join = unique(rf"{line} lea 0x1f0\(%rsp\),%rdi\n{line} lea 0xf8\(%rsp\),%rsi\n"
@@ -621,6 +616,31 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
            rf"{line} pop %rbx\n{line} pop %r12\n{line} pop %r13\n"
            rf"{line} pop %r14\n{line} pop %r15\n{line} pop %rbp\n{line} ret$", body)
     check_opening_join(disassemble, bridge, join)
+
+
+def check_fork_closures(body, base, original_length, midpoint, budget):
+    line = r"[a-f0-9]+:"
+    # join_context receives the two closure records in one stack block.
+    # The records share the midpoint, updated split budget and flag.
+    def slot(offset):
+        return rf"{base + offset:#x}\(%rsp\)"
+
+    unique(
+        rf"{line} mov 0x18\(%r9\),%r11\n"
+        rf"{line} lea {original_length:#x}\(%rsp\),%rbx\n{line} mov %rbx,{slot(0)}\n"
+        rf"{line} lea {midpoint:#x}\(%rsp\),%rbx\n{line} mov %rbx,{slot(8)}\n"
+        rf"{line} lea {budget:#x}\(%rsp\),%r14\n{line} mov %r14,{slot(16)}\n"
+        rf"{line} mov %r8,{slot(24)}\n{line} mov %rax,{slot(32)}\n"
+        rf"{line} mov %r10,{slot(40)}\n{line} mov %rcx,{slot(48)}\n"
+        rf"{line} movups \(%r9\),%xmm0\n{line} movups %xmm0,{slot(56)}\n"
+        rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,{slot(72)}\n"
+        rf"{line} mov %r11,{slot(80)}\n{line} mov %rbx,{slot(88)}\n"
+        rf"{line} mov %r14,{slot(96)}\n{line} mov %rdx,{slot(104)}\n"
+        rf"{line} mov %rdi,{slot(112)}\n{line} mov %rsi,{slot(120)}\n"
+        rf"{line} mov %rdi,{slot(128)}\n"
+        rf"{line} movups \(%r9\),%xmm0\n{line} movups %xmm0,{slot(136)}\n"
+        rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,{slot(152)}\n"
+        rf"{line} mov %r11,{slot(160)}", body)
 
 
 def check_opening_join(disassemble, bridge, join):
@@ -737,16 +757,7 @@ def check_batch_join(worker, disassemble, bridge, cancel):
            rf"{line} jb [^\n]*\n{line} mov \(%r8\),%rdx\n{line} mov 0x10\(%r8\),%rsi\n"
            rf"{line} lea \(%rdi,%rdi,2\),%r8\n{line} shl \$0x4,%r8\n"
            rf"{line} add %rdx,%r8\n{line} lea \(%rsi,%rdi,8\),%r10", worker)
-    unique(rf"{line} mov %r8,0x140\(%rsp\)\n{line} mov %rax,0x148\(%rsp\)\n"
-           rf"{line} mov %r10,0x150\(%rsp\)\n{line} mov %rcx,0x158\(%rsp\)\n"
-           rf"{line} movups \(%r9\),%xmm0\n{line} movups %xmm0,0x160\(%rsp\)\n"
-           rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,0x170\(%rsp\)\n"
-           rf"{line} mov %r11,0x178\(%rsp\)", worker)
-    unique(rf"{line} mov %rdx,0x190\(%rsp\)\n{line} mov %rdi,0x198\(%rsp\)\n"
-           rf"{line} mov %rsi,0x1a0\(%rsp\)\n{line} mov %rdi,0x1a8\(%rsp\)\n"
-           rf"{line} movups \(%r9\),%xmm0\n{line} movups %xmm0,0x1b0\(%rsp\)\n"
-           rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,0x1c0\(%rsp\)\n"
-           rf"{line} mov %r11,0x1c8\(%rsp\)", worker)
+    check_fork_closures(worker, base=0x128, original_length=0xc8, midpoint=0x1d0, budget=0xd0)
     join = unique(
         rf"{line} lea 0x220\(%rsp\),%rdi\n{line} lea 0x128\(%rsp\),%rsi\n"
         rf"{line} xor %ecx,%ecx\n{line} call ([a-f0-9]+) <[^\n]*\n"
