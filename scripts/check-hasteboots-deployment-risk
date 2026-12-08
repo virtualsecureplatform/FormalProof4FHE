@@ -50,6 +50,7 @@ def main():
         "HasteBootsExtractedStatement.rayon_register_split_replay",
         "HasteBootsExtractedStatement.rayon_register_initial_bounds",
         "HasteBootsExtractedStatement.rayon_register_splitter_step",
+        "HasteBootsExtractedStatement.rayon_register_bridge_choice",
         "HasteBootsExtractedStatement.rayon_register_fork_atPath",
         "HasteBootsExtractedStatement.rayon_register_join_exact",
         "HasteBootsExtractedStatement.rayon_register_cancel_exact",

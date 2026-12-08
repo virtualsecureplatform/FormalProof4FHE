@@ -130,6 +130,52 @@ theorem rayon_register_splitter_step (length splits registry : BitVec 64)
       · exact restored.symm
     · exact budgetEq.symm
 
+/-- The entry flag load selects cancellation before considering a split.
+A clear load selects either a fold or the extracted fork with the
+compiled child lengths and updated budget. -/
+theorem rayon_register_bridge_choice (length splits registry : BitVec 64)
+    (flag : BitVec 8) (len budget threads : Std.Usize) (stolen : Bool)
+    (lengthEq : length.toNat = len.val) (budgetEq : splits.toNat = budget.val)
+    (registryEq : registry.toNat = threads.val) :
+    let midpoint := length >>> (1 : Nat)
+    let fork := decide ((1 : BitVec 64) ≤ midpoint) && (stolen || (splits != 0))
+    let half := splits >>> (1 : Nat)
+    let next := if stolen then (if half ≤ registry then registry else half) else half
+    let choice := statement.rayon_control.bridge_choice (flag != 0) 1#usize budget len stolen threads
+    if flag != 0 then choice = ok .Cancelled
+    else if fork then
+      ∃ left right remaining, choice = ok (.Fork left right remaining) ∧
+        left.val = midpoint.toNat ∧ right.val = (length - midpoint).toNat ∧
+        remaining.val = next.toNat
+    else choice = ok .Fold := by
+  dsimp only
+  cases (flag != 0)
+  case true => simp [statement.rayon_control.bridge_choice]
+  case false =>
+    obtain ⟨after, ran, next⟩ :=
+      rayon_register_splitter_step length splits registry len budget threads stolen lengthEq budgetEq registryEq
+    simp only [Bool.false_eq_true, ite_false]
+    split
+    next chosen =>
+      have nextVal := next.trans (congrArg BitVec.toNat (ite_eq_left chosen))
+      have two : (2#usize : Std.Usize).val ≠ 0 := by decide
+      obtain ⟨left, divided, leftVal⟩ := WP.spec_imp_exists (Usize.div_spec len two)
+      change left.val = len.val / 2 at leftVal
+      have le : left.val ≤ len.val := by rw [leftVal]; exact Nat.div_le_self _ _
+      obtain ⟨right, subtracted, rightVal⟩ := WP.spec_imp_exists (Usize.sub_spec (x := len) (y := left) le)
+      have midpoint : (length >>> (1 : Nat)).toNat = left.val := by
+        simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, pow_one, lengthEq, leftVal]
+      have fits : length >>> (1 : Nat) ≤ length :=
+        BitVec.le_def.mpr (by rw [midpoint, lengthEq]; exact le)
+      refine ⟨left, right, after, ?_, midpoint.symm, ?_, nextVal⟩
+      · simp only [statement.rayon_control.bridge_choice, Bool.false_eq_true, ite_false,
+          ran, bind_tc_ok, ite_eq_left chosen, divided, subtracted]
+      · rw [BitVec.toNat_sub_of_le fits, lengthEq, midpoint]
+        exact rightVal.1
+    next chosen =>
+      simp only [statement.rayon_control.bridge_choice, Bool.false_eq_true, ite_false,
+        ran, bind_tc_ok, ite_eq_right chosen]
+
 /-- Once the bridge chooses to fork, its two checked producer lengths
 and the length recovered by the right closure agree with native replay
 at the fork's path in the whole scheduler drive. -/
