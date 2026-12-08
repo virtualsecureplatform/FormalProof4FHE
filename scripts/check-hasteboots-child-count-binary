@@ -332,6 +332,68 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
            rf"{line} mov \$0x1,%esi\n{line} call {bridge} <", job)
 
 
+def check_batch_opening(body, disassemble, read_rodata, sampler, encoder, finish, column_hash, update, hash_finish):
+    line = r"[a-f0-9]+:"
+    count_error = unique(
+        rf"{line} call {sampler:x} <[^\n]*\n{line} cmp %r14,0x120\(%rsp\)\n"
+        rf"{line} jne ([a-f0-9]+) <[^\n]*\n{line} lea 0x180\(%rsp\),%r15\n"
+        rf"{line} mov %r15,%rdi\n{line} mov 0x18\(%rsp\),%r13\n"
+        rf"{line} mov %r13,%rsi\n{line} mov %r12,%rdx\n{line} mov 0x20\(%rsp\),%rcx\n"
+        rf"{line} call {encoder:x} <", body)
+    message, cleanup = unique(
+        rf"^{count_error}: lea -?0x[a-f0-9]+\(%rip\),%r12 # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov \$0x1f,%r15d\n{line} jmp ([a-f0-9]+) <", body)
+    expected = b"incorrect distinct column count"
+    if read_rodata(int(message, 16), len(expected)) != expected:
+        raise SystemExit("Unexpected compiled batch opening count error")
+    unique(rf"^{cleanup}: cmpq \$0x0,0x110\(%rsp\)", body)
+    reduce, accepted = unique(
+        rf"{line} mov %r12,0x108\(%rsp\)\n{line} lea 0xa8\(%rsp\),%rdi\n"
+        rf"{line} call ([a-f0-9]+) <[^\n]*\n{line} mov %rax,%r12\n"
+        rf"{line} test %rax,%rax\n{line} je ([a-f0-9]+) <", body)
+    unique(rf"^{accepted}: movabs \$0xffffffff00000000,%r14", body)
+    unique(rf"{line} mov 0x8\(%rdi,%rax,8\),%r8\n{line} mov 0x10\(%rdi,%rax,8\),%r9\n"
+           rf"{line} lea 0xa8\(%rsp\),%rdi\n{line} call {finish:x} <", body)
+
+    _, reducer = disassemble(r"rayon::iter::try_reduce::try_reduce::<.*::verify_many<.*", entry=rf"0*{reduce}")
+    bridge = unique(rf"{line} lea 0x10\(%rsp\),%r8\n{line} mov \$0x1,%ecx\n"
+                    rf"{line} mov %r14,%rdi\n{line} xor %esi,%esi\n{line} mov %rbx,%r9\n"
+                    rf"{line} call ([a-f0-9]+) <", reducer)
+    _, worker = disassemble(
+        r"rayon::iter::plumbing::bridge_producer_consumer::helper::<rayon::iter::zip::ZipProducer<"
+        r".*::verify_many<.*", entry=rf"0*{bridge}")
+    leaf_failure = unique(
+        rf"{line} mov 0x20\(%rax\),%rbx\n{line} mov 0x8\(%rax\),%r13\n"
+        rf"{line} mov 0x10\(%rax\),%rdx\n{line} lea 0x220\(%rsp\),%r12\n"
+        rf"{line} mov %r12,%rdi\n{line} mov %r13,%rsi\n{line} mov %rdx,0x18\(%rsp\)\n"
+        rf"{line} call {column_hash:x} <[^\n]*\n{line} mov \$0x40,%edx\n"
+        rf"{line} mov %rbx,%rdi\n{line} mov %r12,%rsi\n"
+        rf"{line} call \*0x[a-f0-9]+\(%rip\) # [a-f0-9]+ <bcmp@GLIBC_[^\n]*\n"
+        rf"{line} mov \$0x23,%edx\n{line} test %eax,%eax\n{line} jne ([a-f0-9]+) <", worker)
+    root_failure = unique(
+        rf"{line} bt %rbp,%rsi\n{line} mov %rbx,%rsi\n{line} cmovae %rdx,%rsi\n"
+        rf"{line} mov %rbx,0x218\(%rsp\)\n{line} mov %rdx,%r15\n{line} cmovae %rbx,%r15\n"
+        rf"{line} mov \$0x40,%edx\n{line} mov %r14,%rdi\n{line} call {update:x} <[^\n]*\n"
+        rf"{line} mov \$0x40,%edx\n{line} mov %r14,%rdi\n{line} mov %r15,%rsi\n"
+        rf"{line} call {update:x} <[^\n]*\n{line} mov %r12,%rdi\n{line} mov %r14,%rsi\n"
+        rf"{line} call {hash_finish:x} <[^\n]*\n"
+        rf"{line} mov 0x10\(%rsp\),%rsi\n{line} lea 0x1d0\(%rsp\),%rdx\n"
+        rf"{line} inc %rbp\n{line} add \$0x40,%rbx\n{line} cmp %rbp,%r13\n{line} jne [^\n]*\n"
+        rf"{line} mov \$0x40,%edx\n{line} mov %r12,%rdi\n{line} mov 0x8\(%rsp\),%rsi\n"
+        rf"{line} call \*0x[a-f0-9]+\(%rip\) # [a-f0-9]+ <bcmp@GLIBC_[^\n]*\n"
+        rf"{line} test %eax,%eax\n{line} jne ([a-f0-9]+) <", worker)
+    message, cancel = unique(
+        rf"^{leaf_failure}: lea -?0x[a-f0-9]+\(%rip\),%rcx # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} jmp ([a-f0-9]+) <", worker)
+    unique(rf"^{root_failure}: lea -?0x[a-f0-9]+\(%rip\),%rcx # {message} <[^\n]*\n"
+           rf"{line} mov \$0x23,%edx\n{line} jmp {cancel} <", worker)
+    unique(rf"^{cancel}: mov 0x38\(%rsp\),%rax\n{line} movb \$0x1,\(%rax\)\n"
+           rf"{line} mov %rcx,%rax", worker)
+    expected = b"invalid batch column authentication"
+    if read_rodata(int(message, 16), len(expected)) != expected:
+        raise SystemExit("Unexpected compiled batch column authentication error")
+
+
 def check_cold_varint(body, read_rodata):
     line = r"[a-f0-9]+:"
     empty, short, invalid, table = unique(
@@ -510,9 +572,11 @@ def main():
     identifier, identifier_body = disassemble(r"<pcs::classical_profile::ClassicalProfile>::id")
     check_profile_hash_calls(body, identifier, identifier_body, read_rodata)
     relation, relation_body = disassemble(r"snarks::packed_relation::verify_canonical::<.*>")
-    opening, opening_body = disassemble(
+    backend = (
         r"<pcs::matrix_weighted::Parameters<pcs::utils::code::block::BlockReedSolomonCode<"
-        r"algebra::goldilocks::Goldilocks>> as pcs::matrix_weighted::backend::CanonicalPcs<.*>>::verify")
+        r"algebra::goldilocks::Goldilocks>> as pcs::matrix_weighted::backend::CanonicalPcs<.*>>")
+    opening, opening_body = disassemble(backend + r"::verify")
+    _, batch_body = disassemble(backend + r"::verify_many")
     sampler, _ = disassemble(r"pcs::matrix_weighted::sample_columns::<algebra::goldilocks::Goldilocks>")
     encoder, _ = disassemble(r"<pcs::matrix_weighted::Parameters<.*>>::encode_responses::<.*>")
     finish, _ = disassemble(r"<pcs::matrix_weighted::Parameters<.*>>::finish::<.*>")
@@ -520,6 +584,7 @@ def main():
     _, reduce_body = disassemble(r"rayon::iter::try_reduce::try_reduce::<.*", entry=rf"0*{reduce}")
     column_hash, update, hash_finish = check_column_hash(disassemble, read_rodata)
     check_opening_zip(reduce_body, disassemble, column_hash, update, hash_finish, read_rodata)
+    check_batch_opening(batch_body, disassemble, read_rodata, sampler, encoder, finish, column_hash, update, hash_finish)
     unique(rf"{address} call {relation:x} <", body)
     stopped = unique(rf"{address} push %rbx\n{address} push 0x0\(%rbp\)\n"
                      rf"{address} call {opening:x} <[^\n]*\n"
@@ -633,7 +698,8 @@ def main():
     if read_rodata(message, len(expected)) != expected:
         raise SystemExit("Unexpected count error message")
     print(f"Verified profile hash calls, single-opening dispatch, column authentication and linear responses, "
-          f"and child-count branches at 0x{guard} with shared error at 0x{failure}.")
+          f"batch count and authentication branches, and child-count branches at 0x{guard} "
+          f"with shared error at 0x{failure}.")
 
 
 if __name__ == "__main__":
