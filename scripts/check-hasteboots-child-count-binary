@@ -109,7 +109,37 @@ def check_single_opening_guard(body, sampler, encoder, finish, symbols, read_rod
     return reduce
 
 
-def check_opening_zip(reduce_body, disassemble):
+def check_column_hash(disassemble, read_rodata):
+    column_hash, body = disassemble(
+        r"pcs::matrix_weighted::hash_column::<algebra::goldilocks::Goldilocks, .*Sha512VarCore.*>")
+    update, _ = disassemble(r"<.*Sha512VarCore.* as pcs::utils::hash::Hash>::update_hash_value")
+    finish, _ = disassemble(r"<.*Sha512VarCore.* as pcs::utils::hash::Hash>::output_reset")
+    line = r"[a-f0-9]+:"
+    domain = b"HasteBoots/mw-column/v1"
+    address = unique(
+        rf"{line} lea -?0x[a-f0-9]+\(%rip\),%rsi # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} lea 0x40\(%rsp\),%rdi\n{line} mov \$0x{len(domain):x},%edx\n"
+        rf"{line} call {update:x} <", body)
+    if read_rodata(int(address, 16), len(domain)) != domain:
+        raise SystemExit("Unexpected compiled column hash domain")
+    unique(rf"{line} mov %rdx,%r14\n{line} mov %rsi,%r15\n{line} mov %rdi,%rbx", body)
+    encode = unique(rf"{line} mov %rsp,%rsi\n{line} mov %r14,%rdx\n"
+                    rf"{line} call ([a-f0-9]+) <[^\n]*\n{line} mov %rbx,0x38\(%rsp\)", body)
+    disassemble(
+        r"bincode::varint::encode_unsigned::varint_encode_u64::<bincode::features::impl_alloc::VecWriter>",
+        entry=rf"0*{encode}")
+    loop = unique(rf"^([a-f0-9]+): mov \(%r15,%rbx,1\),%rdx\n"
+                  rf"{line} mov %r12,%rdi\n{line} mov %r13,%rsi\n{line} call {encode} <", body)
+    unique(rf"{line} add \$0x8,%rbx\n{line} cmp %rbx,%r14\n{line} jne {loop} <", body)
+    unique(rf"{line} mov 0x8\(%rsp\),%r14\n{line} mov 0x10\(%rsp\),%rdx\n"
+           rf"{line} lea 0x40\(%rsp\),%rdi\n{line} mov %r14,%rsi\n"
+           rf"{line} call {update:x} <", body)
+    unique(rf"{line} lea 0x40\(%rsp\),%rsi\n{line} mov %rbx,%rdi\n"
+           rf"{line} call {finish:x} <", body)
+    return column_hash
+
+
+def check_opening_zip(reduce_body, disassemble, column_hash, read_rodata):
     line = r"[a-f0-9]+:"
     unique(rf"{line} movb \$0x0,0xe\(%rsp\)$", reduce_body)
     unique(rf"{line} mov \(%rdi\),%rcx\n{line} mov 0x8\(%rdi\),%r14\n"
@@ -145,8 +175,24 @@ def check_opening_zip(reduce_body, disassemble):
            rf"{line} cmp %rdx,%rax\n{line} cmovb %rax,%rdx", body)
     check = unique(rf"^([a-f0-9]+): cmp %rdx,%rdi\n{line} je [^\n]*\n"
                    rf"{line} lea \(%rdi,%rdi,2\),%rax\n{line} shl \$0x4,%rax", body)
-    unique(rf"{line} add %rcx,%rax\n{line} mov %rdi,0x60\(%rsp\)\n"
-           rf"{line} mov \(%rsi,%rdi,8\),%r15", body)
+    failure = unique(
+        rf"{line} add %rcx,%rax\n{line} mov %rdi,0x60\(%rsp\)\n"
+        rf"{line} mov \(%rsi,%rdi,8\),%r15\n"
+        rf"{line} mov 0x20\(%rax\),%rbx\n{line} mov 0x8\(%rax\),%r13\n"
+        rf"{line} mov 0x10\(%rax\),%r12\n"
+        rf"{line} lea 0x1f0\(%rsp\),%r14\n{line} mov %r14,%rdi\n"
+        rf"{line} mov %r13,%rsi\n{line} mov %r12,%rdx\n"
+        rf"{line} call {column_hash:x} <[^\n]*\n{line} mov \$0x40,%edx\n"
+        rf"{line} mov %rbx,%rdi\n{line} mov %r14,%rsi\n"
+        rf"{line} call \*0x[a-f0-9]+\(%rip\) # [a-f0-9]+ <bcmp@GLIBC_[^\n]*\n"
+        rf"{line} mov \$0x1d,%r14d\n{line} test %eax,%eax\n"
+        rf"{line} jne ([a-f0-9]+) <", body)
+    message, cancel = unique(
+        rf"^{failure}: lea -?0x[a-f0-9]+\(%rip\),%rcx # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} jmp ([a-f0-9]+) <", body)
+    expected = b"invalid column authentication"
+    if read_rodata(int(message, 16), len(expected)) != expected:
+        raise SystemExit("Unexpected compiled column authentication error")
     unique(rf"{line} mov 0x60\(%rsp\),%rdi\n{line} inc %rdi\n"
            rf"{line} mov 0x30\(%rsp\),%r10\n{line} movzbl \(%r10\),%eax\n"
            rf"{line} test %al,%al\n{line} mov 0x58\(%rsp\),%rcx\n"
@@ -159,7 +205,7 @@ def check_opening_zip(reduce_body, disassemble):
            rf"{line} mov %r11,0x148\(%rsp\)", body)
     unique(rf"{line} mov 0x10\(%r9\),%rax\n{line} mov %rax,0x190\(%rsp\)\n"
            rf"{line} mov %r11,0x198\(%rsp\)", body)
-    unique(rf"{line} mov 0x30\(%rsp\),%rax\n{line} movb \$0x1,\(%rax\)\n"
+    unique(rf"^{cancel}: mov 0x30\(%rsp\),%rax\n{line} movb \$0x1,\(%rax\)\n"
            rf"{line} mov %rcx,%rax", body)
     join = unique(rf"{line} lea 0x1f0\(%rsp\),%rdi\n{line} lea 0xf8\(%rsp\),%rsi\n"
                   rf"{line} xor %ecx,%ecx\n{line} call ([a-f0-9]+) <[^\n]*\n"
@@ -375,7 +421,8 @@ def main():
     finish, _ = disassemble(r"<pcs::matrix_weighted::Parameters<.*>>::finish::<.*>")
     reduce = check_single_opening_guard(opening_body, sampler, encoder, finish, symbols, read_rodata)
     _, reduce_body = disassemble(r"rayon::iter::try_reduce::try_reduce::<.*", entry=rf"0*{reduce}")
-    check_opening_zip(reduce_body, disassemble)
+    column_hash = check_column_hash(disassemble, read_rodata)
+    check_opening_zip(reduce_body, disassemble, column_hash, read_rodata)
     unique(rf"{address} call {relation:x} <", body)
     stopped = unique(rf"{address} push %rbx\n{address} push 0x0\(%rbp\)\n"
                      rf"{address} call {opening:x} <[^\n]*\n"
@@ -488,7 +535,8 @@ def main():
     expected = b"child proof counts"
     if read_rodata(message, len(expected)) != expected:
         raise SystemExit("Unexpected count error message")
-    print(f"Verified profile hash calls, single-opening dispatch, and child-count branches at 0x{guard}, and shared error at 0x{failure}.")
+    print(f"Verified profile hash calls, single-opening dispatch and column authentication, "
+          f"and child-count branches at 0x{guard} with shared error at 0x{failure}.")
 
 
 if __name__ == "__main__":
