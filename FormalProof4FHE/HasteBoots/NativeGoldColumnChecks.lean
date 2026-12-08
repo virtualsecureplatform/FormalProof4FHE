@@ -13,7 +13,8 @@ Optional getters only totalize this source model outside those preconditions. -/
 namespace FormalProof4FHE.HasteBoots.NativeGoldColumnChecks
 
 open NativeFieldRepresentation (GoldWord goldCanonical goldValue)
-open NativeFields (Goldilocks)
+open NativeFields (Goldilocks goldilocksModulus)
+open NativeGoldArithmetic (epsilon)
 open NativeBrakedownParameters (Geometry)
 
 def dot (rows block : ℕ) (weights values : List GoldWord) (lane coordinate : ℕ) : GoldWord :=
@@ -48,22 +49,58 @@ theorem openingDot_eq (rows block : ℕ) (weights values : List GoldWord) (lane 
   rw [← List.foldl_map, List.map_ofFn]
   rfl
 
+private theorem conditionalCorrection_toNat {w : ℕ} (x threshold correction : BitVec w)
+    (complement : threshold.toNat + correction.toNat + 1 = 2 ^ w) :
+    (if x ≤ threshold then x else x + correction).toNat =
+      if x.toNat ≤ threshold.toNat then x.toNat else x.toNat - (threshold.toNat + 1) := by
+  by_cases small : x ≤ threshold
+  · simp only [ite_eq_left small, ite_eq_left (BitVec.le_def.mp small)]
+  · have above : ¬ x.toNat ≤ threshold.toNat := fun h => small (BitVec.le_def.mpr h)
+    have carry : 2 ^ w ≤ x.toNat + correction.toNat := by omega
+    have bound := x.isLt
+    have correctionBound := correction.isLt
+    simp only [ite_eq_right small, ite_eq_right above, BitVec.toNat_add]
+    rw [Nat.mod_eq_sub_mod carry, Nat.mod_eq_of_lt (by omega)]
+    omega
+
+/-- Unsigned compare and conditional wrapping add in the response check.
+The threshold and correction are the instruction immediates. -/
+def compareRegister (x : BitVec 64) : BitVec 64 :=
+  if x ≤ BitVec.ofNat 64 (NativeFields.goldilocksModulus - 1) then x
+  else x + BitVec.ofNat 64 NativeGoldArithmetic.epsilon
+
+theorem compareRegister_toNat (x : BitVec 64) :
+    (compareRegister x).toNat = goldCanonical ⟨x.toNat, x.isLt⟩ := by
+  have p : goldilocksModulus - 1 < 2 ^ 64 := by decide
+  have e : epsilon < 2 ^ 64 := by decide
+  have complement : goldilocksModulus - 1 + epsilon + 1 = 2 ^ 64 := by decide
+  have cutoff : goldilocksModulus - 1 + 1 = goldilocksModulus := by decide
+  unfold compareRegister
+  rw [conditionalCorrection_toNat]
+  · simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt p, cutoff, goldCanonical]
+    split_ifs <;> omega
+  · simpa only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt p, Nat.mod_eq_of_lt e] using complement
+
+theorem compareRegister_eq_iff (x y : GoldWord) :
+    compareRegister ⟨x⟩ = compareRegister ⟨y⟩ ↔ goldCanonical x = goldCanonical y := by
+  simpa only [compareRegister_toNat, BitVec.toNat_ofFin] using
+    (BitVec.toNat_inj (x := compareRegister ⟨x⟩) (y := compareRegister ⟨y⟩)).symm
+
 /-- Compare both compiled dot products at their shared encoded address, in
 the worker's random-then-structured order. -/
 def openingCoordinate (geometry : Geometry) (random structured test evaluation values : List GoldWord)
     (index lane component : ℕ) : Bool :=
   let address := lane*geometry.stride+index*geometry.blockWidth+component
   let compare := fun weights response =>
-    decide (NativeGoldArithmetic.openingCompareWord
-      (openingDot geometry.rows geometry.blockWidth weights values lane component) =
-      NativeGoldArithmetic.openingCompareWord (response[address]?.getD 0))
+    decide (compareRegister ⟨openingDot geometry.rows geometry.blockWidth weights values lane component⟩ =
+      compareRegister ⟨response[address]?.getD 0⟩)
   compare random test && compare structured evaluation
 
 theorem openingCoordinate_eq (geometry : Geometry) (random structured test evaluation values : List GoldWord)
     (index lane component : ℕ) :
     openingCoordinate geometry random structured test evaluation values index lane component =
       coordinate geometry random structured test evaluation values index lane component := by
-  simp only [openingCoordinate, openingDot_eq, NativeGoldArithmetic.openingCompareWord_eq, coordinate, equal]
+  simp only [openingCoordinate, openingDot_eq, compareRegister_eq_iff, coordinate, equal]
 
 def openingCheck (geometry : Geometry) (width : ℕ) (random structured test evaluation values : List GoldWord)
     (index : ℕ) : Bool :=
