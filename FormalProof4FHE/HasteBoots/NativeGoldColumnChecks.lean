@@ -126,6 +126,71 @@ theorem openingWideRegister_parts (coefficient column : GoldWord) :
     change _ / 2^96 = _ / (2^64 * 2^32)
     rw [twoPowers]
 
+def reduceRegisters {w : ℕ} (lo hiLo hiHi modulus correction : BitVec w) : BitVec w :=
+  let difference := lo - hiHi
+  let selected := if lo < hiHi then difference + modulus else difference
+  let term := hiLo * correction
+  let total := selected + term
+  total + if total < selected then correction else 0
+
+def reduceRegisterValues (bound lo hiLo hiHi modulus correction : ℕ) : ℕ :=
+  let difference := (bound - hiHi + lo) % bound
+  let selected := if lo < hiHi then (difference + modulus) % bound else difference
+  let term := (hiLo * correction) % bound
+  let total := selected + term
+  (total % bound + if bound ≤ total then correction else 0) % bound
+
+private theorem reduceRegisters_toNat {w : ℕ} (lo hiLo hiHi modulus correction : BitVec w) :
+    (reduceRegisters lo hiLo hiHi modulus correction).toNat =
+      reduceRegisterValues (2 ^ w) lo.toNat hiLo.toNat hiHi.toNat modulus.toNat correction.toNat := by
+  dsimp only [reduceRegisters, reduceRegisterValues]
+  simp only [registerAdd_carry]
+  simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_mul, BitVec.lt_def, apply_ite BitVec.toNat]
+  rfl
+
+private theorem reduceRegisters_of_values {w : ℕ} (lo hiLo hiHi modulus correction : BitVec w)
+    {a b c p eps : ℕ} (ha : lo.toNat = a) (hb : hiLo.toNat = b) (hc : hiHi.toNat = c)
+    (hp : modulus.toNat = p) (he : correction.toNat = eps) :
+    (reduceRegisters lo hiLo hiHi modulus correction).toNat = reduceRegisterValues (2^w) a b c p eps := by
+  rw [reduceRegisters_toNat, ha, hb, hc, hp, he]
+
+/-- With the measured limb bounds, the register reducer implements the
+Goldilocks reduction of the wide product. -/
+theorem reduceRegisterValues_eq (model : NativeGoldArithmetic.WideWord)
+    (lowProduct : NativeGoldArithmetic.highLow model * epsilon < NativeFieldRepresentation.wordModulus)
+    (highFits : NativeGoldArithmetic.highHigh model ≤ NativeFieldRepresentation.wordModulus) :
+    reduceRegisterValues NativeFieldRepresentation.wordModulus
+      (NativeGoldArithmetic.low model) (NativeGoldArithmetic.highLow model) (NativeGoldArithmetic.highHigh model)
+      goldilocksModulus epsilon = NativeGoldArithmetic.reduceRaw model := by
+  have difference : NativeFieldRepresentation.wordModulus - NativeGoldArithmetic.highHigh model +
+      NativeGoldArithmetic.low model =
+      NativeGoldArithmetic.low model + NativeFieldRepresentation.wordModulus - NativeGoldArithmetic.highHigh model := by
+    omega
+  have agrees : reduceRegisterValues NativeFieldRepresentation.wordModulus
+      (NativeGoldArithmetic.low model) (NativeGoldArithmetic.highLow model) (NativeGoldArithmetic.highHigh model)
+      goldilocksModulus epsilon = NativeGoldArithmetic.openingReduce model := by
+    dsimp only [reduceRegisterValues, NativeGoldArithmetic.openingReduce]
+    rw [Nat.mod_eq_of_lt lowProduct, difference]
+  exact agrees.trans (NativeGoldArithmetic.openingReduce_eq model)
+
+/-- Register reduction agrees with the wide-word model whenever its three
+input registers hold the corresponding limbs. -/
+theorem reduceRegisters_eq (model : NativeGoldArithmetic.WideWord)
+    (lo hiLo hiHi modulus correction : BitVec 64)
+    (a : lo.toNat = NativeGoldArithmetic.low model)
+    (b : hiLo.toNat = NativeGoldArithmetic.highLow model)
+    (c : hiHi.toNat = NativeGoldArithmetic.highHigh model)
+    (p : modulus.toNat = goldilocksModulus) (eps : correction.toNat = epsilon)
+    (lowProduct : NativeGoldArithmetic.highLow model * epsilon < NativeFieldRepresentation.wordModulus)
+    (highFits : NativeGoldArithmetic.highHigh model ≤ NativeFieldRepresentation.wordModulus) :
+    (reduceRegisters lo hiLo hiHi modulus correction).toNat = NativeGoldArithmetic.reduceRaw model := by
+  have width : 2^64 = NativeFieldRepresentation.wordModulus := by decide
+  have transport := congrArg (fun bound => reduceRegisterValues bound
+    (NativeGoldArithmetic.low model) (NativeGoldArithmetic.highLow model) (NativeGoldArithmetic.highHigh model)
+    goldilocksModulus epsilon) width
+  exact (reduceRegisters_of_values lo hiLo hiHi modulus correction a b c p eps).trans
+    (transport.trans (reduceRegisterValues_eq model lowProduct highFits))
+
 def openingRegisterProduct (coefficient column : GoldWord) : GoldWord :=
   NativeGoldArithmetic.reduce (openingWideRegister coefficient column).toFin
 
