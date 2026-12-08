@@ -176,6 +176,50 @@ theorem rayon_register_bridge_choice (length splits registry : BitVec 64)
       simp only [statement.rayon_control.bridge_choice, Bool.false_eq_true, ite_false,
         ran, bind_tc_ok, ite_eq_right chosen]
 
+/-- A nonzero entry load closes the branch through the cancellation exit,
+leaving the other branches and both observations in the checker state. -/
+theorem rayon_register_check_cancel {J E : Type} (flag : BitVec 8) (nonzero : flag ≠ 0)
+    (len budget : Std.Usize) (branches : List (List Bool × RayonBridgeBranch))
+    (observed : List (List Bool × RayonPublicationEvent J E))
+    (path : List Bool) (found : branches.find? (fun entry => entry.1 == path) =
+      some (path, .entry len budget)) :
+    (do
+      let cancelled ← checkRayonBridgeEvent 1#usize (branches, observed)
+        (path, .publication (.loadCancel (flag != 0)))
+      checkRayonBridgeEvent 1#usize cancelled (path, .publication (.observe (.exit (some true))))) =
+      some (branches.filter (fun entry => entry.1 != path),
+        (path, .observe (.exit (some true))) :: (path, .loadCancel true) :: observed) := by
+  have read : (flag != 0) = true := bne_iff_ne.mpr nonzero
+  rw [read]
+  simp [checkRayonBridgeEvent, found]
+
+/-- A clear load followed by a declined register split installs a folder.
+The recorded decision keeps the original budget. -/
+theorem rayon_register_check_fold {J E : Type}
+    (length splits registry : BitVec 64) (len budget threads : Std.Usize) (stolen : Bool)
+    (lengthEq : length.toNat = len.val) (budgetEq : splits.toNat = budget.val)
+    (registryEq : registry.toNat = threads.val)
+    (branches : List (List Bool × RayonBridgeBranch))
+    (observed : List (List Bool × RayonPublicationEvent J E))
+    (path : List Bool) (found : branches.find? (fun entry => entry.1 == path) =
+      some (path, .entry len budget))
+    (canMigrate : (path.isEmpty && stolen) = false)
+    (declined : (decide ((1 : BitVec 64) ≤ length >>> (1 : Nat)) && (stolen || (splits != 0))) = false) :
+    (do
+      let ready ← checkRayonBridgeEvent 1#usize (branches, observed)
+        (path, .publication (.loadCancel false))
+      checkRayonBridgeEvent 1#usize ready (path, .decision stolen threads false budget)) =
+      some ((path, .folding) :: branches.filter (fun entry => entry.1 != path),
+        (path, .loadCancel false) :: observed) := by
+  have choice := rayon_register_bridge_choice length splits registry 0 len budget threads stolen
+    lengthEq budgetEq registryEq
+  have clear : ((0 : BitVec 8) != 0) = false := by decide
+  simp only [clear, declined, Bool.false_eq_true, ite_false] at choice
+  simp [checkRayonBridgeEvent, found, choice]
+  intro root
+  subst path
+  simpa using canMigrate
+
 /-- The checker accepts the register-level fork and creates two entries
 with the compiled lengths and the shared updated split budget. -/
 theorem rayon_register_check_fork {J E : Type}
