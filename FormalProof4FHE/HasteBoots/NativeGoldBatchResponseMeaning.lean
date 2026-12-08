@@ -2,6 +2,7 @@ module
 
 public import FormalProof4FHE.HasteBoots.NativeGoldBatchPcsProgram
 public import FormalProof4FHE.HasteBoots.NativeGoldBlockCodeMeaning
+public import FormalProof4FHE.HasteBoots.NativeGoldPcsPaths
 @[expose] public section
 
 /-! Computed batch responses are codewords of their original message lanes.
@@ -219,5 +220,61 @@ theorem prepared_register_worker (ctx : Context) (world : World) (work : Prepare
     · simpa only [registerIndex] using NativeGoldBatchColumnWorker.worker_register_compile g work.width work.random
         test work.groups ctx.root (BitVec.ofNat 64 job.index) job.column leaf siblings heightBound decoded shape
         rowsPositive randomFits valueFits testFits
+
+open OracleSpec OracleComp in
+def registerWorker (work : Prepared) (job : NativeGoldColumnWorker.Job) :
+    OracleComp (InputIndexedOracle.Input →ₒ NativeRootMessage.Digest) Bool :=
+  match NativeGoldColumnAuthentication.decodePath work.geometry.height job.column.path.val with
+  | none => pure false
+  | some (leaf, siblings) => do
+    let accepted ← NativeGoldColumnAuthentication.registerAuthentication (BitVec.ofNat 64 job.index)
+      work.root leaf job.column.values siblings.toList
+    if accepted then pure (NativeGoldBatchColumnWorker.registerCheck work.geometry work.width work.random
+      work.test job.column.values.val work.groups job.index)
+    else pure false
+
+def registerWorkers (work : Prepared) :
+    HashWorkerPool.Workers InputIndexedOracle.Input NativeRootMessage.Digest work.jobs.length :=
+  fun slot => registerWorker work (work.jobs.get slot)
+
+/-- Every scheduled batch slot retains its hash program and final verdict
+when its loads and grouped responses use the register model. -/
+theorem prepared_register_workers (ctx : Context) (world : World) (work : Prepared)
+    (executed : (run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (constructorTables : Tables) (message block blowup : Usize)
+    (constructed : NativeGoldBlockCode.build constructorTables message block blowup = .ok ctx.parameters.code) :
+    registerWorkers work = NativeGoldBatchPcsProgram.workers work := by
+  funext slot
+  let job := work.jobs.get slot
+  have member : job ∈ work.jobs := List.get_mem _ _
+  obtain ⟨leaf, siblings, decoded, equal⟩ :=
+    prepared_register_worker ctx world work executed constructorTables message block blowup constructed job member
+  apply NativeGoldPcsPaths.compile_injective
+  simpa only [registerWorkers, registerWorker, NativeGoldBatchPcsProgram.workers,
+    NativeGoldBatchColumnWorker.workers, decoded, job] using equal.symm
+
+/-- Batch preparation and final grouped claim checks surround the same
+causal scheduler, with the register workers installed at its input. -/
+def registerProgram {Memory : Type} (ctx : Context) (choose : NativeGoldBatchPcsProgram.Scheduler Memory)
+    (fuel : ℕ) (memory : Memory) : OracleProgram.Program (NativeGoldBatchPcsProgram.Outcome Memory) :=
+  OracleProgram.bind (NativeGoldBatchPcsProgram.prepareProgram ctx) (fun prepared => match prepared with
+    | .prepared work =>
+      OracleProgram.bind (CausalHashWorkerPool.program (choose work) fuel (registerWorkers work) memory)
+        (fun pool => .pure (.completed work ⟨pool, NativeGoldBatchPcsProgram.status ctx work pool⟩))
+    | prior => .pure (.prior prior))
+
+/-- The batch register substitution preserves every verdict and the
+complete mixed-oracle trace under the same scheduler and fuel. -/
+theorem registerProgram_run {Memory : Type} (ctx : Context) (choose : NativeGoldBatchPcsProgram.Scheduler Memory)
+    (fuel : ℕ) (memory : Memory) (world : World) (constructorTables : Tables) (message block blowup : Usize)
+    (constructed : NativeGoldBlockCode.build constructorTables message block blowup = .ok ctx.parameters.code) :
+    (run (registerProgram ctx choose fuel memory) world).run =
+      (run (NativeGoldBatchPcsProgram.program ctx choose fuel memory) world).run := by
+  simp only [registerProgram, NativeGoldBatchPcsProgram.program, OracleProgram.run_bind, ObservationReplay.run_bind]
+  cases prepared : (run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 with
+  | prepared work =>
+    simp only [prepared_register_workers ctx world work prepared constructorTables message block blowup constructed]
+  | _ => rfl
+
 end
 end FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning

@@ -45,6 +45,7 @@ def main():
         "FormalProof4FHE.HasteBoots.NativeGoldPcsProgram.registerProgram_run",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchColumnWorker.worker_register_compile",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning.prepared_register_worker",
+        "FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning.registerProgram_run",
         "HasteBootsExtractedStatement.recorded_rejected_leaf_schedule",
         "HasteBootsExtractedStatement.recorded_interleaved_hash_prefixes",
         "HasteBootsExtractedStatement.recorded_single_rejected_leaf_verdict",

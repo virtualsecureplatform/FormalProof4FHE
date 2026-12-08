@@ -146,7 +146,7 @@ theorem prepared_register_worker (tables : Tables) (parameters : Parameters Stor
 
 /-- Compilation preserves the full hash query tree, including all residual
 workers that the scheduler may inspect after a hash response. -/
-private theorem compile_injective {A : Type} :
+theorem compile_injective {A : Type} :
     Function.Injective (@NativeHashOracleBridge.compile A) := by
   intro left right equal
   induction left using OracleComp.inductionOn generalizing right with
