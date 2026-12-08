@@ -529,6 +529,42 @@ theorem rayon_bridge_choice_exact (observed : Bool)
       exact ⟨.Fork mid right remaining, by simp [bridge_choice, ran, divided, subtracted],
         rfl, ran, leftLength, rightLength.1⟩
 
+/-- The clear-flag bridge decision can be checked using natural arithmetic.
+A fork reports the left length, right length, and inherited budget. -/
+theorem rayon_clear_bridge_choice_values (minimum budget len : Std.Usize)
+    (migrated : Bool) (threads : Std.Usize) :
+    (match bridge_choice false minimum budget len migrated threads with
+    | ok (.Fork left right remaining) => some (left.val, right.val, remaining.val)
+    | _ => none) =
+      if minimum.val ≤ len.val / 2 ∧ (migrated = true ∨ 0 < budget.val) then
+        some (len.val / 2, len.val - len.val / 2,
+          if migrated then max threads.val (budget.val / 2) else budget.val / 2)
+      else none := by
+  obtain ⟨choice, ran, related⟩ := rayon_bridge_choice_exact false minimum budget len migrated threads
+  obtain ⟨fork, remaining, stepped, decision, remainingVal⟩ :=
+    rayon_splitter_step_exact minimum budget len migrated threads
+  rw [ran]
+  cases choice with
+  | Cancelled => contradiction
+  | Fold =>
+    rw [related.2] at stepped
+    cases stepped
+    have denied : ¬ (minimum.val ≤ len.val / 2 ∧ (migrated = true ∨ 0 < budget.val)) := by
+      intro allowed
+      have enabled :
+          (decide (minimum.val ≤ len.val / 2) && (migrated || decide (0 < budget.val))) = true := by
+        simpa only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] using allowed
+      rw [enabled] at decision
+      contradiction
+    simp [denied]
+  | Fork left right next =>
+    obtain ⟨_, permitted, leftVal, rightVal⟩ := related
+    rw [permitted] at stepped
+    cases stepped
+    have allowed : minimum.val ≤ len.val / 2 ∧ (migrated = true ∨ 0 < budget.val) := by
+      simpa only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true] using decision.symm
+    simp [allowed, leftVal, rightVal, remainingVal]
+
 /-- The locked indexed bridge uses this midpoint for both the producer
 and consumer. Replaying the split preserves the two contiguous job segments. -/
 theorem rayon_bridge_midpoint_replay {J E : Type} (jobs : List J) (flag : Bool)

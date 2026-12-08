@@ -183,6 +183,7 @@ def main():
         "HasteBootsExtractedStatement.rayon_register_initial_bounds",
         "HasteBootsExtractedStatement.rayon_register_splitter_step",
         "HasteBootsExtractedStatement.rayon_register_bridge_choice",
+        "HasteBootsExtractedStatement.rayon_clear_bridge_choice_values",
         "HasteBootsExtractedStatement.rayon_register_check_cancel",
         "HasteBootsExtractedStatement.rayon_register_check_fold",
         "HasteBootsExtractedStatement.rayon_register_check_fork",
