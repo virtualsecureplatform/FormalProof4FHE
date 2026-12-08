@@ -68,7 +68,7 @@ def check_single_opening_guard(body, sampler, encoder, finish, symbols, read_rod
     # The two encoded response buffers and the equal-length column/index
     # sources are passed to the single-opening Rayon reduction.
     unique(rf"{line} mov %r9,0x170\(%rsp\)$", body)
-    reduce, accepted = unique(
+    reduce, accepted, worker_cleanup = unique(
         rf"{line} call {encoder:x} <[^\n]*\n{line} mov 0x20\(%r12\),%r15\n"
         rf"{line} lea 0x90\(%rsp\),%r12\n{line} mov %r12,%rdi\n"
         rf"{line} mov 0x8\(%rsp\),%rsi\n{line} mov %r15,%rdx\n{line} mov %rbp,%rcx\n"
@@ -80,7 +80,8 @@ def check_single_opening_guard(body, sampler, encoder, finish, symbols, read_rod
         rf"{line} mov %r14,0x70\(%rsp\)\n{line} lea 0xf8\(%rsp\),%rax\n"
         rf"{line} mov %rax,0x78\(%rsp\)\n{line} mov %r12,0x80\(%rsp\)\n"
         rf"{line} lea 0x20\(%rsp\),%rdi\n{line} call ([a-f0-9]+) <[^\n]*\n"
-        rf"{line} mov %rax,%r14\n{line} test %rax,%rax\n{line} je ([a-f0-9]+) <",
+        rf"{line} mov %rax,%r14\n{line} test %rax,%rax\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov %rdx,%r13\n([a-f0-9]+): cmpq ",
         body)
     unique(rf"^0*{reduce} [a-f0-9]+ t rayon::iter::try_reduce::try_reduce::<.*"
            rf"rayon::slice::Iter<usize>>.*::verify<.*$", symbols)
@@ -94,6 +95,17 @@ def check_single_opening_guard(body, sampler, encoder, finish, symbols, read_rod
     expected = b"incorrect distinct column count"
     if read_rodata(int(message, 16), len(expected)) != expected:
         raise SystemExit("Unexpected compiled opening count error")
+    # A nonzero Rayon result saves the error length, frees the response
+    # buffers and joins the common cleanup with the pointer still in r14.
+    free = rf"{line} call [^\n]*<free@[^\n]*"
+    second_free = unique(
+        rf"^{worker_cleanup}: cmpq \$0x0,0x90\(%rsp\)\n"
+        rf"{line} je ([a-f0-9]+) <[^\n]*\n{line} mov 0x98\(%rsp\),%rdi\n"
+        rf"{free}\n\1:", body)
+    unique(
+        rf"^{second_free}: cmpq \$0x0,0x110\(%rsp\)\n"
+        rf"{line} je {cleanup} <[^\n]*\n{line} mov 0x118\(%rsp\),%rdi\n"
+        rf"{free}\n{line} jmp {cleanup} <", body)
     # The failure edge frees the three temporary allocations and returns
     # the error directly, with no encoding or Rayon calls along that path.
     for capacity, pointer in ((0xd8, 0xe0), (0xf8, 0x100), (0x158, 0x160)):
