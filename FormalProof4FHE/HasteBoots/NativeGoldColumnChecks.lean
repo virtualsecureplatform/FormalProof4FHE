@@ -36,16 +36,70 @@ def check (geometry : Geometry) (width : ℕ) (random structured test evaluation
   (List.range width).all (fun lane => (List.range geometry.blockWidth).all
     (fun component => coordinate geometry random structured test evaluation values index lane component))
 
+private theorem registerAdd_carry {w : ℕ} (a b : BitVec w) :
+    a + b < a ↔ 2 ^ w ≤ a.toNat + b.toNat := by
+  rw [BitVec.lt_def, BitVec.toNat_add]
+  have aBound := a.isLt
+  have bBound := b.isLt
+  by_cases carry : 2 ^ w ≤ a.toNat + b.toNat
+  · rw [Nat.mod_eq_sub_mod carry, Nat.mod_eq_of_lt (by omega)]
+    omega
+  · rw [Nat.mod_eq_of_lt (by omega)]
+    omega
+
+/-- The folded addition detects the first carry by comparison with the
+original accumulator. The second correction uses the carry of the next add. -/
+def accumulateRegister {w : ℕ} (acc term correction : BitVec w) : BitVec w :=
+  let wrapped := acc + term
+  let carryWord := if wrapped < acc then correction else 0
+  let corrected := wrapped + carryWord
+  corrected + if corrected < wrapped then correction else 0
+
+def accumulateWrapped (modulus acc term correction : ℕ) : ℕ :=
+  let wrapped := (acc + term) % modulus
+  let carryWord := if modulus ≤ acc + term then correction else 0
+  let corrected := (wrapped + carryWord) % modulus
+  (corrected + if modulus ≤ wrapped + carryWord then correction else 0) % modulus
+
+private theorem accumulateRegister_wrapped {w : ℕ} (acc term correction : BitVec w) :
+    (accumulateRegister acc term correction).toNat =
+      accumulateWrapped (2 ^ w) acc.toNat term.toNat correction.toNat := by
+  simp only [accumulateRegister, accumulateWrapped, registerAdd_carry, BitVec.toNat_add, apply_ite BitVec.toNat]
+  rfl
+
+theorem accumulateRegister_toNat (acc term : GoldWord) :
+    (accumulateRegister ⟨acc⟩ ⟨term⟩ (BitVec.ofNat 64 epsilon)).toNat =
+      NativeGoldArithmetic.addRaw acc term := by
+  have correctionBound : epsilon < 2 ^ 64 := by decide
+  have correctionNat : (BitVec.ofNat 64 epsilon).toNat = epsilon :=
+    Nat.mod_eq_of_lt correctionBound
+  have width : 2 ^ 64 = NativeFieldRepresentation.wordModulus := by decide
+  have wrappedWidth := congrArg (fun modulus => accumulateWrapped modulus acc.val term.val epsilon) width
+  simp only [accumulateRegister_wrapped, BitVec.toNat_ofFin, correctionNat]
+  rw [wrappedWidth]
+  have model : accumulateWrapped NativeFieldRepresentation.wordModulus acc.val term.val epsilon =
+      NativeGoldArithmetic.addRaw acc term % NativeFieldRepresentation.wordModulus := rfl
+  rw [model]
+  exact Nat.mod_eq_of_lt (NativeGoldArithmetic.add_bounds acc term).1
+
+/-- Register addition takes the reduced product as its input. -/
+def openingRegisterAdd (acc term : GoldWord) : GoldWord :=
+  (accumulateRegister ⟨acc⟩ ⟨term⟩ (BitVec.ofNat 64 epsilon)).toFin
+
+theorem openingRegisterAdd_eq (acc term : GoldWord) :
+    openingRegisterAdd acc term = NativeGoldArithmetic.add acc term :=
+  Fin.ext (accumulateRegister_toNat acc term)
+
 /-- Fold the addressed coefficient and payload words with the arithmetic
 modeled from the compiled single-opening worker. -/
 def openingDot (rows block : ℕ) (weights values : List GoldWord) (lane component : ℕ) : GoldWord :=
   (List.ofFn (fun row : Fin rows =>
     (weights[lane*rows+row.val]?.getD 0, values[row.val*block+component]?.getD 0))).foldl
-    (fun acc pair => NativeGoldArithmetic.openingMulAdd acc pair.1 pair.2) 0
+    (fun acc pair => openingRegisterAdd acc (NativeGoldArithmetic.mul pair.1 pair.2)) 0
 
 theorem openingDot_eq (rows block : ℕ) (weights values : List GoldWord) (lane component : ℕ) :
     openingDot rows block weights values lane component = dot rows block weights values lane component := by
-  simp only [openingDot, dot, NativeGoldArithmetic.sum, NativeGoldArithmetic.openingMulAdd_eq]
+  simp only [openingDot, dot, NativeGoldArithmetic.sum, openingRegisterAdd_eq]
   rw [← List.foldl_map, List.map_ofFn]
   rfl
 
