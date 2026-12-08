@@ -72,6 +72,50 @@ def check_statement_prefix(body, word):
            rf"{line} movups %xmm0,0x4458\(%rbx\)\n{line} movq \$0x1,\(%rbx\)", body)
 
 
+def check_statement_encoding(body, disassemble):
+    line = r"[a-f0-9]+:"
+    # The serializer's comparison sink starts at zero and writes a success
+    # value only after the number of matched bytes equals the input length.
+    write = unique(
+        rf"{line} mov %r12,0x2d90\(%rsp\)\n{line} mov %rbp,0x2d98\(%rsp\)\n"
+        rf"{line} movq \$0x0,0x2da0\(%rsp\)\n{line} mov %r14,0x16e0\(%rsp\)\n"
+        rf"{line} lea [^\n]*,%rsi[^\n]*\n{line} mov \$0x1,%edx\n"
+        rf"{line} mov %r14,%rdi\n{line} call ([a-f0-9]+) <", body)
+    encoder, failed = unique(
+        rf"{line} mov %r13,%rdx\n{line} call ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov 0x20\(%rsp\),%r14\n{line} cmp \$0xffffffffffffffff,%r14\n"
+        rf"{line} jne ([a-f0-9]+) <[^\n]*\n{line} mov 0x2da0\(%rsp\),%rax\n"
+        rf"{line} cmp 0x2d98\(%rsp\),%rax\n{line} jne [^\n]*\n"
+        rf"{line} lea 0x8\(%rbx\),%rdi\n{line} lea 0x4450\(%rsp\),%rsi\n"
+        rf"{line} mov \$0x4458,%edx\n{line} call [^\n]*<memcpy@[^\n]*\n"
+        rf"{line} movq \$0x0,\(%rbx\)", body)
+    # Bind a mask-loop word encoder to the same comparison sink.
+    unique(rf"^([a-f0-9]+): mov 0x4450\(%rsp,%r15,1\),%rdx\n"
+           rf"{line} mov %r12,%rdi\n{line} mov %rbp,%rsi\n{line} call {encoder} <[^\n]*\n"
+           rf"{line} mov 0x20\(%rsp\),%r14\n{line} cmp \$0xffffffffffffffff,%r14\n"
+           rf"{line} jne {failed} <[^\n]*\n{line} add \$0x8,%r15\n"
+           rf"{line} cmp \$0x16c0,%r15\n{line} jne \1 <", body)
+    _, encoder_body = disassemble(r"bincode::varint::encode_unsigned::varint_encode_u64::<.*Remaining>>",
+                                  entry=rf"0*{encoder}")
+    if re.findall(rf"^{line} call ([a-f0-9]+) <", encoder_body, re.MULTILINE) != [write] * 7:
+        raise SystemExit("Unexpected statement encoder comparison calls")
+    _, sink = disassemble(r"<calibrated_replay::entry::Remaining as std::io::Write>::write_all",
+                          entry=rf"0*{write}")
+    compare, mismatch = unique(
+        rf"{line} mov 0x8\(%rdi\),%rax\n{line} mov 0x10\(%rdi\),%r13\n"
+        rf"{line} sub %r13,%rax\n{line} setb %cl\n{line} cmp %rax,%rdx\n"
+        rf"{line} seta %bpl\n{line} or %cl,%bpl\n{line} mov \(%rdi\),%r12\n"
+        rf"{line} add %r13,%r12\n{line} test %bpl,%bpl\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"([a-f0-9]+): mov \$0x15,%edx", sink)
+    _, advanced = unique(rf"^{compare}: xor %eax,%eax\n{line} [^\n]*nop[^\n]*\n"
+                      rf"([a-f0-9]+): movzbl \(%r12,%rax,1\),%ecx\n"
+                      rf"{line} cmp \(%r15,%rax,1\),%cl\n{line} jne {mismatch} <[^\n]*\n"
+                      rf"{line} inc %rax\n{line} cmp %rax,%rbx\n{line} jne \1 <[^\n]*\n"
+                      rf"{line} jmp ([a-f0-9]+) <", sink)
+    unique(rf"^{advanced}: add %rbx,%r13\n{line} mov %r13,0x10\(%r14\)\n"
+           rf"{line} xor %eax,%eax", sink)
+
+
 def check_request_slices(body, word, disassemble, read_rodata):
     line = r"[a-f0-9]+:"
     # The borrowed statement option is a pointer/length pair. A null
@@ -100,6 +144,7 @@ def check_request_slices(body, word, disassemble, read_rodata):
            rf"{line} cmpl \$0x1,0x4450\(%rsp\)\n{line} jne ([a-f0-9]+) <[^\n]*\n"
            rf"(?:{line} (?:mov|lea|call) [^\n]*\n)*?"
            rf"{line} cmp %rbp,0x88b0\(%rsp\)\n{line} jne \1 <", fields_body)
+    check_statement_encoding(fields_body, disassemble)
     message = unique(rf"^{rejected}: lea -?0x[a-f0-9]+\(%rip\),%rdi # ([a-f0-9]+) <[^\n]*\n"
                      rf"{line} mov \$0x1c,%esi\n{line} call [a-f0-9]+ <", body)
     expected = b"invalid calibrated statement"
