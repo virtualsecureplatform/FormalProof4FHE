@@ -72,6 +72,47 @@ def check_request_slices(body, disassemble, read_rodata):
            rf"{line} mov %rax,0x20\(%rsp\)\n{line} jmp {fields} <", body)
 
 
+def check_request_typed_header(body, verifier, disassemble, read_rodata):
+    line = r"[a-f0-9]+:"
+    # Compare all 64 decoded profile bytes with the wire prefix, then
+    # decode the version from the same slice and compare it with the typed version.
+    lanes = []
+    for byte in range(4):
+        wire = f"{byte:#x}" if byte else ""
+        target = "([a-f0-9]+)" if byte == 0 else r"\2"
+        lanes.append(
+            rf"{line} movzbl {wire}\(%rcx,%rax,1\),%ecx\n"
+            rf"{line} cmp {0x4f0 + byte:#x}\(%rsp,%rax,1\),%cl\n"
+            rf"{line} jne {target} <[^\n]*\n")
+    _, rejected, word, released, typed = unique(
+        rf"{line} mov 0x4e8\(%rsp\),%ebx\n{line} xor %eax,%eax\n"
+        rf"([a-f0-9]+): mov 0x8\(%rsp\),%rcx\n"
+        + (rf"{line} mov 0x8\(%rsp\),%rcx\n").join(lanes)
+        + rf"{line} add \$0x4,%rax\n{line} cmp \$0x40,%rax\n{line} jne \1 <[^\n]*\n"
+        rf"{line} lea 0x1bf0\(%rsp\),%rdi\n{line} mov \$0x40,%ecx\n"
+        rf"{line} mov 0x8\(%rsp\),%rsi\n{line} mov %r13,%rdx\n"
+        rf"{line} call ([a-f0-9]+) <[^\n]*\n{line} cmpb \$0x0,0x1bf0\(%rsp\)\n"
+        rf"{line} je \2 <[^\n]*\n{line} cmp %rbx,0x1bf8\(%rsp\)\n"
+        rf"{line} jne \2 <[^\n]*\n{line} mov 0x10\(%rsp\),%rax\n"
+        rf"{line} cmpq \$0x0,\(%rax\)\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov 0x38\(%rsp\),%rdi\n{line} call [^\n]*<free@[^\n]*\n"
+        rf"([a-f0-9]+): lea 0x6058\(%rsp\),%rax", body)
+    if released != typed:
+        raise SystemExit("Unexpected compiled request cleanup target")
+    disassemble(r"calibrated_replay::statement_reader::word", entry=rf"0*{word}")
+    unique(rf"^{typed}: lea 0x6058\(%rsp\),%rax\n"
+           rf"(?:{line} (?:lea|mov|movq) [^\n]*\n)*?"
+           rf"{line} call {verifier:x} <", body)
+    message = unique(
+        rf"^{rejected}: lea -?0x[a-f0-9]+\(%rip\),%rdi # ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov \$0x28,%esi\n{line} call [^\n]*\n"
+        rf"{line} mov %rax,0x8\(%r14\)\n{line} lea [^\n]*\n"
+        rf"{line} mov %rax,0x10\(%r14\)\n{line} movq \$0x1,\(%r14\)", body)
+    expected = b"typed proof header differs from the wire"
+    if read_rodata(int(message, 16), len(expected)) != expected:
+        raise SystemExit("Unexpected compiled typed proof header error")
+
+
 def check_request_verdict(body, verifier):
     line = r"[a-f0-9]+:"
     accepted, cleanup = unique(
@@ -895,6 +936,7 @@ def main():
            rf"{address} add \$0x40,%rsp\n{address} pop %rbx\n{address} ret$", converter)
     _, caller = disassemble(r"calibrated_replay::entry::verify_request")
     check_request_slices(caller, disassemble, read_rodata)
+    check_request_typed_header(caller, verifier, disassemble, read_rodata)
     check_request_verdict(caller, verifier)
     reader, reader_body = disassemble(
         r"calibrated_replay::entry::read::<snarks::packed_pbs::canonical::classical::Proof<.*>")
