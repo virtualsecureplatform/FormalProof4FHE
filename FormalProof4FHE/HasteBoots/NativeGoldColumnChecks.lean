@@ -84,7 +84,8 @@ theorem accumulateRegister_toNat (acc term : GoldWord) :
 
 /-- Register addition takes the reduced product as its input. -/
 def openingRegisterAdd (acc term : GoldWord) : GoldWord :=
-  (accumulateRegister ⟨acc⟩ ⟨term⟩ (BitVec.ofNat 64 epsilon)).toFin
+  let result := accumulateRegister ⟨acc⟩ ⟨term⟩ (BitVec.ofNat 64 epsilon)
+  ⟨result.toNat, result.isLt⟩
 
 theorem openingRegisterAdd_eq (acc term : GoldWord) :
     openingRegisterAdd acc term = NativeGoldArithmetic.add acc term :=
@@ -126,12 +127,16 @@ theorem openingWideRegister_parts (coefficient column : GoldWord) :
     change _ / 2^96 = _ / (2^64 * 2^32)
     rw [twoPowers]
 
-def reduceRegisters {w : ℕ} (lo hiLo hiHi modulus correction : BitVec w) : BitVec w :=
+def reduceRegisterParts {w : ℕ} (lo hiLo hiHi modulus correction : BitVec w) : BitVec w × BitVec w :=
   let difference := lo - hiHi
   let selected := if lo < hiHi then difference + modulus else difference
   let term := hiLo * correction
   let total := selected + term
-  total + if total < selected then correction else 0
+  (total, if total < selected then correction else 0)
+
+def reduceRegisters {w : ℕ} (lo hiLo hiHi modulus correction : BitVec w) : BitVec w :=
+  let parts := reduceRegisterParts lo hiLo hiHi modulus correction
+  parts.1 + parts.2
 
 def reduceRegisterValues (bound lo hiLo hiHi modulus correction : ℕ) : ℕ :=
   let difference := (bound - hiHi + lo) % bound
@@ -143,7 +148,7 @@ def reduceRegisterValues (bound lo hiLo hiHi modulus correction : ℕ) : ℕ :=
 private theorem reduceRegisters_toNat {w : ℕ} (lo hiLo hiHi modulus correction : BitVec w) :
     (reduceRegisters lo hiLo hiHi modulus correction).toNat =
       reduceRegisterValues (2 ^ w) lo.toNat hiLo.toNat hiHi.toNat modulus.toNat correction.toNat := by
-  dsimp only [reduceRegisters, reduceRegisterValues]
+  dsimp only [reduceRegisters, reduceRegisterParts, reduceRegisterValues]
   simp only [registerAdd_carry]
   simp only [BitVec.toNat_add, BitVec.toNat_sub, BitVec.toNat_mul, BitVec.lt_def, apply_ite BitVec.toNat]
   rfl
@@ -191,11 +196,15 @@ theorem reduceRegisters_eq (model : NativeGoldArithmetic.WideWord)
   exact (reduceRegisters_of_values lo hiLo hiHi modulus correction a b c p eps).trans
     (transport.trans (reduceRegisterValues_eq model lowProduct highFits))
 
-def reduceWideRegister (wide : BitVec 128) : BitVec 64 :=
-  reduceRegisters (wide.truncate 64)
+def reduceWideRegisterParts (wide : BitVec 128) : BitVec 64 × BitVec 64 :=
+  reduceRegisterParts (wide.truncate 64)
     (BitVec.ofNat 64 ((wide >>> (64 : ℕ)).truncate 32).toNat)
     (BitVec.ofNat 64 (wide >>> (96 : ℕ)).toNat)
     (BitVec.ofNat 64 goldilocksModulus) (BitVec.ofNat 64 epsilon)
+
+def reduceWideRegister (wide : BitVec 128) : BitVec 64 :=
+  let parts := reduceWideRegisterParts wide
+  parts.1 + parts.2
 
 private theorem wideRegisterHighLow (wide : BitVec 128) :
     (BitVec.ofNat 64 ((wide >>> (64 : ℕ)).truncate 32).toNat).toNat =
@@ -266,16 +275,50 @@ theorem openingRegisterProduct_eq (coefficient column : GoldWord) :
   exact (reduceWideRegister_toFin (openingWideRegister coefficient column)).trans
     (congrArg NativeGoldArithmetic.reduce wide)
 
+/-- The inlined loop adds the product correction to the accumulator before
+adding the low product word. The first carry compares the wrapped result
+with the original accumulator. -/
+def accumulateRegisterParts {w : ℕ} (acc low carryWord correction : BitVec w) : BitVec w :=
+  let wrapped := (carryWord + acc) + low
+  let corrected := wrapped + if wrapped < acc then correction else 0
+  corrected + if corrected < wrapped then correction else 0
+
+theorem accumulateRegisterParts_eq {w : ℕ} (acc low carryWord correction : BitVec w) :
+    accumulateRegisterParts acc low carryWord correction = accumulateRegister acc (low + carryWord) correction := by
+  have reorder : (carryWord + acc) + low = acc + (low + carryWord) := by
+    rw [BitVec.add_comm carryWord acc, BitVec.add_assoc, BitVec.add_comm carryWord low]
+  dsimp only [accumulateRegisterParts, accumulateRegister]
+  rw [reorder]
+
+private theorem accumulateRegisterParts_word (acc : GoldWord) (parts : BitVec 64 × BitVec 64) :
+    (⟨(accumulateRegisterParts ⟨acc⟩ parts.1 parts.2 (BitVec.ofNat 64 epsilon)).toNat,
+      (accumulateRegisterParts ⟨acc⟩ parts.1 parts.2 (BitVec.ofNat 64 epsilon)).isLt⟩ : GoldWord) =
+      openingRegisterAdd acc ⟨(parts.1 + parts.2).toNat, (parts.1 + parts.2).isLt⟩ := by
+  apply Fin.ext
+  have same := accumulateRegisterParts_eq ⟨acc⟩ parts.1 parts.2 (BitVec.ofNat 64 epsilon)
+  exact congrArg BitVec.toNat same
+
+def openingFusedRegister (acc coefficient column : GoldWord) : GoldWord :=
+  let parts := reduceWideRegisterParts (openingWideRegister coefficient column)
+  let result := accumulateRegisterParts ⟨acc⟩ parts.1 parts.2 (BitVec.ofNat 64 epsilon)
+  ⟨result.toNat, result.isLt⟩
+
+theorem openingFusedRegister_eq (acc coefficient column : GoldWord) :
+    openingFusedRegister acc coefficient column =
+      openingRegisterAdd acc (openingRegisterProduct coefficient column) := by
+  exact accumulateRegisterParts_word acc (reduceWideRegisterParts (openingWideRegister coefficient column))
+
 /-- Fold the addressed coefficient and payload words with the arithmetic
 modeled from the compiled single-opening worker. -/
 def openingDot (rows block : ℕ) (weights values : List GoldWord) (lane component : ℕ) : GoldWord :=
   (List.ofFn (fun row : Fin rows =>
     (weights[lane*rows+row.val]?.getD 0, values[row.val*block+component]?.getD 0))).foldl
-    (fun acc pair => openingRegisterAdd acc (openingRegisterProduct pair.1 pair.2)) 0
+    (fun acc pair => openingFusedRegister acc pair.1 pair.2) 0
 
 theorem openingDot_eq (rows block : ℕ) (weights values : List GoldWord) (lane component : ℕ) :
     openingDot rows block weights values lane component = dot rows block weights values lane component := by
-  simp only [openingDot, dot, NativeGoldArithmetic.sum, openingRegisterAdd_eq, openingRegisterProduct_eq]
+  simp only [openingDot, dot, NativeGoldArithmetic.sum, openingFusedRegister_eq,
+    openingRegisterAdd_eq, openingRegisterProduct_eq]
   rw [← List.foldl_map, List.map_ofFn]
   rfl
 
