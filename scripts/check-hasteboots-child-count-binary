@@ -265,6 +265,28 @@ def check_opening_reducer(body):
     return bridge
 
 
+def check_splitter_budget(body, split, leaf, budget_slot):
+    line = r"[a-f0-9]+:"
+    # An ordinary fork requires a nonzero budget. A stolen fork takes the
+    # unsigned maximum of the halved budget and the current registry width.
+    unique(
+        rf"^{split}: test %sil,%sil\n{line} je (?P<local>[a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov %fs:0xffffffffffffffb0,%rax\n{line} test %rax,%rax\n"
+        rf"{line} je (?P<global>[a-f0-9]+) <[^\n]*\n{line} add \$0x110,%rax\n"
+        rf"{line} jmp (?P<registry>[a-f0-9]+) <[^\n]*\n"
+        rf"{line} [^\n]+\n(?:{line} [^\n]+\n)*?"
+        rf"(?P=local): test %rdx,%rdx\n{line} je {leaf} <[^\n]*\n"
+        rf"{line} shr \$1,%rdx\n{line} jmp (?P<saved>[a-f0-9]+) <[^\n]*\n"
+        rf"(?P=global): mov %r9,%rbx\n{line} mov %rdi,%r15\n"
+        rf"{line} mov %r8,%r14\n{line} mov %rdx,%r12\n"
+        rf"{line} call [a-f0-9]+ <[^\n]*global_registry[^\n]*\n"
+        rf"{line} mov %r12,%rdx\n{line} mov %r14,%r8\n"
+        rf"{line} mov %r15,%rdi\n{line} mov %rbx,%r9\n"
+        rf"(?P=registry): mov \(%rax\),%rax\n{line} mov 0x208\(%rax\),%rax\n"
+        rf"{line} shr \$1,%rdx\n{line} cmp %rax,%rdx\n{line} cmovbe %rax,%rdx\n"
+        rf"(?P=saved): mov %rdx,{budget_slot:#x}\(%rsp\)", body)
+
+
 def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, read_rodata):
     line = r"[a-f0-9]+:"
     bridge = check_opening_reducer(reduce_body)
@@ -277,7 +299,7 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
         rf"{line} xor %eax,%eax\n{line} jmp ([a-f0-9]+) <[^\n]*\n"
         rf"{line} shr \$1,%rdi\n{line} cmp %rcx,%rdi\n{line} jae ([a-f0-9]+) <[^\n]*\n"
         rf"([a-f0-9]+): mov \(%r8\),%rcx", body)
-    unique(rf"^{split}: test %sil,%sil", body)
+    check_splitter_budget(body, split, leaf, 0xa0)
     unique(rf"{line} mov %rdi,0x1a0\(%rsp\)\n{line} mov 0x8\(%r8\),%rax\n"
            rf"{line} sub %rdi,%rax\n{line} jb [^\n]*\n"
            rf"{line} mov 0x18\(%r8\),%rcx\n{line} sub %rdi,%rcx\n{line} jb [^\n]*\n"
@@ -427,7 +449,7 @@ def check_batch_join(worker, disassemble, bridge, cancel):
     split, leaf = unique(
         rf"^{midpoint}: shr \$1,%rdi\n{line} cmp %rcx,%rdi\n"
         rf"{line} jae ([a-f0-9]+) <[^\n]*\n([a-f0-9]+): mov \(%r8\),%rcx", worker)
-    unique(rf"^{split}: test %sil,%sil", worker)
+    check_splitter_budget(worker, split, leaf, 0xd0)
     unique(rf"^{leaf}: mov \(%r8\),%rcx\n{line} mov 0x8\(%r8\),%rdx\n"
            rf"{line} mov 0x10\(%r8\),%rax\n{line} mov %rax,0xa0\(%rsp\)\n"
            rf"{line} mov 0x18\(%r8\),%rax\n{line} mov 0x18\(%r9\),%r15\n"
