@@ -33,7 +33,7 @@ def main():
     sampler_imports, sampler = proof_parts(args.sampler)
     worker_imports = [
         "import FormalProof4FHE.HasteBoots.NativeGoldPcsProgram\n",
-        "import FormalProof4FHE.HasteBoots.NativeGoldBatchColumnWorker\n",
+        "import FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning\n",
     ]
     imports = "".join(dict.fromkeys(statement_imports + sampler_imports + worker_imports))
     declarations = (
@@ -44,6 +44,7 @@ def main():
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.prepared_register_pool",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsProgram.registerProgram_run",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchColumnWorker.worker_register_compile",
+        "FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning.prepared_register_worker",
         "HasteBootsExtractedStatement.recorded_rejected_leaf_schedule",
         "HasteBootsExtractedStatement.recorded_interleaved_hash_prefixes",
         "HasteBootsExtractedStatement.recorded_single_rejected_leaf_verdict",
