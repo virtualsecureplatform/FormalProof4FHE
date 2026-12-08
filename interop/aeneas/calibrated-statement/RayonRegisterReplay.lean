@@ -113,4 +113,30 @@ theorem rayon_register_cancel_exact (result : BitVec 64 × BitVec 64) (flag : Bi
       statement.rayon_control.result_branch, bind_tc_ok, statement.rayon_control.publish_cancel]
     rfl
 
+/-- At an active folder, the compiled result registers determine both
+the callback event payload and the Boolean value after publication. -/
+theorem rayon_register_callback_atPath {J : Type} [DecidableEq J]
+    (result : BitVec 64 × BitVec 64) (flag : BitVec 8)
+    (before : RayonDrive J (BitVec 64 × BitVec 64)) (path : List Bool)
+    (exits : List (List Bool))
+    (taken : List (J × statement.rayon_control.Flow (BitVec 64 × BitVec 64)))
+    (job : J) (rest : List J)
+    (located : before.atPath path = some (.folder taken (job :: rest)))
+    (fresh : path ∉ exits)
+    (prior : (taken.map Prod.snd).foldlM statement.rayon_control.consume (.Continue ()) =
+      ok (.Continue ())) :
+    let returned := rayonRegisterResult (NativeGoldPcsPaths.decodeRegisterError result)
+    let next := (if result.1 = 0 then flag else (1 : BitVec 8)) != 0
+    ∃ flow after, statement.rayon_control.result_branch returned = ok flow ∧
+      replayNativeRayonObservation (flag != 0, before, exits) (path, .step (.callback job returned)) =
+        some (next, after, exits) ∧
+      after.atPath path = some (.folder (taken ++ [(job, flow)]) rest) := by
+  obtain ⟨flow, next, after, branched, published, replayed, localAt⟩ :=
+    rayon_callback_publication_at_path (flag != 0) before path exits taken job rest
+      (rayonRegisterResult (NativeGoldPcsPaths.decodeRegisterError result)) located fresh prior
+  have stored := rayon_register_cancel_exact result flag
+  rw [branched, bind_tc_ok, published] at stored
+  cases stored
+  exact ⟨flow, after, branched, replayed, localAt⟩
+
 end HasteBootsExtractedStatement

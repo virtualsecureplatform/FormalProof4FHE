@@ -51,6 +51,7 @@ def main():
         "HasteBootsExtractedStatement.rayon_register_fork_atPath",
         "HasteBootsExtractedStatement.rayon_register_join_exact",
         "HasteBootsExtractedStatement.rayon_register_cancel_exact",
+        "HasteBootsExtractedStatement.rayon_register_callback_atPath",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsProgram.registerProgram_run",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchColumnWorker.worker_register_compile",
         "FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning.prepared_register_worker",
