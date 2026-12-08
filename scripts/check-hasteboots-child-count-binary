@@ -507,10 +507,39 @@ def check_batch_opening(body, disassemble, read_rodata, sampler, encoder, finish
     if read_rodata(int(message, 16), len(expected)) != expected:
         raise SystemExit("Unexpected compiled batch opening count error")
     unique(rf"^{cleanup}: cmpq \$0x0,0x110\(%rsp\)", body)
-    reduce, accepted = unique(
+    # Feed the same checked count to both borrowed slices. A worker error
+    # preserves both return registers across the verifier's cleanup path.
+    reduce, accepted, drop, first_free, tail = unique(
+        rf"{line} mov 0x118\(%rsp\),%rax\n{line} mov 0x1b0\(%rsp\),%rcx\n"
+        rf"{line} mov %rcx,0xa8\(%rsp\)\n{line} mov %r14,0xb0\(%rsp\)\n"
+        rf"{line} mov %rax,0x30\(%rsp\)\n{line} mov %rax,0xb8\(%rsp\)\n"
+        rf"{line} mov %r14,0xc0\(%rsp\)\n"
+        rf"(?:{line} (?:mov|lea) [^\n]*\n)*?"
         rf"{line} mov %r12,0x108\(%rsp\)\n{line} lea 0xa8\(%rsp\),%rdi\n"
         rf"{line} call ([a-f0-9]+) <[^\n]*\n{line} mov %rax,%r12\n"
-        rf"{line} test %rax,%rax\n{line} je ([a-f0-9]+) <", body)
+        rf"{line} test %rax,%rax\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov %rdx,%r15\n{line} lea 0x60\(%rsp\),%rdi\n"
+        rf"{line} call ([a-f0-9]+) <[^\n]*\n{line} cmpq \$0x0,0x180\(%rsp\)\n"
+        rf"{line} jne ([a-f0-9]+) <[^\n]*\n{line} jmp ([a-f0-9]+) <", body)
+    if tail != cleanup:
+        raise SystemExit("Unexpected batch worker error cleanup target")
+    disassemble(r"core::ptr::drop_glue::<alloc::vec::Vec<alloc::vec::Vec<algebra::goldilocks::Goldilocks>>>",
+                entry=rf"0*{drop}")
+    free = rf"{line} call [^\n]*<free@[^\n]*"
+    unique(rf"^{first_free}: mov 0x188\(%rsp\),%rdi\n{free}\n{tail}:", body)
+    for capacity, pointer in ((0x110, 0x118), (0x150, 0x158), (0x48, 0x40)):
+        tail = unique(
+            rf"^{tail}: cmpq \$0x0,{capacity:#x}\(%rsp\)\n"
+            rf"{line} je ([a-f0-9]+) <[^\n]*\n{line} mov {pointer:#x}\(%rsp\),%rdi\n"
+            rf"{free}\n\1:", body)
+        if capacity == 0x110:
+            tail = unique(rf"^{tail}: lea 0x168\(%rsp\),%rdi\n"
+                          rf"{line} call {drop} <[^\n]*\n([a-f0-9]+):", body)
+        elif capacity == 0x150:
+            tail = unique(rf"^{tail}: test %rbp,%rbp\n{line} je ([a-f0-9]+) <[^\n]*\n"
+                          rf"{line} mov 0x38\(%rsp\),%rdi\n{free}\n\1:", body)
+    unique(rf"^{tail}: mov %r12,%rax\n{line} mov %r15,%rdx\n"
+           rf"{line} add \$0x1d8,%rsp\n(?:{line} pop %[a-z0-9]+\n){{6}}{line} ret$", body)
     unique(rf"^{accepted}: movabs \$0xffffffff00000000,%r14", body)
     unique(rf"{line} mov 0x8\(%rdi,%rax,8\),%r8\n{line} mov 0x10\(%rdi,%rax,8\),%r9\n"
            rf"{line} lea 0xa8\(%rsp\),%rdi\n{line} call {finish:x} <", body)
