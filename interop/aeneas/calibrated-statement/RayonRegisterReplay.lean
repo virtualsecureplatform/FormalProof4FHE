@@ -486,23 +486,25 @@ theorem rayon_register_bridge_gate {J A : Type} [DecidableEq J] (jobs : List J)
       replayRayonBridgeEvents_refines jobs minimum maximum len threads events flag drive replayed
     exact (rayon_timeline_success_iff_clear jobs timeline flag drive native).2 clear
 
-/-- A one-worker bridge with a nontrivial producer forks once. On a
-left-head error, its right sibling can return at the entry cancellation
-load, without entering a folder or calling its worker. -/
+/-- The one-worker rejection sequence records the root fork, the left
+head failure and the right entry cancellation. -/
+def rayonSerialRejectionEvents {J E : Type} (len : Std.Usize) (job : J) (error : E) :
+    List (List Bool × RayonBridgeEvent J E) :=
+  [([], .publication (.loadCancel false)),
+   ([], .decision false 1#usize true 0#usize),
+   ([], .publication (.observe (.step (.split len)))),
+   ([false], .publication (.loadCancel false)),
+   ([false], .decision false 1#usize false 0#usize),
+   ([false], .publication (.returnedError job error)),
+   ([false], .publication .publishError),
+   ([false], .publication (.observe (.exit none))),
+   ([true], .publication (.loadCancel true)),
+   ([true], .publication (.observe (.exit (some true))))]
+
+/-- The root spends its only split and the two children use budget zero. -/
 theorem rayon_serial_rejection_bridge {J E : Type} (len : Std.Usize)
     (nontrivial : 2 ≤ len.val) (job : J) (error : E) :
-    let events : List (List Bool × RayonBridgeEvent J E) :=
-      [([], .publication (.loadCancel false)),
-       ([], .decision false 1#usize true 0#usize),
-       ([], .publication (.observe (.step (.split len)))),
-       ([false], .publication (.loadCancel false)),
-       ([false], .decision false 1#usize false 0#usize),
-       ([false], .publication (.returnedError job error)),
-       ([false], .publication .publishError),
-       ([false], .publication (.observe (.exit none))),
-       ([true], .publication (.loadCancel true)),
-       ([true], .publication (.observe (.exit (some true))))]
-    checkRayonBridgeEvents 1#usize len len 1#usize events =
+    checkRayonBridgeEvents 1#usize len len 1#usize (rayonSerialRejectionEvents len job error) =
       some [([], .loadCancel false), ([], .observe (.step (.split len))),
         ([false], .loadCancel false), ([false], .returnedError job error),
         ([false], .publishError), ([false], .observe (.exit none)),
@@ -538,6 +540,40 @@ theorem rayon_serial_rejection_bridge {J E : Type} (len : Std.Usize)
   rw [disabled, childEq] at childStep
   have folded : statement.rayon_control.bridge_choice false 1#usize 0#usize left false 1#usize = ok .Fold := by
     simp [statement.rayon_control.bridge_choice, childStep]
-  simp [checkRayonBridgeEvents, initialized, checkRayonBridgeEvent, forked, folded]
+  simp [rayonSerialRejectionEvents, checkRayonBridgeEvents, initialized, checkRayonBridgeEvent, forked, folded]
+
+/-- The replay finishes with exactly the first job's error. The rest
+of the left segment and every job in the right segment are untouched. -/
+theorem rayon_serial_rejection_replay {J E : Type} [DecidableEq J]
+    (len : Std.Usize) (job : J) (rest : List J) (error : E)
+    (length : len.val = (job :: rest).length) (nontrivial : 2 ≤ len.val) :
+    let drive : RayonDrive J E := .split
+      (.folder [(job, .Break error)] (rest.take (len.val / 2 - 1)))
+      (.folder [] ((job :: rest).drop (len.val / 2)))
+    replayRayonBridgeEvents (job :: rest) 1#usize len len 1#usize
+      (rayonSerialRejectionEvents len job error) = some (true, drive) ∧
+    drive.reduction.returned = ok (.Err error) := by
+  have check := rayon_serial_rejection_bridge len nontrivial job error
+  obtain ⟨mid, divided, midEq, _⟩ := rayon_bridge_midpoint_replay (E := E) (job :: rest) false len length
+  have half : mid.val = len.val / 2 := midEq.trans (congrArg (· / 2) length.symm)
+  obtain ⟨k, hk⟩ : ∃ k, len.val / 2 = k + 1 := ⟨len.val / 2 - 1, by omega⟩
+  have restPositive : 1 ≤ rest.length := by
+    simp only [List.length_cons] at length
+    omega
+  have halfNorm : (rest.length + 1) / 2 = k + 1 := by
+    change (job :: rest).length / 2 = k + 1
+    rw [← length, hk]
+  have bounded : k + 1 ≤ rest.length + 1 := by
+    rw [← halfNorm]
+    exact Nat.div_le_self _ _
+  have pureContinue : (pure (.Continue ()) : Result (statement.rayon_control.Flow E)) =
+      ok (.Continue ()) := rfl
+  constructor
+  · simp [replayRayonBridgeEvents, length, check, replayRayonPublications, expandRayonPublications,
+      expandRayonPublicationStep, replayNativeRayonTimeline, replayNativeRayonObservation,
+      replayNativeRayonStep, nativeRayonEvent, replayRayonStep, RayonDrive.atPath, divided, half,
+      restPositive, halfNorm, bounded, pureContinue, checkRayonFolderStops, RayonDrive.exitsRecorded,
+      statement.rayon_control.result_branch, statement.rayon_control.consume, statement.rayon_control.folder_full]
+  · rfl
 
 end HasteBootsExtractedStatement

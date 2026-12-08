@@ -65,6 +65,7 @@ def main():
         "HasteBootsExtractedStatement.rayon_register_return_exact",
         "HasteBootsExtractedStatement.rayon_register_polled_join",
         "HasteBootsExtractedStatement.rayon_serial_rejection_bridge",
+        "HasteBootsExtractedStatement.rayon_serial_rejection_replay",
         "HasteBootsExtractedStatement.rayon_register_bridge_return",
         "HasteBootsExtractedStatement.rayon_register_bridge_gate",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsProgram.registerProgram_run",
