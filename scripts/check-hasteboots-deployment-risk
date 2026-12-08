@@ -48,6 +48,7 @@ def main():
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerSplit_jobs",
         "FormalProof4FHE.HasteBoots.NativeGoldPcsPaths.registerJoin_exact",
         "HasteBootsExtractedStatement.rayon_register_split_replay",
+        "HasteBootsExtractedStatement.rayon_register_initial_bounds",
         "HasteBootsExtractedStatement.rayon_register_fork_atPath",
         "HasteBootsExtractedStatement.rayon_register_join_exact",
         "HasteBootsExtractedStatement.rayon_register_cancel_exact",

@@ -34,6 +34,45 @@ theorem rayon_register_split_replay {E : Type} (indices : List Nat)
       (RayonStep.split (E := E) (jobs.take (NativeGoldPcsPaths.registerSplit word).1.toNat)
         (jobs.drop (NativeGoldPcsPaths.registerSplit word).1.toNat) flag)
 
+/-- The pinned reducer initializes both single and batch bridges with a
+clear flag, minimum one, and the registry width as the split budget.
+The machine comparison with all ones implements division by the source
+maximum on the allocated producer range. -/
+theorem rayon_register_initial_bounds (columns indices registry : BitVec 64)
+    (len maximum threads : Std.Usize)
+    (columnLength : columns.toNat = len.val) (indexLength : indices.toNat = len.val)
+    (registryWidth : registry.toNat = threads.val)
+    (sourceMaximum : maximum.val = 2^64 - 1)
+    (allocated : columns.toNat * 48 < 2^64) :
+    let length := if indices < columns then indices else columns
+    let extra : BitVec 64 := if length = (-1 : BitVec 64) then 1 else 0
+    let budget := if registry < extra then extra else registry
+    length.toNat = len.val ∧
+      statement.rayon_control.splitter_bounds 1#usize maximum len threads = ok (1#usize, threads) ∧
+      budget.toNat = threads.val := by
+  have same : indices = columns := BitVec.eq_of_toNat_eq (indexLength.trans columnLength.symm)
+  have below : len.val < maximum.val := by
+    rw [sourceMaximum, ← columnLength]
+    omega
+  have notMax : columns ≠ (-1 : BitVec 64) := by
+    intro allOnes
+    have value : ((-1 : BitVec 64)).toNat = 2^64 - 1 := by decide
+    rw [← columnLength, allOnes, value, sourceMaximum] at below
+    exact (Nat.lt_irrefl _ below)
+  obtain ⟨bound, budget, initialized, boundVal, budgetVal⟩ :=
+    rayon_splitter_bounds_exact 1#usize maximum len threads
+  have minimum : bound = 1#usize := UScalar.eq_of_val_eq (by simpa using boundVal)
+  have quota : budget = threads := by
+    apply UScalar.eq_of_val_eq
+    have smaller := below.trans_le (Nat.le_max_left maximum.val 1)
+    simpa only [Nat.div_eq_of_lt smaller, Nat.max_zero] using budgetVal
+  rw [minimum, quota] at initialized
+  have zeroBelow : ¬ registry < (0 : BitVec 64) := by
+    intro h
+    exact Nat.not_lt_zero _ (BitVec.lt_def.mp h)
+  simp only [same, ite_self, ite_eq_right notMax, ite_eq_right zeroBelow]
+  exact ⟨columnLength, initialized, registryWidth⟩
+
 /-- Once the bridge chooses to fork, its two checked producer lengths
 and the length recovered by the right closure agree with native replay
 at the fork's path in the whole scheduler drive. -/
