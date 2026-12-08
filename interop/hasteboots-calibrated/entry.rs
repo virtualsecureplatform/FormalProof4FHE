@@ -1,0 +1,138 @@
+//! Calibrated two-file verifier for a trusted profile bundle and public setup.
+use super::statement_reader;
+use algebra::{Field, Goldilocks as F, GoldilocksExtension3 as E};
+use pcs::{
+    classical_profile::ProfileParameters,
+    matrix_weighted::{BatchOpening, Opening, Parameters},
+    utils::{code::BlockReedSolomonCode, hash::Digest512},
+};
+use snarks::packed_pbs::{self as pbs, canonical::classical};
+use std::io::{self, Write};
+
+pub(super) type WireProof =
+    classical::Proof<F, E, Opening<F, Digest512>, BatchOpening<F, Digest512>>;
+type Error = Box<dyn std::error::Error>;
+
+// Compare canonical serialization incrementally so the multi-gigabyte proof
+// does not require a second serialized buffer.
+struct Remaining<'a> {
+    input: &'a [u8],
+    pos: usize,
+}
+
+impl Write for Remaining<'_> {
+    fn write(&mut self, chunk: &[u8]) -> io::Result<usize> {
+        self.pos = statement_reader::match_chunk(self.input, self.pos, chunk)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "noncanonical encoding"))?;
+        Ok(chunk.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+pub(super) fn read<T: serde::de::DeserializeOwned + serde::Serialize>(
+    bytes: &[u8],
+) -> Result<T, Box<dyn std::error::Error>> {
+    let config = bincode::config::standard();
+    let (value, used) = bincode::serde::decode_from_slice(bytes, config)?;
+    if used != bytes.len() {
+        return Err("trailing bytes".into());
+    }
+    check_encoding(bytes, &value)?;
+    Ok(value)
+}
+
+fn check_encoding<T: serde::Serialize>(
+    bytes: &[u8],
+    value: &T,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut remaining = Remaining {
+        input: bytes,
+        pos: 0,
+    };
+    bincode::serde::encode_into_std_write(value, &mut remaining, bincode::config::standard())?;
+    if !statement_reader::matched_file(remaining.input, remaining.pos) {
+        return Err("noncanonical encoding".into());
+    }
+    Ok(())
+}
+
+pub(super) fn statement_fields(bytes: &[u8]) -> Result<[([F; 728], F); 3], Error> {
+    let parsed = statement_reader::statement(bytes).ok_or("invalid calibrated statement")?;
+    let fields = parsed.map(|(mask, body)| (mask.map(F::new), F::new(body)));
+    let [(la, lb), (ra, rb), (oa, ob)] = &fields;
+    check_encoding(
+        bytes,
+        &(la.as_slice(), lb, ra.as_slice(), rb, oa.as_slice(), ob),
+    )?;
+    Ok(fields)
+}
+
+/// Bind the typed verifier setup to the independently provisioned public file.
+pub(super) struct TrustedSetup<'a>(&'a classical::VerifierSetup);
+
+impl<'a> TrustedSetup<'a> {
+    pub(super) fn from_public_file(
+        setup: &'a classical::VerifierSetup,
+        public_file: &[u8],
+    ) -> Result<Self, Error> {
+        check_encoding(public_file, setup)?;
+        Ok(Self(setup))
+    }
+}
+
+/// Return the Hadamard and NTT wire lengths after successful verification.
+pub(super) fn verify_files(
+    bundle: &ProfileParameters<Parameters<BlockReedSolomonCode<F>>>,
+    setup: &TrustedSetup<'_>,
+    statement_bytes: &[u8],
+    proof_bytes: Vec<u8>,
+) -> Result<(usize, usize), Error> {
+    verify_request(bundle, setup, Some(statement_bytes), proof_bytes)
+}
+
+/// Verify a request encoded as a canonical statement followed by its proof.
+pub(super) fn verify_joined(
+    bundle: &ProfileParameters<Parameters<BlockReedSolomonCode<F>>>,
+    setup: &TrustedSetup<'_>,
+    request: Vec<u8>,
+) -> Result<(usize, usize), Error> {
+    verify_request(bundle, setup, None, request)
+}
+
+fn verify_request(
+    bundle: &ProfileParameters<Parameters<BlockReedSolomonCode<F>>>,
+    setup: &TrustedSetup<'_>,
+    statement_file: Option<&[u8]>,
+    request: Vec<u8>,
+) -> Result<(usize, usize), Error> {
+    check_encoding(include_bytes!("public-vector/descriptor.bin"), bundle.profile())
+        .map_err(|_| "verifier bundle differs from the calibrated profile")?;
+    let (statement_bytes, proof_bytes) = match statement_file {
+        Some(file) => (file, request.as_slice()),
+        None => statement_reader::joined_files(&request).ok_or("invalid calibrated statement")?,
+    };
+    let [(la, lb), (ra, rb), (oa, ob)] = statement_fields(statement_bytes)?;
+    let (relation, ntt, radix) = statement_reader::proof(
+        proof_bytes,
+        &bundle.profile().id().0,
+        classical::PROTOCOL_VERSION,
+    )
+    .ok_or("invalid calibrated proof")?;
+    let proof: WireProof = read(proof_bytes)?;
+    let (typed_profile, typed_version) = proof.wire_header();
+    statement_reader::proof_prefix(proof_bytes, typed_profile, typed_version)
+        .ok_or("typed proof header differs from the wire")?;
+    drop(request);
+    let statement = pbs::Statement {
+        left_a: &la,
+        left_b: lb,
+        right_a: &ra,
+        right_b: rb,
+        output_a: &oa,
+        output_b: ob,
+    };
+    classical::verify::<F, E, _>(bundle, setup.0, &statement, &proof)?;
+    Ok((ntt - relation, radix - ntt))
+}

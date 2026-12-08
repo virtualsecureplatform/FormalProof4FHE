@@ -1,0 +1,31 @@
+{
+  "source_commit": "dff353006322693cab3dc6b654f82151f658f294",
+  "profile_id_sha512": "ca0dce715b33360240ee60b79651bea3cd0b80430cb4b5b141660103947e3953f918edf3ba2dd303a2096b1263adac27300657429f90aa33d69b3dd2a42bf3ab",
+  "profile_descriptor_sha512": "9aaa9448e89ac06183306afe9b08c35fa8f25e78a877b837ace4a1195c6bbf16ef08b5521c47d11f60be192843016699ec56d53dc3a83ab481201e2916119dd1",
+  "cargo_package": "vfhe",
+  "cargo_example": "classical_native_validation",
+  "arguments": ["goldilocks", "brakedown", "--helper-basis", "--atomic-columns", "--queries", "544", "--extension-degree", "3", "--width", "4", "--blowup", "2"],
+  "rayon_threads": 16,
+  "protocol_version": 12,
+  "ring_dimension": 1024,
+  "lwe_dimension": 728,
+  "output_dimension": 728,
+  "blind_digit_bits": 8,
+  "switching_digit_bits": 5,
+  "lut_step": 1,
+  "blind_repetitions": 1,
+  "switching_repetitions": 1,
+  "descriptor": {
+    "descriptor_version": 5,
+    "backend": "Brakedown",
+    "prime": "18446744069414584321",
+    "extension_degree": 3,
+    "blowup": 2,
+    "fragment_vars": null,
+    "role_variables": [19, 21, 9, 11],
+    "role_widths": [4, 3, 4, 3],
+    "role_queries": [544, 544, 544, 544],
+    "role_left_vars": [9, 10, 4, 5],
+    "role_block_widths": [4, 4, 4, 4]
+  }
+}

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $# != 2 ]]; then
+  echo "Usage: $0 HASTEBOOTS_GIT_CHECKOUT NEW_OUTPUT_DIRECTORY" >&2
+  exit 2
+fi
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+fixture="$root/interop/hasteboots-calibrated"
+repo=$(realpath "$1")
+out=$(realpath -m "$2")
+mkdir "$out"
+mkdir "$out/vector"
+pin=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source_commit"])' "$fixture/profile.json")
+git -C "$repo" worktree add --detach "$out/source" "$pin"
+cd "$out/source"
+git apply "$fixture/export-vector.patch"
+cp "$fixture/calibrated_replay.rs" vfhe/examples/calibrated_replay.rs
+mkdir -p vfhe/examples/calibrated
+cp "$fixture/statement_reader.rs" "$fixture/entry.rs" vfhe/examples/calibrated/
+mkdir -p vfhe/examples/calibrated/public-vector
+cp "$fixture/public-vector/descriptor.bin" vfhe/examples/calibrated/public-vector/
+rustc -vV > "$out/rustc.txt"
+cargo --version > "$out/cargo.txt"
+cargo build --locked --release -p vfhe --example classical_native_validation -j 4 > "$out/build.log" 2>&1
+cargo build --locked --release -p vfhe --features transcript-audit --example calibrated_replay -j 4 >> "$out/build.log" 2>&1
+mapfile -t args < <(python3 -c 'import json,sys; print(*json.load(open(sys.argv[1]))["arguments"],sep="\n")' "$fixture/profile.json")
+HB_VECTOR_DIR="$out/vector" RAYON_NUM_THREADS=16 /usr/bin/time -v target/release/examples/classical_native_validation "${args[@]}" > "$out/vector/run.log" 2> "$out/vector/resources.log"
+# Check the deployment format before binding the same file to the native setup.
+public_dir=$(mktemp -d "$root/build/calibrated-public.XXXXXXXX")
+trap 'rm -r -- "$public_dir"' EXIT
+cp "$out/vector/setup.bin" "$public_dir/setup.bin"
+"$root/scripts/in-container" lake build FormalProof4FHE.HasteBoots.ConstructedGoldPbsPublicSetupDecoder
+"$root/scripts/in-container" lake env lean --run interop/hasteboots-calibrated/CheckPublic.lean --check-setup "build/${public_dir##*/}/setup.bin"
+RAYON_NUM_THREADS=16 target/release/examples/calibrated_replay "$out/vector" "$public_dir/setup.bin" > "$out/vector/replay.log" 2>&1
+target/release/examples/calibrated_replay --wire-sample "$out/vector/wire-sample.bin"
+cp "$out/vector/opening-workers.bin" "$out/vector/opening-readers.bin" "$out/vector/opening-proof.bin" "$out/vector/opening-parent.bin" "$out/vector/opening-zerocheck.bin" "$out/vector/zerocheck-readers.bin" "$out/vector/first-challenge.bin" "$out/vector/challenge-proof.bin" "$out/vector/role-contexts.bin" "$out/vector/wire-sample.bin" "$out/vector/descriptor.bin" "$out/vector/statement.bin" "$public_dir"
+"$root/scripts/in-container" lake env lean --run interop/hasteboots-calibrated/CheckPublic.lean "build/${public_dir##*/}" > "$out/vector/lean-public.log" 2>&1
+python3 "$fixture/record.py" "$out/source" "$out/vector"

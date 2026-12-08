@@ -1,0 +1,1378 @@
+{
+  "profile_id_sha512": "ca0dce715b33360240ee60b79651bea3cd0b80430cb4b5b141660103947e3953f918edf3ba2dd303a2096b1263adac27300657429f90aa33d69b3dd2a42bf3ab",
+  "source_commit": "dff353006322693cab3dc6b654f82151f658f294",
+  "cargo_lock_sha256": "64b68afadcfa608560b5c9e6be63f2ab71065cea1bc5ef4de113f865550cc273",
+  "harness_patch_sha256": "cbef25c84bac84b5ede15c4a13764075146ced66c59f8bafb1ee8201b7fd0b8c",
+  "binary_sha256": "a1835c56f5fc451db2be0fa80328ff058555459a0aa54ec42b1df09900a24b9b",
+  "replay_binary_sha256": "2a1ed61e0b99f8f659d479e79419038bd75c588cb0a44b38d48e92ad9783ab42",
+  "sha256": {
+    "descriptor.bin": "873bdca2e6337f09fd4c79e128f7fffc3e8233415583f3081376450a2852cb58",
+    "proof.bin": "f90a435960605e060a50a8416d076cc930fd46e0449b5b43981a94f44d0941ab",
+    "statement.bin": "7179998f6b1923c4ebf63df30de9368f539c311dce52a5f13a789c2d6e293a60",
+    "setup.bin": "1209058acea27b583f79886ffb3c6830afd3d6d3f04ed733fbf445dd007a393f",
+    "wire-sample.bin": "48505de5f9e0c7f67827491025909a3cd15d9d91bdab9c8162d3c2e268e20be8",
+    "challenge-proof.bin": "84972121e4ec8b6947138667fab007787ae86412c52b93e8ae0e061fa7e5084b",
+    "role-contexts.bin": "b87ad41327a6af850624afdfff7ec00217e479bcd879dba48ffa22534fa5b2eb",
+    "first-challenge.bin": "a11eb1b8a5513332d82e66023d8089208458018bb2bc5ed7e510de2553febe14",
+    "zerocheck-readers.bin": "c38e58c98403c6222424656f86c65f5fd214cde2507d6415675371b289b76722",
+    "opening-proof.bin": "22c88ae8ebff2e9fdb3a851bdecb5e118c55006b370abef8026b8efe16305d36",
+    "opening-parent.bin": "ce14cb7cc939a2382e6aa2e1309d4b598f74a5082abdc337ad9fdb6eefc04b54",
+    "opening-zerocheck.bin": "47dc7f1a17e9b0f10c4b46f8803425babf4242798175aa8f401fc256f479f0e4"
+  },
+  "timing": {
+    "setup_ms": 993,
+    "prove_ms": 29679,
+    "decode_ms": 1399,
+    "verify_ms": 2697
+  },
+  "result": {
+    "prime": "18446744069414584321",
+    "extension_degree": 3,
+    "backend": "Brakedown",
+    "protocol_version": 12,
+    "original_size": true,
+    "ring_dimension": 1024,
+    "lwe_dimension": 728,
+    "output_dimension": 728,
+    "ordinal": 0,
+    "group_size": 4,
+    "group_index": 0,
+    "left": 0,
+    "right": 0,
+    "output": 1,
+    "queries": 544,
+    "fragment_vars": null,
+    "fhe_parameters_sha256": "0ced090dd4561bce445d9de7a27b6559a2cec9e9ce6e081c3fbdf62a05ae7630",
+    "native_keys_sha256": "e658f38670b41365bc2a86a04740deec499f50f86f0f8bd08e89aabee0d9d202",
+    "profile_descriptor_sha512": "9aaa9448e89ac06183306afe9b08c35fa8f25e78a877b837ace4a1195c6bbf16ef08b5521c47d11f60be192843016699ec56d53dc3a83ab481201e2916119dd1",
+    "profile_id_sha512": "ca0dce715b33360240ee60b79651bea3cd0b80430cb4b5b141660103947e3953f918edf3ba2dd303a2096b1263adac27300657429f90aa33d69b3dd2a42bf3ab",
+    "trusted_setup_sha256": "1209058acea27b583f79886ffb3c6830afd3d6d3f04ed733fbf445dd007a393f",
+    "statement_sha256": "7179998f6b1923c4ebf63df30de9368f539c311dce52a5f13a789c2d6e293a60",
+    "proof_sha256": "f90a435960605e060a50a8416d076cc930fd46e0449b5b43981a94f44d0941ab",
+    "proof_bytes": 4070788014,
+    "decoded_verified": true,
+    "altered_output_rejected": true,
+    "reused_public_key_setup": true,
+    "separate_single_proofs": true,
+    "correctness_only": true,
+    "security_qualified": false,
+    "performance_gate": false
+  },
+  "native_transcript_meters": {
+    "archived": {
+      "readers": 1996,
+      "observations": 1381253,
+      "oracle_volume": 12065753899346
+    },
+    "altered": {
+      "readers": 4,
+      "observations": 98,
+      "oracle_volume": 4649268
+    }
+  },
+  "first_ntt_field_sampling": {
+    "parent_bytes": 2218255,
+    "bound_bytes": 2218585,
+    "folded_frame_bytes": 73800,
+    "observations": 103,
+    "oracle_volume": 191600586,
+    "phases": [
+      {
+        "requested": 44,
+        "key_bytes": 2218747,
+        "receipt_input_bytes": 386,
+        "draws": 44
+      },
+      {
+        "requested": 4,
+        "key_bytes": 2292840,
+        "receipt_input_bytes": 66,
+        "draws": 4
+      },
+      {
+        "requested": 4,
+        "key_bytes": 2293136,
+        "receipt_input_bytes": 66,
+        "draws": 4
+      },
+      {
+        "requested": 4,
+        "key_bytes": 2293432,
+        "receipt_input_bytes": 66,
+        "draws": 4
+      },
+      {
+        "requested": 4,
+        "key_bytes": 2293728,
+        "receipt_input_bytes": 66,
+        "draws": 4
+      },
+      {
+        "requested": 4,
+        "key_bytes": 2294024,
+        "receipt_input_bytes": 66,
+        "draws": 4
+      },
+      {
+        "requested": 4,
+        "key_bytes": 2294320,
+        "receipt_input_bytes": 66,
+        "draws": 4
+      },
+      {
+        "requested": 4,
+        "key_bytes": 2294616,
+        "receipt_input_bytes": 66,
+        "draws": 4
+      },
+      {
+        "requested": 4,
+        "key_bytes": 2294912,
+        "receipt_input_bytes": 66,
+        "draws": 4
+      }
+    ]
+  },
+  "ntt_stage": {
+    "children": 17,
+    "compressions": 136,
+    "batches": 34,
+    "index_readers": 34,
+    "readers": 408,
+    "observations": 280449,
+    "oracle_volume": 1538842038062,
+    "returned_parent_bytes": 8822415
+  },
+  "first_radix_linear": {
+    "linear_proof_bytes": 344309446,
+    "parent_bytes": 8822415,
+    "shared_parent_bytes": 8822478,
+    "radix_bound_bytes": 8823852,
+    "assembled_bytes": 8824489,
+    "linear_bound_bytes": 8826923,
+    "opening_parent_bytes": 8832623,
+    "challenges": 19,
+    "openings": 18,
+    "index_readers": 18,
+    "sampler_observations": 133,
+    "sampler_volume": 838832691,
+    "observations": 147679,
+    "oracle_volume": 1382401812321,
+    "returned_parent_bytes": 9824007
+  },
+  "first_comparison_preparation": {
+    "request_vector_bytes": 16649,
+    "bindings": 8,
+    "bound_parent_bytes": 9861468,
+    "registry_payload_bytes": 2177,
+    "prepared_parent_bytes": 9863697
+  },
+  "first_lookup_fork": {
+    "grouped_bytes": 8241,
+    "flattened_bytes": 8219,
+    "retained_parent_bytes": 9880485,
+    "initialized_child_bytes": 1138,
+    "observations": 7,
+    "oracle_volume": 39522898
+  },
+  "first_lookup_collector": {
+    "compression_fields": 8,
+    "reciprocal_fields": 8,
+    "equality_fields": 8,
+    "compression_draws": 24,
+    "reciprocal_draws": 24,
+    "equality_draws": 504,
+    "words_per_equality_point": 63,
+    "lookup_ticks": 65,
+    "equality_ticks": 512,
+    "observations": 624,
+    "oracle_volume": 9571312,
+    "returned_child_bytes": 20486
+  },
+  "first_lookup_body": {
+    "statement_bytes": 290,
+    "rounds": [
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      },
+      {
+        "packet_bytes": 1362,
+        "draws": 3
+      }
+    ],
+    "scalar_ticks": 85,
+    "scalar_observations": 126,
+    "scalar_oracle_volume": 3744846,
+    "scalar_transcript_bytes": 66357,
+    "terminal_payload_bytes": 647,
+    "close_observations": 4,
+    "close_oracle_volume": 19895236,
+    "first_helper_parent_bytes": 9880601
+  },
+  "first_lookup_helpers": {
+    "openings": [
+      {
+        "proof_bytes": 47079201,
+        "field_key_bytes": 9884477,
+        "draws": 9216,
+        "column_key_bytes": 9995316,
+        "returned_parent_bytes": 9999710,
+        "observations": 9221,
+        "oracle_volume": 91125371886
+      },
+      {
+        "proof_bytes": 46522701,
+        "field_key_bytes": 10003586,
+        "draws": 9216,
+        "column_key_bytes": 10114425,
+        "returned_parent_bytes": 10118819,
+        "observations": 9221,
+        "oracle_volume": 92223437757
+      },
+      {
+        "proof_bytes": 46077501,
+        "field_key_bytes": 10122695,
+        "draws": 9216,
+        "column_key_bytes": 10233534,
+        "returned_parent_bytes": 10237928,
+        "observations": 9221,
+        "oracle_volume": 93321503628
+      },
+      {
+        "proof_bytes": 47524401,
+        "field_key_bytes": 10241804,
+        "draws": 9216,
+        "column_key_bytes": 10352643,
+        "returned_parent_bytes": 10357037,
+        "observations": 9221,
+        "oracle_volume": 94419569499
+      },
+      {
+        "proof_bytes": 47747001,
+        "field_key_bytes": 10360913,
+        "draws": 9216,
+        "column_key_bytes": 10471752,
+        "returned_parent_bytes": 10476146,
+        "observations": 9221,
+        "oracle_volume": 95517635370
+      },
+      {
+        "proof_bytes": 47413101,
+        "field_key_bytes": 10480022,
+        "draws": 9216,
+        "column_key_bytes": 10590861,
+        "returned_parent_bytes": 10595255,
+        "observations": 9221,
+        "oracle_volume": 96615701241
+      },
+      {
+        "proof_bytes": 47858301,
+        "field_key_bytes": 10599131,
+        "draws": 9216,
+        "column_key_bytes": 10709970,
+        "returned_parent_bytes": 10714364,
+        "observations": 9221,
+        "oracle_volume": 97713767112
+      },
+      {
+        "proof_bytes": 47858301,
+        "field_key_bytes": 10718240,
+        "draws": 9216,
+        "column_key_bytes": 10829079,
+        "returned_parent_bytes": 10833473,
+        "observations": 9221,
+        "oracle_volume": 98811832983
+      }
+    ],
+    "proof_bytes": 378080508,
+    "observations": 73768,
+    "oracle_volume": 759748819476,
+    "returned_parent_bytes": 10833473
+  },
+  "first_lookup_batches": {
+    "groups": 14,
+    "claim_frame_bytes": 49662,
+    "sealed_parent_bytes": 10883185,
+    "openings": [
+      {
+        "slot": 0,
+        "owner": 0,
+        "proof_bytes": 24740474,
+        "field_key_bytes": 10887010,
+        "draws": 8192,
+        "column_key_bytes": 10936230,
+        "returned_parent_bytes": 10940624,
+        "observations": 8197,
+        "oracle_volume": 89219284727
+      },
+      {
+        "slot": 1,
+        "owner": 1,
+        "proof_bytes": 24889218,
+        "field_key_bytes": 10944449,
+        "draws": 8192,
+        "column_key_bytes": 10993669,
+        "returned_parent_bytes": 10998063,
+        "observations": 8197,
+        "oracle_volume": 89689997332
+      },
+      {
+        "slot": 2,
+        "owner": 2,
+        "proof_bytes": 24071126,
+        "field_key_bytes": 11001888,
+        "draws": 8192,
+        "column_key_bytes": 11051108,
+        "returned_parent_bytes": 11055502,
+        "observations": 8197,
+        "oracle_volume": 90160709937
+      },
+      {
+        "slot": 3,
+        "owner": 3,
+        "proof_bytes": 25335450,
+        "field_key_bytes": 11059327,
+        "draws": 8192,
+        "column_key_bytes": 11108547,
+        "returned_parent_bytes": 11112941,
+        "observations": 8197,
+        "oracle_volume": 90631422542
+      },
+      {
+        "slot": 4,
+        "owner": 4,
+        "proof_bytes": 24591730,
+        "field_key_bytes": 11116766,
+        "draws": 8192,
+        "column_key_bytes": 11165986,
+        "returned_parent_bytes": 11170380,
+        "observations": 8197,
+        "oracle_volume": 91102135147
+      },
+      {
+        "slot": 5,
+        "owner": 5,
+        "proof_bytes": 24294242,
+        "field_key_bytes": 11174205,
+        "draws": 8192,
+        "column_key_bytes": 11223425,
+        "returned_parent_bytes": 11227819,
+        "observations": 8197,
+        "oracle_volume": 91572847752
+      },
+      {
+        "slot": 6,
+        "owner": 6,
+        "proof_bytes": 25112334,
+        "field_key_bytes": 11231644,
+        "draws": 8192,
+        "column_key_bytes": 11280864,
+        "returned_parent_bytes": 11285258,
+        "observations": 8197,
+        "oracle_volume": 92043560357
+      },
+      {
+        "slot": 7,
+        "owner": 7,
+        "proof_bytes": 24442986,
+        "field_key_bytes": 11289083,
+        "draws": 8192,
+        "column_key_bytes": 11338303,
+        "returned_parent_bytes": 11342697,
+        "observations": 8197,
+        "oracle_volume": 92514272962
+      },
+      {
+        "slot": 8,
+        "owner": 8,
+        "proof_bytes": 2941754,
+        "field_key_bytes": 11346498,
+        "draws": 8192,
+        "column_key_bytes": 11354950,
+        "returned_parent_bytes": 11359344,
+        "observations": 8197,
+        "oracle_volume": 92984707351
+      },
+      {
+        "slot": 9,
+        "owner": 9,
+        "proof_bytes": 25186706,
+        "field_key_bytes": 11363169,
+        "draws": 8192,
+        "column_key_bytes": 11412389,
+        "returned_parent_bytes": 11416783,
+        "observations": 8197,
+        "oracle_volume": 93121407732
+      },
+      {
+        "slot": 10,
+        "owner": 10,
+        "proof_bytes": 24666102,
+        "field_key_bytes": 11420608,
+        "draws": 8192,
+        "column_key_bytes": 11469828,
+        "returned_parent_bytes": 11474222,
+        "observations": 8197,
+        "oracle_volume": 93592120337
+      },
+      {
+        "slot": 11,
+        "owner": 11,
+        "proof_bytes": 24740474,
+        "field_key_bytes": 11478047,
+        "draws": 8192,
+        "column_key_bytes": 11527267,
+        "returned_parent_bytes": 11531661,
+        "observations": 8197,
+        "oracle_volume": 94062832942
+      },
+      {
+        "slot": 13,
+        "owner": 13,
+        "proof_bytes": 9443522,
+        "field_key_bytes": 11535486,
+        "draws": 8192,
+        "column_key_bytes": 11584706,
+        "returned_parent_bytes": 11589100,
+        "observations": 8197,
+        "oracle_volume": 94533545547
+      },
+      {
+        "slot": 14,
+        "owner": 14,
+        "proof_bytes": 2957714,
+        "field_key_bytes": 11592925,
+        "draws": 8192,
+        "column_key_bytes": 11602385,
+        "returned_parent_bytes": 11606779,
+        "observations": 8197,
+        "oracle_volume": 95004178632
+      }
+    ],
+    "proof_bytes": 287413832,
+    "observations": 114758,
+    "oracle_volume": 1290233023297,
+    "returned_parent_bytes": 11606779,
+    "comparison_shake_observations": 189287,
+    "comparison_shake_volume": 2050054577065
+  },
+  "first_radix_proof_bytes": 1009842343,
+  "second_radix": {
+    "linear": {
+      "linear_proof_bytes": 345769750,
+      "parent_bytes": 11606779,
+      "shared_parent_bytes": 11606842,
+      "radix_bound_bytes": 11608216,
+      "assembled_bytes": 11608853,
+      "linear_bound_bytes": 11611287,
+      "opening_parent_bytes": 11616987,
+      "challenges": 19,
+      "openings": 18,
+      "index_readers": 18,
+      "sampler_observations": 133,
+      "sampler_volume": 1103347271,
+      "observations": 147679,
+      "oracle_volume": 1793399925117,
+      "returned_parent_bytes": 12609171
+    },
+    "preparation": {
+      "request_vector_bytes": 16649,
+      "bindings": 8,
+      "bound_parent_bytes": 12646632,
+      "registry_payload_bytes": 2177,
+      "prepared_parent_bytes": 12648861
+    },
+    "fork": {
+      "grouped_bytes": 8249,
+      "flattened_bytes": 8227,
+      "retained_parent_bytes": 12665665,
+      "initialized_child_bytes": 1138,
+      "observations": 7,
+      "oracle_volume": 50663618
+    },
+    "collector": {
+      "compression_fields": 8,
+      "reciprocal_fields": 8,
+      "equality_fields": 8,
+      "compression_draws": 24,
+      "reciprocal_draws": 24,
+      "equality_draws": 504,
+      "words_per_equality_point": 63,
+      "lookup_ticks": 65,
+      "equality_ticks": 512,
+      "observations": 624,
+      "oracle_volume": 9571312,
+      "returned_child_bytes": 20486
+    },
+    "body": {
+      "statement_bytes": 290,
+      "rounds": [
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        },
+        {
+          "packet_bytes": 1362,
+          "draws": 3
+        }
+      ],
+      "scalar_ticks": 85,
+      "scalar_observations": 126,
+      "scalar_oracle_volume": 3744846,
+      "scalar_transcript_bytes": 66357,
+      "terminal_payload_bytes": 671,
+      "close_observations": 4,
+      "close_oracle_volume": 25465644,
+      "first_helper_parent_bytes": 12665781
+    },
+    "helpers": {
+      "openings": [
+        {
+          "proof_bytes": 47635701,
+          "field_key_bytes": 12669657,
+          "draws": 9216,
+          "column_key_bytes": 12780496,
+          "returned_parent_bytes": 12784890,
+          "observations": 9221,
+          "oracle_volume": 116801946306
+        },
+        {
+          "proof_bytes": 47190501,
+          "field_key_bytes": 12788766,
+          "draws": 9216,
+          "column_key_bytes": 12899605,
+          "returned_parent_bytes": 12903999,
+          "observations": 9221,
+          "oracle_volume": 117900012177
+        },
+        {
+          "proof_bytes": 47969601,
+          "field_key_bytes": 12907875,
+          "draws": 9216,
+          "column_key_bytes": 13018714,
+          "returned_parent_bytes": 13023108,
+          "observations": 9221,
+          "oracle_volume": 118998078048
+        },
+        {
+          "proof_bytes": 48303501,
+          "field_key_bytes": 13026984,
+          "draws": 9216,
+          "column_key_bytes": 13137823,
+          "returned_parent_bytes": 13142217,
+          "observations": 9221,
+          "oracle_volume": 120096143919
+        },
+        {
+          "proof_bytes": 46967901,
+          "field_key_bytes": 13146093,
+          "draws": 9216,
+          "column_key_bytes": 13256932,
+          "returned_parent_bytes": 13261326,
+          "observations": 9221,
+          "oracle_volume": 121194209790
+        },
+        {
+          "proof_bytes": 47969601,
+          "field_key_bytes": 13265202,
+          "draws": 9216,
+          "column_key_bytes": 13376041,
+          "returned_parent_bytes": 13380435,
+          "observations": 9221,
+          "oracle_volume": 122292275661
+        },
+        {
+          "proof_bytes": 48637401,
+          "field_key_bytes": 13384311,
+          "draws": 9216,
+          "column_key_bytes": 13495150,
+          "returned_parent_bytes": 13499544,
+          "observations": 9221,
+          "oracle_volume": 123390341532
+        },
+        {
+          "proof_bytes": 47524401,
+          "field_key_bytes": 13503420,
+          "draws": 9216,
+          "column_key_bytes": 13614259,
+          "returned_parent_bytes": 13618653,
+          "observations": 9221,
+          "oracle_volume": 124488407403
+        }
+      ],
+      "proof_bytes": 382198608,
+      "observations": 73768,
+      "oracle_volume": 965161414836,
+      "returned_parent_bytes": 13618653
+    },
+    "batches": {
+      "groups": 16,
+      "claim_frame_bytes": 56760,
+      "sealed_parent_bytes": 13675463,
+      "openings": [
+        {
+          "slot": 0,
+          "owner": 0,
+          "proof_bytes": 24442986,
+          "field_key_bytes": 13679288,
+          "draws": 8192,
+          "column_key_bytes": 13728508,
+          "returned_parent_bytes": 13732902,
+          "observations": 8197,
+          "oracle_volume": 112102002937
+        },
+        {
+          "slot": 1,
+          "owner": 1,
+          "proof_bytes": 24219870,
+          "field_key_bytes": 13736727,
+          "draws": 8192,
+          "column_key_bytes": 13785947,
+          "returned_parent_bytes": 13790341,
+          "observations": 8197,
+          "oracle_volume": 112572715542
+        },
+        {
+          "slot": 2,
+          "owner": 2,
+          "proof_bytes": 24889218,
+          "field_key_bytes": 13794166,
+          "draws": 8192,
+          "column_key_bytes": 13843386,
+          "returned_parent_bytes": 13847780,
+          "observations": 8197,
+          "oracle_volume": 113043428147
+        },
+        {
+          "slot": 3,
+          "owner": 3,
+          "proof_bytes": 24591730,
+          "field_key_bytes": 13851605,
+          "draws": 8192,
+          "column_key_bytes": 13900825,
+          "returned_parent_bytes": 13905219,
+          "observations": 8197,
+          "oracle_volume": 113514140752
+        },
+        {
+          "slot": 4,
+          "owner": 4,
+          "proof_bytes": 25409822,
+          "field_key_bytes": 13909044,
+          "draws": 8192,
+          "column_key_bytes": 13958264,
+          "returned_parent_bytes": 13962658,
+          "observations": 8197,
+          "oracle_volume": 113984853357
+        },
+        {
+          "slot": 5,
+          "owner": 5,
+          "proof_bytes": 24814846,
+          "field_key_bytes": 13966483,
+          "draws": 8192,
+          "column_key_bytes": 14015703,
+          "returned_parent_bytes": 14020097,
+          "observations": 8197,
+          "oracle_volume": 114455565962
+        },
+        {
+          "slot": 6,
+          "owner": 6,
+          "proof_bytes": 24145498,
+          "field_key_bytes": 14023922,
+          "draws": 8192,
+          "column_key_bytes": 14073142,
+          "returned_parent_bytes": 14077536,
+          "observations": 8197,
+          "oracle_volume": 114926278567
+        },
+        {
+          "slot": 7,
+          "owner": 7,
+          "proof_bytes": 24294242,
+          "field_key_bytes": 14081361,
+          "draws": 8192,
+          "column_key_bytes": 14130581,
+          "returned_parent_bytes": 14134975,
+          "observations": 8197,
+          "oracle_volume": 115396991172
+        },
+        {
+          "slot": 8,
+          "owner": 8,
+          "proof_bytes": 3056622,
+          "field_key_bytes": 14138776,
+          "draws": 8192,
+          "column_key_bytes": 14147228,
+          "returned_parent_bytes": 14151622,
+          "observations": 8197,
+          "oracle_volume": 115867425561
+        },
+        {
+          "slot": 9,
+          "owner": 9,
+          "proof_bytes": 24814846,
+          "field_key_bytes": 14155447,
+          "draws": 8192,
+          "column_key_bytes": 14204667,
+          "returned_parent_bytes": 14209061,
+          "observations": 8197,
+          "oracle_volume": 116004125942
+        },
+        {
+          "slot": 10,
+          "owner": 10,
+          "proof_bytes": 26525402,
+          "field_key_bytes": 14212886,
+          "draws": 8192,
+          "column_key_bytes": 14262106,
+          "returned_parent_bytes": 14266500,
+          "observations": 8197,
+          "oracle_volume": 116474838547
+        },
+        {
+          "slot": 11,
+          "owner": 11,
+          "proof_bytes": 24889218,
+          "field_key_bytes": 14270325,
+          "draws": 8192,
+          "column_key_bytes": 14319545,
+          "returned_parent_bytes": 14323939,
+          "observations": 8197,
+          "oracle_volume": 116945551152
+        },
+        {
+          "slot": 12,
+          "owner": 12,
+          "proof_bytes": 24814846,
+          "field_key_bytes": 14327764,
+          "draws": 8192,
+          "column_key_bytes": 14376984,
+          "returned_parent_bytes": 14381378,
+          "observations": 8197,
+          "oracle_volume": 117416263757
+        },
+        {
+          "slot": 13,
+          "owner": 13,
+          "proof_bytes": 10226698,
+          "field_key_bytes": 14385203,
+          "draws": 8192,
+          "column_key_bytes": 14434423,
+          "returned_parent_bytes": 14438817,
+          "observations": 8197,
+          "oracle_volume": 117886976362
+        },
+        {
+          "slot": 14,
+          "owner": 14,
+          "proof_bytes": 3477322,
+          "field_key_bytes": 14442642,
+          "draws": 8192,
+          "column_key_bytes": 14452662,
+          "returned_parent_bytes": 14457056,
+          "observations": 8197,
+          "oracle_volume": 118357610567
+        },
+        {
+          "slot": 15,
+          "owner": 15,
+          "proof_bytes": 3553898,
+          "field_key_bytes": 14460881,
+          "draws": 8192,
+          "column_key_bytes": 14469445,
+          "returned_parent_bytes": 14473839,
+          "observations": 8197,
+          "oracle_volume": 118507076260
+        }
+      ],
+      "proof_bytes": 318167064,
+      "observations": 131152,
+      "oracle_volume": 1847455844584,
+      "returned_parent_bytes": 14473839,
+      "comparison_shake_observations": 205681,
+      "comparison_shake_volume": 2812706704840
+    },
+    "proof_bytes": 1046174011
+  },
+  "radix_pair": {
+    "proof_bytes": 2056016354,
+    "registered_shake_observations": 1522,
+    "registered_shake_volume": 162179712,
+    "observations": 690326,
+    "oracle_volume": 8038563019343,
+    "accumulator_parent_bytes": 14473839,
+    "rejected_final_source": {
+      "proof_byte_offset": 3349132418,
+      "original_byte": 155,
+      "changed_byte": 154,
+      "readers": 1061,
+      "observations": 1241500,
+      "oracle_volume": 9878384070532
+    }
+  },
+  "accumulator": {
+    "parent_bytes": 14473839,
+    "bound_parent_bytes": 14503479,
+    "lanes": [
+      {
+        "field_key_bytes": 14503649,
+        "draws": 4,
+        "returned_parent_bytes": 14503785
+      },
+      {
+        "field_key_bytes": 14503955,
+        "draws": 4,
+        "returned_parent_bytes": 14504091
+      },
+      {
+        "field_key_bytes": 14504261,
+        "draws": 4,
+        "returned_parent_bytes": 14504397
+      },
+      {
+        "field_key_bytes": 14504567,
+        "draws": 4,
+        "returned_parent_bytes": 14504703
+      },
+      {
+        "field_key_bytes": 14504873,
+        "draws": 4,
+        "returned_parent_bytes": 14505009
+      },
+      {
+        "field_key_bytes": 14505179,
+        "draws": 4,
+        "returned_parent_bytes": 14505315
+      },
+      {
+        "field_key_bytes": 14505485,
+        "draws": 4,
+        "returned_parent_bytes": 14505621
+      },
+      {
+        "field_key_bytes": 14505791,
+        "draws": 4,
+        "returned_parent_bytes": 14505927
+      },
+      {
+        "field_key_bytes": 14506097,
+        "draws": 4,
+        "returned_parent_bytes": 14506233
+      },
+      {
+        "field_key_bytes": 14506403,
+        "draws": 4,
+        "returned_parent_bytes": 14506539
+      },
+      {
+        "field_key_bytes": 14506709,
+        "draws": 4,
+        "returned_parent_bytes": 14506845
+      },
+      {
+        "field_key_bytes": 14507015,
+        "draws": 4,
+        "returned_parent_bytes": 14507151
+      },
+      {
+        "field_key_bytes": 14507321,
+        "draws": 4,
+        "returned_parent_bytes": 14507457
+      },
+      {
+        "field_key_bytes": 14507627,
+        "draws": 4,
+        "returned_parent_bytes": 14507763
+      },
+      {
+        "field_key_bytes": 14507933,
+        "draws": 4,
+        "returned_parent_bytes": 14508069
+      },
+      {
+        "field_key_bytes": 14508239,
+        "draws": 4,
+        "returned_parent_bytes": 14508375
+      },
+      {
+        "field_key_bytes": 14508545,
+        "draws": 4,
+        "returned_parent_bytes": 14508681
+      },
+      {
+        "field_key_bytes": 14508851,
+        "draws": 4,
+        "returned_parent_bytes": 14508987
+      },
+      {
+        "field_key_bytes": 14509157,
+        "draws": 4,
+        "returned_parent_bytes": 14509293
+      }
+    ],
+    "lane_observations": 133,
+    "lane_oracle_volume": 1378110926,
+    "batches": [
+      {
+        "queries": 13,
+        "proof_bytes": 24233443,
+        "field_key_bytes": 14564446,
+        "draws": 8192,
+        "column_key_bytes": 14701611,
+        "returned_parent_bytes": 14706005,
+        "observations": 8197,
+        "oracle_volume": 119356048637
+      },
+      {
+        "queries": 1,
+        "proof_bytes": 25638762,
+        "field_key_bytes": 14711918,
+        "draws": 8192,
+        "column_key_bytes": 14766962,
+        "returned_parent_bytes": 14771356,
+        "observations": 8197,
+        "oracle_volume": 120564417435
+      },
+      {
+        "queries": 3,
+        "proof_bytes": 24374438,
+        "field_key_bytes": 14788185,
+        "draws": 8192,
+        "column_key_bytes": 14843229,
+        "returned_parent_bytes": 14847623,
+        "observations": 8197,
+        "oracle_volume": 121189425500
+      },
+      {
+        "queries": 2,
+        "proof_bytes": 25666157,
+        "field_key_bytes": 14856562,
+        "draws": 8192,
+        "column_key_bytes": 14939001,
+        "returned_parent_bytes": 14943395,
+        "observations": 8197,
+        "oracle_volume": 121749829805
+      },
+      {
+        "queries": 1,
+        "proof_bytes": 25266902,
+        "field_key_bytes": 14949308,
+        "draws": 8192,
+        "column_key_bytes": 15004352,
+        "returned_parent_bytes": 15008746,
+        "observations": 8197,
+        "oracle_volume": 122509828485
+      },
+      {
+        "queries": 1,
+        "proof_bytes": 26456854,
+        "field_key_bytes": 15014659,
+        "draws": 8192,
+        "column_key_bytes": 15069703,
+        "returned_parent_bytes": 15074097,
+        "observations": 8197,
+        "oracle_volume": 123045379930
+      },
+      {
+        "queries": 1,
+        "proof_bytes": 24523182,
+        "field_key_bytes": 15080010,
+        "draws": 8192,
+        "column_key_bytes": 15135054,
+        "returned_parent_bytes": 15139448,
+        "observations": 8197,
+        "oracle_volume": 123580931375
+      }
+    ],
+    "opening_bytes": 176159738,
+    "observations": 57512,
+    "oracle_volume": 853373972093,
+    "monomial_parent_bytes": 15139448,
+    "rejected_final_batch": {
+      "proof_byte_offset": 3907491588,
+      "original_byte": 199,
+      "changed_byte": 198,
+      "readers": 1120,
+      "observations": 1299012,
+      "oracle_volume": 10731758042625
+    }
+  },
+  "monomial": {
+    "parent_bytes": 15139448,
+    "ntt_proof_bytes": 99758928,
+    "product_proof_bytes": 4128,
+    "row_bytes": 74,
+    "opening_bytes": 52467474,
+    "observations": 49612,
+    "oracle_volume": 775524833222,
+    "key_switch_parent_bytes": 16060336,
+    "rejected_final_opening": {
+      "proof_byte_offset": 4059722324,
+      "original_byte": 38,
+      "changed_byte": 39,
+      "readers": 1214,
+      "observations": 1348624,
+      "oracle_volume": 11507282875847
+    }
+  },
+  "key_switch_input": {
+    "parent_bytes": 16060336,
+    "bound_parent_bytes": 16088612,
+    "known_input_parent_bytes": 16107227,
+    "lanes": 9,
+    "opening_field_key_bytes": 16113098,
+    "opening_bytes": 88451,
+    "observations": 324,
+    "oracle_volume": 4898193122,
+    "first_ntt_parent_bytes": 16120039,
+    "rejected_input_opening": {
+      "proof_byte_offset": 4059812633,
+      "original_byte": 97,
+      "changed_byte": 96,
+      "readers": 1235,
+      "observations": 1348948,
+      "oracle_volume": 11512181068969
+    }
+  },
+  "key_switch_transforms": {
+    "parent_bytes": 16120039,
+    "transform_proof_bytes": 3479540,
+    "transforms": 14,
+    "coefficient_challenges": 112,
+    "batch_openings": 28,
+    "index_responses": 28,
+    "readers": 336,
+    "observations": 8190,
+    "oracle_volume": 133422529962,
+    "product_parent_bytes": 17660703,
+    "rejected_last_transform": {
+      "proof_byte_offset": 4063292174,
+      "original_byte": 165,
+      "changed_byte": 164,
+      "readers": 1571,
+      "observations": 1357138,
+      "oracle_volume": 11645603598931
+    }
+  },
+  "key_switch_product": {
+    "parent_bytes": 17660703,
+    "bound_parent_bytes": 17664284,
+    "zero_challenges": 10,
+    "terminal_parent_bytes": 17670904,
+    "single_openings": 27,
+    "index_responses": 27,
+    "zero_proof_bytes": 2138,
+    "row_bytes": 999,
+    "opening_bytes": 2388177,
+    "observations": 7161,
+    "oracle_volume": 126160860816,
+    "radix_parent_bytes": 17940040,
+    "rejected_last_opening": {
+      "proof_byte_offset": 4065683490,
+      "original_byte": 165,
+      "changed_byte": 164,
+      "readers": 1672,
+      "observations": 1364299,
+      "oracle_volume": 11771764459747
+    }
+  },
+  "key_switch_radix_linear": {
+    "parent_bytes": 17940040,
+    "bound_parent_bytes": 17942115,
+    "assembly_parent_bytes": 17943072,
+    "linear_parent_bytes": 17946818,
+    "opening_parent_bytes": 17949518,
+    "challenges": 9,
+    "single_openings": 28,
+    "index_responses": 28,
+    "linear_proof_bytes": 1944686,
+    "lookup_parent_bytes": 18214478,
+    "lookup_bindings": 13,
+    "observations": 7371,
+    "oracle_volume": 131961056512,
+    "rejected_last_opening": {
+      "proof_byte_offset": 4067629073,
+      "original_byte": 107,
+      "changed_byte": 106,
+      "readers": 1774,
+      "observations": 1371670,
+      "oracle_volume": 11903725516259
+    }
+  },
+  "key_switch_comparison_body": {
+    "lookup_parent_bytes": 18214478,
+    "prepared_parent_bytes": 18231607,
+    "grouped_bytes": 846,
+    "flattened_bytes": 835,
+    "retained_parent_bytes": 18233616,
+    "initialized_child_bytes": 1138,
+    "fork_observations": 7,
+    "fork_oracle_volume": 72935422,
+    "compression_fields": 13,
+    "reciprocal_fields": 13,
+    "equality_fields": 13,
+    "words_per_equality_point": 33,
+    "lookup_ticks": 105,
+    "equality_ticks": 442,
+    "collector_observations": 624,
+    "collector_oracle_volume": 13549432,
+    "returned_child_bytes": 32551,
+    "statement_bytes": 470,
+    "scalar_claims": 26,
+    "scalar_rounds": 11,
+    "maximum_round_packet_bytes": 2212,
+    "scalar_ticks": 45,
+    "scalar_bytes": 66272,
+    "scalar_observations": 66,
+    "scalar_oracle_volume": 2247806,
+    "terminal_bytes": 1005,
+    "close_observations": 4,
+    "close_oracle_volume": 36602044,
+    "first_helper_parent_bytes": 18233732,
+    "rejected_terminal": {
+      "proof_byte_offset": 4067656094,
+      "original_byte": 111,
+      "changed_byte": 110,
+      "readers": 1878,
+      "observations": 1372367,
+      "oracle_volume": 11903814248919
+    }
+  },
+  "key_switch_comparison_openings": {
+    "helper_openings": 13,
+    "source_batches": 18,
+    "helper_opening_bytes": 1644071,
+    "batch_opening_bytes": 1397220,
+    "helper_parent_bytes": 18233732,
+    "completed_helper_parent_bytes": 18367749,
+    "source_claim_bytes": 31458,
+    "sealed_parent_bytes": 18399257,
+    "extraction_parent_bytes": 18552999,
+    "helper_observations": 3809,
+    "helper_oracle_volume": 69220745737,
+    "batch_observations": 4698,
+    "batch_oracle_volume": 86130711511,
+    "rejected_last_source": {
+      "proof_byte_offset": 4069053315,
+      "original_byte": 241,
+      "changed_byte": 240,
+      "readers": 1973,
+      "observations": 1380878,
+      "oracle_volume": 12059202308211
+    },
+    "accepted_extraction": {
+      "readers": 23,
+      "observations": 375,
+      "oracle_volume": 6551591135
+    }
+  },
+  "native_opening_fields": {
+    "archived": {
+      "single": {
+        "256": {
+          "readers": 57,
+          "draws": 14592,
+          "max_draws": 256
+        },
+        "288": {
+          "readers": 13,
+          "draws": 3744,
+          "max_draws": 288
+        },
+        "8192": {
+          "readers": 71,
+          "draws": 581632,
+          "max_draws": 8192
+        },
+        "9216": {
+          "readers": 16,
+          "draws": 147456,
+          "max_draws": 9216
+        }
+      },
+      "batch": {
+        "256": {
+          "readers": 46,
+          "draws": 11776,
+          "max_draws": 256
+        },
+        "8192": {
+          "readers": 75,
+          "draws": 614400,
+          "max_draws": 8192
+        }
+      }
+    },
+    "altered": {
+      "single": {},
+      "batch": {}
+    }
+  },
+  "completed_hadamard_zerocheck": {
+    "request_bytes": 42493,
+    "opening_parent_bytes": 39859,
+    "readers": 40,
+    "observations": 224,
+    "oracle_volume": 6399734
+  },
+  "compact_zerocheck": {
+    "readers": 4,
+    "observations": 98,
+    "oracle_volume": 3099092
+  }
+}

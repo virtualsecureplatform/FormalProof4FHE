@@ -1,0 +1,86 @@
+diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
+index daac448..b9d7661 100644
+--- a/snarks/src/packed_pbs/canonical/classical.rs
++++ b/snarks/src/packed_pbs/canonical/classical.rs
+@@ -15,6 +15,13 @@ pub struct Proof<F: Field, EF: Field, S, B> {
+     pub(super) payload: shared::Proof<F, EF, Digest512, S, B>,
+ }
+ 
++impl<F: Field, EF: Field, S, B> Proof<F, EF, S, B> {
++    /// The two decoded fields used for profile and protocol checks.
++    pub fn wire_header(&self) -> (&[u8; 64], u32) {
++        (&self.profile_id.0, self.payload.protocol_version)
++    }
++}
++
+ /// Retained public-key preprocessing, bound to its original trusted profile.
+ pub struct ProverSetup<F, P>
+ where
+diff --git a/vfhe/examples/performance/classical_native_validation.rs b/vfhe/examples/performance/classical_native_validation.rs
+index 7ad0411..19f24a8 100644
+--- a/vfhe/examples/performance/classical_native_validation.rs
++++ b/vfhe/examples/performance/classical_native_validation.rs
+@@ -250,6 +250,7 @@ where
+         options.backend,
+         !options.toy
+     );
++    let setup_start = std::time::Instant::now();
+     let preprocess = || {
+         classical::preprocess::<F, E, P, _>(
+             &bundle,
+@@ -265,6 +266,7 @@ where
+     #[cfg(not(feature = "transcript-audit"))]
+     let setup = preprocess();
+     let setup = setup.unwrap();
++    let setup_elapsed = setup_start.elapsed();
+     let expected = setup.verifier();
+     let setup_digest = digest(&expected);
+     let profile_id = bundle
+@@ -346,7 +348,7 @@ where
+     } else {
+         format!(",\"role_queries\":{:?}", options.role_queries)
+     };
+-    for (ordinal, (group, index)) in schedule.into_iter().enumerate() {
++    for (ordinal, (group, index)) in schedule.into_iter().take(1).enumerate() {
+         let left = ordinal / 2 % 2;
+         let right = ordinal % 2;
+         let x = encryptor.encrypt(left.as_into());
+@@ -365,6 +367,7 @@ where
+         };
+         let statement_digest = digest(&statement);
+         eprintln!("prove ordinal={ordinal} left={left} right={right}");
++        let prove_start = std::time::Instant::now();
+         let prove = || {
+             classical::prove::<F, E, P, _>(
+                 &bundle,
+@@ -380,13 +383,18 @@ where
+         #[cfg(not(feature = "transcript-audit"))]
+         let proof = prove();
+         let proof = proof.unwrap();
++        let prove_elapsed = prove_start.elapsed();
+         drop(trace);
+         let bytes = bincode::serde::encode_to_vec(&proof, bincode::config::standard()).unwrap();
+         drop(proof);
++        let decode_start = std::time::Instant::now();
+         let (decoded, used): (classical::Proof<F, E, P::SingleProof, P::BatchProof>, usize) =
+             bincode::serde::decode_from_slice(&bytes, bincode::config::standard()).unwrap();
+         assert_eq!(used, bytes.len());
++        let decode_elapsed = decode_start.elapsed();
++        let verify_start = std::time::Instant::now();
+         classical::verify::<F, E, P>(&bundle, &expected, &statement, &decoded).unwrap();
++        println!("HB_FIXTURE_TIMING {{\"setup_ms\":{},\"prove_ms\":{},\"decode_ms\":{},\"verify_ms\":{}}}",setup_elapsed.as_millis(),prove_elapsed.as_millis(),decode_elapsed.as_millis(),verify_start.elapsed().as_millis());
+         #[cfg(feature = "transcript-audit")]
+         {
+             let capture = ReaderCapture::create(&reader_directory, ordinal, "accepted");
+@@ -520,6 +528,11 @@ where
+             );
+         }
+ 
++        let outdir = std::path::PathBuf::from(std::env::var_os("HB_VECTOR_DIR").unwrap());
++        std::fs::write(outdir.join("proof.bin"), &bytes).unwrap();
++        std::fs::write(outdir.join("descriptor.bin"), &descriptor).unwrap();
++        std::fs::write(outdir.join("setup.bin"), bincode::serde::encode_to_vec(&expected, bincode::config::standard()).unwrap()).unwrap();
++        std::fs::write(outdir.join("statement.bin"), bincode::serde::encode_to_vec(&statement, bincode::config::standard()).unwrap()).unwrap();
+         println!(
+             "HB_CLASSICAL_VALIDATION {{\"prime\":\"{}\",\"extension_degree\":{},\"backend\":\"{:?}\",\"protocol_version\":12,\"original_size\":{},\"ring_dimension\":{},\"lwe_dimension\":{},\"output_dimension\":{},\"ordinal\":{ordinal},\"group_size\":{group},\"group_index\":{index},\"left\":{left},\"right\":{right},\"output\":{},\"queries\":{},\"fragment_vars\":{fragment_vars},\"fhe_parameters_sha256\":\"{fhe_digest}\",\"native_keys_sha256\":\"{key_digest}\",\"profile_descriptor_sha512\":\"{profile_digest}\",\"profile_id_sha512\":\"{profile_id}\",\"trusted_setup_sha256\":\"{setup_digest}\",\"statement_sha256\":\"{statement_digest}\",\"proof_sha256\":\"{:x}\",\"proof_bytes\":{},\"decoded_verified\":true,\"altered_output_rejected\":true,\"reused_public_key_setup\":true,\"separate_single_proofs\":true,\"correctness_only\":true,\"security_qualified\":false,\"performance_gate\":false{query_suffix}}}",
+             F::MODULUS_VALUE,
