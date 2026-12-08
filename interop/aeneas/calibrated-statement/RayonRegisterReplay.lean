@@ -176,6 +176,42 @@ theorem rayon_register_bridge_choice (length splits registry : BitVec 64)
       simp only [statement.rayon_control.bridge_choice, Bool.false_eq_true, ite_false,
         ran, bind_tc_ok, ite_eq_right chosen]
 
+/-- The checker accepts the register-level fork and creates two entries
+with the compiled lengths and the shared updated split budget. -/
+theorem rayon_register_check_fork {J E : Type}
+    (length splits registry : BitVec 64) (len budget threads : Std.Usize) (stolen : Bool)
+    (lengthEq : length.toNat = len.val) (budgetEq : splits.toNat = budget.val)
+    (registryEq : registry.toNat = threads.val)
+    (branches : List (List Bool × RayonBridgeBranch))
+    (observed : List (List Bool × RayonPublicationEvent J E))
+    (path : List Bool) (found : branches.find? (fun entry => entry.1 == path) =
+      some (path, .deciding len budget))
+    (canMigrate : (path.isEmpty && stolen) = false)
+    (forked : (decide ((1 : BitVec 64) ≤ length >>> (1 : Nat)) && (stolen || (splits != 0))) = true) :
+    let midpoint := length >>> (1 : Nat)
+    let half := splits >>> (1 : Nat)
+    let next := if stolen then (if half ≤ registry then registry else half) else half
+    let others := branches.filter (fun entry => entry.1 != path)
+    ∃ left right remaining,
+      left.val = midpoint.toNat ∧ right.val = (length - midpoint).toNat ∧ remaining.val = next.toNat ∧
+      (do
+        let ready ← checkRayonBridgeEvent 1#usize (branches, observed)
+          (path, .decision stolen threads true remaining)
+        checkRayonBridgeEvent 1#usize ready (path, .publication (.observe (.step (.split len))))) =
+      some (((path ++ [false]), .entry left remaining) :: ((path ++ [true]), .entry right remaining) :: others,
+        (path, .observe (.step (.split len))) :: observed) := by
+  have choice := rayon_register_bridge_choice length splits registry 0 len budget threads stolen
+    lengthEq budgetEq registryEq
+  have clear : ((0 : BitVec 8) != 0) = false := by decide
+  simp only [clear, Bool.false_eq_true, ite_false, ite_eq_left forked] at choice
+  obtain ⟨left, right, remaining, branched, leftEq, rightEq, nextEq⟩ := choice
+  refine ⟨left, right, remaining, leftEq, rightEq, nextEq, ?_⟩
+  have othersStable : (branches.filter (fun entry => entry.1 != path)).filter (fun entry => entry.1 != path) =
+      branches.filter (fun entry => entry.1 != path) := by
+    rw [List.filter_filter]
+    simp only [Bool.and_self]
+  simp [checkRayonBridgeEvent, found, canMigrate, branched, othersStable]
+
 /-- Once the bridge chooses to fork, its two checked producer lengths
 and the length recovered by the right closure agree with native replay
 at the fork's path in the whole scheduler drive. -/
