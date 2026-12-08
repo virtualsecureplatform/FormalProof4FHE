@@ -565,6 +565,56 @@ theorem rayon_clear_bridge_choice_values (minimum budget len : Std.Usize)
       simpa only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true] using decision.symm
     simp [allowed, leftVal, rightVal, remainingVal]
 
+/-- Replay a clear-flag decision using arithmetic that reduces in the kernel.
+Use the extracted operation when a result lies outside the portable bounds. -/
+def rayonClearBridgeChoice (minimum budget len : Std.Usize)
+    (migrated : Bool) (threads : Std.Usize) : Result statement.rayon_control.BridgeChoice :=
+  let left := len.val / 2
+  let right := len.val - left
+  let next := if migrated then max threads.val (budget.val / 2) else budget.val / 2
+  if minimum.val ≤ left ∧ (migrated = true ∨ 0 < budget.val) then
+    if h : left ≤ UScalar.cMax .Usize ∧ right ≤ UScalar.cMax .Usize ∧ next ≤ UScalar.cMax .Usize then
+      ok (.Fork (UScalar.ofNat left h.1) (UScalar.ofNat right h.2.1) (UScalar.ofNat next h.2.2))
+    else bridge_choice false minimum budget len migrated threads
+  else ok .Fold
+
+@[simp] theorem rayonClearBridgeChoice_eq (minimum budget len : Std.Usize)
+    (migrated : Bool) (threads : Std.Usize) :
+    rayonClearBridgeChoice minimum budget len migrated threads =
+      bridge_choice false minimum budget len migrated threads := by
+  have values := rayon_clear_bridge_choice_values minimum budget len migrated threads
+  obtain ⟨choice, ran, related⟩ :=
+    rayon_bridge_choice_exact false minimum budget len migrated threads
+  rw [ran] at values
+  unfold rayonClearBridgeChoice
+  dsimp only
+  split
+  next allowed =>
+    by_cases fits : len.val / 2 ≤ UScalar.cMax .Usize ∧
+        len.val - len.val / 2 ≤ UScalar.cMax .Usize ∧
+        (if migrated then max threads.val (budget.val / 2) else budget.val / 2) ≤
+          UScalar.cMax .Usize
+    · rw [dite_eq_left fits]
+      rw [ite_eq_left allowed] at values
+      rw [ran]
+      cases choice with
+      | Cancelled => contradiction
+      | Fold => contradiction
+      | Fork left right next =>
+        simp only [Option.some.injEq, Prod.mk.injEq] at values
+        have l : left = UScalar.ofNat (len.val / 2) fits.1 := UScalar.eq_of_val_eq values.1
+        have r : right = UScalar.ofNat (len.val - len.val / 2) fits.2.1 :=
+          UScalar.eq_of_val_eq values.2.1
+        have n : next = UScalar.ofNat
+            (if migrated then max threads.val (budget.val / 2) else budget.val / 2) fits.2.2 :=
+          UScalar.eq_of_val_eq values.2.2
+        rw [l, r, n]
+    · rw [dite_eq_right fits]
+  next denied =>
+    rw [ite_eq_right denied] at values
+    rw [ran]
+    cases choice <;> first | rfl | contradiction
+
 /-- The locked indexed bridge uses this midpoint for both the producer
 and consumer. Replaying the split preserves the two contiguous job segments. -/
 theorem rayon_bridge_midpoint_replay {J E : Type} (jobs : List J) (flag : Bool)
@@ -1610,7 +1660,7 @@ private def checkRayonBridgeEvent {J E : Type} (minimum : Std.Usize)
     some ((path, .deciding len budget) :: others, record (.loadCancel false))
   | .deciding len budget, .decision migrated threads fork remaining =>
     if path.isEmpty && migrated then none else
-      match bridge_choice false minimum budget len migrated threads with
+      match rayonClearBridgeChoice minimum budget len migrated threads with
       | ok (.Fork left right next) =>
         if fork && decide (remaining = next) then
           some ((path, .forking len left right next) :: others, observed)

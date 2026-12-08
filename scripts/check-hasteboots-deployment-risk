@@ -136,6 +136,13 @@ theorem captured_parallel_rayon_root_error :
       some "invalid column authentication" := by
   decide +kernel
 
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 0 in
+theorem captured_parallel_rayon_rejection :
+    replayCapturedRayonRejection 4 {length} capturedParallelRegisters =
+      some ("invalid column authentication", [{slots}]) := by
+  decide +kernel
+
 #eval do
   let verdict := replayCapturedRayonRejection 4 {length} capturedParallelRegisters
   unless verdict == some ("invalid column authentication", [{slots}]) do
@@ -184,6 +191,7 @@ def main():
         "HasteBootsExtractedStatement.rayon_register_splitter_step",
         "HasteBootsExtractedStatement.rayon_register_bridge_choice",
         "HasteBootsExtractedStatement.rayon_clear_bridge_choice_values",
+        "HasteBootsExtractedStatement.rayonClearBridgeChoice_eq",
         "HasteBootsExtractedStatement.rayon_register_check_cancel",
         "HasteBootsExtractedStatement.rayon_register_check_fold",
         "HasteBootsExtractedStatement.rayon_register_check_fork",
@@ -257,6 +265,7 @@ def main():
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonRejection_sound",
             "HasteBootsExtractedStatement.captured_parallel_rayon_root_error",
+            "HasteBootsExtractedStatement.captured_parallel_rayon_rejection",
         )
 
     checked.write_text(
