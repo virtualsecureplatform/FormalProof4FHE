@@ -21,6 +21,8 @@ ENTRY, FORK, PUBLISH, RETURN = (0x7E6E1, 0x7EE67, 0x7ECD2, 0x7EE91)
 SUCCESS_POLL = 0x7EC8D
 JOIN = 0xAB970
 INSTALLED_JOIN_CALLERS = (0x108049, 0x1091A6)
+COLUMN_STRIDE = 48
+INDEX_STRIDE = 8
 PTRACE_TRACEME = 0
 PTRACE_PEEKDATA = 2
 PTRACE_POKEUSER = 6
@@ -185,6 +187,14 @@ def check_parallel_rejection(events, replay_log):
     return hashed
 
 
+def producer_slot(column, index, roots):
+    column_slot, column_remainder = divmod(column - roots[0], COLUMN_STRIDE)
+    index_slot, index_remainder = divmod(index - roots[1], INDEX_STRIDE)
+    if column_slot < 0 or column_slot != index_slot or column_remainder or index_remainder:
+        raise RuntimeError("Native column and sampled-index addresses disagree")
+    return column_slot
+
+
 def capture(binary, directory, parallel, successful=False):
     fork_site = JOIN if successful else FORK
     sites = (ENTRY, fork_site, SUCCESS_POLL if successful else PUBLISH, RETURN)
@@ -217,6 +227,7 @@ def capture(binary, directory, parallel, successful=False):
     # The archived proof follows the two intentionally rejected worker probes.
     target = 3 if successful else 2 if parallel else 1
     starts = {(): 0}
+    root_producer = None
     stopped_after_opening = False
     exit_code = None
     while True:
@@ -246,10 +257,16 @@ def capture(binary, directory, parallel, successful=False):
                     if site == SUCCESS_POLL:
                         path = stack[-1]
                         index = regs["rdi"]
-                        if index == 0:
-                            raise RuntimeError("Expected an advanced native callback index")
+                        if index == 0 or regs["r10"] != flag:
+                            raise RuntimeError("Unexpected native callback index or cancellation flag")
+                        local = index - 1
+                        column = word(pid, regs["rsp"] + 0x58) + local * COLUMN_STRIDE
+                        sample = word(pid, regs["rsp"] + 0x48) + local * INDEX_STRIDE
+                        slot = producer_slot(column, sample, root_producer)
+                        if slot != starts[path] + local:
+                            raise RuntimeError("Native callback starts outside its assigned producer segment")
                         events.extend([
-                            {"event": "succeeded", "slot": starts[path] + index - 1, "path": path},
+                            {"event": "succeeded", "slot": slot, "sampled_index": word(pid, sample), "path": path},
                             {"event": "poll", "cancel": regs["rax"] & 0xff, "path": path},
                         ])
                         ptrace(PTRACE_CONT, pid)
@@ -257,15 +274,23 @@ def capture(binary, directory, parallel, successful=False):
                     entry = observe(pid, FORK if site == JOIN else site, regs)
                     if site == ENTRY:
                         consumer_flag = word(pid, regs["r9"] + 16)
-                        producer = word(pid, regs["r8"])
-                        key = (producer, entry["length"])
+                        producer = regs["r8"]
+                        column = word(pid, producer)
+                        sample = word(pid, producer + 16)
+                        if (word(pid, producer + 8) != entry["length"] or
+                                word(pid, producer + 24) != entry["length"]):
+                            raise RuntimeError("Native zip producer slice lengths disagree with the bridge length")
+                        key = (column, sample, entry["length"])
                         if flag is None:
                             flag = consumer_flag
+                            root_producer = (column, sample)
                             path = ()
                         else:
                             if flag != consumer_flag or key not in pending:
                                 raise RuntimeError("Cannot associate the native child with its fork")
                             path = pending.pop(key)
+                        if producer_slot(column, sample, root_producer) != starts[path]:
+                            raise RuntimeError("Native zip producer addresses disagree with the assigned segment")
                         stack.append(path)
                     if site == JOIN and not stack:
                         # A join submitted outside the pool can execute on a worker.
@@ -282,8 +307,10 @@ def capture(binary, directory, parallel, successful=False):
                         closure = regs["rsi"]
                         if word(pid, closure + 72) != flag or word(pid, closure + 152) != flag:
                             raise RuntimeError("Fork uses a different cancellation flag")
-                        pending[word(pid, closure + 104), entry["left_length"]] = path + (False,)
-                        pending[word(pid, closure + 24), entry["right_length"]] = path + (True,)
+                        pending[word(pid, closure + 104), word(pid, closure + 120),
+                                entry["left_length"]] = path + (False,)
+                        pending[word(pid, closure + 24), word(pid, closure + 40),
+                                entry["right_length"]] = path + (True,)
                         starts[path + (False,)] = starts[path]
                         starts[path + (True,)] = starts[path] + entry["midpoint"]
                     events.append(dict(entry, path=path) if (parallel or successful) else entry)
@@ -295,6 +322,7 @@ def capture(binary, directory, parallel, successful=False):
                             runs.append(events)
                             events = []
                             flag = None
+                            root_producer = None
                             starts = {(): 0}
                 if successful and len(runs) == target:
                     os.kill(child, signal.SIGKILL)
