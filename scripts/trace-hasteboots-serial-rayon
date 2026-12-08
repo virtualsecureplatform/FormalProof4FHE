@@ -16,7 +16,11 @@ import signal
 
 # These instruction addresses refer to this exact release artifact.
 ELF_SHA256 = "92ae9f43f7ba23e295853fc6b3fbe3961cbd4983cdce4e3ea812e89eac764244"
-SITES = (0x7E6E1, 0x7EE67, 0x7ECD2, 0x7EE91)
+ENTRY, FORK, PUBLISH, RETURN = (0x7E6E1, 0x7EE67, 0x7ECD2, 0x7EE91)
+# The success path has advanced its local index and loaded the flag into al.
+SUCCESS_POLL = 0x7EC8D
+JOIN = 0xAB970
+INSTALLED_JOIN_CALLERS = (0x108049, 0x1091A6)
 PTRACE_TRACEME = 0
 PTRACE_PEEKDATA = 2
 PTRACE_POKEUSER = 6
@@ -64,8 +68,8 @@ def mapped_base(pid, binary):
     raise RuntimeError("Cannot locate replay ELF in memory")
 
 
-def arm(pid, base):
-    for index, site in enumerate(SITES):
+def arm(pid, base, sites):
+    for index, site in enumerate(sites):
         ptrace(PTRACE_POKEUSER, pid, DEBUG_REGISTER_OFFSET + 8 * index, base + site)
     ptrace(PTRACE_POKEUSER, pid, DEBUG_REGISTER_OFFSET + 8 * 7, 0x55)
 
@@ -78,17 +82,17 @@ def message(pid, address, length):
 
 
 def observe(pid, site, regs):
-    if site == SITES[0]:
+    if site == ENTRY:
         return {"event": "enter", "length": regs["rdi"], "budget": regs["rdx"],
                 "migrated": bool(regs["rsi"] & 0xff), "cancel": regs["rax"] & 0xff}
-    if site == SITES[1]:
+    if site == FORK:
         closure = regs["rsi"]
         return {"event": "fork", "midpoint": word(pid, word(pid, closure + 8)),
                 "right_budget": word(pid, word(pid, closure + 16)),
                 "left_budget": word(pid, word(pid, closure + 96)),
                 "right_length": word(pid, closure + 32), "left_length": word(pid, closure + 112),
                 "shared_flag": word(pid, closure + 72) == word(pid, closure + 152)}
-    if site == SITES[2]:
+    if site == PUBLISH:
         return {"event": "publish", "cancel_before": word(pid, regs["rax"]) & 0xff,
                 "error": message(pid, regs["rcx"], regs["r14"])}
     return {"event": "return", "error": message(pid, regs["rax"], regs["r14"]) if regs["rax"] else None}
@@ -181,7 +185,12 @@ def check_parallel_rejection(events, replay_log):
     return hashed
 
 
-def capture(binary, directory, parallel):
+def capture(binary, directory, parallel, successful=False):
+    fork_site = JOIN if successful else FORK
+    sites = (ENTRY, fork_site, SUCCESS_POLL if successful else PUBLISH, RETURN)
+    replay_args = [binary, directory, directory / "setup.bin"]
+    if not successful:
+        replay_args.append("--entry-trace-audit")
     child = os.fork()
     if child == 0:
         try:
@@ -190,7 +199,7 @@ def capture(binary, directory, parallel):
                 os.dup2(log.fileno(), 2)
                 ptrace(PTRACE_TRACEME)
                 os.environ["RAYON_NUM_THREADS"] = "1"
-                os.execv(binary, [binary, directory, directory / "setup.bin", "--entry-trace-audit"])
+                os.execv(binary, replay_args)
         finally:
             os._exit(127)
     _, status = os.waitpid(child, 0)
@@ -198,14 +207,17 @@ def capture(binary, directory, parallel):
         raise RuntimeError("Replay did not stop at exec")
     base = mapped_base(child, binary)
     ptrace(PTRACE_SETOPTIONS, child, data=PTRACE_O_TRACECLONE | PTRACE_O_EXITKILL)
-    arm(child, base)
+    arm(child, base, sites)
     ptrace(PTRACE_CONT, child)
     runs = []
     events = []
     stacks = {}
     pending = {}
     flag = None
-    target = 2 if parallel else 1
+    # The archived proof follows the two intentionally rejected worker probes.
+    target = 3 if successful else 2 if parallel else 1
+    starts = {(): 0}
+    stopped_after_opening = False
     exit_code = None
     while True:
         try:
@@ -223,16 +235,27 @@ def capture(binary, directory, parallel):
             delivery = 0
         elif received == signal.SIGSTOP:
             if len(runs) < target:
-                arm(pid, base)
+                arm(pid, base, sites)
             delivery = 0
         elif received == signal.SIGTRAP:
             regs = registers(pid)
             site = regs["rip"] - base
-            if site in SITES:
+            if site in sites:
                 if len(runs) < target:
-                    entry = observe(pid, site, regs)
                     stack = stacks.setdefault(pid, [])
-                    if site == SITES[0]:
+                    if site == SUCCESS_POLL:
+                        path = stack[-1]
+                        index = regs["rdi"]
+                        if index == 0:
+                            raise RuntimeError("Expected an advanced native callback index")
+                        events.extend([
+                            {"event": "succeeded", "slot": starts[path] + index - 1, "path": path},
+                            {"event": "poll", "cancel": regs["rax"] & 0xff, "path": path},
+                        ])
+                        ptrace(PTRACE_CONT, pid)
+                        continue
+                    entry = observe(pid, FORK if site == JOIN else site, regs)
+                    if site == ENTRY:
                         consumer_flag = word(pid, regs["r9"] + 16)
                         producer = word(pid, regs["r8"])
                         key = (producer, entry["length"])
@@ -244,15 +267,27 @@ def capture(binary, directory, parallel):
                                 raise RuntimeError("Cannot associate the native child with its fork")
                             path = pending.pop(key)
                         stack.append(path)
-                    if not stack:
+                    if site == JOIN and not stack:
+                        # A join submitted outside the pool can execute on a worker.
+                        caller = word(pid, regs["rsp"]) - base
+                        if caller not in INSTALLED_JOIN_CALLERS or not any(() in active for active in stacks.values()):
+                            raise RuntimeError("Cannot associate installed join with the root bridge")
+                        path = ()
+                        entry["installed"] = True
+                    elif stack:
+                        path = stack[-1]
+                    else:
                         raise RuntimeError("Observed a bridge event before entry")
-                    path = stack[-1]
-                    if site == SITES[1]:
+                    if site == fork_site:
                         closure = regs["rsi"]
+                        if word(pid, closure + 72) != flag or word(pid, closure + 152) != flag:
+                            raise RuntimeError("Fork uses a different cancellation flag")
                         pending[word(pid, closure + 104), entry["left_length"]] = path + (False,)
                         pending[word(pid, closure + 24), entry["right_length"]] = path + (True,)
-                    events.append(dict(entry, path=path) if parallel else entry)
-                    if site == SITES[3]:
+                        starts[path + (False,)] = starts[path]
+                        starts[path + (True,)] = starts[path] + entry["midpoint"]
+                    events.append(dict(entry, path=path) if (parallel or successful) else entry)
+                    if site == RETURN:
                         stack.pop()
                         if not path:
                             if pending or any(stacks.values()):
@@ -260,12 +295,20 @@ def capture(binary, directory, parallel):
                             runs.append(events)
                             events = []
                             flag = None
+                            starts = {(): 0}
+                if successful and len(runs) == target:
+                    os.kill(child, signal.SIGKILL)
+                    stopped_after_opening = True
+                    continue
                 if len(runs) == target:
                     ptrace(PTRACE_POKEUSER, pid, DEBUG_REGISTER_OFFSET + 8 * 7, 0)
                 delivery = 0
         ptrace(PTRACE_CONT, pid, data=delivery)
-    if exit_code != 0 or len(runs) != target:
+    if exit_code != (-signal.SIGKILL if stopped_after_opening else 0) or len(runs) != target:
         raise RuntimeError(f"Replay exit {exit_code}, captured {len(runs)} of {target} runs")
+    if successful and (any(run[-1]["error"] is None for run in runs[:-1]) or
+                       runs[-1][-1]["error"] is not None):
+        raise RuntimeError("Expected the archived opening to succeed after both rejection probes")
     return runs[-1]
 
 
@@ -274,7 +317,10 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("fixture", type=Path, help="directory with descriptor.bin, setup.bin, and statement.bin")
     parser.add_argument("output", type=Path, help="new directory for the capture and replay log")
-    parser.add_argument("--parallel", action="store_true", help="capture the four-worker rejection instead")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--parallel", action="store_true", help="capture the four-worker rejection")
+    mode.add_argument("--successful-opening", action="store_true",
+                      help="capture the first opening of the archived proof with one worker")
     args = parser.parse_args()
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise SystemExit("This trace requires Linux x86-64")
@@ -285,11 +331,20 @@ def main():
     output.mkdir()
     for filename in ("descriptor.bin", "setup.bin", "statement.bin"):
         shutil.copyfile(args.fixture / filename, output / filename)
-    events = capture(binary, output, args.parallel)
-    trace = output / ("parallel-rayon.json" if args.parallel else "serial-rayon.json")
+    if args.successful_opening:
+        (output / "proof.bin").symlink_to((args.fixture / "proof.bin").resolve(strict=True))
+    events = capture(binary, output, args.parallel, args.successful_opening)
+    filename = ("successful-rayon.json" if args.successful_opening else
+                "parallel-rayon.json" if args.parallel else "serial-rayon.json")
+    trace = output / filename
     record = {"elf_sha256": ELF_SHA256, "workers": 4 if args.parallel else 1, "events": events}
     log = (output / "replay.log").read_text()
-    if args.parallel:
+    if args.successful_opening:
+        slots = sorted(event["slot"] for event in events if event["event"] == "succeeded")
+        if slots != list(range(events[0]["length"])):
+            raise RuntimeError("Successful opening did not visit all producer slots exactly once")
+        record["completed_slots"] = slots
+    elif args.parallel:
         record["hashed_slots"] = check_parallel_rejection(events, log)
     else:
         check_serial_rejection(events, log)

@@ -53,8 +53,9 @@ def reify_rayon_event(event):
         case {"event": "fork", "midpoint": midpoint, "right_budget": right_budget,
               "left_budget": left_budget, "right_length": right, "left_length": left,
               "shared_flag": shared}:
+            installed = f" {boolean(event['installed'])}" if "installed" in event else ""
             return (f".fork {natural(midpoint)} {natural(right_budget)} {natural(left_budget)} "
-                    f"{natural(right)} {natural(left)} {boolean(shared)}")
+                    f"{natural(right)} {natural(left)} {boolean(shared)}{installed}")
         case {"event": "succeeded", "slot": slot}:
             return f".succeeded {natural(slot)}"
         case {"event": "poll", "cancel": cancel}:
@@ -114,16 +115,20 @@ end HasteBootsExtractedStatement
 """
 
 
+def reify_capture_rows(events):
+    rows = []
+    for event in events:
+        path = ", ".join(map(boolean, event["path"]))
+        rows.append(f"([{path}], {reify_rayon_event(event)})")
+    return ",\n  ".join(rows)
+
+
 def parallel_capture_proof(path):
     trace = load_rayon_capture(path)
     if trace["workers"] != 4 or not trace["events"] or trace["events"][0].get("event") != "enter":
         raise SystemExit("Expected the captured four-worker root entry")
     length = natural(trace["events"][0]["length"])
-    rows = []
-    for event in trace["events"]:
-        path = ", ".join(map(boolean, event["path"]))
-        rows.append(f"([{path}], {reify_rayon_event(event)})")
-    captured = ",\n  ".join(rows)
+    captured = reify_capture_rows(trace["events"])
     slots = ", ".join(map(natural, sorted(trace["hashed_slots"])))
     return f"""
 namespace HasteBootsExtractedStatement
@@ -157,12 +162,40 @@ end HasteBootsExtractedStatement
 """
 
 
+def successful_capture_proof(path):
+    trace = load_rayon_capture(path)
+    events = trace["events"]
+    if trace["workers"] != 1 or not events or events[0].get("event") != "enter":
+        raise SystemExit("Expected the captured successful one-worker root entry")
+    length = natural(events[0]["length"])
+    if trace["completed_slots"] != list(range(int(length))):
+        raise SystemExit("Successful capture must cover every producer slot")
+    captured = reify_capture_rows(events)
+    return f"""
+namespace HasteBootsExtractedStatement
+
+private def capturedSuccessfulRegisters : List (List Bool × RayonCapturedEvent String) := [
+  {captured}]
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 0 in
+theorem captured_successful_rayon_opening :
+    (replayCapturedRayon 1 {length} capturedSuccessfulRegisters).map
+        (fun (result, slots) => (capturedResultError result, slots)) =
+      some (none, List.range {length}) := by
+  decide +kernel
+
+end HasteBootsExtractedStatement
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("statement", type=Path, help="assembled Lean statement proof")
     parser.add_argument("sampler", type=Path, help="assembled Lean sampler callback proof")
     parser.add_argument("--serial-rayon-trace", type=Path, help="native one-worker trace JSON")
     parser.add_argument("--parallel-rayon-trace", type=Path, help="native four-worker trace JSON")
+    parser.add_argument("--successful-rayon-trace", type=Path, help="native successful opening JSON")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[1]
@@ -263,15 +296,21 @@ def main():
         capture = serial_capture_proof(args.serial_rayon_trace)
         declarations += ("HasteBootsExtractedStatement.captured_serial_rayon_rejection",)
 
-    if args.parallel_rayon_trace is not None:
+    if args.parallel_rayon_trace is not None or args.successful_rayon_trace is not None:
         capture += (root / "interop/aeneas/calibrated-statement/RayonCaptureReplay.lean").read_text()
+        declarations += ("HasteBootsExtractedStatement.replayCapturedRayon_sound",)
+
+    if args.parallel_rayon_trace is not None:
         capture += parallel_capture_proof(args.parallel_rayon_trace)
         declarations += (
-            "HasteBootsExtractedStatement.replayCapturedRayon_sound",
             "HasteBootsExtractedStatement.replayCapturedRayonRejection_sound",
             "HasteBootsExtractedStatement.captured_parallel_rayon_root_error",
             "HasteBootsExtractedStatement.captured_parallel_rayon_rejection",
         )
+
+    if args.successful_rayon_trace is not None:
+        capture += successful_capture_proof(args.successful_rayon_trace)
+        declarations += ("HasteBootsExtractedStatement.captured_successful_rayon_opening",)
 
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"

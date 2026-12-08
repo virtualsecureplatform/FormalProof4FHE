@@ -4,7 +4,7 @@ open Aeneas Aeneas.Std Result
 
 inductive RayonCapturedEvent (E : Type) where
   | enter (length budget : Nat) (migrated : Bool) (cancel : Nat)
-  | fork (midpoint rightBudget leftBudget rightLength leftLength : Nat) (shared : Bool)
+  | fork (midpoint rightBudget leftBudget rightLength leftLength : Nat) (shared : Bool) (installed : Bool := false)
   | succeeded (slot : Nat)
   | poll (cancel : Nat)
   | publish (cancelBefore : Nat) (error : E)
@@ -20,6 +20,7 @@ private structure CapturedBranch (E : Type) where
   returned : Option (Option E) := none
   consumed : Nat := 0
   awaitingPoll : Bool := false
+  installed : Bool := false
 
 private abbrev CapturedPath := List Bool
 private abbrev CapturedBranches (E : Type) := List (CapturedPath × CapturedBranch E)
@@ -45,7 +46,7 @@ private def lowerCapturedEvent {E : Type} [BEq E] (threads : Std.Usize)
   match event with
   | .enter length budget migrated cancel =>
     if branch.entered.isSome || length != branch.length || budget != branch.budget || cancel > 1 ||
-        (migrated && path.getLast? != some true) then none else
+        (migrated && !branch.installed && path.getLast? != some true) then none else
     let full := cancel == 1
     let next := { branch with entered := some (migrated, full) }
     let loads := emit (.publication (.loadCancel full))
@@ -54,14 +55,15 @@ private def lowerCapturedEvent {E : Type} [BEq E] (threads : Std.Usize)
     if full || forks then some (save next loads) else
       let budget ← captureUsize budget
       some (save next ((path, .decision migrated threads false budget) :: loads))
-  | .fork midpoint rightBudget leftBudget rightLength leftLength shared =>
+  | .fork midpoint rightBudget leftBudget rightLength leftLength shared installed =>
     let some (migrated, false) := branch.entered | none
-    if branch.children || branch.error.isSome || branch.consumed != 0 || !shared || midpoint != branch.length / 2 ||
+    if branch.children || branch.error.isSome || branch.consumed != 0 || !shared ||
+        (installed && !path.isEmpty) || midpoint != branch.length / 2 ||
         leftLength != midpoint || rightLength != branch.length - midpoint || leftBudget != rightBudget then none else
     let budget ← captureUsize leftBudget
     let length ← captureUsize branch.length
     let (updated, recorded) := save { branch with children := true } (emit (.decision migrated threads true budget))
-    some (((path ++ [false]), { start := branch.start, length := leftLength, budget := leftBudget }) ::
+    some (((path ++ [false]), { start := branch.start, length := leftLength, budget := leftBudget, installed }) ::
       ((path ++ [true]), { start := branch.start + midpoint, length := rightLength, budget := rightBudget }) ::
       updated, (path, .publication (.observe (.step (.split length)))) :: recorded)
   | .succeeded slot =>
