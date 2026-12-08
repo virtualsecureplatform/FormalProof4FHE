@@ -34,6 +34,53 @@ theorem rayon_register_split_replay {E : Type} (indices : List Nat)
       (RayonStep.split (E := E) (jobs.take (NativeGoldPcsPaths.registerSplit word).1.toNat)
         (jobs.drop (NativeGoldPcsPaths.registerSplit word).1.toNat) flag)
 
+/-- Once the bridge chooses to fork, its two checked producer lengths
+and the length recovered by the right closure agree with native replay
+at the fork's path in the whole scheduler drive. -/
+theorem rayon_register_fork_atPath {J E : Type} [DecidableEq J]
+    (jobs : List J) (flag observed migrated : Bool) (before : RayonDrive J E)
+    (path : List Bool) (located : before.atPath path = some (.folder [] jobs))
+    (minimum budget len threads left right remaining : Std.Usize)
+    (positive : 0 < minimum.val) (length : len.val = jobs.length)
+    (columns indices start : BitVec 64)
+    (columnLength : columns.toNat = jobs.length) (indexLength : indices.toNat = jobs.length)
+    (allocated : columns.toNat * 48 < 2^64)
+    (forked : statement.rayon_control.bridge_choice observed minimum budget len migrated threads =
+      ok (.Fork left right remaining)) :
+    let word := if indices < columns then indices else columns
+    let middle := (NativeGoldPcsPaths.registerSplit word).1
+    middle.toNat = left.val ∧
+      middle ≤ columns ∧ middle ≤ indices ∧
+      (columns - middle).toNat = right.val ∧ (indices - middle).toNat = right.val ∧
+      ((start + word) - (start + middle)).toNat = right.val ∧
+      ∃ after, replayNativeRayonStep (.split len) path flag before = some (flag, after) ∧
+        after.atPath path = some (.split (.folder [] (jobs.take middle.toNat))
+          (.folder [] (jobs.drop middle.toNat))) := by
+  obtain ⟨choice, ran, related⟩ :=
+    rayon_bridge_choice_exact observed minimum budget len migrated threads
+  rw [forked] at ran
+  cases ran
+  obtain ⟨_, _, leftLength, rightLength⟩ := related
+  have sameLength := columnLength.trans indexLength.symm
+  have same : indices = columns := BitVec.eq_of_toNat_eq sameLength.symm
+  have wordEq : (if indices < columns then indices else columns) = columns := by
+    rw [same, ite_self]
+  have midEq : (NativeGoldPcsPaths.registerSplit columns).1.toNat = left.val := by
+    rw [(NativeGoldPcsPaths.registerSplit_exact columns allocated).1, columnLength, leftLength, length]
+  have rightEq : columns.toNat - columns.toNat / 2 = right.val := by
+    rw [rightLength, ← midEq, (NativeGoldPcsPaths.registerSplit_exact columns allocated).1,
+      columnLength, length]
+  have bounds := NativeGoldPcsPaths.registerZipSplit_exact columns indices sameLength allocated
+  simp only [wordEq] at bounds ⊢
+  refine ⟨midEq, bounds.1, bounds.2.1, bounds.2.2.1.trans rightEq,
+    bounds.2.2.2.trans (by rw [← sameLength, rightEq]),
+    (NativeGoldPcsPaths.registerRightLength_exact start columns allocated).trans rightEq, ?_⟩
+  obtain ⟨_, _, _, _, replayed⟩ :=
+    rayon_bridge_choice_fork_replay (E := E) jobs flag observed migrated minimum budget len threads
+      left right remaining positive length forked
+  rw [midEq]
+  exact replayNativeRayonStep_atPath (.split len) path flag flag before _ _ located replayed
+
 private def rayonRegisterResult (error : Option (BitVec 64 × BitVec 64)) :
     core.result.Result Unit (BitVec 64 × BitVec 64) :=
   match error with
