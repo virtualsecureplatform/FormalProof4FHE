@@ -73,6 +73,63 @@ theorem rayon_register_initial_bounds (columns indices registry : BitVec 64)
   simp only [same, ite_self, ite_eq_right notMax, ite_eq_right zeroBelow]
   exact ⟨columnLength, initialized, registryWidth⟩
 
+/-- With a clear consumer flag, the register comparisons and shifts
+implement the extracted fork decision and the budget sent to both closures. -/
+theorem rayon_register_splitter_step (length splits registry : BitVec 64)
+    (len budget threads : Std.Usize) (stolen : Bool)
+    (lengthEq : length.toNat = len.val) (budgetEq : splits.toNat = budget.val)
+    (registryEq : registry.toNat = threads.val) :
+    let midpoint := length >>> (1 : Nat)
+    let fork := decide ((1 : BitVec 64) ≤ midpoint) && (stolen || (splits != 0))
+    let half := splits >>> (1 : Nat)
+    let next := if fork then
+      if stolen then (if half ≤ registry then registry else half) else half
+      else splits
+    ∃ extracted, statement.rayon_control.splitter_step 1#usize budget len stolen threads =
+      ok (fork, extracted) ∧ extracted.val = next.toNat := by
+  obtain ⟨fork, after, ran, decision, remaining⟩ :=
+    rayon_splitter_step_exact 1#usize budget len stolen threads
+  have shifted (word : BitVec 64) : (word >>> (1 : Nat)).toNat = word.toNat / 2 := by
+    simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, pow_one]
+  have positive : (splits != 0) = decide (0 < budget.val) := by
+    by_cases zero : splits = 0
+    · have value : budget.val = 0 := by rw [← budgetEq, zero]; rfl
+      simp [zero, value]
+    · have value : 0 < budget.val := by
+        rw [← budgetEq]
+        exact Nat.pos_of_ne_zero (fun n => zero (BitVec.eq_of_toNat_eq n))
+      rw [decide_eq_true value]
+      exact bne_iff_ne.mpr zero
+  have restored :
+      (if (splits >>> (1 : Nat)) ≤ registry then registry else splits >>> (1 : Nat)).toNat =
+        max threads.val (budget.val / 2) := by
+    split
+    next enough =>
+      have le := BitVec.le_def.mp enough
+      rw [shifted, budgetEq, registryEq] at le
+      rw [registryEq, Nat.max_eq_left le]
+    next smaller =>
+      have le : registry.toNat ≤ (splits >>> (1 : Nat)).toNat :=
+        Nat.le_of_lt (Nat.lt_of_not_ge (fun h => smaller (BitVec.le_def.mpr h)))
+      rw [shifted, budgetEq, registryEq] at le
+      rw [shifted, budgetEq, Nat.max_eq_right le]
+  have fits : ((1 : BitVec 64) ≤ length >>> (1 : Nat)) ↔ 1 ≤ len.val / 2 := by
+    change (1 : Nat) ≤ (length >>> (1 : Nat)).toNat ↔ 1 ≤ len.val / 2
+    rw [shifted, lengthEq]
+  have sourceOne : (1#usize : Std.Usize).val = 1 := by decide
+  rw [sourceOne] at decision
+  dsimp only
+  simp only [fits, positive]
+  refine ⟨after, ?_, ?_⟩
+  · rw [decision] at ran
+    exact ran
+  · rw [remaining, decision]
+    split
+    · cases stolen
+      · exact ((shifted splits).trans (congrArg (· / 2) budgetEq)).symm
+      · exact restored.symm
+    · exact budgetEq.symm
+
 /-- Once the bridge chooses to fork, its two checked producer lengths
 and the length recovered by the right closure agree with native replay
 at the fork's path in the whole scheduler drive. -/
