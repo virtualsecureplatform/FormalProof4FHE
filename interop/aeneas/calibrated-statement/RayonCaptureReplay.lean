@@ -96,4 +96,45 @@ def replayCapturedRayonRejection (workers length : Nat)
   let ok (.Err joined) := drive.reduction.returned | none
   if error == joined then some (joined, drive.completed.map Prod.fst) else none
 
+private theorem captureUsize_value (n : Nat) (word : Std.Usize)
+    (converted : captureUsize n = some word) : word.val = n := by
+  unfold captureUsize at converted
+  split at converted
+  · cases converted
+    rfl
+  · contradiction
+
+/-- A successful capture check supplies a finished bridge replay over
+the full producer, with the reported error and completed job slots. -/
+theorem replayCapturedRayonRejection_sound (workers length : Nat)
+    (capture : List (List Bool × RayonCapturedEvent)) (error : String) (slots : List Nat)
+    (accepted : replayCapturedRayonRejection workers length capture = some (error, slots)) :
+    ∃ threads len events drive,
+      threads.val = workers ∧ len.val = length ∧
+      replayRayonBridgeEvents (List.range length) 1#usize len len threads events = some (true, drive) ∧
+      RayonRun (List.range length) true drive ∧ drive.finished true ∧
+      drive.reduction.returned = ok (.Err error) ∧ drive.completed.map Prod.fst = slots := by
+  obtain ⟨threads, threadWord, afterThreads⟩ := Option.bind_eq_some_iff.mp accepted
+  obtain ⟨len, lengthWord, afterLength⟩ := Option.bind_eq_some_iff.mp afterThreads
+  obtain ⟨⟨branches, events⟩, _, afterLowering⟩ := Option.bind_eq_some_iff.mp afterLength
+  obtain ⟨root, _, checked⟩ := Option.bind_eq_some_iff.mp afterLowering
+  split at checked
+  next recordedError rootReturned =>
+    split at checked
+    next drive replayed =>
+      split at checked
+      next joined verdict =>
+        split at checked
+        next =>
+          cases checked
+          obtain ⟨run, finished⟩ :=
+            replayRayonBridgeEvents_sound (List.range length) 1#usize len len threads events.reverse
+              true drive replayed
+          exact ⟨threads, len, events.reverse, drive, captureUsize_value _ _ threadWord,
+            captureUsize_value _ _ lengthWord, replayed, run, finished, verdict, rfl⟩
+        next => contradiction
+      next => contradiction
+    next => contradiction
+  next => contradiction
+
 end HasteBootsExtractedStatement
