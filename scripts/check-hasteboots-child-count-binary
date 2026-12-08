@@ -177,31 +177,32 @@ def check_merkle_path(body, message, cancel, update, finish):
            rf"{line} mov \$0x1d,%r14d\n{line} jmp {cancel} <", body)
 
 
+def goldilocks_fold(word, narrow, total, correction):
+    line = r"[a-f0-9]+:"
+    return (
+        rf"{line} mov %edx,%{narrow}\n{line} shr \$0x20,%rdx\n"
+        rf"{line} sub %rdx,%rax\n{line} movabs \$0xffffffff00000000,%rdx\n"
+        rf"{line} lea 0x1\(%rdx,%rax,1\),%rdx\n{line} cmovae %rax,%rdx\n"
+        rf"{line} imul %{correction},%{word}\n{line} add %{word},%rdx\n"
+        rf"{line} sbb %{narrow},%{narrow}\n{line} add %{total},%{word}\n"
+        rf"{line} add %rdx,%{word}\n{line} cmp %{total},%{word}\n"
+        rf"{line} mov \$0x0,%eax\n{line} cmovb %{correction},%rax\n"
+        rf"{line} add %{word},%rax\n{line} lea \(%rax,%{correction},1\),%{total}\n"
+        rf"{line} cmovae %rax,%{total}\n"
+    )
+
+
 def check_linear_responses(body, cancel, read_rodata):
     line = r"[a-f0-9]+:"
-    # Both dot products inline the same Goldilocks multiply and add.
-    def fold(word, narrow, total):
-        return (
-            rf"{line} mov %edx,%{narrow}\n{line} shr \$0x20,%rdx\n"
-            rf"{line} sub %rdx,%rax\n{line} movabs \$0xffffffff00000000,%rdx\n"
-            rf"{line} lea 0x1\(%rdx,%rax,1\),%rdx\n{line} cmovae %rax,%rdx\n"
-            rf"{line} imul %rbp,%{word}\n{line} add %{word},%rdx\n"
-            rf"{line} sbb %{narrow},%{narrow}\n{line} add %{total},%{word}\n"
-            rf"{line} add %rdx,%{word}\n{line} cmp %{total},%{word}\n"
-            rf"{line} mov \$0x0,%eax\n{line} cmovb %rbp,%rax\n"
-            rf"{line} add %{word},%rax\n{line} lea \(%rax,%rbp,1\),%{total}\n"
-            rf"{line} cmovae %rax,%{total}\n"
-        )
-
     unique(rf"{line} mov \$0xffffffff,%ebp$", body)
     random_loop = unique(
         rf"^([a-f0-9]+): cmp %r12,%r8\n{line} jae [^\n]*\n"
         rf"{line} mov 0x0\(%r13,%r8,8\),%rax\n{line} mulq \(%r10,%r15,8\)\n"
-        + fold("r14", "r14d", "rcx") + rf"{line} inc %r15\n{line} add %rbx,%r8", body)
+        + goldilocks_fold("r14", "r14d", "rcx", "rbp") + rf"{line} inc %r15\n{line} add %rbx,%r8", body)
     structured_loop = unique(
         rf"^([a-f0-9]+): cmp %r12,%rcx\n{line} jae [^\n]*\n"
         rf"{line} mov 0x0\(%r13,%rcx,8\),%rax\n{line} mulq \(%rsi,%r8,8\)\n"
-        + fold("r10", "r10d", "rdi") + rf"{line} inc %r8\n{line} add %rbx,%rcx", body)
+        + goldilocks_fold("r10", "r10d", "rdi", "rbp") + rf"{line} inc %r8\n{line} add %rbx,%rcx", body)
     unique(rf"{line} inc %r15\n{line} add %rbx,%r8\n"
            rf"{line} cmp %r15,%r9\n{line} jne {random_loop} <", body)
     unique(rf"{line} inc %r8\n{line} add %rbx,%rcx\n"
@@ -332,6 +333,62 @@ def check_opening_zip(reduce_body, disassemble, column_hash, update, finish, rea
            rf"{line} mov \$0x1,%esi\n{line} call {bridge} <", job)
 
 
+def check_batch_linear_responses(body, cancel, read_rodata):
+    line = r"[a-f0-9]+:"
+    unique(rf"{line} mov \$0xffffffff,%r14d$", body)
+    random_loop = unique(
+        rf"^([a-f0-9]+): cmp 0x18\(%rsp\),%r8\n{line} jae [^\n]*\n"
+        rf"{line} mov 0x0\(%r13,%r8,8\),%rax\n{line} mulq \(%rbx,%rsi,8\)\n"
+        + goldilocks_fold("rdi", "edi", "rcx", "r14")
+        + rf"{line} inc %rsi\n{line} add %r11,%r8\n{line} cmp %rsi,%r10", body)
+    unique(rf"{line} cmp %rsi,%r10\n{line} jne {random_loop} <", body)
+    random_failure = unique(
+        rf"{line} mov 0x90\(%rsp\),%rax\n{line} mov 0x8\(%rsp\),%rdx\n"
+        rf"{line} lea \(%rax,%rdx,1\),%rdi\n"
+        rf"{line} mov 0x10\(%r9\),%rax\n{line} cmp %rax,%rdi\n{line} jae [^\n]*\n"
+        rf"{line} lea \(%rcx,%r14,1\),%rax\n{line} movabs \$0xffffffff00000000,%rsi\n"
+        rf"{line} cmp %rsi,%rcx\n{line} cmovbe %rcx,%rax\n{line} mov 0x8\(%r9\),%rcx\n"
+        rf"{line} mov \(%rcx,%rdi,8\),%rcx\n{line} lea \(%rcx,%r14,1\),%rdx\n"
+        rf"{line} cmp %rsi,%rcx\n{line} cmovbe %rcx,%rdx\n{line} cmp %rdx,%rax\n"
+        rf"{line} jne ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} mov 0x88\(%rsp\),%rax\n{line} mov 0x8\(%rax\),%r9\n"
+        rf"{line} mov 0x10\(%rax\),%r12\n{line} mov 0x80\(%rsp\),%rax\n"
+        rf"{line} mov 0x8\(%rax\),%rbx\n{line} mov 0x10\(%rax\),%rax\n"
+        rf"{line} cmp %r12,%rax\n{line} cmovb %rax,%r12", body)
+    group, next_coordinate = unique(
+        rf"^([a-f0-9]+): cmp %r12,%r15\n{line} je ([a-f0-9]+) <[^\n]*\n"
+        rf"{line} lea 0x0\(,%r15,8\),%rax\n{line} lea \(%rax,%rax,2\),%rax\n"
+        rf"{line} mov 0x10\(%r9,%rax,1\),%rdx\n{line} cmp %rdx,%rbp\n"
+        rf"{line} ja [^\n]*\n{line} inc %r15\n{line} lea \(%rbx,%rax,1\),%rcx\n"
+        rf"{line} mov 0x8\(%r9,%rax,1\),%rbx", body)
+    structured_loop = unique(
+        rf"^([a-f0-9]+): cmp 0x18\(%rsp\),%r9\n{line} jae [^\n]*\n"
+        rf"{line} mov 0x0\(%r13,%r9,8\),%rax\n{line} mulq \(%rbx,%r8,8\)\n"
+        + goldilocks_fold("rbp", "ebp", "rsi", "r14")
+        + rf"{line} inc %r8\n{line} add %r11,%r9\n{line} cmp %r8,%r10", body)
+    structured_failure = unique(
+        rf"{line} cmp %r8,%r10\n{line} jne {structured_loop} <[^\n]*\n"
+        rf"{line} mov 0x10\(%rcx\),%rax\n{line} cmp %rax,%rdi\n"
+        rf"{line} mov 0xb0\(%rsp\),%rbp\n{line} mov 0xc0\(%rsp\),%r9\n"
+        rf"{line} mov 0xb8\(%rsp\),%rbx\n{line} jae [^\n]*\n"
+        rf"{line} lea \(%rsi,%r14,1\),%rax\n{line} movabs \$0xffffffff00000000,%r8\n"
+        rf"{line} cmp %r8,%rsi\n{line} cmovbe %rsi,%rax\n{line} mov 0x8\(%rcx\),%rcx\n"
+        rf"{line} mov \(%rcx,%rdi,8\),%rcx\n{line} lea \(%rcx,%r14,1\),%rdx\n"
+        rf"{line} cmp %r8,%rcx\n{line} cmovbe %rcx,%rdx\n{line} cmp %rdx,%rax\n"
+        rf"{line} je {group} <[^\n]*\n{line} jmp ([a-f0-9]+) <", body)
+    unique(rf"^{next_coordinate}: mov 0x8\(%rsp\),%rcx\n{line} inc %rcx\n"
+           rf"{line} mov %rcx,0x8\(%rsp\)\n{line} cmp %r11,%rcx", body)
+    for failure, expected, edge in (
+        (random_failure, b"batch random test mismatch", rf"{line} jmp {cancel} <"),
+        (structured_failure, b"batch structured response mismatch", rf"{cancel}: mov 0x38\(%rsp\),%rax"),
+    ):
+        message = unique(
+            rf"^{failure}: mov \$0x{len(expected):x},%edx\n"
+            rf"{line} lea -?0x[a-f0-9]+\(%rip\),%rcx # ([a-f0-9]+) <[^\n]*\n{edge}", body)
+        if read_rodata(int(message, 16), len(expected)) != expected:
+            raise SystemExit("Unexpected compiled batch response error")
+
+
 def check_batch_opening(body, disassemble, read_rodata, sampler, encoder, finish, column_hash, update, hash_finish):
     line = r"[a-f0-9]+:"
     count_error = unique(
@@ -392,6 +449,7 @@ def check_batch_opening(body, disassemble, read_rodata, sampler, encoder, finish
     expected = b"invalid batch column authentication"
     if read_rodata(int(message, 16), len(expected)) != expected:
         raise SystemExit("Unexpected compiled batch column authentication error")
+    check_batch_linear_responses(worker, cancel, read_rodata)
 
 
 def check_cold_varint(body, read_rodata):
@@ -697,8 +755,8 @@ def main():
     expected = b"child proof counts"
     if read_rodata(message, len(expected)) != expected:
         raise SystemExit("Unexpected count error message")
-    print(f"Verified profile hash calls, single-opening dispatch, column authentication and linear responses, "
-          f"batch count and authentication branches, and child-count branches at 0x{guard} "
+    print(f"Verified profile hash calls, single and batch opening dispatch, column authentication and linear responses, "
+          f"and child-count branches at 0x{guard} "
           f"with shared error at 0x{failure}.")
 
 
