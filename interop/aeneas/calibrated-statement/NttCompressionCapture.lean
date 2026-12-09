@@ -302,8 +302,17 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
         ok (.Ok (queries, coefficients, evaluations)) ∧
       (let opening := make child.coefficient_opening child.evaluation_opening queries coefficients evaluations
        statement.ntt_opening_tail opening.1 opening.2 = ok (.Ok ()) ↔
-         ∃ after, (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose memory) world).run.1 =
-           .verification work (.done after)) := by
+         ∃ after coefficient evaluation,
+           (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose memory) world).run.1 =
+             .verification work (.done after) ∧
+           after.receipts = [coefficient, evaluation] ∧
+           coefficient.call = ⟨0, ctx.coefficients, work.obligations.queries,
+             work.obligations.coefficients, ctx.proof.coefficientOpening⟩ ∧
+           evaluation.call = ⟨1, ctx.evaluations, work.obligations.queries,
+             work.obligations.evaluations, ctx.proof.evaluationOpening⟩ ∧
+           coefficient.before = work.compression.parent ∧ coefficient.memory = memory ∧
+           evaluation.before = coefficient.after ∧ evaluation.memory = coefficient.completion.pool.memory ∧
+           after.parent = evaluation.after ∧ after.memory = evaluation.completion.pool.memory) := by
   intro finalize world sampled agreement coefficientRows evaluationRows
   have frame := match_wire_ntt_child_frame target input start stop child matched
   change (input.val.drop start.val).map wireByte =
@@ -336,8 +345,25 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     (congrArg NativeGoldNttRelationWire.Proof.evaluationOpening proofAt)
   obtain ⟨agree, related⟩ := agreement coefficientOpeningAt evaluationOpeningAt
     queries coefficients evaluations queriesAt coefficientsAt evaluationsAt
-  exact ⟨proofAt, restAt, config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
-    compressionRan, pointsAt, collected,
-    ntt_opening_tail_program_acceptance _ _ ctx world choose memory work sampled represents agree related⟩
+  refine ⟨proofAt, restAt, config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
+    compressionRan, pointsAt, collected, ?_⟩
+  have verdict := ntt_opening_tail_program_acceptance _ _ ctx world choose memory work sampled represents agree related
+  constructor
+  · intro accepted
+    obtain ⟨after, completed⟩ := verdict.mp accepted
+    have childCompleted : (OracleProgram.run (calibratedNttChild target ctx choose memory) world).run.1 =
+        .verification work (.done after) := by
+      rw [calibrated_ntt_child_exact]
+      exact completed
+    obtain ⟨coefficient, evaluation, receiptsAt, _, _, coefficientBefore, coefficientMemory,
+      evaluationBefore, evaluationMemory, afterAt, memoryAt⟩ :=
+      accepted_ntt_batch_handoff target ctx choose memory world work after childCompleted
+    have calls := (NativeGoldNttRelationProgram.initialized ctx choose memory world work after completed).calls
+    rw [receiptsAt] at calls
+    simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at calls
+    exact ⟨after, coefficient, evaluation, completed, receiptsAt, calls.1, calls.2,
+      coefficientBefore, coefficientMemory, evaluationBefore, evaluationMemory, afterAt, memoryAt⟩
+  · rintro ⟨after, _, _, completed, _⟩
+    exact verdict.mpr ⟨after, completed⟩
 
 end HasteBootsExtractedStatement
