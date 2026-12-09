@@ -31,6 +31,48 @@ theorem batch_flat_group_slice {A : Type} (groups : List (List A)) (width slot :
           (slot + 1) * width - slot * width by omega]
       exact tail
 
+/-- The unconsumed entries of the extracted zip retain the input order
+and end at the shorter slice. -/
+private def batchZipRemaining {A B : Type}
+    (iter : core.iter.adapters.zip.Zip (core.slice.iter.Iter A) (core.slice.iter.Iter B)) :
+    List (A × B) :=
+  (iter.fst.slice.val.drop iter.fst.i).zip (iter.snd.slice.val.drop iter.snd.i)
+
+/-- One standard-library zip step takes the next paired entries, or
+returns none when there are no pairs left. -/
+theorem batch_zip_next_exact {A B : Type}
+    (iter : core.iter.adapters.zip.Zip (core.slice.iter.Iter A) (core.slice.iter.Iter B)) :
+    (do
+      let (item, next) ← core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
+        (core.iter.traits.iterator.IteratorSliceIter A) (core.iter.traits.iterator.IteratorSliceIter B) iter
+      ok (item, batchZipRemaining next)) =
+      ok ((batchZipRemaining iter).head?, (batchZipRemaining iter).tail) := by
+  obtain ⟨⟨left, i⟩, ⟨right, j⟩⟩ := iter
+  by_cases hasLeft : i < left.val.length
+  · by_cases hasRight : j < right.val.length
+    · simp only [core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
+        core.slice.iter.IteratorSliceIter.next, batchZipRemaining, Slice.len_val,
+        dite_eq_left hasLeft, dite_eq_left hasRight, bind_tc_ok,
+        List.drop_eq_getElem_cons hasLeft, List.drop_eq_getElem_cons hasRight,
+        List.zip_cons_cons, List.head?_cons, List.tail_cons]
+      rfl
+    · have exhausted : right.val.drop j = [] := List.drop_of_length_le (Nat.le_of_not_gt hasRight)
+      simp [core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
+        core.slice.iter.IteratorSliceIter.next, batchZipRemaining, hasLeft, hasRight,
+        exhausted, bind_tc_ok]
+  · have exhausted : left.val.drop i = [] := List.drop_of_length_le (Nat.le_of_not_gt hasLeft)
+    simp [core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next,
+      core.slice.iter.IteratorSliceIter.next, batchZipRemaining, hasLeft, exhausted, bind_tc_ok]
+
+/-- Taking the full range of a response vector preserves its elements. -/
+theorem batch_group_full_slice {T : Type} (group : alloc.vec.Vec T) :
+    ∃ view, alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice T) group
+      { start := 0#usize, «end» := group.len } = ok view ∧ view.val = group.val := by
+  obtain ⟨view, read, contents, _⟩ := WP.spec_imp_exists
+    (alloc.vec.Vec.index_Range_spec group { start := 0#usize, «end» := group.len }
+      (by change (0#usize).val ≤ group.len.val; simp) (by rw [alloc.vec.Vec.len_val]))
+  exact ⟨view, read, by simpa [alloc.vec.Vec.len_val] using contents⟩
+
 private theorem batch_gold_coordinate_loop_unfold
     (iter : core.ops.range.Range Std.Usize) (values structured responses : Slice Std.U64)
     (lane rows stride index block coordinate weightWidth responseWidth : Std.Usize) :
@@ -298,5 +340,186 @@ theorem batch_gold_authenticated_worker_exact {E : Type}
   rw [batch_gold_coordinate_worker_exact g random test values structured responses groups count width lane rows
     stride index block coordinate countAt rowsAt strideAt blockAt layout laneBound indexBound coordinateBound
     randomSize testSize valuesSize groupSizes structuredAt responsesAt]
+
+/-- The extracted loop accepts exactly when each remaining pair passes its comparison. -/
+theorem batch_gold_vector_groups_exact
+    (iter : core.iter.adapters.zip.Zip (core.slice.iter.Iter (alloc.vec.Vec U64))
+      (core.slice.iter.Iter (alloc.vec.Vec U64)))
+    (values : Slice U64) (lane rows stride index block coordinate : Usize)
+    (valid : alloc.vec.Vec U64 × alloc.vec.Vec U64 → Bool)
+    (agrees : ∀ pair ∈ batchZipRemaining iter, ∀ weights encoded : Slice U64,
+      weights.val = pair.1.val → encoded.val = pair.2.val →
+      statement.batch_gold_response_comparison weights encoded values lane rows stride index block coordinate =
+        ok (valid pair)) :
+    ∃ success, statement.batch_gold_vector_coordinate_worker_loop iter values lane rows stride index block coordinate =
+      ok success ∧ (success = true ↔ ∀ pair ∈ batchZipRemaining iter, valid pair = true) := by
+  have step := batch_zip_next_exact iter
+  generalize fetched : core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
+    (core.iter.traits.iterator.IteratorSliceIter (alloc.vec.Vec U64))
+    (core.iter.traits.iterator.IteratorSliceIter (alloc.vec.Vec U64)) iter = result at step
+  cases result with
+  | fail error => simp at step
+  | div => simp at step
+  | ok item =>
+    obtain ⟨item, next⟩ := item
+    simp only [bind_tc_ok, Result.ok.injEq, Prod.mk.injEq] at step
+    have unfoldLoop :
+        statement.batch_gold_vector_coordinate_worker_loop iter values lane rows stride index block coordinate =
+        match statement.batch_gold_vector_coordinate_worker_loop.body values lane rows stride index block coordinate iter with
+        | ok (.cont next) => statement.batch_gold_vector_coordinate_worker_loop next values lane rows stride index block coordinate
+        | ok (.done success) => ok success
+        | fail error => fail error
+        | div => div := by
+      unfold statement.batch_gold_vector_coordinate_worker_loop
+      rw [loop]
+      cases statement.batch_gold_vector_coordinate_worker_loop.body values lane rows stride index block coordinate iter with
+      | ok action => cases action <;> rfl
+      | fail _ | div => rfl
+    rw [unfoldLoop]
+    cases remaining : batchZipRemaining iter with
+    | nil =>
+      have empty : item = none := step.1.trans (by rw [remaining]; rfl)
+      simp [statement.batch_gold_vector_coordinate_worker_loop.body, fetched, empty, bind_tc_ok]
+    | cons pair rest =>
+      have current : item = some pair := step.1.trans (by rw [remaining]; rfl)
+      have later : batchZipRemaining next = rest := step.2.trans (by rw [remaining]; rfl)
+      obtain ⟨weights, readWeights, weightData⟩ := batch_group_full_slice pair.1
+      obtain ⟨encoded, readEncoded, encodedData⟩ := batch_group_full_slice pair.2
+      have comparison := agrees pair (by simp [remaining]) weights encoded weightData encodedData
+      obtain ⟨weightGroup, responseGroup⟩ := pair
+      simp only [statement.batch_gold_vector_coordinate_worker_loop.body, fetched, current, bind_tc_ok,
+        readWeights, readEncoded, comparison]
+      cases first : valid (weightGroup, responseGroup) with
+      | false =>
+        simp [first]
+      | true =>
+        have tailAgrees : ∀ pair ∈ batchZipRemaining next, ∀ weights encoded : Slice U64,
+            weights.val = pair.1.val → encoded.val = pair.2.val →
+            statement.batch_gold_response_comparison weights encoded values lane rows stride index block coordinate =
+              ok (valid pair) := by
+          intro pair member
+          exact agrees pair (by rw [remaining]; exact List.mem_cons_of_mem _ (later ▸ member))
+        obtain ⟨success, executed, correct⟩ :=
+          batch_gold_vector_groups_exact next values lane rows stride index block coordinate valid tailAgrees
+        simpa [first, executed, later] using correct
+termination_by (batchZipRemaining iter).length
+decreasing_by rw [later, remaining]; simp
+
+open FormalProof4FHE.HasteBoots in
+/-- The extracted vector worker implements the modeled coordinate check on zipped response pairs. -/
+theorem batch_gold_vector_coordinate_worker_exact
+    (g : NativeBrakedownParameters.Geometry) (random test values : Slice Std.U64)
+    (structured responses : Slice (alloc.vec.Vec Std.U64))
+    (groups : List (List Std.U64 × List Std.U64)) (width lane rows stride index block coordinate : Std.Usize)
+    (rowsAt : rows.val = g.rows)
+    (strideAt : stride.val = g.stride) (blockAt : block.val = g.blockWidth)
+    (layout : g.stride = g.blocks * g.blockWidth) (laneBound : lane.val < width.val)
+    (indexBound : index.val < g.blocks) (coordinateBound : coordinate.val < block.val)
+    (randomSize : random.length = width.val * rows.val) (testSize : test.length = width.val * stride.val)
+    (valuesSize : values.length = rows.val * block.val)
+    (groupSizes : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val)
+    (groupsAt : (structured.val.zip responses.val).map (fun pair => (pair.1.val, pair.2.val)) = groups) :
+    statement.batch_gold_vector_coordinate_worker random test values structured responses
+      lane rows stride index block coordinate =
+      batchRawCoordinate g random.val test.val values.val groups index.val lane.val coordinate.val := by
+  let stepCall := statement.single_gold_authenticated_worker.closure.Insts.CoreOpsFunctionFnMutTupleTupleU64U64U64U64 Unit
+  have step (state : Unit) (acc weight value : Std.U64) :
+      stepCall.call_mut state (acc, weight, value) = (do
+        let result ← singleDotStep acc weight value
+        ok (result, state)) := by
+    change (do let result ← statement.single_gold_dot_step (acc, weight, value)
+               ok (result, state)) = _
+    rw [single_gold_dot_step_extracted_exact]
+  have compare (weights encoded : Slice Std.U64)
+      (weightSize : weights.length = width.val * rows.val) (encodedSize : encoded.length = width.val * stride.val) :
+      statement.batch_gold_response_comparison weights encoded values lane rows stride index block coordinate =
+        batchWordComparison g weights.val encoded.val values.val index.val lane.val coordinate.val := by
+    rw [batch_gold_response_comparison_extracted]
+    exact batchSliceComparison_exact stepCall g weights encoded values width lane rows stride index block coordinate
+      () rowsAt strideAt blockAt layout laneBound indexBound coordinateBound weightSize encodedSize valuesSize step
+  let valid := fun group : List Std.U64 × List Std.U64 =>
+    NativeGoldColumnChecks.equal
+      (NativeGoldColumnChecks.dot g.rows g.blockWidth (group.1.map wireWord) (values.val.map wireWord)
+        lane.val coordinate.val)
+      ((group.2.map wireWord)[lane.val * g.stride + index.val * g.blockWidth + coordinate.val]?.getD 0)
+  have correct (group : List Std.U64 × List Std.U64)
+      (weightSize : group.1.length = width.val * rows.val) (encodedSize : group.2.length = width.val * stride.val) :
+      batchWordComparison g group.1 group.2 values.val index.val lane.val coordinate.val = ok (valid group) :=
+    batch_word_comparison_exact g group.1 group.2 values.val width.val index.val lane.val coordinate.val
+      layout indexBound laneBound (blockAt ▸ coordinateBound) (rowsAt ▸ weightSize)
+      (strideAt ▸ encodedSize) (blockAt ▸ (rowsAt ▸ valuesSize))
+  have randomCorrect := correct (random.val, test.val) randomSize testSize
+  have groupsCorrect := single_all_exact groups
+    (fun group => batchWordComparison g group.1 group.2 values.val index.val lane.val coordinate.val) valid
+    (fun group member => correct group (groupSizes group member).1 (groupSizes group member).2)
+  rw [statement.batch_gold_vector_coordinate_worker, batchRawCoordinate, compare random test randomSize testSize]
+  change batchWordComparison g random.val test.val values.val index.val lane.val coordinate.val =
+    ok (valid (random.val, test.val)) at randomCorrect
+  simp only [randomCorrect, bind_tc_ok]
+  cases valid (random.val, test.val) with
+  | false => rfl
+  | true =>
+    simp only [ite_true, eq_self]
+
+    let iter : core.iter.adapters.zip.Zip (core.slice.iter.Iter (alloc.vec.Vec Std.U64))
+        (core.slice.iter.Iter (alloc.vec.Vec Std.U64)) := ⟨⟨structured, 0⟩, ⟨responses, 0⟩⟩
+    have remaining : (batchZipRemaining iter).map (fun pair => (pair.1.val, pair.2.val)) = groups := by
+      simpa [iter, batchZipRemaining] using groupsAt
+    obtain ⟨success, executed, coverage⟩ := batch_gold_vector_groups_exact iter values lane rows stride index block coordinate
+      (fun pair => valid (pair.1.val, pair.2.val)) (by
+        intro pair member weights encoded weightData encodedData
+        have present : (pair.1.val, pair.2.val) ∈ groups := remaining ▸ List.mem_map_of_mem member
+        have sizes := groupSizes _ present
+        rw [compare weights encoded (by change weights.val.length = _; rw [weightData]; exact sizes.1)
+          (by change encoded.val.length = _; rw [encodedData]; exact sizes.2), weightData, encodedData,
+          correct _ sizes.1 sizes.2])
+    change statement.batch_gold_vector_coordinate_worker_loop iter values lane rows stride index block coordinate = _
+    rw [executed, groupsCorrect, Result.ok.injEq]
+    apply Bool.eq_iff_iff.mpr
+    rw [coverage, List.all_eq_true, ← remaining]
+    simp only [List.mem_map]
+    constructor
+    · rintro all _ ⟨pair, member, rfl⟩
+      exact all pair member
+    · intro all pair member
+      exact all _ ⟨pair, member, rfl⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- The authenticated vector worker accepts precisely when the modeled batch check passes. -/
+theorem batch_gold_vector_authenticated_worker_exact {E : Type}
+    (g : NativeBrakedownParameters.Geometry) (random test values : Slice Std.U64)
+    (structured responses : Slice (alloc.vec.Vec Std.U64))
+    (groups : List (List Std.U64 × List Std.U64)) (width rows stride index block : Std.Usize)
+    (authenticated : Bool) (authenticationError coordinateError : E)
+    (rowsAt : rows.val = g.rows)
+    (strideAt : stride.val = g.stride) (blockAt : block.val = g.blockWidth)
+    (layout : g.stride = g.blocks * g.blockWidth) (indexBound : index.val < g.blocks)
+    (randomSize : random.length = width.val * rows.val) (testSize : test.length = width.val * stride.val)
+    (valuesSize : values.length = rows.val * block.val)
+    (groupSizes : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val)
+    (groupsAt : (structured.val.zip responses.val).map (fun pair => (pair.1.val, pair.2.val)) = groups) :
+    statement.batch_gold_vector_authenticated_worker authenticated random test values structured responses
+      width rows stride index block authenticationError coordinateError = ok (.Ok ()) ↔
+      (if authenticated then (List.range width.val).allM (fun lane => (List.range g.blockWidth).allM
+        (batchRawCoordinate g random.val test.val values.val groups index.val lane)) else ok false) = ok true := by
+  let call := statement.batch_gold_vector_authenticated_worker.closure.Insts.CoreOpsFunctionFnMutTuplePairUsizeUsizeBool E
+  let state : statement.batch_gold_vector_authenticated_worker.closure E :=
+    (random, test, values, structured, responses, rows, stride, index, block)
+  unfold statement.batch_gold_vector_authenticated_worker
+  apply batch_check_authenticated_from_arrays call g random.val test.val values.val groups width block
+    index.val state authenticationError coordinateError authenticated blockAt layout indexBound
+    (by simpa only [← rowsAt] using randomSize) (by simpa only [← strideAt] using testSize)
+    (by simpa only [← rowsAt, ← blockAt] using valuesSize)
+    (fun group member => by simpa only [← rowsAt, ← strideAt] using groupSizes group member)
+  intro _ lane coordinate laneBound coordinateBound
+  change (do
+    let passed ← statement.batch_gold_vector_coordinate_worker random test values structured responses
+      lane rows stride index block coordinate
+    ok (passed, state)) = _
+  rw [batch_gold_vector_coordinate_worker_exact g random test values structured responses groups width lane rows
+    stride index block coordinate rowsAt strideAt blockAt layout laneBound indexBound coordinateBound
+    randomSize testSize valuesSize groupSizes groupsAt]
 
 end HasteBootsExtractedStatement
