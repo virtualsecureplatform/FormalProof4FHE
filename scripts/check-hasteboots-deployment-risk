@@ -986,6 +986,14 @@ def main():
                         "HasteBootsExtractedStatement.batch_finish_claims_selected_exact",
                         "HasteBootsExtractedStatement.production_batch_grouped_finish_exact",
                     )
+                    if all(has_lean_declaration(statement, "theorem", name) for name in (
+                            "finish_fold_suffix_exact", "copy_response_rows_model", "batch_check_finished_claim_exact",
+                            "packed_table_validation_of_model", "packed_dispatched_fold_with_matrix_exact")):
+                        capture += (sources / "ProductionGroupedMatrixFinishCapture.lean").read_text()
+                        declarations += (
+                            "HasteBootsExtractedStatement.prepared_batch_groups_exact",
+                            "HasteBootsExtractedStatement.prepared_grouped_matrix_finish_exact",
+                        )
                 capture += (sources / "NttNativeSampling.lean").read_text()
                 if has_lean_declaration(statement, "theorem", "ntt_collect_compression_exact"):
                     capture += (sources / "NttCompressionCapture.lean").read_text()
