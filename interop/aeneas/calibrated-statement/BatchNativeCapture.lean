@@ -582,8 +582,8 @@ theorem checked_batch_authentication_ntt_last_opening
     simpa only [List.append_nil] using trace (.done after) [] (.done (index + 1) after)
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
-/-- The coefficient capture determines the first NTT batch result. If it
-passes, the evaluation trace starts from its returned transcript and memory. -/
+/-- Checked coefficient and evaluation captures determine the NTT result
+and preserve the ordered log across the transcript and memory handoff. -/
 theorem checked_batch_authentication_ntt_relation_program
     (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
     (work : NativeGoldNttRelationSampling.Prepared) (memory : RecordedOpeningSchedules)
@@ -597,8 +597,8 @@ theorem checked_batch_authentication_ntt_relation_program
       ⟨work.compression.parent, memory, []⟩
     let call : NativeGoldNttRelationOpenings.Call :=
       ⟨0, ctx.coefficients, work.obligations.queries, work.obligations.coefficients, ctx.proof.coefficientOpening⟩
-    let rest : List NativeGoldNttRelationOpenings.Item :=
-      [((ctx.evaluations, work.obligations.evaluations), ctx.proof.evaluationOpening)]
+    let evaluationItem : NativeGoldNttRelationOpenings.Item :=
+      ((ctx.evaluations, work.obligations.evaluations), ctx.proof.evaluationOpening)
     let opening := call.context ctx.tables ctx.fieldFuel before.parent
     (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram opening) world).run.1 = .prepared batch →
     ∃ final : HashWorkerPool.Workers InputIndexedOracle.Input NativeRootMessage.Digest batch.jobs.length,
@@ -614,11 +614,22 @@ theorem checked_batch_authentication_ntt_relation_program
       | none =>
         (OracleProgram.run (NativeGoldNttRelationProgram.program ctx recordedBatchOpeningScheduler memory) world).run =
           (.verification work (.stopped before call outcome), sampleLog ++ firstLog)
-      | some after => ∀ result later,
-          NativeGoldNttRelationOpenings.Trace ctx.tables work.obligations.queries ctx.fieldFuel
-            recordedBatchOpeningScheduler ctx.workerFuel world 1 rest after result later →
-          (OracleProgram.run (NativeGoldNttRelationProgram.program ctx recordedBatchOpeningScheduler memory) world).run =
-            (.verification work result, sampleLog ++ (firstLog ++ later)) := by
+      | some after =>
+        let evaluationCall : NativeGoldNttRelationOpenings.Call :=
+          ⟨1, evaluationItem.1.1, work.obligations.queries, evaluationItem.1.2, evaluationItem.2⟩
+        let evaluationOpening := evaluationCall.context ctx.tables ctx.fieldFuel after.parent
+        ∀ (evaluation : NativeGoldBatchPcsProgram.Prepared)
+          (evaluationEvents : List (Fin evaluation.jobs.length × NativeTranscript.Observation)),
+          (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram evaluationOpening) world).run.1 =
+            .prepared evaluation →
+          NativeGoldBatchPcsProgram.checkAuthenticationCapture world evaluation evaluationEvents = true →
+          evaluationEvents.length ≤ ctx.workerFuel →
+          after.memory (recordedBatchOpeningScheduleKey evaluation) = evaluationEvents.map (fun event => event.1.val) →
+          ∃ result, (OracleProgram.run (NativeGoldNttRelationProgram.program ctx
+            recordedBatchOpeningScheduler memory) world).run =
+              (.verification work result, sampleLog ++ (firstLog ++
+                ((OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram evaluationOpening) world).run.2 ++
+                  evaluationEvents.map Prod.snd))) := by
   dsimp only
   intro prepared
   obtain ⟨final, trace⟩ := checked_batch_authentication_ntt_opening_step ctx.tables
@@ -633,8 +644,12 @@ theorem checked_batch_authentication_ntt_relation_program
     exact recorded_ntt_relation_program_exact ctx world work memory sampled _ _ trace
   next after advanced =>
     simp only [advanced] at trace
-    intro result later tail
-    exact recorded_ntt_relation_program_exact ctx world work memory sampled result _ (trace result later tail)
+    intro evaluation evaluationEvents evaluationPrepared evaluationChecked evaluationFuel evaluationPending
+    obtain ⟨result, tail⟩ := checked_batch_authentication_ntt_last_opening ctx.tables
+      work.obligations.queries ctx.fieldFuel ctx.workerFuel 1 world
+      ((ctx.evaluations, work.obligations.evaluations), ctx.proof.evaluationOpening)
+      after evaluation evaluationEvents evaluationChecked evaluationFuel evaluationPending evaluationPrepared
+    exact ⟨result, recorded_ntt_relation_program_exact ctx world work memory sampled result _ (trace result _ tail)⟩
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
