@@ -538,12 +538,12 @@ the bytes of each checked item, in index order. -/
 theorem match_wire_vector_frame {E F : Type}
     (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
     (input : Slice Std.U8) (start len stop : Std.Usize) (mismatch : E) (state : F)
-    (items : Nat → InputIndexedOracle.Input)
+    (items : Nat → InputIndexedOracle.Input) (invariant : F → Prop) (initial : invariant state)
     (run : statement.match_wire_vector check input start len mismatch state = ok (.Ok stop))
     (eachFrame : ∀ current updated index pos next,
       index.val < len.val →
       check.call_mut current (index, pos) = ok (.Ok next, updated) →
-      suffix input pos = items index.val ++ suffix input next) :
+      invariant current → invariant updated ∧ suffix input pos = items index.val ++ suffix input next) :
     suffix input start = NativeUsizeMessage.encode (wireWord (UScalar.cast .U64 len)) ++
       ((List.range len.val).flatMap items ++ suffix input stop) := by
   simp only [statement.match_wire_vector, lift, bind_tc_ok] at run
@@ -551,22 +551,25 @@ theorem match_wire_vector_frame {E F : Type}
   cases firstResult with
   | none => cases Result.ok.inj loopRun
   | some first =>
-    obtain ⟨cursor, states, cursorAt, _, cursorEnd, calls⟩ :=
+    obtain ⟨cursor, states, cursorAt, stateAt, cursorEnd, calls⟩ :=
       match_ntt_children_success_trace check first len stop state loopRun
     have prefixFrame (k : Nat) (within : k ≤ len.val) :
-        suffix input first = (List.range k).flatMap items ++ suffix input (cursor k) := by
+        invariant (states k) ∧
+          suffix input first = (List.range k).flatMap items ++ suffix input (cursor k) := by
       induction k with
-      | zero => simp [cursorAt]
+      | zero => simpa [cursorAt, stateAt] using initial
       | succ k ih =>
         have inside : k < len.val := by omega
         obtain ⟨index, indexAt, called⟩ := calls k inside
-        have frame := eachFrame (states k) (states (k + 1)) index (cursor k) (cursor (k + 1))
-          (by omega) called
+        obtain ⟨before, comparedPrefix⟩ := ih (by omega)
+        obtain ⟨after, frame⟩ := eachFrame (states k) (states (k + 1)) index (cursor k) (cursor (k + 1))
+          (by omega) called before
+        refine ⟨after, ?_⟩
         rw [indexAt] at frame
-        rw [ih (by omega), frame]
+        rw [comparedPrefix, frame]
         simp only [List.range_succ, List.flatMap_append, List.flatMap_singleton, List.append_assoc]
     rw [match_wire_word_frame input start first (UScalar.cast .U64 len) countRead,
-      prefixFrame len.val (Nat.le_refl _), cursorEnd]
+      (prefixFrame len.val (Nat.le_refl _)).2, cursorEnd]
 
 /-- A native vector run with canonical item comparisons consumes the
 canonical vector encoding of the live values. -/
@@ -575,16 +578,18 @@ theorem match_wire_vector_codec_frame {A E F : Type}
     (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
     (input : Slice Std.U8) (start len stop : Std.Usize) (mismatch : E) (state : F)
     (values : NativePrefixCodec.Vector A) (count : len.val = values.val.length)
+    (invariant : F → Prop) (initial : invariant state)
     (run : statement.match_wire_vector check input start len mismatch state = ok (.Ok stop))
     (eachFrame : ∀ current updated index pos next (inside : index.val < values.val.length),
       check.call_mut current (index, pos) = ok (.Ok next, updated) →
-      suffix input pos = codec.encode values.val[index.val] ++ suffix input next) :
+      invariant current → invariant updated ∧
+        suffix input pos = codec.encode values.val[index.val] ++ suffix input next) :
     suffix input start = (NativePrefixCodec.vector codec).encode values ++ suffix input stop := by
   let item k := if inside : k < values.val.length then codec.encode values.val[k] else []
-  have frame := match_wire_vector_frame check input start len stop mismatch state item run (by
-    intro current updated index pos next within called
+  have frame := match_wire_vector_frame check input start len stop mismatch state item invariant initial run (by
+    intro current updated index pos next within called held
     have inside : index.val < values.val.length := count ▸ within
-    simpa only [item, dite_eq_left inside] using eachFrame current updated index pos next inside called)
+    simpa only [item, dite_eq_left inside] using eachFrame current updated index pos next inside called held)
   have items : (List.range len.val).map item = values.val.map codec.encode := by
     apply List.ext_getElem
     · simpa only [List.length_map, List.length_range] using count
@@ -617,12 +622,12 @@ theorem match_wire_row_codec_frame {E F : Type}
         statement.match_wire_word input pos word = ok (some next)) :
     suffix input start = NativeLookupRequestWire.rowCodec.encode row ++ suffix input stop := by
   apply match_wire_vector_codec_frame target NativePrefixCodec.usize check
-    input start len stop mismatch state row count run
-  intro current updated index pos next inside called
+    input start len stop mismatch state row count (fun _ => True) trivial run
+  intro current updated index pos next inside called _
   obtain ⟨word, wordAt, matched⟩ := eachWord current updated index pos next inside called
   have frame := match_wire_word_frame input pos next word matched
   rw [wordAt] at frame
-  exact frame
+  exact ⟨trivial, frame⟩
 
 /-- Nested native vector checks cover the entire folded table, provided
 each indexed row callback checks the live row's length and stored words. -/
@@ -644,11 +649,11 @@ theorem match_wire_table_codec_frame {E F R : Type}
             statement.match_wire_word input wordPos word = ok (some wordNext)) :
     suffix input start = NativeLookupRequestWire.tableCodec.encode table ++ suffix input stop := by
   apply match_wire_vector_codec_frame target NativeLookupRequestWire.rowCodec check
-    input start len stop mismatch state table count run
-  intro current updated index pos next inside called
+    input start len stop mismatch state table count (fun _ => True) trivial run
+  intro current updated index pos next inside called _
   obtain ⟨rowLen, rowState, length, rowRun, words⟩ := eachRow current updated index pos next inside called
-  exact match_wire_row_codec_frame target rowCheck input pos rowLen next mismatch rowState
-    table.val[index.val] length rowRun words
+  exact ⟨trivial, match_wire_row_codec_frame target rowCheck input pos rowLen next mismatch rowState
+    table.val[index.val] length rowRun words⟩
 
 /-- The extracted word callback compares the stored word of the actual
 indexed row cell and preserves its captured input, reader, and row. -/
@@ -707,6 +712,75 @@ theorem match_wire_table_row_callback {T F : Type}
   change status = core.result.Result.Ok stop at accepted
   rw [accepted] at matched
   exact ⟨(congrArg Prod.snd same).symm, row, indexed, matched⟩
+
+/-- The live table checker consumes the codec's exact bytes on success.
+The representation relates each native cell to the wire spelling returned
+by the storage accessor. Both callback loops preserve their captured data. -/
+theorem match_wire_table_live_frame {T F : Type}
+    (target : System.Platform.numBits = 64)
+    (raw : core.ops.function.Fn F T Std.U64) (state : F)
+    (input : Slice Std.U8) (start stop : Std.Usize) (table : Slice (alloc.vec.Vec T))
+    (model : NativeLookupRequestWire.Table) (meaning : T → NativeUsizeMessage.Usize)
+    (tableAt : table.val.map (fun row => row.val.map meaning) = model.val.map Subtype.val)
+    (stored : ∀ cell, ∃ word, raw.call state cell = ok word ∧ wireWord word = meaning cell)
+    (run : statement.match_wire_table raw input start table state = ok (some stop)) :
+    suffix input start = NativeLookupRequestWire.tableCodec.encode model ++ suffix input stop := by
+  let rows := statement.match_wire_table.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple raw
+  let words := statement.match_wire_table.closure.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple raw
+  have count : table.len.val = model.val.length := by
+    simpa only [Slice.len_val, List.length_map] using congrArg List.length tableAt
+  change (do
+    let verdict ← statement.match_wire_vector rows input start table.len () (table, input, state)
+    match verdict with
+    | .Ok next => ok (some next)
+    | .Err _ => ok none) = ok (some stop) at run
+  obtain ⟨verdict, matched, agreed⟩ := successfulBind run
+  cases verdict with
+  | Err _ => cases Result.ok.inj agreed
+  | Ok next =>
+    have ending : next = stop := Option.some.inj (Result.ok.inj agreed)
+    subst next
+    apply match_wire_vector_codec_frame target NativeLookupRequestWire.rowCodec rows
+      input start table.len stop () (table, input, state) model count
+      (fun capture => capture = (table, input, state)) rfl matched
+    intro current updated index pos next inside called held
+    subst current
+    obtain ⟨same, liveRow, lookup, rowRun⟩ :=
+      match_wire_table_row_callback raw state input table index pos next updated called
+    refine ⟨same, ?_⟩
+    have rowBound : index.val < table.val.length := by rwa [← count, Slice.len_val] at inside
+    obtain ⟨picked, read, rowAt⟩ := WP.spec_imp_exists (Slice.index_usize_spec table index rowBound)
+    have liveAt := (Result.ok.inj (lookup.symm.trans read)).trans rowAt
+    let live := alloc.vec.Vec.deref liveRow
+    let row := model.val[index.val]
+    have rowWords : live.val.map meaning = row.val := by
+      have atIndex := congrArg (fun values : List (List NativeUsizeMessage.Usize) => values[index.val]?) tableAt
+      simp only [List.getElem?_map, List.getElem?_eq_getElem rowBound, List.getElem?_eq_getElem inside,
+        Option.map_some] at atIndex
+      exact (congrArg (fun v : alloc.vec.Vec T => v.val.map meaning) liveAt).trans (Option.some.inj atIndex)
+    have width : live.len.val = row.val.length := by
+      simpa only [Slice.len_val, List.length_map] using congrArg List.length rowWords
+    apply match_wire_vector_codec_frame target NativePrefixCodec.usize words
+      input pos live.len next () (input, state, live) row width
+      (fun capture => capture = (input, state, live)) rfl rowRun
+    intro current updated index wordPos wordNext within called held
+    subst current
+    obtain ⟨same, cell, word, read, rawRead, compared⟩ :=
+      match_wire_table_word_callback raw state input live index wordPos wordNext updated called
+    refine ⟨same, ?_⟩
+    have cellBound : index.val < live.val.length := by rwa [← width, Slice.len_val] at within
+    obtain ⟨picked, lookup, cellAt⟩ := WP.spec_imp_exists (Slice.index_usize_spec live index cellBound)
+    have storedAt := (Result.ok.inj (read.symm.trans lookup)).trans cellAt
+    obtain ⟨expected, rawExpected, meaningAt⟩ := stored cell
+    have wordAt := Result.ok.inj (rawRead.symm.trans rawExpected)
+    have cellMeaning : meaning cell = row.val[index.val] := by
+      have atIndex := congrArg (fun values : List NativeUsizeMessage.Usize => values[index.val]?) rowWords
+      simp only [List.getElem?_map, List.getElem?_eq_getElem cellBound, List.getElem?_eq_getElem within,
+        Option.map_some] at atIndex
+      exact (congrArg meaning storedAt).trans (Option.some.inj atIndex)
+    have frame := match_wire_word_frame input wordPos wordNext word compared
+    rw [wordAt, meaningAt, cellMeaning] at frame
+    exact frame
 
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
