@@ -465,6 +465,41 @@ theorem checked_batch_authentication_opening_state
   simpa only [List.length_map] using recorded_batch_opening_program_exact ctx world work prepared trace extra memory queued
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- The recorded batch advances the NTT receipt chain precisely when the
+completed opening accepts with the prepared transcript. -/
+theorem checked_batch_authentication_advance
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture world work events = true)
+    (extra : Nat) (before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules)
+    (call : NativeGoldNttRelationOpenings.Call)
+    (pending : before.memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val)) :
+    let outcome := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx recordedBatchOpeningScheduler
+      (extra + events.length) before.memory) world).run.1
+    (NativeGoldNttRelationOpenings.advance before call outcome).isSome = true ↔
+      match outcome with
+      | .completed _ completion => completion.status = .accepted work.sample.transcript
+      | .prior _ => False := by
+  dsimp only
+  obtain ⟨final, _, executed⟩ := checked_batch_authentication_opening_state ctx world work prepared
+    events authenticated extra before.memory pending
+  rw [executed]
+  let pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest
+      RecordedOpeningSchedules work.jobs.length :=
+    ⟨final, Function.update before.memory (recordedBatchOpeningScheduleKey work) []⟩
+  change (NativeGoldNttRelationOpenings.advance before call (.completed work
+    ⟨pool, NativeGoldBatchPcsProgram.status ctx work pool⟩)).isSome = true ↔
+      NativeGoldBatchPcsProgram.status ctx work pool = .accepted work.sample.transcript
+  cases status : NativeGoldBatchPcsProgram.status ctx work pool with
+  | accepted parent =>
+    have fixed := ((NativeGoldBatchPcsProgram.status_accepted ctx work pool parent).mp status).2.2
+    simp [NativeGoldNttRelationOpenings.advance, fixed]
+  | columns | suspended | claim _ =>
+    simp [NativeGoldNttRelationOpenings.advance]
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Insert a checked native batch hash capture into the NTT opening receipt trace. -/
 theorem checked_batch_authentication_ntt_opening_step
     (tables : NativeGoldBlockCode.Tables) (query : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
@@ -808,27 +843,29 @@ theorem replayCapturedRayon_batch_sha512_flows
           (do
             let item ← batchNativeSha512Column hasAvx2 partition work slot operands copy path
             statement.rayon_control.result_branch (batchNativeCallbackItem item)) = ok flow)
-    (extra : Nat) (memory : RecordedOpeningSchedules)
-    (pending : memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val))
+    (extra : Nat) (before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules)
+    (call : NativeGoldNttRelationOpenings.Call)
+    (pending : before.memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val))
     (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
     (w : width.val = ctx.parameters.width.val)
     (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
-      recordedBatchOpeningScheduler (extra + events.length) memory) world).run
+      recordedBatchOpeningScheduler (extra + events.length) before.memory) world).run
     ((match result with
       | .Ok _ => batchClaimLoop (preparedBatchComparison target ctx work c width cols)
           (List.finRange work.binding.queries.val.length)
       | .Err _ => ok false) = ok true ↔
-      (match execution.1 with
-       | .completed _ completion => completion.status = .accepted work.sample.transcript
-       | .prior _ => False)) ∧
+      (NativeGoldNttRelationOpenings.advance before call execution.1).isSome = true) ∧
     execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
       events.map Prod.snd := by
   dsimp only
+  have advances := checked_batch_authentication_advance ctx _ work prepared events authenticated extra before call pending
+  dsimp only at advances
+  rw [advances]
   apply replayCapturedRayon_batch_native_authentication_logs target ctx _ work prepared workers capture
     result flag drive checked tables message block blowup constructed events authenticated
-    _ extra memory pending c width cols w right
+    _ extra before.memory pending c width cols w right
   intro slot flow completed
   obtain ⟨columnOffset, indexOffset, paired, operands, path, contents, returned⟩ :=
     callbacks slot flow completed
