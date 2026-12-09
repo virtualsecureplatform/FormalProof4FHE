@@ -236,6 +236,63 @@ theorem prepared_batch_sha512_finish_exact
   refine ⟨result, completed, accepted.trans (and_congr ?_ Iff.rfl)⟩
   exact forall_congr' (fun slot => (callbacks slot).2)
 
+open FormalProof4FHE.HasteBoots in
+/-- Prepare the SHA-512 callbacks from the live opening and captured index
+reply, then transfer each finished schedule's exact native finish verdict. -/
+theorem prepared_batch_sha512_finish_of_live_opening
+    (target : System.Platform.numBits = 64)
+    (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
+    (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
+    (ctx : NativeGoldBatchPcsProgram.Context) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx)
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)).run.1 =
+      .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (openingAt : ctx.opening = wireBatchOpeningModel target opening)
+    (key reply : InputIndexedOracle.Input) (indices : alloc.vec.Vec Std.Usize)
+    (random test : Slice Std.U64) (structured : Slice (alloc.vec.Vec Std.U64))
+    (evaluations : List (Slice Std.U64)) (fits : evaluations.length ≤ Usize.max)
+    (width rows stride block cols nativeCount : Std.Usize)
+    (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
+    (strideAt : stride.val = work.geometry.stride) (blockAt : block.val = work.geometry.blockWidth)
+    (randomAt : random.val.map wireWord = work.random)
+    (testAt : test.val.map wireWord = work.test)
+    (structuredAt : structured.val.map (fun row => row.val.map wireWord) = work.weights)
+    (evaluationsAt : evaluations.map (fun row => row.val.map wireWord) = work.evaluations)
+    (copy : core.marker.Copy NativeRootMessage.Digest) (claimCopy : core.marker.Copy Std.U64)
+    (colsAt : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
+    (countAt : nativeCount.val = work.binding.queries.val.length) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+    ∀ (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
+        some (.output key 0 reply))
+      (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+        ctx.parameters.queries.val reply) = indices.val.map UScalar.val),
+    let columns := preparedBatchColumnReadsOfLiveOpening target ctx world work prepared
+      opening openingAt key reply indices observed decoded
+    let callback := preparedBatchSha512Callbacks hasAvx2 work columns random test structured evaluations
+      fits width rows stride block widthAt rowsAt strideAt blockAt randomAt testAt structuredAt evaluationsAt copy
+    (∀ slot, ∃ flow, callback slot = ok flow) ∧
+    ∀ (flag : Bool) (drive : RayonDrive (Fin work.jobs.length) String),
+      RayonRun (List.finRange work.jobs.length) flag drive → drive.finished flag →
+      (∀ slot flow, (slot, flow) ∈ drive.completed → callback slot = ok flow) →
+      ∃ result, (do
+          let workers ← drive.runCallbacks callback >>= statement.rayon_control.result_finish
+          statement.batch_finish_tail
+            (batchNativeClaimCallback (preparedBatchComparison target ctx work claimCopy width cols)
+              "incorrect batch opening value") workers () nativeCount) = ok result ∧
+        (result = .Ok () ↔
+          (∀ slot, (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot))
+            world).run.1 = true) ∧
+          NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()) := by
+  intro world observed decoded columns
+  exact prepared_batch_sha512_finish_exact target hasAvx2 partition complete squeeze
+    ctx work prepared tables message blockSize blowup constructed columns random test structured
+    evaluations fits width rows stride block cols nativeCount widthAt rowsAt strideAt blockAt
+    randomAt testAt structuredAt evaluationsAt copy claimCopy colsAt countAt
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- The checked native capture supplies the exact extracted finish return,
 the NTT receipt decision, and the modeled ordered observations. -/

@@ -2470,6 +2470,25 @@ def preparedBatchColumnReadsOfCapturedReply
       (indices.val.map UScalar.val) observed decoded).symm columnsAt
 
 open FormalProof4FHE.HasteBoots in
+/-- The live opening and captured sampler reply determine every worker's
+column, index, and authenticated path. -/
+def preparedBatchColumnReadsOfLiveOpening
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (openingAt : ctx.opening = wireBatchOpeningModel target opening)
+    (key reply : InputIndexedOracle.Input) (indices : alloc.vec.Vec Std.Usize)
+    (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
+      some (.output key 0 reply))
+    (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+      ctx.parameters.queries.val reply) = indices.val.map UScalar.val) :
+    ∀ slot : Fin work.jobs.length, PreparedBatchColumnRead work slot :=
+  preparedBatchColumnReadsOfCapturedReply ctx world work prepared key reply indices observed decoded
+    (wireBatchColumnView opening) (by rw [openingAt]; exact wireBatchColumnView_at target opening)
+
+open FormalProof4FHE.HasteBoots in
 /-- A folder-local callback in the native zip reads the exact column,
 index, and path retained in the prepared operands. -/
 theorem prepared_batch_column_read_zip_segment

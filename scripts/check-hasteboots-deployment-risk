@@ -898,6 +898,7 @@ def main():
                 "HasteBootsExtractedStatement.header_ntt_live_openings_of_prefix_checks",
                 "HasteBootsExtractedStatement.header_ntt_live_openings_of_streaming_checks",
                 "HasteBootsExtractedStatement.preparedBatchColumnReadsOfCapturedReply",
+                "HasteBootsExtractedStatement.preparedBatchColumnReadsOfLiveOpening",
                 "HasteBootsExtractedStatement.prepared_batch_column_read_zip_segment",
                 "HasteBootsExtractedStatement.captured_batch_job_index",
                 "HasteBootsExtractedStatement.prepared_batch_zip_of_captured_reply",
@@ -940,6 +941,7 @@ def main():
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_encoded_finish_return",
                     "HasteBootsExtractedStatement.prepared_batch_finished_drive_exact",
                     "HasteBootsExtractedStatement.prepared_batch_sha512_finish_exact",
+                    "HasteBootsExtractedStatement.prepared_batch_sha512_finish_of_live_opening",
                     "HasteBootsExtractedStatement.prepared_batch_unsplit_finish_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_extracted_finish",
                 )
