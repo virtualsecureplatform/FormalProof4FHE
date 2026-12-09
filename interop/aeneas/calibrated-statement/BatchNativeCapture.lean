@@ -1034,6 +1034,36 @@ theorem batch_encode_responses_of_extracted_rows
   rw [← inputAt, ← resultAt]
   exact codeEq ▸ rowRun.2
 
+/-- A complete chunk in an aligned segment is the same chunk of the
+original producer, with the segment offset added to its index. -/
+theorem encoder_segment_chunk {T : Type} (input : List T) (stride base count slot : Nat)
+    (inside : slot < count) :
+    (((input.drop (base * stride)).take (count * stride)).drop (slot * stride)).take stride =
+      (input.drop ((base + slot) * stride)).take stride := by
+  have room := Nat.mul_le_mul_right stride (Nat.succ_le_of_lt inside)
+  rw [Nat.succ_mul] at room
+  have enough : stride ≤ count * stride - slot * stride := by omega
+  rw [List.drop_take, List.take_take, Nat.min_eq_left enough, List.drop_drop, Nat.add_mul]
+
+/-- The local slot of a split response producer pairs the same source
+and destination chunks as the original Rayon zip. -/
+theorem batch_response_zip_segment {T : Type} (source target : List T)
+    (cols stride base count : Nat) (slot : Fin count) :
+    let targets := List.ofFn fun i : Fin count =>
+      ((((target.drop (base * stride)).take (count * stride)).drop (i.val * stride)).take stride)
+    let sources := List.ofFn fun i : Fin count =>
+      ((((source.drop (base * cols)).take (count * cols)).drop (i.val * cols)).take cols)
+    (targets.zip sources)[slot.val]? =
+      some ((target.drop ((base + slot.val) * stride)).take stride,
+        (source.drop ((base + slot.val) * cols)).take cols) := by
+  intro targets sources
+  apply List.getElem?_zip_eq_some.mpr
+  constructor
+  · simpa only [targets, List.getElem?_ofFn, dite_eq_left slot.isLt, Option.some.injEq] using
+      encoder_segment_chunk target stride base count slot.val slot.isLt
+  · simpa only [sources, List.getElem?_ofFn, dite_eq_left slot.isLt, Option.some.injEq] using
+      encoder_segment_chunk source cols base count slot.val slot.isLt
+
 /-- A fixed-width row in a concatenation has the same slice boundaries
 used by the native batch response buffers. -/
 theorem encoder_flat_range_slice {T : Type} (words : Nat → List T) (count stride : Nat)

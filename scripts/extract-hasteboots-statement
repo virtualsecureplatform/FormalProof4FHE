@@ -3600,6 +3600,22 @@ fragment(rayon_reduce, r"match self\.control \{\s*Break\(_\) => true,\s*_ => sel
 rayon_chunks = locked_source("rayon", "src/slice/chunks.rs")
 mutable_tiles = fragment(rayon_chunks, r"^impl<T: Send> IndexedParallelIterator for ChunksMut<'_, T> \{.*?^\}")
 fragment(mutable_tiles, r"fn len\(&self\) -> usize \{\s*self\.slice\.len\(\)\.div_ceil\(self\.chunk_size\)\s*\}")
+# The response encoder's immutable producer splits at the same chunk index
+# as its mutable destination, using its own stride.
+exact_source_producer = fragment(rayon_chunks,
+    r"^impl<'data, T: 'data \+ Sync> Producer for ChunksExactProducer<'data, T> \{.*?^\}")
+fragment(exact_source_producer,
+    r"type IntoIter = ::std::slice::ChunksExact<'data, T>;\s*"
+    r"fn into_iter\(self\) -> Self::IntoIter \{\s*self\.slice\.chunks_exact\(self\.chunk_size\)\s*\}")
+fragment(exact_source_producer,
+    r"fn split_at\(self, index: usize\) -> \(Self, Self\) \{\s*"
+    r"let elem_index = index \* self\.chunk_size;\s*"
+    r"let \(left, right\) = self\.slice\.split_at\(elem_index\);\s*"
+    r"\(\s*ChunksExactProducer \{\s*chunk_size: self\.chunk_size,\s*slice: left,\s*\},\s*"
+    r"ChunksExactProducer \{\s*chunk_size: self\.chunk_size,\s*slice: right,\s*\},\s*\)")
+rayon_for_each = locked_source("rayon", "src/iter/for_each.rs")
+fragment(rayon_for_each,
+    r"iter\.into_iter\(\)\.for_each\(self\.op\);\s*self\s*\}")
 exact_mut_producer = fragment(rayon_chunks,
     r"^impl<'data, T: 'data \+ Send> Producer for ChunksExactMutProducer<'data, T> \{.*?^\}")
 fragment(exact_mut_producer,

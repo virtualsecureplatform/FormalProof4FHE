@@ -867,6 +867,7 @@ def main():
                 "HasteBootsExtractedStatement.batch_encode_responses_of_lane_writes",
                 "HasteBootsExtractedStatement.batch_encode_responses_of_native_lane_writes",
                 "HasteBootsExtractedStatement.batch_encode_responses_of_extracted_rows",
+                "HasteBootsExtractedStatement.batch_response_zip_segment",
                 "HasteBootsExtractedStatement.batch_encode_responses_of_scheduled_rows",
                 "HasteBootsExtractedStatement.prepared_batch_response_reads_of_encoder",
                 "HasteBootsExtractedStatement.prepared_batch_index_output_of_start",
