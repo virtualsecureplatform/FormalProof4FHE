@@ -982,6 +982,8 @@ def main():
                     "HasteBootsExtractedStatement.ntt_compression_lane_exact",
                     "HasteBootsExtractedStatement.ntt_raw_compression_row_exact",
                     "HasteBootsExtractedStatement.ntt_raw_compression_pair_exact",
+                    "HasteBootsExtractedStatement.sampled_ntt_raw_compression_array_exact",
+                    "HasteBootsExtractedStatement.sampled_ntt_from_raw_weights_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_opening_receipt",
                     "HasteBootsExtractedStatement.ntt_opening_tail_exact_return_and_log",
                 )

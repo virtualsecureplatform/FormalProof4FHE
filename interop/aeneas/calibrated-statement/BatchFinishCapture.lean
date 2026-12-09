@@ -1272,6 +1272,120 @@ theorem sampled_ntt_from_row_challenge_exact
       positive fits compression compressionAt points coefficientRows evaluationRows pointsAt coefficientRowsAt evaluationRowsAt
   exact ⟨points, queries, coefficients, evaluations, built, result, queryAt, coefficientAt, evaluationAt⟩
 
+/-- Pass each completed native compression pair to the ordered Rust collector. -/
+def nttCompressionPairCallback (copy : core.marker.Copy Std.U64) (width : Std.Usize) :
+    core.ops.function.FnMut Unit (alloc.vec.Vec (alloc.vec.Vec Std.U64))
+      (core.result.Result (statement.GroupPair Std.U64) String) :=
+  let build := fun weights : alloc.vec.Vec (alloc.vec.Vec Std.U64) => do
+    let pair ← nttRawCompressionPair copy width (weights.val.map alloc.vec.Vec.deref)
+    ok (.Ok pair)
+  { FnOnceInst := ⟨fun _ => build⟩
+    call_mut := fun state weights => do
+      let result ← build weights
+      ok (result, state) }
+
+open FormalProof4FHE.HasteBoots in
+private def nttCompressionWeightsAt (width : Std.Usize)
+    (weights : alloc.vec.Vec (alloc.vec.Vec Std.U64))
+    (entry : NativeGoldNttRelationSampling.Draw × NativeGoldCoefficientsQuery.Pair) : Prop :=
+  List.Forall₂ (fun (row : Slice Std.U64) point =>
+    NativeGoldLagrangeWeights.weights (2 * width.val) point = some (row.val.map wireWord))
+    (weights.val.map alloc.vec.Vec.deref) entry.1.values
+
+open FormalProof4FHE.HasteBoots in
+/-- Build the native compression array in the order of completed sampler draws. -/
+theorem sampled_ntt_raw_compression_array_exact
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (copy : core.marker.Copy Std.U64) (width : Std.Usize) (widthAt : width.val = ctx.shape.width.val)
+    (small : 2 * width.val ≤ NativeFields.goldilocksModulus)
+    (weightDraws : Slice (alloc.vec.Vec (alloc.vec.Vec Std.U64)))
+    (weightDrawsAt : List.Forall₂ (nttCompressionWeightsAt width) weightDraws.val work.compression.entries) :
+    ∃ native, statement.ntt_collect_rows (nttCompressionPairCallback copy width) weightDraws () = ok (.Ok native) ∧
+      (alloc.vec.Vec.deref native).val.map
+        (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) = work.compression.pairs := by
+  have initialized := NativeGoldNttRelationSampling.initialized ctx.tables ctx.parent ctx.shape ctx.coefficients
+    ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  have requests := NativeGoldNttRelationSampling.initialized_requests ctx.tables ctx.parent ctx.shape ctx.coefficients
+    ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  have checked (entry : NativeGoldNttRelationSampling.Draw × NativeGoldCoefficientsQuery.Pair)
+      (member : entry ∈ work.compression.entries) :
+      width.val = entry.1.values.length ∧
+        NativeGoldPackedChallengePair.challengePair entry.1.values = some entry.2 := by
+    obtain ⟨finished, pairAt⟩ := initialized.2.1 entry member
+    have count := NativePrimeRequest.finished_length _ _ _ _ _ _ _ _ _ finished
+    rw [(requests entry member).2] at count
+    exact ⟨by rw [NativeGoldNttRelationSampling.Draw.values, List.length_map, count, widthAt], pairAt⟩
+  let model := fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)
+  let cb := nttCompressionPairCallback copy width
+  apply ntt_collect_rows_exact cb weightDraws () model work.compression.pairs
+  have traverse (buffer : List (alloc.vec.Vec (alloc.vec.Vec Std.U64)))
+      (entries : List (NativeGoldNttRelationSampling.Draw × NativeGoldCoefficientsQuery.Pair))
+      (aligned : List.Forall₂ (nttCompressionWeightsAt width) buffer entries)
+      (member : ∀ entry ∈ entries, entry ∈ work.compression.entries) :
+      List.Forall₂ (fun weights expected => ∀ current, ∃ actual updated,
+        cb.call_mut current weights = ok (.Ok actual, updated) ∧ model actual = expected)
+        buffer (entries.map Prod.snd) := by
+    induction aligned with
+    | nil => exact .nil
+    | @cons weights entry tail rest head _ ih =>
+      apply List.Forall₂.cons _ (ih (fun item inRest => member item (List.mem_cons_of_mem _ inRest)))
+      intro state
+      cases state
+      obtain ⟨len, computed⟩ := checked entry (member entry List.mem_cons_self)
+      obtain ⟨actual, built, decoded⟩ := ntt_raw_compression_pair_exact target copy width
+        (weights.val.map alloc.vec.Vec.deref) entry.1.values len small head entry.2 computed
+      exact ⟨actual, (), by simp only [cb, nttCompressionPairCallback, built, bind_tc_ok], decoded⟩
+  exact traverse weightDraws.val work.compression.entries weightDrawsAt (fun _ h => h)
+
+open FormalProof4FHE.HasteBoots in
+/-- Construct the opening arrays from the raw row challenge and ordered weight draws. -/
+theorem sampled_ntt_from_raw_weights_exact
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (copy : core.marker.Copy Std.U64) (numVars width chunk : Std.Usize)
+    (widthAt : width.val = ctx.shape.width.val)
+    (numVarsAt : numVars.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
+    (chunkAt : chunk.val = NativeGoldNttRelationWire.rowVariables ctx.shape)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (rowChallenge : Slice Std.U64) (challengeAt : rowChallenge.val.map wireWord = work.rows.values)
+    (weightDraws : Slice (alloc.vec.Vec (alloc.vec.Vec Std.U64)))
+    (weightDrawsAt : List.Forall₂ (nttCompressionWeightsAt width) weightDraws.val work.compression.entries)
+    (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (coefficientRowsAt : coefficientRows.val.map (batchLiveRowModel target) = ctx.proof.coefficients.val)
+    (evaluationRowsAt : evaluationRows.val.map (batchLiveRowModel target) = ctx.proof.evaluations.val) :
+    ∃ nativeCompression points queries coefficients evaluations,
+      statement.ntt_collect_rows (nttCompressionPairCallback copy width) weightDraws () =
+        ok (.Ok nativeCompression) ∧
+      nttRawPointBuffer width chunk rowChallenge = ok (some points) ∧
+      (let compression := alloc.vec.Vec.deref nativeCompression
+       let build := nttPackedClaimCallback copy numVars width compression
+       statement.ntt_collect_opening_inputs (nttSourceQueryCallback width compression)
+         build build points coefficientRows evaluationRows () () ()) =
+        ok (.Ok (queries, coefficients, evaluations)) ∧
+      (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val ∧
+      (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val ∧
+      (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val := by
+  have widthBound : width.val < 2 ^ 32 := by
+    by_contra! tooWide
+    have square := Nat.mul_le_mul tooWide tooWide
+    omega
+  have small : 2 * width.val ≤ NativeFields.goldilocksModulus := by
+    unfold NativeFields.goldilocksModulus
+    omega
+  obtain ⟨compression, compressed, compressionAt⟩ := sampled_ntt_raw_compression_array_exact target ctx world
+    work sampled copy width widthAt small weightDraws weightDrawsAt
+  obtain ⟨points, queries, coefficients, evaluations, built, opened, queryAt, coefficientAt, evaluationAt⟩ :=
+    sampled_ntt_from_row_challenge_exact target ctx world work sampled copy numVars width chunk widthAt
+      numVarsAt chunkAt positive fits rowChallenge challengeAt (alloc.vec.Vec.deref compression) compressionAt
+      coefficientRows evaluationRows coefficientRowsAt evaluationRowsAt
+  exact ⟨compression, points, queries, coefficients, evaluations, compressed, built, opened,
+    queryAt, coefficientAt, evaluationAt⟩
+
 open FormalProof4FHE.HasteBoots in
 /-- Run the checked worker schedule on the guarded encoder's returned
 buffers and pass its exact Rust result into the extracted finish tail. -/
