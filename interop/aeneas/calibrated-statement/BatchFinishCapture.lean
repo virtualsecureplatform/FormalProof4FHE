@@ -784,6 +784,75 @@ private theorem prepared_batch_query_slot
   exact List.mem_iff_get.mp projected
 
 open FormalProof4FHE.HasteBoots in
+/-- Extracted grouping returns both the representative count used by the
+opening dimensions guard and the group array reused by the claim loop. -/
+theorem batch_live_groups_of_query_bounds
+    (target : System.Platform.numBits = 64)
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
+    (modeled : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (queriesAt : queries.val.map (batchLiveQueryModel target) = modeled.val)
+    (count : Std.Usize)
+    (bounds : ∀ query ∈ queries.val, count.val ≤ query.val.length) :
+    let eq := statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+    ∃ representatives groups, statement.batch_group_queries eq queries count = ok (representatives, groups) ∧
+      representatives.len.val = NativeGoldQueryGroups.groupCount count.val modeled ∧
+      groups.val.map UScalar.val = (BatchGrouping.compute (NativeGoldQueryGroups.keys count.val modeled)).2 := by
+  intro eq
+  have arraysAt : queries.val.map (fun pairs => pairs.val.map batchGroupPairKey) =
+      modeled.val.map (fun pairs => pairs.val.map NativeGoldQueryGroups.pairKey) := by
+    rw [← queriesAt, List.map_map]
+    apply List.map_congr_left
+    intro query _
+    change query.val.map batchGroupPairKey =
+      (query.val.map (batchLivePairModel target)).map NativeGoldQueryGroups.pairKey
+    rw [List.map_map]
+    apply List.map_congr_left
+    intro pair _
+    simp [batchGroupPairKey, batchGroupMatrixKey, batchLivePairModel, batchLiveMatrixModel, batchLiveRowModel,
+      NativeGoldQueryGroups.pairKey, NativeGoldQueryGroups.matrixKey, List.map_map, Function.comp_def]
+  obtain ⟨representatives, groups, grouped, groupsAt⟩ :=
+    batch_live_group_queries_exact queries modeled arraysAt count bounds
+  have numGroups := congrArg List.length (congrArg Prod.fst groupsAt)
+  exact ⟨representatives, groups, grouped,
+    by simpa only [alloc.vec.Vec.len_val, List.length_map] using numGroups, congrArg Prod.snd groupsAt⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- Compute the shape guard's group count immediately after binding, before
+any response shape check or transcript sampling. -/
+theorem bound_batch_groups_exact
+    (target : System.Platform.numBits = 64) (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (bound : NativeGoldBatchBinding.Bound)
+    (binding : (OracleProgram.run (NativeGoldBatchBinding.protocol NativeGoldBlockCode.description.row
+      ctx.parameters ctx.parent ctx.root ctx.queries ctx.values) world).run.1 = some bound)
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
+    (queriesAt : queries.val.map (batchLiveQueryModel target) = bound.queries.val)
+    (count : Std.Usize) (leftAt : count.val = ctx.parameters.leftVariables.val)
+    (leftFits : ctx.parameters.leftVariables.val ≤ ctx.parameters.numVariables.val) :
+    let eq := statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+    ∃ representatives groups, statement.batch_group_queries eq queries count = ok (representatives, groups) ∧
+      representatives.len.val = NativeGoldQueryGroups.groupCount ctx.parameters.leftVariables.val bound.queries ∧
+      groups.val.map UScalar.val = (BatchGrouping.compute
+        (NativeGoldQueryGroups.keys ctx.parameters.leftVariables.val bound.queries)).2 := by
+  obtain ⟨valid, _, _, same, _⟩ := NativeGoldBatchBinding.bound_origin NativeGoldBlockCode.description.row
+    ctx.parameters ctx.parent ctx.root ctx.queries ctx.values world bound binding
+  subst bound
+  have checks := (NativeGoldBatchBinding.check_iff _ _ _).mp valid
+  have bounds (query : alloc.vec.Vec (statement.GroupPair Std.U64)) (member : query ∈ queries.val) :
+      count.val ≤ query.val.length := by
+    obtain ⟨slot, atSlot⟩ := prepared_batch_query_slot target queries ctx.queries queriesAt query member
+    have valueBound : slot.val < ctx.values.val.length := by rw [← checks.2.1]; exact slot.isLt
+    have pair := checks.2.2.get slot.isLt valueBound
+    have arity := ((NativeGoldPcsBinding.check_iff _ _ _).mp pair).1
+    change (ctx.queries.val.get slot).val.length = ctx.parameters.numVariables.val at arity
+    rw [atSlot] at arity
+    simp only [batchLiveQueryModel, List.length_map] at arity
+    rw [leftAt, arity]
+    exact leftFits
+  simpa only [leftAt] using batch_live_groups_of_query_bounds target queries ctx.queries queriesAt count bounds
+
+open FormalProof4FHE.HasteBoots in
 /-- The extracted grouping loop computes the group array for the original
 prepared queries and the live left-variable count. -/
 theorem prepared_batch_groups_exact
@@ -800,18 +869,6 @@ theorem prepared_batch_groups_exact
       groups.val.map UScalar.val = (BatchGrouping.compute
         (NativeGoldQueryGroups.keys ctx.parameters.leftVariables.val work.binding.queries)).2 := by
   intro eq
-  have arraysAt : queries.val.map (fun pairs => pairs.val.map batchGroupPairKey) =
-      work.binding.queries.val.map (fun pairs => pairs.val.map NativeGoldQueryGroups.pairKey) := by
-    rw [← queriesAt, List.map_map]
-    apply List.map_congr_left
-    intro query _
-    change query.val.map batchGroupPairKey =
-      (query.val.map (batchLivePairModel target)).map NativeGoldQueryGroups.pairKey
-    rw [List.map_map]
-    apply List.map_congr_left
-    intro pair _
-    simp [batchGroupPairKey, batchGroupMatrixKey, batchLivePairModel, batchLiveMatrixModel, batchLiveRowModel,
-      NativeGoldQueryGroups.pairKey, NativeGoldQueryGroups.matrixKey, List.map_map, Function.comp_def]
   have shape := NativeBrakedownParameters.build_spec NativeGoldBlockCode.description ctx.parameters
     work.geometry (NativeGoldBatchResponseMeaning.prepared_geometry ctx world work prepared)
   have bounds (query : alloc.vec.Vec (statement.GroupPair Std.U64)) (member : query ∈ queries.val) :
@@ -822,9 +879,9 @@ theorem prepared_batch_groups_exact
     simp only [NativeGoldPcsWire.Query.models, batchLiveQueryModel, List.length_map] at arity
     rw [leftAt, arity]
     exact shape.basic.2.1
-  obtain ⟨representatives, groups, grouped, groupsAt⟩ :=
-    batch_live_group_queries_exact queries work.binding.queries arraysAt count bounds
-  exact ⟨representatives, groups, grouped, by simpa only [leftAt] using congrArg Prod.snd groupsAt⟩
+  obtain ⟨representatives, groups, grouped, _, groupsAt⟩ :=
+    batch_live_groups_of_query_bounds target queries work.binding.queries queriesAt count bounds
+  exact ⟨representatives, groups, grouped, by simpa only [leftAt] using groupsAt⟩
 
 open FormalProof4FHE.HasteBoots in
 /-- The prepared Rust query arrays supply the prefix keys and right suffix

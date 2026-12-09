@@ -110,10 +110,35 @@ index afe8aaa..b2ee6d3 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..caf837a 100644
+index 5215991..7814938 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
-@@ -534,7 +534,7 @@ impl<C> Parameters<C> {
+@@ -500,19 +500,11 @@
+         let stride = blocks * block;
+         let rows = (1usize << self.left_vars) * self.width;
+         let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
+-        if proof.test.len() != self.width * cols
+-            || proof.evaluations.len() != representatives.len()
+-            || proof
+-                .evaluations
+-                .iter()
+-                .any(|v| v.len() != self.width * cols)
+-            || proof.columns.is_empty()
+-            || proof.columns.len() > self.queries.min(blocks)
+-            || proof
+-                .columns
+-                .iter()
+-                .any(|c| c.values.len() != rows * block || c.path.len() != path_len)
+-        {
++        if !batch_opening_dimensions(
++            &proof.test, &proof.evaluations, &proof.columns, self.width * cols,
++            representatives.len(), self.queries.min(blocks),
++            |column| column.values.len() == rows * block && column.path.len() == path_len,
++        ) {
+             return Err(Error("malformed batch opening dimensions"));
+         }
+         let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
+@@ -534,7 +526,7 @@ impl<C> Parameters<C> {
              .par_iter()
              .map(|v| self.encode_responses(v))
              .collect();
@@ -122,7 +147,7 @@ index 5215991..caf837a 100644
              .columns
              .par_iter()
              .zip(indices.par_iter())
-@@ -566,13 +566,12 @@ impl<C> Parameters<C> {
+@@ -566,13 +558,12 @@ impl<C> Parameters<C> {
                      }
                  }
                  Ok(())
@@ -142,7 +167,7 @@ index 5215991..caf837a 100644
      }
 
      fn bind_many<F, H>(
-@@ -610,21 +609,7 @@ impl<C> Parameters<C> {
+@@ -610,21 +601,7 @@ impl<C> Parameters<C> {
          &self,
          queries: &[Vec<MatrixPair<F>>],
      ) -> (Vec<usize>, Vec<usize>) {
@@ -165,7 +190,7 @@ index 5215991..caf837a 100644
      }
 
      fn bind<F, H>(
-@@ -739,20 +724,18 @@ impl<C> Parameters<C> {
+@@ -739,20 +716,18 @@ impl<C> Parameters<C> {
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -192,7 +217,7 @@ index 5215991..caf837a 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -1087,3 +1070,148 @@ mod atomic_columns_tests {
+@@ -1087,3 +1062,173 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -340,6 +365,31 @@ index 5215991..caf837a 100644
 +    query: &[T], left_vars: usize, buffer: B, fold: F,
 +) -> Result<B, E> {
 +    ntt_packed_fold_loop(&query[left_vars..], buffer, fold)
++}
++
++/// Check entries in order, stopping at the first invalid dimension.
++pub fn batch_dimensions_all<T, F: FnMut(&T) -> bool>(items: &[T], mut valid: F) -> bool {
++    let mut index = 0;
++    while index < items.len() {
++        if !valid(&items[index]) {
++            return false;
++        }
++        index += 1;
++    }
++    true
++}
++
++/// Check the table and column shape before drawing the random batch test.
++pub fn batch_opening_dimensions<T, C, F: FnMut(&C) -> bool>(
++    test: &[T], evaluations: &[Vec<T>], columns: &[C],
++    response_words: usize, groups: usize, max_columns: usize, valid_column: F,
++) -> bool {
++    test.len() == response_words
++        && evaluations.len() == groups
++        && batch_dimensions_all(evaluations, |row| row.len() == response_words)
++        && columns.len() != 0
++        && columns.len() <= max_columns
++        && batch_dimensions_all(columns, valid_column)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
