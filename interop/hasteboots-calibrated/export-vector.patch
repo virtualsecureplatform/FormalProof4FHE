@@ -108,21 +108,25 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
      }
  }
 
-@@ -226,6 +236,11 @@
-     pub fn validate(&self, width: usize) -> Result<(), ShapeError> {
+@@ -227,6 +237,11 @@
          self.zero.validate(width)?;
          self.one.validate(width)
-+    }
+     }
 +
 +    /// Check both stored matrix shapes against the trusted packing width.
 +    pub fn dimensions_valid(&self, width: usize) -> bool {
 +        self.zero.dimensions_valid(width) && self.one.dimensions_valid(width)
-     }
++    }
  }
 
-@@ -237,14 +252,9 @@
-     let mut weights = vec![Matrix::identity(width)?];
-     for pair in query {
+ /// Expand an ordered query into one matrix weight per Boolean index.
+@@ -234,19 +249,10 @@
+     width: usize,
+     query: &[MatrixPair<F>],
+ ) -> Result<Vec<Matrix<F>>, ShapeError> {
+-    let mut weights = vec![Matrix::identity(width)?];
+-    for pair in query {
++    matrix_weights_expand(query, vec![Matrix::identity(width)?], |(pair, weights)| {
          pair.validate(width)?;
 -        let mut next = Vec::with_capacity(weights.len() * 2);
 -        for weight in &weights {
@@ -132,13 +136,14 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 -            next.push(pair.one.mul(weight)?);
 -        }
 -        weights = next;
-+        weights = matrix_weight_product_blocks(
-+            &weights, |weight| pair.zero.mul(weight), |weight| pair.one.mul(weight),
-+        )?;
-     }
-     Ok(weights)
+-    }
+-    Ok(weights)
++        matrix_weight_product_blocks(weights, |weight| pair.zero.mul(weight), |weight| pair.one.mul(weight))
++    })
  }
-@@ -640,3 +650,137 @@
+
+ /// Evaluate the public scalar-prefix mask without materializing its Boolean
+@@ -640,3 +646,149 @@
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -275,6 +280,18 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 +    append_matrix_weight_products(weights, &mut output, zero)?;
 +    append_matrix_weight_products(weights, &mut output, one)?;
 +    Ok(output)
++}
++
++/// Expand the weights in the original query-variable order.
++pub fn matrix_weights_expand<W, P, E>(
++    query: &[P], mut weights: Vec<W>, expand: impl Fn((&P, &[W])) -> Result<Vec<W>, E>,
++) -> Result<Vec<W>, E> {
++    let mut index = 0;
++    while index < query.len() {
++        weights = expand((&query[index], &weights))?;
++        index += 1;
++    }
++    Ok(weights)
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 index 5215991..20016bb 100644
