@@ -1011,19 +1011,31 @@ theorem replayCapturedRayon_batch_sha512_flows
     (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
     (w : width.val = ctx.parameters.width.val)
     (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val))
-    (nativeCount : Std.Usize) (countAt : nativeCount.val = work.binding.queries.val.length) :
+    (nativeCount : Std.Usize) (countAt : nativeCount.val = work.binding.queries.val.length)
+    (claimsTotal : ∃ accepted,
+      batchClaimLoop (preparedBatchComparison target ctx work c width cols)
+        (List.finRange work.binding.queries.val.length) = ok accepted) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
       recordedBatchOpeningScheduler (extra + events.length) before.memory) world).run
-    (batchNativeFinish result (preparedBatchComparison target ctx work c width cols)
-      "incorrect batch opening value" nativeCount = ok (.Ok ()) ↔
-      (NativeGoldNttRelationOpenings.advance before call execution.1).isSome = true) ∧
-    execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
-      events.map Prod.snd := by
+    ∃ returned, batchNativeFinish result (preparedBatchComparison target ctx work c width cols)
+      "incorrect batch opening value" nativeCount = ok returned ∧
+      (returned = .Ok () ↔ (NativeGoldNttRelationOpenings.advance before call execution.1).isSome = true) ∧
+      execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
+        events.map Prod.snd := by
   dsimp only
+  obtain ⟨accepted, claims⟩ := claimsTotal
+  obtain ⟨returned, finished⟩ := batch_native_finish_total result
+    (preparedBatchComparison target ctx work c width cols) "incorrect batch opening value"
+    nativeCount countAt accepted claims
+  refine ⟨returned, finished, ?_⟩
+  have returnVerdict : returned = .Ok () ↔
+      batchNativeFinish result (preparedBatchComparison target ctx work c width cols)
+        "incorrect batch opening value" nativeCount = ok (.Ok ()) := by
+    rw [finished, Result.ok.injEq]
   have advances := checked_batch_authentication_advance ctx _ work prepared events authenticated extra before call pending
   dsimp only at advances
-  rw [← batch_native_result_accepts, batch_native_finish_exact _ _ _ _ countAt, advances]
+  rw [returnVerdict, ← batch_native_result_accepts, batch_native_finish_exact _ _ _ _ countAt, advances]
   suffices callbackAgreement : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
       NativeGoldBatchPcsProgram.remainingAuthentication
         (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)
