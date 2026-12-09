@@ -1237,6 +1237,161 @@ private theorem packed_word_mul_exact (left right : Std.U64) :
   simp only [product,terms,bind_tc_ok]
   exact ran
 
+private def nttFieldWord (value : NativeFieldRepresentation.GoldWord) : Std.U64 :=
+  ⟨BitVec.ofFin value⟩
+
+private theorem ntt_wire_field_word (value : NativeFieldRepresentation.GoldWord) :
+    wireWord (nttFieldWord value) = value := rfl
+
+private theorem ntt_field_word_wire (value : Std.U64) :
+    nttFieldWord (wireWord value) = value := by
+  apply UScalar.eq_of_val_eq
+  rfl
+
+theorem ntt_gold_mul_exact (left right : Std.U64) :
+    statement.ntt_gold_mul left right =
+      ok (nttFieldWord (NativeGoldArithmetic.mul (wireWord left) (wireWord right))) := by
+  obtain ⟨wide, x, y, product, terms, out, ran, value⟩ := single_gold_mul_exact left right
+  have outAt : out = nttFieldWord (NativeGoldArithmetic.mul (wireWord left) (wireWord right)) :=
+    UScalar.eq_of_val_eq value
+  rw [← outAt]
+  have eps : statement.WORKER_EPSILON = ok 4294967295#u64 := by
+    unfold statement.WORKER_EPSILON
+    rfl
+  simp only [statement.ntt_gold_mul, product, terms, lift, bind_tc_ok]
+  let sum := core.num.U64.overflowing_add x y
+  have adjust : (⟨(y.bv.truncate 32 - y.bv.truncate 32 -
+      (if sum.2 then 1 else 0)).zeroExtend 64⟩ : Std.U64) =
+      (if sum.2 then 4294967295#u64 else 0#u64) := by
+    rw [single_gold_sbb]
+    cases sum.2 <;> rfl
+  change sum.1 + (⟨(y.bv.truncate 32 - y.bv.truncate 32 -
+    (if sum.2 then 1 else 0)).zeroExtend 64⟩ : Std.U64) = ok out at ran
+  rw [adjust] at ran
+  change (do
+    let adjustment ← if sum.2 then statement.WORKER_EPSILON else ok 0#u64
+    sum.1 + adjustment) = ok out
+  cases flag : sum.2 <;> simpa only [flag, eps, Bool.false_eq_true, ite_false, ite_true,
+    bind_tc_ok] using ran
+
+theorem ntt_gold_canonical_exact (word : Std.U64) :
+    statement.native_field.to_canonical_u64 word =
+      ok (nttFieldWord (NativeGoldInverse.canonical (wireWord word))) := by
+  obtain ⟨field, value, created, _, read, val⟩ := native_gold_field word
+  change ok word = ok field at created
+  cases Result.ok.inj created
+  change statement.native_field.to_canonical_u64 word = ok value at read
+  rw [read]
+  apply congrArg ok
+  apply UScalar.eq_of_val_eq
+  exact val.trans (NativeFieldRepresentation.goldValue_val _)
+
+private theorem ntt_gold_squares_loop_unfold (remaining : Std.Usize) (word : Std.U64) :
+    statement.ntt_gold_squares_loop remaining word =
+      match statement.ntt_gold_squares_loop.body remaining word with
+      | ok (.cont (next, value)) => statement.ntt_gold_squares_loop next value
+      | ok (.done result) => ok result
+      | fail error => fail error
+      | div => div := by
+  unfold statement.ntt_gold_squares_loop
+  rw [loop]
+  dsimp only
+  cases statement.ntt_gold_squares_loop.body remaining word with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+theorem ntt_gold_squares_exact (remaining : Std.Usize) (word : Std.U64) :
+    statement.ntt_gold_squares remaining word =
+      ok (nttFieldWord (NativeGoldInverse.squares remaining.val (wireWord word))) := by
+  have run (n : Nat) (counter : Std.Usize) (value : Std.U64) (count : counter.val = n) :
+      statement.ntt_gold_squares_loop counter value =
+        ok (nttFieldWord (NativeGoldInverse.squares n (wireWord value))) := by
+    induction n generalizing counter value with
+    | zero =>
+      have zero : counter = 0#usize := UScalar.eq_of_val_eq count
+      rw [ntt_gold_squares_loop_unfold]
+      simp only [statement.ntt_gold_squares_loop.body, zero, bne_self_eq_false, Bool.false_eq_true, ite_false,
+        NativeGoldInverse.squares, Function.iterate_zero_apply, ntt_field_word_wire]
+    | succ n ih =>
+      have positive : 1 ≤ counter.val := by omega
+      have nonzero : counter ≠ 0#usize := by
+        intro zero
+        have equalsZero : counter.val = 0 := congrArg UScalar.val zero
+        omega
+      obtain ⟨next, decremented, nextAt, _⟩ := WP.spec_imp_exists
+        (Usize.sub_spec (x := counter) (y := 1#usize) positive)
+      have nAt : next.val = n := by
+        change next.val = counter.val - 1 at nextAt
+        omega
+      have step : (counter != 0#usize) = true := bne_iff_ne.mpr nonzero
+      let squared := NativeGoldInverse.square (wireWord value)
+      have multiplied : statement.ntt_gold_mul value value = ok (nttFieldWord squared) :=
+        ntt_gold_mul_exact value value
+      have continued := ih next (nttFieldWord squared) nAt
+      rw [ntt_gold_squares_loop_unfold]
+      simp only [statement.ntt_gold_squares_loop.body, step, ite_true, multiplied, decremented, bind_tc_ok]
+      rw [continued, ntt_wire_field_word]
+      change ok (nttFieldWord (NativeGoldInverse.squares n squared)) =
+        ok (nttFieldWord (NativeGoldInverse.square^[n + 1] (wireWord value)))
+      rw [Function.iterate_succ_apply]
+      rfl
+  exact run remaining.val remaining word rfl
+
+theorem ntt_gold_exp_acc_exact (count : Std.Usize) (base tail : Std.U64) :
+    statement.ntt_gold_exp_acc count base tail =
+      ok (nttFieldWord (NativeGoldInverse.expAcc count.val (wireWord base) (wireWord tail))) := by
+  simp only [statement.ntt_gold_exp_acc, ntt_gold_canonical_exact, ntt_gold_squares_exact,
+    ntt_gold_mul_exact, bind_tc_ok, ntt_wire_field_word, NativeGoldInverse.expAcc]
+
+private theorem ntt_canonical_word_val (word : Std.U64) :
+    (nttFieldWord (NativeGoldInverse.canonical (wireWord word))).val =
+      NativeFieldRepresentation.goldCanonical (wireWord word) := rfl
+
+section
+attribute [local irreducible] NativeGoldArithmetic.mul NativeGoldInverse.expAcc
+  NativeGoldInverse.canonical
+
+/-- The extracted Rust chain returns the modeled raw inverse word, including
+the zero and noncanonical zero branches. -/
+theorem ntt_gold_inverse_exact (word : Std.U64) :
+    statement.ntt_gold_inverse word =
+      ok ((NativeGoldInverse.tryInverse (wireWord word)).map nttFieldWord) := by
+  by_cases zero : NativeFieldRepresentation.goldCanonical (wireWord word) = 0
+  · have nativeZero : nttFieldWord (NativeGoldInverse.canonical (wireWord word)) = 0#u64 :=
+      UScalar.eq_of_val_eq ((ntt_canonical_word_val word).trans zero)
+    simp only [statement.ntt_gold_inverse, ntt_gold_canonical_exact, bind_tc_ok, nativeZero, ite_true,
+      NativeGoldInverse.tryInverse, zero, Option.map_none]
+  · have nonzero : nttFieldWord (NativeGoldInverse.canonical (wireWord word)) ≠ 0#u64 :=
+      fun equal => zero ((ntt_canonical_word_val word).symm.trans (congrArg UScalar.val equal))
+    have three : (3#usize : Std.Usize).val = 3 := by decide
+    have six : (6#usize : Std.Usize).val = 6 := by decide
+    have twelve : (12#usize : Std.Usize).val = 12 := by decide
+    have thirtyTwo : (32#usize : Std.Usize).val = 32 := by decide
+    simp only [statement.ntt_gold_inverse, ntt_gold_canonical_exact, bind_tc_ok, nonzero, ite_false,
+      ntt_gold_mul_exact, ntt_gold_exp_acc_exact, ntt_wire_field_word, NativeGoldInverse.tryInverse, zero,
+      Option.map_some, NativeGoldInverse.chain, NativeGoldInverse.square, three, six, twelve, thirtyTwo]
+
+/-- Compose the extracted operations used by Goldilocks division. The
+optional result carries the inverse precondition of the Rust division. -/
+def nttGoldDivide (left right : Std.U64) : Result (Option Std.U64) := do
+  match ← statement.ntt_gold_inverse right with
+  | none => ok none
+  | some inverse =>
+    let quotient ← statement.ntt_gold_mul left inverse
+    ok (some quotient)
+
+theorem ntt_gold_divide_exact (left right : Std.U64) :
+    nttGoldDivide left right =
+      ok ((NativeGoldBaseInterpolation.divide (wireWord left) (wireWord right)).map nttFieldWord) := by
+  simp only [nttGoldDivide, ntt_gold_inverse_exact, bind_tc_ok, NativeGoldBaseInterpolation.divide]
+  generalize NativeGoldInverse.tryInverse (wireWord right) = inverted
+  cases inverted with
+  | none => rfl
+  | some inverse =>
+    simp only [Option.map_some, ntt_gold_mul_exact, ntt_wire_field_word, bind_tc_ok]
+
+end
+
 /-- The packed ZeroCheck terminal compares the native product with the
 expected word, using field equality for both canonical and lazy words. -/
 private noncomputable def packedTerminalLane (actual equality expected : Std.U64) : Result Bool := do
