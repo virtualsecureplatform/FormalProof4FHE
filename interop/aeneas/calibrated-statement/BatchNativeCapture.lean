@@ -1550,6 +1550,50 @@ theorem prepared_batch_response_after_count_exact
   simp only [batchResponseAfterCount, batch_column_count_mismatch_exact, indicesAt, columnsAt,
     count, ne_self_iff_false, decide_false, bind_tc_ok, Bool.false_eq_true, ite_false, ran]
 
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+/-- Build the worker's raw operands directly from the batch drive's
+response buffers and the other native reads for this column. -/
+def preparedBatchOperandsOfEncoded
+    (work : NativeGoldBatchPcsProgram.Prepared) (slot : Fin work.jobs.length)
+    (random test values : Slice Std.U64) (structured : Slice (alloc.vec.Vec Std.U64))
+    (evaluations : List (Slice Std.U64)) (fits : evaluations.length ≤ Usize.max)
+    (width rows stride index block : Std.Usize)
+    (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
+    (strideAt : stride.val = work.geometry.stride) (indexAt : index.val = (work.jobs.get slot).index)
+    (blockAt : block.val = work.geometry.blockWidth)
+    (randomAt : random.val.map wireWord = work.random)
+    (testAt : test.val.map wireWord = work.test)
+    (valuesAt : values.val.map wireWord = (work.jobs.get slot).column.values.val)
+    (structuredAt : structured.val.map (fun row => row.val.map wireWord) = work.weights)
+    (evaluationsAt : evaluations.map (fun row => row.val.map wireWord) = work.evaluations) :
+    PreparedBatchVectorOperands work slot := by
+  let raw := fun word : GoldWord => (⟨BitVec.ofFin word⟩ : Std.U64)
+  have invert (input : List Std.U64) (words : List GoldWord)
+      (read : input.map wireWord = words) : input = words.map raw := by
+    rw [← read, List.map_map]
+    exact (List.map_id input).symm
+  have invertRows {T : Type} (inputs : List T) (read : T → List Std.U64)
+      (words : List (List GoldWord))
+      (encoded : inputs.map (fun row => (read row).map wireWord) = words) :
+      inputs.map read = words.map (List.map raw) := by
+    rw [← encoded, List.map_map]
+    apply List.map_congr_left
+    intro row _
+    exact invert (read row) _ rfl
+  let buffers := evaluations.map (fun row => (⟨row.val, row.property⟩ : alloc.vec.Vec Std.U64))
+  let responses : Slice (alloc.vec.Vec Std.U64) := ⟨buffers, by
+    change buffers.length ≤ Usize.max
+    rw [show buffers.length = evaluations.length from List.length_map _]
+    exact fits⟩
+  exact ⟨random, test, values, structured, responses, width, rows, stride, index, block,
+    widthAt, rowsAt, strideAt, indexAt, blockAt, invert _ _ randomAt, invert _ _ testAt,
+    invert _ _ valuesAt, invertRows structured.val (fun row => row.val) _ structuredAt,
+    by
+      change buffers.map (fun row => row.val) = _
+      rw [show buffers.map (fun row => row.val) = evaluations.map (fun row => row.val) from
+        List.map_map ..]
+      exact invertRows evaluations (fun row => row.val) _ evaluationsAt⟩
+
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The native coefficient buffer supplies the random words used by every
 prepared batch worker, in the sampler's original order. -/
