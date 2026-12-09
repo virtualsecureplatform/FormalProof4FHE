@@ -1482,6 +1482,74 @@ theorem prepared_batch_response_drive_exact
     ok (encodedTest, encodedValues)) = _
   simp only [encoder_collect_exact, ranTest, ranValues, bind_tc_ok]
 
+/-- Rust returns the count error before evaluating the encoder continuation. -/
+def batchResponseAfterCount {T : Type} (indices columns : Std.Usize)
+    (encode : Unit → Result T) : Result (core.result.Result T String) := do
+  let mismatch ← statement.batch_column_count_mismatch indices columns
+  if mismatch then
+    ok (.Err "incorrect distinct column count")
+  else
+    let result ← encode ()
+    ok (.Ok result)
+
+open FormalProof4FHE.HasteBoots in
+theorem batch_response_count_rejects (ctx : NativeGoldBatchPcsProgram.Context)
+    (sample : NativeIndexRequest.Result) (indices columns : Std.Usize)
+    (indicesAt : indices.val = sample.indices.length)
+    (columnsAt : columns.val = ctx.opening.columns.val.length)
+    (mismatch : sample.indices.length ≠ ctx.opening.columns.val.length)
+    {T : Type} (encode : Unit → Result T) :
+    batchResponseAfterCount indices columns encode = ok (.Err "incorrect distinct column count") := by
+  have rejected : decide (sample.indices.length ≠ ctx.opening.columns.val.length) = true :=
+    decide_eq_true mismatch
+  simp only [batchResponseAfterCount, batch_column_count_mismatch_exact, indicesAt, columnsAt,
+    bind_tc_ok, ite_eq_left rejected]
+
+open FormalProof4FHE.HasteBoots in
+/-- A count taken from the checked worklist and the decoded opening
+reaches the encoder drive and returns the prepared worker operands. -/
+theorem prepared_batch_response_after_count_exact
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (indices columns : Std.Usize) (indicesAt : indices.val = work.jobs.length)
+    (columnsAt : columns.val = ctx.opening.columns.val.length)
+    (domain : CalibratedNttSize) (eight : Bool) (n block stride : Std.Usize)
+    (copy : core.marker.Copy Std.U64) (scratch : Slice Std.U64)
+    (size : n.val = 2 ^ domain.log) (fits : ctx.parameters.width.val ≤ Usize.max)
+    (initial : scratch.val = List.replicate (2 ^ domain.log) (0#u64))
+    (capacity : ctx.parameters.width.val * stride.val ≤ Usize.max)
+    (test : Slice Std.U64 × EncoderRowTree ctx.parameters.width.val)
+    (evaluations : List (Slice Std.U64 × EncoderRowTree ctx.parameters.width.val))
+    (collect : EncoderRowTree evaluations.length)
+    (testAt : test.1.val.map wireWord = ctx.opening.test.val)
+    (evaluationsAt : evaluations.map (fun job => job.1.val.map wireWord) =
+      ctx.opening.evaluations.val.map (fun row => row.val)) :
+    let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
+    NativeGoldRowEncoding.check code = true →
+    code.logSize = domain.log → code.planRoot = domain.root →
+    block.val = code.blockWidth → stride.val = 2 ^ code.logSize * code.blockWidth →
+    ∃ testOut valuesOut, batchResponseAfterCount indices columns (fun () =>
+        batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
+          n block stride copy scratch capacity test evaluations collect) = ok (.Ok (testOut, valuesOut)) ∧
+      testOut.val.map wireWord = work.test ∧
+      valuesOut.map (fun row => row.val.map wireWord) = work.evaluations := by
+  intro code valid logAt rootAt blockAt strideAt
+  obtain ⟨testOut, valuesOut, ran, testWords, valueWords⟩ :=
+    prepared_batch_response_drive_exact ctx world work prepared domain eight n block stride copy
+      scratch size fits initial capacity test evaluations collect testAt evaluationsAt
+      valid logAt rootAt blockAt strideAt
+  have count : work.jobs.length = ctx.opening.columns.val.length := by
+    obtain ⟨_, _, _, _, sample, _, _, _, jobs, _, _, _, _, attached, same⟩ :=
+      NativeGoldBatchPcsProgram.prepared_origin ctx world work prepared
+    have columnList := (NativeGoldPcsWorkers.attach_spec sample.indices _ jobs attached).2
+    simpa only [same, List.length_map] using congrArg List.length columnList
+  change batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
+    n block stride copy scratch capacity test evaluations collect = ok (testOut, valuesOut) at ran
+  refine ⟨testOut, valuesOut, ?_, testWords, valueWords⟩
+  simp only [batchResponseAfterCount, batch_column_count_mismatch_exact, indicesAt, columnsAt,
+    count, ne_self_iff_false, decide_false, bind_tc_ok, Bool.false_eq_true, ite_false, ran]
+
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The native coefficient buffer supplies the random words used by every
 prepared batch worker, in the sampler's original order. -/
