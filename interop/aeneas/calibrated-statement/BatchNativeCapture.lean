@@ -163,7 +163,11 @@ private theorem prepared_batch_native_column_refines_worker {F : Type}
     omega
   have bounded : siblings.length ≤ System.Platform.numBits := depth.symm ▸ heightBound
   have checked := single_column_authentication_world_exact copy cmp hash operands.index leaf work.root
-    (work.jobs.get slot).column siblings path state world contents columnPath bounded compares leafCompares hashes
+    (work.jobs.get slot).column siblings path state world contents columnPath bounded (by
+      intro digest
+      rw [compares]
+      apply congrArg Result.ok
+      exact Bool.eq_iff_iff.mpr (beq_iff_eq.trans beq_iff_eq.symm)) leafCompares hashes
   dsimp only at checked
   rw [opened_path_authentication _ _ _ _ bounded, depth, operands.indexAt, ← leafHash] at checked
   let job := work.jobs.get slot
