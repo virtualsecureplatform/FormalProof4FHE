@@ -1527,6 +1527,42 @@ theorem ntt_vector_decode_of_child_stream
   rw [countFrame, countWord, childFrame, ← List.append_assoc]
   exact (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).read_encode children _
 
+/-- The extracted count gate and child loop recover the live NTT vector
+when the callback writes have the canonical field encodings. -/
+theorem ntt_vector_decode_of_writer {E F : Type}
+    (target : System.Platform.numBits = 64)
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (input : Slice Std.U8) (start first count stop : Std.Usize) (state : F)
+    (children : NativePrefixCodec.Vector NativeGoldNttRelationWire.Proof)
+    (countAt : count.val = children.val.length)
+    (tables coefficient evaluation : Nat → List (Slice Std.U8))
+    (gate : statement.ntt_children_start input start count = ok (some first))
+    (run : statement.match_ntt_children check first count state = ok (.Ok stop))
+    (compares : ∀ current updated index pos next,
+      index.val < count.val →
+      check.call_mut current (index, pos) = ok (.Ok next, updated) →
+      ∃ afterTables afterCoefficient,
+        matchWrites input pos (tables index.val) = ok (some afterTables) ∧
+        matchWrites input afterTables (coefficient index.val) = ok (some afterCoefficient) ∧
+        matchWrites input afterCoefficient (evaluation index.val) = ok (some next)) :
+    let bytes := fun chunks : List (Slice Std.U8) => chunks.flatMap (fun c => c.val.map wireByte)
+    (∀ k (inside : k < children.val.length),
+      bytes (tables k) =
+        NativeLookupRequestWire.tableCodec.encode children.val[k].coefficients ++
+          NativeLookupRequestWire.tableCodec.encode children.val[k].evaluations ∧
+      bytes (coefficient k) = NativeGoldBatchOpening.codec.encode children.val[k].coefficientOpening ∧
+      bytes (evaluation k) = NativeGoldBatchOpening.codec.encode children.val[k].evaluationOpening) →
+    (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).read (suffix input start) =
+      some (children, suffix input stop) := by
+  intro bytes serialized
+  obtain ⟨encoded, countRead, rawAt⟩ := ntt_children_start_success target input start count first gate
+  have matched := match_ntt_children_opening_stream check input first count stop state
+    tables coefficient evaluation run compares
+  have frame := ntt_child_stream_frame input first count stop children.val countAt
+    tables coefficient evaluation serialized matched
+  exact ntt_vector_decode_of_child_stream input start first stop encoded children
+    countRead (rawAt.trans countAt) frame
+
 /-- A completed sequence of native writer calls reproduces exactly the submitted file. -/
 theorem serialized_file (input : Slice Std.U8) (chunks : List (Slice Std.U8)) (stop : Std.Usize)
     (writes : matchChunks input 0#usize chunks = ok (some stop))

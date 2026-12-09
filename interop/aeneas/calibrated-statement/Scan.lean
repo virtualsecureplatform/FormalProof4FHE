@@ -498,6 +498,27 @@ theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)
   simp only [statement.ntt_children_start, read, bind_tc_ok, lift, same]
   by_cases equal : encoded.val = count.val <;> simp [equal]
 
+/-- A successful count comparison exposes the actual decoded canonical word
+and the cursor returned by its read. -/
+theorem ntt_children_start_success (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (pos count first : Std.Usize)
+    (run : statement.ntt_children_start input pos count = ok (some first)) :
+    ∃ raw, statement.word input pos = ok (some (raw, first)) ∧ raw.val = count.val := by
+  cases read : statement.word input pos with
+  | fail _ | div => simp [statement.ntt_children_start, read] at run
+  | ok result =>
+    cases result with
+    | none => simp [statement.ntt_children_start, read] at run
+    | some pair =>
+      obtain ⟨raw, next⟩ := pair
+      rw [ntt_children_start_of_word target input pos count next raw read] at run
+      split at run
+      next same =>
+        have cursor : next = first := Option.some.inj (Result.ok.inj run)
+        subst next
+        exact ⟨raw, rfl, same⟩
+      next => cases Result.ok.inj run
+
 /-- At a canonical vector prefix, the Rust range check consumes exactly
 the count word and leaves the complete child stream unread. -/
 theorem canonical_ntt_children_start (target : System.Platform.numBits = 64)
