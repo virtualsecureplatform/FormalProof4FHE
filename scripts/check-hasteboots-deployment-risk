@@ -379,7 +379,10 @@ def main():
     if result.returncode:
         raise SystemExit(f"Lean rejected the joint deployment proof. See {log}")
     audited = log.read_text()
+    reports = set(audited.splitlines())
     for name in declarations:
+        if f"'{name}' does not depend on any axioms" in reports:
+            continue
         match = re.search(r"'" + re.escape(name) + r"' depends on axioms: \[([^\]]*)\]", audited)
         if not match:
             raise SystemExit(f"Missing axiom report for {name}. See {log}")
