@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..4b7c81a 100644
+index 5215991..3d6cf9e 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -26,29 +26,30 @@ index 5215991..4b7c81a 100644
              .columns
              .par_iter()
              .zip(indices.par_iter())
-@@ -566,13 +566,16 @@ impl<C> Parameters<C> {
+@@ -566,13 +566,15 @@ impl<C> Parameters<C> {
                      }
                  }
                  Ok(())
 -            })?;
 -        for (i, query) in queries.iter().enumerate() {
 -            if self.finish(query, &proof.evaluations[groups[i]])? != values[i] {
-+            });
-+        batch_finish_tail(workers, |i| {
-+            let (query, response, value) = batch_claim_operands(
-+                queries, &proof.evaluations, values, &groups, i,
-+            );
-+            if self.finish(query, response)? != *value {
-                 return Err(Error("incorrect batch opening value"));
-             }
+-                return Err(Error("incorrect batch opening value"));
+-            }
 -        }
 -        Ok(())
-+            Ok(())
-+        }, queries.len())
++            });
++        batch_finish_claims(workers, queries, &proof.evaluations, values, &groups,
++            |query, response, value| {
++                if self.finish(query, response)? != *value {
++                    return Err(Error("incorrect batch opening value"));
++                }
++                Ok(())
++            },
++        )
      }
 
      fn bind_many<F, H>(
-@@ -610,21 +613,7 @@ impl<C> Parameters<C> {
+@@ -610,21 +612,7 @@ impl<C> Parameters<C> {
          &self,
          queries: &[Vec<MatrixPair<F>>],
      ) -> (Vec<usize>, Vec<usize>) {
@@ -71,7 +72,7 @@ index 5215991..4b7c81a 100644
      }
 
      fn bind<F, H>(
-@@ -1087,3 +1076,84 @@ mod atomic_columns_tests {
+@@ -1087,3 +1075,98 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -155,6 +156,20 @@ index 5215991..4b7c81a 100644
 +        index += 1;
 +    }
 +    (representatives, groups)
++}
++
++/// Check each original claim against the matching grouped response.
++pub fn batch_finish_claims<Q, R, V, E, F>(
++    workers: Result<(), E>, queries: &[Q], responses: &[R], values: &[V], groups: &[usize],
++    mut check_claim: F,
++) -> Result<(), E>
++where
++    F: FnMut(&Q, &R, &V) -> Result<(), E>,
++{
++    batch_finish_tail(workers, move |index| {
++        let (query, response, value) = batch_claim_operands(queries, responses, values, groups, index);
++        check_claim(query, response, value)
++    }, queries.len())
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..970dda2 100644
