@@ -568,4 +568,44 @@ theorem prepared_batch_vector_worker_exact {E : Type}
   rw [randomAt, testAt, valuesAt, widthAt, indexAt, scanned, replayed]
   simp only [Result.ok.injEq, Option.some.injEq]
 
+/-- The error-preserving worker rejects failed authentication before reading any coordinate. -/
+theorem batch_gold_vector_native_authentication_error
+    (random test values : Slice U64) (structured responses : Slice (alloc.vec.Vec U64))
+    (width rows stride index block : Usize) :
+    statement.batch_gold_vector_native_worker false random test values structured responses
+      width rows stride index block = ok (.Err .Authentication) := by
+  rfl
+
+/-- A failed random comparison aborts the coordinate before the structured responses. -/
+theorem batch_gold_vector_native_random_error
+    (random test values : Slice U64) (structured responses : Slice (alloc.vec.Vec U64))
+    (lane rows stride index block coordinate : Usize)
+    (rejected : statement.batch_gold_response_comparison random test values lane rows stride index block coordinate =
+      ok false) :
+    statement.batch_gold_vector_native_coordinate random test values structured responses
+      lane rows stride index block coordinate = ok (.Err .Random) := by
+  simp [statement.batch_gold_vector_native_coordinate, rejected]
+
+/-- The first failed structured comparison exits the response scan with its own error. -/
+theorem batch_gold_vector_native_structured_error
+    (values weights encoded : Slice U64) (lane rows stride index block coordinate : Usize)
+    (iter next : core.iter.adapters.zip.Zip (core.slice.iter.Iter (alloc.vec.Vec U64))
+      (core.slice.iter.Iter (alloc.vec.Vec U64)))
+    (weightGroup responseGroup : alloc.vec.Vec U64)
+    (fetched : core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
+      (core.iter.traits.iterator.IteratorSliceIter (alloc.vec.Vec U64))
+      (core.iter.traits.iterator.IteratorSliceIter (alloc.vec.Vec U64)) iter =
+        ok (some (weightGroup, responseGroup), next))
+    (weightsRead : alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice U64)
+      weightGroup { start := 0#usize, «end» := weightGroup.len } = ok weights)
+    (encodedRead : alloc.vec.Vec.index (core.slice.index.SliceIndexRangeUsizeSlice U64)
+      responseGroup { start := 0#usize, «end» := responseGroup.len } = ok encoded)
+    (rejected : statement.batch_gold_response_comparison weights encoded values lane rows stride index block coordinate =
+      ok false) :
+    statement.batch_gold_vector_native_coordinate_loop iter values lane rows stride index block coordinate =
+      ok (.Err .Structured) := by
+  unfold statement.batch_gold_vector_native_coordinate_loop
+  rw [loop]
+  simp [statement.batch_gold_vector_native_coordinate_loop.body, fetched, weightsRead, encodedRead, rejected]
+
 end HasteBootsExtractedStatement

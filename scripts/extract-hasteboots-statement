@@ -7337,6 +7337,15 @@ request_finish_fn = (
 batch_vector_zip = fragment(batch_verify,
     r"for \(weights, encoded\) in (structured\.iter\(\)\.zip\(&encoded_values\)) \{")
 batch_vector_zip = batch_vector_zip.replace("&encoded_values", "responses")
+# Keep the distinct error exits of the pinned callback available to replay.
+batch_vector_errors = {
+    name: fragment(batch_checks, pattern)
+    for name, pattern in (
+        ("Authentication", r'return Err\(Error\("(invalid batch column authentication)"\)\);'),
+        ("Random", r'return Err\(Error\("(batch random test mismatch)"\)\);'),
+        ("Structured", r'return Err\(Error\("(batch structured response mismatch)"\)\);'),
+    )
+}
 # Preserve the pinned batch closure's random-then-structured order and
 # short circuit. Flat slices represent the equally sized response groups.
 batch_worker = """
@@ -7405,7 +7414,64 @@ pub fn batch_gold_vector_authenticated_worker<E>(
             lane, rows, stride, index, block, coordinate),
         authentication_error, coordinate_error)
 }
+
+pub enum BatchCallbackRejection {
+    Authentication,
+    Random,
+    Structured,
+}
+
+pub fn batch_gold_vector_native_coordinate(
+    random: &[u64], test: &[u64], values: &[u64], structured: &[Vec<u64>], responses: &[Vec<u64>],
+    lane: usize, rows: usize, stride: usize, index: usize, block: usize, coordinate: usize,
+) -> Result<(), BatchCallbackRejection> {
+    if !batch_gold_response_comparison(random, test, values, lane, rows, stride, index, block, coordinate) {
+        return Err(BatchCallbackRejection::Random);
+    }
+    for (weights, encoded) in BATCH_VECTOR_ZIP {
+        if !batch_gold_response_comparison(&weights[0..weights.len()], &encoded[0..encoded.len()],
+            values, lane, rows, stride, index, block, coordinate) {
+            return Err(BatchCallbackRejection::Structured);
+        }
+    }
+    Ok(())
+}
+
+pub fn batch_gold_vector_native_lane(
+    random: &[u64], test: &[u64], values: &[u64], structured: &[Vec<u64>], responses: &[Vec<u64>],
+    lane: usize, rows: usize, stride: usize, index: usize, block: usize,
+) -> Result<(), BatchCallbackRejection> {
+    for coordinate in 0..block {
+        if let Err(error) = batch_gold_vector_native_coordinate(random, test, values, structured,
+            responses, lane, rows, stride, index, block, coordinate) {
+            return Err(error);
+        }
+    }
+    Ok(())
+}
+
+pub fn batch_gold_vector_native_worker(
+    authenticated: bool, random: &[u64], test: &[u64], values: &[u64],
+    structured: &[Vec<u64>], responses: &[Vec<u64>], width: usize, rows: usize,
+    stride: usize, index: usize, block: usize,
+) -> Result<(), BatchCallbackRejection> {
+    if !authenticated {
+        return Err(BatchCallbackRejection::Authentication);
+    }
+    for lane in 0..width {
+        if let Err(error) = batch_gold_vector_native_lane(random, test, values, structured, responses,
+            lane, rows, stride, index, block) {
+            return Err(error);
+        }
+    }
+    Ok(())
+}
 """.replace("BATCH_VECTOR_ZIP", batch_vector_zip)
+binding_layout_proof += "\nnamespace HasteBootsExtractedStatement\n"
+binding_layout_proof += "def batch_callback_rejection_message : statement.BatchCallbackRejection → String\n"
+for name, message in batch_vector_errors.items():
+    binding_layout_proof += f'  | .{name} => "{message}"\n'
+binding_layout_proof += "end HasteBootsExtractedStatement\n"
 binding_layout_proof += """
 namespace HasteBootsExtractedStatement
 open Aeneas Aeneas.Std Result
@@ -8110,6 +8176,9 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.batch_gold_vector_coordinate_worker_exact",
          "HasteBootsExtractedStatement.batch_gold_vector_authenticated_worker_exact",
          "HasteBootsExtractedStatement.prepared_batch_vector_worker_exact",
+         "HasteBootsExtractedStatement.batch_gold_vector_native_authentication_error",
+         "HasteBootsExtractedStatement.batch_gold_vector_native_random_error",
+         "HasteBootsExtractedStatement.batch_gold_vector_native_structured_error",
          "HasteBootsExtractedStatement.batch_gold_coordinate_groups_exact",
          "HasteBootsExtractedStatement.batch_gold_coordinate_worker_exact",
          "HasteBootsExtractedStatement.batch_gold_authenticated_worker_exact",
