@@ -584,6 +584,13 @@ def main():
                 "FormalProof4FHE.HasteBoots.NativeGoldColumnAuthentication.verify_observations",
                 "FormalProof4FHE.HasteBoots.NativeGoldBatchPcsProgram.checkAuthenticationCapture_sound",
             )
+            if "def batch_finish_tail\n" in statement and "theorem prepared_batch_claim_loop_exact " in statement:
+                capture += (sources / "BatchFinishCapture.lean").read_text()
+                declarations += (
+                    "HasteBootsExtractedStatement.batch_finish_tail_exact",
+                    "HasteBootsExtractedStatement.extracted_batch_finish_tail_eq",
+                    "HasteBootsExtractedStatement.prepared_batch_extracted_finish_return",
+                )
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_finRange",
