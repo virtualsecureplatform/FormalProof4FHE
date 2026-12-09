@@ -498,6 +498,73 @@ theorem batch_check_authenticated_from_arrays {E F : Type}
     simpa only [Nat.zero_le, true_implies, blockSize, NativeGoldBatchColumnWorker.check,
       List.all_eq_true, List.mem_range, valid] using traversal
 
+/-- The extracted Goldilocks dot update supplies each batch coordinate
+test to the extracted authentication and range control. -/
+private def batchGoldCoordinateCallback
+    (random test values : Slice Std.U64) (groups : List (Slice Std.U64 × Slice Std.U64))
+    (rows stride index block : Std.Usize) :
+    core.ops.function.FnMut Unit (Std.Usize × Std.Usize) Bool where
+  FnOnceInst := ⟨fun _ args =>
+    batchSliceCoordinate
+      (statement.single_gold_authenticated_worker.closure.Insts.CoreOpsFunctionFnMutTupleTupleU64U64U64U64 Unit)
+      random test values groups args.1 rows stride index block args.2 ()⟩
+  call_mut _ args := do
+    let passed ← batchSliceCoordinate
+      (statement.single_gold_authenticated_worker.closure.Insts.CoreOpsFunctionFnMutTupleTupleU64U64U64U64 Unit)
+      random test values groups args.1 rows stride index block args.2 ()
+    ok (passed, ())
+
+def batchGoldAuthenticatedWorker {E : Type}
+    (random test values : Slice Std.U64) (groups : List (Slice Std.U64 × Slice Std.U64))
+    (width rows stride index block : Std.Usize) (authenticated : Bool) (authError coordinateError : E) :
+    Result (core.result.Result Unit E) :=
+  statement.single_check_authenticated (batchGoldCoordinateCallback random test values groups rows stride index block)
+    authenticated width block () authError coordinateError
+
+open FormalProof4FHE.HasteBoots in
+/-- The composed batch worker needs only the array bounds. The dot step
+and coordinate closure are both instantiated by their extracted operations. -/
+theorem batchGoldAuthenticatedWorker_exact {E : Type}
+    (g : NativeBrakedownParameters.Geometry) (random test values : Slice Std.U64)
+    (groups : List (Slice Std.U64 × Slice Std.U64))
+    (width rows stride index block : Std.Usize) (authenticated : Bool) (authError coordinateError : E)
+    (rowsAt : rows.val = g.rows) (strideAt : stride.val = g.stride) (blockAt : block.val = g.blockWidth)
+    (layout : g.stride = g.blocks * g.blockWidth) (indexBound : index.val < g.blocks)
+    (randomSize : random.length = width.val * rows.val) (testSize : test.length = width.val * stride.val)
+    (valuesSize : values.length = rows.val * block.val)
+    (groupSizes : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val) :
+    batchGoldAuthenticatedWorker random test values groups width rows stride index block
+      authenticated authError coordinateError = ok (.Ok ()) ↔
+      (if authenticated then (List.range width.val).allM (fun lane => (List.range g.blockWidth).allM
+        (batchRawCoordinate g random.val test.val values.val
+          (groups.map fun group => (group.1.val, group.2.val)) index.val lane)) else ok false) = ok true := by
+  let stepCall := statement.single_gold_authenticated_worker.closure.Insts.CoreOpsFunctionFnMutTupleTupleU64U64U64U64 Unit
+  have step (state : Unit) (acc weight value : Std.U64) :
+      stepCall.call_mut state (acc, weight, value) = (do
+        let result ← singleDotStep acc weight value
+        ok (result, state)) := by
+    change (do let result ← statement.single_gold_dot_step (acc, weight, value)
+               ok (result, state)) = _
+    rw [single_gold_dot_step_extracted_exact]
+  let rawGroups := groups.map fun group => (group.1.val, group.2.val)
+  have rawSizes : ∀ group ∈ rawGroups,
+      group.1.length = width.val * g.rows ∧ group.2.length = width.val * g.stride := by
+    intro group member
+    obtain ⟨source, present, rfl⟩ := List.mem_map.mp member
+    simpa only [← rowsAt, ← strideAt] using groupSizes source present
+  apply batch_check_authenticated_from_arrays _ g random.val test.val values.val rawGroups width block
+    index.val () authError coordinateError authenticated blockAt layout indexBound
+    (by simpa only [← rowsAt] using randomSize) (by simpa only [← strideAt] using testSize)
+    (by simpa only [← rowsAt, ← blockAt] using valuesSize) rawSizes
+  intro _ lane coordinate laneBound coordinateBound
+  change (do
+    let passed ← batchSliceCoordinate stepCall random test values groups lane rows stride index block coordinate ()
+    ok (passed, ())) = _
+  rw [batchSliceCoordinate_exact stepCall g random test values groups width lane rows stride index block
+    coordinate () rowsAt strideAt blockAt layout laneBound indexBound coordinateBound randomSize testSize
+    valuesSize groupSizes step]
+
 open FormalProof4FHE.HasteBoots in
 /-- The extracted authentication gate and coordinate loop for one native
 batch callback. -/
