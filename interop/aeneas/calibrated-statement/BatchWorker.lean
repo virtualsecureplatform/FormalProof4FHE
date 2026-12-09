@@ -148,4 +148,117 @@ theorem batch_gold_coordinate_groups_exact
 termination_by iter.end.val - iter.start.val
 decreasing_by rw [endAt, startAt]; omega
 
+open FormalProof4FHE.HasteBoots in
+/-- The complete extracted coordinate check agrees with the batch model
+on flat buffers formed from its equal-width response groups. -/
+theorem batch_gold_coordinate_worker_exact
+    (g : NativeBrakedownParameters.Geometry) (random test values structured responses : Slice Std.U64)
+    (groups : List (List Std.U64 × List Std.U64)) (count width lane rows stride index block coordinate : Std.Usize)
+    (countAt : count.val = groups.length) (rowsAt : rows.val = g.rows)
+    (strideAt : stride.val = g.stride) (blockAt : block.val = g.blockWidth)
+    (layout : g.stride = g.blocks * g.blockWidth) (laneBound : lane.val < width.val)
+    (indexBound : index.val < g.blocks) (coordinateBound : coordinate.val < block.val)
+    (randomSize : random.length = width.val * rows.val) (testSize : test.length = width.val * stride.val)
+    (valuesSize : values.length = rows.val * block.val)
+    (groupSizes : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val)
+    (structuredAt : structured.val = (groups.map Prod.fst).flatten)
+    (responsesAt : responses.val = (groups.map Prod.snd).flatten) :
+    statement.batch_gold_coordinate_worker random test values structured responses count width
+      lane rows stride index block coordinate =
+      batchRawCoordinate g random.val test.val values.val groups index.val lane.val coordinate.val := by
+  let stepCall := statement.single_gold_authenticated_worker.closure.Insts.CoreOpsFunctionFnMutTupleTupleU64U64U64U64 Unit
+  have step (state : Unit) (acc weight value : Std.U64) :
+      stepCall.call_mut state (acc, weight, value) = (do
+        let result ← singleDotStep acc weight value
+        ok (result, state)) := by
+    change (do let result ← statement.single_gold_dot_step (acc, weight, value)
+               ok (result, state)) = _
+    rw [single_gold_dot_step_extracted_exact]
+  have compare (weights encoded : Slice Std.U64)
+      (weightSize : weights.length = width.val * rows.val) (encodedSize : encoded.length = width.val * stride.val) :
+      statement.batch_gold_response_comparison weights encoded values lane rows stride index block coordinate =
+        batchWordComparison g weights.val encoded.val values.val index.val lane.val coordinate.val := by
+    rw [batch_gold_response_comparison_extracted]
+    exact batchSliceComparison_exact stepCall g weights encoded values width lane rows stride index block coordinate
+      () rowsAt strideAt blockAt layout laneBound indexBound coordinateBound weightSize encodedSize valuesSize step
+  let valid := fun group : List Std.U64 × List Std.U64 =>
+    NativeGoldColumnChecks.equal
+      (NativeGoldColumnChecks.dot g.rows g.blockWidth (group.1.map wireWord) (values.val.map wireWord)
+        lane.val coordinate.val)
+      ((group.2.map wireWord)[lane.val * g.stride + index.val * g.blockWidth + coordinate.val]?.getD 0)
+  have correct (group : List Std.U64 × List Std.U64)
+      (weightSize : group.1.length = width.val * rows.val) (encodedSize : group.2.length = width.val * stride.val) :
+      batchWordComparison g group.1 group.2 values.val index.val lane.val coordinate.val = ok (valid group) :=
+    batch_word_comparison_exact g group.1 group.2 values.val width.val index.val lane.val coordinate.val
+      layout indexBound laneBound (blockAt ▸ coordinateBound) (rowsAt ▸ weightSize)
+      (strideAt ▸ encodedSize) (blockAt ▸ (rowsAt ▸ valuesSize))
+  have randomCorrect := correct (random.val, test.val) randomSize testSize
+  have groupsCorrect := single_all_exact groups
+    (fun group => batchWordComparison g group.1 group.2 values.val index.val lane.val coordinate.val) valid
+    (fun group member => correct group (groupSizes group member).1 (groupSizes group member).2)
+  rw [statement.batch_gold_coordinate_worker, batchRawCoordinate, compare random test randomSize testSize]
+  change batchWordComparison g random.val test.val values.val index.val lane.val coordinate.val =
+    ok (valid (random.val, test.val)) at randomCorrect
+  simp only [randomCorrect, bind_tc_ok]
+  cases valid (random.val, test.val) with
+  | false => rfl
+  | true =>
+    simp only [ite_true, eq_self]
+    have weightCap : width.val * rows.val ≤ Usize.max := randomSize ▸ random.length_ineq
+    have responseCap : width.val * stride.val ≤ Usize.max := testSize ▸ test.length_ineq
+    obtain ⟨weightWidth, weightComputed, weightAt⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := width) (y := rows) weightCap)
+    obtain ⟨responseWidth, responseComputed, responseAt⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := width) (y := stride) responseCap)
+    have uniformWeights : ∀ row ∈ groups.map Prod.fst, row.length = weightWidth.val := by
+      intro row member
+      obtain ⟨group, present, rfl⟩ := List.mem_map.mp member
+      exact (groupSizes group present).1.trans weightAt.symm
+    have uniformResponses : ∀ row ∈ groups.map Prod.snd, row.length = responseWidth.val := by
+      intro row member
+      obtain ⟨group, present, rfl⟩ := List.mem_map.mp member
+      exact (groupSizes group present).2.trans responseAt.symm
+    have flatLength (chunks : List (List Std.U64)) (n : Nat)
+        (uniform : ∀ row ∈ chunks, row.length = n) : chunks.flatten.length = chunks.length * n := by
+      induction chunks with
+      | nil => simp
+      | cons row tail ih =>
+        simp only [List.flatten_cons, List.length_append, List.length_cons, Nat.succ_mul,
+          uniform row List.mem_cons_self, ih (fun x member => uniform x (List.mem_cons_of_mem _ member))]
+        omega
+    have weightsSize : structured.length = count.val * weightWidth.val := by
+      change structured.val.length = _
+      rw [structuredAt, flatLength _ _ uniformWeights, List.length_map, countAt]
+    have responsesSize : responses.length = count.val * responseWidth.val := by
+      change responses.val.length = _
+      rw [responsesAt, flatLength _ _ uniformResponses, List.length_map, countAt]
+    let atGroup := fun (i : Nat) => valid (groups[i]?.getD ([], []))
+    obtain ⟨success, returned, coverage⟩ := batch_gold_coordinate_groups_exact ⟨0#usize, count⟩ values
+      structured responses lane rows stride index block coordinate weightWidth responseWidth
+      weightsSize responsesSize atGroup (by
+        intro i _ inside weights encoded weightRead responseRead
+        have within : i < groups.length := by simpa only [← countAt] using inside
+        have perGroup := groupSizes groups[i] (List.getElem_mem within)
+        have weightData : weights.val = groups[i].1 := by
+          rw [weightRead, structuredAt, batch_flat_group_slice _ _ i (by simpa using within) uniformWeights, List.getElem_map]
+        have responseData : encoded.val = groups[i].2 := by
+          rw [responseRead, responsesAt, batch_flat_group_slice _ _ i (by simpa using within) uniformResponses, List.getElem_map]
+        rw [compare weights encoded (by change weights.val.length = _; rw [weightData]; exact perGroup.1)
+          (by change encoded.val.length = _; rw [responseData]; exact perGroup.2), weightData, responseData,
+          correct groups[i] perGroup.1 perGroup.2]
+        simp only [atGroup, List.getElem?_eq_getElem within, Option.getD_some])
+    simp only [weightComputed, responseComputed, bind_tc_ok, returned, groupsCorrect, Result.ok.injEq]
+    apply Bool.eq_iff_iff.mpr
+    rw [coverage, List.all_eq_true]
+    constructor
+    · intro each group member
+      obtain ⟨i, inside, rfl⟩ := List.mem_iff_getElem.mp member
+      simpa only [atGroup, List.getElem?_eq_getElem inside, Option.getD_some] using
+        each i (Nat.zero_le _) (countAt.symm ▸ inside)
+    · intro each i _ inside
+      have bounded : i < groups.length := countAt ▸ inside
+      simpa only [atGroup, List.getElem?_eq_getElem bounded, Option.getD_some] using
+        each groups[i] (List.getElem_mem bounded)
+
 end HasteBootsExtractedStatement

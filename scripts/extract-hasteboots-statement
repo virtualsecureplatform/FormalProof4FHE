@@ -8073,6 +8073,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.batch_gold_response_comparison_extracted",
          "HasteBootsExtractedStatement.batch_flat_group_slice",
          "HasteBootsExtractedStatement.batch_gold_coordinate_groups_exact",
+         "HasteBootsExtractedStatement.batch_gold_coordinate_worker_exact",
          "HasteBootsExtractedStatement.prepared_authenticated_worker_success",
          "HasteBootsExtractedStatement.prepared_authenticated_worker_flow",
          "HasteBootsExtractedStatement.checked_column_callback_flow",
@@ -8544,7 +8545,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["ProofFile.lean"]
                    + proof_sources["Serialization.lean"]
                    + proof_sources["NormalizeSlice.lean"]
-                   + key_switch_labels + single_zero_labels + proof_sources["GoldFields.lean"] + proof_sources["BatchWorker.lean"]
+                   + key_switch_labels + single_zero_labels + proof_sources["GoldFields.lean"] + proof_sources["BatchSliceComparison.lean"] + proof_sources["BatchWorker.lean"]
                    + proof_sources["Solinas.lean"]
                    + proof_sources["SimdRouting.lean"]
                    + proof_sources["ScalarStages.lean"]

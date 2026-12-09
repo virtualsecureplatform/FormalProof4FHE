@@ -325,6 +325,7 @@ def main():
         declarations += ("HasteBootsExtractedStatement.captured_serial_rayon_rejection",)
 
     if args.parallel_rayon_trace is not None or args.successful_rayon_trace is not None:
+        capture += (root / "interop/aeneas/calibrated-statement/BatchSliceComparison.lean").read_text()
         capture += (root / "interop/aeneas/calibrated-statement/RayonCaptureReplay.lean").read_text()
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
