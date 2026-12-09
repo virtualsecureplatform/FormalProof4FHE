@@ -281,6 +281,38 @@ abbrev Scheduler (Memory : Type) := (work : Prepared) → HashWorkerPool.Workers
   Program (Option (Fin work.jobs.length) × Memory)
 def workers (work : Prepared) := NativeGoldBatchColumnWorker.workers work.geometry work.width work.random work.test work.groups work.root work.jobs
 
+/-- Check an interleaved capture against the local authentication prefixes,
+retaining the unchecked suffix for each worker that can still be cancelled. -/
+def checkAuthenticationCapture (world : World) (work : Prepared)
+    (events : List (Fin work.jobs.length × Observation)) : Bool :=
+  (List.finRange work.jobs.length).all fun slot =>
+    let job := work.jobs.get slot
+    let observed := events.filterMap (fun event => if event.1 = slot then some event.2 else none)
+    let expected := NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column
+    decide (expected.take observed.length = observed)
+
+/-- A successful check recovers each worker's exact unobserved suffix. -/
+theorem checkAuthenticationCapture_sound (world : World) (work : Prepared)
+    (events : List (Fin work.jobs.length × Observation))
+    (checked : checkAuthenticationCapture world work events = true) :
+    ∃ remaining : Fin work.jobs.length → List Observation, ∀ slot,
+      let job := work.jobs.get slot
+      NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column =
+        (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot := by
+  let expected := fun slot : Fin work.jobs.length =>
+    let job := work.jobs.get slot
+    NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column
+  let observed := fun slot : Fin work.jobs.length =>
+    events.filterMap (fun event => if event.1 = slot then some event.2 else none)
+  refine ⟨fun slot => (expected slot).drop (observed slot).length, ?_⟩
+  intro slot
+  have samePrefix : (expected slot).take (observed slot).length = observed slot := by
+    have localCheck := List.all_eq_true.mp checked slot (by simp)
+    exact of_decide_eq_true localCheck
+  change expected slot = observed slot ++ (expected slot).drop (observed slot).length
+  exact (List.take_append_drop (observed slot).length (expected slot)).symm.trans
+    (congrArg (· ++ (expected slot).drop (observed slot).length) samePrefix)
+
 inductive Status where
   | accepted (parent : Transcript)
   | columns
