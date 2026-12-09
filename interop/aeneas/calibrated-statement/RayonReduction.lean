@@ -2307,6 +2307,91 @@ theorem rayon_run_completed_sublist {J E : Type} {jobs : List J} {flag : Bool}
   | split left right hl hr =>
     simpa only [RayonDrive.completed, RayonDrive.assigned, List.map_append] using hl.append hr
 
+/-- Execute an unsplit folder, polling immediately after each callback.
+Keep the consumed prefix reversed until the folder returns. -/
+def runRayonUnsplit {J E : Type} (callback : J → Result (statement.rayon_control.Flow E)) :
+    List J → List (J × statement.rayon_control.Flow E) → Result (Bool × RayonDrive J E)
+  | [], consumed => ok (false, .folder consumed.reverse [])
+  | job :: rest, consumed => do
+    match ← callback job with
+    | .Continue _ => runRayonUnsplit callback rest ((job, .Continue ()) :: consumed)
+    | .Break error => ok (true, .folder ((job, .Break error) :: consumed).reverse rest)
+
+open statement.rayon_control in
+/-- The unsplit drive supplies a finished legal schedule and its actual
+callback returns whenever the underlying column callbacks are total. -/
+theorem rayon_unsplit_callback_run {J E : Type}
+    (jobs : List J) (callback : J → Result (Flow E))
+    (total : ∀ job ∈ jobs, ∃ flow, callback job = ok flow) :
+    ∃ flag drive, runRayonUnsplit callback jobs [] = ok (flag, drive) ∧
+      RayonRun jobs flag drive ∧ drive.finished flag ∧
+      ∀ job flow, (job, flow) ∈ drive.completed → callback job = ok flow := by
+  have remaining (pending : List J) (consumed : List (J × Flow E))
+      (run : RayonRun jobs false (.folder consumed.reverse pending))
+      (bounds : ∀ job ∈ pending, job ∈ jobs)
+      (returns : ∀ job flow, (job, flow) ∈ consumed → callback job = ok flow) :
+      ∃ flag drive, runRayonUnsplit callback pending consumed = ok (flag, drive) ∧
+        RayonRun jobs flag drive ∧ drive.finished flag ∧
+        ∀ job flow, (job, flow) ∈ drive.completed → callback job = ok flow := by
+    induction pending generalizing consumed with
+    | nil =>
+      exact ⟨false, .folder consumed.reverse [], rfl, run, Or.inl rfl,
+        fun job flow member => returns job flow (List.mem_reverse.mp member)⟩
+    | cons job rest ih =>
+      obtain ⟨flow, called⟩ := total job (bounds job (List.mem_cons_self ..))
+      have clear := rayon_run_no_failure_without_cancel run rfl
+      have summarized : (consumed.reverse.map Prod.snd).foldlM consume (.Continue ()) = ok (.Continue ()) :=
+        (rayon_reduction_success (.folder (consumed.reverse.map Prod.snd))).mpr clear
+      have fold :
+          (consumed.reverse.map Prod.snd ++ [flow]).foldlM consume (.Continue ()) = ok flow := by
+        rw [List.foldlM_append, summarized, bind_tc_ok, List.foldlM_cons]
+        cases flow <;> rfl
+      have next := RayonRun.advance run (RayonStep.consume consumed.reverse job rest flow false flow fold)
+      have recorded : ∀ j f, (j, f) ∈ (job, flow) :: consumed → callback j = ok f := by
+        intro j f member
+        rcases List.mem_cons.mp member with same | prior
+        · cases same
+          exact called
+        · exact returns j f prior
+      cases flow with
+      | Continue value =>
+        cases value
+        have nextRun : RayonRun jobs false (.folder ((job, .Continue ()) :: consumed).reverse rest) := by
+          simpa only [List.reverse_cons] using next
+        obtain ⟨flag, drive, executed, legal, done, reads⟩ :=
+          ih _ nextRun (fun j member => bounds j (List.mem_cons_of_mem _ member)) recorded
+        exact ⟨flag, drive, by simpa only [runRayonUnsplit, called, bind_tc_ok] using executed,
+          legal, done, reads⟩
+      | Break error =>
+        refine ⟨true, .folder ((job, .Break error) :: consumed).reverse rest, ?_, ?_, Or.inr rfl, ?_⟩
+        · simp only [runRayonUnsplit, called, bind_tc_ok]
+        · simpa only [List.reverse_cons] using next
+        · intro j f member
+          exact recorded j f (List.mem_reverse.mp member)
+  exact remaining jobs [] .initial (fun _ h => h) (by simp)
+
+/-- Every finished legal schedule agrees on acceptance when it executes
+the same column callbacks. Cancellation may change the rejection error. -/
+theorem rayon_callbacks_schedule_independent {J E : Type}
+    (jobs : List J) (callback : J → Result (statement.rayon_control.Flow E))
+    (flag : Bool) (drive : RayonDrive J E)
+    (run : RayonRun jobs flag drive) (finished : drive.finished flag)
+    (returns : ∀ job flow, (job, flow) ∈ drive.completed → callback job = ok flow) :
+    drive.runCallbacks callback = ok (.Continue ()) ↔ ∀ job ∈ jobs, callback job = ok (.Continue ()) := by
+  rw [rayon_run_callbacks_exact drive callback returns]
+  constructor
+  · intro success job member
+    apply returns job (.Continue ())
+    rw [rayon_run_success jobs flag drive run finished success]
+    exact List.mem_map.mpr ⟨job, member, rfl⟩
+  · intro all
+    rw [rayon_reduction_success, completed_items]
+    intro flow member
+    obtain ⟨⟨job, actual⟩, completed, rfl⟩ := List.mem_map.mp member
+    have belongs := (rayon_run_completed_sublist drive run).subset
+      (List.mem_map.mpr ⟨(job, actual), completed, rfl⟩)
+    exact Result.ok.inj ((returns job actual completed).symm.trans (all job belongs))
+
 /-- A failed drive returns a callback's error. Completed callbacks cover
 a sublist of the assigned jobs even when cancellation leaves work outstanding. -/
 theorem rayon_run_failure {J E : Type} {jobs : List J} {flag : Bool}
