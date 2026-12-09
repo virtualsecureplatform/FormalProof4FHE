@@ -149,4 +149,44 @@ theorem batch_atomic_index_word_exact (target : System.Platform.numBits = 64)
     rw [NativeIndexRequest.word, UScalar.val_and, rawAt, maskAt.1, castAt]
     rfl
 
+open FormalProof4FHE.HasteBoots in
+/-- Applying the extracted decoder to the eight-byte chunks of a SHAKE
+reply yields precisely the model's draws in their original order. -/
+theorem batch_atomic_index_words_exact (target : System.Platform.numBits = 64)
+    (chunks : List (Array Std.U8 8#usize)) (domain : Std.Usize) (positive : 0 < domain.val) :
+    ∃ indices,
+      List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes domain = ok index)
+        chunks indices ∧
+      indices.map UScalar.val = NativeIndexRequest.ordered domain.val chunks.length
+        (chunks.flatMap (fun bytes => bytes.val.map wireByte)) := by
+  have orderedStep (count : Nat) (bytes : InputIndexedOracle.Input) :
+      NativeIndexRequest.ordered domain.val (count + 1) bytes =
+        NativeIndexRequest.word domain.val (bytes.take 8) ::
+          NativeIndexRequest.ordered domain.val count (bytes.drop 8) := by
+    simp only [NativeIndexRequest.ordered, List.range_succ_eq_map, List.map_cons, List.map_map,
+      Function.comp_def, Nat.mul_zero, List.drop_zero, List.drop_drop]
+    congr 1
+    apply List.map_congr_left
+    intro index _
+    rw [Nat.mul_succ, Nat.add_comm]
+  induction chunks with
+  | nil => exact ⟨[], .nil, rfl⟩
+  | cons bytes rest ih =>
+    obtain ⟨index, decoded, indexAt⟩ := batch_atomic_index_word_exact target bytes domain positive
+    obtain ⟨indices, results, ordered⟩ := ih
+    refine ⟨index :: indices, .cons decoded results, ?_⟩
+    have size : (bytes.val.map wireByte).length = 8 := by
+      rw [List.length_map]
+      exact bytes.property
+    simp only [List.length_cons, List.flatMap_cons, List.map_cons, orderedStep]
+    let allBytes := bytes.val.map wireByte ++ rest.flatMap (fun bytes => bytes.val.map wireByte)
+    have headBytes : allBytes.take 8 = bytes.val.map wireByte :=
+      (congrArg (fun n => allBytes.take n) size).symm.trans List.take_left
+    have tailBytes : allBytes.drop 8 = rest.flatMap (fun bytes => bytes.val.map wireByte) :=
+      (congrArg (fun n => allBytes.drop n) size).symm.trans List.drop_left
+    rw [show (bytes.val.map wireByte ++ rest.flatMap (fun bytes => bytes.val.map wireByte)).take 8 =
+      bytes.val.map wireByte from headBytes, show
+      (bytes.val.map wireByte ++ rest.flatMap (fun bytes => bytes.val.map wireByte)).drop 8 =
+        rest.flatMap (fun bytes => bytes.val.map wireByte) from tailBytes, indexAt, ordered]
+
 end HasteBootsExtractedStatement
