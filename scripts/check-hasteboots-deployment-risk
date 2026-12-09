@@ -30,6 +30,22 @@ def load_rayon_capture(path):
     return trace
 
 
+def check_batch_capture_fixture(reference, capture):
+    """Require both NTT openings and their hash traces to use the same request."""
+    for filename in ("descriptor.bin", "setup.bin", "statement.bin", "proof.bin"):
+        expected = reference.with_name(filename)
+        actual = capture.with_name(filename)
+        if not expected.is_file() or not actual.is_file():
+            raise SystemExit(f"Missing {filename} beside the paired native batch captures")
+        if expected.samefile(actual):
+            continue
+        if expected.stat().st_size == actual.stat().st_size:
+            with expected.open("rb") as left, actual.open("rb") as right:
+                if hashlib.file_digest(left, "sha256").digest() == hashlib.file_digest(right, "sha256").digest():
+                    continue
+        raise SystemExit(f"Paired native batch captures use different {filename} files")
+
+
 def natural(value):
     if type(value) is not int or value < 0:
         raise SystemExit("Expected a natural number in the serial trace")
@@ -400,13 +416,18 @@ def main():
     parser.add_argument("--successful-rayon-trace", type=Path, help="native successful opening JSON")
     parser.add_argument("--successful-batch-rayon-trace", type=Path, help="native successful batch-opening JSON")
     parser.add_argument("--batch-hash-calls", type=Path, help="native batch SHA-512 call evidence")
-    parser.add_argument("--second-batch-rayon-trace", type=Path, help="native second successful batch-opening JSON")
+    parser.add_argument("--second-batch-rayon-trace", type=Path,
+                        help="native second successful batch-opening JSON from the same fixture as the first")
     parser.add_argument("--second-batch-hash-calls", type=Path, help="native second batch SHA-512 call evidence")
     args = parser.parse_args()
     if args.batch_hash_calls is not None and args.successful_batch_rayon_trace is None:
         parser.error("--batch-hash-calls requires --successful-batch-rayon-trace")
     if args.second_batch_hash_calls is not None and args.second_batch_rayon_trace is None:
         parser.error("--second-batch-hash-calls requires --second-batch-rayon-trace")
+    if args.successful_batch_rayon_trace is not None and args.second_batch_rayon_trace is not None:
+        for capture in (args.second_batch_rayon_trace, args.batch_hash_calls, args.second_batch_hash_calls):
+            if capture is not None:
+                check_batch_capture_fixture(args.successful_batch_rayon_trace, capture)
 
     root = Path(__file__).resolve().parents[1]
     out = Path(tempfile.mkdtemp(prefix="deployment-risk-", dir=root / "build"))
