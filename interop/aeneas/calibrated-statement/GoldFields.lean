@@ -160,6 +160,121 @@ theorem folded_row_mismatch_exact (left right : alloc.vec.Vec Std.U64) :
       diff (by simpa using congrArg List.length h)
     simp [mismatch]
 
+private theorem batch_group_zipped_keys_equal {T K : Type} [DecidableEq K]
+    (key : T → K) (compare : T → T → Result Bool)
+    (checked : ∀ x y, compare x y = ok (decide (key x = key y)))
+    (left right : List T) (size : left.length = right.length) :
+    (left.zip right).allM (fun (x, y) => compare x y) =
+      ok (decide (left.map key = right.map key)) := by
+  induction left generalizing right with
+  | nil => cases right <;> simp_all [pure]
+  | cons first rest ih =>
+    cases right with
+    | nil => simp at size
+    | cons other tail =>
+      have sameSize : rest.length = tail.length := by simpa using size
+      by_cases equal : key first = key other
+      · simpa [checked, equal, pure] using ih tail sameSize
+      · simp [checked, equal, pure]
+
+open FormalProof4FHE.HasteBoots in
+private def batchGroupMatrixKey (matrix : statement.GroupMatrix Std.U64) : NativeGoldQueryGroups.MatrixKey :=
+  (matrix.width.val, matrix.values.val.map (fun word => NativeFieldRepresentation.goldCanonical (wireWord word)))
+
+open FormalProof4FHE.HasteBoots in
+def batchGroupPairKey (pair : statement.GroupPair Std.U64) : NativeGoldQueryGroups.PairKey :=
+  (batchGroupMatrixKey pair.zero, batchGroupMatrixKey pair.one)
+
+open FormalProof4FHE.HasteBoots in
+private theorem batch_group_matrix_eq_exact (left right : statement.GroupMatrix Std.U64) :
+    statement.GroupMatrix.Insts.CoreCmpPartialEqGroupMatrix.eq
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks left right =
+      ok (decide (batchGroupMatrixKey left = batchGroupMatrixKey right)) := by
+  let key := fun word : Std.U64 => NativeFieldRepresentation.goldCanonical (wireWord word)
+  let eq := statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+  have words (x y : Std.U64) : eq.eq x y = ok (decide (key x = key y)) := by
+    change statement.native_field.equal_words x y = _
+    have equiv : NativeFieldRepresentation.goldValue (wireWord x) =
+        NativeFieldRepresentation.goldValue (wireWord y) ↔ key x = key y := by
+      unfold key
+      rw [← NativeFieldRepresentation.goldValue_val, ← NativeFieldRepresentation.goldValue_val]
+      constructor
+      · exact congrArg ZMod.val
+      · intro same
+        apply ZMod.val_injective
+        exact same
+    simp only [equal_words_exact, equiv]
+  by_cases width : left.width = right.width
+  · rw [statement.GroupMatrix.Insts.CoreCmpPartialEqGroupMatrix.eq, ite_eq_left width]
+    unfold alloc.vec.partial_eq.PartialEqVec.eq
+    have keys : (batchGroupMatrixKey left = batchGroupMatrixKey right) ↔
+        left.values.val.map key = right.values.val.map key := by
+      simp [batchGroupMatrixKey, key, width]
+    simp only [keys]
+    split
+    · exact batch_group_zipped_keys_equal key eq.eq words _ _ ‹_›
+    · rename_i distinct
+      have unequal : left.values.val.map key ≠ right.values.val.map key := fun same =>
+        distinct (by simpa using congrArg List.length same)
+      simp [unequal]
+  · have raw : left.width.val ≠ right.width.val := fun same => width (UScalar.eq_of_val_eq same)
+    simp [statement.GroupMatrix.Insts.CoreCmpPartialEqGroupMatrix.eq, width, batchGroupMatrixKey, raw]
+
+open FormalProof4FHE.HasteBoots in
+private theorem batch_group_pair_ne_exact (left right : statement.GroupPair Std.U64) :
+    (statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks).ne left right =
+      ok (decide (batchGroupPairKey left ≠ batchGroupPairKey right)) := by
+  change (do
+    let equal ← statement.GroupPair.Insts.CoreCmpPartialEqGroupPair.eq
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks left right
+    ok (!equal)) = _
+  by_cases same : batchGroupMatrixKey left.zero = batchGroupMatrixKey right.zero <;>
+    simp [statement.GroupPair.Insts.CoreCmpPartialEqGroupPair.eq, batch_group_matrix_eq_exact,
+      batchGroupPairKey, same, bind_tc_ok]
+
+open FormalProof4FHE.HasteBoots in
+/-- Construct the exact left prefix and compare both matrices of every pair,
+using field equality for Goldilocks values. -/
+theorem batch_native_prefix_equal_exact (left right : Slice (statement.GroupPair Std.U64)) (count : Std.Usize)
+    (leftBound : count.val ≤ left.val.length) (rightBound : count.val ≤ right.val.length) :
+    statement.batch_prefix_equal (statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks) left right count =
+      ok (decide ((left.val.take count.val).map batchGroupPairKey = (right.val.take count.val).map batchGroupPairKey)) := by
+  obtain ⟨leftPrefix, readLeft, leftAt, leftSize⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeToUsizeSlice.index.step_spec ⟨count⟩ left leftBound)
+  obtain ⟨rightPrefix, readRight, rightAt, rightSize⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeToUsizeSlice.index.step_spec ⟨count⟩ right rightBound)
+  let eq := statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+    statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+  have agrees (x y : statement.GroupPair Std.U64) :
+      (do let different ← eq.ne x y; ok (decide (¬ different = true))) = ok (decide (batchGroupPairKey x = batchGroupPairKey y)) := by
+    rw [batch_group_pair_ne_exact, bind_tc_ok]
+    by_cases same : batchGroupPairKey x = batchGroupPairKey y <;> simp [same]
+  simp only [statement.batch_prefix_equal, Slice.index_SliceIndexRangeToUsizeSliceInst, readLeft, readRight, bind_tc_ok]
+  change core.slice.cmp.PartialEqSlice.eq eq leftPrefix rightPrefix = _
+  unfold core.slice.cmp.PartialEqSlice.eq
+  have sizes : leftPrefix.length = rightPrefix.length := leftSize.trans rightSize.symm
+  rw [ite_eq_left sizes]
+  simpa only [leftAt, rightAt, List.slice_zero_j] using
+    batch_group_zipped_keys_equal batchGroupPairKey (fun x y => do let different ← eq.ne x y; ok (decide (¬ different = true)))
+      agrees leftPrefix.val rightPrefix.val sizes
+
+open FormalProof4FHE.HasteBoots in
+/-- Transport native prefix equality to the exact keys used by the
+representative search and the prepared batch response groups. -/
+theorem batch_native_prefix_key_exact
+    (left right : Slice (statement.GroupPair Std.U64)) (count : Std.Usize)
+    (leftQuery rightQuery : NativeGoldPcsWire.Query)
+    (leftAt : left.val.map batchGroupPairKey = leftQuery.val.map NativeGoldQueryGroups.pairKey)
+    (rightAt : right.val.map batchGroupPairKey = rightQuery.val.map NativeGoldQueryGroups.pairKey)
+    (leftBound : count.val ≤ left.val.length) (rightBound : count.val ≤ right.val.length) :
+    statement.batch_prefix_equal (statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks) left right count =
+      ok (decide (NativeGoldQueryGroups.key count.val leftQuery = NativeGoldQueryGroups.key count.val rightQuery)) := by
+  rw [batch_native_prefix_equal_exact left right count leftBound rightBound]
+  simp only [NativeGoldQueryGroups.key, List.map_take, leftAt, rightAt]
+
 /-- The final single-opening comparison borrows the claim as a slice and
 owns the finished vector. Full-range indexing preserves both lengths. -/
 theorem single_claim_verdict {C : Type} (params : NativeBrakedownContext.Parameters C)
