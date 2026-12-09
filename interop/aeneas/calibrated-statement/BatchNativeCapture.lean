@@ -667,6 +667,43 @@ theorem prepared_batch_field_of_completed_execution (ctx : NativeGoldBatchPcsPro
     exact nativeRun.symm.trans (same.trans modelEq)
   next => contradiction
 
+open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
+/-- The extracted sampler's successful return supplies the batch prelude's
+field values and final phase, including every rejected draw. -/
+theorem prepared_batch_field_of_native_sampler
+    {finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64)}
+    {digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte}
+    (ctx : NativeGoldBatchPcsProgram.Context)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (fieldState : NativeFieldVector.State) (fieldParent : NativeTranscript.Transcript)
+    (sampler : CanonicalSampler) (fits : sampler.bytes ≤ 16#usize)
+    (pEq : sampler.p.val = NativeFields.goldilocksModulus)
+    (mask : sampler.mask.val = CanonicalByteSampler.nativeMask NativeFields.goldilocksModulus)
+    (width : sampler.bytes.val = CanonicalByteSampler.byteCount NativeFields.goldilocksModulus)
+    (start final : NativeFieldPhase finalize digest) (values : List Std.U128)
+    (phaseAt : start.buffered.phase = NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent
+      .vector NativeGoldBatchPrelude.randomLabel geometry.randomCount) :
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    let small := (UScalar.le_equiv _ _).mp fits
+    (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+      .sampling geometry binding (.finished fieldState fieldParent) →
+    sampleCoefficients sampler (nativeFieldCallback finalize digest sampler.bytes.val small)
+      geometry.randomCount.val start = ok (values, final) →
+    fieldState.values = values.map UScalar.val ∧ fieldState.phase = final.buffered.phase := by
+  intro world small fieldRun success
+  obtain ⟨fuels, count, completed⟩ := native_field_coefficients_completed sampler fits
+    NativeFields.goldilocksModulus pEq mask width geometry.randomCount.val start final values success
+  rw [phaseAt] at completed
+  let initial := NativeFieldVector.initial (NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent
+    .vector NativeGoldBatchPrelude.randomLabel geometry.randomCount) geometry.randomCount.val
+  obtain ⟨fuel, done, words, phase, _, _⟩ := completed_coefficients_vector NativeFields.goldilocksModulus
+    world fuels initial (values.map UScalar.val) final.buffered.phase count.symm completed
+  have stateEq := prepared_batch_field_of_completed_execution ctx world geometry binding fieldState
+    fieldParent fieldRun fuel (NativeFieldVector.execute NativeFields.goldilocksModulus fuel initial world).1 rfl done
+  rw [stateEq] at words phase
+  exact ⟨words, phase⟩
+
 open FormalProof4FHE.HasteBoots in
 /-- A native field snapshot agrees with the model when the original request,
 the length of its consumed SHAKE prefix, and the emitted receipt agree. -/
