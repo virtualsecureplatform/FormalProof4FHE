@@ -872,6 +872,7 @@ def main():
                 "HasteBootsExtractedStatement.batch_response_zero_exact",
                 "HasteBootsExtractedStatement.batch_response_callback_tree_exact",
                 "HasteBootsExtractedStatement.prepared_batch_response_reads_of_encoder",
+                "HasteBootsExtractedStatement.prepared_batch_response_reads_of_scheduled_encoders",
                 "HasteBootsExtractedStatement.prepared_batch_index_output_of_start",
                 "HasteBootsExtractedStatement.batch_draw_indices_of_captured_reply",
                 "HasteBootsExtractedStatement.batch_count_guard_of_captured_reply",

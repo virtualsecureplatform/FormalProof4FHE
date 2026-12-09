@@ -1306,6 +1306,50 @@ theorem prepared_batch_response_reads_of_encoder
         exact congrArg₂ List.cons (invert _ _ (Option.some.inj (first.symm.trans firstModel))) (ih restModel)
   exact sameRows responsesEncoded receive
 
+open FormalProof4FHE.HasteBoots in
+/-- Successful row-encoder drives on the decoded test and evaluations
+supply the raw operands consumed by every prepared batch worker. -/
+theorem prepared_batch_response_reads_of_scheduled_encoders
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (domain : CalibratedNttSize) (eight : Bool) (n block stride : Std.Usize)
+    (copy : core.marker.Copy Std.U64) (scratch : Slice Std.U64)
+    (testBuffer : Slice Std.U64) (responseBuffers : Slice (alloc.vec.Vec Std.U64))
+    (size : n.val = 2 ^ domain.log) (fits : ctx.parameters.width.val ≤ Usize.max)
+    (initial : scratch.val = List.replicate (2 ^ domain.log) (0#u64)) :
+    let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
+    let width := ctx.parameters.width.val
+    let runs := fun (row : NativeLookupRequestWire.Row) (destination : List Std.U64) =>
+      ∃ (input buffer result : Slice Std.U64) (tree : EncoderRowTree width),
+        input.val.map wireWord = row.val ∧ input.length = width * code.messageLength ∧
+        buffer.length = width * stride.val ∧ result.val = destination ∧
+        tree.run stride (encodeRowLeaf stride
+          (batchResponseCallback domain eight n block code.messageLength input scratch copy))
+          0#usize buffer = ok result
+    NativeGoldRowEncoding.check code = true →
+    code.logSize = domain.log → code.planRoot = domain.root →
+    block.val = code.blockWidth → stride.val = 2 ^ code.logSize * code.blockWidth →
+    runs ctx.opening.test testBuffer.val →
+    List.Forall₂ (fun row (dest : alloc.vec.Vec Std.U64) => runs row dest.val)
+      ctx.opening.evaluations.val responseBuffers.val →
+    testBuffer.val = work.test.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64)) ∧
+    responseBuffers.val.map (fun row => row.val) =
+      work.evaluations.map (fun row => row.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))) := by
+  intro code width runs valid logAt rootAt blockAt strideAt testRun evaluationRuns
+  have encodeRun (row : NativeLookupRequestWire.Row) (destination : List Std.U64)
+      (observed : runs row destination) :
+      NativeGoldRowEncoding.encodeResponses code width row.val = some (destination.map wireWord) := by
+    obtain ⟨input, buffer, result, tree, inputAt, inputSize, extent, resultAt, ran⟩ := observed
+    obtain ⟨modeled, run, _, encoded⟩ := batch_response_callback_tree_exact code width domain eight
+      n block stride copy input scratch buffer tree valid logAt rootAt blockAt size fits strideAt
+      inputSize extent initial
+    have same : modeled = result := Result.ok.inj (run.symm.trans ran)
+    rw [inputAt, same, resultAt] at encoded
+    exact encoded
+  exact prepared_batch_response_reads_of_encoder ctx world work prepared testBuffer responseBuffers
+    (encodeRun _ _ testRun) (evaluationRuns.imp (fun _ _ ran => encodeRun _ _ ran))
+
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The native coefficient buffer supplies the random words used by every
 prepared batch worker, in the sampler's original order. -/
