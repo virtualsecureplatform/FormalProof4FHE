@@ -66,6 +66,39 @@ theorem native_ntt_draw_words_exact
     native.values.val draw.state draw.after native.requestAt native.returned finished
   exact checked.2.2
 
+/-- The completed request appends the receipt for the native reader's consumed prefix. -/
+theorem native_ntt_draw_finished_transcript
+    {finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64)}
+    {digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte}
+    {config : NativeNttSampler} (fuel : Nat) (draw : NativeGoldNttRelationSampling.Draw)
+    (native : NativeNttDraw finalize digest config draw.request) :
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    (OracleProgram.run (NativeGoldNttRelationSampling.sample fuel draw.request) world).run.1 =
+      .finished draw.state draw.after →
+    (NativeTranscript.finishField world native.final.buffered.phase).run.1 = draw.after := by
+  intro world finished
+  have checked := native_field_coefficients_finished_request config.sampler config.fits
+    NativeFields.goldilocksModulus config.modulus config.mask config.width fuel
+    draw.request.before .vector draw.request.label draw.request.count native.start native.final
+    native.values.val draw.state draw.after native.requestAt native.returned finished
+  rw [checked.2.1]
+  simp only [NativeGoldNttRelationSampling.sample, NativePrimeRequest.request_eq_collector,
+    NativeFieldVector.run_request, NativeFieldVector.driveExecute] at finished
+  let initial := NativeFieldVector.initial (NativePrimeRequest.phase NativeFields.goldilocksModulus
+    draw.request.before .vector draw.request.label draw.request.count) draw.request.count.val
+  change (NativeFieldVector.finishExecute world
+    (NativeFieldVector.execute NativeFields.goldilocksModulus fuel initial world).1).1 =
+    .finished draw.state draw.after at finished
+  generalize (NativeFieldVector.execute NativeFields.goldilocksModulus fuel initial world).1 =
+    state at finished
+  by_cases complete : state.remaining = 0
+  · have equal := NativeFieldVector.Status.finished.inj (by
+      simpa only [NativeFieldVector.finishExecute, ite_eq_left complete] using finished)
+    rw [← equal.1]
+    exact equal.2
+  · simp only [NativeFieldVector.finishExecute, ite_eq_right complete] at finished
+    cases finished
+
 /-- Supply the row challenge and the ordered compression challenges from the
 completed native sampler returns to the extracted opening-input collectors. -/
 theorem sampled_ntt_from_native_draws_exact
