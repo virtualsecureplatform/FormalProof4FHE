@@ -691,6 +691,7 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_index_reply_worklist",
                 "HasteBootsExtractedStatement.prepared_batch_worklist_of_captured_reply",
                 "HasteBootsExtractedStatement.captured_batch_job_index",
+                "HasteBootsExtractedStatement.prepared_batch_zip_of_captured_reply",
                 "HasteBootsExtractedStatement.captured_batch_worklist_exact",
                 "HasteBootsExtractedStatement.decode_captured_index_draws_exact",
                 "HasteBootsExtractedStatement.checked_batch_authentication_opening_state",

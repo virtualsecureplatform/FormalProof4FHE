@@ -529,6 +529,31 @@ theorem captured_batch_job_index (work : NativeGoldBatchPcsProgram.Prepared) (na
   exact (Option.some.inj loaded).symm
 
 open FormalProof4FHE.HasteBoots in
+/-- A checked producer read from the captured SHAKE reply identifies the
+sampled index and proof column at the corresponding prepared job. -/
+theorem prepared_batch_zip_of_captured_reply (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (key reply : InputIndexedOracle.Input) (nativeIndices : List Nat)
+    (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
+      some (.output key 0 reply))
+    (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+      ctx.parameters.queries.val reply) = nativeIndices)
+    (columnOffset indexOffset : Nat) (slot : Fin work.jobs.length)
+    (checked : rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val)
+    (nativeIndex : Std.Usize) (loaded : nativeIndices[slot.val]? = some nativeIndex.val) :
+    columnOffset = 48 * slot.val ∧ indexOffset = 8 * slot.val ∧
+      nativeIndex.val = (work.jobs.get slot).index ∧
+      work.sample.indices[slot.val]? = some nativeIndex.val ∧
+      ctx.opening.columns.val[slot.val]? = some (work.jobs.get slot).column := by
+  have worklist := prepared_batch_worklist_of_captured_reply ctx world work prepared key reply nativeIndices
+    observed decoded
+  have indexEq := captured_batch_job_index work nativeIndices worklist slot nativeIndex loaded
+  obtain ⟨columnAt, indexAt, sampleAt, columnRead⟩ :=
+    prepared_batch_zip_offsets ctx world work prepared columnOffset indexOffset slot checked
+  exact ⟨columnAt, indexAt, indexEq, by rw [indexEq]; exact sampleAt, columnRead⟩
+
+open FormalProof4FHE.HasteBoots in
 /-- Consume the challenge in order without repeatedly dropping an increasing
 prefix of the original reply. -/
 def decodeCapturedIndexDraws (domain : Nat) : Nat → InputIndexedOracle.Input → List Nat
