@@ -969,6 +969,11 @@ def main():
                     "HasteBootsExtractedStatement.ntt_packed_claim_callback_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_packed_claim_arrays_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_packed_opening_inputs_exact",
+                    "HasteBootsExtractedStatement.ntt_raw_identity_exact",
+                    "HasteBootsExtractedStatement.ntt_raw_source_pair_exact",
+                    "HasteBootsExtractedStatement.ntt_raw_source_tail_exact",
+                    "HasteBootsExtractedStatement.ntt_raw_source_query_callback_exact",
+                    "HasteBootsExtractedStatement.sampled_ntt_raw_opening_inputs_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_opening_receipt",
                     "HasteBootsExtractedStatement.ntt_opening_tail_exact_return_and_log",
                 )

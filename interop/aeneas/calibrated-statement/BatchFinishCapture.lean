@@ -206,6 +206,186 @@ def batchLiveQueryModel (target : System.Platform.numBits = 64)
     rw [List.length_map]
     exact batch_native_word_bound target _ query.property⟩
 
+private theorem ntt_diagonal_words_map (width : Std.Usize) (scalar : Std.U64)
+    (rows : List Std.Usize) (words : List Std.U64) :
+    (rows.foldl (fun data (row : Std.Usize) => data.set (row.val * width.val + row.val) scalar) words).map wireWord =
+      rows.foldl (fun data (row : Std.Usize) => data.set (row.val * width.val + row.val) (wireWord scalar))
+        (words.map wireWord) := by
+  induction rows generalizing words with
+  | nil => rfl
+  | cons row rest ih => simp only [List.foldl_cons, ih, List.map_set]
+
+open FormalProof4FHE.HasteBoots in
+/-- The extracted diagonal stores construct the matrix from raw Goldilocks
+words, including the stored representative used on the diagonal. -/
+theorem ntt_raw_identity_exact (target : System.Platform.numBits = 64)
+    (width : Std.Usize) (scalar : Std.U64) (rows : List Std.Usize) (zero : Slice Std.U64)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (initial : zero.val = List.replicate (width.val * width.val) 0#u64)
+    (inside : ∀ row ∈ rows, row.val < width.val)
+    (complete : rows.map (fun i => i.val) = List.range width.val) :
+    ∃ output : Slice Std.U64, writeNttDiagonal width scalar rows zero = ok output ∧
+      NativeGoldNttRelationData.identity width.val (wireWord scalar) =
+        some ((batchLiveMatrixModel target ⟨width, ⟨output.val, output.property⟩⟩).model) := by
+  have length : zero.val.length = width.val * width.val := by rw [initial, List.length_replicate]
+  obtain ⟨output, ran, contents⟩ := ntt_matrix_writes_exact width scalar rows zero length inside
+  let modelZero : Slice NativeFieldRepresentation.GoldWord :=
+    ⟨zero.val.map wireWord, by simpa only [List.length_map] using zero.property⟩
+  have modelInitial : modelZero.val = List.replicate (width.val * width.val) 0 := by
+    change zero.val.map wireWord = _
+    rw [initial, List.map_replicate]
+    rfl
+  obtain ⟨modelOut, modelRun, _, model⟩ :=
+    ntt_native_identity_exact width (wireWord scalar) rows modelZero positive fits modelInitial inside complete
+  obtain ⟨other, otherRun, otherWords⟩ :=
+    ntt_matrix_writes_exact width (wireWord scalar) rows modelZero
+      (by rw [modelInitial, List.length_replicate]) inside
+  have same := Result.ok.inj (modelRun.symm.trans otherRun)
+  have decoded : output.val.map wireWord = modelOut.val := by
+    rw [contents, ntt_diagonal_words_map, same, otherWords]
+  refine ⟨output, ran, ?_⟩
+  change NativeGoldNttRelationData.identity width.val (wireWord scalar) =
+    some ⟨width.val, output.val.map wireWord⟩
+  rw [decoded]
+  exact model
+
+open FormalProof4FHE.HasteBoots in
+private def nttSourceComplement (point : Std.U64) : Std.U64 :=
+  ⟨BitVec.ofFin (compiledSubWord 1 (wireWord point))⟩
+
+/-- Build both native matrix buffers in the same order as the source query. -/
+def nttRawSourcePair (width : Std.Usize) (rows : List Std.Usize) (zero : Slice Std.U64)
+    (point : Std.U64) : Result (statement.GroupPair Std.U64) := do
+  let left ← writeNttDiagonal width (nttSourceComplement point) rows zero
+  let right ← writeNttDiagonal width point rows zero
+  ok ⟨⟨width, ⟨left.val, left.property⟩⟩, ⟨width, ⟨right.val, right.property⟩⟩⟩
+
+open FormalProof4FHE.HasteBoots in
+theorem ntt_raw_source_pair_exact (target : System.Platform.numBits = 64) (width : Std.Usize)
+    (rows : List Std.Usize) (zero : Slice Std.U64) (point : Std.U64)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (initial : zero.val = List.replicate (width.val * width.val) 0#u64)
+    (inside : ∀ row ∈ rows, row.val < width.val)
+    (complete : rows.map (fun i => i.val) = List.range width.val) :
+    ∃ output, nttRawSourcePair width rows zero point = ok output ∧
+      NativeGoldNttRelationData.rowPair width.val (wireWord point) =
+        some (NativeGoldPcsWire.pairModel (batchLivePairModel target output)) := by
+  obtain ⟨left, leftRun, leftAt⟩ :=
+    ntt_raw_identity_exact target width (nttSourceComplement point) rows zero positive fits initial inside complete
+  obtain ⟨right, rightRun, rightAt⟩ :=
+    ntt_raw_identity_exact target width point rows zero positive fits initial inside complete
+  have complement : wireWord (nttSourceComplement point) = NativeGoldArithmetic.sub 1 (wireWord point) := by
+    change compiledSubWord 1 (wireWord point) = _
+    exact compiled_sub_word_exact _ _
+  rw [complement] at leftAt
+  refine ⟨⟨⟨width, ⟨left.val, left.property⟩⟩, ⟨width, ⟨right.val, right.property⟩⟩⟩, ?_, ?_⟩
+  · simp only [nttRawSourcePair, leftRun, rightRun, bind_tc_ok]
+  · simp only [NativeGoldNttRelationData.rowPair, leftAt, rightAt, Option.bind_some, Option.map_some,
+      NativeGoldPcsWire.pairModel, batchLivePairModel]
+
+/-- Build the row-coordinate suffix in the same order as the sampled point. -/
+def nttRawSourceTail (width : Std.Usize) (rows : List Std.Usize) (zero : Slice Std.U64) :
+    List Std.U64 → Result (List (statement.GroupPair Std.U64))
+  | [] => ok []
+  | point :: rest => do
+    let pair ← nttRawSourcePair width rows zero point
+    let tail ← nttRawSourceTail width rows zero rest
+    ok (pair :: tail)
+
+open FormalProof4FHE.HasteBoots in
+theorem ntt_raw_source_tail_exact (target : System.Platform.numBits = 64) (width : Std.Usize)
+    (rows : List Std.Usize) (zero : Slice Std.U64) (point : List Std.U64)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (initial : zero.val = List.replicate (width.val * width.val) 0#u64)
+    (inside : ∀ row ∈ rows, row.val < width.val)
+    (complete : rows.map (fun i => i.val) = List.range width.val) :
+    ∃ output, nttRawSourceTail width rows zero point = ok output ∧
+      (point.map wireWord).mapM (NativeGoldNttRelationData.rowPair width.val) =
+        some (output.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair))) := by
+  induction point with
+  | nil => exact ⟨[], rfl, rfl⟩
+  | cons coord rest ih =>
+    obtain ⟨pair, built, model⟩ :=
+      ntt_raw_source_pair_exact target width rows zero coord positive fits initial inside complete
+    obtain ⟨tail, ran, tailAt⟩ := ih
+    refine ⟨pair :: tail, by simp only [nttRawSourceTail, built, ran, bind_tc_ok], ?_⟩
+    simp only [List.map_cons, List.mapM_cons, model, tailAt, pure]
+    rfl
+
+open FormalProof4FHE.HasteBoots in
+private theorem ntt_query_models_injective : Function.Injective NativeGoldPcsWire.Query.models := by
+  have matrix : Function.Injective NativeGoldPcsWire.Matrix.model := by
+    rintro ⟨leftWidth, leftWords⟩ ⟨rightWidth, rightWords⟩ equal
+    have widths : leftWidth = rightWidth := Fin.ext (congrArg NativeGoldMatrix.Matrix.width equal)
+    have words : leftWords = rightWords := Subtype.ext (congrArg NativeGoldMatrix.Matrix.values equal)
+    cases widths
+    cases words
+    rfl
+  have pair : Function.Injective NativeGoldPcsWire.pairModel := by
+    intro left right equal
+    exact Prod.ext (matrix (congrArg NativeGoldCoefficientsQuery.Pair.zero equal))
+      (matrix (congrArg NativeGoldCoefficientsQuery.Pair.one equal))
+  intro left right equal
+  exact Subtype.ext (List.map_injective_iff.mpr pair equal)
+
+/-- Copy the compression prefix and append the raw diagonal pair buffers. -/
+def nttRawSourceQueryCallback (width : Std.Usize) (rows : List Std.Usize) (zero : Slice Std.U64)
+    (compression : Slice (statement.GroupPair Std.U64)) :
+    core.ops.function.FnMut Unit (alloc.vec.Vec Std.U64)
+      (core.result.Result (alloc.vec.Vec (statement.GroupPair Std.U64)) String) :=
+  let build := fun point : alloc.vec.Vec Std.U64 => do
+    let suffix ← nttRawSourceTail width rows zero point.val
+    let query := compression.val ++ suffix
+    if fits : query.length ≤ Usize.max then
+      ok (.Ok ⟨query, fits⟩)
+    else
+      fail .integerOverflow
+  { FnOnceInst := ⟨fun _ => build⟩
+    call_mut := fun state point => do
+      let result ← build point
+      ok (result, state) }
+
+open FormalProof4FHE.HasteBoots in
+theorem ntt_raw_source_query_callback_exact
+    (target : System.Platform.numBits = 64) (shape : NativeGoldNttRelationWire.Shape)
+    (width : Std.Usize) (widthAt : width.val = shape.width.val)
+    (rows : List Std.Usize) (zero : Slice Std.U64)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (initial : zero.val = List.replicate (width.val * width.val) 0#u64)
+    (inside : ∀ row ∈ rows, row.val < width.val)
+    (complete : rows.map (fun i => i.val) = List.range width.val)
+    (compression : Slice (statement.GroupPair Std.U64)) (pairs : List NativeGoldCoefficientsQuery.Pair)
+    (compressionAt : compression.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) =
+      pairs)
+    (point : alloc.vec.Vec Std.U64) (query : NativeGoldPcsWire.Query)
+    (computed : calibratedNttSourceQuery target shape pairs (point.val.map wireWord) = some query) :
+    ∃ actual, (nttRawSourceQueryCallback width rows zero compression).call_mut () point = ok (.Ok actual, ()) ∧
+      batchLiveQueryModel target actual = query := by
+  obtain ⟨suffix, ran, suffixAt⟩ :=
+    ntt_raw_source_tail_exact target width rows zero point.val positive fits initial inside complete
+  rw [calibrated_ntt_source_query_exact] at computed
+  unfold NativeGoldNttRelationData.sourceQuery at computed
+  rw [← widthAt, suffixAt, Option.bind_some] at computed
+  have queryAt := NativeGoldPcsWire.fromPairs_spec _ _ computed
+  let raw := compression.val ++ suffix
+  have models : raw.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) =
+      query.models := by
+    change (compression.val ++ suffix).map _ = query.models
+    rw [queryAt, ← compressionAt, List.map_append]
+  have count := congrArg List.length models
+  simp only [NativeGoldPcsWire.Query.models, List.length_map] at count
+  have maxAt : Usize.max + 1 = 2 ^ 64 := by rw [Usize.max_succ_eq_pow, target]
+  have bounded : raw.length ≤ Usize.max := by
+    have := query.property
+    omega
+  let actual : alloc.vec.Vec (statement.GroupPair Std.U64) := ⟨raw, bounded⟩
+  refine ⟨actual, ?_, ntt_query_models_injective ?_⟩
+  · have appended : (compression.val ++ suffix).length ≤ Usize.max := bounded
+    simp only [nttRawSourceQueryCallback, ran, bind_tc_ok, dite_eq_left appended, actual]
+    rfl
+  · simpa only [NativeGoldPcsWire.Query.models, batchLiveQueryModel, List.map_map,
+      Function.comp_def, actual] using models
+
 private def batchLiveRightCoefficients (count : Std.Usize)
     (query : alloc.vec.Vec (statement.GroupPair Std.U64)) : List (List Std.U64 × List Std.U64) :=
   (query.val.drop count.val).map (fun pair => (pair.zero.values.val, pair.one.values.val))
@@ -731,6 +911,44 @@ theorem sampled_ntt_packed_opening_inputs_exact {Q : Type}
     exact ⟨actual, (), ran, words⟩
   exact sampled_ntt_collect_arrays_exact target ctx world work sampled points coefficientRows evaluationRows
     pointsAt coefficientRowsAt evaluationRowsAt buildQuery build build queryState () () queryExact checked checked
+
+open FormalProof4FHE.HasteBoots in
+/-- All three collectors use the checked raw builders for their opening inputs. -/
+theorem sampled_ntt_raw_opening_inputs_exact
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (copy : core.marker.Copy Std.U64) (numVars width : Std.Usize)
+    (widthAt : width.val = ctx.shape.width.val)
+    (numVarsAt : numVars.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
+    (rows : List Std.Usize) (zero : Slice Std.U64)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (initial : zero.val = List.replicate (width.val * width.val) 0#u64)
+    (inside : ∀ row ∈ rows, row.val < width.val)
+    (complete : rows.map (fun i => i.val) = List.range width.val)
+    (compression : Slice (statement.GroupPair Std.U64))
+    (compressionAt : compression.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) =
+      work.compression.pairs)
+    (points coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (pointsAt : points.val.map (fun row => row.val.map wireWord) = work.points)
+    (coefficientRowsAt : coefficientRows.val.map (batchLiveRowModel target) = ctx.proof.coefficients.val)
+    (evaluationRowsAt : evaluationRows.val.map (batchLiveRowModel target) = ctx.proof.evaluations.val) :
+    let build := nttPackedClaimCallback copy numVars width compression
+    ∃ queries coefficients evaluations,
+      statement.ntt_collect_opening_inputs (nttRawSourceQueryCallback width rows zero compression)
+        build build points coefficientRows evaluationRows () () () =
+        ok (.Ok (queries, coefficients, evaluations)) ∧
+      (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val ∧
+      (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val ∧
+      (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val := by
+  apply sampled_ntt_packed_opening_inputs_exact target ctx world work sampled copy numVars width widthAt numVarsAt
+    compression compressionAt points coefficientRows evaluationRows pointsAt coefficientRowsAt evaluationRowsAt
+  intro point query computed state
+  cases state
+  obtain ⟨actual, ran, words⟩ := ntt_raw_source_query_callback_exact target ctx.shape width widthAt rows zero
+    positive fits initial inside complete compression work.compression.pairs compressionAt point query computed
+  exact ⟨actual, (), ran, words⟩
 
 open FormalProof4FHE.HasteBoots in
 /-- Run the checked worker schedule on the guarded encoder's returned
