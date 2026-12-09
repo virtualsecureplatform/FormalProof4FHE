@@ -2,7 +2,9 @@
 """Check the deployment risk statement against both generated Lean proofs."""
 
 import argparse
+import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -258,6 +260,32 @@ end HasteBootsExtractedStatement
 """
 
 
+def replay_batch_operands(trace_path, statement_path, root, output):
+    trace = load_rayon_capture(trace_path)
+    digest = trace.get("operands_sha256")
+    if digest is None:
+        return
+    operands = trace_path.with_name("batch-operands.bin")
+    with operands.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+            raise SystemExit("Native batch operand file differs from its capture")
+    source = statement_path.with_name("statement.rs").resolve(strict=True)
+    checker = output / "batch-operand-check"
+    subprocess.run(
+        ["rustc", "--edition", "2024", "-O", root / "interop/hasteboots-calibrated/batch_operand_check.rs",
+         "-o", checker],
+        env={**os.environ, "HASTEBOOTS_EXTRACTED_STATEMENT": str(source)}, check=True,
+    )
+    replay = subprocess.run([checker, operands], capture_output=True, text=True)
+    if replay.returncode:
+        raise SystemExit(f"Extracted batch operand replay failed: {replay.stderr.strip()}")
+    expected = [f"{natural(event['slot'])} {natural(event['sampled_index'])}"
+                for event in trace["events"] if event["event"] == "succeeded"]
+    if replay.stdout.splitlines() != expected:
+        raise SystemExit("Extracted batch worker did not replay the captured callback slots and indices")
+    print(f"Extracted batch worker accepted the captured operands for all {len(expected)} native callbacks.", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("statement", type=Path, help="assembled Lean statement proof")
@@ -426,6 +454,7 @@ def main():
         if batch and not operands:
             raise SystemExit("Successful batch capture is missing its producer offsets")
         if batch:
+            replay_batch_operands(trace, args.statement, root, out)
             shape = successful_batch_shape_proof(trace)
             if shape:
                 capture += shape

@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 import shutil
 import signal
+import struct
 
 
 # These instruction addresses refer to this exact release artifact.
@@ -217,7 +218,41 @@ def batch_operand_shape(pid, consumer):
     return shape
 
 
-def capture(binary, directory, parallel, successful=False, batch=False):
+def write_operand_words(stream, memory, pid, vector):
+    length = word(pid, vector + 16)
+    if length:
+        data = os.pread(memory, 8 * length, word(pid, vector + 8))
+        if len(data) != 8 * length:
+            raise RuntimeError("Short read of a native batch operand")
+    else:
+        data = b""
+    stream.write(struct.pack("<Q", length))
+    stream.write(data)
+
+
+def write_batch_operands(path, pid, consumer, columns, shape):
+    closure = word(pid, consumer + 24)
+    with path.open("xb") as stream, open(f"/proc/{pid}/mem", "rb") as memory:
+        stream.write(b"BATCH01\0")
+        stream.write(struct.pack("<5Q", *(shape[k] for k in ("width", "rows", "stride", "block")), columns))
+        for offset in (40, 48):
+            write_operand_words(stream, memory.fileno(), pid, word(pid, closure + offset))
+        for offset in (56, 64):
+            outer = word(pid, closure + offset)
+            length = word(pid, outer + 16)
+            data = word(pid, outer + 8)
+            stream.write(struct.pack("<Q", length))
+            for i in range(length):
+                write_operand_words(stream, memory.fileno(), pid, data + 24 * i)
+
+
+def append_batch_column(path, pid, slot, index, column):
+    with path.open("ab") as stream, open(f"/proc/{pid}/mem", "rb") as memory:
+        stream.write(struct.pack("<2Q", slot, index))
+        write_operand_words(stream, memory.fileno(), pid, column)
+
+
+def capture(binary, directory, parallel, successful=False, batch=False, operands=None):
     if batch:
         entry_site, fork_site, success_site, return_site = BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN
         join_callers = BATCH_INSTALLED_JOIN_CALLERS
@@ -301,6 +336,8 @@ def capture(binary, directory, parallel, successful=False, batch=False):
                                      "index_offset": sample - root_producer[1], "path": path}
                         if batch:
                             completed["column_words"] = word(pid, column + 16)
+                            if operands is not None:
+                                append_batch_column(operands, pid, slot, completed["sampled_index"], column)
                         events.extend([completed, {"event": "poll", "cancel": regs["rax"] & 0xff, "path": path}])
                         ptrace(PTRACE_CONT, pid)
                         continue
@@ -319,6 +356,8 @@ def capture(binary, directory, parallel, successful=False, batch=False):
                             root_producer = (column, sample)
                             if batch:
                                 entry["operand_shape"] = batch_operand_shape(pid, regs["r9"])
+                                if operands is not None:
+                                    write_batch_operands(operands, pid, regs["r9"], entry["length"], entry["operand_shape"])
                             path = ()
                         else:
                             if flag != consumer_flag or key not in pending:
@@ -386,7 +425,10 @@ def main():
                       help="capture the first opening of the archived proof with one worker")
     mode.add_argument("--successful-batch-opening", action="store_true",
                       help="capture the first verify_many batch opening with one worker")
+    parser.add_argument("--batch-operands", action="store_true", help="save the actual batch operand words")
     args = parser.parse_args()
+    if args.batch_operands and not args.successful_batch_opening:
+        parser.error("--batch-operands requires --successful-batch-opening")
     successful = args.successful_opening or args.successful_batch_opening
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise SystemExit("This trace requires Linux x86-64")
@@ -399,7 +441,8 @@ def main():
         shutil.copyfile(args.fixture / filename, output / filename)
     if successful:
         (output / "proof.bin").symlink_to((args.fixture / "proof.bin").resolve(strict=True))
-    events = capture(binary, output, args.parallel, successful, args.successful_batch_opening)
+    operands = output / "batch-operands.bin" if args.batch_operands else None
+    events = capture(binary, output, args.parallel, successful, args.successful_batch_opening, operands)
     filename = ("successful-batch-rayon.json" if args.successful_batch_opening else
                 "successful-rayon.json" if successful else "parallel-rayon.json" if args.parallel else "serial-rayon.json")
     trace = output / filename
@@ -411,6 +454,9 @@ def main():
             raise RuntimeError("Successful opening did not visit all producer slots exactly once")
         record["completed_slots"] = slots
         record["opening_kind"] = "batch" if args.successful_batch_opening else "single"
+        if operands is not None:
+            with operands.open("rb") as stream:
+                record["operands_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     elif args.parallel:
         record["hashed_slots"] = check_parallel_rejection(events, log)
     else:
