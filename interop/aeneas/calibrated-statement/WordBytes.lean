@@ -124,4 +124,29 @@ theorem payload64_encoding (bytes : Array Std.U8 8#usize)
   simp only [NativeUsizeMessage.encode,eqVal]
   rw [dite_eq_right (by omega),ite_eq_right (by omega),ite_eq_right (by omega),canonical]
 
+open FormalProof4FHE.HasteBoots in
+/-- The pinned atomic index decoder reads one little-endian word and applies
+the model's domain mask on the 64-bit verifier target. -/
+theorem batch_atomic_index_word_exact (target : System.Platform.numBits = 64)
+    (bytes : Array Std.U8 8#usize) (domain : Std.Usize) (positive : 0 < domain.val) :
+    ∃ index, statement.batch_atomic_index_word bytes domain = ok index ∧
+      index.val = NativeIndexRequest.word domain.val (bytes.val.map wireByte) := by
+  have domainFits : domain.val < 2 ^ 64 := by
+    change domain.bv.toNat < 2 ^ 64
+    simpa only [UScalarTy.Usize_numBits_eq, target] using domain.bv.isLt
+  have castAt : (UScalar.cast .U64 domain).val = domain.val := by
+    rw [UScalar.cast_val_eq, UScalarTy.U64_numBits_eq, Nat.mod_eq_of_lt domainFits]
+  obtain ⟨mask, subtracted, maskAt⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := UScalar.cast .U64 domain) (y := 1#u64) (by rw [castAt]; exact positive))
+  let masked := core.num.U64.from_le_bytes bytes &&& mask
+  refine ⟨UScalar.cast .Usize masked, ?_, ?_⟩
+  · simp only [statement.batch_atomic_index_word, lift, bind_tc_ok, subtracted, masked]
+  · have fits : masked.val < 2 ^ 64 := masked.bv.isLt
+    rw [UScalar.cast_val_eq, UScalarTy.Usize_numBits_eq, target, Nat.mod_eq_of_lt fits]
+    change (core.num.U64.from_le_bytes bytes &&& mask).val = _
+    have rawAt : (core.num.U64.from_le_bytes bytes).val =
+        TranscriptFrame.fromLittleEndian (bytes.val.map wireByte) := fromLEBytes_wire _
+    rw [NativeIndexRequest.word, UScalar.val_and, rawAt, maskAt.1, castAt]
+    rfl
+
 end HasteBootsExtractedStatement

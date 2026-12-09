@@ -2160,6 +2160,12 @@ draw_body = """
 """
 if rust_tokens(draw.split("{", 1)[1]) != rust_tokens(draw_body):
     raise SystemExit("Atomic column request or little-endian index decoding changed")
+atomic_index_word = fragment(draw,
+    r'(\(u64::from_le_bytes\(b\.try_into\(\)\.expect\("eight index bytes"\)\) & '
+    r'\(domain as u64 - 1\)\)\s+as usize)')
+batch_atomic_index_word_fn = (
+    "\npub fn batch_atomic_index_word(bytes: [u8; 8], domain: usize) -> usize {\n    "
+    + ' '.join(atomic_index_word.split()).replace('b.try_into().expect("eight index bytes")', 'bytes') + "\n}\n")
 if "fn validate_values" in plain_backend:
     raise SystemExit("The calibrated PCS now overrides value validation.")
 if "fn normalize_claim" in plain_backend:
@@ -7541,7 +7547,7 @@ combined.write_text(statement_reader.read_text() + digit_count + child_counts + 
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_sampling_tail_fn + batch_finish_tail_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_atomic_index_word_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -8651,6 +8657,7 @@ decls.append("HasteBootsExtractedStatement.classical_stage_extracted_loops_accep
 decls.append("HasteBootsExtractedStatement.classical_child_calls_step")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_range_exact")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_exact")
+decls.append("HasteBootsExtractedStatement.batch_atomic_index_word_exact")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_exact")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_after_field")
 decls.append("HasteBootsExtractedStatement.batch_sampling_distinct_guard_exact")
