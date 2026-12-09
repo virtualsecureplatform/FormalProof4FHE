@@ -1348,6 +1348,77 @@ theorem matchChunks_success_split (input : Slice Std.U8) (start stop : Std.Usize
       · rw [cursor, (match_chunk_frame input start chunk next first).1,
           List.flatMap_cons, List.length_append, List.length_map, Nat.add_assoc]
 
+/-- Consecutive successful comparisons compose in writer order. -/
+theorem matchChunks_success_append (input : Slice Std.U8) (start middle stop : Std.Usize)
+    (before after : List (Slice Std.U8))
+    (first : matchChunks input start before = ok (some middle))
+    (last : matchChunks input middle after = ok (some stop)) :
+    matchChunks input start (before ++ after) = ok (some stop) := by
+  induction before generalizing start with
+  | nil =>
+    have same : start = middle := by simpa [matchChunks] using first
+    simpa [same] using last
+  | cons chunk before ih =>
+    simp only [matchChunks] at first
+    obtain ⟨read, compared, remaining⟩ := successfulBind first
+    cases read with
+    | none => cases Result.ok.inj remaining
+    | some next =>
+      simp only [List.cons_append, matchChunks, compared, bind_tc_ok]
+      exact ih next remaining
+
+/-- The extracted child loop's successful comparisons cover the complete
+ordered serialization of its children, ending at the Rust return cursor. -/
+theorem match_ntt_children_stream {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (input : Slice Std.U8) (start count stop : Std.Usize) (state : F)
+    (writes : Nat → List (Slice Std.U8))
+    (run : statement.match_ntt_children check start count state = ok (.Ok stop))
+    (compares : ∀ current updated index pos next,
+      index.val < count.val →
+      check.call_mut current (index, pos) = ok (.Ok next, updated) →
+      matchChunks input pos (writes index.val) = ok (some next)) :
+    matchChunks input start ((List.range count.val).flatMap writes) = ok (some stop) := by
+  obtain ⟨cursor, states, cursorAt, _, cursorEnd, each⟩ :=
+    match_ntt_children_success_trace check start count stop state run
+  have prefixRun (k : Nat) (within : k ≤ count.val) :
+      matchChunks input start ((List.range k).flatMap writes) = ok (some (cursor k)) := by
+    induction k with
+    | zero => simp [matchChunks, cursorAt]
+    | succ k ih =>
+      have inside : k < count.val := by omega
+      obtain ⟨index, indexAt, visit⟩ := each k inside
+      have matched := compares (states k) (states (k + 1)) index (cursor k) (cursor (k + 1))
+        (by omega) visit
+      rw [indexAt] at matched
+      simpa only [List.range_succ, List.flatMap_append, List.flatMap_singleton] using
+        matchChunks_success_append input start (cursor k) (cursor (k + 1))
+          ((List.range k).flatMap writes) (writes k) (ih (by omega)) matched
+  rw [← cursorEnd]
+  exact prefixRun count.val (Nat.le_refl _)
+
+/-- Compose the three comparisons made by each native callback in entry.rs. -/
+theorem match_ntt_children_opening_stream {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (input : Slice Std.U8) (start count stop : Std.Usize) (state : F)
+    (tables coefficient evaluation : Nat → List (Slice Std.U8))
+    (run : statement.match_ntt_children check start count state = ok (.Ok stop))
+    (compares : ∀ current updated index pos next,
+      index.val < count.val →
+      check.call_mut current (index, pos) = ok (.Ok next, updated) →
+      ∃ afterTables afterCoefficient,
+        matchChunks input pos (tables index.val) = ok (some afterTables) ∧
+        matchChunks input afterTables (coefficient index.val) = ok (some afterCoefficient) ∧
+        matchChunks input afterCoefficient (evaluation index.val) = ok (some next)) :
+    matchChunks input start ((List.range count.val).flatMap
+      (fun k => tables k ++ (coefficient k ++ evaluation k))) = ok (some stop) := by
+  apply match_ntt_children_stream check input start count stop state _ run
+  intro current updated index pos next inside called
+  obtain ⟨afterTables, afterCoefficient, tableRun, coefficientRun, evaluationRun⟩ :=
+    compares current updated index pos next inside called
+  exact matchChunks_success_append input pos afterTables next _ _ tableRun
+    (matchChunks_success_append input afterTables afterCoefficient next _ _ coefficientRun evaluationRun)
+
 private theorem chunksFrame (input : Slice Std.U8) (pos stop : Std.Usize) (chunks : List (Slice Std.U8))
     (run : matchChunks input pos chunks = ok (some stop)) :
     suffix input pos = chunks.flatMap (fun c => c.val.map wireByte) ++ suffix input stop := by
