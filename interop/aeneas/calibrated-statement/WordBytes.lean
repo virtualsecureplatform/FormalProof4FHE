@@ -189,4 +189,38 @@ theorem batch_atomic_index_words_exact (target : System.Platform.numBits = 64)
       (bytes.val.map wireByte ++ rest.flatMap (fun bytes => bytes.val.map wireByte)).drop 8 =
         rest.flatMap (fun bytes => bytes.val.map wireByte) from tailBytes, indexAt, ordered]
 
+open FormalProof4FHE.HasteBoots in
+/-- A checked native sort-and-deduplicate result equals the worklist for the
+original SHAKE reply, in producer order. The checks apply to the actual
+returned decoder words, including duplicates before the sort. -/
+theorem batch_atomic_index_worklist_exact (target : System.Platform.numBits = 64)
+    (chunks : List (Array Std.U8 8#usize)) (domain : Std.Usize) (positive : 0 < domain.val)
+    (draws : List Std.Usize) (indices : List Nat)
+    (decoded : List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes domain = ok index)
+      chunks draws)
+    (ascending : indices.Pairwise (· < ·))
+    (membership : ∀ index, index ∈ indices ↔ index ∈ draws.map UScalar.val) :
+    indices = NativeIndexRequest.distinct (NativeIndexRequest.ordered domain.val chunks.length
+      (chunks.flatMap (fun bytes => bytes.val.map wireByte))) := by
+  obtain ⟨expected, evaluated, ordered⟩ := batch_atomic_index_words_exact target chunks domain positive
+  have unique {inputs : List (Array Std.U8 8#usize)} {left right : List Std.Usize}
+      (first : List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes domain = ok index)
+        inputs left)
+      (second : List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes domain = ok index)
+        inputs right) : left = right := by
+    induction first generalizing right with
+    | nil => cases second; rfl
+    | cons run rest ih =>
+      cases second with
+      | cons run' rest' =>
+        exact congrArg₂ List.cons (Result.ok.inj (run.symm.trans run')) (ih rest')
+  rw [unique decoded evaluated, ordered] at membership
+  let model := NativeIndexRequest.ordered domain.val chunks.length (chunks.flatMap (fun bytes => bytes.val.map wireByte))
+  have sameMembers : ∀ index, index ∈ indices ↔ index ∈ NativeIndexRequest.distinct model := by
+    intro index
+    exact (membership index).trans (NativeIndexRequest.mem_distinct model index).symm
+  have perm := (List.perm_ext_iff_of_nodup (ascending.imp Nat.ne_of_lt)
+    (NativeIndexRequest.distinct_nodup model)).mpr sameMembers
+  exact List.Perm.eq_of_pairwise' (ascending.imp Nat.le_of_lt) (NativeIndexRequest.distinct_sorted model) perm
+
 end HasteBootsExtractedStatement
