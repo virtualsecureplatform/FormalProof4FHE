@@ -959,6 +959,22 @@ private theorem batch_native_finish_exact {E : Type} {count : Nat}
   | Err _ => rfl
   | Ok _ => exact batch_native_claim_loop_exact compare mismatch nativeCount countAt
 
+/-- A total claim comparison loop supplies a Rust return on either Rayon branch. -/
+theorem batch_native_finish_total {E : Type} {count : Nat}
+    (workers : core.result.Result Unit E) (compare : Fin count → Result Bool) (mismatch : E)
+    (nativeCount : Std.Usize) (countAt : nativeCount.val = count)
+    (accepted : Bool) (claims : batchClaimLoop compare (List.finRange count) = ok accepted) :
+    ∃ returned, batchNativeFinish workers compare mismatch nativeCount = ok returned := by
+  cases workers with
+  | Err error => exact ⟨.Err error, rfl⟩
+  | Ok success =>
+    have projected := batch_native_finish_exact (.Ok success) compare mismatch nativeCount countAt
+    dsimp only at projected
+    rw [claims] at projected
+    cases executed : batchNativeFinish (.Ok success) compare mismatch nativeCount with
+    | ok returned => exact ⟨returned, rfl⟩
+    | fail _ | div => simp only [executed, batchNativeResultAccepted, bind_tc_fail, bind_tc_div, reduceCtorEq] at projected
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay captured Rayon flows directly against the extracted callback in the deployment hash world. -/
 theorem replayCapturedRayon_batch_sha512_flows
