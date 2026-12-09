@@ -8063,6 +8063,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.canonical_statement_read",
          "HasteBootsExtractedStatement.calibrated_joined_scan_response_eq",
          "HasteBootsExtractedStatement.canonical_hadamard_end", "HasteBootsExtractedStatement.canonical_ntts_end",
+         "HasteBootsExtractedStatement.ntt_children_start_of_word",
+         "HasteBootsExtractedStatement.canonical_ntt_children_start",
          "HasteBootsExtractedStatement.ciphertext_loop_total",
          "HasteBootsExtractedStatement.word_total_bounded", "HasteBootsExtractedStatement.ciphertext_total_bounded",
          "HasteBootsExtractedStatement.statement_prefix_total_bounded", "HasteBootsExtractedStatement.joined_files_total",

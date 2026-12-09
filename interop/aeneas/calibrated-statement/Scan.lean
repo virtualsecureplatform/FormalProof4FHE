@@ -319,6 +319,53 @@ private theorem scanBatch_complete : ScanComplete batchScanner NativeGoldBatchOp
   exact scanTransport_complete NativeGoldBatchOpening.openingEquiv
     (scanPair_complete row (scanPair_complete (scanVector_complete row) (scanVector_complete scanColumn_complete)))
 
+/-- The Rust range reader compares the typed child count with the
+decoded word and returns the cursor produced by that word read. -/
+theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (pos count next : Std.Usize) (encoded : Std.U64)
+    (read : statement.word input pos = ok (some (encoded, next))) :
+    statement.ntt_children_start input pos count =
+      ok (if encoded.val = count.val then some next else none) := by
+  have bound : count.val < 2 ^ 64 := by
+    have fits := count.hmax
+    rwa [UScalarTy.Usize_numBits_eq, target] at fits
+  have castAt : (UScalar.cast .U64 count).val = count.val := by
+    rw [UScalar.cast_val_eq, UScalarTy.U64_numBits_eq, Nat.mod_eq_of_lt bound]
+  have same : encoded = UScalar.cast .U64 count ↔ encoded.val = count.val := by
+    rw [← castAt]
+    exact ⟨congrArg UScalar.val, UScalar.eq_of_val_eq⟩
+  simp only [statement.ntt_children_start, read, bind_tc_ok, lift, same]
+  by_cases equal : encoded.val = count.val <;> simp [equal]
+
+/-- At a canonical vector prefix, the Rust range check consumes exactly
+the count word and leaves the complete child stream unread. -/
+theorem canonical_ntt_children_start (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (pos count : Std.Usize)
+    (children : NativePrefixCodec.Vector NativeGoldNttRelationWire.Proof)
+    (countAt : count.val = children.val.length) (tail : InputIndexedOracle.Input)
+    (frame : (input.val.drop pos.val).map wireByte =
+      (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).encode children ++ tail) :
+    ∃ next, statement.ntt_children_start input pos count = ok (some next) ∧
+      next.val = pos.val + (NativeUsizeMessage.encode ⟨children.val.length, children.property⟩).length ∧
+      (input.val.drop next.val).map wireByte =
+        children.val.flatMap NativeGoldNttRelationWire.proofCodec.encode ++ tail := by
+  let length : NativeUsizeMessage.Usize := ⟨children.val.length, children.property⟩
+  let remainder := children.val.flatMap NativeGoldNttRelationWire.proofCodec.encode ++ tail
+  have countFrame : (input.val.drop pos.val).map wireByte = NativeUsizeMessage.encode length ++ remainder := by
+    change _ = (NativeUsizeMessage.encode length ++
+      children.val.flatMap NativeGoldNttRelationWire.proofCodec.encode) ++ tail at frame
+    simpa only [List.append_assoc] using frame
+  obtain ⟨raw, next, read, value, cursor⟩ := word_canonical input pos length remainder countFrame
+  have rawAt : raw.val = count.val := by
+    have same := congrArg Fin.val value
+    change raw.val = children.val.length at same
+    exact same.trans countAt.symm
+  refine ⟨next, ?_, cursor, ?_⟩
+  · rw [ntt_children_start_of_word target input pos count next raw read, ite_eq_left rawAt]
+  · have consumed := word_prefixes input pos raw next read
+    rw [value, countFrame] at consumed
+    exact List.append_cancel_left consumed.symm
+
 /-- The extracted NTT scanner accepts the canonical proof vector. -/
 theorem canonical_ntts_end (input : Slice Std.U8) (pos : Std.Usize)
     (proofs : NativePrefixCodec.Vector NativeGoldNttRelationWire.Proof) (tail : InputIndexedOracle.Input)
