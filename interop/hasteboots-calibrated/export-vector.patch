@@ -157,10 +157,10 @@ index 5215991..4b7c81a 100644
 +    (representatives, groups)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
-index 60390d2..89f926b 100644
+index 60390d2..970dda2 100644
 --- a/snarks/src/packed_ntt.rs
 +++ b/snarks/src/packed_ntt.rs
-@@ -303,41 +303,39 @@ where
+@@ -303,41 +303,46 @@ where
      );
      check_folded::<F>(shape, &proof.coefficients, &proof.evaluations)?;
      let compression = coefficient_query(trans, shape)?;
@@ -207,35 +207,42 @@ index 60390d2..89f926b 100644
 +        |row| compressed_value(shape, row, &compression),
 +        |row| compressed_value(shape, row, &compression),
 +    )?;
-+    ntt_opening_tail(|index| {
-+        if index == 0 {
-+            coefficients
-+                .parameters
-+                .verify_many(
-+                    trans,
-+                    coefficients.commitment,
-+                    &queries,
-+                    &coefficient_values,
-+                    &proof.coefficient_opening,
-+                )
-+                .map_err(convert)
-+        } else {
-+            evaluations
-+                .parameters
-+                .verify_many(
-+                    trans,
-+                    evaluations.commitment,
-+                    &queries,
-+                    &evaluation_values,
-+                    &proof.evaluation_opening,
-+                )
-+                .map_err(convert)
-+        }
-+    })
++    ntt_verify_opening_inputs(
++        &queries,
++        &coefficient_values,
++        &evaluation_values,
++        &proof.coefficient_opening,
++        &proof.evaluation_opening,
++        |index, queries, values, opening| {
++            if index == 0 {
++                coefficients
++                    .parameters
++                    .verify_many(
++                        trans,
++                        coefficients.commitment,
++                        queries,
++                        values,
++                        opening,
++                    )
++                    .map_err(convert)
++            } else {
++                evaluations
++                    .parameters
++                    .verify_many(
++                        trans,
++                        evaluations.commitment,
++                        queries,
++                        values,
++                        opening,
++                    )
++                    .map_err(convert)
++            }
++        },
++    )
  }
 
  fn bind<F, H, P>(
-@@ -540,12 +538,10 @@ fn coefficient_query<F: NTTField>(
+@@ -540,12 +545,10 @@ fn coefficient_query<F: NTTField>(
      trans: &mut Transcript<F>,
      shape: &Shape,
  ) -> Result<Vec<MatrixPair<F>>, Error> {
@@ -252,7 +259,7 @@ index 60390d2..89f926b 100644
  }
 
  fn source_query<F: NTTField>(
-@@ -622,3 +618,51 @@ fn error(message: &str) -> Error {
+@@ -622,3 +625,64 @@ fn error(message: &str) -> Error {
  fn convert(error: impl std::fmt::Display) -> Error {
      Error(error.to_string())
  }
@@ -303,6 +310,19 @@ index 60390d2..89f926b 100644
 +        index += 1;
 +    }
 +    Ok(compression)
++}
++
++/// Supply each batch callback with the common queries and its own values and proof.
++pub fn ntt_verify_opening_inputs<Q, R, P, E, F>(
++    queries: &[Q], coefficient_values: &[R], evaluation_values: &[R],
++    coefficient_opening: &P, evaluation_opening: &P, mut open: F,
++) -> Result<(), E>
++where
++    F: FnMut(usize, &[Q], &[R], &P) -> Result<(), E>,
++{
++    open(0, queries, coefficient_values, coefficient_opening)?;
++    open(1, queries, evaluation_values, evaluation_opening)?;
++    Ok(())
 +}
 diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
 index daac448..726a5a7 100644
