@@ -990,6 +990,8 @@ def main():
                     "HasteBootsExtractedStatement.sampled_ntt_compression_from_challenges_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_from_raw_challenges_exact",
                     "HasteBootsExtractedStatement.native_ntt_draw_start_reference",
+                    "HasteBootsExtractedStatement.native_ntt_draw_of_completed",
+                    "HasteBootsExtractedStatement.sampled_ntt_native_draws",
                     "HasteBootsExtractedStatement.native_ntt_draw_words_exact",
                     "HasteBootsExtractedStatement.native_ntt_draw_finished_transcript",
                     "HasteBootsExtractedStatement.native_ntt_draw_receipt_replay",

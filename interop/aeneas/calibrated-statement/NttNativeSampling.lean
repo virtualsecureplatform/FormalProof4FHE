@@ -51,6 +51,95 @@ def NativeNttDraw.words
     rw [List.length_map]
     exact draw.values.property⟩
 
+/-- A completed typed NTT draw supplies the successful native sampler witness. -/
+theorem native_ntt_draw_of_completed
+    (target : System.Platform.numBits = 64)
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler) (fuel : Nat) (draw : NativeGoldNttRelationSampling.Draw) :
+    let finalize := fun bytes : InputIndexedOracle.Input => shake256ReferenceFinalize
+      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    (OracleProgram.run (NativeGoldNttRelationSampling.sample fuel draw.request) world).run.1 =
+      .finished draw.state draw.after →
+    Nonempty (NativeNttDraw finalize digest config draw.request) := by
+  intro finalize world finished
+  obtain ⟨start, startAt, _, _, _⟩ := native_ntt_draw_start_reference digest draw.request
+  let p := NativeFields.goldilocksModulus
+  let request := draw.request
+  let parent := NativePrimeRequest.prepare request.before .vector
+  let count := request.count.val
+  have completed : (OracleProgram.run (NativeFieldVector.request p fuel parent request.label count)
+      world).run.1 = .finished draw.state draw.after := by
+    simpa only [NativeGoldNttRelationSampling.sample, NativePrimeRequest.request_eq_collector] using finished
+  have valid := NativeFieldVector.request_values_valid p fuel parent request.label count world
+  have done := NativeFieldVector.request_status p fuel parent request.label count world
+  have length := NativeFieldVector.request_finished_length p fuel parent request.label count world
+    draw.state draw.after completed
+  rw [completed] at valid done
+  let encode := fun value => UScalar.mk (ty := .U128) (BitVec.ofNat 128 value)
+  let values := draw.state.values.map encode
+  have valuesAt : values.map UScalar.val = draw.state.values := by
+    rw [List.map_map]
+    conv_rhs => rw [← List.map_id draw.state.values]
+    apply List.map_congr_left
+    intro value member
+    have bound := valid value member
+    have limit : value < 2 ^ 128 := Nat.lt_trans bound (by decide : p < 2 ^ 128)
+    change value % 2 ^ 128 = value
+    exact Nat.mod_eq_of_lt limit
+  let initial := NativeFieldVector.initial start.buffered.phase count
+  have stateAt := congrArg NativeFieldVector.stateOf completed
+  simp only [NativeFieldVector.run_request, NativeFieldVector.driveExecute,
+    NativeFieldVector.finish_state] at stateAt
+  have executed : (NativeFieldVector.execute p fuel initial world).1 = draw.state := by
+    dsimp only [initial]
+    rw [startAt]
+    exact stateAt
+  have modeled := (diagnostic_coefficients_vector_iff config.sampler world p config.modulus
+    config.mask config.width config.fits count start.buffered.phase draw.state.phase values).mpr
+    ⟨fuel, by change (NativeFieldVector.execute p fuel initial world).1.remaining = 0; rw [executed]; exact done,
+      by change (NativeFieldVector.execute p fuel initial world).1.values = _; rw [executed, valuesAt],
+      by change (NativeFieldVector.execute p fuel initial world).1.phase = _; rw [executed]⟩
+  have callbackAt (width : Nat) (eq : config.sampler.bytes.val = width) :
+      phaseCallback world width (eq ▸ (UScalar.le_equiv _ _).mp config.fits) =
+        phaseCallback world config.sampler.bytes.val ((UScalar.le_equiv _ _).mp config.fits) := by
+    cases eq
+    rfl
+  rw [callbackAt _ config.width] at modeled
+  obtain ⟨final, _, returned⟩ := native_field_coefficients_lift config.sampler config.fits
+    count start draw.state.phase values modeled
+  have fits : values.length ≤ Usize.max := by
+    have cap := Usize.max_succ_eq_pow
+    rw [target] at cap
+    have bounded : count < 2 ^ 64 := request.count.isLt
+    change (draw.state.values.map encode).length ≤ Usize.max
+    rw [List.length_map, length]
+    omega
+  exact ⟨⟨start, final, ⟨values, fits⟩, startAt, returned⟩⟩
+
+/-- Recover the row draw and every ordered coefficient draw of a prepared NTT relation. -/
+theorem sampled_ntt_native_draws
+    (target : System.Platform.numBits = 64)
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler) (ctx : NativeGoldNttRelationProgram.Context)
+    (work : NativeGoldNttRelationSampling.Prepared) :
+    let finalize := fun bytes : InputIndexedOracle.Input => shake256ReferenceFinalize
+      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work →
+    Nonempty (NativeNttDraw finalize digest config work.rows.request ×
+      (∀ entry : {entry // entry ∈ work.compression.entries},
+        NativeNttDraw finalize digest config entry.val.1.request)) := by
+  intro finalize world sampled
+  have origin := NativeGoldNttRelationSampling.program_origin ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  have initialized := NativeGoldNttRelationSampling.initialized ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  obtain ⟨row⟩ := native_ntt_draw_of_completed target digest config ctx.fieldFuel work.rows origin.2.2.1
+  exact ⟨row, fun entry => Classical.choice
+    (native_ntt_draw_of_completed target digest config ctx.fieldFuel entry.val.1
+      (initialized.2.1 entry.val entry.property).1)⟩
+
 theorem native_ntt_draw_words_exact
     {finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64)}
     {digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte}
