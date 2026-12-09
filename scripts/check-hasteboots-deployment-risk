@@ -888,6 +888,8 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_worklist_of_captured_reply",
                 "HasteBootsExtractedStatement.batch_opening_arrays_of_wire_prefix",
                 "HasteBootsExtractedStatement.batch_opening_arrays_of_serialized_range",
+                "HasteBootsExtractedStatement.matchChunks_success_split",
+                "HasteBootsExtractedStatement.batch_opening_arrays_of_file_writes",
                 "HasteBootsExtractedStatement.preparedBatchColumnReadsOfCapturedReply",
                 "HasteBootsExtractedStatement.prepared_batch_column_read_zip_segment",
                 "HasteBootsExtractedStatement.captured_batch_job_index",

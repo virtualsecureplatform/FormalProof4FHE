@@ -2040,6 +2040,36 @@ theorem batch_opening_arrays_of_serialized_range (target : System.Platform.numBi
   exact batch_opening_arrays_of_wire_prefix target test evaluations columns opening _ _ rest frame.symm decoded
 
 open FormalProof4FHE.HasteBoots in
+/-- Recover a batch opening from its range in a successful whole-file
+writer comparison. The surrounding writes determine both cursors. -/
+theorem batch_opening_arrays_of_file_writes (target : System.Platform.numBits = 64)
+    (test : Slice Std.U64) (evaluations : Slice (Slice Std.U64))
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (opening : NativeGoldBatchOpening.Opening) (input : Slice Std.U8) (stop : Std.Usize)
+    (before chunks after : List (Slice Std.U8)) (rest : InputIndexedOracle.Input)
+    (serialized : chunks.flatMap (fun c => c.val.map wireByte) =
+      (NativeGoldBatchOpening.openingChunks (batchOpeningOfNativeArrays target test evaluations columns)).flatten)
+    (matched : matchChunks input 0#usize (before ++ (chunks ++ after)) = ok (some stop))
+    (decoded : NativeGoldBatchOpening.codec.read
+      ((input.val.drop (before.flatMap (fun c => c.val.map wireByte)).length).map wireByte) =
+      some (opening, rest)) :
+    test.val.map wireWord = opening.test.val ∧
+      evaluations.val.map (fun row => row.val.map wireWord) = opening.evaluations.val.map (fun row => row.val) ∧
+      columns.val.map (fun col => (col.1.val.map wireWord, col.2.val)) =
+        opening.columns.val.map (fun col => (col.values.val, col.path.val)) ∧
+      (input.val.drop ((before.flatMap (fun c => c.val.map wireByte)).length +
+        (chunks.flatMap (fun c => c.val.map wireByte)).length)).map wireByte = rest := by
+  obtain ⟨start, _, remaining, startAt⟩ :=
+    matchChunks_success_split input 0#usize stop before (chunks ++ after) matched
+  have startByte : start.val = (before.flatMap (fun c => c.val.map wireByte)).length := by
+    simpa only [show (0#usize : Std.Usize).val = 0 from rfl, Nat.zero_add] using startAt
+  obtain ⟨next, openingRun, _, nextAt⟩ :=
+    matchChunks_success_split input start stop chunks after remaining
+  have opened := batch_opening_arrays_of_serialized_range target test evaluations columns opening input
+    start next chunks rest serialized openingRun (by simpa only [startByte] using decoded)
+  simpa only [nextAt, startByte] using opened
+
+open FormalProof4FHE.HasteBoots in
 /-- Read the two native producer arrays at the prepared job's absolute
 position. The column arrays retain the decoder's values and path words. -/
 def preparedBatchColumnReadOfWorklist

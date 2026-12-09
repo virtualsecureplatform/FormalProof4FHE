@@ -1326,6 +1326,28 @@ def matchChunks (input : Slice Std.U8) (pos : Std.Usize) : List (Slice Std.U8) �
     let some next ← statement.match_chunk input pos chunk | return none
     matchChunks input next chunks
 
+/-- A successful stream comparison can be split at any writer boundary.
+The intermediate cursor advances by exactly the bytes already compared. -/
+theorem matchChunks_success_split (input : Slice Std.U8) (start stop : Std.Usize)
+    (before after : List (Slice Std.U8))
+    (matched : matchChunks input start (before ++ after) = ok (some stop)) :
+    ∃ middle, matchChunks input start before = ok (some middle) ∧
+      matchChunks input middle after = ok (some stop) ∧
+      middle.val = start.val + (before.flatMap (fun c => c.val.map wireByte)).length := by
+  induction before generalizing start with
+  | nil => exact ⟨start, rfl, matched, by simp⟩
+  | cons chunk before ih =>
+    simp only [List.cons_append, matchChunks] at matched
+    obtain ⟨read, first, later⟩ := successfulBind matched
+    cases read with
+    | none => cases Result.ok.inj later
+    | some next =>
+      obtain ⟨middle, prefixRun, suffixRun, cursor⟩ := ih next later
+      refine ⟨middle, ?_, suffixRun, ?_⟩
+      · simp only [matchChunks, first, bind_tc_ok, prefixRun]
+      · rw [cursor, (match_chunk_frame input start chunk next first).1,
+          List.flatMap_cons, List.length_append, List.length_map, Nat.add_assoc]
+
 private theorem chunksFrame (input : Slice Std.U8) (pos stop : Std.Usize) (chunks : List (Slice Std.U8))
     (run : matchChunks input pos chunks = ok (some stop)) :
     suffix input pos = chunks.flatMap (fun c => c.val.map wireByte) ++ suffix input stop := by
