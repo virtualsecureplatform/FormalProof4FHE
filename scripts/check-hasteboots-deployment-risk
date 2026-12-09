@@ -50,6 +50,40 @@ def check_batch_capture_fixture(reference, capture):
         raise SystemExit(f"Paired native batch captures use different {filename} files")
 
 
+def check_batch_field_receipt(capture, shape, request, payload, receipt):
+    """Replay the field draw and check the words used by the native worker."""
+    modulus = 0xFFFFFFFF00000001
+    count = shape["width"] * shape["rows"]
+    expected_payload = modulus.to_bytes(16, "little") + count.to_bytes(8, "little")
+    if payload != expected_payload or len(receipt) != 80:
+        raise SystemExit("Invalid native NTT batch field request or receipt")
+
+    with capture.with_name("batch-operands.bin").open("rb") as operands:
+        header = operands.read(56)
+        if (len(header) != 56 or header[:8] != b"BATCH01\0" or
+                struct.unpack_from("<Q", header, 48)[0] != count):
+            raise SystemExit("Invalid native NTT batch field operand header")
+        captured = operands.read(count * 8)
+        if len(captured) != count * 8:
+            raise SystemExit("Truncated native NTT batch field operands")
+
+    sampler = hashlib.shake_256(request)
+    raw = b""
+    accepted = bytearray()
+    while len(accepted) < len(captured):
+        previous = len(raw)
+        raw = sampler.digest(previous + len(captured) - len(accepted))
+        for offset in range(previous, len(raw), 8):
+            word = raw[offset:offset + 8]
+            if int.from_bytes(word, "little") < modulus:
+                accepted.extend(word)
+    if bytes(accepted) != captured:
+        raise SystemExit("The native NTT workers used different field challenge words")
+    digest = hashlib.shake_256(b"HasteBoots consumed field bytes v1" + raw).digest(64)
+    if receipt != len(raw).to_bytes(16, "little") + digest:
+        raise SystemExit("The native NTT field receipt differs from the consumed SHAKE-256 bytes")
+
+
 def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
     """Bind both native batch roots and sampled worklists to one NTT transcript."""
     phases = ("coefficient-enter", "coefficient-return", "evaluation-enter", "evaluation-return")
@@ -106,6 +140,10 @@ def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
         requested, = struct.unpack("<Q", request)
         trace = load_rayon_capture(capture)
         shape = trace["events"][0]["operand_shape"]
+        if frames[1][1] != b"vector" or frames[2][1] != b"prime vector":
+            raise SystemExit("Unexpected native NTT batch field request kind")
+        receipt_start, receipt = frames[4]
+        check_batch_field_receipt(capture, shape, after[:receipt_start], frames[3][1], receipt)
         if domain == 0 or domain & (domain - 1) or domain * shape["block"] != shape["stride"]:
             raise SystemExit("Invalid native NTT column-sampling domain")
         if requested != len(reply) or hashlib.shake_256(after[:start]).digest(requested) != reply:
@@ -117,7 +155,7 @@ def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
         if sampled != list(enumerate(indices)):
             raise SystemExit("The native NTT callback worklist differs from the sampled transcript indices")
         worklists.append((domain, reply, draws, indices))
-    print("Matched both NTT batch roots and worklists to the native transcript handoff.", flush=True)
+    print("Matched both NTT batch roots, field receipts, and worklists to the native transcript handoff.", flush=True)
     return worklists
 
 
