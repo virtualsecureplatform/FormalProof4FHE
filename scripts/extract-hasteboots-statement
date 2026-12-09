@@ -697,6 +697,7 @@ for rows in ("coefficients", "evaluations"):
         .map(|v| compressed_value(shape, v, &compression))
         .collect::<Result<Vec<_>, _>>()?;
 """
+ntt_opening_calls = []
 for side in ("coefficient", "evaluation"):
     opening_call = f"""    {side}s
         .parameters
@@ -709,6 +710,7 @@ for side in ("coefficient", "evaluation"):
         )
         .map_err(convert)"""
     opening_suffix += opening_call + "?;\n"
+    ntt_opening_calls.append(opening_call)
 opening_suffix += "    Ok(())\n}"
 ntt_body = verify_body[verify_body.index("{"):]
 if re.sub(r"\s+", "", ntt_body) != re.sub(r"\s+", "", "{" + ntt_prefix + opening_suffix):
