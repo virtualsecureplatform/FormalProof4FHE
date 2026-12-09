@@ -474,7 +474,8 @@ theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Con
         prefixLog ++ [.start key, .output key 0 reply] ∧
       work.jobs.map NativeGoldColumnWorker.Job.index =
         NativeIndexRequest.distinct (NativeIndexRequest.ordered (ctx.parameters.code.blocks.val)
-          ctx.parameters.queries.val reply) := by
+          ctx.parameters.queries.val reply) ∧
+      reply = InputIndexedOracle.bytes world key 0 (ctx.parameters.queries.val * 8) := by
   obtain ⟨geometry, binding, state, weights, sample, planRoot, test, evaluations, jobs,
     columns, _, _, _, attached, rfl⟩ := NativeGoldBatchPcsProgram.prepared_origin ctx world work prepared
   obtain ⟨next, prefixRun, structured, sampled, count⟩ :=
@@ -491,7 +492,7 @@ theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Con
     ctx.parameters.queries world valid
   let prefixLog := (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description
     ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.2
-  refine ⟨prefixLog, key, reply, ?_, ?_⟩
+  refine ⟨prefixLog, key, reply, ?_, ?_, rfl⟩
   · simp only [NativeGoldBatchPcsProgram.run_prepareProgram, NativeGoldBatchColumns.run_protocol, prefixRun,
       NativeGoldBatchColumns.continuePrelude, NativeGoldBatchColumns.run_afterField, structured]
     rw [request]
@@ -499,6 +500,29 @@ theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Con
     rw [request] at sampled
     cases sampled
     rfl
+
+open FormalProof4FHE.HasteBoots in
+/-- Once the captured SHAKE input is identified in the preparation log,
+its response in the selected oracle world determines the final output. -/
+theorem prepared_batch_index_output_of_start (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (key reply : InputIndexedOracle.Input)
+    (startAt : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.dropLast.getLast? =
+      some (.start key))
+    (replyAt : InputIndexedOracle.bytes world key 0 (ctx.parameters.queries.val * 8) = reply) :
+    (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
+      some (.output key 0 reply) := by
+  obtain ⟨prefixLog, expectedKey, expectedReply, history, _, squeeze⟩ :=
+    prepared_batch_index_reply_worklist ctx world work prepared
+  have split : prefixLog ++ [.start expectedKey, .output expectedKey 0 expectedReply] =
+      (prefixLog ++ [.start expectedKey]) ++ [.output expectedKey 0 expectedReply] := by
+    simp only [List.append_assoc, List.cons_append, List.nil_append]
+  rw [history, split, List.dropLast_concat, List.getLast?_append_of_ne_nil _ (by simp)] at startAt
+  have keyEq := NativeTranscript.Observation.start.inj (Option.some.inj startAt)
+  rw [history, List.getLast?_append_of_ne_nil _ (by simp)]
+  simp only [List.getLast?_cons_cons, List.getLast?_singleton]
+  rw [squeeze, keyEq, replyAt]
 
 open FormalProof4FHE.HasteBoots in
 /-- A captured final index reply and its checked decoding identify every
@@ -512,7 +536,7 @@ theorem prepared_batch_worklist_of_captured_reply (ctx : NativeGoldBatchPcsProgr
     (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
       ctx.parameters.queries.val reply) = nativeIndices) :
     work.jobs.map NativeGoldColumnWorker.Job.index = nativeIndices := by
-  obtain ⟨prefixLog, expectedKey, expectedReply, history, worklist⟩ :=
+  obtain ⟨prefixLog, expectedKey, expectedReply, history, worklist, _⟩ :=
     prepared_batch_index_reply_worklist ctx world work prepared
   rw [history, List.getLast?_append_of_ne_nil _ (by simp)] at observed
   have replyEq := (NativeTranscript.Observation.output.inj (Option.some.inj observed)).2.2

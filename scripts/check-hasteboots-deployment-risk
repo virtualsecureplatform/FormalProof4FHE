@@ -147,12 +147,14 @@ theorem captured_ntt_{role}_prepared_jobs (ctx : NativeGoldBatchPcsProgram.Conte
     (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
     (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
     (key : InputIndexedOracle.Input)
-    (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
-      some (.output key 0 capturedNtt_{role}_reply))
+    (startAt : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.dropLast.getLast? =
+      some (.start key))
+    (replyAt : InputIndexedOracle.bytes world key 0 (ctx.parameters.queries.val * 8) = capturedNtt_{role}_reply)
     (domainAt : ctx.parameters.code.blocks.val = {domain})
     (countAt : ctx.parameters.queries.val = {len(draws)}) :
     work.jobs.map NativeGoldColumnWorker.Job.index = {indices} := by
-  apply prepared_batch_worklist_of_captured_reply ctx world work prepared key _ _ observed
+  apply prepared_batch_worklist_of_captured_reply ctx world work prepared key _ _
+    (prepared_batch_index_output_of_start ctx world work prepared key _ startAt replyAt)
   rw [domainAt, countAt]
   exact captured_ntt_{role}_worklist
 
@@ -689,6 +691,7 @@ def main():
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
                 "HasteBootsExtractedStatement.prepared_batch_worker_authentication_log",
                 "HasteBootsExtractedStatement.prepared_batch_index_reply_worklist",
+                "HasteBootsExtractedStatement.prepared_batch_index_output_of_start",
                 "HasteBootsExtractedStatement.prepared_batch_worklist_of_captured_reply",
                 "HasteBootsExtractedStatement.captured_batch_job_index",
                 "HasteBootsExtractedStatement.prepared_batch_zip_of_captured_reply",
