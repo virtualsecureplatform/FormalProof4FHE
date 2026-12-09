@@ -66,6 +66,7 @@ theorem production_context_digest_refines {C M E : Type}
       have flattened : ([NativeBrakedownContext.domain, bytes.val.map (fun byte => byte.bv.toFin)] :
           List InputIndexedOracle.Input).flatten = input := by simp [input]
       rw [sha512_unix_x86_updates_exact hasAvx2 partition complete, flattened, bind_tc_ok]
+      rfl
     · exact NativeBrakedownContext.context_success row parameters input inputAt world
 
 end HasteBootsExtractedStatement
