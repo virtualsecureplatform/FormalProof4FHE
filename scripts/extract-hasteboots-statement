@@ -8082,6 +8082,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.prepared_batch_claim_finish",
          "HasteBootsExtractedStatement.prepared_batch_extracted_claim_verdict",
          "HasteBootsExtractedStatement.batch_original_claim_loop_verdict",
+         "HasteBootsExtractedStatement.prepared_batch_comparison_exact",
+         "HasteBootsExtractedStatement.prepared_batch_claim_loop_exact",
          "HasteBootsExtractedStatement.prepared_batch_suffix_verdict",
          "HasteBootsExtractedStatement.batch_coordinate_from_arrays",
          "HasteBootsExtractedStatement.batch_column_checks_from_arrays",

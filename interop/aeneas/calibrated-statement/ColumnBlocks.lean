@@ -1291,6 +1291,41 @@ private noncomputable def preparedBatchComparison (target : System.Platform.numB
     ⟨out.val,out.property⟩ claimed
 
 open FormalProof4FHE.HasteBoots in
+/-- Each prepared native comparison returns the modeled claim mismatch bit. -/
+theorem prepared_batch_comparison_exact (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val))
+    (index : Fin work.binding.queries.val.length) :
+    preparedBatchComparison target ctx work c width cols index = ok (decide
+      (NativeGoldBatchPcsProgram.claim ctx.parameters work.binding ctx.opening index ≠ .ok ())) := by
+  obtain ⟨loaded,claimed,_,responseAt,claimAt,_,_⟩ := prepared_batch_claim_finish ctx world work prepared index
+  have valid := NativeGoldBatchPcsProgram.prepared_query_valid ctx world work prepared index
+  have pairs := batchPackedRawPairs width ((work.binding.queries.val.get index).models.drop ctx.parameters.leftVariables.val)
+    (fun pair member => by rw [w]; exact valid pair (List.mem_of_mem_drop member))
+  unfold preparedBatchComparison
+  dsimp only
+  rw [responseAt,claimAt]
+  exact prepared_batch_extracted_claim_verdict ctx world work prepared index loaded claimed responseAt claimAt
+    (batchNativeRow target loaded) (batchNativeRow target claimed)
+    (batchNativeWords loaded.val).symm (batchNativeWords claimed.val).symm c width cols w right _ pairs
+
+open FormalProof4FHE.HasteBoots in
+theorem prepared_batch_claim_loop_exact (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
+    batchClaimLoop (preparedBatchComparison target ctx work c width cols) (List.finRange work.binding.queries.val.length) =
+      ok (decide (NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ())) :=
+  batch_original_claim_loop_verdict _ _ _ _ (prepared_batch_comparison_exact target ctx world work prepared c width cols w right)
+
+open FormalProof4FHE.HasteBoots in
 /-- A prepared batch with accepted columns reaches the extracted suffix
 loop and returns the modeled acceptance bit for every original claim. -/
 theorem prepared_batch_suffix_verdict {M : Type} (target : System.Platform.numBits = 64)
@@ -1304,20 +1339,7 @@ theorem prepared_batch_suffix_verdict {M : Type} (target : System.Platform.numBi
     (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
     batchClaimLoop (preparedBatchComparison target ctx work c width cols) (List.finRange work.binding.queries.val.length) =
       ok true ↔ NativeGoldBatchPcsProgram.status ctx work pool = .accepted work.sample.transcript := by
-  have exactRead (index : Fin work.binding.queries.val.length) :
-      preparedBatchComparison target ctx work c width cols index = ok (decide
-        (NativeGoldBatchPcsProgram.claim ctx.parameters work.binding ctx.opening index ≠ .ok ())) := by
-    obtain ⟨loaded,claimed,_,responseAt,claimAt,_,_⟩ := prepared_batch_claim_finish ctx world work prepared index
-    have valid := NativeGoldBatchPcsProgram.prepared_query_valid ctx world work prepared index
-    have pairs := batchPackedRawPairs width ((work.binding.queries.val.get index).models.drop ctx.parameters.leftVariables.val)
-      (fun pair member => by rw [w]; exact valid pair (List.mem_of_mem_drop member))
-    unfold preparedBatchComparison
-    dsimp only
-    rw [responseAt,claimAt]
-    exact prepared_batch_extracted_claim_verdict ctx world work prepared index loaded claimed responseAt claimAt
-      (batchNativeRow target loaded) (batchNativeRow target claimed)
-      (batchNativeWords loaded.val).symm (batchNativeWords claimed.val).symm c width cols w right _ pairs
-  rw [batch_original_claim_loop_verdict _ _ _ _ exactRead,Result.ok.injEq,decide_eq_true_eq,
+  rw [prepared_batch_claim_loop_exact target ctx world work prepared c width cols w right, Result.ok.injEq, decide_eq_true_eq,
     NativeGoldBatchPcsProgram.status_accepted ctx work pool work.sample.transcript]
   simp only [columns,true_and,and_true]
 
