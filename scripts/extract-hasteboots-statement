@@ -1392,9 +1392,50 @@ where
     (Ok((random, structured, indices)), transcript)
 }
 """
+original_atomic_worklist = """        let mut columns = trans
+            .get_index_challenges(b"mw atomic column block v5", length, count)
+            .expect("trusted atomic Brakedown power-of-two domain and byte count");
+        columns.sort_unstable();
+        columns.dedup();
+        return columns;"""
+patched_atomic_worklist = """        let columns = trans
+            .get_index_challenges(b"mw atomic column block v5", length, count)
+            .expect("trusted atomic Brakedown power-of-two domain and byte count");
+        return batch_atomic_sort_dedup(
+            columns,
+            |mut columns| {
+                columns.sort_unstable();
+                columns
+            },
+            |mut columns| {
+                columns.dedup();
+                columns
+            },
+        );"""
+original_batch_count_guard = """        if indices.len() != proof.columns.len() {
+            return Err(Error("incorrect distinct column count"));"""
+patched_batch_count_guard = """        if batch_column_count_mismatch(indices.len(), proof.columns.len()) {
+            return Err(Error("incorrect distinct column count"));"""
+batch_atomic_worklist_source = """
+/// Normalize the atomic draw sequence for the transmitted column worklist.
+pub fn batch_atomic_sort_dedup<S, D>(columns: Vec<usize>, sort: S, dedup: D) -> Vec<usize>
+where
+    S: FnOnce(Vec<usize>) -> Vec<usize>,
+    D: FnOnce(Vec<usize>) -> Vec<usize>,
+{
+    let columns = sort(columns);
+    dedup(columns)
+}
+
+/// Check the transmitted column count before preparing worker operands.
+pub fn batch_column_count_mismatch(indices: usize, columns: usize) -> bool {
+    indices != columns
+}
+"""
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(original_batch_dimensions) != 1
         or batch_source.count(original_batch_binding_tail) != 1
+        or batch_source.count(original_atomic_worklist) != 1 or batch_source.count(original_batch_count_guard) != 1
         or batch_source.count(original_batch_dimensions + batch_sampling_guard_end + original_batch_sampling) != 1
         or batch_source.count(original_context_digest_sequence) != 1 or patched_batch_source != (
         batch_source.replace(original_batch_finish, patched_batch_finish)
@@ -1406,11 +1447,14 @@ if (batch_source.count(original_batch_finish) != 1 or batch_source.count(origina
         .replace(original_response_row, patched_response_row)
         .replace(original_response_rows, patched_response_rows)
         .replace(original_finish_fold, patched_finish_fold)
+        .replace(original_atomic_worklist, patched_atomic_worklist)
+        .replace(original_batch_count_guard, patched_batch_count_guard)
         + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source
         + batch_group_update_source + batch_group_find_source + batch_prefix_equal_source
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
         + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source + finish_fold_source
         + batch_dimensions_loop_source + batch_dimensions_source + batch_bind_inputs_source + batch_bind_message_source + context_digest_updates_source + batch_draw_samples_source
+        + batch_atomic_worklist_source
     )
 ):
     raise SystemExit("Production verifier differs from the checked batch shape, sampling, finish, grouping or response copy")
@@ -3048,13 +3092,9 @@ pinned_response_fields = fragment(batch_verify,
     r'trans\.append_message\(\s*b"([^"]+)",\s*&\(&proof\.(\w+),\s*&proof\.(\w+)\),\s*\);')
 if (batch_response_label, *batch_response_fields) != pinned_response_fields:
     raise SystemExit("The live batch response tuple differs from the pinned verifier")
-batch_column_mismatch = fragment(batch_verify,
-    r'if (indices\.len\(\) != proof\.columns\.len\(\)) \{\s*'
-    r'return Err\(Error\("incorrect distinct column count"\)\);\s*\}')
-batch_column_mismatch_fn = (
-    "pub fn batch_column_count_mismatch(indices: usize, columns: usize) -> bool { "
-    + batch_column_mismatch.replace("indices.len()", "indices").replace("proof.columns.len()", "columns")
-    + " }\n")
+batch_column_mismatch_fn = "\n" + fragment(
+    patched_batch_source, r"^pub fn batch_column_count_mismatch\(.*?^\}"
+) + "\n"
 bind_many = fragment(batch_source, r"^    fn bind_many<F, H>\(.*?^    \}")
 bind_body = """
     if queries.is_empty() || queries.len() != values.len() {
@@ -3122,16 +3162,9 @@ fragment(sample, r'-> Vec<usize> \{\s*if trans\.uses_atomic_brakedown_columns\(\
          r'\.get_index_challenges\(b"mw atomic column block v5", length, count\)\s*'
          r'\.expect\("trusted atomic Brakedown power-of-two domain and byte count"\);\s*'
          r'columns\.sort_unstable\(\);\s*columns\.dedup\(\);\s*return columns;\s*\}')
-atomic_sort_dedup = fragment(sample,
-    r'(columns\.sort_unstable\(\);\s*columns\.dedup\(\);)\s*return columns;')
-# Model the standard-library mutations as ownership-preserving callbacks.
-batch_atomic_sort_dedup_fn = (
-    "\npub fn batch_atomic_sort_dedup<S: FnOnce(Vec<usize>) -> Vec<usize>, D: FnOnce(Vec<usize>) -> Vec<usize>>(\n"
-    "    columns: Vec<usize>, sort: S, dedup: D,\n"
-    ") -> Vec<usize> {\n    "
-    + atomic_sort_dedup.replace("columns.sort_unstable();", "let columns = sort(columns);")
-        .replace("columns.dedup();", "let columns = dedup(columns);")
-    + "\n    columns\n}\n")
+batch_atomic_sort_dedup_fn = "\n" + fragment(
+    patched_batch_source, r"^pub fn batch_atomic_sort_dedup<.*?^\}"
+) + "\n"
 get_indices = fragment(transcript_source, r"^    pub fn get_index_challenges\(.*?^    \}")
 fragment(get_indices, r'if !domain\.is_power_of_two\(\) \|\| count\.checked_mul\(8\)\.is_none\(\) \{\s*'
          r'return Err\("invalid index phase dimensions"\);\s*\}\s*if let Some\(\(bytes, _\)\) = &mut self\.classical \{\s*'
@@ -10205,6 +10238,7 @@ decls.append("HasteBootsExtractedStatement.batch_atomic_index_worklist_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_sort_dedup_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_sort_dedup_count_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_sort_dedup_of_index_request")
+decls.append("HasteBootsExtractedStatement.production_batch_worklist_dispatch_exact")
 decls.append("HasteBootsExtractedStatement.batch_bind_inputs_exact")
 decls.append("HasteBootsExtractedStatement.batch_bind_inputs_acceptance")
 decls.append("HasteBootsExtractedStatement.batch_bind_message_exact")
@@ -10327,6 +10361,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["BatchBindingInputs.lean"] + proof_sources["BatchBindingMessage.lean"]
                    + proof_sources["ContextDigestUpdates.lean"]
                    + proof_sources["BatchDrawSamples.lean"]
+                   + proof_sources["ProductionBatchWorklistCapture.lean"]
                    + proof_sources["BatchClaimFinish.lean"]
                    + proof_sources["Solinas.lean"]
                    + proof_sources["SimdRouting.lean"]

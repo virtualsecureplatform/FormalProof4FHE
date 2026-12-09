@@ -148,10 +148,10 @@ index afe8aaa..e6946b1 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..2ef4c3f 100644
+index 5215991..c3ceb3a 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
-@@ -500,31 +500,31 @@
+@@ -500,32 +500,32 @@
          let stride = blocks * block;
          let rows = (1usize << self.left_vars) * self.width;
          let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
@@ -183,8 +183,6 @@ index 5215991..2ef4c3f 100644
 -        trans.append_message(
 -            b"mw batch linear responses",
 -            &(&proof.test, &proof.evaluations),
--        );
--        let indices = sample_columns(trans, blocks, self.queries);
 +        let (samples, _) = batch_draw_samples(
 +            trans,
 +            |trans| {
@@ -201,11 +199,14 @@ index 5215991..2ef4c3f 100644
 +                let indices = sample_columns(trans, blocks, self.queries);
 +                (indices, trans)
 +            },
-+        );
+         );
+-        let indices = sample_columns(trans, blocks, self.queries);
+-        if indices.len() != proof.columns.len() {
 +        let (random, structured, indices) = samples?;
-         if indices.len() != proof.columns.len() {
++        if batch_column_count_mismatch(indices.len(), proof.columns.len()) {
              return Err(Error("incorrect distinct column count"));
          }
+         let encoded_test = self.encode_responses(&proof.test);
 @@ -534,7 +534,7 @@
              .par_iter()
              .map(|v| self.encode_responses(v))
@@ -367,7 +368,32 @@ index 5215991..2ef4c3f 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -1087,3 +1069,256 @@
+@@ -888,12 +870,20 @@
+     count: usize,
+ ) -> Vec<usize> {
+     if trans.uses_atomic_brakedown_columns() {
+-        let mut columns = trans
++        let columns = trans
+             .get_index_challenges(b"mw atomic column block v5", length, count)
+             .expect("trusted atomic Brakedown power-of-two domain and byte count");
+-        columns.sort_unstable();
+-        columns.dedup();
+-        return columns;
++        return batch_atomic_sort_dedup(
++            columns,
++            |mut columns| {
++                columns.sort_unstable();
++                columns
++            },
++            |mut columns| {
++                columns.dedup();
++                columns
++            },
++        );
+     }
+     let sampled = rejection_columns(length, count, || {
+         let mut bytes = [0u8; 8];
+@@ -1087,3 +1077,271 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -623,6 +649,21 @@ index 5215991..2ef4c3f 100644
 +    let transcript = bind(transcript);
 +    let (indices, transcript) = draw(transcript);
 +    (Ok((random, structured, indices)), transcript)
++}
++
++/// Normalize the atomic draw sequence for the transmitted column worklist.
++pub fn batch_atomic_sort_dedup<S, D>(columns: Vec<usize>, sort: S, dedup: D) -> Vec<usize>
++where
++    S: FnOnce(Vec<usize>) -> Vec<usize>,
++    D: FnOnce(Vec<usize>) -> Vec<usize>,
++{
++    let columns = sort(columns);
++    dedup(columns)
++}
++
++/// Check the transmitted column count before preparing worker operands.
++pub fn batch_column_count_mismatch(indices: usize, columns: usize) -> bool {
++    indices != columns
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
