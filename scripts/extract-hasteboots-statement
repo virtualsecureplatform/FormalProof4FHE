@@ -1980,14 +1980,12 @@ entry_body("match_encoding", r"^fn match_encoding<.*?^\}", """
 entry_body("match_folded_tables", r"^fn match_folded_tables\(.*?^\}", """
     let mismatch = "typed NTT folded tables differ from the wire";
     for table in tables {
-        pos = statement_reader::match_wire_word(bytes, pos, table.len() as u64).ok_or(mismatch)?;
-        for row in table {
-            pos = statement_reader::match_wire_word(bytes, pos, row.len() as u64).ok_or(mismatch)?;
-            for value in row {
-                pos = statement_reader::match_wire_word(bytes, pos, value.wire_word())
-                    .ok_or(mismatch)?;
-            }
-        }
+        pos = statement_reader::match_wire_vector(bytes, pos, table.len(), mismatch, |r, pos| {
+            let row = &table[r];
+            statement_reader::match_wire_vector(bytes, pos, row.len(), mismatch, |i, pos| {
+                statement_reader::match_wire_word(bytes, pos, row[i].wire_word()).ok_or(mismatch)
+            })
+        })?;
     }
     Ok(pos)
 }
@@ -8165,6 +8163,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.match_wire_word_frame",
          "HasteBootsExtractedStatement.match_ntt_children_cursor_chain",
          "HasteBootsExtractedStatement.match_ntt_children_success_trace",
+         "HasteBootsExtractedStatement.match_wire_vector_frame",
          "HasteBootsExtractedStatement.canonical_ntt_children_start",
          "HasteBootsExtractedStatement.ciphertext_loop_total",
          "HasteBootsExtractedStatement.word_total_bounded", "HasteBootsExtractedStatement.ciphertext_total_bounded",

@@ -284,6 +284,20 @@ pub fn match_ntt_children<E, F: FnMut(usize, usize) -> Result<usize, E>>(
     Ok(pos)
 }
 
+// Read the length of a vector before applying the cursor check to its items.
+pub fn match_wire_vector<E, F: FnMut(usize, usize) -> Result<usize, E>>(
+    input: &[u8],
+    pos: usize,
+    len: usize,
+    mismatch: E,
+    check: F,
+) -> Result<usize, E> {
+    let Some(first) = match_wire_word(input, pos, len as u64) else {
+        return Err(mismatch);
+    };
+    match_ntt_children(first, len, check)
+}
+
 // Goldilocks extension elements carry a vector header and exactly three words.
 struct Extension;
 

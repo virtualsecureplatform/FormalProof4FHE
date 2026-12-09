@@ -533,6 +533,41 @@ theorem match_ntt_children_success_trace {E F : Type}
   rw [match_ntt_children_exact] at success
   simpa using trace count.val 0#usize pos state (by simp) success
 
+/-- A successful native vector comparison consumes its count word and
+the bytes of each checked item, in index order. -/
+theorem match_wire_vector_frame {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (input : Slice Std.U8) (start len stop : Std.Usize) (mismatch : E) (state : F)
+    (items : Nat → InputIndexedOracle.Input)
+    (run : statement.match_wire_vector check input start len mismatch state = ok (.Ok stop))
+    (eachFrame : ∀ current updated index pos next,
+      index.val < len.val →
+      check.call_mut current (index, pos) = ok (.Ok next, updated) →
+      suffix input pos = items index.val ++ suffix input next) :
+    suffix input start = NativeUsizeMessage.encode (wireWord (UScalar.cast .U64 len)) ++
+      ((List.range len.val).flatMap items ++ suffix input stop) := by
+  simp only [statement.match_wire_vector, lift, bind_tc_ok] at run
+  obtain ⟨firstResult, countRead, loopRun⟩ := successfulBind run
+  cases firstResult with
+  | none => cases Result.ok.inj loopRun
+  | some first =>
+    obtain ⟨cursor, states, cursorAt, _, cursorEnd, calls⟩ :=
+      match_ntt_children_success_trace check first len stop state loopRun
+    have prefixFrame (k : Nat) (within : k ≤ len.val) :
+        suffix input first = (List.range k).flatMap items ++ suffix input (cursor k) := by
+      induction k with
+      | zero => simp [cursorAt]
+      | succ k ih =>
+        have inside : k < len.val := by omega
+        obtain ⟨index, indexAt, called⟩ := calls k inside
+        have frame := eachFrame (states k) (states (k + 1)) index (cursor k) (cursor (k + 1))
+          (by omega) called
+        rw [indexAt] at frame
+        rw [ih (by omega), frame]
+        simp only [List.range_succ, List.flatMap_append, List.flatMap_singleton, List.append_assoc]
+    rw [match_wire_word_frame input start first (UScalar.cast .U64 len) countRead,
+      prefixFrame len.val (Nat.le_refl _), cursorEnd]
+
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
 theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)
