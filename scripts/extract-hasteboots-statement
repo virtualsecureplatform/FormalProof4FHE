@@ -43,6 +43,56 @@ def fragment(text, pattern):
         raise SystemExit(f"Expected exactly one native declaration matching {pattern}")
     return matches[0]
 
+packed_table_source = subprocess.check_output(
+    ["git", "-C", checkout, "show", f"{pin}:algebra/src/matrix_weighted.rs"], text=True
+)
+original_table_validation = """        let size = 1usize
+            .checked_shl(
+                u32::try_from(self.num_vars).map_err(|_| ShapeError("variable count overflow"))?,
+            )
+            .and_then(|n| n.checked_mul(self.width));
+        if self.width == 0 || size != Some(self.values.len()) {
+            return Err(ShapeError("table length or width"));
+        }
+        Ok(())"""
+patched_table_validation = """        match packed_table_validation(self.num_vars, self.width, self.values.len()) {
+            0 => Ok(()),
+            1 => Err(ShapeError("variable count overflow")),
+            _ => Err(ShapeError("table length or width")),
+        }"""
+packed_table_validation_source = """
+/// Validate the dimensions of a packed table.
+pub fn packed_table_validation(num_vars: usize, width: usize, length: usize) -> u8 {
+    if num_vars > u32::MAX as usize {
+        return 1;
+    }
+    let size = match packed_table_power(num_vars) {
+        Some(rows) => rows.checked_mul(width),
+        None => None,
+    };
+    match size {
+        Some(value) if width != 0 && value == length => 0,
+        _ => 2,
+    }
+}
+
+/// Compute the number of rows when the variable count fits the shift.
+pub fn packed_table_power(num_vars: usize) -> Option<usize> {
+    if num_vars < usize::BITS as usize {
+        Some(1usize << num_vars)
+    } else {
+        None
+    }
+}
+"""
+patched_packed_table_source = (checkout / "algebra/src/matrix_weighted.rs").read_text()
+if (packed_table_source.count(original_table_validation) != 1 or patched_packed_table_source !=
+        packed_table_source.replace(original_table_validation, patched_table_validation) + packed_table_validation_source):
+    raise SystemExit("Production packed table differs from the checked validation code")
+packed_table_validation_fn = "\n" + fragment(
+    patched_packed_table_source, r"^pub fn packed_table_validation\(.*?^\}"
+) + "\n" + fragment(patched_packed_table_source, r"^pub fn packed_table_power\(.*?^\}") + "\n"
+
 gold_wire_accessor = """
 impl Goldilocks {
     /// The stored word serialized by the derived wire format.
@@ -1020,7 +1070,7 @@ batch_prefix_equal_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_pr
 batch_group_compare_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_group_compare<.*?^\}") + "\n"
 batch_group_queries_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_group_queries<.*?^\}") + "\n"
 # Keep the native derive field order and types for the two grouping comparisons.
-group_matrix = pinned_file("algebra/src/matrix_weighted.rs")
+group_matrix = packed_table_source
 group_derive = r"#\[derive\(Clone, Debug, Serialize, Deserialize, PartialEq, Eq\)\]"
 group_matrix_fields = fragment(group_matrix, group_derive + r"\s*(pub struct Matrix<F> \{.*?^\})")
 group_pair_fields = fragment(group_matrix, group_derive + r"\s*(pub struct MatrixPair<F> \{.*?^\})")
@@ -3079,7 +3129,7 @@ example.parent.mkdir(exist_ok=True)
 domains = ", ".join(f"({1 << h}, {word})" for h, word in zip(heights, root_words, strict=True))
 # Compile both calls for the verifier's actual element type, including
 # std's destructor specialization. The accessor identifies the length slot.
-packed_impl = fragment(pinned_file("algebra/src/matrix_weighted.rs"), r"^    pub fn fold_in_place\(.*?^    \}")
+packed_impl = fragment(packed_table_source, r"^    pub fn fold_in_place\(.*?^    \}")
 truncate_calls = re.findall(r"self\.values\.truncate\(remaining\);", packed_impl)
 if len(truncate_calls) != 2:
     raise SystemExit("Expected the constant and ordinary packed fold truncations")
@@ -6021,53 +6071,6 @@ finish_allocation = fragment(finish_body, r"let mut values = vec!\[F::zero\(\); 
 finish_dimensions = finish_dimensions.replace("self.", "") + (
     "(remaining, cols, " + finish_allocation.removeprefix("self.") + ")"
 )
-packed_table_source = pinned_file("algebra/src/matrix_weighted.rs")
-original_table_validation = """        let size = 1usize
-            .checked_shl(
-                u32::try_from(self.num_vars).map_err(|_| ShapeError("variable count overflow"))?,
-            )
-            .and_then(|n| n.checked_mul(self.width));
-        if self.width == 0 || size != Some(self.values.len()) {
-            return Err(ShapeError("table length or width"));
-        }
-        Ok(())"""
-patched_table_validation = """        match packed_table_validation(self.num_vars, self.width, self.values.len()) {
-            0 => Ok(()),
-            1 => Err(ShapeError("variable count overflow")),
-            _ => Err(ShapeError("table length or width")),
-        }"""
-packed_table_validation_source = """
-/// Validate the dimensions of a packed table.
-pub fn packed_table_validation(num_vars: usize, width: usize, length: usize) -> u8 {
-    if num_vars > u32::MAX as usize {
-        return 1;
-    }
-    let size = match packed_table_power(num_vars) {
-        Some(rows) => rows.checked_mul(width),
-        None => None,
-    };
-    match size {
-        Some(value) if width != 0 && value == length => 0,
-        _ => 2,
-    }
-}
-
-/// Compute the number of rows when the variable count fits the shift.
-pub fn packed_table_power(num_vars: usize) -> Option<usize> {
-    if num_vars < usize::BITS as usize {
-        Some(1usize << num_vars)
-    } else {
-        None
-    }
-}
-"""
-patched_packed_table_source = (checkout / "algebra/src/matrix_weighted.rs").read_text()
-if (packed_table_source.count(original_table_validation) != 1 or patched_packed_table_source !=
-        packed_table_source.replace(original_table_validation, patched_table_validation) + packed_table_validation_source):
-    raise SystemExit("Production packed table differs from the checked validation code")
-packed_table_validation_fn = "\n" + fragment(
-    patched_packed_table_source, r"^pub fn packed_table_validation\(.*?^\}"
-) + "\n" + fragment(patched_packed_table_source, r"^pub fn packed_table_power\(.*?^\}") + "\n"
 weight_expansion = fragment(packed_table_source, r"^pub fn matrix_weights<F: Field>.*?^\}")
 weight_product = fragment(packed_table_source, r"^    pub fn mul\(&self, right: &Self\).*?^    \}")
 for body, expected in ((weight_expansion, """
@@ -6948,7 +6951,7 @@ pub fn ntt_lagrange_one_hot(count: usize, index: usize) -> Vec<u64> {
     result
 }
 """
-matrix_source = pinned_file("algebra/src/matrix_weighted.rs")
+matrix_source = packed_table_source
 fragment(matrix_source, r"pub fn new\(width: usize, values: Vec<F>\) -> Result<Self, ShapeError> \{\s*"
          r"let matrix = Self \{ width, values \};\s*matrix.validate\(width\)\?;\s*Ok\(matrix\)\s*\}")
 fragment(matrix_source, r"if width == 0 \|\| self.width != width \|\| width.checked_mul\(width\) != Some\(self.values.len\(\)\)")
