@@ -876,6 +876,15 @@ def batchNativeResultAccepted {E : Type} (result : Result (core.result.Result Un
   let returned ← result
   ok (match returned with | .Ok _ => true | .Err _ => false)
 
+theorem batch_native_result_accepts {E : Type} (result : Result (core.result.Result Unit E)) :
+    batchNativeResultAccepted result = ok true ↔ result = ok (.Ok ()) := by
+  cases result with
+  | fail _ | div => simp [batchNativeResultAccepted]
+  | ok result =>
+    cases result with
+    | Ok value => cases value; simp [batchNativeResultAccepted]
+    | Err _ => simp [batchNativeResultAccepted]
+
 private theorem batch_native_claim_range_exact {E : Type} {count : Nat}
     (compare : Fin count → Result Bool) (mismatch : E) (indices : List (Fin count))
     (start : Std.Usize)
@@ -990,15 +999,15 @@ theorem replayCapturedRayon_batch_sha512_flows
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
       recordedBatchOpeningScheduler (extra + events.length) before.memory) world).run
-    (batchNativeResultAccepted (batchNativeFinish result (preparedBatchComparison target ctx work c width cols)
-      "incorrect batch opening value" nativeCount) = ok true ↔
+    (batchNativeFinish result (preparedBatchComparison target ctx work c width cols)
+      "incorrect batch opening value" nativeCount = ok (.Ok ()) ↔
       (NativeGoldNttRelationOpenings.advance before call execution.1).isSome = true) ∧
     execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
       events.map Prod.snd := by
   dsimp only
   have advances := checked_batch_authentication_advance ctx _ work prepared events authenticated extra before call pending
   dsimp only at advances
-  rw [batch_native_finish_exact _ _ _ _ countAt, advances]
+  rw [← batch_native_result_accepts, batch_native_finish_exact _ _ _ _ countAt, advances]
   suffices callbackAgreement : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
       NativeGoldBatchPcsProgram.remainingAuthentication
         (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)
@@ -1018,5 +1027,37 @@ theorem replayCapturedRayon_batch_sha512_flows
     columnOffset, indexOffset, paired,
     prepared_batch_native_return_of_sha512_flow target hasAvx2 partition complete squeeze ctx work prepared
       tables message block blowup constructed slot operands copy path contents flow returned⟩
+
+open FormalProof4FHE.HasteBoots NativeGoldPbsNttLoop in
+/-- Exact child execution and a successful state handoff give the callback
+agreement required by the extracted guarded NTT stage loop. -/
+theorem ntt_child_callback_agreement_of_return {E F M : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E))
+    (tables : NativeGoldBlockCode.Tables) (shape : NativeGoldNttRelationWire.Shape)
+    (fieldFuel : Nat) (choose : NativeGoldBatchPcsProgram.Scheduler M) (workerFuel : Nat)
+    (world : InputIndexedOracle.World) (represents : F → List Item → Progress M → Prop)
+    (checks : ∀ word native (item : Item) rest before, represents native (item :: rest) before →
+      let child : Call := ⟨word.val, item.1.1, item.1.2, item.2⟩
+      let ctx := child.context tables shape fieldFuel workerFuel before.parent
+      ∃ outcome log returned updated,
+        (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose before.memory) world).run =
+          (outcome, log) ∧
+        call.call_mut native word = ok (returned, updated) ∧
+        (returned = .Ok () ↔ (advance before child outcome).isSome = true) ∧
+        (∀ after, advance before child outcome = some after → represents updated rest after)) :
+    NttChildCallbackAgreement call tables shape fieldFuel choose workerFuel world represents := by
+  intro word native item rest before related
+  obtain ⟨outcome, log, returned, updated, executed, called, verdict, handoff⟩ :=
+    checks word native item rest before related
+  dsimp only at executed verdict handoff ⊢
+  rw [executed]
+  split
+  next failed =>
+    cases returned with
+    | Ok value => cases value; exact False.elim (by simpa [failed] using verdict.mp rfl)
+    | Err error => exact ⟨error, updated, called⟩
+  next after advanced =>
+    have accepted := verdict.mpr (by simp [advanced])
+    exact ⟨updated, accepted ▸ called, handoff after advanced⟩
 
 end HasteBootsExtractedStatement
