@@ -29,6 +29,6 @@ theorem ntt_verify_opening_inputs_exact {Q R P E F : Type}
         coefficientOpening evaluationOpening) start := by
   have evaluationSide : (1#usize : Std.Usize) ≠ 0#usize := by decide
   simp only [statement.ntt_verify_opening_inputs, statement.ntt_opening_tail, nttOpeningOperandCallback,
-    ite_true, ite_eq_right evaluationSide]; rfl
+    ite_true, ite_eq_right evaluationSide]
 
 end HasteBootsExtractedStatement

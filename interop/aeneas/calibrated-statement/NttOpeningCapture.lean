@@ -100,10 +100,20 @@ private def nttConvertBatchError {E : Type} (convert : String → E) :
   | .Ok value => .Ok value
   | .Err error => .Err (convert error)
 
+/-- A finish implementation whose return is verified against the grouped model. -/
+structure NttBatchFinisher where
+  run :
+    Slice (alloc.vec.Vec (statement.GroupPair Std.U64)) →
+    Slice (alloc.vec.Vec Std.U64) → Slice (alloc.vec.Vec Std.U64) →
+    Std.Usize → core.marker.Copy Std.U64 → Std.Usize → Std.Usize →
+    core.result.Result Unit String → Result (core.result.Result Unit String)
+  run_eq : run = batchGroupedClaimFinish
+
 open NativeGoldNttRelationOpenings in
 /-- The live batch callback either returns a preparation error or returns the
 grouped finish after running the prepared worker pool. -/
 inductive NttBatchCallbackEvidence {E F M : Type}
+    (finisher : NttBatchFinisher)
     (target : System.Platform.numBits = 64)
     (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
     (choose : NativeGoldBatchPcsProgram.Scheduler M) (before : Progress M) (call : Call)
@@ -136,13 +146,14 @@ inductive NttBatchCallbackEvidence {E F M : Type}
         (NativeGoldBatchPcsProgram.workers work) before.memory) world).run.1 = pool)
       (workers result : core.result.Result Unit String) (convert : String → E)
       (workerVerdict : workers = .Ok () ↔ HashWorkerPool.allAccepted pool.workers = true)
-      (finished : batchGroupedClaimFinish queries (alloc.vec.Vec.deref opening.evaluations)
+      (finished : finisher.run queries (alloc.vec.Vec.deref opening.evaluations)
         values left copy width cols workers = ok result)
       (called : native.call_mut current (index, queries, values, opening) = ok (returned, updated))
       (returnedAt : returned = nttConvertBatchError convert result)
 
 open NativeGoldNttRelationOpenings in
 theorem ntt_batch_callback_evidence_exact {E F M : Type}
+    {finisher : NttBatchFinisher}
     {target : System.Platform.numBits = 64}
     {ctx : NativeGoldNttRelationProgram.Context} {world : InputIndexedOracle.World}
     {choose : NativeGoldBatchPcsProgram.Scheduler M} {before : Progress M} {call : Call}
@@ -153,7 +164,7 @@ theorem ntt_batch_callback_evidence_exact {E F M : Type}
     {queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64))} {values : Slice (alloc.vec.Vec Std.U64)}
     {opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512}
     {index : Std.Usize} {current updated : F} {returned : core.result.Result Unit E}
-    (evidence : NttBatchCallbackEvidence target ctx world choose before call native queries values opening index current updated returned) :
+    (evidence : NttBatchCallbackEvidence finisher target ctx world choose before call native queries values opening index current updated returned) :
     native.call_mut current (index, queries, values, opening) = ok (returned, updated) ∧
       (returned = .Ok () ↔ (nttOpeningStep ctx choose world before call).isSome = true) := by
   cases evidence with
@@ -164,6 +175,7 @@ theorem ntt_batch_callback_evidence_exact {E F M : Type}
       obtain ⟨computed, ran, verdict⟩ := ntt_grouped_batch_finish_step_exact target ctx world choose before call
         queries values opening queriesAt valuesAt openingAt left copy width cols leftAt widthAt colsAt
         workers work prepared pool poolRan workerVerdict
+      rw [finisher.run_eq] at finished
       have resultAt : result = computed := Result.ok.inj (finished.symm.trans ran)
       subst computed
       refine ⟨called, ?_⟩
@@ -173,6 +185,7 @@ theorem ntt_batch_callback_evidence_exact {E F M : Type}
 open NativeGoldNttRelationOpenings in
 /-- Batch evidence for the exact callback states reached by the two-opening dispatcher. -/
 def NttBatchPairEvidence {E F M : Type}
+    (finisher : NttBatchFinisher)
     (target : System.Platform.numBits = 64)
     (native : core.ops.function.FnMut F
       (Std.Usize × Slice (alloc.vec.Vec (statement.GroupPair Std.U64)) × Slice (alloc.vec.Vec Std.U64) ×
@@ -190,17 +203,18 @@ def NttBatchPairEvidence {E F M : Type}
     let evaluation : Call := ⟨1, ctx.evaluations, work.obligations.queries,
       work.obligations.evaluations, ctx.proof.evaluationOpening⟩
     ∃ result next,
-      NttBatchCallbackEvidence target ctx world choose before coefficient native
+      NttBatchCallbackEvidence finisher target ctx world choose before coefficient native
         queries coefficientValues coefficientOpening 0#usize start next result ∧
       ∀ after, nttOpeningStep ctx choose world before coefficient = some after →
         ∃ result final,
-          NttBatchCallbackEvidence target ctx world choose after evaluation native
+          NttBatchCallbackEvidence finisher target ctx world choose after evaluation native
             queries evaluationValues evaluationOpening 1#usize next final result
 
 open NativeGoldNttRelationOpenings in
 /-- Replay the native batch evidence at the coefficient call and at the
 evaluation call reached from its returned state. -/
 theorem ntt_two_opening_calls_of_batch_evidence {E F M : Type}
+    (finisher : NttBatchFinisher)
     (target : System.Platform.numBits = 64)
     (native : core.ops.function.FnMut F
       (Std.Usize × Slice (alloc.vec.Vec (statement.GroupPair Std.U64)) × Slice (alloc.vec.Vec Std.U64) ×
@@ -212,7 +226,7 @@ theorem ntt_two_opening_calls_of_batch_evidence {E F M : Type}
       statement.native_field.Goldilocks statement.Digest512)
     (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
     (world : InputIndexedOracle.World) (choose : NativeGoldBatchPcsProgram.Scheduler M) (memory : M) :
-    NttBatchPairEvidence target native start queries coefficientValues evaluationValues
+    NttBatchPairEvidence finisher target native start queries coefficientValues evaluationValues
       coefficientOpening evaluationOpening ctx work world choose memory →
     NttTwoOpeningCalls (nttOpeningOperandCallback native queries coefficientValues evaluationValues
       coefficientOpening evaluationOpening) start ctx work world choose memory := by
@@ -313,6 +327,7 @@ theorem ntt_opening_tail_acceptance_from_two_calls {E F M : Type}
 /-- Use the entrypoint’s live child match to identify the proof rows and both
 openings supplied to the NTT verifier tail. -/
 theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
+    (finisher : NttBatchFinisher)
     (target : System.Platform.numBits = 64)
     (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
     (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
@@ -347,7 +362,7 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
       (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val →
       (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val →
       (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val →
-      NttBatchPairEvidence target openBatch openingStart (alloc.vec.Vec.deref queries)
+      NttBatchPairEvidence finisher target openBatch openingStart (alloc.vec.Vec.deref queries)
         (alloc.vec.Vec.deref coefficients) (alloc.vec.Vec.deref evaluations)
         child.coefficient_opening child.evaluation_opening ctx work world choose memory) →
     let coefficientRows := alloc.vec.Vec.deref child.coefficients
@@ -423,7 +438,7 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     compressionRan, pointsAt, collected, ?_⟩
   rw [ntt_verify_opening_inputs_exact]
   have verdict := ntt_opening_tail_acceptance_from_two_calls _ openingStart ctx work world choose memory
-    sampled (ntt_two_opening_calls_of_batch_evidence target openBatch openingStart
+    sampled (ntt_two_opening_calls_of_batch_evidence finisher target openBatch openingStart
       (alloc.vec.Vec.deref queries) (alloc.vec.Vec.deref coefficients) (alloc.vec.Vec.deref evaluations)
       child.coefficient_opening child.evaluation_opening ctx work world choose memory calls)
   constructor

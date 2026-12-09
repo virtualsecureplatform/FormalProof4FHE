@@ -38,21 +38,29 @@ theorem batch_finish_claims_selected_exact {Q R V : Type}
     simp only [batchIndexedClaimCallback, selectedBatchClaimCallback, selectedBatchClaim,
       batchClaimOperandsCallback, bind_assoc_eq]
 
+/-- Group the original queries and run the extracted production claim loop. -/
+def productionBatchGroupedFinish
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
+    (responses values : Slice (alloc.vec.Vec Std.U64))
+    (count : Std.Usize) (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (workers : core.result.Result Unit String) : Result (core.result.Result Unit String) :=
+  do
+    let eq := statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+    let (_, groups) ← statement.batch_group_queries eq queries count
+    statement.batch_finish_claims
+      (batchClaimOperandsCallback alloc.vec.Vec.deref alloc.vec.Vec.deref
+        (batchLiveRightCoefficients count) c width cols)
+      workers queries responses values (alloc.vec.Vec.deref groups) ()
+
 /-- The production grouping and finish helper return the audited grouped verdict. -/
 theorem production_batch_grouped_finish_exact
     (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
     (responses values : Slice (alloc.vec.Vec Std.U64))
     (count : Std.Usize) (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
     (workers : core.result.Result Unit String) :
-    (do
-      let eq := statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
-        statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
-      let (_, groups) ← statement.batch_group_queries eq queries count
-      statement.batch_finish_claims
-        (batchClaimOperandsCallback alloc.vec.Vec.deref alloc.vec.Vec.deref
-          (batchLiveRightCoefficients count) c width cols)
-        workers queries responses values (alloc.vec.Vec.deref groups) ()) =
+    productionBatchGroupedFinish queries responses values count c width cols workers =
       batchGroupedClaimFinish queries responses values count c width cols workers := by
-  simp only [batchGroupedClaimFinish, batch_finish_claims_selected_exact]
+  simp only [productionBatchGroupedFinish, batchGroupedClaimFinish, batch_finish_claims_selected_exact]
 
 end HasteBootsExtractedStatement
