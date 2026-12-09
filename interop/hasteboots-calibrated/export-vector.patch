@@ -104,7 +104,25 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
      }
  }
 
-@@ -640,3 +641,115 @@
+@@ -237,14 +238,9 @@
+     let mut weights = vec![Matrix::identity(width)?];
+     for pair in query {
+         pair.validate(width)?;
+-        let mut next = Vec::with_capacity(weights.len() * 2);
+-        for weight in &weights {
+-            next.push(pair.zero.mul(weight)?);
+-        }
+-        for weight in &weights {
+-            next.push(pair.one.mul(weight)?);
+-        }
+-        weights = next;
++        weights = matrix_weight_product_blocks(
++            &weights, |weight| pair.zero.mul(weight), |weight| pair.one.mul(weight),
++        )?;
+     }
+     Ok(weights)
+ }
+@@ -640,3 +636,137 @@
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -219,6 +237,28 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 +    let mut result = vec![zero(); width * width];
 +    matrix_product_accumulate_rows(left, right, &mut result, width, accumulate);
 +    Some(result)
++}
++
++/// Append the products in the original order of the incoming weights.
++pub fn append_matrix_weight_products<W, E>(
++    weights: &[W], output: &mut Vec<W>, multiply: impl Fn(&W) -> Result<W, E>,
++) -> Result<(), E> {
++    let mut index = 0;
++    while index < weights.len() {
++        output.push(multiply(&weights[index])?);
++        index += 1;
++    }
++    Ok(())
++}
++
++/// Produce the zero block followed by the one block for one query variable.
++pub fn matrix_weight_product_blocks<W, E>(
++    weights: &[W], zero: impl Fn(&W) -> Result<W, E>, one: impl Fn(&W) -> Result<W, E>,
++) -> Result<Vec<W>, E> {
++    let mut output = Vec::with_capacity(weights.len() * 2);
++    append_matrix_weight_products(weights, &mut output, zero)?;
++    append_matrix_weight_products(weights, &mut output, one)?;
++    Ok(output)
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 index 5215991..20016bb 100644

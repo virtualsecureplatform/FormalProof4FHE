@@ -247,9 +247,44 @@ pub fn matrix_product_checked<T: Copy, F: Copy + Fn((T, T, T)) -> T>(
     Some(result)
 }
 """
+original_matrix_weight_products = """        let mut next = Vec::with_capacity(weights.len() * 2);
+        for weight in &weights {
+            next.push(pair.zero.mul(weight)?);
+        }
+        for weight in &weights {
+            next.push(pair.one.mul(weight)?);
+        }
+        weights = next;"""
+patched_matrix_weight_products = """        weights = matrix_weight_product_blocks(
+            &weights, |weight| pair.zero.mul(weight), |weight| pair.one.mul(weight),
+        )?;"""
+matrix_weight_products_source = """
+/// Append the products in the original order of the incoming weights.
+pub fn append_matrix_weight_products<W, E>(
+    weights: &[W], output: &mut Vec<W>, multiply: impl Fn(&W) -> Result<W, E>,
+) -> Result<(), E> {
+    let mut index = 0;
+    while index < weights.len() {
+        output.push(multiply(&weights[index])?);
+        index += 1;
+    }
+    Ok(())
+}
+
+/// Produce the zero block followed by the one block for one query variable.
+pub fn matrix_weight_product_blocks<W, E>(
+    weights: &[W], zero: impl Fn(&W) -> Result<W, E>, one: impl Fn(&W) -> Result<W, E>,
+) -> Result<Vec<W>, E> {
+    let mut output = Vec::with_capacity(weights.len() * 2);
+    append_matrix_weight_products(weights, &mut output, zero)?;
+    append_matrix_weight_products(weights, &mut output, one)?;
+    Ok(output)
+}
+"""
 patched_packed_table_source = (checkout / "algebra/src/matrix_weighted.rs").read_text()
 if (packed_table_source.count(original_table_validation) != 1
         or packed_table_source.count(original_matrix_validation) != 1
+        or packed_table_source.count(original_matrix_weight_products) != 1
         or packed_table_source.count(original_matrix_product_body) != 1
         or packed_table_source.count(original_matrix_pair_end) != 1 or patched_packed_table_source !=
         packed_table_source.replace(original_table_validation, patched_table_validation)
@@ -258,8 +293,9 @@ if (packed_table_source.count(original_table_validation) != 1
         .replace(original_matrix_validation, patched_matrix_validation)
         .replace(original_matrix_pair_end, patched_matrix_pair_end)
         .replace(original_matrix_product_body, patched_matrix_product_body)
+        .replace(original_matrix_weight_products, patched_matrix_weight_products)
         + packed_table_validation_source + packed_row_accumulation_source + packed_matrix_accumulation_source
-        + matrix_dimensions_source + matrix_product_row_source + matrix_product_coefficients_source + matrix_product_rows_source + matrix_product_checked_source):
+        + matrix_dimensions_source + matrix_product_row_source + matrix_product_coefficients_source + matrix_product_rows_source + matrix_product_checked_source + matrix_weight_products_source):
     raise SystemExit("Production packed table differs from the checked validation or row accumulation code")
 packed_table_validation_fn = "\n" + fragment(
     patched_packed_table_source, r"^pub fn packed_table_validation\(.*?^\}"
@@ -288,6 +324,10 @@ matrix_product_rows_fn = "\n" + fragment(
 matrix_product_checked_fn = "\n" + fragment(
     patched_packed_table_source, r"^pub fn matrix_product_checked<.*?^\}"
 ) + "\n"
+
+matrix_weight_products_fn = "\n" + fragment(
+    patched_packed_table_source, r"^pub fn append_matrix_weight_products<.*?^\}"
+) + "\n" + fragment(patched_packed_table_source, r"^pub fn matrix_weight_product_blocks<.*?^\}") + "\n"
 
 gold_wire_accessor = """
 impl Goldilocks {
@@ -9280,7 +9320,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10490,6 +10530,8 @@ decls.append("HasteBootsExtractedStatement.gold_matrix_product_bLoop_exact")
 decls.append("HasteBootsExtractedStatement.gold_matrix_product_cLoop_exact")
 decls.append("HasteBootsExtractedStatement.gold_matrix_product_rows_exact")
 decls.append("HasteBootsExtractedStatement.gold_matrix_product_checked_exact")
+decls.append("HasteBootsExtractedStatement.append_matrix_weight_products_exact")
+decls.append("HasteBootsExtractedStatement.matrix_weight_product_blocks_exact")
 decls.append("HasteBootsExtractedStatement.batch_collect_structured_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_structured_weights_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")
@@ -10624,6 +10666,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["FinishResponseTranspose.lean"] + proof_sources["FinishSuffix.lean"]
                    + proof_sources["PackedFoldTable.lean"] + proof_sources["PackedTableValidation.lean"]
                    + proof_sources["MatrixDimensions.lean"] + proof_sources["MatrixProductChecked.lean"]
+                   + proof_sources["MatrixWeightProducts.lean"]
                    + proof_sources["PackedRowAccumulation.lean"]
                    + proof_sources["PackedMatrixAccumulation.lean"] + proof_sources["PackedMatrixFold.lean"]
                    + proof_sources["PackedFoldWithMatrix.lean"]
