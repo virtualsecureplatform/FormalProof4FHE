@@ -1247,9 +1247,11 @@ def main():
             "HasteBootsExtractedStatement.batch_index_reader_decoder_exact",
         )
         if (has_lean_declaration(statement, "theorem", "production_batch_worklist_dispatch_exact") and
-                has_lean_declaration(statement, "theorem", "batch_dedup_callback_spec")):
+                has_lean_declaration(statement, "theorem", "batch_dedup_callback_spec") and
+                has_lean_declaration(statement, "theorem", "batch_sort_callback_spec")):
             capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchIndexDispatch.lean").read_text()
             declarations += (
+                "HasteBootsExtractedStatement.batch_sort_callback_spec",
                 "HasteBootsExtractedStatement.batch_dedup_callback_spec",
                 "HasteBootsExtractedStatement.production_batch_index_dispatch_exact",
             )

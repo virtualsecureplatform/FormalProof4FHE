@@ -148,7 +148,7 @@ index afe8aaa..e6946b1 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..bf4ded7 100644
+index 5215991..261b4d4 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -500,32 +500,32 @@
@@ -368,7 +368,7 @@ index 5215991..bf4ded7 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +870,17 @@
+@@ -888,12 +870,14 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -381,16 +381,13 @@ index 5215991..bf4ded7 100644
 -        return columns;
 +        return batch_atomic_sort_dedup(
 +            columns,
-+            |mut columns| {
-+                columns.sort_unstable();
-+                columns
-+            },
++            |columns| batch_sort_indices(&columns),
 +            |columns| batch_dedup_sorted_indices(&columns),
 +        );
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1074,291 @@
+@@ -1087,3 +1071,321 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -681,6 +678,36 @@ index 5215991..bf4ded7 100644
 +        index += 1;
 +    }
 +    selected
++}
++
++/// Merge two sorted index runs into a single sorted run.
++pub fn batch_merge_indices(left: &[usize], right: &[usize]) -> Vec<usize> {
++    let mut merged = Vec::new();
++    let mut i = 0;
++    let mut j = 0;
++    while i < left.len() || j < right.len() {
++        let take_left = i < left.len() && (j == right.len() || left[i] <= right[j]);
++        if take_left {
++            merged.push(left[i]);
++            i += 1;
++        } else {
++            merged.push(right[j]);
++            j += 1;
++        }
++    }
++    merged
++}
++
++/// Sort atomic draws by recursively merging balanced runs.
++pub fn batch_sort_indices(values: &[usize]) -> Vec<usize> {
++    let len = values.len();
++    if len < 2 {
++        return batch_merge_indices(values, &[]);
++    }
++    let (left, right) = values.split_at(len / 2);
++    let left = batch_sort_indices(left);
++    let right = batch_sort_indices(right);
++    batch_merge_indices(&left, &right)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
