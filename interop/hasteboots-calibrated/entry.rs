@@ -70,14 +70,14 @@ fn match_gold_wire_table(bytes: &[u8], pos: usize, table: &[Vec<F>]) -> Option<u
 
 fn match_folded_tables(
     bytes: &[u8],
-    mut pos: usize,
-    tables: [&[Vec<F>]; 2],
-) -> Result<usize, Error> {
-    let mismatch = "typed NTT folded tables differ from the wire";
-    for table in tables {
-        pos = match_gold_wire_table(bytes, pos, table).ok_or(mismatch)?;
-    }
-    Ok(pos)
+    pos: usize,
+    coefficients: &[Vec<F>],
+    evaluations: &[Vec<F>],
+) -> Option<usize> {
+    let Some(pos) = match_gold_wire_table(bytes, pos, coefficients) else {
+        return None;
+    };
+    match_gold_wire_table(bytes, pos, evaluations)
 }
 
 fn check_ntt_opening_encodings(
@@ -92,7 +92,10 @@ fn check_ntt_opening_encodings(
         let child = &children[index];
         statement_reader::match_ntt_child(
             pos,
-            |pos| match_folded_tables(bytes, pos, [&child.coefficients, &child.evaluations]),
+            |pos| {
+                match_folded_tables(bytes, pos, &child.coefficients, &child.evaluations)
+                    .ok_or_else(|| "typed NTT folded tables differ from the wire".into())
+            },
             |pos| match_encoding(bytes, pos, &child.coefficient_opening),
             |pos| match_encoding(bytes, pos, &child.evaluation_opening),
         )

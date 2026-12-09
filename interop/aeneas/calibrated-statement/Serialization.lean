@@ -1588,6 +1588,41 @@ theorem ntt_vector_decode_of_writer {E F : Type}
   exact ntt_vector_decode_of_child_stream input start first stop encoded children
     countRead (rawAt.trans countAt) frame
 
+/-- The live folded-table check and the two opening comparisons account for
+one complete NTT child, through the evaluation writer's returned cursor. -/
+theorem ntt_child_decode_of_live_checks (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start afterTables afterCoefficient stop : Std.Usize)
+    (coefficients evaluations : Slice (alloc.vec.Vec statement.native_field.Goldilocks))
+    (coefficient evaluation : NativeGoldBatchOpening.Opening)
+    (coefficientChunks evaluationChunks : List (Slice Std.U8))
+    (tablesRun : statement.match_folded_tables input start coefficients evaluations = ok (some afterTables))
+    (coefficientRun : matchWrites input afterTables coefficientChunks = ok (some afterCoefficient))
+    (evaluationRun : matchWrites input afterCoefficient evaluationChunks = ok (some stop))
+    (coefficientBytes : coefficientChunks.flatMap (fun c => c.val.map wireByte) =
+      compiledBatchOpeningBytes coefficient)
+    (evaluationBytes : evaluationChunks.flatMap (fun c => c.val.map wireByte) =
+      compiledBatchOpeningBytes evaluation) :
+    NativeGoldNttRelationWire.proofCodec.read (suffix input start) =
+      some (⟨goldWireTable target coefficients, goldWireTable target evaluations, coefficient, evaluation⟩,
+        suffix input stop) := by
+  simp only [matchWrites_eq_matchChunks] at coefficientRun evaluationRun
+  have tablesFrame := match_folded_tables_frame target input start afterTables coefficients evaluations tablesRun
+  have coefficientFrame := chunksFrame input afterTables afterCoefficient coefficientChunks coefficientRun
+  have evaluationFrame := chunksFrame input afterCoefficient stop evaluationChunks evaluationRun
+  rw [coefficientBytes, compiled_batch_opening_bytes_exact] at coefficientFrame
+  rw [evaluationBytes, compiled_batch_opening_bytes_exact] at evaluationFrame
+  let child : NativeGoldNttRelationWire.Proof :=
+    ⟨goldWireTable target coefficients, goldWireTable target evaluations, coefficient, evaluation⟩
+  have frame : suffix input start = NativeGoldNttRelationWire.proofCodec.encode child ++ suffix input stop := by
+    rw [tablesFrame, coefficientFrame, evaluationFrame]
+    change _ = (NativeLookupRequestWire.tableCodec.encode (goldWireTable target coefficients) ++
+      (NativeLookupRequestWire.tableCodec.encode (goldWireTable target evaluations) ++
+        (NativeGoldBatchOpening.codec.encode coefficient ++ NativeGoldBatchOpening.codec.encode evaluation))) ++
+      suffix input stop
+    simp only [List.append_assoc]
+  rw [frame]
+  exact NativeGoldNttRelationWire.proofCodec.read_encode child _
+
 /-- A completed sequence of native writer calls reproduces exactly the submitted file. -/
 theorem serialized_file (input : Slice Std.U8) (chunks : List (Slice Std.U8)) (stop : Std.Usize)
     (writes : matchChunks input 0#usize chunks = ok (some stop))

@@ -819,6 +819,23 @@ theorem match_gold_wire_table_frame (target : System.Platform.numBits = 64)
   · intro cell
     exact ⟨cell, gold_wire_word_exact cell, rfl⟩
 
+/-- The production folded-table callback matches the live coefficient table
+followed by the live evaluation table. -/
+theorem match_folded_tables_frame (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start stop : Std.Usize)
+    (coefficients evaluations : Slice (alloc.vec.Vec statement.native_field.Goldilocks))
+    (run : statement.match_folded_tables input start coefficients evaluations = ok (some stop)) :
+    suffix input start =
+      (NativeLookupRequestWire.tableCodec.encode (goldWireTable target coefficients) ++
+        NativeLookupRequestWire.tableCodec.encode (goldWireTable target evaluations)) ++ suffix input stop := by
+  unfold statement.match_folded_tables at run
+  obtain ⟨outcome, coefficientRun, evaluationRun⟩ := successfulBind run
+  cases outcome with
+  | none => cases Result.ok.inj evaluationRun
+  | some next =>
+    rw [match_gold_wire_table_frame target input start next coefficients coefficientRun,
+      match_gold_wire_table_frame target input next stop evaluations evaluationRun, List.append_assoc]
+
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
 theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)

@@ -1986,14 +1986,16 @@ entry_body("match_gold_wire_table", gold_table_pattern, """
 gold_wire_table = fragment(entry, gold_table_pattern)
 gold_wire_table = ("\npub " + gold_wire_table.replace("statement_reader::", "")
                    .replace("Vec<F>", "Vec<native_field::Goldilocks>") + "\n")
-entry_body("match_folded_tables", r"^fn match_folded_tables\(.*?^\}", """
-    let mismatch = "typed NTT folded tables differ from the wire";
-    for table in tables {
-        pos = match_gold_wire_table(bytes, pos, table).ok_or(mismatch)?;
-    }
-    Ok(pos)
+folded_tables_pattern = r"^fn match_folded_tables\(.*?^\}"
+entry_body("match_folded_tables", folded_tables_pattern, """
+    let Some(pos) = match_gold_wire_table(bytes, pos, coefficients) else {
+        return None;
+    };
+    match_gold_wire_table(bytes, pos, evaluations)
 }
 """)
+gold_wire_table += ("\npub " + fragment(entry, folded_tables_pattern)
+                    .replace("Vec<F>", "Vec<native_field::Goldilocks>") + "\n")
 entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?^\}", """
     let pos = statement_reader::ntt_children_start(bytes, start, children.len())
         .ok_or("typed NTT child count differs from the wire")?;
@@ -2001,7 +2003,10 @@ entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?
         let child = &children[index];
         statement_reader::match_ntt_child(
             pos,
-            |pos| match_folded_tables(bytes, pos, [&child.coefficients, &child.evaluations]),
+            |pos| {
+                match_folded_tables(bytes, pos, &child.coefficients, &child.evaluations)
+                    .ok_or_else(|| "typed NTT folded tables differ from the wire".into())
+            },
             |pos| match_encoding(bytes, pos, &child.coefficient_opening),
             |pos| match_encoding(bytes, pos, &child.evaluation_opening),
         )
@@ -8176,6 +8181,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.match_wire_table_live_frame",
          "HasteBootsExtractedStatement.gold_wire_word_exact",
          "HasteBootsExtractedStatement.match_gold_wire_table_frame",
+         "HasteBootsExtractedStatement.match_folded_tables_frame",
          "HasteBootsExtractedStatement.canonical_ntt_children_start",
          "HasteBootsExtractedStatement.ciphertext_loop_total",
          "HasteBootsExtractedStatement.word_total_bounded", "HasteBootsExtractedStatement.ciphertext_total_bounded",
@@ -8214,6 +8220,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.ntt_child_stream_frame",
          "HasteBootsExtractedStatement.ntt_vector_decode_of_child_stream",
          "HasteBootsExtractedStatement.ntt_vector_decode_of_writer",
+         "HasteBootsExtractedStatement.ntt_child_decode_of_live_checks",
          "HasteBootsExtractedStatement.match_chunk_frame", "HasteBootsExtractedStatement.serialized_file",
          "HasteBootsExtractedStatement.match_chunk_complete", "HasteBootsExtractedStatement.serialized_file_iff",
          "HasteBootsExtractedStatement.packet_serialization_checks_iff",
