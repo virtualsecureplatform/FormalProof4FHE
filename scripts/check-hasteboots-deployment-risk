@@ -530,6 +530,7 @@ def main():
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
                 "HasteBootsExtractedStatement.prepared_batch_worker_authentication_log",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_authentication_logs",
+                "HasteBootsExtractedStatement.checkCompletedBatchAuthentication_sound",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_sha512_flows",
                 "FormalProof4FHE.HasteBoots.NativeGoldColumnAuthentication.verify_observations",
                 "FormalProof4FHE.HasteBoots.NativeGoldBatchPcsProgram.checkAuthenticationCapture_sound",

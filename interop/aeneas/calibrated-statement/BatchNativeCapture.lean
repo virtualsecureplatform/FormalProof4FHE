@@ -523,6 +523,29 @@ theorem replayCapturedRayon_batch_native_authentication_logs
     callbacks extra memory pending c width cols w right
   cases result <;> exact replayed
 
+open FormalProof4FHE.HasteBoots in
+/-- Every completed callback must be in range and have consumed its full authentication trace. -/
+def checkCompletedBatchAuthentication (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (drive : RayonDrive Nat String) : Bool :=
+  drive.completed.all fun event =>
+    if valid : event.1 < work.jobs.length then
+      decide (NativeGoldBatchPcsProgram.remainingAuthentication world work events ⟨event.1, valid⟩ = [])
+    else false
+
+open FormalProof4FHE.HasteBoots in
+theorem checkCompletedBatchAuthentication_sound (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (drive : RayonDrive Nat String) (checked : checkCompletedBatchAuthentication world work events drive = true)
+    (slot : Fin work.jobs.length) (flow : statement.rayon_control.Flow String)
+    (completed : (slot.val, flow) ∈ drive.completed) :
+    NativeGoldBatchPcsProgram.remainingAuthentication world work events slot = [] := by
+  unfold checkCompletedBatchAuthentication at checked
+  simpa only [dite_eq_left slot.isLt, Fin.eta, decide_eq_true_eq] using
+    List.all_eq_true.mp checked (slot.val, flow) completed
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay captured Rayon flows directly against the extracted callback in the deployment hash world. -/
 theorem replayCapturedRayon_batch_sha512_flows
@@ -541,10 +564,11 @@ theorem replayCapturedRayon_batch_sha512_flows
     (events : List (Fin work.jobs.length × NativeTranscript.Observation))
     (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture
       (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze) work events = true)
+    (exhausted : checkCompletedBatchAuthentication
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)
+      work events drive = true)
     (copy : core.marker.Copy NativeRootMessage.Digest)
     (callbacks : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
-      NativeGoldBatchPcsProgram.remainingAuthentication
-        (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze) work events slot = [] ∧
       ∃ columnOffset indexOffset, rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
         ∃ (operands : PreparedBatchVectorOperands work slot) (path : Slice NativeRootMessage.Digest),
           path.val = (work.jobs.get slot).column.path.val ∧
@@ -573,9 +597,10 @@ theorem replayCapturedRayon_batch_sha512_flows
     result flag drive checked tables message block blowup constructed events authenticated
     _ extra memory pending c width cols w right
   intro slot flow completed
-  obtain ⟨exhausted, columnOffset, indexOffset, paired, operands, path, contents, returned⟩ :=
+  obtain ⟨columnOffset, indexOffset, paired, operands, path, contents, returned⟩ :=
     callbacks slot flow completed
-  exact ⟨exhausted, columnOffset, indexOffset, paired,
+  exact ⟨checkCompletedBatchAuthentication_sound _ work events drive exhausted slot flow completed,
+    columnOffset, indexOffset, paired,
     prepared_batch_native_return_of_sha512_flow target hasAvx2 partition squeeze ctx work prepared
       tables message block blowup constructed slot operands copy path contents flow returned⟩
 
