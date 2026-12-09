@@ -129,6 +129,63 @@ theorem native_ntt_draw_receipt_replay
   rw [receipt]
   exact native_ntt_draw_finished_transcript fuel draw native finished
 
+/-- The compression loop starts every draw from the preceding transcript. -/
+inductive NttCompressionChain (shape : NativeGoldNttRelationWire.Shape) :
+    NativeTranscript.Transcript →
+    List (NativeGoldNttRelationSampling.Draw × NativeGoldCoefficientsQuery.Pair) →
+    NativeTranscript.Transcript → Prop where
+  | done (parent) : NttCompressionChain shape parent [] parent
+  | next {parent entry rest final}
+      (request : entry.1.request = NativeGoldNttRelationSampling.compressionRequest shape parent)
+      (tail : NttCompressionChain shape entry.1.after rest final) :
+      NttCompressionChain shape parent (entry :: rest) final
+
+private theorem ntt_compression_trace_chain
+    {shape : NativeGoldNttRelationWire.Shape} {fuel count : Nat}
+    {world : InputIndexedOracle.World} {before : NativeGoldNttRelationSampling.Compression}
+    {result : NativeGoldNttRelationSampling.Result} {log : List NativeTranscript.Observation}
+    (trace : NativeGoldNttRelationSampling.Trace shape fuel world count before result log)
+    (after : NativeGoldNttRelationSampling.Compression) (done : result = .done after) :
+    ∃ entries, after.entries = before.entries ++ entries ∧
+      NttCompressionChain shape before.parent entries after.parent := by
+  induction trace with
+  | done progress =>
+      cases done
+      exact ⟨[], (List.append_nil _).symm, .done _⟩
+  | stopped remaining progress status log executed result stopped =>
+      cases computed : NativeGoldNttRelationSampling.step progress
+        (NativeGoldNttRelationSampling.compressionRequest shape progress.parent) status <;> simp_all
+  | passed remaining progress next status log later result executed advanced tail ih =>
+      obtain ⟨state, parent, pair, _, _, nextAt⟩ :=
+        NativeGoldNttRelationSampling.step_spec progress next _ status advanced
+      obtain ⟨entries, entriesAt, chain⟩ := ih done
+      subst next
+      let entry : NativeGoldNttRelationSampling.Draw × NativeGoldCoefficientsQuery.Pair :=
+        (⟨NativeGoldNttRelationSampling.compressionRequest shape progress.parent, state, parent⟩, pair)
+      refine ⟨entry :: entries, ?_, .next rfl chain⟩
+      exact entriesAt.trans (List.append_assoc _ _ _)
+
+/-- Bind the first coefficient draw to the folded rows and preserve the
+coefficient draw order through the final compression transcript. -/
+theorem sampled_ntt_compression_chain
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 =
+      .prepared work) :
+    NttCompressionChain ctx.shape (NativeGoldNttRelationWire.folded work.rows.after ctx.proof)
+      work.compression.entries work.compression.parent := by
+  have origin := NativeGoldNttRelationSampling.program_origin ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  let start : NativeGoldNttRelationSampling.Compression :=
+    ⟨NativeGoldNttRelationWire.folded work.rows.after ctx.proof, []⟩
+  have trace := NativeGoldNttRelationSampling.compress_trace ctx.shape ctx.fieldFuel
+    (NativeGoldNttRelationWire.coefficientVariables ctx.shape) start world
+  obtain ⟨entries, entriesAt, chain⟩ :=
+    ntt_compression_trace_chain trace work.compression origin.2.2.2.2.2.1
+  change work.compression.entries = entries at entriesAt
+  rw [entriesAt]
+  exact chain
+
 /-- Supply the row challenge and the ordered compression challenges from the
 completed native sampler returns to the extracted opening-input collectors. -/
 theorem sampled_ntt_from_native_draws_exact
