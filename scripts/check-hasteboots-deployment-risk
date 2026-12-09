@@ -825,6 +825,8 @@ def main():
         "HasteBootsExtractedStatement.calibrated_guarded_execution_modeled_hash_risk",
         "HasteBootsExtractedStatement.calibrated_recorded_execution_modeled_hash_risk",
     )
+    if has_lean_declaration(statement, "theorem", "ntt_collect_compression_exact"):
+        declarations += ("HasteBootsExtractedStatement.ntt_collect_compression_exact",)
     capture = ""
     if args.serial_rayon_trace is not None:
         capture = serial_capture_proof(args.serial_rayon_trace)

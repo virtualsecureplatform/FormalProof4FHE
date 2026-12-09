@@ -9414,6 +9414,7 @@ decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_queries_exact")
 decls.append("HasteBootsExtractedStatement.ntt_collect_rows_model_exact")
+decls.append("HasteBootsExtractedStatement.ntt_collect_compression_exact")
 decls.append("HasteBootsExtractedStatement.ntt_gold_inverse_exact")
 decls.append("HasteBootsExtractedStatement.ntt_gold_divide_exact")
 decls.append("HasteBootsExtractedStatement.ntt_lagrange_products_exact")
@@ -9477,6 +9478,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["Serialization.lean"]
                    + proof_sources["NormalizeSlice.lean"]
                    + key_switch_labels + single_zero_labels + proof_sources["GoldFields.lean"]
+                   + proof_sources["NttCompressionLoop.lean"]
                    + proof_sources["Solinas.lean"]
                    + proof_sources["SimdRouting.lean"]
                    + proof_sources["ScalarStages.lean"]
