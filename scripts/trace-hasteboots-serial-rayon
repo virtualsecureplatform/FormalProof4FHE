@@ -24,7 +24,9 @@ JOIN = 0xAB970
 INSTALLED_JOIN_CALLERS = (0x108049, 0x1091A6)
 # verify_many has a distinct monomorphized bridge and stack layout.
 BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN = (0x7DD31, 0xAB560, 0x7DDA4, 0x7E58D)
-BATCH_LEAF_HASH_RETURN, BATCH_NODE_HASH_RETURN = (0x7DE18, 0x7DFBA)
+BATCH_LEAF_HASH_CALL, BATCH_LEAF_HASH_RETURN, BATCH_NODE_HASH_RETURN = (0x7DE13, 0x7DE18, 0x7DFBA)
+# hash_column feeds the domain and the bincode buffer to the same SHA-512 state.
+BATCH_LEAF_UPDATES = (0x5F40E, 0x5F4A9)
 BATCH_INSTALLED_JOIN_CALLERS = (0x107E99, 0x108F86)
 COLUMN_STRIDE = 48
 INDEX_STRIDE = 8
@@ -308,7 +310,8 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
         index_register, column_stack, index_stack, return_length_register = "rdi", 0x58, 0x48, "r14"
     sites = (entry_site, fork_site, success_site if successful else PUBLISH, return_site)
     if hash_calls:
-        sites = (entry_site, BATCH_LEAF_HASH_RETURN, BATCH_NODE_HASH_RETURN, return_site)
+        sites = (entry_site, BATCH_LEAF_HASH_CALL, BATCH_NODE_HASH_RETURN, return_site)
+    leaf_sites = (BATCH_LEAF_HASH_RETURN, *BATCH_LEAF_UPDATES, entry_site)
     event_sites = {entry_site: ENTRY, fork_site: FORK, return_site: RETURN}
     replay_args = [binary, directory, directory / "setup.bin"]
     if not successful:
@@ -342,6 +345,8 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
     starts = {(): 0}
     root_producer = None
     root_frame = None
+    leaf_pid = None
+    leaf_updates = []
     stopped_after_opening = False
     exit_code = None
     while True:
@@ -356,23 +361,46 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
         received = os.WSTOPSIG(status)
         event = status >> 16
         delivery = received
+        active_sites = leaf_sites if pid == leaf_pid else sites
         if event == PTRACE_EVENT_CLONE:
             delivery = 0
         elif received == signal.SIGSTOP:
             if len(runs) < target:
-                arm(pid, base, sites)
+                arm(pid, base, active_sites)
             delivery = 0
         elif received == signal.SIGTRAP:
             regs = registers(pid)
             site = regs["rip"] - base
-            if site in sites:
+            if site in active_sites:
                 if hash_calls:
                     if site == entry_site and root_frame is None:
                         producer = regs["r8"]
                         root_producer = (word(pid, producer), word(pid, producer + 16))
                         root_frame = (pid, regs["rsp"])
                         events.append({"event": "enter", "length": regs["rdi"]})
-                    elif site in (BATCH_LEAF_HASH_RETURN, BATCH_NODE_HASH_RETURN):
+                    elif site == BATCH_LEAF_HASH_CALL:
+                        if leaf_pid is not None:
+                            raise RuntimeError("Overlapping leaf hashes in a one-worker batch")
+                        leaf_pid = pid
+                        arm(pid, base, leaf_sites)
+                    elif site in BATCH_LEAF_UPDATES:
+                        if len(leaf_updates) >= len(BATCH_LEAF_UPDATES) or site != BATCH_LEAF_UPDATES[len(leaf_updates)]:
+                            raise RuntimeError("Unexpected native leaf hash update order")
+                        with open(f"/proc/{pid}/mem", "rb") as memory:
+                            data = os.pread(memory.fileno(), regs["rdx"], regs["rsi"])
+                        if len(data) != regs["rdx"]:
+                            raise RuntimeError("Short read of a native SHA-512 leaf update")
+                        leaf_updates.append(data)
+                    elif site == BATCH_LEAF_HASH_RETURN:
+                        if len(leaf_updates) != len(BATCH_LEAF_UPDATES):
+                            raise RuntimeError("Native leaf hash returned before its updates")
+                        preimage = b"".join(leaf_updates)
+                        events.append(dict(batch_hash_call(pid, site, regs, root_producer),
+                                           input_bytes=len(preimage), input_sha256=hashlib.sha256(preimage).hexdigest()))
+                        leaf_updates.clear()
+                        leaf_pid = None
+                        arm(pid, base, sites)
+                    elif site == BATCH_NODE_HASH_RETURN:
                         events.append(batch_hash_call(pid, site, regs, root_producer))
                     elif site == return_site and (pid, regs["rsp"]) == root_frame:
                         if regs["rax"]:
@@ -525,6 +553,7 @@ def main():
         trace = output / "batch-hash-calls.json"
         trace.write_text(json.dumps({"elf_sha256": ELF_SHA256, "opening_kind": "batch-hash-calls",
                                      "opening_number": batch_opening_number,
+                                     "leaf_preimages": True,
                                      "columns": events[0]["length"], "calls": events[1:-1]}, indent=2) + "\n")
         print(trace)
         return

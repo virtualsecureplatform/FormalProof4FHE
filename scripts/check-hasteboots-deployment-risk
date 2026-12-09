@@ -286,7 +286,7 @@ def bincode_u64(value):
     raise ValueError("Expected a u64 word")
 
 
-def batch_authentication_replay(operands, authentication, native_hash_calls=None):
+def batch_authentication_replay(operands, authentication, native_hash_calls=None, leaf_preimages=False):
     """Build the ordered node replies consumed by the extracted Rust authentication gate."""
     def read_exact(stream, count):
         data = stream.read(count)
@@ -333,7 +333,11 @@ def batch_authentication_replay(operands, authentication, native_hash_calls=None
                 bincode_u64(word) for (word,) in struct.iter_unpack("<Q", raw_column)
             )
             node = hashlib.sha512(preimage).digest()
-            check_call(slot, index, kind="leaf", row_sha256=hashlib.sha256(raw_column).hexdigest(), digest=node.hex())
+            evidence = {}
+            if leaf_preimages:
+                evidence = {"input_bytes": len(preimage), "input_sha256": hashlib.sha256(preimage).hexdigest()}
+            check_call(slot, index, kind="leaf", row_sha256=hashlib.sha256(raw_column).hexdigest(), digest=node.hex(),
+                       **evidence)
             if node != path[:64]:
                 raise SystemExit(f"Native batch column hash differs at slot {slot}")
             witness.extend(node)
@@ -353,6 +357,8 @@ def batch_authentication_replay(operands, authentication, native_hash_calls=None
             raise SystemExit("Trailing native batch authentication evidence")
         if observed is not None and next(observed, end_of_calls) is not end_of_calls:
             raise SystemExit("Trailing native batch hash calls")
+    if leaf_preimages:
+        print(f"Matched the observed native SHA-512 leaf preimages for all {columns} callbacks.", flush=True)
     print(f"Replayed the SHA-512 leaf and Merkle path for all {columns} native callbacks.", flush=True)
     return witness
 
@@ -360,6 +366,7 @@ def batch_authentication_replay(operands, authentication, native_hash_calls=None
 def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=None):
     trace = load_rayon_capture(trace_path)
     observed_hash_calls = None
+    leaf_preimages = False
     if hash_trace is not None:
         native_trace = load_rayon_capture(hash_trace)
         if (native_trace.get("opening_kind") != "batch-hash-calls" or
@@ -369,6 +376,7 @@ def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=N
         if "operands_sha256" not in trace or "authentication_sha256" not in trace:
             raise SystemExit("Native batch hash comparison requires the captured operands and paths")
         observed_hash_calls = native_trace["calls"]
+        leaf_preimages = native_trace.get("leaf_preimages", False)
     digest = trace.get("operands_sha256")
     if digest is None:
         return
@@ -387,7 +395,7 @@ def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=N
             if hashlib.file_digest(stream, "sha256").hexdigest() != authentication_digest:
                 raise SystemExit("Native batch authentication file differs from its capture")
         witness = output / "batch-authentication-replay.bin"
-        witness.write_bytes(batch_authentication_replay(operands, authentication, observed_hash_calls))
+        witness.write_bytes(batch_authentication_replay(operands, authentication, observed_hash_calls, leaf_preimages))
         if observed_hash_calls is not None:
             print(f"Matched all {len(observed_hash_calls)} observed native batch SHA-512 calls.", flush=True)
         rust_flags = ["--cfg", "batch_column_authentication"]
