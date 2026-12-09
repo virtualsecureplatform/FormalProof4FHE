@@ -12,6 +12,71 @@ private def nttOpeningStep {M : Type}
       (call.context ctx.tables ctx.fieldFuel before.parent) choose ctx.workerFuel before.memory) world).run.1
 
 open NativeGoldNttRelationOpenings in
+/-- A batch worker return and its checked live arrays determine the verdict
+at the NTT transcript handoff for any modeled worker schedule. -/
+theorem ntt_grouped_batch_finish_step_exact {M : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (choose : NativeGoldBatchPcsProgram.Scheduler M) (before : Progress M) (call : Call)
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64))) (values : Slice (alloc.vec.Vec Std.U64))
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (queriesAt : queries.val.map (batchLiveQueryModel target) = call.query.val)
+    (valuesAt : values.val.map (batchLiveRowModel target) = call.value.val)
+    (openingAt : wireBatchOpeningModel target opening = call.opening)
+    (left : Std.Usize) (copy : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (leftAt : left.val = call.source.parameters.leftVariables.val)
+    (widthAt : width.val = call.source.parameters.width.val)
+    (colsAt : cols.val = 2 ^ (call.source.parameters.numVariables.val - call.source.parameters.leftVariables.val))
+    (workers : core.result.Result Unit String) :
+    let batch := call.context ctx.tables ctx.fieldFuel before.parent
+    ∀ (work : NativeGoldBatchPcsProgram.Prepared),
+      (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram batch) world).run.1 = .prepared work →
+      ∀ (pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest M work.jobs.length),
+        (OracleProgram.run (CausalHashWorkerPool.program (choose work) ctx.workerFuel
+          (NativeGoldBatchPcsProgram.workers work) before.memory) world).run.1 = pool →
+        (workers = .Ok () ↔ HashWorkerPool.allAccepted pool.workers = true) →
+        ∃ returned, batchGroupedClaimFinish queries (alloc.vec.Vec.deref opening.evaluations)
+          values left copy width cols workers = ok returned ∧
+          (returned = .Ok () ↔ (nttOpeningStep ctx choose world before call).isSome = true) := by
+  intro batch work prepared pool poolRan workerVerdict
+  have binding := NativeGoldBatchPcsProgram.prepared_binding batch world work prepared
+  have queriesBound := queriesAt.trans (congrArg Subtype.val binding.2.2.1).symm
+  have valuesBound := valuesAt.trans (congrArg Subtype.val binding.2.2.2).symm
+  have responsesAt : (alloc.vec.Vec.deref opening.evaluations).val.map (batchLiveRowModel target) =
+      batch.opening.evaluations.val := by
+    change _ = call.opening.evaluations.val
+    rw [← openingAt]
+    simp only [wireBatchOpeningModel, wireOpeningModel, goldWireTable]
+    apply List.map_congr_left
+    intro row _
+    rfl
+  have native := prepared_batch_grouped_claim_finish_return target batch world work prepared queries
+    (alloc.vec.Vec.deref opening.evaluations) values queriesBound responsesAt valuesBound
+    left leftAt copy width cols widthAt colsAt workers
+  have model : (OracleProgram.run (NativeGoldBatchPcsProgram.program batch choose ctx.workerFuel
+      before.memory) world).run.1 = .completed work ⟨pool, NativeGoldBatchPcsProgram.status batch work pool⟩ := by
+    simp only [NativeGoldBatchPcsProgram.program, OracleProgram.run_bind, ObservationReplay.run_bind,
+      prepared, poolRan, OracleProgram.run, CanonicalTranscriptSampler.run_pure]
+  refine ⟨_, native, ?_⟩
+  change _ ↔ (advance before call (OracleProgram.run
+    (NativeGoldBatchPcsProgram.program batch choose ctx.workerFuel before.memory) world).run.1).isSome = true
+  rw [model]
+  cases workers with
+  | Err error =>
+      have rejected : HashWorkerPool.allAccepted pool.workers ≠ true := by
+        intro accepted
+        cases workerVerdict.mpr accepted
+      simp only [NativeGoldBatchPcsProgram.status, ite_eq_right rejected]
+      split <;> simp [advance]
+  | Ok result =>
+      cases result
+      have accepted := workerVerdict.mp rfl
+      simp only [NativeGoldBatchPcsProgram.status, ite_eq_left accepted]
+      cases NativeGoldBatchPcsProgram.finish batch.parameters work.binding batch.opening with
+      | error reason => simp [advance]
+      | ok value => cases value; simp [advance]
+
+open NativeGoldNttRelationOpenings in
 /-- Evidence for just the two calls made by the NTT verifier. The evaluation
 call starts from the state returned by the coefficient call. -/
 def NttTwoOpeningCalls {E F M : Type}
