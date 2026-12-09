@@ -10703,6 +10703,7 @@ decls.append("HasteBootsExtractedStatement.classical_child_calls_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_word_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_words_exact")
 decls.append("HasteBootsExtractedStatement.batch_decode_atomic_indices_exact")
+decls.append("HasteBootsExtractedStatement.batch_atomic_reply_dispatch_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_reply_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_worklist_exact")
 decls.append("HasteBootsExtractedStatement.batch_merge_indices_exact")
@@ -10874,6 +10875,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["MatrixProductRows.lean"]
                    + proof_sources["BatchDedup.lean"]
                    + proof_sources["BatchSort.lean"]
+                   + proof_sources["BatchIndexReplyDispatch.lean"]
                    + proof_sources["ProductionBatchWorklistCapture.lean"]
                    + proof_sources["BatchClaimFinish.lean"]
                    + proof_sources["Solinas.lean"]

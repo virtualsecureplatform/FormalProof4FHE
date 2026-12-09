@@ -1333,6 +1333,8 @@ def main():
         )
     if has_lean_declaration(statement, "theorem", "batch_decode_atomic_indices_exact"):
         declarations += ("HasteBootsExtractedStatement.batch_decode_atomic_indices_exact",)
+    if has_lean_declaration(statement, "theorem", "batch_atomic_reply_dispatch_exact"):
+        declarations += ("HasteBootsExtractedStatement.batch_atomic_reply_dispatch_exact",)
     if has_lean_declaration(statement, "theorem", "batch_draw_samples_of_columns"):
         declarations += (
             "HasteBootsExtractedStatement.batch_draw_samples_exact",
