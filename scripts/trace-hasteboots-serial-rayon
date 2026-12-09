@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture a one- or four-worker single opening in the pinned Linux x86-64 replay."""
+"""Capture opening callbacks in the pinned Linux x86-64 replay."""
 
 import argparse
 import ast
@@ -21,6 +21,9 @@ ENTRY, FORK, PUBLISH, RETURN = (0x7E6E1, 0x7EE67, 0x7ECD2, 0x7EE91)
 SUCCESS_POLL = 0x7EC8D
 JOIN = 0xAB970
 INSTALLED_JOIN_CALLERS = (0x108049, 0x1091A6)
+# verify_many has a distinct monomorphized bridge and stack layout.
+BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN = (0x7DD31, 0xAB560, 0x7DDA4, 0x7E58D)
+BATCH_INSTALLED_JOIN_CALLERS = (0x107E99, 0x108F86)
 COLUMN_STRIDE = 48
 INDEX_STRIDE = 8
 PTRACE_TRACEME = 0
@@ -83,7 +86,7 @@ def message(pid, address, length):
     return raw[:length].decode("ascii")
 
 
-def observe(pid, site, regs):
+def observe(pid, site, regs, return_length_register):
     if site == ENTRY:
         return {"event": "enter", "length": regs["rdi"], "budget": regs["rdx"],
                 "migrated": bool(regs["rsi"] & 0xff), "cancel": regs["rax"] & 0xff}
@@ -97,7 +100,7 @@ def observe(pid, site, regs):
     if site == PUBLISH:
         return {"event": "publish", "cancel_before": word(pid, regs["rax"]) & 0xff,
                 "error": message(pid, regs["rcx"], regs["r14"])}
-    return {"event": "return", "error": message(pid, regs["rax"], regs["r14"]) if regs["rax"] else None}
+    return {"event": "return", "error": message(pid, regs["rax"], regs[return_length_register]) if regs["rax"] else None}
 
 
 def check_serial_rejection(events, replay_log):
@@ -195,9 +198,17 @@ def producer_slot(column, index, roots):
     return column_slot
 
 
-def capture(binary, directory, parallel, successful=False):
-    fork_site = JOIN if successful else FORK
-    sites = (ENTRY, fork_site, SUCCESS_POLL if successful else PUBLISH, RETURN)
+def capture(binary, directory, parallel, successful=False, batch=False):
+    if batch:
+        entry_site, fork_site, success_site, return_site = BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN
+        join_callers = BATCH_INSTALLED_JOIN_CALLERS
+        index_register, column_stack, index_stack, return_length_register = "rsi", 0x78, 0xA0, "rdx"
+    else:
+        entry_site, fork_site, success_site, return_site = ENTRY, JOIN if successful else FORK, SUCCESS_POLL, RETURN
+        join_callers = INSTALLED_JOIN_CALLERS
+        index_register, column_stack, index_stack, return_length_register = "rdi", 0x58, 0x48, "r14"
+    sites = (entry_site, fork_site, success_site if successful else PUBLISH, return_site)
+    event_sites = {entry_site: ENTRY, fork_site: FORK, return_site: RETURN}
     replay_args = [binary, directory, directory / "setup.bin"]
     if not successful:
         replay_args.append("--entry-trace-audit")
@@ -224,8 +235,9 @@ def capture(binary, directory, parallel, successful=False):
     stacks = {}
     pending = {}
     flag = None
-    # The archived proof follows the two intentionally rejected worker probes.
-    target = 3 if successful else 2 if parallel else 1
+    # The single-opening bridge is also called by two rejection probes
+    # before the archived proof reaches the batch-opening bridge.
+    target = 1 if batch else 3 if successful else 2 if parallel else 1
     starts = {(): 0}
     root_producer = None
     stopped_after_opening = False
@@ -254,14 +266,14 @@ def capture(binary, directory, parallel, successful=False):
             if site in sites:
                 if len(runs) < target:
                     stack = stacks.setdefault(pid, [])
-                    if site == SUCCESS_POLL:
+                    if site == success_site:
                         path = stack[-1]
-                        index = regs["rdi"]
+                        index = regs[index_register]
                         if index == 0 or regs["r10"] != flag:
                             raise RuntimeError("Unexpected native callback index or cancellation flag")
                         local = index - 1
-                        column = word(pid, regs["rsp"] + 0x58) + local * COLUMN_STRIDE
-                        sample = word(pid, regs["rsp"] + 0x48) + local * INDEX_STRIDE
+                        column = word(pid, regs["rsp"] + column_stack) + local * COLUMN_STRIDE
+                        sample = word(pid, regs["rsp"] + index_stack) + local * INDEX_STRIDE
                         slot = producer_slot(column, sample, root_producer)
                         if slot != starts[path] + local:
                             raise RuntimeError("Native callback starts outside its assigned producer segment")
@@ -273,8 +285,8 @@ def capture(binary, directory, parallel, successful=False):
                         ])
                         ptrace(PTRACE_CONT, pid)
                         continue
-                    entry = observe(pid, FORK if site == JOIN else site, regs)
-                    if site == ENTRY:
+                    entry = observe(pid, event_sites.get(site, site), regs, return_length_register)
+                    if site == entry_site:
                         consumer_flag = word(pid, regs["r9"] + 16)
                         producer = regs["r8"]
                         column = word(pid, producer)
@@ -294,10 +306,10 @@ def capture(binary, directory, parallel, successful=False):
                         if producer_slot(column, sample, root_producer) != starts[path]:
                             raise RuntimeError("Native zip producer addresses disagree with the assigned segment")
                         stack.append(path)
-                    if site == JOIN and not stack:
+                    if successful and site == fork_site and not stack:
                         # A join submitted outside the pool can execute on a worker.
                         caller = word(pid, regs["rsp"]) - base
-                        if caller not in INSTALLED_JOIN_CALLERS or not any(() in active for active in stacks.values()):
+                        if caller not in join_callers or not any(() in active for active in stacks.values()):
                             raise RuntimeError("Cannot associate installed join with the root bridge")
                         path = ()
                         entry["installed"] = True
@@ -316,7 +328,7 @@ def capture(binary, directory, parallel, successful=False):
                         starts[path + (False,)] = starts[path]
                         starts[path + (True,)] = starts[path] + entry["midpoint"]
                     events.append(dict(entry, path=path) if (parallel or successful) else entry)
-                    if site == RETURN:
+                    if site == return_site:
                         stack.pop()
                         if not path:
                             if pending or any(stacks.values()):
@@ -338,7 +350,7 @@ def capture(binary, directory, parallel, successful=False):
         raise RuntimeError(f"Replay exit {exit_code}, captured {len(runs)} of {target} runs")
     if successful and (any(run[-1]["error"] is None for run in runs[:-1]) or
                        runs[-1][-1]["error"] is not None):
-        raise RuntimeError("Expected the archived opening to succeed after both rejection probes")
+        raise RuntimeError("Expected the archived opening to succeed and any preceding probes to reject")
     return runs[-1]
 
 
@@ -351,7 +363,10 @@ def main():
     mode.add_argument("--parallel", action="store_true", help="capture the four-worker rejection")
     mode.add_argument("--successful-opening", action="store_true",
                       help="capture the first opening of the archived proof with one worker")
+    mode.add_argument("--successful-batch-opening", action="store_true",
+                      help="capture the first verify_many batch opening with one worker")
     args = parser.parse_args()
+    successful = args.successful_opening or args.successful_batch_opening
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise SystemExit("This trace requires Linux x86-64")
     binary = args.binary.resolve(strict=True)
@@ -361,19 +376,20 @@ def main():
     output.mkdir()
     for filename in ("descriptor.bin", "setup.bin", "statement.bin"):
         shutil.copyfile(args.fixture / filename, output / filename)
-    if args.successful_opening:
+    if successful:
         (output / "proof.bin").symlink_to((args.fixture / "proof.bin").resolve(strict=True))
-    events = capture(binary, output, args.parallel, args.successful_opening)
-    filename = ("successful-rayon.json" if args.successful_opening else
-                "parallel-rayon.json" if args.parallel else "serial-rayon.json")
+    events = capture(binary, output, args.parallel, successful, args.successful_batch_opening)
+    filename = ("successful-batch-rayon.json" if args.successful_batch_opening else
+                "successful-rayon.json" if successful else "parallel-rayon.json" if args.parallel else "serial-rayon.json")
     trace = output / filename
     record = {"elf_sha256": ELF_SHA256, "workers": 4 if args.parallel else 1, "events": events}
     log = (output / "replay.log").read_text()
-    if args.successful_opening:
+    if successful:
         slots = sorted(event["slot"] for event in events if event["event"] == "succeeded")
         if slots != list(range(events[0]["length"])):
             raise RuntimeError("Successful opening did not visit all producer slots exactly once")
         record["completed_slots"] = slots
+        record["opening_kind"] = "batch" if args.successful_batch_opening else "single"
     elif args.parallel:
         record["hashed_slots"] = check_parallel_rejection(events, log)
     else:

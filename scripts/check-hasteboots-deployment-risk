@@ -162,8 +162,12 @@ end HasteBootsExtractedStatement
 """
 
 
-def successful_capture_proof(path):
+def successful_capture_proof(path, batch=False):
     trace = load_rayon_capture(path)
+    if trace.get("opening_kind", "single") != ("batch" if batch else "single"):
+        raise SystemExit("Successful capture opening kind does not match its audit argument")
+    batch_tag = "Batch" if batch else ""
+    theorem_tag = "_batch" if batch else ""
     events = trace["events"]
     if trace["workers"] != 1 or not events or events[0].get("event") != "enter":
         raise SystemExit("Expected the captured successful one-worker root entry")
@@ -174,13 +178,13 @@ def successful_capture_proof(path):
     return f"""
 namespace HasteBootsExtractedStatement
 
-private def capturedSuccessfulRegisters : List (List Bool × RayonCapturedEvent String) := [
+private def capturedSuccessful{batch_tag}Registers : List (List Bool × RayonCapturedEvent String) := [
   {captured}]
 
 set_option maxRecDepth 8192 in
 set_option maxHeartbeats 0 in
-theorem captured_successful_rayon_opening :
-    (replayCapturedRayon 1 {length} capturedSuccessfulRegisters).map
+theorem captured_successful{theorem_tag}_rayon_opening :
+    (replayCapturedRayon 1 {length} capturedSuccessful{batch_tag}Registers).map
         (fun (result, slots) => (capturedResultError result, slots)) =
       some (none, List.range {length}) := by
   decide +kernel
@@ -189,8 +193,10 @@ end HasteBootsExtractedStatement
 """
 
 
-def successful_operand_proof(path):
+def successful_operand_proof(path, batch=False):
     events = load_rayon_capture(path)["events"]
+    batch_tag = "Batch" if batch else ""
+    theorem_tag = "_batch" if batch else ""
     operands = [event for event in events if event["event"] == "succeeded"]
     fields = ("column_offset", "index_offset")
     if not any(field in event for event in operands for field in fields):
@@ -204,13 +210,13 @@ def successful_operand_proof(path):
     return f"""
 namespace HasteBootsExtractedStatement
 
-private def capturedSuccessfulOperands : List (Nat × Nat × Nat) := [
+private def capturedSuccessful{batch_tag}Operands : List (Nat × Nat × Nat) := [
   {offsets}]
 
 set_option maxRecDepth 8192 in
-theorem captured_successful_rayon_zip_operands :
-    capturedSuccessfulOperands.mapM (fun (column, index, _) => rayonZipSlotOfOffsets column index) =
-      some (capturedSuccessfulOperands.map (fun (_, _, slot) => slot)) := by
+theorem captured_successful{theorem_tag}_rayon_zip_operands :
+    capturedSuccessful{batch_tag}Operands.mapM (fun (column, index, _) => rayonZipSlotOfOffsets column index) =
+      some (capturedSuccessful{batch_tag}Operands.map (fun (_, _, slot) => slot)) := by
   decide +kernel
 
 end HasteBootsExtractedStatement
@@ -224,6 +230,7 @@ def main():
     parser.add_argument("--serial-rayon-trace", type=Path, help="native one-worker trace JSON")
     parser.add_argument("--parallel-rayon-trace", type=Path, help="native four-worker trace JSON")
     parser.add_argument("--successful-rayon-trace", type=Path, help="native successful opening JSON")
+    parser.add_argument("--successful-batch-rayon-trace", type=Path, help="native successful batch-opening JSON")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parents[1]
@@ -324,7 +331,8 @@ def main():
         capture = serial_capture_proof(args.serial_rayon_trace)
         declarations += ("HasteBootsExtractedStatement.captured_serial_rayon_rejection",)
 
-    if args.parallel_rayon_trace is not None or args.successful_rayon_trace is not None:
+    if any(trace is not None for trace in
+           (args.parallel_rayon_trace, args.successful_rayon_trace, args.successful_batch_rayon_trace)):
         sources = root / "interop/aeneas/calibrated-statement"
         for filename, declaration in (
             ("BatchSliceComparison.lean", "batchSliceComparison_exact"),
@@ -373,17 +381,22 @@ def main():
             "HasteBootsExtractedStatement.captured_parallel_rayon_rejection",
         )
 
-    if args.successful_rayon_trace is not None:
-        capture += successful_capture_proof(args.successful_rayon_trace)
-        declarations += ("HasteBootsExtractedStatement.captured_successful_rayon_opening",)
-        operands = successful_operand_proof(args.successful_rayon_trace)
+    for trace, batch in ((args.successful_rayon_trace, False), (args.successful_batch_rayon_trace, True)):
+        if trace is None:
+            continue
+        tag = "_batch" if batch else ""
+        capture += successful_capture_proof(trace, batch)
+        declarations += (f"HasteBootsExtractedStatement.captured_successful{tag}_rayon_opening",)
+        operands = successful_operand_proof(trace, batch)
+        if batch and not operands:
+            raise SystemExit("Successful batch capture is missing its producer offsets")
         if operands:
             capture += operands
-            declarations += (
+            declarations += tuple(name for name in (
                 "HasteBootsExtractedStatement.rayonZipSlotOfOffsets_sound",
                 "HasteBootsExtractedStatement.prepared_batch_zip_offsets",
-                "HasteBootsExtractedStatement.captured_successful_rayon_zip_operands",
-            )
+                f"HasteBootsExtractedStatement.captured_successful{tag}_rayon_zip_operands",
+            ) if name not in declarations)
 
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"
