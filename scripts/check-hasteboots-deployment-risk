@@ -333,6 +333,9 @@ def main():
             if f"theorem {declaration} " not in statement:
                 capture += (sources / filename).read_text()
         capture += (sources / "RayonCaptureReplay.lean").read_text()
+        if "theorem batch_gold_vector_authenticated_worker_exact " in statement:
+            capture += (sources / "BatchVectorCapture.lean").read_text()
+            declarations += ("HasteBootsExtractedStatement.prepared_batch_callback_of_vector_return",)
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_finRange",
