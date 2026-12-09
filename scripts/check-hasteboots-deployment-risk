@@ -963,6 +963,8 @@ def main():
                         declarations += (
                             "HasteBootsExtractedStatement.ntt_verify_opening_inputs_exact",
                             "HasteBootsExtractedStatement.ntt_grouped_batch_finish_step_exact",
+                            "HasteBootsExtractedStatement.ntt_batch_callback_evidence_exact",
+                            "HasteBootsExtractedStatement.ntt_two_opening_calls_of_batch_evidence",
                             "HasteBootsExtractedStatement.ntt_opening_tail_acceptance_from_two_calls",
                             "HasteBootsExtractedStatement.prepared_ntt_opening_tail_from_entry_child",
                         )
