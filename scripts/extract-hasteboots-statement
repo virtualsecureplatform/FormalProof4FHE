@@ -4705,6 +4705,20 @@ row_serializer = fragment(expanded_pcs,
     r'__S: _serde::Serializer \{\s*let mut __serde_state =\s*_serde::Serializer::serialize_struct\(__serializer,\s*'
     r'"BlockReedSolomonCode",\s*false as usize(?: \+ 1){6}\)\?;\s*(.*?)_serde::ser::SerializeStruct::end\(__serde_state\)\s*\}\s*\}')
 field_write = r'_serde::ser::SerializeStruct::serialize_field\(&mut __serde_state,\s*"([a-z_]+)", &self\.\1\)\?;\s*'
+# These are the concrete opening serializers called by the NTT range check.
+for struct, fields in (
+    ("BatchOpening", ["test", "evaluations", "columns"]),
+    ("Column", ["values", "path"]),
+):
+    serializer = fragment(expanded_pcs,
+        rf'impl<F, O> _serde::Serialize for {struct}<F, O> where\s*'
+        r'F: _serde::Serialize,\s*O: _serde::Serialize \{\s*'
+        r'fn serialize<__S>\(&self, __serializer: __S\)\s*-> _serde::__private\d+::Result<__S::Ok, __S::Error> where\s*'
+        rf'__S: _serde::Serializer \{{\s*let mut __serde_state =\s*_serde::Serializer::serialize_struct\(__serializer,\s*'
+        rf'"{struct}",\s*false as usize(?: \+ 1){{{len(fields)}}}\)\?;\s*'
+        r'(.*?)_serde::ser::SerializeStruct::end\(__serde_state\)\s*\}\s*\}')
+    if re.findall(field_write, serializer) != fields or re.sub(field_write, "", serializer).strip():
+        raise SystemExit(f"Unexpected serialized field order or operation in {struct}")
 ordered_fields = re.findall(field_write, row_serializer)
 if re.sub(field_write, "", row_serializer).strip():
     raise SystemExit("Unexpected operation in the derived row-code serializer")
@@ -8106,6 +8120,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.matchChunks_success_append",
          "HasteBootsExtractedStatement.match_ntt_children_stream",
          "HasteBootsExtractedStatement.match_ntt_children_opening_stream",
+         "HasteBootsExtractedStatement.ntt_child_stream_frame",
+         "HasteBootsExtractedStatement.ntt_vector_decode_of_child_stream",
          "HasteBootsExtractedStatement.match_chunk_frame", "HasteBootsExtractedStatement.serialized_file",
          "HasteBootsExtractedStatement.match_chunk_complete", "HasteBootsExtractedStatement.serialized_file_iff",
          "HasteBootsExtractedStatement.packet_serialization_checks_iff",

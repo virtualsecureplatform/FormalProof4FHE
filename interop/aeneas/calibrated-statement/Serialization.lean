@@ -1465,6 +1465,68 @@ private theorem chunksFrame (input : Slice Std.U8) (pos stop : Std.Usize) (chunk
     obtain _ | next := opt <;> try cases Result.ok.inj run
     rw [(match_chunk_frame _ _ _ _ read).2,ih next run,List.flatMap_cons,List.append_assoc]
 
+/-- Match the ordered serialized fields of each live NTT child against the
+proof bytes and recover the canonical child stream at the returned cursor.
+The write boundaries may differ from those of the canonical codec. -/
+theorem ntt_child_stream_frame
+    (input : Slice Std.U8) (start count stop : Std.Usize)
+    (children : List NativeGoldNttRelationWire.Proof)
+    (countAt : count.val = children.length)
+    (tables coefficient evaluation : Nat → List (Slice Std.U8)) :
+    let bytes := fun chunks : List (Slice Std.U8) => chunks.flatMap (fun c => c.val.map wireByte)
+    (∀ k (inside : k < children.length),
+      bytes (tables k) =
+        NativeLookupRequestWire.tableCodec.encode children[k].coefficients ++
+          NativeLookupRequestWire.tableCodec.encode children[k].evaluations ∧
+      bytes (coefficient k) =
+        NativeGoldBatchOpening.codec.encode children[k].coefficientOpening ∧
+      bytes (evaluation k) =
+        NativeGoldBatchOpening.codec.encode children[k].evaluationOpening) →
+    matchChunks input start ((List.range count.val).flatMap
+      (fun k => tables k ++ (coefficient k ++ evaluation k))) = ok (some stop) →
+    suffix input start =
+      children.flatMap NativeGoldNttRelationWire.proofCodec.encode ++ suffix input stop := by
+  intro bytes serialized matched
+  let childWrites := fun k => tables k ++ (coefficient k ++ evaluation k)
+  have ordered :
+      (List.range count.val).map (fun k => bytes (childWrites k)) =
+        children.map NativeGoldNttRelationWire.proofCodec.encode := by
+    apply List.ext_getElem
+    · simpa only [List.length_map, List.length_range] using countAt
+    · intro k _ right
+      have inside : k < children.length := by simpa only [List.length_map] using right
+      obtain ⟨tableBytes, coBytes, evBytes⟩ := serialized k inside
+      simp only [List.getElem_map, List.getElem_range]
+      change bytes (tables k ++ (coefficient k ++ evaluation k)) =
+        NativeGoldNttRelationWire.proofCodec.encode children[k]
+      simp only [bytes, List.flatMap_append] at tableBytes coBytes evBytes ⊢
+      rw [tableBytes, coBytes, evBytes, List.append_assoc]
+      rfl
+  have combined := congrArg List.flatten ordered
+  simp only [List.flatten_eq_flatMap, List.flatMap_map, id_eq] at combined
+  have frame := chunksFrame input start stop ((List.range count.val).flatMap childWrites) matched
+  rw [List.flatMap_assoc] at frame
+  exact frame.trans (congrArg (· ++ suffix input stop) combined)
+
+
+/-- A canonical count followed by the matched child stream decodes to the
+live children and leaves the suffix at the serializer's returned cursor. -/
+theorem ntt_vector_decode_of_child_stream
+    (input : Slice Std.U8) (start first stop : Std.Usize) (encoded : Std.U64)
+    (children : NativePrefixCodec.Vector NativeGoldNttRelationWire.Proof)
+    (countRead : statement.word input start = ok (some (encoded, first)))
+    (countAt : encoded.val = children.val.length)
+    (childFrame : suffix input first =
+      children.val.flatMap NativeGoldNttRelationWire.proofCodec.encode ++ suffix input stop) :
+    (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).read (suffix input start) =
+      some (children, suffix input stop) := by
+  have countFrame := word_prefixes input start encoded first countRead
+  have countWord : wireWord encoded = (⟨children.val.length, children.property⟩ : NativeUsizeMessage.Usize) :=
+    Fin.ext countAt
+  change suffix input start = NativeUsizeMessage.encode (wireWord encoded) ++ suffix input first at countFrame
+  rw [countFrame, countWord, childFrame, ← List.append_assoc]
+  exact (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).read_encode children _
+
 /-- A completed sequence of native writer calls reproduces exactly the submitted file. -/
 theorem serialized_file (input : Slice Std.U8) (chunks : List (Slice Std.U8)) (stop : Std.Usize)
     (writes : matchChunks input 0#usize chunks = ok (some stop))
