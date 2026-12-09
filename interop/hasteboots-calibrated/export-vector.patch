@@ -157,7 +157,7 @@ index 5215991..4b7c81a 100644
 +    (representatives, groups)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
-index 60390d2..654fe83 100644
+index 60390d2..89f926b 100644
 --- a/snarks/src/packed_ntt.rs
 +++ b/snarks/src/packed_ntt.rs
 @@ -303,41 +303,39 @@ where
@@ -235,7 +235,24 @@ index 60390d2..654fe83 100644
  }
 
  fn bind<F, H, P>(
-@@ -622,3 +620,38 @@ fn error(message: &str) -> Error {
+@@ -540,12 +538,10 @@ fn coefficient_query<F: NTTField>(
+     trans: &mut Transcript<F>,
+     shape: &Shape,
+ ) -> Result<Vec<MatrixPair<F>>, Error> {
+-    (0..shape.coefficient_variables())
+-        .map(|_| {
+-            let r = trans.get_vec_challenge(b"packed NTT coefficient compression", shape.width);
+-            challenge_pair(&r).map_err(convert)
+-        })
+-        .collect()
++    ntt_collect_compression(shape.coefficient_variables(), || {
++        let r = trans.get_vec_challenge(b"packed NTT coefficient compression", shape.width);
++        challenge_pair(&r).map_err(convert)
++    })
+ }
+
+ fn source_query<F: NTTField>(
+@@ -622,3 +618,51 @@ fn error(message: &str) -> Error {
  fn convert(error: impl std::fmt::Display) -> Error {
      Error(error.to_string())
  }
@@ -273,6 +290,19 @@ index 60390d2..654fe83 100644
 +    let coefficients = ntt_collect_rows(coefficient_rows, build_coefficient)?;
 +    let evaluations = ntt_collect_rows(evaluation_rows, build_evaluation)?;
 +    Ok((queries, coefficients, evaluations))
++}
++
++/// Draw each compression vector from the current transcript in order.
++pub fn ntt_collect_compression<T, E, F: FnMut() -> Result<T, E>>(
++    count: usize, mut draw: F,
++) -> Result<Vec<T>, E> {
++    let mut compression = Vec::with_capacity(count);
++    let mut index = 0;
++    while index < count {
++        compression.push(draw()?);
++        index += 1;
++    }
++    Ok(compression)
 +}
 diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
 index daac448..726a5a7 100644
