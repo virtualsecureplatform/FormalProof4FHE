@@ -3,6 +3,115 @@ namespace HasteBootsExtractedStatement
 open Aeneas Aeneas.Std Result
 open FormalProof4FHE.HasteBoots
 
+open NativeGoldNttRelationOpenings in
+private def nttOpeningStep {M : Type}
+    (ctx : NativeGoldNttRelationProgram.Context) (choose : NativeGoldBatchPcsProgram.Scheduler M)
+    (world : InputIndexedOracle.World) (before : Progress M) (call : Call) : Option (Progress M) :=
+  advance before call
+    (OracleProgram.run (NativeGoldBatchPcsProgram.program
+      (call.context ctx.tables ctx.fieldFuel before.parent) choose ctx.workerFuel before.memory) world).run.1
+
+open NativeGoldNttRelationOpenings in
+/-- Evidence for just the two calls made by the NTT verifier. The evaluation
+call starts from the state returned by the coefficient call. -/
+def NttTwoOpeningCalls {E F M : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E)) (start : F)
+    (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
+    (world : InputIndexedOracle.World) (choose : NativeGoldBatchPcsProgram.Scheduler M) (memory : M) : Prop :=
+  let first : Call := ⟨0, ctx.coefficients, work.obligations.queries,
+    work.obligations.coefficients, ctx.proof.coefficientOpening⟩
+  let second : Call := ⟨1, ctx.evaluations, work.obligations.queries,
+    work.obligations.evaluations, ctx.proof.evaluationOpening⟩
+  let firstStep := nttOpeningStep ctx choose world ⟨work.compression.parent, memory, []⟩ first
+  ∃ result next,
+    call.call_mut start 0#usize = ok (result, next) ∧
+    (result = .Ok () ↔ firstStep.isSome = true) ∧
+    ∀ after, firstStep = some after →
+      ∃ result final, call.call_mut next 1#usize = ok (result, final) ∧
+        (result = .Ok () ↔ (nttOpeningStep ctx choose world after second).isSome = true)
+
+open NativeGoldNttRelationOpenings in
+theorem ntt_opening_tail_acceptance_from_two_calls {E F M : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E)) (start : F)
+    (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
+    (world : InputIndexedOracle.World) (choose : NativeGoldBatchPcsProgram.Scheduler M) (memory : M)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (calls : NttTwoOpeningCalls call start ctx work world choose memory) :
+    statement.ntt_opening_tail call start = ok (.Ok ()) ↔
+      ∃ after, (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose memory) world).run.1 =
+        .verification work (.done after) := by
+  let first : Call := ⟨0, ctx.coefficients, work.obligations.queries,
+    work.obligations.coefficients, ctx.proof.coefficientOpening⟩
+  let second : Call := ⟨1, ctx.evaluations, work.obligations.queries,
+    work.obligations.evaluations, ctx.proof.evaluationOpening⟩
+  let before : Progress M := ⟨work.compression.parent, memory, []⟩
+  let firstStep := nttOpeningStep ctx choose world before first
+  have programAt :
+      (∃ after, (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose memory) world).run.1 =
+        .verification work (.done after)) ↔
+      ∃ middle final, firstStep = some middle ∧ nttOpeningStep ctx choose world middle second = some final := by
+    simp only [NativeGoldNttRelationProgram.program, OracleProgram.run_bind,
+      ObservationReplay.run_bind, sampled]
+    cases firstAt : firstStep with
+    | none =>
+        have expanded := firstAt
+        dsimp only [firstStep, nttOpeningStep, first, before] at expanded
+        simp only [NativeGoldNttRelationProgram.openings, NativeGoldNttRelationProgram.items,
+          NativeGoldNttRelationOpenings.loop, OracleProgram.run_bind, ObservationReplay.run_bind, expanded]
+        simp [OracleProgram.run, Pure.pure, WriterT.run]
+    | some middle =>
+        have expanded := firstAt
+        dsimp only [firstStep, nttOpeningStep, first, before] at expanded
+        simp only [NativeGoldNttRelationProgram.openings, NativeGoldNttRelationProgram.items,
+          NativeGoldNttRelationOpenings.loop, OracleProgram.run_bind, ObservationReplay.run_bind, expanded]
+        cases secondAt : nttOpeningStep ctx choose world middle second with
+        | none =>
+            have expandedSecond := secondAt
+            dsimp only [nttOpeningStep, second] at expandedSecond
+            rw [expandedSecond]
+            simp [OracleProgram.run, Pure.pure, WriterT.run, secondAt]
+        | some final =>
+            have expandedSecond := secondAt
+            dsimp only [nttOpeningStep, second] at expandedSecond
+            rw [expandedSecond]
+            simp [OracleProgram.run, Pure.pure, WriterT.run, secondAt]
+  rw [programAt]
+  obtain ⟨result, next, firstCalled, firstVerdict, evaluate⟩ := calls
+  change (result = .Ok () ↔ firstStep.isSome = true) at firstVerdict
+  cases firstAt : firstStep with
+  | none =>
+      cases result with
+      | Ok done =>
+          cases done
+          simp [firstAt] at firstVerdict
+      | Err error =>
+          have rejected : statement.ntt_opening_tail call start = ok (.Err error) := by
+            simp only [statement.ntt_opening_tail, firstCalled, bind_tc_ok]
+            rfl
+          rw [rejected]
+          simp
+  | some middle =>
+      have accepted := firstVerdict.mpr (by simp [firstAt])
+      obtain ⟨result, final, secondCalled, secondVerdict⟩ := evaluate middle firstAt
+      change (result = .Ok () ↔ (nttOpeningStep ctx choose world middle second).isSome = true) at secondVerdict
+      have dispatched : statement.ntt_opening_tail call start = ok result := by
+        cases result with
+        | Err error =>
+            simp only [statement.ntt_opening_tail, firstCalled, accepted, bind_tc_ok,
+              core.result.Result.Insts.CoreOpsTry.branch, secondCalled]
+            rfl
+        | Ok done =>
+            cases done
+            simp only [statement.ntt_opening_tail, firstCalled, accepted, bind_tc_ok,
+              core.result.Result.Insts.CoreOpsTry.branch, secondCalled]
+      rw [dispatched, Result.ok.injEq, secondVerdict, Option.isSome_iff_exists]
+      constructor
+      · rintro ⟨final, found⟩
+        exact ⟨middle, final, rfl, found⟩
+      · rintro ⟨middle', final, same, found⟩
+        cases same
+        exact ⟨final, found⟩
+
 /-- Use the entrypoint’s live child match to identify the proof rows and both
 openings supplied to the NTT verifier tail. -/
 theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
@@ -24,8 +133,7 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     (openBatch : core.ops.function.FnMut F
       (Std.Usize × Slice (alloc.vec.Vec (statement.GroupPair Std.U64)) × Slice (alloc.vec.Vec Std.U64) ×
         statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
-      (core.result.Result Unit E)) (openingStart : F)
-    (represents : F → List NativeGoldNttRelationOpenings.Item → NativeGoldNttRelationOpenings.Progress M → Prop) :
+      (core.result.Result Unit E)) (openingStart : F) :
     let finalize := fun bytes : InputIndexedOracle.Input => HasteBootsSamplerDiagnostic.shake256ReferenceFinalize
       (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
     let world := HasteBootsSamplerDiagnostic.shake256CoreWorld finalize
@@ -44,10 +152,7 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
       let opening := nttOpeningOperandCallback openBatch (alloc.vec.Vec.deref queries)
         (alloc.vec.Vec.deref coefficients) (alloc.vec.Vec.deref evaluations)
         child.coefficient_opening child.evaluation_opening
-      NttBatchOpeningCallbackAgreement opening ctx.tables work.obligations.queries ctx.fieldFuel
-        choose ctx.workerFuel world represents ∧
-      represents openingStart (NativeGoldNttRelationProgram.items ctx work)
-        ⟨work.compression.parent, memory, []⟩) →
+      NttTwoOpeningCalls opening openingStart ctx work world choose memory) →
     let coefficientRows := alloc.vec.Vec.deref child.coefficients
     let evaluationRows := alloc.vec.Vec.deref child.evaluations
     wireNttChildModel target child = ctx.proof ∧ (input.val.drop stop.val).map wireByte = rest ∧
@@ -115,13 +220,13 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     (congrArg NativeGoldNttRelationWire.Proof.coefficientOpening proofAt)
   have evaluationOpeningAt := (wireBatchOpeningModel_arrays target child.evaluation_opening).trans
     (congrArg NativeGoldNttRelationWire.Proof.evaluationOpening proofAt)
-  obtain ⟨agree, related⟩ := agreement coefficientOpeningAt evaluationOpeningAt
+  have calls := agreement coefficientOpeningAt evaluationOpeningAt
     queries coefficients evaluations queriesAt coefficientsAt evaluationsAt
   refine ⟨proofAt, restAt, config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
     compressionRan, pointsAt, collected, ?_⟩
   rw [ntt_verify_opening_inputs_exact]
-  have verdict := ntt_opening_tail_program_acceptance _ openingStart ctx world choose memory work sampled
-    represents agree related
+  have verdict := ntt_opening_tail_acceptance_from_two_calls _ openingStart ctx work world choose memory
+    sampled calls
   constructor
   · intro accepted
     obtain ⟨after, completed⟩ := verdict.mp accepted
