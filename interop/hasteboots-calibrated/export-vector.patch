@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..d09b9b3 100644
+index 5215991..89dbd2f 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -26,7 +26,7 @@ index 5215991..d09b9b3 100644
              .columns
              .par_iter()
              .zip(indices.par_iter())
-@@ -566,13 +566,13 @@ impl<C> Parameters<C> {
+@@ -566,13 +566,16 @@ impl<C> Parameters<C> {
                      }
                  }
                  Ok(())
@@ -35,7 +35,10 @@ index 5215991..d09b9b3 100644
 -            if self.finish(query, &proof.evaluations[groups[i]])? != values[i] {
 +            });
 +        batch_finish_tail(workers, |i| {
-+            if self.finish(&queries[i], &proof.evaluations[groups[i]])? != values[i] {
++            let (query, response, value) = batch_claim_operands(
++                queries, &proof.evaluations, values, &groups, i,
++            );
++            if self.finish(query, response)? != *value {
                  return Err(Error("incorrect batch opening value"));
              }
 -        }
@@ -45,7 +48,7 @@ index 5215991..d09b9b3 100644
      }
 
      fn bind_many<F, H>(
-@@ -1087,3 +1087,19 @@ mod atomic_columns_tests {
+@@ -1087,3 +1090,26 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -64,6 +67,13 @@ index 5215991..d09b9b3 100644
 +        verify(i)?;
 +    }
 +    Ok(())
++}
++
++/// Select the original query and value and the grouped response it uses.
++pub fn batch_claim_operands<'a, Q, R, V>(
++    queries: &'a [Q], responses: &'a [R], values: &'a [V], groups: &[usize], index: usize,
++) -> (&'a Q, &'a R, &'a V) {
++    (&queries[index], &responses[groups[index]], &values[index])
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..86bf48e 100644

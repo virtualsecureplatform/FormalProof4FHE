@@ -1202,6 +1202,68 @@ theorem prepared_batch_claim_finish (ctx : NativeGoldBatchPcsProgram.Context)
   simp only [NativeGoldPcsClaim.verify,finished]
   split <;> rfl
 
+/-- The extracted callback reads the original query and claim, and uses the
+group number only to select the response. -/
+theorem batch_claim_operands_exact {Q R V : Type} (queries : Slice Q) (responses : Slice R)
+    (values : Slice V) (groups : Slice Std.Usize) (index group : Std.Usize)
+    (query : Q) (response : R) (value : V)
+    (queryAt : queries.val[index.val]? = some query)
+    (groupAt : groups.val[index.val]? = some group)
+    (responseAt : responses.val[group.val]? = some response)
+    (valueAt : values.val[index.val]? = some value) :
+    statement.batch_claim_operands queries responses values groups index = ok (query, response, value) := by
+  simp [statement.batch_claim_operands, Slice.index_usize, Slice.getElem?_Usize_eq,
+    queryAt, groupAt, responseAt, valueAt, bind_tc_ok]
+
+open FormalProof4FHE.HasteBoots in
+/-- The native group array produced by grouping the original queries supplies
+exactly the operands of the prepared batch claim at the live loop index. -/
+theorem prepared_batch_claim_operands_exact {Q R V : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (queries : Slice Q) (responses : Slice R) (values : Slice V)
+    (queryModel : Q → NativeGoldPcsWire.Query) (responseModel : R → NativeLookupRequestWire.Row)
+    (valueModel : V → NativeLookupRequestWire.Row)
+    (groups : Slice Std.Usize) (index : Std.Usize) (slot : Fin work.binding.queries.val.length)
+    (indexAt : index.val = slot.val)
+    (queriesAt : queries.val.map queryModel = work.binding.queries.val)
+    (responsesAt : responses.val.map responseModel = ctx.opening.evaluations.val)
+    (valuesAt : values.val.map valueModel = work.binding.values.val)
+    (groupsAt : groups.val.map UScalar.val = (BatchGrouping.compute
+      (NativeGoldQueryGroups.keys ctx.parameters.leftVariables.val work.binding.queries)).2) :
+    let group := NativeGoldQueryGroups.group ctx.parameters.leftVariables.val work.binding.queries slot
+    ∃ query response value,
+      queryModel query = work.binding.queries.val.get slot ∧
+      ctx.opening.evaluations.val[group.val]? = some (responseModel response) ∧
+      work.binding.values.val[slot.val]? = some (valueModel value) ∧
+      statement.batch_claim_operands queries responses values groups index = ok (query, response, value) := by
+  obtain ⟨response, value, _, responseAt, valueAt, _, _⟩ :=
+    prepared_batch_claim_finish ctx world work prepared slot
+  let keys := NativeGoldQueryGroups.keys ctx.parameters.leftVariables.val work.binding.queries
+  let position := NativeGoldQueryGroups.position ctx.parameters.leftVariables.val work.binding.queries slot
+  let group := NativeGoldQueryGroups.group ctx.parameters.leftVariables.val work.binding.queries slot
+  have groupAt : (groups.val.map UScalar.val)[index.val]? = some group.val := by
+    rw [groupsAt, indexAt]
+    exact List.getElem?_eq_getElem (by rw [BatchGrouping.groups_length]; exact position.isLt)
+  have queryAt : (queries.val.map queryModel)[index.val]? = some (work.binding.queries.val.get slot) := by
+    rw [queriesAt, indexAt]
+    exact List.getElem?_eq_getElem slot.isLt
+  have claimAt : (values.val.map valueModel)[index.val]? = some value := by
+    simpa only [valuesAt, indexAt] using valueAt
+  rw [List.getElem?_map] at groupAt queryAt claimAt
+  obtain ⟨nativeGroup, groupRead, groupModel⟩ := Option.map_eq_some_iff.mp groupAt
+  obtain ⟨query, queryRead, queryAt⟩ := Option.map_eq_some_iff.mp queryAt
+  obtain ⟨nativeValue, valueRead, valueEq⟩ := Option.map_eq_some_iff.mp claimAt
+  have loaded : (responses.val.map responseModel)[nativeGroup.val]? = some response := by
+    simpa only [responsesAt, groupModel] using responseAt
+  rw [List.getElem?_map] at loaded
+  obtain ⟨nativeResponse, responseRead, responseEq⟩ := Option.map_eq_some_iff.mp loaded
+  exact ⟨query, nativeResponse, nativeValue, queryAt,
+    responseEq.symm ▸ responseAt, valueEq.symm ▸ valueAt,
+    batch_claim_operands_exact queries responses values groups index nativeGroup
+      query nativeResponse nativeValue queryRead groupRead responseRead valueRead⟩
+
 private theorem batch_related_left {A B : Type} {relation : A → B → Prop}
     {left : List A} {right : List B} (paired : List.Forall₂ relation left right) {value : B}
     (member : value ∈ right) : ∃ source ∈ left, relation source value := by

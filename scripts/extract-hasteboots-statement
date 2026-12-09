@@ -678,6 +678,14 @@ batch_finish_tail_source = (
     ") -> Result<(), E> {\n"
     "    workers?;\n"
     "    classical_child_calls(check_claim, count)\n}\n")
+batch_claim_operands_source = """
+/// Select the original query and value and the grouped response it uses.
+pub fn batch_claim_operands<'a, Q, R, V>(
+    queries: &'a [Q], responses: &'a [R], values: &'a [V], groups: &[usize], index: usize,
+) -> (&'a Q, &'a R, &'a V) {
+    (&queries[index], &responses[groups[index]], &values[index])
+}
+"""
 batch_claim_loop_source = """
 /// Run indexed checks in order and return the first error.
 pub fn classical_child_calls<E, F: FnMut(usize) -> Result<(), E>>(mut verify: F, count: usize) -> Result<(), E> {
@@ -698,7 +706,10 @@ original_batch_finish = f"""        {batch_worker_call}?;
 """
 patched_batch_finish = f"""        let workers = {batch_worker_call};
         batch_finish_tail(workers, |i| {{
-            if self.finish(&queries[i], &proof.evaluations[groups[i]])? != values[i] {{
+            let (query, response, value) = batch_claim_operands(
+                queries, &proof.evaluations, values, &groups, i,
+            );
+            if self.finish(query, response)? != *value {{
                 return Err(Error("incorrect batch opening value"));
             }}
             Ok(())
@@ -707,11 +718,12 @@ patched_batch_finish = f"""        let workers = {batch_worker_call};
 patched_batch_source = (checkout / batch_path).read_text()
 if batch_source.count(original_batch_finish) != 1 or patched_batch_source != (
     batch_source.replace(original_batch_finish, patched_batch_finish)
-    + batch_finish_tail_source + batch_claim_loop_source
+    + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source
 ):
     raise SystemExit("Production batch verifier differs from the checked worker and claim tail")
 batch_finish_tail_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_finish_tail<.*?^\}") + "\n"
 
+batch_claim_operands_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_claim_operands<.*?^\}") + "\n"
 # Ignore indentation around method chains while preserving strings and
 # identifier boundaries in the compared source.
 def rust_tokens(source):
@@ -7901,7 +7913,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_claim_operands_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -8505,6 +8517,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.calibrated_radix_rejected_half",
          "HasteBootsExtractedStatement.batch_accepted_native_column",
          "HasteBootsExtractedStatement.prepared_batch_claim_finish",
+         "HasteBootsExtractedStatement.batch_claim_operands_exact",
+         "HasteBootsExtractedStatement.prepared_batch_claim_operands_exact",
          "HasteBootsExtractedStatement.prepared_batch_extracted_claim_verdict",
          "HasteBootsExtractedStatement.batch_original_claim_loop_verdict",
          "HasteBootsExtractedStatement.prepared_batch_comparison_exact",
