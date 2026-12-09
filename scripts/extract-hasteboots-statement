@@ -130,7 +130,8 @@ row_body = (row_body.replace("r.c_neg_s_m()", "negative").replace("r.c_m()", "po
 component_row = ("pub fn blind_component_row<T: Copy>(values: &mut [T], n: usize, half: usize, "
                  "row: usize, negative: &[(&[T], &[T])], positive: &[(&[T], &[T])], "
                  "component: usize, d: usize) {\n" + row_body + "}\n")
-matrix = pinned_file("pcs/src/matrix_weighted.rs")
+batch_path = "pcs/src/matrix_weighted.rs"
+matrix = subprocess.check_output(["git", "-C", checkout, "show", f"{pin}:{batch_path}"]).decode()
 gather = fragment(matrix, r"^                        (encoded\[[^\]\n]+\])\n                            \.iter\(\)")
 column_slice = ("pub fn column_block<T>(encoded: &[T], row: usize, stride: usize, column: usize, "
                 "block: usize) -> &[T] { &" + gather + " }\n")
@@ -629,7 +630,7 @@ if patched_ntt_verifier != ntt_verifier.replace(original_tail, patched_tail) + n
 ntt_opening_tail_fn = "\n" + fragment(patched_ntt_verifier, r"^pub fn ntt_opening_tail<.*?^\}") + "\n"
 fragment(plain_backend, r"fn verify_many\([^{}]*\) -> Result<\(\), Self::Error> \{\s*"
          r"Parameters::verify_many::<F, H>\(self, t, root, queries, values, proof\)\s*\}")
-batch_source = pinned_file("pcs/src/matrix_weighted.rs")
+batch_source = matrix
 batch_verify = fragment(batch_source, r"^    pub fn verify_many<F, H>\(.*?^    \}")
 # Validate the authentication and arithmetic in the same parallel column
 # closure, then require its Result before checking the claimed query values.
@@ -668,6 +669,49 @@ batch_checks = """
         Ok(())
     }
 """
+# The callback abstracts one original claim, including its response lookup
+# and mismatch error. The loop count is the original query count.
+batch_finish_tail_source = (
+    "\n/// Check the original claims after all column workers succeed.\n"
+    "pub fn batch_finish_tail<E, F: FnMut(usize) -> Result<(), E>>(\n"
+    "    workers: Result<(), E>, check_claim: F, count: usize,\n"
+    ") -> Result<(), E> {\n"
+    "    workers?;\n"
+    "    classical_child_calls(check_claim, count)\n}\n")
+batch_claim_loop_source = """
+/// Run indexed checks in order and return the first error.
+pub fn classical_child_calls<E, F: FnMut(usize) -> Result<(), E>>(mut verify: F, count: usize) -> Result<(), E> {
+    for i in 0..count {
+        verify(i)?;
+    }
+    Ok(())
+}
+"""
+batch_worker_call = fragment(batch_verify, r"(?m)^        (proof\n            \.columns\n            \.par_iter\(\).*?^            \}\))\?;")
+original_batch_finish = f"""        {batch_worker_call}?;
+        for (i, query) in queries.iter().enumerate() {{
+            if self.finish(query, &proof.evaluations[groups[i]])? != values[i] {{
+                return Err(Error("incorrect batch opening value"));
+            }}
+        }}
+        Ok(())
+"""
+patched_batch_finish = f"""        let workers = {batch_worker_call};
+        batch_finish_tail(workers, |i| {{
+            if self.finish(&queries[i], &proof.evaluations[groups[i]])? != values[i] {{
+                return Err(Error("incorrect batch opening value"));
+            }}
+            Ok(())
+        }}, queries.len())
+"""
+patched_batch_source = (checkout / batch_path).read_text()
+if batch_source.count(original_batch_finish) != 1 or patched_batch_source != (
+    batch_source.replace(original_batch_finish, patched_batch_finish)
+    + batch_finish_tail_source + batch_claim_loop_source
+):
+    raise SystemExit("Production batch verifier differs from the checked worker and claim tail")
+batch_finish_tail_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_finish_tail<.*?^\}") + "\n"
+
 # Ignore indentation around method chains while preserving strings and
 # identifier boundaries in the compared source.
 def rust_tokens(source):
@@ -810,6 +854,10 @@ classical_child_loop_fn = (
 classical_child_calls_fn = (
     "\npub fn classical_child_calls<E, F: FnMut(usize) -> Result<(), E>>(mut verify: F, count: usize) -> Result<(), E> {\n"
     "    for i in 0..count {\n        verify(i)" + ntt_child_propagation + "\n    }\n    Ok(())\n}\n")
+production_claim_loop = "\n" + fragment(patched_batch_source, r"^pub fn classical_child_calls<.*?^\}") + "\n"
+if classical_child_calls_fn != production_claim_loop:
+    raise SystemExit("Production claim loop differs from the audited child loop")
+classical_child_calls_fn = production_claim_loop
 # Keep the state captured by the native child loop for the next parent
 # callback. The projection returns it only after every child succeeds.
 classical_child_handoff_fn = (
@@ -2111,7 +2159,7 @@ entry_body("check_ntt_opening_encodings", check_ntt_opening_encodings_pattern, "
 """)
 
 # Use the pinned nominal field layouts for the extracted direct opening check.
-wire_column = fragment(re.sub(r"^\s*///[^\n]*", "", pinned_file("pcs/src/matrix_weighted.rs"), flags=re.M),
+wire_column = fragment(re.sub(r"^\s*///[^\n]*", "", matrix, flags=re.M),
     r"^pub struct Column<F, O> \{\s*pub values: Vec<F>,\s*pub path: Vec<O>,\s*\}")
 gold_wire_table += "\n" + wire_column.replace("struct Column", "struct WireColumn") + "\n"
 gold_wire_table += "\n".join(
@@ -2124,10 +2172,12 @@ gold_wire_table += "\n".join(
 ) + "\n"
 
 for path, name, alias in (
-    ("pcs/src/matrix_weighted.rs", "BatchOpening", "WireBatchOpening"),
+    (batch_path, "BatchOpening", "WireBatchOpening"),
     (ntt_path, "CanonicalProof", "WireNttProof"),
 ):
-    source = patched_ntt_verifier if path == ntt_path else pinned_file(path)
+    source = {ntt_path: patched_ntt_verifier, batch_path: patched_batch_source}.get(path)
+    if source is None:
+        source = pinned_file(path)
     layout = fragment(re.sub(r"^\s*///[^\n]*", "", source, flags=re.M),
                       rf"^pub struct {name}<.*?^\}}")
     gold_wire_table += "\n" + layout.replace(f"struct {name}", f"struct {alias}").replace(
@@ -2254,18 +2304,6 @@ pub fn batch_sampling_tail<E, F: FnMut(usize) -> Result<(), E>>(
     Ok(())
 }
 """
-batch_finish_propagation = fragment(batch_verify,
-    r'\}\)(\?;)\s*for \(i, query\) in queries\.iter\(\)\.enumerate\(\) \{\s*'
-    r'if self\.finish\(query, &proof\.evaluations\[groups\[i\]\]\)\? != values\[i\] \{\s*'
-    r'return Err\(Error\("incorrect batch opening value"\)\);\s*\}\s*\}\s*Ok\(\(\)\)')
-# The callback abstracts one original claim, including its response lookup
-# and mismatch error. The loop count is the original query count.
-batch_finish_tail_fn = (
-    "\npub fn batch_finish_tail<E, F: FnMut(usize) -> Result<(), E>>(\n"
-    "    workers: Result<(), E>, check_claim: F, count: usize,\n"
-    ") -> Result<(), E> {\n"
-    "    workers" + batch_finish_propagation + "\n"
-    "    classical_child_calls(check_claim, count)\n}\n")
 batch_column_mismatch = fragment(batch_verify,
     r'if (indices\.len\(\) != proof\.columns\.len\(\)) \{\s*'
     r'return Err\(Error\("incorrect distinct column count"\)\);\s*\}')
@@ -4309,7 +4347,7 @@ theorem binding_accumulator_words (sources : NativeGoldPbsSetupWire.Sources)
   rfl
 end HasteBootsExtractedStatement
 """
-fragment(pinned_file("pcs/src/matrix_weighted.rs"), r"#\[derive\(Clone, Debug, Serialize, Deserialize\)\]\s*"
+fragment(matrix, r"#\[derive\(Clone, Debug, Serialize, Deserialize\)\]\s*"
          r"pub struct Commitment<O> \{\s*/// Merkle root of encoded columns.\s*pub root: O,\s*\}")
 fragment(entry, r"pub\(super\) type WireProof =\s*"
          r"classical::Proof<F, E, Opening<F, Digest512>, BatchOpening<F, Digest512>>;")
@@ -4318,7 +4356,7 @@ fragment(entry, r"pub\(super\) type WireProof =\s*"
 for path, layout in (
     (ntt_path, r"pub struct CanonicalProof<F, P> \{\s*pub coefficients: Vec<Vec<F>>,\s*"
      r"pub evaluations: Vec<Vec<F>>,\s*pub coefficient_opening: P,\s*pub evaluation_opening: P,\s*\}"),
-    ("pcs/src/matrix_weighted.rs", r"pub struct BatchOpening<F, O> \{\s*pub test: Vec<F>,\s*"
+    (batch_path, r"pub struct BatchOpening<F, O> \{\s*pub test: Vec<F>,\s*"
      r"pub evaluations: Vec<Vec<F>>,\s*pub columns: Vec<Column<F, O>>,\s*\}"),
     ("sumcheck/src/prover.rs", r"pub struct ProverMsg<F: Field> \{\s*pub\(crate\) evaluations: Vec<F>,\s*\}"),
     ("sumcheck/src/batch.rs", r"pub struct Proof<F: Field> \{\s*pub instances: Vec<crate::Proof<F>>,\s*\}"),
@@ -4327,11 +4365,13 @@ for path, layout in (
      r"pub rest: PackedProof<F>,\s*\}"),
     ("snarks/src/packed_relation.rs", r"pub struct CanonicalRelationProof<F, P> \{\s*pub zero: ZeroProof<F>,\s*"
      r"pub values: Vec<Vec<F>>,\s*pub openings: Vec<P>,\s*\}"),
-    ("pcs/src/matrix_weighted.rs", r"pub struct Column<F, O> \{\s*pub values: Vec<F>,\s*pub path: Vec<O>,\s*\}"),
-    ("pcs/src/matrix_weighted.rs", r"pub struct Opening<F, O> \{\s*pub test: Vec<F>,\s*"
+    (batch_path, r"pub struct Column<F, O> \{\s*pub values: Vec<F>,\s*pub path: Vec<O>,\s*\}"),
+    (batch_path, r"pub struct Opening<F, O> \{\s*pub test: Vec<F>,\s*"
      r"pub evaluation: Vec<F>,\s*pub columns: Vec<Column<F, O>>,\s*\}"),
 ):
-    source = patched_ntt_verifier if path == ntt_path else pinned_file(path)
+    source = {ntt_path: patched_ntt_verifier, batch_path: patched_batch_source}.get(path)
+    if source is None:
+        source = pinned_file(path)
     source = re.sub(r"^\s*///[^\n]*", "", source, flags=re.M)
     fragment(source, r"#\[derive\(Clone, Debug, Serialize, Deserialize\)\]\s*" + layout)
 fragment(pinned_file("sumcheck/src/lib.rs"), r"pub type Proof<F> = Vec<ProverMsg<F>>;")

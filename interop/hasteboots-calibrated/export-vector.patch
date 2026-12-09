@@ -13,6 +13,58 @@ index 3bda9c7..00e534c 100644
 +        self.0
 +    }
 +}
+diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
+index 5215991..d09b9b3 100644
+--- a/pcs/src/matrix_weighted.rs
++++ b/pcs/src/matrix_weighted.rs
+@@ -534,7 +534,7 @@ impl<C> Parameters<C> {
+             .par_iter()
+             .map(|v| self.encode_responses(v))
+             .collect();
+-        proof
++        let workers = proof
+             .columns
+             .par_iter()
+             .zip(indices.par_iter())
+@@ -566,13 +566,13 @@ impl<C> Parameters<C> {
+                     }
+                 }
+                 Ok(())
+-            })?;
+-        for (i, query) in queries.iter().enumerate() {
+-            if self.finish(query, &proof.evaluations[groups[i]])? != values[i] {
++            });
++        batch_finish_tail(workers, |i| {
++            if self.finish(&queries[i], &proof.evaluations[groups[i]])? != values[i] {
+                 return Err(Error("incorrect batch opening value"));
+             }
+-        }
+-        Ok(())
++            Ok(())
++        }, queries.len())
+     }
+
+     fn bind_many<F, H>(
+@@ -1087,3 +1087,19 @@ mod atomic_columns_tests {
+         roundtrip::<algebra::Goldilocks>();
+     }
+ }
++
++/// Check the original claims after all column workers succeed.
++pub fn batch_finish_tail<E, F: FnMut(usize) -> Result<(), E>>(
++    workers: Result<(), E>, check_claim: F, count: usize,
++) -> Result<(), E> {
++    workers?;
++    classical_child_calls(check_claim, count)
++}
++
++/// Run indexed checks in order and return the first error.
++pub fn classical_child_calls<E, F: FnMut(usize) -> Result<(), E>>(mut verify: F, count: usize) -> Result<(), E> {
++    for i in 0..count {
++        verify(i)?;
++    }
++    Ok(())
++}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..86bf48e 100644
 --- a/snarks/src/packed_ntt.rs
