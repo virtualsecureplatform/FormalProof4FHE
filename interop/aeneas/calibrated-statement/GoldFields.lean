@@ -5879,6 +5879,45 @@ theorem batch_atomic_sort_dedup_count_exact {S D : Type} (target : System.Platfo
   simp only [returned, bind_tc_ok, batch_column_count_mismatch_exact, alloc.vec.Vec.len_val,
     alloc.vec.Vec.length, count]
 
+open FormalProof4FHE.HasteBoots in
+/-- The worklist returned by the extracted decoder and sorting tail is the
+actual response-bound sample, even when its count fails the next guard. -/
+theorem batch_atomic_sort_dedup_of_index_request {S D : Type} (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (next : NativeTranscript.Transcript) (sample : NativeIndexRequest.Result)
+    (drawn : (OracleProgram.run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+      NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries) world).run.1 = some sample)
+    (chunks : List (Array Std.U8 8#usize)) (domain : Std.Usize) (positive : 0 < domain.val)
+    (domainAt : domain.val = ctx.parameters.code.blocks.val)
+    (countAt : chunks.length = ctx.parameters.queries.val)
+    (replyAt : chunks.flatMap (fun bytes => bytes.val.map wireByte) =
+      InputIndexedOracle.bytes world (NativeTranscript.requestInput
+        (NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses next ctx.opening) ctx.parameters.code.blocks)
+        NativeGoldBatchColumns.label (ctx.parameters.queries.val * 8)) 0 (ctx.parameters.queries.val * 8))
+    (draws sorted selected : alloc.vec.Vec Std.Usize)
+    (sort : core.ops.function.FnOnce S (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+    (dedup : core.ops.function.FnOnce D (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+    (sortState : S) (dedupState : D)
+    (decoded : List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes domain = ok index)
+      chunks draws.val)
+    (sortRun : sort.call_once sortState draws = ok sorted)
+    (permuted : sorted.val.Perm draws.val)
+    (dedupRun : dedup.call_once dedupState sorted = ok selected)
+    (ascending : (selected.val.map UScalar.val).Pairwise (· < ·))
+    (retained : ∀ index, index ∈ selected.val ↔ index ∈ sorted.val) :
+    statement.batch_atomic_sort_dedup sort dedup draws sortState dedupState = ok selected ∧
+      selected.val.map UScalar.val = sample.indices := by
+  obtain ⟨returned, indices⟩ := batch_atomic_sort_dedup_exact target chunks domain positive draws sorted selected
+    sort dedup sortState dedupState decoded sortRun permuted dedupRun ascending retained
+  let parent := NativeGoldBatchOpening.bindResponses next ctx.opening
+  have valid := NativeIndexRequest.accepted_check parent NativeGoldBatchColumns.label
+    ctx.parameters.code.blocks ctx.parameters.queries world sample drawn
+  have requested := NativeIndexRequest.run_request parent NativeGoldBatchColumns.label
+    ctx.parameters.code.blocks ctx.parameters.queries world valid
+  rw [requested] at drawn
+  rw [domainAt, countAt, replyAt] at indices
+  exact ⟨returned, indices.trans (congrArg NativeIndexRequest.Result.indices (Option.some.inj drawn))⟩
+
 /-- The extracted batch finish runs the original-claim loop only after Rayon succeeds. -/
 theorem batch_finish_tail_exact {E F : Type}
     (workers : core.result.Result Unit E)
