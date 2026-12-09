@@ -36,4 +36,58 @@ theorem prepared_batch_extracted_finish_return
     nativeCount countAt _ (prepared_batch_claim_loop_exact target ctx world work prepared c width cols w right)]
   cases workers <;> simp
 
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- The checked native capture supplies the exact extracted finish return,
+the NTT receipt decision, and the modeled ordered observations. -/
+theorem replayCapturedRayon_batch_extracted_finish
+    (target : System.Platform.numBits = 64)
+    (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
+    (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
+    (ctx : NativeGoldBatchPcsProgram.Context)
+    (work : NativeGoldBatchPcsProgram.Prepared) [NeZero work.jobs.length]
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx)
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)).run.1 = .prepared work)
+    (workers : Nat) (capture : List (List Bool × RayonCapturedEvent String))
+    (result : core.result.Result Unit String) (flag : Bool) (drive : RayonDrive Nat String)
+    (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
+    (tables : NativeGoldBlockCode.Tables) (message block blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message block blowup = .ok ctx.parameters.code)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze) work events = true)
+    (exhausted : checkCompletedBatchAuthentication
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)
+      work events drive = true)
+    (copy : core.marker.Copy NativeRootMessage.Digest)
+    (callbacks : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
+      ∃ columnOffset indexOffset, rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
+        ∃ (operands : PreparedBatchVectorOperands work slot) (path : Slice NativeRootMessage.Digest),
+          path.val = (work.jobs.get slot).column.path.val ∧
+          (do
+            let item ← batchNativeSha512Column hasAvx2 work slot operands copy path
+            statement.rayon_control.result_branch (batchNativeCallbackItem item)) = ok flow)
+    (extra : Nat) (before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules)
+    (call : NativeGoldNttRelationOpenings.Call)
+    (pending : before.memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val))
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val))
+    (nativeCount : Std.Usize) (countAt : nativeCount.val = work.binding.queries.val.length) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+    let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
+      recordedBatchOpeningScheduler (extra + events.length) before.memory) world).run
+    ∃ returned, statement.batch_finish_tail
+      (batchNativeClaimCallback (preparedBatchComparison target ctx work c width cols)
+        "incorrect batch opening value") result () nativeCount = ok returned ∧
+      (returned = .Ok () ↔ (NativeGoldNttRelationOpenings.advance before call execution.1).isSome = true) ∧
+      execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
+        events.map Prod.snd := by
+  dsimp only
+  rw [extracted_batch_finish_tail_eq]
+  exact replayCapturedRayon_batch_sha512_flows target hasAvx2 partition complete squeeze ctx work prepared
+    workers capture result flag drive checked tables message block blowup constructed events authenticated
+    exhausted copy callbacks extra before call pending c width cols w right nativeCount countAt
+    ⟨_, prepared_batch_claim_loop_exact target ctx _ work prepared c width cols w right⟩
+
 end HasteBootsExtractedStatement

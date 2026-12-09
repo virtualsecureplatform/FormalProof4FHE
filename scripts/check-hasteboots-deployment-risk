@@ -590,6 +590,7 @@ def main():
                     "HasteBootsExtractedStatement.batch_finish_tail_exact",
                     "HasteBootsExtractedStatement.extracted_batch_finish_tail_eq",
                     "HasteBootsExtractedStatement.prepared_batch_extracted_finish_return",
+                    "HasteBootsExtractedStatement.replayCapturedRayon_batch_extracted_finish",
                 )
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
