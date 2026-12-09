@@ -991,6 +991,13 @@ def main():
                                         "HasteBootsExtractedStatement.production_context_digest_refines",
                                         "HasteBootsExtractedStatement.production_batch_bind_with_context_digest",
                                     )
+                                    if has_lean_declaration(statement, "theorem", "compiled_gold_context_metadata_exact"):
+                                        capture += (sources / "ProductionContextMetadataCapture.lean").read_text()
+                                        declarations += (
+                                            "HasteBootsExtractedStatement.compiled_context_metadata_exact",
+                                            "HasteBootsExtractedStatement.compiled_gold_context_metadata_exact",
+                                            "HasteBootsExtractedStatement.production_batch_bind_with_compiled_context",
+                                        )
                 if has_lean_declaration(statement, "theorem", "production_batch_opening_dimensions_exact"):
                     capture += (sources / "BoundBatchDimensionsCapture.lean").read_text()
                     declarations += (

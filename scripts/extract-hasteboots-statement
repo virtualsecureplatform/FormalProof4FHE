@@ -5788,24 +5788,49 @@ context_fields = {
     "self.code.domain_separator()": "NativeByteCodec.bytes.encode (row.domain params.code)",
     "&self.code": "serialized",
 }
-metadata_words = " ++ ".join(context_fields[field.strip()] for field in metadata_fields.rstrip().rstrip(",").split(","))
+live_context_body = fragment(patched_batch_source, r"^    pub fn context_digest<F, H>\(.*?^    \}")
+live_metadata_fields = fragment(live_context_body,
+    r'\|\| \{\s*let metadata = \(([^;]+)\);\s*bincode::serde::encode_to_vec\(metadata, bincode::config::standard\(\)\)')
+if rust_tokens(live_metadata_fields) != rust_tokens(metadata_fields):
+    raise SystemExit("The live context serializer changed its metadata tuple")
+metadata_words = " ++ ".join(context_fields[field.strip()] for field in live_metadata_fields.rstrip().rstrip(",").split(","))
 binding_layout_proof += """
 namespace HasteBootsExtractedStatement
 open FormalProof4FHE.HasteBoots
 
+def compiledContextMetadata {C : Type} (row : NativeBrakedownContext.RowDescription C)
+    (params : NativeBrakedownContext.Parameters C) : Option InputIndexedOracle.Input :=
+  (row.serialize params.code).map (fun serialized => """ + metadata_words + """)
+
+theorem compiled_context_metadata_exact {C : Type} (row : NativeBrakedownContext.RowDescription C)
+    (params : NativeBrakedownContext.Parameters C) :
+    compiledContextMetadata row params = NativeBrakedownContext.metadata row params := rfl
+
+def compiledGoldContextMetadata (params : NativeBrakedownContext.Parameters NativeGoldBlockCode.Stored) :
+    InputIndexedOracle.Input :=
+  let row := singleCodeDescription.row
+  let serialized := singleBlockBytes params.code
+  """ + metadata_words + """
+
+theorem compiled_gold_context_metadata_exact (params : NativeBrakedownContext.Parameters NativeGoldBlockCode.Stored) :
+    NativeBrakedownContext.metadata NativeGoldBlockCode.description.row params =
+      some (compiledGoldContextMetadata params) := by
+  rw [← compiled_context_metadata_exact, ← single_code_description_exact]
+  rfl
+
 def singleContextProgram {C : Type} (row : NativeBrakedownContext.RowDescription C)
     (params : NativeBrakedownContext.Parameters C) : OracleProgram.Program (Option NativeRootMessage.Digest) :=
-  match row.serialize params.code with
+  match compiledContextMetadata row params with
   | none => .pure none
-  | some serialized =>
-    let metadata := """ + metadata_words + """
+  | some metadata =>
     .hash (NativeTranscript.utf8 """ + json.dumps(domain_tag) + """ ++ metadata) (fun digest => .pure (some digest))
 
 theorem single_context_program_exact {C : Type} (row : NativeBrakedownContext.RowDescription C)
     (params : NativeBrakedownContext.Parameters C) :
     singleContextProgram row params = NativeBrakedownContext.context row params := by
-  unfold singleContextProgram NativeBrakedownContext.context NativeBrakedownContext.input NativeBrakedownContext.metadata
-  cases row.serialize params.code <;> rfl
+  unfold singleContextProgram NativeBrakedownContext.context NativeBrakedownContext.input
+  rw [compiled_context_metadata_exact]
+  cases NativeBrakedownContext.metadata row params <;> rfl
 end HasteBootsExtractedStatement
 """
 context_label, query_label, query_fields = fragment(single_bind,
@@ -9997,6 +10022,8 @@ decls.append("HasteBootsExtractedStatement.batch_bind_inputs_exact")
 decls.append("HasteBootsExtractedStatement.batch_bind_inputs_acceptance")
 decls.append("HasteBootsExtractedStatement.batch_bind_message_exact")
 decls.append("HasteBootsExtractedStatement.context_digest_updates_exact")
+decls.append("HasteBootsExtractedStatement.compiled_context_metadata_exact")
+decls.append("HasteBootsExtractedStatement.compiled_gold_context_metadata_exact")
 decls.append("HasteBootsExtractedStatement.batch_dimensions_all_exact")
 decls.append("HasteBootsExtractedStatement.batch_opening_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_exact")
