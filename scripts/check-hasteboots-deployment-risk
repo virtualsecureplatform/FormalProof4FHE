@@ -926,6 +926,7 @@ def main():
                     "HasteBootsExtractedStatement.prepared_batch_extracted_finish_return",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_encoded_finish_return",
                     "HasteBootsExtractedStatement.prepared_batch_finished_drive_exact",
+                    "HasteBootsExtractedStatement.prepared_batch_sha512_finish_exact",
                     "HasteBootsExtractedStatement.prepared_batch_unsplit_finish_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_extracted_finish",
                 )
