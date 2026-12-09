@@ -1350,6 +1350,45 @@ theorem prepared_batch_response_reads_of_scheduled_encoders
   exact prepared_batch_response_reads_of_encoder ctx world work prepared testBuffer responseBuffers
     (encodeRun _ _ testRun) (evaluationRuns.imp (fun _ _ ran => encodeRun _ _ ran))
 
+/-- Each leaf writes its results in source order. Adjacent child regions
+are joined in physical buffer order. -/
+def EncoderRowTree.collect {A B : Type} (encode : A → Result B) {count : Nat}
+    (tree : EncoderRowTree count) (inputs : List A) : Result (List B) :=
+  match tree with
+  | .leaf _ => inputs.mapM encode
+  | .split index _ left right => do
+    let first ← left.collect encode (inputs.take index.val)
+    let rest ← right.collect encode (inputs.drop index.val)
+    ok (first ++ rest)
+
+private theorem collect_mapM_append {A B : Type} (encode : A → Result B)
+    (left right : List A) :
+    (left ++ right).mapM encode = (do
+      let first ← left.mapM encode
+      let rest ← right.mapM encode
+      ok (first ++ rest)) := by
+  induction left with
+  | nil =>
+    rw [List.nil_append]
+    change _ = (do
+      let rest ← right.mapM encode
+      ok rest)
+    cases right.mapM encode <;> rfl
+  | cons head tail ih =>
+    rw [List.cons_append, List.mapM_cons, List.mapM_cons, ih]
+    cases encode head <;> cases tail.mapM encode <;> cases right.mapM encode <;> rfl
+
+/-- Splitting indexed collection at any boundary leaves the final
+evaluation vector in the original producer order. -/
+theorem encoder_collect_exact {A B : Type} (encode : A → Result B) {count : Nat}
+    (tree : EncoderRowTree count) (inputs : List A) :
+    tree.collect encode inputs = inputs.mapM encode := by
+  induction tree generalizing inputs with
+  | leaf => rfl
+  | split index atLeft left right ihLeft ihRight =>
+    rw [EncoderRowTree.collect, ihLeft, ihRight, ← collect_mapM_append,
+      List.take_append_drop]
+
 /-- The test is encoded first. The evaluation collection retains its
 indexed input order, with a separate split tree for each evaluation. -/
 def batchResponseDrive (width : Nat) (cols : Nat)
@@ -1357,14 +1396,15 @@ def batchResponseDrive (width : Nat) (cols : Nat)
     (copy : core.marker.Copy Std.U64) (scratch : Slice Std.U64)
     (capacity : width * stride.val ≤ Usize.max)
     (test : Slice Std.U64 × EncoderRowTree width)
-    (evaluations : List (Slice Std.U64 × EncoderRowTree width)) :
+    (evaluations : List (Slice Std.U64 × EncoderRowTree width))
+    (collect : EncoderRowTree evaluations.length) :
     Result (Slice Std.U64 × List (Slice Std.U64)) := do
   let buffer : Slice Std.U64 := ⟨List.replicate (width * stride.val) (0#u64), by simpa using capacity⟩
   let encode := fun (job : Slice Std.U64 × EncoderRowTree width) => job.2.run stride
     (encodeRowLeaf stride (batchResponseCallback domain eight n block cols job.1 scratch copy))
     0#usize buffer
   let encodedTest ← encode test
-  let encodedValues ← evaluations.mapM encode
+  let encodedValues ← collect.collect encode evaluations
   ok (encodedTest, encodedValues)
 
 open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
@@ -1381,6 +1421,7 @@ theorem prepared_batch_response_drive_exact
     (capacity : ctx.parameters.width.val * stride.val ≤ Usize.max)
     (test : Slice Std.U64 × EncoderRowTree ctx.parameters.width.val)
     (evaluations : List (Slice Std.U64 × EncoderRowTree ctx.parameters.width.val))
+    (collect : EncoderRowTree evaluations.length)
     (testAt : test.1.val.map wireWord = ctx.opening.test.val)
     (evaluationsAt : evaluations.map (fun job => job.1.val.map wireWord) =
       ctx.opening.evaluations.val.map (fun row => row.val)) :
@@ -1389,7 +1430,7 @@ theorem prepared_batch_response_drive_exact
     code.logSize = domain.log → code.planRoot = domain.root →
     block.val = code.blockWidth → stride.val = 2 ^ code.logSize * code.blockWidth →
     ∃ testOut valuesOut, batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
-        n block stride copy scratch capacity test evaluations = ok (testOut, valuesOut) ∧
+        n block stride copy scratch capacity test evaluations collect = ok (testOut, valuesOut) ∧
       testOut.val.map wireWord = work.test ∧
       valuesOut.map (fun row => row.val.map wireWord) = work.evaluations := by
   obtain ⟨geometry, binding, state, weights, sample, planRoot, modeledTest, modeledValues, jobs,
@@ -1437,9 +1478,9 @@ theorem prepared_batch_response_drive_exact
   refine ⟨testOut, valuesOut, ?_, wordsTest, wordsValues⟩
   change (do
     let encodedTest ← encode test
-    let encodedValues ← evaluations.mapM encode
+    let encodedValues ← collect.collect encode evaluations
     ok (encodedTest, encodedValues)) = _
-  simp only [ranTest, ranValues, bind_tc_ok]
+  simp only [encoder_collect_exact, ranTest, ranValues, bind_tc_ok]
 
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The native coefficient buffer supplies the random words used by every

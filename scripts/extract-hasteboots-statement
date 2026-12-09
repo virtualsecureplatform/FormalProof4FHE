@@ -3616,6 +3616,37 @@ fragment(exact_source_producer,
 rayon_for_each = locked_source("rayon", "src/iter/for_each.rs")
 fragment(rayon_for_each,
     r"iter\.into_iter\(\)\.for_each\(self\.op\);\s*self\s*\}")
+# The mapped slice has an exact length, so Vec collection assigns
+# disjoint output regions and joins the completed adjacent regions.
+rayon_map = locked_source("rayon", "src/iter/map.rs")
+fragment(rayon_map, r"fn opt_len\(&self\) -> Option<usize> \{\s*self\.base\.opt_len\(\)\s*\}")
+fragment(rayon_map,
+    r"let \(left, right, reducer\) = self\.base\.split_at\(index\);\s*"
+    r"\(\s*MapConsumer::new\(left, self\.map_op\),\s*MapConsumer::new\(right, self\.map_op\),\s*reducer,\s*\)")
+rayon_from_par_iter = locked_source("rayon", "src/iter/from_par_iter.rs")
+vec_from_par_iter = fragment(rayon_from_par_iter, r"^impl<T> FromParallelIterator<T> for Vec<T>.*?^\}")
+fragment(vec_from_par_iter, r"\{\s*collect_extended\(par_iter\)\s*\}")
+fragment(rayon_from_par_iter,
+    r"let mut collection = C::default\(\);\s*collection\.par_extend\(par_iter\);\s*collection")
+rayon_extend = locked_source("rayon", "src/iter/extend.rs")
+vec_extend = fragment(rayon_extend, r"^impl<T> ParallelExtend<T> for Vec<T>.*?^\}")
+fragment(vec_extend,
+    r"match par_iter\.opt_len\(\) \{\s*Some\(len\) => \{\s*(?://[^\n]*\n\s*)*"
+    r"super::collect::special_extend\(par_iter, len, self\);")
+rayon_collect = locked_source("rayon", "src/iter/collect/mod.rs")
+fragment(rayon_collect,
+    r"collect_with_consumer\(v, len, \|consumer\| pi\.drive_unindexed\(consumer\)\);")
+fragment(rayon_collect, r"let actual_writes = result\.len\(\);\s*assert!\(\s*actual_writes == len,")
+collect_consumer = locked_source("rayon", "src/iter/collect/consumer.rs")
+fragment(collect_consumer,
+    r"assert!\(index <= len\);\s*\(\s*CollectConsumer::new\(start\.0, index\),\s*"
+    r"CollectConsumer::new\(start\.0\.add\(index\), len - index\),\s*CollectReducer,\s*\)")
+fragment(collect_consumer,
+    r"self\.start\.0\.add\(self\.initialized_len\)\.write\(item\);\s*self\.initialized_len \+= 1;")
+fragment(collect_consumer,
+    r"let left_end = left\.start\.0\.add\(left\.initialized_len\);\s*"
+    r"if left_end == right\.start\.0 \{\s*left\.total_len \+= right\.total_len;\s*"
+    r"left\.initialized_len \+= right\.release_ownership\(\);\s*\}\s*left")
 exact_mut_producer = fragment(rayon_chunks,
     r"^impl<'data, T: 'data \+ Send> Producer for ChunksExactMutProducer<'data, T> \{.*?^\}")
 fragment(exact_mut_producer,
@@ -3679,7 +3710,6 @@ fragment(try_for_each, r"fn ok<R: Try<Output = \(\)>>\(_: \(\), _: \(\)\) -> R \
 fragment(try_for_each, r"self\.map\(op\)\.try_reduce\(<\(\)>::default, ok\)\s*\}\Z")
 # The mapping layer passes the same verifier callback to both child
 # consumers, and drives the zipped input through the indexed bridge.
-rayon_map = locked_source("rayon", "src/iter/map.rs")
 map_drive = fragment(rayon_map, r"^impl<I, F, R> ParallelIterator for Map<I, F>.*?^\}")
 fragment(map_drive, r"fn drive_unindexed<C>\(self, consumer: C\) -> C::Result\s*"
     r"where\s*C: UnindexedConsumer<Self::Item>,\s*\{\s*"
