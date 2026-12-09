@@ -620,6 +620,64 @@ theorem prepared_batch_field_receipt_input (ctx : NativeGoldBatchPcsProgram.Cont
     exact ⟨header.1, header.2, coherent, rfl⟩
   · contradiction
 
+open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic in
+/-- The packed Goldilocks receipt writer produces the payload of the
+completed batch field transcript from its ordered eight-byte draws. -/
+theorem prepared_batch_packed_field_receipt
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (ctx : NativeGoldBatchPcsProgram.Context)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (fieldState : NativeFieldVector.State) (fieldParent : NativeTranscript.Transcript)
+    (fits : fieldState.phase.consumed.length < 2 ^ 128) :
+    let finalize := fun input => shake256ReferenceFinalize
+      (input.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+      .sampling geometry binding (.finished fieldState fieldParent) →
+    ∃ receipt, goldilocksPackedReceipt [] fieldState.chunks = ok receipt ∧
+      fieldParent.input = fieldState.phase.pending.input ++ TranscriptFrame.encode
+        ⟨5, fieldState.phase.label, receipt⟩ := by
+  intro finalize world fieldRun
+  have completed := (prepared_batch_field_receipt_input ctx world geometry binding fieldState
+    fieldParent fieldRun).2.2.2
+  obtain ⟨_, _, _, sampled⟩ := NativeGoldBatchPrelude.sampling_origin NativeGoldBlockCode.description
+    ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding
+    (.finished fieldState fieldParent) fieldRun
+  let p := NativeFields.goldilocksModulus
+  have eight : CanonicalByteSampler.byteCount p = 8 := by decide +kernel
+  have widths (fuel : Nat) (state : NativeFieldVector.State)
+      (prior : ∀ chunk ∈ state.chunks, chunk.length = 8) :
+      ∀ chunk ∈ (NativeFieldVector.execute p fuel state world).1.chunks, chunk.length = 8 := by
+    induction fuel generalizing state with
+    | zero => exact prior
+    | succ fuel ih =>
+      by_cases done : state.remaining = 0
+      · simpa only [NativeFieldVector.execute, done, ite_true] using prior
+      · simp only [NativeFieldVector.execute, done, ite_false]
+        apply ih
+        have drawn := CanonicalTranscriptSampler.chunks_width p 1 state.phase world
+        cases accepted : (CanonicalTranscriptSampler.executePrefix p 1 state.phase world).1.accepted <;>
+          simp only [NativeFieldVector.advance, accepted, List.mem_append] <;>
+          exact fun chunk member => member.elim (prior chunk) (fun read => (drawn chunk read).trans eight)
+  rw [NativeGoldBatchPrelude.sample, NativePrimeRequest.request_eq_collector, NativeFieldVector.run_request] at sampled
+  simp only [NativeFieldVector.driveExecute, NativeFieldVector.finishExecute] at sampled
+  split at sampled
+  · have stateEq := (NativeFieldVector.Status.finished.inj sampled).1
+    let initial := NativeFieldVector.initial (NativePrimeRequest.phase p binding.parent .vector
+      NativeGoldBatchPrelude.randomLabel geometry.randomCount) geometry.randomCount.val
+    have chunkWidths := widths ctx.fieldFuel initial (by simp [initial, NativeFieldVector.initial])
+    have retained := NativeFieldVector.retains p ctx.fieldFuel [] initial world rfl
+    change (NativeFieldVector.execute p ctx.fieldFuel initial world).1 = fieldState at stateEq
+    rw [stateEq] at retained chunkWidths
+    have consumed : fieldState.phase.consumed = [] ++ fieldState.chunks.flatten := retained
+    have packed := goldilocks_packed_receipt_exact digest [] fieldState.chunks chunkWidths (by
+      rw [← List.length_append, ← consumed]
+      exact fits)
+    rw [← consumed] at packed
+    exact ⟨_, packed, completed⟩
+  · contradiction
+
 open FormalProof4FHE.HasteBoots in
 /-- Two completed field executions from the same initialized reader have
 the same values and final phase, even with different retry budgets. -/

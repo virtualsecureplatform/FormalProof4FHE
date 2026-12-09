@@ -821,6 +821,7 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_index_start_of_transcript",
                 "HasteBootsExtractedStatement.prepared_batch_index_start_of_frames",
                 "HasteBootsExtractedStatement.prepared_batch_field_receipt_input",
+                "HasteBootsExtractedStatement.prepared_batch_packed_field_receipt",
                 "HasteBootsExtractedStatement.prepared_batch_field_request_of_frames",
                 "HasteBootsExtractedStatement.prepared_batch_field_input_of_capture",
                 "HasteBootsExtractedStatement.prepared_batch_field_of_completed_execution",
