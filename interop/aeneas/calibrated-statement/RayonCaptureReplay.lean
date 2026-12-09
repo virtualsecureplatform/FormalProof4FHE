@@ -142,6 +142,47 @@ theorem rayonZipSlotOfOffsets_sound (columnOffset indexOffset slot : Nat)
     omega
   next => contradiction
 
+/-- Every consumed zip slot must have a captured column and index offset.
+Decode the offsets once and check coverage independently of capture order. -/
+def checkCapturedRayonOperands {E : Type} (drive : RayonDrive Nat E)
+    (offsets : List (Nat × Nat)) : Bool :=
+  match offsets.mapM (fun (column, index) => rayonZipSlotOfOffsets column index) with
+  | none => false
+  | some slots => drive.completed.all fun (slot, _) => slots.any fun recorded => recorded == slot
+
+theorem checkCapturedRayonOperands_sound {E : Type} (drive : RayonDrive Nat E)
+    (offsets : List (Nat × Nat)) (checked : checkCapturedRayonOperands drive offsets = true)
+    (slot : Nat) (flow : statement.rayon_control.Flow E) (completed : (slot, flow) ∈ drive.completed) :
+    ∃ column index, (column,index) ∈ offsets ∧ rayonZipSlotOfOffsets column index = some slot := by
+  unfold checkCapturedRayonOperands at checked
+  split at checked
+  next => contradiction
+  next slots decoded =>
+    have member : slot ∈ slots := by
+      obtain ⟨recorded, present, equal⟩ :=
+        List.any_eq_true.mp (List.all_eq_true.mp checked (slot, flow) completed)
+      exact (beq_iff_eq.mp equal) ▸ present
+    have witnessed (pairs : List (Nat × Nat)) (decodedSlots : List Nat)
+        (reads : pairs.mapM (fun (column, index) => rayonZipSlotOfOffsets column index) = some decodedSlots)
+        (present : slot ∈ decodedSlots) :
+        ∃ column index, (column,index) ∈ pairs ∧ rayonZipSlotOfOffsets column index = some slot := by
+      induction pairs generalizing decodedSlots with
+      | nil =>
+        have empty : decodedSlots = [] := (Option.some.inj reads).symm
+        simp [empty] at present
+      | cons head tail ih =>
+        obtain ⟨column,index⟩ := head
+        simp only [List.mapM_cons] at reads
+        obtain ⟨first, headRead, rest⟩ := Option.bind_eq_some_iff.mp reads
+        obtain ⟨remaining, tailRead, same⟩ := Option.bind_eq_some_iff.mp rest
+        have slotsAt : first :: remaining = decodedSlots := Option.some.inj same
+        rw [← slotsAt, List.mem_cons] at present
+        rcases present with atHead | inTail
+        · exact ⟨column, index, List.mem_cons_self, by simpa only [atHead] using headRead⟩
+        · obtain ⟨col, idx, captured, slotAt⟩ := ih remaining tailRead inTail
+          exact ⟨col, idx, List.mem_cons_of_mem _ captured, slotAt⟩
+    exact witnessed offsets slots decoded member
+
 /-- Match the observed root return against the joined bridge result
 and expose the checked callback outcomes. -/
 def replayCapturedRayonDrive {E : Type} [BEq E] (workers length : Nat)

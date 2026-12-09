@@ -481,7 +481,8 @@ end HasteBootsExtractedStatement
 
 
 def successful_operand_proof(path, batch=False, suffix=""):
-    events = load_rayon_capture(path)["events"]
+    trace = load_rayon_capture(path)
+    events = trace["events"]
     batch_tag = ("Batch" if batch else "") + suffix
     theorem_tag = ("_batch" if batch else "") + suffix
     operands = [event for event in events if event["event"] == "succeeded"]
@@ -494,6 +495,8 @@ def successful_operand_proof(path, batch=False, suffix=""):
         f"({natural(event['column_offset'])}, {natural(event['index_offset'])}, {natural(event['slot'])})"
         for event in operands
     )
+    length = natural(events[0]["length"])
+    workers = natural(trace["workers"])
     return f"""
 namespace HasteBootsExtractedStatement
 
@@ -504,6 +507,15 @@ set_option maxRecDepth 8192 in
 theorem captured_successful{theorem_tag}_rayon_zip_operands :
     capturedSuccessful{batch_tag}Operands.mapM (fun (column, index, _) => rayonZipSlotOfOffsets column index) =
       some (capturedSuccessful{batch_tag}Operands.map (fun (_, _, slot) => slot)) := by
+  decide +kernel
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 0 in
+theorem captured_successful{theorem_tag}_rayon_bound_operands :
+    (replayCapturedRayonDrive {workers} {length} capturedSuccessful{batch_tag}Registers).map
+      (fun (_, _, drive) => checkCapturedRayonOperands drive
+        (capturedSuccessful{batch_tag}Operands.map (fun (column, index, _) => (column, index)))) =
+      some true := by
   decide +kernel
 
 end HasteBootsExtractedStatement
@@ -1009,6 +1021,8 @@ def main():
                 "HasteBootsExtractedStatement.rayonZipSlotOfOffsets_sound",
                 "HasteBootsExtractedStatement.prepared_batch_zip_offsets",
                 f"HasteBootsExtractedStatement.captured_successful{tag}_rayon_zip_operands",
+                "HasteBootsExtractedStatement.checkCapturedRayonOperands_sound",
+                f"HasteBootsExtractedStatement.captured_successful{tag}_rayon_bound_operands",
             ) if name not in declarations)
 
     if worklists:
