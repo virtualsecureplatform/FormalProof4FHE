@@ -529,6 +529,7 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_native_return_of_sha512_flow",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
                 "HasteBootsExtractedStatement.prepared_batch_worker_authentication_log",
+                "HasteBootsExtractedStatement.checked_batch_authentication_opening_state",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_authentication_logs",
                 "HasteBootsExtractedStatement.checkCompletedBatchAuthentication_sound",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_sha512_flows",

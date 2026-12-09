@@ -416,6 +416,54 @@ theorem prepared_batch_worker_authentication_log
     NativeGoldBatchColumnWorker.worker_compile, OracleProgram.run_bind, ObservationReplay.run_bind,
     OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
 
+open FormalProof4FHE.HasteBoots in
+theorem checked_batch_worker_observations (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture world work events = true)
+    (slot : Fin work.jobs.length) :
+    let execution := (OracleProgram.run (NativeHashOracleBridge.compile
+      (NativeGoldBatchPcsProgram.workers work slot)) world).run
+    execution = (execution.1,
+      (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++
+        NativeGoldBatchPcsProgram.remainingAuthentication world work events slot) := by
+  exact Prod.ext rfl ((prepared_batch_worker_authentication_log work slot world).trans
+    ((NativeGoldColumnAuthentication.verify_observations world _ _ _ _).trans
+      (NativeGoldBatchPcsProgram.checkAuthenticationCapture_sound world work events authenticated slot)))
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- The checked batch hash capture produces the exact completed state consumed by
+the relation-opening receipt chain, including the updated opening schedule. -/
+theorem checked_batch_authentication_opening_state
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture world work events = true)
+    (extra : Nat) (memory : RecordedOpeningSchedules)
+    (pending : memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val)) :
+    ∃ final : HashWorkerPool.Workers InputIndexedOracle.Input NativeRootMessage.Digest work.jobs.length,
+      let pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest
+          RecordedOpeningSchedules work.jobs.length :=
+        ⟨final, Function.update memory (recordedBatchOpeningScheduleKey work) []⟩
+      RecordedBatchHashTrace world (NativeGoldBatchPcsProgram.workers work)
+        (events.map Prod.fst) (events.map Prod.snd) final ∧
+      (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx recordedBatchOpeningScheduler
+        (extra + events.length) memory) world).run =
+        (.completed work ⟨pool, NativeGoldBatchPcsProgram.status ctx work pool⟩,
+          (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
+            events.map Prod.snd) := by
+  let value := fun slot =>
+    (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run.1
+  obtain ⟨final, trace, _⟩ := recorded_interleaved_hash_prefixes world
+    (NativeGoldBatchPcsProgram.workers work) events value
+    (NativeGoldBatchPcsProgram.remainingAuthentication world work events)
+    (checked_batch_worker_observations world work events authenticated)
+  have queued : memory (recordedBatchOpeningScheduleKey work) = (events.map Prod.fst).map Fin.val := by
+    simpa only [List.map_map, Function.comp_def] using pending
+  refine ⟨final, trace, ?_⟩
+  simpa only [List.length_map] using recorded_batch_opening_program_exact ctx world work prepared trace extra memory queued
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
 theorem replayCapturedRayon_batch_native_returns
@@ -515,9 +563,7 @@ theorem replayCapturedRayon_batch_native_authentication_logs
   have observed (slot : Fin work.jobs.length) :
       (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run =
         (value slot, (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot) :=
-    Prod.ext rfl ((prepared_batch_worker_authentication_log work slot world).trans
-      ((NativeGoldColumnAuthentication.verify_observations world _ _ _ _).trans
-        (NativeGoldBatchPcsProgram.checkAuthenticationCapture_sound world work events authenticated slot)))
+    checked_batch_worker_observations world work events authenticated slot
   have replayed := replayCapturedRayon_batch_native_returns target ctx world work prepared workers capture result
     flag drive checked tables message block blowup constructed events value remaining observed
     callbacks extra memory pending c width cols w right
