@@ -5753,6 +5753,33 @@ theorem classical_child_calls_exact {E F : Type}
   classical_child_calls_range_exact call ⟨0#usize, count⟩ verify count.val
     (Nat.sub_zero count.val)
 
+/-- The batch sampler requests field words before preparing the structured
+queries, and only success reaches the response binding and index request. -/
+theorem batch_sampling_tail_exact {E F : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E)) (native : F) :
+    statement.batch_sampling_tail call native = (do
+      let (_, afterField) ← call.call_mut native 0#usize
+      let (structured, afterStructured) ← call.call_mut afterField 1#usize
+      match structured with
+      | .Err error => ok (.Err error)
+      | .Ok () =>
+        let (_, afterResponses) ← call.call_mut afterStructured 2#usize
+        let _ ← call.call_mut afterResponses 3#usize
+        ok (.Ok ())) := by
+  unfold statement.batch_sampling_tail
+  cases call.call_mut native 0#usize with
+  | fail _ | div => rfl
+  | ok first =>
+    obtain ⟨_, afterField⟩ := first
+    simp only [bind_tc_ok]
+    cases call.call_mut afterField 1#usize with
+    | fail _ | div => rfl
+    | ok second =>
+      obtain ⟨result, _⟩ := second
+      cases result with
+      | Err _ => rfl
+      | Ok value => cases value; rfl
+
 /-- The extracted batch finish runs the original-claim loop only after Rayon succeeds. -/
 theorem batch_finish_tail_exact {E F : Type}
     (workers : core.result.Result Unit E)
