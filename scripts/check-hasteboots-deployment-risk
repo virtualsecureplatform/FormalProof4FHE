@@ -980,6 +980,11 @@ def main():
                             declarations += (
                                 "HasteBootsExtractedStatement.prepared_ntt_production_opening_tail_from_entry_child",
                             )
+                            if has_lean_declaration(statement, "theorem", "batch_check_finished_claim_packed_exact"):
+                                capture += (sources / "ProductionBatchCheckerCapture.lean").read_text()
+                                declarations += (
+                                    "HasteBootsExtractedStatement.prepared_ntt_production_checker_from_entry_child",
+                                )
                 declarations += (
                     "HasteBootsExtractedStatement.batch_finish_tail_exact",
                     "HasteBootsExtractedStatement.extracted_batch_finish_tail_eq",
