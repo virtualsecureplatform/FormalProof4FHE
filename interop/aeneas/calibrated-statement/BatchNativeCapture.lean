@@ -1964,6 +1964,94 @@ theorem prepared_batch_zip_of_captured_reply (ctx : NativeGoldBatchPcsProgram.Co
   exact ⟨columnAt, indexAt, indexEq, by rw [indexEq]; exact sampleAt, columnRead⟩
 
 open FormalProof4FHE.HasteBoots in
+/-- Read the two native producer arrays at the prepared job's absolute
+position. The column arrays retain the decoder's values and path words. -/
+def preparedBatchColumnReadOfWorklist
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (indices : alloc.vec.Vec Std.Usize)
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (indicesAt : indices.val.map UScalar.val = work.jobs.map NativeGoldColumnWorker.Job.index)
+    (columnsAt : columns.val.map (fun col => (col.1.val.map wireWord, col.2.val)) =
+      ctx.opening.columns.val.map (fun col => (col.values.val, col.path.val)))
+    (slot : Fin work.jobs.length) : PreparedBatchColumnRead work slot := by
+  have length : indices.val.length = work.jobs.length := by
+    simpa only [List.length_map] using congrArg List.length indicesAt
+  have indexBound : slot.val < indices.val.length := length.symm ▸ slot.isLt
+  have indexRead : indices.val[slot.val].val = (work.jobs.get slot).index := by
+    change indices.val[slot.val].val = work.jobs[slot.val].index
+    have read := congrArg (fun words : List Nat => words[slot.val]?) indicesAt
+    simpa only [List.getElem?_map, List.getElem?_eq_getElem indexBound,
+      List.getElem?_eq_getElem slot.isLt, Option.map_some, Option.some.injEq] using read
+  have colAt := (prepared_batch_zip_slot ctx world work prepared slot).2
+  have decoded : (columns.val.map (fun col => (col.1.val.map wireWord, col.2.val)))[slot.val]? =
+      some ((work.jobs.get slot).column.values.val, (work.jobs.get slot).column.path.val) := by
+    rw [columnsAt, List.getElem?_map, colAt]
+    rfl
+  have columnBound : slot.val < columns.val.length := by
+    simpa only [List.length_map] using (List.getElem?_eq_some_iff.mp decoded).1
+  rw [List.getElem?_map, List.getElem?_eq_getElem columnBound, Option.map_some,
+    Option.some.injEq, Prod.mk.injEq] at decoded
+  exact ⟨columns.val[slot.val].1, indices.val[slot.val], columns.val[slot.val].2,
+    decoded.1, indexRead, decoded.2⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- A checked SHAKE worklist and the decoded columns supply every
+per-slot read needed by the extracted SHA-512 callbacks. -/
+def preparedBatchColumnReadsOfCapturedReply
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (key reply : InputIndexedOracle.Input) (indices : alloc.vec.Vec Std.Usize)
+    (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
+      some (.output key 0 reply))
+    (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+      ctx.parameters.queries.val reply) = indices.val.map UScalar.val)
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (columnsAt : columns.val.map (fun col => (col.1.val.map wireWord, col.2.val)) =
+      ctx.opening.columns.val.map (fun col => (col.values.val, col.path.val))) :
+    ∀ slot : Fin work.jobs.length, PreparedBatchColumnRead work slot :=
+  preparedBatchColumnReadOfWorklist ctx world work prepared indices columns
+    (prepared_batch_worklist_of_captured_reply ctx world work prepared key reply
+      (indices.val.map UScalar.val) observed decoded).symm columnsAt
+
+open FormalProof4FHE.HasteBoots in
+/-- A folder-local callback in the native zip reads the exact column,
+index, and path retained in the prepared operands. -/
+theorem prepared_batch_column_read_zip_segment
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (indices : alloc.vec.Vec Std.Usize)
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (indicesAt : indices.val.map UScalar.val = work.jobs.map NativeGoldColumnWorker.Job.index)
+    (columnsAt : columns.val.map (fun col => (col.1.val.map wireWord, col.2.val)) =
+      ctx.opening.columns.val.map (fun col => (col.values.val, col.path.val)))
+    (offset count localSlot : Nat) (inside : localSlot < count)
+    (slot : Fin work.jobs.length) (slotAt : slot.val = offset + localSlot) :
+    let read := preparedBatchColumnReadOfWorklist ctx world work prepared indices columns
+      indicesAt columnsAt slot
+    (((columns.val.drop offset).take count).zip ((indices.val.drop offset).take count))[localSlot]? =
+      some ((read.values, read.path), read.index) := by
+  intro read
+  rw [rayon_zip_segment_slot _ _ offset count localSlot inside, ← slotAt]
+  apply List.getElem?_zip_eq_some.mpr
+  have indexLength : indices.val.length = work.jobs.length := by
+    simpa only [List.length_map] using congrArg List.length indicesAt
+  have columnLength : columns.val.length = ctx.opening.columns.val.length := by
+    simpa only [List.length_map] using congrArg List.length columnsAt
+  have colAt := (prepared_batch_zip_slot ctx world work prepared slot).2
+  have columnBound : slot.val < columns.val.length :=
+    columnLength.symm ▸ (List.getElem?_eq_some_iff.mp colAt).1
+  have indexBound : slot.val < indices.val.length := indexLength.symm ▸ slot.isLt
+  constructor
+  · rw [List.getElem?_eq_getElem columnBound]
+    rfl
+  · rw [List.getElem?_eq_getElem indexBound]
+    rfl
+
+open FormalProof4FHE.HasteBoots in
 /-- Consume the challenge in order without repeatedly dropping an increasing
 prefix of the original reply. -/
 def decodeCapturedIndexDraws (domain : Nat) : Nat → InputIndexedOracle.Input → List Nat

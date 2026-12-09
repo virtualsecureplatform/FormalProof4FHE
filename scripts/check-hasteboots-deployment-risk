@@ -886,6 +886,8 @@ def main():
                 "HasteBootsExtractedStatement.batch_count_guard_of_captured_reply",
                 "HasteBootsExtractedStatement.batch_count_guard_of_native_request",
                 "HasteBootsExtractedStatement.prepared_batch_worklist_of_captured_reply",
+                "HasteBootsExtractedStatement.preparedBatchColumnReadsOfCapturedReply",
+                "HasteBootsExtractedStatement.prepared_batch_column_read_zip_segment",
                 "HasteBootsExtractedStatement.captured_batch_job_index",
                 "HasteBootsExtractedStatement.prepared_batch_zip_of_captured_reply",
                 "HasteBootsExtractedStatement.captured_batch_worklist_exact",
