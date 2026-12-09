@@ -826,6 +826,17 @@ where
     }, queries.len())
 }
 """
+batch_check_finished_claim_source = """
+/// Propagate the finish error before checking the claimed value.
+pub fn batch_check_finished_claim<T: PartialEq, E>(
+    finished: Result<Vec<T>, E>, value: &[T], mismatch: E,
+) -> Result<(), E> {
+    if finished? != value {
+        return Err(mismatch);
+    }
+    Ok(())
+}
+"""
 batch_claim_loop_source = """
 /// Run indexed checks in order and return the first error.
 pub fn classical_child_calls<E, F: FnMut(usize) -> Result<(), E>>(mut verify: F, count: usize) -> Result<(), E> {
@@ -846,12 +857,9 @@ original_batch_finish = f"""        {batch_worker_call}?;
 """
 patched_batch_finish = f"""        let workers = {batch_worker_call};
         batch_finish_claims(workers, queries, &proof.evaluations, values, &groups,
-            |query, response, value| {{
-                if self.finish(query, response)? != *value {{
-                    return Err(Error("incorrect batch opening value"));
-                }}
-                Ok(())
-            }},
+            |query, response, value| batch_check_finished_claim(
+                self.finish(query, response), value, Error("incorrect batch opening value"),
+            ),
         )
 """
 batch_group_update_source = """
@@ -928,6 +936,7 @@ if (batch_source.count(original_batch_finish) != 1 or patched_batch_source != (
         + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source
         + batch_group_update_source + batch_group_find_source + batch_prefix_equal_source
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
+        + batch_check_finished_claim_source
     )
 ):
     raise SystemExit("Production batch verifier differs from the checked finish and grouping code")
@@ -6182,9 +6191,13 @@ sha512_x86_primitives = (
     + "\n".join(sha512_x86_accumulate_cell.replace("[i]", f"[{i}]") for i in range(8))
     + "\n}\n}\n"
 )
+batch_check_finished_claim_fn = fragment(
+    patched_batch_source, r"^pub fn batch_check_finished_claim<.*?^\}"
+)
 claim_source = out / "claim_compare.rs"
 claim_source.write_text("pub fn mismatch<T: PartialEq>(finished: Vec<T>, value: &[T]) -> bool { "
                         + claim_condition.replace("self.finish(query, &proof.evaluation)?", "finished") + " }\n"
+                        + batch_check_finished_claim_fn + "\n"
                         + single_finish_with_workers
                         + single_finish_claim
                         + sha512_soft_primitives
@@ -9458,6 +9471,8 @@ decls.append("HasteBootsExtractedStatement.batch_finish_tail_exact")
 decls.append("HasteBootsExtractedStatement.batch_finish_claims_exact")
 decls.append("HasteBootsExtractedStatement.batch_finish_claims_callback_exact")
 decls.append("HasteBootsExtractedStatement.batch_finish_claims_indexed_exact")
+decls.append("HasteBootsExtractedStatement.batch_check_finished_claim_exact")
+decls.append("HasteBootsExtractedStatement.batch_check_finished_claim_packed_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_equal_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
@@ -9539,7 +9554,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["BlindKeyComponents.lean"]
                    + proof_sources["EvaluationKey.lean"]
                    + switch_layout + proof_sources["SwitchTable.lean"]
-                   + proof_sources["ColumnBlocks.lean"]
+                   + proof_sources["ColumnBlocks.lean"] + proof_sources["BatchFinishedClaim.lean"]
                    + proof_sources["RayonReduction.lean"]
                    + proof_sources["MerkleWindow.lean"]
                    + proof_sources["MerkleLayers.lean"] + proof_sources["BatchSliceComparison.lean"]

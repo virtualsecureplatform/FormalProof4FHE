@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..3d6cf9e 100644
+index 5215991..2de9196 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -26,7 +26,7 @@ index 5215991..3d6cf9e 100644
              .columns
              .par_iter()
              .zip(indices.par_iter())
-@@ -566,13 +566,15 @@ impl<C> Parameters<C> {
+@@ -566,13 +566,12 @@ impl<C> Parameters<C> {
                      }
                  }
                  Ok(())
@@ -39,17 +39,14 @@ index 5215991..3d6cf9e 100644
 -        Ok(())
 +            });
 +        batch_finish_claims(workers, queries, &proof.evaluations, values, &groups,
-+            |query, response, value| {
-+                if self.finish(query, response)? != *value {
-+                    return Err(Error("incorrect batch opening value"));
-+                }
-+                Ok(())
-+            },
++            |query, response, value| batch_check_finished_claim(
++                self.finish(query, response), value, Error("incorrect batch opening value"),
++            ),
 +        )
      }
 
      fn bind_many<F, H>(
-@@ -610,21 +612,7 @@ impl<C> Parameters<C> {
+@@ -610,21 +609,7 @@ impl<C> Parameters<C> {
          &self,
          queries: &[Vec<MatrixPair<F>>],
      ) -> (Vec<usize>, Vec<usize>) {
@@ -72,7 +69,7 @@ index 5215991..3d6cf9e 100644
      }
 
      fn bind<F, H>(
-@@ -1087,3 +1075,98 @@ mod atomic_columns_tests {
+@@ -1087,3 +1072,108 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -170,6 +167,16 @@ index 5215991..3d6cf9e 100644
 +        let (query, response, value) = batch_claim_operands(queries, responses, values, groups, index);
 +        check_claim(query, response, value)
 +    }, queries.len())
++}
++
++/// Propagate the finish error before checking the claimed value.
++pub fn batch_check_finished_claim<T: PartialEq, E>(
++    finished: Result<Vec<T>, E>, value: &[T], mismatch: E,
++) -> Result<(), E> {
++    if finished? != value {
++        return Err(mismatch);
++    }
++    Ok(())
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..970dda2 100644
