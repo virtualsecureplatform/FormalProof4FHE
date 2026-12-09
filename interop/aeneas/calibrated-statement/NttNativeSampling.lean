@@ -51,19 +51,20 @@ def NativeNttDraw.words
     rw [List.length_map]
     exact draw.values.property⟩
 
-/-- A completed typed NTT draw supplies the successful native sampler witness. -/
-theorem native_ntt_draw_of_completed
+/-- Lift a completed request from any native reader initialized for its starting phase. -/
+theorem native_ntt_draw_of_completed_from
     (target : System.Platform.numBits = 64)
-    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
-    (config : NativeNttSampler) (fuel : Nat) (draw : NativeGoldNttRelationSampling.Draw) :
-    let finalize := fun bytes : InputIndexedOracle.Input => shake256ReferenceFinalize
-      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    {finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64)}
+    {digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte}
+    (config : NativeNttSampler) (fuel : Nat) (draw : NativeGoldNttRelationSampling.Draw)
+    (start : NativeFieldPhase finalize digest)
+    (startAt : start.buffered.phase = NativePrimeRequest.phase NativeFields.goldilocksModulus
+      draw.request.before .vector draw.request.label draw.request.count) :
     let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
     (OracleProgram.run (NativeGoldNttRelationSampling.sample fuel draw.request) world).run.1 =
       .finished draw.state draw.after →
-    Nonempty (NativeNttDraw finalize digest config draw.request) := by
-  intro finalize world finished
-  obtain ⟨start, startAt, _, _, _⟩ := native_ntt_draw_start_reference digest draw.request
+    ∃ native : NativeNttDraw finalize digest config draw.request, native.start = start := by
+  intro world finished
   let p := NativeFields.goldilocksModulus
   let request := draw.request
   let parent := NativePrimeRequest.prepare request.before .vector
@@ -115,7 +116,24 @@ theorem native_ntt_draw_of_completed
     change (draw.state.values.map encode).length ≤ Usize.max
     rw [List.length_map, length]
     omega
-  exact ⟨⟨start, final, ⟨values, fits⟩, startAt, returned⟩⟩
+  exact ⟨⟨start, final, ⟨values, fits⟩, startAt, returned⟩, rfl⟩
+
+/-- A completed typed NTT draw supplies the successful native sampler witness. -/
+theorem native_ntt_draw_of_completed
+    (target : System.Platform.numBits = 64)
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler) (fuel : Nat) (draw : NativeGoldNttRelationSampling.Draw) :
+    let finalize := fun bytes : InputIndexedOracle.Input => shake256ReferenceFinalize
+      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    (OracleProgram.run (NativeGoldNttRelationSampling.sample fuel draw.request) world).run.1 =
+      .finished draw.state draw.after →
+    Nonempty (NativeNttDraw finalize digest config draw.request) := by
+  intro finalize world finished
+  obtain ⟨start, startAt, _, _, _⟩ := native_ntt_draw_start_reference digest draw.request
+  obtain ⟨native, _⟩ :=
+    native_ntt_draw_of_completed_from target config fuel draw start startAt finished
+  exact ⟨native⟩
 
 /-- Recover the row draw and every ordered coefficient draw of a prepared NTT relation. -/
 theorem sampled_ntt_native_draws

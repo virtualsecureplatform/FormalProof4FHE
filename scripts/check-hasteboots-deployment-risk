@@ -952,7 +952,11 @@ def main():
                 capture += (sources / "NttNativeSampling.lean").read_text()
                 if has_lean_declaration(statement, "theorem", "ntt_collect_compression_exact"):
                     capture += (sources / "NttCompressionCapture.lean").read_text()
-                    declarations += ("HasteBootsExtractedStatement.sampled_ntt_compression_loop_exact",)
+                    declarations += (
+                        "HasteBootsExtractedStatement.sampled_ntt_compression_loop_exact",
+                        "HasteBootsExtractedStatement.run_native_ntt_vector_exact",
+                        "HasteBootsExtractedStatement.prepared_ntt_native_compression_loop_exact",
+                    )
                 declarations += (
                     "HasteBootsExtractedStatement.batch_finish_tail_exact",
                     "HasteBootsExtractedStatement.extracted_batch_finish_tail_eq",

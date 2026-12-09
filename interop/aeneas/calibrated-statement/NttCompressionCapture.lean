@@ -78,4 +78,111 @@ theorem sampled_ntt_compression_loop_exact {F : Type}
     (length.trans (initialized.1.trans countAt.symm))
   exact ⟨returned, ran, by rw [returnedAt]; exact pairsAt⟩
 
+/-- Execute the native SHAKE sampler on the framed vector request and append its receipt. -/
+noncomputable def runNativeNttVector
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler) (request : NativeGoldNttRelationSampling.Request) :
+    Result (alloc.vec.Vec Std.U64 × NativeTranscript.Transcript) := do
+  let finalize := fun bytes : InputIndexedOracle.Input => HasteBootsSamplerDiagnostic.shake256ReferenceFinalize
+    (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+  let start := Classical.choose (native_ntt_draw_start_reference digest request)
+  let (values, final) ← HasteBootsSamplerDiagnostic.sampleCoefficients config.sampler
+    (HasteBootsSamplerDiagnostic.nativeFieldCallback finalize digest config.sampler.bytes.val
+      ((UScalar.le_equiv _ _).mp config.fits)) request.count.val start
+  if fits : values.length ≤ Usize.max then
+    let words := values.map (UScalar.cast .U64)
+    let world := HasteBootsSamplerDiagnostic.shake256CoreWorld finalize
+      HasteBootsSamplerDiagnostic.shake256KeccakPermute HasteBootsSamplerDiagnostic.shake256RustRateByte digest
+    ok (⟨words, by simpa only [words, List.length_map] using fits⟩,
+      (NativeTranscript.finishField world final.buffered.phase).run.1)
+  else fail .panic
+
+theorem run_native_ntt_vector_exact
+    (target : System.Platform.numBits = 64)
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler) (fuel : Nat) (draw : NativeGoldNttRelationSampling.Draw) :
+    let finalize := fun bytes : InputIndexedOracle.Input => HasteBootsSamplerDiagnostic.shake256ReferenceFinalize
+      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    let world := HasteBootsSamplerDiagnostic.shake256CoreWorld finalize
+      HasteBootsSamplerDiagnostic.shake256KeccakPermute HasteBootsSamplerDiagnostic.shake256RustRateByte digest
+    (OracleProgram.run (NativeGoldNttRelationSampling.sample fuel draw.request) world).run.1 =
+      .finished draw.state draw.after →
+    ∃ words, runNativeNttVector digest config draw.request = ok (words, draw.after) ∧
+      words.val.map wireWord = draw.values := by
+  intro finalize world finished
+  let start := Classical.choose (native_ntt_draw_start_reference digest draw.request)
+  have startAt := (Classical.choose_spec (native_ntt_draw_start_reference digest draw.request)).1
+  obtain ⟨native, readerAt⟩ :=
+    native_ntt_draw_of_completed_from target config fuel draw start startAt finished
+  have returned := native.returned
+  rw [readerAt] at returned
+  have receipt := native_ntt_draw_finished_transcript fuel draw native finished
+  change (NativeTranscript.finishField world native.final.buffered.phase).run.1 = draw.after at receipt
+  refine ⟨native.words, ?_, native_ntt_draw_words_exact fuel draw native finished⟩
+  unfold runNativeNttVector
+  change (do
+    let (values, final) ← HasteBootsSamplerDiagnostic.sampleCoefficients config.sampler
+      (HasteBootsSamplerDiagnostic.nativeFieldCallback finalize digest config.sampler.bytes.val
+        ((UScalar.le_equiv _ _).mp config.fits)) draw.request.count.val start
+    if fits : values.length ≤ Usize.max then
+      ok ((⟨values.map (UScalar.cast .U64), by simpa only [List.length_map] using fits⟩ :
+        alloc.vec.Vec Std.U64),
+        (NativeTranscript.finishField world final.buffered.phase).run.1)
+    else fail .panic) = _
+  rw [returned]
+  simp only [bind_tc_ok, dite_eq_left native.values.property, receipt, NativeNttDraw.words]
+  rfl
+
+/-- The classical Goldilocks compression callback uses the current transcript at every draw. -/
+noncomputable def nativeNttCompressionSample
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler) (shape : NativeGoldNttRelationWire.Shape) :
+    core.ops.function.FnMut NativeTranscript.Transcript Unit
+      (core.result.Result (alloc.vec.Vec Std.U64) String) :=
+  let sample := fun parent => do
+    let (words, after) ← runNativeNttVector digest config
+      (NativeGoldNttRelationSampling.compressionRequest shape parent)
+    ok (.Ok words, after)
+  { FnOnceInst := ⟨fun parent _ => Prod.fst <$> sample parent⟩
+    call_mut := fun parent _ => sample parent }
+
+/-- Native SHAKE vector execution supplies every draw of the extracted compression loop. -/
+theorem prepared_ntt_native_compression_loop_exact
+    (target : System.Platform.numBits = 64)
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler)
+    (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
+    (copy : core.marker.Copy Std.U64) (width count : Std.Usize)
+    (widthAt : width.val = ctx.shape.width.val)
+    (countAt : count.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
+    (small : 2 * width.val ≤ NativeFields.goldilocksModulus) :
+    let finalize := fun bytes : InputIndexedOracle.Input => HasteBootsSamplerDiagnostic.shake256ReferenceFinalize
+      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    let world := HasteBootsSamplerDiagnostic.shake256CoreWorld finalize
+      HasteBootsSamplerDiagnostic.shake256KeccakPermute HasteBootsSamplerDiagnostic.shake256RustRateByte digest
+    (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work →
+    ∃ returned, statement.ntt_collect_compression
+      (nttCompressionDrawCallback (nativeNttCompressionSample digest config ctx.shape) copy width)
+      count (NativeGoldNttRelationWire.folded work.rows.after ctx.proof) = ok (.Ok returned) ∧
+      returned.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) =
+        work.compression.pairs := by
+  intro finalize world sampled
+  apply sampled_ntt_compression_loop_exact target ctx world work sampled copy width count widthAt countAt small
+    (nativeNttCompressionSample digest config ctx.shape) id _ rfl
+  intro entry member parent parentAt
+  have requests := NativeGoldNttRelationSampling.initialized_requests ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled entry member
+  have initialized := NativeGoldNttRelationSampling.initialized ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  have requestAt : NativeGoldNttRelationSampling.compressionRequest ctx.shape parent = entry.1.request := by
+    change parent = entry.1.request.before at parentAt
+    change (⟨parent, NativeTranscript.utf8 "packed NTT coefficient compression", ctx.shape.width⟩ :
+      NativeGoldNttRelationSampling.Request) =
+        ⟨entry.1.request.before, entry.1.request.label, entry.1.request.count⟩
+    rw [parentAt, requests.1, requests.2]
+  obtain ⟨words, ran, wordsAt⟩ := run_native_ntt_vector_exact target digest config ctx.fieldFuel entry.1
+    (initialized.2.1 entry member).1
+  exact ⟨words, entry.1.after, by simp only [nativeNttCompressionSample, requestAt, ran, bind_tc_ok],
+    wordsAt, rfl⟩
+
 end HasteBootsExtractedStatement
