@@ -12,6 +12,9 @@ import struct
 import tempfile
 
 
+GOLDILOCKS_MODULUS = 0xFFFFFFFF00000001
+
+
 def proof_parts(path):
     imports, body = [], []
     for line in path.read_text().splitlines(keepends=True):
@@ -52,7 +55,7 @@ def check_batch_capture_fixture(reference, capture):
 
 def check_batch_field_receipt(capture, shape, request, payload, receipt):
     """Replay the field draw and check the words used by the native worker."""
-    modulus = 0xFFFFFFFF00000001
+    modulus = GOLDILOCKS_MODULUS
     count = shape["width"] * shape["rows"]
     expected_payload = modulus.to_bytes(16, "little") + count.to_bytes(8, "little")
     if payload != expected_payload or len(receipt) != 80:
@@ -82,6 +85,90 @@ def check_batch_field_receipt(capture, shape, request, payload, receipt):
     digest = hashlib.shake_256(b"HasteBoots consumed field bytes v1" + raw).digest(64)
     if receipt != len(raw).to_bytes(16, "little") + digest:
         raise SystemExit("The native NTT field receipt differs from the consumed SHAKE-256 bytes")
+
+
+def check_batch_linear_responses(capture, shape, payload):
+    """Match the unencoded transcript rows to their native NTT encodings."""
+    modulus = GOLDILOCKS_MODULUS
+    width, rows, stride, block = (shape[key] for key in ("width", "rows", "stride", "block"))
+    blocks = stride // block
+    log = blocks.bit_length() - 1
+    # Negacyclic plan for the calibrated Goldilocks block code.
+    root = pow(7, (modulus - 1) // (2 * blocks), modulus)
+    twiddles = [pow(root, int(f"{i:0{log}b}"[::-1], 2), modulus) for i in range(blocks)]
+
+    def encode(message):
+        output = []
+        for start in range(0, len(message), message_length):
+            data = message[start:start + message_length] + [0] * (stride - message_length)
+            for stage in range(log):
+                groups = 1 << stage
+                half = stride // (2 * groups)
+                for group in range(groups):
+                    factor = twiddles[groups + group]
+                    base = 2 * group * half
+                    for low in range(base, base + half):
+                        high = low + half
+                        a, b = data[low], data[high] * factor % modulus
+                        data[low], data[high] = (a + b) % modulus, (a - b) % modulus
+            output.extend(data)
+        return output
+
+    offset = 0
+
+    def wire_word():
+        nonlocal offset
+        if offset >= len(payload):
+            raise SystemExit("Truncated native NTT linear response")
+        tag = payload[offset]
+        if tag > 253:
+            raise SystemExit("Invalid native NTT linear response word")
+        size = {251: 2, 252: 4, 253: 8}.get(tag, 0)
+        encoded = payload[offset:offset + 1 + size]
+        value = int.from_bytes(encoded[1:], "little") if size else tag
+        if bincode_u64(value) != encoded:
+            raise SystemExit("Noncanonical native NTT linear response")
+        offset += len(encoded)
+        return value
+
+    test_length = wire_word()
+    message_length, extra = divmod(test_length, width)
+    if extra or not 0 < message_length <= stride:
+        raise SystemExit("Invalid native NTT linear response width")
+    test = [wire_word() for _ in range(test_length)]
+
+    with capture.with_name("batch-operands.bin").open("rb") as operands:
+        operands.seek(48)
+
+        def count():
+            raw = operands.read(8)
+            if len(raw) != 8:
+                raise SystemExit("Truncated native NTT response operands")
+            return int.from_bytes(raw, "little")
+
+        def words(length):
+            if count() != length:
+                raise SystemExit("Invalid native NTT response operand width")
+            raw = operands.read(length * 8)
+            if len(raw) != length * 8:
+                raise SystemExit("Truncated native NTT response words")
+            return [word for word, in struct.iter_unpack("<Q", raw)]
+
+        words(width * rows)
+        if encode(test) != words(width * stride):
+            raise SystemExit("The native NTT test encoding differs from the transcript response")
+        groups = count()
+        for _ in range(groups):
+            words(width * rows)
+        if wire_word() != groups or count() != groups:
+            raise SystemExit("Invalid native NTT linear response group count")
+        for _ in range(groups):
+            if wire_word() != test_length:
+                raise SystemExit("Invalid native NTT linear response width")
+            if encode([wire_word() for _ in range(test_length)]) != words(width * stride):
+                raise SystemExit("The native NTT group encoding differs from the transcript response")
+    if offset != len(payload):
+        raise SystemExit("Trailing native NTT linear response bytes")
 
 
 def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
@@ -144,8 +231,10 @@ def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
             raise SystemExit("Unexpected native NTT batch field request kind")
         receipt_start, receipt = frames[4]
         check_batch_field_receipt(capture, shape, after[:receipt_start], frames[3][1], receipt)
-        if domain == 0 or domain & (domain - 1) or domain * shape["block"] != shape["stride"]:
+        if (domain < 32 or domain & (domain - 1) or shape["block"] <= 0 or shape["width"] <= 0 or
+                domain * shape["block"] != shape["stride"]):
             raise SystemExit("Invalid native NTT column-sampling domain")
+        check_batch_linear_responses(capture, shape, frames[5][1])
         if requested != len(reply) or hashlib.shake_256(after[:start]).digest(requested) != reply:
             raise SystemExit("The native NTT column sampling differs from the transcript SHAKE-256 output")
         draws = [word & (domain - 1) for (word,) in struct.iter_unpack("<Q", reply)]
@@ -155,7 +244,7 @@ def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
         if sampled != list(enumerate(indices)):
             raise SystemExit("The native NTT callback worklist differs from the sampled transcript indices")
         worklists.append((domain, reply, draws, indices))
-    print("Matched both NTT batch roots, field receipts, and worklists to the native transcript handoff.", flush=True)
+    print("Matched both NTT batch roots, field receipts, response encodings, and worklists to the native transcript handoff.", flush=True)
     return worklists
 
 
