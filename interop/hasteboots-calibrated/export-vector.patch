@@ -353,6 +353,45 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 +    weights.push(identity);
 +    matrix_weights_expand(query, weights, expand)
 +}
+diff --git a/helper/src/classical_transcript.rs b/helper/src/classical_transcript.rs
+--- a/helper/src/classical_transcript.rs
++++ b/helper/src/classical_transcript.rs
+@@ -803,13 +803,8 @@
+         self.append_bytes(b"index domain", &(domain as u64).to_le_bytes());
+         let mut bytes = vec![0; length];
+         self.challenge_bytes(label, &mut bytes);
+-        Ok(bytes
+-            .chunks_exact(8)
+-            .map(|b| {
+-                (u64::from_le_bytes(b.try_into().expect("eight index bytes")) & (domain as u64 - 1))
+-                    as usize
+-            })
+-            .collect())
++        let (chunks, _) = bytes.as_chunks::<8>();
++        Ok(batch_decode_atomic_indices(chunks, domain))
+     }
+ }
+
+@@ -1985,3 +1980,19 @@
+         }
+     }
+ }
++
++/// Decode one little-endian atomic index word for a power-of-two domain.
++pub fn batch_atomic_index_word(bytes: [u8; 8], domain: usize) -> usize {
++    (u64::from_le_bytes(bytes) & (domain as u64 - 1)) as usize
++}
++
++/// Decode the atomic reply in the order in which the words were read.
++pub fn batch_decode_atomic_indices(chunks: &[[u8; 8]], domain: usize) -> Vec<usize> {
++    let mut draws = Vec::with_capacity(chunks.len());
++    let mut slot = 0;
++    while slot < chunks.len() {
++        draws.push(batch_atomic_index_word(chunks[slot], domain));
++        slot += 1;
++    }
++    draws
++}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
