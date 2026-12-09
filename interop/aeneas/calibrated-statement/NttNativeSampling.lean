@@ -344,4 +344,38 @@ theorem sampled_ntt_from_native_draws_exact
   exact ⟨challenges, compression, points, queries, coefficients, evaluations, rfl, compressed,
     built, opened, queryAt, coefficientAt, evaluationAt⟩
 
+/-- Interpret the native folded rows using their raw Goldilocks wire words. -/
+def nttLiveFoldedTable (target : System.Platform.numBits = 64)
+    (rows : Slice (alloc.vec.Vec Std.U64)) : NativeLookupRequestWire.Table :=
+  ⟨rows.val.map (batchLiveRowModel target), by
+    rw [List.length_map]
+    have bounded := rows.property
+    have capacity := Usize.max_succ_eq_pow
+    rw [target] at capacity
+    omega⟩
+
+/-- The folded-table prefix of a decoded NTT child identifies both native row arrays. -/
+theorem ntt_live_folded_tables_of_decoded_prefix
+    (target : System.Platform.numBits = 64)
+    (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (proof : NativeGoldNttRelationWire.Proof) (tail rest : InputIndexedOracle.Input)
+    (decoded : NativeGoldNttRelationWire.proofCodec.read
+      (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target coefficientRows) ++
+        (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target evaluationRows) ++ tail)) =
+      some (proof, rest)) :
+    coefficientRows.val.map (batchLiveRowModel target) = proof.coefficients.val ∧
+      evaluationRows.val.map (batchLiveRowModel target) = proof.evaluations.val := by
+  simp only [NativeGoldNttRelationWire.proofCodec, NativePrefixCodec.transport, NativePrefixCodec.product,
+    NativePrefixCodec.Codec.read_encode, Option.bind_some] at decoded
+  cases opening : (NativeGoldBatchOpening.codec.read tail) with
+  | none => simp [opening] at decoded
+  | some first =>
+      cases second : NativeGoldBatchOpening.codec.read first.2 with
+      | none => simp [opening, second] at decoded
+      | some last =>
+          simp only [opening, second, Option.bind_some, Option.map_some] at decoded
+          have same := congrArg Prod.fst (Option.some.inj decoded)
+          exact ⟨congrArg (fun value => value.coefficients.val) same,
+            congrArg (fun value => value.evaluations.val) same⟩
+
 end HasteBootsExtractedStatement
