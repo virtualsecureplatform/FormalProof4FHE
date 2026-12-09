@@ -330,10 +330,8 @@ theorem prepared_batch_native_column_sha512_total
     (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
     (slot : Fin work.jobs.length) (operands : PreparedBatchVectorOperands work slot)
     (copy : core.marker.Copy NativeRootMessage.Digest)
-    (leaf : NativeRootMessage.Digest) (siblings : List NativeRootMessage.Digest)
     (path : Slice NativeRootMessage.Digest)
-    (contents : path.val = leaf :: siblings)
-    (columnPath : (work.jobs.get slot).column.path.val = leaf :: siblings) :
+    (contents : path.val = (work.jobs.get slot).column.path.val) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     ∃ item flow, (do
       let observedLeaf ← sha512UnixX86Call hasAvx2 partition
@@ -345,19 +343,28 @@ theorem prepared_batch_native_column_sha512_total
       Nonempty (PreparedBatchNativeReturn world work slot flow) := by
   dsimp only
   let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
-  have hashes (left right : NativeRootMessage.Digest) :
-      (batchNativeSha512Node hasAvx2 partition).call_mut () (left, right) =
-        ok (InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.nodeInput left right), ()) := by
-    simp only [batchNativeSha512Node, sha512_unix_x86_call_exact, bind_tc_ok]
-    rfl
-  let input := columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values
-  obtain ⟨item, flow, returned, branched, witness⟩ :=
-    prepared_batch_native_column_digest_total target ctx world work prepared tables message blockSize blowup constructed
-      slot operands copy (batchNativeSha512Node hasAvx2 partition) () leaf siblings path contents columnPath hashes
-      (sha512UnixX86Oracle hasAvx2 partition input) rfl
-  refine ⟨item, flow, ?_, branched, witness⟩
-  rw [sha512_unix_x86_call_exact, bind_tc_ok]
-  exact returned
+  obtain ⟨size, _⟩ := prepared_batch_path_shape target ctx world work prepared slot
+  cases columnPath : (work.jobs.get slot).column.path.val with
+  | nil =>
+    have emptySize : 0 = work.geometry.height + 1 := by
+      simpa only [columnPath, List.length_nil] using size
+    omega
+  | cons leaf siblings =>
+    have pathContents : path.val = leaf :: siblings := by
+      simpa only [columnPath] using contents
+    have hashes (left right : NativeRootMessage.Digest) :
+        (batchNativeSha512Node hasAvx2 partition).call_mut () (left, right) =
+          ok (InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.nodeInput left right), ()) := by
+      simp only [batchNativeSha512Node, sha512_unix_x86_call_exact, bind_tc_ok]
+      rfl
+    let input := columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values
+    obtain ⟨item, flow, returned, branched, witness⟩ :=
+      prepared_batch_native_column_digest_total target ctx world work prepared tables message blockSize blowup constructed
+        slot operands copy (batchNativeSha512Node hasAvx2 partition) () leaf siblings path pathContents columnPath hashes
+        (sha512UnixX86Oracle hasAvx2 partition input) rfl
+    refine ⟨item, flow, ?_, branched, witness⟩
+    rw [sha512_unix_x86_call_exact, bind_tc_ok]
+    exact returned
 
 open FormalProof4FHE.HasteBoots in
 /-- Coordinate arithmetic adds no oracle observations to a prepared batch worker's authentication log. -/
