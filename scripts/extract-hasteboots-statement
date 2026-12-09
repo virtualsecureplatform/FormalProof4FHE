@@ -7332,6 +7332,68 @@ request_finish_fn = (
     "pub fn finish_request<E>(verdict: Result<(), E>, relation: usize, ntt: usize, radix: usize) "
     "-> Result<(usize, usize), E> { "
     + request_return_tail.replace("classical::verify::<F, E, _>(bundle, setup.0, &statement, &proof)", "verdict") + " }\n")
+# Preserve the pinned batch closure's random-then-structured order and
+# short circuit. Flat slices represent the equally sized response groups.
+batch_worker = """
+pub fn batch_gold_response_comparison(
+    weights: &[u64], encoded: &[u64], values: &[u64],
+    lane: usize, rows: usize, stride: usize, index: usize, block: usize, coordinate: usize,
+) -> bool {
+    let at = single_response_address(lane, stride, index, block, coordinate);
+    let dot = single_dot_rows(weights, values, lane, rows, block, coordinate, |operands| single_gold_dot_step(operands));
+    native_field::equal_words(dot, encoded[at])
+}
+
+pub fn batch_gold_coordinate_worker(
+    random: &[u64], test: &[u64], values: &[u64], structured: &[u64], responses: &[u64],
+    group_count: usize, width: usize, lane: usize, rows: usize, stride: usize, index: usize, block: usize, coordinate: usize,
+) -> bool {
+    if !batch_gold_response_comparison(random, test, values, lane, rows, stride, index, block, coordinate) {
+        return false;
+    }
+    let weight_width = width * rows;
+    let response_width = width * stride;
+    for group in 0..group_count {
+        let weights = &structured[group * weight_width..(group + 1) * weight_width];
+        let encoded = &responses[group * response_width..(group + 1) * response_width];
+        if !batch_gold_response_comparison(weights, encoded, values, lane, rows, stride, index, block, coordinate) {
+            return false;
+        }
+    }
+    true
+}
+
+pub fn batch_gold_authenticated_worker<E>(
+    authenticated: bool, random: &[u64], test: &[u64], values: &[u64],
+    structured: &[u64], responses: &[u64], group_count: usize, width: usize, rows: usize, stride: usize,
+    index: usize, block: usize, authentication_error: E, coordinate_error: E,
+) -> Result<(), E> {
+    single_check_authenticated(authenticated, width, block, |(lane, coordinate)|
+        batch_gold_coordinate_worker(random, test, values, structured, responses, group_count, width,
+            lane, rows, stride, index, block, coordinate),
+        authentication_error, coordinate_error)
+}
+"""
+binding_layout_proof += """
+namespace HasteBootsExtractedStatement
+open Aeneas Aeneas.Std Result
+
+/-- The extracted batch comparison uses the same address, dot step,
+slice read and equality as the already verified response comparison. -/
+theorem batch_gold_response_comparison_extracted
+    (weights encoded values : Slice Std.U64) (lane rows stride index block coordinate : Std.Usize) :
+    statement.batch_gold_response_comparison weights encoded values lane rows stride index block coordinate =
+      (do
+        let address ← statement.single_response_address lane stride index block coordinate
+        let dot ← statement.single_dot_rows
+          (statement.single_gold_authenticated_worker.closure.Insts.CoreOpsFunctionFnMutTupleTupleU64U64U64U64 Unit)
+          weights values lane rows block coordinate ()
+        let expected ← encoded.index_usize address
+        statement.native_field.equal_words dot expected) := by
+  rfl
+
+end HasteBootsExtractedStatement
+"""
 combined = out / "statement.rs"
 combined.write_text(statement_reader.read_text() + digit_count + child_counts + classical_after_binding_fn + classical_bound_stage_calls_fn + ntt_operands_fn + radix_operands_fn + ntt_shape_guard_fn + ntt_constructor_count_fn + ntt_constructor_shift_fn + ntt_shape_handoff_fn + ntt_ilog2_fn + ntt_variable_count_fn + ntt_coefficient_count_fn + ntt_wrong_shape_fn + ntt_row_count_fn + ntt_row_chunk_fn + ntt_matrix_layout_fn + ntt_folded_guards + batch_column_mismatch_fn + worker_result_fn + worker_range_fn + source_counts + parent_binding_guard_fn + source_dimension_fn + rayon_control + zero_terminal_length_fn + packed_evaluator_accessors + worker_address_fn + row_split + row_enum + encoder_coordinates + encoder_read + worker_add_fn + section_lengths + request_finish_fn + classical_stage_results_fn + classical_stage_calls_fn + key_switch_output_root_fn + key_switch_output_operands_fn + key_switch_output_verify_fn + key_switch_counts_fn + key_switch_ntt_count_fn + key_switch_ntt_operands_fn + key_switch_radix_digits_fn + classical_version_fn + profile_mismatch_fn + key_context_mismatch_fn + key_context_result_fn + "\npub mod native_field {\n" + native_field + "\n}\n" + row_ranges + "\n" + copy_row + "\n" + select_component + "\n" + component_row + column_slice + coordinate_copy + symbol_store + chunk_iterator + tile_copy + merkle_children + merkle_window + kernel
                     + classical_child_loop_fn + classical_child_calls_fn + classical_child_handoff_fn + radix_borrow_count_fn
@@ -7341,7 +7403,7 @@ combined.write_text(statement_reader.read_text() + digit_count + child_counts + 
                     + linear_capacity_fn
                     + linear_scalar_normalizer_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
-                    + normalize_loop + "\n}\n")
+                    + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
                 "--crate-type=lib", "--edition=2024", "--crate-name", "statement", combined],
                cwd=root, check=True)
@@ -8008,6 +8070,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.replayRayonStep_atPath",
          "HasteBootsExtractedStatement.replayNativeRayonRun_sound",
          "HasteBootsExtractedStatement.single_gold_dot_step_extracted_exact",
+         "HasteBootsExtractedStatement.batch_gold_response_comparison_extracted",
          "HasteBootsExtractedStatement.prepared_authenticated_worker_success",
          "HasteBootsExtractedStatement.prepared_authenticated_worker_flow",
          "HasteBootsExtractedStatement.checked_column_callback_flow",
