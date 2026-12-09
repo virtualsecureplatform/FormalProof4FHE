@@ -167,7 +167,15 @@ private theorem prepared_batch_native_column_refines_worker {F : Type}
       intro digest
       rw [compares]
       apply congrArg Result.ok
-      exact Bool.eq_iff_iff.mpr (beq_iff_eq.trans beq_iff_eq.symm)) leafCompares hashes
+      exact congrArg
+        (fun decision : DecidableEq NativeRootMessage.Digest =>
+          @BEq.beq _ (@instBEqOfDecidableEq _ decision) digest work.root)
+        (Subsingleton.elim _ _)) (by
+      intro digest
+      rw [leafCompares]
+      apply congrArg Result.ok
+      exact congrArg (fun decision : Decidable (digest ≠ leaf) => @decide _ decision)
+        (Subsingleton.elim _ _)) hashes
   dsimp only at checked
   rw [opened_path_authentication _ _ _ _ bounded, depth, operands.indexAt, ← leafHash] at checked
   let job := work.jobs.get slot
