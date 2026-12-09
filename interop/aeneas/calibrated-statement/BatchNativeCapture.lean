@@ -549,6 +549,39 @@ theorem checked_batch_authentication_ntt_loop
     simp only [advanced, OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- The checked last batch closes the NTT receipt trace. Its observation log
+contains preparation followed by exactly the captured authentication calls. -/
+theorem checked_batch_authentication_ntt_last_opening
+    (tables : NativeGoldBlockCode.Tables) (query : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (fieldFuel workerFuel index : Nat) (world : InputIndexedOracle.World)
+    (item : NativeGoldNttRelationOpenings.Item)
+    (before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture world work events = true)
+    (enough : events.length ≤ workerFuel)
+    (pending : before.memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val)) :
+    let call : NativeGoldNttRelationOpenings.Call := ⟨index, item.1.1, query, item.1.2, item.2⟩
+    let opening := call.context tables fieldFuel before.parent
+    (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram opening) world).run.1 = .prepared work →
+    ∃ result : NativeGoldNttRelationOpenings.Result RecordedOpeningSchedules,
+      NativeGoldNttRelationOpenings.Trace tables query fieldFuel recordedBatchOpeningScheduler workerFuel world
+        index [item] before result
+        ((OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram opening) world).run.2 ++
+          events.map Prod.snd) := by
+  dsimp only
+  intro prepared
+  obtain ⟨_, trace⟩ := checked_batch_authentication_ntt_opening_step tables query fieldFuel workerFuel
+    index world item [] before work events authenticated enough pending prepared
+  dsimp only at trace
+  split at trace
+  next =>
+    exact ⟨_, trace⟩
+  next after advanced =>
+    refine ⟨.done after, ?_⟩
+    simpa only [List.append_nil] using trace (.done after) [] (.done (index + 1) after)
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- The coefficient capture determines the first NTT batch result. If it
 passes, the evaluation trace starts from its returned transcript and memory. -/
 theorem checked_batch_authentication_ntt_relation_program
