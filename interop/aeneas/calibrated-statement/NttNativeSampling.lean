@@ -12,6 +12,22 @@ structure NativeNttSampler where
   mask : sampler.mask.val = CanonicalByteSampler.nativeMask NativeFields.goldilocksModulus
   width : sampler.bytes.val = CanonicalByteSampler.byteCount NativeFields.goldilocksModulus
 
+/-- Finalize the framed Goldilocks vector request with a fresh native reader. -/
+theorem native_ntt_draw_start_reference
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (request : NativeGoldNttRelationSampling.Request) :
+    let phase := NativePrimeRequest.phase NativeFields.goldilocksModulus
+      request.before .vector request.label request.count
+    let encode := fun bytes : InputIndexedOracle.Input =>
+      bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte))
+    let finalize := fun bytes => shake256ReferenceFinalize (encode bytes)
+    ∃ start : NativeFieldPhase finalize digest, start.buffered.phase = phase ∧
+      shake256NativeFinalize (encode phase.pending.input) = .ok start.reader ∧
+      start.reader.stored.length = 136 ∧ start.reader.cursor = 0 :=
+  native_field_start_reference digest
+    (NativePrimeRequest.phase NativeFields.goldilocksModulus
+      request.before .vector request.label request.count) rfl
+
 /-- A native vector return and its starting phase for one typed NTT request. -/
 structure NativeNttDraw
     (finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64))

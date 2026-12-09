@@ -989,6 +989,7 @@ def main():
                     "HasteBootsExtractedStatement.ntt_compression_from_challenge_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_compression_from_challenges_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_from_raw_challenges_exact",
+                    "HasteBootsExtractedStatement.native_ntt_draw_start_reference",
                     "HasteBootsExtractedStatement.native_ntt_draw_words_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_from_native_draws_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_opening_receipt",
