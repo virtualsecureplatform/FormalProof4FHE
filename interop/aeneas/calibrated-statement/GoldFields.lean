@@ -360,6 +360,171 @@ theorem batch_live_group_step_exact
   change check representative = _ at compared
   simp only [callback, compared, bind_tc_ok]
 
+private theorem batch_group_queries_loop_unfold {T : Type} (eq : core.cmp.PartialEq T T)
+    (queries : Slice (alloc.vec.Vec T)) (count index : Std.Usize)
+    (representatives groups : alloc.vec.Vec Std.Usize) :
+    statement.batch_group_queries_loop eq queries count representatives groups index =
+      match statement.batch_group_queries_loop.body eq queries count representatives groups index with
+      | ok (.cont (nextRepresentatives, nextGroups, next)) =>
+        statement.batch_group_queries_loop eq queries count nextRepresentatives nextGroups next
+      | ok (.done found) => ok found
+      | fail error => fail error
+      | div => div := by
+  unfold statement.batch_group_queries_loop
+  rw [loop]
+  dsimp only
+  cases statement.batch_group_queries_loop.body eq queries count representatives groups index with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+private theorem batch_group_update_preserves_indices
+    (representatives groups representatives' groups' : alloc.vec.Vec Std.Usize)
+    (index : Std.Usize) (group : Option Std.Usize)
+    (room : groups.val.length < Usize.max) (repRoom : representatives.val.length < Usize.max)
+    (ran : statement.batch_group_update representatives groups index group = ok (representatives', groups'))
+    (inRange : ∀ j ∈ representatives.val, j.val < index.val)
+    (repLen : representatives.val.length ≤ index.val) (groupLen : groups.val.length = index.val) :
+    (∀ j ∈ representatives'.val, j.val < index.val + 1) ∧
+    representatives'.val.length ≤ index.val + 1 ∧ groups'.val.length = index.val + 1 := by
+  cases group with
+  | none =>
+    obtain ⟨newGroups, pushed, gs⟩ := WP.spec_imp_exists
+      (alloc.vec.Vec.push_spec groups (alloc.vec.Vec.len representatives) room)
+    obtain ⟨newRepresentatives, added, rs⟩ := WP.spec_imp_exists
+      (alloc.vec.Vec.push_spec representatives index repRoom)
+    rw [statement.batch_group_update, pushed, added, bind_tc_ok, bind_tc_ok] at ran
+    obtain ⟨sameR, sameG⟩ := Prod.mk.inj (Result.ok.inj ran)
+    subst representatives'
+    subst groups'
+    refine ⟨?_, ?_, ?_⟩
+    · intro j member
+      rw [rs] at member
+      rcases List.mem_append.mp member with old | new
+      · exact Nat.lt_succ_of_lt (inRange j old)
+      · obtain rfl := List.mem_singleton.mp new
+        omega
+    · simp [rs, repLen]
+    · simp [gs, groupLen]
+  | some nativeGroup =>
+    obtain ⟨newGroups, pushed, gs⟩ := WP.spec_imp_exists (alloc.vec.Vec.push_spec groups nativeGroup room)
+    rw [statement.batch_group_update, pushed, bind_tc_ok] at ran
+    obtain ⟨sameR, sameG⟩ := Prod.mk.inj (Result.ok.inj ran)
+    subst representatives'
+    subst groups'
+    exact ⟨fun j member => Nat.lt_succ_of_lt (inRange j member), by omega, by simp [gs, groupLen]⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- The production query loop produces the exact representative keys and group
+numbers used by the batch preparation and claim checks. -/
+theorem batch_live_group_queries_exact
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
+    (modeled : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (arraysAt : queries.val.map (fun pairs => pairs.val.map batchGroupPairKey) =
+      modeled.val.map (fun pairs => pairs.val.map NativeGoldQueryGroups.pairKey))
+    (count : Std.Usize) (bounds : ∀ row ∈ queries.val, count.val ≤ row.val.length) :
+    let eq := statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+    ∃ representatives groups, statement.batch_group_queries eq queries count = ok (representatives, groups) ∧
+      (representatives.val.map (liveBatchGroupKey modeled count), groups.val.map UScalar.val) =
+        BatchGrouping.compute (NativeGoldQueryGroups.keys count.val modeled) := by
+  intro eq
+  let key := liveBatchGroupKey modeled count
+  let keys := NativeGoldQueryGroups.keys count.val modeled
+  have size : keys.length = queries.val.length := by
+    simpa [keys, NativeGoldQueryGroups.keys] using congrArg List.length arraysAt.symm
+  have run : ∀ remaining (index : Std.Usize) (representatives groups : alloc.vec.Vec Std.Usize),
+      queries.val.length - index.val = remaining →
+      representatives.val.length ≤ index.val → groups.val.length = index.val →
+      (∀ j ∈ representatives.val, j.val < index.val) →
+      ∃ finalGroups finalRepresentatives,
+        statement.batch_group_queries_loop eq queries count representatives groups index =
+          ok (finalRepresentatives, finalGroups) ∧
+        let expected := BatchGrouping.run (representatives.val.map key) (keys.drop index.val)
+        finalRepresentatives.val.map key = expected.1 ∧
+        finalGroups.val.map UScalar.val = groups.val.map UScalar.val ++ expected.2 := by
+    intro remaining
+    induction remaining with
+    | zero =>
+      intro index representatives groups rest _ _ _
+      have guard : ¬ index < Slice.len queries := by
+        change ¬ index.val < (Slice.len queries).val
+        rw [Slice.len_val]
+        change ¬ index.val < queries.val.length
+        omega
+      refine ⟨groups, representatives, ?_, ?_⟩
+      · rw [batch_group_queries_loop_unfold]
+        simp [statement.batch_group_queries_loop.body, guard]
+      · have empty : keys.drop index.val = [] := List.drop_eq_nil_iff.mpr (by omega)
+        simp [empty, BatchGrouping.run]
+    | succ remaining ih =>
+      intro index representatives groups rest repLen groupLen inRange
+      have inside : index.val < queries.val.length := by omega
+      have guard : index < Slice.len queries := by
+        change index.val < (Slice.len queries).val
+        rwa [Slice.len_val]
+      have capacity := queries.length_ineq
+      have room : groups.val.length < Usize.max := by omega
+      have repRoom : representatives.val.length < Usize.max := by omega
+      obtain ⟨query, read, queryAt⟩ := WP.spec_imp_exists (Slice.index_usize_spec queries index inside)
+      have queryRead : queries.val[index.val]? = some query :=
+        (List.getElem?_eq_getElem inside).trans (congrArg some queryAt.symm)
+      let state : statement.batch_group_queries.closure (statement.GroupPair Std.U64) := (queries, query, count)
+      let callback := statement.batch_group_queries.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool eq
+      obtain ⟨group, found, groupAt⟩ := batch_group_find_exact_of_state callback (alloc.vec.Vec.deref representatives)
+        (fun representative => decide (key representative = key index)) (· = state)
+        (by
+          intro current representative atState member
+          subst current
+          refine ⟨state, ?_, rfl⟩
+          have compared := batch_live_group_compare_exact queries modeled arraysAt count representative index
+            bounds ((inRange representative member).trans inside) query queryRead
+          simp only [callback, statement.batch_group_queries.closure.Insts.CoreOpsFunctionFnMutTupleUsizeBool.call_mut,
+            state, eq, compared, bind_tc_ok, key]) state rfl
+      have chosen : group.map UScalar.val =
+          let entries := representatives.val.map key
+          let pos := entries.findIdx (fun entry => decide (entry = key index))
+          if pos < entries.length then some pos else none := by
+        let pos := representatives.val.findIdx (fun representative => decide (key representative = key index))
+        change group.map UScalar.val = (if pos < representatives.val.length then some pos else none) at groupAt
+        simpa only [batch_findIdx_project, List.length_map] using groupAt
+      obtain ⟨nextRepresentatives, nextGroups, updated, repAt, groupsAt⟩ :=
+        batch_group_update_exact key representatives groups index group room repRoom chosen
+      obtain ⟨nextRange, nextRepLen, nextGroupLen⟩ := batch_group_update_preserves_indices
+        representatives groups nextRepresentatives nextGroups index group room repRoom updated inRange repLen groupLen
+      obtain ⟨next, incremented, nextAt⟩ :=
+        WP.spec_imp_exists (Usize.add_spec (x := index) (y := 1#usize) (by change index.val + 1 ≤ Usize.max; omega))
+      change next.val = index.val + 1 at nextAt
+      obtain ⟨finalGroups, finalRepresentatives, executed, repsFinal, groupsFinal⟩ :=
+        ih next nextRepresentatives nextGroups (by omega) (nextAt ▸ nextRepLen) (nextAt ▸ nextGroupLen)
+          (fun j member => nextAt ▸ nextRange j member)
+      refine ⟨finalGroups, finalRepresentatives, ?_, ?_⟩
+      · rw [batch_group_queries_loop_unfold]
+        simp only [statement.batch_group_queries_loop.body, ite_eq_left guard, read, bind_tc_ok]
+        change (match (do
+          let selected ← statement.batch_group_find callback (alloc.vec.Vec.deref representatives) state
+          let (rs, gs) ← statement.batch_group_update representatives groups index selected
+          let after ← index + 1#usize
+          ok (ControlFlow.cont (rs, gs, after))) with
+          | ok (ControlFlow.cont (rs, gs, after)) => statement.batch_group_queries_loop eq queries count rs gs after
+          | ok (ControlFlow.done result) => ok result
+          | fail error => fail error
+          | div => div) = _
+        simp only [found, updated, incremented, bind_tc_ok, executed]
+      · have modelInside : index.val < modeled.val.length := by
+          simpa [keys, NativeGoldQueryGroups.keys] using (show index.val < keys.length by omega)
+        have keyAt : keys[index.val]'(by omega) = key index := by
+          simp only [keys, key, NativeGoldQueryGroups.keys, List.getElem_map, liveBatchGroupKey,
+            List.getElem?_eq_getElem modelInside, Option.map_some, Option.getD_some]
+        have suffix : keys.drop index.val = key index :: keys.drop next.val := by
+          rw [List.drop_eq_getElem_cons (show index.val < keys.length by omega), keyAt, nextAt]
+        simp only [repAt, groupsAt, List.append_assoc, List.singleton_append] at repsFinal groupsFinal
+        simpa only [suffix, BatchGrouping.run] using And.intro repsFinal groupsFinal
+  let empty := alloc.vec.Vec.new Std.Usize
+  obtain ⟨groups, representatives, ran, repsAt, groupsAt⟩ :=
+    run queries.val.length 0#usize empty empty (by simp) (by decide) (by decide) (by simp [empty])
+  refine ⟨representatives, groups, ran, ?_⟩
+  simpa [empty, alloc.vec.Vec.new, BatchGrouping.compute, keys, key] using Prod.ext repsAt groupsAt
+
 /-- The final single-opening comparison borrows the claim as a slice and
 owns the finished vector. Full-range indexing preserves both lengths. -/
 theorem single_claim_verdict {C : Type} (params : NativeBrakedownContext.Parameters C)

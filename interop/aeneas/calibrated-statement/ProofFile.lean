@@ -1264,18 +1264,18 @@ private theorem batch_group_find_loop_unfold {F : Type}
 
 /-- The production first-match search returns the index of the first
 representative with a matching key, or none if every comparison fails. -/
-theorem batch_group_find_exact {F : Type}
+theorem batch_group_find_exact_of_state {F : Type}
     (call : core.ops.function.FnMut F Std.Usize Bool) (representatives : Slice Std.Usize)
-    (predicate : Std.Usize → Bool)
-    (compared : ∀ state index, index ∈ representatives.val →
-      ∃ updated, call.call_mut state index = ok (predicate index, updated))
-    (state : F) :
+    (predicate : Std.Usize → Bool) (valid : F → Prop)
+    (compared : ∀ state index, valid state → index ∈ representatives.val →
+      ∃ updated, call.call_mut state index = ok (predicate index, updated) ∧ valid updated)
+    (state : F) (initial : valid state) :
     ∃ group, statement.batch_group_find call representatives state = ok group ∧
       group.map UScalar.val =
         let found := representatives.val.findIdx predicate
         if found < representatives.val.length then some found else none := by
   have search : ∀ entries : List Std.Usize, ∀ (start : Std.Usize) (native : F),
-      representatives.val.drop start.val = entries →
+      valid native → representatives.val.drop start.val = entries →
       ∃ group, statement.batch_group_find_loop call representatives native start = ok group ∧
         group.map UScalar.val =
           let found := entries.findIdx predicate
@@ -1283,7 +1283,7 @@ theorem batch_group_find_exact {F : Type}
     intro entries
     induction entries with
     | nil =>
-      intro start native remaining
+      intro start native _ remaining
       have past : representatives.val.length ≤ start.val := List.drop_eq_nil_iff.mp remaining
       have guard : ¬ start < Slice.len representatives := by
         change ¬ start.val < (Slice.len representatives).val
@@ -1293,7 +1293,7 @@ theorem batch_group_find_exact {F : Type}
       rw [batch_group_find_loop_unfold]
       simp [statement.batch_group_find_loop.body, guard]
     | cons first rest ih =>
-      intro start native remaining
+      intro start native nativeAt remaining
       have size := congrArg List.length remaining
       simp only [List.length_drop, List.length_cons] at size
       have inside : start.val < representatives.val.length := by omega
@@ -1306,7 +1306,7 @@ theorem batch_group_find_exact {F : Type}
       obtain ⟨firstAt, restAt⟩ := List.cons.inj remaining
       have loaded : representative = first := representativeAt.trans firstAt
       have member : first ∈ representatives.val := firstAt ▸ List.getElem_mem inside
-      obtain ⟨updated, called⟩ := compared native first member
+      obtain ⟨updated, called, updatedAt⟩ := compared native first nativeAt member
       cases matched : predicate first with
       | true =>
         refine ⟨some start, ?_, ?_⟩
@@ -1323,7 +1323,7 @@ theorem batch_group_find_exact {F : Type}
         change next.val = start.val + 1 at nextAt
         have suffix : representatives.val.drop next.val = rest := by
           simpa only [nextAt] using restAt
-        obtain ⟨group, found, indexAt⟩ := ih next updated suffix
+        obtain ⟨group, found, indexAt⟩ := ih next updated updatedAt suffix
         refine ⟨group, ?_, ?_⟩
         · rw [batch_group_find_loop_unfold]
           simp [statement.batch_group_find_loop.body, guard, read, loaded, called, matched, advanced, bind_tc_ok, found]
@@ -1331,8 +1331,23 @@ theorem batch_group_find_exact {F : Type}
           simp only [List.findIdx_cons, matched, Bool.false_eq_true, ite_false, List.length_cons]
           by_cases valid : rest.findIdx predicate < rest.length <;>
             simp [valid, nextAt, Nat.add_assoc, Nat.add_left_comm, Nat.add_comm]
-  obtain ⟨group, ran, found⟩ := search representatives.val 0#usize state (by simp)
+  obtain ⟨group, ran, found⟩ := search representatives.val 0#usize state initial (by simp)
   exact ⟨group, ran, by simpa using found⟩
+
+theorem batch_group_find_exact {F : Type}
+    (call : core.ops.function.FnMut F Std.Usize Bool) (representatives : Slice Std.Usize)
+    (predicate : Std.Usize → Bool)
+    (compared : ∀ state index, index ∈ representatives.val →
+      ∃ updated, call.call_mut state index = ok (predicate index, updated))
+    (state : F) :
+    ∃ group, statement.batch_group_find call representatives state = ok group ∧
+      group.map UScalar.val =
+        let found := representatives.val.findIdx predicate
+        if found < representatives.val.length then some found else none := by
+  apply batch_group_find_exact_of_state call representatives predicate (fun _ => True) _ state trivial
+  intro current index _ member
+  obtain ⟨updated, returned⟩ := compared current index member
+  exact ⟨updated, returned, trivial⟩
 
 open FormalProof4FHE.HasteBoots in
 /-- A native representative search followed by its update implements one

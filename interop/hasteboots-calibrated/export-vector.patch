@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..a5829c5 100644
+index 5215991..4b7c81a 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -48,10 +48,13 @@ index 5215991..a5829c5 100644
      }
 
      fn bind_many<F, H>(
-@@ -613,16 +616,10 @@ impl<C> Parameters<C> {
-         let mut representatives: Vec<usize> = Vec::new();
-         let mut groups = Vec::with_capacity(queries.len());
-         for (i, query) in queries.iter().enumerate() {
+@@ -610,21 +613,7 @@ impl<C> Parameters<C> {
+         &self,
+         queries: &[Vec<MatrixPair<F>>],
+     ) -> (Vec<usize>, Vec<usize>) {
+-        let mut representatives: Vec<usize> = Vec::new();
+-        let mut groups = Vec::with_capacity(queries.len());
+-        for (i, query) in queries.iter().enumerate() {
 -            let group = representatives
 -                .iter()
 -                .position(|&j| queries[j][..self.left_vars] == query[..self.left_vars]);
@@ -62,14 +65,13 @@ index 5215991..a5829c5 100644
 -                    representatives.push(i);
 -                }
 -            }
-+            let group = batch_group_find(&representatives, |j| {
-+                batch_group_compare(queries, query, self.left_vars, j)
-+            });
-+            batch_group_update(&mut representatives, &mut groups, i, group);
-         }
-         (representatives, groups)
+-        }
+-        (representatives, groups)
++        batch_group_queries(queries, self.left_vars)
      }
-@@ -1087,3 +1084,68 @@ mod atomic_columns_tests {
+
+     fn bind<F, H>(
+@@ -1087,3 +1076,84 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -137,6 +139,22 @@ index 5215991..a5829c5 100644
 +    queries: &[Vec<T>], query: &[T], count: usize, representative: usize,
 +) -> bool {
 +    batch_prefix_equal(&queries[representative], query, count)
++}
++
++/// Group queries by their ordered left prefixes in original query order.
++pub fn batch_group_queries<T: PartialEq>(queries: &[Vec<T>], count: usize) -> (Vec<usize>, Vec<usize>) {
++    let mut representatives = Vec::new();
++    let mut groups = Vec::with_capacity(queries.len());
++    let mut index = 0;
++    while index < queries.len() {
++        let query = &queries[index];
++        let group = batch_group_find(&representatives, |j| {
++            batch_group_compare(queries, query, count, j)
++        });
++        batch_group_update(&mut representatives, &mut groups, index, group);
++        index += 1;
++    }
++    (representatives, groups)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..86bf48e 100644
