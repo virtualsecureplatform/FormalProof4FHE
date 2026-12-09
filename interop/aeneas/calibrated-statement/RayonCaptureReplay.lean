@@ -333,6 +333,38 @@ def checkCapturedRayonCallbacks {E : Type} [DecidableEq E] {length : Nat} [NeZer
   drive.completed.all fun (job, recorded) =>
     decide (job < length) && capturedCallbackMatches (callback (Fin.ofNat length job)) recorded
 
+/-- On a checked schedule, the callback check is equivalent to exact
+agreement at the original finite producer slots. -/
+theorem checkCapturedRayonCallbacks_iff {E : Type} [BEq E] [DecidableEq E]
+    (workers length : Nat) [NeZero length]
+    (capture : List (List Bool × RayonCapturedEvent E)) (result : core.result.Result Unit E)
+    (flag : Bool) (drive : RayonDrive Nat E)
+    (checked : replayCapturedRayonDrive workers length capture = some (result, flag, drive))
+    (callback : Fin length → Result (statement.rayon_control.Flow E)) :
+    checkCapturedRayonCallbacks drive callback = true ↔
+      ∀ (slot : Fin length) flow, (slot.val, flow) ∈ drive.completed → callback slot = ok flow := by
+  have atSlot (slot : Fin length) : Fin.ofNat length slot.val = slot := by
+    apply Fin.ext
+    exact Nat.mod_eq_of_lt slot.isLt
+  constructor
+  · intro accepted slot flow member
+    have both := List.all_eq_true.mp accepted (slot.val, flow) member
+    change (decide (slot.val < length) &&
+      capturedCallbackMatches (callback (Fin.ofNat length slot.val)) flow) = true at both
+    rw [Bool.and_eq_true, atSlot] at both
+    exact (captured_callback_matches_exact _ _).mp both.2
+  · intro returns
+    apply List.all_eq_true.mpr
+    rintro ⟨job, flow⟩ member
+    have bounded := replayCapturedRayonDrive_slot_bound workers length capture result flag drive checked
+      job flow member
+    let slot : Fin length := ⟨job, bounded⟩
+    have returned := returns slot flow member
+    change (decide (job < length) &&
+      capturedCallbackMatches (callback (Fin.ofNat length job)) flow) = true
+    rw [Bool.and_eq_true, captured_callback_matches_exact]
+    exact ⟨decide_eq_true bounded, (atSlot slot).symm ▸ returned⟩
+
 /-- A checked capture and callback check certify the exact return from
 running the extracted callbacks under that schedule. -/
 theorem replayCapturedRayonDrive_checked_callbacks_returned {E : Type} [BEq E] [DecidableEq E]
@@ -347,11 +379,13 @@ theorem replayCapturedRayonDrive_checked_callbacks_returned {E : Type} [BEq E] [
       (indexed.runCallbacks callback >>= statement.rayon_control.result_finish) = ok result := by
   apply replayCapturedRayonDrive_callbacks_returned workers length capture result flag drive checked callback
   intro job flow completed
-  have both := List.all_eq_true.mp checkedCallbacks (job, flow) completed
-  change (decide (job < length) &&
-    capturedCallbackMatches (callback (Fin.ofNat length job)) flow) = true at both
-  rw [Bool.and_eq_true] at both
-  exact (captured_callback_matches_exact _ _).mp both.2
+  have bound := replayCapturedRayonDrive_slot_bound workers length capture result flag drive checked
+    job flow completed
+  have returns := (checkCapturedRayonCallbacks_iff workers length capture result flag drive checked callback).mp
+    checkedCallbacks
+  have slotAt : Fin.ofNat length job = ⟨job, bound⟩ := Fin.ext (Nat.mod_eq_of_lt bound)
+  rw [slotAt]
+  exact returns ⟨job, bound⟩ flow completed
 
 /-- Opening verifiers index their prepared workers by finite slots.
 Relabel the checked run with those indices and preserve the exact
