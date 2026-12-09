@@ -36,6 +36,49 @@ theorem prepared_batch_extracted_finish_return
     nativeCount countAt _ (prepared_batch_claim_loop_exact target ctx world work prepared c width cols w right)]
   cases workers <;> simp
 
+open FormalProof4FHE.HasteBoots in
+/-- Run the checked worker schedule on the guarded encoder's returned
+buffers and pass its exact Rust result into the extracted finish tail. -/
+theorem replayCapturedRayon_batch_encoded_finish_return
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared) [NeZero work.jobs.length]
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (workers : Nat) (capture : List (List Bool × RayonCapturedEvent String))
+    (result : core.result.Result Unit String) (flag : Bool) (drive : RayonDrive Nat String)
+    (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
+    (responses : Result (core.result.Result (Slice Std.U64 × List (Slice Std.U64)) String))
+    (test : Slice Std.U64) (evaluations : List (Slice Std.U64))
+    (encoded : responses = ok (.Ok (test, evaluations)))
+    (callback : Slice Std.U64 → List (Slice Std.U64) → Fin work.jobs.length →
+      Result (statement.rayon_control.Flow String))
+    (returns : ∀ job flow, (job, flow) ∈ drive.completed →
+      callback test evaluations (Fin.ofNat work.jobs.length job) = ok flow)
+    (copy : core.marker.Copy Std.U64) (width cols nativeCount : Std.Usize)
+    (widthAt : width.val = ctx.parameters.width.val)
+    (colsAt : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
+    (countAt : nativeCount.val = work.binding.queries.val.length) :
+    (do
+      match ← responses with
+      | .Err error => ok (.Err error)
+      | .Ok (testRows, valueRows) =>
+        let indexed := drive.mapJobs (Fin.ofNat work.jobs.length)
+        let workerResult ← indexed.runCallbacks (callback testRows valueRows) >>=
+          statement.rayon_control.result_finish
+        statement.batch_finish_tail
+          (batchNativeClaimCallback (preparedBatchComparison target ctx work copy width cols)
+            "incorrect batch opening value") workerResult () nativeCount) =
+      ok (match result with
+      | .Err error => .Err error
+      | .Ok _ => if NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
+          then .Ok () else .Err "incorrect batch opening value") := by
+  obtain ⟨_, _, reduced⟩ := replayCapturedRayonDrive_callbacks_returned workers work.jobs.length
+    capture result flag drive checked (callback test evaluations) returns
+  simp only [encoded, bind_tc_ok, reduced]
+  have finished := prepared_batch_extracted_finish_return target ctx world work prepared result
+    copy width cols widthAt colsAt nativeCount countAt
+  cases result <;> exact finished
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- The checked native capture supplies the exact extracted finish return,
 the NTT receipt decision, and the modeled ordered observations. -/
