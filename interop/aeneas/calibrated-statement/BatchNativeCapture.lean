@@ -1990,6 +1990,80 @@ def batchOpeningOfNativeArrays (target : System.Platform.numBits = 64)
     ⟨columns.val.map column, by rw [List.length_map]; exact batch_slice_wire_bound target columns⟩⟩
 
 open FormalProof4FHE.HasteBoots in
+/-- The response rows of the live opening, viewed as slices of raw words. -/
+def wireBatchEvaluationView
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512) :
+    Slice (Slice Std.U64) :=
+  ⟨(alloc.vec.Vec.deref opening.evaluations).val.map alloc.vec.Vec.deref, by
+    simpa only [List.length_map] using (alloc.vec.Vec.deref opening.evaluations).property⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- The live column values and path digests in the representation used by
+the batch worker proof. -/
+def wireBatchColumnView
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512) :
+    Slice (Slice Std.U64 × Slice NativeRootMessage.Digest) :=
+  ⟨(alloc.vec.Vec.deref opening.columns).val.map (fun col =>
+    (alloc.vec.Vec.deref col.values,
+      ⟨(alloc.vec.Vec.deref col.path).val.map profileDigest, by
+        simpa only [List.length_map] using (alloc.vec.Vec.deref col.path).property⟩)), by
+      simpa only [List.length_map] using (alloc.vec.Vec.deref opening.columns).property⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- Both the direct wire checker and the worker-array interpretation see
+the same stored values and path order in an opening. -/
+theorem wireBatchOpeningModel_arrays (target : System.Platform.numBits = 64)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512) :
+    batchOpeningOfNativeArrays target (alloc.vec.Vec.deref opening.test)
+      (wireBatchEvaluationView opening) (wireBatchColumnView opening) =
+      wireBatchOpeningModel target opening := by
+  simp only [batchOpeningOfNativeArrays, wireBatchOpeningModel, wireOpeningModel,
+    wireBatchEvaluationView, wireBatchColumnView, goldWireTable, List.map_map]
+  rfl
+
+open FormalProof4FHE.HasteBoots in
+/-- The native column view supplies the exact operand equality required
+by the prepared worker proof. -/
+theorem wireBatchColumnView_at (target : System.Platform.numBits = 64)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512) :
+    (wireBatchColumnView opening).val.map (fun col => (col.1.val.map wireWord, col.2.val)) =
+      (wireBatchOpeningModel target opening).columns.val.map
+        (fun col => (col.values.val, col.path.val)) := by
+  rw [← wireBatchOpeningModel_arrays]
+  simp only [batchOpeningOfNativeArrays, List.map_map]
+  rfl
+
+open FormalProof4FHE.HasteBoots in
+/-- For an indexed Rust NTT child, the verifier packet contains both batch
+openings reconstructed from its native response and column views. -/
+theorem calibrated_packet_live_ntt_opening_arrays {M : Type} (target : System.Platform.numBits = 64)
+    (initial : M) (statementFile proofFile : Slice Std.U8)
+    (profile : Array Std.U8 64#usize) (version : Std.U32) (layout : Std.Usize × Std.Usize × Std.Usize)
+    (packet : ConstructedGoldPbsExternalSetup.Packet M)
+    (children : Slice (statement.WireNttProof statement.native_field.Goldilocks
+      (statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)))
+    (scanned : statement.proof proofFile profile version = ok (some layout))
+    (decoded : ConstructedGoldPbsExternalPacketCodec.decodeFiles initial
+      (statementFile.val.map wireByte) (proofFile.val.map wireByte) = some packet)
+    (checked : statement.check_ntt_opening_status proofFile layout.2.1 layout.2.2 children = ok (.Ok ()))
+    (slot : Fin children.val.length) :
+    let live := children.val.get slot
+    let arrays := fun (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512) =>
+      batchOpeningOfNativeArrays target (alloc.vec.Vec.deref opening.test)
+      (wireBatchEvaluationView opening) (wireBatchColumnView opening)
+    (packet.proof.payload.ntt.val[slot.val]?).map
+      (fun child => (child.coefficientOpening, child.evaluationOpening)) =
+      some (arrays live.coefficient_opening, arrays live.evaluation_opening) := by
+  intro live arrays
+  have vectorAt := calibrated_packet_live_ntt target initial statementFile proofFile profile version layout
+    packet children scanned decoded checked
+  rw [vectorAt]
+  change ((children.val.map (wireNttChildModel target))[slot.val]?).map _ = _
+  simp only [List.getElem?_map, List.getElem?_eq_getElem slot.isLt, Option.map_some,
+    arrays, wireBatchOpeningModel_arrays]
+  rfl
+
+open FormalProof4FHE.HasteBoots in
 /-- Agreement on the serialized opening prefix identifies all the native
 arrays at once, including the raw field words and Merkle path order. -/
 theorem batch_opening_arrays_of_wire_prefix (target : System.Platform.numBits = 64)
