@@ -555,6 +555,10 @@ theorem prepared_batch_field_receipt_input (ctx : NativeGoldBatchPcsProgram.Cont
     (fieldRun : (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
       ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
       .sampling geometry binding (.finished fieldState fieldParent)) :
+    let started := NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent .vector
+      NativeGoldBatchPrelude.randomLabel geometry.randomCount
+    fieldState.phase.pending = started.pending ∧ fieldState.phase.label = started.label ∧
+    fieldState.phase.consumed = InputIndexedOracle.bytes world started.pending.input 0 fieldState.phase.consumed.length ∧
     fieldParent.input = fieldState.phase.pending.input ++ TranscriptFrame.encode
       ⟨5, fieldState.phase.label, (NativeTranscript.receipt world fieldState.phase.consumed).run.1⟩ := by
   obtain ⟨_, _, _, sampled⟩ := NativeGoldBatchPrelude.sampling_origin NativeGoldBlockCode.description
@@ -565,8 +569,40 @@ theorem prepared_batch_field_receipt_input (ctx : NativeGoldBatchPcsProgram.Cont
   split at sampled
   · obtain ⟨stateEq, parentEq⟩ := NativeFieldVector.Status.finished.inj sampled
     rw [← parentEq, ← stateEq]
-    rfl
+    have header := NativeFieldVector.header_preserved NativeFields.goldilocksModulus ctx.fieldFuel
+      (NativeFieldVector.initial (NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent
+        .vector NativeGoldBatchPrelude.randomLabel geometry.randomCount) geometry.randomCount.val) world
+    have coherent := NativeFieldVector.coherent NativeFields.goldilocksModulus ctx.fieldFuel
+      (NativeFieldVector.initial (NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent
+        .vector NativeGoldBatchPrelude.randomLabel geometry.randomCount) geometry.randomCount.val) world
+      (NativeTranscript.begin_coherent world (NativePrimeRequest.prepare binding.parent .vector)
+        NativeGoldBatchPrelude.randomLabel NativeFields.goldilocksModulus geometry.randomCount.val)
+    rw [NativeTranscript.Coherent, header.1] at coherent
+    exact ⟨header.1, header.2, coherent, rfl⟩
   · contradiction
+
+open FormalProof4FHE.HasteBoots in
+/-- A native field snapshot agrees with the model when the original request,
+the length of its consumed SHAKE prefix, and the emitted receipt agree. -/
+theorem prepared_batch_field_input_of_capture (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (fieldState : NativeFieldVector.State) (fieldParent : NativeTranscript.Transcript)
+    (fieldRun : (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+      .sampling geometry binding (.finished fieldState fieldParent))
+    (request nativeField : InputIndexedOracle.Input) (consumed : Nat)
+    (requestAt : request = (NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent .vector
+      NativeGoldBatchPrelude.randomLabel geometry.randomCount).pending.input)
+    (countAt : consumed = fieldState.phase.consumed.length)
+    (receiptAt : nativeField = request ++ TranscriptFrame.encode
+      ⟨5, NativeGoldBatchPrelude.randomLabel,
+        (NativeTranscript.receipt world (InputIndexedOracle.bytes world request 0 consumed)).run.1⟩) :
+    nativeField = fieldParent.input := by
+  obtain ⟨pending, label, bytes, completed⟩ :=
+    prepared_batch_field_receipt_input ctx world geometry binding fieldState fieldParent fieldRun
+  rw [receiptAt, completed, bytes, countAt, requestAt, pending, label]
+  rfl
 
 open FormalProof4FHE.HasteBoots in
 /-- Decoding the native suffix after the completed field phase identifies the
