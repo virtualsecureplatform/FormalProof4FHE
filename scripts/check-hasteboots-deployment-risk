@@ -268,7 +268,7 @@ set_option maxHeartbeats 0 in
 theorem captured_ntt_{role}_worklist :
     NativeIndexRequest.distinct (NativeIndexRequest.ordered {domain} {len(draws)} capturedNtt_{role}_reply) = {indices} := by
   rw [captured_ntt_{role}_draws]
-  exact captured_batch_worklist_exact _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  exact (checkNativeBatchWorklist_exact _ _).mp (by decide +kernel)
 
 theorem captured_ntt_{role}_prepared_jobs (ctx : NativeGoldBatchPcsProgram.Context)
     (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
@@ -868,6 +868,7 @@ def main():
                 "HasteBootsExtractedStatement.captured_batch_job_index",
                 "HasteBootsExtractedStatement.prepared_batch_zip_of_captured_reply",
                 "HasteBootsExtractedStatement.captured_batch_worklist_exact",
+                "HasteBootsExtractedStatement.checkNativeBatchWorklist_exact",
                 "HasteBootsExtractedStatement.decode_captured_index_draws_exact",
                 "HasteBootsExtractedStatement.checked_batch_authentication_opening_state",
                 "HasteBootsExtractedStatement.checked_batch_authentication_advance",

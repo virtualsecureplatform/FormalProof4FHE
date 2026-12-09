@@ -1050,6 +1050,33 @@ theorem captured_batch_worklist_exact (draws indices : List Nat)
         fun selected => List.contains_iff_mem.mp (List.all_eq_true.mp supported index selected)⟩)
   exact List.Perm.eq_of_pairwise' (NativeIndexRequest.distinct_sorted draws) (strict.imp Nat.le_of_lt) perm
 
+/-- Check a native worklist independently of the implementation that
+sorted and deduplicated the sampled draws. -/
+def checkNativeBatchWorklist (draws indices : List Nat) : Bool :=
+  decide (indices.IsChain (· < ·)) && draws.all indices.contains && indices.all draws.contains
+
+open FormalProof4FHE.HasteBoots in
+theorem checkNativeBatchWorklist_exact (draws indices : List Nat) :
+    checkNativeBatchWorklist draws indices = true ↔ NativeIndexRequest.distinct draws = indices := by
+  constructor
+  · intro checked
+    rw [checkNativeBatchWorklist, Bool.and_eq_true, Bool.and_eq_true, decide_eq_true_eq] at checked
+    exact captured_batch_worklist_exact _ _ checked.1.1 checked.1.2 checked.2
+  · rintro rfl
+    have strict {values : List Nat} (sorted : values.Pairwise (· ≤ ·)) (unique : values.Nodup) :
+        values.Pairwise (· < ·) := by
+      induction values with
+      | nil => exact .nil
+      | cons head tail ih =>
+        rw [List.pairwise_cons] at sorted ⊢
+        rw [List.nodup_cons] at unique
+        exact ⟨fun word member => Nat.lt_of_le_of_ne (sorted.1 word member)
+          (fun eq => unique.1 (eq ▸ member)), ih sorted.2 unique.2⟩
+    simp only [checkNativeBatchWorklist, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
+      List.contains_iff_mem, NativeIndexRequest.mem_distinct]
+    exact ⟨⟨List.isChain_iff_pairwise.mpr (strict (NativeIndexRequest.distinct_sorted draws)
+      (NativeIndexRequest.distinct_nodup draws)), fun _ member => member⟩, fun _ member => member⟩
+
 open FormalProof4FHE.HasteBoots in
 theorem checked_batch_worker_observations (world : InputIndexedOracle.World)
     (work : NativeGoldBatchPcsProgram.Prepared)
