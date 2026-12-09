@@ -148,7 +148,7 @@ index afe8aaa..e6946b1 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..c3ceb3a 100644
+index 5215991..bf4ded7 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -500,32 +500,32 @@
@@ -368,7 +368,7 @@ index 5215991..c3ceb3a 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +870,20 @@
+@@ -888,12 +870,17 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -385,15 +385,12 @@ index 5215991..c3ceb3a 100644
 +                columns.sort_unstable();
 +                columns
 +            },
-+            |mut columns| {
-+                columns.dedup();
-+                columns
-+            },
++            |columns| batch_dedup_sorted_indices(&columns),
 +        );
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1077,271 @@
+@@ -1087,3 +1074,291 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -664,6 +661,26 @@ index 5215991..c3ceb3a 100644
 +/// Check the transmitted column count before preparing worker operands.
 +pub fn batch_column_count_mismatch(indices: usize, columns: usize) -> bool {
 +    indices != columns
++}
++
++/// Retain the first word from each run of equal sorted indices.
++pub fn batch_dedup_sorted_indices(sorted: &[usize]) -> Vec<usize> {
++    let mut selected = Vec::new();
++    let mut previous = None;
++    let mut index = 0;
++    while index < sorted.len() {
++        let word = sorted[index];
++        let repeated = match previous {
++            None => false,
++            Some(last) => last == word,
++        };
++        if !repeated {
++            selected.push(word);
++        }
++        previous = Some(word);
++        index += 1;
++    }
++    selected
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
