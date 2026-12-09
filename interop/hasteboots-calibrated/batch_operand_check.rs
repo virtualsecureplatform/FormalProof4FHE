@@ -41,12 +41,23 @@ fn digest(input: &mut &[u8]) -> Result<[u8; 64], Box<dyn Error>> {
     Ok(value)
 }
 
+fn sampled_indices(path: &std::path::Path, domain: usize) -> Result<Vec<usize>, Box<dyn Error>> {
+    let reply = std::fs::read(path)?;
+    if !domain.is_power_of_two() || reply.len() % 8 != 0 {
+        return Err("invalid atomic column sampling dimensions".into());
+    }
+    let mut indices: Vec<_> = reply
+        .chunks_exact(8)
+        .map(|chunk| (u64::from_le_bytes(chunk.try_into().unwrap()) & (domain as u64 - 1)) as usize)
+        .collect();
+    indices.sort_unstable();
+    indices.dedup();
+    Ok(indices)
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
-    let bytes = std::fs::read(
-        std::env::args_os()
-            .nth(1)
-            .ok_or("missing batch operand file")?,
-    )?;
+    let mut arguments = std::env::args_os().skip(1);
+    let bytes = std::fs::read(arguments.next().ok_or("missing batch operand file")?)?;
     let mut input = bytes
         .strip_prefix(b"BATCH01\0")
         .ok_or("invalid batch operand header")?;
@@ -75,20 +86,38 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     #[cfg(batch_column_authentication)]
     let transcript = std::fs::read(
-        std::env::args_os()
-            .nth(2)
+        arguments
+            .next()
             .ok_or("missing batch authentication replay")?,
     )?;
     #[cfg(batch_column_authentication)]
     let mut hashes = transcript.as_slice();
     #[cfg(batch_column_authentication)]
     let root = digest(&mut hashes)?;
+    let sampled = arguments
+        .next()
+        .map(|path| sampled_indices(std::path::Path::new(&path), stride / block))
+        .transpose()?;
+    if sampled
+        .as_ref()
+        .is_some_and(|indices| indices.len() != count)
+    {
+        return Err("native sort and dedup returned a different number of sampled indices".into());
+    }
     for _ in 0..count {
         let slot = number(&mut input)?;
         let index = number(&mut input)?;
         let column = words(&mut input)?;
         if slot >= count || index >= stride / block || column.len() != column_words {
             return Err("out-of-range batch callback operand".into());
+        }
+        if sampled
+            .as_ref()
+            .is_some_and(|indices| indices[slot] != index)
+        {
+            return Err(
+                format!("native sort and dedup returned a different index at slot {slot}").into(),
+            );
         }
         #[cfg(batch_column_authentication)]
         let result = {

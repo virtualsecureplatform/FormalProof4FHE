@@ -631,7 +631,7 @@ def batch_authentication_replay(operands, authentication, native_hash_calls=None
     return witness
 
 
-def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=None):
+def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=None, index_reply=None):
     trace = load_rayon_capture(trace_path)
     observed_hash_calls = None
     leaf_preimages = False
@@ -647,6 +647,8 @@ def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=N
         leaf_preimages = native_trace.get("leaf_preimages", False)
     digest = trace.get("operands_sha256")
     if digest is None:
+        if index_reply is not None:
+            raise SystemExit("Native column-sampling replay requires the captured worker operands")
         return
     operands = trace_path.with_name("batch-operands.bin")
     with operands.open("rb") as stream:
@@ -668,6 +670,10 @@ def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=N
             print(f"Matched all {len(observed_hash_calls)} observed native batch SHA-512 calls.", flush=True)
         rust_flags = ["--cfg", "batch_column_authentication"]
         arguments.append(witness)
+    if index_reply is not None:
+        reply = output / "batch-index-reply.bin"
+        reply.write_bytes(index_reply)
+        arguments.append(reply)
     subprocess.run(
         ["rustc", "--edition", "2024", "-O", *rust_flags, root / "interop/hasteboots-calibrated/batch_operand_check.rs",
          "-o", checker],
@@ -681,6 +687,8 @@ def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=N
     if replay.stdout.splitlines() != expected:
         raise SystemExit("Extracted batch worker did not replay the captured callback slots and indices")
     print(f"Extracted batch worker accepted the captured operands for all {len(expected)} native callbacks.", flush=True)
+    if index_reply is not None:
+        print(f"Rust sort and dedup reproduced all {len(expected)} sampled column indices.", flush=True)
 
 
 def main():
@@ -936,7 +944,8 @@ def main():
             if opening == 2:
                 batch_out = out / "second-batch"
                 batch_out.mkdir()
-            replay_batch_operands(trace, args.statement, root, batch_out, hash_calls)
+            index_reply = worklists[opening - 1][1] if worklists else None
+            replay_batch_operands(trace, args.statement, root, batch_out, hash_calls, index_reply)
             shape = successful_batch_shape_proof(trace, suffix)
             if shape:
                 capture += shape
