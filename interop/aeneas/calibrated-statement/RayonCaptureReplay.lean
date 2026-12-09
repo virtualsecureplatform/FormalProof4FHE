@@ -370,6 +370,62 @@ theorem prepared_batch_zip_offsets
   exact ⟨columnAt, indexAt, prepared_batch_zip_slot ctx world work prepared slot⟩
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- Carry an extracted column callback to its prepared worker using the
+two native operand offsets and the authentication result in the same world. -/
+theorem prepared_batch_zip_callback_value {E : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message block blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message block blowup = .ok ctx.parameters.code)
+    (columnOffset indexOffset : Nat) (slot : Fin work.jobs.length)
+    (checked : rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val)
+    (sampledIndex : Nat) (column : NativeGoldColumnAuthentication.Column)
+    (indexRead : work.sample.indices[slot.val]? = some sampledIndex)
+    (columnRead : ctx.opening.columns.val[slot.val]? = some column)
+    (flow : statement.rayon_control.Flow E)
+    (callback :
+      let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+        (NativeGoldColumnWorker.authentication work.geometry.height sampledIndex work.root column)) world).run.1
+      let words := fun raw : List NativeFieldRepresentation.GoldWord =>
+        raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
+      let groups := work.groups.map (fun pair => (words pair.1, words pair.2))
+      flow = .Continue () ↔
+        (if auth then (List.range work.width).allM (fun lane => (List.range work.geometry.blockWidth).allM
+          (batchRawCoordinate work.geometry (words work.random) (words work.test)
+            (words column.values.val) groups sampledIndex lane)) else ok false) = ok true) :
+    flow = .Continue () ↔
+      (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot))
+        world).run.1 = true := by
+  obtain ⟨_, _, indexAt, columnAt⟩ := prepared_batch_zip_offsets ctx world work prepared
+    columnOffset indexOffset slot checked
+  have sameIndex := Option.some.inj (indexRead.symm.trans indexAt)
+  have sameColumn := Option.some.inj (columnRead.symm.trans columnAt)
+  subst sampledIndex
+  subst column
+  let auth := NativeGoldColumnWorker.authentication work.geometry.height
+    (work.jobs.get slot).index work.root (work.jobs.get slot).column
+  let executed := (simulateQ (NativeHashOracleBridge.implementation world) auth).run
+  have replay := NativeHashOracleBridge.replay_actual auth world [] (by simp [ObservationReplay.Agrees])
+  change simulateQ (JointHashCache.project ([] ++ executed.2)).cache.toPartialImpl auth =
+    some executed.1 at replay
+  obtain ⟨value, native, worker⟩ := prepared_batch_worker_verdict ctx world work prepared tables message
+    block blowup constructed slot (JointHashCache.project ([] ++ executed.2)).cache executed.1 replay
+  have truthful : ObservationReplay.Agrees world ([] ++ executed.2) := by
+    simpa using NativeHashOracleBridge.truthful auth world
+  have exactValue := NativeHashOracleBridge.value_of_replay (NativeGoldBatchPcsProgram.workers work slot)
+    world _ (JointHashCache.project_valid world _ truthful).2 value worker
+  dsimp only at callback native
+  rw [NativeHashOracleBridge.run_compile] at callback ⊢
+  change (flow = .Continue () ↔ _) at callback
+  change (flow = .Continue () ↔
+    (simulateQ (NativeHashOracleBridge.implementation world) (NativeGoldBatchPcsProgram.workers work slot)).run.1 =
+      true)
+  rw [exactValue, callback]
+  change (if executed.1 then _ else ok false) = ok true ↔ _
+  rw [native, Result.ok.injEq]
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- A checked capture and per-callback agreement with the prepared pool
 supply the native return gate for the modeled batch verifier. -/
 theorem replayCapturedRayon_batch_verdict {M E : Type} [BEq E]
