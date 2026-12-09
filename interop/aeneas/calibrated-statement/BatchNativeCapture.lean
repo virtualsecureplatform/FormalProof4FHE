@@ -331,6 +331,31 @@ def batchNativeSha512Node (hasAvx2 : Bool) :
     let digest ← sha512UnixX86Updates hasAvx2 [List.ofFn left, List.ofFn right]
     ok (digest, state)
 
+open FormalProof4FHE.HasteBoots in
+/-- The native leaf updates use the value slice itself, including its bincode length prefix. -/
+def batchNativeLeafUpdates (values : Slice Std.U64) : List InputIndexedOracle.Input :=
+  [columnDomainBytes, bindingStoredWord (BitVec.ofNat 64 values.val.length).toFin ++
+    values.val.flatMap (fun word => bindingStoredWord (wireWord word))]
+
+open FormalProof4FHE.HasteBoots in
+theorem batch_native_leaf_updates_exact (values : Slice Std.U64) (row : NativeLookupRequestWire.Row)
+    (read : values.val = row.val.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))) :
+    (batchNativeLeafUpdates values).flatten =
+      columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode row := by
+  have words : values.val.map wireWord = row.val := by
+    rw [read, List.map_map]
+    simp [Function.comp_def, wireWord]
+  have length : values.val.length = row.val.length := by
+    simpa only [List.length_map] using congrArg List.length words
+  have lengthWord : (BitVec.ofNat 64 row.val.length).toFin =
+      (⟨row.val.length, row.property⟩ : NativeUsizeMessage.Usize) :=
+    Fin.ext (Nat.mod_eq_of_lt row.property)
+  have payload := congrArg (List.flatMap bindingStoredWord) words
+  rw [List.flatMap_map] at payload
+  rw [batchNativeLeafUpdates, List.flatten_cons, List.flatten_cons, List.flatten_nil, List.append_nil,
+    length, lengthWord, payload]
+  exact column_hash_input_of_payload row row rfl
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Run the extracted column callback with the deployment SHA-512 model. -/
 def batchNativeSha512Column
@@ -339,8 +364,7 @@ def batchNativeSha512Column
     (operands : PreparedBatchVectorOperands work slot) (copy : core.marker.Copy NativeRootMessage.Digest)
     (path : Slice NativeRootMessage.Digest) :
     Result (core.result.Result Unit statement.BatchCallbackRejection) := do
-  let observedLeaf ← sha512UnixX86Updates hasAvx2
-    [columnDomainBytes, NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values]
+  let observedLeaf ← sha512UnixX86Updates hasAvx2 (batchNativeLeafUpdates operands.values)
   statement.batch_gold_vector_native_column copy nativeDigestComparison (batchNativeSha512Node hasAvx2)
     observedLeaf work.root path () operands.random operands.test operands.values operands.structured operands.responses
     operands.width operands.rows operands.stride operands.index operands.block
@@ -390,7 +414,7 @@ theorem prepared_batch_native_column_sha512_total
         (sha512UnixX86Oracle hasAvx2 partition input) rfl
     refine ⟨item, flow, ?_, branched, witness⟩
     simp only [batchNativeSha512Column, sha512_unix_x86_updates_exact hasAvx2 partition complete,
-      List.flatten_cons, List.flatten_nil, List.append_nil, bind_tc_ok]
+      batch_native_leaf_updates_exact _ _ operands.valuesRead, bind_tc_ok]
     exact returned
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
