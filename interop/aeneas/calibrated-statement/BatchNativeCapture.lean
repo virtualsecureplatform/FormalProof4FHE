@@ -546,6 +546,45 @@ theorem prepared_batch_index_start_of_transcript (ctx : NativeGoldBatchPcsProgra
   simp only [List.getLast?_singleton, keyEq]
 
 open FormalProof4FHE.HasteBoots in
+/-- The native row-code binding and three field-request frames determine the
+exact SHAKE input for a completed batch prelude. -/
+theorem prepared_batch_field_request_of_frames (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (fieldState : NativeFieldVector.State) (fieldParent : NativeTranscript.Transcript)
+    (fieldRun : (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+      .sampling geometry binding (.finished fieldState fieldParent))
+    (digest : NativeRootMessage.Digest)
+    (contextAt : (OracleProgram.run (NativeBrakedownContext.context NativeGoldBlockCode.description.row
+      ctx.parameters) world).run.1 = some digest)
+    (nativeParent suffix : InputIndexedOracle.Input) (parentAt : nativeParent = ctx.parent.input)
+    (frames : TranscriptFrame.decodeAll suffix = some [
+      ⟨1, NativeTranscript.utf8 "mw batched row-code v1",
+        NativeGoldBatchBinding.payload digest ctx.root ctx.queries ctx.values⟩,
+      ⟨1, NativeTranscript.utf8 "typed request kind", TypedFieldRequest.kindBytes .vector⟩,
+      ⟨1, NativeTranscript.utf8 "field challenge kind", NativeTranscript.utf8 "prime vector"⟩,
+      ⟨4, NativeGoldBatchPrelude.randomLabel, TranscriptFrame.littleEndian 16 NativeFields.goldilocksModulus ++
+        TranscriptFrame.littleEndian 8 geometry.randomCount.val⟩]) :
+    nativeParent ++ suffix = (NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent .vector
+      NativeGoldBatchPrelude.randomLabel geometry.randomCount).pending.input := by
+  obtain ⟨_, bound, _, _⟩ := NativeGoldBatchPrelude.sampling_origin NativeGoldBlockCode.description
+    ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding
+    (.finished fieldState fieldParent) fieldRun
+  obtain ⟨_, actual, computed, boundAt, _⟩ := NativeGoldBatchBinding.bound_origin
+    NativeGoldBlockCode.description.row ctx.parameters ctx.parent ctx.root ctx.queries ctx.values world binding bound
+  have digestEq := Option.some.inj (computed.symm.trans contextAt)
+  subst actual
+  change nativeParent ++ suffix =
+    (NativePrimeRequest.prepare binding.parent .vector).input ++ TranscriptFrame.encode
+      ⟨4, NativeGoldBatchPrelude.randomLabel, TranscriptFrame.littleEndian 16 NativeFields.goldilocksModulus ++
+        TranscriptFrame.littleEndian 8 geometry.randomCount.val⟩
+  rw [parentAt, (TranscriptFrame.decodeAll_sound _ _ frames).2, NativePrimeRequest.prepare_input, boundAt]
+  change _ = ((NativeGoldBatchBinding.appendBound ctx.parent digest ctx.root ctx.queries ctx.values).input ++ _) ++ _
+  rw [NativeGoldBatchBinding.appendBound_input]
+  simp only [TranscriptFrame.encodeMany, List.append_nil, List.append_assoc]
+
+open FormalProof4FHE.HasteBoots in
 /-- The model's completed batch field transcript ends in the receipt for
 the exact bytes consumed by its field sampler. -/
 theorem prepared_batch_field_receipt_input (ctx : NativeGoldBatchPcsProgram.Context)
