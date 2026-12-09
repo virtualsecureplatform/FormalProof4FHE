@@ -546,6 +546,29 @@ theorem prepared_batch_index_start_of_transcript (ctx : NativeGoldBatchPcsProgra
   simp only [List.getLast?_singleton, keyEq]
 
 open FormalProof4FHE.HasteBoots in
+/-- The model's completed batch field transcript ends in the receipt for
+the exact bytes consumed by its field sampler. -/
+theorem prepared_batch_field_receipt_input (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (fieldState : NativeFieldVector.State) (fieldParent : NativeTranscript.Transcript)
+    (fieldRun : (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+      .sampling geometry binding (.finished fieldState fieldParent)) :
+    fieldParent.input = fieldState.phase.pending.input ++ TranscriptFrame.encode
+      ⟨5, fieldState.phase.label, (NativeTranscript.receipt world fieldState.phase.consumed).run.1⟩ := by
+  obtain ⟨_, _, _, sampled⟩ := NativeGoldBatchPrelude.sampling_origin NativeGoldBlockCode.description
+    ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding
+    (.finished fieldState fieldParent) fieldRun
+  rw [NativeGoldBatchPrelude.sample, NativePrimeRequest.request_eq_collector, NativeFieldVector.run_request] at sampled
+  simp only [NativeFieldVector.driveExecute, NativeFieldVector.finishExecute] at sampled
+  split at sampled
+  · obtain ⟨stateEq, parentEq⟩ := NativeFieldVector.Status.finished.inj sampled
+    rw [← parentEq, ← stateEq]
+    rfl
+  · contradiction
+
+open FormalProof4FHE.HasteBoots in
 /-- Decoding the native suffix after the completed field phase identifies the
 SHAKE start from the response, index domain, and byte-count frames. -/
 theorem prepared_batch_index_start_of_frames (ctx : NativeGoldBatchPcsProgram.Context)
