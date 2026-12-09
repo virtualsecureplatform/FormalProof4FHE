@@ -445,8 +445,7 @@ theorem replayCapturedRayon_batch_native_authentication_logs
     (events : List (Fin work.jobs.length × NativeTranscript.Observation))
     (remaining : Fin work.jobs.length → List NativeTranscript.Observation)
     (authenticated : ∀ slot, let job := work.jobs.get slot
-      (OracleProgram.run (NativeGoldColumnAuthentication.verify work.geometry.height job.index work.root job.column)
-        world).run.2 =
+      NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column =
       (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot)
     (callbacks : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
       remaining slot = [] ∧
@@ -473,7 +472,8 @@ theorem replayCapturedRayon_batch_native_authentication_logs
   have observed (slot : Fin work.jobs.length) :
       (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run =
         (value slot, (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot) :=
-    Prod.ext rfl ((prepared_batch_worker_authentication_log work slot world).trans (authenticated slot))
+    Prod.ext rfl ((prepared_batch_worker_authentication_log work slot world).trans
+      ((NativeGoldColumnAuthentication.verify_observations world _ _ _ _).trans (authenticated slot)))
   have replayed := replayCapturedRayon_batch_native_returns target ctx world work prepared workers capture result
     flag drive checked tables message block blowup constructed events value remaining observed
     callbacks extra memory pending c width cols w right

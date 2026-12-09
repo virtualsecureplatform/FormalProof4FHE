@@ -146,6 +146,25 @@ theorem verify_observations_of_decoded (world : World) (height index : ℕ)
   · simp only [verify, parsed, verifyDecoded, run, ObservationReplay.run_bind, ObservationReplay.hash,
       WriterT.run_mk, List.singleton_append, matched, ite_false, CanonicalTranscriptSampler.run_pure]
 
+/-- The authentication call sequence computed from the column and hash replies. -/
+def observations (world : World) (height index : ℕ) (column : Column) : List Observation :=
+  match decodePath height column.path.val with
+  | none => []
+  | some (leaf, siblings) =>
+    let input := leafInput column.values
+    let reply := InputIndexedOracle.sha512 world input
+    .hash input (List.ofFn reply) ::
+      (if reply = leaf then nodeObservations world index 0 leaf siblings.toList else [])
+
+theorem verify_observations (world : World) (height index : ℕ) (root : Digest) (column : Column) :
+    (run (verify height index root column) world).run.2 = observations world height index column := by
+  cases parsed : decodePath height column.path.val with
+  | none => simp only [observations, parsed, invalid_path height index root column world parsed]
+  | some path =>
+    obtain ⟨leaf, siblings⟩ := path
+    rw [verify_observations_of_decoded world height index root leaf column siblings parsed]
+    simp only [observations, parsed]
+
 theorem nodes_compile (index level : ℕ) (leaf : Digest) (siblings : List Digest) :
     nodes index level leaf siblings = NativeHashOracleBridge.compile
       (NativeMerklePathM.loopFrom (NativeMerkleVerifier.nodeHash encoding) index level leaf siblings) := by
