@@ -1078,6 +1078,34 @@ theorem checkNativeBatchWorklist_exact (draws indices : List Nat) :
       (NativeIndexRequest.distinct_nodup draws)), fun _ member => member⟩, fun _ member => member⟩
 
 open FormalProof4FHE.HasteBoots in
+/-- The checked worklist supplies the native distinct-count decision from
+the response-bound draw, regardless of the sort implementation. -/
+theorem batch_count_guard_of_checked_worklist (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (next : NativeTranscript.Transcript)
+    (reply : InputIndexedOracle.Input) (nativeDraws : List Nat) (indices : alloc.vec.Vec Std.Usize)
+    (columns : Std.Usize) (columnsAt : columns.val = ctx.opening.columns.val.length)
+    (valid : NativeIndexRequest.check ctx.parameters.code.blocks ctx.parameters.queries = true)
+    (replyAt : InputIndexedOracle.bytes world (NativeTranscript.requestInput
+      (NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses next ctx.opening) ctx.parameters.code.blocks)
+      NativeGoldBatchColumns.label (ctx.parameters.queries.val * 8)) 0 (ctx.parameters.queries.val * 8) = reply)
+    (drawsAt : nativeDraws = NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+      ctx.parameters.queries.val reply)
+    (checked : checkNativeBatchWorklist nativeDraws (indices.val.map UScalar.val) = true) :
+    ∃ sample,
+      (OracleProgram.run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+        NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries) world).run.1 = some sample ∧
+      sample.indices = indices.val.map UScalar.val ∧
+      statement.batch_column_count_mismatch indices.len columns =
+        ok (decide (sample.indices.length ≠ ctx.opening.columns.val.length)) := by
+  have executed := NativeIndexRequest.run_request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+    NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries world valid
+  have indicesAt := (checkNativeBatchWorklist_exact _ _).mp checked
+  rw [drawsAt] at indicesAt
+  rw [executed, replyAt]
+  refine ⟨_, rfl, indicesAt, ?_⟩
+  rw [batch_column_count_mismatch_exact, columnsAt, alloc.vec.Vec.len_val, indicesAt, List.length_map]
+
+open FormalProof4FHE.HasteBoots in
 theorem checked_batch_worker_observations (world : InputIndexedOracle.World)
     (work : NativeGoldBatchPcsProgram.Prepared)
     (events : List (Fin work.jobs.length × NativeTranscript.Observation))

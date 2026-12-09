@@ -869,6 +869,7 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_zip_of_captured_reply",
                 "HasteBootsExtractedStatement.captured_batch_worklist_exact",
                 "HasteBootsExtractedStatement.checkNativeBatchWorklist_exact",
+                "HasteBootsExtractedStatement.batch_count_guard_of_checked_worklist",
                 "HasteBootsExtractedStatement.decode_captured_index_draws_exact",
                 "HasteBootsExtractedStatement.checked_batch_authentication_opening_state",
                 "HasteBootsExtractedStatement.checked_batch_authentication_advance",
