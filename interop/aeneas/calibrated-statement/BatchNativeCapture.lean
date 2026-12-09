@@ -887,6 +887,49 @@ theorem prepared_batch_index_output_of_start (ctx : NativeGoldBatchPcsProgram.Co
   rw [squeeze, keyEq, replyAt]
 
 open FormalProof4FHE.HasteBoots in
+/-- The observed index reply determines the sampled list before either
+outcome of the distinct-column guard. -/
+theorem batch_draw_indices_of_captured_reply (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (next : NativeTranscript.Transcript) (sample : NativeIndexRequest.Result)
+    (key reply : InputIndexedOracle.Input) (nativeIndices : List Nat)
+    (drawn : (OracleProgram.run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+      NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries) world).run.1 = some sample)
+    (observed : (OracleProgram.run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+      NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries) world).run.2.getLast? =
+      some (.output key 0 reply))
+    (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+      ctx.parameters.queries.val reply) = nativeIndices) :
+    sample.indices = nativeIndices := by
+  have valid := NativeIndexRequest.accepted_check _ _ _ _ _ _ drawn
+  have executed := NativeIndexRequest.run_request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+    NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries world valid
+  rw [executed] at drawn observed
+  have replyEq := (NativeTranscript.Observation.output.inj (Option.some.inj observed)).2.2
+  have indicesEq := congrArg NativeIndexRequest.Result.indices (Option.some.inj drawn)
+  exact indicesEq.symm.trans (replyEq ▸ decoded)
+
+open FormalProof4FHE.HasteBoots in
+/-- The native count guard agrees with the model even on an opening whose
+column count differs from the list decoded from the observed draw. -/
+theorem batch_count_guard_of_captured_reply (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (next : NativeTranscript.Transcript) (sample : NativeIndexRequest.Result)
+    (key reply : InputIndexedOracle.Input) (nativeIndices : List Nat)
+    (drawn : (OracleProgram.run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+      NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries) world).run.1 = some sample)
+    (observed : (OracleProgram.run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+      NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries) world).run.2.getLast? =
+      some (.output key 0 reply))
+    (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+      ctx.parameters.queries.val reply) = nativeIndices)
+    (indices columns : Std.Usize) (indicesAt : indices.val = nativeIndices.length)
+    (columnsAt : columns.val = ctx.opening.columns.val.length) :
+    statement.batch_column_count_mismatch indices columns =
+      ok (decide (sample.indices.length ≠ ctx.opening.columns.val.length)) := by
+  have indicesEq := batch_draw_indices_of_captured_reply ctx world next sample key reply nativeIndices
+    drawn observed decoded
+  rw [batch_column_count_mismatch_exact, indicesAt, columnsAt, indicesEq]
+
+open FormalProof4FHE.HasteBoots in
 /-- A captured final index reply and its checked decoding identify every
 prepared job in producer order. -/
 theorem prepared_batch_worklist_of_captured_reply (ctx : NativeGoldBatchPcsProgram.Context)
