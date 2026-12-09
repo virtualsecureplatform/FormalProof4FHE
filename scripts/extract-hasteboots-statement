@@ -1338,13 +1338,69 @@ where
     Ok(finish(state))
 }
 """
+batch_sampling_guard_end = """
+            return Err(Error("malformed batch opening dimensions"));
+        }
+"""
+original_batch_sampling = """        let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
+        let structured = representatives
+            .iter()
+            .map(|&i| self.structured(&queries[i]))
+            .collect::<Result<Vec<_>, _>>()?;
+        trans.append_message(
+            b"mw batch linear responses",
+            &(&proof.test, &proof.evaluations),
+        );
+        let indices = sample_columns(trans, blocks, self.queries);"""
+patched_batch_sampling = """        let (samples, _) = batch_draw_samples(
+            trans,
+            |trans| {
+                let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
+                (random, trans)
+            },
+            || representatives.iter()
+                .map(|&i| self.structured(&queries[i])).collect::<Result<Vec<_>, _>>(),
+            |trans| {
+                trans.append_message(b"mw batch linear responses", &(&proof.test, &proof.evaluations));
+                trans
+            },
+            |trans| {
+                let indices = sample_columns(trans, blocks, self.queries);
+                (indices, trans)
+            },
+        );
+        let (random, structured, indices) = samples?;"""
+batch_draw_samples_source = """
+/// Draw the field challenge, prepare the structured queries, bind responses,
+/// and draw the column indices on the same transcript.
+pub fn batch_draw_samples<S, R, W, I, E, F, P, B, D>(
+    transcript: S, field: F, prepare: P, bind: B, draw: D,
+) -> (Result<(R, W, I), E>, S)
+where
+    F: FnOnce(S) -> (R, S),
+    P: FnOnce() -> Result<W, E>,
+    B: FnOnce(S) -> S,
+    D: FnOnce(S) -> (I, S),
+{
+    let (random, transcript) = field(transcript);
+    let structured = match prepare() {
+        Ok(weights) => weights,
+        Err(error) => return (Err(error), transcript),
+    };
+    let transcript = bind(transcript);
+    let (indices, transcript) = draw(transcript);
+    (Ok((random, structured, indices)), transcript)
+}
+"""
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(original_batch_dimensions) != 1
         or batch_source.count(original_batch_binding_tail) != 1
+        or batch_source.count(original_batch_dimensions + batch_sampling_guard_end + original_batch_sampling) != 1
         or batch_source.count(original_context_digest_sequence) != 1 or patched_batch_source != (
         batch_source.replace(original_batch_finish, patched_batch_finish)
         .replace(native_group_method, patched_group_method)
-        .replace(original_batch_dimensions, patched_batch_dimensions)
+        .replace(original_batch_dimensions + batch_sampling_guard_end + original_batch_sampling,
+                 patched_batch_dimensions + batch_sampling_guard_end + patched_batch_sampling)
         .replace(original_batch_binding_tail, patched_batch_binding_tail)
         .replace(original_context_digest_sequence, patched_context_digest_sequence)
         .replace(original_response_row, patched_response_row)
@@ -1354,10 +1410,10 @@ if (batch_source.count(original_batch_finish) != 1 or batch_source.count(origina
         + batch_group_update_source + batch_group_find_source + batch_prefix_equal_source
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
         + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source + finish_fold_source
-        + batch_dimensions_loop_source + batch_dimensions_source + batch_bind_inputs_source + batch_bind_message_source + context_digest_updates_source
+        + batch_dimensions_loop_source + batch_dimensions_source + batch_bind_inputs_source + batch_bind_message_source + context_digest_updates_source + batch_draw_samples_source
     )
 ):
-    raise SystemExit("Production verifier differs from the checked batch shape, finish, grouping or response copy")
+    raise SystemExit("Production verifier differs from the checked batch shape, sampling, finish, grouping or response copy")
 batch_dimensions_loop_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_dimensions_all<.*?^\}") + "\n"
 batch_dimensions_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_opening_dimensions<.*?^\}") + "\n"
 batch_bind_inputs_fn = "\n" + fragment(
@@ -1365,6 +1421,7 @@ batch_bind_inputs_fn = "\n" + fragment(
 ) + "\n"
 batch_bind_message_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_bind_message<.*?^\}") + "\n"
 context_digest_updates_fn = "\n" + fragment(patched_batch_source, r"^pub fn context_digest_updates<.*?^\}") + "\n"
+batch_draw_samples_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_draw_samples<.*?^\}") + "\n"
 batch_finish_tail_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_finish_tail<.*?^\}") + "\n"
 
 batch_finish_claims_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_finish_claims<.*?^\}") + "\n"
@@ -8840,7 +8897,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10028,6 +10085,8 @@ decls.append("HasteBootsExtractedStatement.batch_dimensions_all_exact")
 decls.append("HasteBootsExtractedStatement.batch_opening_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_reject")
+decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")
+decls.append("HasteBootsExtractedStatement.batch_draw_samples_of_columns")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_exact")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_after_field")
 decls.append("HasteBootsExtractedStatement.batch_sampling_distinct_guard_exact")
@@ -10134,6 +10193,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["BatchOpeningDimensions.lean"] + proof_sources["ProductionBatchDimensionsCapture.lean"]
                    + proof_sources["BatchBindingInputs.lean"] + proof_sources["BatchBindingMessage.lean"]
                    + proof_sources["ContextDigestUpdates.lean"]
+                   + proof_sources["BatchDrawSamples.lean"]
                    + proof_sources["BatchClaimFinish.lean"]
                    + proof_sources["Solinas.lean"]
                    + proof_sources["SimdRouting.lean"]

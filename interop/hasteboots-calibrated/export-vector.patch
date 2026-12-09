@@ -148,10 +148,10 @@ index afe8aaa..e6946b1 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..7c03572 100644
+index 5215991..2ef4c3f 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
-@@ -500,19 +500,11 @@
+@@ -500,31 +500,31 @@
          let stride = blocks * block;
          let rows = (1usize << self.left_vars) * self.width;
          let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
@@ -175,8 +175,38 @@ index 5215991..7c03572 100644
 +        ) {
              return Err(Error("malformed batch opening dimensions"));
          }
-         let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
-@@ -534,7 +526,7 @@ impl<C> Parameters<C> {
+-        let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
+-        let structured = representatives
+-            .iter()
+-            .map(|&i| self.structured(&queries[i]))
+-            .collect::<Result<Vec<_>, _>>()?;
+-        trans.append_message(
+-            b"mw batch linear responses",
+-            &(&proof.test, &proof.evaluations),
+-        );
+-        let indices = sample_columns(trans, blocks, self.queries);
++        let (samples, _) = batch_draw_samples(
++            trans,
++            |trans| {
++                let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
++                (random, trans)
++            },
++            || representatives.iter()
++                .map(|&i| self.structured(&queries[i])).collect::<Result<Vec<_>, _>>(),
++            |trans| {
++                trans.append_message(b"mw batch linear responses", &(&proof.test, &proof.evaluations));
++                trans
++            },
++            |trans| {
++                let indices = sample_columns(trans, blocks, self.queries);
++                (indices, trans)
++            },
++        );
++        let (random, structured, indices) = samples?;
+         if indices.len() != proof.columns.len() {
+             return Err(Error("incorrect distinct column count"));
+         }
+@@ -534,7 +534,7 @@
              .par_iter()
              .map(|v| self.encode_responses(v))
              .collect();
@@ -185,7 +215,7 @@ index 5215991..7c03572 100644
              .columns
              .par_iter()
              .zip(indices.par_iter())
-@@ -566,13 +558,12 @@ impl<C> Parameters<C> {
+@@ -566,13 +566,12 @@
                      }
                  }
                  Ok(())
@@ -205,7 +235,7 @@ index 5215991..7c03572 100644
      }
 
      fn bind_many<F, H>(
-@@ -587,44 +578,24 @@
+@@ -587,44 +586,24 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -262,7 +292,7 @@ index 5215991..7c03572 100644
      }
 
      fn bind<F, H>(
-@@ -659,24 +630,29 @@
+@@ -659,24 +638,29 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -310,7 +340,7 @@ index 5215991..7c03572 100644
      }
 
      fn structured<F: PrimeField>(&self, query: &[MatrixPair<F>]) -> Result<Vec<F>, Error> {
-@@ -739,20 +715,18 @@ impl<C> Parameters<C> {
+@@ -739,20 +723,18 @@
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -337,7 +367,7 @@ index 5215991..7c03572 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -1087,3 +1061,235 @@ mod atomic_columns_tests {
+@@ -1087,3 +1069,256 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -572,6 +602,27 @@ index 5215991..7c03572 100644
 +    let bytes = metadata()?;
 +    let state = update(state, &bytes);
 +    Ok(finish(state))
++}
++
++/// Draw the field challenge, prepare the structured queries, bind responses,
++/// and draw the column indices on the same transcript.
++pub fn batch_draw_samples<S, R, W, I, E, F, P, B, D>(
++    transcript: S, field: F, prepare: P, bind: B, draw: D,
++) -> (Result<(R, W, I), E>, S)
++where
++    F: FnOnce(S) -> (R, S),
++    P: FnOnce() -> Result<W, E>,
++    B: FnOnce(S) -> S,
++    D: FnOnce(S) -> (I, S),
++{
++    let (random, transcript) = field(transcript);
++    let structured = match prepare() {
++        Ok(weights) => weights,
++        Err(error) => return (Err(error), transcript),
++    };
++    let transcript = bind(transcript);
++    let (indices, transcript) = draw(transcript);
++    (Ok((random, structured, indices)), transcript)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644

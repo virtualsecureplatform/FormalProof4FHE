@@ -1235,6 +1235,12 @@ def main():
                 f"HasteBootsExtractedStatement.captured_ntt_{role}_prepared_jobs",
             )
 
+    if has_lean_declaration(statement, "theorem", "batch_draw_samples_of_columns"):
+        declarations += (
+            "HasteBootsExtractedStatement.batch_draw_samples_exact",
+            "HasteBootsExtractedStatement.batch_draw_samples_of_columns",
+        )
+
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"
         + (root / "interop/aeneas/calibrated-statement/RayonRegisterReplay.lean").read_text()
