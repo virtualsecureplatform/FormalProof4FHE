@@ -289,6 +289,76 @@ theorem prepared_batch_native_column_digest_total {F : Type}
     (fun digest => native_digest_comparison_eq digest work.root) (native_digest_comparison_ne leaf)
     hashes observedLeaf leafHash
 
+open FormalProof4FHE.HasteBoots in
+/-- Return the modeled streaming SHA-512 call result at the digest ABI. -/
+def sha512UnixX86Call (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (input : InputIndexedOracle.Input) : Result NativeRootMessage.Digest := do
+  let digest ← sha512X86StreamDigest (sha512DispatchBlocks hasAvx2
+    (sha512AsmBlocks (fun state block => ok (sha512AsmCompress state block)))) (partition input)
+  ok (fun index => if inside : index.val < digest.length then digest[index.val] else 0)
+
+open FormalProof4FHE.HasteBoots in
+theorem sha512_unix_x86_call_exact (hasAvx2 : Bool)
+    (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input) (input : InputIndexedOracle.Input) :
+    sha512UnixX86Call hasAvx2 partition input = ok (sha512UnixX86Oracle hasAvx2 partition input) := by
+  rw [sha512UnixX86Call, sha512_unix_x86_stream_digest_refines, bind_tc_ok]
+  apply congrArg ok
+  funext index
+  simp only [sha512UnixX86Oracle, sha512_unix_x86_stream_digest_refines]
+
+open FormalProof4FHE.HasteBoots in
+/-- A Merkle node callback using the modeled native SHA-512 stream with fresh state for each node. -/
+def batchNativeSha512Node (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input) :
+    core.ops.function.FnMut Unit (NativeRootMessage.Digest × NativeRootMessage.Digest) NativeRootMessage.Digest where
+  FnOnceInst := ⟨fun _ (left, right) => sha512UnixX86Call hasAvx2 partition
+    (NativeGoldColumnAuthentication.nodeInput left right)⟩
+  call_mut := fun state (left, right) => do
+    let digest ← sha512UnixX86Call hasAvx2 partition (NativeGoldColumnAuthentication.nodeInput left right)
+    ok (digest, state)
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- The callback returns in the concrete deployment world with the modeled SHA-512 stream. -/
+theorem prepared_batch_native_column_sha512_total
+    (target : System.Platform.numBits = 64)
+    (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
+    (ctx : NativeGoldBatchPcsProgram.Context)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx)
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)).run.1 = .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (slot : Fin work.jobs.length) (operands : PreparedBatchVectorOperands work slot)
+    (copy : core.marker.Copy NativeRootMessage.Digest)
+    (leaf : NativeRootMessage.Digest) (siblings : List NativeRootMessage.Digest)
+    (path : Slice NativeRootMessage.Digest)
+    (contents : path.val = leaf :: siblings)
+    (columnPath : (work.jobs.get slot).column.path.val = leaf :: siblings) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+    ∃ item flow, (do
+      let observedLeaf ← sha512UnixX86Call hasAvx2 partition
+        (columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values)
+      statement.batch_gold_vector_native_column copy nativeDigestComparison (batchNativeSha512Node hasAvx2 partition)
+        observedLeaf work.root path () operands.random operands.test operands.values operands.structured operands.responses
+        operands.width operands.rows operands.stride operands.index operands.block) = ok item ∧
+      statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow ∧
+      Nonempty (PreparedBatchNativeReturn world work slot flow) := by
+  dsimp only
+  let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+  have hashes (left right : NativeRootMessage.Digest) :
+      (batchNativeSha512Node hasAvx2 partition).call_mut () (left, right) =
+        ok (InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.nodeInput left right), ()) := by
+    simp only [batchNativeSha512Node, sha512_unix_x86_call_exact, bind_tc_ok]
+    rfl
+  let input := columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values
+  obtain ⟨item, flow, returned, branched, witness⟩ :=
+    prepared_batch_native_column_digest_total target ctx world work prepared tables message blockSize blowup constructed
+      slot operands copy (batchNativeSha512Node hasAvx2 partition) () leaf siblings path contents columnPath hashes
+      (sha512UnixX86Oracle hasAvx2 partition input) rfl
+  refine ⟨item, flow, ?_, branched, witness⟩
+  rw [sha512_unix_x86_call_exact, bind_tc_ok]
+  exact returned
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
 theorem replayCapturedRayon_batch_native_returns
