@@ -949,6 +949,9 @@ def main():
             if (has_lean_declaration(statement, "def", "batch_finish_tail") and
                     has_lean_declaration(statement, "theorem", "prepared_batch_claim_loop_exact")):
                 capture += (sources / "BatchFinishCapture.lean").read_text()
+                if has_lean_declaration(statement, "theorem", "gold_batch_structured_query_exact"):
+                    capture += (sources / "BoundBatchWeightCapture.lean").read_text()
+                    declarations += ("HasteBootsExtractedStatement.bound_batch_structured_weights_exact",)
                 if has_lean_declaration(statement, "theorem", "batch_bind_inputs_acceptance"):
                     capture += (sources / "ProductionBatchBindingCapture.lean").read_text()
                     declarations += (
