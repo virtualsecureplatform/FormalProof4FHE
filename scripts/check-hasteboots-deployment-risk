@@ -901,6 +901,7 @@ def main():
                 "HasteBootsExtractedStatement.batch_native_claim_loop_exact",
                 "HasteBootsExtractedStatement.batch_native_finish_return_exact",
                 "HasteBootsExtractedStatement.rayon_run_callbacks_exact",
+                "HasteBootsExtractedStatement.replayCapturedRayonDrive_callbacks_returned",
                 "HasteBootsExtractedStatement.prepared_batch_encoded_suffix_verdict",
                 "HasteBootsExtractedStatement.batch_native_finish_total",
                 "HasteBootsExtractedStatement.batch_native_result_accepts",

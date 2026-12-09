@@ -272,6 +272,33 @@ theorem replayCapturedRayonDrive_finRange {E : Type} [BEq E] (workers length : N
     (RayonDrive.mapJobs_finished (Fin.ofNat length) flag drive).mpr finished,
     by simpa only [RayonDrive.mapJobs_reduction] using returned⟩
 
+/-- Replacing every recorded flow with the extracted callback on its
+indexed job reproduces the checked Rust return, including the error value. -/
+theorem replayCapturedRayonDrive_callbacks_returned {E : Type} [BEq E]
+    (workers length : Nat) [NeZero length]
+    (capture : List (List Bool × RayonCapturedEvent E)) (result : core.result.Result Unit E)
+    (flag : Bool) (drive : RayonDrive Nat E)
+    (checked : replayCapturedRayonDrive workers length capture = some (result, flag, drive))
+    (callback : Fin length → Result (statement.rayon_control.Flow E))
+    (returns : ∀ job flow, (job, flow) ∈ drive.completed → callback (Fin.ofNat length job) = ok flow) :
+    let indexed := drive.mapJobs (Fin.ofNat length)
+    RayonRun (List.finRange length) flag indexed ∧ indexed.finished flag ∧
+      (indexed.runCallbacks callback >>= statement.rayon_control.result_finish) = ok result := by
+  obtain ⟨run, finished, returned⟩ :=
+    replayCapturedRayonDrive_finRange workers length capture result flag drive checked
+  refine ⟨run, finished, ?_⟩
+  let indexed := drive.mapJobs (Fin.ofNat length)
+  have each : ∀ slot flow, (slot, flow) ∈ indexed.completed → callback slot = ok flow := by
+    intro slot flow member
+    change (slot, flow) ∈ (drive.mapJobs (Fin.ofNat length)).completed at member
+    rw [RayonDrive.mapJobs_completed] at member
+    obtain ⟨⟨job, recorded⟩, present, equal⟩ := List.mem_map.mp member
+    cases equal
+    exact returns job recorded present
+  change (indexed.runCallbacks callback >>= statement.rayon_control.result_finish) = ok result
+  rw [rayon_run_callbacks_exact indexed callback each, ← rayon_reduction_returned_exact]
+  exact returned
+
 /-- Opening verifiers index their prepared workers by finite slots.
 Relabel the checked run with those indices and preserve the exact
 completed slots, including when rejection leaves jobs outstanding. -/
