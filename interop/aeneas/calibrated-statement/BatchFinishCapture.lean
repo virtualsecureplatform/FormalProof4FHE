@@ -94,6 +94,60 @@ def batchExtractedUnsplitFinish {jobs claims : Nat}
       (batchNativeClaimCallback compare "incorrect batch opening value") returned () nativeCount
 
 open FormalProof4FHE.HasteBoots in
+/-- A finished legal drive is total on its executed callbacks and reaches
+the same acceptance decision for any split or cancellation schedule. -/
+theorem prepared_batch_finished_drive_exact
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (callback : Fin work.jobs.length → Result (statement.rayon_control.Flow String))
+    (flag : Bool) (drive : RayonDrive (Fin work.jobs.length) String)
+    (legal : RayonRun (List.finRange work.jobs.length) flag drive) (done : drive.finished flag)
+    (returns : ∀ slot flow, (slot, flow) ∈ drive.completed → callback slot = ok flow)
+    (copy : core.marker.Copy Std.U64) (width cols nativeCount : Std.Usize)
+    (widthAt : width.val = ctx.parameters.width.val)
+    (colsAt : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
+    (countAt : nativeCount.val = work.binding.queries.val.length) :
+    ∃ result, (do
+        let workers ← drive.runCallbacks callback >>= statement.rayon_control.result_finish
+        statement.batch_finish_tail
+          (batchNativeClaimCallback (preparedBatchComparison target ctx work copy width cols)
+            "incorrect batch opening value") workers () nativeCount) = ok result ∧
+      (result = .Ok () ↔
+        (∀ slot, callback slot = ok (.Continue ())) ∧
+        NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()) := by
+  simp only [rayon_run_callbacks_exact drive callback returns, ← rayon_reduction_returned_exact]
+  obtain ⟨flow, reduced⟩ : ∃ flow, drive.reduction.run = ok flow := ⟨_, rayon_reduction_exact _⟩
+  have agrees := rayon_callbacks_schedule_independent (List.finRange work.jobs.length) callback flag drive legal done returns
+  rw [rayon_run_callbacks_exact drive _ returns, reduced, Result.ok.injEq] at agrees
+  have all : flow = .Continue () ↔ ∀ slot, callback slot = ok (.Continue ()) := by
+    simpa only [List.mem_finRange, true_implies] using agrees
+  have returned := rayon_reduction_returned_exact drive.reduction
+  rw [reduced, bind_tc_ok] at returned
+  cases flow with
+  | Continue value =>
+    cases value
+    have workers : drive.reduction.returned = ok (.Ok ()) := returned
+    refine ⟨if NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
+      then .Ok () else .Err "incorrect batch opening value", ?_, ?_⟩
+    · simp only [bind_tc_ok, workers]
+      exact prepared_batch_extracted_finish_return target ctx world work prepared (.Ok ()) copy width cols
+        widthAt colsAt nativeCount countAt
+    · rw [← all]
+      by_cases accepted : NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
+      · simp [accepted]
+      · simp [accepted]
+  | Break error =>
+    have workers : drive.reduction.returned = ok (.Err error) := returned
+    refine ⟨.Err error, ?_, ?_⟩
+    · simp only [bind_tc_ok, workers]
+      exact prepared_batch_extracted_finish_return target ctx world work prepared (.Err error) copy width cols
+        widthAt colsAt nativeCount countAt
+    · rw [← all]
+      simp
+
+open FormalProof4FHE.HasteBoots in
 /-- On prepared operands, the unsplit suffix is total and accepts
 precisely when the native callbacks and model claim check all succeed. -/
 theorem prepared_batch_unsplit_finish_exact
@@ -116,39 +170,14 @@ theorem prepared_batch_unsplit_finish_exact
       (result = .Ok () ↔
         (∀ slot, callback test evaluations slot = ok (.Continue ())) ∧
         NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()) := by
-  let jobs := List.finRange work.jobs.length
   obtain ⟨flag, drive, executed, legal, done, returns⟩ :=
-    rayon_unsplit_callback_run jobs (callback test evaluations) (fun slot _ => total slot)
-  change runRayonUnsplit (callback test evaluations) (List.finRange work.jobs.length) [] =
-    ok (flag, drive) at executed
-  obtain ⟨flow, reduced⟩ : ∃ flow, drive.reduction.run = ok flow := ⟨_, rayon_reduction_exact _⟩
-  have agrees := rayon_callbacks_schedule_independent jobs (callback test evaluations) flag drive legal done returns
-  rw [rayon_run_callbacks_exact drive _ returns, reduced, Result.ok.injEq] at agrees
-  have all : flow = .Continue () ↔ ∀ slot, callback test evaluations slot = ok (.Continue ()) := by
-    simpa only [jobs, List.mem_finRange, true_implies] using agrees
-  have returned := rayon_reduction_returned_exact drive.reduction
-  rw [reduced, bind_tc_ok] at returned
-  cases flow with
-  | Continue value =>
-    cases value
-    have workers : drive.reduction.returned = ok (.Ok ()) := returned
-    refine ⟨if NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
-      then .Ok () else .Err "incorrect batch opening value", ?_, ?_⟩
-    · simp only [batchExtractedUnsplitFinish, encoded, bind_tc_ok, executed, workers]
-      exact prepared_batch_extracted_finish_return target ctx world work prepared (.Ok ()) copy width cols
-        widthAt colsAt nativeCount countAt
-    · rw [← all]
-      by_cases accepted : NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
-      · simp [accepted]
-      · simp [accepted]
-  | Break error =>
-    have workers : drive.reduction.returned = ok (.Err error) := returned
-    refine ⟨.Err error, ?_, ?_⟩
-    · simp only [batchExtractedUnsplitFinish, encoded, bind_tc_ok, executed, workers]
-      exact prepared_batch_extracted_finish_return target ctx world work prepared (.Err error) copy width cols
-        widthAt colsAt nativeCount countAt
-    · rw [← all]
-      simp
+    rayon_unsplit_callback_run (List.finRange work.jobs.length) (callback test evaluations)
+      (fun slot _ => total slot)
+  obtain ⟨result, finished, accepted⟩ := prepared_batch_finished_drive_exact target ctx world work prepared
+    (callback test evaluations) flag drive legal done returns copy width cols nativeCount widthAt colsAt countAt
+  refine ⟨result, ?_, accepted⟩
+  simpa only [rayon_run_callbacks_exact drive _ returns, ← rayon_reduction_returned_exact,
+    batchExtractedUnsplitFinish, encoded, executed, bind_tc_ok] using finished
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- The checked native capture supplies the exact extracted finish return,
