@@ -185,4 +185,60 @@ theorem prepared_ntt_native_compression_loop_exact
   exact ⟨words, entry.1.after, by simp only [nativeNttCompressionSample, requestAt, ran, bind_tc_ok],
     wordsAt, rfl⟩
 
+/-- The extracted compression loop and opening collector agree on the same
+matrix buffer, with both proof-row arrays identified by the decoded prefix. -/
+theorem prepared_ntt_openings_from_compression_loop_exact
+    (target : System.Platform.numBits = 64)
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
+    (copy : core.marker.Copy Std.U64) (width count chunk : Std.Usize)
+    (widthAt : width.val = ctx.shape.width.val)
+    (countAt : count.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
+    (chunkAt : chunk.val = NativeGoldNttRelationWire.rowVariables ctx.shape)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (tail rest : InputIndexedOracle.Input)
+    (decoded : NativeGoldNttRelationWire.proofCodec.read
+      (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target coefficientRows) ++
+        (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target evaluationRows) ++ tail)) =
+      some (ctx.proof, rest)) :
+    let finalize := fun bytes : InputIndexedOracle.Input => HasteBootsSamplerDiagnostic.shake256ReferenceFinalize
+      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    let world := HasteBootsSamplerDiagnostic.shake256CoreWorld finalize
+      HasteBootsSamplerDiagnostic.shake256KeccakPermute HasteBootsSamplerDiagnostic.shake256RustRateByte digest
+    (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work →
+    ∃ (config : NativeNttSampler), ∃ row matrices points queries coefficients evaluations,
+      hasteboots_sampler.CanonicalSampler.new 18446744069414584321#u128 = .ok config.sampler ∧
+      runNativeNttVector digest config work.rows.request = ok (row, work.rows.after) ∧
+      statement.ntt_collect_compression
+        (nttCompressionDrawCallback (nativeNttCompressionSample digest config ctx.shape) copy width)
+        count (NativeGoldNttRelationWire.folded work.rows.after ctx.proof) = ok (.Ok matrices) ∧
+      nttRawPointBuffer width chunk (alloc.vec.Vec.deref row) = ok (some points) ∧
+      (let compression := alloc.vec.Vec.deref matrices
+       let build := nttPackedClaimCallback copy count width compression
+       statement.ntt_collect_opening_inputs (nttSourceQueryCallback width compression)
+         build build points coefficientRows evaluationRows () () ()) =
+        ok (.Ok (queries, coefficients, evaluations)) ∧
+      (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val ∧
+      (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val ∧
+      (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val := by
+  intro finalize world sampled
+  obtain ⟨sampler, constructed, modulus, mask, widthAtSampler, samplerFits⟩ :=
+    HasteBootsSamplerDiagnostic.goldilocks_sampler_configuration
+  let config : NativeNttSampler := ⟨sampler, samplerFits, modulus, mask, widthAtSampler⟩
+  have origin := NativeGoldNttRelationSampling.program_origin ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  obtain ⟨row, rowRan, rowAt⟩ := run_native_ntt_vector_exact target digest config ctx.fieldFuel work.rows
+    origin.2.2.1
+  obtain ⟨matrices, compressionRan, matricesAt⟩ := prepared_ntt_native_compression_loop_exact
+    target digest config ctx work copy width count widthAt countAt (ntt_compression_weight_count_fits width fits) sampled
+  obtain ⟨coefficientRowsAt, evaluationRowsAt⟩ :=
+    ntt_live_folded_tables_of_decoded_prefix target coefficientRows evaluationRows ctx.proof tail rest decoded
+  obtain ⟨points, queries, coefficients, evaluations, facts⟩ :=
+    sampled_ntt_from_row_challenge_exact target ctx world work sampled copy count width chunk widthAt
+      countAt chunkAt positive fits (alloc.vec.Vec.deref row) rowAt (alloc.vec.Vec.deref matrices) matricesAt
+      coefficientRows evaluationRows coefficientRowsAt evaluationRowsAt
+  exact ⟨config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
+    compressionRan, facts⟩
+
 end HasteBootsExtractedStatement

@@ -956,6 +956,7 @@ def main():
                         "HasteBootsExtractedStatement.sampled_ntt_compression_loop_exact",
                         "HasteBootsExtractedStatement.run_native_ntt_vector_exact",
                         "HasteBootsExtractedStatement.prepared_ntt_native_compression_loop_exact",
+                        "HasteBootsExtractedStatement.prepared_ntt_openings_from_compression_loop_exact",
                     )
                 declarations += (
                     "HasteBootsExtractedStatement.batch_finish_tail_exact",
