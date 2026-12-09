@@ -541,6 +541,140 @@ theorem ntt_raw_point_buffer_exact (shape : NativeGoldNttRelationWire.Shape)
       simp only [List.map_take, List.map_drop]
   next => contradiction
 
+/-- Both extracted reads use the same Lagrange vector and retain its raw words. -/
+theorem ntt_compression_lane_exact (copy : core.marker.Copy Std.U64)
+    (weights : Slice Std.U64) (lane : Std.Usize) (inside : 2 * lane.val + 1 < weights.val.length) :
+    ∃ even odd, statement.ntt_compression_lane copy weights lane = ok (even, odd) ∧
+      even = weights.val[2 * lane.val]'(by omega) ∧
+      odd = weights.val[2 * lane.val + 1] := by
+  have cap := weights.length_ineq
+  obtain ⟨i, mul, iAt⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := lane)
+    (by change 2 * lane.val ≤ Usize.max; omega))
+  change i.val = 2 * lane.val at iAt
+  obtain ⟨j, add, jAt⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+    (by change i.val + 1 ≤ Usize.max; omega))
+  change j.val = i.val + 1 at jAt
+  obtain ⟨even, evenRun, evenAt⟩ := WP.spec_imp_exists
+    (Slice.index_usize_spec weights i (by change i.val < weights.val.length; omega))
+  obtain ⟨odd, oddRun, oddAt⟩ := WP.spec_imp_exists
+    (Slice.index_usize_spec weights j (by change j.val < weights.val.length; omega))
+  refine ⟨even, odd, by simp only [statement.ntt_compression_lane, mul, add, evenRun, oddRun, bind_tc_ok], ?_, ?_⟩
+  · simpa only [iAt] using evenAt
+  · simpa only [jAt, iAt] using oddAt
+
+private def nttCompressionLaneIndex (width : Std.Usize) (lane : Fin width.val) : Std.Usize :=
+  Usize.ofNatCore lane.val (Nat.lt_trans lane.isLt width.hmax)
+
+def nttRawCompressionRow (copy : core.marker.Copy Std.U64) (width : Std.Usize) (weights : Slice Std.U64) :
+    Result (List (Std.U64 × Std.U64)) :=
+  (List.ofFn (fun lane : Fin width.val => nttCompressionLaneIndex width lane)).mapM
+    (statement.ntt_compression_lane copy weights)
+
+open FormalProof4FHE.HasteBoots in
+/-- The two raw push streams decode to the modeled compression row. -/
+theorem ntt_raw_compression_row_exact (copy : core.marker.Copy Std.U64)
+    (width : Std.Usize) (weights : Slice Std.U64) (point : NativeFieldRepresentation.GoldWord)
+    (fits : 2 * width.val ≤ NativeFields.goldilocksModulus)
+    (computed : NativeGoldLagrangeWeights.weights (2 * width.val) point = some (weights.val.map wireWord)) :
+    ∃ output, nttRawCompressionRow copy width weights = ok output ∧
+      NativeGoldPackedChallengePair.rows width.val point =
+        some (output.map (fun pair => wireWord pair.1), output.map (fun pair => wireWord pair.2)) := by
+  obtain ⟨size, model⟩ := challenge_pair_raw_row width.val point (weights.val.map wireWord) fits computed
+  rw [List.length_map] at size
+  let pair (lane : Fin width.val) : Std.U64 × Std.U64 :=
+    (weights.val[2 * lane.val]'(by have := lane.isLt; omega),
+      weights.val[2 * lane.val + 1]'(by have := lane.isLt; omega))
+  have load (lane : Fin width.val) :
+      statement.ntt_compression_lane copy weights (nttCompressionLaneIndex width lane) = ok (pair lane) := by
+    have native : (nttCompressionLaneIndex width lane).val = lane.val := Usize.ofNatCore_val_eq _
+    obtain ⟨even, odd, ran, evenAt, oddAt⟩ := ntt_compression_lane_exact copy weights
+      (nttCompressionLaneIndex width lane) (by rw [native, size]; have := lane.isLt; omega)
+    simp only [native] at evenAt oddAt
+    simpa only [pair, evenAt, oddAt] using ran
+  have traverse (lanes : List (Fin width.val)) :
+      (lanes.map (nttCompressionLaneIndex width)).mapM (statement.ntt_compression_lane copy weights) =
+        ok (lanes.map pair) := by
+    induction lanes with
+    | nil => rfl
+    | cons lane rest ih =>
+      simp only [List.map_cons, List.mapM_cons, load, ih, bind_tc_ok]
+      rfl
+  refine ⟨List.ofFn pair, ?_, ?_⟩
+  · simpa only [nttRawCompressionRow, List.map_ofFn, Function.comp_def] using
+      traverse (List.ofFn (fun i : Fin width.val => i))
+  · simpa only [List.map_ofFn, Function.comp_def, List.getElem_map, pair] using model
+
+/-- Assemble the two packed matrices in row order from the native weight buffers. -/
+def nttRawCompressionPair (copy : core.marker.Copy Std.U64) (width : Std.Usize)
+    (weightRows : List (Slice Std.U64)) : Result (statement.GroupPair Std.U64) := do
+  let blocks ← weightRows.mapM (nttRawCompressionRow copy width)
+  let left := blocks.flatMap (List.map Prod.fst)
+  let right := blocks.flatMap (List.map Prod.snd)
+  if fits : left.length ≤ Usize.max ∧ right.length ≤ Usize.max then
+    ok ⟨⟨width, ⟨left, fits.1⟩⟩, ⟨width, ⟨right, fits.2⟩⟩⟩
+  else fail .integerOverflow
+
+open FormalProof4FHE.HasteBoots in
+theorem ntt_raw_compression_pair_exact (target : System.Platform.numBits = 64)
+    (copy : core.marker.Copy Std.U64) (width : Std.Usize)
+    (weightRows : List (Slice Std.U64)) (challenges : List NativeFieldRepresentation.GoldWord)
+    (widthAt : width.val = challenges.length) (small : 2 * width.val ≤ NativeFields.goldilocksModulus)
+    (related : List.Forall₂ (fun weights point =>
+      NativeGoldLagrangeWeights.weights (2 * width.val) point = some (weights.val.map wireWord))
+      weightRows challenges)
+    (pair : NativeGoldCoefficientsQuery.Pair)
+    (computed : NativeGoldPackedChallengePair.challengePair challenges = some pair) :
+    ∃ native, nttRawCompressionPair copy width weightRows = ok native ∧
+      NativeGoldPcsWire.pairModel (batchLivePairModel target native) = pair := by
+  let decode := fun row : List (Std.U64 × Std.U64) =>
+    (row.map (fun p => wireWord p.1), row.map (fun p => wireWord p.2))
+  have rows : ∃ output, weightRows.mapM (nttRawCompressionRow copy width) = ok output ∧
+      challenges.mapM (NativeGoldPackedChallengePair.rows width.val) = some (output.map decode) := by
+    clear widthAt computed
+    induction related with
+    | nil => exact ⟨[], rfl, rfl⟩
+    | @cons weights point tail rest head _ ih =>
+      obtain ⟨out, ran, atRow⟩ := ntt_raw_compression_row_exact copy width weights point small head
+      obtain ⟨later, laterRun, laterAt⟩ := ih
+      refine ⟨out :: later, ?_, ?_⟩
+      · simp only [List.mapM_cons, ran, laterRun, bind_tc_ok]
+        rfl
+      · simp only [List.mapM_cons, atRow, laterAt, List.map_cons]
+        rfl
+  obtain ⟨blocks, ran, rowsAt⟩ := rows
+  unfold NativeGoldPackedChallengePair.challengePair at computed
+  dsimp only at computed
+  split at computed
+  · contradiction
+  · rw [← widthAt, rowsAt, Option.bind_some] at computed
+    unfold NativeGoldPackedChallengePair.build at computed
+    obtain ⟨left, leftAt, rightRun⟩ := Option.bind_eq_some_iff.mp computed
+    obtain ⟨right, rightAt, pairAt⟩ := Option.map_eq_some_iff.mp rightRun
+    obtain ⟨_, leftFits, leftLength, leftShape⟩ := (NativeGoldMatrix.checked_iff _ _ _).mp leftAt
+    obtain ⟨_, rightFits, rightLength, rightShape⟩ := (NativeGoldMatrix.checked_iff _ _ _).mp rightAt
+    let leftRaw := blocks.flatMap (List.map Prod.fst)
+    let rightRaw := blocks.flatMap (List.map Prod.snd)
+    have leftWords : leftRaw.map wireWord = (blocks.map decode).flatMap Prod.fst := by
+      simp only [leftRaw, decode, List.map_flatMap, List.flatMap_map, List.map_map, Function.comp_def]
+    have rightWords : rightRaw.map wireWord = (blocks.map decode).flatMap Prod.snd := by
+      simp only [rightRaw, decode, List.map_flatMap, List.flatMap_map, List.map_map, Function.comp_def]
+    have leftSize : leftRaw.length = width.val * width.val := by
+      simpa only [List.length_map] using (congrArg List.length leftWords).trans leftLength
+    have rightSize : rightRaw.length = width.val * width.val := by
+      simpa only [List.length_map] using (congrArg List.length rightWords).trans rightLength
+    have maxAt : Usize.max + 1 = 2 ^ 64 := by rw [Usize.max_succ_eq_pow, target]
+    have fits : (blocks.flatMap (List.map Prod.fst)).length ≤ Usize.max ∧
+        (blocks.flatMap (List.map Prod.snd)).length ≤ Usize.max := by
+      change leftRaw.length ≤ Usize.max ∧ rightRaw.length ≤ Usize.max
+      omega
+    refine ⟨⟨⟨width, ⟨leftRaw, fits.1⟩⟩, ⟨width, ⟨rightRaw, fits.2⟩⟩⟩, ?_, ?_⟩
+    · simp only [nttRawCompressionPair, ran, bind_tc_ok, dite_eq_left fits]
+      rfl
+    · change NativeGoldCoefficientsQuery.Pair.mk ⟨width.val, leftRaw.map wireWord⟩
+        ⟨width.val, rightRaw.map wireWord⟩ = pair
+      rw [leftWords, rightWords, ← leftShape, ← rightShape]
+      exact pairAt
+
 private def batchLiveRightCoefficients (count : Std.Usize)
     (query : alloc.vec.Vec (statement.GroupPair Std.U64)) : List (List Std.U64 × List Std.U64) :=
   (query.val.drop count.val).map (fun pair => (pair.zero.values.val, pair.one.values.val))
