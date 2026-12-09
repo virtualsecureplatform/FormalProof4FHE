@@ -162,7 +162,7 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 -        weights = next;
 -    }
 -    Ok(weights)
-+    matrix_weights_expand(query, vec![Matrix::identity(width)?], |(pair, weights)| {
++    matrix_weights_from_identity(query, Matrix::identity(width), |(pair, weights)| {
 +        pair.weight_products(width, weights, ShapeError("matrix dimensions"), |(left, right)| {
 +            left.mul(right)
 +        })
@@ -170,7 +170,7 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
  }
 
  /// Evaluate the public scalar-prefix mask without materializing its Boolean
-@@ -640,3 +655,172 @@
+@@ -640,3 +655,182 @@
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -342,6 +342,16 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 +    let mut values = vec![zero(); size];
 +    write_matrix_identity_diagonal(&mut values, width, one);
 +    Some(values)
++}
++
++/// Start expansion with the checked identity as the only initial weight.
++pub fn matrix_weights_from_identity<W, P, E>(
++    query: &[P], identity: Result<W, E>, expand: impl Fn((&P, &[W])) -> Result<Vec<W>, E>,
++) -> Result<Vec<W>, E> {
++    let identity = identity?;
++    let mut weights = Vec::with_capacity(1);
++    weights.push(identity);
++    matrix_weights_expand(query, weights, expand)
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 index 5215991..20016bb 100644

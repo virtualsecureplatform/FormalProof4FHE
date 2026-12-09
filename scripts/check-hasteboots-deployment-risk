@@ -1303,6 +1303,11 @@ def main():
         )
     if has_lean_declaration(statement, "theorem", "gold_matrix_identity_values_exact"):
         declarations += ("HasteBootsExtractedStatement.gold_matrix_identity_values_exact",)
+    if has_lean_declaration(statement, "theorem", "gold_matrix_weights_initialized_exact"):
+        declarations += (
+            "HasteBootsExtractedStatement.gold_matrix_weights_start_exact",
+            "HasteBootsExtractedStatement.gold_matrix_weights_initialized_exact",
+        )
     if has_lean_declaration(statement, "theorem", "production_batch_structured_weights_exact"):
         declarations += (
             "HasteBootsExtractedStatement.batch_collect_structured_exact",
