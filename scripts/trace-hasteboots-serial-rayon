@@ -266,7 +266,9 @@ def capture(binary, directory, parallel, successful=False):
                         if slot != starts[path] + local:
                             raise RuntimeError("Native callback starts outside its assigned producer segment")
                         events.extend([
-                            {"event": "succeeded", "slot": slot, "sampled_index": word(pid, sample), "path": path},
+                            {"event": "succeeded", "slot": slot, "sampled_index": word(pid, sample),
+                             "column_offset": column - root_producer[0],
+                             "index_offset": sample - root_producer[1], "path": path},
                             {"event": "poll", "cancel": regs["rax"] & 0xff, "path": path},
                         ])
                         ptrace(PTRACE_CONT, pid)

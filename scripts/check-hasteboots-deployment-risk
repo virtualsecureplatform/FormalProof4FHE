@@ -189,6 +189,34 @@ end HasteBootsExtractedStatement
 """
 
 
+def successful_operand_proof(path):
+    events = load_rayon_capture(path)["events"]
+    operands = [event for event in events if event["event"] == "succeeded"]
+    fields = ("column_offset", "index_offset")
+    if not any(field in event for event in operands for field in fields):
+        return ""
+    if not all(field in event for event in operands for field in fields):
+        raise SystemExit("Successful capture has incomplete producer offsets")
+    offsets = ",\n  ".join(
+        f"({natural(event['column_offset'])}, {natural(event['index_offset'])}, {natural(event['slot'])})"
+        for event in operands
+    )
+    return f"""
+namespace HasteBootsExtractedStatement
+
+private def capturedSuccessfulOperands : List (Nat × Nat × Nat) := [
+  {offsets}]
+
+set_option maxRecDepth 8192 in
+theorem captured_successful_rayon_zip_operands :
+    capturedSuccessfulOperands.mapM (fun (column, index, _) => rayonZipSlotOfOffsets column index) =
+      some (capturedSuccessfulOperands.map (fun (_, _, slot) => slot)) := by
+  decide +kernel
+
+end HasteBootsExtractedStatement
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("statement", type=Path, help="assembled Lean statement proof")
@@ -320,6 +348,14 @@ def main():
     if args.successful_rayon_trace is not None:
         capture += successful_capture_proof(args.successful_rayon_trace)
         declarations += ("HasteBootsExtractedStatement.captured_successful_rayon_opening",)
+        operands = successful_operand_proof(args.successful_rayon_trace)
+        if operands:
+            capture += operands
+            declarations += (
+                "HasteBootsExtractedStatement.rayonZipSlotOfOffsets_sound",
+                "HasteBootsExtractedStatement.prepared_batch_zip_offsets",
+                "HasteBootsExtractedStatement.captured_successful_rayon_zip_operands",
+            )
 
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"

@@ -123,6 +123,25 @@ private def capturedResultError {E : Type} : core.result.Result Unit E → Optio
   | .Ok _ => none
   | .Err error => some error
 
+/-- Recover a native zip slot from the byte offsets of its column and
+sampled-index operands in the pinned x86-64 producer. -/
+def rayonZipSlotOfOffsets (columnOffset indexOffset : Nat) : Option Nat :=
+  if columnOffset % 48 = 0 ∧ indexOffset % 8 = 0 ∧ columnOffset / 48 = indexOffset / 8 then
+    some (columnOffset / 48)
+  else none
+
+theorem rayonZipSlotOfOffsets_sound (columnOffset indexOffset slot : Nat)
+    (checked : rayonZipSlotOfOffsets columnOffset indexOffset = some slot) :
+    columnOffset = 48 * slot ∧ indexOffset = 8 * slot := by
+  unfold rayonZipSlotOfOffsets at checked
+  split at checked
+  next valid =>
+    have same := Option.some.inj checked
+    have col := Nat.mod_add_div columnOffset 48
+    have idx := Nat.mod_add_div indexOffset 8
+    omega
+  next => contradiction
+
 /-- Match the observed root return against the joined bridge result
 and expose the checked callback outcomes. -/
 def replayCapturedRayonDrive {E : Type} [BEq E] (workers length : Nat)
@@ -334,6 +353,21 @@ theorem replayCapturedRayonRejection_sound {E : Type} [BEq E] (workers length : 
       next => contradiction
     next => contradiction
   next => contradiction
+
+open FormalProof4FHE.HasteBoots in
+/-- The checked addresses select the same prepared column and sampled
+index as the native producer slot. -/
+theorem prepared_batch_zip_offsets
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (columnOffset indexOffset : Nat) (slot : Fin work.jobs.length)
+    (checked : rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val) :
+    columnOffset = 48 * slot.val ∧ indexOffset = 8 * slot.val ∧
+      work.sample.indices[slot.val]? = some (work.jobs.get slot).index ∧
+      ctx.opening.columns.val[slot.val]? = some (work.jobs.get slot).column := by
+  obtain ⟨columnAt, indexAt⟩ := rayonZipSlotOfOffsets_sound columnOffset indexOffset slot.val checked
+  exact ⟨columnAt, indexAt, prepared_batch_zip_slot ctx world work prepared slot⟩
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- A checked capture and per-callback agreement with the prepared pool
