@@ -448,6 +448,99 @@ theorem ntt_source_query_constructor_exact
     compression pairs compressionAt point query computed
   exact ⟨actual, by simp only [nttSourceQueryCallback, allocated, bind_tc_ok, ran], queryAt⟩
 
+/-- Copy each complete native row into the owned vector passed to the query builder. -/
+def readNttPointVectors (chunk : Std.Usize) : Nat → Slice Std.U64 →
+    Result (Option (List (alloc.vec.Vec Std.U64)))
+  | 0, _ => ok (some [])
+  | count + 1, remaining => do
+    match ← statement.ntt_row_chunk remaining chunk with
+    | none => ok none
+    | some (row, tail) =>
+      let point ← alloc.slice.Slice.to_vec core.clone.CloneU64 row
+      let rest ← readNttPointVectors chunk count tail
+      ok (rest.map (List.cons point))
+
+theorem ntt_raw_point_vectors_exact (chunk : Std.Usize) (count : Nat) (values : Slice Std.U64)
+    (length : values.val.length = count * chunk.val) :
+    ∃ points, readNttPointVectors chunk count values = ok (some points) ∧
+      points.map (fun point => point.val) =
+        (List.range count).map (fun i => (values.val.drop (i * chunk.val)).take chunk.val) := by
+  induction count generalizing values with
+  | zero => exact ⟨[], rfl, rfl⟩
+  | succ count ih =>
+    have fits : chunk.val ≤ values.val.length := by rw [length, Nat.succ_mul]; omega
+    obtain ⟨⟨row, tail⟩, split, _, _, first, last⟩ :=
+      WP.spec_imp_exists (core.slice.Slice.split_at.spec values chunk fits)
+    have step : statement.ntt_row_chunk values chunk = ok (some (row, tail)) := by
+      simp [statement.ntt_row_chunk, fits, split]
+    obtain ⟨point, copied, retained⟩ := WP.spec_imp_exists
+      (alloc.slice.Slice.to_vec_spec core.clone.CloneU64 row (by intro x _; rfl))
+    have tailLength : tail.val.length = count * chunk.val := by
+      rw [last, List.length_drop, length, Nat.succ_mul]
+      omega
+    obtain ⟨rest, ran, restAt⟩ := ih tail tailLength
+    refine ⟨point :: rest, by simp only [readNttPointVectors, step, copied, ran, bind_tc_ok, Option.map_some], ?_⟩
+    simp only [List.map_cons, restAt, List.range_succ_eq_map, List.map_map, Nat.zero_mul, List.drop_zero]
+    simp only [List.cons.injEq]
+    refine ⟨?_, ?_⟩
+    · rw [← retained, first]
+    · apply List.map_congr_left
+      intro i _
+      simp only [Function.comp_def, last, List.drop_drop, Nat.succ_mul, Nat.add_comm]
+
+/-- Materialize the native atomic row draw for the three NTT input collectors. -/
+def nttRawPointBuffer (width chunk : Std.Usize) (values : Slice Std.U64) :
+    Result (Option (Slice (alloc.vec.Vec Std.U64))) := do
+  if chunk = 0#usize then
+    ok (some ⟨List.replicate width.val (alloc.vec.Vec.new Std.U64), by
+      rw [List.length_replicate]
+      scalar_tac⟩)
+  else
+    match ← readNttPointVectors chunk width.val values with
+    | none => ok none
+    | some points =>
+      if fits : points.length ≤ Usize.max then ok (some ⟨points, fits⟩) else fail .integerOverflow
+
+open FormalProof4FHE.HasteBoots in
+theorem ntt_raw_point_buffer_exact (shape : NativeGoldNttRelationWire.Shape)
+    (width chunk : Std.Usize) (widthAt : width.val = shape.width.val)
+    (chunkAt : chunk.val = NativeGoldNttRelationWire.rowVariables shape)
+    (values : Slice Std.U64) (points : List (List NativeFieldRepresentation.GoldWord))
+    (computed : NativeGoldNttRelationData.rowPoints shape (values.val.map wireWord) = some points) :
+    ∃ output, nttRawPointBuffer width chunk values = ok (some output) ∧
+      output.val.map (fun point => point.val.map wireWord) = points := by
+  unfold NativeGoldNttRelationData.rowPoints at computed
+  split at computed
+  next length =>
+    rw [List.length_map, ← widthAt, ← chunkAt] at length
+    have pointsAt := Option.some.inj computed
+    rw [← widthAt, ← chunkAt] at pointsAt
+    by_cases zero : chunk = 0#usize
+    · refine ⟨⟨List.replicate width.val (alloc.vec.Vec.new Std.U64), by
+          rw [List.length_replicate]
+          scalar_tac⟩, ?_, ?_⟩
+      · simp only [nttRawPointBuffer, zero, ite_true]
+      · let decode := fun point : alloc.vec.Vec Std.U64 => point.val.map wireWord
+        change (List.replicate width.val (alloc.vec.Vec.new Std.U64)).map decode = points
+        have empty : decode (alloc.vec.Vec.new Std.U64) = [] := rfl
+        rw [List.map_replicate, empty, ← pointsAt]
+        simp [zero]
+    · obtain ⟨raw, ran, words⟩ := ntt_raw_point_vectors_exact chunk width.val values length
+      have rawLength := congrArg List.length words
+      simp only [List.length_map, List.length_range] at rawLength
+      have bound : raw.length ≤ Usize.max := by rw [rawLength]; scalar_tac
+      refine ⟨⟨raw, bound⟩, by simp only [nttRawPointBuffer, zero, ite_false, ran, bind_tc_ok,
+        dite_eq_left bound], ?_⟩
+      change raw.map (fun point => point.val.map wireWord) = points
+      have mapped := congrArg (List.map (List.map wireWord)) words
+      simp only [List.map_map, Function.comp_def] at mapped
+      apply mapped.trans
+      rw [← pointsAt]
+      apply List.map_congr_left
+      intro i _
+      simp only [List.map_take, List.map_drop]
+  next => contradiction
+
 private def batchLiveRightCoefficients (count : Std.Usize)
     (query : alloc.vec.Vec (statement.GroupPair Std.U64)) : List (List Std.U64 × List Std.U64) :=
   (query.val.drop count.val).map (fun pair => (pair.zero.values.val, pair.one.values.val))
@@ -1007,6 +1100,43 @@ theorem sampled_ntt_raw_opening_inputs_exact
   obtain ⟨actual, ran, words⟩ := ntt_source_query_constructor_exact target ctx.shape width widthAt
     positive fits compression work.compression.pairs compressionAt point query computed
   exact ⟨actual, (), ran, words⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- Feed the raw atomic row challenge into the checked NTT opening-input collectors. -/
+theorem sampled_ntt_from_row_challenge_exact
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (copy : core.marker.Copy Std.U64) (numVars width chunk : Std.Usize)
+    (widthAt : width.val = ctx.shape.width.val)
+    (numVarsAt : numVars.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
+    (chunkAt : chunk.val = NativeGoldNttRelationWire.rowVariables ctx.shape)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (rowChallenge : Slice Std.U64) (challengeAt : rowChallenge.val.map wireWord = work.rows.values)
+    (compression : Slice (statement.GroupPair Std.U64))
+    (compressionAt : compression.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) =
+      work.compression.pairs)
+    (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (coefficientRowsAt : coefficientRows.val.map (batchLiveRowModel target) = ctx.proof.coefficients.val)
+    (evaluationRowsAt : evaluationRows.val.map (batchLiveRowModel target) = ctx.proof.evaluations.val) :
+    let build := nttPackedClaimCallback copy numVars width compression
+    ∃ points queries coefficients evaluations,
+      nttRawPointBuffer width chunk rowChallenge = ok (some points) ∧
+      statement.ntt_collect_opening_inputs (nttSourceQueryCallback width compression)
+        build build points coefficientRows evaluationRows () () () =
+        ok (.Ok (queries, coefficients, evaluations)) ∧
+      (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val ∧
+      (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val ∧
+      (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val := by
+  have origin := NativeGoldNttRelationSampling.program_origin ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  obtain ⟨points, built, pointsAt⟩ := ntt_raw_point_buffer_exact ctx.shape width chunk widthAt chunkAt
+    rowChallenge work.points (by rw [challengeAt]; exact origin.2.2.2.1)
+  obtain ⟨queries, coefficients, evaluations, result, queryAt, coefficientAt, evaluationAt⟩ :=
+    sampled_ntt_raw_opening_inputs_exact target ctx world work sampled copy numVars width widthAt numVarsAt
+      positive fits compression compressionAt points coefficientRows evaluationRows pointsAt coefficientRowsAt evaluationRowsAt
+  exact ⟨points, queries, coefficients, evaluations, built, result, queryAt, coefficientAt, evaluationAt⟩
 
 open FormalProof4FHE.HasteBoots in
 /-- Run the checked worker schedule on the guarded encoder's returned

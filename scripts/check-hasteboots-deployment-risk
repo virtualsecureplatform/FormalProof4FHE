@@ -976,6 +976,9 @@ def main():
                     "HasteBootsExtractedStatement.ntt_source_zero_matrix_exact",
                     "HasteBootsExtractedStatement.ntt_source_query_constructor_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_raw_opening_inputs_exact",
+                    "HasteBootsExtractedStatement.ntt_raw_point_vectors_exact",
+                    "HasteBootsExtractedStatement.ntt_raw_point_buffer_exact",
+                    "HasteBootsExtractedStatement.sampled_ntt_from_row_challenge_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_opening_receipt",
                     "HasteBootsExtractedStatement.ntt_opening_tail_exact_return_and_log",
                 )
