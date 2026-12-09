@@ -52,8 +52,7 @@ theorem replayCapturedRayon_batch_encoded_finish_return
     (encoded : responses = ok (.Ok (test, evaluations)))
     (callback : Slice Std.U64 → List (Slice Std.U64) → Fin work.jobs.length →
       Result (statement.rayon_control.Flow String))
-    (returns : ∀ job flow, (job, flow) ∈ drive.completed →
-      callback test evaluations (Fin.ofNat work.jobs.length job) = ok flow)
+    (checkedCallbacks : checkCapturedRayonCallbacks drive (callback test evaluations) = true)
     (copy : core.marker.Copy Std.U64) (width cols nativeCount : Std.Usize)
     (widthAt : width.val = ctx.parameters.width.val)
     (colsAt : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
@@ -72,8 +71,8 @@ theorem replayCapturedRayon_batch_encoded_finish_return
       | .Err error => .Err error
       | .Ok _ => if NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
           then .Ok () else .Err "incorrect batch opening value") := by
-  obtain ⟨_, _, reduced⟩ := replayCapturedRayonDrive_callbacks_returned workers work.jobs.length
-    capture result flag drive checked (callback test evaluations) returns
+  obtain ⟨_, _, reduced⟩ := replayCapturedRayonDrive_checked_callbacks_returned workers work.jobs.length
+    capture result flag drive checked (callback test evaluations) checkedCallbacks
   simp only [encoded, bind_tc_ok, reduced]
   have finished := prepared_batch_extracted_finish_return target ctx world work prepared result
     copy width cols widthAt colsAt nativeCount countAt
