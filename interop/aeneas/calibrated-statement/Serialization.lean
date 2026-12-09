@@ -1431,30 +1431,6 @@ theorem match_ntt_children_stream {E F : Type}
   rw [← cursorEnd]
   exact prefixRun count.val (Nat.le_refl _)
 
-/-- Per-value writer specifications supply the three streaming comparisons
-for a successful call to the extracted native child helper. -/
-theorem match_ntt_child_writes {E T C V : Type}
-    (tables : core.ops.function.FnOnce T Std.Usize (core.result.Result Std.Usize E))
-    (coefficient : core.ops.function.FnOnce C Std.Usize (core.result.Result Std.Usize E))
-    (evaluation : core.ops.function.FnOnce V Std.Usize (core.result.Result Std.Usize E))
-    (input : Slice Std.U8) (start stop : Std.Usize) (t : T) (c : C) (v : V)
-    (tableChunks coefficientChunks evaluationChunks : List (Slice Std.U8))
-    (run : statement.match_ntt_child tables coefficient evaluation start t c v = ok (.Ok stop))
-    (tableWrites : ∀ pos next, tables.call_once t pos = ok (.Ok next) →
-      matchWrites input pos tableChunks = ok (some next))
-    (coefficientWrites : ∀ pos next, coefficient.call_once c pos = ok (.Ok next) →
-      matchWrites input pos coefficientChunks = ok (some next))
-    (evaluationWrites : ∀ pos next, evaluation.call_once v pos = ok (.Ok next) →
-      matchWrites input pos evaluationChunks = ok (some next)) :
-    ∃ afterTables afterCoefficient,
-      matchWrites input start tableChunks = ok (some afterTables) ∧
-      matchWrites input afterTables coefficientChunks = ok (some afterCoefficient) ∧
-      matchWrites input afterCoefficient evaluationChunks = ok (some stop) := by
-  obtain ⟨afterTables, afterCoefficient, tableRun, coefficientRun, evaluationRun⟩ :=
-    match_ntt_child_success tables coefficient evaluation start stop t c v run
-  exact ⟨afterTables, afterCoefficient, tableWrites _ _ tableRun,
-    coefficientWrites _ _ coefficientRun, evaluationWrites _ _ evaluationRun⟩
-
 /-- Compose the three comparisons made by each native callback in entry.rs. -/
 theorem match_ntt_children_opening_stream {E F : Type}
     (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
@@ -1737,6 +1713,121 @@ theorem ntt_child_frame_of_direct_checks (target : System.Platform.numBits = 64)
         NativeGoldBatchOpening.codec.encode child.evaluationOpening))) ++ suffix input stop
   simp only [List.append_assoc]
   rfl
+
+def wireBatchOpeningModel (target : System.Platform.numBits = 64)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512) :
+    NativeGoldBatchOpening.Opening :=
+  wireOpeningModel target (alloc.vec.Vec.deref opening.test)
+    (alloc.vec.Vec.deref opening.evaluations) (alloc.vec.Vec.deref opening.columns)
+
+def wireNttChildModel (target : System.Platform.numBits = 64)
+    (child : statement.WireNttProof statement.native_field.Goldilocks
+      (statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)) :
+    NativeGoldNttRelationWire.Proof :=
+  ⟨goldWireTable target (alloc.vec.Vec.deref child.coefficients),
+    goldWireTable target (alloc.vec.Vec.deref child.evaluations),
+    wireBatchOpeningModel target child.coefficient_opening,
+    wireBatchOpeningModel target child.evaluation_opening⟩
+
+/-- A successful execution of the entrypoint's NTT child callback matches
+the canonical bytes of the live proof through its returned cursor. -/
+theorem match_wire_ntt_child_frame (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start stop : Std.Usize)
+    (child : statement.WireNttProof statement.native_field.Goldilocks
+      (statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512))
+    (run : statement.match_wire_ntt_child input start child = ok (.Ok stop)) :
+    suffix input start = NativeGoldNttRelationWire.proofCodec.encode (wireNttChildModel target child) ++
+      suffix input stop := by
+  unfold statement.match_wire_ntt_child at run
+  obtain ⟨tables, tablesRun, afterTableRun⟩ := successfulBind run
+  cases tables with
+  | none => cases Result.ok.inj afterTableRun
+  | some afterTables =>
+    obtain ⟨coefficient, coefficientRun, afterCoefficientRun⟩ := successfulBind afterTableRun
+    cases coefficient with
+    | none => cases Result.ok.inj afterCoefficientRun
+    | some afterCoefficient =>
+      obtain ⟨evaluation, evaluationRun, returned⟩ := successfulBind afterCoefficientRun
+      cases evaluation with
+      | none => cases Result.ok.inj returned
+      | some next =>
+        have ending : next = stop := core.result.Result.Ok.inj (Result.ok.inj returned)
+        subst next
+        exact ntt_child_frame_of_direct_checks target input start afterTables afterCoefficient stop
+          _ _ _ _ _ _ _ _ tablesRun coefficientRun evaluationRun
+
+def wireNttChildrenModel (target : System.Platform.numBits = 64)
+    (children : Slice (statement.WireNttProof statement.native_field.Goldilocks
+      (statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512))) :
+    NativePrefixCodec.Vector NativeGoldNttRelationWire.Proof :=
+  ⟨children.val.map (wireNttChildModel target), by
+    have fits := children.len.hmax
+    rw [UScalarTy.Usize_numBits_eq, target, Slice.len_val] at fits
+    simpa only [List.length_map] using fits⟩
+
+/-- The entrypoint's successful count, child, and range checks account for
+the entire canonical NTT vector at its claimed ending cursor. -/
+theorem check_ntt_opening_status_frame (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start stop : Std.Usize)
+    (children : Slice (statement.WireNttProof statement.native_field.Goldilocks
+      (statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)))
+    (run : statement.check_ntt_opening_status input start stop children = ok (.Ok ())) :
+    suffix input start = (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).encode
+      (wireNttChildrenModel target children) ++ suffix input stop := by
+  let check := statement.check_ntt_opening_status.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeNttWireMismatch
+  have gated : ∃ first, statement.ntt_children_start input start children.len = ok (some first) ∧
+      statement.match_ntt_children check first children.len (input, children) = ok (.Ok stop) := by
+    unfold statement.check_ntt_opening_status at run
+    obtain ⟨countResult, checked, remaining⟩ := successfulBind run
+    cases countResult with
+    | none => cases Result.ok.inj remaining
+    | some first =>
+      obtain ⟨verdict, childrenRun, finished⟩ := successfulBind remaining
+      cases verdict with
+      | Err error =>
+        change ok (core.result.Result.Err (T := Unit) error) =
+          ok (core.result.Result.Ok ()) at finished
+        cases Result.ok.inj finished
+      | Ok cursor =>
+        by_cases exactEnd : cursor = stop
+        · exact ⟨first, checked, by simpa only [exactEnd] using childrenRun⟩
+        · change (if cursor = stop then ok (core.result.Result.Ok ())
+            else ok (core.result.Result.Err statement.NttWireMismatch.End)) =
+              ok (core.result.Result.Ok ()) at finished
+          simp [exactEnd] at finished
+  obtain ⟨first, gate, childRun⟩ := gated
+  obtain ⟨raw, read, rawAt⟩ := ntt_children_start_success target input start children.len first gate
+  have fits := children.len.hmax
+  rw [UScalarTy.Usize_numBits_eq, target] at fits
+  have castAt : raw = UScalar.cast .U64 children.len := by
+    apply UScalar.eq_of_val_eq
+    rw [UScalar.cast_val_eq, UScalarTy.U64_numBits_eq, Nat.mod_eq_of_lt fits, rawAt]
+  rw [castAt] at read
+  have checkedCount :=
+    (match_wire_word_iff input start first (UScalar.cast .U64 children.len)).mpr read
+  have matched : statement.match_wire_vector check input start children.len statement.NttWireMismatch.Count
+      (input, children) = ok (.Ok stop) := by
+    simp only [statement.match_wire_vector, lift, bind_tc_ok, checkedCount]
+    exact childRun
+  have count : children.len.val = (wireNttChildrenModel target children).val.length := by
+    simp only [Slice.len_val, wireNttChildrenModel, List.length_map]
+  apply match_wire_vector_codec_frame target NativeGoldNttRelationWire.proofCodec check
+    input start children.len stop statement.NttWireMismatch.Count (input, children)
+    (wireNttChildrenModel target children) count (fun capture => capture = (input, children)) rfl matched
+  intro current updated index pos next inside called held
+  subst current
+  have bound : index.val < children.val.length := by simpa only [wireNttChildrenModel, List.length_map] using inside
+  obtain ⟨child, indexed, atIndex⟩ := WP.spec_imp_exists (Slice.index_usize_spec children index bound)
+  change check.call_mut (input, children) (index, pos) = _ at called
+  simp only [check, statement.check_ntt_opening_status.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeNttWireMismatch.call_mut,
+    indexed, bind_tc_ok] at called
+  obtain ⟨verdict, childChecked, returned⟩ := successfulBind called
+  have same := Result.ok.inj returned
+  have accepted : verdict = .Ok next := congrArg Prod.fst same
+  rw [accepted] at childChecked
+  refine ⟨(congrArg Prod.snd same).symm, ?_⟩
+  have frame := match_wire_ntt_child_frame target input pos next child childChecked
+  simpa only [atIndex, wireNttChildrenModel, List.getElem_map] using frame
 
 /-- The live folded-table check and the two opening comparisons account for
 one complete NTT child, through the evaluation writer's returned cursor. -/

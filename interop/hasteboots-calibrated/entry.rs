@@ -139,9 +139,47 @@ fn match_batch_opening(
     bytes: &[u8],
     pos: usize,
     opening: &BatchOpening<F, Digest512>,
-) -> Result<usize, Error> {
+) -> Option<usize> {
     match_wire_opening(bytes, pos, &opening.test, &opening.evaluations, &opening.columns)
-        .ok_or_else(|| "typed NTT batch opening differs from the wire".into())
+}
+
+enum NttWireMismatch {
+    Count,
+    Tables,
+    Opening,
+    End,
+}
+
+fn match_wire_ntt_child(
+    bytes: &[u8],
+    pos: usize,
+    child: &snarks::packed_ntt::CanonicalProof<F, BatchOpening<F, Digest512>>,
+) -> Result<usize, NttWireMismatch> {
+    let Some(pos) = match_folded_tables(bytes, pos, &child.coefficients, &child.evaluations) else {
+        return Err(NttWireMismatch::Tables);
+    };
+    let Some(pos) = match_batch_opening(bytes, pos, &child.coefficient_opening) else {
+        return Err(NttWireMismatch::Opening);
+    };
+    match match_batch_opening(bytes, pos, &child.evaluation_opening) {
+        Some(end) => Ok(end),
+        None => Err(NttWireMismatch::Opening),
+    }
+}
+
+fn check_ntt_opening_status(
+    bytes: &[u8],
+    start: usize,
+    end: usize,
+    children: &[snarks::packed_ntt::CanonicalProof<F, BatchOpening<F, Digest512>>],
+) -> Result<(), NttWireMismatch> {
+    let Some(first) = statement_reader::ntt_children_start(bytes, start, children.len()) else {
+        return Err(NttWireMismatch::Count);
+    };
+    let pos = statement_reader::match_ntt_children(first, children.len(), |index, pos| {
+        match_wire_ntt_child(bytes, pos, &children[index])
+    })?;
+    if pos == end { Ok(()) } else { Err(NttWireMismatch::End) }
 }
 
 fn check_ntt_opening_encodings(
@@ -150,24 +188,12 @@ fn check_ntt_opening_encodings(
     end: usize,
     children: &[snarks::packed_ntt::CanonicalProof<F, BatchOpening<F, Digest512>>],
 ) -> Result<(), Error> {
-    let pos = statement_reader::ntt_children_start(bytes, start, children.len())
-        .ok_or("typed NTT child count differs from the wire")?;
-    let pos = statement_reader::match_ntt_children(pos, children.len(), |index, pos| {
-        let child = &children[index];
-        statement_reader::match_ntt_child(
-            pos,
-            |pos| {
-                match_folded_tables(bytes, pos, &child.coefficients, &child.evaluations)
-                    .ok_or_else(|| "typed NTT folded tables differ from the wire".into())
-            },
-            |pos| match_batch_opening(bytes, pos, &child.coefficient_opening),
-            |pos| match_batch_opening(bytes, pos, &child.evaluation_opening),
-        )
-    })?;
-    if pos != end {
-        return Err("typed NTT children differ from the wire range".into());
-    }
-    Ok(())
+    check_ntt_opening_status(bytes, start, end, children).map_err(|mismatch| match mismatch {
+        NttWireMismatch::Count => "typed NTT child count differs from the wire".into(),
+        NttWireMismatch::Tables => "typed NTT folded tables differ from the wire".into(),
+        NttWireMismatch::Opening => "typed NTT batch opening differs from the wire".into(),
+        NttWireMismatch::End => "typed NTT children differ from the wire range".into(),
+    })
 }
 
 pub(super) fn statement_fields(bytes: &[u8]) -> Result<[([F; 728], F); 3], Error> {
@@ -278,7 +304,7 @@ mod tests {
         assert!(match_encoding(&file[..end - 1], start, &opening).is_err());
         file[end - 1] ^= 1;
         assert!(match_encoding(&file, start, &opening).is_err());
-        assert!(match_batch_opening(&file, start, &opening).is_err());
+        assert!(match_batch_opening(&file, start, &opening).is_none());
     }
 
     #[test]

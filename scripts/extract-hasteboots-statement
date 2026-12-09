@@ -2051,7 +2051,41 @@ entry_body("match_wire_opening", match_wire_opening_pattern, """
 match_batch_opening_pattern = r"^fn match_batch_opening\(.*?^\}"
 entry_body("match_batch_opening", match_batch_opening_pattern, """
     match_wire_opening(bytes, pos, &opening.test, &opening.evaluations, &opening.columns)
-        .ok_or_else(|| "typed NTT batch opening differs from the wire".into())
+}
+""")
+match_wire_ntt_child_pattern = r"^fn match_wire_ntt_child\(.*?^\}"
+entry_body("match_wire_ntt_child", match_wire_ntt_child_pattern, """
+    let Some(pos) = match_folded_tables(bytes, pos, &child.coefficients, &child.evaluations) else {
+        return Err(NttWireMismatch::Tables);
+    };
+    let Some(pos) = match_batch_opening(bytes, pos, &child.coefficient_opening) else {
+        return Err(NttWireMismatch::Opening);
+    };
+    match match_batch_opening(bytes, pos, &child.evaluation_opening) {
+        Some(end) => Ok(end),
+        None => Err(NttWireMismatch::Opening),
+    }
+}
+""")
+check_ntt_opening_status_pattern = r"^fn check_ntt_opening_status\(.*?^\}"
+entry_body("check_ntt_opening_status", check_ntt_opening_status_pattern, """
+    let Some(first) = statement_reader::ntt_children_start(bytes, start, children.len()) else {
+        return Err(NttWireMismatch::Count);
+    };
+    let pos = statement_reader::match_ntt_children(first, children.len(), |index, pos| {
+        match_wire_ntt_child(bytes, pos, &children[index])
+    })?;
+    if pos == end { Ok(()) } else { Err(NttWireMismatch::End) }
+}
+""")
+check_ntt_opening_encodings_pattern = r"^fn check_ntt_opening_encodings\(.*?^\}"
+entry_body("check_ntt_opening_encodings", check_ntt_opening_encodings_pattern, """
+    check_ntt_opening_status(bytes, start, end, children).map_err(|mismatch| match mismatch {
+        NttWireMismatch::Count => "typed NTT child count differs from the wire".into(),
+        NttWireMismatch::Tables => "typed NTT folded tables differ from the wire".into(),
+        NttWireMismatch::Opening => "typed NTT batch opening differs from the wire".into(),
+        NttWireMismatch::End => "typed NTT children differ from the wire range".into(),
+    })
 }
 """)
 
@@ -2067,27 +2101,24 @@ gold_wire_table += "\n".join(
         .replace("&[F]", "&[native_field::Goldilocks]")
     for pattern in (match_gold_wire_row_pattern, match_wire_path_pattern, match_wire_opening_pattern)
 ) + "\n"
-entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?^\}", """
-    let pos = statement_reader::ntt_children_start(bytes, start, children.len())
-        .ok_or("typed NTT child count differs from the wire")?;
-    let pos = statement_reader::match_ntt_children(pos, children.len(), |index, pos| {
-        let child = &children[index];
-        statement_reader::match_ntt_child(
-            pos,
-            |pos| {
-                match_folded_tables(bytes, pos, &child.coefficients, &child.evaluations)
-                    .ok_or_else(|| "typed NTT folded tables differ from the wire".into())
-            },
-            |pos| match_batch_opening(bytes, pos, &child.coefficient_opening),
-            |pos| match_batch_opening(bytes, pos, &child.evaluation_opening),
-        )
-    })?;
-    if pos != end {
-        return Err("typed NTT children differ from the wire range".into());
-    }
-    Ok(())
-}
-""")
+
+for path, name, alias in (
+    ("pcs/src/matrix_weighted.rs", "BatchOpening", "WireBatchOpening"),
+    ("snarks/src/packed_ntt.rs", "CanonicalProof", "WireNttProof"),
+):
+    layout = fragment(re.sub(r"^\s*///[^\n]*", "", pinned_file(path), flags=re.M),
+                      rf"^pub struct {name}<.*?^\}}")
+    gold_wire_table += "\n" + layout.replace(f"struct {name}", f"struct {alias}").replace(
+        "Vec<Column<F, O>>", "Vec<WireColumn<F, O>>") + "\n"
+gold_wire_table += "\npub " + fragment(entry, r"^enum NttWireMismatch \{.*?^\}") + "\n"
+gold_wire_table += "\n".join(
+    "pub " + fragment(entry, pattern)
+        .replace("statement_reader::", "")
+        .replace("snarks::packed_ntt::CanonicalProof<", "WireNttProof<")
+        .replace("BatchOpening<F,", "WireBatchOpening<native_field::Goldilocks,")
+        .replace("WireNttProof<F,", "WireNttProof<native_field::Goldilocks,")
+    for pattern in (match_batch_opening_pattern, match_wire_ntt_child_pattern, check_ntt_opening_status_pattern)
+) + "\n"
 entry_body("Remaining::write", r"^impl Write for Remaining<'_> \{.*?^\}", """
     fn write(&mut self, chunk: &[u8]) -> io::Result<usize> {
         statement_reader::match_write(self.input, &mut self.pos, chunk)
@@ -8238,7 +8269,6 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.ntt_children_start_of_word",
          "HasteBootsExtractedStatement.ntt_children_start_success",
          "HasteBootsExtractedStatement.match_ntt_children_exact",
-         "HasteBootsExtractedStatement.match_ntt_child_success",
          "HasteBootsExtractedStatement.match_wire_word_iff",
          "HasteBootsExtractedStatement.match_wire_word_frame",
          "HasteBootsExtractedStatement.match_ntt_children_cursor_chain",
@@ -8286,7 +8316,6 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.matchWrites_success_rechunk",
          "HasteBootsExtractedStatement.matchChunks_success_append",
          "HasteBootsExtractedStatement.match_ntt_children_stream",
-         "HasteBootsExtractedStatement.match_ntt_child_writes",
          "HasteBootsExtractedStatement.match_ntt_children_opening_stream",
          "HasteBootsExtractedStatement.compiled_batch_column_bytes_exact",
          "HasteBootsExtractedStatement.compiled_batch_opening_bytes_exact",
@@ -8296,6 +8325,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.match_wire_path_frame",
          "HasteBootsExtractedStatement.match_wire_opening_frame",
          "HasteBootsExtractedStatement.ntt_child_frame_of_direct_checks",
+         "HasteBootsExtractedStatement.match_wire_ntt_child_frame",
+         "HasteBootsExtractedStatement.check_ntt_opening_status_frame",
          "HasteBootsExtractedStatement.ntt_child_decode_of_live_checks",
          "HasteBootsExtractedStatement.match_chunk_frame", "HasteBootsExtractedStatement.serialized_file",
          "HasteBootsExtractedStatement.match_chunk_complete", "HasteBootsExtractedStatement.serialized_file_iff",

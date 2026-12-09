@@ -363,34 +363,6 @@ theorem match_wire_word_frame (input : Slice Std.U8)
     suffix input start = NativeUsizeMessage.encode (wireWord expected) ++ suffix input stop :=
   word_prefixes input start expected stop ((match_wire_word_iff input start stop expected).mp run)
 
-/-- A successful native child writer returns the cursor of the evaluation
-opening, after matching the folded tables and the coefficient opening. -/
-theorem match_ntt_child_success {E T C V : Type}
-    (tables : core.ops.function.FnOnce T Std.Usize (core.result.Result Std.Usize E))
-    (coefficient : core.ops.function.FnOnce C Std.Usize (core.result.Result Std.Usize E))
-    (evaluation : core.ops.function.FnOnce V Std.Usize (core.result.Result Std.Usize E))
-    (start stop : Std.Usize) (t : T) (c : C) (v : V)
-    (run : statement.match_ntt_child tables coefficient evaluation start t c v = ok (.Ok stop)) :
-    ∃ afterTables afterCoefficient,
-      tables.call_once t start = ok (.Ok afterTables) ∧
-      coefficient.call_once c afterTables = ok (.Ok afterCoefficient) ∧
-      evaluation.call_once v afterCoefficient = ok (.Ok stop) := by
-  unfold statement.match_ntt_child at run
-  obtain ⟨tablesResult, tablesRun, rest⟩ := successfulBind run
-  cases tablesResult with
-  | Err error =>
-    change ok (core.result.Result.Err (T := Std.Usize) error) = ok (core.result.Result.Ok stop) at rest
-    cases Result.ok.inj rest
-  | Ok afterTables =>
-    change (coefficient.call_once c afterTables >>= _) = ok (core.result.Result.Ok (E := E) stop) at rest
-    obtain ⟨coefficientResult, coefficientRun, last⟩ := successfulBind rest
-    cases coefficientResult with
-    | Err error =>
-      change ok (core.result.Result.Err (T := Std.Usize) error) = ok (core.result.Result.Ok stop) at last
-      cases Result.ok.inj last
-    | Ok afterCoefficient =>
-      exact ⟨afterTables, afterCoefficient, tablesRun, coefficientRun, last⟩
-
 /-- Model the extracted writer loop, carrying the returned byte cursor
 and stopping at the first serializer error. -/
 def runNttChildWriter {E F : Type}
