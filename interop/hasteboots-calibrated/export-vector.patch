@@ -148,7 +148,7 @@ index afe8aaa..e6946b1 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..377adfe 100644
+index 5215991..20016bb 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -500,32 +500,31 @@
@@ -340,7 +340,18 @@ index 5215991..377adfe 100644
      }
 
      fn structured<F: PrimeField>(&self, query: &[MatrixPair<F>]) -> Result<Vec<F>, Error> {
-@@ -739,20 +722,18 @@
+@@ -686,9 +669,7 @@
+         let mut result = vec![F::zero(); self.width * rows];
+         for (left, weight) in weights.iter().enumerate() {
+             for a in 0..self.width {
+-                for c in 0..self.width {
+-                    result[a * rows + left * self.width + c] = weight.values()[a * self.width + c];
+-                }
++                copy_structured_weight_row(weight.values(), &mut result, self.width, rows, left, a);
+             }
+         }
+         Ok(result)
+@@ -739,20 +720,18 @@
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -367,7 +378,7 @@ index 5215991..377adfe 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +869,14 @@
+@@ -888,12 +867,14 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -386,7 +397,7 @@ index 5215991..377adfe 100644
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1070,336 @@
+@@ -1087,3 +1068,349 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -722,6 +733,19 @@ index 5215991..377adfe 100644
 +        slot += 1;
 +    }
 +    Ok(weights)
++}
++
++/// Copy one matrix row into its lane-major block in the structured weights.
++pub fn copy_structured_weight_row<T: Copy>(
++    source: &[T], output: &mut [T], width: usize, rows: usize, left: usize, lane: usize,
++) {
++    let source_start = lane * width;
++    let target_start = lane * rows + left * width;
++    let mut channel = 0;
++    while channel < width {
++        output[target_start + channel] = source[source_start + channel];
++        channel += 1;
++    }
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
