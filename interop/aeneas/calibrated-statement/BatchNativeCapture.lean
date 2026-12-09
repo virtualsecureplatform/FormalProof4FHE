@@ -857,6 +857,99 @@ theorem checkCompletedBatchAuthentication_sound (world : InputIndexedOracle.Worl
   simpa only [dite_eq_left slot.isLt, Fin.eta, decide_eq_true_eq] using
     List.all_eq_true.mp checked (slot.val, flow) completed
 
+/-- A native claim callback returns the verifier's mismatch error and stops
+the extracted sequential loop before any later claim is read. -/
+def batchNativeClaimCallback {E : Type} {count : Nat} (compare : Fin count → Result Bool)
+    (mismatch : E) : core.ops.function.FnMut Unit Std.Usize (core.result.Result Unit E) :=
+  let check := fun index : Std.Usize => do
+    if bound : index.val < count then
+      let bad ← compare ⟨index.val, bound⟩
+      ok (if bad then .Err mismatch else .Ok ())
+    else ok (.Err mismatch)
+  { FnOnceInst := ⟨fun _ => check⟩
+    call_mut := fun state index => do
+      let result ← check index
+      ok (result, state) }
+
+def batchNativeResultAccepted {E : Type} (result : Result (core.result.Result Unit E)) :
+    Result Bool := do
+  let returned ← result
+  ok (match returned with | .Ok _ => true | .Err _ => false)
+
+private theorem batch_native_claim_range_exact {E : Type} {count : Nat}
+    (compare : Fin count → Result Bool) (mismatch : E) (indices : List (Fin count))
+    (start : Std.Usize)
+    (ordered : indices.map Fin.val = List.range' start.val indices.length)
+    (fits : start.val + indices.length ≤ Std.Usize.max) :
+    batchNativeResultAccepted
+      (runClassicalChildCalls (batchNativeClaimCallback compare mismatch) indices.length start ()) =
+      batchClaimLoop compare indices := by
+  induction indices generalizing start with
+  | nil => rfl
+  | cons first rest ih =>
+    simp only [List.map_cons, List.length_cons, List.range'_succ, List.cons.injEq] at ordered
+    obtain ⟨firstAt, restAt⟩ := ordered
+    have bound : start.val < count := firstAt ▸ first.isLt
+    have indexAt : (⟨start.val, bound⟩ : Fin count) = first := Fin.ext firstAt.symm
+    simp only [List.length_cons] at fits
+    have nextFits : start.val + (1#usize : Std.Usize).val ≤ Std.Usize.max := by scalar_tac
+    obtain ⟨next, added, nextValue⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := start) (y := 1#usize) nextFits)
+    have tailFits : next.val + rest.length ≤ Std.Usize.max := by scalar_tac
+    have tailOrder : rest.map Fin.val = List.range' next.val rest.length := by
+      simpa only [nextValue, show (1#usize : Std.Usize).val = 1 from rfl] using restAt
+    simp only [List.length_cons, runClassicalChildCalls, batchClaimLoop, batchNativeClaimCallback,
+      dite_eq_left bound, indexAt]
+    cases compare first with
+    | fail _ | div => rfl
+    | ok bad =>
+      cases bad with
+      | true => rfl
+      | false =>
+        simp only [Bool.false_eq_true, ite_false, bind_tc_ok, added]
+        exact ih next tailOrder tailFits
+
+/-- The extracted Rust loop checks exactly the original claims in order. -/
+theorem batch_native_claim_loop_exact {E : Type} {count : Nat}
+    (compare : Fin count → Result Bool) (mismatch : E) (nativeCount : Std.Usize)
+    (countAt : nativeCount.val = count) :
+    batchNativeResultAccepted
+      (statement.classical_child_calls (batchNativeClaimCallback compare mismatch) () nativeCount) =
+      batchClaimLoop compare (List.finRange count) := by
+  have ordered : (List.finRange count).map Fin.val = List.range' (0#usize : Std.Usize).val
+      (List.finRange count).length := by
+    change (List.finRange count).map Fin.val = List.range' 0 (List.finRange count).length
+    rw [List.length_finRange, ← List.range_eq_range']
+    apply List.ext_getElem
+    · simp
+    · intro i _ _
+      simp
+  have lengthAt := countAt.trans (List.length_finRange (n := count)).symm
+  have bounded : nativeCount.val ≤ Std.Usize.max := by scalar_tac
+  rw [classical_child_calls_exact, lengthAt]
+  exact batch_native_claim_range_exact compare mismatch (List.finRange count) 0#usize ordered
+    (by simpa only [show (0#usize : Std.Usize).val = 0 from rfl, Nat.zero_add, List.length_finRange, ← countAt]
+      using bounded)
+
+/-- Preserve the Rayon error, or run the ordered original-claim loop on success. -/
+def batchNativeFinish {E : Type} {count : Nat} (workers : core.result.Result Unit E)
+    (compare : Fin count → Result Bool) (mismatch : E) (nativeCount : Std.Usize) :
+    Result (core.result.Result Unit E) :=
+  match workers with
+  | .Err error => ok (.Err error)
+  | .Ok _ => statement.classical_child_calls (batchNativeClaimCallback compare mismatch) () nativeCount
+
+private theorem batch_native_finish_exact {E : Type} {count : Nat}
+    (workers : core.result.Result Unit E) (compare : Fin count → Result Bool) (mismatch : E)
+    (nativeCount : Std.Usize) (countAt : nativeCount.val = count) :
+    batchNativeResultAccepted (batchNativeFinish workers compare mismatch nativeCount) =
+      match workers with
+      | .Ok _ => batchClaimLoop compare (List.finRange count)
+      | .Err _ => ok false := by
+  cases workers with
+  | Err _ => rfl
+  | Ok _ => exact batch_native_claim_loop_exact compare mismatch nativeCount countAt
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay captured Rayon flows directly against the extracted callback in the deployment hash world. -/
 theorem replayCapturedRayon_batch_sha512_flows
@@ -892,24 +985,32 @@ theorem replayCapturedRayon_batch_sha512_flows
     (pending : before.memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val))
     (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
     (w : width.val = ctx.parameters.width.val)
-    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val))
+    (nativeCount : Std.Usize) (countAt : nativeCount.val = work.binding.queries.val.length) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
       recordedBatchOpeningScheduler (extra + events.length) before.memory) world).run
-    ((match result with
-      | .Ok _ => batchClaimLoop (preparedBatchComparison target ctx work c width cols)
-          (List.finRange work.binding.queries.val.length)
-      | .Err _ => ok false) = ok true ↔
+    (batchNativeResultAccepted (batchNativeFinish result (preparedBatchComparison target ctx work c width cols)
+      "incorrect batch opening value" nativeCount) = ok true ↔
       (NativeGoldNttRelationOpenings.advance before call execution.1).isSome = true) ∧
     execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
       events.map Prod.snd := by
   dsimp only
   have advances := checked_batch_authentication_advance ctx _ work prepared events authenticated extra before call pending
   dsimp only at advances
-  rw [advances]
-  apply replayCapturedRayon_batch_native_authentication_logs target ctx _ work prepared workers capture
-    result flag drive checked tables message block blowup constructed events authenticated
-    _ extra before.memory pending c width cols w right
+  rw [batch_native_finish_exact _ _ _ _ countAt, advances]
+  suffices callbackAgreement : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
+      NativeGoldBatchPcsProgram.remainingAuthentication
+        (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)
+        work events slot = [] ∧
+      ∃ columnOffset indexOffset, rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
+        Nonempty (PreparedBatchNativeReturn
+          (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)
+          work slot flow) by
+    have replayed := replayCapturedRayon_batch_native_authentication_logs target ctx _ work prepared workers capture
+      result flag drive checked tables message block blowup constructed events authenticated
+      callbackAgreement extra before.memory pending c width cols w right
+    cases result <;> exact replayed
   intro slot flow completed
   obtain ⟨columnOffset, indexOffset, paired, operands, path, contents, returned⟩ :=
     callbacks slot flow completed

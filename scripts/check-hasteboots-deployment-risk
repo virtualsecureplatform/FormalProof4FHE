@@ -575,6 +575,7 @@ def main():
                 "HasteBootsExtractedStatement.checked_batch_authentication_ntt_relation_program",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_authentication_logs",
                 "HasteBootsExtractedStatement.checkCompletedBatchAuthentication_sound",
+                "HasteBootsExtractedStatement.batch_native_claim_loop_exact",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_sha512_flows",
                 "FormalProof4FHE.HasteBoots.NativeGoldColumnAuthentication.verify_observations",
                 "FormalProof4FHE.HasteBoots.NativeGoldBatchPcsProgram.checkAuthenticationCapture_sound",
