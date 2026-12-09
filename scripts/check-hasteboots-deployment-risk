@@ -691,6 +691,7 @@ def main():
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
                 "HasteBootsExtractedStatement.prepared_batch_worker_authentication_log",
                 "HasteBootsExtractedStatement.prepared_batch_index_reply_worklist",
+                "HasteBootsExtractedStatement.prepared_batch_index_start_of_transcript",
                 "HasteBootsExtractedStatement.prepared_batch_index_output_of_start",
                 "HasteBootsExtractedStatement.prepared_batch_worklist_of_captured_reply",
                 "HasteBootsExtractedStatement.captured_batch_job_index",

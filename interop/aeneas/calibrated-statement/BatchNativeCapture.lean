@@ -472,8 +472,9 @@ theorem prepared_batch_worker_authentication_log
     OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
 
 open FormalProof4FHE.HasteBoots in
-/-- The final SHAKE request of batch preparation determines the exact
-sorted worker worklist, including duplicate draws before deduplication. -/
+/-- The final SHAKE request extends the completed field transcript with the
+linear responses, index domain, and requested byte count. Its reply determines
+the sorted worker worklist. -/
 theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Context)
     (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
     (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work) :
@@ -483,7 +484,14 @@ theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Con
       work.jobs.map NativeGoldColumnWorker.Job.index =
         NativeIndexRequest.distinct (NativeIndexRequest.ordered (ctx.parameters.code.blocks.val)
           ctx.parameters.queries.val reply) ∧
-      reply = InputIndexedOracle.bytes world key 0 (ctx.parameters.queries.val * 8) := by
+      reply = InputIndexedOracle.bytes world key 0 (ctx.parameters.queries.val * 8) ∧
+      ∃ geometry binding fieldState fieldParent,
+        (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+          ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+          .sampling geometry binding (.finished fieldState fieldParent) ∧
+        key = (NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses fieldParent ctx.opening)
+          ctx.parameters.code.blocks).input ++ TranscriptFrame.encode
+            ⟨2, NativeGoldBatchColumns.label, TranscriptFrame.littleEndian 8 (ctx.parameters.queries.val * 8)⟩ := by
   obtain ⟨geometry, binding, state, weights, sample, planRoot, test, evaluations, jobs,
     columns, _, _, _, attached, rfl⟩ := NativeGoldBatchPcsProgram.prepared_origin ctx world work prepared
   obtain ⟨next, prefixRun, structured, sampled, count⟩ :=
@@ -500,7 +508,7 @@ theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Con
     ctx.parameters.queries world valid
   let prefixLog := (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description
     ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.2
-  refine ⟨prefixLog, key, reply, ?_, ?_, rfl⟩
+  refine ⟨prefixLog, key, reply, ?_, ?_, rfl, geometry, binding, state, next, prefixRun, rfl⟩
   · simp only [NativeGoldBatchPcsProgram.run_prepareProgram, NativeGoldBatchColumns.run_protocol, prefixRun,
       NativeGoldBatchColumns.continuePrelude, NativeGoldBatchColumns.run_afterField, structured]
     rw [request]
@@ -508,6 +516,34 @@ theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Con
     rw [request] at sampled
     cases sampled
     rfl
+
+open FormalProof4FHE.HasteBoots in
+/-- The native transcript through the sampling request identifies the final
+SHAKE start when the completed field transcript and framed suffix agree. -/
+theorem prepared_batch_index_start_of_transcript (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (fieldState : NativeFieldVector.State) (fieldParent : NativeTranscript.Transcript)
+    (fieldRun : (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+      .sampling geometry binding (.finished fieldState fieldParent))
+    (nativeKey : InputIndexedOracle.Input)
+    (keyAt : nativeKey = (NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses fieldParent ctx.opening)
+      ctx.parameters.code.blocks).input ++ TranscriptFrame.encode
+        ⟨2, NativeGoldBatchColumns.label, TranscriptFrame.littleEndian 8 (ctx.parameters.queries.val * 8)⟩) :
+    (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.dropLast.getLast? =
+      some (.start nativeKey) := by
+  obtain ⟨prefixLog, key, reply, history, _, _, actualGeometry, actualBinding, actualState,
+    actualParent, completed, request⟩ := prepared_batch_index_reply_worklist ctx world work prepared
+  have parentEq := (NativeFieldVector.Status.finished.inj
+    (NativeGoldBatchPrelude.Outcome.sampling.inj (completed.symm.trans fieldRun)).2.2).2
+  have keyEq : key = nativeKey := request.trans (parentEq.symm ▸ keyAt.symm)
+  rw [history, show prefixLog ++ [.start key, .output key 0 reply] =
+    (prefixLog ++ [.start key]) ++ [.output key 0 reply] by
+      simp only [List.append_assoc, List.cons_append, List.nil_append]]
+  rw [List.dropLast_concat, List.getLast?_append_of_ne_nil _ (by simp)]
+  simp only [List.getLast?_singleton, keyEq]
 
 open FormalProof4FHE.HasteBoots in
 /-- Once the captured SHAKE input is identified in the preparation log,
@@ -521,7 +557,7 @@ theorem prepared_batch_index_output_of_start (ctx : NativeGoldBatchPcsProgram.Co
     (replyAt : InputIndexedOracle.bytes world key 0 (ctx.parameters.queries.val * 8) = reply) :
     (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
       some (.output key 0 reply) := by
-  obtain ⟨prefixLog, expectedKey, expectedReply, history, _, squeeze⟩ :=
+  obtain ⟨prefixLog, expectedKey, expectedReply, history, _, squeeze, _⟩ :=
     prepared_batch_index_reply_worklist ctx world work prepared
   have split : prefixLog ++ [.start expectedKey, .output expectedKey 0 expectedReply] =
       (prefixLog ++ [.start expectedKey]) ++ [.output expectedKey 0 expectedReply] := by
@@ -544,7 +580,7 @@ theorem prepared_batch_worklist_of_captured_reply (ctx : NativeGoldBatchPcsProgr
     (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
       ctx.parameters.queries.val reply) = nativeIndices) :
     work.jobs.map NativeGoldColumnWorker.Job.index = nativeIndices := by
-  obtain ⟨prefixLog, expectedKey, expectedReply, history, worklist, _⟩ :=
+  obtain ⟨prefixLog, expectedKey, expectedReply, history, worklist, _, _⟩ :=
     prepared_batch_index_reply_worklist ctx world work prepared
   rw [history, List.getLast?_append_of_ne_nil _ (by simp)] at observed
   have replyEq := (NativeTranscript.Observation.output.inj (Option.some.inj observed)).2.2
