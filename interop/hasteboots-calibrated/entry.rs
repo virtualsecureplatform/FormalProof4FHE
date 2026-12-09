@@ -64,6 +64,10 @@ fn match_encoding<T: serde::Serialize>(
     Ok(remaining.pos)
 }
 
+fn match_gold_wire_table(bytes: &[u8], pos: usize, table: &[Vec<F>]) -> Option<usize> {
+    statement_reader::match_wire_table(bytes, pos, table, |value| value.wire_word())
+}
+
 fn match_folded_tables(
     bytes: &[u8],
     mut pos: usize,
@@ -71,8 +75,7 @@ fn match_folded_tables(
 ) -> Result<usize, Error> {
     let mismatch = "typed NTT folded tables differ from the wire";
     for table in tables {
-        pos = statement_reader::match_wire_table(bytes, pos, table, F::wire_word)
-            .ok_or(mismatch)?;
+        pos = match_gold_wire_table(bytes, pos, table).ok_or(mismatch)?;
     }
     Ok(pos)
 }

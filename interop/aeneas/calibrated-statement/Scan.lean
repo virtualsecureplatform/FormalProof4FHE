@@ -782,6 +782,43 @@ theorem match_wire_table_live_frame {T F : Type}
     rw [wordAt, meaningAt, cellMeaning] at frame
     exact frame
 
+/-- The extracted Goldilocks accessor returns the constructor's stored
+word, including values above the field modulus. -/
+theorem gold_wire_word_exact (cell : statement.native_field.Goldilocks) :
+    statement.native_field.Goldilocks.wire_word cell = ok cell := rfl
+
+def goldWireRow (target : System.Platform.numBits = 64)
+    (row : alloc.vec.Vec statement.native_field.Goldilocks) : NativeLookupRequestWire.Row :=
+  ⟨row.val.map wireWord, by
+    have fits := row.len.hmax
+    rw [UScalarTy.Usize_numBits_eq, target, alloc.vec.Vec.len_val] at fits
+    simpa only [List.length_map] using fits⟩
+
+/-- The canonical table made from the live vectors retains each stored word. -/
+def goldWireTable (target : System.Platform.numBits = 64)
+    (table : Slice (alloc.vec.Vec statement.native_field.Goldilocks)) : NativeLookupRequestWire.Table :=
+  ⟨table.val.map (goldWireRow target), by
+    have fits := table.len.hmax
+    rw [UScalarTy.Usize_numBits_eq, target, Slice.len_val] at fits
+    simpa only [List.length_map] using fits⟩
+
+/-- A successful call to the Goldilocks table checker used by the entrypoint
+matches the table of actual stored words, through its returned cursor. -/
+theorem match_gold_wire_table_frame (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start stop : Std.Usize)
+    (table : Slice (alloc.vec.Vec statement.native_field.Goldilocks))
+    (run : statement.match_gold_wire_table input start table = ok (some stop)) :
+    suffix input start = NativeLookupRequestWire.tableCodec.encode (goldWireTable target table) ++
+      suffix input stop := by
+  let raw := statement.match_gold_wire_table.closure.Insts.CoreOpsFunctionFnTupleSharedGoldilocksU64
+  refine match_wire_table_live_frame target raw () input start stop table (goldWireTable target table)
+    wireWord ?_ ?_ run
+  · change _ = (table.val.map (goldWireRow target)).map Subtype.val
+    rw [List.map_map]
+    rfl
+  · intro cell
+    exact ⟨cell, gold_wire_word_exact cell, rfl⟩
+
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
 theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)
