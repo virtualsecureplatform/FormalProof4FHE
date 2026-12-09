@@ -1629,9 +1629,23 @@ theorem prepared_batch_sha512_callback_of_encoded
       structuredAt evaluationsAt
     ∃ item flow, batchNativeSha512Column hasAvx2 work slot operands copy path = ok item ∧
       statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow ∧
-      Nonempty (PreparedBatchNativeReturn world work slot flow) :=
-  prepared_batch_native_column_sha512_total target hasAvx2 partition complete squeeze ctx work prepared
-    tables message blockSize blowup constructed slot _ copy path contents
+      Nonempty (PreparedBatchNativeReturn world work slot flow) ∧
+      (flow = .Continue () ↔
+        (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot))
+          world).run.1 = true) := by
+  dsimp only
+  let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+  obtain ⟨item, flow, returned, branched, ⟨native⟩⟩ :=
+    prepared_batch_native_column_sha512_total target hasAvx2 partition complete squeeze ctx work prepared
+      tables message blockSize blowup constructed slot _ copy path contents
+  refine ⟨item, flow, returned, branched, ⟨native⟩, ?_⟩
+  apply prepared_batch_callback_value ctx world work prepared tables message blockSize blowup constructed
+    slot flow
+  exact prepared_batch_callback_of_vector_native_return ctx world work prepared tables message blockSize
+    blowup constructed slot native.random native.test native.values native.structured native.responses
+    native.width native.rows native.stride native.index native.block
+    native.widthAt native.rowsAt native.strideAt native.indexAt native.blockAt native.item flow native.branched
+    native.randomRead native.testRead native.valuesRead native.toPreparedBatchVectorOperands.groupsRead native.returned
 
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The native coefficient buffer supplies the random words used by every
