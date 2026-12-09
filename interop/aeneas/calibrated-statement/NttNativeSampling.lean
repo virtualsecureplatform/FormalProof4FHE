@@ -99,6 +99,36 @@ theorem native_ntt_draw_finished_transcript
   · simp only [NativeFieldVector.finishExecute, ite_eq_right complete] at finished
     cases finished
 
+/-- Replay the native reader's byte loads and append their receipt to the pending frame. -/
+theorem native_ntt_draw_receipt_replay
+    {finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64)}
+    {digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte}
+    {config : NativeNttSampler} (fuel : Nat) (draw : NativeGoldNttRelationSampling.Draw)
+    (native : NativeNttDraw finalize digest config draw.request)
+    (padding : InputIndexedOracle.Input) (paddingSize : padding.length = 7)
+    (cacheSize : native.start.reader.stored.length = 136)
+    (cursorValid : native.start.reader.cursor < 136)
+    (receiptFits : native.final.buffered.phase.consumed.length < 2 ^ 128) :
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    let serialize := fun phase : NativeFieldPhase finalize digest =>
+      shake256NativeLayout phase.reader (shake256NativeCapacityBytes phase.reader) padding
+    (OracleProgram.run (NativeGoldNttRelationSampling.sample fuel draw.request) world).run.1 =
+      .finished draw.state draw.after →
+    ∃ attempts bytes,
+      shake256NativeMemoryReads (List.replicate attempts config.sampler.bytes.val)
+        (serialize native.start) = some (bytes, serialize native.final) ∧
+      NativeTranscript.absorb native.final.buffered.phase.pending 5 native.final.buffered.phase.label
+        (CanonicalTranscriptSampler.rustFieldReceipt world
+          native.start.buffered.phase.consumed [bytes]).run.1 = draw.after := by
+  intro world serialize finished
+  obtain ⟨attempts, bytes, reads, receipt⟩ :=
+    native_field_coefficients_memory_receipt config.sampler config.fits draw.request.count.val
+      native.start native.final native.values.val padding paddingSize cacheSize cursorValid
+      receiptFits native.returned
+  refine ⟨attempts, bytes, reads, ?_⟩
+  rw [receipt]
+  exact native_ntt_draw_finished_transcript fuel draw native finished
+
 /-- Supply the row challenge and the ordered compression challenges from the
 completed native sampler returns to the extracted opening-input collectors. -/
 theorem sampled_ntt_from_native_draws_exact
