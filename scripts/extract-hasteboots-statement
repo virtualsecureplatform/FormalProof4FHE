@@ -5605,6 +5605,16 @@ worker_address_fn += (
     "single_check_authenticated(authenticated, width, block, |(lane, coordinate)| "
     "single_coordinate_worker(random, structured, test, evaluation, values, "
     "lane, rows, stride, index, block, coordinate, step), authentication_error, coordinate_error) }\n")
+# The batch dot fold has the same initial accumulator and update as the
+# single-opening loop. The source spells the accumulator "sum" in the batch.
+batch_dot_update = fragment(batch_verify,
+    r"(\.fold\(F::zero\(\), \|sum, \(row, &a\)\| \{\s*"
+    r"sum \+ a \* column\.values\[row \* block \+ coordinate\]\s*\}\))")
+single_dot_update = fragment(single_verify,
+    r"(\.fold\(F::zero\(\), \|acc, \(row, &a\)\| \{\s*"
+    r"acc \+ a \* column\.values\[row \* block \+ coordinate\]\s*\}\))")
+if [("acc" if tok == "sum" else tok) for tok in rust_tokens(batch_dot_update)] != rust_tokens(single_dot_update):
+    raise SystemExit("Batch dot-product accumulator differs from the extracted loop")
 # Reuse the extracted single-opening reads for the batch closure only
 # when both native paths compute the same addresses.
 batch_worker_at = fragment(batch_verify, r"let at = ([^;]+);\s*if dot\(&random\) != encoded_test\[at\]")
