@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..89dbd2f 100644
+index 5215991..8fd3eb9 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -48,7 +48,22 @@ index 5215991..89dbd2f 100644
      }
 
      fn bind_many<F, H>(
-@@ -1087,3 +1090,26 @@ mod atomic_columns_tests {
+@@ -616,13 +619,7 @@ impl<C> Parameters<C> {
+             let group = representatives
+                 .iter()
+                 .position(|&j| queries[j][..self.left_vars] == query[..self.left_vars]);
+-            match group {
+-                Some(group) => groups.push(group),
+-                None => {
+-                    groups.push(representatives.len());
+-                    representatives.push(i);
+-                }
+-            }
++            batch_group_update(&mut representatives, &mut groups, i, group);
+         }
+         (representatives, groups)
+     }
+@@ -1087,3 +1084,42 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -74,6 +89,22 @@ index 5215991..89dbd2f 100644
 +    queries: &'a [Q], responses: &'a [R], values: &'a [V], groups: &[usize], index: usize,
 +) -> (&'a Q, &'a R, &'a V) {
 +    (&queries[index], &responses[groups[index]], &values[index])
++}
++
++/// Record the selected group, inserting this query as a representative on a miss.
++pub fn batch_group_update(
++    representatives: &mut Vec<usize>,
++    groups: &mut Vec<usize>,
++    index: usize,
++    group: Option<usize>,
++) {
++    match group {
++        Some(group) => groups.push(group),
++        None => {
++            groups.push(representatives.len());
++            representatives.push(index);
++        }
++    }
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..86bf48e 100644

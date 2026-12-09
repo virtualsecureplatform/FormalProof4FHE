@@ -1136,6 +1136,116 @@ theorem batch_query_grouping_exact (left : Nat)
   have matched := batch_index_grouping_exact key [] (List.finRange queries.val.length)
   simpa only [order,List.map_nil,BatchGrouping.compute] using matched
 
+open FormalProof4FHE.HasteBoots in
+/-- A native group insertion appends the selected group and preserves the
+first representative of each canonical left key. -/
+theorem batch_group_update_exact {Key : Type} [DecidableEq Key]
+    (key : Std.Usize → Key) (representatives groups : alloc.vec.Vec Std.Usize)
+    (index : Std.Usize) (group : Option Std.Usize)
+    (room : groups.val.length < Usize.max) (representativeRoom : representatives.val.length < Usize.max)
+    (chosen : group.map UScalar.val =
+      let keys := representatives.val.map key
+      let found := keys.findIdx (fun entry => decide (entry = key index))
+      if found < keys.length then some found else none) :
+    ∃ representatives' groups',
+      statement.batch_group_update representatives groups index group = ok (representatives', groups') ∧
+      let step := BatchGrouping.step (representatives.val.map key) (key index)
+      representatives'.val.map key = step.1 ∧
+      groups'.val.map UScalar.val = groups.val.map UScalar.val ++ [step.2] := by
+  let keys := representatives.val.map key
+  let found := keys.findIdx (fun entry => decide (entry = key index))
+  change group.map UScalar.val = (if found < keys.length then some found else none) at chosen
+  cases group with
+  | none =>
+    have missing : ¬ found < keys.length := by
+      intro hit
+      simp [hit] at chosen
+    obtain ⟨groups', pushed, groupsAt⟩ := WP.spec_imp_exists
+      (alloc.vec.Vec.push_spec groups (alloc.vec.Vec.len representatives) room)
+    obtain ⟨representatives', stored, representativesAt⟩ := WP.spec_imp_exists
+      (alloc.vec.Vec.push_spec representatives index representativeRoom)
+    refine ⟨representatives', groups', ?_, ?_⟩
+    · simp only [statement.batch_group_update, pushed, stored, bind_tc_ok]
+    · change representatives'.val.map key = (BatchGrouping.step keys (key index)).1 ∧ _
+      have step : BatchGrouping.step keys (key index) = (keys ++ [key index], keys.length) := by
+        change (if found < keys.length then (keys, found) else (keys ++ [key index], keys.length)) = _
+        rw [ite_eq_right missing]
+      simp only [step, representativesAt, groupsAt, List.map_append, List.map_cons, List.map_nil,
+        alloc.vec.Vec.len_val, keys, List.length_map, and_self]
+  | some nativeGroup =>
+    have present : found < keys.length := by
+      by_contra missing
+      simp [missing] at chosen
+    have groupAt : nativeGroup.val = found := by simpa [present] using chosen
+    obtain ⟨groups', pushed, groupsAt⟩ := WP.spec_imp_exists
+      (alloc.vec.Vec.push_spec groups nativeGroup room)
+    refine ⟨representatives, groups', ?_, ?_⟩
+    · simp only [statement.batch_group_update, pushed, bind_tc_ok]
+    · have step : BatchGrouping.step keys (key index) = (keys, found) := by
+        change (if found < keys.length then (keys, found) else (keys ++ [key index], keys.length)) = _
+        rw [ite_eq_left present]
+      change keys = (BatchGrouping.step keys (key index)).1 ∧
+        groups'.val.map UScalar.val = groups.val.map UScalar.val ++ [(BatchGrouping.step keys (key index)).2]
+      simp [step, groupsAt, groupAt]
+
+open FormalProof4FHE.HasteBoots in
+/-- Trace of in-order native group updates, with the result of each
+representative search checked against the canonical left keys. -/
+inductive BatchGroupUpdateTrace {Key : Type} [DecidableEq Key] (key : Std.Usize → Key) :
+    List Std.Usize → alloc.vec.Vec Std.Usize → alloc.vec.Vec Std.Usize →
+      alloc.vec.Vec Std.Usize → alloc.vec.Vec Std.Usize → Prop
+  | done representatives groups :
+      BatchGroupUpdateTrace key [] representatives groups representatives groups
+  | step index rest representatives groups nextRepresentatives nextGroups finalRepresentatives finalGroups
+      (group : Option Std.Usize)
+      (room : groups.val.length < Usize.max) (representativeRoom : representatives.val.length < Usize.max)
+      (chosen : group.map UScalar.val =
+        let keys := representatives.val.map key
+        let found := keys.findIdx (fun entry => decide (entry = key index))
+        if found < keys.length then some found else none)
+      (updated : statement.batch_group_update representatives groups index group =
+        ok (nextRepresentatives, nextGroups))
+      (tail : BatchGroupUpdateTrace key rest nextRepresentatives nextGroups finalRepresentatives finalGroups) :
+      BatchGroupUpdateTrace key (index :: rest) representatives groups finalRepresentatives finalGroups
+
+open FormalProof4FHE.HasteBoots in
+/-- Project the final native arrays onto the canonical representatives and
+the complete group list used by the batch claim callback. -/
+theorem batch_group_update_trace_exact {Key : Type} [DecidableEq Key] (key : Std.Usize → Key)
+    {indices : List Std.Usize} {representatives groups finalRepresentatives finalGroups : alloc.vec.Vec Std.Usize}
+    (trace : BatchGroupUpdateTrace key indices representatives groups finalRepresentatives finalGroups) :
+    let expected := BatchGrouping.run (representatives.val.map key) (indices.map key)
+    finalRepresentatives.val.map key = expected.1 ∧
+      finalGroups.val.map UScalar.val = groups.val.map UScalar.val ++ expected.2 := by
+  induction trace with
+  | done representatives groups => simp [BatchGrouping.run]
+  | step index rest representatives groups nextRepresentatives nextGroups finalRepresentatives finalGroups
+      group room representativeRoom chosen updated tail ih =>
+    obtain ⟨actualRepresentatives, actualGroups, executed, representativesAt, groupsAt⟩ :=
+      batch_group_update_exact key representatives groups index group room representativeRoom chosen
+    have same := Result.ok.inj (executed.symm.trans updated)
+    obtain ⟨sameRepresentatives, sameGroups⟩ := Prod.mk.inj same
+    subst nextRepresentatives
+    subst nextGroups
+    simp only [representativesAt, groupsAt, List.append_assoc, List.singleton_append] at ih
+    simpa only [List.map_cons, BatchGrouping.run] using ih
+
+open FormalProof4FHE.HasteBoots in
+/-- A trace starting from empty vectors supplies the group-array hypothesis
+of the live batch finish proof. -/
+theorem prepared_batch_group_array_exact
+    (ctx : NativeGoldBatchPcsProgram.Context) (work : NativeGoldBatchPcsProgram.Prepared)
+    (key : Std.Usize → NativeGoldQueryGroups.Key) (indices : List Std.Usize)
+    (initialRepresentatives initialGroups representatives groups : alloc.vec.Vec Std.Usize)
+    (emptyRepresentatives : initialRepresentatives.val = []) (emptyGroups : initialGroups.val = [])
+    (queryOrder : indices.map key = NativeGoldQueryGroups.keys ctx.parameters.leftVariables.val work.binding.queries)
+    (trace : BatchGroupUpdateTrace key indices initialRepresentatives initialGroups representatives groups) :
+    groups.val.map UScalar.val = (BatchGrouping.compute
+      (NativeGoldQueryGroups.keys ctx.parameters.leftVariables.val work.binding.queries)).2 := by
+  have exactGroups := (batch_group_update_trace_exact key trace).2
+  simpa only [emptyRepresentatives, emptyGroups, List.map_nil, List.nil_append, queryOrder, BatchGrouping.compute]
+    using exactGroups
+
 /-- Every original query in a prepared batch selects a response in range,
 and its checked right suffix produces a result. Only the claimed field
 values can then cause the terminal comparison to reject. -/
