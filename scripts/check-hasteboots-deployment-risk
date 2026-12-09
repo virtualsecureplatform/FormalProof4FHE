@@ -1013,6 +1013,13 @@ def main():
                             "HasteBootsExtractedStatement.ntt_opening_tail_acceptance_from_two_calls",
                             "HasteBootsExtractedStatement.prepared_ntt_opening_tail_from_entry_child",
                         )
+                        if "HasteBootsExtractedStatement.prepared_grouped_matrix_finish_exact" in declarations:
+                            capture += (sources / "ProductionNttMatrixFinishCapture.lean").read_text()
+                            declarations += (
+                                "HasteBootsExtractedStatement.ntt_prepared_matrix_finish_eq",
+                                "HasteBootsExtractedStatement.ntt_grouped_matrix_finish_step_exact",
+                                "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_matrix_finish",
+                            )
                         if has_lean_declaration(statement, "theorem", "batch_finish_claims_indexed_exact"):
                             capture += (sources / "ProductionNttOpeningCapture.lean").read_text()
                             declarations += (

@@ -12,6 +12,37 @@ private def nttOpeningStep {M : Type}
       (call.context ctx.tables ctx.fieldFuel before.parent) choose ctx.workerFuel before.memory) world).run.1
 
 open NativeGoldNttRelationOpenings in
+/-- Transport the live arrays from the NTT handoff to the prepared batch. -/
+theorem ntt_prepared_batch_arrays_exact {M : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (before : Progress M) (call : Call)
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64))) (values : Slice (alloc.vec.Vec Std.U64))
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (queriesAt : queries.val.map (batchLiveQueryModel target) = call.query.val)
+    (valuesAt : values.val.map (batchLiveRowModel target) = call.value.val)
+    (openingAt : wireBatchOpeningModel target opening = call.opening) :
+    let batch := call.context ctx.tables ctx.fieldFuel before.parent
+    ∀ (work : NativeGoldBatchPcsProgram.Prepared),
+      (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram batch) world).run.1 = .prepared work →
+      queries.val.map (batchLiveQueryModel target) = work.binding.queries.val ∧
+      (alloc.vec.Vec.deref opening.evaluations).val.map (batchLiveRowModel target) = batch.opening.evaluations.val ∧
+      values.val.map (batchLiveRowModel target) = work.binding.values.val := by
+  intro batch work prepared
+  have binding := NativeGoldBatchPcsProgram.prepared_binding batch world work prepared
+  have queriesBound := queriesAt.trans (congrArg Subtype.val binding.2.2.1).symm
+  have valuesBound := valuesAt.trans (congrArg Subtype.val binding.2.2.2).symm
+  have responsesAt : (alloc.vec.Vec.deref opening.evaluations).val.map (batchLiveRowModel target) =
+      batch.opening.evaluations.val := by
+    change _ = call.opening.evaluations.val
+    rw [← openingAt]
+    simp only [wireBatchOpeningModel, wireOpeningModel, goldWireTable]
+    apply List.map_congr_left
+    intro row _
+    rfl
+  exact ⟨queriesBound, responsesAt, valuesBound⟩
+
+open NativeGoldNttRelationOpenings in
 /-- A batch worker return and its checked live arrays determine the verdict
 at the NTT transcript handoff for any modeled worker schedule. -/
 theorem ntt_grouped_batch_finish_step_exact {M : Type}
@@ -39,17 +70,9 @@ theorem ntt_grouped_batch_finish_step_exact {M : Type}
           values left copy width cols workers = ok returned ∧
           (returned = .Ok () ↔ (nttOpeningStep ctx choose world before call).isSome = true) := by
   intro batch work prepared pool poolRan workerVerdict
-  have binding := NativeGoldBatchPcsProgram.prepared_binding batch world work prepared
-  have queriesBound := queriesAt.trans (congrArg Subtype.val binding.2.2.1).symm
-  have valuesBound := valuesAt.trans (congrArg Subtype.val binding.2.2.2).symm
-  have responsesAt : (alloc.vec.Vec.deref opening.evaluations).val.map (batchLiveRowModel target) =
-      batch.opening.evaluations.val := by
-    change _ = call.opening.evaluations.val
-    rw [← openingAt]
-    simp only [wireBatchOpeningModel, wireOpeningModel, goldWireTable]
-    apply List.map_congr_left
-    intro row _
-    rfl
+  obtain ⟨queriesBound, responsesAt, valuesBound⟩ :=
+    ntt_prepared_batch_arrays_exact target ctx world before call queries values opening queriesAt valuesAt openingAt
+      work prepared
   have native := prepared_batch_grouped_claim_finish_return target batch world work prepared queries
     (alloc.vec.Vec.deref opening.evaluations) values queriesBound responsesAt valuesBound
     left leftAt copy width cols widthAt colsAt workers
