@@ -1269,6 +1269,8 @@ def main():
         declarations += ("HasteBootsExtractedStatement.production_structured_weight_matrix_exact",)
     if has_lean_declaration(statement, "theorem", "production_structured_weight_buffer_exact"):
         declarations += ("HasteBootsExtractedStatement.production_structured_weight_buffer_exact",)
+    if has_lean_declaration(statement, "theorem", "matrix_product_accumulate_row_exact"):
+        declarations += ("HasteBootsExtractedStatement.matrix_product_accumulate_row_exact",)
     if has_lean_declaration(statement, "theorem", "production_batch_structured_weights_exact"):
         declarations += (
             "HasteBootsExtractedStatement.batch_collect_structured_exact",

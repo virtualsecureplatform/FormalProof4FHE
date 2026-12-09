@@ -71,7 +71,24 @@ index afe8aaa..e6946b1 100644
      }
      /// Multiply two matrices, preserving their order.
      pub fn mul(&self, right: &Self) -> Result<Self, ShapeError> {
-@@ -226,6 +225,11 @@
+@@ -205,9 +204,13 @@ impl<F: Field> Matrix<F> {
+         let mut result = vec![F::zero(); k * k];
+         for a in 0..k {
+             for c in 0..k {
+-                for b in 0..k {
+-                    result[a * k + b] += self.values[a * k + c] * right.values[c * k + b];
+-                }
++                matrix_product_accumulate_row(
++                    &right.values, &mut result, k, c * k, a * k, self.values[a * k + c],
++                    |(mut accumulator, coefficient, value)| {
++                        accumulator += coefficient * value;
++                        accumulator
++                    },
++                );
+             }
+         }
+         Self::new(k, result)
+@@ -226,6 +229,11 @@
      pub fn validate(&self, width: usize) -> Result<(), ShapeError> {
          self.zero.validate(width)?;
          self.one.validate(width)
@@ -83,7 +100,7 @@ index afe8aaa..e6946b1 100644
      }
  }
 
-@@ -640,3 +644,63 @@ mod constant_fold_tests {
+@@ -640,3 +648,76 @@ mod constant_fold_tests {
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -145,6 +162,19 @@ index afe8aaa..e6946b1 100644
 +    width != 0 && stored_width == width && match width.checked_mul(width) {
 +        Some(square) => length == square,
 +        None => false,
++    }
++}
++
++/// Accumulate the product of one left coefficient and a row of the right matrix.
++pub fn matrix_product_accumulate_row<T: Copy>(
++    right: &[T], output: &mut [T], width: usize, right_start: usize,
++    output_start: usize, coefficient: T, accumulate: impl Fn((T, T, T)) -> T,
++) {
++    let mut column = 0;
++    while column < width {
++        let slot = output_start + column;
++        output[slot] = accumulate((output[slot], coefficient, right[right_start + column]));
++        column += 1;
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
