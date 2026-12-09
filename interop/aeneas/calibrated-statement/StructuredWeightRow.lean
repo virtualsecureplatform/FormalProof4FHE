@@ -152,4 +152,81 @@ theorem production_structured_weight_row_exact {T : Type} (copy : core.marker.Co
   exact (NativeGoldWeightLayout.layout_raw_word width.val matrices valid
     ⟨lane.val, laneIn⟩ cell ⟨channel, inside⟩).symm
 
+/-- A write to one lane and left cell preserves the address of every
+channel belonging to a different lane or left cell. -/
+theorem structured_weight_blocks_disjoint (width cells : Nat)
+    (lane otherLane : Fin width) (left otherLeft : Fin cells) (channel : Fin width)
+    (different : lane ≠ otherLane ∨ left ≠ otherLeft) :
+    otherLane.val * (cells * width) + otherLeft.val * width + channel.val <
+        lane.val * (cells * width) + left.val * width ∨
+      lane.val * (cells * width) + left.val * width + width ≤
+        otherLane.val * (cells * width) + otherLeft.val * width + channel.val := by
+  have leftExtent := Nat.mul_le_mul_right width (Nat.succ_le_of_lt left.isLt)
+  have otherExtent := Nat.mul_le_mul_right width (Nat.succ_le_of_lt otherLeft.isLt)
+  rw [Nat.succ_mul] at leftExtent otherExtent
+  have channelIn := channel.isLt
+  rcases lt_trichotomy otherLane.val lane.val with earlier | same | later
+  · have before := Nat.mul_le_mul_right (cells * width) (Nat.succ_le_of_lt earlier)
+    rw [Nat.succ_mul] at before
+    omega
+  · have sameStart := congrArg (fun a => a * (cells * width)) same
+    have distinct : otherLeft.val ≠ left.val := by
+      intro equal
+      rcases different with h | h
+      · exact h (Fin.ext same.symm)
+      · exact h (Fin.ext equal.symm)
+    rcases lt_or_gt_of_ne distinct with earlier | later
+    · have before := Nat.mul_le_mul_right width (Nat.succ_le_of_lt earlier)
+      rw [Nat.succ_mul] at before
+      omega
+    · have after := Nat.mul_le_mul_right width (Nat.succ_le_of_lt later)
+      rw [Nat.succ_mul] at after
+      omega
+  · have after := Nat.mul_le_mul_right (cells * width) (Nat.succ_le_of_lt later)
+    rw [Nat.succ_mul] at after
+    omega
+
+open FormalProof4FHE.HasteBoots in
+/-- Correct words at every lane, cell and channel determine the entire
+flat buffer, including when the layout has no entries. -/
+theorem structured_weight_layout_of_words {T : Type} (output : Slice T) (width : Nat)
+    (matrices : List NativeGoldMatrix.Matrix)
+    (valid : NativeGoldMatrixWeights.Valid width matrices)
+    (decode : T → NativeFieldRepresentation.GoldWord)
+    (outputSize : output.val.length = width * (matrices.length * width))
+    (words : ∀ (lane : Fin width) (left : Fin matrices.length) (channel : Fin width),
+      (output.val[lane.val * (matrices.length * width) + left.val * width + channel.val]?).map decode =
+        (NativeGoldPcsArithmetic.layout width matrices)[lane.val * (matrices.length * width) + left.val * width + channel.val]?) :
+    output.val.map decode = NativeGoldPcsArithmetic.layout width matrices := by
+  apply List.ext_getElem?
+  intro index
+  rw [List.getElem?_map]
+  have layoutSize := NativeGoldPcsArithmetic.layout_length width matrices valid
+  by_cases inside : index < output.val.length
+  · let rows := matrices.length * width
+    have extent : index < width * rows := inside.trans_eq outputSize
+    have widthPos : 0 < width := by
+      by_contra! zero
+      have : width = 0 := by omega
+      simp [this] at extent
+    have rowsPos : 0 < rows := by
+      by_contra! zero
+      have : rows = 0 := by omega
+      simp [this] at extent
+    let lane : Fin width := ⟨index / rows, Nat.div_lt_of_lt_mul (by simpa [Nat.mul_comm] using extent)⟩
+    have offset := Nat.mod_lt index rowsPos
+    let left : Fin matrices.length :=
+      ⟨index % rows / width, Nat.div_lt_of_lt_mul (by simpa [rows, Nat.mul_comm] using offset)⟩
+    let channel : Fin width := ⟨index % rows % width, Nat.mod_lt _ widthPos⟩
+    have address : lane.val * rows + left.val * width + channel.val = index := by
+      dsimp only [lane, left, channel]
+      rw [Nat.add_assoc, Nat.mul_comm (_ / width), Nat.div_add_mod,
+        Nat.mul_comm (_ / rows), Nat.div_add_mod]
+    have word := words lane left channel
+    change (output.val[lane.val * rows + left.val * width + channel.val]?).map decode =
+      (NativeGoldPcsArithmetic.layout width matrices)[lane.val * rows + left.val * width + channel.val]? at word
+    rwa [address] at word
+  · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+    rfl
+
 end HasteBootsExtractedStatement
