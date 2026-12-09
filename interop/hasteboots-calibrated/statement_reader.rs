@@ -253,6 +253,17 @@ pub fn ntt_children_start(input: &[u8], pos: usize, count: usize) -> Option<usiz
     }
 }
 
+pub fn match_ntt_children<E, F: FnMut(usize, usize) -> Result<usize, E>>(
+    mut pos: usize,
+    count: usize,
+    mut check: F,
+) -> Result<usize, E> {
+    for index in 0..count {
+        pos = check(index, pos)?;
+    }
+    Ok(pos)
+}
+
 // Goldilocks extension elements carry a vector header and exactly three words.
 struct Extension;
 

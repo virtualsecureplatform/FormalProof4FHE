@@ -71,13 +71,14 @@ fn check_ntt_opening_encodings(
     end: usize,
     children: &[snarks::packed_ntt::CanonicalProof<F, BatchOpening<F, Digest512>>],
 ) -> Result<(), Error> {
-    let mut pos = statement_reader::ntt_children_start(bytes, start, children.len())
+    let pos = statement_reader::ntt_children_start(bytes, start, children.len())
         .ok_or("typed NTT child count differs from the wire")?;
-    for child in children {
-        pos = match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations))?;
-        pos = match_encoding(bytes, pos, &child.coefficient_opening)?;
-        pos = match_encoding(bytes, pos, &child.evaluation_opening)?;
-    }
+    let pos = statement_reader::match_ntt_children(pos, children.len(), |index, pos| {
+        let child = &children[index];
+        let pos = match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations))?;
+        let pos = match_encoding(bytes, pos, &child.coefficient_opening)?;
+        match_encoding(bytes, pos, &child.evaluation_opening)
+    })?;
     if pos != end {
         return Err("typed NTT children differ from the wire range".into());
     }

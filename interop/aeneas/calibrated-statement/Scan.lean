@@ -319,6 +319,114 @@ private theorem scanBatch_complete : ScanComplete batchScanner NativeGoldBatchOp
   exact scanTransport_complete NativeGoldBatchOpening.openingEquiv
     (scanPair_complete row (scanPair_complete (scanVector_complete row) (scanVector_complete scanColumn_complete)))
 
+private theorem match_ntt_children_unfold {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (range : core.ops.range.Range Std.Usize) (pos : Std.Usize) (state : F) :
+    statement.match_ntt_children_loop check range pos state =
+      match statement.match_ntt_children_loop.body check range pos state with
+      | ok (.cont (next, cursor, updated)) => statement.match_ntt_children_loop check next cursor updated
+      | ok (.done result) => ok result
+      | fail error => fail error
+      | div => div := by
+  unfold statement.match_ntt_children_loop
+  rw [loop]
+  dsimp only
+  cases statement.match_ntt_children_loop.body check range pos state with
+  | ok action =>
+    cases action with
+    | cont pair => obtain ⟨_, _, _⟩ := pair; rfl
+    | done _ => rfl
+  | fail _ | div => rfl
+
+/-- Model the extracted writer loop, carrying the returned byte cursor
+and stopping at the first serializer error. -/
+def runNttChildWriter {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E)) :
+    Nat → Std.Usize → Std.Usize → F → Result (core.result.Result Std.Usize E)
+  | 0, _, pos, _ => ok (.Ok pos)
+  | remaining + 1, index, pos, state => do
+    let (result, updated) ← check.call_mut state (index, pos)
+    match result with
+    | .Err error => ok (.Err error)
+    | .Ok endPos =>
+      let next ← index + 1#usize
+      runNttChildWriter check remaining next endPos updated
+
+private theorem match_ntt_children_range_exact {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (range : core.ops.range.Range Std.Usize) (pos : Std.Usize) (state : F)
+    (remaining : Nat) (count : range.end.val - range.start.val = remaining) :
+    statement.match_ntt_children_loop check range pos state =
+      runNttChildWriter check remaining range.start pos state := by
+  induction remaining generalizing range pos state with
+  | zero =>
+    have exhausted : range.end.val ≤ range.start.val := by omega
+    obtain ⟨⟨index, next⟩, fetched, indexEq, _⟩ :=
+      WP.spec_imp_exists (core.iter.range.IteratorRange.next_Usize_none_spec range exhausted)
+    subst index
+    rw [match_ntt_children_unfold]
+    simp only [statement.match_ntt_children_loop.body, fetched, bind_tc_ok, runNttChildWriter]
+  | succ remaining ih =>
+    have nonempty : range.start.val < range.end.val := by omega
+    obtain ⟨⟨index, next⟩, fetched, indexEq, startEq, endEq⟩ :=
+      WP.spec_imp_exists (core.iter.range.IteratorRange.next_Usize_some_spec range nonempty)
+    subst index
+    have nextCount : next.end.val - next.start.val = remaining := by rw [endEq, startEq]; omega
+    rw [match_ntt_children_unfold]
+    simp only [statement.match_ntt_children_loop.body, fetched, bind_tc_ok, runNttChildWriter]
+    cases called : check.call_mut state (range.start, pos) with
+    | fail _ | div => rfl
+    | ok pair =>
+      obtain ⟨result, updated⟩ := pair
+      cases result with
+      | Err error => rfl
+      | Ok endPos =>
+        have fits : range.start.val + (1#usize : Std.Usize).val ≤ Usize.max := by scalar_tac
+        obtain ⟨nextIndex, added, value⟩ := WP.spec_imp_exists
+          (Usize.add_spec (x := range.start) (y := 1#usize) fits)
+        have same : nextIndex = next.start := UScalar.eq_of_val_eq (value.trans startEq.symm)
+        subst nextIndex
+        simp only [bind_tc_ok, added]
+        exact ih next endPos updated nextCount
+
+/-- The production range driver uses exactly the ordered cursor callbacks
+and returns their last cursor or the original error. -/
+theorem match_ntt_children_exact {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (pos count : Std.Usize) (state : F) :
+    statement.match_ntt_children check pos count state =
+      runNttChildWriter check count.val 0#usize pos state :=
+  match_ntt_children_range_exact check ⟨0#usize, count⟩ pos state count.val (by simp)
+
+/-- A successful serializer call for each child advances the extracted
+driver through the same sequence of byte cursors. -/
+theorem match_ntt_children_cursor_chain {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (count : Std.Usize) (cursor : Nat → Std.Usize) (state : Nat → F)
+    (each : ∀ index : Std.Usize, index.val < count.val →
+      check.call_mut (state index.val) (index, cursor index.val) =
+        ok (.Ok (cursor (index.val + 1)), state (index.val + 1))) :
+    statement.match_ntt_children check (cursor 0) count (state 0) = ok (.Ok (cursor count.val)) := by
+  have run (remaining : Nat) (index : Std.Usize) (endAt : index.val + remaining = count.val) :
+      runNttChildWriter check remaining index (cursor index.val) (state index.val) =
+        ok (.Ok (cursor count.val)) := by
+    induction remaining generalizing index with
+    | zero =>
+      have atEnd : index.val = count.val := by simpa using endAt
+      simp only [runNttChildWriter, atEnd]
+    | succ remaining ih =>
+      have inside : index.val < count.val := by omega
+      have fits : index.val + (1#usize : Std.Usize).val ≤ Usize.max := by scalar_tac
+      obtain ⟨next, advanced, atNext⟩ :=
+        WP.spec_imp_exists (Usize.add_spec (x := index) (y := 1#usize) fits)
+      have nextAt : next.val = index.val + 1 := atNext
+      have endNext : next.val + remaining = count.val := by omega
+      simp only [runNttChildWriter, each index inside, bind_tc_ok, advanced]
+      rw [← nextAt]
+      exact ih next endNext
+  rw [match_ntt_children_exact]
+  exact run count.val 0#usize (by simp)
+
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
 theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)

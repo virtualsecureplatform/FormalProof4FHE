@@ -1970,13 +1970,14 @@ entry_body("match_encoding", r"^fn match_encoding<.*?^\}", """
 }
 """)
 entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?^\}", """
-    let mut pos = statement_reader::ntt_children_start(bytes, start, children.len())
+    let pos = statement_reader::ntt_children_start(bytes, start, children.len())
         .ok_or("typed NTT child count differs from the wire")?;
-    for child in children {
-        pos = match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations))?;
-        pos = match_encoding(bytes, pos, &child.coefficient_opening)?;
-        pos = match_encoding(bytes, pos, &child.evaluation_opening)?;
-    }
+    let pos = statement_reader::match_ntt_children(pos, children.len(), |index, pos| {
+        let child = &children[index];
+        let pos = match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations))?;
+        let pos = match_encoding(bytes, pos, &child.coefficient_opening)?;
+        match_encoding(bytes, pos, &child.evaluation_opening)
+    })?;
     if pos != end {
         return Err("typed NTT children differ from the wire range".into());
     }
@@ -2001,6 +2002,15 @@ if rust_tokens(ntt_children_start.split("{", 1)[1]) != rust_tokens("""
 }
 """):
     raise SystemExit("The typed NTT child cursor differs from the wire count check")
+ntt_writer_loop = fragment(statement_reader.read_text(), r"^pub fn match_ntt_children<.*?^\}")
+if rust_tokens(ntt_writer_loop.split("{", 1)[1]) != rust_tokens("""
+    for index in 0..count {
+        pos = check(index, pos)?;
+    }
+    Ok(pos)
+}
+"""):
+    raise SystemExit("The NTT serializer range driver changed")
 joined_files = fragment(statement_reader.read_text(), r"^pub fn joined_files\(.*?^\}")
 if rust_tokens(joined_files.split("{", 1)[1]) != rust_tokens("""
     let Some((_, boundary)) = statement_prefix(input) else { return None; };
@@ -8064,6 +8074,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.calibrated_joined_scan_response_eq",
          "HasteBootsExtractedStatement.canonical_hadamard_end", "HasteBootsExtractedStatement.canonical_ntts_end",
          "HasteBootsExtractedStatement.ntt_children_start_of_word",
+         "HasteBootsExtractedStatement.match_ntt_children_exact",
+         "HasteBootsExtractedStatement.match_ntt_children_cursor_chain",
          "HasteBootsExtractedStatement.canonical_ntt_children_start",
          "HasteBootsExtractedStatement.ciphertext_loop_total",
          "HasteBootsExtractedStatement.word_total_bounded", "HasteBootsExtractedStatement.ciphertext_total_bounded",
