@@ -342,10 +342,10 @@ index 5215991..caf837a 100644
 +    ntt_packed_fold_loop(&query[left_vars..], buffer, fold)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
-index 60390d2..970dda2 100644
+index 60390d2..e659c66 100644
 --- a/snarks/src/packed_ntt.rs
 +++ b/snarks/src/packed_ntt.rs
-@@ -303,41 +303,46 @@ where
+@@ -303,41 +303,26 @@ where
      );
      check_folded::<F>(shape, &proof.coefficients, &proof.evaluations)?;
      let compression = coefficient_query(trans, shape)?;
@@ -399,35 +399,15 @@ index 60390d2..970dda2 100644
 +        &proof.coefficient_opening,
 +        &proof.evaluation_opening,
 +        |index, queries, values, opening| {
-+            if index == 0 {
-+                coefficients
-+                    .parameters
-+                    .verify_many(
-+                        trans,
-+                        coefficients.commitment,
-+                        queries,
-+                        values,
-+                        opening,
-+                    )
-+                    .map_err(convert)
-+            } else {
-+                evaluations
-+                    .parameters
-+                    .verify_many(
-+                        trans,
-+                        evaluations.commitment,
-+                        queries,
-+                        values,
-+                        opening,
-+                    )
-+                    .map_err(convert)
-+            }
++            ntt_open_batch(index, coefficients, evaluations, &mut |source| {
++                source.parameters.verify_many(trans, source.commitment, queries, values, opening)
++            }, convert)
 +        },
 +    )
  }
 
  fn bind<F, H, P>(
-@@ -540,12 +545,10 @@ fn coefficient_query<F: NTTField>(
+@@ -540,12 +525,10 @@ fn coefficient_query<F: NTTField>(
      trans: &mut Transcript<F>,
      shape: &Shape,
  ) -> Result<Vec<MatrixPair<F>>, Error> {
@@ -444,7 +424,7 @@ index 60390d2..970dda2 100644
  }
 
  fn source_query<F: NTTField>(
-@@ -622,3 +625,64 @@ fn error(message: &str) -> Error {
+@@ -622,3 +605,79 @@ fn error(message: &str) -> Error {
  fn convert(error: impl std::fmt::Display) -> Error {
      Error(error.to_string())
  }
@@ -508,6 +488,21 @@ index 60390d2..970dda2 100644
 +    open(0, queries, coefficient_values, coefficient_opening)?;
 +    open(1, queries, evaluation_values, evaluation_opening)?;
 +    Ok(())
++}
++
++/// Open the selected PCS source and convert its error at the NTT boundary.
++pub fn ntt_open_batch<C, E, G, O, F>(
++    index: usize, coefficients: &C, evaluations: &C, open: &mut O, convert: F,
++) -> Result<(), E>
++where
++    O: FnMut(&C) -> Result<(), G>,
++    F: FnOnce(G) -> E,
++{
++    let source = if index == 0 { coefficients } else { evaluations };
++    match open(source) {
++        Ok(()) => Ok(()),
++        Err(error) => Err(convert(error)),
++    }
 +}
 diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
 index daac448..726a5a7 100644

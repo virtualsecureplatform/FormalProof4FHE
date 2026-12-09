@@ -697,7 +697,6 @@ for rows in ("coefficients", "evaluations"):
         .map(|v| compressed_value(shape, v, &compression))
         .collect::<Result<Vec<_>, _>>()?;
 """
-ntt_opening_calls = []
 for side in ("coefficient", "evaluation"):
     opening_call = f"""    {side}s
         .parameters
@@ -710,7 +709,6 @@ for side in ("coefficient", "evaluation"):
         )
         .map_err(convert)"""
     opening_suffix += opening_call + "?;\n"
-    ntt_opening_calls.append(opening_call)
 opening_suffix += "    Ok(())\n}"
 ntt_body = verify_body[verify_body.index("{"):]
 if re.sub(r"\s+", "", ntt_body) != re.sub(r"\s+", "", "{" + ntt_prefix + opening_suffix):
@@ -794,27 +792,35 @@ where
     Ok(())
 }
 """
-patched_opening_calls = [
-    call.replace("&queries,", "queries,")
-        .replace(f"&{side}_values,", "values,")
-        .replace(f"&proof.{side}_opening,", "opening,")
-    for side, call in zip(("coefficient", "evaluation"), ntt_opening_calls, strict=True)
-]
-patched_tail = (
-    """    ntt_verify_opening_inputs(
+ntt_open_batch_source = """
+/// Open the selected PCS source and convert its error at the NTT boundary.
+pub fn ntt_open_batch<C, E, G, O, F>(
+    index: usize, coefficients: &C, evaluations: &C, open: &mut O, convert: F,
+) -> Result<(), E>
+where
+    O: FnMut(&C) -> Result<(), G>,
+    F: FnOnce(G) -> E,
+{
+    let source = if index == 0 { coefficients } else { evaluations };
+    match open(source) {
+        Ok(()) => Ok(()),
+        Err(error) => Err(convert(error)),
+    }
+}
+"""
+patched_tail = """    ntt_verify_opening_inputs(
         &queries,
         &coefficient_values,
         &evaluation_values,
         &proof.coefficient_opening,
         &proof.evaluation_opening,
         |index, queries, values, opening| {
-"""
-    + "            if index == 0 {\n"
-    + "\n".join("            " + line for line in patched_opening_calls[0].splitlines())
-    + "\n            } else {\n"
-    + "\n".join("            " + line for line in patched_opening_calls[1].splitlines())
-    + "\n            }\n        },\n    )\n}"
-)
+            ntt_open_batch(index, coefficients, evaluations, &mut |source| {
+                source.parameters.verify_many(trans, source.commitment, queries, values, opening)
+            }, convert)
+        },
+    )
+}"""
 ntt_native_compression = """    (0..shape.coefficient_variables())
         .map(|_| {
             let r = trans.get_vec_challenge(b"packed NTT coefficient compression", shape.width);
@@ -847,7 +853,7 @@ if patched_ntt_verifier != (ntt_verifier.replace(original_tail, patched_tail)
     .replace(ntt_native_inputs, ntt_patched_inputs)
     .replace(ntt_native_compression, ntt_patched_compression)
     + ntt_opening_tail_source + ntt_collect_rows_source + ntt_collect_opening_inputs_source
-    + ntt_collect_compression_source + ntt_verify_opening_inputs_source
+    + ntt_collect_compression_source + ntt_verify_opening_inputs_source + ntt_open_batch_source
 ):
     raise SystemExit("Production NTT verifier differs from the checked opening callback and tail")
 ntt_opening_tail_fn = "\n" + fragment(patched_ntt_verifier, r"^pub fn ntt_opening_tail<.*?^\}") + "\n"
@@ -857,6 +863,9 @@ ntt_collect_opening_inputs_fn = "\n" + fragment(
 ) + "\n"
 ntt_collect_compression_fn = "\n" + fragment(
     patched_ntt_verifier, r"^pub fn ntt_collect_compression<.*?^\}"
+) + "\n"
+ntt_open_batch_fn = "\n" + fragment(
+    patched_ntt_verifier, r"^pub fn ntt_open_batch<.*?^\}"
 ) + "\n"
 ntt_verify_opening_inputs_fn = "\n" + fragment(
     patched_ntt_verifier, r"^pub fn ntt_verify_opening_inputs<.*?^\}"
@@ -8487,7 +8496,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -9695,6 +9704,8 @@ decls.append("HasteBootsExtractedStatement.batch_live_group_queries_exact")
 decls.append("HasteBootsExtractedStatement.ntt_collect_rows_model_exact")
 decls.append("HasteBootsExtractedStatement.ntt_collect_compression_exact")
 decls.append("HasteBootsExtractedStatement.ntt_verify_opening_inputs_exact")
+decls.append("HasteBootsExtractedStatement.ntt_open_batch_exact")
+decls.append("HasteBootsExtractedStatement.ntt_extracted_batch_callback_return")
 decls.append("HasteBootsExtractedStatement.ntt_gold_inverse_exact")
 decls.append("HasteBootsExtractedStatement.ntt_gold_divide_exact")
 decls.append("HasteBootsExtractedStatement.ntt_lagrange_products_exact")
@@ -9759,6 +9770,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["NormalizeSlice.lean"]
                    + key_switch_labels + single_zero_labels + proof_sources["GoldFields.lean"]
                    + proof_sources["NttCompressionLoop.lean"] + proof_sources["NttOpeningDispatch.lean"]
+                   + proof_sources["NttOpenBatch.lean"]
                    + proof_sources["BatchClaimFinish.lean"]
                    + proof_sources["Solinas.lean"]
                    + proof_sources["SimdRouting.lean"]
