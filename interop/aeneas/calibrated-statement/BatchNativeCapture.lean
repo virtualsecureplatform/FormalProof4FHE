@@ -780,6 +780,48 @@ theorem prepared_batch_field_of_native_sampler
   exact finished
 
 open FormalProof4FHE.HasteBoots in
+/-- The disjoint lane slices written by the native response encoder
+reconstruct the complete modeled output in lane order. -/
+theorem batch_encode_responses_of_lane_writes (code : NativeGoldRowEncoding.Code)
+    (width : Nat) (input output : List NativeFieldRepresentation.GoldWord)
+    (inputSize : input.length = width * code.messageLength)
+    (outputSize : output.length = width * (2 ^ code.logSize * code.blockWidth))
+    (lanes : ∀ lane : Fin width,
+      NativeGoldRowEncoding.encodeRow code ((input.drop (lane.val * code.messageLength)).take code.messageLength) =
+        some ((output.drop (lane.val * (2 ^ code.logSize * code.blockWidth))).take
+          (2 ^ code.logSize * code.blockWidth))) :
+    NativeGoldRowEncoding.encodeResponses code width input = some output := by
+  let stride := 2 ^ code.logSize * code.blockWidth
+  have pair (count : Nat) (src dst : List NativeFieldRepresentation.GoldWord)
+      (extent : dst.length = count * stride)
+      (writes : ∀ lane : Fin count,
+        NativeGoldRowEncoding.encodeRow code ((src.drop (lane.val * code.messageLength)).take code.messageLength) =
+          some ((dst.drop (lane.val * stride)).take stride)) :
+      NativeGoldRowEncoding.rows code count src = some dst := by
+    induction count generalizing src dst with
+    | zero =>
+      have empty : dst = [] := List.length_eq_zero_iff.mp (by simpa using extent)
+      subst dst
+      rfl
+    | succ count ih =>
+      have first : NativeGoldRowEncoding.encodeRow code (src.take code.messageLength) =
+          some (dst.take stride) := by
+        simpa only [Fin.val_zero, Nat.zero_mul, List.drop_zero] using writes 0
+      have tailExtent : (dst.drop stride).length = count * stride := by
+        rw [List.length_drop, extent, Nat.succ_mul]
+        omega
+      have tailWrites (lane : Fin count) :
+          NativeGoldRowEncoding.encodeRow code
+            (((src.drop code.messageLength).drop (lane.val * code.messageLength)).take code.messageLength) =
+          some (((dst.drop stride).drop (lane.val * stride)).take stride) := by
+        simpa only [List.drop_drop, Fin.val_succ, Nat.succ_mul, Nat.add_comm] using writes lane.succ
+      have tail := ih (src.drop code.messageLength) (dst.drop stride) tailExtent tailWrites
+      simp only [NativeGoldRowEncoding.rows, first, Option.bind_some, tail, Option.map_some,
+        List.take_append_drop]
+  rw [NativeGoldRowEncoding.encodeResponses, ite_eq_left inputSize]
+  exact pair width input output outputSize lanes
+
+open FormalProof4FHE.HasteBoots in
 /-- Matching the encoder's raw returns to the rows in the decoded opening
 supplies the test and response reads required by the native worker proof. -/
 theorem prepared_batch_response_reads_of_encoder
