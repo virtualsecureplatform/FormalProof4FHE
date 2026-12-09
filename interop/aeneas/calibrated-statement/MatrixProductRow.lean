@@ -108,4 +108,130 @@ theorem matrix_product_accumulate_row_exact {T Op : Type} (copy : core.marker.Co
   simpa only [statement.matrix_product_accumulate_row] using traverse width.val output 0#usize rfl
     (by simp) (by simp) (by intro _ h; change _ < 0 at h; omega) (by intro _ _; rfl)
 
+open FormalProof4FHE.HasteBoots in
+open NativeGoldMatrixProductLoop in
+/-- The extracted loop realizes the raw matrix model's complete inner loop,
+including the unchanged rows and the original left/right operand order. -/
+theorem matrix_product_accumulate_row_matches_bLoop {Op : Type}
+    (copy : core.marker.Copy Std.U64) (call : core.ops.function.Fn Op (Std.U64 × Std.U64 × Std.U64) Std.U64)
+    (right output : Slice Std.U64) (width rightStart outputStart : Std.Usize)
+    (coefficient : Std.U64) (op : Op) (leftState rightState outState : State width.val)
+    (a c : Fin width.val)
+    (rightAt : right.val.map (fun word => word.bv.toFin) = flatten rightState)
+    (outputAt : output.val.map (fun word => word.bv.toFin) = flatten outState)
+    (rightStartAt : rightStart.val = c.val * width.val)
+    (outputStartAt : outputStart.val = a.val * width.val)
+    (coefficientAt : coefficient.bv.toFin = leftState a c)
+    (arithmetic : ∀ x y z, ∃ word, call.call op (x,y,z) = ok word ∧
+      word.bv.toFin = NativeGoldArithmetic.add x.bv.toFin (NativeGoldArithmetic.mul y.bv.toFin z.bv.toFin)) :
+    ∃ finished, statement.matrix_product_accumulate_row copy call right output width rightStart outputStart coefficient op =
+        ok finished ∧
+      finished.val.map (fun word => word.bv.toFin) =
+        flatten (bLoop leftState rightState a c width.val (Nat.le_refl _) outState) := by
+  let step (x y z : Std.U64) : Std.U64 :=
+    ⟨BitVec.ofFin (NativeGoldArithmetic.add x.bv.toFin (NativeGoldArithmetic.mul y.bv.toFin z.bv.toFin))⟩
+  have stepAt x y z : call.call op (x,y,z) = ok (step x y z) := by
+    obtain ⟨word, ran, value⟩ := arithmetic x y z
+    have same : word = step x y z :=
+      UScalar.eq_of_val_eq (congrArg Fin.val value)
+    rwa [same] at ran
+  have rightLength : right.val.length = width.val * width.val := by
+    rw [← List.length_map (f := fun (word : Std.U64) => word.bv.toFin), rightAt, flatten_length]
+  have outputLength : output.val.length = width.val * width.val := by
+    rw [← List.length_map (f := fun (word : Std.U64) => word.bv.toFin), outputAt, flatten_length]
+  have rowExtent (row : Fin width.val) : row.val * width.val + width.val ≤ width.val * width.val := by
+    simpa only [Nat.succ_mul] using Nat.mul_le_mul_right width.val (Nat.succ_le_of_lt row.isLt)
+  obtain ⟨finished, ran, lengthAt, written, unchanged⟩ :=
+    matrix_product_accumulate_row_exact copy call right output width rightStart outputStart coefficient op
+      step stepAt (by rw [rightStartAt, rightLength]; exact rowExtent c)
+      (by rw [outputStartAt, outputLength]; exact rowExtent a)
+  refine ⟨finished, ran, ?_⟩
+  let target := bLoop leftState rightState a c width.val (Nat.le_refl _) outState
+  have mapped {buffer : Slice Std.U64} {state : State width.val}
+      (rel : buffer.val.map (fun word => word.bv.toFin) = flatten state)
+      (row column : Fin width.val) :
+      (buffer.val[row.val * width.val + column.val]?).map (fun word => word.bv.toFin) =
+        some (state row column) := by
+    rw [← List.getElem?_map, rel, List.getElem?_eq_getElem (by
+      rw [flatten_length]; exact NativeGoldMatrixMeaning.address_bound width.val row column), flatten_get]
+  have atCoordinate (row column : Fin width.val) :
+      (finished.val[row.val * width.val + column.val]?).map (fun word => word.bv.toFin) =
+        some (target row column) := by
+    unfold target
+    rw [bLoop_get]
+    by_cases same : row = a
+    · subst row
+      rw [ite_eq_left ⟨rfl, column.isLt⟩, ← outputStartAt,
+        written column.val column.isLt, outputStartAt, rightStartAt]
+      have prior := mapped outputAt a column
+      have rhs := mapped rightAt c column
+      cases outRead : output.val[a.val * width.val + column.val]? with
+      | none => simp [outRead] at prior
+      | some old =>
+        cases rightRead : right.val[c.val * width.val + column.val]? with
+        | none => simp [rightRead] at rhs
+        | some word =>
+          simp only [outRead, Option.map_some, Option.some.injEq] at prior
+          simp only [rightRead, Option.map_some, Option.some.injEq] at rhs
+          simp only [outRead, rightRead, Option.bind_some, Option.map_some, step,
+            prior, rhs, coefficientAt]
+    · rw [ite_eq_right (fun h => same h.1), unchanged _]
+      · exact mapped outputAt row column
+      · rw [outputStartAt]
+        rcases lt_or_gt_of_ne (fun h => same (Fin.ext h)) with earlier | later
+        · have limit := Nat.mul_le_mul_right width.val (Nat.succ_le_of_lt earlier)
+          rw [Nat.succ_mul] at limit
+          have := column.isLt
+          omega
+        · have limit := Nat.mul_le_mul_right width.val (Nat.succ_le_of_lt later)
+          rw [Nat.succ_mul] at limit
+          omega
+  apply List.ext_getElem?
+  intro index
+  have finishedLength : finished.val.length = width.val * width.val := lengthAt.trans outputLength
+  rw [List.getElem?_map]
+  by_cases inside : index < width.val * width.val
+  · let coordinates : Fin width.val × Fin width.val := finProdFinEquiv.symm ⟨index, inside⟩
+    have address : coordinates.1.val * width.val + coordinates.2.val = index := by
+      have got := congrArg Fin.val (finProdFinEquiv.apply_symm_apply (⟨index, inside⟩ : Fin (width.val * width.val)))
+      change coordinates.2.val + width.val * coordinates.1.val = index at got
+      simpa only [Nat.mul_comm width.val coordinates.1.val, Nat.add_comm] using got
+    rw [← address, atCoordinate, List.getElem?_eq_getElem (by rw [flatten_length]; omega), flatten_get]
+  · rw [List.getElem?_eq_none (by rw [finishedLength]; omega),
+      List.getElem?_eq_none (by rw [flatten_length]; omega)]
+
+    rfl
+
+def goldMatrixProductAccumulate :
+    core.ops.function.Fn Unit (Std.U64 × Std.U64 × Std.U64) Std.U64 :=
+  let run (args : Std.U64 × Std.U64 × Std.U64) :=
+    singleDotStep args.1 args.2.1 args.2.2
+  { FnMutInst := {
+      FnOnceInst := ⟨fun _ => run⟩
+      call_mut := fun state args => do
+        let word ← run args
+        ok (word, state) }
+    call := fun _ => run }
+
+open FormalProof4FHE.HasteBoots in
+open NativeGoldMatrixProductLoop in
+/-- With the extracted Goldilocks multiply-add, the Rust inner loop produces
+the raw payload of the model, including lazy field representatives. -/
+theorem gold_matrix_product_bLoop_exact
+    (copy : core.marker.Copy Std.U64) (right output : Slice Std.U64)
+    (width rightStart outputStart : Std.Usize) (coefficient : Std.U64)
+    (leftState rightState outState : State width.val) (a c : Fin width.val)
+    (rightAt : right.val.map (fun word => word.bv.toFin) = flatten rightState)
+    (outputAt : output.val.map (fun word => word.bv.toFin) = flatten outState)
+    (rightStartAt : rightStart.val = c.val * width.val)
+    (outputStartAt : outputStart.val = a.val * width.val)
+    (coefficientAt : coefficient.bv.toFin = leftState a c) :
+    ∃ finished, statement.matrix_product_accumulate_row copy goldMatrixProductAccumulate
+        right output width rightStart outputStart coefficient () = ok finished ∧
+      finished.val.map (fun word => word.bv.toFin) =
+        flatten (bLoop leftState rightState a c width.val (Nat.le_refl _) outState) :=
+  matrix_product_accumulate_row_matches_bLoop copy goldMatrixProductAccumulate right output
+    width rightStart outputStart coefficient () leftState rightState outState a c
+    rightAt outputAt rightStartAt outputStartAt coefficientAt single_dot_step_exact
+
 end HasteBootsExtractedStatement
