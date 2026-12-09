@@ -110,6 +110,42 @@ theorem invalid_path (height index : ℕ) (root : Digest) (column : Column) (wor
     (invalid : decodePath height column.path.val = none) : (run (verify height index root column) world).run = (false,[]) := by
   simp only [verify,invalid,OracleProgram.run,CanonicalTranscriptSampler.run_pure]
 
+/-- Bottom-up node calls, recording the complete input and reply at each level. -/
+def nodeObservations (world : World) (index : ℕ) : ℕ → Digest → List Digest → List Observation
+  | _, _, [] => []
+  | level, acc, sibling :: rest =>
+    let input := if index / 2 ^ level % 2 = 0 then nodeInput acc sibling else nodeInput sibling acc
+    let reply := InputIndexedOracle.sha512 world input
+    .hash input (List.ofFn reply) :: nodeObservations world index (level + 1) reply rest
+
+theorem nodes_observations (world : World) (index level : ℕ) (leaf : Digest)
+    (siblings : List Digest) :
+    (run (nodes index level leaf siblings) world).run.2 =
+      nodeObservations world index level leaf siblings := by
+  induction siblings generalizing level leaf with
+  | nil => rfl
+  | cons sibling rest ih =>
+    unfold nodeObservations
+    change .hash _ _ :: (run (nodes index (level + 1) _ rest) world).run.2 = _
+    rw [ih]
+
+/-- A decoded path emits the leaf call, then emits the ordered node calls
+exactly when the leaf reply matches. The final root comparison emits no call. -/
+theorem verify_observations_of_decoded (world : World) (height index : ℕ)
+    (root leaf : Digest) (column : Column) (siblings : List.Vector Digest height)
+    (parsed : decodePath height column.path.val = some (leaf, siblings)) :
+    (run (verify height index root column) world).run.2 =
+      .hash (leafInput column.values) (List.ofFn (InputIndexedOracle.sha512 world (leafInput column.values))) ::
+        (if InputIndexedOracle.sha512 world (leafInput column.values) = leaf
+         then nodeObservations world index 0 leaf siblings.toList else []) := by
+  by_cases matched : InputIndexedOracle.sha512 world (leafInput column.values) = leaf
+  · simp only [verify, parsed, verifyDecoded, run, ObservationReplay.run_bind, ObservationReplay.hash,
+      WriterT.run_mk, List.singleton_append, matched, ite_true, OracleProgram.run_bind,
+      CanonicalTranscriptSampler.run_pure, List.append_nil]
+    rw [nodes_observations]
+  · simp only [verify, parsed, verifyDecoded, run, ObservationReplay.run_bind, ObservationReplay.hash,
+      WriterT.run_mk, List.singleton_append, matched, ite_false, CanonicalTranscriptSampler.run_pure]
+
 theorem nodes_compile (index level : ℕ) (leaf : Digest) (siblings : List Digest) :
     nodes index level leaf siblings = NativeHashOracleBridge.compile
       (NativeMerklePathM.loopFrom (NativeMerkleVerifier.nodeHash encoding) index level leaf siblings) := by
