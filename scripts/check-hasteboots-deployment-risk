@@ -22,6 +22,10 @@ def proof_parts(path):
     return imports, "".join(body)
 
 
+def has_lean_declaration(source, kind, name):
+    return re.search(rf"(?m)^{kind}[ \t]+{re.escape(name)}(?=\s|$)", source) is not None
+
+
 def load_rayon_capture(path):
     trace = json.loads(path.read_text())
     if trace["elf_sha256"] != "92ae9f43f7ba23e295853fc6b3fbe3961cbd4983cdce4e3ea812e89eac764244":
@@ -646,16 +650,16 @@ def main():
             ("BatchSliceComparison.lean", "batchSliceComparison_exact"),
             ("BatchCallbackControl.lean", "batch_check_authenticated_from_arrays"),
         ):
-            if f"theorem {declaration} " not in statement:
+            if not has_lean_declaration(statement, "theorem", declaration):
                 capture += (sources / filename).read_text()
         capture += (sources / "RayonCaptureReplay.lean").read_text()
-        if "theorem batch_gold_vector_authenticated_worker_exact " in statement:
+        if has_lean_declaration(statement, "theorem", "batch_gold_vector_authenticated_worker_exact"):
             capture += (sources / "BatchVectorCapture.lean").read_text()
             declarations += (
                 "HasteBootsExtractedStatement.prepared_batch_callback_of_vector_return",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_vector_returns",
             )
-        if "theorem batch_gold_vector_native_worker_exact " in statement:
+        if has_lean_declaration(statement, "theorem", "batch_gold_vector_native_worker_exact"):
             capture += (sources / "BatchNativeCapture.lean").read_text()
             declarations += (
                 "HasteBootsExtractedStatement.batch_native_callback_error_branch",
@@ -690,7 +694,8 @@ def main():
                 "FormalProof4FHE.HasteBoots.NativeGoldColumnAuthentication.verify_observations",
                 "FormalProof4FHE.HasteBoots.NativeGoldBatchPcsProgram.checkAuthenticationCapture_sound",
             )
-            if "def batch_finish_tail\n" in statement and "theorem prepared_batch_claim_loop_exact " in statement:
+            if (has_lean_declaration(statement, "def", "batch_finish_tail") and
+                    has_lean_declaration(statement, "theorem", "prepared_batch_claim_loop_exact")):
                 capture += (sources / "BatchFinishCapture.lean").read_text()
                 declarations += (
                     "HasteBootsExtractedStatement.batch_finish_tail_exact",
@@ -761,7 +766,7 @@ def main():
             ) if name not in declarations)
 
     if worklists:
-        if "theorem captured_batch_worklist_exact " not in capture:
+        if not has_lean_declaration(capture, "theorem", "captured_batch_worklist_exact"):
             raise SystemExit("NTT batch worklist evidence requires the extracted native batch worker proof")
         for role, worklist in zip(("coefficient", "evaluation"), worklists, strict=True):
             capture += ntt_batch_worklist_proof(role, *worklist)
