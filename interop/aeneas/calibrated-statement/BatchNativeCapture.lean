@@ -443,12 +443,9 @@ theorem replayCapturedRayon_batch_native_authentication_logs
     (tables : NativeGoldBlockCode.Tables) (message block blowup : NativeUsizeMessage.Usize)
     (constructed : NativeGoldBlockCode.build tables message block blowup = .ok ctx.parameters.code)
     (events : List (Fin work.jobs.length × NativeTranscript.Observation))
-    (remaining : Fin work.jobs.length → List NativeTranscript.Observation)
-    (authenticated : ∀ slot, let job := work.jobs.get slot
-      NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column =
-      (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot)
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture world work events = true)
     (callbacks : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
-      remaining slot = [] ∧
+      NativeGoldBatchPcsProgram.remainingAuthentication world work events slot = [] ∧
       ∃ columnOffset indexOffset, rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
         Nonempty (PreparedBatchNativeReturn world work slot flow))
     (extra : Nat) (memory : RecordedOpeningSchedules)
@@ -469,11 +466,13 @@ theorem replayCapturedRayon_batch_native_authentication_logs
       events.map Prod.snd := by
   let value := fun slot =>
     (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run.1
+  let remaining := NativeGoldBatchPcsProgram.remainingAuthentication world work events
   have observed (slot : Fin work.jobs.length) :
       (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run =
         (value slot, (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot) :=
     Prod.ext rfl ((prepared_batch_worker_authentication_log work slot world).trans
-      ((NativeGoldColumnAuthentication.verify_observations world _ _ _ _).trans (authenticated slot)))
+      ((NativeGoldColumnAuthentication.verify_observations world _ _ _ _).trans
+        (NativeGoldBatchPcsProgram.checkAuthenticationCapture_sound world work events authenticated slot)))
   have replayed := replayCapturedRayon_batch_native_returns target ctx world work prepared workers capture result
     flag drive checked tables message block blowup constructed events value remaining observed
     callbacks extra memory pending c width cols w right

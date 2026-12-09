@@ -291,20 +291,28 @@ def checkAuthenticationCapture (world : World) (work : Prepared)
     let expected := NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column
     decide (expected.take observed.length = observed)
 
+def remainingAuthentication (world : World) (work : Prepared)
+    (events : List (Fin work.jobs.length × Observation)) (slot : Fin work.jobs.length) :
+    List Observation :=
+  let job := work.jobs.get slot
+  let observed := events.filterMap (fun event => if event.1 = slot then some event.2 else none)
+  (NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column).drop
+    observed.length
+
 /-- A successful check recovers each worker's exact unobserved suffix. -/
 theorem checkAuthenticationCapture_sound (world : World) (work : Prepared)
     (events : List (Fin work.jobs.length × Observation))
     (checked : checkAuthenticationCapture world work events = true) :
-    ∃ remaining : Fin work.jobs.length → List Observation, ∀ slot,
+    ∀ slot,
       let job := work.jobs.get slot
       NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column =
-        (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot := by
+        (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++
+          remainingAuthentication world work events slot := by
   let expected := fun slot : Fin work.jobs.length =>
     let job := work.jobs.get slot
     NativeGoldColumnAuthentication.observations world work.geometry.height job.index job.column
   let observed := fun slot : Fin work.jobs.length =>
     events.filterMap (fun event => if event.1 = slot then some event.2 else none)
-  refine ⟨fun slot => (expected slot).drop (observed slot).length, ?_⟩
   intro slot
   have samePrefix : (expected slot).take (observed slot).length = observed slot := by
     have localCheck := List.all_eq_true.mp checked slot (by simp)
