@@ -1,8 +1,8 @@
 diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
-index daac448..b9d7661 100644
+index daac448..726a5a7 100644
 --- a/snarks/src/packed_pbs/canonical/classical.rs
 +++ b/snarks/src/packed_pbs/canonical/classical.rs
-@@ -15,6 +15,13 @@ pub struct Proof<F: Field, EF: Field, S, B> {
+@@ -15,6 +15,18 @@ pub struct Proof<F: Field, EF: Field, S, B> {
      pub(super) payload: shared::Proof<F, EF, Digest512, S, B>,
  }
  
@@ -10,6 +10,11 @@ index daac448..b9d7661 100644
 +    /// The two decoded fields used for profile and protocol checks.
 +    pub fn wire_header(&self) -> (&[u8; 64], u32) {
 +        (&self.profile_id.0, self.payload.protocol_version)
++    }
++
++    /// The decoded header transforms in serializer and verifier order.
++    pub fn wire_ntt_children(&self) -> &[crate::packed_ntt::CanonicalProof<F, B>] {
++        &self.payload.ntt
 +    }
 +}
 +

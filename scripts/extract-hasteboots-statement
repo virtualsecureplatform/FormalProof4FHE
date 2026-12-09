@@ -227,7 +227,7 @@ fragment(entry, r"classical::verify::<F, E, _>\(bundle, setup\.0, &statement, &p
 # returns verify_inner's Result directly, and each NTT child propagates
 # an error before the loop can advance to the decomposition checks.
 # Bind the typed header checked by verify_files to the fields consumed by
-# classical::verify. The accessor is the only change to this pinned module.
+# classical::verify. The read-only accessors are the only changes to this pinned module.
 classical_path = "snarks/src/packed_pbs/canonical/classical.rs"
 classical_source = subprocess.check_output(["git", "-C", checkout, "show", f"{pin}:{classical_path}"], text=True)
 header_accessor = """impl<F: Field, EF: Field, S, B> Proof<F, EF, S, B> {
@@ -235,12 +235,17 @@ header_accessor = """impl<F: Field, EF: Field, S, B> Proof<F, EF, S, B> {
     pub fn wire_header(&self) -> (&[u8; 64], u32) {
         (&self.profile_id.0, self.payload.protocol_version)
     }
+
+    /// The decoded header transforms in serializer and verifier order.
+    pub fn wire_ntt_children(&self) -> &[crate::packed_ntt::CanonicalProof<F, B>] {
+        &self.payload.ntt
+    }
 }
 
 """
 replay_classical = (checkout / classical_path).read_text()
 if replay_classical.count(header_accessor) != 1 or replay_classical.replace(header_accessor, "") != classical_source:
-    raise SystemExit("Replay classical module differs from the pinned verifier plus its typed header accessor")
+    raise SystemExit("Replay classical module differs from the pinned verifier plus its typed wire accessors")
 fragment(classical_source, r"#\[derive\(Clone, Debug, Serialize, Deserialize\)\]\s*"
          r"pub struct Proof<F: Field, EF: Field, S, B> \{\s*pub\(super\) profile_id: Digest512,\s*"
          r"pub\(super\) payload: shared::Proof<F, EF, Digest512, S, B>,\s*\}")
@@ -1908,6 +1913,7 @@ entry_flow = """
     let (typed_profile, typed_version) = proof.wire_header();
     statement_reader::proof_prefix(proof_bytes, typed_profile, typed_version)
         .ok_or("typed proof header differs from the wire")?;
+    check_ntt_opening_encodings(proof_bytes, ntt, radix, proof.wire_ntt_children())?;
     drop(request);
     let statement = pbs::Statement {
         left_a: &la, left_b: lb, right_a: &ra, right_b: rb, output_a: &oa, output_b: ob,
@@ -1963,6 +1969,20 @@ entry_body("match_encoding", r"^fn match_encoding<.*?^\}", """
     Ok(remaining.pos)
 }
 """)
+entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?^\}", """
+    let mut pos = statement_reader::ntt_children_start(bytes, start, children.len())
+        .ok_or("typed NTT child count differs from the wire")?;
+    for child in children {
+        pos = match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations))?;
+        pos = match_encoding(bytes, pos, &child.coefficient_opening)?;
+        pos = match_encoding(bytes, pos, &child.evaluation_opening)?;
+    }
+    if pos != end {
+        return Err("typed NTT children differ from the wire range".into());
+    }
+    Ok(())
+}
+""")
 entry_body("Remaining::write", r"^impl Write for Remaining<'_> \{.*?^\}", """
     fn write(&mut self, chunk: &[u8]) -> io::Result<usize> {
         self.pos = statement_reader::match_chunk(self.input, self.pos, chunk)
@@ -1974,6 +1994,13 @@ entry_body("Remaining::write", r"^impl Write for Remaining<'_> \{.*?^\}", """
 """)
 if (checkout / "vfhe/examples/calibrated/statement_reader.rs").read_bytes() != statement_reader.read_bytes():
     raise SystemExit("Compiled byte matcher differs from the extracted reader")
+ntt_children_start = fragment(statement_reader.read_text(), r"^pub fn ntt_children_start\(.*?^\}")
+if rust_tokens(ntt_children_start.split("{", 1)[1]) != rust_tokens("""
+    let Some((encoded, next)) = word(input, pos) else { return None; };
+    if encoded == count as u64 { Some(next) } else { None }
+}
+"""):
+    raise SystemExit("The typed NTT child cursor differs from the wire count check")
 joined_files = fragment(statement_reader.read_text(), r"^pub fn joined_files\(.*?^\}")
 if rust_tokens(joined_files.split("{", 1)[1]) != rust_tokens("""
     let Some((_, boundary)) = statement_prefix(input) else { return None; };

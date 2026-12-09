@@ -65,6 +65,25 @@ fn match_encoding<T: serde::Serialize>(
     Ok(remaining.pos)
 }
 
+fn check_ntt_opening_encodings(
+    bytes: &[u8],
+    start: usize,
+    end: usize,
+    children: &[snarks::packed_ntt::CanonicalProof<F, BatchOpening<F, Digest512>>],
+) -> Result<(), Error> {
+    let mut pos = statement_reader::ntt_children_start(bytes, start, children.len())
+        .ok_or("typed NTT child count differs from the wire")?;
+    for child in children {
+        pos = match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations))?;
+        pos = match_encoding(bytes, pos, &child.coefficient_opening)?;
+        pos = match_encoding(bytes, pos, &child.evaluation_opening)?;
+    }
+    if pos != end {
+        return Err("typed NTT children differ from the wire range".into());
+    }
+    Ok(())
+}
+
 pub(super) fn statement_fields(bytes: &[u8]) -> Result<[([F; 728], F); 3], Error> {
     let parsed = statement_reader::statement(bytes).ok_or("invalid calibrated statement")?;
     let fields = parsed.map(|(mask, body)| (mask.map(F::new), F::new(body)));
@@ -131,6 +150,7 @@ fn verify_request(
     let (typed_profile, typed_version) = proof.wire_header();
     statement_reader::proof_prefix(proof_bytes, typed_profile, typed_version)
         .ok_or("typed proof header differs from the wire")?;
+    check_ntt_opening_encodings(proof_bytes, ntt, radix, proof.wire_ntt_children())?;
     drop(request);
     let statement = pbs::Statement {
         left_a: &la,
@@ -172,5 +192,36 @@ mod tests {
         assert!(match_encoding(&file[..end - 1], start, &opening).is_err());
         file[end - 1] ^= 1;
         assert!(match_encoding(&file, start, &opening).is_err());
+    }
+
+    #[test]
+    fn ntt_children_match_both_openings_at_their_wire_offsets() {
+        let opening = BatchOpening {
+            test: vec![F::new(7)],
+            evaluations: vec![],
+            columns: vec![],
+        };
+        let first = snarks::packed_ntt::CanonicalProof {
+            coefficients: vec![vec![F::new(251)]],
+            evaluations: vec![vec![F::new(9)]],
+            coefficient_opening: opening.clone(),
+            evaluation_opening: opening,
+        };
+        let mut second = first.clone();
+        second.evaluation_opening.test[0] = F::new(17);
+        let children = vec![first, second];
+        let encoded =
+            bincode::serde::encode_to_vec(&children, bincode::config::standard()).unwrap();
+        let mut file = vec![11, 22];
+        let start = file.len();
+        file.extend_from_slice(&encoded);
+        let end = file.len();
+        file.push(33);
+
+        assert!(check_ntt_opening_encodings(&file, start, end, &children).is_ok());
+        assert!(check_ntt_opening_encodings(&file, start, end + 1, &children).is_err());
+        assert!(check_ntt_opening_encodings(&file, start, end, &children[..1]).is_err());
+        file[end - 3] ^= 1;
+        assert!(check_ntt_opening_encodings(&file, start, end, &children).is_err());
     }
 }

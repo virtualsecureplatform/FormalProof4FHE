@@ -242,6 +242,17 @@ pub fn ntts_end(input: &[u8], pos: usize) -> Option<usize> {
     Vec::<NttProof>::end(input, pos)
 }
 
+pub fn ntt_children_start(input: &[u8], pos: usize, count: usize) -> Option<usize> {
+    let Some((encoded, next)) = word(input, pos) else {
+        return None;
+    };
+    if encoded == count as u64 {
+        Some(next)
+    } else {
+        None
+    }
+}
+
 // Goldilocks extension elements carry a vector header and exactly three words.
 struct Extension;
 
