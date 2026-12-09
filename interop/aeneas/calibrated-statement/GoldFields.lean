@@ -3841,6 +3841,104 @@ theorem calibrated_ntt_folded_check_exact (target : System.Platform.numBits = 64
   unfold NativeGoldNttRelationData.check
   cases NativeGoldNttRelationData.dimensions shape proof <;> rfl
 
+private theorem ntt_collect_rows_loop_unfold {T U E F : Type}
+    (call : core.ops.function.FnMut F T (core.result.Result U E)) (rows : Slice T) (state : F)
+    (collected : alloc.vec.Vec U) (index : Std.Usize) :
+    statement.ntt_collect_rows_loop call rows state collected index =
+      match statement.ntt_collect_rows_loop.body call rows state collected index with
+      | ok (.cont (updated, appended, next)) => statement.ntt_collect_rows_loop call rows updated appended next
+      | ok (.done result) => ok result
+      | fail error => fail error
+      | div => div := by
+  unfold statement.ntt_collect_rows_loop
+  rw [loop]
+  dsimp only
+  cases statement.ntt_collect_rows_loop.body call rows state collected index with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+/-- A successful ordered model traversal gives the exact elements in the
+Rust collector's result, including when its callback carries state. -/
+theorem ntt_collect_rows_exact {T U E F M : Type}
+    (call : core.ops.function.FnMut F T (core.result.Result U E))
+    (rows : Slice T) (state : F) (value : U → M) (expected : List M)
+    (related : List.Forall₂ (fun row model => ∀ current, ∃ actual updated,
+      call.call_mut current row = ok (.Ok actual, updated) ∧ value actual = model) rows.val expected) :
+    ∃ returned, statement.ntt_collect_rows call rows state = ok (.Ok returned) ∧
+      returned.val.map value = expected := by
+  have traverse : ∀ source destination, (List.Forall₂ (fun row model => ∀ current, ∃ actual updated,
+        call.call_mut current row = ok (.Ok actual, updated) ∧ value actual = model) source destination) →
+      ∀ (index : Std.Usize) (current : F) (collected : alloc.vec.Vec U),
+        rows.val.drop index.val = source → collected.val.length = index.val →
+        ∃ returned, statement.ntt_collect_rows_loop call rows current collected index = ok (.Ok returned) ∧
+          returned.val.map value = collected.val.map value ++ destination := by
+    intro source destination correspondence
+    induction correspondence with
+    | nil =>
+      intro index current collected empty _
+      have guard : ¬ index < Slice.len rows := by
+        change ¬ index.val < (Slice.len rows).val
+        rw [Slice.len_val]
+        exact Nat.not_lt.mpr (List.drop_eq_nil_iff.mp empty)
+      refine ⟨collected, ?_, by simp⟩
+      rw [ntt_collect_rows_loop_unfold]
+      simp [statement.ntt_collect_rows_loop.body, guard]
+    | @cons row model tail remaining head tailAt ih =>
+      intro index current collected suffix size
+      have remainingSize := congrArg List.length suffix
+      simp only [List.length_drop, List.length_cons] at remainingSize
+      have inside : index.val < rows.val.length := by omega
+      have guard : index < Slice.len rows := by
+        change index.val < (Slice.len rows).val
+        rwa [Slice.len_val]
+      obtain ⟨actualRow, read, readAt⟩ := WP.spec_imp_exists (Slice.index_usize_spec rows index inside)
+      rw [List.drop_eq_getElem_cons inside] at suffix
+      obtain ⟨rowAt, suffixAt⟩ := List.cons.inj suffix
+      have selected : actualRow = row := readAt.trans rowAt
+      obtain ⟨actual, updated, called, meaning⟩ := head current
+      have cap := rows.length_ineq
+      have room : collected.val.length < Usize.max := by omega
+      obtain ⟨appended, pushed, appendedAt⟩ := WP.spec_imp_exists
+        (alloc.vec.Vec.push_spec collected actual room)
+      obtain ⟨next, advanced, nextAt⟩ :=
+        WP.spec_imp_exists (Usize.add_spec (x := index) (y := 1#usize) (by change index.val + 1 ≤ Usize.max; omega))
+      change next.val = index.val + 1 at nextAt
+      obtain ⟨out, executed, outAt⟩ := ih next updated appended
+        (by simpa only [nextAt] using suffixAt) (by simp [appendedAt, size, nextAt])
+      refine ⟨out, ?_, ?_⟩
+      · rw [ntt_collect_rows_loop_unfold]
+        simp [statement.ntt_collect_rows_loop.body, guard, read, selected, called, pushed, advanced,
+          core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok, executed]
+      · simpa only [appendedAt, List.map_append, List.map_cons, List.map_nil, meaning, List.append_assoc,
+          List.singleton_append] using outAt
+  obtain ⟨returned, ran, outAt⟩ := traverse rows.val expected related 0#usize state
+    (alloc.vec.Vec.with_capacity U (Slice.len rows)) (by simp) (by simp [alloc.vec.Vec.with_capacity, alloc.vec.Vec.new])
+  exact ⟨returned, ran, by simpa [alloc.vec.Vec.with_capacity, alloc.vec.Vec.new] using outAt⟩
+
+/-- A model traversal can be checked row by row against the Rust callback. -/
+theorem ntt_collect_rows_model_exact {T U E F A M : Type}
+    (call : core.ops.function.FnMut F T (core.result.Result U E))
+    (rows : Slice T) (state : F) (input : T → A) (value : U → M) (model : A → Option M)
+    (expected : List M)
+    (related : List.Forall₂ (fun row item => model row = some item) (rows.val.map input) expected)
+    (checked : ∀ row expected, model (input row) = some expected → ∀ current,
+      ∃ actual updated, call.call_mut current row = ok (.Ok actual, updated) ∧ value actual = expected) :
+    ∃ returned, statement.ntt_collect_rows call rows state = ok (.Ok returned) ∧
+      returned.val.map value = expected := by
+  apply ntt_collect_rows_exact call rows state value expected
+  have lift : ∀ (source : List T) (destination : List M),
+      List.Forall₂ (fun row item => model row = some item) (source.map input) destination →
+      List.Forall₂ (fun row item => ∀ current, ∃ actual updated,
+        call.call_mut current row = ok (.Ok actual, updated) ∧ value actual = item) source destination := by
+    intro source
+    induction source with
+    | nil => intro destination related; cases related; exact .nil
+    | cons row rest ih =>
+      intro destination related
+      cases related with
+      | cons head tail => exact .cons (checked row _ head) (ih _ tail)
+  exact lift rows.val expected related
+
 open NativeGoldNttRelationWire NativeGoldNttRelationData in
 /-- Prepare the batch queries before the coefficient and evaluation
 responses, with each query built by the extracted source-query writes. -/

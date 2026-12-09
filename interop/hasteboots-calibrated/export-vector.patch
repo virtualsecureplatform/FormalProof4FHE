@@ -157,13 +157,27 @@ index 5215991..4b7c81a 100644
 +    (representatives, groups)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
-index 60390d2..86bf48e 100644
+index 60390d2..cd60827 100644
 --- a/snarks/src/packed_ntt.rs
 +++ b/snarks/src/packed_ntt.rs
-@@ -317,27 +317,31 @@ where
-         .iter()
-         .map(|v| compressed_value(shape, v, &compression))
-         .collect::<Result<Vec<_>, _>>()?;
+@@ -303,41 +303,34 @@ where
+     );
+     check_folded::<F>(shape, &proof.coefficients, &proof.evaluations)?;
+     let compression = coefficient_query(trans, shape)?;
+-    let queries = points
+-        .iter()
+-        .map(|point| source_query(shape, &compression, point))
+-        .collect::<Result<Vec<_>, _>>()?;
+-    let coefficient_values = proof
+-        .coefficients
+-        .iter()
+-        .map(|v| compressed_value(shape, v, &compression))
+-        .collect::<Result<Vec<_>, _>>()?;
+-    let evaluation_values = proof
+-        .evaluations
+-        .iter()
+-        .map(|v| compressed_value(shape, v, &compression))
+-        .collect::<Result<Vec<_>, _>>()?;
 -    coefficients
 -        .parameters
 -        .verify_many(
@@ -185,6 +199,9 @@ index 60390d2..86bf48e 100644
 -        )
 -        .map_err(convert)?;
 -    Ok(())
++    let queries = ntt_collect_rows(&points, |point| source_query(shape, &compression, point))?;
++    let coefficient_values = ntt_collect_rows(&proof.coefficients, |v| compressed_value(shape, v, &compression))?;
++    let evaluation_values = ntt_collect_rows(&proof.evaluations, |v| compressed_value(shape, v, &compression))?;
 +    ntt_opening_tail(|index| {
 +        if index == 0 {
 +            coefficients
@@ -213,7 +230,7 @@ index 60390d2..86bf48e 100644
  }
 
  fn bind<F, H, P>(
-@@ -622,3 +626,10 @@ fn error(message: &str) -> Error {
+@@ -622,3 +615,23 @@ fn error(message: &str) -> Error {
  fn convert(error: impl std::fmt::Display) -> Error {
      Error(error.to_string())
  }
@@ -223,6 +240,19 @@ index 60390d2..86bf48e 100644
 +    open_batch(0)?;
 +    open_batch(1)?;
 +    Ok(())
++}
++
++/// Collect the PCS inputs in row order, preserving the first construction error.
++pub fn ntt_collect_rows<T, U, E, F: FnMut(&T) -> Result<U, E>>(
++    rows: &[T], mut prepare: F,
++) -> Result<Vec<U>, E> {
++    let mut collected = Vec::with_capacity(rows.len());
++    let mut index = 0;
++    while index < rows.len() {
++        collected.push(prepare(&rows[index])?);
++        index += 1;
++    }
++    Ok(collected)
 +}
 diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
 index daac448..726a5a7 100644

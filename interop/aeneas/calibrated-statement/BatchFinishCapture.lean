@@ -312,6 +312,82 @@ theorem prepared_batch_grouped_claim_finish_return
     (fun _ => rfl) (fun _ => rfl) coefficientsExact workers
 
 open FormalProof4FHE.HasteBoots in
+/-- The three ordered Rust collectors supply the query and claim arrays for
+both live batch openings from the sampled NTT obligations. -/
+theorem sampled_ntt_collect_arrays_exact {E Q C V : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (points coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (pointsAt : points.val.map (fun row => row.val.map wireWord) = work.points)
+    (coefficientRowsAt : coefficientRows.val.map (batchLiveRowModel target) = ctx.proof.coefficients.val)
+    (evaluationRowsAt : evaluationRows.val.map (batchLiveRowModel target) = ctx.proof.evaluations.val)
+    (buildQuery : core.ops.function.FnMut Q (alloc.vec.Vec Std.U64)
+      (core.result.Result (alloc.vec.Vec (statement.GroupPair Std.U64)) E))
+    (buildCoefficient : core.ops.function.FnMut C (alloc.vec.Vec Std.U64)
+      (core.result.Result (alloc.vec.Vec Std.U64) E))
+    (buildEvaluation : core.ops.function.FnMut V (alloc.vec.Vec Std.U64)
+      (core.result.Result (alloc.vec.Vec Std.U64) E))
+    (queryState : Q) (coefficientState : C) (evaluationState : V)
+    (queryExact : ∀ (point : alloc.vec.Vec Std.U64) query, calibratedNttSourceQuery target ctx.shape
+      work.compression.pairs (point.val.map wireWord) = some query → ∀ state,
+      ∃ actual updated, buildQuery.call_mut state point = ok (.Ok actual, updated) ∧
+        batchLiveQueryModel target actual = query)
+    (coefficientExact : ∀ row value, NativeGoldNttRelationData.compressedValue ctx.shape
+      work.compression.pairs (batchLiveRowModel target row) = some value → ∀ state,
+      ∃ actual updated, buildCoefficient.call_mut state row = ok (.Ok actual, updated) ∧
+        batchLiveRowModel target actual = value)
+    (evaluationExact : ∀ row value, NativeGoldNttRelationData.compressedValue ctx.shape
+      work.compression.pairs (batchLiveRowModel target row) = some value → ∀ state,
+      ∃ actual updated, buildEvaluation.call_mut state row = ok (.Ok actual, updated) ∧
+        batchLiveRowModel target actual = value) :
+    ∃ queries coefficients evaluations,
+      (do
+        let queries ← statement.ntt_collect_rows buildQuery points queryState
+        match queries with
+        | .Err error => ok (.Err error)
+        | .Ok queries =>
+          let coefficients ← statement.ntt_collect_rows buildCoefficient coefficientRows coefficientState
+          match coefficients with
+          | .Err error => ok (.Err error)
+          | .Ok coefficients =>
+            let evaluations ← statement.ntt_collect_rows buildEvaluation evaluationRows evaluationState
+            match evaluations with
+            | .Err error => ok (.Err error)
+            | .Ok evaluations =>
+              ok (.Ok (queries, coefficients, evaluations) : core.result.Result _ E)) =
+        ok (.Ok (queries, coefficients, evaluations)) ∧
+      (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val ∧
+      (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val ∧
+      (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val := by
+  have prepared := (NativeGoldNttRelationSampling.program_origin ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled).2.2.2.2.2.2
+  obtain ⟨queriesRelated, coefficientsRelated, evaluationsRelated⟩ :=
+    NativeGoldNttRelationData.prepare_spec ctx.shape ctx.proof work.points work.compression.pairs work.obligations prepared
+  obtain ⟨queries, queriesAt, queryContents⟩ := ntt_collect_rows_model_exact buildQuery points queryState
+    (fun point => point.val.map wireWord) (batchLiveQueryModel target)
+    (NativeGoldNttRelationData.sourceQuery ctx.shape work.compression.pairs)
+    work.obligations.queries.val (by rw [pointsAt]; exact queriesRelated) (by
+      intro point query computed
+      apply queryExact point query
+      rw [calibrated_ntt_source_query_exact]
+      exact computed)
+  obtain ⟨coefficients, coefficientsAt, coefficientContents⟩ :=
+    ntt_collect_rows_model_exact buildCoefficient coefficientRows coefficientState
+      (batchLiveRowModel target) (batchLiveRowModel target)
+      (NativeGoldNttRelationData.compressedValue ctx.shape work.compression.pairs)
+      work.obligations.coefficients.val (by rw [coefficientRowsAt]; exact coefficientsRelated) coefficientExact
+  obtain ⟨evaluations, evaluationsAt, evaluationContents⟩ :=
+    ntt_collect_rows_model_exact buildEvaluation evaluationRows evaluationState
+      (batchLiveRowModel target) (batchLiveRowModel target)
+      (NativeGoldNttRelationData.compressedValue ctx.shape work.compression.pairs)
+      work.obligations.evaluations.val (by rw [evaluationRowsAt]; exact evaluationsRelated) evaluationExact
+  exact ⟨queries, coefficients, evaluations,
+    by simp only [queriesAt, coefficientsAt, evaluationsAt, bind_tc_ok],
+    queryContents, coefficientContents, evaluationContents⟩
+
+open FormalProof4FHE.HasteBoots in
 /-- Run the checked worker schedule on the guarded encoder's returned
 buffers and pass its exact Rust result into the extracted finish tail. -/
 theorem replayCapturedRayon_batch_encoded_finish_return
