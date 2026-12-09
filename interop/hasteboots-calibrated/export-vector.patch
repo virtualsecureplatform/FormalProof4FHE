@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..67a5ce4 100644
+index 5215991..caf837a 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -69,7 +69,7 @@ index 5215991..67a5ce4 100644
      }
 
      fn bind<F, H>(
-@@ -739,11 +724,8 @@ impl<C> Parameters<C> {
+@@ -739,20 +724,18 @@ impl<C> Parameters<C> {
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -82,8 +82,21 @@ index 5215991..67a5ce4 100644
 +        copy_response_rows(response, cols, self.width, &mut values);
          // Folding costs O(k^2 * cols). Expanding a full matrix tensor here
          // costs O(k^3 * cols) and allocates one matrix per Boolean index.
-         let mut table = PackedTable::new(remaining, self.width, values)
-@@ -1087,3 +1069,129 @@ mod atomic_columns_tests {
+-        let mut table = PackedTable::new(remaining, self.width, values)
++        let table = PackedTable::new(remaining, self.width, values)
+             .map_err(|_| Error("invalid response shape"))?;
+-        for pair in &query[self.left_vars..] {
++        let table = finish_fold_suffix(query, self.left_vars, table, |mut table, pair| {
+             table
+                 .fold_in_place(pair)
+                 .map_err(|_| Error("invalid suffix query"))?;
+-        }
++            Ok(table)
++        })?;
+         Ok(table.values().to_vec())
+     }
+ }
+@@ -1087,3 +1070,148 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -212,6 +225,25 @@ index 5215991..67a5ce4 100644
 +        start = end;
 +        right += 1;
 +    }
++}
++
++/// Fold each query coordinate in order, returning the first fold error.
++pub fn ntt_packed_fold_loop<T, B, E, F: FnMut(B, &T) -> Result<B, E>>(
++    query: &[T], mut buffer: B, mut fold: F,
++) -> Result<B, E> {
++    let mut index = 0;
++    while index < query.len() {
++        buffer = fold(buffer, &query[index])?;
++        index += 1;
++    }
++    Ok(buffer)
++}
++
++/// Fold only the query coordinates that remain after the left variables.
++pub fn finish_fold_suffix<T, B, E, F: FnMut(B, &T) -> Result<B, E>>(
++    query: &[T], left_vars: usize, buffer: B, fold: F,
++) -> Result<B, E> {
++    ntt_packed_fold_loop(&query[left_vars..], buffer, fold)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..970dda2 100644

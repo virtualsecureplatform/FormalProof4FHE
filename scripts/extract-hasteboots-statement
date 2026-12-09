@@ -847,6 +847,26 @@ pub fn copy_response_row<T: Copy>(response: &[T], cols: usize, right: usize, out
     }
 }
 """
+finish_fold_source = """
+/// Fold each query coordinate in order, returning the first fold error.
+pub fn ntt_packed_fold_loop<T, B, E, F: FnMut(B, &T) -> Result<B, E>>(
+    query: &[T], mut buffer: B, mut fold: F,
+) -> Result<B, E> {
+    let mut index = 0;
+    while index < query.len() {
+        buffer = fold(buffer, &query[index])?;
+        index += 1;
+    }
+    Ok(buffer)
+}
+
+/// Fold only the query coordinates that remain after the left variables.
+pub fn finish_fold_suffix<T, B, E, F: FnMut(B, &T) -> Result<B, E>>(
+    query: &[T], left_vars: usize, buffer: B, fold: F,
+) -> Result<B, E> {
+    ntt_packed_fold_loop(&query[left_vars..], buffer, fold)
+}
+"""
 copy_response_rows_source = """
 /// Transpose the lane-major response into consecutive right-index rows.
 pub fn copy_response_rows<T: Copy>(response: &[T], cols: usize, width: usize, values: &mut [T]) {
@@ -961,16 +981,32 @@ original_response_rows = """        for (right, out) in values.chunks_exact_mut(
         }"""
 patched_response_rows = """        assert!(self.width != 0);
         copy_response_rows(response, cols, self.width, &mut values);"""
+original_finish_fold = """        let mut table = PackedTable::new(remaining, self.width, values)
+            .map_err(|_| Error("invalid response shape"))?;
+        for pair in &query[self.left_vars..] {
+            table
+                .fold_in_place(pair)
+                .map_err(|_| Error("invalid suffix query"))?;
+        }"""
+patched_finish_fold = """        let table = PackedTable::new(remaining, self.width, values)
+            .map_err(|_| Error("invalid response shape"))?;
+        let table = finish_fold_suffix(query, self.left_vars, table, |mut table, pair| {
+            table
+                .fold_in_place(pair)
+                .map_err(|_| Error("invalid suffix query"))?;
+            Ok(table)
+        })?;"""
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or patched_batch_source != (
         batch_source.replace(original_batch_finish, patched_batch_finish)
         .replace(native_group_method, patched_group_method)
         .replace(original_response_row, patched_response_row)
         .replace(original_response_rows, patched_response_rows)
+        .replace(original_finish_fold, patched_finish_fold)
         + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source
         + batch_group_update_source + batch_group_find_source + batch_prefix_equal_source
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
-        + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source
+        + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source + finish_fold_source
     )
 ):
     raise SystemExit("Production verifier differs from the checked batch finish, grouping or response copy")
@@ -8328,20 +8364,10 @@ pub fn ntt_packed_guard(
 """
 # Lower the slice iterator in PackedTable::evaluate to an index. A callback
 # takes ownership of the buffer after each successful in-place fold.
-ntt_packed_fold_loop_fn = """
-pub fn ntt_packed_fold_loop<T, B, E, F: FnMut(B, &T) -> Result<B, E>>(
-    query: &[T], mut buffer: B, mut fold: F,
-) -> Result<B, E> {
-    let mut index = 0;
-    while index < query.len() {
-        buffer = fold(buffer, &query[index])?;
-        index += 1;
-    }
-    Ok(buffer)
-}
-"""
+ntt_packed_fold_loop_fn = "\n" + fragment(patched_batch_source, r"^pub fn ntt_packed_fold_loop<.*?^\}") + "\n"
+finish_fold_suffix_fn = "\n" + fragment(patched_batch_source, r"^pub fn finish_fold_suffix<.*?^\}") + "\n"
 combined = out / "statement.rs"
-combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count + child_counts + classical_after_binding_fn + classical_bound_stage_calls_fn + ntt_operands_fn + radix_operands_fn + ntt_shape_guard_fn + ntt_constructor_count_fn + ntt_constructor_shift_fn + ntt_packed_guard_fn + ntt_packed_fold_loop_fn + ntt_compression_lane_fn + ntt_inverse_fn + ntt_lagrange_products_fn + ntt_lagrange_scan_fn + ntt_shape_handoff_fn + ntt_ilog2_fn + ntt_variable_count_fn + ntt_coefficient_count_fn + ntt_wrong_shape_fn + ntt_row_count_fn + ntt_row_chunk_fn + ntt_matrix_layout_fn + ntt_folded_guards + batch_column_mismatch_fn + worker_result_fn + worker_range_fn + source_counts + parent_binding_guard_fn + source_dimension_fn + rayon_control + zero_terminal_length_fn + packed_evaluator_accessors + worker_address_fn + row_split + row_enum + encoder_coordinates + encoder_read + worker_add_fn + section_lengths + request_finish_fn + classical_stage_results_fn + classical_stage_calls_fn + key_switch_output_root_fn + key_switch_output_operands_fn + key_switch_output_verify_fn + key_switch_counts_fn + key_switch_ntt_count_fn + key_switch_ntt_operands_fn + key_switch_radix_digits_fn + classical_version_fn + profile_mismatch_fn + key_context_mismatch_fn + key_context_result_fn + "\npub mod native_field {\n" + native_field + "\n}\n" + row_ranges + "\n" + copy_row + "\n" + select_component + "\n" + component_row + column_slice + coordinate_copy + symbol_store + chunk_iterator + tile_copy + merkle_children + merkle_window + kernel
+combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count + child_counts + classical_after_binding_fn + classical_bound_stage_calls_fn + ntt_operands_fn + radix_operands_fn + ntt_shape_guard_fn + ntt_constructor_count_fn + ntt_constructor_shift_fn + ntt_packed_guard_fn + ntt_packed_fold_loop_fn + finish_fold_suffix_fn + ntt_compression_lane_fn + ntt_inverse_fn + ntt_lagrange_products_fn + ntt_lagrange_scan_fn + ntt_shape_handoff_fn + ntt_ilog2_fn + ntt_variable_count_fn + ntt_coefficient_count_fn + ntt_wrong_shape_fn + ntt_row_count_fn + ntt_row_chunk_fn + ntt_matrix_layout_fn + ntt_folded_guards + batch_column_mismatch_fn + worker_result_fn + worker_range_fn + source_counts + parent_binding_guard_fn + source_dimension_fn + rayon_control + zero_terminal_length_fn + packed_evaluator_accessors + worker_address_fn + row_split + row_enum + encoder_coordinates + encoder_read + worker_add_fn + section_lengths + request_finish_fn + classical_stage_results_fn + classical_stage_calls_fn + key_switch_output_root_fn + key_switch_output_operands_fn + key_switch_output_verify_fn + key_switch_counts_fn + key_switch_ntt_count_fn + key_switch_ntt_operands_fn + key_switch_radix_digits_fn + classical_version_fn + profile_mismatch_fn + key_context_mismatch_fn + key_context_result_fn + "\npub mod native_field {\n" + native_field + "\n}\n" + row_ranges + "\n" + copy_row + "\n" + select_component + "\n" + component_row + column_slice + coordinate_copy + symbol_store + chunk_iterator + tile_copy + merkle_children + merkle_window + kernel
                     + classical_child_loop_fn + classical_child_calls_fn + classical_child_handoff_fn + radix_borrow_count_fn
                     + linear_proof_count_fn + linear_opening_operands_fn
                     + linear_term_value_fn
@@ -9536,6 +9562,7 @@ decls.append("HasteBootsExtractedStatement.prepared_batch_finish_response_buffer
 decls.append("HasteBootsExtractedStatement.copy_response_row_exact")
 decls.append("HasteBootsExtractedStatement.copy_response_rows_exact")
 decls.append("HasteBootsExtractedStatement.copy_response_rows_model")
+decls.append("HasteBootsExtractedStatement.finish_fold_suffix_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_equal_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
@@ -9619,7 +9646,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + switch_layout + proof_sources["SwitchTable.lean"]
                    + proof_sources["ColumnBlocks.lean"] + proof_sources["BatchFinishedClaim.lean"]
                    + proof_sources["FinishResponseGeometry.lean"] + proof_sources["FinishResponseRow.lean"]
-                   + proof_sources["FinishResponseTranspose.lean"]
+                   + proof_sources["FinishResponseTranspose.lean"] + proof_sources["FinishSuffix.lean"]
                    + proof_sources["RayonReduction.lean"]
                    + proof_sources["MerkleWindow.lean"]
                    + proof_sources["MerkleLayers.lean"] + proof_sources["BatchSliceComparison.lean"]
