@@ -114,6 +114,67 @@ theorem prepared_batch_live_claim_finish_return
     by_cases accepted : NativeGoldBatchPcsProgram.claim ctx.parameters work.binding ctx.opening
         ⟨index.val, bound⟩ = .ok () <;> simp [accepted]
 
+/-- Keep the borrowed batch inputs in the callback closure for each claim. -/
+def selectedBatchClaimCallback {Q R V : Type}
+    (queries : Slice Q) (responses : Slice R) (values : Slice V) (groups : Slice Std.Usize)
+    (responseWords : R → Slice Std.U64) (valueWords : V → Slice Std.U64)
+    (coefficients : Q → List (List Std.U64 × List Std.U64))
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize) :
+    core.ops.function.FnMut Unit Std.Usize (core.result.Result Unit String) :=
+  let check := selectedBatchClaim queries responses values groups responseWords valueWords coefficients c width cols
+  { FnOnceInst := ⟨fun _ => check⟩
+    call_mut := fun state index => do
+      let returned ← check index
+      ok (returned, state) }
+
+open FormalProof4FHE.HasteBoots in
+/-- The batch tail reads every reached claim from the live arrays and returns
+the worker error, original claim mismatch, or acceptance. -/
+theorem prepared_batch_selected_claim_finish_return {Q R V : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (queries : Slice Q) (responses : Slice R) (values : Slice V) (groups : Slice Std.Usize)
+    (queryModel : Q → NativeGoldPcsWire.Query) (responseModel : R → NativeLookupRequestWire.Row)
+    (valueModel : V → NativeLookupRequestWire.Row)
+    (queriesAt : queries.val.map queryModel = work.binding.queries.val)
+    (responsesAt : responses.val.map responseModel = ctx.opening.evaluations.val)
+    (valuesAt : values.val.map valueModel = work.binding.values.val)
+    (groupsAt : groups.val.map UScalar.val = (BatchGrouping.compute
+      (NativeGoldQueryGroups.keys ctx.parameters.leftVariables.val work.binding.queries)).2)
+    (responseWords : R → Slice Std.U64) (valueWords : V → Slice Std.U64)
+    (coefficients : Q → List (List Std.U64 × List Std.U64))
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
+    (responseExact : ∀ response, (responseModel response).val = (responseWords response).val.map wireWord)
+    (valueExact : ∀ value, (valueModel value).val = (valueWords value).val.map wireWord)
+    (coefficientsExact : ∀ query, (coefficients query).map (packedRawPair width) =
+      (queryModel query).models.drop ctx.parameters.leftVariables.val)
+    (workers : core.result.Result Unit String) :
+    statement.batch_finish_tail
+      (selectedBatchClaimCallback queries responses values groups responseWords valueWords coefficients c width cols)
+      workers () (Slice.len queries) =
+      ok (match workers with
+      | .Err error => .Err error
+      | .Ok _ => if NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
+          then .Ok () else .Err "incorrect batch opening value") := by
+  cases workers with
+  | Err error => rw [batch_finish_tail_exact]
+  | Ok value =>
+    cases value
+    have countAt : (Slice.len queries).val = work.binding.queries.val.length := by
+      rw [Slice.len_val, ← queriesAt, List.length_map]
+    apply prepared_batch_live_claim_finish_return target ctx world work prepared (.Ok ()) c width cols w right
+      (Slice.len queries) countAt
+    intro _ index bound
+    have checked := prepared_batch_selected_claim_verdict ctx world work prepared queries responses values groups
+      queryModel responseModel valueModel queriesAt responsesAt valuesAt groupsAt responseWords valueWords
+      coefficients c width cols w right responseExact valueExact coefficientsExact index ⟨index.val, bound⟩ rfl
+    simp only [selectedBatchClaimCallback, checked, bind_tc_ok]
+
+
 open FormalProof4FHE.HasteBoots in
 /-- Run the checked worker schedule on the guarded encoder's returned
 buffers and pass its exact Rust result into the extracted finish tail. -/

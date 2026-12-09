@@ -1200,6 +1200,20 @@ theorem prepared_batch_extracted_claim_verdict (ctx : NativeGoldBatchPcsProgram.
     coefficients pairs claimWords result finished,verdict,NativeGoldPcsClaim.verify,finished]
   by_cases equal : NativeGoldPcsClaim.equal result claimed.val = true <;> simp [equal]
 
+/-- Run one original claim using the operand selector called by the Rust verifier. -/
+def selectedBatchClaim {Q R V : Type}
+    (queries : Slice Q) (responses : Slice R) (values : Slice V) (groups : Slice Std.Usize)
+    (responseWords : R → Slice Std.U64) (valueWords : V → Slice Std.U64)
+    (coefficients : Q → List (List Std.U64 × List Std.U64))
+    (c : core.marker.Copy Std.U64) (width cols index : Std.Usize) :
+    Result (core.result.Result Unit String) := do
+  let (query, response, value) ← statement.batch_claim_operands queries responses values groups index
+  let initial ← packedResponseBuffer c (responseWords response) width cols
+  let out ← packedBufferSuffix c width initial (coefficients query)
+  let bad ← claim_compare.mismatch statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+    ⟨out.val, out.property⟩ (valueWords value)
+  ok (if bad then .Err "incorrect batch opening value" else .Ok () : core.result.Result Unit String)
+
 open FormalProof4FHE.HasteBoots in
 /-- Compare the actual selected response and value using the right suffix of
 the selected query. No second lookup or modeled response buffer is needed. -/
@@ -1225,13 +1239,7 @@ theorem prepared_batch_selected_claim_verdict {Q R V : Type}
     (coefficientsExact : ∀ query, (coefficients query).map (packedRawPair width) =
       (queryModel query).models.drop ctx.parameters.leftVariables.val)
     (index : Std.Usize) (slot : Fin work.binding.queries.val.length) (indexAt : index.val = slot.val) :
-    (do
-      let (query, response, value) ← statement.batch_claim_operands queries responses values groups index
-      let initial ← packedResponseBuffer c (responseWords response) width cols
-      let out ← packedBufferSuffix c width initial (coefficients query)
-      let bad ← claim_compare.mismatch statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
-        ⟨out.val, out.property⟩ (valueWords value)
-      ok (if bad then .Err "incorrect batch opening value" else .Ok () : core.result.Result Unit String)) =
+    selectedBatchClaim queries responses values groups responseWords valueWords coefficients c width cols index =
       ok (if NativeGoldBatchPcsProgram.claim ctx.parameters work.binding ctx.opening slot = .ok ()
         then .Ok () else .Err "incorrect batch opening value") := by
   obtain ⟨query, response, value, queryAt, responseAt, valueAt, selected⟩ :=
@@ -1242,7 +1250,7 @@ theorem prepared_batch_selected_claim_verdict {Q R V : Type}
   have compared := prepared_batch_extracted_claim_verdict ctx world work prepared slot
     (responseModel response) (valueModel value) responseAt valueAt (responseWords response)
     (valueWords value) (responseExact response) (valueExact value) c width cols w right (coefficients query) pairs
-  rw [selected, bind_tc_ok]
+  rw [selectedBatchClaim, selected, bind_tc_ok]
   have evaluated := congrArg (fun result : Result Bool => do
     let bad ← result
     ok (if bad then .Err "incorrect batch opening value" else .Ok () : core.result.Result Unit String))
