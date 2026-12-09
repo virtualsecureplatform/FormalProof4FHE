@@ -3038,6 +3038,16 @@ pub fn batch_sampling_tail<E, F: FnMut(usize) -> Result<(), E>>(
     Ok(())
 }
 """
+# Read the label and both tuple operands from the verifier's live binder.
+live_batch_verify = fragment(patched_batch_source, r"^    pub fn verify_many<F, H>\(.*?^    \}")
+batch_response_label, *batch_response_fields = fragment(
+    live_batch_verify,
+    r'trans\.append_message\(b"([^"]+)",\s*&\(&proof\.(\w+),\s*&proof\.(\w+)\)\);',
+)
+pinned_response_fields = fragment(batch_verify,
+    r'trans\.append_message\(\s*b"([^"]+)",\s*&\(&proof\.(\w+),\s*&proof\.(\w+)\),\s*\);')
+if (batch_response_label, *batch_response_fields) != pinned_response_fields:
+    raise SystemExit("The live batch response tuple differs from the pinned verifier")
 batch_column_mismatch = fragment(batch_verify,
     r'if (indices\.len\(\) != proof\.columns\.len\(\)) \{\s*'
     r'return Err\(Error\("incorrect distinct column count"\)\);\s*\}')
@@ -4863,6 +4873,10 @@ batch_binding_tuple_order = fragment(fragment(serde_impls, r"^tuple_impls! \{.*?
     r"^    4 => \(([^)]+)\)$").split()[::2]
 if batch_binding_tuple_order != ["0", "1", "2", "3"]:
     raise SystemExit("Unexpected batch binding tuple order")
+batch_response_tuple_order = fragment(fragment(serde_impls, r"^tuple_impls! \{.*?^\}"),
+    r"^    2 => \(([^)]+)\)$").split()[::2]
+if batch_response_tuple_order != ["0", "1"]:
+    raise SystemExit("Unexpected batch response tuple order")
 fragment(fragment(serde_impls, r"^tuple_impls! \{.*?^\}"), r"^    6 => \(0 T0 1 T1 2 T2 3 T3 4 T4 5 T5\)$")
 fragment(fragment(serde_impls, r"^tuple_impls! \{.*?^\}"), r"^    9 => \(0 T0 1 T1 2 T2 3 T3 4 T4 5 T5 6 T6 7 T7 8 T8\)$")
 if len(tuple_indices) != 20 or len(binding_fields) != 10:
@@ -5553,12 +5567,17 @@ fn append_word(out: &mut Vec<u8>, word: u64) {
     out.push(tag);
     out.extend_from_slice(&word.to_le_bytes()[..width]);
 }
+fn append_response(out: &mut Vec<u8>, response: &[u64]) {
+    append_word(out, response.len() as u64);
+    for &word in response {
+        append_word(out, word);
+    }
+}
 fn check_response_bytes(test: &[u64], evaluation: &[u64]) {
     use helper::classical_transcript::ClassicalTranscript;
     let mut expected = Vec::new();
     for response in [test, evaluation] {
-        append_word(&mut expected, response.len() as u64);
-        for &word in response { append_word(&mut expected, word); }
+        append_response(&mut expected, response);
     }
     let fields = |words: &[u64]| words.iter().copied().map(Goldilocks::new).collect::<Vec<_>>();
     let responses = (fields(test), fields(evaluation));
@@ -5569,6 +5588,22 @@ fn check_response_bytes(test: &[u64], evaluation: &[u64]) {
     raw.append_bytes(b"mw linear responses", &expected);
     let mut typed_challenge = [0; 64];
     let mut raw_challenge = [0; 64];
+    typed.challenge_bytes(b"probe", &mut typed_challenge);
+    raw.challenge_bytes(b"probe", &mut raw_challenge);
+    assert_eq!(typed_challenge, raw_challenge);
+
+    let mut expected = Vec::new();
+    append_response(&mut expected, test);
+    append_word(&mut expected, 2);
+    append_response(&mut expected, evaluation);
+    append_response(&mut expected, test);
+    let responses = (fields(test), vec![fields(evaluation), fields(test)]);
+    assert_eq!(bincode::serde::encode_to_vec(&responses, bincode::config::standard()).unwrap(), expected);
+    let mut typed = ClassicalTranscript::new(b"batch response probe", &[0; 64]);
+    let mut raw = ClassicalTranscript::new(b"batch response probe", &[0; 64]);
+    let label = b""" + json.dumps(batch_response_label) + """;
+    typed.append_message(label, &(&responses.0, &responses.1)).unwrap();
+    raw.append_bytes(label, &expected);
     typed.challenge_bytes(b"probe", &mut typed_challenge);
     raw.challenge_bytes(b"probe", &mut raw_challenge);
     assert_eq!(typed_challenge, raw_challenge);
@@ -5770,6 +5805,36 @@ theorem compiled_batch_binding_payload_exact (context root : NativeRootMessage.D
     NativeGoldBatchBinding.valuesCodec, NativeLookupRequestWire.tableCodec, NativePrefixCodec.vector,
     List.append_assoc]
   rfl
+end HasteBootsExtractedStatement
+"""
+batch_response_field_encoders = {
+    "test": "NativeLookupRequestWire.rowCodec.encode opening.test",
+    "evaluations": "NativeLookupRequestWire.tableCodec.encode opening.evaluations",
+}
+opening_serialization_proof += """
+namespace HasteBootsExtractedStatement
+open FormalProof4FHE.HasteBoots
+
+def compiledBatchResponseLabel : InputIndexedOracle.Input :=
+  NativeTranscript.utf8 """ + json.dumps(batch_response_label) + """
+
+def compiledBatchResponsePayload (opening : NativeGoldBatchOpening.Opening) : InputIndexedOracle.Input :=
+  """ + " ++ ".join(batch_response_field_encoders[batch_response_fields[int(index)]]
+                     for index in batch_response_tuple_order) + """
+
+def compiledBatchResponseWrites (opening : NativeGoldBatchOpening.Opening) :
+    List InputIndexedOracle.Input :=
+  let label := compiledBatchResponseLabel
+  let message := compiledBatchResponsePayload opening
+  [""" + ", ".join(updates) + """]
+
+theorem compiled_batch_response_writes_exact (opening : NativeGoldBatchOpening.Opening)
+    (parent : NativeTranscript.Transcript) :
+    { parent with input := parent.input ++ (compiledBatchResponseWrites opening).flatten } =
+      NativeGoldBatchOpening.bindResponses parent opening := by
+  exact congrArg (fun frame => { parent with input := parent.input ++ frame })
+    (native_append_frame compiledBatchResponseLabel (compiledBatchResponsePayload opening)).symm
+
 end HasteBootsExtractedStatement
 """
 ordered_fields = re.findall(field_write, row_serializer)
@@ -10085,6 +10150,7 @@ decls.append("HasteBootsExtractedStatement.batch_dimensions_all_exact")
 decls.append("HasteBootsExtractedStatement.batch_opening_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_reject")
+decls.append("HasteBootsExtractedStatement.compiled_batch_response_writes_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_of_columns")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_exact")
