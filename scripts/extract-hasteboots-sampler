@@ -2761,6 +2761,8 @@ pub fn sample_repeated_block(p: u128, block: [u8; 16]) -> u128 {
                                  "HasteBootsSamplerDiagnostic.native_field_sample_projection",
                                  "HasteBootsSamplerDiagnostic.native_field_coefficients_projection",
                                  "HasteBootsSamplerDiagnostic.native_field_coefficients_completed",
+                                 "HasteBootsSamplerDiagnostic.completed_coefficients_execute",
+                                 "HasteBootsSamplerDiagnostic.native_field_coefficients_finished_request",
                                  "HasteBootsSamplerDiagnostic.native_linear_query_callback_finished",
                                  "HasteBootsSamplerDiagnostic.native_field_sample_memory_receipt",
                                  "HasteBootsSamplerDiagnostic.native_field_coefficients_memory_receipt",

@@ -85,6 +85,56 @@ theorem execute_add (p first extra : ℕ) (state : State) (world : World) :
     · simp only [execute, complete, ite_false, ih]
       simp only [List.append_assoc]
 
+/-- A successful scalar draw takes a finite prefix of the vector collector's
+candidate loop. Extra scalar fuel after acceptance is not charged. -/
+theorem execute_through_accept (p fuel : ℕ) (state : State) (world : World)
+    (pending : state.remaining ≠ 0) (accepted : Input)
+    (found : (CanonicalTranscriptSampler.executePrefix p fuel state.phase world).1.accepted = some accepted) :
+    ∃ steps, (execute p steps state world).1 =
+      advance p state (CanonicalTranscriptSampler.executePrefix p fuel state.phase world).1 := by
+  induction fuel generalizing state with
+  | zero => simp [CanonicalTranscriptSampler.executePrefix, CanonicalTranscriptSampler.paused] at found
+  | succ fuel ih =>
+    generalize readEq : (NativeTranscript.drawField world state.phase (CanonicalByteSampler.byteCount p)).run =
+      read at found ⊢
+    rcases read with ⟨⟨first, next⟩, log⟩
+    by_cases valid : CanonicalTranscriptSampler.candidate p first < p
+    · refine ⟨1, ?_⟩
+      simp only [execute, pending, ite_false, CanonicalTranscriptSampler.executePrefix, readEq, valid, ite_true]
+    · let rejected : CanonicalTranscriptSampler.Outcome := ⟨none, [first], next⟩
+      let resumed := advance p state rejected
+      have remaining : resumed.remaining ≠ 0 := pending
+      let rest := (CanonicalTranscriptSampler.executePrefix p fuel next world).1
+      have tailFound : rest.accepted = some accepted := by
+        simpa only [CanonicalTranscriptSampler.executePrefix, readEq, valid, ite_false,
+          CanonicalTranscriptSampler.prepend, rest] using found
+      obtain ⟨steps, ran⟩ := ih resumed remaining (by exact tailFound)
+      have joined : advance p resumed rest =
+          advance p state (CanonicalTranscriptSampler.prepend first rest) := by
+        cases hit : rest.accepted <;>
+          simp only [advance, resumed, rejected, CanonicalTranscriptSampler.prepend, hit,
+            List.append_assoc, List.singleton_append]
+      refine ⟨steps + 1, ?_⟩
+      simp only [execute, pending, ite_false, CanonicalTranscriptSampler.executePrefix, readEq, valid]
+      change (execute p steps resumed world).1 = advance p state (CanonicalTranscriptSampler.prepend first rest)
+      exact ran.trans joined
+
+/-- Two budgets that finish the same collector return the same state. -/
+theorem execute_finished_unique (p left right : ℕ) (state : State) (world : World)
+    (leftDone : (execute p left state world).1.remaining = 0)
+    (rightDone : (execute p right state world).1.remaining = 0) :
+    (execute p left state world).1 = (execute p right state world).1 := by
+  have extend (first later : ℕ) (le : first ≤ later)
+      (done : (execute p first state world).1.remaining = 0) :
+      (execute p later state world).1 = (execute p first state world).1 := by
+    obtain ⟨extra, rfl⟩ := Nat.exists_eq_add_of_le le
+    rw [execute_add]
+    dsimp only
+    rw [execute_complete p extra _ world done]
+  rcases le_total left right with le | le
+  · exact (extend left right le leftDone).symm
+  · exact extend right left le rightDone
+
 theorem advance_count (p : ℕ) (state : State) (trial : CanonicalTranscriptSampler.Outcome)
     (pending : state.remaining ≠ 0) :
     (advance p state trial).remaining + (advance p state trial).values.length =

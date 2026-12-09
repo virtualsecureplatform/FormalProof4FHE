@@ -3411,6 +3411,91 @@ theorem native_field_coefficients_completed {finalize : Input → (Fin 25 → U6
   rw [callbackEq _ width]
   exact projected
 
+/-- A vector assembled from successful scalar samples is a completed run
+of the shared candidate collector, for a single candidate budget. -/
+theorem completed_coefficients_execute (p : Nat) (world : World)
+    (fuels : List Nat) (start : NativeFieldVector.State) (values : List Nat)
+    (final : FieldPhase) (countAt : start.remaining = fuels.length)
+    (completed : completedCoefficients p world fuels start.phase = some (values, final)) :
+    ∃ budget, let result := (NativeFieldVector.execute p budget start world).1
+      result.remaining = 0 ∧ result.values = start.values ++ values ∧ result.phase = final := by
+  induction fuels generalizing start values final with
+  | nil =>
+    have same := Option.some.inj completed
+    obtain ⟨valuesAt, finalAt⟩ := Prod.mk.inj same
+    exact ⟨0, countAt, by rw [← valuesAt, List.append_nil]; rfl, finalAt⟩
+  | cons fuel rest ih =>
+    let trial := (CanonicalTranscriptSampler.executePrefix p fuel start.phase world).1
+    change (do
+      let raw ← trial.accepted
+      let (tail, phase) ← completedCoefficients p world rest trial.phase
+      some (CanonicalTranscriptSampler.candidate p raw :: tail, phase)) = some (values, final) at completed
+    obtain ⟨raw, found, later⟩ := Option.bind_eq_some_iff.mp completed
+    obtain ⟨⟨tail, phase⟩, tailAt, outputAt⟩ := Option.bind_eq_some_iff.mp later
+    have pending : start.remaining ≠ 0 := by simp [countAt]
+    obtain ⟨used, advanced⟩ := NativeFieldVector.execute_through_accept p fuel start world pending raw found
+    let next := NativeFieldVector.advance p start trial
+    have left : next.remaining = rest.length := by
+      simp only [next, NativeFieldVector.advance, found, countAt, List.length_cons]
+      omega
+    have nextValues : next.values = start.values ++ [CanonicalTranscriptSampler.candidate p raw] := by
+      simp only [next, NativeFieldVector.advance, found]
+    have nextPhase : next.phase = trial.phase := by simp only [next, NativeFieldVector.advance, found]
+    obtain ⟨laterBudget, last⟩ := ih next tail phase left (by rwa [nextPhase])
+    refine ⟨used + laterBudget, ?_⟩
+    simp only [NativeFieldVector.execute_add, advanced]
+    obtain ⟨valuesAt, finalAt⟩ := Prod.mk.inj (Option.some.inj outputAt)
+    simpa only [next, nextValues, List.append_assoc, List.singleton_append, valuesAt, finalAt] using last
+
+/-- Successful native reader samples for the same typed request agree with
+the finished modeled request on every accepted integer and on the final phase. -/
+theorem native_field_coefficients_finished_request {finalize : Input → (Fin 25 → U64)}
+    {digest : Input → Fin 64 → InputIndexedOracle.Byte}
+    (sampler : CanonicalSampler) (fits : sampler.bytes ≤ 16#usize)
+    (p : Nat) (pEq : sampler.p.val = p) (mask : sampler.mask.val = CanonicalByteSampler.nativeMask p)
+    (width : sampler.bytes.val = CanonicalByteSampler.byteCount p)
+    (fuel : Nat) (before : NativeTranscript.Transcript) (kind : TypedFieldRequest.Kind)
+    (label : Input) (count : NativeUsizeMessage.Usize)
+    (start final : NativeFieldPhase finalize digest) (values : List U128)
+    (state : NativeFieldVector.State) (after : NativeTranscript.Transcript)
+    (sameRequest : start.buffered.phase = NativePrimeRequest.phase p before kind label count) :
+    let small := (UScalar.le_equiv _ _).mp fits
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    sampleCoefficients sampler (nativeFieldCallback finalize digest sampler.bytes.val small) count.val start =
+      .ok (values, final) →
+    (OracleProgram.run (NativePrimeRequest.request p fuel before kind label count) world).run.1 =
+      .finished state after →
+    values.map UScalar.val = state.values ∧ final.buffered.phase = state.phase ∧
+      (values.map (UScalar.cast .U64)).map (fun word => word.bv.toFin) =
+        state.values.map NativePrimeRequest.goldWord := by
+  intro small world success finished
+  obtain ⟨fuels, length, accepted⟩ :=
+    native_field_coefficients_completed sampler fits p pEq mask width count.val start final values success
+  let initial := NativeFieldVector.initial (NativePrimeRequest.phase p before kind label count) count.val
+  have acceptedAt : completedCoefficients p world fuels initial.phase =
+      some (values.map UScalar.val, final.buffered.phase) := by
+    change completedCoefficients p world fuels (NativePrimeRequest.phase p before kind label count) = _
+    rwa [← sameRequest]
+  obtain ⟨budget, completed⟩ := completed_coefficients_execute p world fuels initial _ _
+    length.symm acceptedAt
+  have modeled := congrArg NativeFieldVector.stateOf finished
+  simp only [NativePrimeRequest.request_eq_collector, NativeFieldVector.run_request, NativeFieldVector.driveExecute,
+    NativeFieldVector.finish_state] at modeled
+  change (NativeFieldVector.execute p fuel initial world).1 = state at modeled
+  have valid := NativeFieldVector.request_status p fuel (NativePrimeRequest.prepare before kind) label count.val world
+  rw [← NativePrimeRequest.request_eq_collector p fuel before kind label count, finished] at valid
+  have remaining : (NativeFieldVector.execute p fuel initial world).1.remaining = 0 :=
+    (congrArg NativeFieldVector.State.remaining modeled).trans valid
+  have same := (NativeFieldVector.execute_finished_unique p budget fuel initial world completed.1 remaining).trans modeled
+  rw [same] at completed
+  have valuesAt : values.map UScalar.val = state.values := by
+    simpa only [initial, NativeFieldVector.initial, List.nil_append] using completed.2.1.symm
+  refine ⟨valuesAt, completed.2.2.symm, ?_⟩
+  rw [← valuesAt, List.map_map, List.map_map]
+  apply List.map_congr_left
+  intro value _
+  exact Fin.ext (UScalar.cast_val_eq .U64 value)
+
 /-- Apply the modeled Goldilocks linear-query proof to a completed
 vector using the native reader callback. -/
 theorem native_linear_query_callback_finished {finalize : Input → (Fin 25 → U64)}
