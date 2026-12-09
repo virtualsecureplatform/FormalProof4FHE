@@ -133,7 +133,8 @@ set_option maxRecDepth 32768 in
 set_option maxHeartbeats 0 in
 theorem captured_ntt_{role}_draws :
     NativeIndexRequest.ordered {domain} {len(draws)} capturedNtt_{role}_reply = capturedNtt_{role}_draws := by
-  rw [decode_captured_index_draws_exact] <;> rfl
+  rw [decode_captured_index_draws_exact]
+  rfl
 
 set_option maxRecDepth 32768 in
 set_option maxHeartbeats 0 in
@@ -141,6 +142,19 @@ theorem captured_ntt_{role}_worklist :
     NativeIndexRequest.distinct (NativeIndexRequest.ordered {domain} {len(draws)} capturedNtt_{role}_reply) = {indices} := by
   rw [captured_ntt_{role}_draws]
   exact captured_batch_worklist_exact _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+theorem captured_ntt_{role}_prepared_jobs (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (key : InputIndexedOracle.Input)
+    (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
+      some (.output key 0 capturedNtt_{role}_reply))
+    (domainAt : ctx.parameters.code.blocks.val = {domain})
+    (countAt : ctx.parameters.queries.val = {len(draws)}) :
+    work.jobs.map NativeGoldColumnWorker.Job.index = {indices} := by
+  apply prepared_batch_worklist_of_captured_reply ctx world work prepared key _ _ observed
+  rw [domainAt, countAt]
+  exact captured_ntt_{role}_worklist
 
 end HasteBootsExtractedStatement
 """
@@ -675,6 +689,8 @@ def main():
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
                 "HasteBootsExtractedStatement.prepared_batch_worker_authentication_log",
                 "HasteBootsExtractedStatement.prepared_batch_index_reply_worklist",
+                "HasteBootsExtractedStatement.prepared_batch_worklist_of_captured_reply",
+                "HasteBootsExtractedStatement.captured_batch_job_index",
                 "HasteBootsExtractedStatement.captured_batch_worklist_exact",
                 "HasteBootsExtractedStatement.decode_captured_index_draws_exact",
                 "HasteBootsExtractedStatement.checked_batch_authentication_opening_state",
@@ -773,6 +789,7 @@ def main():
             declarations += (
                 f"HasteBootsExtractedStatement.captured_ntt_{role}_draws",
                 f"HasteBootsExtractedStatement.captured_ntt_{role}_worklist",
+                f"HasteBootsExtractedStatement.captured_ntt_{role}_prepared_jobs",
             )
 
     checked.write_text(
