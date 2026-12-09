@@ -1160,12 +1160,65 @@ patched_batch_dimensions = """        if !batch_opening_dimensions(
             representatives.len(), self.queries.min(blocks),
             |column| column.values.len() == rows * block && column.path.len() == path_len,
         ) {"""
+batch_bind_inputs_source = """
+/// The first rejection in the ordered batch operand checks.
+pub enum BatchBindRejection {
+    /// The query and value counts are empty or differ.
+    Count,
+    /// A query or its claimed value has the wrong length.
+    Dimensions,
+    /// A query contains a matrix of the wrong shape.
+    Matrix,
+}
+
+/// Validate each point and its value before binding the batch transcript.
+pub fn batch_bind_inputs<Q, V, F>(
+    queries: &[Vec<Q>], values: &[Vec<V>], num_vars: usize, width: usize, valid_pair: F,
+) -> Result<(), BatchBindRejection>
+where
+    F: Copy + FnMut(&Q) -> bool,
+{
+    if queries.len() == 0 || queries.len() != values.len() {
+        return Err(BatchBindRejection::Count);
+    }
+    classical_child_calls(|index| {
+        let query = &queries[index];
+        if query.len() != num_vars || values[index].len() != width {
+            return Err(BatchBindRejection::Dimensions);
+        }
+        if !batch_dimensions_all(query, valid_pair) {
+            return Err(BatchBindRejection::Matrix);
+        }
+        Ok(())
+    }, queries.len())
+}
+"""
+original_batch_bind_checks = """        if queries.is_empty() || queries.len() != values.len() {
+            return Err(Error("empty or mismatched batch point count"));
+        }
+        for (query, value) in queries.iter().zip(values) {
+            if query.len() != self.num_vars || value.len() != self.width {
+                return Err(Error("batch query/value dimensions"));
+            }
+            for pair in query {
+                pair.validate(self.width)
+                    .map_err(|_| Error("invalid batch matrix"))?;
+            }
+        }"""
+patched_batch_bind_checks = """        batch_bind_inputs(queries, values, self.num_vars, self.width, |pair| {
+            pair.validate(self.width).is_ok()
+        }).map_err(|reason| match reason {
+            BatchBindRejection::Count => Error("empty or mismatched batch point count"),
+            BatchBindRejection::Dimensions => Error("batch query/value dimensions"),
+            BatchBindRejection::Matrix => Error("invalid batch matrix"),
+        })?;"""
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(original_batch_dimensions) != 1
-        or patched_batch_source != (
+        or batch_source.count(original_batch_bind_checks) != 1 or patched_batch_source != (
         batch_source.replace(original_batch_finish, patched_batch_finish)
         .replace(native_group_method, patched_group_method)
         .replace(original_batch_dimensions, patched_batch_dimensions)
+        .replace(original_batch_bind_checks, patched_batch_bind_checks)
         .replace(original_response_row, patched_response_row)
         .replace(original_response_rows, patched_response_rows)
         .replace(original_finish_fold, patched_finish_fold)
@@ -1173,12 +1226,15 @@ if (batch_source.count(original_batch_finish) != 1 or batch_source.count(origina
         + batch_group_update_source + batch_group_find_source + batch_prefix_equal_source
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
         + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source + finish_fold_source
-        + batch_dimensions_loop_source + batch_dimensions_source
+        + batch_dimensions_loop_source + batch_dimensions_source + batch_bind_inputs_source
     )
 ):
     raise SystemExit("Production verifier differs from the checked batch shape, finish, grouping or response copy")
 batch_dimensions_loop_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_dimensions_all<.*?^\}") + "\n"
 batch_dimensions_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_opening_dimensions<.*?^\}") + "\n"
+batch_bind_inputs_fn = "\n" + fragment(
+    patched_batch_source, r"^pub enum BatchBindRejection.*?^pub fn batch_bind_inputs<.*?^\}"
+) + "\n"
 batch_finish_tail_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_finish_tail<.*?^\}") + "\n"
 
 batch_finish_claims_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_finish_claims<.*?^\}") + "\n"
@@ -8548,7 +8604,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -9723,6 +9779,8 @@ decls.append("HasteBootsExtractedStatement.batch_atomic_index_worklist_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_sort_dedup_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_sort_dedup_count_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_sort_dedup_of_index_request")
+decls.append("HasteBootsExtractedStatement.batch_bind_inputs_exact")
+decls.append("HasteBootsExtractedStatement.batch_bind_inputs_acceptance")
 decls.append("HasteBootsExtractedStatement.batch_dimensions_all_exact")
 decls.append("HasteBootsExtractedStatement.batch_opening_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_exact")
@@ -9829,6 +9887,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["NttCompressionLoop.lean"] + proof_sources["NttOpeningDispatch.lean"]
                    + proof_sources["NttOpenBatch.lean"]
                    + proof_sources["BatchOpeningDimensions.lean"] + proof_sources["ProductionBatchDimensionsCapture.lean"]
+                   + proof_sources["BatchBindingInputs.lean"]
                    + proof_sources["BatchClaimFinish.lean"]
                    + proof_sources["Solinas.lean"]
                    + proof_sources["SimdRouting.lean"]

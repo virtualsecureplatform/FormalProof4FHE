@@ -949,6 +949,14 @@ def main():
             if (has_lean_declaration(statement, "def", "batch_finish_tail") and
                     has_lean_declaration(statement, "theorem", "prepared_batch_claim_loop_exact")):
                 capture += (sources / "BatchFinishCapture.lean").read_text()
+                if has_lean_declaration(statement, "theorem", "batch_bind_inputs_acceptance"):
+                    capture += (sources / "ProductionBatchBindingCapture.lean").read_text()
+                    declarations += (
+                        "HasteBootsExtractedStatement.batch_bind_inputs_exact",
+                        "HasteBootsExtractedStatement.batch_bind_inputs_acceptance",
+                        "HasteBootsExtractedStatement.production_batch_bind_inputs_acceptance",
+                        "HasteBootsExtractedStatement.production_batch_rejected_bind_inputs",
+                    )
                 if has_lean_declaration(statement, "theorem", "production_batch_opening_dimensions_exact"):
                     capture += (sources / "BoundBatchDimensionsCapture.lean").read_text()
                     declarations += (

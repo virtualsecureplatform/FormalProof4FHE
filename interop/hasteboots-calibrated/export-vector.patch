@@ -110,7 +110,7 @@ index afe8aaa..b2ee6d3 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..7814938 100644
+index 5215991..3b6618d 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -500,19 +500,11 @@
@@ -167,7 +167,33 @@ index 5215991..7814938 100644
      }
 
      fn bind_many<F, H>(
-@@ -610,21 +601,7 @@ impl<C> Parameters<C> {
+@@ -587,18 +578,13 @@
+         H: Hash,
+         C: RowCode<F> + Serialize,
+     {
+-        if queries.is_empty() || queries.len() != values.len() {
+-            return Err(Error("empty or mismatched batch point count"));
+-        }
+-        for (query, value) in queries.iter().zip(values) {
+-            if query.len() != self.num_vars || value.len() != self.width {
+-                return Err(Error("batch query/value dimensions"));
+-            }
+-            for pair in query {
+-                pair.validate(self.width)
+-                    .map_err(|_| Error("invalid batch matrix"))?;
+-            }
+-        }
++        batch_bind_inputs(queries, values, self.num_vars, self.width, |pair| {
++            pair.validate(self.width).is_ok()
++        }).map_err(|reason| match reason {
++            BatchBindRejection::Count => Error("empty or mismatched batch point count"),
++            BatchBindRejection::Dimensions => Error("batch query/value dimensions"),
++            BatchBindRejection::Matrix => Error("invalid batch matrix"),
++        })?;
+         trans.append_message(
+             b"mw batched row-code v1",
+             &(self.context_digest::<F, H>()?, commitment, queries, values),
+@@ -610,21 +596,7 @@ impl<C> Parameters<C> {
          &self,
          queries: &[Vec<MatrixPair<F>>],
      ) -> (Vec<usize>, Vec<usize>) {
@@ -190,7 +216,7 @@ index 5215991..7814938 100644
      }
 
      fn bind<F, H>(
-@@ -739,20 +716,18 @@ impl<C> Parameters<C> {
+@@ -739,20 +711,18 @@ impl<C> Parameters<C> {
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -217,7 +243,7 @@ index 5215991..7814938 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -1087,3 +1062,173 @@ mod atomic_columns_tests {
+@@ -1087,3 +1057,205 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -390,6 +416,38 @@ index 5215991..7814938 100644
 +        && columns.len() != 0
 +        && columns.len() <= max_columns
 +        && batch_dimensions_all(columns, valid_column)
++}
++
++/// The first rejection in the ordered batch operand checks.
++pub enum BatchBindRejection {
++    /// The query and value counts are empty or differ.
++    Count,
++    /// A query or its claimed value has the wrong length.
++    Dimensions,
++    /// A query contains a matrix of the wrong shape.
++    Matrix,
++}
++
++/// Validate each point and its value before binding the batch transcript.
++pub fn batch_bind_inputs<Q, V, F>(
++    queries: &[Vec<Q>], values: &[Vec<V>], num_vars: usize, width: usize, valid_pair: F,
++) -> Result<(), BatchBindRejection>
++where
++    F: Copy + FnMut(&Q) -> bool,
++{
++    if queries.len() == 0 || queries.len() != values.len() {
++        return Err(BatchBindRejection::Count);
++    }
++    classical_child_calls(|index| {
++        let query = &queries[index];
++        if query.len() != num_vars || values[index].len() != width {
++            return Err(BatchBindRejection::Dimensions);
++        }
++        if !batch_dimensions_all(query, valid_pair) {
++            return Err(BatchBindRejection::Matrix);
++        }
++        Ok(())
++    }, queries.len())
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
