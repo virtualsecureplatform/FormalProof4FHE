@@ -1986,9 +1986,8 @@ entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?
 """)
 entry_body("Remaining::write", r"^impl Write for Remaining<'_> \{.*?^\}", """
     fn write(&mut self, chunk: &[u8]) -> io::Result<usize> {
-        self.pos = statement_reader::match_chunk(self.input, self.pos, chunk)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "noncanonical encoding"))?;
-        Ok(chunk.len())
+        statement_reader::match_write(self.input, &mut self.pos, chunk)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "noncanonical encoding"))
     }
     fn flush(&mut self) -> io::Result<()> { Ok(()) }
 }
@@ -8102,6 +8101,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.ntts_frame", "HasteBootsExtractedStatement.relation_ntts_decode", "statement.proof",
          "HasteBootsExtractedStatement.proof_tail_frame", "HasteBootsExtractedStatement.calibrated_proof_decode",
          "HasteBootsExtractedStatement.calibrated_request_decode",
+         "HasteBootsExtractedStatement.match_write_exact",
+         "HasteBootsExtractedStatement.matchWrites_eq_matchChunks",
          "HasteBootsExtractedStatement.matchChunks_success_append",
          "HasteBootsExtractedStatement.match_ntt_children_stream",
          "HasteBootsExtractedStatement.match_ntt_children_opening_stream",

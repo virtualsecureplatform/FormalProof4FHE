@@ -22,9 +22,8 @@ struct Remaining<'a> {
 
 impl Write for Remaining<'_> {
     fn write(&mut self, chunk: &[u8]) -> io::Result<usize> {
-        self.pos = statement_reader::match_chunk(self.input, self.pos, chunk)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "noncanonical encoding"))?;
-        Ok(chunk.len())
+        statement_reader::match_write(self.input, &mut self.pos, chunk)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "noncanonical encoding"))
     }
     fn flush(&mut self) -> io::Result<()> {
         Ok(())

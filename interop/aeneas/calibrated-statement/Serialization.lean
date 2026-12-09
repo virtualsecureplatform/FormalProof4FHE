@@ -1326,6 +1326,40 @@ def matchChunks (input : Slice Std.U8) (pos : Std.Usize) : List (Slice Std.U8) �
     let some next ← statement.match_chunk input pos chunk | return none
     matchChunks input next chunks
 
+/-- The extracted helper used by the native Write sink accepts complete chunks
+and updates the cursor only on a byte match. -/
+theorem match_write_exact (input : Slice Std.U8) (pos : Std.Usize) (chunk : Slice Std.U8) :
+    statement.match_write input pos chunk = (do
+      match ← statement.match_chunk input pos chunk with
+      | none => ok (none, pos)
+      | some next => ok (some (Slice.len chunk), next)) := by
+  rfl
+
+/-- Replay successful writes through the helper called by the Rust Write sink.
+A rejected write stops the stream at the same point as the byte comparisons. -/
+def matchWrites (input : Slice Std.U8) (pos : Std.Usize) :
+    List (Slice Std.U8) → Result (Option Std.Usize)
+  | [] => ok (some pos)
+  | chunk :: chunks => do
+    let (written, next) ← statement.match_write input pos chunk
+    match written with
+    | none => ok none
+    | some _ => matchWrites input next chunks
+
+theorem matchWrites_eq_matchChunks (input : Slice Std.U8) (pos : Std.Usize)
+    (chunks : List (Slice Std.U8)) :
+    matchWrites input pos chunks = matchChunks input pos chunks := by
+  induction chunks generalizing pos with
+  | nil => rfl
+  | cons chunk chunks ih =>
+    simp only [matchWrites, matchChunks, match_write_exact]
+    cases compared : statement.match_chunk input pos chunk with
+    | fail _ | div => rfl
+    | ok next =>
+      cases next with
+      | none => rfl
+      | some next => exact ih next
+
 /-- A successful stream comparison can be split at any writer boundary.
 The intermediate cursor advances by exactly the bytes already compared. -/
 theorem matchChunks_success_split (input : Slice Std.U8) (start stop : Std.Usize)
@@ -1407,15 +1441,16 @@ theorem match_ntt_children_opening_stream {E F : Type}
       index.val < count.val →
       check.call_mut current (index, pos) = ok (.Ok next, updated) →
       ∃ afterTables afterCoefficient,
-        matchChunks input pos (tables index.val) = ok (some afterTables) ∧
-        matchChunks input afterTables (coefficient index.val) = ok (some afterCoefficient) ∧
-        matchChunks input afterCoefficient (evaluation index.val) = ok (some next)) :
+        matchWrites input pos (tables index.val) = ok (some afterTables) ∧
+        matchWrites input afterTables (coefficient index.val) = ok (some afterCoefficient) ∧
+        matchWrites input afterCoefficient (evaluation index.val) = ok (some next)) :
     matchChunks input start ((List.range count.val).flatMap
       (fun k => tables k ++ (coefficient k ++ evaluation k))) = ok (some stop) := by
   apply match_ntt_children_stream check input start count stop state _ run
   intro current updated index pos next inside called
   obtain ⟨afterTables, afterCoefficient, tableRun, coefficientRun, evaluationRun⟩ :=
     compares current updated index pos next inside called
+  simp only [matchWrites_eq_matchChunks] at tableRun coefficientRun evaluationRun
   exact matchChunks_success_append input pos afterTables next _ _ tableRun
     (matchChunks_success_append input afterTables afterCoefficient next _ _ coefficientRun evaluationRun)
 

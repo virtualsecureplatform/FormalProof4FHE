@@ -336,6 +336,15 @@ pub fn match_chunk(input: &[u8], pos: usize, chunk: &[u8]) -> Option<usize> {
     Some(pos + chunk.len())
 }
 
+// Implement the cursor update used by the streaming serializer's Write sink.
+pub fn match_write(input: &[u8], pos: &mut usize, chunk: &[u8]) -> Option<usize> {
+    let Some(next) = match_chunk(input, *pos, chunk) else {
+        return None;
+    };
+    *pos = next;
+    Some(chunk.len())
+}
+
 pub fn matched_file(input: &[u8], pos: usize) -> bool {
     pos == input.len()
 }
