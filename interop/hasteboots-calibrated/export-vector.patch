@@ -356,7 +356,7 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
-@@ -500,32 +500,31 @@
+@@ -500,32 +500,33 @@
          let stride = blocks * block;
          let rows = (1usize << self.left_vars) * self.width;
          let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
@@ -394,7 +394,9 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 +                let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
 +                (random, trans)
 +            },
-+            || batch_collect_structured(&representatives, |i| self.structured(&queries[i])),
++            || batch_collect_structured(&representatives, |i| {
++                batch_structured_at(queries, i, |query| self.structured(query))
++            }),
 +            |trans| {
 +                trans.append_message(b"mw batch linear responses", &(&proof.test, &proof.evaluations));
 +                trans
@@ -411,7 +413,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
              return Err(Error("incorrect distinct column count"));
          }
          let encoded_test = self.encode_responses(&proof.test);
-@@ -534,7 +533,7 @@
+@@ -534,7 +535,7 @@
              .par_iter()
              .map(|v| self.encode_responses(v))
              .collect();
@@ -420,7 +422,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
              .columns
              .par_iter()
              .zip(indices.par_iter())
-@@ -566,13 +565,12 @@
+@@ -566,13 +567,12 @@
                      }
                  }
                  Ok(())
@@ -440,7 +442,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
 
      fn bind_many<F, H>(
-@@ -587,44 +585,24 @@
+@@ -587,44 +587,24 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -497,7 +499,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
 
      fn bind<F, H>(
-@@ -659,39 +637,37 @@
+@@ -659,39 +639,37 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -565,7 +567,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
 
      fn aggregate<F: PrimeField>(&self, table: &PackedTable<F>, weights: &[F]) -> Vec<F>
-@@ -739,20 +715,18 @@
+@@ -739,20 +717,18 @@
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -592,7 +594,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +862,14 @@
+@@ -888,12 +864,14 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -611,7 +613,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1063,391 @@
+@@ -1087,3 +1065,398 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -1002,6 +1004,13 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 +) -> Result<Vec<T>, E> {
 +    let weights = expand(&query[..left_vars])?;
 +    Ok(pack(&weights))
++}
++
++/// Read the selected original query before preparing its structured weights.
++pub fn batch_structured_at<P, W, E>(
++    queries: &[Vec<P>], index: usize, prepare: impl FnOnce(&[P]) -> Result<W, E>,
++) -> Result<W, E> {
++    prepare(&queries[index])
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
