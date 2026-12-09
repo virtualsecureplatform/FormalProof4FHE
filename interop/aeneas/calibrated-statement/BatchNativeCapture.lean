@@ -1350,6 +1350,97 @@ theorem prepared_batch_response_reads_of_scheduled_encoders
   exact prepared_batch_response_reads_of_encoder ctx world work prepared testBuffer responseBuffers
     (encodeRun _ _ testRun) (evaluationRuns.imp (fun _ _ ran => encodeRun _ _ ran))
 
+/-- The test is encoded first. The evaluation collection retains its
+indexed input order, with a separate split tree for each evaluation. -/
+def batchResponseDrive (width : Nat) (cols : Nat)
+    (domain : CalibratedNttSize) (eight : Bool) (n block stride : Std.Usize)
+    (copy : core.marker.Copy Std.U64) (scratch : Slice Std.U64)
+    (capacity : width * stride.val ≤ Usize.max)
+    (test : Slice Std.U64 × EncoderRowTree width)
+    (evaluations : List (Slice Std.U64 × EncoderRowTree width)) :
+    Result (Slice Std.U64 × List (Slice Std.U64)) := do
+  let buffer : Slice Std.U64 := ⟨List.replicate (width * stride.val) (0#u64), by simpa using capacity⟩
+  let encode := fun (job : Slice Std.U64 × EncoderRowTree width) => job.2.run stride
+    (encodeRowLeaf stride (batchResponseCallback domain eight n block cols job.1 scratch copy))
+    0#usize buffer
+  let encodedTest ← encode test
+  let encodedValues ← evaluations.mapM encode
+  ok (encodedTest, encodedValues)
+
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+/-- An ordered batch drive on decoded operands returns exactly the
+test and evaluation words from model preparation. -/
+theorem prepared_batch_response_drive_exact
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (domain : CalibratedNttSize) (eight : Bool) (n block stride : Std.Usize)
+    (copy : core.marker.Copy Std.U64) (scratch : Slice Std.U64)
+    (size : n.val = 2 ^ domain.log) (fits : ctx.parameters.width.val ≤ Usize.max)
+    (initial : scratch.val = List.replicate (2 ^ domain.log) (0#u64))
+    (capacity : ctx.parameters.width.val * stride.val ≤ Usize.max)
+    (test : Slice Std.U64 × EncoderRowTree ctx.parameters.width.val)
+    (evaluations : List (Slice Std.U64 × EncoderRowTree ctx.parameters.width.val))
+    (testAt : test.1.val.map wireWord = ctx.opening.test.val)
+    (evaluationsAt : evaluations.map (fun job => job.1.val.map wireWord) =
+      ctx.opening.evaluations.val.map (fun row => row.val)) :
+    let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
+    NativeGoldRowEncoding.check code = true →
+    code.logSize = domain.log → code.planRoot = domain.root →
+    block.val = code.blockWidth → stride.val = 2 ^ code.logSize * code.blockWidth →
+    ∃ testOut valuesOut, batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
+        n block stride copy scratch capacity test evaluations = ok (testOut, valuesOut) ∧
+      testOut.val.map wireWord = work.test ∧
+      valuesOut.map (fun row => row.val.map wireWord) = work.evaluations := by
+  obtain ⟨geometry, binding, state, weights, sample, planRoot, modeledTest, modeledValues, jobs,
+    _, _, testRun, valueRuns, _, rfl⟩ := NativeGoldBatchPcsProgram.prepared_origin ctx world work prepared
+  intro code valid logAt rootAt blockAt strideAt
+  let width := ctx.parameters.width.val
+  let buffer : Slice Std.U64 := ⟨List.replicate (width * stride.val) (0#u64), by simpa [width] using capacity⟩
+  let encode := fun (job : Slice Std.U64 × EncoderRowTree width) => job.2.run stride
+    (encodeRowLeaf stride (batchResponseCallback domain eight n block code.messageLength job.1 scratch copy))
+    0#usize buffer
+  have one (job : Slice Std.U64 × EncoderRowTree width) (expected : List GoldWord)
+      (modeled : NativeGoldRowEncoding.encodeResponses code width (job.1.val.map wireWord) = some expected) :
+      ∃ out, encode job = ok out ∧ out.val.map wireWord = expected := by
+    have inputSize := (NativeGoldRowEncoding.encodeResponses_shape _ _ _ _ modeled).1
+    obtain ⟨out, ran, _, encoded⟩ := batch_response_callback_tree_exact code width domain eight
+      n block stride copy job.1 scratch buffer job.2 valid logAt rootAt blockAt size fits strideAt
+      (by simpa only [List.length_map] using inputSize) List.length_replicate initial
+    exact ⟨out, ran, Option.some.inj (encoded.symm.trans modeled)⟩
+  have all (inputs : List (Slice Std.U64 × EncoderRowTree width))
+      (rows : List NativeLookupRequestWire.Row) (expected : List (List GoldWord))
+      (decoded : inputs.map (fun job => job.1.val.map wireWord) = rows.map (fun row => row.val))
+      (modeled : List.Forall₂ (fun row words => NativeGoldRowEncoding.encodeResponses code width row.val =
+        some words) rows expected) :
+      ∃ outputs, inputs.mapM encode = ok outputs ∧
+        outputs.map (fun row => row.val.map wireWord) = expected := by
+    induction modeled generalizing inputs with
+    | nil =>
+      cases inputs with
+      | nil => exact ⟨[], rfl, rfl⟩
+      | cons head tail => simp at decoded
+    | cons first rest ih =>
+      cases inputs with
+      | nil => simp at decoded
+      | cons head tail =>
+        simp only [List.map_cons, List.cons.injEq] at decoded
+        obtain ⟨out, ran, words⟩ := one head _ (decoded.1.symm ▸ first)
+        obtain ⟨remaining, ranTail, wordsTail⟩ := ih tail decoded.2
+        exact ⟨out :: remaining, by
+          simp only [List.mapM_cons, ran, ranTail, bind_tc_ok]
+          rfl,
+          by simp only [List.map_cons, words, wordsTail]⟩
+  obtain ⟨testOut, ranTest, wordsTest⟩ := one test modeledTest (testAt.symm ▸ testRun)
+  obtain ⟨valuesOut, ranValues, wordsValues⟩ := all evaluations _ _ evaluationsAt
+    (NativeGoldBatchPcsProgram.encodeAll_spec _ _ _ _ valueRuns)
+  refine ⟨testOut, valuesOut, ?_, wordsTest, wordsValues⟩
+  change (do
+    let encodedTest ← encode test
+    let encodedValues ← evaluations.mapM encode
+    ok (encodedTest, encodedValues)) = _
+  simp only [ranTest, ranValues, bind_tc_ok]
+
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The native coefficient buffer supplies the random words used by every
 prepared batch worker, in the sampler's original order. -/
