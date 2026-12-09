@@ -259,7 +259,9 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     (rest : InputIndexedOracle.Input)
     (matched : statement.match_wire_ntt_child input start child = ok (.Ok stop))
     (decoded : NativeGoldNttRelationWire.proofCodec.read ((input.val.drop start.val).map wireByte) = some (ctx.proof, rest))
-    (make : alloc.vec.Vec (alloc.vec.Vec (statement.GroupPair Std.U64)) →
+    (make : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512 →
+      statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512 →
+      alloc.vec.Vec (alloc.vec.Vec (statement.GroupPair Std.U64)) →
       alloc.vec.Vec (alloc.vec.Vec Std.U64) → alloc.vec.Vec (alloc.vec.Vec Std.U64) →
       core.ops.function.FnMut F Std.Usize (core.result.Result Unit E) × F)
     (represents : F → List NativeGoldNttRelationOpenings.Item → NativeGoldNttRelationOpenings.Progress M → Prop) :
@@ -268,11 +270,17 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     let world := HasteBootsSamplerDiagnostic.shake256CoreWorld finalize
       HasteBootsSamplerDiagnostic.shake256KeccakPermute HasteBootsSamplerDiagnostic.shake256RustRateByte digest
     (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work →
-    (∀ queries coefficients evaluations,
+    (batchOpeningOfNativeArrays target (alloc.vec.Vec.deref child.coefficient_opening.test)
+      (wireBatchEvaluationView child.coefficient_opening) (wireBatchColumnView child.coefficient_opening) =
+        ctx.proof.coefficientOpening →
+    batchOpeningOfNativeArrays target (alloc.vec.Vec.deref child.evaluation_opening.test)
+      (wireBatchEvaluationView child.evaluation_opening) (wireBatchColumnView child.evaluation_opening) =
+        ctx.proof.evaluationOpening →
+    ∀ queries coefficients evaluations,
       (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val →
       (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val →
       (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val →
-      let opening := make queries coefficients evaluations
+      let opening := make child.coefficient_opening child.evaluation_opening queries coefficients evaluations
       NttBatchOpeningCallbackAgreement opening.1 ctx.tables work.obligations.queries ctx.fieldFuel
         choose ctx.workerFuel world represents ∧
       represents opening.2 (NativeGoldNttRelationProgram.items ctx work)
@@ -292,7 +300,7 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
        statement.ntt_collect_opening_inputs (nttSourceQueryCallback width compression)
          build build points coefficientRows evaluationRows () () ()) =
         ok (.Ok (queries, coefficients, evaluations)) ∧
-      (let opening := make queries coefficients evaluations
+      (let opening := make child.coefficient_opening child.evaluation_opening queries coefficients evaluations
        statement.ntt_opening_tail opening.1 opening.2 = ok (.Ok ()) ↔
          ∃ after, (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose memory) world).run.1 =
            .verification work (.done after)) := by
@@ -322,7 +330,12 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     compressionRan, pointsAt, collected, queriesAt, coefficientsAt, evaluationsAt⟩ :=
     prepared_ntt_openings_from_compression_loop_exact target digest ctx work copy width count chunk widthAt
       countAt chunkAt positive fits coefficientRows evaluationRows tail rest decoded sampled
-  obtain ⟨agree, related⟩ := agreement queries coefficients evaluations queriesAt coefficientsAt evaluationsAt
+  have coefficientOpeningAt := (wireBatchOpeningModel_arrays target child.coefficient_opening).trans
+    (congrArg NativeGoldNttRelationWire.Proof.coefficientOpening proofAt)
+  have evaluationOpeningAt := (wireBatchOpeningModel_arrays target child.evaluation_opening).trans
+    (congrArg NativeGoldNttRelationWire.Proof.evaluationOpening proofAt)
+  obtain ⟨agree, related⟩ := agreement coefficientOpeningAt evaluationOpeningAt
+    queries coefficients evaluations queriesAt coefficientsAt evaluationsAt
   exact ⟨proofAt, restAt, config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
     compressionRan, pointsAt, collected,
     ntt_opening_tail_program_acceptance _ _ ctx world choose memory work sampled represents agree related⟩
