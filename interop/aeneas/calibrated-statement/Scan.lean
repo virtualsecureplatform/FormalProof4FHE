@@ -836,6 +836,78 @@ theorem match_folded_tables_frame (target : System.Platform.numBits = 64)
     rw [match_gold_wire_table_frame target input start next coefficients coefficientRun,
       match_gold_wire_table_frame target input next stop evaluations evaluationRun, List.append_assoc]
 
+/-- A successful row check consumes the canonical bytes of its live words. -/
+theorem match_gold_wire_row_frame (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start stop : Std.Usize) (row : Slice statement.native_field.Goldilocks)
+    (run : statement.match_gold_wire_row input start row = ok (some stop)) :
+    let model : NativeLookupRequestWire.Row := ⟨row.val.map wireWord, by
+      have fits := row.len.hmax
+      rw [UScalarTy.Usize_numBits_eq, target, Slice.len_val] at fits
+      simpa only [List.length_map] using fits⟩
+    suffix input start = NativeLookupRequestWire.rowCodec.encode model ++ suffix input stop := by
+  intro model
+  unfold statement.match_gold_wire_row at run
+  obtain ⟨outcome, rows, returned⟩ := successfulBind run
+  cases outcome with
+  | Err _ => cases Result.ok.inj returned
+  | Ok next =>
+    have ending := Option.some.inj (Result.ok.inj returned)
+    subst next
+    have count : row.len.val = model.val.length := by simp only [Slice.len_val, model, List.length_map]
+    apply match_wire_vector_codec_frame target NativePrefixCodec.usize
+      statement.match_gold_wire_row.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple
+      input start row.len stop () (input, row) model count (fun capture => capture = (input, row)) rfl rows
+    intro current updated index pos next inside called held
+    subst current
+    have bound : index.val < row.val.length := by simpa only [model, List.length_map] using inside
+    obtain ⟨cell, indexed, atIndex⟩ := WP.spec_imp_exists (Slice.index_usize_spec row index bound)
+    simp only [statement.match_gold_wire_row.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple.call_mut,
+      indexed, bind_tc_ok, gold_wire_word_exact] at called
+    obtain ⟨compared, checked, verdict⟩ := successfulBind called
+    cases compared with
+    | none => cases congrArg Prod.fst (Result.ok.inj verdict)
+    | some endPos =>
+      have same := Result.ok.inj verdict
+      have status := congrArg Prod.fst same
+      change core.result.Result.Ok (E := Unit) endPos = core.result.Result.Ok next at status
+      have cursor := core.result.Result.Ok.inj status
+      subst endPos
+      refine ⟨(congrArg Prod.snd same).symm, ?_⟩
+      have frame := match_wire_word_frame input pos next cell checked
+      change suffix input pos = NativeUsizeMessage.encode model.val[index.val] ++ suffix input next
+      simpa only [atIndex, model, List.getElem_map] using frame
+
+/-- A successful live opening check consumes the test row and response
+table before visiting the indexed columns. -/
+theorem match_wire_opening_success
+    (input : Slice Std.U8) (start stop : Std.Usize)
+    (test : Slice statement.native_field.Goldilocks)
+    (evaluations : Slice (alloc.vec.Vec statement.native_field.Goldilocks))
+    (columns : Slice (statement.WireColumn statement.native_field.Goldilocks statement.Digest512))
+    (run : statement.match_wire_opening input start test evaluations columns = ok (some stop)) :
+    ∃ afterTest afterEvaluations,
+      statement.match_gold_wire_row input start test = ok (some afterTest) ∧
+      statement.match_gold_wire_table input afterTest evaluations = ok (some afterEvaluations) ∧
+      statement.match_wire_vector
+        statement.match_wire_opening.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple
+        input afterEvaluations columns.len () (columns, input) = ok (.Ok stop) := by
+  unfold statement.match_wire_opening at run
+  obtain ⟨testResult, testRun, rest⟩ := successfulBind run
+  cases testResult with
+  | none => cases Result.ok.inj rest
+  | some afterTest =>
+    obtain ⟨evaluationsResult, evaluationsRun, tailRun⟩ := successfulBind rest
+    cases evaluationsResult with
+    | none => cases Result.ok.inj tailRun
+    | some afterEvaluations =>
+      obtain ⟨outcome, columnsRun, returned⟩ := successfulBind tailRun
+      cases outcome with
+      | Err _ => cases Result.ok.inj returned
+      | Ok next =>
+        have ending := Option.some.inj (Result.ok.inj returned)
+        subst next
+        exact ⟨afterTest, afterEvaluations, testRun, evaluationsRun, columnsRun⟩
+
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
 theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)

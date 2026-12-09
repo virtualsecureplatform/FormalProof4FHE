@@ -3,7 +3,7 @@ use super::statement_reader;
 use algebra::{Field, Goldilocks as F, GoldilocksExtension3 as E};
 use pcs::{
     classical_profile::ProfileParameters,
-    matrix_weighted::{BatchOpening, Opening, Parameters},
+    matrix_weighted::{BatchOpening, Column, Opening, Parameters},
     utils::{code::BlockReedSolomonCode, hash::Digest512},
 };
 use snarks::packed_pbs::{self as pbs, canonical::classical};
@@ -80,6 +80,70 @@ fn match_folded_tables(
     match_gold_wire_table(bytes, pos, evaluations)
 }
 
+fn match_gold_wire_row(bytes: &[u8], pos: usize, row: &[F]) -> Option<usize> {
+    let matched = statement_reader::match_wire_vector(bytes, pos, row.len(), (), |i, pos| {
+        match statement_reader::match_wire_word(bytes, pos, row[i].wire_word()) {
+            Some(next) => Ok(next),
+            None => Err(()),
+        }
+    });
+    match matched {
+        Ok(next) => Some(next),
+        Err(()) => None,
+    }
+}
+
+fn match_wire_path(bytes: &[u8], pos: usize, path: &[Digest512]) -> Option<usize> {
+    let matched = statement_reader::match_wire_vector(bytes, pos, path.len(), (), |i, pos| {
+        match statement_reader::match_chunk(bytes, pos, &path[i].0) {
+            Some(next) => Ok(next),
+            None => Err(()),
+        }
+    });
+    match matched {
+        Ok(next) => Some(next),
+        Err(()) => None,
+    }
+}
+
+fn match_wire_opening(
+    bytes: &[u8],
+    pos: usize,
+    test: &[F],
+    evaluations: &[Vec<F>],
+    columns: &[Column<F, Digest512>],
+) -> Option<usize> {
+    let Some(pos) = match_gold_wire_row(bytes, pos, test) else {
+        return None;
+    };
+    let Some(pos) = match_gold_wire_table(bytes, pos, evaluations) else {
+        return None;
+    };
+    let matched = statement_reader::match_wire_vector(bytes, pos, columns.len(), (), |i, pos| {
+        let column = &columns[i];
+        let Some(pos) = match_gold_wire_row(bytes, pos, &column.values) else {
+            return Err(());
+        };
+        match match_wire_path(bytes, pos, &column.path) {
+            Some(next) => Ok(next),
+            None => Err(()),
+        }
+    });
+    match matched {
+        Ok(next) => Some(next),
+        Err(()) => None,
+    }
+}
+
+fn match_batch_opening(
+    bytes: &[u8],
+    pos: usize,
+    opening: &BatchOpening<F, Digest512>,
+) -> Result<usize, Error> {
+    match_wire_opening(bytes, pos, &opening.test, &opening.evaluations, &opening.columns)
+        .ok_or_else(|| "typed NTT batch opening differs from the wire".into())
+}
+
 fn check_ntt_opening_encodings(
     bytes: &[u8],
     start: usize,
@@ -96,8 +160,8 @@ fn check_ntt_opening_encodings(
                 match_folded_tables(bytes, pos, &child.coefficients, &child.evaluations)
                     .ok_or_else(|| "typed NTT folded tables differ from the wire".into())
             },
-            |pos| match_encoding(bytes, pos, &child.coefficient_opening),
-            |pos| match_encoding(bytes, pos, &child.evaluation_opening),
+            |pos| match_batch_opening(bytes, pos, &child.coefficient_opening),
+            |pos| match_batch_opening(bytes, pos, &child.evaluation_opening),
         )
     })?;
     if pos != end {
@@ -189,7 +253,6 @@ fn verify_request(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pcs::matrix_weighted::Column;
 
     #[test]
     fn batch_opening_matches_a_range_inside_the_proof() {
@@ -209,11 +272,13 @@ mod tests {
         file.push(33);
 
         assert_eq!(match_encoding(&file, start, &opening).unwrap(), end);
+        assert_eq!(match_batch_opening(&file, start, &opening).unwrap(), end);
         assert!(check_encoding(&file[start..end], &opening).is_ok());
         assert!(check_encoding(&file[start..], &opening).is_err());
         assert!(match_encoding(&file[..end - 1], start, &opening).is_err());
         file[end - 1] ^= 1;
         assert!(match_encoding(&file, start, &opening).is_err());
+        assert!(match_batch_opening(&file, start, &opening).is_err());
     }
 
     #[test]

@@ -1996,6 +1996,77 @@ entry_body("match_folded_tables", folded_tables_pattern, """
 """)
 gold_wire_table += ("\npub " + fragment(entry, folded_tables_pattern)
                     .replace("Vec<F>", "Vec<native_field::Goldilocks>") + "\n")
+match_gold_wire_row_pattern = r"^fn match_gold_wire_row\(.*?^\}"
+entry_body("match_gold_wire_row", match_gold_wire_row_pattern, """
+    let matched = statement_reader::match_wire_vector(bytes, pos, row.len(), (), |i, pos| {
+        match statement_reader::match_wire_word(bytes, pos, row[i].wire_word()) {
+            Some(next) => Ok(next),
+            None => Err(()),
+        }
+    });
+    match matched {
+        Ok(next) => Some(next),
+        Err(()) => None,
+    }
+}
+""")
+match_wire_path_pattern = r"^fn match_wire_path\(.*?^\}"
+entry_body("match_wire_path", match_wire_path_pattern, """
+    let matched = statement_reader::match_wire_vector(bytes, pos, path.len(), (), |i, pos| {
+        match statement_reader::match_chunk(bytes, pos, &path[i].0) {
+            Some(next) => Ok(next),
+            None => Err(()),
+        }
+    });
+    match matched {
+        Ok(next) => Some(next),
+        Err(()) => None,
+    }
+}
+""")
+match_wire_opening_pattern = r"^fn match_wire_opening\(.*?^\}"
+entry_body("match_wire_opening", match_wire_opening_pattern, """
+    let Some(pos) = match_gold_wire_row(bytes, pos, test) else {
+        return None;
+    };
+    let Some(pos) = match_gold_wire_table(bytes, pos, evaluations) else {
+        return None;
+    };
+    let matched = statement_reader::match_wire_vector(bytes, pos, columns.len(), (), |i, pos| {
+        let column = &columns[i];
+        let Some(pos) = match_gold_wire_row(bytes, pos, &column.values) else {
+            return Err(());
+        };
+        match match_wire_path(bytes, pos, &column.path) {
+            Some(next) => Ok(next),
+            None => Err(()),
+        }
+    });
+    match matched {
+        Ok(next) => Some(next),
+        Err(()) => None,
+    }
+}
+""")
+match_batch_opening_pattern = r"^fn match_batch_opening\(.*?^\}"
+entry_body("match_batch_opening", match_batch_opening_pattern, """
+    match_wire_opening(bytes, pos, &opening.test, &opening.evaluations, &opening.columns)
+        .ok_or_else(|| "typed NTT batch opening differs from the wire".into())
+}
+""")
+
+# Use the pinned nominal field layouts for the extracted direct opening check.
+wire_column = fragment(re.sub(r"^\s*///[^\n]*", "", pinned_file("pcs/src/matrix_weighted.rs"), flags=re.M),
+    r"^pub struct Column<F, O> \{\s*pub values: Vec<F>,\s*pub path: Vec<O>,\s*\}")
+gold_wire_table += "\n" + wire_column.replace("struct Column", "struct WireColumn") + "\n"
+gold_wire_table += "\n".join(
+    "pub " + fragment(entry, pattern)
+        .replace("statement_reader::", "")
+        .replace("Column<F,", "WireColumn<native_field::Goldilocks,")
+        .replace("Vec<F>", "Vec<native_field::Goldilocks>")
+        .replace("&[F]", "&[native_field::Goldilocks]")
+    for pattern in (match_gold_wire_row_pattern, match_wire_path_pattern, match_wire_opening_pattern)
+) + "\n"
 entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?^\}", """
     let pos = statement_reader::ntt_children_start(bytes, start, children.len())
         .ok_or("typed NTT child count differs from the wire")?;
@@ -2007,8 +2078,8 @@ entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?
                 match_folded_tables(bytes, pos, &child.coefficients, &child.evaluations)
                     .ok_or_else(|| "typed NTT folded tables differ from the wire".into())
             },
-            |pos| match_encoding(bytes, pos, &child.coefficient_opening),
-            |pos| match_encoding(bytes, pos, &child.evaluation_opening),
+            |pos| match_batch_opening(bytes, pos, &child.coefficient_opening),
+            |pos| match_batch_opening(bytes, pos, &child.evaluation_opening),
         )
     })?;
     if pos != end {
@@ -8182,6 +8253,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.gold_wire_word_exact",
          "HasteBootsExtractedStatement.match_gold_wire_table_frame",
          "HasteBootsExtractedStatement.match_folded_tables_frame",
+         "HasteBootsExtractedStatement.match_gold_wire_row_frame",
+         "HasteBootsExtractedStatement.match_wire_opening_success",
          "HasteBootsExtractedStatement.canonical_ntt_children_start",
          "HasteBootsExtractedStatement.ciphertext_loop_total",
          "HasteBootsExtractedStatement.word_total_bounded", "HasteBootsExtractedStatement.ciphertext_total_bounded",
