@@ -6037,6 +6037,65 @@ theorem ntt_opening_tail_acceptance {E F M : Type}
   exact ntt_batch_opening_trace_acceptance call tables query fieldFuel choose workerFuel world
     represents agree trace 0#usize native rfl (by scalar_tac) related
 
+open NativeGoldNttRelationOpenings in
+/-- An exact callback return, a verified verdict, and the successful
+state handoff suffice for every iteration of the ordered PCS loop. -/
+theorem ntt_batch_opening_agreement_of_verdict {E F M : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E))
+    (tables : NativeGoldBlockCode.Tables) (query : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (fieldFuel : Nat) (choose : NativeGoldBatchPcsProgram.Scheduler M) (workerFuel : Nat)
+    (world : InputIndexedOracle.World) (represents : F → List Item → Progress M → Prop)
+    (checks : ∀ word native (item : Item) rest before, represents native (item :: rest) before →
+      let opening : Call := ⟨word.val, item.1.1, query, item.1.2, item.2⟩
+      let outcome := (OracleProgram.run (NativeGoldBatchPcsProgram.program
+        (opening.context tables fieldFuel before.parent) choose workerFuel before.memory) world).run.1
+      let step := advance before opening outcome
+      ∃ returned updated, call.call_mut native word = ok (returned, updated) ∧
+        (returned = .Ok () ↔ step.isSome = true) ∧
+        (∀ after, step = some after → represents updated rest after)) :
+    NttBatchOpeningCallbackAgreement call tables query fieldFuel choose workerFuel world represents := by
+  intro word native item rest before related
+  obtain ⟨returned, updated, called, verdict, handoff⟩ := checks word native item rest before related
+  dsimp only at verdict handoff ⊢
+  split
+  next failed =>
+    cases returned with
+    | Ok value => cases value; exact False.elim (by simpa [failed] using verdict.mp rfl)
+    | Err error => exact ⟨error, updated, called⟩
+  next after advanced =>
+    have accepted := verdict.mpr (by simp [advanced])
+    exact ⟨updated, by simpa only [accepted] using called, handoff after advanced⟩
+
+open NativeGoldNttRelationOpenings in
+/-- After NTT sampling, the extracted opening tail agrees with the
+canonical relation program, including a rejection at either batch. -/
+theorem ntt_opening_tail_program_acceptance {E F M : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E)) (native : F)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (choose : NativeGoldBatchPcsProgram.Scheduler M) (memory : M)
+    (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (represents : F → List Item → Progress M → Prop)
+    (agree : NttBatchOpeningCallbackAgreement call ctx.tables work.obligations.queries
+      ctx.fieldFuel choose ctx.workerFuel world represents)
+    (related : represents native (NativeGoldNttRelationProgram.items ctx work)
+      ⟨work.compression.parent, memory, []⟩) :
+    statement.ntt_opening_tail call native = ok (.Ok ()) ↔
+      ∃ after, (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose memory) world).run.1 =
+        .verification work (.done after) := by
+  have trace := NativeGoldNttRelationOpenings.loop_trace ctx.tables work.obligations.queries
+    ctx.fieldFuel choose ctx.workerFuel 0 (NativeGoldNttRelationProgram.items ctx work)
+    ⟨work.compression.parent, memory, []⟩ world
+  have accepted := ntt_opening_tail_acceptance call native ctx.tables work.obligations.queries
+    ctx.fieldFuel choose ctx.workerFuel world represents agree
+    ((ctx.coefficients, work.obligations.coefficients), ctx.proof.coefficientOpening)
+    ((ctx.evaluations, work.obligations.evaluations), ctx.proof.evaluationOpening)
+    ⟨work.compression.parent, memory, []⟩ _ _ trace related
+  simpa only [NativeGoldNttRelationProgram.program, NativeGoldNttRelationProgram.openings,
+    OracleProgram.run_bind, ObservationReplay.run_bind, sampled, OracleProgram.run,
+    CanonicalTranscriptSampler.run_pure, NativeGoldNttRelationProgram.Outcome.verification.injEq, true_and]
+    using accepted
+
 open NativeGoldPbsNttLoop in
 /-- The native callback and the Lean NTT child agree on rejection or on
 the state and remaining operands carried into the next iteration. -/
