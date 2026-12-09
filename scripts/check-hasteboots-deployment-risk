@@ -965,6 +965,7 @@ def main():
                     "HasteBootsExtractedStatement.sampled_ntt_collect_arrays_exact",
                     "HasteBootsExtractedStatement.ntt_packed_evaluator_guards",
                     "HasteBootsExtractedStatement.ntt_packed_extracted_guard_accepts",
+                    "HasteBootsExtractedStatement.ntt_packed_fold_loop_exact",
                     "HasteBootsExtractedStatement.ntt_packed_claim_callback_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_packed_claim_arrays_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_opening_receipt",

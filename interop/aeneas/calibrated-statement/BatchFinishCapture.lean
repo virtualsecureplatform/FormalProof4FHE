@@ -496,6 +496,95 @@ theorem ntt_packed_extracted_guard_accepts
     next => contradiction
   next => contradiction
 
+private theorem ntt_packed_fold_loop_unfold {T B E F : Type}
+    (call : core.ops.function.FnMut F (B × T) (core.result.Result B E))
+    (query : Slice T) (buffer : B) (state : F) (index : Std.Usize) :
+    statement.ntt_packed_fold_loop_loop call query buffer state index =
+      match statement.ntt_packed_fold_loop_loop.body call query buffer state index with
+      | ok (.cont (next, updated, advanced)) =>
+        statement.ntt_packed_fold_loop_loop call query next updated advanced
+      | ok (.done result) => ok result
+      | fail error => fail error
+      | div => div := by
+  unfold statement.ntt_packed_fold_loop_loop
+  rw [loop]
+  dsimp only
+  cases statement.ntt_packed_fold_loop_loop.body call query buffer state index with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+private def nttPackedFoldStep (copy : core.marker.Copy Std.U64) (width : Std.Usize)
+    (buffer : Slice Std.U64) (pair : statement.GroupPair Std.U64) : Result (Slice Std.U64) :=
+  packedDispatchedFold copy ⟨BitVec.ofNat _ (buffer.length / width.val)⟩ width
+    pair.zero.values.val pair.one.values.val buffer
+
+/-- The extracted evaluator passes each updated buffer to the next fold. -/
+def nttPackedFoldCallback (copy : core.marker.Copy Std.U64) (width : Std.Usize) :
+    core.ops.function.FnMut Unit (Slice Std.U64 × statement.GroupPair Std.U64)
+      (core.result.Result (Slice Std.U64) String) :=
+  let run := fun args : Slice Std.U64 × statement.GroupPair Std.U64 => do
+    let output ← nttPackedFoldStep copy width args.1 args.2
+    ok (.Ok output)
+  { FnOnceInst := ⟨fun _ => run⟩
+    call_mut := fun state args => do
+      let result ← run args
+      ok (result, state) }
+
+/-- The extracted indexed traversal returns the same buffer as the verified
+packed suffix, using the native compression matrices in slice order. -/
+theorem ntt_packed_fold_loop_exact (copy : core.marker.Copy Std.U64) (width : Std.Usize)
+    (query : Slice (statement.GroupPair Std.U64)) (input output : Slice Std.U64)
+    (evaluated : packedBufferSuffix copy width input
+      (query.val.map (fun pair => (pair.zero.values.val, pair.one.values.val))) = ok output) :
+    statement.ntt_packed_fold_loop (nttPackedFoldCallback copy width) query input () =
+      ok (.Ok output) := by
+  let raw := fun pair : statement.GroupPair Std.U64 => (pair.zero.values.val, pair.one.values.val)
+  have traverse (remaining : List (statement.GroupPair Std.U64)) (index : Std.Usize)
+      (buffer : Slice Std.U64) (suffix : query.val.drop index.val = remaining)
+      (ran : packedBufferSuffix copy width buffer (remaining.map raw) = ok output) :
+      statement.ntt_packed_fold_loop_loop (nttPackedFoldCallback copy width) query buffer () index =
+        ok (.Ok output) := by
+    induction remaining generalizing index buffer with
+    | nil =>
+      have atEnd : ¬ index < Slice.len query := by
+        change ¬ index.val < (Slice.len query).val
+        rw [Slice.len_val]
+        exact Nat.not_lt.mpr (List.drop_eq_nil_iff.mp suffix)
+      have same : buffer = output := Result.ok.inj ran
+      rw [ntt_packed_fold_loop_unfold]
+      simp [statement.ntt_packed_fold_loop_loop.body, atEnd, same]
+    | cons pair tail ih =>
+      have remainingSize := congrArg List.length suffix
+      simp only [List.length_drop, List.length_cons] at remainingSize
+      have inside : index.val < query.val.length := by omega
+      have guard : index < Slice.len query := by
+        change index.val < (Slice.len query).val
+        rwa [Slice.len_val]
+      obtain ⟨actualPair, read, readAt⟩ := WP.spec_imp_exists (Slice.index_usize_spec query index inside)
+      rw [List.drop_eq_getElem_cons inside] at suffix
+      obtain ⟨pairAt, tailAt⟩ := List.cons.inj suffix
+      have selected := readAt.trans pairAt
+      change (do
+        let next ← nttPackedFoldStep copy width buffer pair
+        packedBufferSuffix copy width next (tail.map raw)) = ok output at ran
+      cases folded : nttPackedFoldStep copy width buffer pair with
+      | fail _ | div => simp [folded] at ran
+      | ok next =>
+        simp only [folded, bind_tc_ok] at ran
+        have cap := query.length_ineq
+        obtain ⟨advanced, advancedRun, advancedAt⟩ :=
+          WP.spec_imp_exists (Usize.add_spec (x := index) (y := 1#usize)
+            (by change index.val + 1 ≤ Usize.max; omega))
+        change advanced.val = index.val + 1 at advancedAt
+        have completed := ih advanced next (by simpa only [advancedAt] using tailAt) ran
+        have called : (nttPackedFoldCallback copy width).call_mut () (buffer, pair) =
+            ok (.Ok next, ()) := by
+          simp only [nttPackedFoldCallback, folded, bind_tc_ok]
+        rw [ntt_packed_fold_loop_unfold]
+        simp [statement.ntt_packed_fold_loop_loop.body, guard, read, selected, called,
+          core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok, advancedRun, completed]
+  exact traverse query.val 0#usize input (by simp) evaluated
+
 open FormalProof4FHE.HasteBoots in
 /-- Use the same native compression matrices and stored row words as the
 in-place packed evaluator, then return the completed vector to the collector. -/
@@ -511,9 +600,11 @@ def nttPackedClaimCallback (copy : core.marker.Copy Std.U64) (numVars width : St
       return .Err "invalid matrix-weighted shape: table length or width"
     if guard = 3#u8 then
       return .Err "invalid matrix-weighted shape: query variable count"
-    let output ← packedBufferSuffix copy width (alloc.vec.Vec.deref input)
-      (compression.val.map (fun pair => (pair.zero.values.val, pair.one.values.val)))
-    ok (.Ok ⟨output.val, output.property⟩)
+    let folded ← statement.ntt_packed_fold_loop (nttPackedFoldCallback copy width) compression
+      (alloc.vec.Vec.deref input) ()
+    match folded with
+    | .Ok output => ok (.Ok ⟨output.val, output.property⟩)
+    | .Err error => ok (.Err error)
   { FnOnceInst := ⟨fun _ => evaluate⟩
     call_mut := fun state row => do
       let result ← evaluate row
@@ -558,7 +649,8 @@ theorem ntt_packed_claim_callback_exact
   obtain ⟨output, ran, outputAt⟩ := packed_buffer_evaluate_exact table pairs words evaluated copy width
     widthAt _ exactPairs (alloc.vec.Vec.deref input) rfl
   refine ⟨⟨output.val, output.property⟩, ?_, ?_⟩
-  · simp [nttPackedClaimCallback, guard, ran, bind_tc_ok]
+  · have loopRun := ntt_packed_fold_loop_exact copy width compression (alloc.vec.Vec.deref input) output ran
+    simp [nttPackedClaimCallback, guard, loopRun, bind_tc_ok]
   · exact Subtype.ext (outputAt.trans frame.symm)
 
 open FormalProof4FHE.HasteBoots in
