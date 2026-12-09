@@ -647,28 +647,7 @@ ntt_native_inputs = """    let queries = points
         .iter()
         .map(|v| compressed_value(shape, v, &compression))
         .collect::<Result<Vec<_>, _>>()?;"""
-ntt_patched_inputs = """    let queries = ntt_collect_rows(&points, |point| source_query(shape, &compression, point))?;
-    let coefficient_values = ntt_collect_rows(&proof.coefficients, |v| compressed_value(shape, v, &compression))?;
-    let evaluation_values = ntt_collect_rows(&proof.evaluations, |v| compressed_value(shape, v, &compression))?;"""
-original_tail = "?;\n".join(ntt_opening_calls) + "?;\n    Ok(())\n}"
-patched_tail = (
-    "    ntt_opening_tail(|index| {\n        if index == 0 {\n"
-    + "\n".join("        " + line for line in ntt_opening_calls[0].splitlines())
-    + "\n        } else {\n"
-    + "\n".join("        " + line for line in ntt_opening_calls[1].splitlines())
-    + "\n        }\n    })\n}"
-)
-if ntt_verifier.count(original_tail) != 1 or ntt_verifier.count(ntt_native_inputs) != 1:
-    raise SystemExit("Cannot identify the original NTT opening tail")
-patched_ntt_verifier = (checkout / ntt_path).read_text()
-if patched_ntt_verifier != (ntt_verifier.replace(original_tail, patched_tail)
-    .replace(ntt_native_inputs, ntt_patched_inputs) + ntt_opening_tail_source + ntt_collect_rows_source
-):
-    raise SystemExit("Production NTT verifier differs from the checked opening callback and tail")
-ntt_opening_tail_fn = "\n" + fragment(patched_ntt_verifier, r"^pub fn ntt_opening_tail<.*?^\}") + "\n"
-ntt_collect_rows_fn = "\n" + fragment(patched_ntt_verifier, r"^pub fn ntt_collect_rows<.*?^\}") + "\n"
-# Expose the three consecutive calls in the checked production verifier.
-ntt_collect_opening_inputs_fn = """
+ntt_collect_opening_inputs_source = """
 pub fn ntt_collect_opening_inputs<T, Q, R, E, F, G, H>(
     points: &[T], coefficient_rows: &[T], evaluation_rows: &[T],
     build_query: F, build_coefficient: G, build_evaluation: H,
@@ -684,6 +663,35 @@ where
     Ok((queries, coefficients, evaluations))
 }
 """
+ntt_patched_inputs = """    let (queries, coefficient_values, evaluation_values) = ntt_collect_opening_inputs(
+        &points,
+        &proof.coefficients,
+        &proof.evaluations,
+        |point| source_query(shape, &compression, point),
+        |row| compressed_value(shape, row, &compression),
+        |row| compressed_value(shape, row, &compression),
+    )?;"""
+original_tail = "?;\n".join(ntt_opening_calls) + "?;\n    Ok(())\n}"
+patched_tail = (
+    "    ntt_opening_tail(|index| {\n        if index == 0 {\n"
+    + "\n".join("        " + line for line in ntt_opening_calls[0].splitlines())
+    + "\n        } else {\n"
+    + "\n".join("        " + line for line in ntt_opening_calls[1].splitlines())
+    + "\n        }\n    })\n}"
+)
+if ntt_verifier.count(original_tail) != 1 or ntt_verifier.count(ntt_native_inputs) != 1:
+    raise SystemExit("Cannot identify the original NTT opening tail")
+patched_ntt_verifier = (checkout / ntt_path).read_text()
+if patched_ntt_verifier != (ntt_verifier.replace(original_tail, patched_tail)
+    .replace(ntt_native_inputs, ntt_patched_inputs)
+    + ntt_opening_tail_source + ntt_collect_rows_source + ntt_collect_opening_inputs_source
+):
+    raise SystemExit("Production NTT verifier differs from the checked opening callback and tail")
+ntt_opening_tail_fn = "\n" + fragment(patched_ntt_verifier, r"^pub fn ntt_opening_tail<.*?^\}") + "\n"
+ntt_collect_rows_fn = "\n" + fragment(patched_ntt_verifier, r"^pub fn ntt_collect_rows<.*?^\}") + "\n"
+ntt_collect_opening_inputs_fn = "\n" + fragment(
+    patched_ntt_verifier, r"^pub fn ntt_collect_opening_inputs<.*?^\}"
+) + "\n"
 fragment(plain_backend, r"fn verify_many\([^{}]*\) -> Result<\(\), Self::Error> \{\s*"
          r"Parameters::verify_many::<F, H>\(self, t, root, queries, values, proof\)\s*\}")
 batch_source = matrix
