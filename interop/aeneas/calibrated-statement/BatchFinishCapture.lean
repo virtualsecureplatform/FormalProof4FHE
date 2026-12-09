@@ -388,6 +388,132 @@ theorem sampled_ntt_collect_arrays_exact {E Q C V : Type}
     queryContents, coefficientContents, evaluationContents⟩
 
 open FormalProof4FHE.HasteBoots in
+private theorem packed_evaluation_matrix_widths
+    (table : NativeGoldPackedFold.Table) (pairs : List NativeGoldCoefficientsQuery.Pair)
+    (words : List NativeFieldRepresentation.GoldWord)
+    (evaluated : NativeGoldPackedFold.evaluate table pairs = some words) :
+    ∀ pair ∈ pairs, pair.zero.width = table.width ∧ pair.one.width = table.width := by
+  have loopWidths (current final : NativeGoldPackedFold.Table)
+      (remaining : List NativeGoldCoefficientsQuery.Pair)
+      (ran : NativeGoldPackedFold.loop current remaining = some final) :
+      ∀ pair ∈ remaining, pair.zero.width = current.width ∧ pair.one.width = current.width := by
+    induction remaining generalizing current with
+    | nil => simp
+    | cons head tail ih =>
+      obtain ⟨next, step, continued⟩ := Option.bind_eq_some_iff.mp ran
+      have width := (NativeGoldPackedFold.fold_spec current next head step).2.2
+      intro pair member
+      rcases List.mem_cons.mp member with rfl | other
+      · unfold NativeGoldPackedFold.fold at step
+        split at step
+        next valid =>
+          have checks := (Bool.and_eq_true_iff.mp valid).1
+          have zero := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp checks).1).2
+          have one := (Bool.and_eq_true_iff.mp checks).2
+          exact ⟨((NativeGoldMatrix.validate_iff _ _).mp zero).2.1,
+            ((NativeGoldMatrix.validate_iff _ _).mp one).2.1⟩
+        next => contradiction
+      · simpa only [width] using ih next continued pair other
+  unfold NativeGoldPackedFold.evaluate at evaluated
+  split at evaluated
+  · obtain ⟨final, ran, _⟩ := Option.map_eq_some_iff.mp evaluated
+    exact loopWidths table final pairs ran
+  · contradiction
+
+open FormalProof4FHE.HasteBoots in
+/-- Use the same native compression matrices and stored row words as the
+in-place packed evaluator, then return the completed vector to the collector. -/
+def nttPackedClaimCallback (copy : core.marker.Copy Std.U64) (width : Std.Usize)
+    (compression : Slice (statement.GroupPair Std.U64)) :
+    core.ops.function.FnMut Unit (alloc.vec.Vec Std.U64) (core.result.Result (alloc.vec.Vec Std.U64) String) :=
+  let evaluate := fun input : alloc.vec.Vec Std.U64 => do
+    let output ← packedBufferSuffix copy width (alloc.vec.Vec.deref input)
+      (compression.val.map (fun pair => (pair.zero.values.val, pair.one.values.val)))
+    ok (.Ok ⟨output.val, output.property⟩)
+  { FnOnceInst := ⟨fun _ => evaluate⟩
+    call_mut := fun state row => do
+      let result ← evaluate row
+      ok (result, state) }
+
+open FormalProof4FHE.HasteBoots in
+/-- Successful model compression certifies the native fold and the original
+claim words, using the native compression array without rebuilding its matrices. -/
+theorem ntt_packed_claim_callback_exact
+    (target : System.Platform.numBits = 64) (shape : NativeGoldNttRelationWire.Shape)
+    (copy : core.marker.Copy Std.U64) (width : Std.Usize) (widthAt : width.val = shape.width.val)
+    (compression : Slice (statement.GroupPair Std.U64)) (pairs : List NativeGoldCoefficientsQuery.Pair)
+    (compressionAt : compression.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) = pairs)
+    (input : alloc.vec.Vec Std.U64) (response : NativeLookupRequestWire.Row)
+    (computed : NativeGoldNttRelationData.compressedValue shape pairs (batchLiveRowModel target input) = some response) :
+    ∃ actual, (nttPackedClaimCallback copy width compression).call_mut () input = ok (.Ok actual, ()) ∧
+      batchLiveRowModel target actual = response := by
+  obtain ⟨words, evaluated, framed⟩ := Option.bind_eq_some_iff.mp computed
+  have frame := NativeGoldNttRelationData.vector_spec _ _ framed
+  let table : NativeGoldPackedFold.Table :=
+    ⟨NativeGoldNttRelationWire.coefficientVariables shape, shape.width.val, input.val.map wireWord⟩
+  change NativeGoldPackedFold.evaluate table pairs = some words at evaluated
+  have exactPairs : (compression.val.map (fun pair => (pair.zero.values.val, pair.one.values.val))).map
+      (packedRawPair width) = pairs := by
+    rw [← compressionAt, List.map_map]
+    apply List.map_congr_left
+    intro pair member
+    have known := packed_evaluation_matrix_widths table pairs words evaluated
+      (NativeGoldPcsWire.pairModel (batchLivePairModel target pair))
+      (compressionAt ▸ List.mem_map.mpr ⟨pair, member, rfl⟩)
+    change pair.zero.width.val = shape.width.val ∧ pair.one.width.val = shape.width.val at known
+    simp only [Function.comp_def, packedRawPair, batchLivePairModel, batchLiveMatrixModel, batchLiveRowModel,
+      NativeGoldPcsWire.pairModel, NativeGoldPcsWire.Matrix.model, known.1, known.2, widthAt]
+  obtain ⟨output, ran, outputAt⟩ := packed_buffer_evaluate_exact table pairs words evaluated copy width
+    widthAt _ exactPairs (alloc.vec.Vec.deref input) rfl
+  refine ⟨⟨output.val, output.property⟩, ?_, ?_⟩
+  · simp only [nttPackedClaimCallback, ran, bind_tc_ok]
+  · exact Subtype.ext (outputAt.trans frame.symm)
+
+open FormalProof4FHE.HasteBoots in
+/-- Instantiate both extracted claim collectors with the checked packed-buffer
+callback and recover the two prepared claim arrays. -/
+theorem sampled_ntt_packed_claim_arrays_exact
+    (target : System.Platform.numBits = 64) (ctx : NativeGoldNttRelationProgram.Context)
+    (world : InputIndexedOracle.World) (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (copy : core.marker.Copy Std.U64) (width : Std.Usize) (widthAt : width.val = ctx.shape.width.val)
+    (compression : Slice (statement.GroupPair Std.U64))
+    (compressionAt : compression.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) =
+      work.compression.pairs)
+    (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (coefficientRowsAt : coefficientRows.val.map (batchLiveRowModel target) = ctx.proof.coefficients.val)
+    (evaluationRowsAt : evaluationRows.val.map (batchLiveRowModel target) = ctx.proof.evaluations.val) :
+    let build := nttPackedClaimCallback copy width compression
+    ∃ coefficients evaluations,
+      statement.ntt_collect_rows build coefficientRows () = ok (.Ok coefficients) ∧
+      statement.ntt_collect_rows build evaluationRows () = ok (.Ok evaluations) ∧
+      (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val ∧
+      (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val := by
+  intro build
+  have prepared := (NativeGoldNttRelationSampling.program_origin ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled).2.2.2.2.2.2
+  have specs := NativeGoldNttRelationData.prepare_spec ctx.shape ctx.proof work.points work.compression.pairs
+    work.obligations prepared
+  have checked (row : alloc.vec.Vec Std.U64) (response : NativeLookupRequestWire.Row)
+      (computed : NativeGoldNttRelationData.compressedValue ctx.shape work.compression.pairs
+        (batchLiveRowModel target row) = some response) (state : Unit) :
+      ∃ actual updated, build.call_mut state row = ok (.Ok actual, updated) ∧
+        batchLiveRowModel target actual = response := by
+    cases state
+    obtain ⟨actual, ran, words⟩ := ntt_packed_claim_callback_exact target ctx.shape copy width widthAt
+      compression work.compression.pairs compressionAt row response computed
+    exact ⟨actual, (), ran, words⟩
+  obtain ⟨coefficients, coRun, coAt⟩ := ntt_collect_rows_model_exact build coefficientRows ()
+    (batchLiveRowModel target) (batchLiveRowModel target)
+    (NativeGoldNttRelationData.compressedValue ctx.shape work.compression.pairs)
+    work.obligations.coefficients.val (by rw [coefficientRowsAt]; exact specs.2.1) checked
+  obtain ⟨evaluations, evRun, evAt⟩ := ntt_collect_rows_model_exact build evaluationRows ()
+    (batchLiveRowModel target) (batchLiveRowModel target)
+    (NativeGoldNttRelationData.compressedValue ctx.shape work.compression.pairs)
+    work.obligations.evaluations.val (by rw [evaluationRowsAt]; exact specs.2.2) checked
+  exact ⟨coefficients, evaluations, coRun, evRun, coAt, evAt⟩
+
+open FormalProof4FHE.HasteBoots in
 /-- Run the checked worker schedule on the guarded encoder's returned
 buffers and pass its exact Rust result into the extracted finish tail. -/
 theorem replayCapturedRayon_batch_encoded_finish_return
