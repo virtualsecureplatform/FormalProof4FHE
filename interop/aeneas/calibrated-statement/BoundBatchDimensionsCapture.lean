@@ -30,7 +30,7 @@ theorem bound_batch_grouped_dimensions_exact
       productionBatchOpeningDimensions opening response representatives.len maxColumns columnWords pathWords =
         ok (NativeGoldBatchOpening.check geometry ctx.parameters.queries
           (NativeGoldQueryGroups.groupCount ctx.parameters.leftVariables.val bound.queries) ctx.opening) := by
-  obtain ⟨representatives, groups, grouped, countAt, groupsAt⟩ :=
+  obtain ⟨representatives, groups, grouped, countAt, groupsAt, _⟩ :=
     bound_batch_groups_exact target ctx world bound binding queries queriesAt count leftAt leftFits
   refine ⟨representatives, groups, grouped, groupsAt, ?_⟩
   rw [← openingAt]
