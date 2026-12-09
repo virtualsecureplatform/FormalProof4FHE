@@ -42,6 +42,14 @@ fn word(input: &[u8], pos: usize) -> Option<(u64, usize)> {
     }
 }
 
+// Compare a serialized Goldilocks storage word, including unreduced values.
+pub fn match_wire_word(input: &[u8], pos: usize, expected: u64) -> Option<usize> {
+    let Some((actual, next)) = word(input, pos) else {
+        return None;
+    };
+    if actual == expected { Some(next) } else { None }
+}
+
 // The calibrated public key uses three LWE masks of this dimension.
 const MASK_WORDS: usize = 728;
 type Ciphertext = ([u64; MASK_WORDS], u64);

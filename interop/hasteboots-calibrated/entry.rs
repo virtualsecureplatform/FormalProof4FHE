@@ -64,6 +64,25 @@ fn match_encoding<T: serde::Serialize>(
     Ok(remaining.pos)
 }
 
+fn match_folded_tables(
+    bytes: &[u8],
+    mut pos: usize,
+    tables: [&[Vec<F>]; 2],
+) -> Result<usize, Error> {
+    let mismatch = "typed NTT folded tables differ from the wire";
+    for table in tables {
+        pos = statement_reader::match_wire_word(bytes, pos, table.len() as u64).ok_or(mismatch)?;
+        for row in table {
+            pos = statement_reader::match_wire_word(bytes, pos, row.len() as u64).ok_or(mismatch)?;
+            for value in row {
+                pos = statement_reader::match_wire_word(bytes, pos, value.wire_word())
+                    .ok_or(mismatch)?;
+            }
+        }
+    }
+    Ok(pos)
+}
+
 fn check_ntt_opening_encodings(
     bytes: &[u8],
     start: usize,
@@ -76,7 +95,7 @@ fn check_ntt_opening_encodings(
         let child = &children[index];
         statement_reader::match_ntt_child(
             pos,
-            |pos| match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations)),
+            |pos| match_folded_tables(bytes, pos, [&child.coefficients, &child.evaluations]),
             |pos| match_encoding(bytes, pos, &child.coefficient_opening),
             |pos| match_encoding(bytes, pos, &child.evaluation_opening),
         )
@@ -205,7 +224,7 @@ mod tests {
             columns: vec![],
         };
         let first = snarks::packed_ntt::CanonicalProof {
-            coefficients: vec![vec![F::new(251)]],
+            coefficients: vec![vec![F::new(251), F::new(u64::MAX)]],
             evaluations: vec![vec![F::new(9)]],
             coefficient_opening: opening.clone(),
             evaluation_opening: opening,

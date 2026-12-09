@@ -31,9 +31,9 @@ statement_reader = root / "interop/hasteboots-calibrated/statement_reader.rs"
 # statement. Only their trait interface is reduced to the two used methods.
 pin = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())["source_commit"]
 checkout = Path(os.environ.get("HASTEBOOTS_SOURCE", root / "build/calibrated-canonical-wire-544/source"))
-def pinned_file(path):
+def pinned_file(path, appended=b""):
     contents = subprocess.check_output(["git", "-C", checkout, "show", f"{pin}:{path}"])
-    if (checkout / path).read_bytes() != contents:
+    if (checkout / path).read_bytes() != contents + appended:
         raise SystemExit(f"Native source differs from pinned revision: {path}")
     return contents.decode()
 
@@ -43,7 +43,15 @@ def fragment(text, pattern):
         raise SystemExit(f"Expected exactly one native declaration matching {pattern}")
     return matches[0]
 
-gold = pinned_file("algebra/src/goldilocks/mod.rs")
+gold_wire_accessor = """
+impl Goldilocks {
+    /// The stored word serialized by the derived wire format.
+    pub fn wire_word(&self) -> u64 {
+        self.0
+    }
+}
+"""
+gold = pinned_file("algebra/src/goldilocks/mod.rs", gold_wire_accessor.encode())
 modulus = pinned_file("algebra/src/modulus/goldilocks/mod.rs")
 # Verify the production call site for the per-coordinate kernel input theorem.
 fragment(pinned_file("algebra/src/goldilocks/goldilocks_ntt.rs"),
@@ -1969,6 +1977,21 @@ entry_body("match_encoding", r"^fn match_encoding<.*?^\}", """
     Ok(remaining.pos)
 }
 """)
+entry_body("match_folded_tables", r"^fn match_folded_tables\(.*?^\}", """
+    let mismatch = "typed NTT folded tables differ from the wire";
+    for table in tables {
+        pos = statement_reader::match_wire_word(bytes, pos, table.len() as u64).ok_or(mismatch)?;
+        for row in table {
+            pos = statement_reader::match_wire_word(bytes, pos, row.len() as u64).ok_or(mismatch)?;
+            for value in row {
+                pos = statement_reader::match_wire_word(bytes, pos, value.wire_word())
+                    .ok_or(mismatch)?;
+            }
+        }
+    }
+    Ok(pos)
+}
+""")
 entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?^\}", """
     let pos = statement_reader::ntt_children_start(bytes, start, children.len())
         .ok_or("typed NTT child count differs from the wire")?;
@@ -1976,7 +1999,7 @@ entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?
         let child = &children[index];
         statement_reader::match_ntt_child(
             pos,
-            |pos| match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations)),
+            |pos| match_folded_tables(bytes, pos, [&child.coefficients, &child.evaluations]),
             |pos| match_encoding(bytes, pos, &child.coefficient_opening),
             |pos| match_encoding(bytes, pos, &child.evaluation_opening),
         )
@@ -8138,6 +8161,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.ntt_children_start_success",
          "HasteBootsExtractedStatement.match_ntt_children_exact",
          "HasteBootsExtractedStatement.match_ntt_child_success",
+         "HasteBootsExtractedStatement.match_wire_word_iff",
+         "HasteBootsExtractedStatement.match_wire_word_frame",
          "HasteBootsExtractedStatement.match_ntt_children_cursor_chain",
          "HasteBootsExtractedStatement.match_ntt_children_success_trace",
          "HasteBootsExtractedStatement.canonical_ntt_children_start",

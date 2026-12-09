@@ -1,3 +1,18 @@
+diff --git a/algebra/src/goldilocks/mod.rs b/algebra/src/goldilocks/mod.rs
+index 3bda9c7..00e534c 100644
+--- a/algebra/src/goldilocks/mod.rs
++++ b/algebra/src/goldilocks/mod.rs
+@@ -386,3 +386,10 @@ fn exp_power_of_2<F: Field>(x: F, power_log: usize) -> F {
+     }
+     res
+ }
++
++impl Goldilocks {
++    /// The stored word serialized by the derived wire format.
++    pub fn wire_word(&self) -> u64 {
++        self.0
++    }
++}
 diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
 index daac448..726a5a7 100644
 --- a/snarks/src/packed_pbs/canonical/classical.rs

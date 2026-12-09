@@ -338,6 +338,31 @@ private theorem match_ntt_children_unfold {E F : Type}
     | done _ => rfl
   | fail _ | div => rfl
 
+/-- The extracted comparison checks the exact stored word and retains the
+cursor from its canonical bincode read. -/
+theorem match_wire_word_iff (input : Slice Std.U8)
+    (start stop : Std.Usize) (expected : Std.U64) :
+    statement.match_wire_word input start expected = ok (some stop) ↔
+      statement.word input start = ok (some (expected, stop)) := by
+  cases read : statement.word input start with
+  | fail _ | div => simp [statement.match_wire_word, read]
+  | ok result =>
+    cases result with
+    | none => simp [statement.match_wire_word, read]
+    | some pair =>
+      obtain ⟨actual, next⟩ := pair
+      by_cases same : actual = expected
+      · subst actual
+        simp [statement.match_wire_word, read]
+      · simp [statement.match_wire_word, read, same]
+
+/-- Matching a stored word consumes exactly its canonical wire bytes. -/
+theorem match_wire_word_frame (input : Slice Std.U8)
+    (start stop : Std.Usize) (expected : Std.U64)
+    (run : statement.match_wire_word input start expected = ok (some stop)) :
+    suffix input start = NativeUsizeMessage.encode (wireWord expected) ++ suffix input stop :=
+  word_prefixes input start expected stop ((match_wire_word_iff input start stop expected).mp run)
+
 /-- A successful native child writer returns the cursor of the evaluation
 opening, after matching the folded tables and the coefficient opening. -/
 theorem match_ntt_child_success {E T C V : Type}
