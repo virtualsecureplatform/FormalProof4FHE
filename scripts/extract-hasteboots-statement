@@ -524,6 +524,11 @@ ntt_matrix_assignment = fragment(ntt_source_query,
     r"for i in 0\.\.shape\.width \{\s*(values\[i \* shape\.width \+ i\] = scalar;)\s*\}")
 ntt_matrix_layout_fn += ("pub fn ntt_matrix_store<T>(values: &mut [T], i: usize, width: usize, scalar: T) { "
     + ntt_matrix_assignment.replace(ntt_matrix_slot, "ntt_matrix_slot(i, width)") + " }\n")
+ntt_matrix_layout_fn += """
+pub fn ntt_source_zero_matrix(width: usize) -> Vec<u64> {
+    vec![0u64; ntt_matrix_size(width)]
+}
+"""
 ntt_wrong_shape_fn = ("pub fn ntt_wrong_shape(num_vars: usize, width: usize, shape_width: usize, "
     "polynomial_size: usize, num_polynomials: usize) -> bool { "
     "ntt_wrong_geometry(width, shape_width, polynomial_size, num_polynomials) || "

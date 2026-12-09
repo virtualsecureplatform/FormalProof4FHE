@@ -386,6 +386,68 @@ theorem ntt_raw_source_query_callback_exact
   · simpa only [NativeGoldPcsWire.Query.models, batchLiveQueryModel, List.map_map,
       Function.comp_def, actual] using models
 
+private def nttSourceRows (width : Std.Usize) : List Std.Usize :=
+  List.ofFn (fun i : Fin width.val => Usize.ofNatCore i.val
+    (Nat.lt_trans i.isLt width.hmax))
+
+private theorem ntt_source_rows_exact (width : Std.Usize) :
+    (nttSourceRows width).map (fun i => i.val) = List.range width.val := by
+  rw [nttSourceRows, List.map_ofFn]
+  apply List.ext_getElem (by simp)
+  intro i _ _
+  simp only [List.getElem_ofFn, List.getElem_range]
+  exact Usize.ofNatCore_val_eq _
+
+/-- Initialize a raw matrix with the extracted Rust size and zero allocation. -/
+theorem ntt_source_zero_matrix_exact (target : System.Platform.numBits = 64) (width : Std.Usize)
+    (fits : width.val * width.val < 2 ^ 64) :
+    ∃ output, statement.ntt_source_zero_matrix width = ok output ∧
+      output.val = List.replicate (width.val * width.val) 0#u64 := by
+  have maxAt : Usize.max + 1 = 2 ^ 64 := by rw [Usize.max_succ_eq_pow, target]
+  obtain ⟨size, multiply, sizeAt⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := width) (y := width) (by omega))
+  obtain ⟨output, allocated, words, _⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec core.clone.CloneU64 0#u64 size rfl)
+  exact ⟨output, by simp only [statement.ntt_source_zero_matrix, statement.ntt_matrix_size,
+    multiply, bind_tc_ok, allocated], by rw [words, sizeAt]⟩
+
+/-- Construct the diagonal indices and zero-filled matrix from the native width. -/
+def nttSourceQueryCallback (width : Std.Usize) (compression : Slice (statement.GroupPair Std.U64)) :
+    core.ops.function.FnMut Unit (alloc.vec.Vec Std.U64)
+      (core.result.Result (alloc.vec.Vec (statement.GroupPair Std.U64)) String) :=
+  let call := fun state point => do
+    let zeros ← statement.ntt_source_zero_matrix width
+    (nttRawSourceQueryCallback width (nttSourceRows width) (alloc.vec.Vec.deref zeros) compression).call_mut
+      state point
+  { FnOnceInst := ⟨fun state point => do
+      let (result, _) ← call state point
+      ok result⟩
+    call_mut := call }
+
+open FormalProof4FHE.HasteBoots in
+theorem ntt_source_query_constructor_exact
+    (target : System.Platform.numBits = 64) (shape : NativeGoldNttRelationWire.Shape)
+    (width : Std.Usize) (widthAt : width.val = shape.width.val)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (compression : Slice (statement.GroupPair Std.U64)) (pairs : List NativeGoldCoefficientsQuery.Pair)
+    (compressionAt : compression.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) =
+      pairs)
+    (point : alloc.vec.Vec Std.U64) (query : NativeGoldPcsWire.Query)
+    (computed : calibratedNttSourceQuery target shape pairs (point.val.map wireWord) = some query) :
+    ∃ actual, (nttSourceQueryCallback width compression).call_mut () point = ok (.Ok actual, ()) ∧
+      batchLiveQueryModel target actual = query := by
+  obtain ⟨zeros, allocated, words⟩ := ntt_source_zero_matrix_exact target width fits
+  have complete := ntt_source_rows_exact width
+  have inside : ∀ row ∈ nttSourceRows width, row.val < width.val := by
+    intro row member
+    apply List.mem_range.mp
+    rw [← complete]
+    exact List.mem_map.mpr ⟨row, member, rfl⟩
+  obtain ⟨actual, ran, queryAt⟩ := ntt_raw_source_query_callback_exact target shape width widthAt
+    (nttSourceRows width) (alloc.vec.Vec.deref zeros) positive fits words inside complete
+    compression pairs compressionAt point query computed
+  exact ⟨actual, by simp only [nttSourceQueryCallback, allocated, bind_tc_ok, ran], queryAt⟩
+
 private def batchLiveRightCoefficients (count : Std.Usize)
     (query : alloc.vec.Vec (statement.GroupPair Std.U64)) : List (List Std.U64 × List Std.U64) :=
   (query.val.drop count.val).map (fun pair => (pair.zero.values.val, pair.one.values.val))
@@ -922,11 +984,7 @@ theorem sampled_ntt_raw_opening_inputs_exact
     (copy : core.marker.Copy Std.U64) (numVars width : Std.Usize)
     (widthAt : width.val = ctx.shape.width.val)
     (numVarsAt : numVars.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
-    (rows : List Std.Usize) (zero : Slice Std.U64)
     (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
-    (initial : zero.val = List.replicate (width.val * width.val) 0#u64)
-    (inside : ∀ row ∈ rows, row.val < width.val)
-    (complete : rows.map (fun i => i.val) = List.range width.val)
     (compression : Slice (statement.GroupPair Std.U64))
     (compressionAt : compression.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) =
       work.compression.pairs)
@@ -936,7 +994,7 @@ theorem sampled_ntt_raw_opening_inputs_exact
     (evaluationRowsAt : evaluationRows.val.map (batchLiveRowModel target) = ctx.proof.evaluations.val) :
     let build := nttPackedClaimCallback copy numVars width compression
     ∃ queries coefficients evaluations,
-      statement.ntt_collect_opening_inputs (nttRawSourceQueryCallback width rows zero compression)
+      statement.ntt_collect_opening_inputs (nttSourceQueryCallback width compression)
         build build points coefficientRows evaluationRows () () () =
         ok (.Ok (queries, coefficients, evaluations)) ∧
       (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val ∧
@@ -946,8 +1004,8 @@ theorem sampled_ntt_raw_opening_inputs_exact
     compression compressionAt points coefficientRows evaluationRows pointsAt coefficientRowsAt evaluationRowsAt
   intro point query computed state
   cases state
-  obtain ⟨actual, ran, words⟩ := ntt_raw_source_query_callback_exact target ctx.shape width widthAt rows zero
-    positive fits initial inside complete compression work.compression.pairs compressionAt point query computed
+  obtain ⟨actual, ran, words⟩ := ntt_source_query_constructor_exact target ctx.shape width widthAt
+    positive fits compression work.compression.pairs compressionAt point query computed
   exact ⟨actual, (), ran, words⟩
 
 open FormalProof4FHE.HasteBoots in
