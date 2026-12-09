@@ -1392,6 +1392,158 @@ theorem ntt_gold_divide_exact (left right : Std.U64) :
 
 end
 
+private def nttLagrangeDifference :
+    core.ops.function.Fn Unit (Std.U64 × Std.U64 × Std.U64) (Std.U64 × Std.U64) :=
+  let run := fun args : Std.U64 × Std.U64 × Std.U64 =>
+    ok (nttFieldWord (compiledSubWord (wireWord args.1) (wireWord args.2.2)),
+      nttFieldWord (compiledSubWord (wireWord args.2.1) (wireWord args.2.2)))
+  { FnMutInst := {
+      FnOnceInst := ⟨fun _ => run⟩
+      call_mut := fun state args => do
+        let pair ← run args
+        ok (pair, state) }
+    call := fun _ => run }
+
+private theorem ntt_lagrange_difference_exact (point basis other : Std.U64) :
+    nttLagrangeDifference.call () (point, basis, other) =
+      ok (nttFieldWord (NativeGoldArithmetic.sub (wireWord point) (wireWord other)),
+        nttFieldWord (NativeGoldArithmetic.sub (wireWord basis) (wireWord other))) := by
+  simp only [nttLagrangeDifference, compiled_sub_word_exact]
+
+private theorem ntt_lagrange_loop_unfold (nodes : Slice Std.U64) (point : Std.U64)
+    (index : Std.Usize) (numerator denominator : Std.U64) (position : Std.Usize) :
+    statement.ntt_lagrange_products_loop nttLagrangeDifference nodes point index () numerator denominator position =
+      match statement.ntt_lagrange_products_loop.body nttLagrangeDifference nodes point index ()
+        numerator denominator position with
+      | ok (.cont (above, below, next)) =>
+        statement.ntt_lagrange_products_loop nttLagrangeDifference nodes point index () above below next
+      | ok (.done result) => ok result
+      | fail error => fail error
+      | div => div := by
+  unfold statement.ntt_lagrange_products_loop
+  rw [loop]
+  dsimp only
+  cases statement.ntt_lagrange_products_loop.body nttLagrangeDifference nodes point index ()
+      numerator denominator position with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+section
+attribute [local irreducible] NativeGoldArithmetic.mul NativeGoldArithmetic.sub
+
+/-- The extracted Rust loop preserves the order and raw words of both
+Lagrange products and skips exactly the coefficient's own node. -/
+theorem ntt_lagrange_products_exact (nodes : Slice Std.U64) (point : Std.U64)
+    (index : Std.Usize) (inside : index.val < nodes.val.length) :
+    let words := nodes.val.map wireWord
+    let basis : Fin words.length := ⟨index.val, by simpa only [words, List.length_map] using inside⟩
+    let products := NativeGoldLagrangeWeights.products words (wireWord point) basis
+    statement.ntt_lagrange_products nttLagrangeDifference nodes point index () =
+      ok (nttFieldWord products.1, nttFieldWord products.2) := by
+  intro words basis products
+  let indices := List.ofFn (fun i : Fin words.length => i)
+  have size : indices.length = nodes.val.length := by simp only [indices, List.length_ofFn, words, List.length_map]
+  let goldStep (acc : NativeFieldRepresentation.GoldWord × NativeFieldRepresentation.GoldWord)
+      (other : Fin words.length) :=
+    if other = basis then acc else
+      (NativeGoldArithmetic.mul acc.1 (NativeGoldArithmetic.sub (wireWord point) (words.get other)),
+        NativeGoldArithmetic.mul acc.2 (NativeGoldArithmetic.sub (words.get basis) (words.get other)))
+  let encode (acc : NativeFieldRepresentation.GoldWord × NativeFieldRepresentation.GoldWord) :=
+    (nttFieldWord acc.1, nttFieldWord acc.2)
+  have relates (raw : Fin words.length) : words.get raw = wireWord
+      (nodes.val[raw.val]'(by have bound := raw.isLt; simpa only [words, List.length_map] using bound)) := by
+    simp only [words, List.get_eq_getElem, List.getElem_map]
+  have walk (rest : List (Fin words.length)) (position : Std.Usize) (numerator denominator : Std.U64)
+      (suffix : indices.drop position.val = rest) :
+      statement.ntt_lagrange_products_loop nttLagrangeDifference nodes point index ()
+        numerator denominator position =
+        ok (encode (rest.foldl goldStep (wireWord numerator, wireWord denominator))) := by
+    induction rest generalizing position numerator denominator with
+    | nil =>
+      have done : ¬ position < Slice.len nodes := by
+        change ¬ position.val < (Slice.len nodes).val
+        rw [Slice.len_val]
+        change ¬ position.val < nodes.val.length
+        rw [← size]
+        exact Nat.not_lt.mpr (List.drop_eq_nil_iff.mp suffix)
+      rw [ntt_lagrange_loop_unfold]
+      simp only [statement.ntt_lagrange_products_loop.body, done, ite_false, List.foldl_nil, encode,
+        ntt_field_word_wire]
+    | cons other tail ih =>
+      have remaining := congrArg List.length suffix
+      simp only [List.length_drop, List.length_cons] at remaining
+      have live : position.val < indices.length := by omega
+      have bound : position.val < nodes.val.length := by rwa [size] at live
+      have guard : position < Slice.len nodes := by
+        change position.val < (Slice.len nodes).val
+        rwa [Slice.len_val]
+      rw [List.drop_eq_getElem_cons live] at suffix
+      obtain ⟨head, nextSuffix⟩ := List.cons.inj suffix
+      have positionAt : position.val = other.val := by
+        have decoded := congrArg Fin.val head
+        simpa only [indices, List.getElem_ofFn] using decoded
+      have cap := nodes.length_ineq
+      obtain ⟨next, advanced, nextAt⟩ := WP.spec_imp_exists (Usize.add_spec (x := position) (y := 1#usize)
+        (by change position.val + 1 ≤ Usize.max; omega))
+      change next.val = position.val + 1 at nextAt
+      have tailAt : indices.drop next.val = tail := by simpa only [nextAt] using nextSuffix
+      by_cases skip : other = basis
+      · have same : index = position := UScalar.eq_of_val_eq (by
+          rw [positionAt, skip])
+        have branch : (index != position) = false := by rw [same, bne_self_eq_false]
+        rw [ntt_lagrange_loop_unfold]
+        simp only [statement.ntt_lagrange_products_loop.body, guard, ite_true, branch,
+          Bool.false_eq_true, ite_false, bind_tc_ok, advanced, List.foldl_cons, goldStep, skip]
+        exact ih next numerator denominator tailAt
+      · have different : index ≠ position := by
+          intro equal
+          apply skip
+          exact Fin.ext (positionAt.symm.trans (congrArg UScalar.val equal).symm)
+        have branch : (index != position) = true := bne_iff_ne.mpr different
+        obtain ⟨fixed, fixedRun, fixedAt⟩ := WP.spec_imp_exists (Slice.index_usize_spec nodes index inside)
+        obtain ⟨current, currentRun, currentAt⟩ := WP.spec_imp_exists (Slice.index_usize_spec nodes position bound)
+        have fixedWord : wireWord fixed = words.get basis := by rw [fixedAt, relates]
+        have currentWord : wireWord current = words.get other := by
+          rw [relates]
+          have currentAt' : some current = nodes.val[position.val]? :=
+            (congrArg some currentAt).trans (List.getElem?_eq_getElem bound).symm
+          rw [positionAt] at currentAt'
+          have otherBound : other.val < nodes.val.length := positionAt ▸ bound
+          exact congrArg wireWord (Option.some.inj
+            (currentAt'.trans (List.getElem?_eq_getElem otherBound)))
+        let above := nttFieldWord (NativeGoldArithmetic.mul (wireWord numerator)
+          (NativeGoldArithmetic.sub (wireWord point) (words.get other)))
+        let below := nttFieldWord (NativeGoldArithmetic.mul (wireWord denominator)
+          (NativeGoldArithmetic.sub (words.get basis) (words.get other)))
+        rw [ntt_lagrange_loop_unfold]
+        simp only [statement.ntt_lagrange_products_loop.body, guard, ite_true, branch, fixedRun, currentRun,
+          ntt_lagrange_difference_exact, bind_tc_ok, ntt_gold_mul_exact, ntt_wire_field_word, fixedWord, currentWord,
+          advanced, List.foldl_cons, goldStep, skip, ite_false]
+        simpa only [above, below, ntt_wire_field_word] using ih next above below tailAt
+  exact walk indices 0#usize 1#u64 1#u64 (by simp)
+
+/-- Divide the two native products to obtain the raw Lagrange coefficient. -/
+def nttLagrangeCoefficient (nodes : Slice Std.U64) (point : Std.U64) (index : Std.Usize) :
+    Result (Option Std.U64) := do
+  let (numerator, denominator) ← statement.ntt_lagrange_products nttLagrangeDifference nodes point index ()
+  nttGoldDivide numerator denominator
+
+theorem ntt_lagrange_coefficient_exact (nodes : Slice Std.U64) (point : Std.U64)
+    (index : Std.Usize) (inside : index.val < nodes.val.length) :
+    let words := nodes.val.map wireWord
+    let basis : Fin words.length := ⟨index.val, by simpa only [words, List.length_map] using inside⟩
+    nttLagrangeCoefficient nodes point index =
+      ok ((NativeGoldLagrangeWeights.coefficient words (wireWord point) basis).map nttFieldWord) := by
+  intro words basis
+  have products : statement.ntt_lagrange_products nttLagrangeDifference nodes point index () =
+      ok (nttFieldWord (NativeGoldLagrangeWeights.products words (wireWord point) basis).1,
+        nttFieldWord (NativeGoldLagrangeWeights.products words (wireWord point) basis).2) :=
+    ntt_lagrange_products_exact nodes point index inside
+  simp only [nttLagrangeCoefficient, products, bind_tc_ok, ntt_gold_divide_exact, ntt_wire_field_word,
+    NativeGoldLagrangeWeights.coefficient]
+
+end
+
 /-- The packed ZeroCheck terminal compares the native product with the
 expected word, using field equality for both canonical and lazy words. -/
 private noncomputable def packedTerminalLane (actual equality expected : Std.U64) : Result Bool := do
