@@ -690,5 +690,97 @@ theorem replayCapturedRayon_batch_live_opening_receipt
       rw [callAt] at advanced
       exact .passed _ _ _ _ _ _ _ _ _ executed advanced tail
 
+open FormalProof4FHE.HasteBoots NativeGoldNttRelationOpenings in
+/-- Compose the exact native returns for the two opening callbacks with the
+canonical child execution. The evaluation evidence starts from the transcript
+and schedule produced by the coefficient opening, and is needed only if it accepts. -/
+theorem ntt_opening_tail_exact_return_and_log {E F : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E)) (native : F)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (memory : RecordedOpeningSchedules) (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (coefficientResult : core.result.Result Unit E) (afterCoefficient : F)
+    (coefficientCalled : call.call_mut native 0#usize = ok (coefficientResult, afterCoefficient)) :
+    let coefficient : Item := ((ctx.coefficients, work.obligations.coefficients), ctx.proof.coefficientOpening)
+    let evaluation : Item := ((ctx.evaluations, work.obligations.evaluations), ctx.proof.evaluationOpening)
+    let before : Progress RecordedOpeningSchedules := ⟨work.compression.parent, memory, []⟩
+    let firstCall : Call := ⟨0, coefficient.1.1, work.obligations.queries, coefficient.1.2, coefficient.2⟩
+    let first := (OracleProgram.run (NativeGoldBatchPcsProgram.program
+      (firstCall.context ctx.tables ctx.fieldFuel before.parent) recordedBatchOpeningScheduler
+      ctx.workerFuel before.memory) world).run
+    let firstStep := advance before firstCall first.1
+    (coefficientResult = .Ok () ↔ firstStep.isSome = true) →
+    (∀ after, firstStep = some after →
+      let secondCall : Call := ⟨1, evaluation.1.1, work.obligations.queries, evaluation.1.2, evaluation.2⟩
+      let second := (OracleProgram.run (NativeGoldBatchPcsProgram.program
+        (secondCall.context ctx.tables ctx.fieldFuel after.parent) recordedBatchOpeningScheduler
+        ctx.workerFuel after.memory) world).run
+      ∃ evaluationResult afterEvaluation,
+        call.call_mut afterCoefficient 1#usize = ok (evaluationResult, afterEvaluation) ∧
+          (evaluationResult = .Ok () ↔ (advance after secondCall second.1).isSome = true)) →
+    ∃ returned result openingLog,
+      statement.ntt_opening_tail call native = ok returned ∧
+      (OracleProgram.run (NativeGoldNttRelationProgram.program ctx recordedBatchOpeningScheduler memory) world).run =
+        (.verification work result, (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.2 ++ openingLog) ∧
+      (returned = .Ok () ↔ ∃ after, result = .done after) ∧
+      (match firstStep with
+      | none => returned = coefficientResult ∧ openingLog = first.2
+      | some after =>
+        let secondCall : Call := ⟨1, evaluation.1.1, work.obligations.queries, evaluation.1.2, evaluation.2⟩
+        let second := (OracleProgram.run (NativeGoldBatchPcsProgram.program
+          (secondCall.context ctx.tables ctx.fieldFuel after.parent) recordedBatchOpeningScheduler
+          ctx.workerFuel after.memory) world).run
+        openingLog = first.2 ++ second.2 ∧
+          ∃ updated, call.call_mut afterCoefficient 1#usize = ok (returned, updated)) := by
+  intro coefficient evaluation before firstCall first firstStep coefficientVerdict nextOpening
+  cases firstAdvanced : firstStep with
+  | none =>
+    have trace : Trace ctx.tables work.obligations.queries ctx.fieldFuel recordedBatchOpeningScheduler
+        ctx.workerFuel world 0 [coefficient, evaluation] before (.stopped before firstCall first.1) first.2 :=
+      .stopped _ _ _ _ _ _ rfl firstAdvanced
+    have executed := recorded_ntt_relation_program_exact ctx world work memory sampled _ _ trace
+    cases coefficientResult with
+    | Ok value =>
+      cases value
+      simp [firstAdvanced] at coefficientVerdict
+    | Err error =>
+      refine ⟨.Err error, _, _, ?_, executed, ?_, rfl, rfl⟩
+      · simp only [statement.ntt_opening_tail, coefficientCalled, bind_tc_ok]
+        rfl
+      · simp
+  | some after =>
+    have coefficientAccepted := coefficientVerdict.mpr (by simp [firstAdvanced])
+    obtain ⟨evaluationResult, afterEvaluation, evaluationCalled, evaluationVerdict⟩ :=
+      nextOpening after firstAdvanced
+    let secondCall : Call := ⟨1, evaluation.1.1, work.obligations.queries, evaluation.1.2, evaluation.2⟩
+    let second := (OracleProgram.run (NativeGoldBatchPcsProgram.program
+      (secondCall.context ctx.tables ctx.fieldFuel after.parent) recordedBatchOpeningScheduler
+      ctx.workerFuel after.memory) world).run
+    change (evaluationResult = .Ok () ↔ (advance after secondCall second.1).isSome = true) at evaluationVerdict
+    have returned : statement.ntt_opening_tail call native = ok evaluationResult := by
+      rw [coefficientAccepted] at coefficientCalled
+      cases evaluationResult <;> simp only [statement.ntt_opening_tail, coefficientCalled, bind_tc_ok] <;>
+        rw [show _ = _ from evaluationCalled] <;> rfl
+    have assemble (result : NativeGoldNttRelationOpenings.Result RecordedOpeningSchedules)
+        (tail : Trace ctx.tables work.obligations.queries ctx.fieldFuel recordedBatchOpeningScheduler
+          ctx.workerFuel world 1 [evaluation] after result second.2) :=
+      recorded_ntt_relation_program_exact ctx world work memory sampled result (first.2 ++ second.2)
+        (Trace.passed 0 coefficient [evaluation] before after first.1 first.2 result second.2 rfl firstAdvanced tail)
+    cases secondAdvanced : advance after secondCall second.1 with
+    | none =>
+      exact ⟨evaluationResult, _, _, returned, assemble _
+        (.stopped 1 evaluation [] after second.1 second.2 rfl secondAdvanced),
+        by simp [secondAdvanced] at evaluationVerdict; simp [evaluationVerdict], rfl, afterEvaluation, evaluationCalled⟩
+    | some final =>
+      have trace := Trace.passed 1 evaluation [] after final second.1 second.2 (.done final) []
+        (show (OracleProgram.run (NativeGoldBatchPcsProgram.program
+          (secondCall.context ctx.tables ctx.fieldFuel after.parent) recordedBatchOpeningScheduler
+          ctx.workerFuel after.memory) world).run = (second.1, second.2) from rfl) secondAdvanced
+        (Trace.done (tables := ctx.tables) (query := work.obligations.queries)
+          (fieldFuel := ctx.fieldFuel) (choose := recordedBatchOpeningScheduler)
+          (workerFuel := ctx.workerFuel) (world := world) 2 final)
+      refine ⟨evaluationResult, .done final, _, returned, assemble (.done final) ?_, ?_, rfl, afterEvaluation, evaluationCalled⟩
+      · simpa only [List.append_nil] using trace
+      · simpa [secondAdvanced] using evaluationVerdict
 
 end HasteBootsExtractedStatement
