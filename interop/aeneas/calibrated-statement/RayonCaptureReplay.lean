@@ -428,6 +428,59 @@ def PreparedBatchCallbackChecks {E : Type} (world : InputIndexedOracle.World)
       (batchRawCoordinate work.geometry (words work.random) (words work.test)
         (words column.values.val) groups sampledIndex lane)) else ok false) = ok true
 
+open FormalProof4FHE.HasteBoots in
+/-- A returned extracted callback supplies the batch callback check.
+Preparation provides all array bounds, including the response groups. -/
+theorem prepared_batch_callback_of_extracted_return {E F : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (slot : Fin work.jobs.length)
+    (call : core.ops.function.FnMut F (Std.Usize × Std.Usize) Bool)
+    (width block : Std.Usize) (widthAt : width.val = work.width) (blockAt : block.val = work.geometry.blockWidth)
+    (check : F) (authError coordinateError : E)
+    (item : core.result.Result Unit E) (flow : statement.rayon_control.Flow E)
+    (branched : statement.rayon_control.result_branch item = ok flow) :
+    let job := work.jobs.get slot
+    let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+      (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+    let words := fun raw : List NativeFieldRepresentation.GoldWord =>
+      raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
+    let groups := work.groups.map (fun pair => (words pair.1, words pair.2))
+    (∀ lane coordinate : Std.Usize, auth = true → lane.val < width.val → coordinate.val < block.val →
+      call.call_mut check (lane, coordinate) = (do
+        let value ← batchRawCoordinate work.geometry (words work.random) (words work.test)
+          (words job.column.values.val) groups job.index lane.val coordinate.val
+        ok (value, check))) →
+    statement.single_check_authenticated call auth width block check authError coordinateError = ok item →
+    PreparedBatchCallbackChecks world work job.index job.column flow := by
+  dsimp only
+  intro agrees returned
+  let job := work.jobs.get slot
+  let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+    (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+  let words := fun raw : List NativeFieldRepresentation.GoldWord =>
+    raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
+  let groups := work.groups.map (fun pair => (words pair.1, words pair.2))
+  obtain ⟨layout, bounded, randomSize, testSize, columnSize, groupSizes⟩ :=
+    prepared_batch_worker_shape ctx world work prepared tables message blockSize blowup constructed job (List.get_mem _ _)
+  have rawSizes : ∀ group ∈ groups,
+      group.1.length = width.val * work.geometry.rows ∧ group.2.length = width.val * work.geometry.stride := by
+    intro group member
+    obtain ⟨pair, inGroups, rfl⟩ := List.mem_map.mp member
+    simpa only [words, List.length_map, widthAt] using groupSizes pair inGroups
+  have checked := batch_check_authenticated_from_arrays call work.geometry (words work.random)
+    (words work.test) (words job.column.values.val) groups width block job.index check authError coordinateError
+    auth blockAt layout bounded
+    (by simpa only [words, List.length_map, widthAt] using randomSize)
+    (by simpa only [words, List.length_map, widthAt] using testSize)
+    (by simpa only [words, List.length_map] using columnSize) rawSizes
+    (fun authenticated lane coordinate => agrees lane coordinate authenticated)
+  rw [returned, Result.ok.injEq, widthAt] at checked
+  exact (rayon_callback_result_success item flow branched).trans checked
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Carry an extracted column callback to its prepared worker using the
 two native operand offsets and the authentication result in the same world. -/
