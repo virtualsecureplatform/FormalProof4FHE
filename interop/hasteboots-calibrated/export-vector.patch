@@ -148,10 +148,10 @@ index afe8aaa..e6946b1 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..261b4d4 100644
+index 5215991..377adfe 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
-@@ -500,32 +500,32 @@
+@@ -500,32 +500,31 @@
          let stride = blocks * block;
          let rows = (1usize << self.left_vars) * self.width;
          let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
@@ -189,8 +189,7 @@ index 5215991..261b4d4 100644
 +                let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
 +                (random, trans)
 +            },
-+            || representatives.iter()
-+                .map(|&i| self.structured(&queries[i])).collect::<Result<Vec<_>, _>>(),
++            || batch_collect_structured(&representatives, |i| self.structured(&queries[i])),
 +            |trans| {
 +                trans.append_message(b"mw batch linear responses", &(&proof.test, &proof.evaluations));
 +                trans
@@ -207,7 +206,7 @@ index 5215991..261b4d4 100644
              return Err(Error("incorrect distinct column count"));
          }
          let encoded_test = self.encode_responses(&proof.test);
-@@ -534,7 +534,7 @@
+@@ -534,7 +533,7 @@
              .par_iter()
              .map(|v| self.encode_responses(v))
              .collect();
@@ -216,7 +215,7 @@ index 5215991..261b4d4 100644
              .columns
              .par_iter()
              .zip(indices.par_iter())
-@@ -566,13 +566,12 @@
+@@ -566,13 +565,12 @@
                      }
                  }
                  Ok(())
@@ -236,7 +235,7 @@ index 5215991..261b4d4 100644
      }
 
      fn bind_many<F, H>(
-@@ -587,44 +586,24 @@
+@@ -587,44 +585,24 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -293,7 +292,7 @@ index 5215991..261b4d4 100644
      }
 
      fn bind<F, H>(
-@@ -659,24 +638,29 @@
+@@ -659,24 +637,29 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -341,7 +340,7 @@ index 5215991..261b4d4 100644
      }
 
      fn structured<F: PrimeField>(&self, query: &[MatrixPair<F>]) -> Result<Vec<F>, Error> {
-@@ -739,20 +723,18 @@
+@@ -739,20 +722,18 @@
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -368,7 +367,7 @@ index 5215991..261b4d4 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +870,14 @@
+@@ -888,12 +869,14 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -387,7 +386,7 @@ index 5215991..261b4d4 100644
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1071,321 @@
+@@ -1087,3 +1070,336 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -708,6 +707,21 @@ index 5215991..261b4d4 100644
 +    let left = batch_sort_indices(left);
 +    let right = batch_sort_indices(right);
 +    batch_merge_indices(&left, &right)
++}
++
++/// Compute one row of structured weights for each group representative.
++pub fn batch_collect_structured<W, E, F>(representatives: &[usize], mut prepare: F) -> Result<Vec<W>, E>
++where
++    F: FnMut(usize) -> Result<W, E>,
++{
++    let mut weights = Vec::with_capacity(representatives.len());
++    let mut slot = 0;
++    while slot < representatives.len() {
++        let row = prepare(representatives[slot])?;
++        weights.push(row);
++        slot += 1;
++    }
++    Ok(weights)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644

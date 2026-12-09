@@ -1358,8 +1358,7 @@ patched_batch_sampling = """        let (samples, _) = batch_draw_samples(
                 let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
                 (random, trans)
             },
-            || representatives.iter()
-                .map(|&i| self.structured(&queries[i])).collect::<Result<Vec<_>, _>>(),
+            || batch_collect_structured(&representatives, |i| self.structured(&queries[i])),
             |trans| {
                 trans.append_message(b"mw batch linear responses", &(&proof.test, &proof.evaluations));
                 trans
@@ -1478,6 +1477,22 @@ pub fn batch_sort_indices(values: &[usize]) -> Vec<usize> {
     batch_merge_indices(&left, &right)
 }
 """
+batch_structured_weights_source = """
+/// Compute one row of structured weights for each group representative.
+pub fn batch_collect_structured<W, E, F>(representatives: &[usize], mut prepare: F) -> Result<Vec<W>, E>
+where
+    F: FnMut(usize) -> Result<W, E>,
+{
+    let mut weights = Vec::with_capacity(representatives.len());
+    let mut slot = 0;
+    while slot < representatives.len() {
+        let row = prepare(representatives[slot])?;
+        weights.push(row);
+        slot += 1;
+    }
+    Ok(weights)
+}
+"""
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(original_batch_dimensions) != 1
         or batch_source.count(original_batch_binding_tail) != 1
@@ -1500,7 +1515,7 @@ if (batch_source.count(original_batch_finish) != 1 or batch_source.count(origina
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
         + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source + finish_fold_source
         + batch_dimensions_loop_source + batch_dimensions_source + batch_bind_inputs_source + batch_bind_message_source + context_digest_updates_source + batch_draw_samples_source
-        + batch_atomic_worklist_source + batch_dedup_source + batch_sort_source
+        + batch_atomic_worklist_source + batch_dedup_source + batch_sort_source + batch_structured_weights_source
     )
 ):
     raise SystemExit("Production verifier differs from the checked batch shape, sampling, finish, grouping or response copy")
@@ -3216,6 +3231,9 @@ batch_dedup_fn = "\n" + fragment(
 ) + "\n"
 batch_sort_fn = "\n".join(fragment(patched_batch_source, rf"^pub fn {name}\(.*?^\}}")
     for name in ("batch_merge_indices", "batch_sort_indices")) + "\n"
+batch_structured_weights_fn = "\n" + fragment(
+    patched_batch_source, r"^pub fn batch_collect_structured<.*?^\}"
+) + "\n"
 get_indices = fragment(transcript_source, r"^    pub fn get_index_challenges\(.*?^    \}")
 fragment(get_indices, r'if !domain\.is_power_of_two\(\) \|\| count\.checked_mul\(8\)\.is_none\(\) \{\s*'
          r'return Err\("invalid index phase dimensions"\);\s*\}\s*if let Some\(\(bytes, _\)\) = &mut self\.classical \{\s*'
@@ -9111,7 +9129,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10309,6 +10327,8 @@ decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_r
 decls.append("HasteBootsExtractedStatement.compiled_batch_response_writes_exact")
 decls.append("HasteBootsExtractedStatement.compiled_batch_index_writes_exact")
 decls.append("HasteBootsExtractedStatement.compiled_batch_index_receipt_exact")
+decls.append("HasteBootsExtractedStatement.batch_collect_structured_exact")
+decls.append("HasteBootsExtractedStatement.production_batch_structured_weights_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_of_columns")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_exact")
@@ -10418,6 +10438,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["BatchBindingInputs.lean"] + proof_sources["BatchBindingMessage.lean"]
                    + proof_sources["ContextDigestUpdates.lean"]
                    + proof_sources["BatchDrawSamples.lean"]
+                   + proof_sources["BatchStructuredWeights.lean"]
                    + proof_sources["BatchDedup.lean"]
                    + proof_sources["BatchSort.lean"]
                    + proof_sources["ProductionBatchWorklistCapture.lean"]
