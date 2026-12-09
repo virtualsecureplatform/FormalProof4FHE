@@ -148,7 +148,7 @@ index afe8aaa..e6946b1 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..edae1f2 100644
+index 5215991..29c06a5 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -500,19 +500,11 @@
@@ -205,7 +205,7 @@ index 5215991..edae1f2 100644
      }
 
      fn bind_many<F, H>(
-@@ -587,18 +578,13 @@
+@@ -587,44 +578,24 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -221,17 +221,25 @@ index 5215991..edae1f2 100644
 -                    .map_err(|_| Error("invalid batch matrix"))?;
 -            }
 -        }
-+        batch_bind_inputs(queries, values, self.num_vars, self.width, |pair| {
+-        trans.append_message(
+-            b"mw batched row-code v1",
+-            &(self.context_digest::<F, H>()?, commitment, queries, values),
+-        );
+-        Ok(())
++        let checked = batch_bind_inputs(queries, values, self.num_vars, self.width, |pair| {
 +            pair.dimensions_valid(self.width)
 +        }).map_err(|reason| match reason {
 +            BatchBindRejection::Count => Error("empty or mismatched batch point count"),
 +            BatchBindRejection::Dimensions => Error("batch query/value dimensions"),
 +            BatchBindRejection::Matrix => Error("invalid batch matrix"),
-+        })?;
-         trans.append_message(
-             b"mw batched row-code v1",
-             &(self.context_digest::<F, H>()?, commitment, queries, values),
-@@ -610,21 +596,7 @@ impl<C> Parameters<C> {
++        });
++        batch_bind_message(
++            checked, commitment, queries, values, || self.context_digest::<F, H>(),
++            &mut |label, payload| trans.append_message(label, &payload),
++        )
+     }
+
+     fn query_groups<F: PrimeField>(
          &self,
          queries: &[Vec<MatrixPair<F>>],
      ) -> (Vec<usize>, Vec<usize>) {
@@ -254,7 +262,7 @@ index 5215991..edae1f2 100644
      }
 
      fn bind<F, H>(
-@@ -739,20 +711,18 @@ impl<C> Parameters<C> {
+@@ -739,20 +710,18 @@ impl<C> Parameters<C> {
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -281,7 +289,7 @@ index 5215991..edae1f2 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -1087,3 +1057,205 @@ mod atomic_columns_tests {
+@@ -1087,3 +1056,220 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -486,6 +494,21 @@ index 5215991..edae1f2 100644
 +        }
 +        Ok(())
 +    }, queries.len())
++}
++
++/// Bind the original caller operands only after validation and context hashing succeed.
++pub fn batch_bind_message<'a, D, C, Q, V, E, F, G>(
++    checked: Result<(), E>, commitment: &'a C, queries: &'a [Q], values: &'a [V],
++    digest: F, append: &mut G,
++) -> Result<(), E>
++where
++    F: FnOnce() -> Result<D, E>,
++    G: FnMut(&'static [u8], (D, &'a C, &'a [Q], &'a [V])),
++{
++    checked?;
++    let context = digest()?;
++    append(b"mw batched row-code v1", (context, commitment, queries, values));
++    Ok(())
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644

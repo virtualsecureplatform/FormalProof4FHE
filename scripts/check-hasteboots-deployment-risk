@@ -966,6 +966,13 @@ def main():
                             "HasteBootsExtractedStatement.production_batch_matrix_binding_acceptance",
                             "HasteBootsExtractedStatement.production_batch_matrix_binding_rejected",
                         )
+                        if has_lean_declaration(statement, "theorem", "batch_bind_message_exact"):
+                            capture += (sources / "ProductionBatchBindingMessageCapture.lean").read_text()
+                            declarations += (
+                                "HasteBootsExtractedStatement.batch_bind_message_exact",
+                                "HasteBootsExtractedStatement.batch_binding_message_label_exact",
+                                "HasteBootsExtractedStatement.production_batch_bind_message_refines",
+                            )
                 if has_lean_declaration(statement, "theorem", "production_batch_opening_dimensions_exact"):
                     capture += (sources / "BoundBatchDimensionsCapture.lean").read_text()
                     declarations += (
