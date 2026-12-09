@@ -232,6 +232,11 @@ def write_operand_words(stream, memory, pid, vector):
 
 def write_batch_operands(path, pid, consumer, columns, shape):
     closure = word(pid, consumer + 24)
+    with path.with_name("batch-authentication.bin").open("xb") as stream, open(f"/proc/{pid}/mem", "rb") as memory:
+        root = os.pread(memory.fileno(), 64, word(pid, closure))
+        if len(root) != 64:
+            raise RuntimeError("Short read of the native batch commitment")
+        stream.write(root)
     with path.open("xb") as stream, open(f"/proc/{pid}/mem", "rb") as memory:
         stream.write(b"BATCH01\0")
         stream.write(struct.pack("<5Q", *(shape[k] for k in ("width", "rows", "stride", "block")), columns))
@@ -250,6 +255,14 @@ def append_batch_column(path, pid, slot, index, column):
     with path.open("ab") as stream, open(f"/proc/{pid}/mem", "rb") as memory:
         stream.write(struct.pack("<2Q", slot, index))
         write_operand_words(stream, memory.fileno(), pid, column)
+    with path.with_name("batch-authentication.bin").open("ab") as stream, open(f"/proc/{pid}/mem", "rb") as memory:
+        # Column's path Vec follows its values Vec. The path stores the leaf first.
+        length = word(pid, column + 40)
+        data = os.pread(memory.fileno(), 64 * length, word(pid, column + 32))
+        if len(data) != 64 * length:
+            raise RuntimeError("Short read of the native batch authentication path")
+        stream.write(struct.pack("<Q", length))
+        stream.write(data)
 
 
 def capture(binary, directory, parallel, successful=False, batch=False, operands=None):
@@ -457,6 +470,8 @@ def main():
         if operands is not None:
             with operands.open("rb") as stream:
                 record["operands_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+            with operands.with_name("batch-authentication.bin").open("rb") as stream:
+                record["authentication_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
     elif args.parallel:
         record["hashed_slots"] = check_parallel_rejection(events, log)
     else:

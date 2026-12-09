@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import struct
 import tempfile
 
 
@@ -260,6 +261,62 @@ end HasteBootsExtractedStatement
 """
 
 
+def bincode_u64(value):
+    if value < 251:
+        return bytes((value,))
+    for tag, width in ((251, 2), (252, 4), (253, 8)):
+        if value < 1 << (8 * width):
+            return bytes((tag,)) + value.to_bytes(width, "little")
+    raise ValueError("Expected a u64 word")
+
+
+def batch_authentication_replay(operands, authentication):
+    def read_exact(stream, count):
+        data = stream.read(count)
+        if len(data) != count:
+            raise SystemExit("Truncated native batch authentication evidence")
+        return data
+
+    def count(stream):
+        return struct.unpack("<Q", read_exact(stream, 8))[0]
+
+    def skip_words(stream):
+        stream.seek(8 * count(stream), os.SEEK_CUR)
+
+    with operands.open("rb") as words, authentication.open("rb") as paths:
+        if read_exact(words, 8) != b"BATCH01\0":
+            raise SystemExit("Invalid native batch operand header")
+        _, _, stride, block, columns = struct.unpack("<5Q", read_exact(words, 40))
+        depth = (stride // block - 1).bit_length()
+        root = read_exact(paths, 64)
+        for _ in range(2):
+            skip_words(words)
+        for _ in range(2):
+            for _ in range(count(words)):
+                skip_words(words)
+        for _ in range(columns):
+            slot, index = struct.unpack("<2Q", read_exact(words, 16))
+            length = count(words)
+            raw_column = read_exact(words, 8 * length)
+            if count(paths) != depth + 1:
+                raise SystemExit(f"Native batch path has the wrong length at slot {slot}")
+            preimage = b"HasteBoots/mw-column/v1" + bincode_u64(length) + b"".join(
+                bincode_u64(word) for (word,) in struct.iter_unpack("<Q", raw_column)
+            )
+            node = hashlib.sha512(preimage).digest()
+            if node != read_exact(paths, 64):
+                raise SystemExit(f"Native batch column hash differs at slot {slot}")
+            for level in range(depth):
+                sibling = read_exact(paths, 64)
+                pair = sibling + node if (index >> level) & 1 else node + sibling
+                node = hashlib.sha512(pair).digest()
+            if node != root:
+                raise SystemExit(f"Native batch Merkle root differs at slot {slot}")
+        if words.read(1) or paths.read(1):
+            raise SystemExit("Trailing native batch authentication evidence")
+    print(f"Replayed the SHA-512 leaf and Merkle path for all {columns} native callbacks.", flush=True)
+
+
 def replay_batch_operands(trace_path, statement_path, root, output):
     trace = load_rayon_capture(trace_path)
     digest = trace.get("operands_sha256")
@@ -284,6 +341,13 @@ def replay_batch_operands(trace_path, statement_path, root, output):
     if replay.stdout.splitlines() != expected:
         raise SystemExit("Extracted batch worker did not replay the captured callback slots and indices")
     print(f"Extracted batch worker accepted the captured operands for all {len(expected)} native callbacks.", flush=True)
+    authentication_digest = trace.get("authentication_sha256")
+    if authentication_digest is not None:
+        authentication = trace_path.with_name("batch-authentication.bin")
+        with authentication.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != authentication_digest:
+                raise SystemExit("Native batch authentication file differs from its capture")
+        batch_authentication_replay(operands, authentication)
 
 
 def main():
