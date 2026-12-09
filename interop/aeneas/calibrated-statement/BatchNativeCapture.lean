@@ -779,6 +779,41 @@ theorem prepared_batch_field_of_native_sampler
   rw [phase, ← receipt] at finished
   exact finished
 
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+/-- Canonical words written by a row encoder are uniquely determined by the
+negacyclic evaluation specification, including every bit of the raw output. -/
+theorem batch_encode_row_of_canonical_evaluation (code : NativeGoldRowEncoding.Code)
+    (messageBlocks : Nat) (input output : List GoldWord)
+    (valid : NativeGoldRowEncoding.check code = true) (inputSize : input.length = code.messageLength)
+    (outputSize : output.length = 2 ^ code.logSize * code.blockWidth)
+    (canonical : ∀ word ∈ output, word.val < NativeFields.goldilocksModulus)
+    (enough : messageBlocks ≤ 2 ^ code.logSize) (padding : input.length ≤ messageBlocks * code.blockWidth)
+    (primitive : IsPrimitiveRoot (NativeGoldSolinas.value code.planRoot) (2 ^ (code.logSize + 1)))
+    (evaluation : NativeGoldRowMeaning.word code output = BlockEncoder.encode
+      (NTTButterfly.domain code.logSize (NativeGoldSolinas.value code.planRoot) primitive)
+      (NativeGoldRowMeaning.coefficients code messageBlocks input)) :
+    NativeGoldRowEncoding.encodeRow code input = some output := by
+  obtain ⟨modeled, returned⟩ := NativeGoldRowEncoding.encodeRow_complete code input valid inputSize
+  have shape := NativeGoldRowEncoding.encodeRow_shape code input modeled returned
+  have modeledValue := NativeGoldRowMeaning.encodeRow_value code messageBlocks input modeled returned
+    enough padding primitive
+  have values := modeledValue.trans evaluation.symm
+  have same : modeled = output := by
+    apply List.ext_getElem (shape.2.2.1.trans outputSize.symm)
+    intro address leftAt rightAt
+    let slot : Fin (2 ^ code.logSize * code.blockWidth) := ⟨address, shape.2.2.1 ▸ leftAt⟩
+    let coord := finProdFinEquiv.symm slot
+    have atSlot := congrFun (congrFun values coord.1) coord.2
+    change goldValue (modeled[(finProdFinEquiv coord).val]?.getD 0) =
+      goldValue (output[(finProdFinEquiv coord).val]?.getD 0) at atSlot
+    rw [show finProdFinEquiv coord = slot from Equiv.apply_symm_apply _ _] at atSlot
+    apply goldValue_inj_of_canonical
+    · exact shape.2.2.2 _ (List.getElem_mem leftAt)
+    · exact canonical _ (List.getElem_mem rightAt)
+    · simpa only [slot, List.getElem?_eq_getElem leftAt, List.getElem?_eq_getElem rightAt,
+        Option.getD_some] using atSlot
+  exact returned.trans (congrArg some same)
+
 open FormalProof4FHE.HasteBoots in
 /-- The disjoint lane slices written by the native response encoder
 reconstruct the complete modeled output in lane order. -/
