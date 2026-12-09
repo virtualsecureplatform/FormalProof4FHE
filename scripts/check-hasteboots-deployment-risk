@@ -826,6 +826,7 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_field_input_of_capture",
                 "HasteBootsExtractedStatement.prepared_batch_field_of_completed_execution",
                 "HasteBootsExtractedStatement.prepared_batch_field_of_native_sampler",
+                "HasteBootsExtractedStatement.prepared_batch_random_of_native_sampler",
                 "HasteBootsExtractedStatement.prepared_batch_index_output_of_start",
                 "HasteBootsExtractedStatement.prepared_batch_worklist_of_captured_reply",
                 "HasteBootsExtractedStatement.captured_batch_job_index",
