@@ -1279,6 +1279,8 @@ def main():
         declarations += ("HasteBootsExtractedStatement.gold_matrix_product_cLoop_exact",)
     if has_lean_declaration(statement, "theorem", "gold_matrix_product_rows_exact"):
         declarations += ("HasteBootsExtractedStatement.gold_matrix_product_rows_exact",)
+    if has_lean_declaration(statement, "theorem", "gold_matrix_product_checked_exact"):
+        declarations += ("HasteBootsExtractedStatement.gold_matrix_product_checked_exact",)
     if has_lean_declaration(statement, "theorem", "production_batch_structured_weights_exact"):
         declarations += (
             "HasteBootsExtractedStatement.batch_collect_structured_exact",

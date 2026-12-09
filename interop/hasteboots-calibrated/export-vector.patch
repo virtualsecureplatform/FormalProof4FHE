@@ -14,10 +14,9 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
-index afe8aaa..e6946b1 100644
 --- a/algebra/src/matrix_weighted.rs
 +++ b/algebra/src/matrix_weighted.rs
-@@ -33,15 +33,11 @@ impl<F: Field> PackedTable<F> {
+@@ -33,15 +33,11 @@
 
      /// Check dimensions, including after deserialization.
      pub fn validate(&self) -> Result<(), ShapeError> {
@@ -28,12 +27,13 @@ index afe8aaa..e6946b1 100644
 -            .and_then(|n| n.checked_mul(self.width));
 -        if self.width == 0 || size != Some(self.values.len()) {
 -            return Err(ShapeError("table length or width"));
+-        }
+-        Ok(())
 +        match packed_table_validation(self.num_vars, self.width, self.values.len()) {
 +            0 => Ok(()),
 +            1 => Err(ShapeError("variable count overflow")),
 +            _ => Err(ShapeError("table length or width")),
-         }
--        Ok(())
++        }
      }
 
      /// Number of Boolean variables.
@@ -55,7 +55,7 @@ index afe8aaa..e6946b1 100644
      }
      /// Matrix width.
      pub fn width(&self) -> usize {
-@@ -189,11 +189,10 @@ impl<F: Field> Matrix<F> {
+@@ -189,25 +189,21 @@
      pub fn add_mul(&self, vector: &[F], out: &mut [F]) {
          assert_eq!(vector.len(), self.width);
          assert_eq!(out.len(), self.width);
@@ -71,8 +71,10 @@ index afe8aaa..e6946b1 100644
      }
      /// Multiply two matrices, preserving their order.
      pub fn mul(&self, right: &Self) -> Result<Self, ShapeError> {
-@@ -205,9 +204,9 @@ impl<F: Field> Matrix<F> {
-         let mut result = vec![F::zero(); k * k];
+-        self.validate(self.width)?;
+-        right.validate(self.width)?;
+         let k = self.width;
+-        let mut result = vec![F::zero(); k * k];
 -        for a in 0..k {
 -            for c in 0..k {
 -                for b in 0..k {
@@ -80,15 +82,17 @@ index afe8aaa..e6946b1 100644
 -                }
 -            }
 -        }
-+        matrix_product_accumulate_rows(
-+            &self.values, &right.values, &mut result, k,
++        let result = matrix_product_checked(
++            &self.values, &right.values, k, right.width, F::zero,
 +            |(mut accumulator, coefficient, value)| {
 +                accumulator += coefficient * value;
 +                accumulator
 +            },
-+        );
++        ).ok_or(ShapeError("matrix dimensions"))?;
          Self::new(k, result)
-@@ -226,6 +225,11 @@
+     }
+ }
+@@ -226,6 +222,11 @@
      pub fn validate(&self, width: usize) -> Result<(), ShapeError> {
          self.zero.validate(width)?;
          self.one.validate(width)
@@ -100,7 +104,7 @@ index afe8aaa..e6946b1 100644
      }
  }
 
-@@ -640,3 +644,101 @@ mod constant_fold_tests {
+@@ -640,3 +641,115 @@
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -201,6 +205,20 @@ index afe8aaa..e6946b1 100644
 +        matrix_product_accumulate_coefficients(left, right, output, width, row * width, accumulate);
 +        row += 1;
 +    }
++}
++
++/// Validate the operands and compute the row-major matrix product payload.
++pub fn matrix_product_checked<T: Copy, F: Copy + Fn((T, T, T)) -> T>(
++    left: &[T], right: &[T], width: usize, right_width: usize, zero: impl FnOnce() -> T, accumulate: F,
++) -> Option<Vec<T>> {
++    if !matrix_dimensions_valid(width, width, left.len())
++        || !matrix_dimensions_valid(right_width, width, right.len())
++    {
++        return None;
++    }
++    let mut result = vec![zero(); width * width];
++    matrix_product_accumulate_rows(left, right, &mut result, width, accumulate);
++    Some(result)
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 index 5215991..20016bb 100644
