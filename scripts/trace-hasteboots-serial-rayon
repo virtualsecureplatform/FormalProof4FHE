@@ -28,6 +28,9 @@ BATCH_LEAF_HASH_CALL, BATCH_LEAF_HASH_RETURN, BATCH_NODE_HASH_RETURN = (0x7DE13,
 # hash_column feeds the domain and the bincode buffer to the same SHA-512 state.
 BATCH_LEAF_UPDATES = (0x5F40E, 0x5F4A9)
 BATCH_INSTALLED_JOIN_CALLERS = (0x107E99, 0x108F86)
+# The two calls and return addresses in packed_ntt::verify_canonical.
+NTT_BATCH_HANDOFF = (0x54A65, 0x54A6A, 0x54ABC, 0x54AC1)
+NTT_BATCH_PHASES = ("coefficient-enter", "coefficient-return", "evaluation-enter", "evaluation-return")
 COLUMN_STRIDE = 48
 INDEX_STRIDE = 8
 PTRACE_TRACEME = 0
@@ -298,8 +301,20 @@ def batch_hash_call(pid, site, regs, root_producer):
                     input=(read(first, 64) + read(second, 64)).hex(), digest=read(rsp + 0xE0, 64).hex())
 
 
+def native_transcript_input(pid, transcript):
+    # The audited classical input Vec starts at Transcript + 0x10.
+    capacity, pointer, length = (word(pid, transcript + offset) for offset in (0x10, 0x18, 0x20))
+    if not 0 < length <= capacity:
+        raise RuntimeError("Invalid native transcript input vector")
+    with open(f"/proc/{pid}/mem", "rb") as memory:
+        data = os.pread(memory.fileno(), length, pointer)
+    if len(data) != length:
+        raise RuntimeError("Short read of the native transcript input")
+    return data
+
+
 def capture(binary, directory, parallel, successful=False, batch=False, operands=None, hash_calls=False,
-            batch_opening_number=1):
+            batch_opening_number=1, ntt_batch_handoff=False):
     if batch:
         entry_site, fork_site, success_site, return_site = BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN
         join_callers = BATCH_INSTALLED_JOIN_CALLERS
@@ -311,6 +326,8 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
     sites = (entry_site, fork_site, success_site if successful else PUBLISH, return_site)
     if hash_calls:
         sites = (entry_site, BATCH_LEAF_HASH_CALL, BATCH_NODE_HASH_RETURN, return_site)
+    if ntt_batch_handoff:
+        sites = NTT_BATCH_HANDOFF
     leaf_sites = (BATCH_LEAF_HASH_RETURN, *BATCH_LEAF_UPDATES, entry_site)
     event_sites = {entry_site: ENTRY, fork_site: FORK, return_site: RETURN}
     replay_args = [binary, directory, directory / "setup.bin"]
@@ -341,12 +358,14 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
     flag = None
     # The single-opening bridge is also called by two rejection probes
     # before the archived proof reaches the batch-opening bridge.
-    target = batch_opening_number if batch else 3 if successful else 2 if parallel else 1
+    target = 1 if ntt_batch_handoff else batch_opening_number if batch else 3 if successful else 2 if parallel else 1
     starts = {(): 0}
     root_producer = None
     root_frame = None
     leaf_pid = None
     leaf_updates = []
+    transcript = None
+    previous_input = None
     stopped_after_opening = False
     exit_code = None
     while True:
@@ -372,6 +391,33 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
             regs = registers(pid)
             site = regs["rip"] - base
             if site in active_sites:
+                if ntt_batch_handoff:
+                    step = len(events)
+                    if site != NTT_BATCH_HANDOFF[step]:
+                        raise RuntimeError("Unexpected order of native NTT batch calls")
+                    if step % 2 == 0:
+                        if transcript is not None and regs["rsi"] != transcript:
+                            raise RuntimeError("The evaluation opening received a different native transcript")
+                        transcript = regs["rsi"]
+                        root_frame = (pid, regs["rsp"])
+                    elif (pid, regs["rsp"]) != root_frame or regs["rax"]:
+                        raise RuntimeError("The archived NTT batch call did not return successfully")
+                    data = native_transcript_input(pid, transcript)
+                    if step == 2 and data != previous_input:
+                        raise RuntimeError("The evaluation opening did not receive the returned coefficient input")
+                    if step % 2 == 1 and (not data.startswith(previous_input) or len(data) == len(previous_input)):
+                        raise RuntimeError("The native batch did not extend its transcript input")
+                    phase = NTT_BATCH_PHASES[step]
+                    (directory / f"{phase}.bin").write_bytes(data)
+                    events.append({"phase": phase, "input_bytes": len(data), "input_sha256": hashlib.sha256(data).hexdigest()})
+                    previous_input = data
+                    if step + 1 == len(NTT_BATCH_HANDOFF):
+                        runs.append(events)
+                        os.kill(child, signal.SIGKILL)
+                        stopped_after_opening = True
+                        continue
+                    ptrace(PTRACE_CONT, pid)
+                    continue
                 if hash_calls:
                     if site == entry_site and root_frame is None:
                         producer = regs["r8"]
@@ -506,7 +552,7 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
         ptrace(PTRACE_CONT, pid, data=delivery)
     if exit_code != (-signal.SIGKILL if stopped_after_opening else 0) or len(runs) != target:
         raise RuntimeError(f"Replay exit {exit_code}, captured {len(runs)} of {target} runs")
-    if successful and (any((run[-1]["error"] is None) != batch for run in runs[:-1]) or
+    if successful and not ntt_batch_handoff and (any((run[-1]["error"] is None) != batch for run in runs[:-1]) or
                        runs[-1][-1]["error"] is not None):
         raise RuntimeError("Expected the archived opening to succeed and any preceding probes to reject")
     return runs[-1]
@@ -523,6 +569,8 @@ def main():
                       help="capture the first opening of the archived proof with one worker")
     mode.add_argument("--successful-batch-opening", action="store_true",
                       help="capture a verify_many batch opening with one worker")
+    mode.add_argument("--ntt-batch-handoff", action="store_true",
+                      help="capture transcript bytes before and after both calls of the first NTT child")
     parser.add_argument("--batch-opening-number", type=int, choices=(1, 2),
                         help="select the first or second NTT batch opening (default: first)")
     batch_evidence = parser.add_mutually_exclusive_group()
@@ -534,7 +582,7 @@ def main():
     if args.batch_opening_number is not None and not args.successful_batch_opening:
         parser.error("--batch-opening-number requires --successful-batch-opening")
     batch_opening_number = args.batch_opening_number or 1
-    successful = args.successful_opening or args.successful_batch_opening
+    successful = args.successful_opening or args.successful_batch_opening or args.ntt_batch_handoff
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise SystemExit("This trace requires Linux x86-64")
     binary = args.binary.resolve(strict=True)
@@ -548,7 +596,12 @@ def main():
         (output / "proof.bin").symlink_to((args.fixture / "proof.bin").resolve(strict=True))
     operands = output / "batch-operands.bin" if args.batch_operands else None
     events = capture(binary, output, args.parallel, successful, args.successful_batch_opening,
-                     operands, args.batch_hash_calls, batch_opening_number)
+                     operands, args.batch_hash_calls, batch_opening_number, args.ntt_batch_handoff)
+    if args.ntt_batch_handoff:
+        trace = output / "ntt-batch-handoff.json"
+        trace.write_text(json.dumps({"elf_sha256": ELF_SHA256, "events": events}, indent=2) + "\n")
+        print(trace)
+        return
     if args.batch_hash_calls:
         trace = output / "batch-hash-calls.json"
         trace.write_text(json.dumps({"elf_sha256": ELF_SHA256, "opening_kind": "batch-hash-calls",

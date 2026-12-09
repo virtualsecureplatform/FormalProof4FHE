@@ -46,6 +46,73 @@ def check_batch_capture_fixture(reference, capture):
         raise SystemExit(f"Paired native batch captures use different {filename} files")
 
 
+def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
+    """Bind both native batch roots and sampled worklists to one NTT transcript."""
+    phases = ("coefficient-enter", "coefficient-return", "evaluation-enter", "evaluation-return")
+    events = load_rayon_capture(path)["events"]
+    if [event["phase"] for event in events] != list(phases):
+        raise SystemExit("Native NTT batch handoff has an unexpected phase order")
+    snapshots = []
+    for phase, event in zip(phases, events, strict=True):
+        data = path.with_name(f"{phase}.bin").read_bytes()
+        if len(data) != event["input_bytes"] or hashlib.sha256(data).hexdigest() != event["input_sha256"]:
+            raise SystemExit(f"Native NTT transcript snapshot differs at {phase}")
+        snapshots.append(data)
+    if snapshots[1] != snapshots[2]:
+        raise SystemExit("The evaluation opening did not receive the returned coefficient transcript")
+
+    expected_frames = (
+        (1, b"mw batched row-code v1"), (1, b"typed request kind"), (1, b"field challenge kind"),
+        (4, b"mw batch random linear test"), (5, b"mw batch random linear test"),
+        (1, b"mw batch linear responses"), (1, b"index domain"),
+        (2, b"mw atomic column block v5"), (3, b"mw atomic column block v5"),
+    )
+    for before, after, capture in ((snapshots[0], snapshots[1], coefficient_trace),
+                                   (snapshots[2], snapshots[3], evaluation_trace)):
+        check_batch_capture_fixture(capture, path)
+        if not after.startswith(before):
+            raise SystemExit("The native NTT batch transcript overwrote its parent")
+        offset = len(before)
+        frames = []
+        for expected in expected_frames:
+            if len(after) - offset < 9:
+                raise SystemExit("Truncated native NTT batch frame")
+            start = offset
+            kind, label_bytes = struct.unpack_from("<BQ", after, offset)
+            offset += 9 + label_bytes
+            if len(after) - offset < 8 or (kind, after[start + 9:offset]) != expected:
+                raise SystemExit("Unexpected native NTT batch frame")
+            payload_bytes, = struct.unpack_from("<Q", after, offset)
+            offset += 8 + payload_bytes
+            if offset > len(after):
+                raise SystemExit("Truncated native NTT batch payload")
+            frames.append((start, after[offset - payload_bytes:offset]))
+        if offset != len(after):
+            raise SystemExit("Trailing native NTT batch transcript frames")
+        with capture.with_name("batch-authentication.bin").open("rb") as stream:
+            root = stream.read(64)
+        if len(root) != 64 or frames[0][1][64:128] != root:
+            raise SystemExit("The native NTT batch binding uses a different Merkle root")
+        domain_data, request = frames[-3][1], frames[-2][1]
+        start, reply = frames[-1]
+        if len(domain_data) != 8 or len(request) != 8 or len(reply) % 8:
+            raise SystemExit("Invalid native NTT column-sampling frame lengths")
+        domain, = struct.unpack("<Q", domain_data)
+        requested, = struct.unpack("<Q", request)
+        trace = load_rayon_capture(capture)
+        shape = trace["events"][0]["operand_shape"]
+        if domain == 0 or domain & (domain - 1) or domain * shape["block"] != shape["stride"]:
+            raise SystemExit("Invalid native NTT column-sampling domain")
+        if requested != len(reply) or hashlib.shake_256(after[:start]).digest(requested) != reply:
+            raise SystemExit("The native NTT column sampling differs from the transcript SHAKE-256 output")
+        indices = sorted({word & (domain - 1) for (word,) in struct.iter_unpack("<Q", reply)})
+        sampled = sorted((event["slot"], event["sampled_index"]) for event in trace["events"]
+                         if event["event"] == "succeeded")
+        if sampled != list(enumerate(indices)):
+            raise SystemExit("The native NTT callback worklist differs from the sampled transcript indices")
+    print("Matched both NTT batch roots and worklists to the native transcript handoff.", flush=True)
+
+
 def natural(value):
     if type(value) is not int or value < 0:
         raise SystemExit("Expected a natural number in the serial trace")
@@ -427,11 +494,17 @@ def main():
     parser.add_argument("--second-batch-rayon-trace", type=Path,
                         help="native second successful batch-opening JSON from the same fixture as the first")
     parser.add_argument("--second-batch-hash-calls", type=Path, help="native second batch SHA-512 call evidence")
+    parser.add_argument("--ntt-batch-handoff-trace", type=Path, help="native first NTT child's transcript snapshots")
     args = parser.parse_args()
     if args.batch_hash_calls is not None and args.successful_batch_rayon_trace is None:
         parser.error("--batch-hash-calls requires --successful-batch-rayon-trace")
     if args.second_batch_hash_calls is not None and args.second_batch_rayon_trace is None:
         parser.error("--second-batch-hash-calls requires --second-batch-rayon-trace")
+    if args.ntt_batch_handoff_trace is not None:
+        if args.successful_batch_rayon_trace is None or args.second_batch_rayon_trace is None:
+            parser.error("--ntt-batch-handoff-trace requires both batch Rayon traces")
+        check_ntt_batch_handoff(args.ntt_batch_handoff_trace, args.successful_batch_rayon_trace,
+                                args.second_batch_rayon_trace)
     if args.successful_batch_rayon_trace is not None and args.second_batch_rayon_trace is not None:
         for capture in (args.second_batch_rayon_trace, args.batch_hash_calls, args.second_batch_hash_calls):
             if capture is not None:
