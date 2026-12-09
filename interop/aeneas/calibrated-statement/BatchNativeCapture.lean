@@ -1647,6 +1647,90 @@ theorem prepared_batch_sha512_callback_of_encoded
     native.widthAt native.rowsAt native.strideAt native.indexAt native.blockAt native.item flow native.branched
     native.randomRead native.testRead native.valuesRead native.toPreparedBatchVectorOperands.groupsRead native.returned
 
+open FormalProof4FHE.HasteBoots in
+/-- The operands read from one paired column and index, independent of
+the test and evaluation buffers shared by all callbacks. -/
+structure PreparedBatchColumnRead (work : NativeGoldBatchPcsProgram.Prepared)
+    (slot : Fin work.jobs.length) where
+  values : Slice Std.U64
+  index : Std.Usize
+  path : Slice NativeRootMessage.Digest
+  valuesAt : values.val.map wireWord = (work.jobs.get slot).column.values.val
+  indexAt : index.val = (work.jobs.get slot).index
+  pathAt : path.val = (work.jobs.get slot).column.path.val
+
+open FormalProof4FHE.HasteBoots in
+/-- The same extracted SHA-512 callback runs at every slot, reading its
+column and index and the buffers returned by the response encoder. -/
+def preparedBatchSha512Callbacks
+    (hasAvx2 : Bool) (work : NativeGoldBatchPcsProgram.Prepared)
+    (columns : ∀ slot : Fin work.jobs.length, PreparedBatchColumnRead work slot)
+    (random test : Slice Std.U64) (structured : Slice (alloc.vec.Vec Std.U64))
+    (evaluations : List (Slice Std.U64)) (fits : evaluations.length ≤ Usize.max)
+    (width rows stride block : Std.Usize)
+    (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
+    (strideAt : stride.val = work.geometry.stride) (blockAt : block.val = work.geometry.blockWidth)
+    (randomAt : random.val.map wireWord = work.random)
+    (testAt : test.val.map wireWord = work.test)
+    (structuredAt : structured.val.map (fun row => row.val.map wireWord) = work.weights)
+    (evaluationsAt : evaluations.map (fun row => row.val.map wireWord) = work.evaluations)
+    (copy : core.marker.Copy NativeRootMessage.Digest) (slot : Fin work.jobs.length) :
+    Result (statement.rayon_control.Flow String) := do
+  let column := columns slot
+  let operands := preparedBatchOperandsOfEncoded work slot random test column.values structured
+    evaluations fits width rows stride column.index block widthAt rowsAt strideAt column.indexAt
+    blockAt randomAt testAt column.valuesAt structuredAt evaluationsAt
+  let item ← batchNativeSha512Column hasAvx2 work slot operands copy column.path
+  statement.rayon_control.result_branch (batchNativeCallbackItem item)
+
+open FormalProof4FHE.HasteBoots in
+/-- Every extracted callback in the batch returns and agrees with its
+modeled worker in the same concrete hash world. -/
+theorem prepared_batch_sha512_callbacks_exact
+    (target : System.Platform.numBits = 64)
+    (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
+    (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
+    (ctx : NativeGoldBatchPcsProgram.Context) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx)
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)).run.1 =
+      .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (columns : ∀ slot : Fin work.jobs.length, PreparedBatchColumnRead work slot)
+    (random test : Slice Std.U64) (structured : Slice (alloc.vec.Vec Std.U64))
+    (evaluations : List (Slice Std.U64)) (fits : evaluations.length ≤ Usize.max)
+    (width rows stride block : Std.Usize)
+    (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
+    (strideAt : stride.val = work.geometry.stride) (blockAt : block.val = work.geometry.blockWidth)
+    (randomAt : random.val.map wireWord = work.random)
+    (testAt : test.val.map wireWord = work.test)
+    (structuredAt : structured.val.map (fun row => row.val.map wireWord) = work.weights)
+    (evaluationsAt : evaluations.map (fun row => row.val.map wireWord) = work.evaluations)
+    (copy : core.marker.Copy NativeRootMessage.Digest) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+    let callback := preparedBatchSha512Callbacks hasAvx2 work columns random test structured evaluations
+      fits width rows stride block widthAt rowsAt strideAt blockAt randomAt testAt structuredAt evaluationsAt copy
+    ∀ slot, (∃ flow, callback slot = ok flow) ∧
+      (callback slot = ok (.Continue ()) ↔
+        (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot))
+          world).run.1 = true) := by
+  intro world callback slot
+  let column := columns slot
+  obtain ⟨item, ⟨flow, checked⟩⟩ :=
+    prepared_batch_sha512_callback_of_encoded target hasAvx2 partition complete squeeze ctx work prepared
+      tables message blockSize blowup constructed slot random test column.values structured evaluations fits
+      width rows stride column.index block widthAt rowsAt strideAt column.indexAt blockAt
+      randomAt testAt column.valuesAt structuredAt evaluationsAt copy column.path column.pathAt
+  have callbackAt : callback slot = ok flow := by
+    change (do
+      let item ← batchNativeSha512Column hasAvx2 work slot _ copy column.path
+      statement.rayon_control.result_branch (batchNativeCallbackItem item)) = ok flow
+    rw [checked.1, bind_tc_ok, checked.2.1]
+  refine ⟨⟨flow, callbackAt⟩, ?_⟩
+  rw [callbackAt, Result.ok.injEq]
+  exact checked.2.2.2
+
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The native coefficient buffer supplies the random words used by every
 prepared batch worker, in the sampler's original order. -/
