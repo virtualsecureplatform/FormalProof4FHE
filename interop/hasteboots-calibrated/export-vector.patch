@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..6503b13 100644
+index 5215991..67a5ce4 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -69,18 +69,21 @@ index 5215991..6503b13 100644
      }
 
      fn bind<F, H>(
-@@ -740,9 +725,7 @@ impl<C> Parameters<C> {
+@@ -739,11 +724,8 @@ impl<C> Parameters<C> {
+         let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
-         for (right, out) in values.chunks_exact_mut(self.width).enumerate() {
+-        for (right, out) in values.chunks_exact_mut(self.width).enumerate() {
 -            for (lane, out) in out.iter_mut().enumerate() {
 -                *out = response[lane * cols + right];
 -            }
-+            copy_response_row(response, cols, right, out);
-         }
+-        }
++        assert!(self.width != 0);
++        copy_response_rows(response, cols, self.width, &mut values);
          // Folding costs O(k^2 * cols). Expanding a full matrix tensor here
          // costs O(k^3 * cols) and allocates one matrix per Boolean index.
-@@ -1087,3 +1070,117 @@ mod atomic_columns_tests {
+         let mut table = PackedTable::new(remaining, self.width, values)
+@@ -1087,3 +1069,129 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -196,6 +199,18 @@ index 5215991..6503b13 100644
 +    while lane < out.len() {
 +        out[lane] = response[lane * cols + right];
 +        lane += 1;
++    }
++}
++
++/// Transpose the lane-major response into consecutive right-index rows.
++pub fn copy_response_rows<T: Copy>(response: &[T], cols: usize, width: usize, values: &mut [T]) {
++    let mut right = 0;
++    let mut start = 0;
++    while right < cols {
++        let end = start + width;
++        copy_response_row(response, cols, right, &mut values[start..end]);
++        start = end;
++        right += 1;
 +    }
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs

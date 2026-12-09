@@ -847,6 +847,19 @@ pub fn copy_response_row<T: Copy>(response: &[T], cols: usize, right: usize, out
     }
 }
 """
+copy_response_rows_source = """
+/// Transpose the lane-major response into consecutive right-index rows.
+pub fn copy_response_rows<T: Copy>(response: &[T], cols: usize, width: usize, values: &mut [T]) {
+    let mut right = 0;
+    let mut start = 0;
+    while right < cols {
+        let end = start + width;
+        copy_response_row(response, cols, right, &mut values[start..end]);
+        start = end;
+        right += 1;
+    }
+}
+"""
 batch_claim_loop_source = """
 /// Run indexed checks in order and return the first error.
 pub fn classical_child_calls<E, F: FnMut(usize) -> Result<(), E>>(mut verify: F, count: usize) -> Result<(), E> {
@@ -943,15 +956,21 @@ original_response_row = """            for (lane, out) in out.iter_mut().enumera
                 *out = response[lane * cols + right];
             }"""
 patched_response_row = "            copy_response_row(response, cols, right, out);"
+original_response_rows = """        for (right, out) in values.chunks_exact_mut(self.width).enumerate() {
+            copy_response_row(response, cols, right, out);
+        }"""
+patched_response_rows = """        assert!(self.width != 0);
+        copy_response_rows(response, cols, self.width, &mut values);"""
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or patched_batch_source != (
         batch_source.replace(original_batch_finish, patched_batch_finish)
         .replace(native_group_method, patched_group_method)
         .replace(original_response_row, patched_response_row)
+        .replace(original_response_rows, patched_response_rows)
         + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source
         + batch_group_update_source + batch_group_find_source + batch_prefix_equal_source
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
-        + batch_check_finished_claim_source + copy_response_row_source
+        + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source
     )
 ):
     raise SystemExit("Production verifier differs from the checked batch finish, grouping or response copy")
@@ -6221,7 +6240,6 @@ claim_source = out / "claim_compare.rs"
 claim_source.write_text("pub fn mismatch<T: PartialEq>(finished: Vec<T>, value: &[T]) -> bool { "
                         + claim_condition.replace("self.finish(query, &proof.evaluation)?", "finished") + " }\n"
                         + batch_check_finished_claim_fn + "\n"
-                        + copy_response_row_fn + "\n"
                         + single_finish_with_workers
                         + single_finish_claim
                         + sha512_soft_primitives
@@ -8347,6 +8365,19 @@ subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "allo
 subprocess.run([tools / "aeneas", "-backend", "lean", "-dest", out, "-abort-on-error", claim_llbc], cwd=root, check=True)
 claim_lean = (out / "ClaimCompare.lean").read_text()
 generated += "\n" + claim_lean[claim_lean.index("namespace claim_compare"):]
+# Isolate mutable range indexing from the stdlib inclusions in claim_compare.
+transpose_source = out / "response_transpose.rs"
+transpose_source.write_text(copy_response_row_fn + "\n" + fragment(
+    patched_batch_source, r"^pub fn copy_response_rows<.*?^\}"
+) + "\n")
+transpose_llbc = out / "response_transpose.llbc"
+subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", transpose_llbc, "--",
+                "--crate-type=lib", "--edition=2024", "--crate-name", "response_transpose",
+                transpose_source], cwd=root, check=True)
+subprocess.run([tools / "aeneas", "-backend", "lean", "-dest", out, "-abort-on-error", transpose_llbc],
+               cwd=root, check=True)
+transpose_lean = (out / "ResponseTranspose.lean").read_text()
+generated += "\n" + transpose_lean[transpose_lean.index("namespace response_transpose"):]
 if re.search(r"\b(axiom|opaque|sorry|sorryAx)\b", generated):
     raise SystemExit("Statement extraction contains unproved declarations. See Statement.lean.")
 
@@ -9503,6 +9534,8 @@ decls.append("HasteBootsExtractedStatement.response_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.finish_response_buffer_exact")
 decls.append("HasteBootsExtractedStatement.prepared_batch_finish_response_buffer_exact")
 decls.append("HasteBootsExtractedStatement.copy_response_row_exact")
+decls.append("HasteBootsExtractedStatement.copy_response_rows_exact")
+decls.append("HasteBootsExtractedStatement.copy_response_rows_model")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_equal_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
@@ -9586,6 +9619,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + switch_layout + proof_sources["SwitchTable.lean"]
                    + proof_sources["ColumnBlocks.lean"] + proof_sources["BatchFinishedClaim.lean"]
                    + proof_sources["FinishResponseGeometry.lean"] + proof_sources["FinishResponseRow.lean"]
+                   + proof_sources["FinishResponseTranspose.lean"]
                    + proof_sources["RayonReduction.lean"]
                    + proof_sources["MerkleWindow.lean"]
                    + proof_sources["MerkleLayers.lean"] + proof_sources["BatchSliceComparison.lean"]

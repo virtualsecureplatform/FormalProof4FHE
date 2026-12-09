@@ -4,16 +4,16 @@ open Aeneas Aeneas.Std Result
 
 private theorem copy_response_row_loop_unfold {T : Type}
     (response : Slice T) (cols right : Std.Usize) (out : Slice T) (lane : Std.Usize) :
-    claim_compare.copy_response_row_loop response cols right out lane =
-      match claim_compare.copy_response_row_loop.body response cols right out lane with
-      | ok (.cont (updated, next)) => claim_compare.copy_response_row_loop response cols right updated next
+    response_transpose.copy_response_row_loop response cols right out lane =
+      match response_transpose.copy_response_row_loop.body response cols right out lane with
+      | ok (.cont (updated, next)) => response_transpose.copy_response_row_loop response cols right updated next
       | ok (.done result) => ok result
       | fail error => fail error
       | div => div := by
-  unfold claim_compare.copy_response_row_loop
+  unfold response_transpose.copy_response_row_loop
   rw [loop]
   dsimp only
-  cases claim_compare.copy_response_row_loop.body response cols right out lane with
+  cases response_transpose.copy_response_row_loop.body response cols right out lane with
   | ok action => cases action <;> rfl
   | fail _ | div => rfl
 
@@ -22,14 +22,14 @@ from its lane-major address in the response. -/
 theorem copy_response_row_exact {T : Type} (copy : core.marker.Copy T)
     (response : Slice T) (cols right : Std.Usize) (out : Slice T)
     (rightAt : right.val < cols.val) (extent : response.length = out.length * cols.val) :
-    ∃ packed, claim_compare.copy_response_row copy response cols right out = ok packed ∧
+    ∃ packed, response_transpose.copy_response_row copy response cols right out = ok packed ∧
       packed.length = out.length ∧
       ∀ j < out.length, packed.val[j]? = response.val[j * cols.val + right.val]? := by
   have run (n : Nat) (out : Slice T) (lane : Std.Usize)
       (extent : response.length = out.length * cols.val)
       (bound : lane.val ≤ out.length) (remaining : out.length - lane.val = n)
       (copiedPrefix : ∀ j < lane.val, out.val[j]? = response.val[j * cols.val + right.val]?) :
-      ∃ packed, claim_compare.copy_response_row_loop response cols right out lane = ok packed ∧
+      ∃ packed, response_transpose.copy_response_row_loop response cols right out lane = ok packed ∧
         packed.length = out.length ∧
         ∀ j < out.length, packed.val[j]? = response.val[j * cols.val + right.val]? := by
     induction n generalizing out lane with
@@ -40,7 +40,7 @@ theorem copy_response_row_exact {T : Type} (copy : core.marker.Copy T)
         omega
       refine ⟨out, ?_, rfl, fun j hj => copiedPrefix j (by omega)⟩
       rw [copy_response_row_loop_unfold]
-      simp only [claim_compare.copy_response_row_loop.body, ite_eq_right done]
+      simp only [response_transpose.copy_response_row_loop.body, ite_eq_right done]
     | succ n ih =>
       have inside : lane.val < out.length := by omega
       have rowFits := Nat.mul_le_mul_right cols.val (Nat.succ_le_of_lt inside)
@@ -77,7 +77,7 @@ theorem copy_response_row_exact {T : Type} (copy : core.marker.Copy T)
           change lane.val < (Slice.len out).val
           rwa [Slice.len_val]
         rw [copy_response_row_loop_unfold]
-        simp only [claim_compare.copy_response_row_loop.body, ite_eq_left active, multiplied, added, read,
+        simp only [response_transpose.copy_response_row_loop.body, ite_eq_left active, multiplied, added, read,
           wrote, advanced, bind_tc_ok, ran]
       · intro j hj
         exact wordsAt j (size ▸ hj)
