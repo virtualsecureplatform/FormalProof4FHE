@@ -210,6 +210,21 @@ private def batchLiveRightCoefficients (count : Std.Usize)
     (query : alloc.vec.Vec (statement.GroupPair Std.U64)) : List (List Std.U64 × List Std.U64) :=
   (query.val.drop count.val).map (fun pair => (pair.zero.values.val, pair.one.values.val))
 
+/-- Finish the batch using the group array computed from the original queries. -/
+def batchGroupedClaimFinish
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
+    (responses values : Slice (alloc.vec.Vec Std.U64))
+    (count : Std.Usize) (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (workers : core.result.Result Unit String) : Result (core.result.Result Unit String) :=
+  let eq := statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+    statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
+  do
+    let (_, groups) ← statement.batch_group_queries eq queries count
+    statement.batch_finish_tail
+      (selectedBatchClaimCallback queries responses values (alloc.vec.Vec.deref groups)
+        alloc.vec.Vec.deref alloc.vec.Vec.deref (batchLiveRightCoefficients count) c width cols)
+      workers () (Slice.len queries)
+
 open FormalProof4FHE.HasteBoots in
 /-- The prepared Rust query arrays supply the prefix keys and right suffix
 used in the grouping loop and claim finish. The finished group array is
@@ -229,14 +244,7 @@ theorem prepared_batch_grouped_claim_finish_return
     (w : width.val = ctx.parameters.width.val)
     (right : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
     (workers : core.result.Result Unit String) :
-    let eq := statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
-      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks
-    (do
-      let (_, groups) ← statement.batch_group_queries eq queries count
-      statement.batch_finish_tail
-        (selectedBatchClaimCallback queries responses values (alloc.vec.Vec.deref groups)
-          alloc.vec.Vec.deref alloc.vec.Vec.deref (batchLiveRightCoefficients count) c width cols)
-        workers () (Slice.len queries)) =
+    batchGroupedClaimFinish queries responses values count c width cols workers =
       ok (match workers with
         | .Err error => .Err error
         | .Ok _ => if NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
@@ -294,9 +302,7 @@ theorem prepared_batch_grouped_claim_finish_return
       NativeGoldPcsWire.pairModel, NativeGoldPcsWire.Matrix.model, zero, one, w]
   obtain ⟨representatives, groups, grouped, groupsAt⟩ :=
     batch_live_group_queries_exact queries work.binding.queries arraysAt count bounds
-  intro eq
-  change statement.batch_group_queries eq queries count = _ at grouped
-  rw [grouped, bind_tc_ok]
+  simp only [batchGroupedClaimFinish, grouped, bind_tc_ok]
   exact prepared_batch_selected_claim_finish_return target ctx world work prepared queries responses values
     (alloc.vec.Vec.deref groups) (batchLiveQueryModel target) (batchLiveRowModel target) (batchLiveRowModel target)
     queriesAt responsesAt valuesAt (by
@@ -811,6 +817,11 @@ theorem replayCapturedRayon_batch_live_opening_receipt
     (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
     (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
     (openingAt : ctx.opening = wireBatchOpeningModel target opening)
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
+    (values : Slice (alloc.vec.Vec Std.U64))
+    (queriesAt : queries.val.map (batchLiveQueryModel target) = ctx.queries.val)
+    (valuesAt : values.val.map (batchLiveRowModel target) = ctx.values.val)
+    (left : Std.Usize) (leftAt : left.val = ctx.parameters.leftVariables.val)
     (key reply : InputIndexedOracle.Input) (indices : alloc.vec.Vec Std.Usize)
     (random test : Slice Std.U64) (structured : Slice (alloc.vec.Vec Std.U64))
     (evaluations : Slice (Slice Std.U64))
@@ -821,7 +832,7 @@ theorem replayCapturedRayon_batch_live_opening_receipt
     (trees : List (EncoderRowTree ctx.parameters.width.val))
     (treesAt : trees.length = (wireBatchEvaluationView opening).val.length)
     (collect : EncoderRowTree (((wireBatchEvaluationView opening).val.zip trees).length))
-    (width rows stride block cols nativeCount : Std.Usize)
+    (width rows stride block cols : Std.Usize)
     (capacity : ctx.parameters.width.val * stride.val ≤ Usize.max)
     (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
     (strideAt : stride.val = work.geometry.stride) (blockAt : block.val = work.geometry.blockWidth)
@@ -829,7 +840,6 @@ theorem replayCapturedRayon_batch_live_opening_receipt
     (structuredAt : structured.val.map (fun row => row.val.map wireWord) = work.weights)
     (copy : core.marker.Copy NativeRootMessage.Digest) (claimCopy : core.marker.Copy Std.U64)
     (colsAt : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
-    (countAt : nativeCount.val = work.binding.queries.val.length)
     (workers : Nat) (capture : List (List Bool × RayonCapturedEvent String))
     (result : core.result.Result Unit String) (flag : Bool) (drive : RayonDrive Nat String)
     (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
@@ -866,9 +876,9 @@ theorem replayCapturedRayon_batch_live_opening_receipt
     checkCompletedBatchAuthentication world work events drive = true →
     let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
       recordedBatchOpeningScheduler workerFuel before.memory) world).run
-    ∃ returned, statement.batch_finish_tail
-      (batchNativeClaimCallback (preparedBatchComparison target ctx work claimCopy width cols)
-        "incorrect batch opening value") result () nativeCount = ok returned ∧
+    ∃ returned,
+      batchGroupedClaimFinish queries (alloc.vec.Vec.deref opening.evaluations) values
+        left claimCopy width cols result = ok returned ∧
       (returned = .Ok () ↔ (NativeGoldNttRelationOpenings.advance before call execution.1).isSome = true) ∧
       execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
         events.map Prod.snd ∧
@@ -888,6 +898,13 @@ theorem replayCapturedRayon_batch_live_opening_receipt
           NativeGoldNttRelationOpenings.Trace tables query fieldFuel recordedBatchOpeningScheduler
             workerFuel world index (item :: rest) before final (execution.2 ++ later)) := by
   intro world code valid logAt rootAt blockSizeAt strideSizeAt encoded
+  have binding := NativeGoldBatchPcsProgram.prepared_binding ctx world work prepared
+  have queriesBound := queriesAt.trans (congrArg Subtype.val binding.2.2.1).symm
+  have valuesBound := valuesAt.trans (congrArg Subtype.val binding.2.2.2).symm
+  let nativeCount := Slice.len queries
+  have countAt : nativeCount.val = work.binding.queries.val.length := by
+    change (Slice.len queries).val = _
+    rw [Slice.len_val, ← queriesBound, List.length_map]
   obtain ⟨testAt, evaluationsAt, _⟩ :=
     prepared_batch_sha512_finish_after_live_encoding target hasAvx2 partition complete squeeze
       ctx work prepared tables message blockSize blowup constructed opening openingAt key reply indices
@@ -899,7 +916,7 @@ theorem replayCapturedRayon_batch_live_opening_receipt
   have checkedReturn := (checkCapturedRayonCallbacks_iff workers work.jobs.length capture result flag drive
     checked callback).mp callbacksChecked
   have widths : width.val = ctx.parameters.width.val :=
-    widthAt.trans (NativeGoldBatchPcsProgram.prepared_binding ctx world work prepared).2.1
+    widthAt.trans binding.2.1
   have callbacks : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
       ∃ columnOffset indexOffset, rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
         ∃ (operands : PreparedBatchVectorOperands work slot) (path : Slice NativeRootMessage.Digest),
@@ -922,7 +939,19 @@ theorem replayCapturedRayon_batch_live_opening_receipt
       workers capture result flag drive checked tables message blockSize blowup constructed events authenticated
       exhausted copy callbacks extra before call pending claimCopy width cols widths colsAt nativeCount countAt
   rw [fuelAt] at verdict observations
-  refine ⟨returned, finished, verdict, observations, ?_, ?_⟩
+  have responsesAt : (alloc.vec.Vec.deref opening.evaluations).val.map (batchLiveRowModel target) =
+      ctx.opening.evaluations.val := by
+    rw [openingAt]
+    simp only [wireBatchOpeningModel, wireOpeningModel, goldWireTable]
+    apply List.map_congr_left
+    intro row _
+    rfl
+  have liveFinished := prepared_batch_grouped_claim_finish_return target ctx world work prepared
+    queries (alloc.vec.Vec.deref opening.evaluations) values queriesBound responsesAt valuesBound
+    left leftAt claimCopy width cols widths colsAt result
+  have modeledFinished := prepared_batch_extracted_finish_return target ctx world work prepared result
+    claimCopy width cols widths colsAt nativeCount countAt
+  refine ⟨returned, liveFinished.trans (modeledFinished.symm.trans finished), verdict, observations, ?_, ?_⟩
   · obtain ⟨final, _, executed⟩ := checked_batch_authentication_opening_state ctx world work prepared
       events authenticated extra before.memory pending
     rw [fuelAt] at executed
