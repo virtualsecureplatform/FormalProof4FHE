@@ -56,6 +56,7 @@ theorem production_prepared_batch_reply_verdict {M : Type}
         (shake256NativeRead reader (ctx.parameters.queries.val * 8)).1 ∧
       test.val.map wireWord = work.test ∧
       evaluations.map (fun row => row.val.map wireWord) = work.evaluations ∧
+      selected.val.map UScalar.val = work.jobs.map NativeGoldColumnWorker.Job.index ∧
       (∀ slot : Fin work.jobs.length,
         (ctx.opening.columns.val.zip (selected.val.map UScalar.val))[slot.val]? =
           some ((work.jobs.get slot).column, (work.jobs.get slot).index)) ∧
@@ -79,12 +80,12 @@ theorem production_prepared_batch_reply_verdict {M : Type}
           NativeGoldBatchPcsProgram.status ctx work pool = .accepted work.sample.transcript)) := by
   intro callback code valid logAt rootAt blockAt strideAt
   obtain ⟨parent, reader, chunks, selected, test, evaluations, field, requested, bytesAt,
-    encoded, testAt, evaluationsAt, slots⟩ :=
+    encoded, testAt, evaluationsAt, indicesAt, slots⟩ :=
     production_prepared_batch_reply_encoding target ctx digest indexDomain columns domainAt columnsAt
       work prepared opening openingAt domain eight n block stride copy scratch size fits initial capacity
       testTree trees treesAt collect valid logAt rootAt blockAt strideAt
   refine ⟨parent, reader, chunks, selected, test, evaluations, field, requested, bytesAt,
-    testAt, evaluationsAt, slots, ?_⟩
+    testAt, evaluationsAt, indicesAt, slots, ?_⟩
   intro returns
   dsimp only [callback, code]
   rw [encoded, bind_tc_ok]

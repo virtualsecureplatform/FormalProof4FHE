@@ -53,20 +53,21 @@ theorem production_prepared_batch_reply_encoding
         ok (indices, response)) = ok (selected, .Ok (test, evaluations)) ∧
       test.val.map wireWord = work.test ∧
       evaluations.map (fun row => row.val.map wireWord) = work.evaluations ∧
+      selected.val.map UScalar.val = work.jobs.map NativeGoldColumnWorker.Job.index ∧
       (∀ slot : Fin work.jobs.length,
         (ctx.opening.columns.val.zip (selected.val.map UScalar.val))[slot.val]? =
           some ((work.jobs.get slot).column, (work.jobs.get slot).index)) := by
   intro callback code valid logAt rootAt blockAt strideAt
   let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld digest shake256ReferenceSqueeze
   obtain ⟨parent, reader, chunks, _, selected, field, requested, bytesAt, decoded, _,
-    normalized, passed, _, slots⟩ :=
+    normalized, passed, indicesAt, slots⟩ :=
     production_prepared_batch_reply_dispatch target ctx digest indexDomain columns domainAt columnsAt work prepared
   obtain ⟨test, evaluations, encoded, testAt, evaluationsAt⟩ :=
     prepared_batch_response_drive_of_live_opening target ctx world work prepared opening openingAt domain eight
       n block stride copy scratch size fits initial capacity testTree trees treesAt collect
       valid logAt rootAt blockAt strideAt
   refine ⟨parent, reader, chunks, selected, test, evaluations, field, requested, bytesAt, ?_,
-    testAt, evaluationsAt, slots⟩
+    testAt, evaluationsAt, indicesAt, slots⟩
   dsimp only [callback, code]
   simp only [decoded, bind_tc_ok] at normalized
   simp only [decoded, normalized, batchResponseAfterCount, passed, bind_tc_ok, Bool.false_eq_true, ite_false, encoded]
