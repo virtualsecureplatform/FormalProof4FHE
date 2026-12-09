@@ -892,6 +892,7 @@ def main():
                 "HasteBootsExtractedStatement.batch_opening_arrays_of_file_writes",
                 "HasteBootsExtractedStatement.ntt_opening_arrays_of_file_writes",
                 "HasteBootsExtractedStatement.header_ntt_opening_prefix_reads",
+                "HasteBootsExtractedStatement.header_ntt_live_openings_of_prefix_checks",
                 "HasteBootsExtractedStatement.preparedBatchColumnReadsOfCapturedReply",
                 "HasteBootsExtractedStatement.prepared_batch_column_read_zip_segment",
                 "HasteBootsExtractedStatement.captured_batch_job_index",

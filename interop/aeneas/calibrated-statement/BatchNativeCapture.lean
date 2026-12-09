@@ -2170,6 +2170,61 @@ theorem header_ntt_opening_prefix_reads
   exact ⟨rfl, rfl⟩
 
 open FormalProof4FHE.HasteBoots in
+/-- Compare the live native arrays' opening encoding with a prefix of the
+proof bytes at the selected cursor. The writer need not stop at that cursor. -/
+def checkBatchOpeningArrayPrefix (target : System.Platform.numBits = 64)
+    (test : Slice Std.U64) (evaluations : Slice (Slice Std.U64))
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (wire : InputIndexedOracle.Input) : Bool :=
+  let bytes := (NativeGoldBatchOpening.openingChunks
+    (batchOpeningOfNativeArrays target test evaluations columns)).flatten
+  decide (wire.take bytes.length = bytes)
+
+open FormalProof4FHE.HasteBoots in
+theorem checkBatchOpeningArrayPrefix_sound (target : System.Platform.numBits = 64)
+    (test : Slice Std.U64) (evaluations : Slice (Slice Std.U64))
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (wire rest : InputIndexedOracle.Input) (opening : NativeGoldBatchOpening.Opening)
+    (checked : checkBatchOpeningArrayPrefix target test evaluations columns wire = true)
+    (decoded : NativeGoldBatchOpening.codec.read wire = some (opening, rest)) :
+    batchOpeningOfNativeArrays target test evaluations columns = opening := by
+  let native := batchOpeningOfNativeArrays target test evaluations columns
+  let bytes := (NativeGoldBatchOpening.openingChunks native).flatten
+  have prefixAt : wire.take bytes.length = bytes := of_decide_eq_true checked
+  have frame := List.take_append_drop bytes.length wire
+  rw [prefixAt, show bytes = NativeGoldBatchOpening.codec.encode native from
+    NativeGoldBatchOpening.opening_serialized_chunks native] at frame
+  rw [← frame, NativeGoldBatchOpening.codec.read_encode] at decoded
+  exact (Prod.mk.inj (Option.some.inj decoded)).1
+
+open FormalProof4FHE.HasteBoots ConstructedGoldPbsExternalPacketCodec in
+/-- Check the live coefficient and evaluation operands at the offsets
+fixed by the matched classical proof, without grouping writer chunks. -/
+theorem header_ntt_live_openings_of_prefix_checks
+    (target : System.Platform.numBits = 64)
+    (proof : Proof) (slot : Fin proof.1.payload.ntt.val.length)
+    (input : Slice Std.U8) (chunks : List (Slice Std.U8)) (stop : Std.Usize)
+    (serialized : chunks.flatMap (fun c => c.val.map wireByte) = proofCodec.encode proof)
+    (writes : matchChunks input 0#usize chunks = ok (some stop))
+    (complete : statement.matched_file input stop = ok true)
+    (testCo testEv : Slice Std.U64) (evalCo evalEv : Slice (Slice Std.U64))
+    (columnsCo columnsEv : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest)) :
+    let child := proof.1.payload.ntt.val.get slot
+    let tables := NativeLookupRequestWire.tableCodec.encode child.coefficients ++
+      NativeLookupRequestWire.tableCodec.encode child.evaluations
+    let offset := (headerNttChildPrefix proof.1 slot).length + tables.length
+    let next := offset + (NativeGoldBatchOpening.codec.encode child.coefficientOpening).length
+    let wire := input.val.map wireByte
+    checkBatchOpeningArrayPrefix target testCo evalCo columnsCo (wire.drop offset) = true →
+    checkBatchOpeningArrayPrefix target testEv evalEv columnsEv (wire.drop next) = true →
+    batchOpeningOfNativeArrays target testCo evalCo columnsCo = child.coefficientOpening ∧
+      batchOpeningOfNativeArrays target testEv evalEv columnsEv = child.evaluationOpening := by
+  intro child tables offset next wire co ev
+  have reads := header_ntt_opening_prefix_reads proof slot input chunks stop serialized writes complete
+  exact ⟨checkBatchOpeningArrayPrefix_sound target testCo evalCo columnsCo _ _ _ co reads.1,
+    checkBatchOpeningArrayPrefix_sound target testEv evalEv columnsEv _ _ _ ev reads.2⟩
+
+open FormalProof4FHE.HasteBoots in
 /-- The NTT child's two folded tables and two opening ranges occur in
 the order of the typed NTT decoder. One successful whole-file match
 identifies both sets of native opening arrays and the following suffix. -/
