@@ -621,6 +621,53 @@ theorem prepared_batch_field_receipt_input (ctx : NativeGoldBatchPcsProgram.Cont
   · contradiction
 
 open FormalProof4FHE.HasteBoots in
+/-- Two completed field executions from the same initialized reader have
+the same values and final phase, even with different retry budgets. -/
+theorem prepared_batch_field_of_completed_execution (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (fieldState : NativeFieldVector.State) (fieldParent : NativeTranscript.Transcript)
+    (fieldRun : (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+      .sampling geometry binding (.finished fieldState fieldParent))
+    (fuel : Nat) (native : NativeFieldVector.State)
+    (nativeRun : (NativeFieldVector.execute NativeFields.goldilocksModulus fuel
+      (NativeFieldVector.initial (NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent .vector
+        NativeGoldBatchPrelude.randomLabel geometry.randomCount) geometry.randomCount.val) world).1 = native)
+    (done : native.remaining = 0) :
+    native = fieldState := by
+  obtain ⟨_, _, _, sampled⟩ := NativeGoldBatchPrelude.sampling_origin NativeGoldBlockCode.description
+    ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding
+    (.finished fieldState fieldParent) fieldRun
+  let initial := NativeFieldVector.initial (NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent
+    .vector NativeGoldBatchPrelude.randomLabel geometry.randomCount) geometry.randomCount.val
+  let run (limit : Nat) := (NativeFieldVector.execute NativeFields.goldilocksModulus limit initial world).1
+  have stable (first extra : Nat) (complete : (run first).remaining = 0) :
+      run (first + extra) = run first := by
+    have stopped := NativeFieldVector.execute_complete NativeFields.goldilocksModulus extra (run first) world complete
+    simp only [run, NativeFieldVector.execute_add]
+    rw [show NativeFieldVector.execute NativeFields.goldilocksModulus extra
+      (NativeFieldVector.execute NativeFields.goldilocksModulus first initial world).1 world =
+      (run first, []) from stopped]
+  rw [NativeGoldBatchPrelude.sample, NativePrimeRequest.request_eq_collector, NativeFieldVector.run_request] at sampled
+  change (NativeFieldVector.finishExecute world (run ctx.fieldFuel)).1 = _ at sampled
+  unfold NativeFieldVector.finishExecute at sampled
+  split at sampled
+  next modelDone =>
+    have modelEq := (NativeFieldVector.Status.finished.inj sampled).1
+    have nativeDone : (run fuel).remaining = 0 := by
+      rw [show run fuel = native from nativeRun]
+      exact done
+    have same : run fuel = run ctx.fieldFuel := by
+      rcases Nat.le_total fuel ctx.fieldFuel with le | le
+      · obtain ⟨extra, eq⟩ := Nat.exists_eq_add_of_le le
+        rw [eq, stable fuel extra nativeDone]
+      · obtain ⟨extra, eq⟩ := Nat.exists_eq_add_of_le le
+        rw [eq, stable ctx.fieldFuel extra modelDone]
+    exact nativeRun.symm.trans (same.trans modelEq)
+  next => contradiction
+
+open FormalProof4FHE.HasteBoots in
 /-- A native field snapshot agrees with the model when the original request,
 the length of its consumed SHAKE prefix, and the emitted receipt agree. -/
 theorem prepared_batch_field_input_of_capture (ctx : NativeGoldBatchPcsProgram.Context)
