@@ -6299,6 +6299,13 @@ worker_address_fn += ("pub fn packed_at<T>(values: &[T], index: usize, width: us
 remaining_words = fragment(packed_fold, r"let remaining = (self\.values\.len\(\) / 2);")
 worker_address_fn += ("pub fn packed_remaining<T>(values: &[T]) -> usize { "
                       + remaining_words.replace("self.values", "values") + " }\n")
+# Both successful fold branches remove the same variable after truncation.
+fold_counter_updates = re.findall(r"(self\.num_vars -= 1;)", packed_fold)
+if len(fold_counter_updates) != 2:
+    raise SystemExit("Expected the constant and general packed folds to decrement the variable count")
+worker_address_fn += ("pub fn packed_fold_counter(mut num_vars: usize) -> usize { "
+                      + fold_counter_updates[0].replace("self.", "") + " num_vars }\n")
+
 worker_cell = fragment(single_verify, r"\.fold\(F::zero\(\), \|acc, \(row, &a\)\| \{\s*"
                        r"acc \+ a \* column\.(values\[[^\]]+\])\s*\}\)")
 worker_address_fn += ("\npub fn single_column_cell<T: Copy>(values: &[T], row: usize, block: usize, "
@@ -9563,6 +9570,8 @@ decls.append("HasteBootsExtractedStatement.copy_response_row_exact")
 decls.append("HasteBootsExtractedStatement.copy_response_rows_exact")
 decls.append("HasteBootsExtractedStatement.copy_response_rows_model")
 decls.append("HasteBootsExtractedStatement.finish_fold_suffix_exact")
+decls.append("HasteBootsExtractedStatement.packed_fold_counter_exact")
+decls.append("HasteBootsExtractedStatement.fold_packed_table_words_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_equal_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
@@ -9647,6 +9656,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["ColumnBlocks.lean"] + proof_sources["BatchFinishedClaim.lean"]
                    + proof_sources["FinishResponseGeometry.lean"] + proof_sources["FinishResponseRow.lean"]
                    + proof_sources["FinishResponseTranspose.lean"] + proof_sources["FinishSuffix.lean"]
+                   + proof_sources["PackedFoldTable.lean"]
                    + proof_sources["RayonReduction.lean"]
                    + proof_sources["MerkleWindow.lean"]
                    + proof_sources["MerkleLayers.lean"] + proof_sources["BatchSliceComparison.lean"]
