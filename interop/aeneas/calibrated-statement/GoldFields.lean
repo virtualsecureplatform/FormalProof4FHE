@@ -1544,6 +1544,193 @@ theorem ntt_lagrange_coefficient_exact (nodes : Slice Std.U64) (point : Std.U64)
 
 end
 
+private def nttLagrangeScanModel (output : alloc.vec.Vec Std.U64 × Option Std.Usize) :
+    NativeGoldLagrangeWeights.Scan :=
+  match output.2 with
+  | some index => .hit index.val
+  | none => .offNodes (output.1.val.map wireWord)
+
+private theorem ntt_lagrange_scan_loop_unfold (point : Std.U64) (count : Std.Usize)
+    (nodes : alloc.vec.Vec Std.U64) (node : Std.U64) (index : Std.Usize) :
+    statement.ntt_lagrange_scan_loop point count nodes node index =
+      match statement.ntt_lagrange_scan_loop.body point count nodes node index with
+      | ok (.cont (nextNodes, nextNode, nextIndex)) =>
+        statement.ntt_lagrange_scan_loop point count nextNodes nextNode nextIndex
+      | ok (.done output) => ok output
+      | fail error => fail error
+      | div => div := by
+  unfold statement.ntt_lagrange_scan_loop
+  rw [loop]
+  dsimp only
+  cases statement.ntt_lagrange_scan_loop.body point count nodes node index with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+/-- The extracted scan retains the first matching node or the complete
+ordered raw node list, including equality on lazy Goldilocks words. -/
+theorem ntt_lagrange_scan_exact (point : Std.U64) (count : Std.Usize) :
+    ∃ output, statement.ntt_lagrange_scan point count = ok output ∧
+      nttLagrangeScanModel output = NativeGoldLagrangeWeights.scan (wireWord point) count.val 0 0 [] ∧
+      (∀ index, output.2 = some index → index.val < count.val) := by
+  have run (remaining : Nat) (nodes : alloc.vec.Vec Std.U64) (node : Std.U64)
+      (index : Std.Usize) (extent : index.val + remaining = count.val) (size : nodes.val.length = index.val) :
+      ∃ output, statement.ntt_lagrange_scan_loop point count nodes node index = ok output ∧
+        nttLagrangeScanModel output =
+          NativeGoldLagrangeWeights.scan (wireWord point) remaining index.val (wireWord node)
+            (nodes.val.map wireWord) ∧
+        (∀ hit, output.2 = some hit → hit.val < count.val) := by
+    induction remaining generalizing nodes node index with
+    | zero =>
+      have done : ¬ index < count := by change ¬ index.val < count.val; omega
+      refine ⟨(nodes, none), ?_, rfl, by simp⟩
+      rw [ntt_lagrange_scan_loop_unfold]
+      simp only [statement.ntt_lagrange_scan_loop.body, done, ite_false]
+    | succ remaining ih =>
+      have live : index.val < count.val := by omega
+      have guard : index < count := live
+      have equal : statement.native_field.equal_words point node =
+          ok (NativeGoldBaseInterpolation.equal (wireWord point) (wireWord node)) := by
+        simp only [equal_words_exact, NativeFieldRepresentation.goldValue_eq_iff,
+          NativeGoldBaseInterpolation.equal]
+      cases matched : NativeGoldBaseInterpolation.equal (wireWord point) (wireWord node) with
+      | true =>
+        refine ⟨(nodes, some index), ?_, ?_, ?_⟩
+        · rw [ntt_lagrange_scan_loop_unfold]
+          simp only [statement.ntt_lagrange_scan_loop.body, guard, ite_true, equal, matched, bind_tc_ok]
+        · simp only [nttLagrangeScanModel, NativeGoldLagrangeWeights.scan, matched, ite_true]
+        · intro hit found
+          cases Option.some.inj found
+          exact live
+      | false =>
+        have cap := count.hmax
+        have room : nodes.val.length < Usize.max := by
+          have bound : count.val ≤ Usize.max := by scalar_tac
+          omega
+        obtain ⟨pushed, pushRun, pushAt⟩ := WP.spec_imp_exists (alloc.vec.Vec.push_spec nodes node room)
+        obtain ⟨nextNode, added, addAt⟩ := single_gold_add_exact node 1#u64
+        have nextNodeAt : wireWord nextNode = NativeGoldArithmetic.add (wireWord node) 1 := Fin.ext addAt
+        obtain ⟨next, advanced, nextAt⟩ := WP.spec_imp_exists (Usize.add_spec (x := index) (y := 1#usize)
+          (by change index.val + 1 ≤ Usize.max; scalar_tac))
+        change next.val = index.val + 1 at nextAt
+        obtain ⟨output, continued, decoded, hits⟩ := ih pushed nextNode next (by omega)
+          (by rw [pushAt, List.length_append, List.length_singleton, size, nextAt])
+        refine ⟨output, ?_, ?_, hits⟩
+        · rw [ntt_lagrange_scan_loop_unfold]
+          simp only [statement.ntt_lagrange_scan_loop.body, guard, ite_true, equal, matched, bind_tc_ok,
+            Bool.false_eq_true, ite_false, pushRun, added, advanced, continued]
+        · simpa only [NativeGoldLagrangeWeights.scan, matched, Bool.false_eq_true, ite_false,
+            nextAt, nextNodeAt, pushAt, List.map_append, List.map_cons, List.map_nil] using decoded
+  exact run count.val (alloc.vec.Vec.with_capacity Std.U64 count) 0#u64 0#usize (by simp)
+    (by simp [alloc.vec.Vec.with_capacity, alloc.vec.Vec.new])
+
+/-- The node-hit allocation and store produce exactly the Kronecker vector. -/
+theorem ntt_lagrange_one_hot_exact (count index : Std.Usize) (inside : index.val < count.val) :
+    ∃ output, statement.ntt_lagrange_one_hot count index = ok output ∧
+      output.val.map wireWord =
+        List.ofFn (fun lane : Fin count.val => if lane.val = index.val then 1 else 0) := by
+  obtain ⟨zero, allocated, words, _⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec core.clone.CloneU64 0#u64 count rfl)
+  have bound : index.val < zero.val.length := by rwa [words, List.length_replicate]
+  obtain ⟨⟨_, back⟩, accessed, _, wrote⟩ := WP.spec_imp_exists
+    (alloc.vec.Vec.index_mut_usize_spec zero index bound)
+  let output := back 1#u64
+  have stored : output.val = zero.val.set index.val 1#u64 := by
+    change (back 1#u64).val = _
+    rw [wrote]
+    rfl
+  refine ⟨output, ?_, ?_⟩
+  · simp only [statement.ntt_lagrange_one_hot, allocated, bind_tc_ok, alloc.vec.Vec.index_mut_slice_index,
+      accessed, output]
+  · rw [stored, List.map_set, words, List.map_replicate]
+    apply List.ext_getElem
+    · simp only [List.length_set, List.length_replicate, List.length_ofFn]
+    · intro lane left right
+      rw [List.getElem_ofFn, List.getElem_set]
+      by_cases equal : index.val = lane
+      · simp [equal]
+        rfl
+      · simp [equal, Ne.symm equal]
+        rfl
+
+/-- Evaluate the coefficients for a completed node scan in node order. -/
+def nttLagrangeCoefficients (nodes : Slice Std.U64) (point : Std.U64) :
+    List (Fin (nodes.val.map wireWord).length) → Result (Option (List Std.U64))
+  | [] => ok (some [])
+  | index :: rest => do
+    let native := Usize.ofNatCore index.val (by
+      have bound : index.val < nodes.val.length := by simpa only [List.length_map] using index.isLt
+      have := nodes.length_ineq
+      scalar_tac)
+    match ← nttLagrangeCoefficient nodes point native with
+    | none => ok none
+    | some value =>
+      let later ← nttLagrangeCoefficients nodes point rest
+      ok (later.map (List.cons value))
+
+theorem ntt_lagrange_coefficients_exact (nodes : Slice Std.U64) (point : Std.U64)
+    (indices : List (Fin (nodes.val.map wireWord).length)) :
+    nttLagrangeCoefficients nodes point indices =
+      ok ((indices.mapM (NativeGoldLagrangeWeights.coefficient (nodes.val.map wireWord) (wireWord point))).map
+        (List.map nttFieldWord)) := by
+  induction indices with
+  | nil => rfl
+  | cons index rest ih =>
+    unfold nttLagrangeCoefficients
+    let native := Usize.ofNatCore index.val (by
+      have bound : index.val < nodes.val.length := by simpa only [List.length_map] using index.isLt
+      have := nodes.length_ineq
+      scalar_tac)
+    have indexAt : native.val = index.val := Usize.ofNatCore_val_eq _
+    have bounded : native.val < nodes.val.length := by
+      rw [indexAt]
+      simpa only [List.length_map] using index.isLt
+    have read := ntt_lagrange_coefficient_exact nodes point native bounded
+    have same : (⟨native.val, by simpa only [List.length_map] using bounded⟩ :
+        Fin (nodes.val.map wireWord).length) = index := Fin.ext indexAt
+    dsimp only at read
+    rw [same] at read
+    change (do
+      match ← nttLagrangeCoefficient nodes point native with
+      | none => ok none
+      | some value => (do
+        let later ← nttLagrangeCoefficients nodes point rest
+        ok (later.map (List.cons value)))) = _
+    simp only [read, bind_tc_ok, List.mapM_cons]
+    generalize NativeGoldLagrangeWeights.coefficient (nodes.val.map wireWord) (wireWord point) index = value
+    cases value with
+    | none => rfl
+    | some value =>
+      simp only [Option.map_some, ih, bind_tc_ok, pure]
+      cases rest.mapM (NativeGoldLagrangeWeights.coefficient (nodes.val.map wireWord) (wireWord point)) <;> rfl
+
+/-- Return the raw one-hot vector on a node hit or the complete ordered
+coefficient vector on a miss. -/
+def nttLagrangeWeights (count : Std.Usize) (point : Std.U64) : Result (Option (List Std.U64)) := do
+  let (nodes, hit) ← statement.ntt_lagrange_scan point count
+  match hit with
+  | some index =>
+    let output ← statement.ntt_lagrange_one_hot count index
+    ok (some output.val)
+  | none =>
+    nttLagrangeCoefficients (alloc.vec.Vec.deref nodes) point (List.ofFn fun i => i)
+
+theorem ntt_lagrange_weights_exact (count : Std.Usize) (point : Std.U64) :
+    nttLagrangeWeights count point =
+      ok ((NativeGoldLagrangeWeights.weights count.val (wireWord point)).map (List.map nttFieldWord)) := by
+  obtain ⟨⟨nodes, hit⟩, ran, modeled, bounded⟩ := ntt_lagrange_scan_exact point count
+  unfold nttLagrangeWeights NativeGoldLagrangeWeights.weights
+  rw [ran, bind_tc_ok, ← modeled]
+  cases hit with
+  | none =>
+    exact ntt_lagrange_coefficients_exact (alloc.vec.Vec.deref nodes) point (List.ofFn fun i => i)
+  | some index =>
+    obtain ⟨output, built, words⟩ := ntt_lagrange_one_hot_exact count index (bounded index rfl)
+    have raw := congrArg (List.map nttFieldWord) words
+    simp only [List.map_map, Function.comp_def, ntt_field_word_wire] at raw
+    change output.val.map id = _ at raw
+    rw [List.map_id] at raw
+    simp only [nttLagrangeScanModel, built, bind_tc_ok, Option.map_some, raw]
+
 /-- The packed ZeroCheck terminal compares the native product with the
 expected word, using field equality for both canonical and lazy words. -/
 private noncomputable def packedTerminalLane (actual equality expected : Std.U64) : Result Bool := do
