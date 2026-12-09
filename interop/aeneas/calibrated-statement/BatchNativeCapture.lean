@@ -2406,6 +2406,61 @@ theorem batch_native_finish_total {E : Type} {count : Nat}
     ∃ returned, batchNativeFinish workers compare mismatch nativeCount = ok returned := by
   exact ⟨_, batch_native_finish_return_exact workers compare mismatch nativeCount countAt accepted claims⟩
 
+/-- Only an accepted count and a completed response drive reach the
+native column workers and the ordered original-claim loop. -/
+def batchNativeFinishAfterResponses {count : Nat}
+    (responses : Result (core.result.Result (Slice Std.U64 × List (Slice Std.U64)) String))
+    (workers : Slice Std.U64 → List (Slice Std.U64) → Result (core.result.Result Unit String))
+    (compare : Fin count → Result Bool) (nativeCount : Std.Usize) :
+    Result (core.result.Result Unit String) := do
+  match ← responses with
+  | .Err error => ok (.Err error)
+  | .Ok (test, evaluations) =>
+    let result ← workers test evaluations
+    batchNativeFinish result compare "incorrect batch opening value" nativeCount
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- Compose the native worker reduction and extracted claim loop with the
+guarded encoder return, preserving the model's acceptance verdict. -/
+theorem prepared_batch_encoded_suffix_verdict {M : Type} (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest M work.jobs.length)
+    (drive : RayonDrive (Fin work.jobs.length) String)
+    (flag : Bool) (run : RayonRun (List.finRange work.jobs.length) flag drive)
+    (finished : drive.finished flag)
+    (refines : ∀ slot flow, (slot, flow) ∈ drive.completed →
+      (flow = .Continue () ↔ pool.workers slot = pure true))
+    (responses : Result (core.result.Result (Slice Std.U64 × List (Slice Std.U64)) String))
+    (workers : Slice Std.U64 → List (Slice Std.U64) → Result (core.result.Result Unit String))
+    (test : Slice Std.U64) (evaluations : List (Slice Std.U64))
+    (encoded : responses = ok (.Ok (test, evaluations)))
+    (reduced : workers test evaluations = (do
+      match ← drive.reduction.run with
+      | .Continue _ => ok (.Ok ())
+      | .Break error => ok (.Err error)))
+    (copy : core.marker.Copy Std.U64) (width cols nativeCount : Std.Usize)
+    (widthAt : width.val = ctx.parameters.width.val)
+    (colsAt : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
+    (countAt : nativeCount.val = work.binding.queries.val.length) :
+    batchNativeFinishAfterResponses responses workers
+      (preparedBatchComparison target ctx work copy width cols) nativeCount = ok (.Ok ()) ↔
+      NativeGoldBatchPcsProgram.status ctx work pool = .accepted work.sample.transcript := by
+  have agreement := rayon_batch_suffix_verdict target ctx world work prepared pool drive flag run
+    finished refines copy width cols widthAt colsAt
+  rw [← agreement, ← batch_native_result_accepts]
+  simp only [batchNativeFinishAfterResponses, encoded, bind_tc_ok, reduced]
+  cases outcome : drive.reduction.run with
+  | fail _ | div => rfl
+  | ok flow =>
+    cases flow with
+    | Break error => rfl
+    | Continue value =>
+      cases value
+      simp only [bind_tc_ok]
+      rw [batch_native_finish_exact _ _ _ _ countAt]
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay captured Rayon flows directly against the extracted callback in the deployment hash world. -/
 theorem replayCapturedRayon_batch_sha512_flows
