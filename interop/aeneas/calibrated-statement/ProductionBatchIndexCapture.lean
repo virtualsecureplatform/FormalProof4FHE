@@ -31,6 +31,7 @@ theorem batch_index_reader_refines (parent : NativeTranscript.Transcript)
       let returned := { requested with input :=
         requested.input ++ (compiledBatchIndexReceipt reply).flatten }
       reply.length = count.val * 8 ∧
+        reply = InputIndexedOracle.bytes world requested.input 0 (count.val * 8) ∧
         (OracleProgram.run (NativeIndexRequest.request bound NativeGoldBatchColumns.label domain count) world).run.1 =
           some ⟨draws, NativeIndexRequest.distinct draws, returned⟩ := by
   let key := NativeTranscript.requestInput (NativeIndexRequest.prepare
@@ -59,6 +60,7 @@ theorem batch_index_reader_refines (parent : NativeTranscript.Transcript)
       unfold InputIndexedOracle.block InputIndexedOracle.shake world
         ConstructedGoldPbsExternalVerifier.concreteHashWorld
       rw [Nat.zero_add]
+    refine ⟨outputAt.symm, ?_⟩
     exact congrArg (fun bytes =>
       let draws := NativeIndexRequest.ordered domain.val count.val bytes
       some (NativeIndexRequest.Result.mk draws (NativeIndexRequest.distinct draws)
@@ -79,12 +81,19 @@ theorem batch_index_reader_decoder_exact (target : System.Platform.numBits = 64)
         NativeGoldBatchColumns.label domain count)
         (ConstructedGoldPbsExternalVerifier.concreteHashWorld digest shake256ReferenceSqueeze)).run.1 =
           some sample ∧
+      chunks.length = count.val ∧
       chunks.flatMap (fun bytes => bytes.val.map wireByte) = (shake256NativeRead reader (count.val * 8)).1 ∧
+      chunks.flatMap (fun bytes => bytes.val.map wireByte) =
+        InputIndexedOracle.bytes
+          (ConstructedGoldPbsExternalVerifier.concreteHashWorld digest shake256ReferenceSqueeze)
+          (NativeTranscript.requestInput (NativeIndexRequest.prepare
+            (NativeGoldBatchOpening.bindResponses parent opening) domain)
+            NativeGoldBatchColumns.label (count.val * 8)) 0 (count.val * 8) ∧
       List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes nativeDomain = ok index)
         chunks draws ∧
       draws.map UScalar.val = sample.draws ∧
       NativeIndexRequest.distinct (draws.map UScalar.val) = sample.indices := by
-  obtain ⟨reader, finalized, length, sampled⟩ := batch_index_reader_refines parent opening domain count digest valid
+  obtain ⟨reader, finalized, length, outputAt, sampled⟩ := batch_index_reader_refines parent opening domain count digest valid
   let reply := (shake256NativeRead reader (count.val * 8)).1
   have size : reply.length = 8 * count.val := length.trans (Nat.mul_comm _ _)
   have positive : 0 < nativeDomain.val := by
@@ -95,6 +104,9 @@ theorem batch_index_reader_decoder_exact (target : System.Platform.numBits = 64)
   obtain ⟨chunks, draws, serialized, decoded, ordered⟩ :=
     batch_atomic_index_reply_exact target reply count.val size nativeDomain positive
   rw [domainAt] at ordered
-  exact ⟨reader, _, chunks, draws, finalized, sampled, serialized, decoded, ordered, congrArg NativeIndexRequest.distinct ordered⟩
+  have countAt := congrArg List.length ordered
+  rw [List.length_map, NativeIndexRequest.ordered_length] at countAt
+  exact ⟨reader, _, chunks, draws, finalized, sampled, decoded.length_eq.trans countAt, serialized,
+    serialized.trans outputAt, decoded, ordered, congrArg NativeIndexRequest.distinct ordered⟩
 
 end HasteBootsExtractedStatement

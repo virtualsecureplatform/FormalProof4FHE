@@ -1246,6 +1246,9 @@ def main():
             "HasteBootsExtractedStatement.batch_index_reader_refines",
             "HasteBootsExtractedStatement.batch_index_reader_decoder_exact",
         )
+        if has_lean_declaration(statement, "theorem", "production_batch_worklist_dispatch_exact"):
+            capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchIndexDispatch.lean").read_text()
+            declarations += ("HasteBootsExtractedStatement.production_batch_index_dispatch_exact",)
     if has_lean_declaration(statement, "theorem", "production_batch_worklist_dispatch_exact"):
         declarations += ("HasteBootsExtractedStatement.production_batch_worklist_dispatch_exact",)
     if has_lean_declaration(statement, "theorem", "batch_draw_samples_of_columns"):
