@@ -71,24 +71,24 @@ index afe8aaa..e6946b1 100644
      }
      /// Multiply two matrices, preserving their order.
      pub fn mul(&self, right: &Self) -> Result<Self, ShapeError> {
-@@ -205,9 +204,13 @@ impl<F: Field> Matrix<F> {
+@@ -205,9 +204,11 @@ impl<F: Field> Matrix<F> {
          let mut result = vec![F::zero(); k * k];
          for a in 0..k {
-             for c in 0..k {
+-            for c in 0..k {
 -                for b in 0..k {
 -                    result[a * k + b] += self.values[a * k + c] * right.values[c * k + b];
 -                }
-+                matrix_product_accumulate_row(
-+                    &right.values, &mut result, k, c * k, a * k, self.values[a * k + c],
-+                    |(mut accumulator, coefficient, value)| {
-+                        accumulator += coefficient * value;
-+                        accumulator
-+                    },
-+                );
-             }
+-            }
++            matrix_product_accumulate_coefficients(
++                &self.values, &right.values, &mut result, k, a * k,
++                |(mut accumulator, coefficient, value)| {
++                    accumulator += coefficient * value;
++                    accumulator
++                },
++            );
          }
          Self::new(k, result)
-@@ -226,6 +229,11 @@
+@@ -226,6 +227,11 @@
      pub fn validate(&self, width: usize) -> Result<(), ShapeError> {
          self.zero.validate(width)?;
          self.one.validate(width)
@@ -100,7 +100,7 @@ index afe8aaa..e6946b1 100644
      }
  }
 
-@@ -640,3 +648,76 @@ mod constant_fold_tests {
+@@ -640,3 +646,90 @@ mod constant_fold_tests {
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -175,6 +175,20 @@ index afe8aaa..e6946b1 100644
 +        let slot = output_start + column;
 +        output[slot] = accumulate((output[slot], coefficient, right[right_start + column]));
 +        column += 1;
++    }
++}
++
++/// Accumulate an output row over the shared matrix dimension in order.
++pub fn matrix_product_accumulate_coefficients<T: Copy, F: Copy + Fn((T, T, T)) -> T>(
++    left: &[T], right: &[T], output: &mut [T], width: usize, output_start: usize, accumulate: F,
++) {
++    let mut shared = 0;
++    while shared < width {
++        matrix_product_accumulate_row(
++            right, output, width, shared * width, output_start, left[output_start + shared],
++            accumulate,
++        );
++        shared += 1;
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
