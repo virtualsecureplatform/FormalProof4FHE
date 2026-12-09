@@ -927,7 +927,10 @@ def main():
     source, vector = args.source.resolve(), args.vector.resolve()
     git = lambda *cmd: subprocess.check_output(["git", "-C", str(source), *cmd])
     require(git("rev-parse", "HEAD").decode().strip() == PROFILE["source_commit"], "wrong Rust commit")
-    require(git("diff", "HEAD", "--no-ext-diff") == (HERE / "export-vector.patch").read_bytes(), "unexpected source changes")
+    patch = (HERE / "export-vector.patch").read_bytes()
+    # Git may emit an optional space on empty unified-diff context lines.
+    require(git("-c", "diff.suppressBlankEmpty=true", "diff", "HEAD", "--no-ext-diff")
+            == patch.replace(b"\n \n", b"\n\n"), "unexpected source changes")
     sys.path.insert(0, str(source / "tools"))
     from classical_profile_descriptor import Reader, decode_descriptor
     lines = (vector / "run.log").read_text().splitlines()

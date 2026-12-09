@@ -13,6 +13,74 @@ index 3bda9c7..00e534c 100644
 +        self.0
 +    }
 +}
+diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
+index 60390d2..86bf48e 100644
+--- a/snarks/src/packed_ntt.rs
++++ b/snarks/src/packed_ntt.rs
+@@ -317,27 +317,31 @@ where
+         .iter()
+         .map(|v| compressed_value(shape, v, &compression))
+         .collect::<Result<Vec<_>, _>>()?;
+-    coefficients
+-        .parameters
+-        .verify_many(
+-            trans,
+-            coefficients.commitment,
+-            &queries,
+-            &coefficient_values,
+-            &proof.coefficient_opening,
+-        )
+-        .map_err(convert)?;
+-    evaluations
+-        .parameters
+-        .verify_many(
+-            trans,
+-            evaluations.commitment,
+-            &queries,
+-            &evaluation_values,
+-            &proof.evaluation_opening,
+-        )
+-        .map_err(convert)?;
+-    Ok(())
++    ntt_opening_tail(|index| {
++        if index == 0 {
++            coefficients
++                .parameters
++                .verify_many(
++                    trans,
++                    coefficients.commitment,
++                    &queries,
++                    &coefficient_values,
++                    &proof.coefficient_opening,
++                )
++                .map_err(convert)
++        } else {
++            evaluations
++                .parameters
++                .verify_many(
++                    trans,
++                    evaluations.commitment,
++                    &queries,
++                    &evaluation_values,
++                    &proof.evaluation_opening,
++                )
++                .map_err(convert)
++        }
++    })
+ }
+
+ fn bind<F, H, P>(
+@@ -622,3 +626,10 @@ fn error(message: &str) -> Error {
+ fn convert(error: impl std::fmt::Display) -> Error {
+     Error(error.to_string())
+ }
++
++/// Run the two NTT openings in transcript order, stopping at the first error.
++pub fn ntt_opening_tail<E, F: FnMut(usize) -> Result<(), E>>(mut open_batch: F) -> Result<(), E> {
++    open_batch(0)?;
++    open_batch(1)?;
++    Ok(())
++}
 diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
 index daac448..726a5a7 100644
 --- a/snarks/src/packed_pbs/canonical/classical.rs

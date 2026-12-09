@@ -224,7 +224,8 @@ subprocess.run(["rustc", "--edition=2021", root_check / "main.rs", "-o", root_bi
 root_words = [int(x) for x in subprocess.check_output([root_bin], text=True).splitlines()]
 # Execute the verifier's local row check with the actual locked algebra
 # backend, against an independent polynomial evaluation oracle.
-ntt_verifier = pinned_file("snarks/src/packed_ntt.rs")
+ntt_path = "snarks/src/packed_ntt.rs"
+ntt_verifier = subprocess.check_output(["git", "-C", checkout, "show", f"{pin}:{ntt_path}"]).decode()
 verify_body = fragment(ntt_verifier, r"^pub fn verify_canonical<.*?^\}")
 fragment(verify_body, r"check_folded::<F>\(shape, &proof\.coefficients, &proof\.evaluations\)\?;")
 # The calibrated Parameters<C> backend inherits the permissive trait default.
@@ -583,9 +584,8 @@ for rows in ("coefficients", "evaluations"):
         .collect::<Result<Vec<_>, _>>()?;
 """
 ntt_opening_calls = []
-for slot, side in enumerate(("coefficient", "evaluation")):
-    opening_suffix += f"""
-    {side}s
+for side in ("coefficient", "evaluation"):
+    opening_call = f"""    {side}s
         .parameters
         .verify_many(
             trans,
@@ -594,18 +594,39 @@ for slot, side in enumerate(("coefficient", "evaluation")):
             &{side}_values,
             &proof.{side}_opening,
         )
-        .map_err(convert)?;
-"""
-    ntt_opening_calls.append(f"    open_batch({slot})?;")
-opening_suffix += "Ok(()) }"
+        .map_err(convert)"""
+    opening_suffix += opening_call + "?;\n"
+    ntt_opening_calls.append(opening_call)
+opening_suffix += "    Ok(())\n}"
 ntt_body = verify_body[verify_body.index("{"):]
 if re.sub(r"\s+", "", ntt_body) != re.sub(r"\s+", "", "{" + ntt_prefix + opening_suffix):
     raise SystemExit("Canonical NTT binding, row checks or batch openings differ from the audited sequence")
-# Abstract only the two verified calls (including their error conversion).
-# A single mutable callback retains their shared transcript across the calls.
-ntt_opening_tail_fn = (
-    "\npub fn ntt_opening_tail<E, F: FnMut(usize) -> Result<(), E>>(mut open_batch: F) -> Result<(), E> {\n"
-    + "\n".join(ntt_opening_calls) + "\n    Ok(())\n}\n")
+
+# The calibrated production verifier calls the very helper exported to Lean.
+# Verify the complete patched file, including the shared transcript capture,
+# both callback branches, and their original error conversion.
+ntt_opening_tail_source = """
+/// Run the two NTT openings in transcript order, stopping at the first error.
+pub fn ntt_opening_tail<E, F: FnMut(usize) -> Result<(), E>>(mut open_batch: F) -> Result<(), E> {
+    open_batch(0)?;
+    open_batch(1)?;
+    Ok(())
+}
+"""
+original_tail = "?;\n".join(ntt_opening_calls) + "?;\n    Ok(())\n}"
+patched_tail = (
+    "    ntt_opening_tail(|index| {\n        if index == 0 {\n"
+    + "\n".join("        " + line for line in ntt_opening_calls[0].splitlines())
+    + "\n        } else {\n"
+    + "\n".join("        " + line for line in ntt_opening_calls[1].splitlines())
+    + "\n        }\n    })\n}"
+)
+if ntt_verifier.count(original_tail) != 1:
+    raise SystemExit("Cannot identify the original NTT opening tail")
+patched_ntt_verifier = (checkout / ntt_path).read_text()
+if patched_ntt_verifier != ntt_verifier.replace(original_tail, patched_tail) + ntt_opening_tail_source:
+    raise SystemExit("Production NTT verifier differs from the checked opening callback and tail")
+ntt_opening_tail_fn = "\n" + fragment(patched_ntt_verifier, r"^pub fn ntt_opening_tail<.*?^\}") + "\n"
 fragment(plain_backend, r"fn verify_many\([^{}]*\) -> Result<\(\), Self::Error> \{\s*"
          r"Parameters::verify_many::<F, H>\(self, t, root, queries, values, proof\)\s*\}")
 batch_source = pinned_file("pcs/src/matrix_weighted.rs")
@@ -2104,9 +2125,10 @@ gold_wire_table += "\n".join(
 
 for path, name, alias in (
     ("pcs/src/matrix_weighted.rs", "BatchOpening", "WireBatchOpening"),
-    ("snarks/src/packed_ntt.rs", "CanonicalProof", "WireNttProof"),
+    (ntt_path, "CanonicalProof", "WireNttProof"),
 ):
-    layout = fragment(re.sub(r"^\s*///[^\n]*", "", pinned_file(path), flags=re.M),
+    source = patched_ntt_verifier if path == ntt_path else pinned_file(path)
+    layout = fragment(re.sub(r"^\s*///[^\n]*", "", source, flags=re.M),
                       rf"^pub struct {name}<.*?^\}}")
     gold_wire_table += "\n" + layout.replace(f"struct {name}", f"struct {alias}").replace(
         "Vec<Column<F, O>>", "Vec<WireColumn<F, O>>") + "\n"
@@ -4294,7 +4316,7 @@ fragment(entry, r"pub\(super\) type WireProof =\s*"
 # The Hadamard and NTT readers follow the derived struct order, including the
 # transparent single-field PackedProof wrapper around the round vectors.
 for path, layout in (
-    ("snarks/src/packed_ntt.rs", r"pub struct CanonicalProof<F, P> \{\s*pub coefficients: Vec<Vec<F>>,\s*"
+    (ntt_path, r"pub struct CanonicalProof<F, P> \{\s*pub coefficients: Vec<Vec<F>>,\s*"
      r"pub evaluations: Vec<Vec<F>>,\s*pub coefficient_opening: P,\s*pub evaluation_opening: P,\s*\}"),
     ("pcs/src/matrix_weighted.rs", r"pub struct BatchOpening<F, O> \{\s*pub test: Vec<F>,\s*"
      r"pub evaluations: Vec<Vec<F>>,\s*pub columns: Vec<Column<F, O>>,\s*\}"),
@@ -4309,7 +4331,8 @@ for path, layout in (
     ("pcs/src/matrix_weighted.rs", r"pub struct Opening<F, O> \{\s*pub test: Vec<F>,\s*"
      r"pub evaluation: Vec<F>,\s*pub columns: Vec<Column<F, O>>,\s*\}"),
 ):
-    source = re.sub(r"^\s*///[^\n]*", "", pinned_file(path), flags=re.M)
+    source = patched_ntt_verifier if path == ntt_path else pinned_file(path)
+    source = re.sub(r"^\s*///[^\n]*", "", source, flags=re.M)
     fragment(source, r"#\[derive\(Clone, Debug, Serialize, Deserialize\)\]\s*" + layout)
 fragment(pinned_file("sumcheck/src/lib.rs"), r"pub type Proof<F> = Vec<ProverMsg<F>>;")
 fragment(pinned_file("snarks/src/packed_extension_lookup/canonical/shared.rs"),
