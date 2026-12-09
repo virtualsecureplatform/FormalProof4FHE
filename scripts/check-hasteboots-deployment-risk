@@ -861,6 +861,7 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_field_of_native_sampler",
                 "HasteBootsExtractedStatement.prepared_batch_random_of_native_sampler",
                 "HasteBootsExtractedStatement.batch_encode_row_of_canonical_evaluation",
+                "HasteBootsExtractedStatement.batch_encode_row_of_ntt_words",
                 "HasteBootsExtractedStatement.batch_encode_responses_of_lane_writes",
                 "HasteBootsExtractedStatement.prepared_batch_response_reads_of_encoder",
                 "HasteBootsExtractedStatement.prepared_batch_index_output_of_start",

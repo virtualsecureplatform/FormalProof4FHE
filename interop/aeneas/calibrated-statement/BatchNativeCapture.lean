@@ -814,6 +814,37 @@ theorem batch_encode_row_of_canonical_evaluation (code : NativeGoldRowEncoding.C
         Option.getD_some] using atSlot
   exact returned.trans (congrArg some same)
 
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+/-- The encoder's per-symbol evaluation list is the exact model row return,
+with the same symbol-major coordinate layout as the native buffer. -/
+theorem batch_encode_row_of_ntt_words (code : NativeGoldRowEncoding.Code)
+    (input output : List GoldWord)
+    (valid : NativeGoldRowEncoding.check code = true) (inputSize : input.length = code.messageLength)
+    (padding : input.length ≤ 2 ^ code.logSize * code.blockWidth)
+    (primitive : IsPrimitiveRoot (NativeGoldSolinas.value code.planRoot) (2 ^ (code.logSize + 1)))
+    (words : output = List.ofFn (fun slot : Fin (2 ^ code.logSize * code.blockWidth) =>
+      let coordinate := finProdFinEquiv.symm slot
+      ConstructedGoldPbsSetupExists.word (NTTRowCheck.evaluation
+        (NTTButterfly.nodes code.logSize (NativeGoldSolinas.value code.planRoot))
+        (fun index => goldValue (input[index.val * code.blockWidth + coordinate.2.val]?.getD 0))
+        coordinate.1))) :
+    NativeGoldRowEncoding.encodeRow code input = some output := by
+  have canonical : ∀ word ∈ output, word.val < NativeFields.goldilocksModulus := by
+    intro word member
+    rw [words] at member
+    obtain ⟨slot, rfl⟩ := List.mem_ofFn.mp member
+    exact ZMod.val_lt (n := NativeFields.goldilocksModulus) _
+  have evaluation : NativeGoldRowMeaning.word code output = BlockEncoder.encode
+      (NTTButterfly.domain code.logSize (NativeGoldSolinas.value code.planRoot) primitive)
+      (NativeGoldRowMeaning.coefficients code (2 ^ code.logSize) input) := by
+    subst output
+    funext symbol lane
+    simp only [NativeGoldRowMeaning.word, List.getElem?_ofFn, (finProdFinEquiv (symbol, lane)).isLt,
+      dite_true, Option.getD_some, Fin.eta, Equiv.symm_apply_apply, ConstructedGoldPbsSetupExists.word_value]
+    rfl
+  exact batch_encode_row_of_canonical_evaluation code (2 ^ code.logSize) input output valid inputSize
+    (by rw [words, List.length_ofFn]) canonical (Nat.le_refl _) padding primitive evaluation
+
 open FormalProof4FHE.HasteBoots in
 /-- The disjoint lane slices written by the native response encoder
 reconstruct the complete modeled output in lane order. -/
