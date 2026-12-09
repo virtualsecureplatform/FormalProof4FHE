@@ -1735,7 +1735,9 @@ where
     Ok(weights)
 }
 """
-original_structured_weight_traversal = """        let rows = weights.len() * self.width;
+original_structured_weight_traversal = """        let weights = matrix_weights(self.width, &query[..self.left_vars])
+            .map_err(|_| Error("invalid left query"))?;
+        let rows = weights.len() * self.width;
         let mut result = vec![F::zero(); self.width * rows];
         for (left, weight) in weights.iter().enumerate() {
             for a in 0..self.width {
@@ -1745,7 +1747,11 @@ original_structured_weight_traversal = """        let rows = weights.len() * sel
             }
         }
         Ok(result)"""
-patched_structured_weight_traversal = """        Ok(structured_weight_buffer(&weights, self.width, F::zero, |weight| weight.values()))"""
+patched_structured_weight_traversal = """        structured_weight_from_query(
+            query, self.left_vars,
+            |prefix| matrix_weights(self.width, prefix).map_err(|_| Error("invalid left query")),
+            |weights| structured_weight_buffer(weights, self.width, F::zero, |weight| weight.values()),
+        )"""
 structured_weight_copy_source = """
 /// Copy one matrix row into its lane-major block in the structured weights.
 pub fn copy_structured_weight_row<T: Copy>(
@@ -1794,6 +1800,16 @@ pub fn structured_weight_buffer<T: Copy, M>(
     result
 }
 """
+structured_weight_query_source = """
+/// Expand the left query prefix and pack its weights for the verifier.
+pub fn structured_weight_from_query<P, M, T, E>(
+    query: &[P], left_vars: usize, expand: impl FnOnce(&[P]) -> Result<Vec<M>, E>,
+    pack: impl FnOnce(&[M]) -> Vec<T>,
+) -> Result<Vec<T>, E> {
+    let weights = expand(&query[..left_vars])?;
+    Ok(pack(&weights))
+}
+"""
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(original_batch_dimensions) != 1
         or batch_source.count(original_batch_binding_tail) != 1
@@ -1818,7 +1834,7 @@ if (batch_source.count(original_batch_finish) != 1 or batch_source.count(origina
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
         + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source + finish_fold_source
         + batch_dimensions_loop_source + batch_dimensions_source + batch_bind_inputs_source + batch_bind_message_source + context_digest_updates_source + batch_draw_samples_source
-        + batch_atomic_worklist_source + batch_dedup_source + batch_sort_source + batch_structured_weights_source + structured_weight_copy_source + structured_weight_allocation_source
+        + batch_atomic_worklist_source + batch_dedup_source + batch_sort_source + batch_structured_weights_source + structured_weight_copy_source + structured_weight_allocation_source + structured_weight_query_source
     )
 ):
     raise SystemExit("Production verifier differs from the checked batch shape, sampling, finish, grouping or response copy")
@@ -3556,6 +3572,10 @@ structured_weight_buffer_fn = "\n" + fragment(
 ) + "\n"
 structured_weight_allocation_fn = "\n" + fragment(
     patched_batch_source, r"^pub fn structured_weight_buffer<.*?^\}"
+) + "\n"
+
+structured_weight_query_fn = "\n" + fragment(
+    patched_batch_source, r"^pub fn structured_weight_from_query<.*?^\}"
 ) + "\n"
 
 get_indices = fragment(transcript_source, r"^    pub fn get_index_challenges\(.*?^    \}")
@@ -7138,7 +7158,7 @@ struct Geometry { width: usize, left_vars: usize }
 impl Geometry {
 """ + structured_weights.replace(original_structured_weight_traversal, patched_structured_weight_traversal) + """
 }
-""" + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + structured_weight_allocation_fn + """
+""" + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + structured_weight_allocation_fn + structured_weight_query_fn + """
 fn matrix(values: [u64; 4]) -> Matrix<Goldilocks> {
     Matrix::new(2, values.into_iter().map(Goldilocks::new).collect()).unwrap()
 }
@@ -9453,7 +9473,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + structured_weight_allocation_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn + matrix_weight_expansion_fn + matrix_weight_step_fn + matrix_identity_fn + matrix_weight_start_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + structured_weight_allocation_fn + structured_weight_query_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn + matrix_weight_expansion_fn + matrix_weight_step_fn + matrix_identity_fn + matrix_weight_start_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10676,6 +10696,7 @@ decls.append("HasteBootsExtractedStatement.gold_matrix_weights_start_exact")
 decls.append("HasteBootsExtractedStatement.gold_matrix_weights_initialized_exact")
 decls.append("HasteBootsExtractedStatement.structured_weight_allocation_exact")
 decls.append("HasteBootsExtractedStatement.gold_structured_weight_buffer_exact")
+decls.append("HasteBootsExtractedStatement.gold_structured_query_exact")
 decls.append("HasteBootsExtractedStatement.batch_collect_structured_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_structured_weights_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")
@@ -10817,6 +10838,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["MatrixWeightIdentity.lean"]
                    + proof_sources["MatrixWeightStart.lean"]
                    + proof_sources["StructuredWeightAllocation.lean"]
+                   + proof_sources["StructuredWeightQuery.lean"]
                    + proof_sources["PackedRowAccumulation.lean"]
                    + proof_sources["PackedMatrixAccumulation.lean"] + proof_sources["PackedMatrixFold.lean"]
                    + proof_sources["PackedFoldWithMatrix.lean"]

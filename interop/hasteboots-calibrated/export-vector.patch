@@ -497,7 +497,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
 
      fn bind<F, H>(
-@@ -659,39 +637,35 @@
+@@ -659,39 +637,37 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -545,8 +545,8 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
 
      fn structured<F: PrimeField>(&self, query: &[MatrixPair<F>]) -> Result<Vec<F>, Error> {
-         let weights = matrix_weights(self.width, &query[..self.left_vars])
-             .map_err(|_| Error("invalid left query"))?;
+-        let weights = matrix_weights(self.width, &query[..self.left_vars])
+-            .map_err(|_| Error("invalid left query"))?;
 -        let rows = weights.len() * self.width;
 -        let mut result = vec![F::zero(); self.width * rows];
 -        for (left, weight) in weights.iter().enumerate() {
@@ -557,11 +557,15 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 -            }
 -        }
 -        Ok(result)
-+        Ok(structured_weight_buffer(&weights, self.width, F::zero, |weight| weight.values()))
++        structured_weight_from_query(
++            query, self.left_vars,
++            |prefix| matrix_weights(self.width, prefix).map_err(|_| Error("invalid left query")),
++            |weights| structured_weight_buffer(weights, self.width, F::zero, |weight| weight.values()),
++        )
      }
 
      fn aggregate<F: PrimeField>(&self, table: &PackedTable<F>, weights: &[F]) -> Vec<F>
-@@ -739,20 +713,18 @@
+@@ -739,20 +715,18 @@
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -588,7 +592,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +860,14 @@
+@@ -888,12 +862,14 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -607,7 +611,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1061,382 @@
+@@ -1087,3 +1063,391 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -989,6 +993,15 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 +    let mut result = vec![zero(); width * rows];
 +    copy_structured_weight_buffer(weights, &mut result, width, rows, values);
 +    result
++}
++
++/// Expand the left query prefix and pack its weights for the verifier.
++pub fn structured_weight_from_query<P, M, T, E>(
++    query: &[P], left_vars: usize, expand: impl FnOnce(&[P]) -> Result<Vec<M>, E>,
++    pack: impl FnOnce(&[M]) -> Vec<T>,
++) -> Result<Vec<T>, E> {
++    let weights = expand(&query[..left_vars])?;
++    Ok(pack(&weights))
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
