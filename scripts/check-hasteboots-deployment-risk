@@ -968,6 +968,7 @@ def main():
                     "HasteBootsExtractedStatement.ntt_packed_fold_loop_exact",
                     "HasteBootsExtractedStatement.ntt_packed_claim_callback_exact",
                     "HasteBootsExtractedStatement.sampled_ntt_packed_claim_arrays_exact",
+                    "HasteBootsExtractedStatement.sampled_ntt_packed_opening_inputs_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_opening_receipt",
                     "HasteBootsExtractedStatement.ntt_opening_tail_exact_return_and_log",
                 )
