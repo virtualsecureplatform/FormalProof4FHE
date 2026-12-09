@@ -3,6 +3,24 @@ namespace HasteBootsExtractedStatement
 open Aeneas Aeneas.Std Result
 open FormalProof4FHE.HasteBoots
 
+/-- The five updates to the classical transcript's SHAKE state for a
+serialized batch binding frame. -/
+def batchBindingFrameWrites (context root : NativeRootMessage.Digest)
+    (queries : NativePrefixCodec.Vector NativeGoldPcsWire.Query) (values : NativeLookupRequestWire.Table) :
+    List InputIndexedOracle.Input :=
+  let label := batchBindingMessageLabel.val.map (fun byte => byte.bv.toFin)
+  let message := compiledBatchBindingPayload context root queries values
+  [[1], TranscriptFrame.littleEndian 8 label.length, label,
+    TranscriptFrame.littleEndian 8 message.length, message]
+
+theorem batch_binding_frame_writes_exact (context root : NativeRootMessage.Digest)
+    (queries : NativePrefixCodec.Vector NativeGoldPcsWire.Query) (values : NativeLookupRequestWire.Table) :
+    (batchBindingFrameWrites context root queries values).flatten =
+      TranscriptFrame.encode ⟨1, NativeTranscript.utf8 "mw batched row-code v1",
+        NativeGoldBatchBinding.payload context root queries values⟩ := by
+  rw [batchBindingFrameWrites, batch_binding_message_label_exact, compiled_batch_binding_payload_exact,
+    native_append_frame]
+
 /-- The batch binding handoff follows from the compiled serializer's byte
 stream and the exact native label, with no modeled payload assumption. -/
 theorem production_batch_bind_serialized_message_refines {F G : Type}
@@ -27,9 +45,8 @@ theorem production_batch_bind_serialized_message_refines {F G : Type}
         ctx.parameters) world).run.1 = match computed with | .Ok context => some context | .Err _ => none)
     (appendAt : ∀ context, ∃ after,
       append.call_mut before (batchBindingMessageLabel, (context, ctx.root, queries, values)) = ok ((), after) ∧
-      represents after = NativeTranscript.appendBytes (represents before)
-        (batchBindingMessageLabel.val.map (fun byte => byte.bv.toFin))
-        (compiledBatchBindingPayload context ctx.root ctx.queries ctx.values)) :
+      represents after = { represents before with input :=
+        (represents before).input ++ (batchBindingFrameWrites context ctx.root ctx.queries ctx.values).flatten }) :
     ∃ returned after, productionBatchBind copy digest append ctx.root queries values
       arity width digestStart before = ok (returned, after) ∧
       (OracleProgram.run (NativeGoldBatchBinding.protocol NativeGoldBlockCode.description.row
@@ -42,7 +59,7 @@ theorem production_batch_bind_serialized_message_refines {F G : Type}
   intro context
   obtain ⟨after, ran, serialized⟩ := appendAt context
   refine ⟨after, ran, ?_⟩
-  rw [serialized, batch_binding_message_label_exact, compiled_batch_binding_payload_exact]
+  rw [serialized, batch_binding_frame_writes_exact]
   rfl
 
 end HasteBootsExtractedStatement

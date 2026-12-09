@@ -979,6 +979,7 @@ def main():
                                     "HasteBootsExtractedStatement.compiled_batch_binding_pair_bytes_exact",
                                     "HasteBootsExtractedStatement.compiled_batch_binding_query_bytes_exact",
                                     "HasteBootsExtractedStatement.compiled_batch_binding_payload_exact",
+                                    "HasteBootsExtractedStatement.batch_binding_frame_writes_exact",
                                     "HasteBootsExtractedStatement.production_batch_bind_serialized_message_refines",
                                 )
                 if has_lean_declaration(statement, "theorem", "production_batch_opening_dimensions_exact"):
