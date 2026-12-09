@@ -5780,6 +5780,44 @@ theorem batch_sampling_tail_exact {E F : Type}
       | Err _ => rfl
       | Ok value => cases value; rfl
 
+open FormalProof4FHE.HasteBoots in
+/-- The extracted sampling segment rejects exactly at the modeled structured
+query failure. On success it binds the responses and makes the index request,
+leaving the distinct-count decision to the following guard. -/
+theorem batch_sampling_tail_after_field {E F : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (state : NativeFieldVector.State) (next : NativeTranscript.Transcript)
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E))
+    (native afterField afterStructured : F) (structuredError : E)
+    (field : call.call_mut native 0#usize = ok (.Ok (), afterField))
+    (structured : call.call_mut afterField 1#usize = ok
+      ((match NativeGoldBatchColumns.structured ctx.parameters binding.queries with
+        | none => .Err structuredError
+        | some _ => .Ok ()), afterStructured))
+    (sampling : ∀ weights, NativeGoldBatchColumns.structured ctx.parameters binding.queries = some weights →
+      ∃ afterResponses afterIndices,
+        call.call_mut afterStructured 2#usize = ok (.Ok (), afterResponses) ∧
+        call.call_mut afterResponses 3#usize = ok (.Ok (), afterIndices)) :
+    statement.batch_sampling_tail call native = ok
+      (match (OracleProgram.run (NativeGoldBatchColumns.afterField NativeGoldBlockCode.description
+        ctx.parameters ctx.opening geometry binding (.finished state next)) world).run.1 with
+      | .rejected .structured _ => .Err structuredError
+      | _ => .Ok ()) := by
+  rw [batch_sampling_tail_exact]
+  simp only [field, bind_tc_ok, structured, NativeGoldBatchColumns.run_afterField]
+  cases computed : NativeGoldBatchColumns.structured ctx.parameters binding.queries with
+  | none => rfl
+  | some weights =>
+    obtain ⟨afterResponses, afterIndices, responses, indices⟩ := sampling weights computed
+    simp only [responses, indices, bind_tc_ok]
+    cases (OracleProgram.run (NativeIndexRequest.request
+      (NativeGoldBatchOpening.bindResponses next ctx.opening) NativeGoldBatchColumns.label
+      (NativeGoldBlockCode.description.row.blocks ctx.parameters.code) ctx.parameters.queries) world).run.1 with
+    | none => rfl
+    | some sample =>
+      by_cases count : ctx.opening.columns.val.length = sample.indices.length <;> simp [count]
+
 /-- The extracted batch finish runs the original-claim loop only after Rayon succeeds. -/
 theorem batch_finish_tail_exact {E F : Type}
     (workers : core.result.Result Unit E)
