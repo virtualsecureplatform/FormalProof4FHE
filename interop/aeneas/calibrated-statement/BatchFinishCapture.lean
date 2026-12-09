@@ -293,6 +293,87 @@ theorem prepared_batch_sha512_finish_of_live_opening
     evaluations fits width rows stride block cols nativeCount widthAt rowsAt strideAt blockAt
     randomAt testAt structuredAt evaluationsAt copy claimCopy colsAt countAt
 
+open FormalProof4FHE.HasteBoots in
+/-- Checked encoder returns from the live opening supply the response words
+used by the extracted SHA-512 callbacks and batch finish. -/
+theorem prepared_batch_sha512_finish_after_live_encoding
+    (target : System.Platform.numBits = 64)
+    (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
+    (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
+    (ctx : NativeGoldBatchPcsProgram.Context) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx)
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)).run.1 =
+      .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (openingAt : ctx.opening = wireBatchOpeningModel target opening)
+    (key reply : InputIndexedOracle.Input) (indices : alloc.vec.Vec Std.Usize)
+    (random test : Slice Std.U64) (structured : Slice (alloc.vec.Vec Std.U64))
+    (evaluations : Slice (Slice Std.U64))
+    (domain : CalibratedNttSize) (eight : Bool) (n : Std.Usize) (scratch : Slice Std.U64)
+    (size : n.val = 2 ^ domain.log) (widthFits : ctx.parameters.width.val ≤ Usize.max)
+    (initial : scratch.val = List.replicate (2 ^ domain.log) (0#u64))
+    (testTree : EncoderRowTree ctx.parameters.width.val)
+    (trees : List (EncoderRowTree ctx.parameters.width.val))
+    (treesAt : trees.length = (wireBatchEvaluationView opening).val.length)
+    (collect : EncoderRowTree (((wireBatchEvaluationView opening).val.zip trees).length))
+    (width rows stride block cols nativeCount : Std.Usize)
+    (capacity : ctx.parameters.width.val * stride.val ≤ Usize.max)
+    (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
+    (strideAt : stride.val = work.geometry.stride) (blockAt : block.val = work.geometry.blockWidth)
+    (randomAt : random.val.map wireWord = work.random)
+    (structuredAt : structured.val.map (fun row => row.val.map wireWord) = work.weights)
+    (copy : core.marker.Copy NativeRootMessage.Digest) (claimCopy : core.marker.Copy Std.U64)
+    (colsAt : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
+    (countAt : nativeCount.val = work.binding.queries.val.length) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+    let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
+    ∀ (valid : NativeGoldRowEncoding.check code = true) (logAt : code.logSize = domain.log)
+      (rootAt : code.planRoot = domain.root) (blockSizeAt : block.val = code.blockWidth)
+      (strideSizeAt : stride.val = 2 ^ code.logSize * code.blockWidth)
+      (encoded : batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
+        n block stride claimCopy scratch capacity (alloc.vec.Vec.deref opening.test, testTree)
+        ((wireBatchEvaluationView opening).val.zip trees) collect = ok (test, evaluations.val)),
+    ∃ (testAt : test.val.map wireWord = work.test)
+      (evaluationsAt : evaluations.val.map (fun row => row.val.map wireWord) = work.evaluations),
+    ∀ (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
+        some (.output key 0 reply))
+      (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+        ctx.parameters.queries.val reply) = indices.val.map UScalar.val),
+    let columns := preparedBatchColumnReadsOfLiveOpening target ctx world work prepared
+      opening openingAt key reply indices observed decoded
+    let callback := preparedBatchSha512Callbacks hasAvx2 work columns random test structured evaluations.val
+      evaluations.property width rows stride block widthAt rowsAt strideAt blockAt randomAt testAt structuredAt evaluationsAt copy
+    (∀ slot, ∃ flow, callback slot = ok flow) ∧
+    ∀ (flag : Bool) (drive : RayonDrive (Fin work.jobs.length) String),
+      RayonRun (List.finRange work.jobs.length) flag drive → drive.finished flag →
+      (∀ slot flow, (slot, flow) ∈ drive.completed → callback slot = ok flow) →
+      ∃ result, (do
+          let workers ← drive.runCallbacks callback >>= statement.rayon_control.result_finish
+          statement.batch_finish_tail
+            (batchNativeClaimCallback (preparedBatchComparison target ctx work claimCopy width cols)
+              "incorrect batch opening value") workers () nativeCount) = ok result ∧
+        (result = .Ok () ↔
+          (∀ slot, (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot))
+            world).run.1 = true) ∧
+          NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()) := by
+  intro world code valid logAt rootAt blockSizeAt strideSizeAt encoded
+  obtain ⟨testOut, valuesOut, returned, testWords, evaluationWords⟩ :=
+    prepared_batch_response_drive_of_live_opening target ctx world work prepared opening openingAt
+      domain eight n block stride claimCopy scratch size widthFits initial capacity testTree trees treesAt collect
+      valid logAt rootAt blockSizeAt strideSizeAt
+  obtain ⟨testEq, evaluationsEq⟩ := Prod.mk.inj (Result.ok.inj (returned.symm.trans encoded))
+  have testAt : test.val.map wireWord = work.test := testEq ▸ testWords
+  have evaluationsAt : evaluations.val.map (fun row => row.val.map wireWord) = work.evaluations :=
+    evaluationsEq ▸ evaluationWords
+  refine ⟨testAt, evaluationsAt, ?_⟩
+  exact prepared_batch_sha512_finish_of_live_opening target hasAvx2 partition complete squeeze
+    ctx work prepared tables message blockSize blowup constructed opening openingAt key reply indices
+    random test structured evaluations.val evaluations.property width rows stride block cols nativeCount
+    widthAt rowsAt strideAt blockAt randomAt testAt structuredAt evaluationsAt copy claimCopy colsAt countAt
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- The checked native capture supplies the exact extracted finish return,
 the NTT receipt decision, and the modeled ordered observations. -/

@@ -2489,6 +2489,49 @@ def preparedBatchColumnReadsOfLiveOpening
     (wireBatchColumnView opening) (by rw [openingAt]; exact wireBatchColumnView_at target opening)
 
 open FormalProof4FHE.HasteBoots in
+/-- The ordered drive reads the test and evaluation rows directly from the
+live opening, and returns the exact encoded buffers used by preparation. -/
+theorem prepared_batch_response_drive_of_live_opening
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (openingAt : ctx.opening = wireBatchOpeningModel target opening)
+    (domain : CalibratedNttSize) (eight : Bool) (n block stride : Std.Usize)
+    (copy : core.marker.Copy Std.U64) (scratch : Slice Std.U64)
+    (size : n.val = 2 ^ domain.log) (fits : ctx.parameters.width.val ≤ Usize.max)
+    (initial : scratch.val = List.replicate (2 ^ domain.log) (0#u64))
+    (capacity : ctx.parameters.width.val * stride.val ≤ Usize.max)
+    (testTree : EncoderRowTree ctx.parameters.width.val)
+    (trees : List (EncoderRowTree ctx.parameters.width.val))
+    (treesAt : trees.length = (wireBatchEvaluationView opening).val.length)
+    (collect : EncoderRowTree (((wireBatchEvaluationView opening).val.zip trees).length)) :
+    let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
+    NativeGoldRowEncoding.check code = true →
+    code.logSize = domain.log →
+    code.planRoot = domain.root →
+    block.val = code.blockWidth →
+    stride.val = 2 ^ code.logSize * code.blockWidth →
+    ∃ testOut valuesOut,
+      batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
+        n block stride copy scratch capacity (alloc.vec.Vec.deref opening.test, testTree)
+        ((wireBatchEvaluationView opening).val.zip trees) collect = ok (testOut, valuesOut) ∧
+      testOut.val.map wireWord = work.test ∧
+      valuesOut.map (fun row => row.val.map wireWord) = work.evaluations := by
+  have testAt : (alloc.vec.Vec.deref opening.test).val.map wireWord = ctx.opening.test.val :=
+    congrArg (fun (value : NativeGoldBatchOpening.Opening) => value.test.val) openingAt.symm
+  have evaluationsAt :
+      ((wireBatchEvaluationView opening).val.zip trees).map (fun job => job.1.val.map wireWord) =
+        ctx.opening.evaluations.val.map (fun row => row.val) := by
+    change ((wireBatchEvaluationView opening).val.zip trees).map
+      ((fun row : Slice Std.U64 => row.val.map wireWord) ∘ Prod.fst) = _
+    rw [← List.map_map, List.map_fst_zip treesAt.ge, openingAt]
+    simp only [wireBatchEvaluationView, wireBatchOpeningModel, wireOpeningModel, goldWireTable, List.map_map]; rfl
+  exact prepared_batch_response_drive_exact ctx world work prepared domain eight n block stride copy scratch
+    size fits initial capacity _ _ collect testAt evaluationsAt
+
+open FormalProof4FHE.HasteBoots in
 /-- A folder-local callback in the native zip reads the exact column,
 index, and path retained in the prepared operands. -/
 theorem prepared_batch_column_read_zip_segment
