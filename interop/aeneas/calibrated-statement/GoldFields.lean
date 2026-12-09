@@ -5964,6 +5964,79 @@ theorem classical_stage_final_child_acceptance {S E F : Type} (shape : S)
   rw [returned, classical_stage_results_exact]
   rfl
 
+open NativeGoldNttRelationOpenings in
+/-- Relate each native batch return and transcript handoff to the modeled opening step. -/
+def NttBatchOpeningCallbackAgreement {E F M : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E))
+    (tables : NativeGoldBlockCode.Tables) (query : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (fieldFuel : Nat) (choose : NativeGoldBatchPcsProgram.Scheduler M) (workerFuel : Nat)
+    (world : InputIndexedOracle.World) (represents : F → List Item → Progress M → Prop) : Prop :=
+    ∀ word native (item : Item) rest before,
+      represents native (item :: rest) before →
+      let child : Call := ⟨word.val, item.1.1, query, item.1.2, item.2⟩
+      let outcome := (OracleProgram.run (NativeGoldBatchPcsProgram.program
+        (child.context tables fieldFuel before.parent) choose workerFuel before.memory) world).run.1
+      match advance before child outcome with
+      | none => ∃ error updated, call.call_mut native word = ok (.Err error, updated)
+      | some after => ∃ updated, call.call_mut native word = ok (.Ok (), updated) ∧
+        represents updated rest after
+
+open NativeGoldNttRelationOpenings in
+private theorem ntt_batch_opening_trace_acceptance {E F M : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E))
+    (tables : NativeGoldBlockCode.Tables) (query : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (fieldFuel : Nat) (choose : NativeGoldBatchPcsProgram.Scheduler M) (workerFuel : Nat)
+    (world : InputIndexedOracle.World) (represents : F → List Item → Progress M → Prop)
+    (agree : NttBatchOpeningCallbackAgreement call tables query fieldFuel choose workerFuel world represents)
+    {index items before result log}
+    (trace : Trace tables query fieldFuel choose workerFuel world index items before result log) :
+    ∀ (word : Std.Usize) native, word.val = index →
+      index + items.length ≤ Usize.max → represents native items before →
+      (runClassicalChildCalls call items.length word native = ok (.Ok ()) ↔
+        ∃ after, result = .done after) := by
+  unfold NttBatchOpeningCallbackAgreement at agree
+  induction trace with
+  | done index before =>
+    intro word native atIndex fits related
+    simp [runClassicalChildCalls]
+  | stopped index item rest before outcome log executed rejected =>
+    intro word native atIndex fits related
+    have current := agree word native item rest before related
+    dsimp only at current
+    rw [atIndex, executed, rejected] at current
+    obtain ⟨error, updated, called⟩ := current
+    simp [runClassicalChildCalls, called, bind_tc_ok]
+  | passed index item rest before after outcome log result later executed advanced tail ih =>
+    intro word native atIndex fits related
+    have current := agree word native item rest before related
+    dsimp only at current
+    rw [atIndex, executed, advanced] at current
+    obtain ⟨updated, called, relatedTail⟩ := current
+    have one : (1#usize : Std.Usize).val = 1 := rfl
+    obtain ⟨next, added, nextValue⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := word) (y := 1#usize) (by simp only [one, atIndex, List.length_cons] at *; omega))
+    simp only [one, atIndex] at nextValue
+    simp only [List.length_cons, runClassicalChildCalls, called, bind_tc_ok, added]
+    exact ih next updated nextValue (by simp only [List.length_cons] at fits; omega) relatedTail
+
+open NativeGoldNttRelationOpenings in
+/-- Per-batch native agreement gives the extracted NTT tail exactly the
+success verdict of the checked coefficient and evaluation trace. -/
+theorem ntt_opening_tail_acceptance {E F M : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E)) (native : F)
+    (tables : NativeGoldBlockCode.Tables) (query : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (fieldFuel : Nat) (choose : NativeGoldBatchPcsProgram.Scheduler M) (workerFuel : Nat)
+    (world : InputIndexedOracle.World) (represents : F → List Item → Progress M → Prop)
+    (agree : NttBatchOpeningCallbackAgreement call tables query fieldFuel choose workerFuel world represents)
+    (coefficient evaluation : Item) (before : Progress M)
+    (result : NativeGoldNttRelationOpenings.Result M) (log : List NativeTranscript.Observation)
+    (trace : Trace tables query fieldFuel choose workerFuel world 0 [coefficient, evaluation] before result log)
+    (related : represents native [coefficient, evaluation] before) :
+    statement.ntt_opening_tail call native = ok (.Ok ()) ↔ ∃ after, result = .done after := by
+  rw [ntt_opening_tail_exact, classical_child_calls_exact]
+  exact ntt_batch_opening_trace_acceptance call tables query fieldFuel choose workerFuel world
+    represents agree trace 0#usize native rfl (by scalar_tac) related
+
 open NativeGoldPbsNttLoop in
 /-- The native callback and the Lean NTT child agree on rejection or on
 the state and remaining operands carried into the next iteration. -/
