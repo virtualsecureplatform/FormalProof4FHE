@@ -8181,6 +8181,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.batch_gold_vector_native_structured_error",
          "HasteBootsExtractedStatement.batch_gold_vector_native_groups_erasure",
          "HasteBootsExtractedStatement.batch_gold_vector_native_coordinate_erasure",
+         "HasteBootsExtractedStatement.batch_gold_vector_native_worker_exact",
          "HasteBootsExtractedStatement.batch_gold_coordinate_groups_exact",
          "HasteBootsExtractedStatement.batch_gold_coordinate_worker_exact",
          "HasteBootsExtractedStatement.batch_gold_authenticated_worker_exact",

@@ -697,4 +697,192 @@ theorem batch_gold_vector_native_coordinate_erasure
       | div => rfl
       | ok result => cases result <;> rfl
 
+private def batchNativeRangeBody {E : Type} (check : Usize → Result (core.result.Result Unit E))
+    (range : core.ops.range.Range Usize) :
+      Result (ControlFlow (core.ops.range.Range Usize) (core.result.Result Unit E)) := do
+  let fetched ← core.iter.range.IteratorRange.next core.iter.range.StepUsize range
+  match fetched.1 with
+  | none => ok (.done (.Ok ()))
+  | some coordinate =>
+    let result ← check coordinate
+    match result with
+    | .Ok _ => ok (.cont fetched.2)
+    | .Err _ => ok (.done result)
+
+/-- The normalized Rust range scan accepts exactly when all in-range checks accept. -/
+private theorem batch_native_range_exact {E : Type} (check : Usize → Result (core.result.Result Unit E))
+    (range : core.ops.range.Range Usize) (valid : Nat → Bool)
+    (agrees : ∀ coordinate : Usize, range.start.val ≤ coordinate.val → coordinate.val < range.end.val →
+      ∃ result, check coordinate = ok result ∧ (result = .Ok () ↔ valid coordinate.val = true)) :
+    ∃ result, loop (batchNativeRangeBody check) range = ok result ∧
+      (result = .Ok () ↔ ∀ coordinate, range.start.val ≤ coordinate → coordinate < range.end.val →
+        valid coordinate = true) := by
+  rw [batch_loop_unfold]
+  by_cases nonempty : range.start.val < range.end.val
+  · obtain ⟨⟨coordinate, next⟩, fetched, coordinateEq, startEq, endEq⟩ :=
+      WP.spec_imp_exists (core.iter.range.IteratorRange.next_Usize_some_spec range nonempty)
+    subst coordinate
+    obtain ⟨result, checked, verdict⟩ := agrees range.start (Nat.le_refl _) nonempty
+    simp only [batchNativeRangeBody, fetched, checked, bind_tc_ok]
+    cases result with
+    | Err error =>
+      refine ⟨.Err error, rfl, ⟨?_, ?_⟩⟩
+      · intro impossible
+        cases impossible
+      · exact fun all => verdict.mpr (all _ (Nat.le_refl _) nonempty)
+    | Ok value =>
+      cases value
+      have later : ∀ coordinate : Usize, next.start.val ≤ coordinate.val →
+          coordinate.val < next.end.val → ∃ result, check coordinate = ok result ∧
+          (result = .Ok () ↔ valid coordinate.val = true) := by
+        intro coordinate after before
+        exact agrees coordinate (by omega) (by rwa [endEq] at before)
+      obtain ⟨result, executed, correct⟩ := batch_native_range_exact check next valid later
+      refine ⟨result, executed, correct.trans ?_⟩
+      constructor
+      · intro tail coordinate after before
+        by_cases first : coordinate = range.start.val
+        · simpa only [first] using verdict.mp rfl
+        · exact tail coordinate (by omega) (by rwa [endEq])
+      · intro all coordinate after before
+        exact all coordinate (by omega) (by rwa [← endEq])
+  · obtain ⟨⟨coordinate, next⟩, exhausted, coordinateEq, _⟩ :=
+      WP.spec_imp_exists (core.iter.range.IteratorRange.next_Usize_none_spec range (Nat.le_of_not_gt nonempty))
+    subst coordinate
+    simp only [batchNativeRangeBody, exhausted, bind_tc_ok]
+    exact ⟨.Ok (), rfl, ⟨fun _ _ after before => (nonempty (after.trans_lt before)).elim, fun _ => rfl⟩⟩
+termination_by range.end.val - range.start.val
+decreasing_by rw [endEq, startEq]; omega
+
+open FormalProof4FHE.HasteBoots in
+/-- The error-preserving worker returns on prepared arrays and accepts exactly the modeled batch coordinates. -/
+theorem batch_gold_vector_native_worker_exact
+    (g : NativeBrakedownParameters.Geometry) (random test values : Slice Std.U64)
+    (structured responses : Slice (alloc.vec.Vec Std.U64))
+    (groups : List (List Std.U64 × List Std.U64)) (width rows stride index block : Std.Usize)
+    (authenticated : Bool)
+    (rowsAt : rows.val = g.rows)
+    (strideAt : stride.val = g.stride) (blockAt : block.val = g.blockWidth)
+    (layout : g.stride = g.blocks * g.blockWidth) (indexBound : index.val < g.blocks)
+    (randomSize : random.length = width.val * rows.val) (testSize : test.length = width.val * stride.val)
+    (valuesSize : values.length = rows.val * block.val)
+    (groupSizes : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val)
+    (groupsAt : (structured.val.zip responses.val).map (fun pair => (pair.1.val, pair.2.val)) = groups) :
+    ∃ result, statement.batch_gold_vector_native_worker authenticated random test values structured responses
+      width rows stride index block = ok result ∧
+      (result = .Ok () ↔
+        (if authenticated then (List.range width.val).allM (fun lane => (List.range g.blockWidth).allM
+          (batchRawCoordinate g random.val test.val values.val groups index.val lane)) else ok false) = ok true) := by
+  cases authenticated with
+  | false => exact ⟨.Err .Authentication, rfl, by simp⟩
+  | true =>
+    have zero : (0#usize : Usize).val = 0 := rfl
+    let valid := NativeGoldBatchColumnWorker.coordinate g (random.val.map wireWord)
+      (test.val.map wireWord) (values.val.map wireWord) (batchGroupWords groups) index.val
+    have randomShape : random.val.length = width.val * g.rows := by simpa only [← rowsAt] using randomSize
+    have testShape : test.val.length = width.val * g.stride := by simpa only [← strideAt] using testSize
+    have valuesShape : values.val.length = g.rows * g.blockWidth := by
+      simpa only [← rowsAt, ← blockAt] using valuesSize
+    have groupShape : ∀ group ∈ groups, group.1.length = width.val * g.rows ∧
+        group.2.length = width.val * g.stride := fun group member =>
+      by simpa only [← rowsAt, ← strideAt] using groupSizes group member
+    have oneLane (lane : Usize) (laneBound : lane.val < width.val) :
+        ∃ result, statement.batch_gold_vector_native_lane random test values structured responses
+          lane rows stride index block = ok result ∧
+          (result = .Ok () ↔ ((List.range g.blockWidth).all (valid lane.val)) = true) := by
+      obtain ⟨result, executed, criteria⟩ := batch_native_range_exact
+        (statement.batch_gold_vector_native_coordinate random test values structured responses lane rows stride index block)
+        ⟨0#usize, block⟩ (valid lane.val) (by
+          intro coordinate _ coordinateBound
+          have exactBool :=
+            batch_gold_vector_coordinate_worker_exact g random test values structured responses groups width lane rows
+              stride index block coordinate rowsAt strideAt blockAt layout laneBound indexBound coordinateBound
+              randomSize testSize valuesSize groupSizes groupsAt
+          rw [batch_coordinate_from_arrays g random.val test.val values.val groups width.val index.val
+            lane.val coordinate.val layout indexBound laneBound (blockAt ▸ coordinateBound) randomShape testShape
+            valuesShape groupShape] at exactBool
+          have projected := batch_gold_vector_native_coordinate_erasure random test values structured responses
+            lane rows stride index block coordinate
+          rw [exactBool] at projected
+          cases tested : statement.batch_gold_vector_native_coordinate random test values structured responses
+              lane rows stride index block coordinate with
+          | fail error => simp [tested] at projected
+          | div => simp [tested] at projected
+          | ok result =>
+            refine ⟨result, rfl, ?_⟩
+            rw [tested, bind_tc_ok] at projected
+            cases result with
+            | Ok value =>
+              cases value
+              have same : true = valid lane.val coordinate.val := Result.ok.inj projected
+              rw [← same]
+              simp
+            | Err error =>
+              have same : false = valid lane.val coordinate.val := Result.ok.inj projected
+              rw [← same]
+              simp)
+      refine ⟨result, ?_, ?_⟩
+      · unfold statement.batch_gold_vector_native_lane statement.batch_gold_vector_native_lane_loop
+        have body : statement.batch_gold_vector_native_lane_loop.body random test values structured responses
+            lane rows stride index block =
+            batchNativeRangeBody (statement.batch_gold_vector_native_coordinate random test values
+              structured responses lane rows stride index block) := by
+          funext range
+          unfold statement.batch_gold_vector_native_lane_loop.body batchNativeRangeBody
+          cases core.iter.range.IteratorRange.next core.iter.range.StepUsize range with
+          | fail error => rfl
+          | div => rfl
+          | ok fetched =>
+            obtain ⟨item, next⟩ := fetched
+            cases item with
+            | none => rfl
+            | some coordinate =>
+              simp only [bind_tc_ok]
+              cases statement.batch_gold_vector_native_coordinate random test values structured responses
+                  lane rows stride index block coordinate with
+              | fail error => rfl
+              | div => rfl
+              | ok result => cases result <;> rfl
+        rw [body]
+        exact executed
+      · rw [criteria, List.all_eq_true, ← blockAt]
+        simp only [List.mem_range, zero, Nat.zero_le, true_implies]
+    obtain ⟨result, executed, criteria⟩ := batch_native_range_exact
+      (fun lane => statement.batch_gold_vector_native_lane random test values structured responses lane rows stride index block)
+      ⟨0#usize, width⟩ (fun lane => (List.range g.blockWidth).all (valid lane)) (by
+        intro lane _ laneBound
+        exact oneLane lane laneBound)
+    have returned : statement.batch_gold_vector_native_worker true random test values structured responses
+        width rows stride index block = ok result := by
+      simp only [statement.batch_gold_vector_native_worker, eq_self, ite_true,
+        statement.batch_gold_vector_native_worker_loop]
+      have body : statement.batch_gold_vector_native_worker_loop.body random test values structured responses
+          rows stride index block =
+          batchNativeRangeBody (fun lane => statement.batch_gold_vector_native_lane random test values
+            structured responses lane rows stride index block) := by
+        funext range
+        unfold statement.batch_gold_vector_native_worker_loop.body batchNativeRangeBody
+        cases core.iter.range.IteratorRange.next core.iter.range.StepUsize range with
+        | fail error => rfl
+        | div => rfl
+        | ok fetched =>
+          obtain ⟨item, next⟩ := fetched
+          cases item with
+          | none => rfl
+          | some lane =>
+            simp only [bind_tc_ok]
+            cases statement.batch_gold_vector_native_lane random test values structured responses
+                lane rows stride index block with
+            | fail error => rfl
+            | div => rfl
+            | ok result => cases result <;> rfl
+      rw [body]
+      exact executed
+    refine ⟨result, returned, ?_⟩
+    simp only [eq_self, ite_true]
+    rw [criteria, batch_column_checks_from_arrays g random.val test.val values.val groups
+      width.val index.val layout indexBound randomShape testShape valuesShape groupShape, Result.ok.injEq]
+    simp only [NativeGoldBatchColumnWorker.check, valid, List.all_eq_true, List.mem_range, zero, Nat.zero_le, true_implies]
+
 end HasteBootsExtractedStatement
