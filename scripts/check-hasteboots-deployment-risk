@@ -561,6 +561,7 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_native_column_total",
                 "HasteBootsExtractedStatement.prepared_batch_native_column_digest_total",
                 "HasteBootsExtractedStatement.sha512_unix_x86_call_exact",
+                "HasteBootsExtractedStatement.sha512_unix_x86_updates_exact",
                 "HasteBootsExtractedStatement.prepared_batch_native_column_sha512_total",
                 "HasteBootsExtractedStatement.prepared_batch_native_return_of_sha512_flow",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",

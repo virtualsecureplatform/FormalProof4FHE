@@ -291,42 +291,57 @@ theorem prepared_batch_native_column_digest_total {F : Type}
 
 open FormalProof4FHE.HasteBoots in
 /-- Return the modeled streaming SHA-512 call result at the digest ABI. -/
-def sha512UnixX86Call (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
-    (input : InputIndexedOracle.Input) : Result NativeRootMessage.Digest := do
+def sha512UnixX86Updates (hasAvx2 : Bool) (chunks : List InputIndexedOracle.Input) :
+    Result NativeRootMessage.Digest := do
   let digest ← sha512X86StreamDigest (sha512DispatchBlocks hasAvx2
-    (sha512AsmBlocks (fun state block => ok (sha512AsmCompress state block)))) (partition input)
+    (sha512AsmBlocks (fun state block => ok (sha512AsmCompress state block)))) chunks
   ok (fun index => if inside : index.val < digest.length then digest[index.val] else 0)
+
+open FormalProof4FHE.HasteBoots in
+def sha512UnixX86Call (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (input : InputIndexedOracle.Input) : Result NativeRootMessage.Digest :=
+  sha512UnixX86Updates hasAvx2 (partition input)
 
 open FormalProof4FHE.HasteBoots in
 theorem sha512_unix_x86_call_exact (hasAvx2 : Bool)
     (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input) (input : InputIndexedOracle.Input) :
     sha512UnixX86Call hasAvx2 partition input = ok (sha512UnixX86Oracle hasAvx2 partition input) := by
-  rw [sha512UnixX86Call, sha512_unix_x86_stream_digest_refines, bind_tc_ok]
+  rw [sha512UnixX86Call, sha512UnixX86Updates, sha512_unix_x86_stream_digest_refines, bind_tc_ok]
   apply congrArg ok
   funext index
   simp only [sha512UnixX86Oracle, sha512_unix_x86_stream_digest_refines]
 
 open FormalProof4FHE.HasteBoots in
+theorem sha512_unix_x86_updates_exact (hasAvx2 : Bool)
+    (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
+    (chunks : List InputIndexedOracle.Input) :
+    sha512UnixX86Updates hasAvx2 chunks = ok (sha512UnixX86Oracle hasAvx2 partition chunks.flatten) := by
+  rw [sha512UnixX86Updates, sha512_unix_x86_stream_digest_refines, bind_tc_ok]
+  apply congrArg ok
+  funext index
+  simp only [sha512UnixX86Oracle, sha512_unix_x86_stream_digest_refines, complete]
+
+open FormalProof4FHE.HasteBoots in
 /-- A Merkle node callback using the modeled native SHA-512 stream with fresh state for each node. -/
-def batchNativeSha512Node (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input) :
+def batchNativeSha512Node (hasAvx2 : Bool) :
     core.ops.function.FnMut Unit (NativeRootMessage.Digest × NativeRootMessage.Digest) NativeRootMessage.Digest where
-  FnOnceInst := ⟨fun _ (left, right) => sha512UnixX86Call hasAvx2 partition
-    (NativeGoldColumnAuthentication.nodeInput left right)⟩
+  FnOnceInst := ⟨fun _ (left, right) => sha512UnixX86Updates hasAvx2 [List.ofFn left, List.ofFn right]⟩
   call_mut := fun state (left, right) => do
-    let digest ← sha512UnixX86Call hasAvx2 partition (NativeGoldColumnAuthentication.nodeInput left right)
+    let digest ← sha512UnixX86Updates hasAvx2 [List.ofFn left, List.ofFn right]
     ok (digest, state)
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Run the extracted column callback with the deployment SHA-512 model. -/
 def batchNativeSha512Column
-    (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (hasAvx2 : Bool)
     (work : NativeGoldBatchPcsProgram.Prepared) (slot : Fin work.jobs.length)
     (operands : PreparedBatchVectorOperands work slot) (copy : core.marker.Copy NativeRootMessage.Digest)
     (path : Slice NativeRootMessage.Digest) :
     Result (core.result.Result Unit statement.BatchCallbackRejection) := do
-  let observedLeaf ← sha512UnixX86Call hasAvx2 partition
-    (columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values)
-  statement.batch_gold_vector_native_column copy nativeDigestComparison (batchNativeSha512Node hasAvx2 partition)
+  let observedLeaf ← sha512UnixX86Updates hasAvx2
+    [columnDomainBytes, NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values]
+  statement.batch_gold_vector_native_column copy nativeDigestComparison (batchNativeSha512Node hasAvx2)
     observedLeaf work.root path () operands.random operands.test operands.values operands.structured operands.responses
     operands.width operands.rows operands.stride operands.index operands.block
 
@@ -335,6 +350,7 @@ open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 theorem prepared_batch_native_column_sha512_total
     (target : System.Platform.numBits = 64)
     (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
     (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
     (ctx : NativeGoldBatchPcsProgram.Context)
     (work : NativeGoldBatchPcsProgram.Prepared)
@@ -347,7 +363,7 @@ theorem prepared_batch_native_column_sha512_total
     (path : Slice NativeRootMessage.Digest)
     (contents : path.val = (work.jobs.get slot).column.path.val) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
-    ∃ item flow, batchNativeSha512Column hasAvx2 partition work slot operands copy path = ok item ∧
+    ∃ item flow, batchNativeSha512Column hasAvx2 work slot operands copy path = ok item ∧
       statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow ∧
       Nonempty (PreparedBatchNativeReturn world work slot flow) := by
   dsimp only
@@ -362,17 +378,19 @@ theorem prepared_batch_native_column_sha512_total
     have pathContents : path.val = leaf :: siblings := by
       simpa only [columnPath] using contents
     have hashes (left right : NativeRootMessage.Digest) :
-        (batchNativeSha512Node hasAvx2 partition).call_mut () (left, right) =
+        (batchNativeSha512Node hasAvx2).call_mut () (left, right) =
           ok (InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.nodeInput left right), ()) := by
-      simp only [batchNativeSha512Node, sha512_unix_x86_call_exact, bind_tc_ok]
+      simp only [batchNativeSha512Node, sha512_unix_x86_updates_exact hasAvx2 partition complete,
+        List.flatten_cons, List.flatten_nil, List.append_nil, bind_tc_ok]
       rfl
     let input := columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values
     obtain ⟨item, flow, returned, branched, witness⟩ :=
       prepared_batch_native_column_digest_total target ctx world work prepared tables message blockSize blowup constructed
-        slot operands copy (batchNativeSha512Node hasAvx2 partition) () leaf siblings path pathContents columnPath hashes
+        slot operands copy (batchNativeSha512Node hasAvx2) () leaf siblings path pathContents columnPath hashes
         (sha512UnixX86Oracle hasAvx2 partition input) rfl
     refine ⟨item, flow, ?_, branched, witness⟩
-    rw [batchNativeSha512Column, sha512_unix_x86_call_exact, bind_tc_ok]
+    simp only [batchNativeSha512Column, sha512_unix_x86_updates_exact hasAvx2 partition complete,
+      List.flatten_cons, List.flatten_nil, List.append_nil, bind_tc_ok]
     exact returned
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
@@ -381,6 +399,7 @@ return witness carrying the precise native rejection label. -/
 theorem prepared_batch_native_return_of_sha512_flow
     (target : System.Platform.numBits = 64)
     (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
     (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
     (ctx : NativeGoldBatchPcsProgram.Context)
     (work : NativeGoldBatchPcsProgram.Prepared)
@@ -393,13 +412,13 @@ theorem prepared_batch_native_return_of_sha512_flow
     (contents : path.val = (work.jobs.get slot).column.path.val)
     (flow : statement.rayon_control.Flow String)
     (captured : (do
-      let item ← batchNativeSha512Column hasAvx2 partition work slot operands copy path
+      let item ← batchNativeSha512Column hasAvx2 work slot operands copy path
       statement.rayon_control.result_branch (batchNativeCallbackItem item)) = ok flow) :
     Nonempty (PreparedBatchNativeReturn
       (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)
       work slot flow) := by
   obtain ⟨item, computed, returned, branched, witness⟩ := prepared_batch_native_column_sha512_total
-    target hasAvx2 partition squeeze ctx work prepared tables message blockSize blowup constructed
+    target hasAvx2 partition complete squeeze ctx work prepared tables message blockSize blowup constructed
     slot operands copy path contents
   rw [returned, bind_tc_ok, branched] at captured
   exact (Result.ok.inj captured) ▸ witness
@@ -819,6 +838,7 @@ open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 theorem replayCapturedRayon_batch_sha512_flows
     (target : System.Platform.numBits = 64)
     (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
     (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
     (ctx : NativeGoldBatchPcsProgram.Context)
     (work : NativeGoldBatchPcsProgram.Prepared) [NeZero work.jobs.length]
@@ -841,7 +861,7 @@ theorem replayCapturedRayon_batch_sha512_flows
         ∃ (operands : PreparedBatchVectorOperands work slot) (path : Slice NativeRootMessage.Digest),
           path.val = (work.jobs.get slot).column.path.val ∧
           (do
-            let item ← batchNativeSha512Column hasAvx2 partition work slot operands copy path
+            let item ← batchNativeSha512Column hasAvx2 work slot operands copy path
             statement.rayon_control.result_branch (batchNativeCallbackItem item)) = ok flow)
     (extra : Nat) (before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules)
     (call : NativeGoldNttRelationOpenings.Call)
@@ -871,7 +891,7 @@ theorem replayCapturedRayon_batch_sha512_flows
     callbacks slot flow completed
   exact ⟨checkCompletedBatchAuthentication_sound _ work events drive exhausted slot flow completed,
     columnOffset, indexOffset, paired,
-    prepared_batch_native_return_of_sha512_flow target hasAvx2 partition squeeze ctx work prepared
+    prepared_batch_native_return_of_sha512_flow target hasAvx2 partition complete squeeze ctx work prepared
       tables message block blowup constructed slot operands copy path contents flow returned⟩
 
 end HasteBootsExtractedStatement
