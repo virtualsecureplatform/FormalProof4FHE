@@ -546,6 +546,31 @@ theorem prepared_batch_index_start_of_transcript (ctx : NativeGoldBatchPcsProgra
   simp only [List.getLast?_singleton, keyEq]
 
 open FormalProof4FHE.HasteBoots in
+/-- Decoding the native suffix after the completed field phase identifies the
+SHAKE start from the response, index domain, and byte-count frames. -/
+theorem prepared_batch_index_start_of_frames (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (fieldState : NativeFieldVector.State) (fieldParent : NativeTranscript.Transcript)
+    (fieldRun : (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+      ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+      .sampling geometry binding (.finished fieldState fieldParent))
+    (nativeField suffix : InputIndexedOracle.Input) (fieldAt : nativeField = fieldParent.input)
+    (frames : TranscriptFrame.decodeAll suffix = some [
+      ⟨1, NativeTranscript.utf8 "mw batch linear responses",
+        NativeLookupRequestWire.rowCodec.encode ctx.opening.test ++
+          (NativePrefixCodec.vector NativeLookupRequestWire.rowCodec).encode ctx.opening.evaluations⟩,
+      ⟨1, NativeTranscript.utf8 "index domain", TranscriptFrame.littleEndian 8 ctx.parameters.code.blocks.val⟩,
+      ⟨2, NativeGoldBatchColumns.label, TranscriptFrame.littleEndian 8 (ctx.parameters.queries.val * 8)⟩]) :
+    (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.dropLast.getLast? =
+      some (.start (nativeField ++ suffix)) := by
+  apply prepared_batch_index_start_of_transcript ctx world work prepared geometry binding fieldState fieldParent fieldRun
+  rw [fieldAt, (TranscriptFrame.decodeAll_sound _ _ frames).2, NativeIndexRequest.prepare_input,
+    NativeGoldBatchOpening.bindResponses_input]
+  simp only [TranscriptFrame.encodeMany, List.append_nil, List.append_assoc]
+
+open FormalProof4FHE.HasteBoots in
 /-- Once the captured SHAKE input is identified in the preparation log,
 its response in the selected oracle world determines the final output. -/
 theorem prepared_batch_index_output_of_start (ctx : NativeGoldBatchPcsProgram.Context)
