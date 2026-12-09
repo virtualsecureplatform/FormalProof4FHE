@@ -344,6 +344,7 @@ def main():
             declarations += (
                 "HasteBootsExtractedStatement.batch_native_callback_error_branch",
                 "HasteBootsExtractedStatement.prepared_batch_callback_of_vector_native_return",
+                "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
             )
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",

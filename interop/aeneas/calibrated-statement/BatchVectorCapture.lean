@@ -71,10 +71,9 @@ private theorem batch_vector_zip_map {A B C D : Type}
     | cons other tail => simp only [List.zip_cons_cons, List.map_cons, ih]
 
 open FormalProof4FHE.HasteBoots in
-/-- The captured vector worker inputs and return for one prepared job. -/
-structure PreparedBatchVectorReturn {E : Type} (world : InputIndexedOracle.World)
-    (work : NativeGoldBatchPcsProgram.Prepared) (slot : Fin work.jobs.length)
-    (flow : statement.rayon_control.Flow E) where
+/-- The independently read buffers and dimensions for one prepared job. -/
+structure PreparedBatchVectorOperands (work : NativeGoldBatchPcsProgram.Prepared)
+    (slot : Fin work.jobs.length) where
   random : Slice Std.U64
   test : Slice Std.U64
   values : Slice Std.U64
@@ -85,9 +84,6 @@ structure PreparedBatchVectorReturn {E : Type} (world : InputIndexedOracle.World
   stride : Std.Usize
   index : Std.Usize
   block : Std.Usize
-  authError : E
-  coordinateError : E
-  item : core.result.Result Unit E
   widthAt : width.val = work.width
   rowsAt : rows.val = work.geometry.rows
   strideAt : stride.val = work.geometry.stride
@@ -101,6 +97,27 @@ structure PreparedBatchVectorReturn {E : Type} (world : InputIndexedOracle.World
     work.weights.map (fun row => row.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64)))
   responsesRead : responses.val.map (fun row => row.val) =
     work.evaluations.map (fun row => row.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64)))
+
+open FormalProof4FHE.HasteBoots in
+theorem PreparedBatchVectorOperands.groupsRead {work : NativeGoldBatchPcsProgram.Prepared}
+    {slot : Fin work.jobs.length} (native : PreparedBatchVectorOperands work slot) :
+    ((native.structured.val.zip native.responses.val).map fun group => (group.1.val, group.2.val)) =
+      work.groups.map (fun group => (group.1.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64)),
+        group.2.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64)))) := by
+  let words := fun raw : List NativeFieldRepresentation.GoldWord =>
+    raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
+  rw [batch_vector_zip_map native.structured.val native.responses.val
+    (fun row => row.val) (fun row => row.val), native.structuredRead, native.responsesRead]
+  exact (batch_vector_zip_map work.weights work.evaluations words words).symm
+
+open FormalProof4FHE.HasteBoots in
+/-- The captured vector worker inputs and return for one prepared job. -/
+structure PreparedBatchVectorReturn {E : Type} (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared) (slot : Fin work.jobs.length)
+    (flow : statement.rayon_control.Flow E) extends PreparedBatchVectorOperands work slot where
+  authError : E
+  coordinateError : E
+  item : core.result.Result Unit E
   returned :
     let job := work.jobs.get slot
     let auth := (OracleProgram.run (NativeHashOracleBridge.compile
@@ -155,17 +172,10 @@ theorem replayCapturedRayon_batch_vector_returns {E : Type} [BEq E]
   obtain ⟨_, _, indexRead, columnRead⟩ := prepared_batch_zip_offsets ctx world work prepared
     columnOffset indexOffset slot paired
   refine ⟨exhausted, columnOffset, indexOffset, _, _, paired, indexRead, columnRead, ?_⟩
-  let words := fun raw : List NativeFieldRepresentation.GoldWord =>
-    raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
-  have groupsRead : ((native.structured.val.zip native.responses.val).map fun group => (group.1.val, group.2.val)) =
-      work.groups.map (fun group => (words group.1, words group.2)) := by
-    rw [batch_vector_zip_map native.structured.val native.responses.val
-      (fun row => row.val) (fun row => row.val), native.structuredRead, native.responsesRead]
-    exact (batch_vector_zip_map work.weights work.evaluations words words).symm
   exact prepared_batch_callback_of_vector_return ctx world work prepared tables message block blowup
     constructed slot native.random native.test native.values native.structured native.responses
     native.width native.rows native.stride native.index native.block native.widthAt native.rowsAt
     native.strideAt native.indexAt native.blockAt native.authError native.coordinateError native.item
-    flow native.branched native.randomRead native.testRead native.valuesRead groupsRead native.returned
+    flow native.branched native.randomRead native.testRead native.valuesRead native.toPreparedBatchVectorOperands.groupsRead native.returned
 
 end HasteBootsExtractedStatement

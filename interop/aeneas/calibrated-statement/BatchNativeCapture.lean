@@ -76,5 +76,77 @@ theorem prepared_batch_callback_of_vector_native_return
   have label := rayon_callback_result_success (batchNativeCallbackItem item) flow branched
   exact label.trans ((batch_native_item_success item).trans checked)
 
+open FormalProof4FHE.HasteBoots in
+/-- The captured error-preserving return and its native Rayon branch for one prepared job. -/
+structure PreparedBatchNativeReturn (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared) (slot : Fin work.jobs.length)
+    (flow : statement.rayon_control.Flow String) extends PreparedBatchVectorOperands work slot where
+  item : core.result.Result Unit statement.BatchCallbackRejection
+  returned :
+    let job := work.jobs.get slot
+    let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+      (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+    statement.batch_gold_vector_native_worker auth random test values structured responses width rows stride index block =
+      ok item
+  branched : statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
+theorem replayCapturedRayon_batch_native_returns
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared) [NeZero work.jobs.length]
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (workers : Nat) (capture : List (List Bool × RayonCapturedEvent String))
+    (result : core.result.Result Unit String) (flag : Bool) (drive : RayonDrive Nat String)
+    (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
+    (tables : NativeGoldBlockCode.Tables) (message block blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message block blowup = .ok ctx.parameters.code)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (value : Fin work.jobs.length → Bool) (remaining : Fin work.jobs.length → List NativeTranscript.Observation)
+    (observed : ∀ slot, (OracleProgram.run
+      (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run =
+        (value slot, (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot))
+    (callbacks : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
+      remaining slot = [] ∧
+      ∃ columnOffset indexOffset, rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
+        Nonempty (PreparedBatchNativeReturn world work slot flow))
+    (extra : Nat) (memory : RecordedOpeningSchedules)
+    (pending : memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val))
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
+    let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
+      recordedBatchOpeningScheduler (extra + events.length) memory) world).run
+    ((match result with
+      | .Ok _ => batchClaimLoop (preparedBatchComparison target ctx work c width cols)
+          (List.finRange work.binding.queries.val.length)
+      | .Err _ => ok false) = ok true ↔
+      (match execution.1 with
+       | .completed _ completion => completion.status = .accepted work.sample.transcript
+       | .prior _ => False)) ∧
+    execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
+      events.map Prod.snd := by
+  have refines : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
+      remaining slot = [] ∧
+      ∃ columnOffset indexOffset sampledIndex column,
+        rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
+        work.sample.indices[slot.val]? = some sampledIndex ∧
+        ctx.opening.columns.val[slot.val]? = some column ∧
+        PreparedBatchCallbackChecks world work sampledIndex column flow := by
+    intro slot flow member
+    obtain ⟨exhausted, columnOffset, indexOffset, paired, ⟨native⟩⟩ := callbacks slot flow member
+    obtain ⟨_, _, indexRead, columnRead⟩ := prepared_batch_zip_offsets ctx world work prepared
+      columnOffset indexOffset slot paired
+    refine ⟨exhausted, columnOffset, indexOffset, _, _, paired, indexRead, columnRead, ?_⟩
+    exact prepared_batch_callback_of_vector_native_return ctx world work prepared tables message block blowup
+      constructed slot native.random native.test native.values native.structured native.responses
+      native.width native.rows native.stride native.index native.block native.widthAt native.rowsAt
+      native.strideAt native.indexAt native.blockAt native.item
+      flow native.branched native.randomRead native.testRead native.valuesRead native.toPreparedBatchVectorOperands.groupsRead native.returned
+  have replayed := replayCapturedRayon_batch_extracted_callbacks target ctx world work prepared workers capture result
+    flag drive checked tables message block blowup constructed events value remaining observed
+    refines extra memory pending c width cols w right
+  cases result <;> exact replayed
 
 end HasteBootsExtractedStatement
