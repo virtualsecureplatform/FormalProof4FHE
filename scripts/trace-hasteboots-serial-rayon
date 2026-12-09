@@ -24,6 +24,7 @@ JOIN = 0xAB970
 INSTALLED_JOIN_CALLERS = (0x108049, 0x1091A6)
 # verify_many has a distinct monomorphized bridge and stack layout.
 BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN = (0x7DD31, 0xAB560, 0x7DDA4, 0x7E58D)
+BATCH_LEAF_HASH_RETURN, BATCH_NODE_HASH_RETURN = (0x7DE18, 0x7DFBA)
 BATCH_INSTALLED_JOIN_CALLERS = (0x107E99, 0x108F86)
 COLUMN_STRIDE = 48
 INDEX_STRIDE = 8
@@ -265,7 +266,37 @@ def append_batch_column(path, pid, slot, index, column):
         stream.write(data)
 
 
-def capture(binary, directory, parallel, successful=False, batch=False, operands=None):
+def batch_hash_call(pid, site, regs, root_producer):
+    # The pinned fold keeps its column and index cursors in these stack slots.
+    rsp = regs["rsp"]
+    local = word(pid, rsp + 0xA8)
+    column = word(pid, rsp + 0x78) + COLUMN_STRIDE * local
+    sampled = word(pid, rsp + 0xA0) + INDEX_STRIDE * local
+    evidence = {"slot": producer_slot(column, sampled, root_producer), "index": word(pid, sampled)}
+    with open(f"/proc/{pid}/mem", "rb") as memory:
+        def read(address, length):
+            data = os.pread(memory.fileno(), length, address)
+            if len(data) != length:
+                raise RuntimeError("Short read of a native batch hash call")
+            return data
+
+        if site == BATCH_LEAF_HASH_RETURN:
+            row = read(word(pid, column + 8), 8 * word(pid, column + 16))
+            return dict(evidence, kind="leaf", row_sha256=hashlib.sha256(row).hexdigest(),
+                        digest=read(rsp + 0x220, 64).hex())
+
+        # The compression loop has saved the previous digest and sibling on
+        # the stack. The second SHA-512 update keeps its argument in r15.
+        previous, sibling = rsp + 0x1D0, word(pid, rsp + 0x218)
+        second = regs["r15"]
+        if second not in (previous, sibling):
+            raise RuntimeError("Unexpected input pointer in the native batch node hash")
+        first = previous if second == sibling else sibling
+        return dict(evidence, kind="node", level=regs["rbp"],
+                    input=(read(first, 64) + read(second, 64)).hex(), digest=read(rsp + 0xE0, 64).hex())
+
+
+def capture(binary, directory, parallel, successful=False, batch=False, operands=None, hash_calls=False):
     if batch:
         entry_site, fork_site, success_site, return_site = BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN
         join_callers = BATCH_INSTALLED_JOIN_CALLERS
@@ -275,6 +306,8 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
         join_callers = INSTALLED_JOIN_CALLERS
         index_register, column_stack, index_stack, return_length_register = "rdi", 0x58, 0x48, "r14"
     sites = (entry_site, fork_site, success_site if successful else PUBLISH, return_site)
+    if hash_calls:
+        sites = (entry_site, BATCH_LEAF_HASH_RETURN, BATCH_NODE_HASH_RETURN, return_site)
     event_sites = {entry_site: ENTRY, fork_site: FORK, return_site: RETURN}
     replay_args = [binary, directory, directory / "setup.bin"]
     if not successful:
@@ -307,6 +340,7 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
     target = 1 if batch else 3 if successful else 2 if parallel else 1
     starts = {(): 0}
     root_producer = None
+    root_frame = None
     stopped_after_opening = False
     exit_code = None
     while True:
@@ -331,6 +365,24 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
             regs = registers(pid)
             site = regs["rip"] - base
             if site in sites:
+                if hash_calls:
+                    if site == entry_site and root_frame is None:
+                        producer = regs["r8"]
+                        root_producer = (word(pid, producer), word(pid, producer + 16))
+                        root_frame = (pid, regs["rsp"])
+                        events.append({"event": "enter", "length": regs["rdi"]})
+                    elif site in (BATCH_LEAF_HASH_RETURN, BATCH_NODE_HASH_RETURN):
+                        events.append(batch_hash_call(pid, site, regs, root_producer))
+                    elif site == return_site and (pid, regs["rsp"]) == root_frame:
+                        if regs["rax"]:
+                            raise RuntimeError("Native batch opening rejected while capturing successful hash calls")
+                        events.append({"event": "return", "error": None})
+                        runs.append(events)
+                        os.kill(child, signal.SIGKILL)
+                        stopped_after_opening = True
+                        continue
+                    ptrace(PTRACE_CONT, pid)
+                    continue
                 if len(runs) < target:
                     stack = stacks.setdefault(pid, [])
                     if site == success_site:
@@ -438,10 +490,12 @@ def main():
                       help="capture the first opening of the archived proof with one worker")
     mode.add_argument("--successful-batch-opening", action="store_true",
                       help="capture the first verify_many batch opening with one worker")
-    parser.add_argument("--batch-operands", action="store_true", help="save the actual batch operand words")
+    batch_evidence = parser.add_mutually_exclusive_group()
+    batch_evidence.add_argument("--batch-operands", action="store_true", help="save the actual batch operand words")
+    batch_evidence.add_argument("--batch-hash-calls", action="store_true", help="capture actual batch SHA-512 calls")
     args = parser.parse_args()
-    if args.batch_operands and not args.successful_batch_opening:
-        parser.error("--batch-operands requires --successful-batch-opening")
+    if (args.batch_operands or args.batch_hash_calls) and not args.successful_batch_opening:
+        parser.error("batch operand and hash capture require --successful-batch-opening")
     successful = args.successful_opening or args.successful_batch_opening
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise SystemExit("This trace requires Linux x86-64")
@@ -455,7 +509,13 @@ def main():
     if successful:
         (output / "proof.bin").symlink_to((args.fixture / "proof.bin").resolve(strict=True))
     operands = output / "batch-operands.bin" if args.batch_operands else None
-    events = capture(binary, output, args.parallel, successful, args.successful_batch_opening, operands)
+    events = capture(binary, output, args.parallel, successful, args.successful_batch_opening, operands, args.batch_hash_calls)
+    if args.batch_hash_calls:
+        trace = output / "batch-hash-calls.json"
+        trace.write_text(json.dumps({"elf_sha256": ELF_SHA256, "opening_kind": "batch-hash-calls",
+                                     "columns": events[0]["length"], "calls": events[1:-1]}, indent=2) + "\n")
+        print(trace)
+        return
     filename = ("successful-batch-rayon.json" if args.successful_batch_opening else
                 "successful-rayon.json" if successful else "parallel-rayon.json" if args.parallel else "serial-rayon.json")
     trace = output / filename
