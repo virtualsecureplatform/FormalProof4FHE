@@ -527,7 +527,8 @@ open FormalProof4FHE.HasteBoots in
 /-- The live encoder, captured producer offsets, and checked native worker
 returns supply the NTT receipt decision and its ordered authentication log.
 On acceptance the next opening inherits the sampled transcript and the recorded
-schedule with the consumed opening cleared. -/
+schedule with the consumed opening cleared. The verdict and ordered log also
+provide the corresponding step of the NTT opening loop. -/
 theorem replayCapturedRayon_batch_live_opening_receipt
     (target : System.Platform.numBits = 64)
     (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
@@ -565,8 +566,13 @@ theorem replayCapturedRayon_batch_live_opening_receipt
     (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
     (offsets : List (Nat × Nat)) (offsetsChecked : checkCapturedRayonOperands drive offsets = true)
     (events : List (Fin work.jobs.length × NativeTranscript.Observation))
-    (extra : Nat) (before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules)
+    (workerFuel fieldFuel index : Nat) (enough : events.length ≤ workerFuel)
+    (query : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (item : NativeGoldNttRelationOpenings.Item) (rest : List NativeGoldNttRelationOpenings.Item)
+    (before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules)
     (call : NativeGoldNttRelationOpenings.Call)
+    (callAt : call = ⟨index, item.1.1, query, item.1.2, item.2⟩)
+    (contextAt : ctx = call.context tables fieldFuel before.parent)
     (pending : before.memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val)) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
@@ -590,7 +596,7 @@ theorem replayCapturedRayon_batch_live_opening_receipt
     NativeGoldBatchPcsProgram.checkAuthenticationCapture world work events = true →
     checkCompletedBatchAuthentication world work events drive = true →
     let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
-      recordedBatchOpeningScheduler (extra + events.length) before.memory) world).run
+      recordedBatchOpeningScheduler workerFuel before.memory) world).run
     ∃ returned, statement.batch_finish_tail
       (batchNativeClaimCallback (preparedBatchComparison target ctx work claimCopy width cols)
         "incorrect batch opening value") result () nativeCount = ok returned ∧
@@ -603,7 +609,15 @@ theorem replayCapturedRayon_batch_live_opening_receipt
         ∃ completion : NativeGoldBatchPcsProgram.Completion RecordedOpeningSchedules work.jobs.length,
           execution.1 = .completed work completion ∧
           after.receipts = before.receipts ++
-            [⟨call, before.parent, before.memory, work, completion, work.sample.transcript⟩]) := by
+            [⟨call, before.parent, before.memory, work, completion, work.sample.transcript⟩]) ∧
+      (match NativeGoldNttRelationOpenings.advance before call execution.1 with
+      | none => NativeGoldNttRelationOpenings.Trace tables query fieldFuel recordedBatchOpeningScheduler
+          workerFuel world index (item :: rest) before (.stopped before call execution.1) execution.2
+      | some after => ∀ final later,
+          NativeGoldNttRelationOpenings.Trace tables query fieldFuel recordedBatchOpeningScheduler
+            workerFuel world (index + 1) rest after final later →
+          NativeGoldNttRelationOpenings.Trace tables query fieldFuel recordedBatchOpeningScheduler
+            workerFuel world index (item :: rest) before final (execution.2 ++ later)) := by
   intro world code valid logAt rootAt blockSizeAt strideSizeAt encoded
   obtain ⟨testAt, evaluationsAt, _⟩ :=
     prepared_batch_sha512_finish_after_live_encoding target hasAvx2 partition complete squeeze
@@ -632,29 +646,49 @@ theorem replayCapturedRayon_batch_live_opening_receipt
       evaluations.property width rows stride read.index block widthAt rowsAt strideAt read.indexAt blockAt
       randomAt testAt read.valuesAt structuredAt evaluationsAt
     exact ⟨columnOffset, indexOffset, paired, operands, read.path, read.pathAt, checkedReturn slot flow completed⟩
+  let extra := workerFuel - events.length
+  have fuelAt : extra + events.length = workerFuel := Nat.sub_add_cancel enough
   obtain ⟨returned, finished, verdict, observations⟩ :=
     replayCapturedRayon_batch_extracted_finish target hasAvx2 partition complete squeeze ctx work prepared
       workers capture result flag drive checked tables message blockSize blowup constructed events authenticated
       exhausted copy callbacks extra before call pending claimCopy width cols widths colsAt nativeCount countAt
-  refine ⟨returned, finished, verdict, observations, ?_⟩
-  obtain ⟨final, _, executed⟩ := checked_batch_authentication_opening_state ctx world work prepared
-    events authenticated extra before.memory pending
-  change execution = _ at executed
-  rw [executed]
-  let pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest
-      RecordedOpeningSchedules work.jobs.length :=
-    ⟨final, Function.update before.memory (recordedBatchOpeningScheduleKey work) []⟩
-  change ∀ after, NativeGoldNttRelationOpenings.advance before call
-    (.completed work ⟨pool, NativeGoldBatchPcsProgram.status ctx work pool⟩) = some after → _
-  intro after advanced
-  cases status : NativeGoldBatchPcsProgram.status ctx work pool with
-  | accepted parent =>
-    have parentAt := ((NativeGoldBatchPcsProgram.status_accepted ctx work pool parent).mp status).2.2
-    subst parent
-    simp only [NativeGoldNttRelationOpenings.advance, status, Option.some.injEq] at advanced
-    subst after
-    exact ⟨rfl, rfl, _, rfl, rfl⟩
-  | columns | suspended | claim _ =>
-    simp [NativeGoldNttRelationOpenings.advance, status] at advanced
+  rw [fuelAt] at verdict observations
+  refine ⟨returned, finished, verdict, observations, ?_, ?_⟩
+  · obtain ⟨final, _, executed⟩ := checked_batch_authentication_opening_state ctx world work prepared
+      events authenticated extra before.memory pending
+    rw [fuelAt] at executed
+    change execution = _ at executed
+    rw [executed]
+    let pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest
+        RecordedOpeningSchedules work.jobs.length :=
+      ⟨final, Function.update before.memory (recordedBatchOpeningScheduleKey work) []⟩
+    change ∀ after, NativeGoldNttRelationOpenings.advance before call
+      (.completed work ⟨pool, NativeGoldBatchPcsProgram.status ctx work pool⟩) = some after → _
+    intro after advanced
+    cases status : NativeGoldBatchPcsProgram.status ctx work pool with
+    | accepted parent =>
+      have parentAt := ((NativeGoldBatchPcsProgram.status_accepted ctx work pool parent).mp status).2.2
+      subst parent
+      simp only [NativeGoldNttRelationOpenings.advance, status, Option.some.injEq] at advanced
+      subst after
+      exact ⟨rfl, rfl, _, rfl, rfl⟩
+    | columns | suspended | claim _ =>
+      simp [NativeGoldNttRelationOpenings.advance, status] at advanced
+  · have executed :
+        (OracleProgram.run (NativeGoldBatchPcsProgram.program
+          ((⟨index, item.1.1, query, item.1.2, item.2⟩ : NativeGoldNttRelationOpenings.Call).context
+            tables fieldFuel before.parent) recordedBatchOpeningScheduler workerFuel before.memory) world).run =
+          (execution.1, execution.2) := by
+      rw [← callAt, ← contextAt]
+      rfl
+    cases advanced : NativeGoldNttRelationOpenings.advance before call execution.1 with
+    | none =>
+      rw [callAt] at advanced ⊢
+      exact .stopped _ _ _ _ _ _ executed advanced
+    | some after =>
+      intro final later tail
+      rw [callAt] at advanced
+      exact .passed _ _ _ _ _ _ _ _ _ executed advanced tail
+
 
 end HasteBootsExtractedStatement
