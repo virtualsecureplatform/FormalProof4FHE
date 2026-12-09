@@ -5944,6 +5944,13 @@ finish_cell = fragment(re.sub(r"//[^\n]*", "", finish_body),
     r'\s*\.map_err\(\|_\| Error\("invalid response shape"\)\)\?;'
     r"\s*for pair in &query\[self\.left_vars\.\.\] \{\s*table\s*\.fold_in_place\(pair\)"
     r'\s*\.map_err\(\|_\| Error\("invalid suffix query"\)\)\?;\s*\}\s*Ok\(table\.values\(\)\.to_vec\(\)\)\s*\}\Z')
+# Preserve the live subtraction, shift and allocation-size product together.
+finish_dimensions = fragment(finish_body,
+    r"(let remaining = self\.num_vars - self\.left_vars;\s*let cols = 1usize << remaining;)")
+finish_allocation = fragment(finish_body, r"let mut values = vec!\[F::zero\(\); (self\.width \* cols)\];")
+finish_dimensions = finish_dimensions.replace("self.", "") + (
+    "(remaining, cols, " + finish_allocation.removeprefix("self.") + ")"
+)
 packed_table_source = pinned_file("algebra/src/matrix_weighted.rs")
 weight_expansion = fragment(packed_table_source, r"^pub fn matrix_weights<F: Field>.*?^\}")
 weight_product = fragment(packed_table_source, r"^    pub fn mul\(&self, right: &Self\).*?^    \}")
@@ -6204,6 +6211,8 @@ claim_source.write_text("pub fn mismatch<T: PartialEq>(finished: Vec<T>, value: 
                         + sha512_x86_primitives
                         + "pub fn response_cell<T: Copy>(response: &[T], lane: usize, cols: usize, right: usize) -> T { "
                         + finish_cell + " }\n"
+                        + "pub fn response_dimensions(num_vars: usize, left_vars: usize, width: usize) -> (usize, usize, usize) { "
+                        + finish_dimensions + " }\n"
                         + "pub fn constant_cell<T: PartialEq>(v: &[T], first: &[T]) -> bool { " + constant_cmp + " }\n")
 worker_at = fragment(single_verify, r"let at = ([^;]+);\s*if dot\(&random\) != encoded_test\[at\]\s*"
                      r"\|\| dot\(&structured\) != encoded_evaluation\[at\]")
@@ -9473,6 +9482,9 @@ decls.append("HasteBootsExtractedStatement.batch_finish_claims_callback_exact")
 decls.append("HasteBootsExtractedStatement.batch_finish_claims_indexed_exact")
 decls.append("HasteBootsExtractedStatement.batch_check_finished_claim_exact")
 decls.append("HasteBootsExtractedStatement.batch_check_finished_claim_packed_exact")
+decls.append("HasteBootsExtractedStatement.response_dimensions_exact")
+decls.append("HasteBootsExtractedStatement.finish_response_buffer_exact")
+decls.append("HasteBootsExtractedStatement.prepared_batch_finish_response_buffer_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_equal_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
@@ -9555,6 +9567,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["EvaluationKey.lean"]
                    + switch_layout + proof_sources["SwitchTable.lean"]
                    + proof_sources["ColumnBlocks.lean"] + proof_sources["BatchFinishedClaim.lean"]
+                   + proof_sources["FinishResponseGeometry.lean"]
                    + proof_sources["RayonReduction.lean"]
                    + proof_sources["MerkleWindow.lean"]
                    + proof_sources["MerkleLayers.lean"] + proof_sources["BatchSliceComparison.lean"]
