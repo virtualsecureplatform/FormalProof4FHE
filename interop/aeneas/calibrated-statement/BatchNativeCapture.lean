@@ -2225,6 +2225,77 @@ theorem header_ntt_live_openings_of_prefix_checks
     checkBatchOpeningArrayPrefix_sound target testEv evalEv columnsEv _ _ _ ev reads.2⟩
 
 open FormalProof4FHE.HasteBoots in
+/-- The extracted streaming comparison implements the opening prefix
+check for any grouping of the native serializer's writes. -/
+theorem batch_opening_prefix_streaming_iff (target : System.Platform.numBits = 64)
+    (test : Slice Std.U64) (evaluations : Slice (Slice Std.U64))
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (input : Slice Std.U8) (start : Std.Usize) (chunks : List (Slice Std.U8))
+    (bound : start.val ≤ input.val.length)
+    (serialized : chunks.flatMap (fun c => c.val.map wireByte) =
+      (NativeGoldBatchOpening.openingChunks (batchOpeningOfNativeArrays target test evaluations columns)).flatten) :
+    (∃ next, matchChunks input start chunks = ok (some next)) ↔
+      checkBatchOpeningArrayPrefix target test evaluations columns ((input.val.drop start.val).map wireByte) =
+        true := by
+  let bytes := chunks.flatMap (fun c => c.val.map wireByte)
+  let wire := (input.val.drop start.val).map wireByte
+  have check : checkBatchOpeningArrayPrefix target test evaluations columns wire = true ↔
+      wire.take bytes.length = bytes := by
+    unfold checkBatchOpeningArrayPrefix
+    rw [← serialized, decide_eq_true_eq]
+  constructor
+  · rintro ⟨next, matched⟩
+    have frame := chunksFrame input start next chunks matched
+    change wire = bytes ++ (input.val.drop next.val).map wireByte at frame
+    apply check.mpr
+    rw [frame, List.take_append_length]
+  · intro checked
+    have frame := List.take_append_drop bytes.length wire
+    rw [check.mp checked] at frame
+    obtain ⟨next, matched, _, _⟩ := matchChunks_complete input start chunks
+      (wire.drop bytes.length) bound frame.symm
+    exact ⟨next, matched⟩
+
+open FormalProof4FHE.HasteBoots ConstructedGoldPbsExternalPacketCodec in
+/-- Successful streaming comparisons of the two live opening encodings
+recover the decoded openings of the selected classical NTT child. -/
+theorem header_ntt_live_openings_of_streaming_checks
+    (target : System.Platform.numBits = 64)
+    (proof : Proof) (slot : Fin proof.1.payload.ntt.val.length)
+    (input : Slice Std.U8) (whole : List (Slice Std.U8)) (stop : Std.Usize)
+    (serialized : whole.flatMap (fun c => c.val.map wireByte) = proofCodec.encode proof)
+    (writes : matchChunks input 0#usize whole = ok (some stop))
+    (complete : statement.matched_file input stop = ok true)
+    (testCo testEv : Slice Std.U64) (evalCo evalEv : Slice (Slice Std.U64))
+    (columnsCo columnsEv : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (beforeCo afterCo beforeEv afterEv : Std.Usize)
+    (chunksCo chunksEv : List (Slice Std.U8))
+    (serializedCo : chunksCo.flatMap (fun c => c.val.map wireByte) =
+      (NativeGoldBatchOpening.openingChunks (batchOpeningOfNativeArrays target testCo evalCo columnsCo)).flatten)
+    (serializedEv : chunksEv.flatMap (fun c => c.val.map wireByte) =
+      (NativeGoldBatchOpening.openingChunks (batchOpeningOfNativeArrays target testEv evalEv columnsEv)).flatten)
+    (matchedCo : matchChunks input beforeCo chunksCo = ok (some afterCo))
+    (matchedEv : matchChunks input beforeEv chunksEv = ok (some afterEv))
+    (boundCo : beforeCo.val ≤ input.val.length) (boundEv : beforeEv.val ≤ input.val.length) :
+    let child := proof.1.payload.ntt.val.get slot
+    let tables := NativeLookupRequestWire.tableCodec.encode child.coefficients ++
+      NativeLookupRequestWire.tableCodec.encode child.evaluations
+    let offset := (headerNttChildPrefix proof.1 slot).length + tables.length
+    beforeCo.val = offset →
+    beforeEv.val = offset + (NativeGoldBatchOpening.codec.encode child.coefficientOpening).length →
+    batchOpeningOfNativeArrays target testCo evalCo columnsCo = child.coefficientOpening ∧
+      batchOpeningOfNativeArrays target testEv evalEv columnsEv = child.evaluationOpening := by
+  intro child tables offset coAt evAt
+  have co := (batch_opening_prefix_streaming_iff target testCo evalCo columnsCo input beforeCo chunksCo
+    boundCo serializedCo).mp ⟨afterCo, matchedCo⟩
+  have ev := (batch_opening_prefix_streaming_iff target testEv evalEv columnsEv input beforeEv chunksEv
+    boundEv serializedEv).mp ⟨afterEv, matchedEv⟩
+  rw [coAt, List.map_drop] at co
+  rw [evAt, List.map_drop] at ev
+  exact header_ntt_live_openings_of_prefix_checks target proof slot input whole stop serialized writes
+    complete testCo testEv evalCo evalEv columnsCo columnsEv co ev
+
+open FormalProof4FHE.HasteBoots in
 /-- The NTT child's two folded tables and two opening ranges occur in
 the order of the typed NTT decoder. One successful whole-file match
 identifies both sets of native opening arrays and the following suffix. -/
