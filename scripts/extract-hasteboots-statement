@@ -182,15 +182,29 @@ original_matrix_product_body = """        self.validate(self.width)?;
             }
         }
         Self::new(k, result)"""
-patched_matrix_product_body = """        let k = self.width;
-        let result = matrix_product_checked(
-            &self.values, &right.values, k, right.width, F::zero,
-            |(mut accumulator, coefficient, value)| {
-                accumulator += coefficient * value;
-                accumulator
-            },
-        ).ok_or(ShapeError("matrix dimensions"))?;
-        Self::new(k, result)"""
+patched_matrix_product_body = """        self.multiply_with(right, F::zero, |(mut accumulator, coefficient, value)| {
+            accumulator += coefficient * value;
+            accumulator
+        }).ok_or(ShapeError("matrix dimensions"))
+    }
+
+    /// Run the checked product with the field's zero and multiply-add operations.
+    pub fn multiply_with(
+        &self, right: &Self, zero: impl FnOnce() -> F,
+        accumulate: impl Copy + Fn((F, F, F)) -> F,
+    ) -> Option<Self> {
+        let k = self.width;
+        let Some(result) = matrix_product_checked(
+            &self.values, &right.values, k, right.width, zero, accumulate,
+        ) else {
+            return None;
+        };
+        let matrix = Self { width: k, values: result };
+        if matrix.dimensions_valid(k) {
+            Some(matrix)
+        } else {
+            None
+        }"""
 matrix_product_row_source = """
 /// Accumulate the product of one left coefficient and a row of the right matrix.
 pub fn matrix_product_accumulate_row<T: Copy>(
@@ -1733,6 +1747,10 @@ for matrix_type, extracted_type in (("Matrix", "GroupMatrix"), ("MatrixPair", "G
     source_impl = fragment(patched_packed_table_source, rf"^impl<F: Field> {matrix_type}<F> \{{.*?^\}}")
     method = fragment(source_impl, r"^    pub fn dimensions_valid\(.*?^    \}")
     matrix_dimensions_fn += f"impl<F> {extracted_type}<F> {{\n{method}\n}}\n"
+
+matrix_multiply_fn = "\nimpl<F: Copy> GroupMatrix<F> {\n" + fragment(
+    patched_packed_table_source, r"^    pub fn multiply_with\(.*?^    \}"
+) + "\n}\n"
 # Ignore indentation around method chains while preserving strings and
 # identifier boundaries in the compared source.
 def rust_tokens(source):
@@ -9320,7 +9338,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10532,6 +10550,8 @@ decls.append("HasteBootsExtractedStatement.gold_matrix_product_rows_exact")
 decls.append("HasteBootsExtractedStatement.gold_matrix_product_checked_exact")
 decls.append("HasteBootsExtractedStatement.append_matrix_weight_products_exact")
 decls.append("HasteBootsExtractedStatement.matrix_weight_product_blocks_exact")
+decls.append("HasteBootsExtractedStatement.gold_weight_matrix_multiply_exact")
+decls.append("HasteBootsExtractedStatement.gold_matrix_weight_product_blocks_exact")
 decls.append("HasteBootsExtractedStatement.batch_collect_structured_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_structured_weights_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")
@@ -10667,6 +10687,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["PackedFoldTable.lean"] + proof_sources["PackedTableValidation.lean"]
                    + proof_sources["MatrixDimensions.lean"] + proof_sources["MatrixProductChecked.lean"]
                    + proof_sources["MatrixWeightProducts.lean"]
+                   + proof_sources["MatrixWeightMultiply.lean"]
                    + proof_sources["PackedRowAccumulation.lean"]
                    + proof_sources["PackedMatrixAccumulation.lean"] + proof_sources["PackedMatrixFold.lean"]
                    + proof_sources["PackedFoldWithMatrix.lean"]

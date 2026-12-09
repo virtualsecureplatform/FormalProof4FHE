@@ -55,7 +55,7 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
      }
      /// Matrix width.
      pub fn width(&self) -> usize {
-@@ -189,25 +189,21 @@
+@@ -189,26 +189,36 @@
      pub fn add_mul(&self, vector: &[F], out: &mut [F]) {
          assert_eq!(vector.len(), self.width);
          assert_eq!(out.len(), self.width);
@@ -73,6 +73,17 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
      pub fn mul(&self, right: &Self) -> Result<Self, ShapeError> {
 -        self.validate(self.width)?;
 -        right.validate(self.width)?;
++        self.multiply_with(right, F::zero, |(mut accumulator, coefficient, value)| {
++            accumulator += coefficient * value;
++            accumulator
++        }).ok_or(ShapeError("matrix dimensions"))
++    }
++
++    /// Run the checked product with the field's zero and multiply-add operations.
++    pub fn multiply_with(
++        &self, right: &Self, zero: impl FnOnce() -> F,
++        accumulate: impl Copy + Fn((F, F, F)) -> F,
++    ) -> Option<Self> {
          let k = self.width;
 -        let mut result = vec![F::zero(); k * k];
 -        for a in 0..k {
@@ -82,17 +93,22 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 -                }
 -            }
 -        }
-+        let result = matrix_product_checked(
-+            &self.values, &right.values, k, right.width, F::zero,
-+            |(mut accumulator, coefficient, value)| {
-+                accumulator += coefficient * value;
-+                accumulator
-+            },
-+        ).ok_or(ShapeError("matrix dimensions"))?;
-         Self::new(k, result)
+-        Self::new(k, result)
++        let Some(result) = matrix_product_checked(
++            &self.values, &right.values, k, right.width, zero, accumulate,
++        ) else {
++            return None;
++        };
++        let matrix = Self { width: k, values: result };
++        if matrix.dimensions_valid(k) {
++            Some(matrix)
++        } else {
++            None
++        }
      }
  }
-@@ -226,6 +222,11 @@
+
+@@ -226,6 +236,11 @@
      pub fn validate(&self, width: usize) -> Result<(), ShapeError> {
          self.zero.validate(width)?;
          self.one.validate(width)
@@ -104,7 +120,7 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
      }
  }
 
-@@ -237,14 +238,9 @@
+@@ -237,14 +252,9 @@
      let mut weights = vec![Matrix::identity(width)?];
      for pair in query {
          pair.validate(width)?;
@@ -122,7 +138,7 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
      }
      Ok(weights)
  }
-@@ -640,3 +636,137 @@
+@@ -640,3 +650,137 @@
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
