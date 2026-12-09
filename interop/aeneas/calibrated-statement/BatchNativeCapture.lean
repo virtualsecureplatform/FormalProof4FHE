@@ -885,14 +885,18 @@ theorem batch_native_result_accepts {E : Type} (result : Result (core.result.Res
     | Ok value => cases value; simp [batchNativeResultAccepted]
     | Err _ => simp [batchNativeResultAccepted]
 
+private def batchNativeClaimReturn {E : Type} (mismatch : E) (compared : Result Bool) :
+    Result (core.result.Result Unit E) := do
+  let accepted ← compared
+  ok (if accepted then .Ok () else .Err mismatch)
+
 private theorem batch_native_claim_range_exact {E : Type} {count : Nat}
     (compare : Fin count → Result Bool) (mismatch : E) (indices : List (Fin count))
     (start : Std.Usize)
     (ordered : indices.map Fin.val = List.range' start.val indices.length)
     (fits : start.val + indices.length ≤ Std.Usize.max) :
-    batchNativeResultAccepted
-      (runClassicalChildCalls (batchNativeClaimCallback compare mismatch) indices.length start ()) =
-      batchClaimLoop compare indices := by
+    runClassicalChildCalls (batchNativeClaimCallback compare mismatch) indices.length start () =
+      batchNativeClaimReturn mismatch (batchClaimLoop compare indices) := by
   induction indices generalizing start with
   | nil => rfl
   | cons first rest ih =>
@@ -922,9 +926,8 @@ private theorem batch_native_claim_range_exact {E : Type} {count : Nat}
 theorem batch_native_claim_loop_exact {E : Type} {count : Nat}
     (compare : Fin count → Result Bool) (mismatch : E) (nativeCount : Std.Usize)
     (countAt : nativeCount.val = count) :
-    batchNativeResultAccepted
-      (statement.classical_child_calls (batchNativeClaimCallback compare mismatch) () nativeCount) =
-      batchClaimLoop compare (List.finRange count) := by
+    statement.classical_child_calls (batchNativeClaimCallback compare mismatch) () nativeCount =
+      batchNativeClaimReturn mismatch (batchClaimLoop compare (List.finRange count)) := by
   have ordered : (List.finRange count).map Fin.val = List.range' (0#usize : Std.Usize).val
       (List.finRange count).length := by
     change (List.finRange count).map Fin.val = List.range' 0 (List.finRange count).length
@@ -957,7 +960,26 @@ private theorem batch_native_finish_exact {E : Type} {count : Nat}
       | .Err _ => ok false := by
   cases workers with
   | Err _ => rfl
-  | Ok _ => exact batch_native_claim_loop_exact compare mismatch nativeCount countAt
+  | Ok _ =>
+    rw [batchNativeFinish, batch_native_claim_loop_exact compare mismatch nativeCount countAt]
+    cases batchClaimLoop compare (List.finRange count) with
+    | fail _ | div => rfl
+    | ok accepted => cases accepted <;> rfl
+
+/-- The extracted finish returns the Rayon error or the exact original-claim result. -/
+theorem batch_native_finish_return_exact {E : Type} {count : Nat}
+    (workers : core.result.Result Unit E) (compare : Fin count → Result Bool) (mismatch : E)
+    (nativeCount : Std.Usize) (countAt : nativeCount.val = count)
+    (accepted : Bool) (claims : batchClaimLoop compare (List.finRange count) = ok accepted) :
+    batchNativeFinish workers compare mismatch nativeCount =
+      ok (match workers with
+      | .Err error => .Err error
+      | .Ok _ => if accepted then .Ok () else .Err mismatch) := by
+  cases workers with
+  | Err _ => rfl
+  | Ok _ =>
+    rw [batchNativeFinish, batch_native_claim_loop_exact compare mismatch nativeCount countAt, claims]
+    rfl
 
 /-- A total claim comparison loop supplies a Rust return on either Rayon branch. -/
 theorem batch_native_finish_total {E : Type} {count : Nat}
@@ -965,15 +987,7 @@ theorem batch_native_finish_total {E : Type} {count : Nat}
     (nativeCount : Std.Usize) (countAt : nativeCount.val = count)
     (accepted : Bool) (claims : batchClaimLoop compare (List.finRange count) = ok accepted) :
     ∃ returned, batchNativeFinish workers compare mismatch nativeCount = ok returned := by
-  cases workers with
-  | Err error => exact ⟨.Err error, rfl⟩
-  | Ok success =>
-    have projected := batch_native_finish_exact (.Ok success) compare mismatch nativeCount countAt
-    dsimp only at projected
-    rw [claims] at projected
-    cases executed : batchNativeFinish (.Ok success) compare mismatch nativeCount with
-    | ok returned => exact ⟨returned, rfl⟩
-    | fail _ | div => simp only [executed, batchNativeResultAccepted, bind_tc_fail, bind_tc_div, reduceCtorEq] at projected
+  exact ⟨_, batch_native_finish_return_exact workers compare mismatch nativeCount countAt accepted claims⟩
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay captured Rayon flows directly against the extracted callback in the deployment hash world. -/
