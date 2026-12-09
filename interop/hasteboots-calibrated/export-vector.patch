@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..2de9196 100644
+index 5215991..6503b13 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -69,7 +69,18 @@ index 5215991..2de9196 100644
      }
 
      fn bind<F, H>(
-@@ -1087,3 +1072,108 @@ mod atomic_columns_tests {
+@@ -740,9 +725,7 @@ impl<C> Parameters<C> {
+         let cols = 1usize << remaining;
+         let mut values = vec![F::zero(); self.width * cols];
+         for (right, out) in values.chunks_exact_mut(self.width).enumerate() {
+-            for (lane, out) in out.iter_mut().enumerate() {
+-                *out = response[lane * cols + right];
+-            }
++            copy_response_row(response, cols, right, out);
+         }
+         // Folding costs O(k^2 * cols). Expanding a full matrix tensor here
+         // costs O(k^3 * cols) and allocates one matrix per Boolean index.
+@@ -1087,3 +1070,117 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -177,6 +188,15 @@ index 5215991..2de9196 100644
 +        return Err(mismatch);
 +    }
 +    Ok(())
++}
++
++/// Copy one right-index row from the lane-major response.
++pub fn copy_response_row<T: Copy>(response: &[T], cols: usize, right: usize, out: &mut [T]) {
++    let mut lane = 0;
++    while lane < out.len() {
++        out[lane] = response[lane * cols + right];
++        lane += 1;
++    }
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..970dda2 100644
@@ -353,7 +373,7 @@ index daac448..726a5a7 100644
 @@ -15,6 +15,18 @@ pub struct Proof<F: Field, EF: Field, S, B> {
      pub(super) payload: shared::Proof<F, EF, Digest512, S, B>,
  }
- 
+
 +impl<F: Field, EF: Field, S, B> Proof<F, EF, S, B> {
 +    /// The two decoded fields used for profile and protocol checks.
 +    pub fn wire_header(&self) -> (&[u8; 64], u32) {
@@ -428,7 +448,7 @@ index 7ad0411..19f24a8 100644
 @@ -520,6 +528,11 @@ where
              );
          }
- 
+
 +        let outdir = std::path::PathBuf::from(std::env::var_os("HB_VECTOR_DIR").unwrap());
 +        std::fs::write(outdir.join("proof.bin"), &bytes).unwrap();
 +        std::fs::write(outdir.join("descriptor.bin"), &descriptor).unwrap();

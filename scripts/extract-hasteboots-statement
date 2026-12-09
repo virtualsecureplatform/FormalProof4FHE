@@ -837,6 +837,16 @@ pub fn batch_check_finished_claim<T: PartialEq, E>(
     Ok(())
 }
 """
+copy_response_row_source = """
+/// Copy one right-index row from the lane-major response.
+pub fn copy_response_row<T: Copy>(response: &[T], cols: usize, right: usize, out: &mut [T]) {
+    let mut lane = 0;
+    while lane < out.len() {
+        out[lane] = response[lane * cols + right];
+        lane += 1;
+    }
+}
+"""
 batch_claim_loop_source = """
 /// Run indexed checks in order and return the first error.
 pub fn classical_child_calls<E, F: FnMut(usize) -> Result<(), E>>(mut verify: F, count: usize) -> Result<(), E> {
@@ -929,17 +939,22 @@ native_group_method = fragment(batch_source, r"^    fn query_groups<.*?^    \}")
 patched_group_method = native_group_method[:native_group_method.index("{")+1] + """
         batch_group_queries(queries, self.left_vars)
     }"""
+original_response_row = """            for (lane, out) in out.iter_mut().enumerate() {
+                *out = response[lane * cols + right];
+            }"""
+patched_response_row = "            copy_response_row(response, cols, right, out);"
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or patched_batch_source != (
         batch_source.replace(original_batch_finish, patched_batch_finish)
         .replace(native_group_method, patched_group_method)
+        .replace(original_response_row, patched_response_row)
         + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source
         + batch_group_update_source + batch_group_find_source + batch_prefix_equal_source
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
-        + batch_check_finished_claim_source
+        + batch_check_finished_claim_source + copy_response_row_source
     )
 ):
-    raise SystemExit("Production batch verifier differs from the checked finish and grouping code")
+    raise SystemExit("Production verifier differs from the checked batch finish, grouping or response copy")
 batch_finish_tail_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_finish_tail<.*?^\}") + "\n"
 
 batch_finish_claims_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_finish_claims<.*?^\}") + "\n"
@@ -6201,10 +6216,12 @@ sha512_x86_primitives = (
 batch_check_finished_claim_fn = fragment(
     patched_batch_source, r"^pub fn batch_check_finished_claim<.*?^\}"
 )
+copy_response_row_fn = fragment(patched_batch_source, r"^pub fn copy_response_row<.*?^\}")
 claim_source = out / "claim_compare.rs"
 claim_source.write_text("pub fn mismatch<T: PartialEq>(finished: Vec<T>, value: &[T]) -> bool { "
                         + claim_condition.replace("self.finish(query, &proof.evaluation)?", "finished") + " }\n"
                         + batch_check_finished_claim_fn + "\n"
+                        + copy_response_row_fn + "\n"
                         + single_finish_with_workers
                         + single_finish_claim
                         + sha512_soft_primitives
@@ -9485,6 +9502,7 @@ decls.append("HasteBootsExtractedStatement.batch_check_finished_claim_packed_exa
 decls.append("HasteBootsExtractedStatement.response_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.finish_response_buffer_exact")
 decls.append("HasteBootsExtractedStatement.prepared_batch_finish_response_buffer_exact")
+decls.append("HasteBootsExtractedStatement.copy_response_row_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_equal_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
@@ -9567,7 +9585,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["EvaluationKey.lean"]
                    + switch_layout + proof_sources["SwitchTable.lean"]
                    + proof_sources["ColumnBlocks.lean"] + proof_sources["BatchFinishedClaim.lean"]
-                   + proof_sources["FinishResponseGeometry.lean"]
+                   + proof_sources["FinishResponseGeometry.lean"] + proof_sources["FinishResponseRow.lean"]
                    + proof_sources["RayonReduction.lean"]
                    + proof_sources["MerkleWindow.lean"]
                    + proof_sources["MerkleLayers.lean"] + proof_sources["BatchSliceComparison.lean"]
