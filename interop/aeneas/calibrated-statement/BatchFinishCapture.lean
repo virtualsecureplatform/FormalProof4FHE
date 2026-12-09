@@ -1860,12 +1860,14 @@ theorem prepared_batch_sha512_finish_after_live_encoding
     (countAt : nativeCount.val = work.binding.queries.val.length) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
-    ∀ (valid : NativeGoldRowEncoding.check code = true) (logAt : code.logSize = domain.log)
-      (rootAt : code.planRoot = domain.root) (blockSizeAt : block.val = code.blockWidth)
-      (strideSizeAt : stride.val = 2 ^ code.logSize * code.blockWidth)
-      (encoded : batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
-        n block stride claimCopy scratch capacity (alloc.vec.Vec.deref opening.test, testTree)
-        ((wireBatchEvaluationView opening).val.zip trees) collect = ok (test, evaluations.val)),
+    NativeGoldRowEncoding.check code = true →
+    code.logSize = domain.log →
+    code.planRoot = domain.root →
+    block.val = code.blockWidth →
+    stride.val = 2 ^ code.logSize * code.blockWidth →
+    batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
+      n block stride claimCopy scratch capacity (alloc.vec.Vec.deref opening.test, testTree)
+      ((wireBatchEvaluationView opening).val.zip trees) collect = ok (test, evaluations.val) →
     ∃ (testAt : test.val.map wireWord = work.test)
       (evaluationsAt : evaluations.val.map (fun row => row.val.map wireWord) = work.evaluations),
     ∀ (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
@@ -1944,12 +1946,14 @@ theorem replayCapturedRayon_batch_live_encoding_finish
     (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive)) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
-    ∀ (valid : NativeGoldRowEncoding.check code = true) (logAt : code.logSize = domain.log)
-      (rootAt : code.planRoot = domain.root) (blockSizeAt : block.val = code.blockWidth)
-      (strideSizeAt : stride.val = 2 ^ code.logSize * code.blockWidth)
-      (encoded : batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
-        n block stride claimCopy scratch capacity (alloc.vec.Vec.deref opening.test, testTree)
-        ((wireBatchEvaluationView opening).val.zip trees) collect = ok (test, evaluations.val)),
+    NativeGoldRowEncoding.check code = true →
+    code.logSize = domain.log →
+    code.planRoot = domain.root →
+    block.val = code.blockWidth →
+    stride.val = 2 ^ code.logSize * code.blockWidth →
+    batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
+      n block stride claimCopy scratch capacity (alloc.vec.Vec.deref opening.test, testTree)
+      ((wireBatchEvaluationView opening).val.zip trees) collect = ok (test, evaluations.val) →
     ∃ (testAt : test.val.map wireWord = work.test)
       (evaluationsAt : evaluations.val.map (fun row => row.val.map wireWord) = work.evaluations),
     ∀ (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
@@ -2110,12 +2114,14 @@ theorem replayCapturedRayon_batch_live_opening_receipt
     (pending : before.memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val)) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let code := NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot
-    ∀ (valid : NativeGoldRowEncoding.check code = true) (logAt : code.logSize = domain.log)
-      (rootAt : code.planRoot = domain.root) (blockSizeAt : block.val = code.blockWidth)
-      (strideSizeAt : stride.val = 2 ^ code.logSize * code.blockWidth)
-      (encoded : batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
-        n block stride claimCopy scratch capacity (alloc.vec.Vec.deref opening.test, testTree)
-        ((wireBatchEvaluationView opening).val.zip trees) collect = ok (test, evaluations.val)),
+    NativeGoldRowEncoding.check code = true →
+    code.logSize = domain.log →
+    code.planRoot = domain.root →
+    block.val = code.blockWidth →
+    stride.val = 2 ^ code.logSize * code.blockWidth →
+    batchResponseDrive ctx.parameters.width.val code.messageLength domain eight
+      n block stride claimCopy scratch capacity (alloc.vec.Vec.deref opening.test, testTree)
+      ((wireBatchEvaluationView opening).val.zip trees) collect = ok (test, evaluations.val) →
     ∃ (testAt : test.val.map wireWord = work.test)
       (evaluationsAt : evaluations.val.map (fun row => row.val.map wireWord) = work.evaluations),
     ∀ (observed : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2.getLast? =
