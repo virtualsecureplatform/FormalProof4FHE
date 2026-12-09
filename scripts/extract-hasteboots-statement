@@ -160,6 +160,19 @@ patched_matrix_pair_end = """        self.zero.validate(width)?;
     pub fn dimensions_valid(&self, width: usize) -> bool {
         self.zero.dimensions_valid(width) && self.one.dimensions_valid(width)
     }
+
+    /// Validate a query pair and expand both matrix-weight blocks.
+    pub fn weight_products<E>(
+        &self, width: usize, weights: &[Matrix<F>], invalid: E,
+        multiply: impl Fn((&Matrix<F>, &Matrix<F>)) -> Result<Matrix<F>, E>,
+    ) -> Result<Vec<Matrix<F>>, E> {
+        if !self.dimensions_valid(width) {
+            return Err(invalid);
+        }
+        matrix_weight_product_blocks(
+            weights, |right| multiply((&self.zero, right)), |right| multiply((&self.one, right)),
+        )
+    }
 }"""
 matrix_dimensions_source = """
 /// Check a packed matrix shape using the target's checked square.
@@ -275,8 +288,9 @@ original_matrix_weight_expansion = """    let mut weights = vec![Matrix::identit
     }
     Ok(weights)"""
 patched_matrix_weight_expansion = """    matrix_weights_expand(query, vec![Matrix::identity(width)?], |(pair, weights)| {
-        pair.validate(width)?;
-        matrix_weight_product_blocks(weights, |weight| pair.zero.mul(weight), |weight| pair.one.mul(weight))
+        pair.weight_products(width, weights, ShapeError("matrix dimensions"), |(left, right)| {
+            left.mul(right)
+        })
     })"""
 matrix_weight_products_source = """
 /// Append the products in the original order of the incoming weights.
@@ -1774,6 +1788,10 @@ for matrix_type, extracted_type in (("Matrix", "GroupMatrix"), ("MatrixPair", "G
 matrix_multiply_fn = "\nimpl<F: Copy> GroupMatrix<F> {\n" + fragment(
     patched_packed_table_source, r"^    pub fn multiply_with\(.*?^    \}"
 ) + "\n}\n"
+
+matrix_weight_step_fn = "\nimpl<F> GroupPair<F> {\n" + fragment(
+    patched_packed_table_source, r"^    pub fn weight_products<.*?^    \}"
+).replace("Matrix<F>", "GroupMatrix<F>") + "\n}\n"
 # Ignore indentation around method chains while preserving strings and
 # identifier boundaries in the compared source.
 def rust_tokens(source):
@@ -9361,7 +9379,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn + matrix_weight_expansion_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn + matrix_weight_expansion_fn + matrix_weight_step_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10577,6 +10595,8 @@ decls.append("HasteBootsExtractedStatement.gold_weight_matrix_multiply_exact")
 decls.append("HasteBootsExtractedStatement.gold_matrix_weight_product_blocks_exact")
 decls.append("HasteBootsExtractedStatement.matrix_weights_expand_exact")
 decls.append("HasteBootsExtractedStatement.matrix_weights_expand_from_identity_exact")
+decls.append("HasteBootsExtractedStatement.gold_matrix_weight_step_exact")
+decls.append("HasteBootsExtractedStatement.gold_matrix_weights_from_identity_exact")
 decls.append("HasteBootsExtractedStatement.batch_collect_structured_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_structured_weights_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")
@@ -10714,6 +10734,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["MatrixWeightProducts.lean"]
                    + proof_sources["MatrixWeightMultiply.lean"]
                    + proof_sources["MatrixWeightExpansion.lean"]
+                   + proof_sources["MatrixWeightStep.lean"]
                    + proof_sources["PackedRowAccumulation.lean"]
                    + proof_sources["PackedMatrixAccumulation.lean"] + proof_sources["PackedMatrixFold.lean"]
                    + proof_sources["PackedFoldWithMatrix.lean"]

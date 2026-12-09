@@ -108,7 +108,7 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
      }
  }
 
-@@ -227,6 +237,11 @@
+@@ -227,6 +237,24 @@
          self.zero.validate(width)?;
          self.one.validate(width)
      }
@@ -117,17 +117,29 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 +    pub fn dimensions_valid(&self, width: usize) -> bool {
 +        self.zero.dimensions_valid(width) && self.one.dimensions_valid(width)
 +    }
++
++    /// Validate a query pair and expand both matrix-weight blocks.
++    pub fn weight_products<E>(
++        &self, width: usize, weights: &[Matrix<F>], invalid: E,
++        multiply: impl Fn((&Matrix<F>, &Matrix<F>)) -> Result<Matrix<F>, E>,
++    ) -> Result<Vec<Matrix<F>>, E> {
++        if !self.dimensions_valid(width) {
++            return Err(invalid);
++        }
++        matrix_weight_product_blocks(
++            weights, |right| multiply((&self.zero, right)), |right| multiply((&self.one, right)),
++        )
++    }
  }
 
  /// Expand an ordered query into one matrix weight per Boolean index.
-@@ -234,19 +249,10 @@
+@@ -234,19 +262,11 @@
      width: usize,
      query: &[MatrixPair<F>],
  ) -> Result<Vec<Matrix<F>>, ShapeError> {
 -    let mut weights = vec![Matrix::identity(width)?];
 -    for pair in query {
-+    matrix_weights_expand(query, vec![Matrix::identity(width)?], |(pair, weights)| {
-         pair.validate(width)?;
+-        pair.validate(width)?;
 -        let mut next = Vec::with_capacity(weights.len() * 2);
 -        for weight in &weights {
 -            next.push(pair.zero.mul(weight)?);
@@ -138,12 +150,15 @@ diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
 -        weights = next;
 -    }
 -    Ok(weights)
-+        matrix_weight_product_blocks(weights, |weight| pair.zero.mul(weight), |weight| pair.one.mul(weight))
++    matrix_weights_expand(query, vec![Matrix::identity(width)?], |(pair, weights)| {
++        pair.weight_products(width, weights, ShapeError("matrix dimensions"), |(left, right)| {
++            left.mul(right)
++        })
 +    })
  }
 
  /// Evaluate the public scalar-prefix mask without materializing its Boolean
-@@ -640,3 +646,149 @@
+@@ -640,3 +660,149 @@
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }

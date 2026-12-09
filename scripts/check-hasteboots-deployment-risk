@@ -1296,6 +1296,11 @@ def main():
             "HasteBootsExtractedStatement.matrix_weights_expand_exact",
             "HasteBootsExtractedStatement.matrix_weights_expand_from_identity_exact",
         )
+    if has_lean_declaration(statement, "theorem", "gold_matrix_weights_from_identity_exact"):
+        declarations += (
+            "HasteBootsExtractedStatement.gold_matrix_weight_step_exact",
+            "HasteBootsExtractedStatement.gold_matrix_weights_from_identity_exact",
+        )
     if has_lean_declaration(statement, "theorem", "production_batch_structured_weights_exact"):
         declarations += (
             "HasteBootsExtractedStatement.batch_collect_structured_exact",
