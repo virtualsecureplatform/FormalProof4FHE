@@ -568,6 +568,88 @@ theorem match_wire_vector_frame {E F : Type}
     rw [match_wire_word_frame input start first (UScalar.cast .U64 len) countRead,
       prefixFrame len.val (Nat.le_refl _), cursorEnd]
 
+/-- A native vector run with canonical item comparisons consumes the
+canonical vector encoding of the live values. -/
+theorem match_wire_vector_codec_frame {A E F : Type}
+    (target : System.Platform.numBits = 64) (codec : NativePrefixCodec.Codec A)
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (input : Slice Std.U8) (start len stop : Std.Usize) (mismatch : E) (state : F)
+    (values : NativePrefixCodec.Vector A) (count : len.val = values.val.length)
+    (run : statement.match_wire_vector check input start len mismatch state = ok (.Ok stop))
+    (eachFrame : ∀ current updated index pos next (inside : index.val < values.val.length),
+      check.call_mut current (index, pos) = ok (.Ok next, updated) →
+      suffix input pos = codec.encode values.val[index.val] ++ suffix input next) :
+    suffix input start = (NativePrefixCodec.vector codec).encode values ++ suffix input stop := by
+  let item k := if inside : k < values.val.length then codec.encode values.val[k] else []
+  have frame := match_wire_vector_frame check input start len stop mismatch state item run (by
+    intro current updated index pos next within called
+    have inside : index.val < values.val.length := count ▸ within
+    simpa only [item, dite_eq_left inside] using eachFrame current updated index pos next inside called)
+  have items : (List.range len.val).map item = values.val.map codec.encode := by
+    apply List.ext_getElem
+    · simpa only [List.length_map, List.length_range] using count
+    · intro k _ right
+      have inside : k < values.val.length := by simpa only [List.length_map] using right
+      simp only [List.getElem_map, List.getElem_range, item, dite_eq_left inside]
+  have all := congrArg List.flatten items
+  simp only [List.flatten_eq_flatMap, List.flatMap_map, id_eq] at all
+  have fits := len.hmax
+  rw [UScalarTy.Usize_numBits_eq, target] at fits
+  have countWord : wireWord (UScalar.cast .U64 len) =
+      (⟨values.val.length, values.property⟩ : NativeUsizeMessage.Usize) := by
+    apply Fin.ext
+    change (UScalar.cast .U64 len).val = values.val.length
+    rw [UScalar.cast_val_eq, UScalarTy.U64_numBits_eq, Nat.mod_eq_of_lt fits, count]
+  rw [countWord, all, ← List.append_assoc] at frame
+  exact frame
+
+/-- A row callback that compares its exact stored words with the extracted
+reader yields the canonical folded-row encoding. -/
+theorem match_wire_row_codec_frame {E F : Type}
+    (target : System.Platform.numBits = 64)
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (input : Slice Std.U8) (start len stop : Std.Usize) (mismatch : E) (state : F)
+    (row : NativeLookupRequestWire.Row) (count : len.val = row.val.length)
+    (run : statement.match_wire_vector check input start len mismatch state = ok (.Ok stop))
+    (eachWord : ∀ current updated index pos next (inside : index.val < row.val.length),
+      check.call_mut current (index, pos) = ok (.Ok next, updated) →
+      ∃ word : Std.U64, wireWord word = row.val[index.val] ∧
+        statement.match_wire_word input pos word = ok (some next)) :
+    suffix input start = NativeLookupRequestWire.rowCodec.encode row ++ suffix input stop := by
+  apply match_wire_vector_codec_frame target NativePrefixCodec.usize check
+    input start len stop mismatch state row count run
+  intro current updated index pos next inside called
+  obtain ⟨word, wordAt, matched⟩ := eachWord current updated index pos next inside called
+  have frame := match_wire_word_frame input pos next word matched
+  rw [wordAt] at frame
+  exact frame
+
+/-- Nested native vector checks cover the entire folded table, provided
+each indexed row callback checks the live row's length and stored words. -/
+theorem match_wire_table_codec_frame {E F R : Type}
+    (target : System.Platform.numBits = 64)
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (rowCheck : core.ops.function.FnMut R (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (input : Slice Std.U8) (start len stop : Std.Usize) (mismatch : E) (state : F)
+    (table : NativeLookupRequestWire.Table) (count : len.val = table.val.length)
+    (run : statement.match_wire_vector check input start len mismatch state = ok (.Ok stop))
+    (eachRow : ∀ current updated index pos next (inside : index.val < table.val.length),
+      check.call_mut current (index, pos) = ok (.Ok next, updated) →
+      let row := table.val[index.val]
+      ∃ (rowLen : Std.Usize) (rowState : R), rowLen.val = row.val.length ∧
+        statement.match_wire_vector rowCheck input pos rowLen mismatch rowState = ok (.Ok next) ∧
+        ∀ before after cell wordPos wordNext (live : cell.val < row.val.length),
+          rowCheck.call_mut before (cell, wordPos) = ok (.Ok wordNext, after) →
+          ∃ word : Std.U64, wireWord word = row.val[cell.val] ∧
+            statement.match_wire_word input wordPos word = ok (some wordNext)) :
+    suffix input start = NativeLookupRequestWire.tableCodec.encode table ++ suffix input stop := by
+  apply match_wire_vector_codec_frame target NativeLookupRequestWire.rowCodec check
+    input start len stop mismatch state table count run
+  intro current updated index pos next inside called
+  obtain ⟨rowLen, rowState, length, rowRun, words⟩ := eachRow current updated index pos next inside called
+  exact match_wire_row_codec_frame target rowCheck input pos rowLen next mismatch rowState
+    table.val[index.val] length rowRun words
+
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
 theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)
