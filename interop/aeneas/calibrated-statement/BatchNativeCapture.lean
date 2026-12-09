@@ -1139,6 +1139,90 @@ theorem batch_encode_responses_of_scheduled_rows
     · rw [data, ← strideAt, flattened, encoder_flat_range_slice words width stride.val uniform lane]
     · rw [rowLength, strideAt, logAt, blockAt]
 
+/-- The response callback builds its row iterator from the source chunk
+at the same absolute index as the output row. -/
+def batchResponseCallback (domain : CalibratedNttSize) (eight : Bool)
+    (n block : Std.Usize) (cols : Nat) (input scratch : Slice Std.U64)
+    (copy : core.marker.Copy Std.U64) (i : Nat) (row : Slice Std.U64) : Result (Slice Std.U64) :=
+  let chunk := (input.val.drop (i * cols)).take cols
+  let source : Slice Std.U64 := ⟨chunk, by
+    dsimp [chunk]
+    rw [List.length_take, List.length_drop]
+    exact (Nat.min_le_right ..).trans ((Nat.sub_le ..).trans input.property)⟩
+  let it : statement.row_chunks.Chunks Std.U64 := ⟨source, block⟩
+  encodeFlatLanes (fun coordinate => encodeFlatLane domain eight n coordinate it copy scratch)
+    (encoderLanes block) row
+
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+/-- For checked geometry, the response callback supplies every row
+witness needed by the encoder tree, including the exact raw words. -/
+theorem batch_response_callback_tree_exact
+    (code : NativeGoldRowEncoding.Code) (width : Nat)
+    (domain : CalibratedNttSize) (eight : Bool) (n block stride : Std.Usize)
+    (copy : core.marker.Copy Std.U64) (input scratch buffer : Slice Std.U64)
+    (tree : EncoderRowTree width) (valid : NativeGoldRowEncoding.check code = true)
+    (logAt : code.logSize = domain.log) (rootAt : code.planRoot = domain.root)
+    (blockAt : block.val = code.blockWidth) (size : n.val = 2 ^ domain.log)
+    (fits : width ≤ Usize.max) (strideAt : stride.val = 2 ^ code.logSize * code.blockWidth)
+    (inputSize : input.val.length = width * code.messageLength)
+    (extent : buffer.length = width * stride.val)
+    (initial : scratch.val = List.replicate (2 ^ domain.log) (0#u64)) :
+    ∃ output, tree.run stride (encodeRowLeaf stride
+        (batchResponseCallback domain eight n block code.messageLength input scratch copy)) 0#usize buffer =
+        ok output ∧ output.length = buffer.length ∧
+      NativeGoldRowEncoding.encodeResponses code width (input.val.map wireWord) =
+        some (output.val.map wireWord) := by
+  have checked := (NativeGoldRowEncoding.check_iff code).mp valid
+  have positive : 0 < stride.val := by
+    rw [strideAt]
+    exact Nat.mul_pos (Nat.two_pow_pos _) (Nat.pos_of_ne_zero checked.2.2.2.1)
+  let raw := fun word : GoldWord => (⟨BitVec.ofFin word⟩ : Std.U64)
+  let words := fun i => ((NativeGoldRowEncoding.encodeRow code
+    (((input.val.drop (i * code.messageLength)).take code.messageLength).map wireWord)).getD []).map raw
+  apply batch_encode_responses_of_scheduled_rows code width domain eight n stride copy input buffer
+    tree _ valid logAt rootAt size fits strideAt positive inputSize extent words
+  intro lane row rowLength
+  let chunk := (input.val.drop (lane.val * code.messageLength)).take code.messageLength
+  let source : Slice Std.U64 := ⟨chunk, by
+    dsimp [chunk]
+    rw [List.length_take, List.length_drop]
+    exact (Nat.min_le_right ..).trans ((Nat.sub_le ..).trans input.property)⟩
+  let it : statement.row_chunks.Chunks Std.U64 := ⟨source, block⟩
+  have chunkLength : it.v.length = code.messageLength := by
+    change chunk.length = _
+    dsimp [chunk]
+    rw [List.length_take, List.length_drop, inputSize, Nat.min_eq_left]
+    have enough := Nat.mul_le_mul_right code.messageLength (Nat.succ_le_of_lt lane.isLt)
+    rw [Nat.succ_mul] at enough
+    omega
+  have room : it.v.length ≤ 2 ^ domain.log * it.chunk_size.val := by
+    change it.v.length ≤ 2 ^ domain.log * block.val
+    rw [chunkLength, ← logAt, blockAt]
+    exact checked.2.2.2.2.2.1
+  have rowExtent : row.length = 2 ^ domain.log * it.chunk_size.val := by
+    change row.length = 2 ^ domain.log * block.val
+    rw [rowLength, strideAt, logAt, blockAt]
+  have codeAt : (⟨it.v.length, it.chunk_size.val, domain.log, code.domainRoot, domain.root⟩ :
+      NativeGoldRowEncoding.Code) = code := by
+    cases code
+    simp only [NativeGoldRowEncoding.Code.mk.injEq]
+    exact ⟨chunkLength, blockAt, logAt.symm, True.intro, rootAt.symm⟩
+  obtain ⟨lanes, result, order, ran, preserved, encoded⟩ :=
+    batch_extracted_encode_row_exact domain eight n it copy scratch row code.domainRoot
+      size room initial rowExtent (codeAt.symm ▸ valid)
+  rw [codeAt] at encoded
+  have injective : Function.Injective (fun lane : Std.Usize => lane.val) :=
+    fun _ _ eq => UScalar.eq_of_val_eq eq
+  have sameLanes : lanes = encoderLanes it.chunk_size :=
+    (List.map_injective_iff.mpr injective) (order.trans (encoder_lanes_indices it.chunk_size).symm)
+  rw [sameLanes] at ran
+  refine ⟨it, scratch, result, blockAt, rfl, initial, ran, ?_, preserved, ?_⟩
+  · exact ran
+  · change NativeGoldRowEncoding.encodeRow code (chunk.map wireWord) = _ at encoded
+    change result.val = ((NativeGoldRowEncoding.encodeRow code (chunk.map wireWord)).getD []).map raw
+    rw [encoded, Option.getD_some, List.map_map]
+    exact (List.map_id result.val).symm
+
 open FormalProof4FHE.HasteBoots in
 /-- Matching the encoder's raw returns to the rows in the decoded opening
 supplies the test and response reads required by the native worker proof. -/
