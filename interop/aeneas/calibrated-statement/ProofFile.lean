@@ -1704,11 +1704,15 @@ private theorem digest_byte_zip_eq (left right : List Std.U8) (size : left.lengt
       · have word : head ≠ first := fun eq => same (congrArg UScalar.val eq)
         simp [List.allM_cons, same, word, pure]
 
+private theorem native_digest_equal (a b : statement.Digest512) :
+    statement.Digest512.Insts.CoreCmpPartialEqDigest512.eq a b = ok (decide (a.val = b.val)) := by
+  have len : a.val.length = b.val.length := a.property.trans b.property.symm
+  simp [statement.Digest512.Insts.CoreCmpPartialEqDigest512.eq,
+    core.array.equality.PartialEqArray.eq, Array.length, len, digest_byte_zip_eq _ _ len]
+
 private theorem native_digest_mismatch (a b : statement.Digest512) :
     statement.Digest512.Insts.CoreCmpPartialEqDigest512.ne a b = ok (decide (a.val ≠ b.val)) := by
-  have len : a.val.length = b.val.length := a.property.trans b.property.symm
-  simp [statement.Digest512.Insts.CoreCmpPartialEqDigest512.ne, statement.Digest512.Insts.CoreCmpPartialEqDigest512.eq,
-    core.array.equality.PartialEqArray.eq, Array.length, len, digest_byte_zip_eq _ _ len]
+  simp [statement.Digest512.Insts.CoreCmpPartialEqDigest512.ne, native_digest_equal]
 
 /-- The native profile guard compares both identifier arrays byte for byte. -/
 theorem profile_mismatch_exact (id setup proof : statement.Digest512) :
@@ -1725,6 +1729,32 @@ private theorem nativeProfileDigest_injective :
   simp only [nativeProfileDigest, Array.make, List.map_ofFn, Function.comp_def, wireByte] at bytes
   exact NativeByteCodec.digest.encode_injective (by
     simpa only [NativeByteCodec.digest_encode] using bytes)
+
+/-- Use the extracted Rust byte comparison on the canonical array for each modeled digest. -/
+def nativeDigestComparison : core.cmp.PartialEq NativeRootMessage.Digest NativeRootMessage.Digest where
+  eq left right := statement.Digest512.Insts.CoreCmpPartialEqDigest512.eq
+    (nativeProfileDigest left) (nativeProfileDigest right)
+  ne left right := statement.Digest512.Insts.CoreCmpPartialEqDigest512.ne
+    (nativeProfileDigest left) (nativeProfileDigest right)
+
+theorem native_digest_comparison_eq (left right : NativeRootMessage.Digest) :
+    nativeDigestComparison.eq left right = ok (left == right) := by
+  change statement.Digest512.Insts.CoreCmpPartialEqDigest512.eq
+    (nativeProfileDigest left) (nativeProfileDigest right) = _
+  simp only [native_digest_equal, nativeProfileDigest_injective.eq_iff]
+  rfl
+
+theorem native_digest_comparison_ne (left right : NativeRootMessage.Digest) :
+    nativeDigestComparison.ne left right = ok (decide (right ≠ left)) := by
+  change statement.Digest512.Insts.CoreCmpPartialEqDigest512.ne
+    (nativeProfileDigest left) (nativeProfileDigest right) = _
+  rw [native_digest_mismatch]
+  by_cases same : left = right
+  · subst right
+    simp
+  · have encoded : (nativeProfileDigest left).val ≠ (nativeProfileDigest right).val :=
+      fun equal => same (nativeProfileDigest_injective equal)
+    simp [encoded, Ne.symm same]
 
 private def nativeBootstrapKeyContextRejected (actual expected : NativeRootMessage.Digest) : Bool :=
   match statement.bootstrap_key_context_mismatch (nativeProfileDigest actual) (nativeProfileDigest expected) with

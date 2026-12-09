@@ -258,6 +258,38 @@ theorem prepared_batch_native_column_total {F : Type}
     ⟨{ toPreparedBatchVectorOperands := operands, item := item, returned := returned, branched := branched }⟩⟩
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- The prepared callback returns with the extracted Rust digest comparator. -/
+theorem prepared_batch_native_column_digest_total {F : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (slot : Fin work.jobs.length) (operands : PreparedBatchVectorOperands work slot)
+    (copy : core.marker.Copy NativeRootMessage.Digest)
+    (hash : core.ops.function.FnMut F (NativeRootMessage.Digest × NativeRootMessage.Digest)
+      NativeRootMessage.Digest)
+    (state : F) (leaf : NativeRootMessage.Digest) (siblings : List NativeRootMessage.Digest)
+    (path : Slice NativeRootMessage.Digest)
+    (contents : path.val = leaf :: siblings)
+    (columnPath : (work.jobs.get slot).column.path.val = leaf :: siblings)
+    (hashes : ∀ left right, hash.call_mut state (left, right) =
+      ok (InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.nodeInput left right), state))
+    (observedLeaf : NativeRootMessage.Digest)
+    (leafHash : observedLeaf = InputIndexedOracle.sha512 world
+      (columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values)) :
+    ∃ item flow, statement.batch_gold_vector_native_column copy nativeDigestComparison hash observedLeaf work.root path state
+      operands.random operands.test operands.values operands.structured operands.responses
+      operands.width operands.rows operands.stride operands.index operands.block = ok item ∧
+      statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow ∧
+      Nonempty (PreparedBatchNativeReturn world work slot flow) := by
+  exact prepared_batch_native_column_total target ctx world work prepared tables message blockSize blowup constructed
+    slot operands copy nativeDigestComparison hash state leaf siblings path contents columnPath
+    (fun digest => native_digest_comparison_eq digest work.root) (native_digest_comparison_ne leaf)
+    hashes observedLeaf leafHash
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
 theorem replayCapturedRayon_batch_native_returns
     (target : System.Platform.numBits = 64)

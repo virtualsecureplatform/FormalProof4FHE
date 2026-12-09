@@ -8030,6 +8030,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.native_classical_version_exact",
          "HasteBootsExtractedStatement.profile_mismatch_exact",
          "HasteBootsExtractedStatement.native_bootstrap_key_context_exact",
+         "HasteBootsExtractedStatement.native_digest_comparison_eq",
+         "HasteBootsExtractedStatement.native_digest_comparison_ne",
          "HasteBootsExtractedStatement.native_bootstrap_key_context_rejected",
          "HasteBootsExtractedStatement.native_bootstrap_key_context_accepted",
          "HasteBootsExtractedStatement.calibrated_hadamard_key_rejected",

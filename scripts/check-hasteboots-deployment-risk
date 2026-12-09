@@ -499,6 +499,7 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_callback_of_vector_native_return",
                 "HasteBootsExtractedStatement.prepared_batch_native_return_from_authentication",
                 "HasteBootsExtractedStatement.prepared_batch_native_column_total",
+                "HasteBootsExtractedStatement.prepared_batch_native_column_digest_total",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
             )
         declarations += (
