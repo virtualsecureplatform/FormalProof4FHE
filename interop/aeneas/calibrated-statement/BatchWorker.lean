@@ -608,4 +608,93 @@ theorem batch_gold_vector_native_structured_error
   rw [loop]
   simp [statement.batch_gold_vector_native_coordinate_loop.body, fetched, weightsRead, encodedRead, rejected]
 
+private theorem batch_loop_unfold {State Output : Type} (body : State → Result (ControlFlow State Output))
+    (state : State) :
+    loop body state = match body state with
+      | ok (.cont next) => loop body next
+      | ok (.done result) => ok result
+      | fail error => fail error
+      | div => div := by
+  rw [loop]
+  cases body state with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+/-- Erasing the error payload of the structured-response scan preserves every verdict. -/
+theorem batch_gold_vector_native_groups_erasure
+    (iter : core.iter.adapters.zip.Zip (core.slice.iter.Iter (alloc.vec.Vec U64))
+      (core.slice.iter.Iter (alloc.vec.Vec U64)))
+    (values : Slice U64) (lane rows stride index block coordinate : Usize) :
+    statement.batch_gold_vector_native_coordinate_loop iter values lane rows stride index block coordinate =
+      (do
+        let passed ← statement.batch_gold_vector_coordinate_worker_loop iter values lane rows stride index block coordinate
+        ok (if passed then .Ok () else .Err .Structured)) := by
+  unfold statement.batch_gold_vector_native_coordinate_loop statement.batch_gold_vector_coordinate_worker_loop
+  rw [batch_loop_unfold (statement.batch_gold_vector_native_coordinate_loop.body values lane rows stride index block coordinate),
+    batch_loop_unfold (statement.batch_gold_vector_coordinate_worker_loop.body values lane rows stride index block coordinate)]
+  have step := batch_zip_next_exact iter
+  generalize fetched : core.iter.adapters.zip.Zip.Insts.CoreIterTraitsIteratorIteratorPair.next
+    (core.iter.traits.iterator.IteratorSliceIter (alloc.vec.Vec U64))
+    (core.iter.traits.iterator.IteratorSliceIter (alloc.vec.Vec U64)) iter = result at step
+  cases result with
+  | fail error => simp at step
+  | div => simp at step
+  | ok item =>
+    obtain ⟨item, next⟩ := item
+    simp only [bind_tc_ok, Result.ok.injEq, Prod.mk.injEq] at step
+    cases remaining : batchZipRemaining iter with
+    | nil =>
+      have empty : item = none := step.1.trans (by rw [remaining]; rfl)
+      simp [statement.batch_gold_vector_native_coordinate_loop.body,
+        statement.batch_gold_vector_coordinate_worker_loop.body, fetched, empty, bind_tc_ok]
+    | cons pair rest =>
+      have current : item = some pair := step.1.trans (by rw [remaining]; rfl)
+      have later : batchZipRemaining next = rest := step.2.trans (by rw [remaining]; rfl)
+      obtain ⟨weights, readWeights, _⟩ := batch_group_full_slice pair.1
+      obtain ⟨encoded, readEncoded, _⟩ := batch_group_full_slice pair.2
+      obtain ⟨weightGroup, responseGroup⟩ := pair
+      simp only [statement.batch_gold_vector_native_coordinate_loop.body,
+        statement.batch_gold_vector_coordinate_worker_loop.body, fetched, current, bind_tc_ok,
+        readWeights, readEncoded]
+      cases compared : statement.batch_gold_response_comparison weights encoded values lane rows stride index block coordinate with
+      | fail error => rfl
+      | div => rfl
+      | ok passed =>
+        cases passed with
+        | false => rfl
+        | true =>
+          exact batch_gold_vector_native_groups_erasure next values lane rows stride index block coordinate
+termination_by (batchZipRemaining iter).length
+decreasing_by rw [later, remaining]; simp
+
+/-- Both extracted coordinate workers accept the same inputs and share any operational failure. -/
+theorem batch_gold_vector_native_coordinate_erasure
+    (random test values : Slice U64) (structured responses : Slice (alloc.vec.Vec U64))
+    (lane rows stride index block coordinate : Usize) :
+    (do
+      let verdict ← statement.batch_gold_vector_native_coordinate random test values structured responses
+        lane rows stride index block coordinate
+      ok (match verdict with | .Ok _ => true | .Err _ => false)) =
+    statement.batch_gold_vector_coordinate_worker random test values structured responses
+      lane rows stride index block coordinate := by
+  unfold statement.batch_gold_vector_native_coordinate statement.batch_gold_vector_coordinate_worker
+  cases compared : statement.batch_gold_response_comparison random test values lane rows stride index block coordinate with
+  | fail error => rfl
+  | div => rfl
+  | ok passed =>
+    cases passed with
+    | false => rfl
+    | true =>
+      let iter : core.iter.adapters.zip.Zip (core.slice.iter.Iter (alloc.vec.Vec U64))
+          (core.slice.iter.Iter (alloc.vec.Vec U64)) := ⟨⟨structured, 0⟩, ⟨responses, 0⟩⟩
+      change (do
+        let verdict ← statement.batch_gold_vector_native_coordinate_loop iter values lane rows stride index block coordinate
+        ok (match verdict with | .Ok _ => true | .Err _ => false)) =
+        statement.batch_gold_vector_coordinate_worker_loop iter values lane rows stride index block coordinate
+      rw [batch_gold_vector_native_groups_erasure]
+      cases statement.batch_gold_vector_coordinate_worker_loop iter values lane rows stride index block coordinate with
+      | fail error => rfl
+      | div => rfl
+      | ok result => cases result <;> rfl
+
 end HasteBootsExtractedStatement
