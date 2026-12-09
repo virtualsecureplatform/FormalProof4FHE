@@ -1274,6 +1274,9 @@ def main():
                 if has_lean_declaration(capture, "def", "batchResponseAfterCount"):
                     capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchReplyResponse.lean").read_text()
                     declarations += ("HasteBootsExtractedStatement.production_batch_reply_response_exact",)
+                if has_lean_declaration(capture, "theorem", "prepared_batch_response_drive_of_live_opening"):
+                    capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchReplyEncoding.lean").read_text()
+                    declarations += ("HasteBootsExtractedStatement.production_prepared_batch_reply_encoding",)
     if has_lean_declaration(statement, "theorem", "production_batch_worklist_dispatch_exact"):
         declarations += ("HasteBootsExtractedStatement.production_batch_worklist_dispatch_exact",)
     if has_lean_declaration(statement, "theorem", "production_structured_weight_row_exact"):
