@@ -2070,6 +2070,53 @@ theorem batch_opening_arrays_of_file_writes (target : System.Platform.numBits = 
   simpa only [nextAt, startByte] using opened
 
 open FormalProof4FHE.HasteBoots in
+/-- The NTT child's two folded tables and two opening ranges occur in
+the order of the typed NTT decoder. One successful whole-file match
+identifies both sets of native opening arrays and the following suffix. -/
+theorem ntt_opening_arrays_of_file_writes
+    (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (stop : Std.Usize)
+    (before coefficientTable evaluationTable coefficientBatch evaluationBatch after : List (Slice Std.U8))
+    (testCo testEv : Slice Std.U64) (evalCo evalEv : Slice (Slice Std.U64))
+    (columnsCo columnsEv : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (proof : NativeGoldNttRelationWire.Proof) (rest : InputIndexedOracle.Input) :
+    let bytes := fun writes : List (Slice Std.U8) => writes.flatMap (fun chunk => chunk.val.map wireByte)
+    let coefficient := batchOpeningOfNativeArrays target testCo evalCo columnsCo
+    let evaluation := batchOpeningOfNativeArrays target testEv evalEv columnsEv
+    let child := coefficientTable ++ (evaluationTable ++ (coefficientBatch ++ evaluationBatch))
+    bytes coefficientTable = NativeLookupRequestWire.tableCodec.encode proof.coefficients →
+    bytes evaluationTable = NativeLookupRequestWire.tableCodec.encode proof.evaluations →
+    bytes coefficientBatch = (NativeGoldBatchOpening.openingChunks coefficient).flatten →
+    bytes evaluationBatch = (NativeGoldBatchOpening.openingChunks evaluation).flatten →
+    matchChunks input 0#usize (before ++ (child ++ after)) = ok (some stop) →
+    NativeGoldNttRelationWire.proofCodec.read ((input.val.drop (bytes before).length).map wireByte) =
+      some (proof, rest) →
+    coefficient = proof.coefficientOpening ∧ evaluation = proof.evaluationOpening ∧
+      (input.val.drop ((bytes before).length + (bytes child).length)).map wireByte = rest := by
+  intro bytes coefficient evaluation child coTable evTable coBatch evBatch matched decoded
+  obtain ⟨start, _, remaining, startAt⟩ :=
+    matchChunks_success_split input 0#usize stop before (child ++ after) matched
+  have startByte : start.val = (bytes before).length := by
+    simpa only [bytes, show (0#usize : Std.Usize).val = 0 from rfl, Nat.zero_add] using startAt
+  obtain ⟨next, childRun, _, nextAt⟩ := matchChunks_success_split input start stop child after remaining
+  let native : NativeGoldNttRelationWire.Proof := ⟨proof.coefficients, proof.evaluations, coefficient, evaluation⟩
+  have serialized : bytes child = NativeGoldNttRelationWire.proofCodec.encode native := by
+    rw [← NativeGoldNttRelationWire.proof_serialized_chunks]
+    change bytes (coefficientTable ++ (evaluationTable ++ (coefficientBatch ++ evaluationBatch))) = _
+    simp only [bytes, List.flatMap_append] at coTable evTable coBatch evBatch ⊢
+    rw [coTable, evTable, coBatch, evBatch]
+    simp only [NativeGoldNttRelationWire.proofChunks, native, List.flatten_append,
+      NativeLookupRequestWire.table_word_chunks_encode, List.append_assoc]
+  have frame := chunksFrame input start next child childRun
+  change (input.val.drop start.val).map wireByte =
+    bytes child ++ (input.val.drop next.val).map wireByte at frame
+  rw [← startByte, frame, serialized, NativeGoldNttRelationWire.proofCodec.read_encode] at decoded
+  obtain ⟨same, tail⟩ := Prod.mk.inj (Option.some.inj decoded)
+  exact ⟨congrArg NativeGoldNttRelationWire.Proof.coefficientOpening same,
+    congrArg NativeGoldNttRelationWire.Proof.evaluationOpening same,
+    by simpa only [nextAt, startByte, bytes] using tail⟩
+
+open FormalProof4FHE.HasteBoots in
 /-- Read the two native producer arrays at the prepared job's absolute
 position. The column arrays retain the decoder's values and path words. -/
 def preparedBatchColumnReadOfWorklist
