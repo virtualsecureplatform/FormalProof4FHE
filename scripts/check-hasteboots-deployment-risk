@@ -346,7 +346,9 @@ def replay_batch_operands(trace_path, statement_path, root, output, hash_trace=N
     observed_hash_calls = None
     if hash_trace is not None:
         native_trace = load_rayon_capture(hash_trace)
-        if native_trace.get("opening_kind") != "batch-hash-calls" or native_trace["columns"] != trace["events"][0]["length"]:
+        if (native_trace.get("opening_kind") != "batch-hash-calls" or
+                native_trace.get("opening_number", 1) != trace.get("opening_number", 1) or
+                native_trace["columns"] != trace["events"][0]["length"]):
             raise SystemExit("Native batch hash trace does not match the opening")
         if "operands_sha256" not in trace or "authentication_sha256" not in trace:
             raise SystemExit("Native batch hash comparison requires the captured operands and paths")

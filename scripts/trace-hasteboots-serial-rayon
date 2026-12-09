@@ -296,7 +296,8 @@ def batch_hash_call(pid, site, regs, root_producer):
                     input=(read(first, 64) + read(second, 64)).hex(), digest=read(rsp + 0xE0, 64).hex())
 
 
-def capture(binary, directory, parallel, successful=False, batch=False, operands=None, hash_calls=False):
+def capture(binary, directory, parallel, successful=False, batch=False, operands=None, hash_calls=False,
+            batch_opening_number=1):
     if batch:
         entry_site, fork_site, success_site, return_site = BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN
         join_callers = BATCH_INSTALLED_JOIN_CALLERS
@@ -337,7 +338,7 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
     flag = None
     # The single-opening bridge is also called by two rejection probes
     # before the archived proof reaches the batch-opening bridge.
-    target = 1 if batch else 3 if successful else 2 if parallel else 1
+    target = batch_opening_number if batch else 3 if successful else 2 if parallel else 1
     starts = {(): 0}
     root_producer = None
     root_frame = None
@@ -378,9 +379,13 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
                             raise RuntimeError("Native batch opening rejected while capturing successful hash calls")
                         events.append({"event": "return", "error": None})
                         runs.append(events)
-                        os.kill(child, signal.SIGKILL)
-                        stopped_after_opening = True
-                        continue
+                        if len(runs) == target:
+                            os.kill(child, signal.SIGKILL)
+                            stopped_after_opening = True
+                            continue
+                        events = []
+                        root_frame = None
+                        root_producer = None
                     ptrace(PTRACE_CONT, pid)
                     continue
                 if len(runs) < target:
@@ -401,7 +406,7 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
                                      "index_offset": sample - root_producer[1], "path": path}
                         if batch:
                             completed["column_words"] = word(pid, column + 16)
-                            if operands is not None:
+                            if operands is not None and len(runs) == target - 1:
                                 append_batch_column(operands, pid, slot, completed["sampled_index"], column)
                         events.extend([completed, {"event": "poll", "cancel": regs["rax"] & 0xff, "path": path}])
                         ptrace(PTRACE_CONT, pid)
@@ -421,7 +426,7 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
                             root_producer = (column, sample)
                             if batch:
                                 entry["operand_shape"] = batch_operand_shape(pid, regs["r9"])
-                                if operands is not None:
+                                if operands is not None and len(runs) == target - 1:
                                     write_batch_operands(operands, pid, regs["r9"], entry["length"], entry["operand_shape"])
                             path = ()
                         else:
@@ -473,7 +478,7 @@ def capture(binary, directory, parallel, successful=False, batch=False, operands
         ptrace(PTRACE_CONT, pid, data=delivery)
     if exit_code != (-signal.SIGKILL if stopped_after_opening else 0) or len(runs) != target:
         raise RuntimeError(f"Replay exit {exit_code}, captured {len(runs)} of {target} runs")
-    if successful and (any(run[-1]["error"] is None for run in runs[:-1]) or
+    if successful and (any((run[-1]["error"] is None) != batch for run in runs[:-1]) or
                        runs[-1][-1]["error"] is not None):
         raise RuntimeError("Expected the archived opening to succeed and any preceding probes to reject")
     return runs[-1]
@@ -489,13 +494,18 @@ def main():
     mode.add_argument("--successful-opening", action="store_true",
                       help="capture the first opening of the archived proof with one worker")
     mode.add_argument("--successful-batch-opening", action="store_true",
-                      help="capture the first verify_many batch opening with one worker")
+                      help="capture a verify_many batch opening with one worker")
+    parser.add_argument("--batch-opening-number", type=int, choices=(1, 2),
+                        help="select the first or second NTT batch opening (default: first)")
     batch_evidence = parser.add_mutually_exclusive_group()
     batch_evidence.add_argument("--batch-operands", action="store_true", help="save the actual batch operand words")
     batch_evidence.add_argument("--batch-hash-calls", action="store_true", help="capture actual batch SHA-512 calls")
     args = parser.parse_args()
     if (args.batch_operands or args.batch_hash_calls) and not args.successful_batch_opening:
         parser.error("batch operand and hash capture require --successful-batch-opening")
+    if args.batch_opening_number is not None and not args.successful_batch_opening:
+        parser.error("--batch-opening-number requires --successful-batch-opening")
+    batch_opening_number = args.batch_opening_number or 1
     successful = args.successful_opening or args.successful_batch_opening
     if platform.system() != "Linux" or platform.machine() != "x86_64":
         raise SystemExit("This trace requires Linux x86-64")
@@ -509,10 +519,12 @@ def main():
     if successful:
         (output / "proof.bin").symlink_to((args.fixture / "proof.bin").resolve(strict=True))
     operands = output / "batch-operands.bin" if args.batch_operands else None
-    events = capture(binary, output, args.parallel, successful, args.successful_batch_opening, operands, args.batch_hash_calls)
+    events = capture(binary, output, args.parallel, successful, args.successful_batch_opening,
+                     operands, args.batch_hash_calls, batch_opening_number)
     if args.batch_hash_calls:
         trace = output / "batch-hash-calls.json"
         trace.write_text(json.dumps({"elf_sha256": ELF_SHA256, "opening_kind": "batch-hash-calls",
+                                     "opening_number": batch_opening_number,
                                      "columns": events[0]["length"], "calls": events[1:-1]}, indent=2) + "\n")
         print(trace)
         return
@@ -527,6 +539,8 @@ def main():
             raise RuntimeError("Successful opening did not visit all producer slots exactly once")
         record["completed_slots"] = slots
         record["opening_kind"] = "batch" if args.successful_batch_opening else "single"
+        if args.successful_batch_opening:
+            record["opening_number"] = batch_opening_number
         if operands is not None:
             with operands.open("rb") as stream:
                 record["operands_sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
