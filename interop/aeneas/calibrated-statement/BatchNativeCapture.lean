@@ -2069,6 +2069,106 @@ theorem batch_opening_arrays_of_file_writes (target : System.Platform.numBits = 
     start next chunks rest serialized openingRun (by simpa only [startByte] using decoded)
   simpa only [nextAt, startByte] using opened
 
+open FormalProof4FHE.HasteBoots ConstructedGoldPbsExternalPacketCodec in
+/-- Bytes before an NTT child in the classical header, including the
+vector length and any earlier children. -/
+def headerNttChildPrefix (header : Header) (slot : Fin header.payload.ntt.val.length) :
+    InputIndexedOracle.Input :=
+  NativeByteCodec.digest.encode header.profileId ++
+    NativeGoldPbsSetupWire.bitsCodec.encode header.protocolVersion ++
+    NativeGoldPbsSetupWire.sourceCodec.encode header.payload.sources ++
+    relationCodec.encode header.payload.hadamard ++
+    NativePrefixCodec.usize.encode ⟨header.payload.ntt.val.length, header.payload.ntt.property⟩ ++
+    (header.payload.ntt.val.take slot.val).flatMap NativeGoldNttRelationWire.proofCodec.encode
+
+open FormalProof4FHE.HasteBoots ConstructedGoldPbsExternalPacketCodec in
+/-- The classical proof serializer fixes the byte range of the selected
+NTT child independently of how a native writer divides its writes. -/
+theorem header_ntt_child_wire_frame (proof : Proof) (slot : Fin proof.1.payload.ntt.val.length) :
+    proofCodec.encode proof =
+      headerNttChildPrefix proof.1 slot ++
+      NativeGoldNttRelationWire.proofCodec.encode (proof.1.payload.ntt.val.get slot) ++
+      ((proof.1.payload.ntt.val.drop (slot.val + 1)).flatMap NativeGoldNttRelationWire.proofCodec.encode ++
+        (NativePrefixCodec.vector radixCodec).encode proof.1.payload.decomposition ++
+        NativeGoldAccumulatorWire.proofCodec.encode proof.2.1 ++
+        monomialCodec.encode proof.2.2.1 ++ switchingCodec.encode proof.2.2.2) := by
+  have children : proof.1.payload.ntt.val =
+      proof.1.payload.ntt.val.take slot.val ++
+        proof.1.payload.ntt.val.get slot :: proof.1.payload.ntt.val.drop (slot.val + 1) := by
+    conv_lhs => rw [← List.take_append_drop slot.val proof.1.payload.ntt.val]
+    rw [List.drop_eq_getElem_cons slot.isLt]
+    rfl
+  have childBytes := congrArg (List.flatMap NativeGoldNttRelationWire.proofCodec.encode) children
+  rw [List.flatMap_append, List.flatMap_cons] at childBytes
+  change
+    ((NativeByteCodec.digest.encode proof.1.profileId ++
+      (NativeGoldPbsSetupWire.bitsCodec.encode proof.1.protocolVersion ++
+        (NativeGoldPbsSetupWire.sourceCodec.encode proof.1.payload.sources ++
+          (relationCodec.encode proof.1.payload.hadamard ++
+            ((NativePrefixCodec.usize.encode ⟨proof.1.payload.ntt.val.length, proof.1.payload.ntt.property⟩ ++
+                proof.1.payload.ntt.val.flatMap NativeGoldNttRelationWire.proofCodec.encode) ++
+              (NativePrefixCodec.vector radixCodec).encode proof.1.payload.decomposition))))) ++
+      (NativeGoldAccumulatorWire.proofCodec.encode proof.2.1 ++
+        (monomialCodec.encode proof.2.2.1 ++ switchingCodec.encode proof.2.2.2))) = _
+  rw [childBytes]
+  simp only [headerNttChildPrefix, List.append_assoc]
+
+open FormalProof4FHE.HasteBoots ConstructedGoldPbsExternalPacketCodec in
+/-- Locate both batch openings of the selected header NTT child using
+the typed proof bytes confirmed by the native whole-file comparison. -/
+theorem header_ntt_opening_prefix_reads
+    (proof : Proof) (slot : Fin proof.1.payload.ntt.val.length)
+    (input : Slice Std.U8) (chunks : List (Slice Std.U8)) (stop : Std.Usize)
+    (serialized : chunks.flatMap (fun c => c.val.map wireByte) = proofCodec.encode proof)
+    (writes : matchChunks input 0#usize chunks = ok (some stop))
+    (complete : statement.matched_file input stop = ok true) :
+    let child := proof.1.payload.ntt.val.get slot
+    let tables := NativeLookupRequestWire.tableCodec.encode child.coefficients ++
+      NativeLookupRequestWire.tableCodec.encode child.evaluations
+    let offset := (headerNttChildPrefix proof.1 slot).length + tables.length
+    let nextOffset := offset + (NativeGoldBatchOpening.codec.encode child.coefficientOpening).length
+    let wire := input.val.map wireByte
+    NativeGoldBatchOpening.codec.read (wire.drop offset) =
+      some (child.coefficientOpening, wire.drop nextOffset) ∧
+    NativeGoldBatchOpening.codec.read (wire.drop nextOffset) =
+      some (child.evaluationOpening,
+        wire.drop (nextOffset + (NativeGoldBatchOpening.codec.encode child.evaluationOpening).length)) := by
+  intro child tables offset nextOffset wire
+  have inputAt : wire = proofCodec.encode proof :=
+    (serialized_file input chunks stop writes complete).symm.trans serialized
+  let suffix := (proof.1.payload.ntt.val.drop (slot.val + 1)).flatMap NativeGoldNttRelationWire.proofCodec.encode ++
+    (NativePrefixCodec.vector radixCodec).encode proof.1.payload.decomposition ++
+    NativeGoldAccumulatorWire.proofCodec.encode proof.2.1 ++
+    monomialCodec.encode proof.2.2.1 ++ switchingCodec.encode proof.2.2.2
+  have childFrame : NativeGoldNttRelationWire.proofCodec.encode child =
+      tables ++ (NativeGoldBatchOpening.codec.encode child.coefficientOpening ++
+        NativeGoldBatchOpening.codec.encode child.evaluationOpening) := by
+    simp only [tables, List.append_assoc]
+    rfl
+  have frame : wire = (headerNttChildPrefix proof.1 slot ++ tables) ++
+      (NativeGoldBatchOpening.codec.encode child.coefficientOpening ++
+        (NativeGoldBatchOpening.codec.encode child.evaluationOpening ++ suffix)) := by
+    have framed := header_ntt_child_wire_frame proof slot
+    change proofCodec.encode proof = headerNttChildPrefix proof.1 slot ++
+      NativeGoldNttRelationWire.proofCodec.encode child ++ suffix at framed
+    rw [inputAt, framed, childFrame]
+    simp only [List.append_assoc]
+  have afterTables : wire.drop offset =
+      NativeGoldBatchOpening.codec.encode child.coefficientOpening ++
+        (NativeGoldBatchOpening.codec.encode child.evaluationOpening ++ suffix) := by
+    change wire.drop ((headerNttChildPrefix proof.1 slot).length + tables.length) = _
+    rw [← List.length_append, frame, List.drop_append_length]
+  have afterCoefficient : wire.drop nextOffset =
+      NativeGoldBatchOpening.codec.encode child.evaluationOpening ++ suffix := by
+    change wire.drop (offset + (NativeGoldBatchOpening.codec.encode child.coefficientOpening).length) = _
+    rw [← List.drop_drop, afterTables, List.drop_append_length]
+  have afterEvaluation : wire.drop
+      (nextOffset + (NativeGoldBatchOpening.codec.encode child.evaluationOpening).length) = suffix := by
+    rw [← List.drop_drop, afterCoefficient, List.drop_append_length]
+  rw [afterTables, afterCoefficient, afterEvaluation,
+    NativeGoldBatchOpening.codec.read_encode, NativeGoldBatchOpening.codec.read_encode]
+  exact ⟨rfl, rfl⟩
+
 open FormalProof4FHE.HasteBoots in
 /-- The NTT child's two folded tables and two opening ranges occur in
 the order of the typed NTT decoder. One successful whole-file match
