@@ -1034,6 +1034,81 @@ theorem batch_encode_responses_of_extracted_rows
   rw [← inputAt, ← resultAt]
   exact codeEq ▸ rowRun.2
 
+/-- A fixed-width row in a concatenation has the same slice boundaries
+used by the native batch response buffers. -/
+theorem encoder_flat_range_slice {T : Type} (words : Nat → List T) (count stride : Nat)
+    (uniform : ∀ i < count, (words i).length = stride) (lane : Fin count) :
+    ((((List.range count).flatMap words).drop (lane.val * stride)).take stride) =
+      words lane.val := by
+  induction count generalizing words with
+  | zero => exact Fin.elim0 lane
+  | succ count ih =>
+    rw [List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
+    have first := uniform 0 (by omega)
+    refine Fin.cases ?_ (fun i => ?_) lane
+    · simp [← first]
+    · simp only [Fin.val_succ, Nat.succ_mul]
+      have past : (words 0).length ≤ i.val * stride + stride := by omega
+      rw [List.drop_append, List.drop_eq_nil_of_le past, List.nil_append, first, Nat.add_sub_cancel]
+      simpa only [Function.comp_apply, Nat.succ_eq_add_one] using
+        ih (fun j => words (j + 1)) (fun j bound => uniform (j + 1) (by omega)) i
+
+open FormalProof4FHE.HasteBoots in
+/-- Every split tree of the batch response encoder preserves the modeled
+lane order when its callbacks execute the extracted row encoder on the
+corresponding source chunks. -/
+theorem batch_encode_responses_of_scheduled_rows
+    (code : NativeGoldRowEncoding.Code) (width : Nat)
+    (domain : CalibratedNttSize) (eight : Bool) (n stride : Std.Usize)
+    (copy : core.marker.Copy Std.U64) (input buffer : Slice Std.U64)
+    (tree : EncoderRowTree width) (encode : Nat → Slice Std.U64 → Result (Slice Std.U64))
+    (valid : NativeGoldRowEncoding.check code = true)
+    (logAt : code.logSize = domain.log) (rootAt : code.planRoot = domain.root)
+    (size : n.val = 2 ^ domain.log) (fits : width ≤ Usize.max)
+    (strideAt : stride.val = 2 ^ code.logSize * code.blockWidth) (positive : 0 < stride.val)
+    (inputSize : input.val.length = width * code.messageLength)
+    (extent : buffer.length = width * stride.val)
+    (words : Nat → List Std.U64)
+    (calls : ∀ (lane : Fin width) (row : Slice Std.U64), row.length = stride.val →
+      ∃ (it : statement.row_chunks.Chunks Std.U64) (scratch result : Slice Std.U64),
+        it.chunk_size.val = code.blockWidth ∧
+        it.v.val = (input.val.drop (lane.val * code.messageLength)).take code.messageLength ∧
+        scratch.val = List.replicate (2 ^ domain.log) (0#u64) ∧
+        encodeFlatLanes (fun coordinate => encodeFlatLane domain eight n coordinate it copy scratch)
+          (encoderLanes it.chunk_size) row = ok result ∧
+        encode lane.val row = ok result ∧ result.length = row.length ∧ result.val = words lane.val) :
+    ∃ output, tree.run stride (encodeRowLeaf stride encode) 0#usize buffer = ok output ∧
+      output.length = buffer.length ∧
+      NativeGoldRowEncoding.encodeResponses code width (input.val.map wireWord) =
+        some (output.val.map wireWord) := by
+  obtain ⟨output, returned, length, flat⟩ :=
+    encoder_row_tree_callbacks_exact stride positive encode words tree 0#usize buffer extent
+      (by simpa using fits) (by
+        intro i _ hi row len
+        have index : i < width := by simpa using hi
+        obtain ⟨_, _, result, _, _, _, _, ran, preserved, data⟩ := calls ⟨i, index⟩ row len
+        exact ⟨result, ran, preserved, data⟩)
+  have room : stride.val ≤ Usize.max := by scalar_tac
+  let row : Slice Std.U64 := ⟨List.replicate stride.val (0#u64), by simpa using room⟩
+  have rowLength : row.length = stride.val := List.length_replicate
+  have uniform : ∀ i < width, (words i).length = stride.val := by
+    intro i bound
+    obtain ⟨_, _, result, _, _, _, _, _, preserved, data⟩ := calls ⟨i, bound⟩ row rowLength
+    rw [← data]
+    exact preserved.trans rowLength
+  have flattened : output.val = (List.range width).flatMap words := by simpa using flat
+  refine ⟨output, returned, length, ?_⟩
+  apply batch_encode_responses_of_extracted_rows code width domain eight n copy input output
+    valid logAt rootAt size inputSize
+  · rw [← strideAt]
+    exact length.trans extent
+  · intro lane
+    obtain ⟨it, scratch, result, blockAt, inputAt, initial, ran, _, _, data⟩ :=
+      calls lane row rowLength
+    refine ⟨it, scratch, row, result, blockAt, inputAt, ?_, initial, ?_, ran⟩
+    · rw [data, ← strideAt, flattened, encoder_flat_range_slice words width stride.val uniform lane]
+    · rw [rowLength, strideAt, logAt, blockAt]
+
 open FormalProof4FHE.HasteBoots in
 /-- Matching the encoder's raw returns to the rows in the decoded opening
 supplies the test and response reads required by the native worker proof. -/
