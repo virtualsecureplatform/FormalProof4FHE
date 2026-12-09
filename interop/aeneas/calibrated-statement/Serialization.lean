@@ -1431,6 +1431,30 @@ theorem match_ntt_children_stream {E F : Type}
   rw [← cursorEnd]
   exact prefixRun count.val (Nat.le_refl _)
 
+/-- Per-value writer specifications supply the three streaming comparisons
+for a successful call to the extracted native child helper. -/
+theorem match_ntt_child_writes {E T C V : Type}
+    (tables : core.ops.function.FnOnce T Std.Usize (core.result.Result Std.Usize E))
+    (coefficient : core.ops.function.FnOnce C Std.Usize (core.result.Result Std.Usize E))
+    (evaluation : core.ops.function.FnOnce V Std.Usize (core.result.Result Std.Usize E))
+    (input : Slice Std.U8) (start stop : Std.Usize) (t : T) (c : C) (v : V)
+    (tableChunks coefficientChunks evaluationChunks : List (Slice Std.U8))
+    (run : statement.match_ntt_child tables coefficient evaluation start t c v = ok (.Ok stop))
+    (tableWrites : ∀ pos next, tables.call_once t pos = ok (.Ok next) →
+      matchWrites input pos tableChunks = ok (some next))
+    (coefficientWrites : ∀ pos next, coefficient.call_once c pos = ok (.Ok next) →
+      matchWrites input pos coefficientChunks = ok (some next))
+    (evaluationWrites : ∀ pos next, evaluation.call_once v pos = ok (.Ok next) →
+      matchWrites input pos evaluationChunks = ok (some next)) :
+    ∃ afterTables afterCoefficient,
+      matchWrites input start tableChunks = ok (some afterTables) ∧
+      matchWrites input afterTables coefficientChunks = ok (some afterCoefficient) ∧
+      matchWrites input afterCoefficient evaluationChunks = ok (some stop) := by
+  obtain ⟨afterTables, afterCoefficient, tableRun, coefficientRun, evaluationRun⟩ :=
+    match_ntt_child_success tables coefficient evaluation start stop t c v run
+  exact ⟨afterTables, afterCoefficient, tableWrites _ _ tableRun,
+    coefficientWrites _ _ coefficientRun, evaluationWrites _ _ evaluationRun⟩
+
 /-- Compose the three comparisons made by each native callback in entry.rs. -/
 theorem match_ntt_children_opening_stream {E F : Type}
     (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))

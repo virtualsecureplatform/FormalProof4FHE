@@ -74,9 +74,12 @@ fn check_ntt_opening_encodings(
         .ok_or("typed NTT child count differs from the wire")?;
     let pos = statement_reader::match_ntt_children(pos, children.len(), |index, pos| {
         let child = &children[index];
-        let pos = match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations))?;
-        let pos = match_encoding(bytes, pos, &child.coefficient_opening)?;
-        match_encoding(bytes, pos, &child.evaluation_opening)
+        statement_reader::match_ntt_child(
+            pos,
+            |pos| match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations)),
+            |pos| match_encoding(bytes, pos, &child.coefficient_opening),
+            |pos| match_encoding(bytes, pos, &child.evaluation_opening),
+        )
     })?;
     if pos != end {
         return Err("typed NTT children differ from the wire range".into());

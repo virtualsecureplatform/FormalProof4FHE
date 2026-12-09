@@ -1974,9 +1974,12 @@ entry_body("check_ntt_opening_encodings", r"^fn check_ntt_opening_encodings\(.*?
         .ok_or("typed NTT child count differs from the wire")?;
     let pos = statement_reader::match_ntt_children(pos, children.len(), |index, pos| {
         let child = &children[index];
-        let pos = match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations))?;
-        let pos = match_encoding(bytes, pos, &child.coefficient_opening)?;
-        match_encoding(bytes, pos, &child.evaluation_opening)
+        statement_reader::match_ntt_child(
+            pos,
+            |pos| match_encoding(bytes, pos, &(&child.coefficients, &child.evaluations)),
+            |pos| match_encoding(bytes, pos, &child.coefficient_opening),
+            |pos| match_encoding(bytes, pos, &child.evaluation_opening),
+        )
     })?;
     if pos != end {
         return Err("typed NTT children differ from the wire range".into());
@@ -8089,6 +8092,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.ntt_children_start_of_word",
          "HasteBootsExtractedStatement.ntt_children_start_success",
          "HasteBootsExtractedStatement.match_ntt_children_exact",
+         "HasteBootsExtractedStatement.match_ntt_child_success",
          "HasteBootsExtractedStatement.match_ntt_children_cursor_chain",
          "HasteBootsExtractedStatement.match_ntt_children_success_trace",
          "HasteBootsExtractedStatement.canonical_ntt_children_start",
@@ -8120,6 +8124,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.matchWrites_eq_matchChunks",
          "HasteBootsExtractedStatement.matchChunks_success_append",
          "HasteBootsExtractedStatement.match_ntt_children_stream",
+         "HasteBootsExtractedStatement.match_ntt_child_writes",
          "HasteBootsExtractedStatement.match_ntt_children_opening_stream",
          "HasteBootsExtractedStatement.ntt_child_stream_frame",
          "HasteBootsExtractedStatement.ntt_vector_decode_of_child_stream",

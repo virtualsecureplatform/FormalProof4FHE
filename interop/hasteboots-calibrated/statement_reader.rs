@@ -253,6 +253,18 @@ pub fn ntt_children_start(input: &[u8], pos: usize, count: usize) -> Option<usiz
     }
 }
 
+// Match the folded tables, then the coefficient and evaluation openings.
+pub fn match_ntt_child<E>(
+    pos: usize,
+    tables: impl FnOnce(usize) -> Result<usize, E>,
+    coefficient: impl FnOnce(usize) -> Result<usize, E>,
+    evaluation: impl FnOnce(usize) -> Result<usize, E>,
+) -> Result<usize, E> {
+    let pos = tables(pos)?;
+    let pos = coefficient(pos)?;
+    evaluation(pos)
+}
+
 pub fn match_ntt_children<E, F: FnMut(usize, usize) -> Result<usize, E>>(
     mut pos: usize,
     count: usize,
