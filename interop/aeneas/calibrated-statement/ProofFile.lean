@@ -1478,6 +1478,7 @@ theorem prepared_batch_claim_operands_exact {Q R V : Type}
       (NativeGoldQueryGroups.keys ctx.parameters.leftVariables.val work.binding.queries)).2) :
     let group := NativeGoldQueryGroups.group ctx.parameters.leftVariables.val work.binding.queries slot
     ∃ query response value,
+      query ∈ queries.val ∧
       queryModel query = work.binding.queries.val.get slot ∧
       ctx.opening.evaluations.val[group.val]? = some (responseModel response) ∧
       work.binding.values.val[slot.val]? = some (valueModel value) ∧
@@ -1503,7 +1504,9 @@ theorem prepared_batch_claim_operands_exact {Q R V : Type}
     simpa only [responsesAt, groupModel] using responseAt
   rw [List.getElem?_map] at loaded
   obtain ⟨nativeResponse, responseRead, responseEq⟩ := Option.map_eq_some_iff.mp loaded
-  exact ⟨query, nativeResponse, nativeValue, queryAt,
+  obtain ⟨queryBound, queryLookup⟩ := List.getElem?_eq_some_iff.mp queryRead
+  have queryMember : query ∈ queries.val := queryLookup ▸ List.getElem_mem queryBound
+  exact ⟨query, nativeResponse, nativeValue, queryMember, queryAt,
     responseEq.symm ▸ responseAt, valueEq.symm ▸ valueAt,
     batch_claim_operands_exact queries responses values groups index nativeGroup
       query nativeResponse nativeValue queryRead groupRead responseRead valueRead⟩

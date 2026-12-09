@@ -1236,16 +1236,16 @@ theorem prepared_batch_selected_claim_verdict {Q R V : Type}
     (right : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
     (responseExact : ∀ response, (responseModel response).val = (responseWords response).val.map wireWord)
     (valueExact : ∀ value, (valueModel value).val = (valueWords value).val.map wireWord)
-    (coefficientsExact : ∀ query, (coefficients query).map (packedRawPair width) =
+    (coefficientsExact : ∀ query ∈ queries.val, (coefficients query).map (packedRawPair width) =
       (queryModel query).models.drop ctx.parameters.leftVariables.val)
     (index : Std.Usize) (slot : Fin work.binding.queries.val.length) (indexAt : index.val = slot.val) :
     selectedBatchClaim queries responses values groups responseWords valueWords coefficients c width cols index =
       ok (if NativeGoldBatchPcsProgram.claim ctx.parameters work.binding ctx.opening slot = .ok ()
         then .Ok () else .Err "incorrect batch opening value") := by
-  obtain ⟨query, response, value, queryAt, responseAt, valueAt, selected⟩ :=
+  obtain ⟨query, response, value, queryMember, queryAt, responseAt, valueAt, selected⟩ :=
     prepared_batch_claim_operands_exact ctx world work prepared queries responses values
       queryModel responseModel valueModel groups index slot indexAt queriesAt responsesAt valuesAt groupsAt
-  have pairs := coefficientsExact query
+  have pairs := coefficientsExact query queryMember
   rw [queryAt] at pairs
   have compared := prepared_batch_extracted_claim_verdict ctx world work prepared slot
     (responseModel response) (valueModel value) responseAt valueAt (responseWords response)
