@@ -41,4 +41,32 @@ theorem batch_atomic_reply_dispatch_exact (target : System.Platform.numBits = 64
   · simp only [decoded, bind_tc_ok, ran]
   · simpa only [countAt, serialized] using indices
 
+/-- The live distinct-count guard rejects exactly when the transmitted count
+disagrees with the worklist computed from the atomic reply. -/
+theorem batch_atomic_reply_count_exact (target : System.Platform.numBits = 64)
+    (reply : InputIndexedOracle.Input) (count domain columns : Std.Usize)
+    (lengthAt : reply.length = 8 * count.val) (positive : 0 < domain.val) :
+    let callback := BuiltinFnOnce (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize)
+    let indices := NativeIndexRequest.distinct (NativeIndexRequest.ordered domain.val count.val reply)
+    ∃ chunks : Slice (Array Std.U8 8#usize),
+      chunks.val.length = count.val ∧
+      chunks.val.flatMap (fun bytes => bytes.val.map wireByte) = reply ∧
+      (do
+        let draws ← statement.batch_decode_atomic_indices chunks domain
+        let selected ← statement.batch_atomic_sort_dedup callback callback draws batchSortCallback batchDedupCallback
+        statement.batch_column_count_mismatch selected.len columns) =
+          ok (decide (indices.length ≠ columns.val)) := by
+  intro callback indices
+  obtain ⟨chunks, draws, selected, sizeAt, bytesAt, decoded, _, sorted, selectedAt⟩ :=
+    batch_atomic_reply_dispatch_exact target reply count domain lengthAt positive
+  have selectedSize := congrArg List.length selectedAt
+  simp only [List.length_map] at selectedSize
+  have normalized :
+      statement.batch_atomic_sort_dedup callback callback draws batchSortCallback batchDedupCallback =
+        ok selected := by
+    simpa only [decoded, bind_tc_ok] using sorted
+  refine ⟨chunks, sizeAt, bytesAt, ?_⟩
+  simp only [decoded, bind_tc_ok, normalized, batch_column_count_mismatch_exact,
+    alloc.vec.Vec.len_val, selectedSize, indices]
+
 end HasteBootsExtractedStatement
