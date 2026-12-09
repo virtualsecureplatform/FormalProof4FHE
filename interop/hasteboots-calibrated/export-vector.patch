@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
-index afe8aaa..ae50244 100644
+index afe8aaa..64904a6 100644
 --- a/algebra/src/matrix_weighted.rs
 +++ b/algebra/src/matrix_weighted.rs
 @@ -33,15 +33,11 @@ impl<F: Field> PackedTable<F> {
@@ -37,7 +37,21 @@ index afe8aaa..ae50244 100644
      }
 
      /// Number of Boolean variables.
-@@ -640,3 +636,27 @@ mod constant_fold_tests {
+@@ -190,9 +186,10 @@ impl<F: Field> Matrix<F> {
+         assert_eq!(vector.len(), self.width);
+         assert_eq!(out.len(), self.width);
+         for (row, out) in self.values.chunks_exact(self.width).zip(out) {
+-            for (&coefficient, &value) in row.iter().zip(vector) {
+-                *out += coefficient * value;
+-            }
++            *out = packed_row_accumulate(row, vector, *out, |(mut accumulator, coefficient, value)| {
++                accumulator += coefficient * value;
++                accumulator
++            });
+         }
+     }
+     /// Multiply two matrices, preserving their order.
+@@ -640,3 +637,40 @@ mod constant_fold_tests {
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -64,6 +78,19 @@ index afe8aaa..ae50244 100644
 +    } else {
 +        None
 +    }
++}
++
++/// Accumulate one matrix row into the lane's current value.
++pub fn packed_row_accumulate<T: Copy, F: FnMut((T, T, T)) -> T>(
++    coefficients: &[T], values: &[T], mut accumulator: T, mut step: F,
++) -> T {
++    let count = coefficients.len().min(values.len());
++    let mut index = 0;
++    while index < count {
++        accumulator = step((accumulator, coefficients[index], values[index]));
++        index += 1;
++    }
++    accumulator
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 index 5215991..caf837a 100644
