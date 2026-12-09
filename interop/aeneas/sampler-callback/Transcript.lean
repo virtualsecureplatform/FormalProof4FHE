@@ -3306,6 +3306,60 @@ theorem native_field_trace_projection {finalize : Input → (Fin 25 → U64)}
     exact .rejected current.buffered next.buffered raw width
       (fun buffer h => step current next buffer raw (read buffer h)) above ih
 
+/-- Every completed buffered retry trace can run on the native SHAKE reader. -/
+theorem native_field_trace_lift {finalize : Input → (Fin 25 → U64)}
+    {digest : Input → Fin 64 → InputIndexedOracle.Byte}
+    (sampler : CanonicalSampler) (fits : sampler.bytes ≤ 16#usize)
+    (initial final : BufferedFieldPhase finalize digest) (chunks : List (Slice U8)) (value : U128)
+    (start : NativeFieldPhase finalize digest) :
+    let small := (UScalar.le_equiv _ _).mp fits
+    SuccessfulReads (bufferedFieldCallback finalize digest sampler.bytes.val small)
+      sampler fits initial chunks value final →
+    start.buffered = initial →
+    ∃ finish : NativeFieldPhase finalize digest, finish.buffered = final ∧
+      SuccessfulReads (nativeFieldCallback finalize digest sampler.bytes.val small)
+        sampler fits start chunks value finish := by
+  intro small trace
+  have step (current : NativeFieldPhase finalize digest)
+      (phase next : BufferedFieldPhase finalize digest) (raw : Slice U8)
+      (project : current.buffered = phase)
+      (observe : ∀ buffer, buffer.length = sampler.bytes.val →
+        (bufferedFieldCallback finalize digest sampler.bytes.val small).call_mut phase buffer =
+          .ok ((), next, raw)) :
+      ∃ finished : NativeFieldPhase finalize digest, finished.buffered = next ∧
+        ∀ buffer, buffer.length = sampler.bytes.val →
+          (nativeFieldCallback finalize digest sampler.bytes.val small).call_mut current buffer =
+            .ok ((), finished, raw) := by
+    let scratch := toSlice (List.replicate sampler.bytes.val 0) (by simpa using small)
+    have scratchWidth : scratch.length = sampler.bytes.val := by
+      change ((List.replicate sampler.bytes.val (0 : InputIndexedOracle.Byte)).map _).length = _
+      rw [List.length_map, List.length_replicate]
+    let result := nativeFieldStep sampler.bytes.val small current scratch
+    have read := observe scratch scratchWidth
+    rw [← project] at read
+    have bufferedResult :
+        ((), (bufferedFieldStep sampler.bytes.val small current.buffered scratch).1,
+          (bufferedFieldStep sampler.bytes.val small current.buffered scratch).2) = ((), next, raw) :=
+      Result.ok.inj read
+    have projected := native_field_step_projection sampler.bytes.val small current scratch
+    have equal : (result.1.buffered, result.2) = (next, raw) :=
+      projected.trans (congrArg Prod.snd bufferedResult)
+    refine ⟨result.1, congrArg Prod.fst equal, ?_⟩
+    intro buffer _
+    have rawAt : result.2 = raw := congrArg Prod.snd equal
+    rw [← rawAt]
+    rfl
+  induction trace generalizing start with
+  | accepted current next raw width observe below =>
+      intro initialEq
+      obtain ⟨finish, finalEq, read⟩ := step start current next raw initialEq observe
+      exact ⟨finish, finalEq, .accepted start finish raw width read below⟩
+  | rejected current next raw width observe above _ ih =>
+      intro initialEq
+      obtain ⟨middle, middleEq, read⟩ := step start current next raw initialEq observe
+      obtain ⟨finish, finalEq, rest⟩ := ih middle middleEq
+      exact ⟨finish, finalEq, .rejected start middle raw width read above rest⟩
+
 private theorem native_field_sample_reads {finalize : Input → (Fin 25 → U64)}
     {digest : Input → Fin 64 → InputIndexedOracle.Byte}
     (sampler : CanonicalSampler) (fits : sampler.bytes ≤ 16#usize)
@@ -3330,6 +3384,33 @@ private theorem native_field_sample_reads {finalize : Input → (Fin 25 → U64)
     exact ⟨result.1, result.2, width, fun _ _ => rfl⟩
   exact (sample_success_iff fits reader start final value).mp success
 
+theorem native_field_sample_lift {finalize : Input → (Fin 25 → U64)}
+    {digest : Input → Fin 64 → InputIndexedOracle.Byte}
+    (sampler : CanonicalSampler) (fits : sampler.bytes ≤ 16#usize)
+    (start : NativeFieldPhase finalize digest) (final : FieldPhase) (value : U128) :
+    let small := (UScalar.le_equiv _ _).mp fits
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    CanonicalSampler.sample (phaseCallback world sampler.bytes.val small) sampler start.buffered.phase =
+      .ok (value, final) →
+    ∃ finish : NativeFieldPhase finalize digest, finish.buffered.phase = final ∧
+      CanonicalSampler.sample (nativeFieldCallback finalize digest sampler.bytes.val small) sampler start =
+        .ok (value, finish) := by
+  intro small world success
+  obtain ⟨buffered, phaseAt, bufferedSample⟩ :=
+    (buffered_field_sample_iff sampler fits start.buffered final value).mp success
+  have reader (state : BufferedFieldPhase finalize digest) :
+      ∃ next raw, raw.length = sampler.bytes.val ∧ ∀ input, input.length = sampler.bytes.val →
+        (bufferedFieldCallback finalize digest sampler.bytes.val small).call_mut state input =
+          .ok ((), next, raw) := by
+    let empty := toSlice [] (by decide)
+    let result := bufferedFieldStep sampler.bytes.val small state empty
+    exact ⟨result.1, result.2, buffered_field_step_width _ _ _ _, fun _ _ => rfl⟩
+  obtain ⟨chunks, trace⟩ := (sample_success_iff fits reader start.buffered buffered value).mp bufferedSample
+  obtain ⟨finish, bufferedAt, lifted⟩ :=
+    native_field_trace_lift sampler fits start.buffered buffered chunks value start trace rfl
+  exact ⟨finish, (congrArg BufferedFieldPhase.phase bufferedAt).trans phaseAt,
+    sample_of_successful_reads lifted⟩
+
 theorem native_field_sample_projection {finalize : Input → (Fin 25 → U64)}
     {digest : Input → Fin 64 → InputIndexedOracle.Byte}
     (sampler : CanonicalSampler) (fits : sampler.bytes ≤ 16#usize)
@@ -3344,6 +3425,49 @@ theorem native_field_sample_projection {finalize : Input → (Fin 25 → U64)}
   obtain ⟨chunks, trace⟩ := native_field_sample_reads sampler fits start final value success
   exact sample_of_successful_reads (buffered_field_trace_projection sampler fits _ _ chunks value
     (native_field_trace_projection sampler fits start final chunks value trace))
+
+/-- Lift a completed modeled vector to the same ordered native sampler calls. -/
+theorem native_field_coefficients_lift {finalize : Input → (Fin 25 → U64)}
+    {digest : Input → Fin 64 → InputIndexedOracle.Byte}
+    (sampler : CanonicalSampler) (fits : sampler.bytes ≤ 16#usize)
+    (count : Nat) (start : NativeFieldPhase finalize digest) (final : FieldPhase)
+    (values : List U128) :
+    let small := (UScalar.le_equiv _ _).mp fits
+    let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+    sampleCoefficients sampler (phaseCallback world sampler.bytes.val small) count start.buffered.phase =
+      .ok (values, final) →
+    ∃ finish : NativeFieldPhase finalize digest, finish.buffered.phase = final ∧
+      sampleCoefficients sampler (nativeFieldCallback finalize digest sampler.bytes.val small) count start =
+        .ok (values, finish) := by
+  intro small world success
+  induction count generalizing start final values with
+  | zero =>
+      obtain ⟨valuesAt, finalAt⟩ := Prod.mk.inj (Result.ok.inj success)
+      exact ⟨start, finalAt, by simp only [sampleCoefficients, ← valuesAt]⟩
+  | succ count ih =>
+      let modeled := phaseCallback world sampler.bytes.val small
+      let native := nativeFieldCallback finalize digest sampler.bytes.val small
+      change sampleCoefficients sampler modeled (count + 1) start.buffered.phase = _ at success
+      cases first : CanonicalSampler.sample modeled sampler start.buffered.phase with
+      | fail error => simp [sampleCoefficients, first] at success
+      | div => simp [sampleCoefficients, first] at success
+      | ok pair =>
+          obtain ⟨head, next⟩ := pair
+          cases tail : sampleCoefficients sampler modeled count next with
+          | fail error => simp [sampleCoefficients, first, tail] at success
+          | div => simp [sampleCoefficients, first, tail] at success
+          | ok pair =>
+              obtain ⟨rest, ending⟩ := pair
+              obtain ⟨valuesAt, finalAt⟩ := Prod.mk.inj (Result.ok.inj (by
+                simpa only [sampleCoefficients, first, tail, bind_tc_ok] using success :
+                  Result.ok (head :: rest, ending) = Result.ok (values, final)))
+              obtain ⟨middle, phaseAt, sampled⟩ := native_field_sample_lift sampler fits start next head first
+              obtain ⟨finish, finishAt, sampledTail⟩ := ih middle ending rest (by rw [phaseAt]; exact tail)
+              refine ⟨finish, finishAt.trans finalAt, ?_⟩
+              change CanonicalSampler.sample native sampler start = _ at sampled
+              change sampleCoefficients sampler native count middle = _ at sampledTail
+              change sampleCoefficients sampler native (count + 1) start = _
+              simp only [sampleCoefficients, sampled, bind_tc_ok, sampledTail, valuesAt]
 
 /-- A complete field vector uses the same reader for every coefficient
 and projects to the existing transcript-level request proof. -/
