@@ -312,7 +312,15 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
              work.obligations.evaluations, ctx.proof.evaluationOpening⟩ ∧
            coefficient.before = work.compression.parent ∧ coefficient.memory = memory ∧
            evaluation.before = coefficient.after ∧ evaluation.memory = coefficient.completion.pool.memory ∧
-           after.parent = evaluation.after ∧ after.memory = evaluation.completion.pool.memory) := by
+           after.parent = evaluation.after ∧ after.memory = evaluation.completion.pool.memory ∧
+           (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose memory) world).run.2 =
+             (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.2 ++
+               ((OracleProgram.run (NativeGoldBatchPcsProgram.program
+                 (coefficient.call.context ctx.tables ctx.fieldFuel coefficient.before) choose ctx.workerFuel
+                 coefficient.memory) world).run.2 ++
+               (OracleProgram.run (NativeGoldBatchPcsProgram.program
+                 (evaluation.call.context ctx.tables ctx.fieldFuel evaluation.before) choose ctx.workerFuel
+                 evaluation.memory) world).run.2)) := by
   intro finalize world sampled agreement coefficientRows evaluationRows
   have frame := match_wire_ntt_child_frame target input start stop child matched
   change (input.val.drop start.val).map wireByte =
@@ -358,11 +366,23 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     obtain ⟨coefficient, evaluation, receiptsAt, _, _, coefficientBefore, coefficientMemory,
       evaluationBefore, evaluationMemory, afterAt, memoryAt⟩ :=
       accepted_ntt_batch_handoff target ctx choose memory world work after childCompleted
-    have calls := (NativeGoldNttRelationProgram.initialized ctx choose memory world work after completed).calls
+    have facts := NativeGoldNttRelationProgram.initialized ctx choose memory world work after completed
+    have calls := facts.calls
     rw [receiptsAt] at calls
     simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at calls
-    exact ⟨after, coefficient, evaluation, completed, receiptsAt, calls.1, calls.2,
-      coefficientBefore, coefficientMemory, evaluationBefore, evaluationMemory, afterAt, memoryAt⟩
+    have trace := NativeGoldNttRelationOpenings.loop_trace ctx.tables work.obligations.queries
+      ctx.fieldFuel choose ctx.workerFuel 0 (NativeGoldNttRelationProgram.items ctx work)
+      ⟨work.compression.parent, memory, []⟩ world
+    obtain ⟨added, addedAt, _, openingLog⟩ := completed_batch_receipt_chain trace after facts.origin.opened
+    have ordered : added = [coefficient, evaluation] := by
+      simpa only [List.nil_append, receiptsAt] using addedAt.symm
+    rw [ordered] at openingLog
+    refine ⟨after, coefficient, evaluation, completed, receiptsAt, calls.1, calls.2,
+      coefficientBefore, coefficientMemory, evaluationBefore, evaluationMemory, afterAt, memoryAt, ?_⟩
+    rw [facts.origin.log]
+    simpa only [NativeGoldNttRelationProgram.openings, List.flatMap_cons, List.flatMap_nil, List.append_nil] using
+      congrArg (fun log => (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.2 ++ log)
+        openingLog
   · rintro ⟨after, _, _, completed, _⟩
     exact verdict.mpr ⟨after, completed⟩
 
