@@ -327,4 +327,97 @@ theorem production_structured_weight_matrix_exact {T : Type} (copy : core.marker
     traverse width.val output 0#usize rfl (by simp) (by simp)
       (by intro _ h; change _ < 0 at h; omega) (by intro _ _ _ _; rfl)
 
+private theorem copy_structured_weight_buffer_loop_unfold {T M Access : Type} (copy : core.marker.Copy T)
+    (access : core.ops.function.Fn Access M (Slice T)) (weights : Slice M)
+    (output : Slice T) (width rows : Std.Usize) (values : Access) (left : Std.Usize) :
+    statement.copy_structured_weight_buffer_loop copy access weights output width rows values left =
+      match statement.copy_structured_weight_buffer_loop.body copy access weights width rows values output left with
+      | ok (.cont (updated, next)) =>
+        statement.copy_structured_weight_buffer_loop copy access weights updated width rows values next
+      | ok (.done finished) => ok finished
+      | fail error => fail error
+      | div => div := by
+  unfold statement.copy_structured_weight_buffer_loop
+  rw [loop]
+  dsimp only
+  cases statement.copy_structured_weight_buffer_loop.body copy access weights width rows values output left with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+open FormalProof4FHE.HasteBoots in
+/-- The complete extracted layout traversal writes exactly the checker’s flat
+word list when the native matrix accessor supplies the model’s raw words. -/
+theorem production_structured_weight_buffer_exact {T M Access : Type} (copy : core.marker.Copy T)
+    (access : core.ops.function.Fn Access M (Slice T)) (weights : Slice M)
+    (output : Slice T) (width rows : Std.Usize) (values : Access)
+    (matrices : List NativeGoldMatrix.Matrix) (valid : NativeGoldMatrixWeights.Valid width.val matrices)
+    (weightsAt : weights.val.length = matrices.length)
+    (rowsAt : rows.val = matrices.length * width.val)
+    (outputAt : output.val.length = width.val * rows.val)
+    (decode : T → NativeFieldRepresentation.GoldWord)
+    (sourceAt : ∀ index : Fin weights.val.length, ∃ source,
+      access.call values (weights.val.get index) = ok source ∧
+        source.val.map decode = (matrices.get ⟨index.val, index.isLt.trans_eq weightsAt⟩).values) :
+    ∃ finished, statement.copy_structured_weight_buffer copy access weights output width rows values = ok finished ∧
+      finished.val.map decode = NativeGoldPcsArithmetic.layout width.val matrices := by
+  let address (lane : Fin width.val) (cell : Fin matrices.length) (channel : Fin width.val) :=
+    lane.val * rows.val + cell.val * width.val + channel.val
+  let correct (buffer : Slice T) (cell : Fin matrices.length) (lane channel : Fin width.val) :=
+    (buffer.val[address lane cell channel]?).map decode =
+      (NativeGoldPcsArithmetic.layout width.val matrices)[address lane cell channel]?
+  have traverse (remaining : Nat) (current : Slice T) (left : Std.Usize)
+      (lengthAt : current.val.length = output.val.length)
+      (leftBound : left.val ≤ weights.val.length) (count : weights.val.length - left.val = remaining)
+      (written : ∀ cell : Fin matrices.length, cell.val < left.val → ∀ lane channel, correct current cell lane channel) :
+      ∃ finished, statement.copy_structured_weight_buffer_loop copy access weights current width rows values left = ok finished ∧
+        finished.val.length = output.val.length ∧ ∀ cell lane channel, correct finished cell lane channel := by
+    induction remaining generalizing current left with
+    | zero =>
+      have inactive : ¬ left < Slice.len weights := by
+        change ¬ left.val < weights.val.length
+        omega
+      refine ⟨current, ?_, lengthAt, fun cell lane channel =>
+        written cell (by have := cell.isLt; omega) lane channel⟩
+      rw [copy_structured_weight_buffer_loop_unfold]
+      simp only [statement.copy_structured_weight_buffer_loop.body, ite_eq_right inactive]
+    | succ remaining ih =>
+      have inside : left.val < weights.val.length := by omega
+      have active : left < Slice.len weights := inside
+      have leftIn : left.val < matrices.length := inside.trans_eq weightsAt
+      let cell : Fin matrices.length := ⟨left.val, leftIn⟩
+      obtain ⟨weight, read, weightAt⟩ := WP.spec_imp_exists (Slice.index_usize_spec weights left inside)
+      obtain ⟨source, gotSource, wordsAt⟩ := sourceAt ⟨left.val, inside⟩
+      change access.call values (weights.val[left.val]'inside) = ok source at gotSource
+      rw [← weightAt] at gotSource
+      obtain ⟨updated, copied, sameSize, matrixWords, unchanged⟩ :=
+        production_structured_weight_matrix_exact copy source current width rows left matrices valid
+          leftIn rowsAt (lengthAt.trans outputAt) decode wordsAt
+      obtain ⟨next, advanced, nextAt⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := left) (y := 1#usize) (by
+          have room := weights.length_ineq
+          change weights.val.length ≤ Std.Usize.max at room
+          exact (Nat.succ_le_of_lt inside).trans room))
+      change next.val = left.val + 1 at nextAt
+      have nextWritten (oldCell : Fin matrices.length) (earlier : oldCell.val < next.val)
+          (lane channel : Fin width.val) : correct updated oldCell lane channel := by
+        by_cases same : oldCell.val = left.val
+        · have eqCell : oldCell = cell := Fin.ext same
+          subst oldCell
+          exact matrixWords lane channel
+        · unfold correct
+          rw [unchanged lane oldCell channel same]
+          exact written oldCell (by omega) lane channel
+      obtain ⟨finished, ran, size, words⟩ := ih updated next (sameSize.trans lengthAt)
+        (by omega) (by omega) nextWritten
+      refine ⟨finished, ?_, size, words⟩
+      rw [copy_structured_weight_buffer_loop_unfold]
+      simp only [statement.copy_structured_weight_buffer_loop.body, ite_eq_left active, read, gotSource,
+        copied, advanced, bind_tc_ok, ran]
+  obtain ⟨finished, ran, lengthAt, words⟩ := traverse weights.val.length output 0#usize rfl
+    (by simp) (by simp) (by intro _ h; change _ < 0 at h; omega)
+  refine ⟨finished, ran, structured_weight_layout_of_words finished width.val matrices valid decode ?_ ?_⟩
+  · rw [lengthAt, outputAt, rowsAt]
+  · intro lane cell channel
+    simpa only [correct, address, rowsAt] using words cell lane channel
+
 end HasteBootsExtractedStatement
