@@ -634,6 +634,68 @@ theorem prepared_batch_callback_of_extracted_return {E F : Type}
   rw [returned, Result.ok.injEq, widthAt] at checked
   exact (rayon_callback_result_success item flow branched).trans checked
 
+open FormalProof4FHE.HasteBoots in
+/-- A return from the composed Goldilocks worker establishes the callback
+check once its slices are identified with the prepared operands. -/
+theorem prepared_batch_callback_of_gold_return {E : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (slot : Fin work.jobs.length) (random test values : Slice Std.U64)
+    (groups : List (Slice Std.U64 × Slice Std.U64))
+    (width rows stride index block : Std.Usize)
+    (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
+    (strideAt : stride.val = work.geometry.stride) (indexAt : index.val = (work.jobs.get slot).index)
+    (blockAt : block.val = work.geometry.blockWidth)
+    (authError coordinateError : E) (item : core.result.Result Unit E) (flow : statement.rayon_control.Flow E)
+    (branched : statement.rayon_control.result_branch item = ok flow) :
+    let job := work.jobs.get slot
+    let words := fun raw : List NativeFieldRepresentation.GoldWord =>
+      raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
+    let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+      (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+    random.val = words work.random →
+    test.val = words work.test →
+    values.val = words job.column.values.val →
+    (groups.map fun group => (group.1.val, group.2.val)) =
+      work.groups.map (fun group => (words group.1, words group.2)) →
+    batchGoldAuthenticatedWorker random test values groups width rows stride index block
+      auth authError coordinateError = ok item →
+    PreparedBatchCallbackChecks world work job.index job.column flow := by
+  dsimp only
+  intro randomRead testRead valuesRead groupsRead returned
+  let job := work.jobs.get slot
+  let words := fun raw : List NativeFieldRepresentation.GoldWord =>
+    raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
+  obtain ⟨layout, bounded, randomSize, testSize, columnSize, groupSizes⟩ :=
+    prepared_batch_worker_shape ctx world work prepared tables message blockSize blowup constructed job (List.get_mem _ _)
+  have nativeGroups : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val := by
+    intro group member
+    have mapped : (group.1.val, group.2.val) ∈ groups.map (fun pair => (pair.1.val, pair.2.val)) :=
+      List.mem_map.mpr ⟨group, member, rfl⟩
+    rw [groupsRead] at mapped
+    obtain ⟨source, present, equal⟩ := List.mem_map.mp mapped
+    have left : words source.1 = group.1.val := congrArg Prod.fst equal
+    have right : words source.2 = group.2.val := congrArg Prod.snd equal
+    change group.1.val.length = _ ∧ group.2.val.length = _
+    rw [← left, ← right, widthAt, rowsAt, strideAt]
+    simpa only [words, List.length_map] using groupSizes source present
+  let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+    (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+  change batchGoldAuthenticatedWorker random test values groups width rows stride index block
+    auth authError coordinateError = ok item at returned
+  have checked := batchGoldAuthenticatedWorker_exact work.geometry random test values groups width rows
+    stride index block auth authError coordinateError rowsAt strideAt blockAt layout (indexAt.symm ▸ bounded)
+    (by change random.val.length = _; rw [randomRead, widthAt, rowsAt, List.length_map]; exact randomSize)
+    (by change test.val.length = _; rw [testRead, widthAt, strideAt, List.length_map]; exact testSize)
+    (by change values.val.length = _; rw [valuesRead, rowsAt, blockAt, List.length_map]; exact columnSize)
+    nativeGroups
+  rw [returned, Result.ok.injEq, randomRead, testRead, valuesRead, groupsRead, widthAt, indexAt] at checked
+  exact (rayon_callback_result_success item flow branched).trans checked
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Carry an extracted column callback to its prepared worker using the
 two native operand offsets and the authentication result in the same world. -/
