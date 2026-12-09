@@ -241,9 +241,9 @@ theorem prepared_ntt_openings_from_compression_loop_exact
   exact ⟨config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
     compressionRan, facts⟩
 
-/-- Instantiate the two-opening callback agreement with the actual arrays
-returned by native sampling, compression, and opening-input construction. -/
-theorem prepared_ntt_opening_tail_from_native_inputs {E F M : Type}
+/-- Use the entrypoint’s live child match to identify the proof rows and both
+openings supplied to the NTT verifier tail. -/
+theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
     (target : System.Platform.numBits = 64)
     (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
     (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
@@ -253,12 +253,12 @@ theorem prepared_ntt_opening_tail_from_native_inputs {E F M : Type}
     (countAt : count.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
     (chunkAt : chunk.val = NativeGoldNttRelationWire.rowVariables ctx.shape)
     (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
-    (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
-    (tail rest : InputIndexedOracle.Input)
-    (decoded : NativeGoldNttRelationWire.proofCodec.read
-      (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target coefficientRows) ++
-        (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target evaluationRows) ++ tail)) =
-      some (ctx.proof, rest))
+    (input : Slice Std.U8) (start stop : Std.Usize)
+    (child : statement.WireNttProof statement.native_field.Goldilocks
+      (statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512))
+    (rest : InputIndexedOracle.Input)
+    (matched : statement.match_wire_ntt_child input start child = ok (.Ok stop))
+    (decoded : NativeGoldNttRelationWire.proofCodec.read ((input.val.drop start.val).map wireByte) = some (ctx.proof, rest))
     (make : alloc.vec.Vec (alloc.vec.Vec (statement.GroupPair Std.U64)) →
       alloc.vec.Vec (alloc.vec.Vec Std.U64) → alloc.vec.Vec (alloc.vec.Vec Std.U64) →
       core.ops.function.FnMut F Std.Usize (core.result.Result Unit E) × F)
@@ -277,6 +277,9 @@ theorem prepared_ntt_opening_tail_from_native_inputs {E F M : Type}
         choose ctx.workerFuel world represents ∧
       represents opening.2 (NativeGoldNttRelationProgram.items ctx work)
         ⟨work.compression.parent, memory, []⟩) →
+    let coefficientRows := alloc.vec.Vec.deref child.coefficients
+    let evaluationRows := alloc.vec.Vec.deref child.evaluations
+    wireNttChildModel target child = ctx.proof ∧ (input.val.drop stop.val).map wireByte = rest ∧
     ∃ (config : NativeNttSampler), ∃ row matrices points queries coefficients evaluations,
       hasteboots_sampler.CanonicalSampler.new 18446744069414584321#u128 = .ok config.sampler ∧
       runNativeNttVector digest config work.rows.request = ok (row, work.rows.after) ∧
@@ -293,13 +296,34 @@ theorem prepared_ntt_opening_tail_from_native_inputs {E F M : Type}
        statement.ntt_opening_tail opening.1 opening.2 = ok (.Ok ()) ↔
          ∃ after, (OracleProgram.run (NativeGoldNttRelationProgram.program ctx choose memory) world).run.1 =
            .verification work (.done after)) := by
-  intro finalize world sampled agreement
+  intro finalize world sampled agreement coefficientRows evaluationRows
+  have frame := match_wire_ntt_child_frame target input start stop child matched
+  change (input.val.drop start.val).map wireByte =
+    NativeGoldNttRelationWire.proofCodec.encode (wireNttChildModel target child) ++
+      (input.val.drop stop.val).map wireByte at frame
+  have matchedProof := decoded
+  rw [frame, NativeGoldNttRelationWire.proofCodec.read_encode] at matchedProof
+  obtain ⟨proofAt, restAt⟩ := Prod.mk.inj (Option.some.inj matchedProof)
+  let tail := NativeGoldBatchOpening.codec.encode (wireNttChildModel target child).coefficientOpening ++
+    (NativeGoldBatchOpening.codec.encode (wireNttChildModel target child).evaluationOpening ++ (input.val.drop stop.val).map wireByte)
+  have prefixAt : (input.val.drop start.val).map wireByte =
+      NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target coefficientRows) ++
+        (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target evaluationRows) ++ tail) := by
+    rw [frame]
+    change
+      (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target coefficientRows) ++
+        (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target evaluationRows) ++
+          (NativeGoldBatchOpening.codec.encode (wireNttChildModel target child).coefficientOpening ++
+            NativeGoldBatchOpening.codec.encode (wireNttChildModel target child).evaluationOpening))) ++
+        (input.val.drop stop.val).map wireByte = _
+    simp only [tail, List.append_assoc]
+  rw [prefixAt] at decoded
   obtain ⟨config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
     compressionRan, pointsAt, collected, queriesAt, coefficientsAt, evaluationsAt⟩ :=
     prepared_ntt_openings_from_compression_loop_exact target digest ctx work copy width count chunk widthAt
       countAt chunkAt positive fits coefficientRows evaluationRows tail rest decoded sampled
   obtain ⟨agree, related⟩ := agreement queries coefficients evaluations queriesAt coefficientsAt evaluationsAt
-  exact ⟨config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
+  exact ⟨proofAt, restAt, config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
     compressionRan, pointsAt, collected,
     ntt_opening_tail_program_acceptance _ _ ctx world choose memory work sampled represents agree related⟩
 
