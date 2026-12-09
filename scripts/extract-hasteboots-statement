@@ -5929,6 +5929,9 @@ constant_cmp = fragment(constant_body, r"self\.validate\(\)\?;\s*let first = &se
                         r"\s*Ok\(self\s*\.values\s*\.chunks_exact\(self\.width\)\s*\.all\(\|v\| (v == first)\)"
                         r"\s*\.then_some\(first\)\)")
 packed_fold = fragment(packed_table_source, r"^    pub fn fold_in_place\(.*?^    \}")
+fragment(packed_fold, r'\{\s*self\.validate\(\)\?;\s*pair\.validate\(self\.width\)\?;\s*'
+    r'if self\.num_vars == 0 \{\s*return Err\(ShapeError\("cannot fold a constant"\)\);\s*\}'
+    r'\s*let remaining = self\.values\.len\(\) / 2;')
 fragment(packed_fold, r"vector.fill\(F::zero\(\)\);\s*pair.zero.add_mul\(self.at\(2 \* index\), &mut vector\);"
          r"\s*pair.one.add_mul\(self.at\(2 \* index \+ 1\), &mut vector\);")
 fragment(packed_fold, r"if let Some\(lanes\) = self\.constant_lanes\(\)\? \{"
@@ -8087,6 +8090,20 @@ fragment(switch_preprocess, r"\n\{\s*let tables = key_tables\(pp\.num_vars\(\), 
 packed_impl = fragment(packed_table_source, r"^impl<F: Field> PackedTable<F> \{.*?^\}")
 fragment(packed_impl, r"pub fn new\(num_vars: usize, width: usize, values: Vec<F>\) -> Result<Self, ShapeError> \{"
     r"\s*let table = Self \{\s*num_vars,\s*width,\s*values,\s*\};\s*table\.validate\(\)\?;\s*Ok\(table\)\s*\}")
+packed_table_validate = fragment(packed_impl, r"^    pub fn validate\(&self\).*?^    \}")
+fragment(packed_table_validate, r"\{\s*let size = 1usize\s*\.checked_shl\(\s*"
+    r'u32::try_from\(self\.num_vars\)\.map_err\(\|_\| ShapeError\("variable count overflow"\)\)\?,\s*'
+    r"\)\s*\.and_then\(\|n\| n\.checked_mul\(self\.width\)\);\s*"
+    r'if self\.width == 0 \|\| size != Some\(self\.values\.len\(\)\) \{\s*'
+    r'return Err\(ShapeError\("table length or width"\)\);\s*\}\s*Ok\(\(\)\)\s*\}\Z')
+packed_table_evaluate = fragment(packed_impl, r"^    pub fn evaluate\(&self, query:.*?^    \}")
+fragment(packed_table_evaluate, r'\{\s*self\.validate\(\)\?;\s*if query\.len\(\) != self\.num_vars \{\s*'
+    r'return Err\(ShapeError\("query variable count"\)\);\s*\}\s*'
+    r"let mut table = self\.clone\(\);\s*for pair in query \{\s*table\.fold_in_place\(pair\)\?;\s*\}"
+    r"\s*Ok\(table\.values\)\s*\}\Z")
+fragment(packed_table_source, r'#\[error\("invalid matrix-weighted shape: \{0\}"\)\]\s*'
+    r"pub struct ShapeError\(pub &'static str\);")
+fragment(ntt_verifier, r"fn convert\(error: impl std::fmt::Display\) -> Error \{\s*Error\(error\.to_string\(\)\)\s*\}")
 commit_table = fragment(matrix, r"^    pub fn commit<F, H>\(.*?^    \}")
 fragment(commit_table, r"let cols = self\.code\.message_len\(\);\s*let rows = \(1usize << self\.left_vars\) \* self\.width;"
     r"\s*let length = self\.code\.codeword_blocks\(\);\s*let block = self\.code\.block_width\(\);"

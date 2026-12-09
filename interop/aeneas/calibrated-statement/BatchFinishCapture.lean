@@ -420,13 +420,51 @@ private theorem packed_evaluation_matrix_widths
     exact loopWidths table final pairs ran
   · contradiction
 
+/-- The checked 64-bit shift and multiplication in the Rust table constructor. -/
+private def nttPackedTableSize (numVars width : Nat) : Option Nat :=
+  if numVars < 64 then
+    let size := 2 ^ numVars * width
+    if size < 2 ^ 64 then some size else none
+  else none
+
+open FormalProof4FHE.HasteBoots in
+theorem ntt_packed_evaluator_guards
+    (shape : NativeGoldNttRelationWire.Shape) (width : Std.Usize)
+    (widthAt : width.val = shape.width.val)
+    (input : alloc.vec.Vec Std.U64) (compression : Slice (statement.GroupPair Std.U64))
+    (pairs : List NativeGoldCoefficientsQuery.Pair) (arity : compression.val.length = pairs.length)
+    (words : List NativeFieldRepresentation.GoldWord)
+    (evaluated : NativeGoldPackedFold.evaluate
+      ⟨NativeGoldNttRelationWire.coefficientVariables shape, shape.width.val, input.val.map wireWord⟩
+      pairs = some words) :
+    let numVars := NativeGoldNttRelationWire.coefficientVariables shape
+    numVars < 2 ^ 32 ∧ width.val ≠ 0 ∧
+      nttPackedTableSize numVars width.val = some input.val.length ∧
+      compression.val.length = numVars := by
+  unfold NativeGoldPackedFold.evaluate at evaluated
+  split at evaluated
+  next checked =>
+    obtain ⟨valid, count⟩ := Bool.and_eq_true_iff.mp checked
+    obtain ⟨shift, nonzero, product, size⟩ := (NativeGoldPackedFold.validate_iff _).mp valid
+    change NativeGoldNttRelationWire.coefficientVariables shape < 64 at shift
+    simp only [List.length_map] at size
+    refine ⟨by omega, widthAt ▸ nonzero, ?_, arity.trans (of_decide_eq_true count)⟩
+    simp only [nttPackedTableSize, widthAt, shift, product, ite_true, size]
+  next => contradiction
+
 open FormalProof4FHE.HasteBoots in
 /-- Use the same native compression matrices and stored row words as the
 in-place packed evaluator, then return the completed vector to the collector. -/
-def nttPackedClaimCallback (copy : core.marker.Copy Std.U64) (width : Std.Usize)
+def nttPackedClaimCallback (copy : core.marker.Copy Std.U64) (numVars : Nat) (width : Std.Usize)
     (compression : Slice (statement.GroupPair Std.U64)) :
     core.ops.function.FnMut Unit (alloc.vec.Vec Std.U64) (core.result.Result (alloc.vec.Vec Std.U64) String) :=
   let evaluate := fun input : alloc.vec.Vec Std.U64 => do
+    if 2 ^ 32 ≤ numVars then
+      return .Err "invalid matrix-weighted shape: variable count overflow"
+    if width.val = 0 ∨ nttPackedTableSize numVars width.val ≠ some input.val.length then
+      return .Err "invalid matrix-weighted shape: table length or width"
+    if compression.val.length ≠ numVars then
+      return .Err "invalid matrix-weighted shape: query variable count"
     let output ← packedBufferSuffix copy width (alloc.vec.Vec.deref input)
       (compression.val.map (fun pair => (pair.zero.values.val, pair.one.values.val)))
     ok (.Ok ⟨output.val, output.property⟩)
@@ -445,13 +483,18 @@ theorem ntt_packed_claim_callback_exact
     (compressionAt : compression.val.map (fun pair => NativeGoldPcsWire.pairModel (batchLivePairModel target pair)) = pairs)
     (input : alloc.vec.Vec Std.U64) (response : NativeLookupRequestWire.Row)
     (computed : NativeGoldNttRelationData.compressedValue shape pairs (batchLiveRowModel target input) = some response) :
-    ∃ actual, (nttPackedClaimCallback copy width compression).call_mut () input = ok (.Ok actual, ()) ∧
+    ∃ actual, (nttPackedClaimCallback copy (NativeGoldNttRelationWire.coefficientVariables shape) width compression).call_mut () input = ok (.Ok actual, ()) ∧
       batchLiveRowModel target actual = response := by
   obtain ⟨words, evaluated, framed⟩ := Option.bind_eq_some_iff.mp computed
   have frame := NativeGoldNttRelationData.vector_spec _ _ framed
   let table : NativeGoldPackedFold.Table :=
     ⟨NativeGoldNttRelationWire.coefficientVariables shape, shape.width.val, input.val.map wireWord⟩
   change NativeGoldPackedFold.evaluate table pairs = some words at evaluated
+  have arity := congrArg List.length compressionAt
+  rw [List.length_map] at arity
+  obtain ⟨cast, nonzero, size, count⟩ :=
+    ntt_packed_evaluator_guards shape width widthAt input compression pairs arity words evaluated
+  have castOk := Nat.not_le_of_gt cast
   have exactPairs : (compression.val.map (fun pair => (pair.zero.values.val, pair.one.values.val))).map
       (packedRawPair width) = pairs := by
     rw [← compressionAt, List.map_map]
@@ -466,7 +509,8 @@ theorem ntt_packed_claim_callback_exact
   obtain ⟨output, ran, outputAt⟩ := packed_buffer_evaluate_exact table pairs words evaluated copy width
     widthAt _ exactPairs (alloc.vec.Vec.deref input) rfl
   refine ⟨⟨output.val, output.property⟩, ?_, ?_⟩
-  · simp only [nttPackedClaimCallback, ran, bind_tc_ok]
+  · simp only [nttPackedClaimCallback, castOk, nonzero, size, count, ran, bind_tc_ok,
+      ite_false, not_true_eq_false, or_self, ne_eq]
   · exact Subtype.ext (outputAt.trans frame.symm)
 
 open FormalProof4FHE.HasteBoots in
@@ -483,7 +527,7 @@ theorem sampled_ntt_packed_claim_arrays_exact
     (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
     (coefficientRowsAt : coefficientRows.val.map (batchLiveRowModel target) = ctx.proof.coefficients.val)
     (evaluationRowsAt : evaluationRows.val.map (batchLiveRowModel target) = ctx.proof.evaluations.val) :
-    let build := nttPackedClaimCallback copy width compression
+    let build := nttPackedClaimCallback copy (NativeGoldNttRelationWire.coefficientVariables ctx.shape) width compression
     ∃ coefficients evaluations,
       statement.ntt_collect_rows build coefficientRows () = ok (.Ok coefficients) ∧
       statement.ntt_collect_rows build evaluationRows () = ok (.Ok evaluations) ∧
