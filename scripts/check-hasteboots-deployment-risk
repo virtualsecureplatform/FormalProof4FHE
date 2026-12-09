@@ -949,6 +949,13 @@ def main():
             if (has_lean_declaration(statement, "def", "batch_finish_tail") and
                     has_lean_declaration(statement, "theorem", "prepared_batch_claim_loop_exact")):
                 capture += (sources / "BatchFinishCapture.lean").read_text()
+                if has_lean_declaration(statement, "theorem", "batch_finish_claims_indexed_exact"):
+                    capture += (sources / "ProductionBatchFinishCapture.lean").read_text()
+                    declarations += (
+                        "HasteBootsExtractedStatement.batch_finish_claims_indexed_exact",
+                        "HasteBootsExtractedStatement.batch_finish_claims_selected_exact",
+                        "HasteBootsExtractedStatement.production_batch_grouped_finish_exact",
+                    )
                 capture += (sources / "NttNativeSampling.lean").read_text()
                 if has_lean_declaration(statement, "theorem", "ntt_collect_compression_exact"):
                     capture += (sources / "NttCompressionCapture.lean").read_text()
