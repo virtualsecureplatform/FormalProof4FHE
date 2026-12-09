@@ -560,6 +560,7 @@ def main():
                 "HasteBootsExtractedStatement.checked_batch_authentication_opening_state",
                 "HasteBootsExtractedStatement.checked_batch_authentication_ntt_opening_step",
                 "HasteBootsExtractedStatement.checked_batch_authentication_ntt_loop",
+                "HasteBootsExtractedStatement.checked_batch_authentication_ntt_relation_program",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_authentication_logs",
                 "HasteBootsExtractedStatement.checkCompletedBatchAuthentication_sound",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_sha512_flows",

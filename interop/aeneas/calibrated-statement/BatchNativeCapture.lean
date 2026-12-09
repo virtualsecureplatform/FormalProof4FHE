@@ -549,6 +549,61 @@ theorem checked_batch_authentication_ntt_loop
     simp only [advanced, OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- The coefficient capture determines the first NTT batch result. If it
+passes, the evaluation trace starts from its returned transcript and memory. -/
+theorem checked_batch_authentication_ntt_relation_program
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldNttRelationSampling.Prepared) (memory : RecordedOpeningSchedules)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work)
+    (batch : NativeGoldBatchPcsProgram.Prepared)
+    (events : List (Fin batch.jobs.length × NativeTranscript.Observation))
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture world batch events = true)
+    (enough : events.length ≤ ctx.workerFuel)
+    (pending : memory (recordedBatchOpeningScheduleKey batch) = events.map (fun event => event.1.val)) :
+    let before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules :=
+      ⟨work.compression.parent, memory, []⟩
+    let call : NativeGoldNttRelationOpenings.Call :=
+      ⟨0, ctx.coefficients, work.obligations.queries, work.obligations.coefficients, ctx.proof.coefficientOpening⟩
+    let rest : List NativeGoldNttRelationOpenings.Item :=
+      [((ctx.evaluations, work.obligations.evaluations), ctx.proof.evaluationOpening)]
+    let opening := call.context ctx.tables ctx.fieldFuel before.parent
+    (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram opening) world).run.1 = .prepared batch →
+    ∃ final : HashWorkerPool.Workers InputIndexedOracle.Input NativeRootMessage.Digest batch.jobs.length,
+      let pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest
+          RecordedOpeningSchedules batch.jobs.length :=
+        ⟨final, Function.update memory (recordedBatchOpeningScheduleKey batch) []⟩
+      let outcome : NativeGoldBatchPcsProgram.Outcome RecordedOpeningSchedules :=
+        .completed batch ⟨pool, NativeGoldBatchPcsProgram.status opening batch pool⟩
+      let firstLog := (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram opening) world).run.2 ++
+        events.map Prod.snd
+      let sampleLog := (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.2
+      match NativeGoldNttRelationOpenings.advance before call outcome with
+      | none =>
+        (OracleProgram.run (NativeGoldNttRelationProgram.program ctx recordedBatchOpeningScheduler memory) world).run =
+          (.verification work (.stopped before call outcome), sampleLog ++ firstLog)
+      | some after => ∀ result later,
+          NativeGoldNttRelationOpenings.Trace ctx.tables work.obligations.queries ctx.fieldFuel
+            recordedBatchOpeningScheduler ctx.workerFuel world 1 rest after result later →
+          (OracleProgram.run (NativeGoldNttRelationProgram.program ctx recordedBatchOpeningScheduler memory) world).run =
+            (.verification work result, sampleLog ++ (firstLog ++ later)) := by
+  dsimp only
+  intro prepared
+  obtain ⟨final, trace⟩ := checked_batch_authentication_ntt_opening_step ctx.tables
+    work.obligations.queries ctx.fieldFuel ctx.workerFuel 0 world
+    ((ctx.coefficients, work.obligations.coefficients), ctx.proof.coefficientOpening)
+    [((ctx.evaluations, work.obligations.evaluations), ctx.proof.evaluationOpening)]
+    ⟨work.compression.parent, memory, []⟩ batch events authenticated enough pending prepared
+  refine ⟨final, ?_⟩
+  split
+  next stopped =>
+    simp only [stopped] at trace
+    exact recorded_ntt_relation_program_exact ctx world work memory sampled _ _ trace
+  next after advanced =>
+    simp only [advanced] at trace
+    intro result later tail
+    exact recorded_ntt_relation_program_exact ctx world work memory sampled result _ (trace result later tail)
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
 theorem replayCapturedRayon_batch_native_returns
     (target : System.Platform.numBits = 64)
