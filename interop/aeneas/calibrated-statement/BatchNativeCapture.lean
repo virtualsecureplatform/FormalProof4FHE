@@ -91,6 +91,53 @@ structure PreparedBatchNativeReturn (world : InputIndexedOracle.World)
   branched : statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- Compose the extracted authentication gate and coordinate worker into a native return witness. -/
+theorem prepared_batch_native_return_from_authentication {F : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (slot : Fin work.jobs.length) (operands : PreparedBatchVectorOperands work slot)
+    (copy : core.marker.Copy NativeRootMessage.Digest)
+    (cmp : core.cmp.PartialEq NativeRootMessage.Digest NativeRootMessage.Digest)
+    (hash : core.ops.function.FnMut F (NativeRootMessage.Digest × NativeRootMessage.Digest)
+      NativeRootMessage.Digest)
+    (state : F) (leaf : NativeRootMessage.Digest) (siblings : List NativeRootMessage.Digest)
+    (path : Slice NativeRootMessage.Digest)
+    (contents : path.val = leaf :: siblings)
+    (columnPath : (work.jobs.get slot).column.path.val = leaf :: siblings)
+    (compares : ∀ digest, cmp.eq digest work.root = ok (digest == work.root))
+    (leafCompares : ∀ digest, cmp.ne leaf digest = ok (decide (digest ≠ leaf)))
+    (hashes : ∀ left right, hash.call_mut state (left, right) =
+      ok (InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.nodeInput left right), state))
+    (observedLeaf : NativeRootMessage.Digest)
+    (leafHash : observedLeaf = InputIndexedOracle.sha512 world
+      (columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values))
+    (item : core.result.Result Unit statement.BatchCallbackRejection)
+    (flow : statement.rayon_control.Flow String)
+    (returned : (do
+      let auth ← statement.single_column_authenticated copy cmp hash observedLeaf work.root operands.index path state
+      statement.batch_gold_vector_native_worker auth operands.random operands.test operands.values
+        operands.structured operands.responses operands.width operands.rows operands.stride operands.index operands.block) =
+      ok item)
+    (branched : statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow) :
+    Nonempty (PreparedBatchNativeReturn world work slot flow) := by
+  obtain ⟨size, heightBound⟩ := prepared_batch_path_shape target ctx world work prepared slot
+  have depth : siblings.length = work.geometry.height := by
+    rw [columnPath, List.length_cons] at size
+    omega
+  have bounded : siblings.length ≤ System.Platform.numBits := depth.symm ▸ heightBound
+  have checked := single_column_authentication_world_exact copy cmp hash operands.index leaf work.root
+    (work.jobs.get slot).column siblings path state world contents columnPath bounded compares leafCompares hashes
+  dsimp only at checked
+  rw [opened_path_authentication _ _ _ _ bounded, depth, operands.indexAt, ← leafHash] at checked
+  rw [checked, bind_tc_ok] at returned
+  refine ⟨{ toPreparedBatchVectorOperands := operands, item := item, returned := ?_, branched := branched }⟩
+  dsimp only
+  rw [NativeHashOracleBridge.run_compile]
+  exact returned
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
 theorem replayCapturedRayon_batch_native_returns
     (target : System.Platform.numBits = 64)

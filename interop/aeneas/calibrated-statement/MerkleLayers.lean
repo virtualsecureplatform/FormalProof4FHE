@@ -493,6 +493,31 @@ theorem checked_opening_authentication {C : Type} (description : NativeBrakedown
   · rw [target,(NativeBrakedownParameters.build_spec _ _ _ built).computed]
     exact NativeBrakedownParameters.height_minimal _ _ (description.row.blocks params.code).isLt.le
 
+/-- Batch preparation fixes the path length and bounds the number of index bits used by the native fold. -/
+theorem prepared_batch_path_shape (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (slot : Fin work.jobs.length) :
+    (work.jobs.get slot).column.path.val.length = work.geometry.height + 1 ∧
+      work.geometry.height ≤ System.Platform.numBits := by
+  obtain ⟨geometry,binding,state,weights,sample,planRoot,test,evaluations,jobs,prior,_,_,_,attached,rfl⟩ :=
+    NativeGoldBatchPcsProgram.prepared_origin ctx world work prepared
+  obtain ⟨next,prelude,_,_,_⟩ :=
+    NativeGoldBatchColumns.columns_origin NativeGoldBlockCode.description ctx.parameters ctx.parent ctx.root
+      ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding state weights sample prior
+  obtain ⟨built,_,openingShape,_⟩ :=
+    NativeGoldBatchPrelude.sampling_origin NativeGoldBlockCode.description ctx.parameters ctx.parent ctx.root
+      ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding (.finished state next) prelude
+  have paired := NativeGoldPcsWorkers.attach_spec sample.indices ctx.opening.columns.val jobs attached
+  have member : (jobs.get slot).column ∈ ctx.opening.columns.val := by
+    rw [← paired.2]
+    exact List.mem_map.mpr ⟨jobs.get slot,List.get_mem _ _,rfl⟩
+  refine ⟨((NativeGoldBatchOpening.check_iff _ _ _ _).mp openingShape).columns _ member |>.2, ?_⟩
+  rw [target,(NativeBrakedownParameters.build_spec _ _ _ built).computed]
+  exact NativeBrakedownParameters.height_minimal _ _
+    (NativeGoldBlockCode.description.row.blocks ctx.parameters.code).isLt.le
+
 /-- The batch preparation guard ensures that the Rust leaf and sibling
 slice reads refine the authentication of every scheduled column. -/
 theorem prepared_batch_path_authentication (target : System.Platform.numBits = 64)
@@ -508,27 +533,10 @@ theorem prepared_batch_path_authentication (target : System.Platform.numBits = 6
           if observed = leaf then openedPathNodes index leaf work.root rest.val else pure false) =
         NativeGoldColumnWorker.authentication work.geometry.height (work.jobs.get slot).index
           work.root (work.jobs.get slot).column := by
-  obtain ⟨geometry,binding,state,weights,sample,planRoot,test,evaluations,jobs,prior,_,_,_,attached,rfl⟩ :=
-    NativeGoldBatchPcsProgram.prepared_origin ctx world work prepared
-  obtain ⟨next,prelude,_,_,_⟩ :=
-    NativeGoldBatchColumns.columns_origin NativeGoldBlockCode.description ctx.parameters ctx.parent ctx.root
-      ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding state weights sample prior
-  obtain ⟨built,_,openingShape,_⟩ :=
-    NativeGoldBatchPrelude.sampling_origin NativeGoldBlockCode.description ctx.parameters ctx.parent ctx.root
-      ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding (.finished state next) prelude
-  have paired := NativeGoldPcsWorkers.attach_spec sample.indices ctx.opening.columns.val jobs attached
-  have member : (jobs.get slot).column ∈ ctx.opening.columns.val := by
-    rw [← paired.2]
-    exact List.mem_map.mpr ⟨jobs.get slot,List.get_mem _ _,rfl⟩
-  have size : path.val.length = geometry.height+1 := by
-    rw [contents]
-    exact ((NativeGoldBatchOpening.check_iff _ _ _ _).mp openingShape).columns _ member |>.2
-  have bounded : geometry.height ≤ System.Platform.numBits := by
-    rw [target,(NativeBrakedownParameters.build_spec _ _ _ built).computed]
-    exact NativeBrakedownParameters.height_minimal _ _
-      (NativeGoldBlockCode.description.row.blocks ctx.parameters.code).isLt.le
+  obtain ⟨size, bounded⟩ := prepared_batch_path_shape target ctx world work prepared slot
   rw [← indexValue]
-  exact authentication_from_slice index geometry.height ctx.root (jobs.get slot).column path contents size bounded
+  exact authentication_from_slice index work.geometry.height work.root (work.jobs.get slot).column
+    path contents (by rw [contents, size]) bounded
 
 theorem single_worker_from_path_and_arrays (g : NativeBrakedownParameters.Geometry)
     (index : Std.Usize) (width : Nat) (root : NativeRootMessage.Digest)

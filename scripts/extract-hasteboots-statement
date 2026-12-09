@@ -8078,6 +8078,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.rayon_batch_reduction_verdict",
          "HasteBootsExtractedStatement.rayon_batch_suffix_verdict",
          "HasteBootsExtractedStatement.batch_callback_flow_exact",
+         "HasteBootsExtractedStatement.prepared_batch_path_shape",
          "HasteBootsExtractedStatement.prepared_batch_path_authentication",
          "HasteBootsExtractedStatement.rayon_zip_split_exact",
          "HasteBootsExtractedStatement.prepared_batch_zip_slot",
