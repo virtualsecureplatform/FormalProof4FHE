@@ -223,6 +223,41 @@ end HasteBootsExtractedStatement
 """
 
 
+def successful_batch_shape_proof(path):
+    events = load_rayon_capture(path)["events"]
+    shape = events[0].get("operand_shape")
+    columns = [event for event in events if event["event"] == "succeeded"]
+    if shape is None:
+        return ""
+    if not all("column_words" in column for column in columns):
+        raise SystemExit("Successful batch capture has incomplete column lengths")
+    width, rows, stride, block = (natural(shape[field]) for field in ("width", "rows", "stride", "block"))
+    random_words, test_words = (natural(shape[field]) for field in ("random_words", "test_words"))
+    structured = ", ".join(map(natural, shape["structured_words"]))
+    responses = ", ".join(map(natural, shape["response_words"]))
+    dimensions = ", ".join(
+        f"({natural(column['sampled_index'])}, {natural(column['column_words'])})" for column in columns
+    )
+    return f"""
+namespace HasteBootsExtractedStatement
+
+private def capturedBatchColumns : List (Nat × Nat) := [{dimensions}]
+
+set_option maxRecDepth 8192 in
+theorem captured_successful_batch_operand_shape :
+    0 < ({block} : Nat) ∧ {stride} % {block} = 0 ∧
+    {random_words} = {width} * {rows} ∧ {test_words} = {width} * {stride} ∧
+    ([{structured}] : List Nat).length = ([{responses}] : List Nat).length ∧
+    ([{structured}] : List Nat).all (fun words => words == {width} * {rows}) = true ∧
+    ([{responses}] : List Nat).all (fun words => words == {width} * {stride}) = true ∧
+    capturedBatchColumns.all (fun (index, words) =>
+      decide (index < {stride} / {block}) && words == {rows} * {block}) = true := by
+  decide +kernel
+
+end HasteBootsExtractedStatement
+"""
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("statement", type=Path, help="assembled Lean statement proof")
@@ -390,6 +425,11 @@ def main():
         operands = successful_operand_proof(trace, batch)
         if batch and not operands:
             raise SystemExit("Successful batch capture is missing its producer offsets")
+        if batch:
+            shape = successful_batch_shape_proof(trace)
+            if shape:
+                capture += shape
+                declarations += ("HasteBootsExtractedStatement.captured_successful_batch_operand_shape",)
         if operands:
             capture += operands
             declarations += tuple(name for name in (

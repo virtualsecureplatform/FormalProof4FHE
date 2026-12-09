@@ -198,6 +198,25 @@ def producer_slot(column, index, roots):
     return column_slot
 
 
+def batch_operand_shape(pid, consumer):
+    # The pinned verify_many closure loads these captures before its lane loop.
+    closure = word(pid, consumer + 24)
+    shape = {
+        "width": word(pid, word(pid, closure + 8) + 72),
+        "block": word(pid, word(pid, closure + 16)),
+        "rows": word(pid, word(pid, closure + 24)),
+        "stride": word(pid, word(pid, closure + 32)),
+    }
+    for name, offset in (("random_words", 40), ("test_words", 48)):
+        shape[name] = word(pid, word(pid, closure + offset) + 16)
+    for name, offset in (("structured_words", 56), ("response_words", 64)):
+        vector = word(pid, closure + offset)
+        data = word(pid, vector + 8)
+        length = word(pid, vector + 16)
+        shape[name] = [word(pid, data + 24 * row + 16) for row in range(length)]
+    return shape
+
+
 def capture(binary, directory, parallel, successful=False, batch=False):
     if batch:
         entry_site, fork_site, success_site, return_site = BATCH_ENTRY, BATCH_JOIN, BATCH_SUCCESS_POLL, BATCH_RETURN
@@ -277,12 +296,12 @@ def capture(binary, directory, parallel, successful=False, batch=False):
                         slot = producer_slot(column, sample, root_producer)
                         if slot != starts[path] + local:
                             raise RuntimeError("Native callback starts outside its assigned producer segment")
-                        events.extend([
-                            {"event": "succeeded", "slot": slot, "sampled_index": word(pid, sample),
-                             "column_offset": column - root_producer[0],
-                             "index_offset": sample - root_producer[1], "path": path},
-                            {"event": "poll", "cancel": regs["rax"] & 0xff, "path": path},
-                        ])
+                        completed = {"event": "succeeded", "slot": slot, "sampled_index": word(pid, sample),
+                                     "column_offset": column - root_producer[0],
+                                     "index_offset": sample - root_producer[1], "path": path}
+                        if batch:
+                            completed["column_words"] = word(pid, column + 16)
+                        events.extend([completed, {"event": "poll", "cancel": regs["rax"] & 0xff, "path": path}])
                         ptrace(PTRACE_CONT, pid)
                         continue
                     entry = observe(pid, event_sites.get(site, site), regs, return_length_register)
@@ -298,6 +317,8 @@ def capture(binary, directory, parallel, successful=False, batch=False):
                         if flag is None:
                             flag = consumer_flag
                             root_producer = (column, sample)
+                            if batch:
+                                entry["operand_shape"] = batch_operand_shape(pid, regs["r9"])
                             path = ()
                         else:
                             if flag != consumer_flag or key not in pending:
