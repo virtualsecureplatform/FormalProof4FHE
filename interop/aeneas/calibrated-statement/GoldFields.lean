@@ -5753,6 +5753,19 @@ theorem classical_child_calls_exact {E F : Type}
   classical_child_calls_range_exact call ⟨0#usize, count⟩ verify count.val
     (Nat.sub_zero count.val)
 
+/-- The extracted batch finish runs the original-claim loop only after Rayon succeeds. -/
+theorem batch_finish_tail_exact {E F : Type}
+    (workers : core.result.Result Unit E)
+    (checkClaim : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E)) (native : F)
+    (count : Std.Usize) :
+    statement.batch_finish_tail checkClaim workers native count =
+      match workers with
+      | .Err error => ok (.Err error)
+      | .Ok _ => statement.classical_child_calls checkClaim native count := by
+  cases workers with
+  | Err _ => rfl
+  | Ok value => cases value; rfl
+
 /-- The extracted NTT tail runs the coefficient opening before the
 evaluation opening, passing the updated callback state and preserving errors. -/
 theorem ntt_opening_tail_exact {E F : Type}

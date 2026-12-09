@@ -2043,6 +2043,18 @@ batch_draws = """
 """
 if rust_tokens(batch_verify.split("{", 1)[1]) != rust_tokens(batch_prefix + dimension_guard + batch_draws + batch_checks):
     raise SystemExit("Batch-opening binding, sampling, or verification sequence changed")
+batch_finish_propagation = fragment(batch_verify,
+    r'\}\)(\?;)\s*for \(i, query\) in queries\.iter\(\)\.enumerate\(\) \{\s*'
+    r'if self\.finish\(query, &proof\.evaluations\[groups\[i\]\]\)\? != values\[i\] \{\s*'
+    r'return Err\(Error\("incorrect batch opening value"\)\);\s*\}\s*\}\s*Ok\(\(\)\)')
+# The callback abstracts one original claim, including its response lookup
+# and mismatch error. The loop count is the original query count.
+batch_finish_tail_fn = (
+    "\npub fn batch_finish_tail<E, F: FnMut(usize) -> Result<(), E>>(\n"
+    "    workers: Result<(), E>, check_claim: F, count: usize,\n"
+    ") -> Result<(), E> {\n"
+    "    workers" + batch_finish_propagation + "\n"
+    "    classical_child_calls(check_claim, count)\n}\n")
 batch_column_mismatch = fragment(batch_verify,
     r'if (indices\.len\(\) != proof\.columns\.len\(\)) \{\s*'
     r'return Err\(Error\("incorrect distinct column count"\)\);\s*\}')
@@ -7516,7 +7528,7 @@ combined.write_text(statement_reader.read_text() + digit_count + child_counts + 
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_finish_tail_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -8626,6 +8638,7 @@ decls.append("HasteBootsExtractedStatement.classical_stage_extracted_loops_accep
 decls.append("HasteBootsExtractedStatement.classical_child_calls_step")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_range_exact")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_exact")
+decls.append("HasteBootsExtractedStatement.batch_finish_tail_exact")
 decls.append("HasteBootsExtractedStatement.ntt_opening_tail_exact")
 decls.append("HasteBootsExtractedStatement.ntt_opening_tail_acceptance")
 decls.append("HasteBootsExtractedStatement.ntt_batch_opening_agreement_of_verdict")
