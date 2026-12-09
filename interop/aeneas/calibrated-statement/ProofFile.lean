@@ -3017,13 +3017,15 @@ private theorem fileFrame (input : Slice Std.U8) (profile : Array Std.U8 64#usiz
       (∃ nc np rc rp, statement.word input ntt = ok (some (nc,np)) ∧
         statement.word input radix = ok (some (rc,rp)) ∧
         p.1.payload.ntt.val.length = nc.val ∧ p.1.payload.decomposition.val.length = rc.val) ∧
-      NativeExactCodec.read proofCodec (input.val.map wireByte) = some p := by
+      NativeExactCodec.read proofCodec (input.val.map wireByte) = some p ∧
+      suffix input ntt = (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).encode p.1.payload.ntt ++
+        suffix input radix := by
   obtain ⟨s,co,ev,ins,acc,finalSize,sources⟩ := sources_frame input start relation source
   obtain ⟨h,hadamard⟩ := hadamard_frame input relation ntt had
   obtain ⟨ts,nc,np,nword,nsize,ntts⟩ := ntts_count_frame input ntt radix transforms
   obtain ⟨⟨ds,a,m,k⟩,rc,rp,rword,rsize,last⟩ := proof_tail_count_frame input radix tail
   let head : Header := ⟨profileDigest profile,version.bv.toFin,⟨s,ts,ds,h⟩⟩
-  refine ⟨(head,a,m,k),rfl,rfl,?_,⟨nc,np,rc,rp,nword,rword,nsize,rsize⟩,(NativeExactCodec.read_iff ..).mpr ?_⟩
+  refine ⟨(head,a,m,k),rfl,rfl,?_,⟨nc,np,rc,rp,nword,rword,nsize,rsize⟩,(NativeExactCodec.read_iff ..).mpr ?_,ntts⟩
   · intro setup size
     change NativeGoldPbsInnerBinding.counts setup s 8 = true
     simp [NativeGoldPbsInnerBinding.counts,co,ev,ins,acc,finalSize,size]
@@ -3045,9 +3047,7 @@ private theorem fileFrame (input : Slice Std.U8) (profile : Array Std.U8 64#usiz
   simpa only [NativeGoldPbsSetupWire.bitsCodec,NativePrefixCodec.usize,tailCodec,NativePrefixCodec.product,
     List.append_assoc] using headerBytes.symm
 
-/-- For any accepted input to the Rust file scanner, the exact modeled
-proof decoder returns a proof bearing the supplied profile and version. -/
-theorem calibrated_proof_counts (input : Slice Std.U8) (profile : Array Std.U8 64#usize)
+private theorem calibrated_proof_counts_with_ntt (input : Slice Std.U8) (profile : Array Std.U8 64#usize)
     (version : Std.U32) (layout : Std.Usize × Std.Usize × Std.Usize)
     (run : statement.proof input profile version = ok (some layout)) :
     ∃ p : ConstructedGoldPbsExternalPacketCodec.Proof,
@@ -3057,7 +3057,10 @@ theorem calibrated_proof_counts (input : Slice Std.U8) (profile : Array Std.U8 6
       (∃ nc np rc rp, statement.word input layout.2.1 = ok (some (nc,np)) ∧
         statement.word input layout.2.2 = ok (some (rc,rp)) ∧
         p.1.payload.ntt.val.length = nc.val ∧ p.1.payload.decomposition.val.length = rc.val) ∧
-      NativeExactCodec.read proofCodec (input.val.map wireByte) = some p := by
+      NativeExactCodec.read proofCodec (input.val.map wireByte) = some p ∧
+      suffix input layout.2.1 =
+        (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).encode p.1.payload.ntt ++
+          suffix input layout.2.2 := by
   unfold statement.proof at run
   obtain ⟨o,id,run⟩ := successfulBind run
   obtain _ | start := o <;> try cases Result.ok.inj run
@@ -3074,6 +3077,23 @@ theorem calibrated_proof_counts (input : Slice Std.U8) (profile : Array Std.U8 6
     have layoutEq : (relation,ntt,radix) = layout := Option.some.inj (Result.ok.inj run)
     subst layout
     exact fileFrame input profile version start relation ntt radix id source had transforms tail
+
+/-- For any accepted input to the Rust file scanner, the exact modeled
+proof decoder returns a proof bearing the supplied profile and version. -/
+theorem calibrated_proof_counts (input : Slice Std.U8) (profile : Array Std.U8 64#usize)
+    (version : Std.U32) (layout : Std.Usize × Std.Usize × Std.Usize)
+    (run : statement.proof input profile version = ok (some layout)) :
+    ∃ p : ConstructedGoldPbsExternalPacketCodec.Proof,
+      p.1.profileId = profileDigest profile ∧ p.1.protocolVersion = version.bv.toFin ∧
+      (∀ setup : NativeGoldPbsSetupWire.Setup, setup.config.n.val = 1024 →
+        NativeGoldPbsInnerBinding.counts setup p.1.payload.sources 8 = true) ∧
+      (∃ nc np rc rp, statement.word input layout.2.1 = ok (some (nc,np)) ∧
+        statement.word input layout.2.2 = ok (some (rc,rp)) ∧
+        p.1.payload.ntt.val.length = nc.val ∧ p.1.payload.decomposition.val.length = rc.val) ∧
+      NativeExactCodec.read proofCodec (input.val.map wireByte) = some p := by
+  obtain ⟨p, id, versionAt, counts, sizes, decoded, _⟩ :=
+    calibrated_proof_counts_with_ntt input profile version layout run
+  exact ⟨p, id, versionAt, counts, sizes, decoded⟩
 
 theorem calibrated_proof_source_counts (input : Slice Std.U8) (profile : Array Std.U8 64#usize)
     (version : Std.U32) (layout : Std.Usize × Std.Usize × Std.Usize)

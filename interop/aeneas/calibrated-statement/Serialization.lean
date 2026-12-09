@@ -1829,6 +1829,45 @@ theorem check_ntt_opening_status_frame (target : System.Platform.numBits = 64)
   have frame := match_wire_ntt_child_frame target input pos next child childChecked
   simpa only [atIndex, wireNttChildrenModel, List.getElem_map] using frame
 
+/-- The native range check identifies the header NTT vector of the exact
+proof decoded from the same file and scanned layout. -/
+theorem calibrated_proof_live_ntt (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (profile : Array Std.U8 64#usize)
+    (version : Std.U32) (layout : Std.Usize × Std.Usize × Std.Usize)
+    (proof : ConstructedGoldPbsExternalPacketCodec.Proof)
+    (children : Slice (statement.WireNttProof statement.native_field.Goldilocks
+      (statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)))
+    (scanned : statement.proof input profile version = ok (some layout))
+    (decoded : NativeExactCodec.read ConstructedGoldPbsExternalPacketCodec.proofCodec
+      (input.val.map wireByte) = some proof)
+    (checked : statement.check_ntt_opening_status input layout.2.1 layout.2.2 children = ok (.Ok ())) :
+    proof.1.payload.ntt = wireNttChildrenModel target children := by
+  obtain ⟨p, _, _, _, _, read, frame⟩ :=
+    calibrated_proof_counts_with_ntt input profile version layout scanned
+  have proofAt : p = proof := Option.some.inj (read.symm.trans decoded)
+  subst p
+  let codec := NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec
+  have live := check_ntt_opening_status_frame target input layout.2.1 layout.2.2 children checked
+  exact (codec.prefix_injective _ _ _ _ (frame.symm.trans live)).1
+
+/-- The packet used by the adaptive verifier has the same NTT children as
+the typed Rust proof accepted by the direct range check. -/
+theorem calibrated_packet_live_ntt {M : Type} (target : System.Platform.numBits = 64)
+    (initial : M) (statementFile proofFile : Slice Std.U8)
+    (profile : Array Std.U8 64#usize) (version : Std.U32) (layout : Std.Usize × Std.Usize × Std.Usize)
+    (packet : ConstructedGoldPbsExternalSetup.Packet M)
+    (children : Slice (statement.WireNttProof statement.native_field.Goldilocks
+      (statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)))
+    (scanned : statement.proof proofFile profile version = ok (some layout))
+    (decoded : ConstructedGoldPbsExternalPacketCodec.decodeFiles initial
+      (statementFile.val.map wireByte) (proofFile.val.map wireByte) = some packet)
+    (checked : statement.check_ntt_opening_status proofFile layout.2.1 layout.2.2 children = ok (.Ok ())) :
+    packet.proof.payload.ntt = wireNttChildrenModel target children := by
+  have bytes := (ConstructedGoldPbsExternalPacketCodec.decodeFiles_sound _ _ _ _ decoded).2.1
+  exact calibrated_proof_live_ntt target proofFile profile version layout
+    (packet.proof, packet.accumulator, packet.monomial, packet.switching)
+    children scanned ((NativeExactCodec.read_iff ..).mpr bytes) checked
+
 /-- The live folded-table check and the two opening comparisons account for
 one complete NTT child, through the evaluation writer's returned cursor. -/
 theorem ntt_child_decode_of_live_checks (target : System.Platform.numBits = 64)

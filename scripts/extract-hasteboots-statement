@@ -8327,6 +8327,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.ntt_child_frame_of_direct_checks",
          "HasteBootsExtractedStatement.match_wire_ntt_child_frame",
          "HasteBootsExtractedStatement.check_ntt_opening_status_frame",
+         "HasteBootsExtractedStatement.calibrated_proof_live_ntt",
+         "HasteBootsExtractedStatement.calibrated_packet_live_ntt",
          "HasteBootsExtractedStatement.ntt_child_decode_of_live_checks",
          "HasteBootsExtractedStatement.match_chunk_frame", "HasteBootsExtractedStatement.serialized_file",
          "HasteBootsExtractedStatement.match_chunk_complete", "HasteBootsExtractedStatement.serialized_file_iff",
