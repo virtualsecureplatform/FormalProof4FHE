@@ -330,6 +330,7 @@ def main():
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_finRange",
             "HasteBootsExtractedStatement.batchSliceComparison_exact",
+            "HasteBootsExtractedStatement.batchSliceCoordinate_exact",
             "HasteBootsExtractedStatement.batch_check_authenticated_from_arrays",
             "HasteBootsExtractedStatement.prepared_batch_callback_of_extracted_return",
             "HasteBootsExtractedStatement.prepared_batch_zip_callback_value",

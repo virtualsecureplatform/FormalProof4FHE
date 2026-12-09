@@ -406,6 +406,55 @@ theorem batchSliceComparison_exact {F : Type}
     rw [← strideAt, ← blockAt, ← addrAt, List.getElem?_eq_getElem inside, Option.getD_some]
   simp only [batchSliceComparison, batchWordComparison, computed, bind_tc_ok, dot, read, expected]
 
+/-- Evaluate the random comparison before the structured responses.
+Both checks use the original encoded slices, and the first failure ends
+the coordinate check. -/
+def batchSliceCoordinate {F : Type}
+    (call : core.ops.function.FnMut F (Std.U64 × Std.U64 × Std.U64) Std.U64)
+    (random test values : Slice Std.U64) (groups : List (Slice Std.U64 × Slice Std.U64))
+    (lane rows stride index block coordinate : Std.Usize) (state : F) : Result Bool := do
+  let passed ← batchSliceComparison call random test values lane rows stride index block coordinate state
+  if passed then
+    groups.allM (fun group =>
+      batchSliceComparison call group.1 group.2 values lane rows stride index block coordinate state)
+  else ok false
+
+open FormalProof4FHE.HasteBoots in
+theorem batchSliceCoordinate_exact {F : Type}
+    (call : core.ops.function.FnMut F (Std.U64 × Std.U64 × Std.U64) Std.U64)
+    (g : NativeBrakedownParameters.Geometry) (random test values : Slice Std.U64)
+    (groups : List (Slice Std.U64 × Slice Std.U64))
+    (width lane rows stride index block coordinate : Std.Usize) (state : F)
+    (rowsAt : rows.val = g.rows) (strideAt : stride.val = g.stride) (blockAt : block.val = g.blockWidth)
+    (layout : g.stride = g.blocks * g.blockWidth) (laneBound : lane.val < width.val)
+    (indexBound : index.val < g.blocks) (coordinateBound : coordinate.val < block.val)
+    (randomSize : random.length = width.val * rows.val) (testSize : test.length = width.val * stride.val)
+    (valuesSize : values.length = rows.val * block.val)
+    (groupSizes : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val)
+    (step : ∀ state acc weight value, call.call_mut state (acc, weight, value) = do
+      let result ← singleDotStep acc weight value
+      ok (result, state)) :
+    batchSliceCoordinate call random test values groups lane rows stride index block coordinate state =
+      batchRawCoordinate g random.val test.val values.val (groups.map fun group => (group.1.val, group.2.val))
+        index.val lane.val coordinate.val := by
+  have compare (weights encoded : Slice Std.U64)
+      (weightSize : weights.length = width.val * rows.val) (encodedSize : encoded.length = width.val * stride.val) :=
+    batchSliceComparison_exact call g weights encoded values width lane rows stride index block coordinate state
+      rowsAt strideAt blockAt layout laneBound indexBound coordinateBound weightSize encodedSize valuesSize step
+  have responses :
+      groups.allM (fun group =>
+        batchSliceComparison call group.1 group.2 values lane rows stride index block coordinate state) =
+      (groups.map fun group => (group.1.val, group.2.val)).allM (fun group =>
+        batchWordComparison g group.1 group.2 values.val index.val lane.val coordinate.val) := by
+    induction groups with
+    | nil => rfl
+    | cons head tail ih =>
+      have shape := groupSizes head (List.mem_cons_self)
+      simp only [List.allM, List.map_cons, compare head.1 head.2 shape.1 shape.2,
+        ih (fun group member => groupSizes group (List.mem_cons_of_mem _ member))]
+  simp only [batchSliceCoordinate, batchRawCoordinate, compare random test randomSize testSize, responses]
+
 open FormalProof4FHE.HasteBoots in
 /-- The extracted authentication and range control returns success exactly
 when every batch coordinate check succeeds on the verified arrays. -/
