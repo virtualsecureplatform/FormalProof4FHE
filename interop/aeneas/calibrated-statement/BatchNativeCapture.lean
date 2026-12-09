@@ -460,6 +460,43 @@ theorem prepared_batch_worker_authentication_log
     OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
 
 open FormalProof4FHE.HasteBoots in
+/-- The final SHAKE request of batch preparation determines the exact
+sorted worker worklist, including duplicate draws before deduplication. -/
+theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work) :
+    ∃ prefixLog key reply,
+      (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 =
+        prefixLog ++ [.start key, .output key 0 reply] ∧
+      work.jobs.map NativeGoldColumnWorker.Job.index =
+        NativeIndexRequest.distinct (NativeIndexRequest.ordered (ctx.parameters.code.blocks.val)
+          ctx.parameters.queries.val reply) := by
+  obtain ⟨geometry, binding, state, weights, sample, planRoot, test, evaluations, jobs,
+    columns, _, _, _, attached, rfl⟩ := NativeGoldBatchPcsProgram.prepared_origin ctx world work prepared
+  obtain ⟨next, prefixRun, structured, sampled, count⟩ :=
+    NativeGoldBatchColumns.columns_origin NativeGoldBlockCode.description ctx.parameters ctx.parent ctx.root
+      ctx.queries ctx.values ctx.opening ctx.fieldFuel world geometry binding state weights sample columns
+  let parent := NativeGoldBatchOpening.bindResponses next ctx.opening
+  let domain := NativeGoldBlockCode.description.row.blocks ctx.parameters.code
+  let key := NativeTranscript.requestInput (NativeIndexRequest.prepare parent domain)
+    NativeGoldBatchColumns.label (ctx.parameters.queries.val * 8)
+  let reply := InputIndexedOracle.bytes world key 0 (ctx.parameters.queries.val * 8)
+  have valid := NativeIndexRequest.accepted_check parent NativeGoldBatchColumns.label domain
+    ctx.parameters.queries world sample sampled
+  have request := NativeIndexRequest.run_request parent NativeGoldBatchColumns.label domain
+    ctx.parameters.queries world valid
+  let prefixLog := (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description
+    ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.2
+  refine ⟨prefixLog, key, reply, ?_, ?_⟩
+  · simp only [NativeGoldBatchPcsProgram.run_prepareProgram, NativeGoldBatchColumns.run_protocol, prefixRun,
+      NativeGoldBatchColumns.continuePrelude, NativeGoldBatchColumns.run_afterField, structured]
+    rw [request]
+  · rw [(NativeGoldPcsWorkers.attach_spec sample.indices ctx.opening.columns.val jobs attached).1]
+    rw [request] at sampled
+    cases sampled
+    rfl
+
+open FormalProof4FHE.HasteBoots in
 theorem checked_batch_worker_observations (world : InputIndexedOracle.World)
     (work : NativeGoldBatchPcsProgram.Prepared)
     (events : List (Fin work.jobs.length × NativeTranscript.Observation))
