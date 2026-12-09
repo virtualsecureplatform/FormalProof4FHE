@@ -526,9 +526,13 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_native_column_digest_total",
                 "HasteBootsExtractedStatement.sha512_unix_x86_call_exact",
                 "HasteBootsExtractedStatement.prepared_batch_native_column_sha512_total",
+                "HasteBootsExtractedStatement.prepared_batch_native_return_of_sha512_flow",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
                 "HasteBootsExtractedStatement.prepared_batch_worker_authentication_log",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_authentication_logs",
+                "HasteBootsExtractedStatement.replayCapturedRayon_batch_sha512_flows",
+                "FormalProof4FHE.HasteBoots.NativeGoldColumnAuthentication.verify_observations",
+                "FormalProof4FHE.HasteBoots.NativeGoldBatchPcsProgram.checkAuthenticationCapture_sound",
             )
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
