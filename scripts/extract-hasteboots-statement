@@ -2142,6 +2142,16 @@ fragment(sample, r'-> Vec<usize> \{\s*if trans\.uses_atomic_brakedown_columns\(\
          r'\.get_index_challenges\(b"mw atomic column block v5", length, count\)\s*'
          r'\.expect\("trusted atomic Brakedown power-of-two domain and byte count"\);\s*'
          r'columns\.sort_unstable\(\);\s*columns\.dedup\(\);\s*return columns;\s*\}')
+atomic_sort_dedup = fragment(sample,
+    r'(columns\.sort_unstable\(\);\s*columns\.dedup\(\);)\s*return columns;')
+# Model the standard-library mutations as ownership-preserving callbacks.
+batch_atomic_sort_dedup_fn = (
+    "\npub fn batch_atomic_sort_dedup<S: FnOnce(Vec<usize>) -> Vec<usize>, D: FnOnce(Vec<usize>) -> Vec<usize>>(\n"
+    "    columns: Vec<usize>, sort: S, dedup: D,\n"
+    ") -> Vec<usize> {\n    "
+    + atomic_sort_dedup.replace("columns.sort_unstable();", "let columns = sort(columns);")
+        .replace("columns.dedup();", "let columns = dedup(columns);")
+    + "\n    columns\n}\n")
 get_indices = fragment(transcript_source, r"^    pub fn get_index_challenges\(.*?^    \}")
 fragment(get_indices, r'if !domain\.is_power_of_two\(\) \|\| count\.checked_mul\(8\)\.is_none\(\) \{\s*'
          r'return Err\("invalid index phase dimensions"\);\s*\}\s*if let Some\(\(bytes, _\)\) = &mut self\.classical \{\s*'
@@ -7547,7 +7557,7 @@ combined.write_text(statement_reader.read_text() + digit_count + child_counts + 
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_atomic_index_word_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -8661,6 +8671,7 @@ decls.append("HasteBootsExtractedStatement.batch_atomic_index_word_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_words_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_reply_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_worklist_exact")
+decls.append("HasteBootsExtractedStatement.batch_atomic_sort_dedup_exact")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_exact")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_after_field")
 decls.append("HasteBootsExtractedStatement.batch_sampling_distinct_guard_exact")

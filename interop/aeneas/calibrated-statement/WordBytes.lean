@@ -259,4 +259,31 @@ theorem batch_atomic_index_worklist_exact (target : System.Platform.numBits = 64
     (NativeIndexRequest.distinct_nodup model)).mpr sameMembers
   exact List.Perm.eq_of_pairwise' (ascending.imp Nat.le_of_lt) (NativeIndexRequest.distinct_sorted model) perm
 
+open FormalProof4FHE.HasteBoots in
+/-- The extracted sort-and-deduplicate tail returns the modeled worklist
+when the sort permutes the draws and dedup retains exactly the distinct values. -/
+theorem batch_atomic_sort_dedup_exact {S D : Type} (target : System.Platform.numBits = 64)
+    (chunks : List (Array Std.U8 8#usize)) (domain : Std.Usize) (positive : 0 < domain.val)
+    (draws sorted selected : alloc.vec.Vec Std.Usize)
+    (sort : core.ops.function.FnOnce S (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+    (dedup : core.ops.function.FnOnce D (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+    (sortState : S) (dedupState : D)
+    (decoded : List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes domain = ok index)
+      chunks draws.val)
+    (sortRun : sort.call_once sortState draws = ok sorted)
+    (permuted : sorted.val.Perm draws.val)
+    (dedupRun : dedup.call_once dedupState sorted = ok selected)
+    (ascending : (selected.val.map UScalar.val).Pairwise (· < ·))
+    (retained : ∀ index, index ∈ selected.val ↔ index ∈ sorted.val) :
+    statement.batch_atomic_sort_dedup sort dedup draws sortState dedupState = ok selected ∧
+      selected.val.map UScalar.val = NativeIndexRequest.distinct (NativeIndexRequest.ordered domain.val chunks.length
+        (chunks.flatMap (fun bytes => bytes.val.map wireByte))) := by
+  constructor
+  · simp only [statement.batch_atomic_sort_dedup, bind_tc_ok, sortRun, dedupRun]
+  · apply batch_atomic_index_worklist_exact target chunks domain positive draws.val _ decoded ascending
+    intro index
+    simp only [List.mem_map]
+    exact ⟨fun ⟨word, found, eq⟩ => ⟨word, permuted.mem_iff.mp ((retained word).mp found), eq⟩,
+      fun ⟨word, found, eq⟩ => ⟨word, (retained word).mpr (permuted.mem_iff.mpr found), eq⟩⟩
+
 end HasteBootsExtractedStatement
