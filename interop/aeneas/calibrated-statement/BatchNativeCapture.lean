@@ -1139,6 +1139,22 @@ theorem batch_encode_responses_of_scheduled_rows
     · rw [data, ← strideAt, flattened, encoder_flat_range_slice words width stride.val uniform lane]
     · rw [rowLength, strideAt, logAt, blockAt]
 
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+/-- Raw noncanonical zeros take the transform branch, just as in Rust. -/
+def batchResponseZero (input : List Std.U64) : Bool :=
+  input.all (fun word => decide
+    ((wireWord word).val < NativeFields.goldilocksModulus ∧ goldCanonical (wireWord word) = 0))
+
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+theorem batch_response_zero_exact (input : List Std.U64) :
+    batchResponseZero input = NativeGoldRowEncoding.rawZero (input.map wireWord) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [batchResponseZero, NativeGoldRowEncoding.rawZero, List.all_map,
+    Function.comp_apply, List.all_eq_true, decide_eq_true_eq, ← NativeGoldRowEncoding.raw_zero_iff]
+
+private def batchZeroRow (row : Slice Std.U64) : Slice Std.U64 :=
+  ⟨List.replicate row.length (0#u64), by simpa using row.property⟩
+
 /-- The response callback builds its row iterator from the source chunk
 at the same absolute index as the output row. -/
 def batchResponseCallback (domain : CalibratedNttSize) (eight : Bool)
@@ -1150,8 +1166,11 @@ def batchResponseCallback (domain : CalibratedNttSize) (eight : Bool)
     rw [List.length_take, List.length_drop]
     exact (Nat.min_le_right ..).trans ((Nat.sub_le ..).trans input.property)⟩
   let it : statement.row_chunks.Chunks Std.U64 := ⟨source, block⟩
-  encodeFlatLanes (fun coordinate => encodeFlatLane domain eight n coordinate it copy scratch)
-    (encoderLanes block) row
+  if batchResponseZero chunk then
+    ok (batchZeroRow row)
+  else
+    encodeFlatLanes (fun coordinate => encodeFlatLane domain eight n coordinate it copy scratch)
+      (encoderLanes block) row
 
 open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
 /-- For checked geometry, the response callback supplies every row
@@ -1217,7 +1236,28 @@ theorem batch_response_callback_tree_exact
     (List.map_injective_iff.mpr injective) (order.trans (encoder_lanes_indices it.chunk_size).symm)
   rw [sameLanes] at ran
   refine ⟨it, scratch, result, blockAt, rfl, initial, ran, ?_, preserved, ?_⟩
-  · exact ran
+  · change (if batchResponseZero chunk then
+        ok (batchZeroRow row)
+      else encodeFlatLanes (fun coordinate => encodeFlatLane domain eight n coordinate it copy scratch)
+        (encoderLanes it.chunk_size) row) = ok result
+    rw [batch_response_zero_exact]
+    by_cases zero : NativeGoldRowEncoding.rawZero (chunk.map wireWord) = true
+    · rw [ite_eq_left zero]
+      change NativeGoldRowEncoding.encodeRow code (chunk.map wireWord) = _ at encoded
+      have inputLength : (chunk.map wireWord).length = code.messageLength := by
+        simpa only [List.length_map] using chunkLength
+      have zeroWords : result.val.map wireWord = List.replicate row.length 0 := by
+        simp only [NativeGoldRowEncoding.encodeRow, valid, inputLength, decide_true, Bool.and_self,
+          ite_eq_left zero] at encoded
+        rw [rowLength, strideAt]
+        exact (Option.some.inj encoded).symm
+      have invert := congrArg (List.map raw) zeroWords
+      simp only [List.map_map, List.map_replicate] at invert
+      change result.val.map id = List.replicate row.length (0#u64) at invert
+      rw [List.map_id] at invert
+      exact congrArg ok (Subtype.ext invert.symm)
+    · rw [ite_eq_right zero]
+      exact ran
   · change NativeGoldRowEncoding.encodeRow code (chunk.map wireWord) = _ at encoded
     change result.val = ((NativeGoldRowEncoding.encodeRow code (chunk.map wireWord)).getD []).map raw
     rw [encoded, Option.getD_some, List.map_map]
