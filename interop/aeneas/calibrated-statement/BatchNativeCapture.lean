@@ -523,4 +523,60 @@ theorem replayCapturedRayon_batch_native_authentication_logs
     callbacks extra memory pending c width cols w right
   cases result <;> exact replayed
 
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- Replay captured Rayon flows directly against the extracted callback in the deployment hash world. -/
+theorem replayCapturedRayon_batch_sha512_flows
+    (target : System.Platform.numBits = 64)
+    (hasAvx2 : Bool) (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
+    (ctx : NativeGoldBatchPcsProgram.Context)
+    (work : NativeGoldBatchPcsProgram.Prepared) [NeZero work.jobs.length]
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx)
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze)).run.1 = .prepared work)
+    (workers : Nat) (capture : List (List Bool × RayonCapturedEvent String))
+    (result : core.result.Result Unit String) (flag : Bool) (drive : RayonDrive Nat String)
+    (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
+    (tables : NativeGoldBlockCode.Tables) (message block blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message block blowup = .ok ctx.parameters.code)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze) work events = true)
+    (copy : core.marker.Copy NativeRootMessage.Digest)
+    (callbacks : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
+      NativeGoldBatchPcsProgram.remainingAuthentication
+        (ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze) work events slot = [] ∧
+      ∃ columnOffset indexOffset, rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
+        ∃ (operands : PreparedBatchVectorOperands work slot) (path : Slice NativeRootMessage.Digest),
+          path.val = (work.jobs.get slot).column.path.val ∧
+          (do
+            let item ← batchNativeSha512Column hasAvx2 partition work slot operands copy path
+            statement.rayon_control.result_branch (batchNativeCallbackItem item)) = ok flow)
+    (extra : Nat) (memory : RecordedOpeningSchedules)
+    (pending : memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val))
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+    let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
+      recordedBatchOpeningScheduler (extra + events.length) memory) world).run
+    ((match result with
+      | .Ok _ => batchClaimLoop (preparedBatchComparison target ctx work c width cols)
+          (List.finRange work.binding.queries.val.length)
+      | .Err _ => ok false) = ok true ↔
+      (match execution.1 with
+       | .completed _ completion => completion.status = .accepted work.sample.transcript
+       | .prior _ => False)) ∧
+    execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
+      events.map Prod.snd := by
+  dsimp only
+  apply replayCapturedRayon_batch_native_authentication_logs target ctx _ work prepared workers capture
+    result flag drive checked tables message block blowup constructed events authenticated
+    _ extra memory pending c width cols w right
+  intro slot flow completed
+  obtain ⟨exhausted, columnOffset, indexOffset, paired, operands, path, contents, returned⟩ :=
+    callbacks slot flow completed
+  exact ⟨exhausted, columnOffset, indexOffset, paired,
+    prepared_batch_native_return_of_sha512_flow target hasAvx2 partition squeeze ctx work prepared
+      tables message block blowup constructed slot operands copy path contents flow returned⟩
+
 end HasteBootsExtractedStatement
