@@ -1254,6 +1254,7 @@ def main():
                 "HasteBootsExtractedStatement.batch_sort_callback_spec",
                 "HasteBootsExtractedStatement.batch_dedup_callback_spec",
                 "HasteBootsExtractedStatement.production_batch_index_dispatch_exact",
+                "HasteBootsExtractedStatement.production_prepared_batch_index_dispatch",
             )
     if has_lean_declaration(statement, "theorem", "production_batch_worklist_dispatch_exact"):
         declarations += ("HasteBootsExtractedStatement.production_batch_worklist_dispatch_exact",)
