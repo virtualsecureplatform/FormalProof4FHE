@@ -974,8 +974,10 @@ def main():
                             )
                             if has_lean_declaration(statement, "theorem", "packed_dispatched_fold_with_matrix_exact"):
                                 capture += (sources / "ProductionMatrixFinishCapture.lean").read_text()
+                                capture += (sources / "ProductionSelectedMatrixClaimCapture.lean").read_text()
                                 declarations += (
                                     "HasteBootsExtractedStatement.extracted_matrix_finish_claim_exact",
+                                    "HasteBootsExtractedStatement.prepared_matrix_selected_claim_exact",
                                 )
                 if has_lean_declaration(statement, "theorem", "batch_finish_claims_indexed_exact"):
                     capture += (sources / "ProductionBatchFinishCapture.lean").read_text()
