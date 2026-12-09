@@ -845,6 +845,59 @@ theorem batch_encode_row_of_ntt_words (code : NativeGoldRowEncoding.Code)
   exact batch_encode_row_of_canonical_evaluation code (2 ^ code.logSize) input output valid inputSize
     (by rw [words, List.length_ofFn]) canonical (Nat.le_refl _) padding primitive evaluation
 
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+private theorem batch_encode_row_of_native_words (height block : Nat) (storedRoot : GoldWord)
+    (planRoot : NativeGoldSolinas.Word) (source output : List Std.U64)
+    (room : source.length ≤ 2 ^ height * block)
+    (planAt : NativeGoldSolinas.value planRoot = NativeNTTRoots.goldilocksRoot height)
+    (bounded : height ≤ 31)
+    (words : output.map wireWord = List.ofFn (fun slot : Fin (2 ^ height * block) =>
+      let coordinate := finProdFinEquiv.symm slot
+      ConstructedGoldPbsSetupExists.word (NTTRowCheck.evaluation
+        (NTTButterfly.nodes height (NativeNTTRoots.goldilocksRoot height))
+        (fun index => goldValue (wireWord (source[index.val * block + coordinate.2.val]?.getD 0#u64)))
+        coordinate.1))) :
+    let code : NativeGoldRowEncoding.Code := ⟨source.length, block, height, storedRoot, planRoot⟩
+    NativeGoldRowEncoding.check code = true →
+    NativeGoldRowEncoding.encodeRow code (source.map wireWord) = some (output.map wireWord) := by
+  intro code valid
+  have primitive : IsPrimitiveRoot (NativeGoldSolinas.value code.planRoot) (2 ^ (code.logSize + 1)) := by
+    change IsPrimitiveRoot (NativeGoldSolinas.value planRoot) (2 ^ (height + 1))
+    rw [planAt]
+    exact NativeNTTRoots.goldilocksRoot_primitive height bounded
+  have reads (address : Nat) : ((source.map wireWord)[address]?.getD 0 : GoldWord) =
+      wireWord (source[address]?.getD 0#u64) := by
+    rw [List.getElem?_map]
+    cases source[address]? <;> rfl
+  refine batch_encode_row_of_ntt_words code _ _ valid (List.length_map ..)
+    (by simpa only [List.length_map] using room) primitive ?_
+  simpa only [code, planAt, reads] using words
+
+open FormalProof4FHE.HasteBoots NativeFieldRepresentation in
+/-- The extracted calibrated row encoder returns the exact modeled row
+for its checked plan and the original little-endian field words. -/
+theorem batch_extracted_encode_row_exact (domain : CalibratedNttSize) (eight : Bool)
+    (n : Std.Usize) (it : statement.row_chunks.Chunks Std.U64) (copy : core.marker.Copy Std.U64)
+    (scratch row : Slice Std.U64) (storedRoot : GoldWord)
+    (size : n.val = 2 ^ domain.log)
+    (room : it.v.length ≤ 2 ^ domain.log * it.chunk_size.val)
+    (initial : scratch.val = List.replicate (2 ^ domain.log) (0#u64))
+    (extent : row.length = 2 ^ domain.log * it.chunk_size.val) :
+    let code : NativeGoldRowEncoding.Code :=
+      ⟨it.v.length, it.chunk_size.val, domain.log, storedRoot, domain.root⟩
+    NativeGoldRowEncoding.check code = true →
+    ∃ (lanes : List Std.Usize) (out : Slice Std.U64),
+      lanes.map UScalar.val = List.range it.chunk_size.val ∧
+      encodeFlatLanes (fun lane => encodeFlatLane domain eight n lane it copy scratch) lanes row = ok out ∧
+      out.length = row.length ∧
+      NativeGoldRowEncoding.encodeRow code (it.v.val.map wireWord) = some (out.val.map wireWord) := by
+  intro code valid
+  obtain ⟨lanes, out, order, returned, length, words⟩ :=
+    encode_flat_row_words domain eight n it copy scratch row size room initial extent
+  refine ⟨lanes, out, order, returned, length, ?_⟩
+  exact batch_encode_row_of_native_words domain.log it.chunk_size.val storedRoot domain.root it.v.val out.val
+    room domain.root_value (by cases domain <;> decide) words valid
+
 open FormalProof4FHE.HasteBoots in
 /-- The disjoint lane slices written by the native response encoder
 reconstruct the complete modeled output in lane order. -/
@@ -886,6 +939,27 @@ theorem batch_encode_responses_of_lane_writes (code : NativeGoldRowEncoding.Code
         List.take_append_drop]
   rw [NativeGoldRowEncoding.encodeResponses, ite_eq_left inputSize]
   exact pair width input output outputSize lanes
+
+open FormalProof4FHE.HasteBoots in
+/-- Apply the lane-write reconstruction directly to the Rust input and
+output slices, preserving the chunk boundaries through word conversion. -/
+theorem batch_encode_responses_of_native_lane_writes (code : NativeGoldRowEncoding.Code)
+    (width : Nat) (input output : Slice Std.U64)
+    (inputSize : input.val.length = width * code.messageLength)
+    (outputSize : output.val.length = width * (2 ^ code.logSize * code.blockWidth))
+    (lanes : ∀ lane : Fin width,
+      NativeGoldRowEncoding.encodeRow code
+        (((input.val.drop (lane.val * code.messageLength)).take code.messageLength).map wireWord) =
+      some (((output.val.drop (lane.val * (2 ^ code.logSize * code.blockWidth))).take
+        (2 ^ code.logSize * code.blockWidth)).map wireWord)) :
+    NativeGoldRowEncoding.encodeResponses code width (input.val.map wireWord) =
+      some (output.val.map wireWord) := by
+  apply batch_encode_responses_of_lane_writes code width
+    (input.val.map wireWord) (output.val.map wireWord)
+    (by simpa only [List.length_map] using inputSize)
+    (by simpa only [List.length_map] using outputSize)
+  intro lane
+  simpa only [List.map_take, List.map_drop] using lanes lane
 
 open FormalProof4FHE.HasteBoots in
 /-- Matching the encoder's raw returns to the rows in the decoded opening
