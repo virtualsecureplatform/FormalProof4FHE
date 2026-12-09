@@ -1,0 +1,122 @@
+namespace HasteBootsExtractedStatement
+
+open Aeneas Aeneas.Std Result
+open FormalProof4FHE.HasteBoots
+open HasteBootsSamplerDiagnostic
+
+/-- The native prime sampler configuration shared by the NTT vector draws. -/
+structure NativeNttSampler where
+  sampler : hasteboots_sampler.CanonicalSampler
+  fits : sampler.bytes ≤ 16#usize
+  modulus : sampler.p.val = NativeFields.goldilocksModulus
+  mask : sampler.mask.val = CanonicalByteSampler.nativeMask NativeFields.goldilocksModulus
+  width : sampler.bytes.val = CanonicalByteSampler.byteCount NativeFields.goldilocksModulus
+
+/-- A native vector return and its starting phase for one typed NTT request. -/
+structure NativeNttDraw
+    (finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64))
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler) (request : NativeGoldNttRelationSampling.Request) where
+  start : NativeFieldPhase finalize digest
+  final : NativeFieldPhase finalize digest
+  values : alloc.vec.Vec Std.U128
+  requestAt : start.buffered.phase =
+    NativePrimeRequest.phase NativeFields.goldilocksModulus request.before .vector request.label request.count
+  returned : sampleCoefficients config.sampler
+    (nativeFieldCallback finalize digest config.sampler.bytes.val ((UScalar.le_equiv _ _).mp config.fits))
+    request.count.val start = ok (values.val, final)
+
+def NativeNttDraw.words
+    {finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64)}
+    {digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte}
+    {config : NativeNttSampler} {request : NativeGoldNttRelationSampling.Request}
+    (draw : NativeNttDraw finalize digest config request) : alloc.vec.Vec Std.U64 :=
+  ⟨draw.values.val.map (UScalar.cast .U64), by
+    rw [List.length_map]
+    exact draw.values.property⟩
+
+theorem native_ntt_draw_words_exact
+    {finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64)}
+    {digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte}
+    {config : NativeNttSampler} (fuel : Nat) (draw : NativeGoldNttRelationSampling.Draw)
+    (native : NativeNttDraw finalize digest config draw.request)
+    (finished : (OracleProgram.run (NativeGoldNttRelationSampling.sample fuel draw.request)
+      (shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest)).run.1 =
+        .finished draw.state draw.after) :
+    native.words.val.map wireWord = draw.values := by
+  have checked := native_field_coefficients_finished_request config.sampler config.fits
+    NativeFields.goldilocksModulus config.modulus config.mask config.width fuel
+    draw.request.before .vector draw.request.label draw.request.count native.start native.final
+    native.values.val draw.state draw.after native.requestAt native.returned finished
+  exact checked.2.2
+
+/-- Supply the row challenge and the ordered compression challenges from the
+completed native sampler returns to the extracted opening-input collectors. -/
+theorem sampled_ntt_from_native_draws_exact
+    (target : System.Platform.numBits = 64)
+    (finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64))
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (config : NativeNttSampler)
+    (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
+    (sampled : (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx)
+      (shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest)).run.1 = .prepared work)
+    (rowDraw : NativeNttDraw finalize digest config work.rows.request)
+    (compressionDraw : ∀ entry : {entry // entry ∈ work.compression.entries},
+      NativeNttDraw finalize digest config entry.val.1.request)
+    (copy : core.marker.Copy Std.U64) (numVars width chunk : Std.Usize)
+    (widthAt : width.val = ctx.shape.width.val)
+    (numVarsAt : numVars.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
+    (chunkAt : chunk.val = NativeGoldNttRelationWire.rowVariables ctx.shape)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (coefficientRowsAt : coefficientRows.val.map (batchLiveRowModel target) = ctx.proof.coefficients.val)
+    (evaluationRowsAt : evaluationRows.val.map (batchLiveRowModel target) = ctx.proof.evaluations.val) :
+    ∃ challenges nativeCompression points queries coefficients evaluations,
+      challenges.val = work.compression.entries.attach.map (fun entry => (compressionDraw entry).words) ∧
+      statement.ntt_collect_rows (nttCompressionFromChallenge copy width) challenges () =
+        ok (.Ok nativeCompression) ∧
+      nttRawPointBuffer width chunk (alloc.vec.Vec.deref rowDraw.words) = ok (some points) ∧
+      (let compression := alloc.vec.Vec.deref nativeCompression
+       let build := nttPackedClaimCallback copy numVars width compression
+       statement.ntt_collect_opening_inputs (nttSourceQueryCallback width compression)
+         build build points coefficientRows evaluationRows () () ()) =
+        ok (.Ok (queries, coefficients, evaluations)) ∧
+      (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val ∧
+      (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val ∧
+      (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val := by
+  let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
+  have origin := NativeGoldNttRelationSampling.program_origin ctx.tables ctx.parent ctx.shape
+    ctx.coefficients ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  have initialized := NativeGoldNttRelationSampling.initialized ctx.tables ctx.parent ctx.shape ctx.coefficients
+    ctx.evaluations ctx.proof ctx.fieldFuel world work sampled
+  have count : work.compression.entries.length = numVars.val := initialized.1.trans numVarsAt.symm
+  let challenges : Slice (alloc.vec.Vec Std.U64) :=
+    ⟨work.compression.entries.attach.map (fun entry => (compressionDraw entry).words), by
+      rw [List.length_map, List.length_attach, count]
+      scalar_tac⟩
+  have challengesAt : challenges.val.map (fun row => row.val.map wireWord) =
+      work.compression.entries.map (fun entry => entry.1.values) := by
+    change (work.compression.entries.attach.map (fun entry => (compressionDraw entry).words)).map
+      (fun row => row.val.map wireWord) = _
+    rw [List.map_map]
+    calc
+      _ = work.compression.entries.attach.map (fun entry => entry.val.1.values) := by
+        apply List.map_congr_left
+        intro entry _
+        exact native_ntt_draw_words_exact ctx.fieldFuel entry.val.1 (compressionDraw entry)
+          (initialized.2.1 entry.val entry.property).1
+      _ = _ := by
+        change work.compression.entries.attach.map
+          ((fun entry : NativeGoldNttRelationSampling.Draw × NativeGoldCoefficientsQuery.Pair =>
+            entry.1.values) ∘ Subtype.val) = _
+        rw [← List.map_map, List.attach_map_subtype_val]
+  have rowAt := native_ntt_draw_words_exact ctx.fieldFuel work.rows rowDraw origin.2.2.1
+  obtain ⟨compression, points, queries, coefficients, evaluations, compressed, built, opened,
+    queryAt, coefficientAt, evaluationAt⟩ :=
+    sampled_ntt_from_raw_challenges_exact target ctx world work sampled copy numVars width chunk
+      widthAt numVarsAt chunkAt positive fits (alloc.vec.Vec.deref rowDraw.words) rowAt challenges challengesAt
+      coefficientRows evaluationRows coefficientRowsAt evaluationRowsAt
+  exact ⟨challenges, compression, points, queries, coefficients, evaluations, rfl, compressed,
+    built, opened, queryAt, coefficientAt, evaluationAt⟩
+
+end HasteBootsExtractedStatement
