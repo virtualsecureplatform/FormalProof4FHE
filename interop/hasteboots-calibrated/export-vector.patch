@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..57f1029 100644
+index 5215991..a5829c5 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -534,7 +534,7 @@ impl<C> Parameters<C> {
@@ -63,13 +63,13 @@ index 5215991..57f1029 100644
 -                }
 -            }
 +            let group = batch_group_find(&representatives, |j| {
-+                batch_prefix_equal(&queries[j], query, self.left_vars)
++                batch_group_compare(queries, query, self.left_vars, j)
 +            });
 +            batch_group_update(&mut representatives, &mut groups, i, group);
          }
          (representatives, groups)
      }
-@@ -1087,3 +1084,61 @@ mod atomic_columns_tests {
+@@ -1087,3 +1084,68 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -130,6 +130,13 @@ index 5215991..57f1029 100644
 +/// Compare the ordered left prefixes used to select query representatives.
 +pub fn batch_prefix_equal<T: PartialEq>(left: &[T], right: &[T], count: usize) -> bool {
 +    left[..count] == right[..count]
++}
++
++/// Compare the representative selected by the grouping loop with the current query.
++pub fn batch_group_compare<T: PartialEq>(
++    queries: &[Vec<T>], query: &[T], count: usize, representative: usize,
++) -> bool {
++    batch_prefix_equal(&queries[representative], query, count)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..86bf48e 100644

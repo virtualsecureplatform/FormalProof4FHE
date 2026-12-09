@@ -275,6 +275,91 @@ theorem batch_native_prefix_key_exact
   rw [batch_native_prefix_equal_exact left right count leftBound rightBound]
   simp only [NativeGoldQueryGroups.key, List.map_take, leftAt, rightAt]
 
+open FormalProof4FHE.HasteBoots in
+private def liveBatchGroupKey
+    (queries : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (count position : Std.Usize) : NativeGoldQueryGroups.Key :=
+  ((queries.val[position.val]?).map (NativeGoldQueryGroups.key count.val)).getD []
+
+open FormalProof4FHE.HasteBoots in
+private theorem batch_live_group_compare_exact
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
+    (modeled : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (arraysAt : queries.val.map (fun pairs => pairs.val.map batchGroupPairKey) =
+      modeled.val.map (fun pairs => pairs.val.map NativeGoldQueryGroups.pairKey))
+    (count representative current : Std.Usize)
+    (bounds : ∀ row ∈ queries.val, count.val ≤ row.val.length)
+    (within : representative.val < queries.val.length)
+    (query : alloc.vec.Vec (statement.GroupPair Std.U64))
+    (queryAt : queries.val[current.val]? = some query) :
+    statement.batch_group_compare (statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks)
+      queries (alloc.vec.Vec.deref query) count representative =
+      ok (decide (liveBatchGroupKey modeled count representative = liveBatchGroupKey modeled count current)) := by
+  obtain ⟨entry, read, entryAt⟩ := WP.spec_imp_exists
+    (Slice.index_usize_spec queries representative within)
+  have entryRead : queries.val[representative.val]? = some entry :=
+    (List.getElem?_eq_getElem within).trans (congrArg some entryAt.symm)
+  have project (position : Std.Usize) (row : alloc.vec.Vec (statement.GroupPair Std.U64))
+      (atRow : queries.val[position.val]? = some row) :
+      (row.val.take count.val).map batchGroupPairKey = liveBatchGroupKey modeled count position := by
+    have same := congrArg (fun rows : List (List NativeGoldQueryGroups.PairKey) => rows[position.val]?) arraysAt
+    simp only [List.getElem?_map, atRow, Option.map_some] at same
+    obtain ⟨modelRow, modelAt, equal⟩ := Option.map_eq_some_iff.mp same.symm
+    simp only [liveBatchGroupKey, modelAt, Option.map_some, Option.getD_some, NativeGoldQueryGroups.key,
+      List.map_take, equal]
+  rw [statement.batch_group_compare, read, bind_tc_ok]
+  have entryMem : entry ∈ queries.val := entryAt.symm ▸ List.getElem_mem within
+  obtain ⟨queryBound, queryRead⟩ := List.getElem?_eq_some_iff.mp queryAt
+  have queryMem : query ∈ queries.val := queryRead ▸ List.getElem_mem queryBound
+  dsimp only
+  rw [batch_native_prefix_equal_exact (alloc.vec.Vec.deref entry) (alloc.vec.Vec.deref query)
+    count (bounds entry entryMem) (bounds query queryMem)]
+  change ok (decide ((entry.val.take count.val).map batchGroupPairKey =
+    (query.val.take count.val).map batchGroupPairKey)) = _
+  simp only [project _ _ entryRead, project _ _ queryAt]
+
+open FormalProof4FHE.HasteBoots in
+/-- The representative search reads the live query array through the Rust
+comparison callback. Its result and update implement one canonical group step. -/
+theorem batch_live_group_step_exact
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
+    (modeled : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (arraysAt : queries.val.map (fun pairs => pairs.val.map batchGroupPairKey) =
+      modeled.val.map (fun pairs => pairs.val.map NativeGoldQueryGroups.pairKey))
+    (count index : Std.Usize)
+    (bounds : ∀ row ∈ queries.val, count.val ≤ row.val.length)
+    (query : alloc.vec.Vec (statement.GroupPair Std.U64))
+    (queryAt : queries.val[index.val]? = some query)
+    (representatives groups : alloc.vec.Vec Std.Usize)
+    (inRange : ∀ representative ∈ representatives.val, representative.val < queries.val.length)
+    (room : groups.val.length < Usize.max) (representativeRoom : representatives.val.length < Usize.max) :
+    let check := statement.batch_group_compare (statement.GroupPair.Insts.CoreCmpPartialEqGroupPair
+      statement.native_field.Goldilocks.Insts.CoreCmpPartialEqGoldilocks)
+      queries (alloc.vec.Vec.deref query) count
+    let callback : core.ops.function.FnMut Unit Std.Usize Bool :=
+      { FnOnceInst := ⟨fun _ => check⟩
+        call_mut := fun state representative => do
+          let result ← check representative
+          ok (result, state) }
+    ∃ group representatives' groups',
+      statement.batch_group_find callback (alloc.vec.Vec.deref representatives) () = ok group ∧
+      statement.batch_group_update representatives groups index group = ok (representatives', groups') ∧
+      let key := liveBatchGroupKey modeled count
+      let step := BatchGrouping.step (representatives.val.map key) (key index)
+      representatives'.val.map key = step.1 ∧
+      groups'.val.map UScalar.val = groups.val.map UScalar.val ++ [step.2] := by
+  intro check callback
+  apply batch_group_find_and_update_exact callback (liveBatchGroupKey modeled count)
+    representatives groups index () _ room representativeRoom
+  intro current representative member
+  cases current
+  refine ⟨(), ?_⟩
+  have compared := batch_live_group_compare_exact queries modeled arraysAt count representative index
+    bounds (inRange representative member) query queryAt
+  change check representative = _ at compared
+  simp only [callback, compared, bind_tc_ok]
+
 /-- The final single-opening comparison borrows the claim as a slice and
 owns the finished vector. Full-range indexing preserves both lengths. -/
 theorem single_claim_verdict {C : Type} (params : NativeBrakedownContext.Parameters C)
