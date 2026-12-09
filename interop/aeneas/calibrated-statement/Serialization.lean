@@ -1611,6 +1611,42 @@ private theorem matchChunks_complete (input : Slice Std.U8) (pos : Std.Usize)
     obtain ⟨stop,run,finalFit,unread⟩ := ih next fits rest
     exact ⟨stop,by simp [matchChunks,first,run],finalFit,unread⟩
 
+/-- A streaming write succeeds exactly when its concatenated bytes match
+at the starting cursor. The return cursor advances by that byte count. -/
+theorem matchWrites_success_iff (input : Slice Std.U8) (start stop : Std.Usize)
+    (chunks : List (Slice Std.U8)) (bound : start.val ≤ input.val.length) :
+    let bytes := chunks.flatMap (fun c => c.val.map wireByte)
+    matchWrites input start chunks = ok (some stop) ↔
+      suffix input start = bytes ++ suffix input stop ∧ stop.val = start.val + bytes.length := by
+  intro bytes
+  rw [matchWrites_eq_matchChunks]
+  have advance (next : Std.Usize) (run : matchChunks input start chunks = ok (some next)) :
+      next.val = start.val + bytes.length := by
+    obtain ⟨middle, _, empty, atMiddle⟩ :=
+      matchChunks_success_split input start next chunks [] (by simpa only [List.append_nil] using run)
+    have same : middle = next := by simpa [matchChunks] using empty
+    exact (congrArg UScalar.val same.symm).trans atMiddle
+  constructor
+  · intro run
+    exact ⟨chunksFrame input start stop chunks run, advance stop run⟩
+  · rintro ⟨frame, stopAt⟩
+    obtain ⟨next, run, _, _⟩ := matchChunks_complete input start chunks (suffix input stop) bound frame
+    have same : next = stop := UScalar.eq_of_val_eq ((advance next run).trans stopAt.symm)
+    simpa only [same] using run
+
+/-- A bincode write stream can be replaced by canonically grouped chunks
+with the same bytes and the same successful return cursor. -/
+theorem matchWrites_success_rechunk (input : Slice Std.U8) (start stop : Std.Usize)
+    (emitted canonical : List (Slice Std.U8)) (bound : start.val ≤ input.val.length)
+    (sameBytes : emitted.flatMap (fun c => c.val.map wireByte) =
+      canonical.flatMap (fun c => c.val.map wireByte)) :
+    matchWrites input start emitted = ok (some stop) ↔
+      matchWrites input start canonical = ok (some stop) := by
+  have emittedSpec := matchWrites_success_iff input start stop emitted bound
+  have canonicalSpec := matchWrites_success_iff input start stop canonical bound
+  dsimp only at emittedSpec canonicalSpec
+  rw [emittedSpec, canonicalSpec, sameBytes]
+
 /-- The streaming comparison accepts exactly the submitted file bytes,
 independently of how the serializer splits its writes. -/
 theorem serialized_file_iff (input : Slice Std.U8) (chunks : List (Slice Std.U8)) :

@@ -3952,10 +3952,22 @@ fragment(stream_entry, r"\{\s*let writer = crate::IoWriter::new\(dst\);\s*"
          r"let mut encoder = crate::enc::EncoderImpl::<_, C>::new\(writer, config\);\s*"
          r"let serializer = SerdeEncoder \{ enc: &mut encoder \};\s*val.serialize\(serializer\)\?;\s*"
          r"Ok\(encoder.into_writer\(\).bytes_written\(\)\)\s*\}\Z")
-stream_writer = fragment(locked_source("bincode", "src/features/impl_std.rs"),
-                         r"^impl<W: std::io::Write> Writer for IoWriter<'_, W> \{.*?^\}")
-fragment(stream_writer, r"self.writer\s*\.write_all\(bytes\)\s*\.map_err\(\|inner\| EncodeError::Io \{"
-         r"\s*inner,\s*index: self.bytes_written,\s*\}\)\?;\s*self.bytes_written \+= bytes.len\(\);\s*Ok\(\(\)\)")
+# Both encoder entrypoints use the same Serde encoder. Pin the byte
+# handling at the two sinks that receive its writes.
+alloc_writer_source = locked_source("bincode", "src/features/impl_alloc.rs")
+fragment(alloc_writer_source, r"^#\[derive\(Default\)\]\s*pub\(crate\) struct VecWriter \{\s*inner: Vec<u8>,\s*\}")
+fragment(alloc_writer_source, r"pub\(crate\) fn collect\(self\) -> Vec<u8> \{\s*self\.inner\s*\}")
+vec_writer = fragment(alloc_writer_source, r"^impl enc::write::Writer for VecWriter \{.*?^\}")
+fragment(vec_writer, r"fn write\(&mut self, bytes: &\[u8\]\) -> Result<\(\), EncodeError> \{"
+         r"\s*self\.inner\.extend_from_slice\(bytes\);\s*Ok\(\(\)\)\s*\}\s*\}\Z")
+stream_writer_source = locked_source("bincode", "src/features/impl_std.rs")
+fragment(stream_writer_source, r"pub fn new\(writer: &'a mut W\) -> Self \{\s*"
+         r"Self \{\s*writer,\s*bytes_written: 0,\s*\}\s*\}")
+stream_writer = fragment(stream_writer_source, r"^impl<W: std::io::Write> Writer for IoWriter<'_, W> \{.*?^\}")
+fragment(stream_writer, r"fn write\(&mut self, bytes: &\[u8\]\) -> Result<\(\), EncodeError> \{\s*"
+         r"self\.writer\s*\.write_all\(bytes\)\s*\.map_err\(\|inner\| EncodeError::Io \{"
+         r"\s*inner,\s*index: self\.bytes_written,\s*\}\)\?;\s*self\.bytes_written \+= bytes\.len\(\);\s*"
+         r"Ok\(\(\)\)\s*\}\s*\}\Z")
 # Trace the header reads and consumed-byte count through the locked slice decoder.
 owned_decoder = locked_source("bincode", "src/features/serde/de_owned.rs")
 borrowed_decoder = locked_source("bincode", "src/features/serde/de_borrowed.rs")
@@ -8122,6 +8134,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.calibrated_request_decode",
          "HasteBootsExtractedStatement.match_write_exact",
          "HasteBootsExtractedStatement.matchWrites_eq_matchChunks",
+         "HasteBootsExtractedStatement.matchWrites_success_iff",
+         "HasteBootsExtractedStatement.matchWrites_success_rechunk",
          "HasteBootsExtractedStatement.matchChunks_success_append",
          "HasteBootsExtractedStatement.match_ntt_children_stream",
          "HasteBootsExtractedStatement.match_ntt_child_writes",
