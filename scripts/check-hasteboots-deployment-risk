@@ -1237,6 +1237,15 @@ def main():
 
     if has_lean_declaration(statement, "theorem", "compiled_batch_response_writes_exact"):
         declarations += ("HasteBootsExtractedStatement.compiled_batch_response_writes_exact",)
+    if (has_lean_declaration(statement, "theorem", "compiled_batch_index_writes_exact") and
+            has_lean_declaration(statement, "theorem", "batch_atomic_index_reply_exact")):
+        capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchIndexCapture.lean").read_text()
+        declarations += (
+            "HasteBootsExtractedStatement.compiled_batch_index_writes_exact",
+            "HasteBootsExtractedStatement.compiled_batch_index_receipt_exact",
+            "HasteBootsExtractedStatement.batch_index_reader_refines",
+            "HasteBootsExtractedStatement.batch_index_reader_decoder_exact",
+        )
     if has_lean_declaration(statement, "theorem", "batch_draw_samples_of_columns"):
         declarations += (
             "HasteBootsExtractedStatement.batch_draw_samples_exact",

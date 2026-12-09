@@ -3150,6 +3150,15 @@ draw_body = """
 """
 if rust_tokens(draw.split("{", 1)[1]) != rust_tokens(draw_body):
     raise SystemExit("Atomic column request or little-endian index decoding changed")
+atomic_column_label = fragment(sample, r'\.get_index_challenges\(b"([^"]+)", length, count\)')
+atomic_domain_label = fragment(draw,
+    r'self\.append_bytes\(b"([^"]+)", &\(domain as u64\)\.to_le_bytes\(\)\);')
+atomic_challenge_bytes = fragment(pinned_file("helper/src/classical_transcript.rs"),
+    r"^    pub fn challenge_bytes\(.*?^    \}")
+request_kind, receipt_kind = fragment(atomic_challenge_bytes,
+    r"frame\(\s*&mut self.state,\s*(\d+),\s*label,\s*&\(output.len\(\) as u64\)\.to_le_bytes\(\),\s*\);"
+    r"\s*self.state.clone\(\).finalize_xof\(\).read\(output\);\s*"
+    r"frame\(&mut self.state, (\d+), label, output\);")
 atomic_index_word = fragment(draw,
     r'(\(u64::from_le_bytes\(b\.try_into\(\)\.expect\("eight index bytes"\)\) & '
     r'\(domain as u64 - 1\)\)\s+as usize)')
@@ -5229,6 +5238,15 @@ theorem native_append_frame (label message : InputIndexedOracle.Input) :
     TranscriptFrame.encode ⟨1,label,message⟩ =
       List.flatten [""" + ", ".join(updates) + """] := by
   simp [TranscriptFrame.encode,TranscriptFrame.sized,List.append_assoc]
+def nativeFrameWrites (kind : Fin 9) (label message : InputIndexedOracle.Input) :
+    List InputIndexedOracle.Input :=
+  [""" + ", ".join("[⟨kind.val, by omega⟩]" if part == f"[{int(frame_tag)}]" else part
+                    for part in updates) + """]
+
+theorem native_frame_writes_exact (kind : Fin 9) (label message : InputIndexedOracle.Input) :
+    (nativeFrameWrites kind label message).flatten = TranscriptFrame.encode ⟨kind, label, message⟩ := by
+  simp [nativeFrameWrites, TranscriptFrame.encode, TranscriptFrame.sized, List.append_assoc]
+
 end HasteBootsExtractedStatement
 """
 fragment(pinned_file("snarks/src/packed_linear.rs"),
@@ -5607,6 +5625,21 @@ fn check_response_bytes(test: &[u64], evaluation: &[u64]) {
     typed.challenge_bytes(b"probe", &mut typed_challenge);
     raw.challenge_bytes(b"probe", &mut raw_challenge);
     assert_eq!(typed_challenge, raw_challenge);
+
+    let column_label = b""" + json.dumps(atomic_column_label) + """;
+    let domain = 256usize;
+    let count = 33;
+    let indices = typed.challenge_indices(column_label, domain, count).unwrap();
+    raw.append_bytes(b""" + json.dumps(atomic_domain_label) + """, &(domain as u64).to_le_bytes());
+    let mut reply = vec![0; count * 8];
+    raw.challenge_bytes(column_label, &mut reply);
+    let expected: Vec<_> = reply.chunks_exact(8)
+        .map(|word| (u64::from_le_bytes(word.try_into().unwrap()) as usize) & (domain - 1))
+        .collect();
+    assert_eq!(indices, expected);
+    typed.challenge_bytes(b"after atomic columns", &mut typed_challenge);
+    raw.challenge_bytes(b"after atomic columns", &mut raw_challenge);
+    assert_eq!(typed_challenge, raw_challenge);
 }
 fn check_role(code: BlockReedSolomonCode<Goldilocks>, width: usize) {
     let geometry = Geometry { width, code };
@@ -5834,6 +5867,38 @@ theorem compiled_batch_response_writes_exact (opening : NativeGoldBatchOpening.O
       NativeGoldBatchOpening.bindResponses parent opening := by
   exact congrArg (fun frame => { parent with input := parent.input ++ frame })
     (native_append_frame compiledBatchResponseLabel (compiledBatchResponsePayload opening)).symm
+
+def compiledBatchIndexLabel : InputIndexedOracle.Input := NativeTranscript.utf8 """ + json.dumps(atomic_column_label) + """
+
+def compiledBatchIndexWrites (opening : NativeGoldBatchOpening.Opening)
+    (domain count : NativeUsizeMessage.Usize) : List InputIndexedOracle.Input :=
+  compiledBatchResponseWrites opening ++
+    nativeFrameWrites """ + frame_tag + """ (NativeTranscript.utf8 """ + json.dumps(atomic_domain_label) + """)
+      (TranscriptFrame.littleEndian 8 domain.val) ++
+    nativeFrameWrites """ + request_kind + """ compiledBatchIndexLabel (TranscriptFrame.littleEndian 8 (count.val * 8))
+
+def compiledBatchIndexReceipt (reply : InputIndexedOracle.Input) : List InputIndexedOracle.Input :=
+  nativeFrameWrites """ + receipt_kind + """ compiledBatchIndexLabel reply
+
+theorem compiled_batch_index_writes_exact (opening : NativeGoldBatchOpening.Opening)
+    (parent : NativeTranscript.Transcript) (domain count : NativeUsizeMessage.Usize) :
+    parent.input ++ (compiledBatchIndexWrites opening domain count).flatten =
+      NativeTranscript.requestInput (NativeIndexRequest.prepare
+        (NativeGoldBatchOpening.bindResponses parent opening) domain)
+        NativeGoldBatchColumns.label (count.val * 8) := by
+  have response := congrArg NativeTranscript.Transcript.input
+    (compiled_batch_response_writes_exact opening parent)
+  change parent.input ++ (compiledBatchResponseWrites opening).flatten = _ at response
+  simp only [compiledBatchIndexWrites, List.flatten_append, native_frame_writes_exact]
+  rw [← List.append_assoc, ← List.append_assoc, response]
+  rfl
+
+theorem compiled_batch_index_receipt_exact (requested : NativeTranscript.Transcript)
+    (reply : InputIndexedOracle.Input) :
+    { requested with input := requested.input ++ (compiledBatchIndexReceipt reply).flatten } =
+      NativeTranscript.absorb requested 3 NativeGoldBatchColumns.label reply := by
+  rw [compiledBatchIndexReceipt, native_frame_writes_exact]
+  rfl
 
 end HasteBootsExtractedStatement
 """
@@ -10151,6 +10216,8 @@ decls.append("HasteBootsExtractedStatement.batch_opening_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_opening_dimensions_reject")
 decls.append("HasteBootsExtractedStatement.compiled_batch_response_writes_exact")
+decls.append("HasteBootsExtractedStatement.compiled_batch_index_writes_exact")
+decls.append("HasteBootsExtractedStatement.compiled_batch_index_receipt_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_of_columns")
 decls.append("HasteBootsExtractedStatement.batch_sampling_tail_exact")
