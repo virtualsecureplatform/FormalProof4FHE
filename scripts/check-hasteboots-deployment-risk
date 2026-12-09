@@ -955,6 +955,12 @@ def main():
                         "HasteBootsExtractedStatement.finish_fold_suffix_exact",
                         "HasteBootsExtractedStatement.finish_packed_fold_suffix_exact",
                     )
+                    if (has_lean_declaration(statement, "theorem", "copy_response_rows_model") and
+                            has_lean_declaration(statement, "theorem", "batch_check_finished_claim_exact")):
+                        capture += (sources / "ProductionFinishClaimCapture.lean").read_text()
+                        declarations += (
+                            "HasteBootsExtractedStatement.extracted_finish_claim_exact",
+                        )
                 if has_lean_declaration(statement, "theorem", "batch_finish_claims_indexed_exact"):
                     capture += (sources / "ProductionBatchFinishCapture.lean").read_text()
                     declarations += (
