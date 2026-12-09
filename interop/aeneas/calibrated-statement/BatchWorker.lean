@@ -261,4 +261,42 @@ theorem batch_gold_coordinate_worker_exact
       simpa only [atGroup, List.getElem?_eq_getElem bounded, Option.getD_some] using
         each groups[i] (List.getElem_mem bounded)
 
+open FormalProof4FHE.HasteBoots in
+/-- The Aeneas-extracted worker accepts exactly when authentication
+and the modeled coordinate checks pass on the supplied response groups. -/
+theorem batch_gold_authenticated_worker_exact {E : Type}
+    (g : NativeBrakedownParameters.Geometry) (random test values structured responses : Slice Std.U64)
+    (groups : List (List Std.U64 × List Std.U64)) (count width rows stride index block : Std.Usize)
+    (authenticated : Bool) (authenticationError coordinateError : E)
+    (countAt : count.val = groups.length) (rowsAt : rows.val = g.rows)
+    (strideAt : stride.val = g.stride) (blockAt : block.val = g.blockWidth)
+    (layout : g.stride = g.blocks * g.blockWidth) (indexBound : index.val < g.blocks)
+    (randomSize : random.length = width.val * rows.val) (testSize : test.length = width.val * stride.val)
+    (valuesSize : values.length = rows.val * block.val)
+    (groupSizes : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val)
+    (structuredAt : structured.val = (groups.map Prod.fst).flatten)
+    (responsesAt : responses.val = (groups.map Prod.snd).flatten) :
+    statement.batch_gold_authenticated_worker authenticated random test values structured responses count
+      width rows stride index block authenticationError coordinateError = ok (.Ok ()) ↔
+      (if authenticated then (List.range width.val).allM (fun lane => (List.range g.blockWidth).allM
+        (batchRawCoordinate g random.val test.val values.val groups index.val lane)) else ok false) = ok true := by
+  let call := statement.batch_gold_authenticated_worker.closure.Insts.CoreOpsFunctionFnMutTuplePairUsizeUsizeBool E
+  let state : statement.batch_gold_authenticated_worker.closure E :=
+    (random, test, values, structured, responses, count, width, rows, stride, index, block)
+  unfold statement.batch_gold_authenticated_worker
+  apply batch_check_authenticated_from_arrays call g random.val test.val values.val groups width block
+    index.val state authenticationError coordinateError authenticated blockAt layout indexBound
+    (by simpa only [← rowsAt] using randomSize) (by simpa only [← strideAt] using testSize)
+    (by simpa only [← rowsAt, ← blockAt] using valuesSize)
+    (fun group member => by simpa only [← rowsAt, ← strideAt] using groupSizes group member)
+  intro _ lane coordinate laneBound coordinateBound
+  change (do
+    let passed ← statement.batch_gold_coordinate_worker random test values structured responses count width
+      lane rows stride index block coordinate
+    ok (passed, state)) = _
+  rw [batch_gold_coordinate_worker_exact g random test values structured responses groups count width lane rows
+    stride index block coordinate countAt rowsAt strideAt blockAt layout laneBound indexBound coordinateBound
+    randomSize testSize valuesSize groupSizes structuredAt responsesAt]
+
 end HasteBootsExtractedStatement

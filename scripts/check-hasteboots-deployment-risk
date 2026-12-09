@@ -325,8 +325,14 @@ def main():
         declarations += ("HasteBootsExtractedStatement.captured_serial_rayon_rejection",)
 
     if args.parallel_rayon_trace is not None or args.successful_rayon_trace is not None:
-        capture += (root / "interop/aeneas/calibrated-statement/BatchSliceComparison.lean").read_text()
-        capture += (root / "interop/aeneas/calibrated-statement/RayonCaptureReplay.lean").read_text()
+        sources = root / "interop/aeneas/calibrated-statement"
+        for filename, declaration in (
+            ("BatchSliceComparison.lean", "batchSliceComparison_exact"),
+            ("BatchCallbackControl.lean", "batch_check_authenticated_from_arrays"),
+        ):
+            if f"theorem {declaration} " not in statement:
+                capture += (sources / filename).read_text()
+        capture += (sources / "RayonCaptureReplay.lean").read_text()
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_finRange",
