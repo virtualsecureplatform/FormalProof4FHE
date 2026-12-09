@@ -497,6 +497,45 @@ theorem prepared_batch_index_reply_worklist (ctx : NativeGoldBatchPcsProgram.Con
     rfl
 
 open FormalProof4FHE.HasteBoots in
+/-- Consume the challenge in order without repeatedly dropping an increasing
+prefix of the original reply. -/
+def decodeCapturedIndexDraws (domain : Nat) : Nat → InputIndexedOracle.Input → List Nat
+  | 0, _ => []
+  | count + 1, bytes =>
+    NativeIndexRequest.word domain (bytes.take 8) :: decodeCapturedIndexDraws domain count (bytes.drop 8)
+
+open FormalProof4FHE.HasteBoots in
+theorem decode_captured_index_draws_exact (domain count : Nat) (bytes : InputIndexedOracle.Input) :
+    NativeIndexRequest.ordered domain count bytes = decodeCapturedIndexDraws domain count bytes := by
+  induction count generalizing bytes with
+  | zero => rfl
+  | succ count ih =>
+    rw [decodeCapturedIndexDraws, ← ih]
+    simp only [NativeIndexRequest.ordered, List.range_succ_eq_map, List.map_cons, List.map_map,
+      Function.comp_def, Nat.mul_zero, List.drop_zero, List.drop_drop]
+    congr 1
+    apply List.map_congr_left
+    intro index _
+    rw [Nat.mul_succ, Nat.add_comm]
+
+open FormalProof4FHE.HasteBoots in
+/-- An ascending worklist is certified by exact membership in the original
+draws, without re-running an insertion sort inside the kernel. -/
+theorem captured_batch_worklist_exact (draws indices : List Nat)
+    (ascending : indices.IsChain (· < ·))
+    (covers : draws.all indices.contains = true)
+    (supported : indices.all draws.contains = true) :
+    NativeIndexRequest.distinct draws = indices := by
+  have strict := List.isChain_iff_pairwise.mp ascending
+  have unique : indices.Nodup := strict.imp Nat.ne_of_lt
+  have perm := (List.perm_ext_iff_of_nodup (NativeIndexRequest.distinct_nodup draws) unique).mpr
+    (fun index => by
+      rw [NativeIndexRequest.mem_distinct]
+      exact ⟨fun drawn => List.contains_iff_mem.mp (List.all_eq_true.mp covers index drawn),
+        fun selected => List.contains_iff_mem.mp (List.all_eq_true.mp supported index selected)⟩)
+  exact List.Perm.eq_of_pairwise' (NativeIndexRequest.distinct_sorted draws) (strict.imp Nat.le_of_lt) perm
+
+open FormalProof4FHE.HasteBoots in
 theorem checked_batch_worker_observations (world : InputIndexedOracle.World)
     (work : NativeGoldBatchPcsProgram.Prepared)
     (events : List (Fin work.jobs.length × NativeTranscript.Observation))

@@ -67,6 +67,7 @@ def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
         (1, b"mw batch linear responses"), (1, b"index domain"),
         (2, b"mw atomic column block v5"), (3, b"mw atomic column block v5"),
     )
+    worklists = []
     for before, after, capture in ((snapshots[0], snapshots[1], coefficient_trace),
                                    (snapshots[2], snapshots[3], evaluation_trace)):
         check_batch_capture_fixture(capture, path)
@@ -105,12 +106,40 @@ def check_ntt_batch_handoff(path, coefficient_trace, evaluation_trace):
             raise SystemExit("Invalid native NTT column-sampling domain")
         if requested != len(reply) or hashlib.shake_256(after[:start]).digest(requested) != reply:
             raise SystemExit("The native NTT column sampling differs from the transcript SHAKE-256 output")
-        indices = sorted({word & (domain - 1) for (word,) in struct.iter_unpack("<Q", reply)})
+        draws = [word & (domain - 1) for (word,) in struct.iter_unpack("<Q", reply)]
+        indices = sorted(set(draws))
         sampled = sorted((event["slot"], event["sampled_index"]) for event in trace["events"]
                          if event["event"] == "succeeded")
         if sampled != list(enumerate(indices)):
             raise SystemExit("The native NTT callback worklist differs from the sampled transcript indices")
+        worklists.append((domain, reply, draws, indices))
     print("Matched both NTT batch roots and worklists to the native transcript handoff.", flush=True)
+    return worklists
+
+
+def ntt_batch_worklist_proof(role, domain, reply, draws, indices):
+    return f"""
+namespace HasteBootsExtractedStatement
+open FormalProof4FHE.HasteBoots
+
+private def capturedNtt_{role}_reply : InputIndexedOracle.Input := {list(reply)}
+private def capturedNtt_{role}_draws : List Nat := {draws}
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 0 in
+theorem captured_ntt_{role}_draws :
+    NativeIndexRequest.ordered {domain} {len(draws)} capturedNtt_{role}_reply = capturedNtt_{role}_draws := by
+  rw [decode_captured_index_draws_exact] <;> rfl
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 0 in
+theorem captured_ntt_{role}_worklist :
+    NativeIndexRequest.distinct (NativeIndexRequest.ordered {domain} {len(draws)} capturedNtt_{role}_reply) = {indices} := by
+  rw [captured_ntt_{role}_draws]
+  exact captured_batch_worklist_exact _ _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+end HasteBootsExtractedStatement
+"""
 
 
 def natural(value):
@@ -500,11 +529,12 @@ def main():
         parser.error("--batch-hash-calls requires --successful-batch-rayon-trace")
     if args.second_batch_hash_calls is not None and args.second_batch_rayon_trace is None:
         parser.error("--second-batch-hash-calls requires --second-batch-rayon-trace")
+    worklists = []
     if args.ntt_batch_handoff_trace is not None:
         if args.successful_batch_rayon_trace is None or args.second_batch_rayon_trace is None:
             parser.error("--ntt-batch-handoff-trace requires both batch Rayon traces")
-        check_ntt_batch_handoff(args.ntt_batch_handoff_trace, args.successful_batch_rayon_trace,
-                                args.second_batch_rayon_trace)
+        worklists = check_ntt_batch_handoff(args.ntt_batch_handoff_trace, args.successful_batch_rayon_trace,
+                                             args.second_batch_rayon_trace)
     if args.successful_batch_rayon_trace is not None and args.second_batch_rayon_trace is not None:
         for capture in (args.second_batch_rayon_trace, args.batch_hash_calls, args.second_batch_hash_calls):
             if capture is not None:
@@ -641,6 +671,8 @@ def main():
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
                 "HasteBootsExtractedStatement.prepared_batch_worker_authentication_log",
                 "HasteBootsExtractedStatement.prepared_batch_index_reply_worklist",
+                "HasteBootsExtractedStatement.captured_batch_worklist_exact",
+                "HasteBootsExtractedStatement.decode_captured_index_draws_exact",
                 "HasteBootsExtractedStatement.checked_batch_authentication_opening_state",
                 "HasteBootsExtractedStatement.checked_batch_authentication_advance",
                 "HasteBootsExtractedStatement.checked_batch_authentication_ntt_opening_step",
@@ -727,6 +759,16 @@ def main():
                 "HasteBootsExtractedStatement.prepared_batch_zip_offsets",
                 f"HasteBootsExtractedStatement.captured_successful{tag}_rayon_zip_operands",
             ) if name not in declarations)
+
+    if worklists:
+        if "theorem captured_batch_worklist_exact " not in capture:
+            raise SystemExit("NTT batch worklist evidence requires the extracted native batch worker proof")
+        for role, worklist in zip(("coefficient", "evaluation"), worklists, strict=True):
+            capture += ntt_batch_worklist_proof(role, *worklist)
+            declarations += (
+                f"HasteBootsExtractedStatement.captured_ntt_{role}_draws",
+                f"HasteBootsExtractedStatement.captured_ntt_{role}_worklist",
+            )
 
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"
