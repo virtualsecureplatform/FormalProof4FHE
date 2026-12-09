@@ -5200,6 +5200,16 @@ worker_coordinate_exit = fragment(single_worker_loop,
     r'(return Err\(Error\("linear response inconsistent with committed block"\)\);)')
 worker_ranges = fragment(single_worker_loop,
     r'(for lane in 0\.\.self\.width \{\s*for coordinate in 0\.\.block \{)')
+# The same extracted range and authentication control also governs a batch
+# callback. Its coordinate predicate and error payload are supplied separately.
+batch_worker_ranges = fragment(batch_checks,
+    r'(for lane in 0\.\.self\.width \{\s*for coordinate in 0\.\.block \{)')
+batch_authentication_guard = fragment(batch_checks,
+    r'if (column\.path\[0\] != hash_column::<F, H>\(&column\.values\)\s*'
+    r'\|\| !MerkleTree::<H>::check\(&commitment\.root, index, &column\.path\))')
+if (rust_tokens(batch_worker_ranges) != rust_tokens(worker_ranges) or
+        rust_tokens(batch_authentication_guard) != rust_tokens(authentication_guard)):
+    raise SystemExit("Batch callback authentication or coordinate ranges differ from the extracted worker")
 lane_range, coordinate_range = (line.strip() for line in worker_ranges.splitlines())
 worker_range_fn = (
     "pub fn single_check_lane<F: FnMut((usize, usize)) -> bool>("
