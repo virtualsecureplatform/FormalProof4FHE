@@ -4742,6 +4742,10 @@ fragment(tuple_body, r"let mut tuple = tri!\(serializer.serialize_tuple\(\$len\)
 fragment(fragment(serde_impls, r"^macro_rules! tuple_impls \{.*?^\}"),
          r"tuple_impl_body!\(\$len => \(\$\(\$n\)\+\)\);")
 tuple_indices = fragment(fragment(serde_impls, r"^tuple_impls! \{.*?^\}"), r"^    10 => \(([^)]+)\)$").split()
+batch_binding_tuple_order = fragment(fragment(serde_impls, r"^tuple_impls! \{.*?^\}"),
+    r"^    4 => \(([^)]+)\)$").split()[::2]
+if batch_binding_tuple_order != ["0", "1", "2", "3"]:
+    raise SystemExit("Unexpected batch binding tuple order")
 fragment(fragment(serde_impls, r"^tuple_impls! \{.*?^\}"), r"^    6 => \(0 T0 1 T1 2 T2 3 T3 4 T4 5 T5\)$")
 fragment(fragment(serde_impls, r"^tuple_impls! \{.*?^\}"), r"^    9 => \(0 T0 1 T1 2 T2 3 T3 4 T4 5 T5 6 T6 7 T7 8 T8\)$")
 if len(tuple_indices) != 20 or len(binding_fields) != 10:
@@ -5577,6 +5581,78 @@ theorem compiled_batch_opening_bytes_exact (opening : NativeGoldBatchOpening.Ope
   simp only [compiledBatchOpeningBytes, funext compiled_batch_column_bytes_exact, List.append_assoc]
   rfl
 
+end HasteBootsExtractedStatement
+"""
+expanded_algebra = subprocess.check_output(
+    ["cargo", "rustc", "--quiet", "--offline", "--locked", "--release", "-p", "algebra", "--lib",
+     "--target-dir", out / "cargo-target", "--", "-Zunpretty=expanded"],
+    cwd=folded_tree, env={**os.environ, "RUSTC_BOOTSTRAP": "1"}, text=True)
+
+def batch_binding_serializer_fields(source, struct, parameter, fields):
+    serializer = fragment(source,
+        rf'impl<{parameter}> _serde::Serialize for {struct}<{parameter}> where\s*'
+        rf'{parameter}: _serde::Serialize\s*\{{\s*'
+        r'fn serialize<__S>\(&self, __serializer: __S\)\s*-> _serde::__private\d+::Result<__S::Ok, __S::Error> where\s*'
+        rf'__S: _serde::Serializer \{{\s*let mut __serde_state =\s*_serde::Serializer::serialize_struct\(__serializer,\s*'
+        rf'"{struct}",\s*false as usize(?: \+ 1){{{len(fields)}}}\)\?;\s*'
+        r'(.*?)_serde::ser::SerializeStruct::end\(__serde_state\)\s*\}\s*\}')
+    writes = re.findall(field_write, serializer)
+    if writes != fields or re.sub(field_write, "", serializer).strip():
+        raise SystemExit(f"Unexpected batch binding serialization operation in {struct}")
+    return writes
+
+matrix_weighted_algebra = fragment(expanded_algebra, r"^pub mod matrix_weighted \{.*?^\}")
+matrix_weighted_pcs = fragment(expanded_pcs, r"^pub mod matrix_weighted \{.*?^\}")
+matrix_binding_fields = batch_binding_serializer_fields(matrix_weighted_algebra, "Matrix", "F", ["width", "values"])
+pair_binding_fields = batch_binding_serializer_fields(matrix_weighted_algebra, "MatrixPair", "F", ["zero", "one"])
+batch_binding_serializer_fields(matrix_weighted_pcs, "Commitment", "O", ["root"])
+matrix_binding_bytes = {
+    "width": "NativeUsizeMessage.encode matrix.width",
+    "values": "NativeLookupRequestWire.rowCodec.encode matrix.values",
+}
+pair_binding_bytes = {
+    "zero": "compiledBatchBindingMatrixBytes pair.1",
+    "one": "compiledBatchBindingMatrixBytes pair.2",
+}
+batch_binding_fields = (
+    "NativeByteCodec.digest.encode context", "NativeByteCodec.digest.encode root",
+    "NativeUsizeMessage.encode ⟨queries.val.length, queries.property⟩ ++ queries.val.flatMap compiledBatchBindingQueryBytes",
+    "NativeLookupRequestWire.tableCodec.encode values",
+)
+opening_serialization_proof += """
+namespace HasteBootsExtractedStatement
+open FormalProof4FHE.HasteBoots
+
+def compiledBatchBindingMatrixBytes (matrix : NativeGoldPcsWire.Matrix) : InputIndexedOracle.Input :=
+  """ + " ++ ".join(matrix_binding_bytes[field] for field in matrix_binding_fields) + """
+
+def compiledBatchBindingPairBytes (pair : NativeGoldPcsWire.Pair) : InputIndexedOracle.Input :=
+  """ + " ++ ".join(pair_binding_bytes[field] for field in pair_binding_fields) + """
+
+theorem compiled_batch_binding_pair_bytes_exact (pair : NativeGoldPcsWire.Pair) :
+    compiledBatchBindingPairBytes pair = NativeGoldPcsWire.pairCodec.encode pair := rfl
+
+def compiledBatchBindingQueryBytes (query : NativeGoldPcsWire.Query) : InputIndexedOracle.Input :=
+  NativeUsizeMessage.encode ⟨query.val.length, query.property⟩ ++ query.val.flatMap compiledBatchBindingPairBytes
+
+theorem compiled_batch_binding_query_bytes_exact (query : NativeGoldPcsWire.Query) :
+    compiledBatchBindingQueryBytes query = NativeGoldPcsWire.queryCodec.encode query := by
+  rw [compiledBatchBindingQueryBytes, funext compiled_batch_binding_pair_bytes_exact]
+  rfl
+
+def compiledBatchBindingPayload (context root : NativeRootMessage.Digest)
+    (queries : NativePrefixCodec.Vector NativeGoldPcsWire.Query) (values : NativeLookupRequestWire.Table) :
+    InputIndexedOracle.Input :=
+  """ + " ++\n    ".join(batch_binding_fields[int(index)] for index in batch_binding_tuple_order) + """
+
+theorem compiled_batch_binding_payload_exact (context root : NativeRootMessage.Digest)
+    (queries : NativePrefixCodec.Vector NativeGoldPcsWire.Query) (values : NativeLookupRequestWire.Table) :
+    compiledBatchBindingPayload context root queries values = NativeGoldBatchBinding.payload context root queries values := by
+  simp only [compiledBatchBindingPayload, NativeGoldBatchBinding.payload, NativeByteCodec.digest_encode,
+    funext compiled_batch_binding_query_bytes_exact, NativeGoldBatchBinding.queriesCodec,
+    NativeGoldBatchBinding.valuesCodec, NativeLookupRequestWire.tableCodec, NativePrefixCodec.vector,
+    List.append_assoc]
+  rfl
 end HasteBootsExtractedStatement
 """
 ordered_fields = re.findall(field_write, row_serializer)
@@ -9168,6 +9244,9 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.match_ntt_children_stream",
          "HasteBootsExtractedStatement.match_ntt_children_opening_stream",
          "HasteBootsExtractedStatement.compiled_batch_column_bytes_exact",
+         "HasteBootsExtractedStatement.compiled_batch_binding_pair_bytes_exact",
+         "HasteBootsExtractedStatement.compiled_batch_binding_query_bytes_exact",
+         "HasteBootsExtractedStatement.compiled_batch_binding_payload_exact",
          "HasteBootsExtractedStatement.compiled_batch_opening_bytes_exact",
          "HasteBootsExtractedStatement.ntt_child_stream_frame",
          "HasteBootsExtractedStatement.ntt_vector_decode_of_child_stream",
