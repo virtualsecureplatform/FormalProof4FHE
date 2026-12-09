@@ -332,6 +332,7 @@ def main():
             "HasteBootsExtractedStatement.prepared_batch_zip_callback_value",
             "HasteBootsExtractedStatement.replayCapturedRayon_batch_verdict",
             "HasteBootsExtractedStatement.replayCapturedRayon_batch_interleaved_hashes",
+            "HasteBootsExtractedStatement.replayCapturedRayon_batch_extracted_callbacks",
             "HasteBootsExtractedStatement.replayCapturedRayon_sound",
             "HasteBootsExtractedStatement.replayCapturedRayon_success",
             "HasteBootsExtractedStatement.replayCapturedRayon_jobs",
