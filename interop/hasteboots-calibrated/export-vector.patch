@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
-index afe8aaa..64904a6 100644
+index afe8aaa..b2ee6d3 100644
 --- a/algebra/src/matrix_weighted.rs
 +++ b/algebra/src/matrix_weighted.rs
 @@ -33,15 +33,11 @@ impl<F: Field> PackedTable<F> {
@@ -37,21 +37,23 @@ index afe8aaa..64904a6 100644
      }
 
      /// Number of Boolean variables.
-@@ -190,9 +186,10 @@ impl<F: Field> Matrix<F> {
+@@ -189,11 +185,10 @@ impl<F: Field> Matrix<F> {
+     pub fn add_mul(&self, vector: &[F], out: &mut [F]) {
          assert_eq!(vector.len(), self.width);
          assert_eq!(out.len(), self.width);
-         for (row, out) in self.values.chunks_exact(self.width).zip(out) {
+-        for (row, out) in self.values.chunks_exact(self.width).zip(out) {
 -            for (&coefficient, &value) in row.iter().zip(vector) {
 -                *out += coefficient * value;
 -            }
-+            *out = packed_row_accumulate(row, vector, *out, |(mut accumulator, coefficient, value)| {
-+                accumulator += coefficient * value;
-+                accumulator
-+            });
-         }
+-        }
++        packed_matrix_accumulate(&self.values, vector, out, self.width, |(mut accumulator, coefficient, value)| {
++            accumulator += coefficient * value;
++            accumulator
++        });
      }
      /// Multiply two matrices, preserving their order.
-@@ -640,3 +637,40 @@ mod constant_fold_tests {
+     pub fn mul(&self, right: &Self) -> Result<Self, ShapeError> {
+@@ -640,3 +635,55 @@ mod constant_fold_tests {
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -91,6 +93,21 @@ index afe8aaa..64904a6 100644
 +        index += 1;
 +    }
 +    accumulator
++}
++
++/// Add a row-major matrix-vector product to the output lanes.
++pub fn packed_matrix_accumulate<T: Copy, F: Copy + FnMut((T, T, T)) -> T>(
++    coefficients: &[T], values: &[T], out: &mut [T], width: usize, step: F,
++) {
++    let count = (coefficients.len() / width).min(out.len());
++    let mut lane = 0;
++    let mut start = 0;
++    while lane < count {
++        let end = start + width;
++        out[lane] = packed_row_accumulate(&coefficients[start..end], values, out[lane], step);
++        start = end;
++        lane += 1;
++    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 index 5215991..caf837a 100644

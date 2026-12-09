@@ -2,7 +2,7 @@ namespace HasteBootsExtractedStatement
 
 open Aeneas Aeneas.Std Result
 
-private def rowAccumulateCallback {T : Type} (step : T → T → T → Result T) :
+def rowAccumulateCallback {T : Type} (step : T → T → T → Result T) :
     core.ops.function.FnMut Unit (T × T × T) T where
   FnOnceInst := ⟨fun _ args => step args.1 args.2.1 args.2.2⟩
   call_mut _ args := do
