@@ -992,6 +992,7 @@ def main():
                         capture += (sources / "ProductionGroupedMatrixFinishCapture.lean").read_text()
                         declarations += (
                             "HasteBootsExtractedStatement.prepared_batch_groups_exact",
+                            "HasteBootsExtractedStatement.prepared_matrix_finish_claims_exact",
                             "HasteBootsExtractedStatement.prepared_grouped_matrix_finish_exact",
                         )
                 capture += (sources / "NttNativeSampling.lean").read_text()
@@ -1015,6 +1016,13 @@ def main():
                         )
                         if "HasteBootsExtractedStatement.prepared_grouped_matrix_finish_exact" in declarations:
                             capture += (sources / "ProductionNttMatrixFinishCapture.lean").read_text()
+                            if has_lean_declaration(statement, "theorem", "rayon_batch_worker_return_exact"):
+                                capture += (sources / "ProductionNttRayonCapture.lean").read_text()
+                                declarations += (
+                                    "HasteBootsExtractedStatement.rayon_batch_worker_return_exact",
+                                    "HasteBootsExtractedStatement.ntt_matrix_claim_loop_of_rayon",
+                                    "HasteBootsExtractedStatement.ntt_matrix_claim_loop_of_recorded_rayon",
+                                )
                             declarations += (
                                 "HasteBootsExtractedStatement.ntt_prepared_matrix_finish_eq",
                                 "HasteBootsExtractedStatement.ntt_grouped_matrix_finish_step_exact",

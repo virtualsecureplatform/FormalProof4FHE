@@ -9134,6 +9134,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.prepared_batch_accepted_columns_replay",
          "HasteBootsExtractedStatement.accepted_batch_checks_and_suffix",
          "HasteBootsExtractedStatement.rayon_batch_reduction_verdict",
+         "HasteBootsExtractedStatement.rayon_batch_worker_return_exact",
          "HasteBootsExtractedStatement.rayon_batch_suffix_verdict",
          "HasteBootsExtractedStatement.batch_callback_flow_exact",
          "HasteBootsExtractedStatement.prepared_batch_path_shape",

@@ -2446,6 +2446,30 @@ theorem rayon_batch_reduction_verdict {E : Type} {count : Nat}
     exact (refines slot actual completed).mpr (HashWorkerPool.allAccepted_sound workers accepted slot)
 
 open OracleSpec OracleComp in
+/-- A finished Rayon reduction returns a worker verdict whose success agrees
+with the causal worker pool, including executions with cancelled folders. -/
+theorem rayon_batch_worker_return_exact {E : Type} {count : Nat}
+    (drive : RayonDrive (Fin count) E)
+    (workers : HashWorkerPool.Workers InputIndexedOracle.Input NativeRootMessage.Digest count)
+    (flag : Bool) (run : RayonRun (List.finRange count) flag drive)
+    (finished : drive.finished flag)
+    (refines : ∀ slot flow, (slot, flow) ∈ drive.completed →
+      (flow = .Continue () ↔ workers slot = pure true)) :
+    ∃ result, drive.reduction.returned = ok result ∧
+      (result = .Ok () ↔ HashWorkerPool.allAccepted workers = true) := by
+  have gate := rayon_batch_reduction_verdict drive workers flag run finished refines
+  obtain ⟨flow, reduced⟩ : ∃ flow, drive.reduction.run = ok flow :=
+    ⟨_, rayon_reduction_exact _⟩
+  have returned := rayon_reduction_returned_exact drive.reduction
+  rw [reduced, bind_tc_ok] at returned
+  cases flow with
+  | Continue value =>
+    cases value
+    exact ⟨.Ok (), returned, by simpa [reduced] using gate⟩
+  | Break error =>
+    exact ⟨.Err error, returned, by simpa [reduced] using gate⟩
+
+open OracleSpec OracleComp in
 /-- The batch's Rayon result gates the extracted suffix loop just as the
 model's worker pool gates its claim checks. -/
 theorem rayon_batch_suffix_verdict {M E : Type} (target : System.Platform.numBits = 64)
