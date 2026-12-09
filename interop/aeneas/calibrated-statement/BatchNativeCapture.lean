@@ -507,6 +507,48 @@ theorem checked_batch_authentication_ntt_opening_step
     item rest before work trace enoughSlots queued prepared⟩
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- Execute the NTT opening loop from a checked capture. A successful opening
+supplies the updated parent, memory, and receipt to the remaining openings. -/
+theorem checked_batch_authentication_ntt_loop
+    (tables : NativeGoldBlockCode.Tables) (query : NativePrefixCodec.Vector NativeGoldPcsWire.Query)
+    (fieldFuel workerFuel index : Nat) (world : InputIndexedOracle.World)
+    (item : NativeGoldNttRelationOpenings.Item) (rest : List NativeGoldNttRelationOpenings.Item)
+    (before : NativeGoldNttRelationOpenings.Progress RecordedOpeningSchedules)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (authenticated : NativeGoldBatchPcsProgram.checkAuthenticationCapture world work events = true)
+    (enough : events.length ≤ workerFuel)
+    (pending : before.memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val)) :
+    let call : NativeGoldNttRelationOpenings.Call := ⟨index, item.1.1, query, item.1.2, item.2⟩
+    let opening := call.context tables fieldFuel before.parent
+    (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram opening) world).run.1 = .prepared work →
+    ∃ final : HashWorkerPool.Workers InputIndexedOracle.Input NativeRootMessage.Digest work.jobs.length,
+      let pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest
+          RecordedOpeningSchedules work.jobs.length :=
+        ⟨final, Function.update before.memory (recordedBatchOpeningScheduleKey work) []⟩
+      let outcome : NativeGoldBatchPcsProgram.Outcome RecordedOpeningSchedules :=
+        .completed work ⟨pool, NativeGoldBatchPcsProgram.status opening work pool⟩
+      let observed := (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram opening) world).run.2 ++
+        events.map Prod.snd
+      (OracleProgram.run (NativeGoldNttRelationOpenings.loop tables query fieldFuel recordedBatchOpeningScheduler
+        workerFuel index (item :: rest) before) world).run =
+        match NativeGoldNttRelationOpenings.advance before call outcome with
+        | none => (.stopped before call outcome, observed)
+        | some after =>
+          let tail := (OracleProgram.run (NativeGoldNttRelationOpenings.loop tables query fieldFuel
+            recordedBatchOpeningScheduler workerFuel (index + 1) rest after) world).run
+          (tail.1, observed ++ tail.2) := by
+  dsimp only
+  intro prepared
+  obtain ⟨final, _, executed⟩ := checked_batch_authentication_opening_state _ world work prepared
+    events authenticated (workerFuel - events.length) before.memory pending
+  rw [Nat.sub_add_cancel enough] at executed
+  refine ⟨final, ?_⟩
+  simp only [NativeGoldNttRelationOpenings.loop, OracleProgram.run_bind, ObservationReplay.run_bind, executed]
+  split <;> rename_i advanced <;>
+    simp only [advanced, OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
 theorem replayCapturedRayon_batch_native_returns
     (target : System.Platform.numBits = 64)
