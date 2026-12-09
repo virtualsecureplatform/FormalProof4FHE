@@ -2,11 +2,14 @@ namespace HasteBootsExtractedStatement
 
 open Aeneas Aeneas.Std Result
 
+abbrev FinishFoldCallback :=
+  core.ops.function.FnMut Unit (Slice Std.U64 × statement.GroupPair Std.U64)
+    (core.result.Result (Slice Std.U64) String)
+
 /-- Compose the extracted finish operations for one selected response.
 The fold callback operates on the packed table's word buffer. -/
 def extractedFinishClaim (guard : Std.Usize → Std.Usize → Std.Usize → Result Std.U8)
-    (copy : core.marker.Copy Std.U64)
-    (numVars left width : Std.Usize) (query : Slice (statement.GroupPair Std.U64))
+    (fold : FinishFoldCallback) (copy : core.marker.Copy Std.U64) (numVars left width : Std.Usize) (query : Slice (statement.GroupPair Std.U64))
     (response value : Slice Std.U64) : Result (core.result.Result Unit String) := do
   let (remaining, cols, length) ← claim_compare.response_dimensions numVars left width
   let initial ← alloc.vec.from_elem core.clone.CloneU64 0#u64 length
@@ -15,7 +18,7 @@ def extractedFinishClaim (guard : Std.Usize → Std.Usize → Std.Usize → Resu
   if allowed ≠ 0#u8 then
     ok (.Err "invalid response shape")
   else
-    let folded ← statement.finish_fold_suffix (nttPackedFoldCallback copy width) query left packed ()
+    let folded ← statement.finish_fold_suffix fold query left packed ()
     let finished : core.result.Result (alloc.vec.Vec Std.U64) String :=
       match folded with
       | .Err error => .Err error
@@ -33,6 +36,15 @@ theorem extracted_finish_claim_exact {C : Type} (target : System.Platform.numBit
       numVars.val = table.numVars → width.val = table.width →
       table.values = values.val.map wireWord → NativeGoldPackedFold.validate table = true →
       guard numVars width (Slice.len values) = ok 0#u8)
+    (fold : core.marker.Copy Std.U64 → Std.Usize → FinishFoldCallback)
+    (foldAt : ∀ (copy : core.marker.Copy Std.U64) (width left : Std.Usize)
+        (query : Slice (statement.GroupPair Std.U64)) (input : Slice Std.U64),
+      left.val ≤ query.length → 0 < width.val →
+      ∀ table final : NativeGoldPackedFold.Table, width.val = table.width →
+      NativeGoldPackedFold.loop table ((query.val.drop left.val).map (fun pair =>
+        packedRawPair width (pair.zero.values.val, pair.one.values.val))) = some final →
+      statement.finish_fold_suffix (fold copy width) query left input () =
+        statement.finish_fold_suffix (nttPackedFoldCallback copy width) query left input ())
     (params : NativeBrakedownContext.Parameters C)
     (queryModel : NativeGoldPcsWire.Query) (claimed : NativeLookupRequestWire.Row)
     (copy : core.marker.Copy Std.U64)
@@ -47,7 +59,7 @@ theorem extracted_finish_claim_exact {C : Type} (target : System.Platform.numBit
     (expected : List NativeFieldRepresentation.GoldWord)
     (success : NativeGoldPcsArithmetic.finish params.numVariables.val params.width.val params.leftVariables.val
       queryModel.models (response.val.map wireWord) = some expected) :
-    extractedFinishClaim guard copy numVars left width query response value =
+    extractedFinishClaim guard (fold copy width) copy numVars left width query response value =
       ok (if NativeGoldPcsClaim.verify params queryModel (response.val.map wireWord) claimed = .ok ()
         then .Ok () else .Err "incorrect batch opening value") := by
   have evaluated := success
@@ -97,7 +109,21 @@ theorem extracted_finish_claim_exact {C : Type} (target : System.Platform.numBit
           (by simpa only [numAt, leftAt] using remainingAt) widthAt input
           ((Bool.and_eq_true_iff.mp validShape).1)
         obtain ⟨out, folded, words⟩ := packed_buffer_suffix_exact copy width _ packed _ final widthAt input loop
-        have traversed := finish_packed_fold_suffix_exact copy width left query packed out (queryLength ▸ ordered) folded
+        have inside : left.val ≤ query.length := queryLength ▸ ordered
+        have positive : 0 < width.val := by
+          have shape := (NativeGoldPackedFold.validate_iff _).mp (Bool.and_eq_true_iff.mp validShape).1
+          rw [widthAt]
+          exact Nat.pos_of_ne_zero shape.2.1
+        let table : NativeGoldPackedFold.Table :=
+          ⟨params.numVariables.val - params.leftVariables.val, params.width.val,
+            NativeGoldPcsArithmetic.transpose params.width.val
+              (2 ^ (params.numVariables.val - params.leftVariables.val)) (response.val.map wireWord)⟩
+        have nativeLoop : NativeGoldPackedFold.loop table
+            ((query.val.drop left.val).map (fun pair =>
+              packedRawPair width (pair.zero.values.val, pair.one.values.val))) = some final := by
+          simpa only [table, List.map_map, Function.comp_def] using loop
+        have traversed := (foldAt copy width left query packed inside positive table final widthAt nativeLoop).trans
+          (finish_packed_fold_suffix_exact copy width left query packed out inside folded)
         have checked := single_claim_verdict params queryModel (response.val.map wireWord) claimed
           ⟨out.val, out.property⟩ value claimedAt (success.trans (congrArg some (words.trans completed).symm))
         simp only [extractedFinishClaim, dimensions, allocated, copied, allowed, traversed, bind_tc_ok, ne_eq, eq_self, not_true_eq_false, ite_false,
