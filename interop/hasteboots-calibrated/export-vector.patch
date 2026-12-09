@@ -148,7 +148,7 @@ index afe8aaa..e6946b1 100644
 +    }
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..29c06a5 100644
+index 5215991..7c03572 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -500,19 +500,11 @@
@@ -262,7 +262,55 @@ index 5215991..29c06a5 100644
      }
 
      fn bind<F, H>(
-@@ -739,20 +710,18 @@ impl<C> Parameters<C> {
+@@ -659,24 +630,29 @@
+         H: Hash,
+         C: RowCode<F> + Serialize,
+     {
+-        let mut hash = H::new();
+-        hash.update_hash_value(b"HasteBoots/mw-parameters/v2");
+-        let metadata = (
+-            F::MODULUS_VALUE.to_string(),
+-            self.num_vars,
+-            self.width,
+-            self.left_vars,
+-            self.queries,
+-            self.code.block_width(),
+-            self.code.codeword_blocks(),
+-            self.code.domain_separator(),
+-            &self.code,
+-        );
+-        hash.update_hash_value(
+-            &bincode::serde::encode_to_vec(metadata, bincode::config::standard())
+-                .map_err(|_| Error("code serialization"))?,
+-        );
+-        Ok(hash.output_reset())
++        context_digest_updates(
++            H::new(),
++            |mut hash, bytes| {
++                hash.update_hash_value(bytes);
++                hash
++            },
++            || {
++                let metadata = (
++                    F::MODULUS_VALUE.to_string(),
++                    self.num_vars,
++                    self.width,
++                    self.left_vars,
++                    self.queries,
++                    self.code.block_width(),
++                    self.code.codeword_blocks(),
++                    self.code.domain_separator(),
++                    &self.code,
++                );
++                bincode::serde::encode_to_vec(metadata, bincode::config::standard())
++                    .map_err(|_| Error("code serialization"))
++            },
++            |mut hash| hash.output_reset(),
++        )
+     }
+
+     fn structured<F: PrimeField>(&self, query: &[MatrixPair<F>]) -> Result<Vec<F>, Error> {
+@@ -739,20 +715,18 @@ impl<C> Parameters<C> {
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -289,7 +337,7 @@ index 5215991..29c06a5 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -1087,3 +1056,220 @@ mod atomic_columns_tests {
+@@ -1087,3 +1061,235 @@ mod atomic_columns_tests {
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -509,6 +557,21 @@ index 5215991..29c06a5 100644
 +    let context = digest()?;
 +    append(b"mw batched row-code v1", (context, commitment, queries, values));
 +    Ok(())
++}
++
++/// Feed the domain and serialized parameters into a fresh context digest.
++pub fn context_digest_updates<S, D, E, U, M, F>(
++    state: S, mut update: U, metadata: M, finish: F,
++) -> Result<D, E>
++where
++    U: FnMut(S, &[u8]) -> S,
++    M: FnOnce() -> Result<Vec<u8>, E>,
++    F: FnOnce(S) -> D,
++{
++    let state = update(state, b"HasteBoots/mw-parameters/v2");
++    let bytes = metadata()?;
++    let state = update(state, &bytes);
++    Ok(finish(state))
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644
