@@ -9687,6 +9687,7 @@ decls.append("HasteBootsExtractedStatement.packed_fold_lane_native_accumulation_
 decls.append("HasteBootsExtractedStatement.packed_matrix_accumulate_exact")
 decls.append("HasteBootsExtractedStatement.packed_matrix_fold_vector_exact")
 decls.append("HasteBootsExtractedStatement.packed_matrix_fold_vector_refines_row")
+decls.append("HasteBootsExtractedStatement.packed_dispatched_fold_with_matrix_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_equal_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
@@ -9773,6 +9774,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["FinishResponseTranspose.lean"] + proof_sources["FinishSuffix.lean"]
                    + proof_sources["PackedFoldTable.lean"] + proof_sources["PackedTableValidation.lean"] + proof_sources["PackedRowAccumulation.lean"]
                    + proof_sources["PackedMatrixAccumulation.lean"] + proof_sources["PackedMatrixFold.lean"]
+                   + proof_sources["PackedFoldWithMatrix.lean"]
                    + proof_sources["RayonReduction.lean"]
                    + proof_sources["MerkleWindow.lean"]
                    + proof_sources["MerkleLayers.lean"] + proof_sources["BatchSliceComparison.lean"]
