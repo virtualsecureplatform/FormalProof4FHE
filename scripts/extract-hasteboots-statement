@@ -132,12 +132,55 @@ pub fn packed_matrix_accumulate<T: Copy, F: Copy + FnMut((T, T, T)) -> T>(
     }
 }
 """
+original_matrix_validation = """        if width == 0 || self.width != width || width.checked_mul(width) != Some(self.values.len())
+        {
+            return Err(ShapeError("matrix dimensions"));
+        }
+        Ok(())
+    }"""
+patched_matrix_validation = """        if !self.dimensions_valid(width) {
+            return Err(ShapeError("matrix dimensions"));
+        }
+        Ok(())
+    }
+
+    /// Check the stored width and coefficient count without inspecting any words.
+    pub fn dimensions_valid(&self, width: usize) -> bool {
+        matrix_dimensions_valid(self.width, width, self.values.len())
+    }"""
+original_matrix_pair_end = """        self.zero.validate(width)?;
+        self.one.validate(width)
+    }
+}"""
+patched_matrix_pair_end = """        self.zero.validate(width)?;
+        self.one.validate(width)
+    }
+
+    /// Check both stored matrix shapes against the trusted packing width.
+    pub fn dimensions_valid(&self, width: usize) -> bool {
+        self.zero.dimensions_valid(width) && self.one.dimensions_valid(width)
+    }
+}"""
+matrix_dimensions_source = """
+/// Check a packed matrix shape using the target's checked square.
+pub fn matrix_dimensions_valid(stored_width: usize, width: usize, length: usize) -> bool {
+    width != 0 && stored_width == width && match width.checked_mul(width) {
+        Some(square) => length == square,
+        None => false,
+    }
+}
+"""
 patched_packed_table_source = (checkout / "algebra/src/matrix_weighted.rs").read_text()
-if (packed_table_source.count(original_table_validation) != 1 or patched_packed_table_source !=
+if (packed_table_source.count(original_table_validation) != 1
+        or packed_table_source.count(original_matrix_validation) != 1
+        or packed_table_source.count(original_matrix_pair_end) != 1 or patched_packed_table_source !=
         packed_table_source.replace(original_table_validation, patched_table_validation)
         .replace(original_row_accumulation, patched_row_accumulation)
         .replace(original_matrix_accumulation, patched_matrix_accumulation)
-        + packed_table_validation_source + packed_row_accumulation_source + packed_matrix_accumulation_source):
+        .replace(original_matrix_validation, patched_matrix_validation)
+        .replace(original_matrix_pair_end, patched_matrix_pair_end)
+        + packed_table_validation_source + packed_row_accumulation_source + packed_matrix_accumulation_source
+        + matrix_dimensions_source):
     raise SystemExit("Production packed table differs from the checked validation or row accumulation code")
 packed_table_validation_fn = "\n" + fragment(
     patched_packed_table_source, r"^pub fn packed_table_validation\(.*?^\}"
@@ -1206,7 +1249,7 @@ original_batch_bind_checks = """        if queries.is_empty() || queries.len() !
             }
         }"""
 patched_batch_bind_checks = """        batch_bind_inputs(queries, values, self.num_vars, self.width, |pair| {
-            pair.validate(self.width).is_ok()
+            pair.dimensions_valid(self.width)
         }).map_err(|reason| match reason {
             BatchBindRejection::Count => Error("empty or mismatched batch point count"),
             BatchBindRejection::Dimensions => Error("batch query/value dimensions"),
@@ -1254,6 +1297,11 @@ batch_prefix_equality_types = ("\n#[derive(PartialEq)]\n"
     + "\n#[derive(PartialEq)]\n"
     + group_pair_fields.replace("struct MatrixPair", "struct GroupPair").replace("Matrix<F>", "GroupMatrix<F>")
     + "\n")
+matrix_dimensions_fn = "\n" + fragment(patched_packed_table_source, r"^pub fn matrix_dimensions_valid\(.*?^\}") + "\n"
+for matrix_type, extracted_type in (("Matrix", "GroupMatrix"), ("MatrixPair", "GroupPair")):
+    source_impl = fragment(patched_packed_table_source, rf"^impl<F: Field> {matrix_type}<F> \{{.*?^\}}")
+    method = fragment(source_impl, r"^    pub fn dimensions_valid\(.*?^    \}")
+    matrix_dimensions_fn += f"impl<F> {extracted_type}<F> {{\n{method}\n}}\n"
 # Ignore indentation around method chains while preserving strings and
 # identifier boundaries in the compared source.
 def rust_tokens(source):
@@ -8604,7 +8652,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -9803,6 +9851,8 @@ decls.append("HasteBootsExtractedStatement.copy_response_rows_model")
 decls.append("HasteBootsExtractedStatement.finish_fold_suffix_exact")
 decls.append("HasteBootsExtractedStatement.packed_fold_counter_exact")
 decls.append("HasteBootsExtractedStatement.fold_packed_table_words_exact")
+decls.append("HasteBootsExtractedStatement.matrix_dimensions_valid_exact")
+decls.append("HasteBootsExtractedStatement.group_matrix_dimensions_valid_exact")
 decls.append("HasteBootsExtractedStatement.packed_table_validation_exact")
 decls.append("HasteBootsExtractedStatement.packed_table_validation_of_model")
 decls.append("HasteBootsExtractedStatement.packed_row_accumulate_exact")
@@ -9901,7 +9951,8 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["ColumnBlocks.lean"] + proof_sources["BatchFinishedClaim.lean"]
                    + proof_sources["FinishResponseGeometry.lean"] + proof_sources["FinishResponseRow.lean"]
                    + proof_sources["FinishResponseTranspose.lean"] + proof_sources["FinishSuffix.lean"]
-                   + proof_sources["PackedFoldTable.lean"] + proof_sources["PackedTableValidation.lean"] + proof_sources["PackedRowAccumulation.lean"]
+                   + proof_sources["PackedFoldTable.lean"] + proof_sources["PackedTableValidation.lean"]
+                   + proof_sources["MatrixDimensions.lean"] + proof_sources["PackedRowAccumulation.lean"]
                    + proof_sources["PackedMatrixAccumulation.lean"] + proof_sources["PackedMatrixFold.lean"]
                    + proof_sources["PackedFoldWithMatrix.lean"]
                    + proof_sources["RayonReduction.lean"]

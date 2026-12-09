@@ -957,6 +957,15 @@ def main():
                         "HasteBootsExtractedStatement.production_batch_bind_inputs_acceptance",
                         "HasteBootsExtractedStatement.production_batch_rejected_bind_inputs",
                     )
+                    if has_lean_declaration(statement, "theorem", "group_matrix_dimensions_valid_exact"):
+                        capture += (sources / "ProductionBatchMatrixBindingCapture.lean").read_text()
+                        declarations += (
+                            "HasteBootsExtractedStatement.matrix_dimensions_valid_exact",
+                            "HasteBootsExtractedStatement.group_matrix_dimensions_valid_exact",
+                            "HasteBootsExtractedStatement.batch_live_pair_dimensions",
+                            "HasteBootsExtractedStatement.production_batch_matrix_binding_acceptance",
+                            "HasteBootsExtractedStatement.production_batch_matrix_binding_rejected",
+                        )
                 if has_lean_declaration(statement, "theorem", "production_batch_opening_dimensions_exact"):
                     capture += (sources / "BoundBatchDimensionsCapture.lean").read_text()
                     declarations += (

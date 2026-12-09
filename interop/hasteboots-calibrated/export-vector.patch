@@ -14,7 +14,7 @@ index 3bda9c7..00e534c 100644
 +    }
 +}
 diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
-index afe8aaa..b2ee6d3 100644
+index afe8aaa..e6946b1 100644
 --- a/algebra/src/matrix_weighted.rs
 +++ b/algebra/src/matrix_weighted.rs
 @@ -33,15 +33,11 @@ impl<F: Field> PackedTable<F> {
@@ -37,7 +37,25 @@ index afe8aaa..b2ee6d3 100644
      }
 
      /// Number of Boolean variables.
-@@ -189,11 +185,10 @@ impl<F: Field> Matrix<F> {
+@@ -171,11 +167,15 @@
+     }
+     /// Validate shape against a trusted width.
+     pub fn validate(&self, width: usize) -> Result<(), ShapeError> {
+-        if width == 0 || self.width != width || width.checked_mul(width) != Some(self.values.len())
+-        {
++        if !self.dimensions_valid(width) {
+             return Err(ShapeError("matrix dimensions"));
+         }
+         Ok(())
++    }
++
++    /// Check the stored width and coefficient count without inspecting any words.
++    pub fn dimensions_valid(&self, width: usize) -> bool {
++        matrix_dimensions_valid(self.width, width, self.values.len())
+     }
+     /// Matrix width.
+     pub fn width(&self) -> usize {
+@@ -189,11 +189,10 @@ impl<F: Field> Matrix<F> {
      pub fn add_mul(&self, vector: &[F], out: &mut [F]) {
          assert_eq!(vector.len(), self.width);
          assert_eq!(out.len(), self.width);
@@ -53,7 +71,19 @@ index afe8aaa..b2ee6d3 100644
      }
      /// Multiply two matrices, preserving their order.
      pub fn mul(&self, right: &Self) -> Result<Self, ShapeError> {
-@@ -640,3 +635,55 @@ mod constant_fold_tests {
+@@ -226,6 +225,11 @@
+     pub fn validate(&self, width: usize) -> Result<(), ShapeError> {
+         self.zero.validate(width)?;
+         self.one.validate(width)
++    }
++
++    /// Check both stored matrix shapes against the trusted packing width.
++    pub fn dimensions_valid(&self, width: usize) -> bool {
++        self.zero.dimensions_valid(width) && self.one.dimensions_valid(width)
+     }
+ }
+
+@@ -640,3 +644,63 @@ mod constant_fold_tests {
          assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
      }
  }
@@ -109,8 +139,16 @@ index afe8aaa..b2ee6d3 100644
 +        lane += 1;
 +    }
 +}
++
++/// Check a packed matrix shape using the target's checked square.
++pub fn matrix_dimensions_valid(stored_width: usize, width: usize, length: usize) -> bool {
++    width != 0 && stored_width == width && match width.checked_mul(width) {
++        Some(square) => length == square,
++        None => false,
++    }
++}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..3b6618d 100644
+index 5215991..edae1f2 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
 @@ -500,19 +500,11 @@
@@ -184,7 +222,7 @@ index 5215991..3b6618d 100644
 -            }
 -        }
 +        batch_bind_inputs(queries, values, self.num_vars, self.width, |pair| {
-+            pair.validate(self.width).is_ok()
++            pair.dimensions_valid(self.width)
 +        }).map_err(|reason| match reason {
 +            BatchBindRejection::Count => Error("empty or mismatched batch point count"),
 +            BatchBindRejection::Dimensions => Error("batch query/value dimensions"),
