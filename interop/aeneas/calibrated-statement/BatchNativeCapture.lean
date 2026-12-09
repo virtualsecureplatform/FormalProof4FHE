@@ -669,7 +669,7 @@ theorem prepared_batch_field_of_completed_execution (ctx : NativeGoldBatchPcsPro
 
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The extracted sampler's successful return supplies the batch prelude's
-field values and final phase, including every rejected draw. -/
+field values, final phase, and receipt over the native reader's byte trace. -/
 theorem prepared_batch_field_of_native_sampler
     {finalize : InputIndexedOracle.Input → (Fin 25 → Std.U64)}
     {digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte}
@@ -682,18 +682,31 @@ theorem prepared_batch_field_of_native_sampler
     (width : sampler.bytes.val = CanonicalByteSampler.byteCount NativeFields.goldilocksModulus)
     (start final : NativeFieldPhase finalize digest) (values : List Std.U128)
     (phaseAt : start.buffered.phase = NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent
-      .vector NativeGoldBatchPrelude.randomLabel geometry.randomCount) :
+      .vector NativeGoldBatchPrelude.randomLabel geometry.randomCount)
+    (padding : InputIndexedOracle.Input) (paddingSize : padding.length = 7)
+    (cacheSize : start.reader.stored.length = 136) (cursorValid : start.reader.cursor < 136)
+    (receiptFits : final.buffered.phase.consumed.length < 2 ^ 128) :
     let world := shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest
     let small := (UScalar.le_equiv _ _).mp fits
+    let serialize := fun state : NativeFieldPhase finalize digest =>
+      shake256NativeLayout state.reader (shake256NativeCapacityBytes state.reader) padding
     (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
       ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
       .sampling geometry binding (.finished fieldState fieldParent) →
     sampleCoefficients sampler (nativeFieldCallback finalize digest sampler.bytes.val small)
       geometry.randomCount.val start = ok (values, final) →
-    fieldState.values = values.map UScalar.val ∧ fieldState.phase = final.buffered.phase := by
-  intro world small fieldRun success
-  obtain ⟨fuels, count, completed⟩ := native_field_coefficients_completed sampler fits
-    NativeFields.goldilocksModulus pEq mask width geometry.randomCount.val start final values success
+    fieldState.values = values.map UScalar.val ∧ fieldState.phase = final.buffered.phase ∧
+    ∃ (attempts : Nat) (raw : InputIndexedOracle.Input),
+      shake256NativeMemoryReads (List.replicate attempts sampler.bytes.val) (serialize start) =
+        some (raw, serialize final) ∧
+      fieldParent.input = final.buffered.phase.pending.input ++ TranscriptFrame.encode
+        ⟨5, final.buffered.phase.label,
+          (CanonicalTranscriptSampler.rustFieldReceipt world start.buffered.phase.consumed [raw]).run.1⟩ := by
+  intro world small serialize fieldRun success
+  obtain ⟨fuels, attempts, raw, count, completed, reads, receipt⟩ :=
+    native_field_coefficients_correspondence sampler fits NativeFields.goldilocksModulus
+      pEq mask width geometry.randomCount.val start final values padding paddingSize cacheSize cursorValid
+      receiptFits success
   rw [phaseAt] at completed
   let initial := NativeFieldVector.initial (NativePrimeRequest.phase NativeFields.goldilocksModulus binding.parent
     .vector NativeGoldBatchPrelude.randomLabel geometry.randomCount) geometry.randomCount.val
@@ -702,7 +715,11 @@ theorem prepared_batch_field_of_native_sampler
   have stateEq := prepared_batch_field_of_completed_execution ctx world geometry binding fieldState
     fieldParent fieldRun fuel (NativeFieldVector.execute NativeFields.goldilocksModulus fuel initial world).1 rfl done
   rw [stateEq] at words phase
-  exact ⟨words, phase⟩
+  refine ⟨words, phase, attempts, raw, reads, ?_⟩
+  have finished := (prepared_batch_field_receipt_input ctx world geometry binding fieldState
+    fieldParent fieldRun).2.2.2
+  rw [phase, ← receipt] at finished
+  exact finished
 
 open FormalProof4FHE.HasteBoots in
 /-- A native field snapshot agrees with the model when the original request,
