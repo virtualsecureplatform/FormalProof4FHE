@@ -779,6 +779,49 @@ theorem prepared_batch_field_of_native_sampler
   rw [phase, ← receipt] at finished
   exact finished
 
+open FormalProof4FHE.HasteBoots in
+/-- Matching the encoder's raw returns to the rows in the decoded opening
+supplies the test and response reads required by the native worker proof. -/
+theorem prepared_batch_response_reads_of_encoder
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (testBuffer : Slice Std.U64) (responseBuffers : Slice (alloc.vec.Vec Std.U64))
+    (testEncoded : NativeGoldRowEncoding.encodeResponses
+      (NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot) ctx.parameters.width.val ctx.opening.test.val =
+      some (testBuffer.val.map wireWord))
+    (responsesEncoded : List.Forall₂ (fun row (buffer : alloc.vec.Vec Std.U64) =>
+      NativeGoldRowEncoding.encodeResponses (NativeGoldBlockCode.encoding ctx.parameters.code work.planRoot)
+        ctx.parameters.width.val row.val = some (buffer.val.map wireWord))
+      ctx.opening.evaluations.val responseBuffers.val) :
+    testBuffer.val = work.test.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64)) ∧
+    responseBuffers.val.map (fun row => row.val) =
+      work.evaluations.map (fun row => row.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))) := by
+  obtain ⟨geometry, binding, state, weights, sample, planRoot, test, evaluations, jobs,
+    _, _, modeledTest, modeledResponses, _, rfl⟩ := NativeGoldBatchPcsProgram.prepared_origin ctx world work prepared
+  let raw := fun word : NativeFieldRepresentation.GoldWord => (⟨BitVec.ofFin word⟩ : Std.U64)
+  have invert (buffer : List Std.U64) (words : List NativeFieldRepresentation.GoldWord)
+      (same : buffer.map wireWord = words) : buffer = words.map raw := by
+    rw [← same, List.map_map]
+    exact (List.map_id buffer).symm
+  refine ⟨invert _ _ (Option.some.inj (testEncoded.symm.trans modeledTest)), ?_⟩
+  have receive := NativeGoldBatchPcsProgram.encodeAll_spec _ _ _ _ modeledResponses
+  let encode := fun row : NativeLookupRequestWire.Row => NativeGoldRowEncoding.encodeResponses
+    (NativeGoldBlockCode.encoding ctx.parameters.code planRoot) ctx.parameters.width.val row.val
+  have sameRows {rows : List NativeLookupRequestWire.Row}
+      {buffers : List (alloc.vec.Vec Std.U64)} {words : List (List NativeFieldRepresentation.GoldWord)}
+      (native : List.Forall₂ (fun row (buffer : alloc.vec.Vec Std.U64) =>
+        encode row = some (buffer.val.map wireWord)) rows buffers)
+      (model : List.Forall₂ (fun row output => encode row = some output) rows words) :
+      buffers.map (fun buffer => buffer.val) = words.map (List.map raw) := by
+    induction native generalizing words with
+    | nil => cases model; rfl
+    | cons first rest ih =>
+      cases model with
+      | cons firstModel restModel =>
+        exact congrArg₂ List.cons (invert _ _ (Option.some.inj (first.symm.trans firstModel))) (ih restModel)
+  exact sameRows responsesEncoded receive
+
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler in
 /-- The native coefficient buffer supplies the random words used by every
 prepared batch worker, in the sampler's original order. -/
