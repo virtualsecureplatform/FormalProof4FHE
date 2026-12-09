@@ -2516,24 +2516,26 @@ theorem prepared_batch_encoded_suffix_verdict {M : Type} (target : System.Platfo
     (refines : ∀ slot flow, (slot, flow) ∈ drive.completed →
       (flow = .Continue () ↔ pool.workers slot = pure true))
     (responses : Result (core.result.Result (Slice Std.U64 × List (Slice Std.U64)) String))
-    (workers : Slice Std.U64 → List (Slice Std.U64) → Result (core.result.Result Unit String))
+    (callback : Slice Std.U64 → List (Slice Std.U64) → Fin work.jobs.length →
+      Result (statement.rayon_control.Flow String))
     (test : Slice Std.U64) (evaluations : List (Slice Std.U64))
     (encoded : responses = ok (.Ok (test, evaluations)))
-    (reduced : workers test evaluations = (do
-      match ← drive.reduction.run with
-      | .Continue _ => ok (.Ok ())
-      | .Break error => ok (.Err error)))
+    (returns : ∀ slot flow, (slot, flow) ∈ drive.completed →
+      callback test evaluations slot = ok flow)
     (copy : core.marker.Copy Std.U64) (width cols nativeCount : Std.Usize)
     (widthAt : width.val = ctx.parameters.width.val)
     (colsAt : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
     (countAt : nativeCount.val = work.binding.queries.val.length) :
-    batchNativeFinishAfterResponses responses workers
+    batchNativeFinishAfterResponses responses (fun testRows valueRows => do
+      match ← drive.runCallbacks (callback testRows valueRows) with
+      | .Continue _ => ok (.Ok ())
+      | .Break error => ok (.Err error))
       (preparedBatchComparison target ctx work copy width cols) nativeCount = ok (.Ok ()) ↔
       NativeGoldBatchPcsProgram.status ctx work pool = .accepted work.sample.transcript := by
   have agreement := rayon_batch_suffix_verdict target ctx world work prepared pool drive flag run
     finished refines copy width cols widthAt colsAt
   rw [← agreement, ← batch_native_result_accepts]
-  simp only [batchNativeFinishAfterResponses, encoded, bind_tc_ok, reduced]
+  simp only [batchNativeFinishAfterResponses, encoded, bind_tc_ok, rayon_run_callbacks_exact drive _ returns]
   cases outcome : drive.reduction.run with
   | fail _ | div => rfl
   | ok flow =>

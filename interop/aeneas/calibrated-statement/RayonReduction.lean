@@ -304,6 +304,42 @@ def RayonDrive.reduction {J E : Type} : RayonDrive J E → RayonReduction E
   | .folder consumed _ => .folder (consumed.map Prod.snd)
   | .split left right => .join left.reduction right.reduction
 
+/-- Execute only the callbacks consumed by the scheduled folders and join
+their results with the extracted Rayon reducer. -/
+def RayonDrive.runCallbacks {J E : Type} (callback : J → Result (statement.rayon_control.Flow E)) :
+    RayonDrive J E → Result (statement.rayon_control.Flow E)
+  | .folder consumed _ => do
+    let items ← (consumed.map Prod.fst).mapM callback
+    (.folder items : RayonReduction E).run
+  | .split left right => do
+    let first ← left.runCallbacks callback
+    let second ← right.runCallbacks callback
+    statement.rayon_control.join first second
+
+/-- A finished drive's reduction is recovered by running the callback
+on each consumed job. The recorded flow is used only as proof evidence. -/
+theorem rayon_run_callbacks_exact {J E : Type} (drive : RayonDrive J E)
+    (callback : J → Result (statement.rayon_control.Flow E))
+    (returns : ∀ job flow, (job, flow) ∈ drive.completed → callback job = ok flow) :
+    drive.runCallbacks callback = drive.reduction.run := by
+  have folder (consumed : List (J × statement.rayon_control.Flow E))
+      (each : ∀ job flow, (job, flow) ∈ consumed → callback job = ok flow) :
+      (consumed.map Prod.fst).mapM callback = ok (consumed.map Prod.snd) := by
+    induction consumed with
+    | nil => rfl
+    | cons head tail ih =>
+      have first := each head.1 head.2 (List.mem_cons_self ..)
+      have rest := ih (fun j f member => each j f (List.mem_cons_of_mem _ member))
+      simp only [List.map_cons, List.mapM_cons, first, rest, bind_tc_ok]
+      rfl
+  induction drive with
+  | folder consumed skipped =>
+    rw [RayonDrive.runCallbacks, RayonDrive.reduction, folder consumed returns, bind_tc_ok]
+  | split left right ihLeft ihRight =>
+    have leftAt := ihLeft (fun job flow member => returns job flow (List.mem_append_left _ member))
+    have rightAt := ihRight (fun job flow member => returns job flow (List.mem_append_right _ member))
+    rw [RayonDrive.runCallbacks, RayonDrive.reduction, RayonReduction.run, leftAt, rightAt]
+
 private theorem completed_items {J E : Type} (drive : RayonDrive J E) :
     drive.reduction.items = drive.completed.map Prod.snd := by
   induction drive with
