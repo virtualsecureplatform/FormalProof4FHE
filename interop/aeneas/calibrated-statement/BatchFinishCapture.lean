@@ -36,6 +36,84 @@ theorem prepared_batch_extracted_finish_return
     nativeCount countAt _ (prepared_batch_claim_loop_exact target ctx world work prepared c width cols w right)]
   cases workers <;> simp
 
+/-- Compare the two callbacks only at the indices reachable by the extracted loop. -/
+private theorem batch_claim_calls_congr {E : Type}
+    (left right : core.ops.function.FnMut Unit Std.Usize (core.result.Result Unit E))
+    (count : Std.Usize)
+    (agree : ∀ index : Std.Usize, index.val < count.val →
+      left.call_mut () index = right.call_mut () index) :
+    statement.classical_child_calls left () count = statement.classical_child_calls right () count := by
+  have loop : ∀ remaining index, index.val + remaining ≤ count.val →
+      runClassicalChildCalls left remaining index () = runClassicalChildCalls right remaining index () := by
+    intro remaining
+    induction remaining with
+    | zero => intros; rfl
+    | succ remaining ih =>
+      intro index fits
+      have inside : index.val < count.val := by omega
+      have canIncrement : index.val + (1#usize : Std.Usize).val ≤ Usize.max := by
+        have capacity : count.val ≤ Usize.max := by scalar_tac
+        change index.val + 1 ≤ Usize.max
+        omega
+      obtain ⟨next, advanced, valueAt⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := index) (y := 1#usize) canIncrement)
+      have nextFits : next.val + remaining ≤ count.val := by
+        change next.val = index.val + 1 at valueAt
+        omega
+      simp only [runClassicalChildCalls, agree index inside]
+      cases called : right.call_mut () index with
+      | fail error => rfl
+      | div => rfl
+      | ok pair =>
+        obtain ⟨returned, state⟩ := pair
+        cases state
+        cases returned with
+        | Err error => rfl
+        | Ok value =>
+          cases value
+          simp only [bind_tc_ok, advanced, ih next nextFits]
+  rw [classical_child_calls_exact, classical_child_calls_exact]
+  exact loop _ _ (by simp)
+
+open FormalProof4FHE.HasteBoots in
+/-- Exact results at the reachable callback positions certify the extracted
+finish tail, including the original Rayon error on worker failure. -/
+theorem prepared_batch_live_claim_finish_return
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (workers : core.result.Result Unit String)
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2 ^ (ctx.parameters.numVariables.val - ctx.parameters.leftVariables.val))
+    (nativeCount : Std.Usize) (countAt : nativeCount.val = work.binding.queries.val.length)
+    (claim : core.ops.function.FnMut Unit Std.Usize (core.result.Result Unit String))
+    (claimed : workers = .Ok () → ∀ (index : Std.Usize) (bound : index.val < work.binding.queries.val.length),
+      claim.call_mut () index = ok ((if NativeGoldBatchPcsProgram.claim ctx.parameters work.binding
+        ctx.opening ⟨index.val, bound⟩ = .ok () then .Ok () else .Err "incorrect batch opening value"), ())) :
+    statement.batch_finish_tail claim workers () nativeCount =
+      ok (match workers with
+      | .Err error => .Err error
+      | .Ok _ => if NativeGoldBatchPcsProgram.finish ctx.parameters work.binding ctx.opening = .ok ()
+          then .Ok () else .Err "incorrect batch opening value") := by
+  cases workers with
+  | Err error => rw [batch_finish_tail_exact]
+  | Ok value =>
+    cases value
+    have modeled := prepared_batch_extracted_finish_return target ctx world work prepared (.Ok ())
+      c width cols w right nativeCount countAt
+    rw [batch_finish_tail_exact] at modeled ⊢
+    rw [← modeled]
+    apply batch_claim_calls_congr
+    intro index bound
+    rw [countAt] at bound
+    rw [claimed rfl index bound]
+    simp only [batchNativeClaimCallback, dite_eq_left bound, prepared_batch_comparison_exact target ctx world
+      work prepared c width cols w right, bind_tc_ok]
+    by_cases accepted : NativeGoldBatchPcsProgram.claim ctx.parameters work.binding ctx.opening
+        ⟨index.val, bound⟩ = .ok () <;> simp [accepted]
+
 open FormalProof4FHE.HasteBoots in
 /-- Run the checked worker schedule on the guarded encoder's returned
 buffers and pass its exact Rust result into the extracted finish tail. -/

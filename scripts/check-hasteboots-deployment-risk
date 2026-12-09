@@ -959,6 +959,7 @@ def main():
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_encoding_finish",
                     "HasteBootsExtractedStatement.prepared_batch_unsplit_finish_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_extracted_finish",
+                    "HasteBootsExtractedStatement.prepared_batch_live_claim_finish_return",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_opening_receipt",
                     "HasteBootsExtractedStatement.ntt_opening_tail_exact_return_and_log",
                 )
