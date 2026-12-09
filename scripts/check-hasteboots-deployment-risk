@@ -878,6 +878,7 @@ def main():
                 "HasteBootsExtractedStatement.batch_response_count_rejects",
                 "HasteBootsExtractedStatement.prepared_batch_response_after_count_exact",
                 "HasteBootsExtractedStatement.preparedBatchOperandsOfEncoded",
+                "HasteBootsExtractedStatement.prepared_batch_sha512_callback_of_encoded",
                 "HasteBootsExtractedStatement.prepared_batch_index_output_of_start",
                 "HasteBootsExtractedStatement.batch_draw_indices_of_captured_reply",
                 "HasteBootsExtractedStatement.batch_count_guard_of_captured_reply",
