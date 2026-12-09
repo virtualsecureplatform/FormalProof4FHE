@@ -47,15 +47,22 @@ fn check_encoding<T: serde::Serialize>(
     bytes: &[u8],
     value: &T,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let mut remaining = Remaining {
-        input: bytes,
-        pos: 0,
-    };
-    bincode::serde::encode_into_std_write(value, &mut remaining, bincode::config::standard())?;
-    if !statement_reader::matched_file(remaining.input, remaining.pos) {
+    let end = match_encoding(bytes, 0, value)?;
+    if !statement_reader::matched_file(bytes, end) {
         return Err("noncanonical encoding".into());
     }
     Ok(())
+}
+
+/// Compare one serialized value at a byte cursor and return the next cursor.
+fn match_encoding<T: serde::Serialize>(
+    bytes: &[u8],
+    pos: usize,
+    value: &T,
+) -> Result<usize, Error> {
+    let mut remaining = Remaining { input: bytes, pos };
+    bincode::serde::encode_into_std_write(value, &mut remaining, bincode::config::standard())?;
+    Ok(remaining.pos)
 }
 
 pub(super) fn statement_fields(bytes: &[u8]) -> Result<[([F; 728], F); 3], Error> {
@@ -135,4 +142,35 @@ fn verify_request(
     };
     classical::verify::<F, E, _>(bundle, setup.0, &statement, &proof)?;
     Ok((ntt - relation, radix - ntt))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcs::matrix_weighted::Column;
+
+    #[test]
+    fn batch_opening_matches_a_range_inside_the_proof() {
+        let opening = BatchOpening {
+            test: vec![F::new(251)],
+            evaluations: vec![vec![F::new(3)]],
+            columns: vec![Column {
+                values: vec![F::new(42)],
+                path: vec![Digest512([7; 64])],
+            }],
+        };
+        let encoded = bincode::serde::encode_to_vec(&opening, bincode::config::standard()).unwrap();
+        let mut file = vec![11, 22];
+        let start = file.len();
+        file.extend_from_slice(&encoded);
+        let end = file.len();
+        file.push(33);
+
+        assert_eq!(match_encoding(&file, start, &opening).unwrap(), end);
+        assert!(check_encoding(&file[start..end], &opening).is_ok());
+        assert!(check_encoding(&file[start..], &opening).is_err());
+        assert!(match_encoding(&file[..end - 1], start, &opening).is_err());
+        file[end - 1] ^= 1;
+        assert!(match_encoding(&file, start, &opening).is_err());
+    }
 }

@@ -1950,12 +1950,17 @@ entry_body("read", r"^pub\(super\) fn read<.*?^\}", """
 }
 """)
 entry_body("check_encoding", r"^fn check_encoding<.*?^\}", """
-    let mut remaining = Remaining { input: bytes, pos: 0, };
-    bincode::serde::encode_into_std_write(value, &mut remaining, bincode::config::standard())?;
-    if !statement_reader::matched_file(remaining.input, remaining.pos) {
+    let end = match_encoding(bytes, 0, value)?;
+    if !statement_reader::matched_file(bytes, end) {
         return Err("noncanonical encoding".into());
     }
     Ok(())
+}
+""")
+entry_body("match_encoding", r"^fn match_encoding<.*?^\}", """
+    let mut remaining = Remaining { input: bytes, pos };
+    bincode::serde::encode_into_std_write(value, &mut remaining, bincode::config::standard())?;
+    Ok(remaining.pos)
 }
 """)
 entry_body("Remaining::write", r"^impl Write for Remaining<'_> \{.*?^\}", """
