@@ -298,6 +298,28 @@ pub fn match_wire_vector<E, F: FnMut(usize, usize) -> Result<usize, E>>(
     match_ntt_children(first, len, check)
 }
 
+// Match the live row lengths and storage words without buffering a wire image.
+pub fn match_wire_table<T, F: Fn(&T) -> u64>(
+    input: &[u8],
+    pos: usize,
+    table: &[Vec<T>],
+    raw: F,
+) -> Option<usize> {
+    let matched = match_wire_vector(input, pos, table.len(), (), |r, pos| {
+        let row: &[T] = &table[r];
+        match_wire_vector(input, pos, row.len(), (), |i, pos| {
+            match match_wire_word(input, pos, raw(&row[i])) {
+                Some(next) => Ok(next),
+                None => Err(()),
+            }
+        })
+    });
+    match matched {
+        Ok(next) => Some(next),
+        Err(()) => None,
+    }
+}
+
 // Goldilocks extension elements carry a vector header and exactly three words.
 struct Extension;
 

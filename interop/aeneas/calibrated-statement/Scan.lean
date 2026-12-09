@@ -650,6 +650,64 @@ theorem match_wire_table_codec_frame {E F R : Type}
   exact match_wire_row_codec_frame target rowCheck input pos rowLen next mismatch rowState
     table.val[index.val] length rowRun words
 
+/-- The extracted word callback compares the stored word of the actual
+indexed row cell and preserves its captured input, reader, and row. -/
+theorem match_wire_table_word_callback {T F : Type}
+    (raw : core.ops.function.Fn F T Std.U64) (state : F)
+    (input : Slice Std.U8) (row : Slice T) (index start stop : Std.Usize)
+    (updated : statement.match_wire_table.closure.closure T F)
+    (run : (statement.match_wire_table.closure.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple raw).call_mut
+      (input, state, row) (index, start) = ok (.Ok stop, updated)) :
+    updated = (input, state, row) ∧
+      ∃ cell word, row.index_usize index = ok cell ∧ raw.call state cell = ok word ∧
+        statement.match_wire_word input start word = ok (some stop) := by
+  change (do
+    let cell ← row.index_usize index
+    let word ← raw.call state cell
+    match ← statement.match_wire_word input start word with
+    | none => ok (core.result.Result.Err (T := Std.Usize) (), (input, state, row))
+    | some next => ok (core.result.Result.Ok next, (input, state, row))) =
+      ok (core.result.Result.Ok (E := Unit) stop, updated) at run
+  obtain ⟨cell, cellRead, afterCell⟩ := successfulBind run
+  obtain ⟨word, wordRead, afterWord⟩ := successfulBind afterCell
+  obtain ⟨matched, compared, verdict⟩ := successfulBind afterWord
+  cases matched with
+  | none => cases congrArg Prod.fst (Result.ok.inj verdict)
+  | some next =>
+    have same := Result.ok.inj verdict
+    have status := congrArg Prod.fst same
+    change core.result.Result.Ok (E := Unit) next = core.result.Result.Ok stop at status
+    have cursor := core.result.Result.Ok.inj status
+    exact ⟨(congrArg Prod.snd same).symm, cell, word, cellRead, wordRead, by simpa only [cursor] using compared⟩
+
+/-- The outer callback runs the extracted vector check on the indexed live
+row, with the row's actual length and unchanged table and reader state. -/
+theorem match_wire_table_row_callback {T F : Type}
+    (raw : core.ops.function.Fn F T Std.U64) (state : F)
+    (input : Slice Std.U8) (table : Slice (alloc.vec.Vec T)) (index start stop : Std.Usize)
+    (updated : statement.match_wire_table.closure T F)
+    (run : (statement.match_wire_table.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple raw).call_mut
+      (table, input, state) (index, start) = ok (.Ok stop, updated)) :
+    updated = (table, input, state) ∧
+      ∃ row, table.index_usize index = ok row ∧
+        statement.match_wire_vector
+          (statement.match_wire_table.closure.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple raw)
+          input start (alloc.vec.Vec.deref row).len () (input, state, alloc.vec.Vec.deref row) =
+            ok (.Ok stop) := by
+  let check := statement.match_wire_table.closure.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple raw
+  change (do
+    let row ← table.index_usize index
+    let cells := alloc.vec.Vec.deref row
+    let status ← statement.match_wire_vector check input start cells.len () (input, state, cells)
+    ok (status, (table, input, state))) = ok (.Ok stop, updated) at run
+  obtain ⟨row, indexed, afterIndex⟩ := successfulBind run
+  obtain ⟨status, matched, verdict⟩ := successfulBind afterIndex
+  have same := Result.ok.inj verdict
+  have accepted := congrArg Prod.fst same
+  change status = core.result.Result.Ok stop at accepted
+  rw [accepted] at matched
+  exact ⟨(congrArg Prod.snd same).symm, row, indexed, matched⟩
+
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
 theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)

@@ -71,12 +71,8 @@ fn match_folded_tables(
 ) -> Result<usize, Error> {
     let mismatch = "typed NTT folded tables differ from the wire";
     for table in tables {
-        pos = statement_reader::match_wire_vector(bytes, pos, table.len(), mismatch, |r, pos| {
-            let row = &table[r];
-            statement_reader::match_wire_vector(bytes, pos, row.len(), mismatch, |i, pos| {
-                statement_reader::match_wire_word(bytes, pos, row[i].wire_word()).ok_or(mismatch)
-            })
-        })?;
+        pos = statement_reader::match_wire_table(bytes, pos, table, F::wire_word)
+            .ok_or(mismatch)?;
     }
     Ok(pos)
 }
