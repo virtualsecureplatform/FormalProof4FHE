@@ -522,4 +522,50 @@ theorem batch_gold_vector_authenticated_worker_exact {E : Type}
     stride index block coordinate rowsAt strideAt blockAt layout laneBound indexBound coordinateBound
     randomSize testSize valuesSize groupSizes groupsAt]
 
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- For a prepared batch job, the extracted callback returns success exactly
+when the worker replays to true under the same authentication cache. -/
+theorem prepared_batch_vector_worker_exact {E : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (slot : Fin work.jobs.length) (cache : (InputIndexedOracle.Input →ₒ NativeRootMessage.Digest).QueryCache)
+    (authenticated : Bool) (authenticationError coordinateError : E)
+    (random test values : Slice U64) (structured responses : Slice (alloc.vec.Vec U64))
+    (width rows stride index block : Usize)
+    (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
+    (strideAt : stride.val = work.geometry.stride) (blockAt : block.val = work.geometry.blockWidth)
+    (indexAt : index.val = (work.jobs.get slot).index)
+    (observed : simulateQ cache.toPartialImpl (NativeGoldColumnWorker.authentication work.geometry.height
+      (work.jobs.get slot).index work.root (work.jobs.get slot).column) = some authenticated)
+    (randomAt : random.val = work.random.map (fun word => (⟨BitVec.ofFin word⟩ : U64)))
+    (testAt : test.val = work.test.map (fun word => (⟨BitVec.ofFin word⟩ : U64)))
+    (valuesAt : values.val = (work.jobs.get slot).column.values.val.map (fun word => (⟨BitVec.ofFin word⟩ : U64)))
+    (groupsAt : (structured.val.zip responses.val).map (fun pair => (pair.1.val, pair.2.val)) =
+      work.groups.map (fun pair => (pair.1.map (fun word => (⟨BitVec.ofFin word⟩ : U64)),
+        pair.2.map (fun word => (⟨BitVec.ofFin word⟩ : U64))))) :
+    statement.batch_gold_vector_authenticated_worker authenticated random test values structured responses
+        width rows stride index block authenticationError coordinateError = ok (.Ok ()) ↔
+      simulateQ cache.toPartialImpl (NativeGoldBatchPcsProgram.workers work slot) = some true := by
+  obtain ⟨layout, bounded, randomSize, testSize, columnSize, groupSizes⟩ :=
+    prepared_batch_worker_shape ctx world work prepared tables message blockSize blowup constructed
+      (work.jobs.get slot) (List.get_mem _ _)
+  obtain ⟨verdict, scanned, replayed⟩ :=
+    prepared_batch_worker_verdict ctx world work prepared tables message blockSize blowup constructed
+      slot cache authenticated observed
+  rw [batch_gold_vector_authenticated_worker_exact work.geometry random test values structured responses
+    _ width rows stride index block authenticated authenticationError coordinateError rowsAt strideAt blockAt layout
+    (indexAt.symm ▸ bounded) (by change random.val.length = _; rw [randomAt, List.length_map, widthAt, rowsAt]; exact randomSize)
+    (by change test.val.length = _; rw [testAt, List.length_map, widthAt, strideAt]; exact testSize)
+    (by change values.val.length = _; rw [valuesAt, List.length_map, rowsAt, blockAt]; exact columnSize)
+    (by
+      intro group member
+      obtain ⟨pair, present, rfl⟩ := List.mem_map.mp member
+      simpa only [List.length_map, widthAt, rowsAt, strideAt] using groupSizes pair present)
+    groupsAt]
+  rw [randomAt, testAt, valuesAt, widthAt, indexAt, scanned, replayed]
+  simp only [Result.ok.injEq, Option.some.injEq]
+
 end HasteBootsExtractedStatement
