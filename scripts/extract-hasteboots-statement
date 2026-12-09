@@ -568,7 +568,8 @@ for rows in ("coefficients", "evaluations"):
         .map(|v| compressed_value(shape, v, &compression))
         .collect::<Result<Vec<_>, _>>()?;
 """
-for side in ("coefficient", "evaluation"):
+ntt_opening_calls = []
+for slot, side in enumerate(("coefficient", "evaluation")):
     opening_suffix += f"""
     {side}s
         .parameters
@@ -581,10 +582,16 @@ for side in ("coefficient", "evaluation"):
         )
         .map_err(convert)?;
 """
+    ntt_opening_calls.append(f"    open_batch({slot})?;")
 opening_suffix += "Ok(()) }"
 ntt_body = verify_body[verify_body.index("{"):]
 if re.sub(r"\s+", "", ntt_body) != re.sub(r"\s+", "", "{" + ntt_prefix + opening_suffix):
     raise SystemExit("Canonical NTT binding, row checks or batch openings differ from the audited sequence")
+# Abstract only the two verified calls (including their error conversion).
+# A single mutable callback retains their shared transcript across the calls.
+ntt_opening_tail_fn = (
+    "\npub fn ntt_opening_tail<E, F: FnMut(usize) -> Result<(), E>>(mut open_batch: F) -> Result<(), E> {\n"
+    + "\n".join(ntt_opening_calls) + "\n    Ok(())\n}\n")
 fragment(plain_backend, r"fn verify_many\([^{}]*\) -> Result<\(\), Self::Error> \{\s*"
          r"Parameters::verify_many::<F, H>\(self, t, root, queries, values, proof\)\s*\}")
 batch_source = pinned_file("pcs/src/matrix_weighted.rs")
@@ -7509,7 +7516,7 @@ combined.write_text(statement_reader.read_text() + digit_count + child_counts + 
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -8617,6 +8624,7 @@ decls.append("HasteBootsExtractedStatement.classical_stage_extracted_loops_accep
 decls.append("HasteBootsExtractedStatement.classical_child_calls_step")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_range_exact")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_exact")
+decls.append("HasteBootsExtractedStatement.ntt_opening_tail_exact")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_ntt_trace_acceptance")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_ntt_acceptance")
 decls.append("HasteBootsExtractedStatement.classical_child_calls_radix_acceptance")

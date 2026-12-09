@@ -5753,6 +5753,43 @@ theorem classical_child_calls_exact {E F : Type}
   classical_child_calls_range_exact call ⟨0#usize, count⟩ verify count.val
     (Nat.sub_zero count.val)
 
+/-- The extracted NTT tail runs the coefficient opening before the
+evaluation opening, passing the updated callback state and preserving errors. -/
+theorem ntt_opening_tail_exact {E F : Type}
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E)) (native : F) :
+    statement.ntt_opening_tail call native = statement.classical_child_calls call native 2#usize := by
+  have increment (i j : Std.Usize) (same : i.val + (1#usize : Std.Usize).val = j.val) :
+      i + 1#usize = ok j := by
+    have fits : i.val + (1#usize : Std.Usize).val ≤ Std.Usize.max := by rw [same]; scalar_tac
+    obtain ⟨next, added, value⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) fits)
+    have congruent : next = j := UScalar.eq_of_val_eq (value.trans same)
+    exact congruent ▸ added
+  rw [classical_child_calls_exact]
+  change statement.ntt_opening_tail call native = runClassicalChildCalls call 2 0#usize native
+  rw [statement.ntt_opening_tail, runClassicalChildCalls]
+  cases first : call.call_mut native 0#usize with
+  | fail _ | div => rfl
+  | ok pair =>
+    obtain ⟨returned, updated⟩ := pair
+    cases returned with
+    | Err _ => rfl
+    | Ok success =>
+      cases success
+      have next := increment 0#usize 1#usize rfl
+      simp only [bind_tc_ok, next, runClassicalChildCalls]
+      cases call.call_mut updated 1#usize with
+      | fail _ | div => rfl
+      | ok pair =>
+        obtain ⟨returned, updated⟩ := pair
+        cases returned with
+        | Err _ => rfl
+        | Ok success =>
+          cases success
+          have next := increment 1#usize 2#usize rfl
+          rw [next]
+          rfl
+
 /-- The callback form preserves the updated verifier state when it
 continues. An error returns before any subsequent child call. -/
 private theorem classical_child_handoff_step {E F : Type}
