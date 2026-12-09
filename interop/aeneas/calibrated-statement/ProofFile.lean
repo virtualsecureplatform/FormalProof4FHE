@@ -1246,6 +1246,125 @@ theorem prepared_batch_group_array_exact
   simpa only [emptyRepresentatives, emptyGroups, List.map_nil, List.nil_append, queryOrder, BatchGrouping.compute]
     using exactGroups
 
+private theorem batch_group_find_loop_unfold {F : Type}
+    (call : core.ops.function.FnMut F Std.Usize Bool) (representatives : Slice Std.Usize)
+    (state : F) (group : Std.Usize) :
+    statement.batch_group_find_loop call representatives state group =
+      match statement.batch_group_find_loop.body call representatives state group with
+      | ok (.cont (updated, next)) => statement.batch_group_find_loop call representatives updated next
+      | ok (.done found) => ok found
+      | fail error => fail error
+      | div => div := by
+  unfold statement.batch_group_find_loop
+  rw [loop]
+  dsimp only
+  cases statement.batch_group_find_loop.body call representatives state group with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+/-- The production first-match search returns the index of the first
+representative with a matching key, or none if every comparison fails. -/
+theorem batch_group_find_exact {F : Type}
+    (call : core.ops.function.FnMut F Std.Usize Bool) (representatives : Slice Std.Usize)
+    (predicate : Std.Usize → Bool)
+    (compared : ∀ state index, index ∈ representatives.val →
+      ∃ updated, call.call_mut state index = ok (predicate index, updated))
+    (state : F) :
+    ∃ group, statement.batch_group_find call representatives state = ok group ∧
+      group.map UScalar.val =
+        let found := representatives.val.findIdx predicate
+        if found < representatives.val.length then some found else none := by
+  have search : ∀ entries : List Std.Usize, ∀ (start : Std.Usize) (native : F),
+      representatives.val.drop start.val = entries →
+      ∃ group, statement.batch_group_find_loop call representatives native start = ok group ∧
+        group.map UScalar.val =
+          let found := entries.findIdx predicate
+          if found < entries.length then some (start.val + found) else none := by
+    intro entries
+    induction entries with
+    | nil =>
+      intro start native remaining
+      have past : representatives.val.length ≤ start.val := List.drop_eq_nil_iff.mp remaining
+      have guard : ¬ start < Slice.len representatives := by
+        change ¬ start.val < (Slice.len representatives).val
+        rw [Slice.len_val]
+        exact Nat.not_lt.mpr past
+      refine ⟨none, ?_, by simp⟩
+      rw [batch_group_find_loop_unfold]
+      simp [statement.batch_group_find_loop.body, guard]
+    | cons first rest ih =>
+      intro start native remaining
+      have size := congrArg List.length remaining
+      simp only [List.length_drop, List.length_cons] at size
+      have inside : start.val < representatives.val.length := by omega
+      have guard : start < Slice.len representatives := by
+        change start.val < (Slice.len representatives).val
+        rwa [Slice.len_val]
+      obtain ⟨representative, read, representativeAt⟩ :=
+        WP.spec_imp_exists (Slice.index_usize_spec representatives start inside)
+      rw [List.drop_eq_getElem_cons inside] at remaining
+      obtain ⟨firstAt, restAt⟩ := List.cons.inj remaining
+      have loaded : representative = first := representativeAt.trans firstAt
+      have member : first ∈ representatives.val := firstAt ▸ List.getElem_mem inside
+      obtain ⟨updated, called⟩ := compared native first member
+      cases matched : predicate first with
+      | true =>
+        refine ⟨some start, ?_, ?_⟩
+        · rw [batch_group_find_loop_unfold]
+          simp [statement.batch_group_find_loop.body, guard, read, loaded, called, matched, bind_tc_ok]
+        · simp [List.findIdx_cons, matched]
+      | false =>
+        have fits : start.val + (1#usize : Std.Usize).val ≤ Usize.max := by
+          have capacity := representatives.property
+          change start.val + 1 ≤ Usize.max
+          omega
+        obtain ⟨next, advanced, nextAt⟩ :=
+          WP.spec_imp_exists (Usize.add_spec (x := start) (y := 1#usize) fits)
+        change next.val = start.val + 1 at nextAt
+        have suffix : representatives.val.drop next.val = rest := by
+          simpa only [nextAt] using restAt
+        obtain ⟨group, found, indexAt⟩ := ih next updated suffix
+        refine ⟨group, ?_, ?_⟩
+        · rw [batch_group_find_loop_unfold]
+          simp [statement.batch_group_find_loop.body, guard, read, loaded, called, matched, advanced, bind_tc_ok, found]
+        · rw [indexAt]
+          simp only [List.findIdx_cons, matched, Bool.false_eq_true, ite_false, List.length_cons]
+          by_cases valid : rest.findIdx predicate < rest.length <;>
+            simp [valid, nextAt, Nat.add_assoc, Nat.add_left_comm, Nat.add_comm]
+  obtain ⟨group, ran, found⟩ := search representatives.val 0#usize state (by simp)
+  exact ⟨group, ran, by simpa using found⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- A native representative search followed by its update implements one
+canonical grouping step when the callback compares canonical left prefixes. -/
+theorem batch_group_find_and_update_exact {F Key : Type} [DecidableEq Key]
+    (call : core.ops.function.FnMut F Std.Usize Bool) (key : Std.Usize → Key)
+    (representatives groups : alloc.vec.Vec Std.Usize) (index : Std.Usize) (state : F)
+    (compared : ∀ current representative, representative ∈ representatives.val →
+      ∃ updated, call.call_mut current representative = ok (decide (key representative = key index), updated))
+    (room : groups.val.length < Usize.max) (representativeRoom : representatives.val.length < Usize.max) :
+    ∃ group representatives' groups',
+      statement.batch_group_find call (alloc.vec.Vec.deref representatives) state = ok group ∧
+      statement.batch_group_update representatives groups index group = ok (representatives', groups') ∧
+      let step := BatchGrouping.step (representatives.val.map key) (key index)
+      representatives'.val.map key = step.1 ∧
+      groups'.val.map UScalar.val = groups.val.map UScalar.val ++ [step.2] := by
+  obtain ⟨group, found, indexAt⟩ :=
+    batch_group_find_exact call (alloc.vec.Vec.deref representatives)
+      (fun j => decide (key j = key index)) compared state
+  have chosen : group.map UScalar.val =
+      let keys := representatives.val.map key
+      let found := keys.findIdx (fun entry => decide (entry = key index))
+      if found < keys.length then some found else none := by
+    let position := representatives.val.findIdx (fun j => decide (key j = key index))
+    change group.map UScalar.val =
+      (if position < representatives.val.length then some position else none) at indexAt
+    dsimp only [position] at indexAt
+    simpa only [batch_findIdx_project, List.length_map] using indexAt
+  obtain ⟨representatives', groups', updated, exactStep⟩ :=
+    batch_group_update_exact key representatives groups index group room representativeRoom chosen
+  exact ⟨group, representatives', groups', found, updated, exactStep⟩
+
 /-- Every original query in a prepared batch selects a response in range,
 and its checked right suffix produces a result. Only the claimed field
 values can then cause the terminal comparison to reject. -/

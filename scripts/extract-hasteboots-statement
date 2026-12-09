@@ -740,11 +740,34 @@ native_group_update = """            match group {
                 }
             }"""
 patched_group_update = "            batch_group_update(&mut representatives, &mut groups, i, group);"
+batch_group_find_source = """
+/// Return the first representative that matches the current query.
+pub fn batch_group_find<F: FnMut(usize) -> bool>(
+    representatives: &[usize], mut predicate: F,
+) -> Option<usize> {
+    let mut group = 0;
+    while group < representatives.len() {
+        if predicate(representatives[group]) {
+            return Some(group);
+        }
+        group += 1;
+    }
+    None
+}
+"""
+native_group_find = """            let group = representatives
+                .iter()
+                .position(|&j| queries[j][..self.left_vars] == query[..self.left_vars]);"""
+patched_group_find = """            let group = batch_group_find(&representatives, |j| {
+                queries[j][..self.left_vars] == query[..self.left_vars]
+            });"""
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(native_group_update) != 1
-    or patched_batch_source != (
-        batch_source.replace(original_batch_finish, patched_batch_finish).replace(native_group_update, patched_group_update)
-        + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source + batch_group_update_source
+    or batch_source.count(native_group_find) != 1 or patched_batch_source != (
+        batch_source.replace(original_batch_finish, patched_batch_finish)
+        .replace(native_group_update, patched_group_update).replace(native_group_find, patched_group_find)
+        + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source
+        + batch_group_update_source + batch_group_find_source
     )
 ):
     raise SystemExit("Production batch verifier differs from the checked worker and claim tail")
@@ -752,6 +775,7 @@ batch_finish_tail_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_fin
 
 batch_claim_operands_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_claim_operands<.*?^\}") + "\n"
 batch_group_update_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_group_update\(.*?^\}") + "\n"
+batch_group_find_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_group_find<.*?^\}") + "\n"
 # Ignore indentation around method chains while preserving strings and
 # identifier boundaries in the compared source.
 def rust_tokens(source):
@@ -7941,7 +7965,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_claim_operands_fn + batch_group_update_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -8531,6 +8555,8 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.batch_index_grouping_exact",
          "HasteBootsExtractedStatement.batch_query_grouping_exact",
          "HasteBootsExtractedStatement.batch_group_update_exact",
+         "HasteBootsExtractedStatement.batch_group_find_exact",
+         "HasteBootsExtractedStatement.batch_group_find_and_update_exact",
          "HasteBootsExtractedStatement.batch_group_update_trace_exact",
          "HasteBootsExtractedStatement.prepared_batch_group_array_exact",
          "HasteBootsExtractedStatement.batch_opening_dimension_guard",
