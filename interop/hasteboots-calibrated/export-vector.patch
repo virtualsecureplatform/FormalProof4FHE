@@ -340,18 +340,18 @@ index 5215991..20016bb 100644
      }
 
      fn structured<F: PrimeField>(&self, query: &[MatrixPair<F>]) -> Result<Vec<F>, Error> {
-@@ -686,9 +669,7 @@
+@@ -686,9 +669,5 @@
          let mut result = vec![F::zero(); self.width * rows];
          for (left, weight) in weights.iter().enumerate() {
-             for a in 0..self.width {
+-            for a in 0..self.width {
 -                for c in 0..self.width {
 -                    result[a * rows + left * self.width + c] = weight.values()[a * self.width + c];
 -                }
-+                copy_structured_weight_row(weight.values(), &mut result, self.width, rows, left, a);
-             }
+-            }
++            copy_structured_weight_matrix(weight.values(), &mut result, self.width, rows, left);
          }
          Ok(result)
-@@ -739,20 +720,18 @@
+@@ -739,20 +718,18 @@
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -378,7 +378,7 @@ index 5215991..20016bb 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +867,14 @@
+@@ -888,12 +865,14 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -397,7 +397,7 @@ index 5215991..20016bb 100644
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1068,349 @@
+@@ -1087,3 +1066,360 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -745,6 +745,17 @@ index 5215991..20016bb 100644
 +    while channel < width {
 +        output[target_start + channel] = source[source_start + channel];
 +        channel += 1;
++    }
++}
++
++/// Copy all rows of one matrix into the structured weights.
++pub fn copy_structured_weight_matrix<T: Copy>(
++    source: &[T], output: &mut [T], width: usize, rows: usize, left: usize,
++) {
++    let mut lane = 0;
++    while lane < width {
++        copy_structured_weight_row(source, output, width, rows, left, lane);
++        lane += 1;
 +    }
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs

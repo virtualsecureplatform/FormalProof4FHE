@@ -1493,11 +1493,13 @@ where
     Ok(weights)
 }
 """
-original_structured_weight_row = """                for c in 0..self.width {
+original_structured_weight_lanes = """            for a in 0..self.width {
+                for c in 0..self.width {
                     result[a * rows + left * self.width + c] = weight.values()[a * self.width + c];
-                }"""
-patched_structured_weight_row = """                copy_structured_weight_row(weight.values(), &mut result, self.width, rows, left, a);"""
-structured_weight_row_source = """
+                }
+            }"""
+patched_structured_weight_lanes = """            copy_structured_weight_matrix(weight.values(), &mut result, self.width, rows, left);"""
+structured_weight_copy_source = """
 /// Copy one matrix row into its lane-major block in the structured weights.
 pub fn copy_structured_weight_row<T: Copy>(
     source: &[T], output: &mut [T], width: usize, rows: usize, left: usize, lane: usize,
@@ -1510,11 +1512,22 @@ pub fn copy_structured_weight_row<T: Copy>(
         channel += 1;
     }
 }
+
+/// Copy all rows of one matrix into the structured weights.
+pub fn copy_structured_weight_matrix<T: Copy>(
+    source: &[T], output: &mut [T], width: usize, rows: usize, left: usize,
+) {
+    let mut lane = 0;
+    while lane < width {
+        copy_structured_weight_row(source, output, width, rows, left, lane);
+        lane += 1;
+    }
+}
 """
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(original_batch_dimensions) != 1
         or batch_source.count(original_batch_binding_tail) != 1
-        or batch_source.count(original_structured_weight_row) != 1
+        or batch_source.count(original_structured_weight_lanes) != 1
         or batch_source.count(original_atomic_worklist) != 1 or batch_source.count(original_batch_count_guard) != 1
         or batch_source.count(original_batch_dimensions + batch_sampling_guard_end + original_batch_sampling) != 1
         or batch_source.count(original_context_digest_sequence) != 1 or patched_batch_source != (
@@ -1529,13 +1542,13 @@ if (batch_source.count(original_batch_finish) != 1 or batch_source.count(origina
         .replace(original_finish_fold, patched_finish_fold)
         .replace(original_atomic_worklist, patched_atomic_worklist)
         .replace(original_batch_count_guard, patched_batch_count_guard)
-        .replace(original_structured_weight_row, patched_structured_weight_row)
+        .replace(original_structured_weight_lanes, patched_structured_weight_lanes)
         + batch_finish_tail_source + batch_claim_loop_source + batch_claim_operands_source
         + batch_group_update_source + batch_group_find_source + batch_prefix_equal_source
         + batch_group_compare_source + batch_group_queries_source + batch_finish_claims_source
         + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source + finish_fold_source
         + batch_dimensions_loop_source + batch_dimensions_source + batch_bind_inputs_source + batch_bind_message_source + context_digest_updates_source + batch_draw_samples_source
-        + batch_atomic_worklist_source + batch_dedup_source + batch_sort_source + batch_structured_weights_source + structured_weight_row_source
+        + batch_atomic_worklist_source + batch_dedup_source + batch_sort_source + batch_structured_weights_source + structured_weight_copy_source
     )
 ):
     raise SystemExit("Production verifier differs from the checked batch shape, sampling, finish, grouping or response copy")
@@ -3256,6 +3269,9 @@ batch_structured_weights_fn = "\n" + fragment(
 ) + "\n"
 structured_weight_row_fn = "\n" + fragment(
     patched_batch_source, r"^pub fn copy_structured_weight_row<.*?^\}"
+) + "\n"
+structured_weight_matrix_fn = "\n" + fragment(
+    patched_batch_source, r"^pub fn copy_structured_weight_matrix<.*?^\}"
 ) + "\n"
 get_indices = fragment(transcript_source, r"^    pub fn get_index_challenges\(.*?^    \}")
 fragment(get_indices, r'if !domain\.is_power_of_two\(\) \|\| count\.checked_mul\(8\)\.is_none\(\) \{\s*'
@@ -6835,9 +6851,9 @@ use algebra::PrimeField;
 use algebra::matrix_weighted::ShapeError as Error;
 struct Geometry { width: usize, left_vars: usize }
 impl Geometry {
-""" + structured_weights.replace(original_structured_weight_row, patched_structured_weight_row) + """
+""" + structured_weights.replace(original_structured_weight_lanes, patched_structured_weight_lanes) + """
 }
-""" + structured_weight_row_fn + """
+""" + structured_weight_row_fn + structured_weight_matrix_fn + """
 fn matrix(values: [u64; 4]) -> Matrix<Goldilocks> {
     Matrix::new(2, values.into_iter().map(Goldilocks::new).collect()).unwrap()
 }
@@ -9152,7 +9168,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10354,6 +10370,7 @@ decls.append("HasteBootsExtractedStatement.copy_structured_weight_row_exact")
 decls.append("HasteBootsExtractedStatement.production_structured_weight_row_exact")
 decls.append("HasteBootsExtractedStatement.structured_weight_blocks_disjoint")
 decls.append("HasteBootsExtractedStatement.structured_weight_layout_of_words")
+decls.append("HasteBootsExtractedStatement.production_structured_weight_matrix_exact")
 decls.append("HasteBootsExtractedStatement.batch_collect_structured_exact")
 decls.append("HasteBootsExtractedStatement.production_batch_structured_weights_exact")
 decls.append("HasteBootsExtractedStatement.batch_draw_samples_exact")

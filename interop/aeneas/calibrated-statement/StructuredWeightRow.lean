@@ -229,4 +229,102 @@ theorem structured_weight_layout_of_words {T : Type} (output : Slice T) (width :
   · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
     rfl
 
+private theorem copy_structured_weight_matrix_loop_unfold {T : Type} (copy : core.marker.Copy T)
+    (source output : Slice T) (width rows left lane : Std.Usize) :
+    statement.copy_structured_weight_matrix_loop copy source output width rows left lane =
+      match statement.copy_structured_weight_matrix_loop.body copy source width rows left output lane with
+      | ok (.cont (updated, next)) =>
+        statement.copy_structured_weight_matrix_loop copy source updated width rows left next
+      | ok (.done finished) => ok finished
+      | fail error => fail error
+      | div => div := by
+  unfold statement.copy_structured_weight_matrix_loop
+  rw [loop]
+  dsimp only
+  cases statement.copy_structured_weight_matrix_loop.body copy source width rows left output lane with
+  | ok action => cases action <;> rfl
+  | fail _ | div => rfl
+
+open FormalProof4FHE.HasteBoots in
+/-- The extracted lane traversal places every word of one matrix in the
+checker layout and preserves all words belonging to the other matrices. -/
+theorem production_structured_weight_matrix_exact {T : Type} (copy : core.marker.Copy T)
+    (source output : Slice T) (width rows left : Std.Usize)
+    (matrices : List NativeGoldMatrix.Matrix) (valid : NativeGoldMatrixWeights.Valid width.val matrices)
+    (leftIn : left.val < matrices.length)
+    (rowsAt : rows.val = matrices.length * width.val)
+    (outputAt : output.val.length = width.val * rows.val)
+    (decode : T → NativeFieldRepresentation.GoldWord)
+    (sourceAt : source.val.map decode = (matrices.get ⟨left.val, leftIn⟩).values) :
+    let address (lane : Fin width.val) (cell : Fin matrices.length) (channel : Fin width.val) :=
+      lane.val * rows.val + cell.val * width.val + channel.val
+    ∃ finished, statement.copy_structured_weight_matrix copy source output width rows left = ok finished ∧
+      finished.val.length = output.val.length ∧
+      (∀ lane channel, (finished.val[address lane ⟨left.val, leftIn⟩ channel]?).map decode =
+        (NativeGoldPcsArithmetic.layout width.val matrices)[address lane ⟨left.val, leftIn⟩ channel]?) ∧
+      ∀ lane cell channel, cell.val ≠ left.val →
+        finished.val[address lane cell channel]? = output.val[address lane cell channel]? := by
+  let address (lane : Fin width.val) (cell : Fin matrices.length) (channel : Fin width.val) :=
+    lane.val * rows.val + cell.val * width.val + channel.val
+  let target : Fin matrices.length := ⟨left.val, leftIn⟩
+  let correct (buffer : Slice T) (lane channel : Fin width.val) :=
+    (buffer.val[address lane target channel]?).map decode =
+      (NativeGoldPcsArithmetic.layout width.val matrices)[address lane target channel]?
+  let preserved (buffer : Slice T) :=
+    ∀ lane cell channel, cell.val ≠ left.val →
+      buffer.val[address lane cell channel]? = output.val[address lane cell channel]?
+  have traverse (remaining : Nat) (current : Slice T) (slot : Std.Usize)
+      (lengthAt : current.val.length = output.val.length)
+      (slotBound : slot.val ≤ width.val) (count : width.val - slot.val = remaining)
+      (written : ∀ lane : Fin width.val, lane.val < slot.val → ∀ channel, correct current lane channel)
+      (outside : preserved current) :
+      ∃ finished, statement.copy_structured_weight_matrix_loop copy source current width rows left slot = ok finished ∧
+        finished.val.length = output.val.length ∧ (∀ lane channel, correct finished lane channel) ∧
+        preserved finished := by
+    induction remaining generalizing current slot with
+    | zero =>
+      have inactive : ¬ slot < width := by change ¬ slot.val < width.val; omega
+      refine ⟨current, ?_, lengthAt, fun lane channel => written lane (by have := lane.isLt; omega) channel, outside⟩
+      rw [copy_structured_weight_matrix_loop_unfold]
+      simp only [statement.copy_structured_weight_matrix_loop.body, ite_eq_right inactive]
+    | succ remaining ih =>
+      have inside : slot.val < width.val := by omega
+      have active : slot < width := inside
+      let lane : Fin width.val := ⟨slot.val, inside⟩
+      obtain ⟨updated, copied, sameSize, rowWords, unchanged⟩ :=
+        production_structured_weight_row_exact copy source current width rows left slot matrices valid
+          inside leftIn rowsAt (lengthAt.trans outputAt) decode sourceAt
+      obtain ⟨next, advanced, nextAt⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := slot) (y := 1#usize) (by scalar_tac))
+      change next.val = slot.val + 1 at nextAt
+      have keep (oldLane : Fin width.val) (cell : Fin matrices.length) (channel : Fin width.val)
+          (different : lane ≠ oldLane ∨ target ≠ cell) :
+          updated.val[address oldLane cell channel]? = current.val[address oldLane cell channel]? := by
+        apply unchanged
+        simpa only [address, rowsAt, lane, target] using
+          structured_weight_blocks_disjoint width.val matrices.length lane oldLane target cell channel different
+      have nextWritten (oldLane : Fin width.val) (earlier : oldLane.val < next.val)
+          (channel : Fin width.val) : correct updated oldLane channel := by
+        by_cases same : lane = oldLane
+        · subst oldLane
+          exact rowWords channel.val channel.isLt
+        · have strict : oldLane.val < slot.val := by
+            have different : oldLane.val ≠ slot.val := fun equal => same (Fin.ext equal.symm)
+            omega
+          unfold correct
+          rw [keep oldLane target channel (Or.inl same)]
+          exact written oldLane strict channel
+      have nextOutside : preserved updated := by
+        intro oldLane cell channel different
+        rw [keep oldLane cell channel (Or.inr (fun same => different (congrArg Fin.val same.symm)))]
+        exact outside oldLane cell channel different
+      obtain ⟨finished, ran, size, words, unchanged⟩ := ih updated next (sameSize.trans lengthAt)
+        (by omega) (by omega) nextWritten nextOutside
+      refine ⟨finished, ?_, size, words, unchanged⟩
+      rw [copy_structured_weight_matrix_loop_unfold]
+      simp only [statement.copy_structured_weight_matrix_loop.body, ite_eq_left active, copied, advanced, bind_tc_ok, ran]
+  simpa only [statement.copy_structured_weight_matrix] using
+    traverse width.val output 0#usize rfl (by simp) (by simp)
+      (by intro _ h; change _ < 0 at h; omega) (by intro _ _ _ _; rfl)
+
 end HasteBootsExtractedStatement

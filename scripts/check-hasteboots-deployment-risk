@@ -1265,6 +1265,8 @@ def main():
             "HasteBootsExtractedStatement.structured_weight_blocks_disjoint",
             "HasteBootsExtractedStatement.structured_weight_layout_of_words",
         )
+    if has_lean_declaration(statement, "theorem", "production_structured_weight_matrix_exact"):
+        declarations += ("HasteBootsExtractedStatement.production_structured_weight_matrix_exact",)
     if has_lean_declaration(statement, "theorem", "production_batch_structured_weights_exact"):
         declarations += (
             "HasteBootsExtractedStatement.batch_collect_structured_exact",
