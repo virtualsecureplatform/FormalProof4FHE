@@ -19,6 +19,60 @@ private theorem batch_native_item_success (item : core.result.Result Unit statem
   cases item <;> simp [batchNativeCallbackItem]
 
 open FormalProof4FHE.HasteBoots in
+private theorem prepared_batch_native_worker_result
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (slot : Fin work.jobs.length) (random test values : Slice Std.U64)
+    (structured responses : Slice (alloc.vec.Vec Std.U64))
+    (width rows stride index block : Std.Usize)
+    (widthAt : width.val = work.width) (rowsAt : rows.val = work.geometry.rows)
+    (strideAt : stride.val = work.geometry.stride) (indexAt : index.val = (work.jobs.get slot).index)
+    (blockAt : block.val = work.geometry.blockWidth) :
+    let job := work.jobs.get slot
+    let words := fun raw : List NativeFieldRepresentation.GoldWord =>
+      raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
+    let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+      (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+    random.val = words work.random →
+    test.val = words work.test →
+    values.val = words job.column.values.val →
+    ((structured.val.zip responses.val).map fun group => (group.1.val, group.2.val)) =
+      work.groups.map (fun group => (words group.1, words group.2)) →
+    ∃ result, statement.batch_gold_vector_native_worker auth random test values structured responses
+      width rows stride index block = ok result ∧
+      (result = .Ok () ↔
+        (if auth then (List.range work.width).allM (fun lane => (List.range work.geometry.blockWidth).allM
+          (batchRawCoordinate work.geometry (words work.random) (words work.test)
+            (words job.column.values.val) (work.groups.map (fun group => (words group.1, words group.2)))
+            job.index lane)) else ok false) = ok true) := by
+  dsimp only
+  intro randomRead testRead valuesRead groupsRead
+  let job := work.jobs.get slot
+  let words := fun raw : List NativeFieldRepresentation.GoldWord =>
+    raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
+  obtain ⟨layout, bounded, randomSize, testSize, columnSize, groupSizes⟩ :=
+    prepared_batch_worker_shape ctx world work prepared tables message blockSize blowup constructed job (List.get_mem _ _)
+  let groups := work.groups.map (fun group => (words group.1, words group.2))
+  have nativeGroups : ∀ group ∈ groups,
+      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val := by
+    intro group member
+    obtain ⟨source, present, rfl⟩ := List.mem_map.mp member
+    simpa only [words, List.length_map, widthAt, rowsAt, strideAt] using groupSizes source present
+  let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+    (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+  obtain ⟨result, computed, checked⟩ := batch_gold_vector_native_worker_exact work.geometry random test values structured responses groups width rows
+    stride index block auth rowsAt strideAt blockAt layout (indexAt.symm ▸ bounded)
+    (by change random.val.length = _; rw [randomRead, widthAt, rowsAt, List.length_map]; exact randomSize)
+    (by change test.val.length = _; rw [testRead, widthAt, strideAt, List.length_map]; exact testSize)
+    (by change values.val.length = _; rw [valuesRead, rowsAt, blockAt, List.length_map]; exact columnSize)
+    nativeGroups groupsRead
+  rw [randomRead, testRead, valuesRead, widthAt, indexAt] at checked
+  exact ⟨result, computed, checked⟩
+
+open FormalProof4FHE.HasteBoots in
 /-- An error-preserving worker return supplies the replay callback check with the pinned error label. -/
 theorem prepared_batch_callback_of_vector_native_return
     (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
@@ -50,29 +104,12 @@ theorem prepared_batch_callback_of_vector_native_return
     PreparedBatchCallbackChecks world work job.index job.column flow := by
   dsimp only
   intro randomRead testRead valuesRead groupsRead returned
-  let job := work.jobs.get slot
-  let words := fun raw : List NativeFieldRepresentation.GoldWord =>
-    raw.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64))
-  obtain ⟨layout, bounded, randomSize, testSize, columnSize, groupSizes⟩ :=
-    prepared_batch_worker_shape ctx world work prepared tables message blockSize blowup constructed job (List.get_mem _ _)
-  let groups := work.groups.map (fun group => (words group.1, words group.2))
-  have nativeGroups : ∀ group ∈ groups,
-      group.1.length = width.val * rows.val ∧ group.2.length = width.val * stride.val := by
-    intro group member
-    obtain ⟨source, present, rfl⟩ := List.mem_map.mp member
-    simpa only [words, List.length_map, widthAt, rowsAt, strideAt] using groupSizes source present
-  let auth := (OracleProgram.run (NativeHashOracleBridge.compile
-    (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
-  change statement.batch_gold_vector_native_worker auth random test values structured responses
-    width rows stride index block = ok item at returned
-  obtain ⟨result, computed, checked⟩ := batch_gold_vector_native_worker_exact work.geometry random test values structured responses groups width rows
-    stride index block auth rowsAt strideAt blockAt layout (indexAt.symm ▸ bounded)
-    (by change random.val.length = _; rw [randomRead, widthAt, rowsAt, List.length_map]; exact randomSize)
-    (by change test.val.length = _; rw [testRead, widthAt, strideAt, List.length_map]; exact testSize)
-    (by change values.val.length = _; rw [valuesRead, rowsAt, blockAt, List.length_map]; exact columnSize)
-    nativeGroups groupsRead
+  obtain ⟨result, computed, checked⟩ :=
+    prepared_batch_native_worker_result ctx world work prepared tables message blockSize blowup constructed
+      slot random test values structured responses width rows stride index block widthAt rowsAt strideAt indexAt
+      blockAt randomRead testRead valuesRead groupsRead
   have same : result = item := Result.ok.inj (computed.symm.trans returned)
-  rw [same, randomRead, testRead, valuesRead, widthAt, indexAt] at checked
+  rw [same] at checked
   have label := rayon_callback_result_success (batchNativeCallbackItem item) flow branched
   exact label.trans ((batch_native_item_success item).trans checked)
 
@@ -89,6 +126,56 @@ structure PreparedBatchNativeReturn (world : InputIndexedOracle.World)
     statement.batch_gold_vector_native_worker auth random test values structured responses width rows stride index block =
       ok item
   branched : statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+private theorem prepared_batch_native_column_refines_worker {F : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (slot : Fin work.jobs.length) (operands : PreparedBatchVectorOperands work slot)
+    (copy : core.marker.Copy NativeRootMessage.Digest)
+    (cmp : core.cmp.PartialEq NativeRootMessage.Digest NativeRootMessage.Digest)
+    (hash : core.ops.function.FnMut F (NativeRootMessage.Digest × NativeRootMessage.Digest)
+      NativeRootMessage.Digest)
+    (state : F) (leaf : NativeRootMessage.Digest) (siblings : List NativeRootMessage.Digest)
+    (path : Slice NativeRootMessage.Digest)
+    (contents : path.val = leaf :: siblings)
+    (columnPath : (work.jobs.get slot).column.path.val = leaf :: siblings)
+    (compares : ∀ digest, cmp.eq digest work.root = ok (digest == work.root))
+    (leafCompares : ∀ digest, cmp.ne leaf digest = ok (decide (digest ≠ leaf)))
+    (hashes : ∀ left right, hash.call_mut state (left, right) =
+      ok (InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.nodeInput left right), state))
+    (observedLeaf : NativeRootMessage.Digest)
+    (leafHash : observedLeaf = InputIndexedOracle.sha512 world
+      (columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values)) :
+    let job := work.jobs.get slot
+    let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+      (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+    statement.batch_gold_vector_native_column copy cmp hash observedLeaf work.root path state
+      operands.random operands.test operands.values operands.structured operands.responses
+      operands.width operands.rows operands.stride operands.index operands.block =
+    statement.batch_gold_vector_native_worker auth operands.random operands.test operands.values
+      operands.structured operands.responses operands.width operands.rows operands.stride operands.index operands.block := by
+  obtain ⟨size, heightBound⟩ := prepared_batch_path_shape target ctx world work prepared slot
+  have depth : siblings.length = work.geometry.height := by
+    rw [columnPath, List.length_cons] at size
+    omega
+  have bounded : siblings.length ≤ System.Platform.numBits := depth.symm ▸ heightBound
+  have checked := single_column_authentication_world_exact copy cmp hash operands.index leaf work.root
+    (work.jobs.get slot).column siblings path state world contents columnPath bounded compares leafCompares hashes
+  dsimp only at checked
+  rw [opened_path_authentication _ _ _ _ bounded, depth, operands.indexAt, ← leafHash] at checked
+  let job := work.jobs.get slot
+  let auth := (OracleProgram.run (NativeHashOracleBridge.compile
+    (NativeGoldColumnWorker.authentication work.geometry.height job.index work.root job.column)) world).run.1
+  have authAt : statement.single_column_authenticated copy cmp hash observedLeaf work.root operands.index path state =
+      ok auth := by
+    dsimp only [auth]
+    rw [NativeHashOracleBridge.run_compile]
+    exact checked
+  dsimp only
+  rw [statement.batch_gold_vector_native_column, authAt, bind_tc_ok]
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Compose the extracted authentication gate and coordinate worker into a native return witness. -/
@@ -120,20 +207,55 @@ theorem prepared_batch_native_return_from_authentication {F : Type}
       operands.width operands.rows operands.stride operands.index operands.block = ok item)
     (branched : statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow) :
     Nonempty (PreparedBatchNativeReturn world work slot flow) := by
-  obtain ⟨size, heightBound⟩ := prepared_batch_path_shape target ctx world work prepared slot
-  have depth : siblings.length = work.geometry.height := by
-    rw [columnPath, List.length_cons] at size
-    omega
-  have bounded : siblings.length ≤ System.Platform.numBits := depth.symm ▸ heightBound
-  have checked := single_column_authentication_world_exact copy cmp hash operands.index leaf work.root
-    (work.jobs.get slot).column siblings path state world contents columnPath bounded compares leafCompares hashes
-  dsimp only at checked
-  rw [opened_path_authentication _ _ _ _ bounded, depth, operands.indexAt, ← leafHash] at checked
-  rw [statement.batch_gold_vector_native_column, checked, bind_tc_ok] at returned
-  refine ⟨{ toPreparedBatchVectorOperands := operands, item := item, returned := ?_, branched := branched }⟩
-  dsimp only
-  rw [NativeHashOracleBridge.run_compile]
-  exact returned
+  rw [prepared_batch_native_column_refines_worker target ctx world work prepared slot operands copy cmp hash state leaf siblings
+      path contents columnPath compares leafCompares hashes observedLeaf leafHash] at returned
+  exact ⟨{ toPreparedBatchVectorOperands := operands, item := item, returned := returned, branched := branched }⟩
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- The full extracted column callback returns on prepared inputs and supplies a Rayon return witness. -/
+theorem prepared_batch_native_column_total {F : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (tables : NativeGoldBlockCode.Tables) (message blockSize blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message blockSize blowup = .ok ctx.parameters.code)
+    (slot : Fin work.jobs.length) (operands : PreparedBatchVectorOperands work slot)
+    (copy : core.marker.Copy NativeRootMessage.Digest)
+    (cmp : core.cmp.PartialEq NativeRootMessage.Digest NativeRootMessage.Digest)
+    (hash : core.ops.function.FnMut F (NativeRootMessage.Digest × NativeRootMessage.Digest)
+      NativeRootMessage.Digest)
+    (state : F) (leaf : NativeRootMessage.Digest) (siblings : List NativeRootMessage.Digest)
+    (path : Slice NativeRootMessage.Digest)
+    (contents : path.val = leaf :: siblings)
+    (columnPath : (work.jobs.get slot).column.path.val = leaf :: siblings)
+    (compares : ∀ digest, cmp.eq digest work.root = ok (digest == work.root))
+    (leafCompares : ∀ digest, cmp.ne leaf digest = ok (decide (digest ≠ leaf)))
+    (hashes : ∀ left right, hash.call_mut state (left, right) =
+      ok (InputIndexedOracle.sha512 world (NativeGoldColumnAuthentication.nodeInput left right), state))
+    (observedLeaf : NativeRootMessage.Digest)
+    (leafHash : observedLeaf = InputIndexedOracle.sha512 world
+      (columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values)) :
+    ∃ item flow, statement.batch_gold_vector_native_column copy cmp hash observedLeaf work.root path state
+      operands.random operands.test operands.values operands.structured operands.responses
+      operands.width operands.rows operands.stride operands.index operands.block = ok item ∧
+      statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow ∧
+      Nonempty (PreparedBatchNativeReturn world work slot flow) := by
+  obtain ⟨item, returned, _⟩ :=
+    prepared_batch_native_worker_result ctx world work prepared tables message blockSize blowup constructed
+      slot operands.random operands.test operands.values operands.structured operands.responses
+      operands.width operands.rows operands.stride operands.index operands.block operands.widthAt operands.rowsAt
+      operands.strideAt operands.indexAt operands.blockAt operands.randomRead operands.testRead operands.valuesRead
+      operands.groupsRead
+  let flow := match batchNativeCallbackItem item with
+    | .Ok _ => statement.rayon_control.Flow.Continue ()
+    | .Err reason => statement.rayon_control.Flow.Break reason
+  have branched : statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow := by
+    cases item <;> rfl
+  have executed := prepared_batch_native_column_refines_worker target ctx world work prepared slot operands copy cmp hash state leaf siblings
+      path contents columnPath compares leafCompares hashes observedLeaf leafHash
+  exact ⟨item, flow, executed.trans returned, branched,
+    ⟨{ toPreparedBatchVectorOperands := operands, item := item, returned := returned, branched := branched }⟩⟩
 
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
