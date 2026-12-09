@@ -836,16 +836,20 @@ theorem match_folded_tables_frame (target : System.Platform.numBits = 64)
     rw [match_gold_wire_table_frame target input start next coefficients coefficientRun,
       match_gold_wire_table_frame target input next stop evaluations evaluationRun, List.append_assoc]
 
+def goldWireSliceRow (target : System.Platform.numBits = 64)
+    (row : Slice statement.native_field.Goldilocks) : NativeLookupRequestWire.Row :=
+  ⟨row.val.map wireWord, by
+    have fits := row.len.hmax
+    rw [UScalarTy.Usize_numBits_eq, target, Slice.len_val] at fits
+    simpa only [List.length_map] using fits⟩
+
 /-- A successful row check consumes the canonical bytes of its live words. -/
 theorem match_gold_wire_row_frame (target : System.Platform.numBits = 64)
     (input : Slice Std.U8) (start stop : Std.Usize) (row : Slice statement.native_field.Goldilocks)
     (run : statement.match_gold_wire_row input start row = ok (some stop)) :
-    let model : NativeLookupRequestWire.Row := ⟨row.val.map wireWord, by
-      have fits := row.len.hmax
-      rw [UScalarTy.Usize_numBits_eq, target, Slice.len_val] at fits
-      simpa only [List.length_map] using fits⟩
-    suffix input start = NativeLookupRequestWire.rowCodec.encode model ++ suffix input stop := by
-  intro model
+    suffix input start = NativeLookupRequestWire.rowCodec.encode (goldWireSliceRow target row) ++
+      suffix input stop := by
+  let model := goldWireSliceRow target row
   unfold statement.match_gold_wire_row at run
   obtain ⟨outcome, rows, returned⟩ := successfulBind run
   cases outcome with
@@ -853,13 +857,13 @@ theorem match_gold_wire_row_frame (target : System.Platform.numBits = 64)
   | Ok next =>
     have ending := Option.some.inj (Result.ok.inj returned)
     subst next
-    have count : row.len.val = model.val.length := by simp only [Slice.len_val, model, List.length_map]
+    have count : row.len.val = model.val.length := by simp only [Slice.len_val, model, goldWireSliceRow, List.length_map]
     apply match_wire_vector_codec_frame target NativePrefixCodec.usize
       statement.match_gold_wire_row.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple
       input start row.len stop () (input, row) model count (fun capture => capture = (input, row)) rfl rows
     intro current updated index pos next inside called held
     subst current
-    have bound : index.val < row.val.length := by simpa only [model, List.length_map] using inside
+    have bound : index.val < row.val.length := by simpa only [model, goldWireSliceRow, List.length_map] using inside
     obtain ⟨cell, indexed, atIndex⟩ := WP.spec_imp_exists (Slice.index_usize_spec row index bound)
     simp only [statement.match_gold_wire_row.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple.call_mut,
       indexed, bind_tc_ok, gold_wire_word_exact] at called
@@ -875,7 +879,7 @@ theorem match_gold_wire_row_frame (target : System.Platform.numBits = 64)
       refine ⟨(congrArg Prod.snd same).symm, ?_⟩
       have frame := match_wire_word_frame input pos next cell checked
       change suffix input pos = NativeUsizeMessage.encode model.val[index.val] ++ suffix input next
-      simpa only [atIndex, model, List.getElem_map] using frame
+      simpa only [atIndex, model, goldWireSliceRow, List.getElem_map] using frame
 
 /-- A successful live opening check consumes the test row and response
 table before visiting the indexed columns. -/

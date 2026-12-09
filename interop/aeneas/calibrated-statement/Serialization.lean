@@ -1588,6 +1588,156 @@ theorem ntt_vector_decode_of_writer {E F : Type}
   exact ntt_vector_decode_of_child_stream input start first stop encoded children
     countRead (rawAt.trans countAt) frame
 
+def wireDigestPath (target : System.Platform.numBits = 64)
+    (path : Slice statement.Digest512) : NativePrefixCodec.Vector NativeRootMessage.Digest :=
+  ⟨path.val.map profileDigest, by
+    have fits := path.len.hmax
+    rw [UScalarTy.Usize_numBits_eq, target, Slice.len_val] at fits
+    simpa only [List.length_map] using fits⟩
+
+/-- A successful direct path comparison matches the length prefix and each
+fixed-size digest, preserving the indexed path across calls. -/
+theorem match_wire_path_frame (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start stop : Std.Usize) (path : Slice statement.Digest512)
+    (run : statement.match_wire_path input start path = ok (some stop)) :
+    suffix input start = (NativePrefixCodec.vector NativeByteCodec.digest).encode (wireDigestPath target path) ++
+      suffix input stop := by
+  unfold statement.match_wire_path at run
+  obtain ⟨result, matched, returned⟩ := successfulBind run
+  cases result with
+  | Err _ => cases Result.ok.inj returned
+  | Ok next =>
+    have ending := Option.some.inj (Result.ok.inj returned)
+    subst next
+    have count : path.len.val = (wireDigestPath target path).val.length := by
+      simp only [Slice.len_val, wireDigestPath, List.length_map]
+    apply match_wire_vector_codec_frame target NativeByteCodec.digest
+      statement.match_wire_path.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple
+      input start path.len stop () (input, path) (wireDigestPath target path) count
+      (fun capture => capture = (input, path)) rfl matched
+    intro current updated index pos next inside called held
+    subst current
+    have bound : index.val < path.val.length := by simpa only [wireDigestPath, List.length_map] using inside
+    obtain ⟨digest, indexed, atIndex⟩ := WP.spec_imp_exists (Slice.index_usize_spec path index bound)
+    simp only [statement.match_wire_path.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple.call_mut,
+      indexed, bind_tc_ok, lift] at called
+    obtain ⟨outcome, compared, verdict⟩ := successfulBind called
+    cases outcome with
+    | none => cases congrArg Prod.fst (Result.ok.inj verdict)
+    | some endPos =>
+      have same := Result.ok.inj verdict
+      have status := congrArg Prod.fst same
+      change core.result.Result.Ok (E := Unit) endPos = core.result.Result.Ok next at status
+      have cursor := core.result.Result.Ok.inj status
+      subst endPos
+      refine ⟨(congrArg Prod.snd same).symm, ?_⟩
+      have frame := (match_chunk_frame input pos (Array.to_slice digest) next compared).2
+      rw [show (Array.to_slice digest).val = digest.val from rfl, ← profileDigest_bytes] at frame
+      simpa only [atIndex, wireDigestPath, List.getElem_map] using frame
+
+def wireColumnModel (target : System.Platform.numBits = 64)
+    (column : statement.WireColumn statement.native_field.Goldilocks statement.Digest512) :
+    NativeGoldColumnAuthentication.Column :=
+  ⟨goldWireSliceRow target (alloc.vec.Vec.deref column.values),
+    wireDigestPath target (alloc.vec.Vec.deref column.path)⟩
+
+def wireOpeningModel (target : System.Platform.numBits = 64)
+    (test : Slice statement.native_field.Goldilocks)
+    (evaluations : Slice (alloc.vec.Vec statement.native_field.Goldilocks))
+    (columns : Slice (statement.WireColumn statement.native_field.Goldilocks statement.Digest512)) :
+    NativeGoldBatchOpening.Opening :=
+  ⟨goldWireSliceRow target test, goldWireTable target evaluations,
+    ⟨columns.val.map (wireColumnModel target), by
+      have fits := columns.len.hmax
+      rw [UScalarTy.Usize_numBits_eq, target, Slice.len_val] at fits
+      simpa only [List.length_map] using fits⟩⟩
+
+/-- The direct opening check identifies the exact canonical bytes of all
+live responses and authenticated columns at the returned cursor. -/
+theorem match_wire_opening_frame (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start stop : Std.Usize)
+    (test : Slice statement.native_field.Goldilocks)
+    (evaluations : Slice (alloc.vec.Vec statement.native_field.Goldilocks))
+    (columns : Slice (statement.WireColumn statement.native_field.Goldilocks statement.Digest512))
+    (run : statement.match_wire_opening input start test evaluations columns = ok (some stop)) :
+    suffix input start = NativeGoldBatchOpening.codec.encode (wireOpeningModel target test evaluations columns) ++
+      suffix input stop := by
+  let model := wireOpeningModel target test evaluations columns
+  obtain ⟨afterTest, afterEvaluations, testRun, evaluationsRun, columnsRun⟩ :=
+    match_wire_opening_success input start stop test evaluations columns run
+  have testFrame := match_gold_wire_row_frame target input start afterTest test testRun
+  have evaluationsFrame := match_gold_wire_table_frame target input afterTest afterEvaluations evaluations evaluationsRun
+  have count : columns.len.val = model.columns.val.length := by simp only [Slice.len_val, model, wireOpeningModel, List.length_map]
+  have columnsFrame := match_wire_vector_codec_frame target NativeGoldColumnAuthentication.columnCodec
+    statement.match_wire_opening.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple
+    input afterEvaluations columns.len stop () (columns, input) model.columns count
+    (fun capture => capture = (columns, input)) rfl columnsRun (by
+      intro current updated index pos next inside called held
+      subst current
+      have bound : index.val < columns.val.length := by simpa only [model, wireOpeningModel, List.length_map] using inside
+      obtain ⟨column, indexed, atIndex⟩ := WP.spec_imp_exists (Slice.index_usize_spec columns index bound)
+      simp only [statement.match_wire_opening.closure.Insts.CoreOpsFunctionFnMutPairUsizeUsizeResultUsizeTuple.call_mut,
+        indexed, bind_tc_ok] at called
+      obtain ⟨valuesResult, valuesRun, rest⟩ := successfulBind called
+      cases valuesResult with
+      | none => cases congrArg Prod.fst (Result.ok.inj rest)
+      | some afterValues =>
+        obtain ⟨pathResult, pathRun, returned⟩ := successfulBind rest
+        cases pathResult with
+        | none => cases congrArg Prod.fst (Result.ok.inj returned)
+        | some endPos =>
+          have same := Result.ok.inj returned
+          have status := congrArg Prod.fst same
+          change core.result.Result.Ok (E := Unit) endPos = core.result.Result.Ok next at status
+          have cursor := core.result.Result.Ok.inj status
+          subst endPos
+          refine ⟨(congrArg Prod.snd same).symm, ?_⟩
+          have valuesFrame := match_gold_wire_row_frame target input pos afterValues
+            (alloc.vec.Vec.deref column.values) valuesRun
+          have pathFrame := match_wire_path_frame target input afterValues next
+            (alloc.vec.Vec.deref column.path) pathRun
+          have columnFrame : suffix input pos =
+              NativeGoldColumnAuthentication.columnCodec.encode (wireColumnModel target column) ++ suffix input next := by
+            rw [valuesFrame, pathFrame, ← List.append_assoc]
+            rfl
+          simpa only [atIndex, model, wireOpeningModel, List.getElem_map] using columnFrame)
+  rw [testFrame, evaluationsFrame, columnsFrame]
+  change _ = (NativeLookupRequestWire.rowCodec.encode model.test ++
+    (NativeLookupRequestWire.tableCodec.encode model.evaluations ++
+      (NativePrefixCodec.vector NativeGoldColumnAuthentication.columnCodec).encode model.columns)) ++ suffix input stop
+  simp only [List.append_assoc]
+  rfl
+
+/-- The direct Rust checks account for every canonical field of a live NTT
+child through the returned cursor. -/
+theorem ntt_child_frame_of_direct_checks (target : System.Platform.numBits = 64)
+    (input : Slice Std.U8) (start afterTables afterCoefficient stop : Std.Usize)
+    (coefficients evaluations coefficientRows evaluationRows : Slice (alloc.vec.Vec statement.native_field.Goldilocks))
+    (coefficientTest evaluationTest : Slice statement.native_field.Goldilocks)
+    (coefficientColumns evaluationColumns : Slice (statement.WireColumn statement.native_field.Goldilocks statement.Digest512))
+    (tablesRun : statement.match_folded_tables input start coefficients evaluations = ok (some afterTables))
+    (coefficientRun : statement.match_wire_opening input afterTables coefficientTest coefficientRows coefficientColumns =
+      ok (some afterCoefficient))
+    (evaluationRun : statement.match_wire_opening input afterCoefficient evaluationTest evaluationRows evaluationColumns =
+      ok (some stop)) :
+    let child : NativeGoldNttRelationWire.Proof :=
+      ⟨goldWireTable target coefficients, goldWireTable target evaluations,
+        wireOpeningModel target coefficientTest coefficientRows coefficientColumns,
+        wireOpeningModel target evaluationTest evaluationRows evaluationColumns⟩
+    suffix input start = NativeGoldNttRelationWire.proofCodec.encode child ++ suffix input stop := by
+  intro child
+  rw [match_folded_tables_frame target input start afterTables coefficients evaluations tablesRun,
+    match_wire_opening_frame target input afterTables afterCoefficient
+      coefficientTest coefficientRows coefficientColumns coefficientRun,
+    match_wire_opening_frame target input afterCoefficient stop
+      evaluationTest evaluationRows evaluationColumns evaluationRun]
+  change _ = (NativeLookupRequestWire.tableCodec.encode child.coefficients ++
+    (NativeLookupRequestWire.tableCodec.encode child.evaluations ++
+      (NativeGoldBatchOpening.codec.encode child.coefficientOpening ++
+        NativeGoldBatchOpening.codec.encode child.evaluationOpening))) ++ suffix input stop
+  simp only [List.append_assoc]
+  rfl
+
 /-- The live folded-table check and the two opening comparisons account for
 one complete NTT child, through the evaluation writer's returned cursor. -/
 theorem ntt_child_decode_of_live_checks (target : System.Platform.numBits = 64)
