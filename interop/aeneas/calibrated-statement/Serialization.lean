@@ -1574,11 +1574,12 @@ theorem ntt_vector_decode_of_writer {E F : Type}
       bytes (tables k) =
         NativeLookupRequestWire.tableCodec.encode children.val[k].coefficients ++
           NativeLookupRequestWire.tableCodec.encode children.val[k].evaluations ∧
-      bytes (coefficient k) = NativeGoldBatchOpening.codec.encode children.val[k].coefficientOpening ∧
-      bytes (evaluation k) = NativeGoldBatchOpening.codec.encode children.val[k].evaluationOpening) →
+      bytes (coefficient k) = compiledBatchOpeningBytes children.val[k].coefficientOpening ∧
+      bytes (evaluation k) = compiledBatchOpeningBytes children.val[k].evaluationOpening) →
     (NativePrefixCodec.vector NativeGoldNttRelationWire.proofCodec).read (suffix input start) =
       some (children, suffix input stop) := by
   intro bytes serialized
+  simp only [compiled_batch_opening_bytes_exact] at serialized
   obtain ⟨encoded, countRead, rawAt⟩ := ntt_children_start_success target input start count first gate
   have matched := match_ntt_children_opening_stream check input first count stop state
     tables coefficient evaluation run compares
