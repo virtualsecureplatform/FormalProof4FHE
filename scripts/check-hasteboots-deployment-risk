@@ -503,6 +503,8 @@ def main():
                 "HasteBootsExtractedStatement.sha512_unix_x86_call_exact",
                 "HasteBootsExtractedStatement.prepared_batch_native_column_sha512_total",
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_returns",
+                "HasteBootsExtractedStatement.prepared_batch_worker_authentication_log",
+                "HasteBootsExtractedStatement.replayCapturedRayon_batch_native_authentication_logs",
             )
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",

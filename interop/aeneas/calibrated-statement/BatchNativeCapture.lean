@@ -359,6 +359,18 @@ theorem prepared_batch_native_column_sha512_total
   rw [sha512_unix_x86_call_exact, bind_tc_ok]
   exact returned
 
+open FormalProof4FHE.HasteBoots in
+/-- Coordinate arithmetic adds no oracle observations to a prepared batch worker's authentication log. -/
+theorem prepared_batch_worker_authentication_log
+    (work : NativeGoldBatchPcsProgram.Prepared) (slot : Fin work.jobs.length) (world : InputIndexedOracle.World) :
+    let job := work.jobs.get slot
+    (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run.2 =
+      (OracleProgram.run (NativeGoldColumnAuthentication.verify work.geometry.height job.index work.root job.column)
+        world).run.2 := by
+  simp only [NativeGoldBatchPcsProgram.workers, NativeGoldBatchColumnWorker.workers,
+    NativeGoldBatchColumnWorker.worker_compile, OracleProgram.run_bind, ObservationReplay.run_bind,
+    OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+
 open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
 /-- Replay the batch verdict and interleaved hash history from error-preserving callback returns. -/
 theorem replayCapturedRayon_batch_native_returns
@@ -416,6 +428,55 @@ theorem replayCapturedRayon_batch_native_returns
   have replayed := replayCapturedRayon_batch_extracted_callbacks target ctx world work prepared workers capture result
     flag drive checked tables message block blowup constructed events value remaining observed
     refines extra memory pending c width cols w right
+  cases result <;> exact replayed
+
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp in
+/-- Replay the batch from error-preserving returns and the captured authentication logs. -/
+theorem replayCapturedRayon_batch_native_authentication_logs
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared) [NeZero work.jobs.length]
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 = .prepared work)
+    (workers : Nat) (capture : List (List Bool × RayonCapturedEvent String))
+    (result : core.result.Result Unit String) (flag : Bool) (drive : RayonDrive Nat String)
+    (checked : replayCapturedRayonDrive workers work.jobs.length capture = some (result, flag, drive))
+    (tables : NativeGoldBlockCode.Tables) (message block blowup : NativeUsizeMessage.Usize)
+    (constructed : NativeGoldBlockCode.build tables message block blowup = .ok ctx.parameters.code)
+    (events : List (Fin work.jobs.length × NativeTranscript.Observation))
+    (remaining : Fin work.jobs.length → List NativeTranscript.Observation)
+    (authenticated : ∀ slot, let job := work.jobs.get slot
+      (OracleProgram.run (NativeGoldColumnAuthentication.verify work.geometry.height job.index work.root job.column)
+        world).run.2 =
+      (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot)
+    (callbacks : ∀ (slot : Fin work.jobs.length) flow, (slot.val, flow) ∈ drive.completed →
+      remaining slot = [] ∧
+      ∃ columnOffset indexOffset, rayonZipSlotOfOffsets columnOffset indexOffset = some slot.val ∧
+        Nonempty (PreparedBatchNativeReturn world work slot flow))
+    (extra : Nat) (memory : RecordedOpeningSchedules)
+    (pending : memory (recordedBatchOpeningScheduleKey work) = events.map (fun event => event.1.val))
+    (c : core.marker.Copy Std.U64) (width cols : Std.Usize)
+    (w : width.val = ctx.parameters.width.val)
+    (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val)) :
+    let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
+      recordedBatchOpeningScheduler (extra + events.length) memory) world).run
+    ((match result with
+      | .Ok _ => batchClaimLoop (preparedBatchComparison target ctx work c width cols)
+          (List.finRange work.binding.queries.val.length)
+      | .Err _ => ok false) = ok true ↔
+      (match execution.1 with
+       | .completed _ completion => completion.status = .accepted work.sample.transcript
+       | .prior _ => False)) ∧
+    execution.2 = (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++
+      events.map Prod.snd := by
+  let value := fun slot =>
+    (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run.1
+  have observed (slot : Fin work.jobs.length) :
+      (OracleProgram.run (NativeHashOracleBridge.compile (NativeGoldBatchPcsProgram.workers work slot)) world).run =
+        (value slot, (events.filterMap (fun event => if event.1 = slot then some event.2 else none)) ++ remaining slot) :=
+    Prod.ext rfl ((prepared_batch_worker_authentication_log work slot world).trans (authenticated slot))
+  have replayed := replayCapturedRayon_batch_native_returns target ctx world work prepared workers capture result
+    flag drive checked tables message block blowup constructed events value remaining observed
+    callbacks extra memory pending c width cols w right
   cases result <;> exact replayed
 
 end HasteBootsExtractedStatement
