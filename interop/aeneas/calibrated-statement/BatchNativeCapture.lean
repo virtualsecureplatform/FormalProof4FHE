@@ -930,6 +930,35 @@ theorem batch_count_guard_of_captured_reply (ctx : NativeGoldBatchPcsProgram.Con
   rw [batch_column_count_mismatch_exact, indicesAt, columnsAt, indicesEq]
 
 open FormalProof4FHE.HasteBoots in
+/-- The response-bound native SHAKE request determines the count comparison
+directly, including when the verifier rejects the opening's column count. -/
+theorem batch_count_guard_of_native_request (ctx : NativeGoldBatchPcsProgram.Context)
+    (world : InputIndexedOracle.World) (next : NativeTranscript.Transcript) (sample : NativeIndexRequest.Result)
+    (key reply : InputIndexedOracle.Input) (nativeIndices : List Nat)
+    (drawn : (OracleProgram.run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+      NativeGoldBatchColumns.label ctx.parameters.code.blocks ctx.parameters.queries) world).run.1 = some sample)
+    (keyAt : key = NativeTranscript.requestInput
+      (NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses next ctx.opening) ctx.parameters.code.blocks)
+      NativeGoldBatchColumns.label (ctx.parameters.queries.val * 8))
+    (replyAt : InputIndexedOracle.bytes world key 0 (ctx.parameters.queries.val * 8) = reply)
+    (decoded : NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+      ctx.parameters.queries.val reply) = nativeIndices)
+    (indices columns : Std.Usize) (indicesAt : indices.val = nativeIndices.length)
+    (columnsAt : columns.val = ctx.opening.columns.val.length) :
+    statement.batch_column_count_mismatch indices columns =
+      ok (decide (sample.indices.length ≠ ctx.opening.columns.val.length)) := by
+  let parent := NativeGoldBatchOpening.bindResponses next ctx.opening
+  have valid := NativeIndexRequest.accepted_check parent NativeGoldBatchColumns.label
+    ctx.parameters.code.blocks ctx.parameters.queries world sample drawn
+  have executed := NativeIndexRequest.run_request parent NativeGoldBatchColumns.label
+    ctx.parameters.code.blocks ctx.parameters.queries world valid
+  apply batch_count_guard_of_captured_reply ctx world next sample key reply nativeIndices drawn _ decoded
+    indices columns indicesAt columnsAt
+  rw [executed]
+  rw [← keyAt, replyAt]
+  rfl
+
+open FormalProof4FHE.HasteBoots in
 /-- A captured final index reply and its checked decoding identify every
 prepared job in producer order. -/
 theorem prepared_batch_worklist_of_captured_reply (ctx : NativeGoldBatchPcsProgram.Context)
