@@ -7373,6 +7373,33 @@ pub fn batch_gold_authenticated_worker<E>(
             lane, rows, stride, index, block, coordinate),
         authentication_error, coordinate_error)
 }
+
+pub fn batch_gold_vector_coordinate_worker(
+    random: &[u64], test: &[u64], values: &[u64], structured: &[Vec<u64>], responses: &[Vec<u64>],
+    lane: usize, rows: usize, stride: usize, index: usize, block: usize, coordinate: usize,
+) -> bool {
+    if !batch_gold_response_comparison(random, test, values, lane, rows, stride, index, block, coordinate) {
+        return false;
+    }
+    for (weights, encoded) in structured.iter().zip(responses) {
+        if !batch_gold_response_comparison(&weights[0..weights.len()], &encoded[0..encoded.len()],
+            values, lane, rows, stride, index, block, coordinate) {
+            return false;
+        }
+    }
+    true
+}
+
+pub fn batch_gold_vector_authenticated_worker<E>(
+    authenticated: bool, random: &[u64], test: &[u64], values: &[u64], structured: &[Vec<u64>],
+    responses: &[Vec<u64>], width: usize, rows: usize, stride: usize, index: usize,
+    block: usize, authentication_error: E, coordinate_error: E,
+) -> Result<(), E> {
+    single_check_authenticated(authenticated, width, block, |(lane, coordinate)|
+        batch_gold_vector_coordinate_worker(random, test, values, structured, responses,
+            lane, rows, stride, index, block, coordinate),
+        authentication_error, coordinate_error)
+}
 """
 binding_layout_proof += """
 namespace HasteBootsExtractedStatement
