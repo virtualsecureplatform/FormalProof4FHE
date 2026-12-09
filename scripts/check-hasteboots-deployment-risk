@@ -165,12 +165,12 @@ end HasteBootsExtractedStatement
 """
 
 
-def successful_capture_proof(path, batch=False):
+def successful_capture_proof(path, batch=False, suffix=""):
     trace = load_rayon_capture(path)
     if trace.get("opening_kind", "single") != ("batch" if batch else "single"):
         raise SystemExit("Successful capture opening kind does not match its audit argument")
-    batch_tag = "Batch" if batch else ""
-    theorem_tag = "_batch" if batch else ""
+    batch_tag = ("Batch" if batch else "") + suffix
+    theorem_tag = ("_batch" if batch else "") + suffix
     events = trace["events"]
     if trace["workers"] != 1 or not events or events[0].get("event") != "enter":
         raise SystemExit("Expected the captured successful one-worker root entry")
@@ -196,10 +196,10 @@ end HasteBootsExtractedStatement
 """
 
 
-def successful_operand_proof(path, batch=False):
+def successful_operand_proof(path, batch=False, suffix=""):
     events = load_rayon_capture(path)["events"]
-    batch_tag = "Batch" if batch else ""
-    theorem_tag = "_batch" if batch else ""
+    batch_tag = ("Batch" if batch else "") + suffix
+    theorem_tag = ("_batch" if batch else "") + suffix
     operands = [event for event in events if event["event"] == "succeeded"]
     fields = ("column_offset", "index_offset")
     if not any(field in event for event in operands for field in fields):
@@ -226,7 +226,7 @@ end HasteBootsExtractedStatement
 """
 
 
-def successful_batch_shape_proof(path):
+def successful_batch_shape_proof(path, suffix=""):
     events = load_rayon_capture(path)["events"]
     shape = events[0].get("operand_shape")
     columns = [event for event in events if event["event"] == "succeeded"]
@@ -244,16 +244,16 @@ def successful_batch_shape_proof(path):
     return f"""
 namespace HasteBootsExtractedStatement
 
-private def capturedBatchColumns : List (Nat × Nat) := [{dimensions}]
+private def capturedBatchColumns{suffix} : List (Nat × Nat) := [{dimensions}]
 
 set_option maxRecDepth 8192 in
-theorem captured_successful_batch_operand_shape :
+theorem captured_successful_batch_operand_shape{suffix} :
     0 < ({block} : Nat) ∧ {stride} % {block} = 0 ∧
     {random_words} = {width} * {rows} ∧ {test_words} = {width} * {stride} ∧
     ([{structured}] : List Nat).length = ([{responses}] : List Nat).length ∧
     ([{structured}] : List Nat).all (fun words => words == {width} * {rows}) = true ∧
     ([{responses}] : List Nat).all (fun words => words == {width} * {stride}) = true ∧
-    capturedBatchColumns.all (fun (index, words) =>
+    capturedBatchColumns{suffix}.all (fun (index, words) =>
       decide (index < {stride} / {block}) && words == {rows} * {block}) = true := by
   decide +kernel
 
@@ -400,9 +400,13 @@ def main():
     parser.add_argument("--successful-rayon-trace", type=Path, help="native successful opening JSON")
     parser.add_argument("--successful-batch-rayon-trace", type=Path, help="native successful batch-opening JSON")
     parser.add_argument("--batch-hash-calls", type=Path, help="native batch SHA-512 call evidence")
+    parser.add_argument("--second-batch-rayon-trace", type=Path, help="native second successful batch-opening JSON")
+    parser.add_argument("--second-batch-hash-calls", type=Path, help="native second batch SHA-512 call evidence")
     args = parser.parse_args()
     if args.batch_hash_calls is not None and args.successful_batch_rayon_trace is None:
         parser.error("--batch-hash-calls requires --successful-batch-rayon-trace")
+    if args.second_batch_hash_calls is not None and args.second_batch_rayon_trace is None:
+        parser.error("--second-batch-hash-calls requires --second-batch-rayon-trace")
 
     root = Path(__file__).resolve().parents[1]
     out = Path(tempfile.mkdtemp(prefix="deployment-risk-", dir=root / "build"))
@@ -503,7 +507,8 @@ def main():
         declarations += ("HasteBootsExtractedStatement.captured_serial_rayon_rejection",)
 
     if any(trace is not None for trace in
-           (args.parallel_rayon_trace, args.successful_rayon_trace, args.successful_batch_rayon_trace)):
+           (args.parallel_rayon_trace, args.successful_rayon_trace, args.successful_batch_rayon_trace,
+            args.second_batch_rayon_trace)):
         sources = root / "interop/aeneas/calibrated-statement"
         for filename, declaration in (
             ("BatchSliceComparison.lean", "batchSliceComparison_exact"),
@@ -567,21 +572,33 @@ def main():
             "HasteBootsExtractedStatement.captured_parallel_rayon_rejection",
         )
 
-    for trace, batch in ((args.successful_rayon_trace, False), (args.successful_batch_rayon_trace, True)):
+    for trace, opening, hash_calls in (
+        (args.successful_rayon_trace, None, None),
+        (args.successful_batch_rayon_trace, 1, args.batch_hash_calls),
+        (args.second_batch_rayon_trace, 2, args.second_batch_hash_calls),
+    ):
         if trace is None:
             continue
-        tag = "_batch" if batch else ""
-        capture += successful_capture_proof(trace, batch)
+        batch = opening is not None
+        suffix = "_second" if opening == 2 else ""
+        tag = ("_batch" if batch else "") + suffix
+        if batch and load_rayon_capture(trace).get("opening_number", 1) != opening:
+            raise SystemExit(f"Expected native batch opening {opening}")
+        capture += successful_capture_proof(trace, batch, suffix)
         declarations += (f"HasteBootsExtractedStatement.captured_successful{tag}_rayon_opening",)
-        operands = successful_operand_proof(trace, batch)
+        operands = successful_operand_proof(trace, batch, suffix)
         if batch and not operands:
             raise SystemExit("Successful batch capture is missing its producer offsets")
         if batch:
-            replay_batch_operands(trace, args.statement, root, out, args.batch_hash_calls)
-            shape = successful_batch_shape_proof(trace)
+            batch_out = out
+            if opening == 2:
+                batch_out = out / "second-batch"
+                batch_out.mkdir()
+            replay_batch_operands(trace, args.statement, root, batch_out, hash_calls)
+            shape = successful_batch_shape_proof(trace, suffix)
             if shape:
                 capture += shape
-                declarations += ("HasteBootsExtractedStatement.captured_successful_batch_operand_shape",)
+                declarations += (f"HasteBootsExtractedStatement.captured_successful_batch_operand_shape{suffix}",)
         if operands:
             capture += operands
             declarations += tuple(name for name in (
