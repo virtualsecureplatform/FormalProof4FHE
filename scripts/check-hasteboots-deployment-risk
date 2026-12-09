@@ -335,7 +335,10 @@ def main():
         capture += (sources / "RayonCaptureReplay.lean").read_text()
         if "theorem batch_gold_vector_authenticated_worker_exact " in statement:
             capture += (sources / "BatchVectorCapture.lean").read_text()
-            declarations += ("HasteBootsExtractedStatement.prepared_batch_callback_of_vector_return",)
+            declarations += (
+                "HasteBootsExtractedStatement.prepared_batch_callback_of_vector_return",
+                "HasteBootsExtractedStatement.replayCapturedRayon_batch_vector_returns",
+            )
         declarations += (
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_sound",
             "HasteBootsExtractedStatement.replayCapturedRayonDrive_finRange",
