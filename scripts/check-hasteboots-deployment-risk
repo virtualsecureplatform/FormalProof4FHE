@@ -886,6 +886,8 @@ def main():
                 "HasteBootsExtractedStatement.batch_count_guard_of_captured_reply",
                 "HasteBootsExtractedStatement.batch_count_guard_of_native_request",
                 "HasteBootsExtractedStatement.prepared_batch_worklist_of_captured_reply",
+                "HasteBootsExtractedStatement.batch_opening_arrays_of_wire_prefix",
+                "HasteBootsExtractedStatement.batch_opening_arrays_of_serialized_range",
                 "HasteBootsExtractedStatement.preparedBatchColumnReadsOfCapturedReply",
                 "HasteBootsExtractedStatement.prepared_batch_column_read_zip_segment",
                 "HasteBootsExtractedStatement.captured_batch_job_index",

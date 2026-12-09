@@ -1964,6 +1964,82 @@ theorem prepared_batch_zip_of_captured_reply (ctx : NativeGoldBatchPcsProgram.Co
   exact ⟨columnAt, indexAt, indexEq, by rw [indexEq]; exact sampleAt, columnRead⟩
 
 open FormalProof4FHE.HasteBoots in
+/-- A native slice length is a valid wire-vector length on the checked
+64-bit target. -/
+private theorem batch_slice_wire_bound {T : Type} (target : System.Platform.numBits = 64)
+    (buffer : Slice T) : buffer.val.length < 2 ^ 64 := by
+  have cap := Usize.max_succ_eq_pow
+  rw [target] at cap
+  have bounded := buffer.property
+  omega
+
+open FormalProof4FHE.HasteBoots in
+/-- Interpret the exact native test, evaluation, and column buffers as the
+batch opening serialized by the verifier. -/
+def batchOpeningOfNativeArrays (target : System.Platform.numBits = 64)
+    (test : Slice Std.U64) (evaluations : Slice (Slice Std.U64))
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest)) : NativeGoldBatchOpening.Opening :=
+  let row := fun input : Slice Std.U64 =>
+    (⟨input.val.map wireWord, by
+      rw [List.length_map]
+      exact batch_slice_wire_bound target input⟩ : NativeLookupRequestWire.Row)
+  let column := fun input : Slice Std.U64 × Slice NativeRootMessage.Digest =>
+    (⟨row input.1, ⟨input.2.val, batch_slice_wire_bound target input.2⟩⟩ : NativeGoldColumnAuthentication.Column)
+  ⟨row test,
+    ⟨evaluations.val.map row, by rw [List.length_map]; exact batch_slice_wire_bound target evaluations⟩,
+    ⟨columns.val.map column, by rw [List.length_map]; exact batch_slice_wire_bound target columns⟩⟩
+
+open FormalProof4FHE.HasteBoots in
+/-- Agreement on the serialized opening prefix identifies all the native
+arrays at once, including the raw field words and Merkle path order. -/
+theorem batch_opening_arrays_of_wire_prefix (target : System.Platform.numBits = 64)
+    (test : Slice Std.U64) (evaluations : Slice (Slice Std.U64))
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (opening : NativeGoldBatchOpening.Opening)
+    (wire suffix rest : InputIndexedOracle.Input)
+    (serialized : (NativeGoldBatchOpening.openingChunks
+      (batchOpeningOfNativeArrays target test evaluations columns)).flatten ++ suffix = wire)
+    (decoded : NativeGoldBatchOpening.codec.read wire = some (opening, rest)) :
+    test.val.map wireWord = opening.test.val ∧
+      evaluations.val.map (fun row => row.val.map wireWord) = opening.evaluations.val.map (fun row => row.val) ∧
+      columns.val.map (fun col => (col.1.val.map wireWord, col.2.val)) =
+        opening.columns.val.map (fun col => (col.values.val, col.path.val)) ∧
+      suffix = rest := by
+  rw [NativeGoldBatchOpening.opening_serialized_chunks] at serialized
+  rw [← serialized, NativeGoldBatchOpening.codec.read_encode] at decoded
+  obtain ⟨same, tail⟩ := Prod.mk.inj (Option.some.inj decoded)
+  subst opening
+  refine ⟨rfl, ?_, ?_, tail⟩
+  · rw [batchOpeningOfNativeArrays, List.map_map]
+    rfl
+  · rw [batchOpeningOfNativeArrays, List.map_map]
+    rfl
+
+open FormalProof4FHE.HasteBoots in
+/-- A successful native writer comparison on the opening's byte range
+provides the prefix agreement and preserves the next field's byte offset. -/
+theorem batch_opening_arrays_of_serialized_range (target : System.Platform.numBits = 64)
+    (test : Slice Std.U64) (evaluations : Slice (Slice Std.U64))
+    (columns : Slice (Slice Std.U64 × Slice NativeRootMessage.Digest))
+    (opening : NativeGoldBatchOpening.Opening) (input : Slice Std.U8)
+    (start stop : Std.Usize) (chunks : List (Slice Std.U8)) (rest : InputIndexedOracle.Input)
+    (serialized : chunks.flatMap (fun c => c.val.map wireByte) =
+      (NativeGoldBatchOpening.openingChunks (batchOpeningOfNativeArrays target test evaluations columns)).flatten)
+    (matched : matchChunks input start chunks = ok (some stop))
+    (decoded : NativeGoldBatchOpening.codec.read ((input.val.drop start.val).map wireByte) =
+      some (opening, rest)) :
+    test.val.map wireWord = opening.test.val ∧
+      evaluations.val.map (fun row => row.val.map wireWord) = opening.evaluations.val.map (fun row => row.val) ∧
+      columns.val.map (fun col => (col.1.val.map wireWord, col.2.val)) =
+        opening.columns.val.map (fun col => (col.values.val, col.path.val)) ∧
+      (input.val.drop stop.val).map wireByte = rest := by
+  have frame := chunksFrame input start stop chunks matched
+  change (input.val.drop start.val).map wireByte =
+    chunks.flatMap (fun c => c.val.map wireByte) ++ (input.val.drop stop.val).map wireByte at frame
+  rw [serialized] at frame
+  exact batch_opening_arrays_of_wire_prefix target test evaluations columns opening _ _ rest frame.symm decoded
+
+open FormalProof4FHE.HasteBoots in
 /-- Read the two native producer arrays at the prepared job's absolute
 position. The column arrays retain the decoder's values and path words. -/
 def preparedBatchColumnReadOfWorklist
