@@ -190,6 +190,42 @@ theorem batch_atomic_index_words_exact (target : System.Platform.numBits = 64)
         rest.flatMap (fun bytes => bytes.val.map wireByte) from tailBytes, indexAt, ordered]
 
 open FormalProof4FHE.HasteBoots in
+/-- An exact-width SHAKE reply partitions into the native decoder's input
+arrays with no trailing bytes, and their outputs retain the model's order. -/
+theorem batch_atomic_index_reply_exact (target : System.Platform.numBits = 64)
+    (reply : InputIndexedOracle.Input) (count : Nat) (size : reply.length = 8 * count)
+    (domain : Std.Usize) (positive : 0 < domain.val) :
+    ∃ (chunks : List (Array Std.U8 8#usize)) (indices : List Std.Usize),
+      chunks.flatMap (fun bytes => bytes.val.map wireByte) = reply ∧
+      List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes domain = ok index)
+        chunks indices ∧
+      indices.map UScalar.val = NativeIndexRequest.ordered domain.val count reply := by
+  have partition (n : Nat) (bytes : InputIndexedOracle.Input) (lengthAt : bytes.length = 8 * n) :
+      ∃ chunks : List (Array Std.U8 8#usize),
+        chunks.length = n ∧ chunks.flatMap (fun chunk => chunk.val.map wireByte) = bytes := by
+    induction n generalizing bytes with
+    | zero =>
+      have empty : bytes = [] := List.length_eq_zero_iff.mp (by simpa using lengthAt)
+      exact ⟨[], rfl, empty.symm⟩
+    | succ n ih =>
+      have headSize : (bytes.take 8).length = 8 := by rw [List.length_take]; omega
+      have tailSize : (bytes.drop 8).length = 8 * n := by rw [List.length_drop]; omega
+      obtain ⟨tail, length, serialized⟩ := ih (bytes.drop 8) tailSize
+      let raw := (bytes.take 8).map (fun byte => (⟨BitVec.ofFin byte⟩ : Std.U8))
+      have rawSize : raw.length = 8 := by simpa only [raw, List.length_map] using headSize
+      let first := Array.make 8#usize raw rawSize
+      refine ⟨first :: tail, by simp only [List.length_cons, length], ?_⟩
+      have firstBytes : first.val.map wireByte = bytes.take 8 := by
+        change raw.map wireByte = _
+        rw [List.map_map]
+        exact List.map_id _
+      simp only [List.flatMap_cons, firstBytes, serialized, List.take_append_drop]
+  obtain ⟨chunks, countAt, serialized⟩ := partition count reply size
+  obtain ⟨indices, decoded, ordered⟩ := batch_atomic_index_words_exact target chunks domain positive
+  rw [countAt, serialized] at ordered
+  exact ⟨chunks, indices, serialized, decoded, ordered⟩
+
+open FormalProof4FHE.HasteBoots in
 /-- A checked native sort-and-deduplicate result equals the worklist for the
 original SHAKE reply, in producer order. The checks apply to the actual
 returned decoder words, including duplicates before the sort. -/

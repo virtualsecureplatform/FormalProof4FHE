@@ -289,6 +289,31 @@ end HasteBootsExtractedStatement
 """
 
 
+def ntt_batch_extracted_decoder_proof(role, domain, reply, indices):
+    return f"""
+namespace HasteBootsExtractedStatement
+open Aeneas Aeneas.Std Result FormalProof4FHE.HasteBoots
+
+set_option maxRecDepth 32768 in
+set_option maxHeartbeats 0 in
+theorem captured_ntt_{role}_extracted_decoder (target : System.Platform.numBits = 64) :
+    ∃ (chunks : List (Array Std.U8 8#usize)) (draws : List Std.Usize),
+      chunks.flatMap (fun bytes => bytes.val.map wireByte) = capturedNtt_{role}_reply ∧
+      List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes {domain}#usize = ok index)
+        chunks draws ∧
+      draws.map UScalar.val = capturedNtt_{role}_draws ∧
+      NativeIndexRequest.distinct (draws.map UScalar.val) = {indices} := by
+  obtain ⟨chunks, native, serialized, ran, ordered⟩ := batch_atomic_index_reply_exact target
+    capturedNtt_{role}_reply {len(reply) // 8} (by rfl) {domain}#usize (by decide +kernel)
+  have drawsAt := ordered.trans captured_ntt_{role}_draws
+  refine ⟨chunks, native, serialized, ran, drawsAt, ?_⟩
+  rw [ordered]
+  exact captured_ntt_{role}_worklist
+
+end HasteBootsExtractedStatement
+"""
+
+
 def natural(value):
     if type(value) is not int or value < 0:
         raise SystemExit("Expected a natural number in the serial trace")
@@ -927,8 +952,11 @@ def main():
     if worklists:
         if not has_lean_declaration(capture, "theorem", "captured_batch_worklist_exact"):
             raise SystemExit("NTT batch worklist evidence requires the extracted native batch worker proof")
-        for role, worklist in zip(("coefficient", "evaluation"), worklists, strict=True):
-            capture += ntt_batch_worklist_proof(role, *worklist)
+        for role, (domain, reply, draws, indices) in zip(("coefficient", "evaluation"), worklists, strict=True):
+            capture += ntt_batch_worklist_proof(role, domain, reply, draws, indices)
+            if has_lean_declaration(statement, "theorem", "batch_atomic_index_reply_exact"):
+                capture += ntt_batch_extracted_decoder_proof(role, domain, reply, indices)
+                declarations += (f"HasteBootsExtractedStatement.captured_ntt_{role}_extracted_decoder",)
             declarations += (
                 f"HasteBootsExtractedStatement.captured_ntt_{role}_draws",
                 f"HasteBootsExtractedStatement.captured_ntt_{role}_worklist",
