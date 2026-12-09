@@ -998,6 +998,7 @@ def main():
                     "HasteBootsExtractedStatement.sampled_ntt_compression_chain",
                     "HasteBootsExtractedStatement.sampled_ntt_from_native_draws_exact",
                     "HasteBootsExtractedStatement.ntt_live_folded_tables_of_decoded_prefix",
+                    "HasteBootsExtractedStatement.prepared_ntt_from_constructed_sampler_exact",
                     "HasteBootsExtractedStatement.replayCapturedRayon_batch_live_opening_receipt",
                     "HasteBootsExtractedStatement.ntt_opening_tail_exact_return_and_log",
                 )

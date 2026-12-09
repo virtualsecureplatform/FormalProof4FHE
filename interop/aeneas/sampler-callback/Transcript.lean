@@ -730,7 +730,7 @@ def runLinearQueryCallback (world : World) (parent : NativeTranscript.Transcript
     columns.val (NativePrimeRequest.phase NativeFields.goldilocksModulus parent .vector
       (NativeGoldLinearSampling.request columns parent).label columns)
 
-private theorem linearQuerySampler :
+theorem goldilocks_sampler_configuration :
     ∃ sampler, CanonicalSampler.new 18446744069414584321#u128 = .ok sampler ∧
       sampler.p.val = NativeFields.goldilocksModulus ∧
       sampler.mask.val = CanonicalByteSampler.nativeMask NativeFields.goldilocksModulus ∧
@@ -765,7 +765,7 @@ theorem constructed_linear_query_callback_finished (world : World) (parent : Nat
       (OracleProgram.run (NativeGoldNttRelationSampling.sample fuel
         (NativeGoldLinearSampling.request columns parent)) world).run.1 = .finished state after ∧
       state.phase = final ∧ state.values = values.map UScalar.val ∧ state.values.length = columns.val := by
-  obtain ⟨sampler, constructed, pEq, maskEq, width, fits⟩ := linearQuerySampler
+  obtain ⟨sampler, constructed, pEq, maskEq, width, fits⟩ := goldilocks_sampler_configuration
   apply linear_query_callback_finished sampler world pEq maskEq width fits parent columns final values receiptFits
   simpa only [runLinearQueryCallback, constructed, bind_tc_ok] using success
 
@@ -785,7 +785,7 @@ theorem constructed_linear_query_callback_iff (world : World) (parent : NativeTr
       constructed_linear_query_callback_finished world parent columns final values receiptFits success
     exact ⟨fuel, state, after, finished, phase, ordered⟩
   · rintro ⟨fuel, state, after, finished, phase, ordered⟩
-    obtain ⟨sampler, constructed, pEq, maskEq, width, fits⟩ := linearQuerySampler
+    obtain ⟨sampler, constructed, pEq, maskEq, width, fits⟩ := goldilocks_sampler_configuration
     let start := NativePrimeRequest.phase NativeFields.goldilocksModulus parent .vector
       (NativeGoldLinearSampling.request columns parent).label columns
     let collected := (NativeFieldVector.execute NativeFields.goldilocksModulus fuel

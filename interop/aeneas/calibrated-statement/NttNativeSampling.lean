@@ -378,4 +378,57 @@ theorem ntt_live_folded_tables_of_decoded_prefix
           exact ⟨congrArg (fun value => value.coefficients.val) same,
             congrArg (fun value => value.evaluations.val) same⟩
 
+/-- Construct the native Goldilocks sampler and recover the exact opening buffers
+from a prepared NTT relation. -/
+theorem prepared_ntt_from_constructed_sampler_exact
+    (target : System.Platform.numBits = 64)
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (ctx : NativeGoldNttRelationProgram.Context) (work : NativeGoldNttRelationSampling.Prepared)
+    (copy : core.marker.Copy Std.U64) (numVars width chunk : Std.Usize)
+    (widthAt : width.val = ctx.shape.width.val)
+    (numVarsAt : numVars.val = NativeGoldNttRelationWire.coefficientVariables ctx.shape)
+    (chunkAt : chunk.val = NativeGoldNttRelationWire.rowVariables ctx.shape)
+    (positive : 0 < width.val) (fits : width.val * width.val < 2 ^ 64)
+    (coefficientRows evaluationRows : Slice (alloc.vec.Vec Std.U64))
+    (tail rest : InputIndexedOracle.Input)
+    (decoded : NativeGoldNttRelationWire.proofCodec.read
+      (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target coefficientRows) ++
+        (NativeLookupRequestWire.tableCodec.encode (nttLiveFoldedTable target evaluationRows) ++ tail)) =
+      some (ctx.proof, rest)) :
+    let finalize := fun bytes : InputIndexedOracle.Input => shake256ReferenceFinalize
+      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
+    (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx)
+      (shake256CoreWorld finalize shake256KeccakPermute shake256RustRateByte digest)).run.1 = .prepared work →
+    ∃ (config : NativeNttSampler)
+      (rowDraw : NativeNttDraw finalize digest config work.rows.request)
+      (compressionDraw : ∀ entry : {entry // entry ∈ work.compression.entries},
+        NativeNttDraw finalize digest config entry.val.1.request),
+    ∃ challenges nativeCompression points queries coefficients evaluations,
+      hasteboots_sampler.CanonicalSampler.new 18446744069414584321#u128 = .ok config.sampler ∧
+      challenges.val = work.compression.entries.attach.map (fun entry => (compressionDraw entry).words) ∧
+      statement.ntt_collect_rows (nttCompressionFromChallenge copy width) challenges () =
+        ok (.Ok nativeCompression) ∧
+      nttRawPointBuffer width chunk (alloc.vec.Vec.deref rowDraw.words) = ok (some points) ∧
+      (let compression := alloc.vec.Vec.deref nativeCompression
+       let build := nttPackedClaimCallback copy numVars width compression
+       statement.ntt_collect_opening_inputs (nttSourceQueryCallback width compression)
+         build build points coefficientRows evaluationRows () () ()) =
+        ok (.Ok (queries, coefficients, evaluations)) ∧
+      (alloc.vec.Vec.deref queries).val.map (batchLiveQueryModel target) = work.obligations.queries.val ∧
+      (alloc.vec.Vec.deref coefficients).val.map (batchLiveRowModel target) = work.obligations.coefficients.val ∧
+      (alloc.vec.Vec.deref evaluations).val.map (batchLiveRowModel target) = work.obligations.evaluations.val := by
+  intro finalize sampled
+  obtain ⟨coefficientRowsAt, evaluationRowsAt⟩ :=
+    ntt_live_folded_tables_of_decoded_prefix target coefficientRows evaluationRows ctx.proof tail rest decoded
+  obtain ⟨sampler, constructed, modulus, mask, widthAtSampler, samplerFits⟩ :=
+    goldilocks_sampler_configuration
+  let config : NativeNttSampler := ⟨sampler, samplerFits, modulus, mask, widthAtSampler⟩
+  obtain ⟨row, compression⟩ := sampled_ntt_native_draws target digest config ctx work sampled
+  obtain ⟨challenges, nativeCompression, points, queries, coefficients, evaluations, facts⟩ :=
+    sampled_ntt_from_native_draws_exact target finalize digest config ctx work sampled row compression
+      copy numVars width chunk widthAt numVarsAt chunkAt positive fits coefficientRows evaluationRows
+      coefficientRowsAt evaluationRowsAt
+  exact ⟨config, row, compression, challenges, nativeCompression, points, queries, coefficients,
+    evaluations, constructed, facts⟩
+
 end HasteBootsExtractedStatement
