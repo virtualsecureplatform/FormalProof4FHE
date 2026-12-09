@@ -5818,6 +5818,39 @@ theorem batch_sampling_tail_after_field {E F : Type}
     | some sample =>
       by_cases count : ctx.opening.columns.val.length = sample.indices.length <;> simp [count]
 
+open FormalProof4FHE.HasteBoots in
+/-- After a successful draw, the extracted distinct-count guard and the
+modeled column stage make the same decision about dispatching workers. -/
+theorem batch_sampling_distinct_guard_exact {E F : Type} (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (state : NativeFieldVector.State) (next : NativeTranscript.Transcript)
+    (call : core.ops.function.FnMut F Std.Usize (core.result.Result Unit E))
+    (native : F) (countError : E)
+    (weights : List (List NativeFieldRepresentation.GoldWord)) (sample : NativeIndexRequest.Result)
+    (structured : NativeGoldBatchColumns.structured ctx.parameters binding.queries = some weights)
+    (drawn : (OracleProgram.run (NativeIndexRequest.request (NativeGoldBatchOpening.bindResponses next ctx.opening)
+      NativeGoldBatchColumns.label (NativeGoldBlockCode.description.row.blocks ctx.parameters.code)
+      ctx.parameters.queries) world).run.1 = some sample)
+    (sampled : statement.batch_sampling_tail call native = ok (.Ok ())) :
+    (show Result (core.result.Result Unit E) from do
+      let status ← statement.batch_sampling_tail call native
+      match status with
+      | .Err error => ok (.Err error)
+      | .Ok () =>
+        let rejected ← batchNativeColumnCountMismatch target ctx next world sample drawn
+        ok (if rejected then .Err countError else .Ok ())) =
+      ok (match (OracleProgram.run (NativeGoldBatchColumns.afterField NativeGoldBlockCode.description
+        ctx.parameters ctx.opening geometry binding (.finished state next)) world).run.1 with
+        | .columns _ _ _ _ _ => .Ok ()
+        | _ => .Err countError) := by
+  simp only [sampled, bind_tc_ok, batchNativeColumnCountMismatch, batch_column_count_mismatch_exact,
+    Usize.ofNatCore_val_eq, NativeGoldBatchColumns.run_afterField, structured, drawn]
+  by_cases same : ctx.opening.columns.val.length = sample.indices.length
+  · simp [same]
+  · have mismatch : sample.indices.length ≠ ctx.opening.columns.val.length := Ne.symm same
+    simp [same, mismatch]
+
 /-- The extracted batch finish runs the original-claim loop only after Rayon succeeds. -/
 theorem batch_finish_tail_exact {E F : Type}
     (workers : core.result.Result Unit E)
