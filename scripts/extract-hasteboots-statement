@@ -7466,6 +7466,16 @@ pub fn batch_gold_vector_native_worker(
     }
     Ok(())
 }
+
+pub fn batch_gold_vector_native_column<D: Copy + PartialEq, F: FnMut((D, D)) -> D>(
+    observed: D, root: D, path: &[D], node: F,
+    random: &[u64], test: &[u64], values: &[u64], structured: &[Vec<u64>], responses: &[Vec<u64>],
+    width: usize, rows: usize, stride: usize, index: usize, block: usize,
+) -> Result<(), BatchCallbackRejection> {
+    let authenticated = single_column_authenticated(observed, root, index, path, node);
+    batch_gold_vector_native_worker(authenticated, random, test, values, structured, responses,
+        width, rows, stride, index, block)
+}
 """.replace("BATCH_VECTOR_ZIP", batch_vector_zip)
 binding_layout_proof += "\nnamespace HasteBootsExtractedStatement\n"
 binding_layout_proof += "def batch_callback_rejection_message : statement.BatchCallbackRejection → String\n"

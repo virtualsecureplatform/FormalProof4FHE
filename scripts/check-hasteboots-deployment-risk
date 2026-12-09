@@ -271,6 +271,7 @@ def bincode_u64(value):
 
 
 def batch_authentication_replay(operands, authentication):
+    """Build the ordered node replies consumed by the extracted Rust authentication gate."""
     def read_exact(stream, count):
         data = stream.read(count)
         if len(data) != count:
@@ -287,8 +288,11 @@ def batch_authentication_replay(operands, authentication):
         if read_exact(words, 8) != b"BATCH01\0":
             raise SystemExit("Invalid native batch operand header")
         _, _, stride, block, columns = struct.unpack("<5Q", read_exact(words, 40))
+        if block == 0 or stride == 0 or stride % block or columns > stride // block:
+            raise SystemExit("Inconsistent native batch authentication dimensions")
         depth = (stride // block - 1).bit_length()
         root = read_exact(paths, 64)
+        witness = bytearray(root)
         for _ in range(2):
             skip_words(words)
         for _ in range(2):
@@ -298,23 +302,32 @@ def batch_authentication_replay(operands, authentication):
             slot, index = struct.unpack("<2Q", read_exact(words, 16))
             length = count(words)
             raw_column = read_exact(words, 8 * length)
-            if count(paths) != depth + 1:
+            path_len = count(paths)
+            if path_len != depth + 1:
                 raise SystemExit(f"Native batch path has the wrong length at slot {slot}")
+            path = read_exact(paths, 64 * path_len)
             preimage = b"HasteBoots/mw-column/v1" + bincode_u64(length) + b"".join(
                 bincode_u64(word) for (word,) in struct.iter_unpack("<Q", raw_column)
             )
             node = hashlib.sha512(preimage).digest()
-            if node != read_exact(paths, 64):
+            if node != path[:64]:
                 raise SystemExit(f"Native batch column hash differs at slot {slot}")
+            witness.extend(node)
+            witness.extend(struct.pack("<Q", path_len))
+            witness.extend(path)
             for level in range(depth):
-                sibling = read_exact(paths, 64)
+                start = 64 * (level + 1)
+                sibling = path[start:start + 64]
                 pair = sibling + node if (index >> level) & 1 else node + sibling
                 node = hashlib.sha512(pair).digest()
+                witness.extend(pair)
+                witness.extend(node)
             if node != root:
                 raise SystemExit(f"Native batch Merkle root differs at slot {slot}")
         if words.read(1) or paths.read(1):
             raise SystemExit("Trailing native batch authentication evidence")
     print(f"Replayed the SHA-512 leaf and Merkle path for all {columns} native callbacks.", flush=True)
+    return witness
 
 
 def replay_batch_operands(trace_path, statement_path, root, output):
@@ -328,12 +341,24 @@ def replay_batch_operands(trace_path, statement_path, root, output):
             raise SystemExit("Native batch operand file differs from its capture")
     source = statement_path.with_name("statement.rs").resolve(strict=True)
     checker = output / "batch-operand-check"
+    rust_flags = []
+    arguments = [checker, operands]
+    authentication_digest = trace.get("authentication_sha256")
+    if authentication_digest is not None:
+        authentication = trace_path.with_name("batch-authentication.bin")
+        with authentication.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != authentication_digest:
+                raise SystemExit("Native batch authentication file differs from its capture")
+        witness = output / "batch-authentication-replay.bin"
+        witness.write_bytes(batch_authentication_replay(operands, authentication))
+        rust_flags = ["--cfg", "batch_column_authentication"]
+        arguments.append(witness)
     subprocess.run(
-        ["rustc", "--edition", "2024", "-O", root / "interop/hasteboots-calibrated/batch_operand_check.rs",
+        ["rustc", "--edition", "2024", "-O", *rust_flags, root / "interop/hasteboots-calibrated/batch_operand_check.rs",
          "-o", checker],
         env={**os.environ, "HASTEBOOTS_EXTRACTED_STATEMENT": str(source)}, check=True,
     )
-    replay = subprocess.run([checker, operands], capture_output=True, text=True)
+    replay = subprocess.run(arguments, capture_output=True, text=True)
     if replay.returncode:
         raise SystemExit(f"Extracted batch operand replay failed: {replay.stderr.strip()}")
     expected = [f"{natural(event['slot'])} {natural(event['sampled_index'])}"
@@ -341,13 +366,6 @@ def replay_batch_operands(trace_path, statement_path, root, output):
     if replay.stdout.splitlines() != expected:
         raise SystemExit("Extracted batch worker did not replay the captured callback slots and indices")
     print(f"Extracted batch worker accepted the captured operands for all {len(expected)} native callbacks.", flush=True)
-    authentication_digest = trace.get("authentication_sha256")
-    if authentication_digest is not None:
-        authentication = trace_path.with_name("batch-authentication.bin")
-        with authentication.open("rb") as stream:
-            if hashlib.file_digest(stream, "sha256").hexdigest() != authentication_digest:
-                raise SystemExit("Native batch authentication file differs from its capture")
-        batch_authentication_replay(operands, authentication)
 
 
 def main():

@@ -115,11 +115,9 @@ theorem prepared_batch_native_return_from_authentication {F : Type}
       (columnDomainBytes ++ NativeLookupRequestWire.rowCodec.encode (work.jobs.get slot).column.values))
     (item : core.result.Result Unit statement.BatchCallbackRejection)
     (flow : statement.rayon_control.Flow String)
-    (returned : (do
-      let auth ← statement.single_column_authenticated copy cmp hash observedLeaf work.root operands.index path state
-      statement.batch_gold_vector_native_worker auth operands.random operands.test operands.values
-        operands.structured operands.responses operands.width operands.rows operands.stride operands.index operands.block) =
-      ok item)
+    (returned : statement.batch_gold_vector_native_column copy cmp hash observedLeaf work.root path state
+      operands.random operands.test operands.values operands.structured operands.responses
+      operands.width operands.rows operands.stride operands.index operands.block = ok item)
     (branched : statement.rayon_control.result_branch (batchNativeCallbackItem item) = ok flow) :
     Nonempty (PreparedBatchNativeReturn world work slot flow) := by
   obtain ⟨size, heightBound⟩ := prepared_batch_path_shape target ctx world work prepared slot
@@ -131,7 +129,7 @@ theorem prepared_batch_native_return_from_authentication {F : Type}
     (work.jobs.get slot).column siblings path state world contents columnPath bounded compares leafCompares hashes
   dsimp only at checked
   rw [opened_path_authentication _ _ _ _ bounded, depth, operands.indexAt, ← leafHash] at checked
-  rw [checked, bind_tc_ok] at returned
+  rw [statement.batch_gold_vector_native_column, checked, bind_tc_ok] at returned
   refine ⟨{ toPreparedBatchVectorOperands := operands, item := item, returned := ?_, branched := branched }⟩
   dsimp only
   rw [NativeHashOracleBridge.run_compile]

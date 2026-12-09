@@ -34,6 +34,13 @@ fn groups(input: &mut &[u8]) -> Result<Vec<Vec<u64>>, Box<dyn Error>> {
     (0..len).map(|_| words(input)).collect()
 }
 
+#[cfg(batch_column_authentication)]
+fn digest(input: &mut &[u8]) -> Result<[u8; 64], Box<dyn Error>> {
+    let mut value = [0; 64];
+    input.read_exact(&mut value)?;
+    Ok(value)
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let bytes = std::fs::read(
         std::env::args_os()
@@ -66,6 +73,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         return Err("inconsistent batch operand dimensions".into());
     }
+    #[cfg(batch_column_authentication)]
+    let transcript = std::fs::read(
+        std::env::args_os()
+            .nth(2)
+            .ok_or("missing batch authentication replay")?,
+    )?;
+    #[cfg(batch_column_authentication)]
+    let mut hashes = transcript.as_slice();
+    #[cfg(batch_column_authentication)]
+    let root = digest(&mut hashes)?;
     for _ in 0..count {
         let slot = number(&mut input)?;
         let index = number(&mut input)?;
@@ -73,7 +90,64 @@ fn main() -> Result<(), Box<dyn Error>> {
         if slot >= count || index >= stride / block || column.len() != column_words {
             return Err("out-of-range batch callback operand".into());
         }
-        if extracted::batch_gold_vector_native_worker(
+        #[cfg(batch_column_authentication)]
+        let result = {
+            let observed = digest(&mut hashes)?;
+            let path_len = number(&mut hashes)?;
+            let depth = (usize::BITS - (stride / block - 1).leading_zeros()) as usize;
+            if path_len != depth + 1 {
+                return Err("inconsistent batch authentication path length".into());
+            }
+            let path = (0..path_len)
+                .map(|_| digest(&mut hashes))
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut replies = (0..depth)
+                .map(|_| {
+                    Ok((
+                        digest(&mut hashes)?,
+                        digest(&mut hashes)?,
+                        digest(&mut hashes)?,
+                    ))
+                })
+                .collect::<Result<Vec<_>, Box<dyn Error>>>()?
+                .into_iter();
+            let mut mismatch = false;
+            let result = extracted::batch_gold_vector_native_column(
+                observed,
+                root,
+                &path,
+                |(left, right)| match replies.next() {
+                    Some((expected_left, expected_right, value))
+                        if (left, right) == (expected_left, expected_right) =>
+                    {
+                        value
+                    }
+                    _ => {
+                        mismatch = true;
+                        [0; 64]
+                    }
+                },
+                &random,
+                &test,
+                &column,
+                &structured,
+                &responses,
+                width,
+                rows,
+                stride,
+                index,
+                block,
+            );
+            if mismatch || replies.next().is_some() {
+                return Err(format!(
+                    "extracted authentication issued different node queries at slot {slot}"
+                )
+                .into());
+            }
+            result
+        };
+        #[cfg(not(batch_column_authentication))]
+        let result = extracted::batch_gold_vector_native_worker(
             true,
             &random,
             &test,
@@ -85,9 +159,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             stride,
             index,
             block,
-        )
-        .is_err()
-        {
+        );
+        if result.is_err() {
             return Err(
                 format!("extracted worker rejected native slot {slot} at index {index}").into(),
             );
@@ -96,6 +169,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     if !input.is_empty() {
         return Err("trailing batch operand words".into());
+    }
+    #[cfg(batch_column_authentication)]
+    if !hashes.is_empty() {
+        return Err("trailing batch authentication replay".into());
     }
     Ok(())
 }
