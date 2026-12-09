@@ -5851,6 +5851,34 @@ theorem batch_sampling_distinct_guard_exact {E F : Type} (target : System.Platfo
   · have mismatch : sample.indices.length ≠ ctx.opening.columns.val.length := Ne.symm same
     simp [same, mismatch]
 
+open FormalProof4FHE.HasteBoots in
+/-- The extracted count comparison reads the length of the actual
+sort-and-deduplicate return, which is the model's distinct draw count. -/
+theorem batch_atomic_sort_dedup_count_exact {S D : Type} (target : System.Platform.numBits = 64)
+    (chunks : List (Array Std.U8 8#usize)) (domain : Std.Usize) (positive : 0 < domain.val)
+    (draws sorted selected : alloc.vec.Vec Std.Usize) (columns : Std.Usize)
+    (sort : core.ops.function.FnOnce S (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+    (dedup : core.ops.function.FnOnce D (alloc.vec.Vec Std.Usize) (alloc.vec.Vec Std.Usize))
+    (sortState : S) (dedupState : D)
+    (decoded : List.Forall₂ (fun bytes index => statement.batch_atomic_index_word bytes domain = ok index)
+      chunks draws.val)
+    (sortRun : sort.call_once sortState draws = ok sorted)
+    (permuted : sorted.val.Perm draws.val)
+    (dedupRun : dedup.call_once dedupState sorted = ok selected)
+    (ascending : (selected.val.map UScalar.val).Pairwise (· < ·))
+    (retained : ∀ index, index ∈ selected.val ↔ index ∈ sorted.val) :
+    (do
+      let output ← statement.batch_atomic_sort_dedup sort dedup draws sortState dedupState
+      statement.batch_column_count_mismatch output.len columns) =
+    ok (decide ((NativeIndexRequest.distinct (NativeIndexRequest.ordered domain.val chunks.length
+      (chunks.flatMap (fun bytes => bytes.val.map wireByte)))).length ≠ columns.val)) := by
+  obtain ⟨returned, indices⟩ := batch_atomic_sort_dedup_exact target chunks domain positive draws sorted selected
+    sort dedup sortState dedupState decoded sortRun permuted dedupRun ascending retained
+  have count := congrArg List.length indices
+  simp only [List.length_map] at count
+  simp only [returned, bind_tc_ok, batch_column_count_mismatch_exact, alloc.vec.Vec.len_val,
+    alloc.vec.Vec.length, count]
+
 /-- The extracted batch finish runs the original-claim loop only after Rayon succeeds. -/
 theorem batch_finish_tail_exact {E F : Type}
     (workers : core.result.Result Unit E)
