@@ -8076,6 +8076,7 @@ decls = ["HasteBootsExtractedStatement.sampled_role_geometry", "HasteBootsExtrac
          "HasteBootsExtractedStatement.ntt_children_start_of_word",
          "HasteBootsExtractedStatement.match_ntt_children_exact",
          "HasteBootsExtractedStatement.match_ntt_children_cursor_chain",
+         "HasteBootsExtractedStatement.match_ntt_children_success_trace",
          "HasteBootsExtractedStatement.canonical_ntt_children_start",
          "HasteBootsExtractedStatement.ciphertext_loop_total",
          "HasteBootsExtractedStatement.word_total_bounded", "HasteBootsExtractedStatement.ciphertext_total_bounded",

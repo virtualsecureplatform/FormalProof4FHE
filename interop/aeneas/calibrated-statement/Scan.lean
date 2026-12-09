@@ -427,6 +427,59 @@ theorem match_ntt_children_cursor_chain {E F : Type}
   rw [match_ntt_children_exact]
   exact run count.val 0#usize (by simp)
 
+/-- Successful execution of the extracted Rust driver records one callback
+per child in order, with its actual input and output cursor and state. -/
+theorem match_ntt_children_success_trace {E F : Type}
+    (check : core.ops.function.FnMut F (Std.Usize × Std.Usize) (core.result.Result Std.Usize E))
+    (pos count stop : Std.Usize) (state : F)
+    (success : statement.match_ntt_children check pos count state = ok (.Ok stop)) :
+    ∃ (cursor : Nat → Std.Usize) (states : Nat → F),
+      cursor 0 = pos ∧ states 0 = state ∧ cursor count.val = stop ∧
+      ∀ k < count.val, ∃ index : Std.Usize, index.val = k ∧
+        check.call_mut (states k) (index, cursor k) =
+          ok (.Ok (cursor (k + 1)), states (k + 1)) := by
+  have trace (remaining : Nat) (index pos : Std.Usize) (state : F)
+      (endAt : index.val + remaining = count.val)
+      (run : runNttChildWriter check remaining index pos state = ok (.Ok stop)) :
+      ∃ (cursor : Nat → Std.Usize) (states : Nat → F),
+        cursor 0 = pos ∧ states 0 = state ∧ cursor remaining = stop ∧
+        ∀ k < remaining, ∃ child : Std.Usize, child.val = index.val + k ∧
+          check.call_mut (states k) (child, cursor k) =
+            ok (.Ok (cursor (k + 1)), states (k + 1)) := by
+    induction remaining generalizing index pos state with
+    | zero =>
+      refine ⟨fun _ => pos, fun _ => state, rfl, rfl, ?_, ?_⟩
+      · simpa [runNttChildWriter] using run
+      · intro k inside
+        omega
+    | succ remaining ih =>
+      have inside : index.val < count.val := by omega
+      have fits : index.val + (1#usize : Std.Usize).val ≤ Usize.max := by scalar_tac
+      obtain ⟨next, advanced, atNext⟩ :=
+        WP.spec_imp_exists (Usize.add_spec (x := index) (y := 1#usize) fits)
+      have nextAt : next.val = index.val + 1 := atNext
+      have endNext : next.val + remaining = count.val := by omega
+      cases called : check.call_mut state (index, pos) with
+      | fail _ | div => simp [runNttChildWriter, called] at run
+      | ok pair =>
+        obtain ⟨outcome, updated⟩ := pair
+        cases outcome with
+        | Err _ => simp [runNttChildWriter, called] at run
+        | Ok endPos =>
+          simp only [runNttChildWriter, called, bind_tc_ok, advanced] at run
+          obtain ⟨tailCursor, tailStates, cursorAt, stateAt, cursorEnd, each⟩ :=
+            ih next endPos updated endNext run
+          refine ⟨fun | 0 => pos | k + 1 => tailCursor k,
+            fun | 0 => state | k + 1 => tailStates k, rfl, rfl, cursorEnd, ?_⟩
+          intro k within
+          cases k with
+          | zero => exact ⟨index, Nat.add_zero _, by simpa [cursorAt, stateAt] using called⟩
+          | succ k =>
+            obtain ⟨child, childAt, visit⟩ := each k (by omega)
+            exact ⟨child, by omega, visit⟩
+  rw [match_ntt_children_exact] at success
+  simpa using trace count.val 0#usize pos state (by simp) success
+
 /-- The Rust range reader compares the typed child count with the
 decoded word and returns the cursor produced by that word read. -/
 theorem ntt_children_start_of_word (target : System.Platform.numBits = 64)
