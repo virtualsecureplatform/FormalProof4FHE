@@ -13,6 +13,58 @@ index 3bda9c7..00e534c 100644
 +        self.0
 +    }
 +}
+diff --git a/algebra/src/matrix_weighted.rs b/algebra/src/matrix_weighted.rs
+index afe8aaa..ae50244 100644
+--- a/algebra/src/matrix_weighted.rs
++++ b/algebra/src/matrix_weighted.rs
+@@ -33,15 +33,11 @@ impl<F: Field> PackedTable<F> {
+
+     /// Check dimensions, including after deserialization.
+     pub fn validate(&self) -> Result<(), ShapeError> {
+-        let size = 1usize
+-            .checked_shl(
+-                u32::try_from(self.num_vars).map_err(|_| ShapeError("variable count overflow"))?,
+-            )
+-            .and_then(|n| n.checked_mul(self.width));
+-        if self.width == 0 || size != Some(self.values.len()) {
+-            return Err(ShapeError("table length or width"));
++        match packed_table_validation(self.num_vars, self.width, self.values.len()) {
++            0 => Ok(()),
++            1 => Err(ShapeError("variable count overflow")),
++            _ => Err(ShapeError("table length or width")),
+         }
+-        Ok(())
+     }
+
+     /// Number of Boolean variables.
+@@ -640,3 +636,27 @@ mod constant_fold_tests {
+         assert_eq!(table.evaluate(&[pair.clone(), pair]).unwrap(), vec![zero]);
+     }
+ }
++
++/// Validate the dimensions of a packed table.
++pub fn packed_table_validation(num_vars: usize, width: usize, length: usize) -> u8 {
++    if num_vars > u32::MAX as usize {
++        return 1;
++    }
++    let size = match packed_table_power(num_vars) {
++        Some(rows) => rows.checked_mul(width),
++        None => None,
++    };
++    match size {
++        Some(value) if width != 0 && value == length => 0,
++        _ => 2,
++    }
++}
++
++/// Compute the number of rows when the variable count fits the shift.
++pub fn packed_table_power(num_vars: usize) -> Option<usize> {
++    if num_vars < usize::BITS as usize {
++        Some(1usize << num_vars)
++    } else {
++        None
++    }
++}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 index 5215991..caf837a 100644
 --- a/pcs/src/matrix_weighted.rs

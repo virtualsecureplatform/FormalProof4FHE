@@ -6022,6 +6022,52 @@ finish_dimensions = finish_dimensions.replace("self.", "") + (
     "(remaining, cols, " + finish_allocation.removeprefix("self.") + ")"
 )
 packed_table_source = pinned_file("algebra/src/matrix_weighted.rs")
+original_table_validation = """        let size = 1usize
+            .checked_shl(
+                u32::try_from(self.num_vars).map_err(|_| ShapeError("variable count overflow"))?,
+            )
+            .and_then(|n| n.checked_mul(self.width));
+        if self.width == 0 || size != Some(self.values.len()) {
+            return Err(ShapeError("table length or width"));
+        }
+        Ok(())"""
+patched_table_validation = """        match packed_table_validation(self.num_vars, self.width, self.values.len()) {
+            0 => Ok(()),
+            1 => Err(ShapeError("variable count overflow")),
+            _ => Err(ShapeError("table length or width")),
+        }"""
+packed_table_validation_source = """
+/// Validate the dimensions of a packed table.
+pub fn packed_table_validation(num_vars: usize, width: usize, length: usize) -> u8 {
+    if num_vars > u32::MAX as usize {
+        return 1;
+    }
+    let size = match packed_table_power(num_vars) {
+        Some(rows) => rows.checked_mul(width),
+        None => None,
+    };
+    match size {
+        Some(value) if width != 0 && value == length => 0,
+        _ => 2,
+    }
+}
+
+/// Compute the number of rows when the variable count fits the shift.
+pub fn packed_table_power(num_vars: usize) -> Option<usize> {
+    if num_vars < usize::BITS as usize {
+        Some(1usize << num_vars)
+    } else {
+        None
+    }
+}
+"""
+patched_packed_table_source = (checkout / "algebra/src/matrix_weighted.rs").read_text()
+if (packed_table_source.count(original_table_validation) != 1 or patched_packed_table_source !=
+        packed_table_source.replace(original_table_validation, patched_table_validation) + packed_table_validation_source):
+    raise SystemExit("Production packed table differs from the checked validation code")
+packed_table_validation_fn = "\n" + fragment(
+    patched_packed_table_source, r"^pub fn packed_table_validation\(.*?^\}"
+) + "\n" + fragment(patched_packed_table_source, r"^pub fn packed_table_power\(.*?^\}") + "\n"
 weight_expansion = fragment(packed_table_source, r"^pub fn matrix_weights<F: Field>.*?^\}")
 weight_product = fragment(packed_table_source, r"^    pub fn mul\(&self, right: &Self\).*?^    \}")
 for body, expected in ((weight_expansion, """
@@ -8374,7 +8420,7 @@ pub fn ntt_packed_guard(
 ntt_packed_fold_loop_fn = "\n" + fragment(patched_batch_source, r"^pub fn ntt_packed_fold_loop<.*?^\}") + "\n"
 finish_fold_suffix_fn = "\n" + fragment(patched_batch_source, r"^pub fn finish_fold_suffix<.*?^\}") + "\n"
 combined = out / "statement.rs"
-combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count + child_counts + classical_after_binding_fn + classical_bound_stage_calls_fn + ntt_operands_fn + radix_operands_fn + ntt_shape_guard_fn + ntt_constructor_count_fn + ntt_constructor_shift_fn + ntt_packed_guard_fn + ntt_packed_fold_loop_fn + finish_fold_suffix_fn + ntt_compression_lane_fn + ntt_inverse_fn + ntt_lagrange_products_fn + ntt_lagrange_scan_fn + ntt_shape_handoff_fn + ntt_ilog2_fn + ntt_variable_count_fn + ntt_coefficient_count_fn + ntt_wrong_shape_fn + ntt_row_count_fn + ntt_row_chunk_fn + ntt_matrix_layout_fn + ntt_folded_guards + batch_column_mismatch_fn + worker_result_fn + worker_range_fn + source_counts + parent_binding_guard_fn + source_dimension_fn + rayon_control + zero_terminal_length_fn + packed_evaluator_accessors + worker_address_fn + row_split + row_enum + encoder_coordinates + encoder_read + worker_add_fn + section_lengths + request_finish_fn + classical_stage_results_fn + classical_stage_calls_fn + key_switch_output_root_fn + key_switch_output_operands_fn + key_switch_output_verify_fn + key_switch_counts_fn + key_switch_ntt_count_fn + key_switch_ntt_operands_fn + key_switch_radix_digits_fn + classical_version_fn + profile_mismatch_fn + key_context_mismatch_fn + key_context_result_fn + "\npub mod native_field {\n" + native_field + "\n}\n" + row_ranges + "\n" + copy_row + "\n" + select_component + "\n" + component_row + column_slice + coordinate_copy + symbol_store + chunk_iterator + tile_copy + merkle_children + merkle_window + kernel
+combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count + child_counts + classical_after_binding_fn + classical_bound_stage_calls_fn + ntt_operands_fn + radix_operands_fn + ntt_shape_guard_fn + ntt_constructor_count_fn + ntt_constructor_shift_fn + ntt_packed_guard_fn + packed_table_validation_fn + ntt_packed_fold_loop_fn + finish_fold_suffix_fn + ntt_compression_lane_fn + ntt_inverse_fn + ntt_lagrange_products_fn + ntt_lagrange_scan_fn + ntt_shape_handoff_fn + ntt_ilog2_fn + ntt_variable_count_fn + ntt_coefficient_count_fn + ntt_wrong_shape_fn + ntt_row_count_fn + ntt_row_chunk_fn + ntt_matrix_layout_fn + ntt_folded_guards + batch_column_mismatch_fn + worker_result_fn + worker_range_fn + source_counts + parent_binding_guard_fn + source_dimension_fn + rayon_control + zero_terminal_length_fn + packed_evaluator_accessors + worker_address_fn + row_split + row_enum + encoder_coordinates + encoder_read + worker_add_fn + section_lengths + request_finish_fn + classical_stage_results_fn + classical_stage_calls_fn + key_switch_output_root_fn + key_switch_output_operands_fn + key_switch_output_verify_fn + key_switch_counts_fn + key_switch_ntt_count_fn + key_switch_ntt_operands_fn + key_switch_radix_digits_fn + classical_version_fn + profile_mismatch_fn + key_context_mismatch_fn + key_context_result_fn + "\npub mod native_field {\n" + native_field + "\n}\n" + row_ranges + "\n" + copy_row + "\n" + select_component + "\n" + component_row + column_slice + coordinate_copy + symbol_store + chunk_iterator + tile_copy + merkle_children + merkle_window + kernel
                     + classical_child_loop_fn + classical_child_calls_fn + classical_child_handoff_fn + radix_borrow_count_fn
                     + linear_proof_count_fn + linear_opening_operands_fn
                     + linear_term_value_fn
@@ -9572,6 +9618,8 @@ decls.append("HasteBootsExtractedStatement.copy_response_rows_model")
 decls.append("HasteBootsExtractedStatement.finish_fold_suffix_exact")
 decls.append("HasteBootsExtractedStatement.packed_fold_counter_exact")
 decls.append("HasteBootsExtractedStatement.fold_packed_table_words_exact")
+decls.append("HasteBootsExtractedStatement.packed_table_validation_exact")
+decls.append("HasteBootsExtractedStatement.packed_table_validation_of_model")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_equal_exact")
 decls.append("HasteBootsExtractedStatement.batch_native_prefix_key_exact")
 decls.append("HasteBootsExtractedStatement.batch_live_group_step_exact")
@@ -9656,7 +9704,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["ColumnBlocks.lean"] + proof_sources["BatchFinishedClaim.lean"]
                    + proof_sources["FinishResponseGeometry.lean"] + proof_sources["FinishResponseRow.lean"]
                    + proof_sources["FinishResponseTranspose.lean"] + proof_sources["FinishSuffix.lean"]
-                   + proof_sources["PackedFoldTable.lean"]
+                   + proof_sources["PackedFoldTable.lean"] + proof_sources["PackedTableValidation.lean"]
                    + proof_sources["RayonReduction.lean"]
                    + proof_sources["MerkleWindow.lean"]
                    + proof_sources["MerkleLayers.lean"] + proof_sources["BatchSliceComparison.lean"]
