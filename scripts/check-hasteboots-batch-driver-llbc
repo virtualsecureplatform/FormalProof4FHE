@@ -99,10 +99,42 @@ def check_ntt(text):
             raise ValueError("Native NTT opening callback operand routing differs from the extracted callback")
 
 
+def check_canonical_pcs(text):
+    wrapper = "pcs::matrix_weighted::extract_calibrated_pcs_verify_many"
+    impl = "pcs::matrix_weighted::backend::{impl CanonicalPcs<"
+    forwarding = [
+        "_10 = &(*queries) with_metadata(copy queries.metadata)",
+        "_11 = &(*values) with_metadata(copy values.metadata)",
+        "_12 = &(*proof)",
+        "<driver call>",
+        "unwind_continue",
+        "return",
+    ]
+    args = r"\(move _7, move _8, move _9, move _10, move _11, move _12\)"
+    checked = (
+        (
+            lambda name: name == wrapper,
+            re.compile(r"_0 = impl_CanonicalPcs_for_Parameters::verify_many<[^>]*Goldilocks, .*Sha512VarCore.*BlockReedSolomonCode<Goldilocks>.*" + args),
+            ["_7 = &(*parameters)", "_8 = &two-phase-mut (*transcript)", "_9 = &(*commitment)"],
+        ),
+        (
+            lambda name: name.startswith(impl) and name.endswith(" for Parameters<C>}::verify_many"),
+            re.compile(r"_0 = " + re.escape(METHOD) + r"<.+" + args),
+            ["_7 = &(*self)", "_8 = &two-phase-mut (*t)", "_9 = &(*root)"],
+        ),
+    )
+    declarations = text.split("// Full name: ")[1:]
+    for matches, call, receiver in checked:
+        selected = [declaration for declaration in declarations if matches(declaration.partition("\n")[0])]
+        if len(selected) != 1 or statements(selected[0], call) != receiver + forwarding:
+            raise ValueError("Calibrated CanonicalPcs dispatch differs from the matrix-weighted verifier")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("llbc", type=Path)
     parser.add_argument("--ntt-llbc", type=Path)
+    parser.add_argument("--canonical-llbc", type=Path)
     args = parser.parse_args()
     charon = ROOT / "build/aeneas-release/charon"
     pins = runpy.run_path(str(ROOT / "scripts/extract-hasteboots-sampler"))["TOOLS"]
@@ -112,11 +144,15 @@ def main():
         check(subprocess.check_output([charon, "pretty-print", args.llbc], text=True))
         if args.ntt_llbc:
             check_ntt(subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True))
+        if args.canonical_llbc:
+            check_canonical_pcs(subprocess.check_output([charon, "pretty-print", args.canonical_llbc], text=True))
     except (ValueError, IndexError) as error:
         raise SystemExit(str(error)) from error
     print("Native verify_many passes the mutable transcript and three captured callbacks to batch_verify_flow and returns its verdict.")
     if args.ntt_llbc:
         print("Native NTT callbacks forward the selected source and opening operands to the PCS trait call.")
+    if args.canonical_llbc:
+        print("Calibrated Goldilocks/SHA-512 CanonicalPcs dispatch forwards to matrix-weighted verify_many.")
 
 
 if __name__ == "__main__":
