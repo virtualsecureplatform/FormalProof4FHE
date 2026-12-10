@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Check the native verify_many call and operand routing in Charon LLBC."""
+import argparse
+import hashlib
+from pathlib import Path
+import re
+import runpy
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+METHOD = "pcs::matrix_weighted::{Parameters<C>}::verify_many"
+STORAGE = re.compile(r"(?:↳⚡ )?storage_(?:live|dead)\(\w+\)")
+CALL = re.compile(r"_7 = batch_verify_flow<&'\d+ mut Transcript<.+\]\]\(move _8, move _9, move _15, move _19\)")
+EXPECTED = [
+    "_8 = move trans",
+    "_10 = &(*self)",
+    "_11 = &(*commitment)",
+    "_12 = &(*queries) with_metadata(copy queries.metadata)",
+    "_13 = &(*values) with_metadata(copy values.metadata)",
+    "_14 = &(*proof)",
+    f"_9 = {METHOD}::closure {{ 0: move _10, 1: move _11, 2: move _12, 3: move _13, 4: move _14 }}",
+    "_16 = &(*self)",
+    "_17 = &(*queries) with_metadata(copy queries.metadata)",
+    "_18 = &(*proof)",
+    f"_15 = {METHOD}::closure#1 {{ 0: move _16, 1: move _17, 2: move _18 }}",
+    "_20 = &(*proof)",
+    "_21 = &(*self)",
+    "_22 = &(*commitment)",
+    "_23 = &(*queries) with_metadata(copy queries.metadata)",
+    "_24 = &(*values) with_metadata(copy values.metadata)",
+    f"_19 = {METHOD}::closure#2 {{ 0: move _20, 1: move _21, 2: move _22, 3: move _23, 4: move _24 }}",
+    "<driver call>",
+    "unwind_continue",
+    "_0 = move _7.0",
+    "return",
+]
+
+
+def check(text):
+    declarations = text.split(f"// Full name: {METHOD}\n")
+    if len(declarations) != 2:
+        raise ValueError("Expected exactly one native verify_many declaration")
+    body = declarations[1].split("\n{\n", 1)[1].split("\n}\n", 1)[0]
+    statements = []
+    for statement in map(str.strip, body.splitlines()):
+        if not statement or statement.startswith("let ") or STORAGE.fullmatch(statement):
+            continue
+        statements.append("<driver call>" if CALL.fullmatch(statement) else statement)
+    if statements != EXPECTED:
+        raise ValueError("Native verify_many operand routing or return differs from the extracted driver")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("llbc", type=Path)
+    args = parser.parse_args()
+    charon = ROOT / "build/aeneas-release/charon"
+    pins = runpy.run_path(str(ROOT / "scripts/extract-hasteboots-sampler"))["TOOLS"]
+    if hashlib.sha256(charon.read_bytes()).hexdigest() != pins["charon"]:
+        raise SystemExit("Unexpected Charon binary")
+    try:
+        check(subprocess.check_output([charon, "pretty-print", args.llbc], text=True))
+    except (ValueError, IndexError) as error:
+        raise SystemExit(str(error)) from error
+    print("Native verify_many passes the mutable transcript and three captured callbacks to batch_verify_flow and returns its verdict.")
+
+
+if __name__ == "__main__":
+    main()
