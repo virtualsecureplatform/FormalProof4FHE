@@ -107,4 +107,69 @@ theorem extracted_parent_prefix_bound
   exact extracted_parent_prefix_success calls pp setup s proof normalized plan initial started bound
     proofVersion valid valuesValid digits normalizedAt initialized returned ntt radix
 
+open FormalProof4FHE.HasteBoots
+
+/-- A successful modeled binding supplies the calibrated source counts and
+the exact committed transcript at the extracted prefix return. -/
+theorem extracted_parent_prefix_models_bound
+{{PREFIX_PARAMETERS}}
+  (normalized : _) (plan : _) (initial : _) (started bound : _) (digests : _)
+  (proofVersion : proof.protocol_version = 12#u32)
+  (valid : calls.validate pp setup = ok (.Ok ()))
+  (valuesValid : calls.validateValues pp.coefficients
+    (alloc.vec.Vec.deref proof.final_accumulator) = ok (.Ok ()))
+  (digits : calls.digits setup.config = ok (.Ok 8#usize))
+  (normalizedAt : calls.normalize pp.coefficients s = ok normalized)
+  (initialized : calls.publicInputs setup.config
+    ⟨alloc.vec.Vec.deref normalized.left_a, normalized.left_b,
+      alloc.vec.Vec.deref normalized.right_a, normalized.right_b,
+      alloc.vec.Vec.deref normalized.output_a, normalized.output_b⟩ = ok (.Ok (plan, initial)))
+  (roles : NativeGoldPbsParameters.Roles)
+  (modelSetup : NativeGoldPbsSetupWire.Setup)
+  (modelStatement : NativeGoldPbsSetupWire.Statement) (sources : NativeGoldPbsSetupWire.Sources)
+  (world : InputIndexedOracle.World) (incoming : NativeTranscript.Transcript)
+  (output : NativeGoldPbsInnerBinding.Output)
+  (modeled : (OracleProgram.run
+    (NativeGoldPbsInnerBinding.start roles modelSetup modelStatement sources incoming) world).run.1 = some output)
+  (config : modelSetup.config = ⟨1024, 728, 8, 5, 1, 1⟩)
+  (ringSize : setup.config.n = 1024#usize)
+  (coefficients : proof.coefficients.val.length = sources.coefficients.val.length)
+  (evaluations : proof.evaluations.val.length = sources.evaluations.val.length)
+  (inputs : proof.decomposition_inputs.val.length = sources.inputs.val.length)
+  (accumulators : proof.accumulators.val.length = sources.accumulators.val.length)
+  (endpoint : proof.final_accumulator.val.length = sources.finalAccumulator.val.length)
+  (contexts : calls.contexts pp = ok (.Ok digests))
+  (digestValues : alloc.vec.Vec pcs.utils.hash.Digest512 → List NativeRootMessage.Digest)
+  (digestsAt : digestValues digests = output.contexts.val)
+  (represents : _ → NativeTranscript.Transcript)
+  (startedAt : represents started = incoming)
+  (appended : calls.appendParent started setup digests normalized
+    (alloc.vec.Vec.deref proof.coefficients) (alloc.vec.Vec.deref proof.evaluations)
+    (alloc.vec.Vec.deref proof.decomposition_inputs) (alloc.vec.Vec.deref proof.accumulators)
+    (alloc.vec.Vec.deref proof.final_accumulator) = ok bound)
+  (appendedAt : ∀ contexts : NativePrefixCodec.Vector NativeRootMessage.Digest,
+    digestValues digests = contexts.val →
+    represents bound = NativeGoldPbsInnerBinding.append (represents started)
+      modelSetup modelStatement sources contexts)
+  (ntt : proof.ntt.val.length = 17)
+  (radix : proof.decomposition.val.length = 2) :
+    packed_pbs.canonical.extract_classical_prefix calls pp setup s proof (some started) = ok (.Ok bound) ∧
+      represents bound = output.parent := by
+  obtain ⟨_, ⟨length, rounds, decomposed, counts⟩, _, parentAt⟩ :=
+    NativeGoldPbsInnerBinding.start_origin roles modelSetup modelStatement sources incoming world output modeled
+  have calibrated : NativeGoldPbsValidation.decomposition modelSetup.config = some (2097152, 8) := by
+    rw [config]
+    decide +kernel
+  have roundsAt := (Prod.mk.inj (Option.some.inj (decomposed.symm.trans calibrated))).2
+  subst rounds
+  simp only [NativeGoldPbsInnerBinding.counts, config, Bool.and_eq_true, decide_eq_true_eq, and_assoc] at counts
+  have ⟨sourceCoefficients, sourceEvaluations, sourceInputs, sourceAccumulators, sourceEndpoint⟩ := counts
+  refine ⟨extracted_parent_prefix_bound calls pp setup s proof normalized plan initial started bound digests
+    proofVersion valid valuesValid digits normalizedAt initialized ringSize
+    (coefficients.trans sourceCoefficients) (evaluations.trans sourceEvaluations)
+    (inputs.trans sourceInputs) (accumulators.trans sourceAccumulators) (endpoint.trans sourceEndpoint)
+    contexts appended ntt radix, ?_⟩
+  rw [appendedAt output.contexts digestsAt, startedAt, ← parentAt]
+
 #print axioms extracted_parent_prefix_bound
+#print axioms extracted_parent_prefix_models_bound

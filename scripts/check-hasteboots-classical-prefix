@@ -110,7 +110,8 @@ def compose(parent, option):
         raise ValueError("Unexpanded proof parameter marker")
 
     return "\n".join([
-        "import Aeneas.Std", "open Aeneas Aeneas.Std Result", "namespace snarks",
+        "import Aeneas.Std", "import FormalProof4FHE.HasteBoots.NativeGoldPbsInnerBinding",
+        "open Aeneas Aeneas.Std Result", "namespace snarks",
         "\n".join(type_declarations), interface,
         render("def", OPTION, unique(declarations(option), OPTION, "def")[1]),
         definition, initializer, with_calls(BIND), with_calls(PREFIX),
@@ -136,17 +137,18 @@ def main():
                         "/workspace/" + str(checked.relative_to(ROOT))],
                        cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
     audited = (out / "lean.log").read_text()
-    report = re.search(r"'snarks.extracted_parent_prefix_bound' depends on axioms: \[([^\]]*)\]", audited)
-    if not report:
-        raise SystemExit("Missing parent prefix axiom report")
     abstract_types = {
         name for name, entries in declarations(checked.read_text()).items()
         if len(entries) == 1 and entries[0][0] == "axiom" and entries[0][1].endswith(": Type")
     }
     allowed = abstract_types | {"propext", "Classical.choice", "Quot.sound"}
-    unexpected = {name.strip() for name in report[1].split(",")} - allowed
-    if unexpected:
-        raise SystemExit(f"Unexpected parent prefix axioms: {sorted(unexpected)}")
+    for theorem in ("extracted_parent_prefix_bound", "extracted_parent_prefix_models_bound"):
+        report = re.search(rf"'snarks.{theorem}' depends on axioms: \[([^\]]*)\]", audited)
+        if not report:
+            raise SystemExit(f"Missing axiom report for {theorem}")
+        unexpected = {name.strip() for name in report[1].split(",")} - allowed
+        if unexpected:
+            raise SystemExit(f"Unexpected axioms for {theorem}: {sorted(unexpected)}")
     print("The parent prefix and binding proof passed with explicit Rust helper contracts.")
 
 
