@@ -240,6 +240,8 @@ def check_classical_frame(source, out):
     frame, = re.findall(r"^fn frame\(.*?^\}", transcript, re.MULTILINE | re.DOTALL)
     append_bytes, = re.findall(r"^    pub fn append_bytes\(.*?^    \}", transcript, re.MULTILINE | re.DOTALL)
     append_message, = re.findall(r"^    pub fn append_message<.*?^    \}", transcript, re.MULTILINE | re.DOTALL)
+    wrapper = (source / "helper/src/transcript.rs").read_text()
+    dispatch, = re.findall(r"^    fn append_message<M: Serialize>.*?^    \}", wrapper, re.MULTILINE | re.DOTALL)
     # Keep the Rust control flow and standard-config call. Model the actual
     # SHAKE state and bincode serializer as explicit callbacks.
     rust = out / "classical_frame.rs"
@@ -251,6 +253,7 @@ pub trait Serialize {
 
 mod bincode {
     pub mod error {
+        #[derive(Debug)]
         pub struct EncodeError;
     }
     pub mod config {
@@ -267,19 +270,54 @@ mod bincode {
 
 pub struct ClassicalTranscript<U> { state: U }
 """ + "\n" + frame + "\n\nimpl<U: Update> ClassicalTranscript<U> {\n"
-        + append_bytes + "\n\n" + append_message + "\n}\n")
+        + append_bytes + "\n\n" + append_message + "\n}\n" + """
+pub trait Legacy {
+    fn append_message(&mut self, label: &'static [u8], bytes: &[u8]);
+}
+
+pub struct Transcript<U, V> {
+    classical: Option<(ClassicalTranscript<U>, ())>,
+    transcript: V,
+}
+
+impl<U: Update, V: Legacy> Transcript<U, V> {
+    pub """ + dispatch.lstrip() + "\n}\n")
     ir = out / "ClassicalFrame.llbc"
-    with (out / "charon.log").open("w") as log:
-        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir, "--", rust, "--crate-type=lib"],
-                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    def extract(log_path):
+        with log_path.open("w") as log:
+            subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+                            "--", rust, "--crate-type=lib"], stdout=log, stderr=subprocess.STDOUT, check=True)
+        return subprocess.check_output([tools / "charon", "pretty-print", ir], text=True)
+
+    original = rust.read_text()
+    static_ir = extract(out / "charon-static.log")
+    (out / "Static.ir").write_text(static_ir)
+    # Aeneas erases the static lifetime before type-checking this signature.
+    # Compare the classical dispatch and its selected branch in compiler IR.
+    rust.write_text(original.replace("label: &'static [u8]", "label: &[u8]"))
+    borrowed_ir = extract(out / "charon.log")
+    (out / "Borrowed.ir").write_text(borrowed_ir)
+
+    def classical_branch(code):
+        method = code.split("pub fn classical_frame::{Transcript<U, V>}::append_message", 1)[1]
+        body = method.split("\n{\n", 1)[1].split("\n}\n", 1)[0]
+        prefix = body.split("\n        _ =>", 1)[0]
+        selected = body.split("\n    storage_live(bytes)\n", 1)[1]
+        return prefix, selected
+
+    if classical_branch(static_ir) != classical_branch(borrowed_ir):
+        raise SystemExit("The borrowed label changed the classical dispatch in compiler IR")
     with (out / "aeneas.log").open("w") as log:
         subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     lean = out / "ClassicalFrame.lean"
     proof = root / "interop/aeneas/calibrated-statement/ClassicalFrameProof.lean.in"
     append_proof = proof.with_name("ClassicalAppendMessageProof.lean.in")
-    lean.write_text(lean.read_text().replace("import Aeneas\n",
-        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.TranscriptFrame\n") + proof.read_text() + append_proof.read_text())
+    code = lean.read_text().replace("import Aeneas\n",
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativeGoldPbsInnerBinding\n")
+    # Have the kernel check the two literal length proofs.
+    code = re.sub(r'toStr ("[^"\n]+")', r'toStr \1 (by rw [U32.max_eq]; decide +kernel)', code)
+    lean.write_text(code + proof.read_text() + append_proof.read_text())
     with (out / "lean.log").open("w") as log:
         subprocess.run([root / "scripts/in-container", "bash", "-euc",
                         'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
@@ -289,12 +327,17 @@ pub struct ClassicalTranscript<U> { state: U }
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     report = (out / "lean.log").read_text()
     for theorem in ("frame_record_updates", "frame_encoded", "append_message_serialization_error",
-                    "append_message_transcript_bytes"):
+                    "append_message_transcript_bytes", "transcript_classical_serialization_error",
+                    "transcript_classical_append_bytes", "transcript_classical_parent_input"):
         name = f"classical_frame.{theorem}"
         if f"'{name}' does not depend on any axioms" in report:
             continue
         axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.MULTILINE)
-        if set(re.split(r",\s*", axioms)) - {"propext", "Classical.choice", "Quot.sound"}:
+        allowed = {"propext", "Classical.choice", "Quot.sound"}
+        if theorem.startswith("transcript_classical_"):
+            # The extracted expect/unwrap calls carry a Debug instance.
+            allowed.add("core.fmt.Formatter")
+        if set(re.split(r",\s*", axioms)) - allowed:
             raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
     print("Lean verified the Rust append control flow and the framed bytes returned by its serializer.")
 

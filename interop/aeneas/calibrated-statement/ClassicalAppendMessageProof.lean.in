@@ -34,4 +34,63 @@ theorem append_message_transcript_bytes {T : Type}
 #print axioms append_message_serialization_error
 #print axioms append_message_transcript_bytes
 
+
+theorem transcript_classical_serialization_error {U V T : Type} (update : Update U)
+    (legacy : Legacy V) (serializer : Serialize T) (state : ClassicalTranscript U)
+    (fallback : V) (label : Slice Std.U8) (message : T) (error : bincode.error.EncodeError)
+    (encoded : serializer.encode_standard message () = ok (.Err error)) :
+    Transcript.append_message update legacy serializer ⟨some (state, ()), fallback⟩ label message =
+      .fail .panic := by
+  simp [Transcript.append_message,
+    append_message_serialization_error update serializer state label message error encoded,
+    bind_tc_ok, core.result.Result.expect]
+
+theorem transcript_classical_append_bytes {V T : Type} (legacy : Legacy V)
+    (serializer : Serialize T) (state : ClassicalTranscript (List (Slice Std.U8)))
+    (fallback : V) (label : Slice Std.U8) (message : T) (bytes : alloc.vec.Vec Std.U8)
+    (encoded : serializer.encode_standard message () = ok (.Ok bytes))
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (messageFits : bytes.deref.length < TranscriptFrame.lengthLimit) :
+    (do
+      let next ← Transcript.append_message recordUpdates legacy serializer
+        ⟨some (state, ()), fallback⟩ label message
+      ok (next.classical.map (fun pair => pair.1.state.flatMap sliceBytes), next.transcript)) =
+      ok (some (state.state.flatMap sliceBytes ++
+        TranscriptFrame.encode ⟨⟨1, by decide⟩, sliceBytes label, sliceBytes bytes.deref⟩), fallback) := by
+  have framed := append_message_transcript_bytes serializer state label message bytes encoded labelFits messageFits
+  unfold Transcript.append_message
+  cases h : state.append_message recordUpdates serializer label message with
+  | ok pair =>
+    obtain ⟨result, returned⟩ := pair
+    cases result <;> simp_all [bind_tc_ok, core.result.Result.expect]
+  | fail error => simp_all
+  | div => simp_all
+
+/-- Connect the extracted classical branch to the parent binding model once
+the native tuple serializer returns the modeled payload. -/
+theorem transcript_classical_parent_input {V T : Type} (legacy : Legacy V)
+    (serializer : Serialize T) (state : ClassicalTranscript (List (Slice Std.U8)))
+    (fallback : V) (label : Slice Std.U8) (message : T) (bytes : alloc.vec.Vec Std.U8)
+    (prior : NativeTranscript.Transcript) (parent : NativeGoldPbsInnerBinding.Message)
+    (encoded : serializer.encode_standard message () = ok (.Ok bytes))
+    (initial : state.state.flatMap sliceBytes = prior.input)
+    (domain : sliceBytes label = NativeGoldPbsInnerBinding.label)
+    (payload : sliceBytes bytes.deref = NativeGoldPbsInnerBinding.payload parent)
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (messageFits : bytes.deref.length < TranscriptFrame.lengthLimit) :
+    (do
+      let next ← Transcript.append_message recordUpdates legacy serializer
+        ⟨some (state, ()), fallback⟩ label message
+      ok (next.classical.map (fun pair => pair.1.state.flatMap sliceBytes), next.transcript)) =
+      ok (some (NativeGoldPbsInnerBinding.append prior parent.1 parent.2.2.1
+        parent.2.2.2 parent.2.1).input, fallback) := by
+  rw [transcript_classical_append_bytes legacy serializer state fallback label message bytes
+    encoded labelFits messageFits, NativeGoldPbsInnerBinding.append_input, initial, domain, payload]
+  rcases parent with ⟨setup, contexts, statement, sources⟩
+  rfl
+
+#print axioms transcript_classical_serialization_error
+#print axioms transcript_classical_append_bytes
+#print axioms transcript_classical_parent_input
+
 end classical_frame
