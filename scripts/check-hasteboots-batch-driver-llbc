@@ -89,7 +89,7 @@ def check(text):
         raise ValueError("Native verify_many operand routing or return differs from the extracted driver")
 
 
-def callback_statements(text, matcher, stage):
+def callback_statements(text, matcher, stage, *, nested=False):
     selected = [
         declaration for declaration in text.split("// Full name: ")[1:]
         if matcher(declaration.partition("\n")[0])
@@ -100,7 +100,7 @@ def callback_statements(text, matcher, stage):
     body = selected[0].split("\n{\n", 1)[1].split("\n}\n", 1)[0]
     return [
         statement for line in body.splitlines()
-        if line.startswith("    ") and not line.startswith("     ")
+        if line.startswith("    ") and (nested or not line.startswith("     "))
         if (statement := line.strip())
         and not statement.startswith(("let ", "↳⚡ "))
         and not STORAGE.fullmatch(statement)
@@ -484,6 +484,55 @@ def check_finisher_callbacks(text):
     ])
 
 
+def check_worker_authentication(text):
+    worker = f"{METHOD}::closure#2::closure#1"
+    body = callback_statements(
+        text, lambda name: name.startswith(f"{worker}::{{impl Fn<")
+        and f" for {worker}::closure<" in name and name.endswith("::call"),
+        "column authentication", nested=True,
+    )
+    normalized = []
+    for statement in body:
+        if statement == "unwind_continue":
+            continue
+        statement = statement.replace("impl_Deref_for_Vec::deref<", "deref<")
+        statement = re.sub(r"deref<'\d+,", "deref<'_,", statement)
+        statement = re.sub(r"( = [\w:]+)<.+>\[.+\](\(.*\))", r"\1\2", statement)
+        statement = re.sub(r"(::ne)<'\d+, '\d+>", r"\1", statement)
+        normalized.append(statement)
+    error = '_24 = pcs::matrix_weighted::Error { 0: const "invalid batch column authentication" }'
+    reject = "_0 = Result::Err { 0: move _24 }"
+    expected = [
+        "_3 = move tupled_args.0",
+        "column = copy _3.0",
+        "index = copy (*_3.1)",
+        "_9 = &((*column)).path",
+        "_8 = impl_Index_for_Vec::index(move _9, const 0usize)",
+        "_7 = &(*_8) with_metadata(copy _8.metadata)",
+        "_15 = &((*column)).values",
+        "_14 = &(*_15)",
+        "_13 = deref<'_, F, Global>(move _14)",
+        "_12 = &(*_13) with_metadata(copy _13.metadata)",
+        "_11 = hash_column(move _12)",
+        "_10 = &_11",
+        "_6 = TraitClause2::ImpliedClause5::ne(move _7, move _10)",
+        "if move _6 {", error, reject, "} else {",
+        "_18 = &((*((*_1)).0)).root with_metadata(copy ((*_1)).0.metadata)",
+        "_17 = &(*_18) with_metadata(copy _18.metadata)",
+        "_19 = copy index",
+        "_23 = &((*column)).path",
+        "_22 = &(*_23)",
+        "_21 = deref<'_, Clause2_Output, Global>(move _22)",
+        "_20 = &(*_21) with_metadata(copy _21.metadata)",
+        "_16 = check(move _17, move _19, move _20)",
+        "if move _16 {",
+    ]
+    if normalized[:len(expected)] != expected or normalized[-6:] != [
+        "} else {", error, reject, "}", "}", "return",
+    ]:
+        raise ValueError("Native column authentication differs from the extracted worker guards")
+
+
 def check_ntt(text):
     prefix = "snarks::packed_ntt::verify_canonical"
     callbacks = [
@@ -625,6 +674,7 @@ def main():
         check_sampler_draw_callbacks(pcs)
         check_tail(pcs)
         check_finisher_callbacks(pcs)
+        check_worker_authentication(pcs)
         if args.ntt_llbc:
             check_ntt(subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True))
         if args.canonical_llbc:
