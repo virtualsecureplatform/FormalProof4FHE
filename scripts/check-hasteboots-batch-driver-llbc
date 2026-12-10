@@ -685,6 +685,159 @@ def check_classical_wrapper(text):
         raise ValueError("Native classical verifier differs from the checked profile and parent dispatch")
 
 
+def classical_binding_statements(text):
+    anchor = "// Full name: snarks::packed_pbs::canonical::bind_inner\n"
+    header = text.find(anchor)
+    if header < 0:
+        raise ValueError("Missing native classical binding")
+    start = text.index("\n{\n", header) + 3
+    body = text[start:].split("\n}\n", 1)[0]
+    statements = []
+    for line in body.splitlines():
+        statement = line.strip()
+        if not statement or statement.startswith(("let ", "↳⚡ ", "unwind_", "conditional_drop", "drop[")):
+            continue
+        if STORAGE.fullmatch(statement):
+            continue
+        statement = statement.replace("core::slice::{[T]}::len<", "slice_len<")
+        statement = re.sub(
+            r"(\w+ = [\w:{}]+)<.*?>.*?(?=\(move _)", r"\1", statement, count=1,
+        )
+        statements.append(statement)
+    return statements
+
+
+def check_classical_binding(text):
+    rejected = [
+        '_58 = const "canonical source or endpoint counts"',
+        "_57 = &(*_58) with_metadata(copy _58.metadata)",
+        "_56 = snarks::packed_pbs::error(move _57)",
+        "_0 = Result::Err { 0: move _56 }",
+    ]
+    expected = [
+        '_12 = &(*pp)',
+        '_13 = &(*setup)',
+        '_11 = snarks::packed_pbs::canonical::validate(move _12, move _13)',
+        '_10 = branch(move _11)',
+        'match _10 {',
+        'ControlFlow::Continue => {',
+        '},',
+        'ControlFlow::Break => {',
+        'residual_14 = move (_10 as variant ControlFlow::Break).0',
+        '_15 = move residual_14',
+        '_0 = from_residual(move _15)',
+        'return',
+        '},',
+        '}',
+        'val_16 = copy (_10 as variant ControlFlow::Continue).0',
+        '_27 = &((*setup)).config',
+        '_26 = snarks::packed_pbs::{snarks::packed_pbs::Config}::decomposition(move _27)',
+        '_25 = branch(move _26)',
+        'match _25 {',
+        'ControlFlow::Continue => {',
+        'val_30 = move (_25 as variant ControlFlow::Continue).0',
+        '_24 = move val_30',
+        '_23 = &_24',
+        '_22 = num_digits(move _23)',
+        '_21 = map_err(move _22, const snarks::packed_pbs::convert<snarks::packed_decomposition::Error>[{impl Display for snarks::packed_decomposition::Error}])',
+        '_20 = branch(move _21)',
+        'match _20 {',
+        'ControlFlow::Continue => {',
+        'val_33 = copy (_20 as variant ControlFlow::Continue).0',
+        '_19 = copy val_33',
+        '_34 = const 2usize panic.* copy _19',
+        '_18 = move _34',
+        '_35 = copy _18 panic.+ const 1usize',
+        'count = move _35',
+        '_38 = &(*co) with_metadata(copy co.metadata)',
+        '_37 = slice_len(move _38)',
+        '_39 = copy count',
+        '_36 = move _37 != move _39',
+        'if move _36 {',
+        *rejected,
+        '} else {',
+        '_42 = &(*ev) with_metadata(copy ev.metadata)',
+        '_41 = slice_len(move _42)',
+        '_43 = copy count',
+        '_40 = move _41 != move _43',
+        'if move _40 {',
+        *rejected,
+        '} else {',
+        '_46 = &(*inputs) with_metadata(copy inputs.metadata)',
+        '_45 = slice_len(move _46)',
+        '_44 = move _45 != const 2usize',
+        'if move _44 {',
+        *rejected,
+        '} else {',
+        '_49 = &(*acc) with_metadata(copy acc.metadata)',
+        '_48 = slice_len(move _49)',
+        '_47 = move _48 != const 4usize',
+        'if move _47 {',
+        *rejected,
+        '} else {',
+        '_52 = &(*final_acc) with_metadata(copy final_acc.metadata)',
+        '_51 = slice_len(move _52)',
+        '_54 = copy (((*setup)).config).n',
+        '_55 = const 2usize panic.* copy _54',
+        '_53 = move _55',
+        '_50 = move _51 != move _53',
+        'if move _50 {',
+        *rejected,
+        '} else {',
+        '_60 = &two-phase-mut (*trans)',
+        '_64 = copy setup',
+        '_68 = &(*pp)',
+        '_67 = contexts(move _68)',
+        '_66 = branch(move _67)',
+        'match _66 {',
+        'ControlFlow::Continue => {',
+        'val_71 = move (_66 as variant ControlFlow::Continue).0',
+        '_65 = move val_71',
+        '_72 = copy s',
+        '_73 = copy co',
+        '_74 = copy ev',
+        '_75 = copy inputs',
+        '_76 = copy acc',
+        '_77 = copy final_acc',
+        '_63 = (const TraitClause7::VERSION, const TraitClause2::D, move _64, move _65, move _72, move _73, move _74, move _75, move _76, move _77)',
+        '_62 = &_63',
+        '_61 = &(*_62)',
+        '_59 = append_message(move _60, const TraitClause7::DOMAIN, move _61)',
+        '_78 = ()',
+        '_0 = Result::Ok { 0: move _78 }',
+        'return',
+        '},',
+        'ControlFlow::Break => {',
+        'residual_69 = move (_66 as variant ControlFlow::Break).0',
+        '_70 = move residual_69',
+        '_0 = from_residual(move _70)',
+        '},',
+        '}',
+        '}',
+        '}',
+        '}',
+        '}',
+        '}',
+        '},',
+        'ControlFlow::Break => {',
+        'residual_31 = move (_20 as variant ControlFlow::Break).0',
+        '_32 = move residual_31',
+        '_0 = from_residual(move _32)',
+        '},',
+        '}',
+        '},',
+        'ControlFlow::Break => {',
+        'residual_28 = move (_25 as variant ControlFlow::Break).0',
+        '_29 = move residual_28',
+        '_0 = from_residual(move _29)',
+        '},',
+        '}',
+        'return',
+    ]
+    if classical_binding_statements(text) != expected:
+        raise ValueError("Native classical binding differs from the checked source counts or transcript payload")
+
+
 def check_classical_parent_guards(text):
     name = "snarks::packed_pbs::canonical::verify_inner"
     declaration = re.search(rf"(?m)^fn {re.escape(name)}<", text)
@@ -954,6 +1107,7 @@ def main():
             )
             check_classical_wrapper(parent)
             check_classical_parent_guards(parent)
+            check_classical_binding(parent)
         if args.canonical_llbc:
             canonical = pcs if args.canonical_llbc == args.llbc else subprocess.check_output(
                 [charon, "pretty-print", args.canonical_llbc], text=True,
