@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Check packed-relation and packed-ZeroCheck transcript serializers against the Lean models."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tomllib
+
+
+def compact(code):
+    return re.sub(r"\s+", "", code)
+
+
+def check_packed_shape_record(expanded, helper):
+    return helper["derived_records"](expanded, {
+        "packed": {
+            "PackedShape": "num_vars width num_factors terms",
+        },
+    })
+
+
+def check_pinned_relation_domains(source):
+    root = Path(__file__).resolve().parents[1]
+    profile = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())
+    commit = profile["source_commit"]
+
+    backend = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:pcs/src/matrix_weighted/backend.rs"], text=True)
+    relation = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_relation.rs"], text=True)
+    batch = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:sumcheck/src/packed_zero/batch.rs"], text=True)
+
+    # Check Parameters<C> CanonicalPcs::RELATION_DOMAIN
+    params_impl = re.findall(
+        r"impl<F, H, C> CanonicalPcs<F, H> for Parameters<C>.*?^\}", backend, re.M | re.S)
+    if len(params_impl) != 1 or 'const RELATION_DOMAIN: &\'static [u8] = b"HasteBoots canonical packed relation v2";' not in params_impl[0]:
+        raise SystemExit("Unexpected Parameters<C> CanonicalPcs::RELATION_DOMAIN")
+
+    # Check packed_relation.rs transcript appends
+    for expected in (
+        "trans.append_message(P::RELATION_DOMAIN, &(shape, contexts, roots));",
+        'trans.append_message(b"packed relation terminal values", &proof.values);',
+    ):
+        if compact(expected) not in compact(relation):
+            raise SystemExit(f"Missing expected relation append: {expected}")
+
+    # Check sumcheck/src/packed_zero/batch.rs transcript appends
+    for expected in (
+        'trans.append_message(b"packed shared-challenge zerocheck v1", &shapes);',
+        'trans.append_message(b"packed batch zero equality index", &i);',
+        'trans.append_message(b"packed batch zero first messages", &first);',
+        'trans.append_message(b"packed batch zero round messages", &(round, &messages));',
+    ):
+        if compact(expected) not in compact(batch):
+            raise SystemExit(f"Missing expected packed_zero::batch append: {expected}")
+
+    print("Checked pinned RELATION_DOMAIN and all six packed-relation / packed-ZeroCheck append_message call sites.")
+
+
+def check_relation_records(records, helper):
+    rust = """pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeStruct: SerializeStruct<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_struct(self, name: &str, len: usize) -> Result<Self::SerializeStruct, Self::Error>;
+}
+pub trait SerializeStruct {
+    type Ok;
+    type Error;
+    fn serialize_field(&mut self, key: &str, value: &Vec<u8>) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+"""
+    for _module, name, fields, body in records:
+        declaration = "".join(f"    {field}: Vec<u8>,\n" for field in fields)
+        adapted = body.replace("_serde::ser::", "").replace("_serde::", "")
+        rust += f"\npub struct {name} {{\n{declaration}}}\n"
+        rust += f"""impl {name} {{
+    pub fn serialize<S: Serializer>(&self, __serializer: S) -> Result<S::Ok, S::Error> {{
+{adapted.strip()}
+    }}
+}}
+"""
+    lean = helper["check_extracted"](
+        "relation_records", rust, "NativeGoldRelationPreflight", ("RelationRecordsProof.lean.in",),
+        ("packed_shape_bytes", "commitment_bytes"),
+    )
+    print("Lean verified derived PackedShape and Commitment serializers against their codecs.")
+    return lean
+
+
+def check_relation_tuples(implementations, crate_root, dependencies, helper):
+    tri, = re.findall(r"^        macro_rules! tri \{.*?^        \}", crate_root, re.M | re.S)
+    tuples, = re.findall(r"^macro_rules! tuple_impls \{.*?^\}", implementations, re.M | re.S)
+    serialize, = re.findall(r"^macro_rules! tuple_impl_body \{.*?^\}", implementations, re.M | re.S)
+    arity2, = re.findall(r"^    2 => \(.*?\)$", implementations, re.M)
+    arity3, = re.findall(r"^    3 => \(.*?\)$", implementations, re.M)
+    tuples = tuples.replace("impl<$($name),+> Serialize for", "impl<$($name),+> SerializeTupleValue for", 1)
+    rust = """pub trait Serialize {
+    fn bytes(&self) -> Vec<u8>;
+}
+
+pub trait SerializeTupleValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeTuple: SerializeTuple<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_tuple(self, len: usize) -> Result<Self::SerializeTuple, Self::Error>;
+}
+
+pub trait SerializeTuple {
+    type Ok;
+    type Error;
+    fn serialize_element<T: Serialize>(&mut self, item: &T) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+""" + "\n".join([tri, tuples, serialize, "tuple_impls! {", arity2, arity3, "}"]) + "\n"
+    composed = (
+        "pair_tuple_payload",
+        "triple_tuple_payload",
+        "term_field_encodes",
+        "packed_shape_field_encodes",
+        "shapes_slice_encodes",
+        "append_relation_bind_sources",
+        "append_zero_statement",
+        "append_zero_equality_index",
+        "append_zero_first_messages",
+        "append_zero_round_messages",
+        "append_relation_terminal_values",
+    )
+    lean = helper["check_extracted"](
+        "relation_tuples", rust, "NativeGoldRelationTerminal", ("RelationSerdeProof.lean.in",),
+        (), dependencies=dependencies, composed_declarations=composed,
+    )
+    print("Lean verified all six packed-relation and packed-ZeroCheck transcript appends end-to-end.")
+    return lean
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("sumcheck_expanded", type=Path, help="expanded sumcheck crate")
+    parser.add_argument("pcs_expanded", type=Path, help="expanded pcs crate")
+    parser.add_argument("lock", type=Path, help="HasteBoots Cargo.lock")
+    parser.add_argument("bincode", type=Path, help="Cargo's cached bincode .crate archive")
+    parser.add_argument("serde_core", type=Path, help="Cargo's cached serde_core .crate archive")
+    parser.add_argument("hasteboots", type=Path, help="HasteBoots git repository")
+    parser.add_argument("classical_frame", type=Path, help="Checked ClassicalFrame.lean extraction")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    helper = runpy.run_path(str(root / "scripts/check-hasteboots-parent-serde"))
+
+    records = check_packed_shape_record(args.sumcheck_expanded.read_text(), helper)
+    records.extend(helper["derived_records"](args.pcs_expanded.read_text(), {"matrix_weighted": {"Commitment": "root"}}))
+    check_pinned_relation_domains(args.hasteboots)
+
+    lock = tomllib.loads(args.lock.read_text())
+    helper["check_bincode"](args.bincode, lock)
+    implementations, crate_root = helper["check_serde_core"](args.serde_core, lock)
+
+    records_lean = check_relation_records(records, helper)
+    integers_lean = helper["check_integer_encoders"](args.bincode, lock)
+    digest_lean = helper["check_digest"](args.hasteboots)
+    check_relation_tuples(
+        implementations, crate_root,
+        (args.classical_frame, integers_lean, digest_lean, records_lean),
+        helper,
+    )
+
+
+if __name__ == "__main__":
+    main()

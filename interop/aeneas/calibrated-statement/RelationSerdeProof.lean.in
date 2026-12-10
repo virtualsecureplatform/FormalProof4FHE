@@ -1,0 +1,567 @@
+
+namespace relation_tuples
+
+open FormalProof4FHE.HasteBoots
+
+def bytesOf (bytes : alloc.vec.Vec Std.U8) : InputIndexedOracle.Input :=
+  bytes.val.map (fun byte => byte.bv.toFin)
+
+def Encodes {T : Type} (serializer : Serialize T) (value : T) (expected : InputIndexedOracle.Input) : Prop :=
+  ∃ bytes, serializer.bytes value = ok bytes ∧ bytesOf bytes = expected
+
+def recordTuple : Serializer InputIndexedOracle.Input InputIndexedOracle.Input Unit InputIndexedOracle.Input where
+  serialize_tuple state _ := ok (.Ok state)
+  SerializeTupleInst := {
+    serialize_element serializer state value := do
+      let bytes ← serializer.bytes value
+      ok (.Ok (), state ++ bytesOf bytes)
+    «end» := fun state => ok (.Ok state)
+  }
+
+private def inputVec (input : InputIndexedOracle.Input) (fits : input.length ≤ Usize.max) :
+    alloc.vec.Vec Std.U8 :=
+  ⟨input.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)), by simpa only [List.length_map]⟩
+
+private theorem input_vec_bytes (input : InputIndexedOracle.Input) (fits : input.length ≤ Usize.max) :
+    classical_frame.sliceBytes (inputVec input fits).deref = input := by
+  change (input.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte))).map
+    (fun byte => byte.bv.toFin) = input
+  rw [List.map_map]
+  exact List.map_id input
+
+def valueMessageSerializer {T : Type} (serializer : Serialize T) :
+    classical_frame.Serialize T where
+  encode_standard value _ := do
+    let bytes ← serializer.bytes value
+    ok (.Ok bytes)
+
+def tupleMessageSerializer {T : Type} (tupleSerializer : SerializeTupleValue T) :
+    classical_frame.Serialize T where
+  encode_standard value _ := do
+    match ← tupleSerializer.serialize recordTuple value [] with
+    | .Err error => ok (.Err error)
+    | .Ok input =>
+      if fits : input.length ≤ Usize.max then ok (.Ok (inputVec input fits)) else .fail .panic
+
+private theorem append_encoded_message {T V : Type} (serializer : Serialize T)
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (label : Slice Std.U8) (message : T) (prior : NativeTranscript.Transcript)
+    (expectedLabel expectedPayload : InputIndexedOracle.Input)
+    (enc : Encodes serializer message expectedPayload)
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (domain : classical_frame.sliceBytes label = expectedLabel)
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (messageFits : expectedPayload.length < TranscriptFrame.lengthLimit) :
+    (do
+      let next ← classical_frame.Transcript.append_message classical_frame.recordUpdates legacy
+        (valueMessageSerializer serializer) ⟨some (state, ()), fallback⟩ label message
+      ok (next.classical.map (fun pair => pair.1.state.flatMap classical_frame.sliceBytes), next.transcript)) =
+      ok (some (NativeTranscript.appendBytes prior expectedLabel expectedPayload).input, fallback) := by
+  obtain ⟨bytes, returned, exact⟩ := enc
+  have encoded : (valueMessageSerializer serializer).encode_standard message () = ok (.Ok bytes) := by
+    simp only [valueMessageSerializer, returned, bind_tc_ok]
+  have bytesLen : bytes.deref.length < TranscriptFrame.lengthLimit := by
+    have sameLen : bytes.deref.length = expectedPayload.length := by
+      simpa only [bytesOf, alloc.vec.Vec.deref, List.length_map] using congrArg List.length exact
+    rw [sameLen]
+    exact messageFits
+  have sliceExact : classical_frame.sliceBytes bytes.deref = expectedPayload := exact
+  rw [classical_frame.transcript_classical_append_bytes legacy (valueMessageSerializer serializer)
+    state fallback label message bytes encoded labelFits bytesLen, initial, domain, sliceExact]
+  rfl
+
+private theorem append_serialized_tuple {T V : Type} (tupleSerializer : SerializeTupleValue T)
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (label : Slice Std.U8) (message : T) (prior : NativeTranscript.Transcript)
+    (expectedLabel expectedPayload : InputIndexedOracle.Input)
+    (returned : tupleSerializer.serialize recordTuple message [] = ok (.Ok expectedPayload))
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (domain : classical_frame.sliceBytes label = expectedLabel)
+    (fits : expectedPayload.length ≤ Usize.max)
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (messageFits : expectedPayload.length < TranscriptFrame.lengthLimit) :
+    (do
+      let next ← classical_frame.Transcript.append_message classical_frame.recordUpdates legacy
+        (tupleMessageSerializer tupleSerializer) ⟨some (state, ()), fallback⟩ label message
+      ok (next.classical.map (fun pair => pair.1.state.flatMap classical_frame.sliceBytes), next.transcript)) =
+      ok (some (NativeTranscript.appendBytes prior expectedLabel expectedPayload).input, fallback) := by
+  let bytes := inputVec expectedPayload fits
+  have encoded : (tupleMessageSerializer tupleSerializer).encode_standard message () = ok (.Ok bytes) := by
+    simp only [tupleMessageSerializer, returned, bind_tc_ok, dite_eq_left fits, bytes]
+  rw [classical_frame.transcript_classical_append_bytes legacy (tupleMessageSerializer tupleSerializer)
+    state fallback label message bytes encoded labelFits
+    (by simpa [bytes, inputVec, alloc.vec.Vec.deref] using messageFits),
+    initial, domain, input_vec_bytes _ _]
+  rfl
+
+private def scalarVector
+    (run : Result (core.result.Result Unit parent_varint.EncodeError × InputIndexedOracle.Input)) :
+    Result (alloc.vec.Vec Std.U8) := do
+  let (status, input) ← run
+  match status with
+  | .Err _ => .fail .panic
+  | .Ok () =>
+    if fits : input.length ≤ Usize.max then ok (inputVec input fits) else .fail .panic
+
+private def recordVector
+    (run : Result (core.result.Result InputIndexedOracle.Input Unit)) :
+    Result (alloc.vec.Vec Std.U8) := do
+  match ← run with
+  | .Err _ => .fail .panic
+  | .Ok input =>
+    if fits : input.length ≤ Usize.max then ok (inputVec input fits) else .fail .panic
+
+def usizeFieldSerializer : Serialize Std.Usize where
+  bytes value := scalarVector (parent_varint.varint_encode_usize parent_varint.record [] .Little value)
+
+def u64FieldSerializer : Serialize Std.U64 where
+  bytes value := scalarVector (parent_varint.varint_encode_u64 parent_varint.record [] .Little value)
+
+private theorem scalar_fits (value : NativeUsizeMessage.Usize) :
+    (NativeUsizeMessage.encode value).length ≤ Usize.max :=
+  (NativeUsizeMessage.encode_length value).trans (by scalar_tac)
+
+theorem usize_field_encodes (value : Std.Usize) :
+    Encodes usizeFieldSerializer value (NativePrefixCodec.usize.encode (UScalar.cast .U64 value).bv.toFin) := by
+  let word := (UScalar.cast .U64 value).bv.toFin
+  refine ⟨inputVec _ (scalar_fits word), ?_, input_vec_bytes _ (scalar_fits word)⟩
+  simp only [usizeFieldSerializer, scalarVector, parent_varint.usize_exact, List.nil_append, bind_tc_ok,
+    dite_eq_left (scalar_fits (UScalar.cast .U64 value).bv.toFin), word]
+
+theorem u64_field_encodes (value : Std.U64) :
+    Encodes u64FieldSerializer value (NativePrefixCodec.usize.encode value.bv.toFin) := by
+  refine ⟨inputVec _ (scalar_fits value.bv.toFin), ?_, input_vec_bytes _ (scalar_fits value.bv.toFin)⟩
+  simp only [u64FieldSerializer, scalarVector, parent_varint.u64_exact, List.nil_append, bind_tc_ok,
+    dite_eq_left (scalar_fits value.bv.toFin)]
+
+private def seqSerializer {A : Type} (elemSer : Serialize A) : Serialize (Slice A) where
+  bytes values := do
+    let (_, withLength) ← parent_varint.varint_encode_usize parent_varint.record [] .Little values.len
+    let payload ← values.val.foldlM (fun state item => do
+      let bytes ← elemSer.bytes item
+      ok (state ++ bytesOf bytes)) withLength
+    if fits : payload.length ≤ Usize.max then ok (inputVec payload fits) else .fail .panic
+
+private theorem seq_serializer_encodes {A B : Type} (target : System.Platform.numBits = 64)
+    (codec : NativePrefixCodec.Codec B) (interpret : A → B) (elemSer : Serialize A)
+    (elemEnc : ∀ item, (codec.encode (interpret item)).length ≤ Usize.max →
+      Encodes elemSer item (codec.encode (interpret item)))
+    (values : Slice A)
+    (fits : ((NativePrefixCodec.vector codec).encode (parent_varint.sliceVector target interpret values)).length ≤ Usize.max) :
+    Encodes (seqSerializer elemSer) values
+      ((NativePrefixCodec.vector codec).encode (parent_varint.sliceVector target interpret values)) := by
+  have elemFits (item : A) (mem : item ∈ values.val) : (codec.encode (interpret item)).length ≤ Usize.max := by
+    have vecLen : ((NativePrefixCodec.vector codec).encode (parent_varint.sliceVector target interpret values)).length =
+        (NativePrefixCodec.usize.encode ⟨values.val.length, by
+          have h := (parent_varint.sliceVector target interpret values).property
+          simpa only [parent_varint.sliceVector, List.length_map] using h⟩).length +
+        ((values.val.map interpret).flatMap codec.encode).length := by
+      simp only [NativePrefixCodec.vector, parent_varint.sliceVector, List.length_append, List.length_map]
+    have memMapped : interpret item ∈ values.val.map interpret := List.mem_map_of_mem mem
+    have flatLe : ∀ (l : List B), interpret item ∈ l →
+        (codec.encode (interpret item)).length ≤ (l.flatMap codec.encode).length := by
+      intro l hm
+      induction l with
+      | nil => cases hm
+      | cons head tail ih =>
+        simp only [List.flatMap_cons, List.length_append]
+        rcases List.mem_cons.mp hm with rfl | htail
+        · omega
+        · have := ih htail; omega
+    have := flatLe (values.val.map interpret) memMapped
+    omega
+  have foldExact (items : List A) (bound : ∀ item ∈ items, (codec.encode (interpret item)).length ≤ Usize.max)
+      (state : InputIndexedOracle.Input) :
+      items.foldlM (fun st item => do let bytes ← elemSer.bytes item; ok (st ++ bytesOf bytes)) state =
+        ok (state ++ (items.map interpret).flatMap codec.encode) := by
+    induction items generalizing state with
+    | nil =>
+      simp only [List.foldlM_nil, List.map_nil, List.flatMap_nil, List.append_nil]
+      rfl
+    | cons head tail ih =>
+      obtain ⟨b, hb, hbytes⟩ := elemEnc head (bound head List.mem_cons_self)
+      simp only [List.foldlM_cons, hb, bind_tc_ok, hbytes,
+        ih (fun item hm => bound item (List.mem_cons_of_mem _ hm)),
+        List.map_cons, List.flatMap_cons, List.append_assoc]
+  have lenLt : values.length < 2 ^ 64 := by
+    have h := (parent_varint.sliceVector target interpret values).property
+    simpa only [parent_varint.sliceVector, List.length_map] using h
+  have lengthEq : (UScalar.cast .U64 values.len).bv.toFin = (⟨values.length, lenLt⟩ : NativeUsizeMessage.Usize) := by
+    apply Fin.ext
+    change (UScalar.cast .U64 values.len).val = values.length
+    rw [UScalar.cast_val_eq, Slice.len_val]
+    exact Nat.mod_eq_of_lt lenLt
+  have vecEq : NativeUsizeMessage.encode ⟨values.length, lenLt⟩ ++
+      (values.val.map interpret).flatMap codec.encode =
+      (NativePrefixCodec.vector codec).encode (parent_varint.sliceVector target interpret values) := by
+    simp only [NativePrefixCodec.vector, NativePrefixCodec.usize, parent_varint.sliceVector, List.length_map]
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [seqSerializer, parent_varint.usize_exact, lengthEq, List.nil_append, bind_tc_ok,
+    foldExact values.val elemFits, vecEq, dite_eq_left fits]
+
+private theorem digest_fits (digest : NativeRootMessage.Digest) :
+    (NativeByteCodec.digest.encode digest).length ≤ Usize.max := by
+  rw [NativeByteCodec.digest_encode, List.length_ofFn]
+  scalar_tac
+
+def digestFieldSerializer : Serialize parent_digest.Digest512 where
+  bytes value := recordVector (parent_digest.Digest512.Insts.Parent_digestSerialize.serialize
+    parent_digest.recordHalves value ())
+
+theorem digest_field_encodes (digest : parent_digest.Digest512) :
+    Encodes digestFieldSerializer digest (NativeByteCodec.digest.encode (parent_digest.modelDigest digest)) := by
+  let model := parent_digest.modelDigest digest
+  refine ⟨inputVec _ (digest_fits model), ?_, input_vec_bytes _ (digest_fits model)⟩
+  simp only [digestFieldSerializer, recordVector, parent_digest.digest_codec_exact, bind_tc_ok,
+    dite_eq_left (digest_fits model), model]
+
+def commitmentFieldSerializer : Serialize parent_digest.Digest512 where
+  bytes value := do
+    let root ← digestFieldSerializer.bytes value
+    recordVector (relation_records.Commitment.serialize relation_records.recordFields ⟨root⟩ [])
+
+theorem commitment_field_encodes (digest : parent_digest.Digest512) :
+    Encodes commitmentFieldSerializer digest (NativeByteCodec.digest.encode (parent_digest.modelDigest digest)) := by
+  let model := parent_digest.modelDigest digest
+  obtain ⟨root, encoded, exact⟩ := digest_field_encodes digest
+  have serialized := relation_records.commitment_bytes ⟨root⟩ model [] exact
+  refine ⟨inputVec _ (digest_fits model), ?_, input_vec_bytes _ (digest_fits model)⟩
+  simp only [commitmentFieldSerializer, recordVector, encoded, serialized, List.nil_append, bind_tc_ok,
+    dite_eq_left (digest_fits model), model]
+
+def usizeSliceSerializer : Serialize (Slice Std.Usize) := seqSerializer usizeFieldSerializer
+def rowSliceSerializer : Serialize (Slice Std.U64) := seqSerializer u64FieldSerializer
+def rowsSliceSerializer : Serialize (Slice (Slice Std.U64)) := seqSerializer rowSliceSerializer
+def firstsSliceSerializer : Serialize (Slice (Slice (Slice Std.U64))) := seqSerializer rowsSliceSerializer
+def digestsSliceSerializer : Serialize (Slice parent_digest.Digest512) := seqSerializer digestFieldSerializer
+def commitmentsSliceSerializer : Serialize (Slice parent_digest.Digest512) := seqSerializer commitmentFieldSerializer
+
+def modelRow (target : System.Platform.numBits = 64) (row : Slice Std.U64) : NativeGoldPackedZeroWire.Row :=
+  parent_varint.sliceVector target (fun word : Std.U64 => word.bv.toFin) row
+
+def modelFirst (target : System.Platform.numBits = 64) (rows : Slice (Slice Std.U64)) :
+    NativeGoldPackedZeroWire.First :=
+  parent_varint.sliceVector target (modelRow target) rows
+
+def modelFirsts (target : System.Platform.numBits = 64) (firsts : Slice (Slice (Slice Std.U64))) :
+    NativePrefixCodec.Vector NativeGoldPackedZeroWire.First :=
+  parent_varint.sliceVector target (modelFirst target) firsts
+
+theorem row_slice_encodes (target : System.Platform.numBits = 64) (row : Slice Std.U64)
+    (fits : (NativeGoldPackedZeroWire.rowCodec.encode (modelRow target row)).length ≤ Usize.max) :
+    Encodes rowSliceSerializer row (NativeGoldPackedZeroWire.rowCodec.encode (modelRow target row)) :=
+  seq_serializer_encodes target NativePrefixCodec.usize (fun word : Std.U64 => word.bv.toFin)
+    u64FieldSerializer (fun word _ => u64_field_encodes word) row fits
+
+theorem rows_slice_encodes (target : System.Platform.numBits = 64) (rows : Slice (Slice Std.U64))
+    (fits : (NativeGoldPackedZeroWire.firstCodec.encode (modelFirst target rows)).length ≤ Usize.max) :
+    Encodes rowsSliceSerializer rows (NativeGoldPackedZeroWire.firstCodec.encode (modelFirst target rows)) :=
+  seq_serializer_encodes target NativeGoldPackedZeroWire.rowCodec (modelRow target)
+    rowSliceSerializer (fun row h => row_slice_encodes target row h) rows fits
+
+theorem firsts_slice_encodes (target : System.Platform.numBits = 64) (firsts : Slice (Slice (Slice Std.U64)))
+    (fits : ((NativePrefixCodec.vector NativeGoldPackedZeroWire.firstCodec).encode (modelFirsts target firsts)).length ≤ Usize.max) :
+    Encodes firstsSliceSerializer firsts
+      ((NativePrefixCodec.vector NativeGoldPackedZeroWire.firstCodec).encode (modelFirsts target firsts)) :=
+  seq_serializer_encodes target NativeGoldPackedZeroWire.firstCodec (modelFirst target)
+    rowsSliceSerializer (fun rows h => rows_slice_encodes target rows h) firsts fits
+
+/-- Extracted Serde 2-tuple payload for `(T0, T1)`. -/
+theorem pair_tuple_payload {T0 T1 : Type} (ser0 : Serialize T0) (ser1 : Serialize T1)
+    (v0 : T0) (v1 : T1) (e0 e1 state : InputIndexedOracle.Input)
+    (h0 : Encodes ser0 v0 e0) (h1 : Encodes ser1 v1 e1) :
+    (Pair.Insts.Relation_tuplesSerializeTupleValue ser0 ser1).serialize recordTuple (v0, v1) state =
+      ok (.Ok (state ++ (e0 ++ e1))) := by
+  obtain ⟨_, r0, b0⟩ := h0
+  obtain ⟨_, r1, b1⟩ := h1
+  simp only [Pair.Insts.Relation_tuplesSerializeTupleValue.serialize,
+    recordTuple, r0, r1, bind_tc_ok, b0, b1, List.append_assoc]
+
+/-- Extracted Serde 3-tuple payload for `(T0, T1, T2)`. -/
+theorem triple_tuple_payload {T0 T1 T2 : Type} (ser0 : Serialize T0) (ser1 : Serialize T1) (ser2 : Serialize T2)
+    (v0 : T0) (v1 : T1) (v2 : T2) (e0 e1 e2 state : InputIndexedOracle.Input)
+    (h0 : Encodes ser0 v0 e0) (h1 : Encodes ser1 v1 e1) (h2 : Encodes ser2 v2 e2) :
+    (TupleT0T1T2.Insts.Relation_tuplesSerializeTupleValue ser0 ser1 ser2).serialize recordTuple (v0, v1, v2) state =
+      ok (.Ok (state ++ (e0 ++ (e1 ++ e2)))) := by
+  obtain ⟨_, r0, b0⟩ := h0
+  obtain ⟨_, r1, b1⟩ := h1
+  obtain ⟨_, r2, b2⟩ := h2
+  simp only [TupleT0T1T2.Insts.Relation_tuplesSerializeTupleValue.serialize,
+    recordTuple, r0, r1, r2, bind_tc_ok, b0, b1, b2, List.append_assoc]
+
+def termFieldSerializer : Serialize (Std.U64 × Slice Std.Usize) where
+  bytes term := recordVector ((Pair.Insts.Relation_tuplesSerializeTupleValue
+    u64FieldSerializer usizeSliceSerializer).serialize recordTuple term [])
+
+def modelTerm (target : System.Platform.numBits = 64) (term : Std.U64 × Slice Std.Usize) :
+    NativeGoldPackedShape.Term :=
+  (term.1.bv.toFin, parent_varint.sliceVector target (fun i : Std.Usize => (UScalar.cast .U64 i).bv.toFin) term.2)
+
+theorem term_field_encodes (target : System.Platform.numBits = 64) (term : Std.U64 × Slice Std.Usize)
+    (fits : (NativeGoldPackedShape.termCodec.encode (modelTerm target term)).length ≤ Usize.max) :
+    Encodes termFieldSerializer term (NativeGoldPackedShape.termCodec.encode (modelTerm target term)) := by
+  rcases term with ⟨coeff, indices⟩
+  let m := modelTerm target (coeff, indices)
+  have fitsSum : (NativePrefixCodec.usize.encode m.1).length +
+      ((NativePrefixCodec.vector NativePrefixCodec.usize).encode m.2).length ≤ Usize.max := by
+    simpa only [m, NativeGoldPackedShape.termCodec, NativePrefixCodec.product, List.length_append] using fits
+  have h1 := seq_serializer_encodes target NativePrefixCodec.usize
+    (fun i : Std.Usize => (UScalar.cast .U64 i).bv.toFin) usizeFieldSerializer
+    (fun i _ => usize_field_encodes i) indices
+    (by change ((NativePrefixCodec.vector NativePrefixCodec.usize).encode m.2).length ≤ _; omega)
+  have paired := pair_tuple_payload u64FieldSerializer usizeSliceSerializer coeff indices _ _ []
+    (u64_field_encodes coeff) h1
+  dsimp only [Pair.Insts.Relation_tuplesSerializeTupleValue] at paired
+  have fits' : (NativePrefixCodec.usize.encode coeff.bv.toFin ++
+      (NativePrefixCodec.vector NativePrefixCodec.usize).encode
+        (parent_varint.sliceVector target (fun i : Std.Usize => (UScalar.cast .U64 i).bv.toFin) indices)).length ≤
+      Usize.max := by
+    simpa only [NativeGoldPackedShape.termCodec, NativePrefixCodec.product, modelTerm] using fits
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [termFieldSerializer, recordVector, paired, List.nil_append, bind_tc_ok, dite_eq_left fits',
+    NativeGoldPackedShape.termCodec, NativePrefixCodec.product, modelTerm]
+
+structure NativePackedShape where
+  num_vars : Std.Usize
+  width : Std.Usize
+  num_factors : Std.Usize
+  terms : Slice (Std.U64 × Slice Std.Usize)
+
+def modelPackedShape (target : System.Platform.numBits = 64) (s : NativePackedShape) :
+    NativeGoldPackedShape.Shape where
+  numVariables := (UScalar.cast .U64 s.num_vars).bv.toFin
+  width := (UScalar.cast .U64 s.width).bv.toFin
+  numFactors := (UScalar.cast .U64 s.num_factors).bv.toFin
+  terms := parent_varint.sliceVector target (modelTerm target) s.terms
+
+def termsSliceSerializer : Serialize (Slice (Std.U64 × Slice Std.Usize)) := seqSerializer termFieldSerializer
+
+def packedShapeFieldSerializer : Serialize NativePackedShape where
+  bytes s := do
+    let num_vars ← usizeFieldSerializer.bytes s.num_vars
+    let width ← usizeFieldSerializer.bytes s.width
+    let num_factors ← usizeFieldSerializer.bytes s.num_factors
+    let terms ← termsSliceSerializer.bytes s.terms
+    recordVector (relation_records.PackedShape.serialize relation_records.recordFields
+      ⟨num_vars, width, num_factors, terms⟩ [])
+
+theorem packed_shape_field_encodes (target : System.Platform.numBits = 64) (s : NativePackedShape)
+    (fits : (NativeGoldPackedShape.shapeCodec.encode (modelPackedShape target s)).length ≤ Usize.max) :
+    Encodes packedShapeFieldSerializer s (NativeGoldPackedShape.shapeCodec.encode (modelPackedShape target s)) := by
+  let m := modelPackedShape target s
+  have fitsSum : (NativePrefixCodec.usize.encode m.numVariables).length +
+      ((NativePrefixCodec.usize.encode m.width).length +
+      ((NativePrefixCodec.usize.encode m.numFactors).length +
+      ((NativePrefixCodec.vector NativeGoldPackedShape.termCodec).encode m.terms).length)) ≤ Usize.max := by
+    simpa only [m, NativeGoldPackedShape.shape_encode, List.length_append] using fits
+  obtain ⟨v0, r0, b0⟩ := usize_field_encodes s.num_vars
+  obtain ⟨v1, r1, b1⟩ := usize_field_encodes s.width
+  obtain ⟨v2, r2, b2⟩ := usize_field_encodes s.num_factors
+  obtain ⟨v3, r3, b3⟩ := seq_serializer_encodes target NativeGoldPackedShape.termCodec (modelTerm target)
+    termFieldSerializer (fun term h => term_field_encodes target term h) s.terms
+    (by change ((NativePrefixCodec.vector NativeGoldPackedShape.termCodec).encode m.terms).length ≤ _; omega)
+  have serialized := relation_records.packed_shape_bytes ⟨v0, v1, v2, v3⟩ m [] b0 b1 b2 b3
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [packedShapeFieldSerializer, termsSliceSerializer, recordVector, r0, r1, r2, r3, serialized, List.nil_append,
+    bind_tc_ok, dite_eq_left fits, m]
+
+def shapesSliceSerializer : Serialize (Slice NativePackedShape) := seqSerializer packedShapeFieldSerializer
+
+def modelStatement (target : System.Platform.numBits = 64) (shapes : Slice NativePackedShape) :
+    NativeGoldPackedZeroWire.Statement :=
+  parent_varint.sliceVector target (modelPackedShape target) shapes
+
+theorem shapes_slice_encodes (target : System.Platform.numBits = 64) (shapes : Slice NativePackedShape)
+    (fits : (NativeGoldPackedZeroWire.statementCodec.encode (modelStatement target shapes)).length ≤ Usize.max) :
+    Encodes shapesSliceSerializer shapes (NativeGoldPackedZeroWire.statementCodec.encode (modelStatement target shapes)) :=
+  seq_serializer_encodes target NativeGoldPackedShape.shapeCodec (modelPackedShape target)
+    packedShapeFieldSerializer (fun s h => packed_shape_field_encodes target s h) shapes fits
+
+/-- 1. `packed_relation::bind_sources` -> `NativeGoldRelationPreflight.bindSources`. -/
+theorem append_relation_bind_sources {V : Type} (target : System.Platform.numBits = 64)
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (label : Slice Std.U8) (shape : NativePackedShape)
+    (contexts roots : Slice parent_digest.Digest512)
+    (keys : NativePrefixCodec.Vector NativeCanonicalLookupWire.Source)
+    (prior : NativeTranscript.Transcript)
+    (contextsMatch : NativeGoldRelationPreflight.contexts keys =
+      parent_varint.sliceVector target parent_digest.modelDigest contexts)
+    (rootsMatch : NativeGoldRelationPreflight.roots keys =
+      parent_varint.sliceVector target parent_digest.modelDigest roots)
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (domain : classical_frame.sliceBytes label = NativeTranscript.utf8 "HasteBoots canonical packed relation v2")
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (fits : (NativeGoldRelationPreflight.payload (modelPackedShape target shape) keys).length ≤ Usize.max)
+    (messageFits : (NativeGoldRelationPreflight.payload (modelPackedShape target shape) keys).length <
+      TranscriptFrame.lengthLimit) :
+    let serializer := TupleT0T1T2.Insts.Relation_tuplesSerializeTupleValue
+      packedShapeFieldSerializer digestsSliceSerializer commitmentsSliceSerializer
+    (do
+      let next ← classical_frame.Transcript.append_message classical_frame.recordUpdates legacy
+        (tupleMessageSerializer serializer) ⟨some (state, ()), fallback⟩ label (shape, contexts, roots)
+      ok (next.classical.map (fun pair => pair.1.state.flatMap classical_frame.sliceBytes), next.transcript)) =
+      ok (some (NativeGoldRelationPreflight.bindSources prior (modelPackedShape target shape) keys).input,
+        fallback) := by
+  dsimp only
+  have fitsSum : (NativeGoldPackedShape.shapeCodec.encode (modelPackedShape target shape)).length +
+      ((NativeGoldRelationPreflight.digestVector.encode (NativeGoldRelationPreflight.contexts keys)).length +
+      (NativeGoldRelationPreflight.digestVector.encode (NativeGoldRelationPreflight.roots keys)).length) ≤ Usize.max := by
+    simpa only [NativeGoldRelationPreflight.payload, List.length_append] using fits
+  have h0 := packed_shape_field_encodes target shape (by omega)
+  have h1 := seq_serializer_encodes target NativeByteCodec.digest parent_digest.modelDigest
+    digestFieldSerializer (fun d _ => digest_field_encodes d) contexts
+    (by rw [← contextsMatch]; change (NativeGoldRelationPreflight.digestVector.encode _).length ≤ _; omega)
+  have h2 := seq_serializer_encodes target NativeByteCodec.digest parent_digest.modelDigest
+    commitmentFieldSerializer (fun d _ => commitment_field_encodes d) roots
+    (by rw [← rootsMatch]; change (NativeGoldRelationPreflight.digestVector.encode _).length ≤ _; omega)
+  rw [← contextsMatch] at h1
+  rw [← rootsMatch] at h2
+  have serialized := triple_tuple_payload packedShapeFieldSerializer digestsSliceSerializer commitmentsSliceSerializer
+    shape contexts roots _ _ _ [] h0 h1 h2
+  rw [List.nil_append] at serialized
+  exact append_serialized_tuple _ legacy state fallback label (shape, contexts, roots) prior
+    (NativeTranscript.utf8 "HasteBoots canonical packed relation v2")
+    (NativeGoldRelationPreflight.payload (modelPackedShape target shape) keys)
+    serialized initial domain fits labelFits messageFits
+
+/-- 2. `packed_zero::batch` statement bind -> `NativeGoldPackedZeroWire.bindStatement`. -/
+theorem append_zero_statement {V : Type} (target : System.Platform.numBits = 64)
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (label : Slice Std.U8) (shapes : Slice NativePackedShape)
+    (prior : NativeTranscript.Transcript)
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (domain : classical_frame.sliceBytes label = NativeGoldPackedZeroWire.statementLabel)
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (fits : (NativeGoldPackedZeroWire.statementCodec.encode (modelStatement target shapes)).length ≤ Usize.max)
+    (messageFits : (NativeGoldPackedZeroWire.statementCodec.encode (modelStatement target shapes)).length <
+      TranscriptFrame.lengthLimit) :
+    (do
+      let next ← classical_frame.Transcript.append_message classical_frame.recordUpdates legacy
+        (valueMessageSerializer shapesSliceSerializer) ⟨some (state, ()), fallback⟩ label shapes
+      ok (next.classical.map (fun pair => pair.1.state.flatMap classical_frame.sliceBytes), next.transcript)) =
+      ok (some (NativeGoldPackedZeroWire.bindStatement prior (modelStatement target shapes)).input, fallback) :=
+  append_encoded_message shapesSliceSerializer legacy state fallback label shapes prior
+    NativeGoldPackedZeroWire.statementLabel
+    (NativeGoldPackedZeroWire.statementCodec.encode (modelStatement target shapes))
+    (shapes_slice_encodes target shapes fits) initial domain labelFits messageFits
+
+/-- 3. `packed_zero::batch` equality index bind -> `equalityIndexLabel` frame. -/
+theorem append_zero_equality_index {V : Type}
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (label : Slice Std.U8) (index : Std.Usize)
+    (prior : NativeTranscript.Transcript)
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (domain : classical_frame.sliceBytes label = NativeGoldPackedZeroWire.equalityIndexLabel)
+    (labelFits : label.length < TranscriptFrame.lengthLimit) :
+    (do
+      let next ← classical_frame.Transcript.append_message classical_frame.recordUpdates legacy
+        (valueMessageSerializer usizeFieldSerializer) ⟨some (state, ()), fallback⟩ label index
+      ok (next.classical.map (fun pair => pair.1.state.flatMap classical_frame.sliceBytes), next.transcript)) =
+      ok (some (NativeTranscript.appendBytes prior NativeGoldPackedZeroWire.equalityIndexLabel
+        (NativeUsizeMessage.encode (UScalar.cast .U64 index).bv.toFin)).input, fallback) :=
+  append_encoded_message usizeFieldSerializer legacy state fallback label index prior
+    NativeGoldPackedZeroWire.equalityIndexLabel
+    (NativeUsizeMessage.encode (UScalar.cast .U64 index).bv.toFin)
+    (usize_field_encodes index) initial domain labelFits
+    ((NativeUsizeMessage.encode_length _).trans_lt (by decide +kernel))
+
+/-- 4. `packed_zero::batch` first messages bind -> `NativeGoldPackedZeroWire.bindFirst` frame. -/
+theorem append_zero_first_messages {V : Type} (target : System.Platform.numBits = 64)
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (label : Slice Std.U8) (firsts : Slice (Slice (Slice Std.U64)))
+    (proof : NativeGoldPackedZeroWire.Proof)
+    (prior : NativeTranscript.Transcript)
+    (firstsMatch : NativeGoldPackedZeroWire.firsts proof = modelFirsts target firsts)
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (domain : classical_frame.sliceBytes label = NativeGoldPackedZeroWire.firstLabel)
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (fits : ((NativePrefixCodec.vector NativeGoldPackedZeroWire.firstCodec).encode
+      (NativeGoldPackedZeroWire.firsts proof)).length ≤ Usize.max)
+    (messageFits : ((NativePrefixCodec.vector NativeGoldPackedZeroWire.firstCodec).encode
+      (NativeGoldPackedZeroWire.firsts proof)).length < TranscriptFrame.lengthLimit) :
+    (do
+      let next ← classical_frame.Transcript.append_message classical_frame.recordUpdates legacy
+        (valueMessageSerializer firstsSliceSerializer) ⟨some (state, ()), fallback⟩ label firsts
+      ok (next.classical.map (fun pair => pair.1.state.flatMap classical_frame.sliceBytes), next.transcript)) =
+      ok (some (NativeGoldPackedZeroWire.bindFirst prior proof).input, fallback) := by
+  have enc := firsts_slice_encodes target firsts (by rwa [← firstsMatch])
+  rw [← firstsMatch] at enc
+  exact append_encoded_message firstsSliceSerializer legacy state fallback label firsts prior
+    NativeGoldPackedZeroWire.firstLabel
+    ((NativePrefixCodec.vector NativeGoldPackedZeroWire.firstCodec).encode (NativeGoldPackedZeroWire.firsts proof))
+    enc initial domain labelFits messageFits
+
+/-- 5. `packed_zero::batch` round messages bind -> `NativeGoldPackedZeroWire.bindRound`. -/
+theorem append_zero_round_messages {V : Type} (target : System.Platform.numBits = 64)
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (label : Slice Std.U8) (round : Std.Usize) (messages : Slice (Slice Std.U64))
+    (prior : NativeTranscript.Transcript)
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (domain : classical_frame.sliceBytes label = NativeGoldPackedZeroWire.roundLabel)
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (fits : (NativeGoldPackedZeroWire.roundCodec.encode
+      ⟨(UScalar.cast .U64 round).bv.toFin, modelFirst target messages⟩).length ≤ Usize.max)
+    (messageFits : (NativeGoldPackedZeroWire.roundCodec.encode
+      ⟨(UScalar.cast .U64 round).bv.toFin, modelFirst target messages⟩).length < TranscriptFrame.lengthLimit) :
+    let packet : NativeGoldPackedZeroWire.RoundPacket := ⟨(UScalar.cast .U64 round).bv.toFin, modelFirst target messages⟩
+    let serializer := Pair.Insts.Relation_tuplesSerializeTupleValue usizeFieldSerializer rowsSliceSerializer
+    (do
+      let next ← classical_frame.Transcript.append_message classical_frame.recordUpdates legacy
+        (tupleMessageSerializer serializer) ⟨some (state, ()), fallback⟩ label (round, messages)
+      ok (next.classical.map (fun pair => pair.1.state.flatMap classical_frame.sliceBytes), next.transcript)) =
+      ok (some (NativeGoldPackedZeroWire.bindRound prior packet).input, fallback) := by
+  dsimp only
+  have fitsSum : (NativePrefixCodec.usize.encode (UScalar.cast .U64 round).bv.toFin).length +
+      (NativeGoldPackedZeroWire.firstCodec.encode (modelFirst target messages)).length ≤ Usize.max := by
+    simpa only [NativeGoldPackedZeroWire.round_encode, NativeGoldPackedZeroWire.firstCodec, List.length_append] using fits
+  have h1 := rows_slice_encodes target messages (by omega)
+  have serialized := pair_tuple_payload usizeFieldSerializer rowsSliceSerializer round messages _ _ []
+    (usize_field_encodes round) h1
+  rw [List.nil_append] at serialized
+  exact append_serialized_tuple _ legacy state fallback label (round, messages) prior
+    NativeGoldPackedZeroWire.roundLabel
+    (NativeGoldPackedZeroWire.roundCodec.encode ⟨(UScalar.cast .U64 round).bv.toFin, modelFirst target messages⟩)
+    serialized initial domain fits labelFits messageFits
+
+/-- 6. `packed_relation::verify_inner` terminal values bind -> `NativeGoldRelationTerminal.bindValues`. -/
+theorem append_relation_terminal_values {V : Type} (target : System.Platform.numBits = 64)
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (label : Slice Std.U8) (values : Slice (Slice Std.U64))
+    (prior : NativeTranscript.Transcript)
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (domain : classical_frame.sliceBytes label = NativeTranscript.utf8 "packed relation terminal values")
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (fits : (NativeGoldPackedZeroWire.firstCodec.encode (modelFirst target values)).length ≤ Usize.max)
+    (messageFits : (NativeGoldPackedZeroWire.firstCodec.encode (modelFirst target values)).length <
+      TranscriptFrame.lengthLimit) :
+    (do
+      let next ← classical_frame.Transcript.append_message classical_frame.recordUpdates legacy
+        (valueMessageSerializer rowsSliceSerializer) ⟨some (state, ()), fallback⟩ label values
+      ok (next.classical.map (fun pair => pair.1.state.flatMap classical_frame.sliceBytes), next.transcript)) =
+      ok (some (NativeGoldRelationTerminal.bindValues prior (modelFirst target values)).input, fallback) :=
+  append_encoded_message rowsSliceSerializer legacy state fallback label values prior
+    (NativeTranscript.utf8 "packed relation terminal values")
+    (NativeGoldPackedZeroWire.firstCodec.encode (modelFirst target values))
+    (rows_slice_encodes target values fits) initial domain labelFits messageFits
+
+#print axioms pair_tuple_payload
+#print axioms triple_tuple_payload
+#print axioms term_field_encodes
+#print axioms packed_shape_field_encodes
+#print axioms shapes_slice_encodes
+#print axioms append_relation_bind_sources
+#print axioms append_zero_statement
+#print axioms append_zero_equality_index
+#print axioms append_zero_first_messages
+#print axioms append_zero_round_messages
+#print axioms append_relation_terminal_values
+
+end relation_tuples
