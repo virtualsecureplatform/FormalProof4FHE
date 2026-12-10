@@ -132,6 +132,25 @@ theorem prepared_origin (ctx : Context) (world : World) (work : Prepared)
         next jobs attached =>
           exact ⟨_,_,_,_,_,planRoot,test,evaluations,jobs,rfl,loaded,encodedTest,encodedValues,attached,(PrefixOutcome.prepared.inj executed).symm⟩
 
+/-- A prepared batch retains the exact field and column outputs of its
+sampler, including the transcript before the column request. -/
+theorem prepared_sampler_origin (ctx : Context) (world : World) (work : Prepared)
+    (executed : (run (prepareProgram ctx) world).run.1 = .prepared work) :
+    ∃ next,
+      (run (NativeGoldBatchPrelude.protocol description ctx.parameters ctx.parent ctx.root
+        ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+          .sampling work.geometry work.binding (.finished work.state next) ∧
+      (run (NativeGoldBatchColumns.afterField description ctx.parameters ctx.opening
+        work.geometry work.binding (.finished work.state next)) world).run.1 =
+          .columns work.geometry work.binding work.state work.weights work.sample := by
+  obtain ⟨geometry, binding, state, weights, sample, planRoot, test, evaluations, jobs,
+    columns, _, _, _, _, rfl⟩ := prepared_origin ctx world work executed
+  obtain ⟨next, prelude, _, _, _⟩ := NativeGoldBatchColumns.columns_origin description ctx.parameters
+    ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel world
+    geometry binding state weights sample columns
+  refine ⟨next, prelude, ?_⟩
+  simpa only [NativeGoldBatchColumns.run_protocol, prelude, NativeGoldBatchColumns.continuePrelude] using columns
+
 /-- Prepared root, width and original ordered queries/values come from the same checked binding. -/
 theorem prepared_binding (ctx : Context) (world : World) (work : Prepared)
     (executed : (run (prepareProgram ctx) world).run.1 = .prepared work) :
