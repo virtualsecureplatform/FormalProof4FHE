@@ -960,6 +960,8 @@ def main():
                             "HasteBootsExtractedStatement.bound_batch_weight_sampling_exact",
                             "HasteBootsExtractedStatement.bound_batch_grouped_weight_sampling_exact",
                         )
+                        capture += (sources / "PreparedBatchWeightSampling.lean").read_text()
+                        declarations += ("HasteBootsExtractedStatement.prepared_batch_grouped_sampler_return",)
                 if has_lean_declaration(statement, "theorem", "batch_bind_inputs_acceptance"):
                     capture += (sources / "ProductionBatchBindingCapture.lean").read_text()
                     declarations += (
