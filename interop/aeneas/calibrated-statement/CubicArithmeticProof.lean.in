@@ -1,0 +1,255 @@
+
+namespace cubic_arithmetic
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldCanonical)
+open NativeGoldExtensionArithmetic (Word)
+
+private def arrayToWord (a : Array Goldilocks 3#usize) : Word :=
+  fun i => (a.val[i.val]'(by have := a.property; simp at this; omega)).bv.toFin
+
+private theorem array_index_0 (a : Array Goldilocks 3#usize) :
+    Array.index_usize a 0#usize = ok (a.val[0]'(by have := a.property; simp at this; omega)) := by
+  unfold Array.index_usize
+  have hlt : 0 < a.val.length := by have := a.property; simp at this; omega
+  have hget : a[0#usize]? = some (a.val[0]'hlt) := by
+    rw [Array.getElem?_Usize_eq]
+    exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem array_index_1 (a : Array Goldilocks 3#usize) :
+    Array.index_usize a 1#usize = ok (a.val[1]'(by have := a.property; simp at this; omega)) := by
+  unfold Array.index_usize
+  have hlt : 1 < a.val.length := by have := a.property; simp at this; omega
+  have hget : a[1#usize]? = some (a.val[1]'hlt) := by
+    rw [Array.getElem?_Usize_eq]
+    exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem array_index_2 (a : Array Goldilocks 3#usize) :
+    Array.index_usize a 2#usize = ok (a.val[2]'(by have := a.property; simp at this; omega)) := by
+  unfold Array.index_usize
+  have hlt : 2 < a.val.length := by have := a.property; simp at this; omega
+  have hget : a[2#usize]? = some (a.val[2]'hlt) := by
+    rw [Array.getElem?_Usize_eq]
+    exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem slice_of_array_index_0 (a : Array Goldilocks 3#usize) :
+    Slice.index_usize (Array.to_slice a) 0#usize =
+      ok (a.val[0]'(by have := a.property; simp at this; omega)) := by
+  unfold Slice.index_usize
+  have hlt : 0 < a.val.length := by have := a.property; simp at this; omega
+  have hget : (Array.to_slice a)[0#usize]? = some (a.val[0]'hlt) := by
+    rw [Slice.getElem?_Usize_eq]
+    exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem slice_of_array_index_1 (a : Array Goldilocks 3#usize) :
+    Slice.index_usize (Array.to_slice a) 1#usize =
+      ok (a.val[1]'(by have := a.property; simp at this; omega)) := by
+  unfold Slice.index_usize
+  have hlt : 1 < a.val.length := by have := a.property; simp at this; omega
+  have hget : (Array.to_slice a)[1#usize]? = some (a.val[1]'hlt) := by
+    rw [Slice.getElem?_Usize_eq]
+    exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem slice_of_array_index_2 (a : Array Goldilocks 3#usize) :
+    Slice.index_usize (Array.to_slice a) 2#usize =
+      ok (a.val[2]'(by have := a.property; simp at this; omega)) := by
+  unfold Slice.index_usize
+  have hlt : 2 < a.val.length := by have := a.property; simp at this; omega
+  have hget : (Array.to_slice a)[2#usize]? = some (a.val[2]'hlt) := by
+    rw [Slice.getElem?_Usize_eq]
+    exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem gold_add_ok (a b : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add a b = ok out ∧
+      out.bv.toFin = NativeGoldArithmetic.add a.bv.toFin b.bv.toFin := by
+  obtain ⟨out, hrun, hval⟩ := add_reduce_exact a b
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add; rw [hrun, bind_tc_ok], hval⟩
+
+private theorem gold_sub_ok (a b : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub a b = ok out ∧
+      out.bv.toFin = NativeGoldArithmetic.sub a.bv.toFin b.bv.toFin := by
+  obtain ⟨out, hrun, hval⟩ := sub_reduce_exact a b
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub; rw [hrun, bind_tc_ok], hval⟩
+
+private theorem gold_neg_ok (a : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithNegGoldilocks.neg a = ok out ∧
+      out.bv.toFin = NativeGoldArithmetic.neg a.bv.toFin := by
+  obtain ⟨out, hrun, hval⟩ := neg_reduce_exact a
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithNegGoldilocks.neg; rw [hrun, bind_tc_ok], hval⟩
+
+private theorem gold_mul_ok (a b : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul a b = ok out ∧
+      out.bv.toFin = NativeGoldArithmetic.mul a.bv.toFin b.bv.toFin := by
+  obtain ⟨out, hrun, hval⟩ := mul_reduce_exact a b
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul; rw [hrun, bind_tc_ok], hval⟩
+
+theorem cubic_add_exact (a b : Array Goldilocks 3#usize) :
+    ∃ out, cubic_add a b = ok out ∧
+      arrayToWord out = NativeGoldExtensionArithmetic.add (arrayToWord a) (arrayToWord b) := by
+  obtain ⟨c0, hc0, hv0⟩ := gold_add_ok (a.val[0]'(by have := a.property; simp at this; omega))
+    (b.val[0]'(by have := b.property; simp at this; omega))
+  obtain ⟨c1, hc1, hv1⟩ := gold_add_ok (a.val[1]'(by have := a.property; simp at this; omega))
+    (b.val[1]'(by have := b.property; simp at this; omega))
+  obtain ⟨c2, hc2, hv2⟩ := gold_add_ok (a.val[2]'(by have := a.property; simp at this; omega))
+    (b.val[2]'(by have := b.property; simp at this; omega))
+  refine ⟨Array.make 3#usize [c0, c1, c2], ?_, ?_⟩
+  · unfold cubic_add
+    rw [array_index_0, bind_tc_ok, array_index_0, bind_tc_ok, hc0, bind_tc_ok,
+      array_index_1, bind_tc_ok, array_index_1, bind_tc_ok, hc1, bind_tc_ok,
+      array_index_2, bind_tc_ok, array_index_2, bind_tc_ok, hc2, bind_tc_ok]
+  · funext i
+    fin_cases i <;> simp [arrayToWord, Array.make, NativeGoldExtensionArithmetic.add, hv0, hv1, hv2]
+
+theorem cubic_sub_exact (a b : Array Goldilocks 3#usize) :
+    ∃ out, cubic_sub a b = ok out ∧
+      arrayToWord out = NativeGoldExtensionArithmetic.sub (arrayToWord a) (arrayToWord b) := by
+  obtain ⟨c0, hc0, hv0⟩ := gold_sub_ok (a.val[0]'(by have := a.property; simp at this; omega))
+    (b.val[0]'(by have := b.property; simp at this; omega))
+  obtain ⟨c1, hc1, hv1⟩ := gold_sub_ok (a.val[1]'(by have := a.property; simp at this; omega))
+    (b.val[1]'(by have := b.property; simp at this; omega))
+  obtain ⟨c2, hc2, hv2⟩ := gold_sub_ok (a.val[2]'(by have := a.property; simp at this; omega))
+    (b.val[2]'(by have := b.property; simp at this; omega))
+  refine ⟨Array.make 3#usize [c0, c1, c2], ?_, ?_⟩
+  · unfold cubic_sub
+    rw [array_index_0, bind_tc_ok, array_index_0, bind_tc_ok, hc0, bind_tc_ok,
+      array_index_1, bind_tc_ok, array_index_1, bind_tc_ok, hc1, bind_tc_ok,
+      array_index_2, bind_tc_ok, array_index_2, bind_tc_ok, hc2, bind_tc_ok]
+  · funext i
+    fin_cases i <;> simp [arrayToWord, Array.make, NativeGoldExtensionArithmetic.sub, hv0, hv1, hv2]
+
+theorem cubic_neg_exact (a : Array Goldilocks 3#usize) :
+    ∃ out, cubic_neg a = ok out ∧
+      arrayToWord out = NativeGoldExtensionArithmetic.neg (arrayToWord a) := by
+  obtain ⟨c0, hc0, hv0⟩ := gold_neg_ok (a.val[0]'(by have := a.property; simp at this; omega))
+  obtain ⟨c1, hc1, hv1⟩ := gold_neg_ok (a.val[1]'(by have := a.property; simp at this; omega))
+  obtain ⟨c2, hc2, hv2⟩ := gold_neg_ok (a.val[2]'(by have := a.property; simp at this; omega))
+  refine ⟨Array.make 3#usize [c0, c1, c2], ?_, ?_⟩
+  · unfold cubic_neg
+    rw [array_index_0, bind_tc_ok, hc0, bind_tc_ok,
+      array_index_1, bind_tc_ok, hc1, bind_tc_ok,
+      array_index_2, bind_tc_ok, hc2, bind_tc_ok]
+  · funext i
+    fin_cases i <;> simp [arrayToWord, Array.make, NativeGoldExtensionArithmetic.neg, hv0, hv1, hv2]
+
+theorem cubic_scale_exact (a : Array Goldilocks 3#usize) (s : Goldilocks) :
+    ∃ out, cubic_scale a s = ok out ∧
+      arrayToWord out = NativeGoldExtensionArithmetic.scale (arrayToWord a) s.bv.toFin := by
+  obtain ⟨c0, hc0, hv0⟩ := gold_mul_ok (a.val[0]'(by have := a.property; simp at this; omega)) s
+  obtain ⟨c1, hc1, hv1⟩ := gold_mul_ok (a.val[1]'(by have := a.property; simp at this; omega)) s
+  obtain ⟨c2, hc2, hv2⟩ := gold_mul_ok (a.val[2]'(by have := a.property; simp at this; omega)) s
+  refine ⟨Array.make 3#usize [c0, c1, c2], ?_, ?_⟩
+  · unfold cubic_scale
+    rw [array_index_0, bind_tc_ok, hc0, bind_tc_ok,
+      array_index_1, bind_tc_ok, hc1, bind_tc_ok,
+      array_index_2, bind_tc_ok, hc2, bind_tc_ok]
+  · funext i
+    fin_cases i <;> simp [arrayToWord, Array.make, NativeGoldExtensionArithmetic.scale, hv0, hv1, hv2]
+
+theorem cubic_mul_exact (a b : Array Goldilocks 3#usize) :
+    ∃ out, cubic_mul_goldilocks a b = ok out ∧
+      arrayToWord out = NativeGoldCubic.mul (arrayToWord a) (arrayToWord b) := by
+  let a0 := a.val[0]'(by have := a.property; simp at this; omega)
+  let a1 := a.val[1]'(by have := a.property; simp at this; omega)
+  let a2 := a.val[2]'(by have := a.property; simp at this; omega)
+  let b0 := b.val[0]'(by have := b.property; simp at this; omega)
+  let b1 := b.val[1]'(by have := b.property; simp at this; omega)
+  let b2 := b.val[2]'(by have := b.property; simp at this; omega)
+  obtain ⟨a0b0, ha0b0, hva0b0⟩ := gold_mul_ok a0 b0
+  obtain ⟨a1b1, ha1b1, hva1b1⟩ := gold_mul_ok a1 b1
+  obtain ⟨a2b2, ha2b2, hva2b2⟩ := gold_mul_ok a2 b2
+  obtain ⟨a12, ha12, hva12⟩ := gold_add_ok a1 a2
+  obtain ⟨b12, hb12, hvb12⟩ := gold_add_ok b1 b2
+  obtain ⟨p12, hp12, hvp12⟩ := gold_mul_ok a12 b12
+  obtain ⟨s12a, hs12a, hvs12a⟩ := gold_sub_ok p12 a1b1
+  obtain ⟨s12b, hs12b, hvs12b⟩ := gold_sub_ok s12a a2b2
+  obtain ⟨w12, hw12, hvw12⟩ := gold_mul_ok s12b 7#u64
+  obtain ⟨c0, hc0, hvc0⟩ := gold_add_ok a0b0 w12
+  obtain ⟨a01, ha01, hva01⟩ := gold_add_ok a0 a1
+  obtain ⟨b01, hb01, hvb01⟩ := gold_add_ok b0 b1
+  obtain ⟨p01, hp01, hvp01⟩ := gold_mul_ok a01 b01
+  obtain ⟨s01a, hs01a, hvs01a⟩ := gold_sub_ok p01 a0b0
+  obtain ⟨s01b, hs01b, hvs01b⟩ := gold_sub_ok s01a a1b1
+  obtain ⟨wa22, hwa22, hvwa22⟩ := gold_mul_ok a2b2 7#u64
+  obtain ⟨c1, hc1, hvc1⟩ := gold_add_ok s01b wa22
+  obtain ⟨a02, ha02, hva02⟩ := gold_add_ok a0 a2
+  obtain ⟨b02, hb02, hvb02⟩ := gold_add_ok b0 b2
+  obtain ⟨p02, hp02, hvp02⟩ := gold_mul_ok a02 b02
+  obtain ⟨s02a, hs02a, hvs02a⟩ := gold_sub_ok p02 a0b0
+  obtain ⟨s02b, hs02b, hvs02b⟩ := gold_sub_ok s02a a2b2
+  obtain ⟨c2, hc2, hvc2⟩ := gold_add_ok s02b a1b1
+  refine ⟨Array.make 3#usize [c0, c1, c2], ?_, ?_⟩
+  · unfold cubic_mul_goldilocks cubic_mul
+    dsimp only [Goldilocks.Insts.Cubic_arithmeticField,
+      Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks,
+      Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks,
+      Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks]
+    rw [lift_bind, lift_bind,
+      slice_of_array_index_0, bind_tc_ok, slice_of_array_index_0, bind_tc_ok, ha0b0, bind_tc_ok,
+      slice_of_array_index_1, bind_tc_ok, slice_of_array_index_1, bind_tc_ok, ha1b1, bind_tc_ok,
+      slice_of_array_index_2, bind_tc_ok, slice_of_array_index_2, bind_tc_ok, ha2b2, bind_tc_ok,
+      ha12, bind_tc_ok, hb12, bind_tc_ok,
+      hp12, bind_tc_ok, hs12a, bind_tc_ok, hs12b, bind_tc_ok, hw12, bind_tc_ok, hc0, bind_tc_ok,
+      ha01, bind_tc_ok, hb01, bind_tc_ok,
+      hp01, bind_tc_ok, hs01a, bind_tc_ok, hs01b, bind_tc_ok, hwa22, bind_tc_ok, hc1, bind_tc_ok,
+      ha02, bind_tc_ok, hb02, bind_tc_ok,
+      hp02, bind_tc_ok, hs02a, bind_tc_ok, hs02b, bind_tc_ok, hc2, bind_tc_ok]
+  · funext i
+    fin_cases i <;>
+      simp [arrayToWord, Array.make, NativeGoldCubic.mul,
+        hvc0, hvc1, hvc2, hvw12, hvwa22, hvs12b, hvs12a, hvp12, hva12, hvb12,
+        hvs01b, hvs01a, hvp01, hva01, hvb01, hvs02b, hvs02a, hvp02, hva02, hvb02,
+        hva0b0, hva1b1, hva2b2, a0, a1, a2, b0, b1, b2]
+
+theorem cubic_eq_exact (a b : Array Goldilocks 3#usize) :
+    ∃ out, cubic_eq a b = ok out ∧
+      (out = true ↔ NativeGoldExtensionArithmetic.Equal (arrayToWord a) (arrayToWord b)) := by
+  let a0 := a.val[0]'(by have := a.property; simp at this; omega)
+  let a1 := a.val[1]'(by have := a.property; simp at this; omega)
+  let a2 := a.val[2]'(by have := a.property; simp at this; omega)
+  let b0 := b.val[0]'(by have := b.property; simp at this; omega)
+  let b1 := b.val[1]'(by have := b.property; simp at this; omega)
+  let b2 := b.val[2]'(by have := b.property; simp at this; omega)
+  have heq0 : Goldilocks.Insts.CoreCmpPartialEqGoldilocks.eq a0 b0 =
+      ok (decide (goldCanonical a0.bv.toFin = goldCanonical b0.bv.toFin)) := goldilocks_eq_exact a0 b0
+  have heq1 : Goldilocks.Insts.CoreCmpPartialEqGoldilocks.eq a1 b1 =
+      ok (decide (goldCanonical a1.bv.toFin = goldCanonical b1.bv.toFin)) := goldilocks_eq_exact a1 b1
+  have heq2 : Goldilocks.Insts.CoreCmpPartialEqGoldilocks.eq a2 b2 =
+      ok (decide (goldCanonical a2.bv.toFin = goldCanonical b2.bv.toFin)) := goldilocks_eq_exact a2 b2
+  unfold cubic_eq
+  rw [array_index_0, bind_tc_ok, array_index_0, bind_tc_ok, heq0, bind_tc_ok]
+  by_cases h0 : goldCanonical a0.bv.toFin = goldCanonical b0.bv.toFin
+  · rw [decide_eq_true h0, ite_eq_left rfl, array_index_1, bind_tc_ok, array_index_1, bind_tc_ok, heq1, bind_tc_ok]
+    by_cases h1 : goldCanonical a1.bv.toFin = goldCanonical b1.bv.toFin
+    · rw [decide_eq_true h1, ite_eq_left rfl, array_index_2, bind_tc_ok, array_index_2, bind_tc_ok, heq2]
+      refine ⟨decide (goldCanonical a2.bv.toFin = goldCanonical b2.bv.toFin), rfl, ?_⟩
+      constructor
+      · intro h2 i
+        have h2' := of_decide_eq_true h2
+        fin_cases i <;> simpa [arrayToWord, a0, a1, a2, b0, b1, b2] using ‹_›
+      · intro hall
+        exact decide_eq_true (hall 2)
+    · rw [decide_eq_false h1, ite_eq_right (by decide)]
+      refine ⟨false, rfl, ?_⟩
+      constructor
+      · intro hf; cases hf
+      · intro hall; exact absurd (hall 1) h1
+  · rw [decide_eq_false h0, ite_eq_right (by decide)]
+    refine ⟨false, rfl, ?_⟩
+    constructor
+    · intro hf; cases hf
+    · intro hall; exact absurd (hall 0) h0
+
+#print axioms cubic_add_exact
+#print axioms cubic_sub_exact
+#print axioms cubic_neg_exact
+#print axioms cubic_scale_exact
+#print axioms cubic_mul_exact
+#print axioms cubic_eq_exact
+
+end cubic_arithmetic
