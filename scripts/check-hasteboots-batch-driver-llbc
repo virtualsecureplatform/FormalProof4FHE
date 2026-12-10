@@ -162,6 +162,48 @@ def check_prefix(text):
         raise ValueError("Native preparation callback differs from the extracted prefix handoff")
 
 
+def check_binding(text):
+    binder = "pcs::matrix_weighted::{Parameters<C>}::bind_many"
+    body = callback_statements(text, lambda name: name == binder, "binding")
+    calls = (
+        (re.compile(r"_7 = batch_bind_inputs<.+\]\]\(move _8, move _9, move _10, move _11, move _12\)"), "<input checks>"),
+        (re.compile(r"checked = map_err<\(\), BatchBindRejection, .+\]\]\(move _7, move _14\)"), "<error mapping>"),
+        (re.compile(r"_0 = batch_bind_message<.+\]\]\(move _15, move _16, move _17, move _18, move _19, move _21\)"), "<bind message>"),
+    )
+
+    def normalize(statement):
+        for pattern, label in calls:
+            if pattern.fullmatch(statement):
+                return label
+        return statement
+
+    expected = [
+        "_8 = &(*queries) with_metadata(copy queries.metadata)",
+        "_9 = &(*values) with_metadata(copy values.metadata)",
+        "_10 = copy ((*self)).num_vars",
+        "_11 = copy ((*self)).width",
+        "_13 = &(*self)",
+        f"_12 = {binder}::closure {{ 0: move _13 }}",
+        "<input checks>",
+        f"_14 = {binder}::closure#1 {{  }}",
+        "<error mapping>",
+        "_15 = move checked",
+        "_16 = &(*commitment)",
+        "_17 = &(*queries) with_metadata(copy queries.metadata)",
+        "_18 = &(*values) with_metadata(copy values.metadata)",
+        "_20 = &(*self)",
+        f"_19 = {binder}::closure#2 {{ 0: move _20 }}",
+        "_24 = &uniq (*trans)",
+        f"_23 = {binder}::closure#3 {{ 0: move _24 }}",
+        "_22 = &mut _23",
+        "_21 = &two-phase-mut (*_22)",
+        "<bind message>",
+        "return",
+    ]
+    if list(map(normalize, body)) != expected:
+        raise ValueError("Native batch binding differs from the extracted input and message handoff")
+
+
 def check_sampler(text):
     sampler = f"{METHOD}::closure#1"
     draw = re.compile(r"_13 = batch_draw_samples<&'\d+ mut Transcript<.+\]\]\(move _14, move _15, move _18, move _22, move _24\)")
@@ -438,6 +480,7 @@ def main():
         pcs = subprocess.check_output([charon, "pretty-print", args.llbc], text=True)
         check(pcs)
         check_prefix(pcs)
+        check_binding(pcs)
         check_sampler(pcs)
         check_tail(pcs)
         if args.ntt_llbc:
@@ -448,6 +491,7 @@ def main():
         raise SystemExit(str(error)) from error
     print("Native verify_many passes the mutable transcript and three captured callbacks to batch_verify_flow and returns its verdict.")
     print("Native preparation routes the transcript and captured operands through the extracted prefix.")
+    print("Native binding forwards the checked inputs, context callback and transcript writer to the extracted binder.")
     print("Native sampling forwards the sampler transcript and packs the prefix geometry and sampled operands for the tail.")
     print("Native finisher routes the column counts and captured encoder, workers and claim finish through the sampled tail.")
     if args.ntt_llbc:
