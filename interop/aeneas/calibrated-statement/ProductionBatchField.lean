@@ -30,10 +30,18 @@ theorem production_prepared_batch_field_return
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld digest shake256ReferenceSqueeze
     let serialize := fun state : NativeFieldPhase batchFieldFinalize digest =>
       shake256NativeLayout state.reader (shake256NativeCapacityBytes state.reader) padding
-    ∃ fieldParent,
+    ∃ fieldParent prefixLog key reply,
       (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
         ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
         .sampling work.geometry work.binding (.finished work.state fieldParent) ∧
+      (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 =
+        prefixLog ++ [.start key, .output key 0 reply] ∧
+      key = NativeTranscript.requestInput
+        (NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses fieldParent ctx.opening)
+          ctx.parameters.code.blocks) NativeGoldBatchColumns.label (ctx.parameters.queries.val * 8) ∧
+      work.jobs.map NativeGoldColumnWorker.Job.index =
+        NativeIndexRequest.distinct (NativeIndexRequest.ordered ctx.parameters.code.blocks.val
+          ctx.parameters.queries.val reply) ∧
       work.state.phase = final.buffered.phase ∧
       work.random.map (fun word => (⟨BitVec.ofFin word⟩ : Std.U64)) =
         values.map (fun word => (⟨BitVec.ofNat 64 word.val⟩ : Std.U64)) ∧
@@ -56,7 +64,13 @@ theorem production_prepared_batch_field_return
       pEq mask width start final values phaseAt padding paddingSize cacheSize cursorValid receiptFits
       (worldAt.symm ▸ prelude) sampled
   rw [worldAt] at receipt
-  refine ⟨fieldParent, prelude, phase, ?_, attempts, raw, reads, receipt⟩
+  obtain ⟨prefixLog, key, reply, history, indicesAt, _, _, _, _, loggedParent, loggedField, keyAt⟩ :=
+    prepared_batch_index_reply_worklist ctx world _ prepared
+  have parentAt := (NativeFieldVector.Status.finished.inj
+    (NativeGoldBatchPrelude.Outcome.sampling.inj (loggedField.symm.trans prelude)).2.2).2
+  rw [parentAt] at keyAt
+  refine ⟨fieldParent, prefixLog, key, reply, prelude, history, keyAt, indicesAt,
+    phase, ?_, attempts, raw, reads, receipt⟩
   change (state.values.map NativePrimeRequest.goldWord).map _ = _
   simp only [words, List.map_map]
   rfl
