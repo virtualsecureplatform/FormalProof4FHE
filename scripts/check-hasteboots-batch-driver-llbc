@@ -36,23 +36,73 @@ EXPECTED = [
 ]
 
 
+def statements(declaration, call):
+    body = declaration.split("\n{\n", 1)[1].split("\n}\n", 1)[0]
+    return [
+        "<driver call>" if call.fullmatch(statement) else statement
+        for statement in map(str.strip, body.splitlines())
+        if statement and not statement.startswith("let ") and not STORAGE.fullmatch(statement)
+    ]
+
+
 def check(text):
     declarations = text.split(f"// Full name: {METHOD}\n")
     if len(declarations) != 2:
         raise ValueError("Expected exactly one native verify_many declaration")
-    body = declarations[1].split("\n{\n", 1)[1].split("\n}\n", 1)[0]
-    statements = []
-    for statement in map(str.strip, body.splitlines()):
-        if not statement or statement.startswith("let ") or STORAGE.fullmatch(statement):
-            continue
-        statements.append("<driver call>" if CALL.fullmatch(statement) else statement)
-    if statements != EXPECTED:
+    if statements(declarations[1], CALL) != EXPECTED:
         raise ValueError("Native verify_many operand routing or return differs from the extracted driver")
+
+
+def check_ntt(text):
+    prefix = "snarks::packed_ntt::verify_canonical"
+    callbacks = [
+        declaration for declaration in text.split("// Full name: ")[1:]
+        if declaration.partition("\n")[0].startswith(prefix)
+        and declaration.partition("\n")[0].endswith("::call_mut")
+    ]
+    routes = (
+        (
+            re.compile(r"_0 = TraitClause5::verify_many<[^>]+>\(move _4, move _5, move _6, move _7, move _8, move _9\)"),
+            [
+                "source = move tupled_args.0",
+                "_4 = &(*((*source)).parameters)",
+                "_5 = &two-phase-mut (*((*_1)).0)",
+                "_6 = &(*((*source)).commitment)",
+                "_7 = &(*((*_1)).1) with_metadata(copy ((*_1)).1.metadata)",
+                "_8 = &(*((*_1)).2) with_metadata(copy ((*_1)).2.metadata)",
+                "_9 = &(*((*_1)).3) with_metadata(copy ((*_1)).3.metadata)",
+            ],
+        ),
+        (
+            re.compile(r"_0 = ntt_open_batch<.+\(move _7, move _8, move _9, move _10, const convert<Clause5_Error>\[TraitClause5::ImpliedClause6\]\)"),
+            [
+                "index = move tupled_args.0",
+                "queries = move tupled_args.1",
+                "values = move tupled_args.2",
+                "opening = move tupled_args.3",
+                "_7 = copy index",
+                "_8 = &(*((*_1)).0)",
+                "_9 = &(*((*_1)).1)",
+                "_13 = &mut (*((*_1)).2)",
+                "_14 = &(*queries) with_metadata(copy queries.metadata)",
+                "_15 = &(*values) with_metadata(copy values.metadata)",
+                "_16 = &(*opening) with_metadata(copy opening.metadata)",
+                f"_12 = {prefix}::closure#3::closure {{ 0: move _13, 1: move _14, 2: move _15, 3: move _16 }}",
+                "_11 = &mut _12",
+                "_10 = &two-phase-mut (*_11)",
+            ],
+        ),
+    )
+    for call, operands in routes:
+        expected = operands + ["<driver call>", "unwind_continue", "return"]
+        if sum(statements(callback, call) == expected for callback in callbacks) != 1:
+            raise ValueError("Native NTT opening callback operand routing differs from the extracted callback")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("llbc", type=Path)
+    parser.add_argument("--ntt-llbc", type=Path)
     args = parser.parse_args()
     charon = ROOT / "build/aeneas-release/charon"
     pins = runpy.run_path(str(ROOT / "scripts/extract-hasteboots-sampler"))["TOOLS"]
@@ -60,9 +110,13 @@ def main():
         raise SystemExit("Unexpected Charon binary")
     try:
         check(subprocess.check_output([charon, "pretty-print", args.llbc], text=True))
+        if args.ntt_llbc:
+            check_ntt(subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True))
     except (ValueError, IndexError) as error:
         raise SystemExit(str(error)) from error
     print("Native verify_many passes the mutable transcript and three captured callbacks to batch_verify_flow and returns its verdict.")
+    if args.ntt_llbc:
+        print("Native NTT callbacks forward the selected source and opening operands to the PCS trait call.")
 
 
 if __name__ == "__main__":
