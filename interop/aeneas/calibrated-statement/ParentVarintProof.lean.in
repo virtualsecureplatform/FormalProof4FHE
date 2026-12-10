@@ -146,10 +146,56 @@ theorem u32_exact (state : InputIndexedOracle.Input) (value : Std.U32) :
       rw [List.map_map]
       exact congrArg (fun bytes => written (state ++ (252 :: bytes))) (bitvec_to_le_bytes 4 value.bv)
 
+private theorem slice_length_fits {A : Type} (target : System.Platform.numBits = 64)
+    (values : Slice A) : values.length < 2 ^ 64 := by
+  have fits := (Slice.len values).bv.isLt
+  change (Slice.len values).val < 2 ^ UScalarTy.Usize.numBits at fits
+  simpa only [UScalarTy.Usize_numBits_eq, target, Slice.len_val] using fits
+
+def sliceVector {A B : Type} (target : System.Platform.numBits = 64)
+    (interpret : A → B) (values : Slice A) : NativePrefixCodec.Vector B :=
+  ⟨values.val.map interpret, by simpa only [List.length_map] using slice_length_fits target values⟩
+
+private theorem serialize_elements_exact {A B : Type} (codec : NativePrefixCodec.Codec B)
+    (interpret : A → B) (emit : InputIndexedOracle.Input → A → Result InputIndexedOracle.Input)
+    (writes : ∀ state value, emit state value = ok (state ++ codec.encode (interpret value)))
+    (values : List A) (state : InputIndexedOracle.Input) :
+    values.foldlM emit state = ok (state ++ (values.map interpret).flatMap codec.encode) := by
+  induction values generalizing state with
+  | nil =>
+    simp only [List.foldlM_nil, List.map_nil, List.flatMap_nil, List.append_nil]
+    rfl
+  | cons value rest ih =>
+    simp only [List.foldlM_cons, writes, bind_tc_ok, ih, List.map_cons, List.flatMap_cons, List.append_assoc]
+
+/-- For Serde's sequence traversal with exact element writes, the extracted
+bincode length write and the ordered element fold give the full vector codec. -/
+theorem serialize_sequence_exact {A B : Type} (target : System.Platform.numBits = 64)
+    (codec : NativePrefixCodec.Codec B) (interpret : A → B)
+    (emit : InputIndexedOracle.Input → A → Result InputIndexedOracle.Input)
+    (writes : ∀ state value, emit state value = ok (state ++ codec.encode (interpret value)))
+    (values : Slice A) (state : InputIndexedOracle.Input) :
+    (do
+      let (_, withLength) ← varint_encode_usize record state .Little values.len
+      values.val.foldlM emit withLength) =
+      ok (state ++ (NativePrefixCodec.vector codec).encode (sliceVector target interpret values)) := by
+  have length : (UScalar.cast .U64 values.len).bv.toFin =
+      (⟨values.length, slice_length_fits target values⟩ : NativeUsizeMessage.Usize) := by
+    apply Fin.ext
+    change (UScalar.cast .U64 values.len).val = values.length
+    rw [UScalar.cast_val_eq, Slice.len_val]
+    exact Nat.mod_eq_of_lt (slice_length_fits target values)
+  rw [usize_exact, length, bind_tc_ok]
+  change values.val.foldlM emit
+    (state ++ NativeUsizeMessage.encode ⟨values.length, slice_length_fits target values⟩) = _
+  rw [serialize_elements_exact codec interpret emit writes]
+  simp [NativePrefixCodec.vector, NativePrefixCodec.usize, sliceVector, List.append_assoc]
+
 #print axioms vec_writer_exact
 #print axioms vec_writer_records
 #print axioms u32_exact
 #print axioms u64_exact
 #print axioms usize_exact
+#print axioms serialize_sequence_exact
 
 end parent_varint

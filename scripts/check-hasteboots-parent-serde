@@ -218,7 +218,7 @@ pub trait Writer {
     proof_dir = root / "interop/aeneas/calibrated-statement"
     lean = out / "ParentVarint.lean"
     code = lean.read_text().replace("import Aeneas\n",
-        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativeUsizeMessage\n")
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativePrefixCodec\n")
     code = code.replace("@[discriminant isize]\n", "")
     lean.write_text(code + (proof_dir / "LittleEndianBytesProof.lean.in").read_text()
                     + (proof_dir / "ParentVarintProof.lean.in").read_text())
@@ -230,7 +230,8 @@ pub trait Writer {
                         "_", f"/workspace/build/{out.name}/{lean.name}"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     report = (out / "lean.log").read_text()
-    for theorem in ("vec_writer_exact", "vec_writer_records", "u32_exact", "u64_exact", "usize_exact"):
+    for theorem in ("vec_writer_exact", "vec_writer_records", "u32_exact", "u64_exact", "usize_exact",
+                    "serialize_sequence_exact"):
         name = f"parent_varint.{theorem}"
         if f"'{name}' does not depend on any axioms" in report:
             continue
