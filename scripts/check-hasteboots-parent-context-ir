@@ -14,8 +14,9 @@ def one(text, pattern):
 
 
 def function(ir, name, qualified=None):
-    return one(ir, rf"^// Full name: snarks::packed_pbs::canonical::{qualified or name}\n"
-                   rf"fn {name}<[^\n]+\n[\s\S]*?^\{{\n([\s\S]*?)^\}}")
+    canonical = "snarks::packed_pbs::canonical::"
+    return one(ir, rf"^// Full name: {qualified or canonical + name}\n"
+                   rf"(?:pub )?fn {name}<[^\n]+\n[\s\S]*?^\{{\n([\s\S]*?)^\}}")
 
 
 def check(ir):
@@ -51,7 +52,7 @@ def check(ir):
               rf"Vec<Clause1_Output>>\[impl_FromIterator_for_Vec_Global<Clause1_Output>\]\]"
               rf"\(move {mapped}\)$")
 
-    closure = function(ir, "call_mut", r"contexts::\{impl FnMut[^\n]+\}::call_mut")
+    closure = function(ir, "call_mut", r"snarks::packed_pbs::canonical::contexts::\{impl FnMut[^\n]+\}::call_mut")
     parameter = one(closure, r"^    (\w+) = move tupled_args\.0$")
     receiver = one(closure, rf"^    ({local}) = &\(\*\(\*{parameter}\)\)$")
     result = one(closure, rf"^    ({local}) = TraitClause4::context<[^\n]+>\(move {receiver}\)$")
@@ -65,12 +66,37 @@ def check(ir):
                  rf"[^\n]+\]\(move {forwarded}\)$")
 
 
+def check_context_call(ir):
+    local = r"_\d+"
+    wrapper = function(ir, "calibrated_context_call")
+    parameter = one(wrapper, rf"^    ({local}) = &\(\*parameter\)$")
+    digest = one(wrapper, rf"^    ({local}) = context<[^\n]+Goldilocks, [^\n]+OidSha512"
+                          rf"[^\n]+BlockReedSolomonCode<Goldilocks>[^\n]+\(move {parameter}\)$")
+    one(wrapper, rf"^    _0 = map_err<Digest512, pcs::matrix_weighted::Error, [^\n]+>"
+                 rf"\[[^\n]+\]\(move {digest}, const convert<pcs::matrix_weighted::Error>"
+                 r"\[impl_Display_for_Error\]\)$")
+
+    backend = function(ir, "context", r"pcs::matrix_weighted::backend::\{impl CanonicalPcs"
+                       r"[^\n]+ for pcs::matrix_weighted::Parameters<C>\}::context")
+    receiver = one(backend, rf"^    ({local}) = &\(\*self\)$")
+    one(backend, rf"^    _0 = context_digest<[^\n]+, C, F, H, [^\n]+>"
+                 rf"\[TraitClause0, TraitClause1, TraitClause2, TraitClause5, TraitClause6\]"
+                 rf"\(move {receiver}\)$")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ir", type=Path)
+    parser.add_argument("--context-call", action="store_true",
+                        help="check the concrete context wrapper and PCS digest delegation")
     args = parser.parse_args()
-    check(args.ir.read_text())
-    print("The calibrated context wrapper maps all 17 ordered roles through context and collects the results.")
+    ir = args.ir.read_text()
+    if args.context_call:
+        check_context_call(ir)
+        print("The calibrated PCS context call delegates to context_digest and converts backend errors.")
+    else:
+        check(ir)
+        print("The calibrated context wrapper maps all 17 ordered roles through context and collects the results.")
 
 
 if __name__ == "__main__":

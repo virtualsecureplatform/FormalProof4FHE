@@ -26,6 +26,10 @@ parser.add_argument(
     "--extract-contexts", action="store_true",
     help="probe the ordered context collection and its calibrated wrapper",
 )
+parser.add_argument(
+    "--extract-context-call", action="store_true",
+    help="probe one concrete PCS context call independently of the iterator",
+)
 args = parser.parse_args()
 helper_includes = []
 if args.extract_append:
@@ -33,6 +37,14 @@ if args.extract_append:
 if args.extract_contexts:
     for name in ("calibrated_contexts", "contexts"):
         helper_includes.extend(["--include", f"crate::packed_pbs::canonical::{name}"])
+if args.extract_context_call:
+    context_call = "crate::packed_pbs::canonical::calibrated_context_call"
+    helper_includes.extend([
+        "--start-from", context_call,
+        "--include", context_call,
+        "--include", "pcs::matrix_weighted::backend::{impl pcs::matrix_weighted::backend::CanonicalPcs<_, _> for _}::context",
+    ])
+
 pin = json.loads((interop / "profile.json").read_text())["source_commit"]
 tools = root / "build/aeneas-release"
 pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
@@ -164,6 +176,13 @@ fn calibrated_append_parent(
 """ + append_call + """}
 """
 
+    if args.extract_context_call:
+        helpers += """
+pub fn calibrated_context_call(parameter: &P) -> Result<<H as Hash>::Output, Error> {
+    <P as CanonicalPcs<F, H>>::context(parameter).map_err(convert)
+}
+"""
+
     (out / "prefix.rs").write_text(specialized)
     (out / "binding.rs").write_text(binding)
     canonical.write_text(original + "\n" + aliases + calls + helpers + binding + specialized)
@@ -194,6 +213,10 @@ if helper_includes:
 if args.extract_contexts:
     subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", out / "Parent.ir"],
                    check=True)
+
+if args.extract_context_call:
+    subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", "--context-call",
+                    out / "Parent.ir"], check=True)
 
 with (out / "aeneas.log").open("w") as log:
     subprocess.run(
