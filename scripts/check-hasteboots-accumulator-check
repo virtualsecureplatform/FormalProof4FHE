@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Extract and verify pinned packed_accumulator::check lane equations (at Goldilocks) against NativeGoldAccumulatorChecks.check."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+
+EXPECTED_CONSTANTS = """pub const INPUT_ACC: usize = 0;
+/// Index of the concatenated monomial-times-accumulator halves.
+pub const MONOMIAL_PRODUCT: usize = 1;
+/// Index of the concatenated external-product input halves.
+pub const EXTERNAL_INPUT: usize = 2;
+/// Index of the concatenated output accumulator halves.
+pub const OUTPUT_ACC: usize = 3;
+/// Index of the existing Hadamard sum-product coefficient source.
+pub const SUM_PRODUCT: usize = 4;
+/// Index of the existing duplicated-a input used by canonical decomposition.
+pub const DECOMPOSITION_A: usize = 5;
+/// Index of the existing duplicated-b input used by canonical decomposition.
+pub const DECOMPOSITION_B: usize = 6;"""
+
+EXPECTED_LANE_LOOP = """    for lane in 0..width {
+        if values[EXTERNAL_INPUT][0][lane]
+            != values[MONOMIAL_PRODUCT][0][lane] - values[INPUT_ACC][0][lane]
+            || values[OUTPUT_ACC][0][lane]
+                != values[INPUT_ACC][0][lane] + values[SUM_PRODUCT][0][lane]
+            || values[EXTERNAL_INPUT][1][lane] != values[DECOMPOSITION_A][0][lane]
+            || values[EXTERNAL_INPUT][2][lane] != values[DECOMPOSITION_B][0][lane]
+            || values[INPUT_ACC][1][lane] != expected_initial[lane]
+            || values[OUTPUT_ACC][1][lane] != expected_final[lane]
+        {
+            return Err(error(
+                "false arithmetic, duplicated-half or endpoint identity",
+            ));
+        }
+        let shifted = values[INPUT_ACC][2..]
+            .iter()
+            .fold(F::zero(), |s, v| s + v[lane]);
+        if shifted - values[OUTPUT_ACC][0][lane]
+            != correction_initial[lane] - correction_final[lane]
+        {
+            return Err(error("false accumulator round continuity"));
+        }
+    }"""
+
+
+def extract_pinned_accumulator_check(source: Path) -> str:
+    root = Path(__file__).resolve().parents[1]
+    profile = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())
+    commit = profile["source_commit"]
+
+    acc_rs = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_accumulator.rs"], text=True
+    )
+    if EXPECTED_CONSTANTS not in acc_rs:
+        raise SystemExit("Pinned packed_accumulator source index constants changed unexpectedly")
+    if EXPECTED_LANE_LOOP not in acc_rs:
+        raise SystemExit("Pinned packed_accumulator::check lane loop changed unexpectedly")
+
+    gold_helper = runpy.run_path(str(root / "scripts/check-hasteboots-gold-arithmetic"))
+    gold_rust = gold_helper["extract_pinned_goldilocks_arithmetic"](source)
+
+    return f"""#[derive(Copy, Clone)]
+pub struct Goldilocks(pub u64);
+
+pub trait PrimeField:
+    Copy
+    + PartialEq
+    + core::ops::Add<Output = Self>
+    + core::ops::Sub<Output = Self>
+{{
+    fn zero() -> Self;
+}}
+
+impl PartialEq for Goldilocks {{
+    fn eq(&self, other: &Self) -> bool {{ goldilocks_eq(self.0, other.0) }}
+    fn ne(&self, other: &Self) -> bool {{ !goldilocks_eq(self.0, other.0) }}
+}}
+impl core::ops::Add for Goldilocks {{
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {{ Goldilocks(add_reduce(self.0, rhs.0)) }}
+}}
+impl core::ops::Sub for Goldilocks {{
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self {{ Goldilocks(sub_reduce(self.0, rhs.0)) }}
+}}
+impl PrimeField for Goldilocks {{
+    fn zero() -> Self {{ Goldilocks(0) }}
+}}
+
+pub struct Error;
+
+pub const INPUT_ACC: usize = 0;
+pub const MONOMIAL_PRODUCT: usize = 1;
+pub const EXTERNAL_INPUT: usize = 2;
+pub const OUTPUT_ACC: usize = 3;
+pub const SUM_PRODUCT: usize = 4;
+pub const DECOMPOSITION_A: usize = 5;
+pub const DECOMPOSITION_B: usize = 6;
+
+{gold_rust}
+
+fn shifted_sum<F: PrimeField>(input_acc: &[Vec<F>], lane: usize) -> F {{
+    let mut acc = F::zero();
+    let mut i = 2usize;
+    while i < input_acc.len() {{
+        acc = acc + input_acc[i][lane];
+        i += 1;
+    }}
+    acc
+}}
+
+fn check_lane<F: PrimeField>(
+    expected_initial: &[F],
+    expected_final: &[F],
+    correction_initial: &[F],
+    correction_final: &[F],
+    values: &[Vec<Vec<F>>],
+    lane: usize,
+) -> Result<(), Error> {{
+    if values[EXTERNAL_INPUT][0][lane]
+        != values[MONOMIAL_PRODUCT][0][lane] - values[INPUT_ACC][0][lane]
+        || values[OUTPUT_ACC][0][lane]
+            != values[INPUT_ACC][0][lane] + values[SUM_PRODUCT][0][lane]
+        || values[EXTERNAL_INPUT][1][lane] != values[DECOMPOSITION_A][0][lane]
+        || values[EXTERNAL_INPUT][2][lane] != values[DECOMPOSITION_B][0][lane]
+        || values[INPUT_ACC][1][lane] != expected_initial[lane]
+        || values[OUTPUT_ACC][1][lane] != expected_final[lane]
+    {{
+        return Err(Error);
+    }}
+    let shifted = shifted_sum(&values[INPUT_ACC], lane);
+    if shifted - values[OUTPUT_ACC][0][lane]
+        != correction_initial[lane] - correction_final[lane]
+    {{
+        return Err(Error);
+    }}
+    Ok(())
+}}
+
+fn check_lanes<F: PrimeField>(
+    expected_initial: &[F],
+    expected_final: &[F],
+    correction_initial: &[F],
+    correction_final: &[F],
+    values: &[Vec<Vec<F>>],
+    width: usize,
+) -> Result<(), Error> {{
+    let mut lane = 0usize;
+    while lane < width {{
+        check_lane(
+            expected_initial,
+            expected_final,
+            correction_initial,
+            correction_final,
+            values,
+            lane,
+        )?;
+        lane += 1;
+    }}
+    Ok(())
+}}
+
+pub fn check_accumulator_lanes_goldilocks(
+    expected_initial: &[Goldilocks],
+    expected_final: &[Goldilocks],
+    correction_initial: &[Goldilocks],
+    correction_final: &[Goldilocks],
+    values: &[Vec<Vec<Goldilocks>>],
+    width: usize,
+) -> Result<(), Error> {{
+    check_lanes(
+        expected_initial,
+        expected_final,
+        correction_initial,
+        correction_final,
+        values,
+        width,
+    )
+}}
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("hasteboots", type=Path, help="HasteBoots git repository")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    rust = extract_pinned_accumulator_check(args.hasteboots)
+
+    proof_dir = root / "interop/aeneas/calibrated-statement"
+    gold_proof = (proof_dir / "GoldArithmeticProof.lean.in").read_text()
+    gold_proof = gold_proof.replace("namespace gold_arithmetic", "namespace accumulator_check")
+    gold_proof = gold_proof.replace("end gold_arithmetic", "end accumulator_check")
+    gold_proof = re.sub(r"\bover\b", "ov", gold_proof)
+    gold_proof = "\n".join(line for line in gold_proof.splitlines() if not line.startswith("#print axioms")) + "\n"
+    acc_proof = (proof_dir / "AccumulatorCheckProof.lean.in").read_text()
+
+    tools = root / "build/aeneas-release"
+    out = Path(tempfile.mkdtemp(prefix="accumulator-check-", dir=root / "build"))
+    print(f"Accumulator check proof output: {out}", flush=True)
+    rs = out / "accumulator_check.rs"
+    ir = out / "accumulator_check.llbc"
+    rs.write_text(rust)
+
+    with (out / "charon.log").open("w") as log:
+        subprocess.run(
+            [tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+             "--", "--crate-name=accumulator_check", "--crate-type=lib", rs],
+            check=True, stdout=log, stderr=subprocess.STDOUT,
+        )
+    with (out / "aeneas.log").open("w") as log:
+        subprocess.run(
+            [tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
+            check=True, stdout=log, stderr=subprocess.STDOUT,
+        )
+
+    lean = out / "AccumulatorCheck.lean"
+    body = lean.read_text()
+    body = body.replace(
+        "import Aeneas\n",
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativeGoldAccumulatorChecks\n",
+        1,
+    )
+    body = body.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
+    body = re.sub(r"\bover\b", "ov", body)
+    body = body + "\n" + gold_proof + "\n" + acc_proof
+    lean.write_text(body)
+
+    rel = lean.relative_to(root).as_posix()
+    with (out / "lean.log").open("w") as log:
+        proc = subprocess.run(
+            [root / "scripts/in-container", "bash", "-euc",
+             'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+             'backend=$(lake env printenv LEAN_PATH); '
+             f'LEAN_PATH="$project:$backend" lean -DwarningAsError=true /workspace/{rel}'],
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+    output = (out / "lean.log").read_text()
+    if proc.returncode != 0:
+        print(output, end="")
+        raise SystemExit(proc.returncode)
+
+    allowed = {"propext", "Classical.choice", "Quot.sound"}
+    expected = ("check_accumulator_lanes_implies_native",)
+    for name in expected:
+        m = re.search(rf"^'accumulator_check\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)
+        if not m:
+            raise SystemExit(f"Missing axiom audit for accumulator_check.{name} in {out / 'lean.log'}")
+        axioms = {a.strip() for a in m.group(1).split(",") if a.strip()}
+        if not axioms.issubset(allowed):
+            raise SystemExit(f"Unexpected axioms for accumulator_check.{name}: {sorted(axioms)}")
+
+    print("Lean verified pinned packed_accumulator::check lane equations (at Goldilocks) against NativeGoldAccumulatorChecks.check.")
+
+
+if __name__ == "__main__":
+    main()

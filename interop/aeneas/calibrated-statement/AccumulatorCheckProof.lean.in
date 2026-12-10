@@ -1,0 +1,412 @@
+
+namespace accumulator_check
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldCanonical)
+
+private theorem usize_max_lt_word : Usize.max < 2 ^ 64 := by
+  have hlt : Usize.max < Usize.size := by
+    simp [Usize.max, Usize.size, Usize.numBits]
+  have hsz : Usize.size ≤ 2 ^ 64 := by
+    simp only [Usize.size, Usize.numBits, UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h | h
+    · rw [h]; decide
+    · rw [h]
+  omega
+
+private theorem usize_val_lt_word (u : Std.Usize) : u.val < 2 ^ 64 := by
+  have h := u.hBounds
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with h32 | h64
+  · rw [h32] at h; omega
+  · rw [h64] at h; exact h
+
+private def usizeToNative (u : Std.Usize) : NativeUsizeMessage.Usize :=
+  ⟨u.val, usize_val_lt_word u⟩
+
+private def goldToNative (g : Goldilocks) : GoldWord :=
+  g.bv.toFin
+
+private def vecToRow (v : alloc.vec.Vec Goldilocks) : NativeLookupRequestWire.Row :=
+  ⟨v.val.map goldToNative, by
+    rw [List.length_map]
+    exact Nat.lt_of_le_of_lt v.property usize_max_lt_word⟩
+
+private def vecToTable (v : alloc.vec.Vec (alloc.vec.Vec Goldilocks)) : NativeLookupRequestWire.Table :=
+  ⟨v.val.map vecToRow, by
+    rw [List.length_map]
+    exact Nat.lt_of_le_of_lt v.property usize_max_lt_word⟩
+
+private def valuesToTables (values : Slice (alloc.vec.Vec (alloc.vec.Vec Goldilocks))) :
+    NativePrefixCodec.Vector NativeLookupRequestWire.Table :=
+  ⟨values.val.map vecToTable, by
+    rw [List.length_map]
+    exact Nat.lt_of_le_of_lt values.property usize_max_lt_word⟩
+
+private theorem slice_index_eq_ok {α : Type} {s : Slice α} {i : Std.Usize} {x : α}
+    (h : Slice.index_usize s i = ok x) : s.val[i.val]? = some x := by
+  unfold Slice.index_usize at h
+  cases hget : s[i]? with
+  | none => simp [hget] at h
+  | some y =>
+    simp only [hget, ok.injEq] at h
+    subst h
+    simp [Slice.getElem?_Usize_eq] at hget ⊢
+
+private theorem vec_index_eq_ok {α : Type} {v : alloc.vec.Vec α} {i : Std.Usize} {x : α}
+    (h : alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice α) v i = ok x) :
+    v.val[i.val]? = some x := by
+  unfold alloc.vec.Vec.index core.slice.index.SliceIndexUsizeSlice at h
+  dsimp only at h
+  exact slice_index_eq_ok h
+
+private theorem usize_add_one_val {i i1 : Std.Usize} (h : i + 1#usize = ok i1) :
+    i1.val = i.val + 1 := by
+  have hspec := UScalar.add_equiv (x := i) (y := 1#usize)
+  rw [h] at hspec
+  dsimp only at hspec
+  have h1 : (1#usize).val = 1 := by decide
+  omega
+
+private theorem gold_add_ok (a b : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add a b = ok out ∧
+      goldToNative out = NativeGoldArithmetic.add (goldToNative a) (goldToNative b) := by
+  obtain ⟨out, hrun, hval⟩ := add_reduce_exact a b
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add; rw [hrun, bind_tc_ok], hval⟩
+
+private theorem gold_sub_ok (a b : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub a b = ok out ∧
+      goldToNative out = NativeGoldArithmetic.sub (goldToNative a) (goldToNative b) := by
+  obtain ⟨out, hrun, hval⟩ := sub_reduce_exact a b
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub; rw [hrun, bind_tc_ok], hval⟩
+
+private theorem gold_ne_ok (a b : Goldilocks) :
+    Goldilocks.Insts.CoreCmpPartialEqGoldilocks.ne a b =
+      ok (!decide (goldCanonical (goldToNative a) = goldCanonical (goldToNative b))) := by
+  unfold Goldilocks.Insts.CoreCmpPartialEqGoldilocks.ne
+  rw [goldilocks_eq_exact, bind_tc_ok]
+  congr 1
+
+private theorem entry_of_gets
+    {values : Slice (alloc.vec.Vec (alloc.vec.Vec Goldilocks))}
+    {src q lane : ℕ} {v_src : alloc.vec.Vec (alloc.vec.Vec Goldilocks)}
+    {v_q : alloc.vec.Vec Goldilocks} {x : Goldilocks}
+    (hs : values.val[src]? = some v_src)
+    (hq : v_src.val[q]? = some v_q)
+    (hl : v_q.val[lane]? = some x) :
+    NativeGoldAccumulatorChecks.entry (valuesToTables values) src q lane = some (goldToNative x) := by
+  unfold NativeGoldAccumulatorChecks.entry valuesToTables vecToTable vecToRow
+  simp [List.getElem?_map, hs, hq, hl]
+
+private theorem bind_eq_ok {α β : Type} {m : Result α} {f : α → Result β} {r : β}
+    (h : (m >>= f) = ok r) : ∃ x, m = ok x ∧ f x = ok r := by
+  cases m with
+  | ok x => exact ⟨x, rfl, h⟩
+  | fail e => cases h
+  | div => cases h
+
+private theorem shifted_sum_loop_ok
+    (input_acc : Slice (alloc.vec.Vec Goldilocks)) (lane : Std.Usize) :
+    ∀ (n : ℕ) (acc : Goldilocks) (i : Std.Usize) (out : Goldilocks),
+      input_acc.val.length - i.val = n →
+      shifted_sum_loop Goldilocks.Insts.Accumulator_checkPrimeField input_acc lane acc i = ok out →
+      NativeGoldAccumulatorChecks.shifted ((input_acc.val.map vecToRow).drop i.val) lane.val (goldToNative acc) =
+        some (goldToNative out) := by
+  intro n
+  induction n with
+  | zero =>
+    intro acc i out hdiff hok
+    unfold shifted_sum_loop at hok
+    rw [loop] at hok
+    unfold shifted_sum_loop.body at hok
+    have hnot : ¬ (i < Slice.len input_acc) := by change ¬ (i.val < input_acc.val.length); omega
+    simp only [ite_eq_right hnot, ok.injEq] at hok
+    subst hok
+    have hdrop : (input_acc.val.map vecToRow).drop i.val = [] := by
+      rw [List.drop_eq_nil_iff, List.length_map]; omega
+    rw [hdrop]; rfl
+  | succ m ih =>
+    intro acc i out hdiff hok
+    unfold shifted_sum_loop at hok
+    rw [loop] at hok
+    unfold shifted_sum_loop.body at hok
+    have hi_lt : i < Slice.len input_acc := by change i.val < input_acc.val.length; omega
+    simp only [ite_eq_left hi_lt] at hok
+    cases hv : Slice.index_usize input_acc i with
+    | fail e => simp [hv] at hok
+    | div => simp [hv] at hok
+    | ok v =>
+      simp only [hv, bind_tc_ok] at hok
+      have hv_get := slice_index_eq_ok hv
+      cases ht : alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Goldilocks) v lane with
+      | fail e => simp [ht] at hok
+      | div => simp [ht] at hok
+      | ok t =>
+        simp only [ht, bind_tc_ok] at hok
+        have ht_get := vec_index_eq_ok ht
+        obtain ⟨acc1, hadd_run, hadd_val⟩ := gold_add_ok acc t
+        simp only [hadd_run, bind_tc_ok] at hok
+        cases hinc : i + 1#usize with
+        | fail e => simp [hinc] at hok
+        | div => simp [hinc] at hok
+        | ok i1 =>
+          simp only [hinc, bind_tc_ok] at hok
+          have hi1_val := usize_add_one_val hinc
+          have hdrop_cons : (input_acc.val.map vecToRow).drop i.val =
+              vecToRow v :: (input_acc.val.map vecToRow).drop i1.val := by
+            rw [hi1_val]
+            have hm : (input_acc.val.map vecToRow)[i.val]? = some (vecToRow v) := by
+              rw [List.getElem?_map, hv_get]; rfl
+            rcases List.getElem?_eq_some_iff.mp hm with ⟨hlt', heq⟩
+            rw [List.drop_eq_getElem_cons hlt', heq]
+          rw [hdrop_cons]
+          unfold NativeGoldAccumulatorChecks.shifted
+          have hrow_get : (vecToRow v).val[lane.val]? = some (goldToNative t) := by
+            unfold vecToRow; rw [List.getElem?_map, ht_get]; rfl
+          rw [hrow_get, Option.bind_some, ← hadd_val]
+          exact ih acc1 i1 out (by omega) hok
+
+private theorem ne_branch_ok {a b : Goldilocks} {rest : Result (core.result.Result Unit Error)}
+    (h : (do
+      let flag ← Goldilocks.Insts.CoreCmpPartialEqGoldilocks.ne a b
+      if flag then ok (core.result.Result.Err ()) else rest) = ok (core.result.Result.Ok ())) :
+    goldCanonical (goldToNative a) = goldCanonical (goldToNative b) ∧
+      rest = ok (core.result.Result.Ok ()) := by
+  rw [gold_ne_ok, bind_tc_ok] at h
+  by_cases hneq : (!decide (goldCanonical (goldToNative a) = goldCanonical (goldToNative b))) = true
+  · rw [ite_eq_left hneq] at h; cases h
+  · rw [ite_eq_right hneq] at h
+    have hdec : decide (goldCanonical (goldToNative a) = goldCanonical (goldToNative b)) = true := by
+      cases hd : decide (goldCanonical (goldToNative a) = goldCanonical (goldToNative b)) <;> simp_all
+    exact ⟨of_decide_eq_true hdec, h⟩
+
+private theorem eqThen_step {a b : GoldWord} {left right : Option GoldWord} {next : Unit → Option Bool}
+    (hl : left = some a) (hr : right = some b) (heq : goldCanonical a = goldCanonical b)
+    (hnext : next () = some true) :
+    NativeGoldAccumulatorChecks.eqThen left right next = some true := by
+  unfold NativeGoldAccumulatorChecks.eqThen
+  rw [hl, Option.bind_some, hr, Option.bind_some, ite_eq_left heq, hnext]
+
+private theorem binary_some {op : GoldWord → GoldWord → GoldWord} {a b : GoldWord}
+    {left right : Option GoldWord} (hl : left = some a) (hr : right = some b) :
+    NativeGoldAccumulatorChecks.binary op left right = some (op a b) := by
+  unfold NativeGoldAccumulatorChecks.binary
+  rw [hl, Option.bind_some, hr, Option.map_some]
+
+private theorem check_lane_ok
+    (expected_initial expected_final correction_initial correction_final : Slice Goldilocks)
+    (values : Slice (alloc.vec.Vec (alloc.vec.Vec Goldilocks)))
+    (width lane : Std.Usize)
+    (hok : check_lane Goldilocks.Insts.Accumulator_checkPrimeField
+      expected_initial expected_final correction_initial correction_final values lane =
+      ok (core.result.Result.Ok ())) :
+    NativeGoldAccumulatorChecks.lane
+      ⟨usizeToNative width,
+       expected_initial.val.map goldToNative,
+       expected_final.val.map goldToNative,
+       correction_initial.val.map goldToNative,
+       correction_final.val.map goldToNative⟩
+      (valuesToTables values) lane.val = some true := by
+  unfold check_lane at hok
+  dsimp only [Goldilocks.Insts.Accumulator_checkPrimeField,
+    Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks,
+    Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks,
+    Goldilocks.Insts.CoreCmpPartialEqGoldilocks] at hok
+  obtain ⟨v, hv, hok⟩ := bind_eq_ok hok
+  obtain ⟨v1, hv1, hok⟩ := bind_eq_ok hok
+  obtain ⟨t, ht, hok⟩ := bind_eq_ok hok
+  obtain ⟨v2, hv2, hok⟩ := bind_eq_ok hok
+  obtain ⟨v3, hv3, hok⟩ := bind_eq_ok hok
+  obtain ⟨t1, ht1, hok⟩ := bind_eq_ok hok
+  obtain ⟨v4, hv4, hok⟩ := bind_eq_ok hok
+  obtain ⟨v5, hv5, hok⟩ := bind_eq_ok hok
+  obtain ⟨t2, ht2, hok⟩ := bind_eq_ok hok
+  obtain ⟨t3, ht3_run, ht3_val⟩ := gold_sub_ok t1 t2
+  rw [ht3_run, bind_tc_ok] at hok
+  obtain ⟨heq1, hok⟩ := ne_branch_ok hok
+  obtain ⟨v6, hv6, hok⟩ := bind_eq_ok hok
+  obtain ⟨v7, hv7, hok⟩ := bind_eq_ok hok
+  obtain ⟨t4, ht4, hok⟩ := bind_eq_ok hok
+  obtain ⟨v8, hv8, hok⟩ := bind_eq_ok hok
+  obtain ⟨t5, ht5, hok⟩ := bind_eq_ok hok
+  obtain ⟨v9, hv9, hok⟩ := bind_eq_ok hok
+  obtain ⟨v10, hv10, hok⟩ := bind_eq_ok hok
+  obtain ⟨t6, ht6, hok⟩ := bind_eq_ok hok
+  obtain ⟨t7, ht7_run, ht7_val⟩ := gold_add_ok t5 t6
+  rw [ht7_run, bind_tc_ok] at hok
+  obtain ⟨heq2, hok⟩ := ne_branch_ok hok
+  obtain ⟨v11, hv11, hok⟩ := bind_eq_ok hok
+  obtain ⟨t8, ht8, hok⟩ := bind_eq_ok hok
+  obtain ⟨v12, hv12, hok⟩ := bind_eq_ok hok
+  obtain ⟨v13, hv13, hok⟩ := bind_eq_ok hok
+  obtain ⟨t9, ht9, hok⟩ := bind_eq_ok hok
+  obtain ⟨heq3, hok⟩ := ne_branch_ok hok
+  obtain ⟨v14, hv14, hok⟩ := bind_eq_ok hok
+  obtain ⟨t10, ht10, hok⟩ := bind_eq_ok hok
+  obtain ⟨v15, hv15, hok⟩ := bind_eq_ok hok
+  obtain ⟨v16, hv16, hok⟩ := bind_eq_ok hok
+  obtain ⟨t11, ht11, hok⟩ := bind_eq_ok hok
+  obtain ⟨heq4, hok⟩ := ne_branch_ok hok
+  obtain ⟨v17, hv17, hok⟩ := bind_eq_ok hok
+  obtain ⟨t12, ht12, hok⟩ := bind_eq_ok hok
+  obtain ⟨t13, ht13, hok⟩ := bind_eq_ok hok
+  obtain ⟨heq5, hok⟩ := ne_branch_ok hok
+  obtain ⟨v18, hv18, hok⟩ := bind_eq_ok hok
+  obtain ⟨t14, ht14, hok⟩ := bind_eq_ok hok
+  obtain ⟨t15, ht15, hok⟩ := bind_eq_ok hok
+  obtain ⟨heq6, hok⟩ := ne_branch_ok hok
+  obtain ⟨sh, hsh, hok⟩ := bind_eq_ok hok
+  obtain ⟨v19, hv19, hok⟩ := bind_eq_ok hok
+  obtain ⟨t16, ht16, hok⟩ := bind_eq_ok hok
+  obtain ⟨t17, ht17_run, ht17_val⟩ := gold_sub_ok sh t16
+  rw [ht17_run, bind_tc_ok] at hok
+  obtain ⟨t18, ht18, hok⟩ := bind_eq_ok hok
+  obtain ⟨t19, ht19, hok⟩ := bind_eq_ok hok
+  obtain ⟨t20, ht20_run, ht20_val⟩ := gold_sub_ok t18 t19
+  rw [ht20_run, bind_tc_ok] at hok
+  obtain ⟨heq7, _⟩ := ne_branch_ok hok
+  -- Entry equations
+  have hc0 : INPUT_ACC.val = 0 := by unfold INPUT_ACC; decide
+  have hc1 : MONOMIAL_PRODUCT.val = 1 := by unfold MONOMIAL_PRODUCT; decide
+  have hc2 : EXTERNAL_INPUT.val = 2 := by unfold EXTERNAL_INPUT; decide
+  have hc3 : OUTPUT_ACC.val = 3 := by unfold OUTPUT_ACC; decide
+  have hc4 : SUM_PRODUCT.val = 4 := by unfold SUM_PRODUCT; decide
+  have hc5 : DECOMPOSITION_A.val = 5 := by unfold DECOMPOSITION_A; decide
+  have hc6 : DECOMPOSITION_B.val = 6 := by unfold DECOMPOSITION_B; decide
+  have h20 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 2 0 lane.val = some (goldToNative t) :=
+    entry_of_gets (hc2 ▸ slice_index_eq_ok hv) (vec_index_eq_ok hv1) (vec_index_eq_ok ht)
+  have h10 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 1 0 lane.val = some (goldToNative t1) :=
+    entry_of_gets (hc1 ▸ slice_index_eq_ok hv2) (vec_index_eq_ok hv3) (vec_index_eq_ok ht1)
+  have h00 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 0 0 lane.val = some (goldToNative t2) :=
+    entry_of_gets (hc0 ▸ slice_index_eq_ok hv4) (vec_index_eq_ok hv5) (vec_index_eq_ok ht2)
+  have h00' : t5 = t2 := by
+    have h5 := vec_index_eq_ok hv8
+    rw [vec_index_eq_ok hv5] at h5; cases Option.some.inj h5
+    have ht5' := vec_index_eq_ok ht5
+    rw [vec_index_eq_ok ht2] at ht5'; exact (Option.some.inj ht5').symm
+  have h30 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 3 0 lane.val = some (goldToNative t4) :=
+    entry_of_gets (hc3 ▸ slice_index_eq_ok hv6) (vec_index_eq_ok hv7) (vec_index_eq_ok ht4)
+  have h30' : t16 = t4 := by
+    have h19 := vec_index_eq_ok hv19
+    rw [vec_index_eq_ok hv7] at h19; cases Option.some.inj h19
+    have ht16' := vec_index_eq_ok ht16
+    rw [vec_index_eq_ok ht4] at ht16'; exact (Option.some.inj ht16').symm
+  have h40 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 4 0 lane.val = some (goldToNative t6) :=
+    entry_of_gets (hc4 ▸ slice_index_eq_ok hv9) (vec_index_eq_ok hv10) (vec_index_eq_ok ht6)
+  have h21 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 2 1 lane.val = some (goldToNative t8) :=
+    entry_of_gets (hc2 ▸ slice_index_eq_ok hv) (vec_index_eq_ok hv11) (vec_index_eq_ok ht8)
+  have h50 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 5 0 lane.val = some (goldToNative t9) :=
+    entry_of_gets (hc5 ▸ slice_index_eq_ok hv12) (vec_index_eq_ok hv13) (vec_index_eq_ok ht9)
+  have h22 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 2 2 lane.val = some (goldToNative t10) :=
+    entry_of_gets (hc2 ▸ slice_index_eq_ok hv) (vec_index_eq_ok hv14) (vec_index_eq_ok ht10)
+  have h60 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 6 0 lane.val = some (goldToNative t11) :=
+    entry_of_gets (hc6 ▸ slice_index_eq_ok hv15) (vec_index_eq_ok hv16) (vec_index_eq_ok ht11)
+  have h01 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 0 1 lane.val = some (goldToNative t12) :=
+    entry_of_gets (hc0 ▸ slice_index_eq_ok hv4) (vec_index_eq_ok hv17) (vec_index_eq_ok ht12)
+  have h31 : NativeGoldAccumulatorChecks.entry (valuesToTables values) 3 1 lane.val = some (goldToNative t14) :=
+    entry_of_gets (hc3 ▸ slice_index_eq_ok hv6) (vec_index_eq_ok hv18) (vec_index_eq_ok ht14)
+  have hexp_i : (expected_initial.val.map goldToNative)[lane.val]? = some (goldToNative t13) := by
+    rw [List.getElem?_map, slice_index_eq_ok ht13]; rfl
+  have hexp_f : (expected_final.val.map goldToNative)[lane.val]? = some (goldToNative t15) := by
+    rw [List.getElem?_map, slice_index_eq_ok ht15]; rfl
+  have hcor_i : (correction_initial.val.map goldToNative)[lane.val]? = some (goldToNative t18) := by
+    rw [List.getElem?_map, slice_index_eq_ok ht18]; rfl
+  have hcor_f : (correction_final.val.map goldToNative)[lane.val]? = some (goldToNative t19) := by
+    rw [List.getElem?_map, slice_index_eq_ok ht19]; rfl
+  have hsh_val : NativeGoldAccumulatorChecks.shiftedValue (valuesToTables values) lane.val = some (goldToNative sh) := by
+    unfold NativeGoldAccumulatorChecks.shiftedValue valuesToTables vecToTable
+    have hv4_get : values.val[0]? = some v4 := hc0 ▸ slice_index_eq_ok hv4
+    rw [List.getElem?_map, hv4_get, Option.map_some, Option.bind_some]
+    unfold shifted_sum at hsh
+    have hz : Goldilocks.Insts.Accumulator_checkPrimeField.zero = ok 0#u64 := rfl
+    rw [hz, bind_tc_ok] at hsh
+    have hloop := shifted_sum_loop_ok (alloc.vec.Vec.deref v4) lane
+      ((alloc.vec.Vec.deref v4).val.length - 2) 0#u64 2#usize sh rfl hsh
+    simpa [alloc.vec.Vec.deref, goldToNative] using hloop
+  subst h00' h30'
+  unfold NativeGoldAccumulatorChecks.lane
+  refine eqThen_step h20 (binary_some h10 h00) (ht3_val ▸ heq1) ?_
+  refine eqThen_step h30 (binary_some h00 h40) (ht7_val ▸ heq2) ?_
+  refine eqThen_step h21 h50 heq3 ?_
+  refine eqThen_step h22 h60 heq4 ?_
+  refine eqThen_step h01 hexp_i heq5 ?_
+  refine eqThen_step h31 hexp_f heq6 ?_
+  refine eqThen_step (binary_some hsh_val h30) (binary_some hcor_i hcor_f) (ht17_val ▸ ht20_val ▸ heq7) rfl
+
+private theorem check_lanes_loop_ok
+    (expected_initial expected_final correction_initial correction_final : Slice Goldilocks)
+    (values : Slice (alloc.vec.Vec (alloc.vec.Vec Goldilocks)))
+    (width : Std.Usize) :
+    ∀ (n : ℕ) (lane : Std.Usize),
+      width.val - lane.val = n →
+      check_lanes_loop Goldilocks.Insts.Accumulator_checkPrimeField
+        expected_initial expected_final correction_initial correction_final values width lane =
+        ok (core.result.Result.Ok ()) →
+      NativeGoldAccumulatorChecks.lanes
+        ⟨usizeToNative width,
+         expected_initial.val.map goldToNative,
+         expected_final.val.map goldToNative,
+         correction_initial.val.map goldToNative,
+         correction_final.val.map goldToNative⟩
+        (valuesToTables values) n lane.val = some true := by
+  intro n
+  induction n with
+  | zero =>
+    intro lane _ _
+    rfl
+  | succ m ih =>
+    intro lane hdiff hok
+    unfold check_lanes_loop at hok
+    rw [loop] at hok
+    unfold check_lanes_loop.body at hok
+    have hl_lt : lane < width := by change lane.val < width.val; omega
+    simp only [ite_eq_left hl_lt] at hok
+    cases hcl : check_lane Goldilocks.Insts.Accumulator_checkPrimeField
+        expected_initial expected_final correction_initial correction_final values lane with
+    | fail e => simp [hcl] at hok
+    | div => simp [hcl] at hok
+    | ok res =>
+      simp only [hcl, bind_tc_ok] at hok
+      cases res with
+      | Err e =>
+        simp only [core.result.Result.Insts.CoreOpsTry.branch,
+          core.result.Result.Insts.CoreOpsTryTraitFromResidualResultInfallible.from_residual,
+          bind_tc_ok] at hok
+        cases hok
+      | Ok u =>
+        simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok] at hok
+        cases hinc : lane + 1#usize with
+        | fail e => simp [hinc] at hok
+        | div => simp [hinc] at hok
+        | ok lane1 =>
+          simp only [hinc, bind_tc_ok] at hok
+          have hl1_val := usize_add_one_val hinc
+          have hlane := check_lane_ok expected_initial expected_final
+            correction_initial correction_final values width lane hcl
+          unfold NativeGoldAccumulatorChecks.lanes
+          rw [hlane, Option.bind_some, ite_eq_left rfl, ← hl1_val]
+          exact ih lane1 (by omega) hok
+
+theorem check_accumulator_lanes_implies_native
+    (expected_initial expected_final correction_initial correction_final : Slice Goldilocks)
+    (values : Slice (alloc.vec.Vec (alloc.vec.Vec Goldilocks)))
+    (width : Std.Usize)
+    (hok : check_accumulator_lanes_goldilocks
+      expected_initial expected_final correction_initial correction_final values width =
+      ok (core.result.Result.Ok ())) :
+    NativeGoldAccumulatorChecks.check
+      ⟨usizeToNative width,
+       expected_initial.val.map goldToNative,
+       expected_final.val.map goldToNative,
+       correction_initial.val.map goldToNative,
+       correction_final.val.map goldToNative⟩
+      (valuesToTables values) = some true := by
+  unfold check_accumulator_lanes_goldilocks check_lanes at hok
+  unfold NativeGoldAccumulatorChecks.check
+  exact check_lanes_loop_ok expected_initial expected_final
+    correction_initial correction_final values width width.val 0#usize
+    (by change width.val - 0 = width.val; omega) hok
+
+#print axioms check_accumulator_lanes_implies_native
+
+end accumulator_check
