@@ -32,6 +32,11 @@ def check_derived(expanded):
             "VerifierSetup": "config br ks",
         },
     }
+    return derived_records(expanded, records)
+
+
+def derived_records(expanded, records):
+    checked = []
     for module, structs in records.items():
         body, = re.findall(rf"^pub mod {module} \{{\n(.*?)^\}}$", expanded, re.M | re.S)
         for name, fields in structs.items():
@@ -48,8 +53,11 @@ def check_derived(expanded):
                 r"\s*fn serialize\b[^{]*\{([^{}]*)\}"
             )
             candidates = re.findall(pattern, body)
-            if sum(compact(candidate) == compact("".join(expected)) for candidate in candidates) != 1:
+            matching = [candidate for candidate in candidates if compact(candidate) == compact("".join(expected))]
+            if len(matching) != 1:
                 raise SystemExit(f"Unexpected derived serializer for {module}::{name}")
+            checked.append((module, name, fields, matching[0]))
+    return checked
 
 
 def check_goldilocks(expanded):
@@ -331,6 +339,45 @@ pub trait SerializeTuple {
     print("Lean verified the ten-element parent tuple against the payload codec under exact field writes.")
 
 
+def check_record_encoders(records):
+    names = {
+        ("packed_pbs", "Config"): "PbsConfig",
+        ("packed_key_switch", "Config"): "SwitchingConfig",
+    }
+    rust = """pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeStruct: SerializeStruct<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_struct(self, name: &str, len: usize) -> Result<Self::SerializeStruct, Self::Error>;
+}
+pub trait SerializeStruct {
+    type Ok;
+    type Error;
+    fn serialize_field(&mut self, key: &str, value: &Vec<u8>) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+"""
+    for module, name, fields, body in records:
+        target = names.get((module, name), name)
+        # The field writes receive the encoded bytes of each operand. The
+        # derived method body is preserved up to the Serde interface binding.
+        declaration = "".join(f"    {field}: Vec<u8>,\n" for field in fields)
+        adapted = body.replace("_serde::ser::", "").replace("_serde::", "")
+        rust += f"\npub struct {target} {{\n{declaration}}}\n"
+        rust += f"""impl {target} {{
+    pub fn serialize<S: Serializer>(&self, __serializer: S) -> Result<S::Ok, S::Error> {{
+{adapted.strip()}
+    }}
+}}
+"""
+    check_extracted(
+        "parent_records", rust, "NativeGoldPbsSetupWire", ("ParentRecordsProof.lean.in",),
+        ("pbs_config_bytes", "switching_config_bytes", "public_key_bytes",
+         "expected_key_bytes", "public_statement_bytes", "verifier_setup_bytes", "commitment_bytes"),
+    )
+    print("Lean verified the derived parent records against their codecs under exact field writes.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("expanded", type=Path, help="snarks source from cargo rustc -- -Zunpretty=expanded")
@@ -340,11 +387,17 @@ def main():
     parser.add_argument("--serde-core", type=Path, help="Cargo's cached serde_core .crate archive")
     parser.add_argument("--check-integers", action="store_true", help="extract and prove the integer writers")
     parser.add_argument("--check-digest", type=Path, metavar="HASTEBOOTS", help="extract the pinned Digest512 serializer")
+    parser.add_argument("--pcs-expanded", type=Path, help="expanded HasteBoots PCS crate")
+    parser.add_argument("--check-records", action="store_true", help="prove composition of the derived record writers")
     parser.add_argument("--check-tuple", action="store_true", help="extract Serde's ten-element tuple serializer")
     args = parser.parse_args()
     if args.check_tuple and not args.serde_core:
         parser.error("--check-tuple requires the pinned archive from --serde-core")
-    check_derived(args.expanded.read_text())
+    if args.check_records and not args.pcs_expanded:
+        parser.error("--check-records requires the expanded commitment serializer from --pcs-expanded")
+    records = check_derived(args.expanded.read_text())
+    if args.pcs_expanded:
+        records.extend(derived_records(args.pcs_expanded.read_text(), {"matrix_weighted": {"Commitment": "root"}}))
     if args.algebra_expanded:
         check_goldilocks(args.algebra_expanded.read_text())
     lock = tomllib.loads(args.lock.read_text())
@@ -353,6 +406,8 @@ def main():
         implementations, crate_root = check_serde_core(args.serde_core, lock)
         if args.check_tuple:
             check_parent_tuple(implementations, crate_root)
+    if args.check_records:
+        check_record_encoders(records)
     if args.check_integers:
         check_integer_encoders(args.bincode, lock)
     if args.check_digest:
