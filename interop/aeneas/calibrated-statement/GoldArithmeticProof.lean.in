@@ -1,0 +1,471 @@
+
+namespace gold_arithmetic
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldCanonical wordModulus)
+open NativeFields (goldilocksModulus)
+
+private def epsU64 : Std.U64 := 4294967295#u64
+
+private theorem p_val : P.val = goldilocksModulus := by
+  unfold P goldilocksModulus; decide
+private theorem eps_val : epsU64.val = NativeGoldArithmetic.epsilon := by
+  unfold epsU64 NativeGoldArithmetic.epsilon; decide
+private theorem u64_size : UScalar.size .U64 = 2 ^ 64 := by
+  simp [U64.size, U64.numBits]
+private theorem u64_max : U64.max = 2 ^ 64 - 1 := by
+  rw [U64.max_eq]; omega
+private theorem u64_max' : UScalar.max .U64 = 2 ^ 64 - 1 := by
+  rw [UScalar.max_UScalarTy_U64_eq, U64.max_eq]; omega
+private theorem u128_max : U128.max = 2 ^ 128 - 1 := by
+  rw [U128.max_eq]; omega
+
+private theorem epsilon_eq : EPSILON = ok epsU64 := by
+  unfold EPSILON
+  obtain ⟨s, hs, hval⟩ := WP.spec_imp_exists
+    (U64.ShiftLeft_IScalar_spec (x := 1#u64) (y := 32#i32) (by decide) (by decide))
+  have hs_val : s.val = 2 ^ 32 := by
+    have h1 : (1#u64).val = 1 := by decide
+    have h32 : (32#i32).toNat = 32 := by decide
+    have hsz : U64.size = 2 ^ 64 := by simp [U64.size, U64.numBits]
+    have hcalc : (1 : ℕ) <<< 32 % 2 ^ 64 = 2 ^ 32 := by decide
+    have hv := hval.1
+    rw [h1, h32, hsz, hcalc] at hv
+    exact hv
+  have h1 : (1#u64).val = 1 := by decide
+  obtain ⟨d, hd, hdval, _⟩ := WP.spec_imp_exists
+    (UScalar.sub_spec (x := s) (y := 1#u64) (by omega))
+  have hd_eq : d = epsU64 := by
+    apply UScalar.eq_of_val_eq
+    have he : epsU64.val = 2 ^ 32 - 1 := by unfold epsU64; decide
+    omega
+  rw [hs, bind_tc_ok, hd, hd_eq]
+
+private theorem overflowing_add_parts (x y : Std.U64) :
+    let p := core.num.U64.overflowing_add x y
+    p.1.val = (x.val + y.val) % 2 ^ 64 ∧ p.2 = decide (2 ^ 64 ≤ x.val + y.val) := by
+  have hx := x.bv.isLt; change x.val < 2 ^ 64 at hx
+  have hy := y.bv.isLt; change y.val < 2 ^ 64 at hy
+  have hspec := core.num.U64.overflowing_add_eq x y
+  dsimp only at hspec ⊢
+  have hmax : UScalar.max .U64 = 2 ^ 64 - 1 := u64_max'
+  have hsize : UScalar.size .U64 = 2 ^ 64 := u64_size
+  split_ifs at hspec with hgt
+  · rcases hspec with ⟨hval, hov⟩
+    refine ⟨?_, ?_⟩
+    · have hge : 2 ^ 64 ≤ x.val + y.val := by omega
+      have hlt : x.val + y.val - 2 ^ 64 < 2 ^ 64 := by omega
+      have hmod : (x.val + y.val) % 2 ^ 64 = x.val + y.val - 2 ^ 64 := by
+        rw [Nat.mod_eq_sub_mod hge, Nat.mod_eq_of_lt hlt]
+      omega
+    · rw [hov, eq_comm, decide_eq_true_eq]; omega
+  · rcases hspec with ⟨hval, hov⟩
+    refine ⟨?_, ?_⟩
+    · have hlt : x.val + y.val < 2 ^ 64 := by omega
+      rw [Nat.mod_eq_of_lt hlt]; exact hval
+    · rw [hov, eq_comm, decide_eq_false_iff_not]; omega
+
+private theorem overflowing_sub_parts (x y : Std.U64) :
+    let p := core.num.U64.overflowing_sub x y
+    p.1.val = (x.val + 2 ^ 64 - y.val) % 2 ^ 64 ∧ p.2 = decide (x.val < y.val) := by
+  have hx := x.bv.isLt; change x.val < 2 ^ 64 at hx
+  have hy := y.bv.isLt; change y.val < 2 ^ 64 at hy
+  have hspec := core.num.U64.overflowing_sub_eq x y
+  dsimp only at hspec ⊢
+  have hsize : UScalar.size .U64 = 2 ^ 64 := u64_size
+  split_ifs at hspec with hlt
+  · rcases hspec with ⟨hval, hun⟩
+    refine ⟨?_, ?_⟩
+    · have hlt' : x.val + 2 ^ 64 - y.val < 2 ^ 64 := by omega
+      rw [Nat.mod_eq_of_lt hlt']; omega
+    · rw [hun, eq_comm, decide_eq_true_eq]; exact hlt
+  · rcases hspec with ⟨hval, hun⟩
+    refine ⟨?_, ?_⟩
+    · have hlt' : x.val - y.val < 2 ^ 64 := by omega
+      have hmod : (x.val + 2 ^ 64 - y.val) % 2 ^ 64 = x.val - y.val := by
+        have : x.val + 2 ^ 64 - y.val = (x.val - y.val) + 2 ^ 64 := by omega
+        rw [this, Nat.add_mod_right, Nat.mod_eq_of_lt hlt']
+      omega
+    · rw [hun, eq_comm, decide_eq_false_iff_not]; exact hlt
+
+private theorem bool_to_u64_val {P : Prop} [Decidable P] (b : Bool) (hb : b = decide P) :
+    (UScalar.cast_fromBool .U64 b).val = if P then 1 else 0 := by
+  rw [UScalar.cast_fromBool_val_eq, hb]
+  by_cases h : P
+  · rw [decide_eq_true h, ite_eq_left h]; rfl
+  · rw [decide_eq_false h, ite_eq_right h]; rfl
+
+private theorem lift_bind {α β : Type} (x : α) (f : α → Result β) :
+    (do let y ← lift x; f y) = f x := rfl
+
+private theorem u64_add_exact (x y : Std.U64) (h : x.val + y.val ≤ U64.max) :
+    ∃ z, x + y = ok z ∧ z.val = x.val + y.val :=
+  WP.spec_imp_exists (U64.add_spec h)
+
+theorem to_canonical_exact (x : Std.U64) :
+    ∃ out, to_canonical_u64 x = ok out ∧ out.val = goldCanonical x.bv.toFin := by
+  unfold to_canonical_u64 goldCanonical
+  have hx := x.bv.isLt
+  change x.val < 2 ^ 64 at hx
+  have hp := p_val
+  by_cases ge : x ≥ P
+  · have hge : goldilocksModulus ≤ x.val := by
+      have : P.val ≤ x.val := ge
+      omega
+    obtain ⟨diff, hsub, hval, _⟩ := WP.spec_imp_exists
+      (UScalar.sub_spec (x := x) (y := P) (by omega))
+    refine ⟨diff, by simpa only [ite_eq_left ge] using hsub, ?_⟩
+    change diff.val = if goldilocksModulus ≤ x.val then x.val - goldilocksModulus else x.val
+    rw [ite_eq_left hge]
+    omega
+  · have hlt : ¬ (goldilocksModulus ≤ x.val) := by
+      have : ¬ P.val ≤ x.val := ge
+      omega
+    refine ⟨x, ite_eq_right ge, ?_⟩
+    change x.val = if goldilocksModulus ≤ x.val then x.val - goldilocksModulus else x.val
+    rw [ite_eq_right hlt]
+
+theorem goldilocks_eq_exact (a b : Std.U64) :
+    goldilocks_eq a b = ok (decide (goldCanonical a.bv.toFin = goldCanonical b.bv.toFin)) := by
+  obtain ⟨ca, ha, hva⟩ := to_canonical_exact a
+  obtain ⟨cb, hb, hvb⟩ := to_canonical_exact b
+  simp only [goldilocks_eq, ha, hb, bind_tc_ok]
+  congr 1
+  rw [← hva, ← hvb]
+  by_cases h : ca.val = cb.val
+  · have heq : ca = cb := UScalar.eq_of_val_eq h
+    simp [heq]
+  · have hne : ca ≠ cb := fun eq => h (congrArg UScalar.val eq)
+    simp [hne, h]
+
+theorem add_reduce_exact (a b : Std.U64) :
+    ∃ out, add_reduce a b = ok out ∧ out.bv.toFin = NativeGoldArithmetic.add a.bv.toFin b.bv.toFin := by
+  have heps := eps_val
+  have hmax := u64_max
+  rcases hp1_eq : core.num.U64.overflowing_add a b with ⟨sum, over⟩
+  have hp1_parts := overflowing_add_parts a b
+  rw [hp1_eq] at hp1_parts
+  dsimp only at hp1_parts
+  obtain ⟨hp1_val, hp1_ov⟩ := hp1_parts
+  have hcast := bool_to_u64_val over hp1_ov
+  obtain ⟨corr, hcorr_run, hcorr_val⟩ := WP.spec_imp_exists
+    (U64.mul_spec (x := UScalar.cast_fromBool .U64 over) (y := epsU64) (by
+      rw [hcast, heps, hmax]; unfold NativeGoldArithmetic.epsilon; split_ifs <;> omega))
+  have hcorr_eq : corr.val = NativeGoldArithmetic.addCorrection a.bv.toFin b.bv.toFin := by
+    rw [hcorr_val, hcast, heps]
+    unfold NativeGoldArithmetic.addCorrection wordModulus
+    change (if 2 ^ 64 ≤ a.val + b.val then 1 else 0) * NativeGoldArithmetic.epsilon =
+      if 2 ^ 64 ≤ a.val + b.val then NativeGoldArithmetic.epsilon else 0
+    split_ifs <;> omega
+  rcases hp2_eq : core.num.U64.overflowing_add sum corr with ⟨sum1, over1⟩
+  have hp2_parts := overflowing_add_parts sum corr
+  rw [hp2_eq] at hp2_parts
+  dsimp only at hp2_parts
+  obtain ⟨hp2_val, hp2_ov⟩ := hp2_parts
+  have hp1_low : sum.val = NativeGoldArithmetic.addLow a.bv.toFin b.bv.toFin := by
+    rw [hp1_val]; rfl
+  by_cases ov2 : over1
+  · have hge2 : 2 ^ 64 ≤ sum.val + corr.val := by
+      rw [hp2_ov] at ov2; exact of_decide_eq_true ov2
+    have hlt2 : sum1.val + epsU64.val ≤ U64.max := by
+      have hc : corr.val ≤ NativeGoldArithmetic.epsilon := by
+        rw [hcorr_eq]; unfold NativeGoldArithmetic.addCorrection; split_ifs <;> omega
+      rw [hp2_val, heps, hmax]
+      unfold NativeGoldArithmetic.epsilon at *
+      have hp1lt := sum.bv.isLt; change sum.val < 2 ^ 64 at hp1lt
+      omega
+    obtain ⟨res, hres_run, hres_val⟩ := u64_add_exact sum1 epsU64 hlt2
+    refine ⟨res, ?_, ?_⟩
+    · unfold add_reduce
+      rw [lift_bind, hp1_eq]
+      dsimp only
+      rw [lift_bind, epsilon_eq, bind_tc_ok, hcorr_run, bind_tc_ok, lift_bind, hp2_eq]
+      dsimp only
+      rw [ite_eq_left ov2, hres_run]
+    · apply Fin.ext
+      change res.val = NativeGoldArithmetic.addRaw a.bv.toFin b.bv.toFin
+      rw [hres_val, hp2_val, heps, hp1_low, hcorr_eq]
+      unfold NativeGoldArithmetic.addRaw wordModulus
+      dsimp only
+      split_ifs <;> omega
+  · have hlt2 : ¬ (2 ^ 64 ≤ sum.val + corr.val) := by
+      rw [hp2_ov] at ov2; exact of_decide_eq_false (Bool.eq_false_iff.mpr ov2)
+    refine ⟨sum1, ?_, ?_⟩
+    · unfold add_reduce
+      rw [lift_bind, hp1_eq]
+      dsimp only
+      rw [lift_bind, epsilon_eq, bind_tc_ok, hcorr_run, bind_tc_ok, lift_bind, hp2_eq]
+      dsimp only
+      rw [ite_eq_right ov2]
+    · apply Fin.ext
+      change sum1.val = NativeGoldArithmetic.addRaw a.bv.toFin b.bv.toFin
+      rw [hp2_val, hp1_low, hcorr_eq]
+      unfold NativeGoldArithmetic.addRaw wordModulus
+      dsimp only
+      split_ifs <;> omega
+
+theorem sub_reduce_exact (a b : Std.U64) :
+    ∃ out, sub_reduce a b = ok out ∧ out.bv.toFin = NativeGoldArithmetic.sub a.bv.toFin b.bv.toFin := by
+  have heps := eps_val
+  have hmax := u64_max
+  rcases hp1_eq : core.num.U64.overflowing_sub a b with ⟨diff, under⟩
+  have hp1_parts := overflowing_sub_parts a b
+  rw [hp1_eq] at hp1_parts
+  dsimp only at hp1_parts
+  obtain ⟨hp1_val, hp1_un⟩ := hp1_parts
+  have hcast := bool_to_u64_val under hp1_un
+  obtain ⟨corr, hcorr_run, hcorr_val⟩ := WP.spec_imp_exists
+    (U64.mul_spec (x := UScalar.cast_fromBool .U64 under) (y := epsU64) (by
+      rw [hcast, heps, hmax]; unfold NativeGoldArithmetic.epsilon; split_ifs <;> omega))
+  have hcorr_eq : corr.val = NativeGoldArithmetic.subCorrection a.bv.toFin b.bv.toFin := by
+    rw [hcorr_val, hcast, heps]
+    unfold NativeGoldArithmetic.subCorrection
+    change (if a.val < b.val then 1 else 0) * NativeGoldArithmetic.epsilon =
+      if a.val < b.val then NativeGoldArithmetic.epsilon else 0
+    split_ifs <;> omega
+  rcases hp2_eq : core.num.U64.overflowing_sub diff corr with ⟨diff1, under1⟩
+  have hp2_parts := overflowing_sub_parts diff corr
+  rw [hp2_eq] at hp2_parts
+  dsimp only at hp2_parts
+  obtain ⟨hp2_val, hp2_un⟩ := hp2_parts
+  have hp1_low : diff.val = NativeGoldArithmetic.subLow a.bv.toFin b.bv.toFin := by
+    rw [hp1_val]; rfl
+  by_cases un2 : under1
+  · have hlt2 : diff.val < corr.val := by
+      rw [hp2_un] at un2; exact of_decide_eq_true un2
+    have hge2 : epsU64.val ≤ diff1.val := by
+      have hc : corr.val ≤ NativeGoldArithmetic.epsilon := by
+        rw [hcorr_eq]; unfold NativeGoldArithmetic.subCorrection; split_ifs <;> omega
+      rw [hp2_val, heps]
+      unfold NativeGoldArithmetic.epsilon at *
+      omega
+    obtain ⟨res, hres_run, hres_val, _⟩ := WP.spec_imp_exists
+      (UScalar.sub_spec (x := diff1) (y := epsU64) hge2)
+    refine ⟨res, ?_, ?_⟩
+    · unfold sub_reduce
+      rw [lift_bind, hp1_eq]
+      dsimp only
+      rw [lift_bind, epsilon_eq, bind_tc_ok, hcorr_run, bind_tc_ok, lift_bind, hp2_eq]
+      dsimp only
+      rw [ite_eq_left un2, hres_run]
+    · apply Fin.ext
+      change res.val = NativeGoldArithmetic.subRaw a.bv.toFin b.bv.toFin
+      rw [hres_val, hp2_val, heps, hp1_low, hcorr_eq]
+      unfold NativeGoldArithmetic.subRaw wordModulus
+      dsimp only
+      split_ifs <;> omega
+  · have hge2 : ¬ (diff.val < corr.val) := by
+      rw [hp2_un] at un2; exact of_decide_eq_false (Bool.eq_false_iff.mpr un2)
+    refine ⟨diff1, ?_, ?_⟩
+    · unfold sub_reduce
+      rw [lift_bind, hp1_eq]
+      dsimp only
+      rw [lift_bind, epsilon_eq, bind_tc_ok, hcorr_run, bind_tc_ok, lift_bind, hp2_eq]
+      dsimp only
+      rw [ite_eq_right un2]
+    · apply Fin.ext
+      change diff1.val = NativeGoldArithmetic.subRaw a.bv.toFin b.bv.toFin
+      rw [hp2_val, hp1_low, hcorr_eq]
+      unfold NativeGoldArithmetic.subRaw wordModulus
+      dsimp only
+      split_ifs <;> omega
+
+theorem neg_reduce_exact (a : Std.U64) :
+    ∃ out, neg_reduce a = ok out ∧ out.bv.toFin = NativeGoldArithmetic.neg a.bv.toFin := by
+  obtain ⟨c, hc_run, hc_val⟩ := to_canonical_exact a
+  unfold neg_reduce
+  rw [hc_run, bind_tc_ok]
+  by_cases hz : c = 0#u64
+  · subst hz
+    have hzero : goldCanonical a.bv.toFin = 0 := hc_val.symm
+    refine ⟨0#u64, ite_eq_left rfl, ?_⟩
+    apply Fin.ext
+    change 0 = NativeGoldArithmetic.negRaw a.bv.toFin
+    simp only [NativeGoldArithmetic.negRaw, ite_eq_left hzero]
+  · have hne : goldCanonical a.bv.toFin ≠ 0 := by
+      intro eq
+      apply hz
+      apply UScalar.eq_of_val_eq
+      exact hc_val.trans eq
+    have hlt : c.val ≤ P.val := by
+      rw [hc_val, p_val]
+      exact Nat.le_of_lt (NativeFieldRepresentation.goldCanonical_lt a.bv.toFin)
+    obtain ⟨res, hres_run, hres_val, _⟩ := WP.spec_imp_exists
+      (UScalar.sub_spec (x := P) (y := c) hlt)
+    refine ⟨res, by simpa only [ite_eq_right hz] using hres_run, ?_⟩
+    apply Fin.ext
+    change res.val = NativeGoldArithmetic.negRaw a.bv.toFin
+    rw [hres_val, p_val, hc_val]
+    simp only [NativeGoldArithmetic.negRaw, ite_eq_right hne]
+
+theorem reduce128_exact (x : Std.U128) :
+    ∃ out, reduce128 x = ok out ∧ out.bv.toFin = NativeGoldArithmetic.reduce x.bv.toFin := by
+  have hx := x.bv.isLt
+  change x.val < 2 ^ 128 at hx
+  have heps := eps_val
+  have hmax := u64_max
+  obtain ⟨s64, hs64, hs64_spec⟩ := WP.spec_imp_exists
+    (U128.ShiftRight_IScalar_spec (x := x) (y := 64#i32) (by decide) (by decide))
+  have hs64_val : s64.val = x.val / 2 ^ 64 := by
+    have hbv : s64.bv = x.bv >>> (64#i32).toNat := hs64_spec.2
+    have h64 : (64#i32).toNat = 64 := by decide
+    change s64.bv.toNat = x.val / 2 ^ 64
+    rw [hbv, h64, BitVec.toNat_ushiftRight]
+    exact Nat.shiftRight_eq_div_pow x.bv.toNat 64
+  let x_lo : Std.U64 := UScalar.cast .U64 x
+  let x_hi : Std.U64 := UScalar.cast .U64 s64
+  have hx_lo_val : x_lo.val = NativeGoldArithmetic.low x.bv.toFin := by
+    simp only [x_lo, UScalar.cast_val_eq, NativeGoldArithmetic.low, wordModulus]
+    rfl
+  have hx_hi_val : x_hi.val = x.val / 2 ^ 64 := by
+    simp only [x_hi, UScalar.cast_val_eq]
+    change s64.val % 2 ^ 64 = x.val / 2 ^ 64
+    rw [hs64_val]
+    exact Nat.mod_eq_of_lt (by omega)
+  obtain ⟨x_hi_hi, hshift32, hshift32_spec⟩ := WP.spec_imp_exists
+    (U64.ShiftRight_IScalar_spec (x := x_hi) (y := 32#i32) (by decide) (by decide))
+  have hx_hi_hi_val : x_hi_hi.val = NativeGoldArithmetic.highHigh x.bv.toFin := by
+    have hbv : x_hi_hi.bv = x_hi.bv >>> (32#i32).toNat := hshift32_spec.2
+    have h32 : (32#i32).toNat = 32 := by decide
+    change x_hi_hi.bv.toNat = x.val / 2 ^ 64 / 2 ^ 32
+    rw [hbv, h32, BitVec.toNat_ushiftRight, ← hx_hi_val]
+    exact Nat.shiftRight_eq_div_pow x_hi.bv.toNat 32
+  let x_hi_lo : Std.U64 := x_hi &&& epsU64
+  have hx_hi_lo_val : x_hi_lo.val = NativeGoldArithmetic.highLow x.bv.toFin := by
+    have hand : x_hi_lo.val = x_hi.val % 2 ^ 32 := by
+      change (x_hi.bv &&& epsU64.bv).toNat = x_hi.val % 2 ^ 32
+      rw [BitVec.toNat_and, show epsU64.bv.toNat = 2 ^ 32 - 1 by unfold epsU64; decide,
+        Nat.and_two_pow_sub_one_eq_mod]
+      rfl
+    rw [hand, hx_hi_val]
+    rfl
+  rcases hp0_eq : core.num.U64.overflowing_sub x_lo x_hi_hi with ⟨t0_raw, bor⟩
+  have hp0_parts := overflowing_sub_parts x_lo x_hi_hi
+  rw [hp0_eq] at hp0_parts
+  dsimp only at hp0_parts
+  obtain ⟨hp0_val, hp0_bor⟩ := hp0_parts
+  have rbounds := NativeGoldArithmetic.reduce_bounds x.bv.toFin
+  have ht0 : ∃ t0 : Std.U64,
+      (if bor then t0_raw - epsU64 else ok t0_raw) = ok t0 ∧
+      t0.val = NativeGoldArithmetic.reduceLow x.bv.toFin := by
+    by_cases hbor : bor
+    · have hlt : NativeGoldArithmetic.low x.bv.toFin < NativeGoldArithmetic.highHigh x.bv.toFin := by
+        rw [hp0_bor] at hbor
+        simpa only [hx_lo_val, hx_hi_hi_val] using of_decide_eq_true hbor
+      have hge : epsU64.val ≤ t0_raw.val := by
+        rw [heps, hp0_val, hx_lo_val, hx_hi_hi_val]
+        exact rbounds.1 hlt
+      obtain ⟨t0, ht0_run, ht0_val, _⟩ := WP.spec_imp_exists
+        (UScalar.sub_spec (x := t0_raw) (y := epsU64) hge)
+      refine ⟨t0, by simpa only [ite_eq_left hbor] using ht0_run, ?_⟩
+      rw [ht0_val, hp0_val, heps, hx_lo_val, hx_hi_hi_val]
+      unfold NativeGoldArithmetic.reduceLow wordModulus
+      rw [ite_eq_left hlt]
+      omega
+    · have hge : ¬ (NativeGoldArithmetic.low x.bv.toFin < NativeGoldArithmetic.highHigh x.bv.toFin) := by
+        rw [hp0_bor] at hbor
+        simpa only [hx_lo_val, hx_hi_hi_val] using of_decide_eq_false (Bool.eq_false_iff.mpr hbor)
+      refine ⟨t0_raw, ite_eq_right hbor, ?_⟩
+      rw [hp0_val, hx_lo_val, hx_hi_hi_val]
+      unfold NativeGoldArithmetic.reduceLow wordModulus
+      rw [ite_eq_right hge, Nat.sub_zero]
+      omega
+  obtain ⟨t0, ht0_run, ht0_val⟩ := ht0
+  have ht1_le : x_hi_lo.val * epsU64.val ≤ U64.max := by
+    rw [hx_hi_lo_val, heps, hmax]
+    have hlt : NativeGoldArithmetic.highLow x.bv.toFin < 2 ^ 32 := Nat.mod_lt _ (by decide)
+    unfold NativeGoldArithmetic.epsilon
+    omega
+  obtain ⟨t1, ht1_run, ht1_val⟩ := WP.spec_imp_exists (U64.mul_spec (x := x_hi_lo) (y := epsU64) ht1_le)
+  have ht1_eq : t1.val = NativeGoldArithmetic.highLow x.bv.toFin * NativeGoldArithmetic.epsilon := by
+    rw [ht1_val, hx_hi_lo_val, heps]
+  rcases hp1_eq : core.num.U64.overflowing_add t0 t1 with ⟨res_wrapped, carry⟩
+  have hp1_parts := overflowing_add_parts t0 t1
+  rw [hp1_eq] at hp1_parts
+  dsimp only at hp1_parts
+  obtain ⟨hp1_val, hp1_ov⟩ := hp1_parts
+  have hcast := bool_to_u64_val carry hp1_ov
+  obtain ⟨adj, hadj_run, hadj_val⟩ := WP.spec_imp_exists
+    (U64.mul_spec (x := epsU64) (y := UScalar.cast_fromBool .U64 carry) (by
+      rw [heps, hcast, hmax]; unfold NativeGoldArithmetic.epsilon; split_ifs <;> omega))
+  have hadj_eq : adj.val = if 2 ^ 64 ≤ t0.val + t1.val then NativeGoldArithmetic.epsilon else 0 := by
+    rw [hadj_val, heps, hcast]
+    split_ifs <;> omega
+  have hfinal_le : res_wrapped.val + adj.val ≤ U64.max := by
+    rw [hp1_val, hadj_eq, ht0_val, ht1_eq, hmax]
+    have htot := rbounds.2.1
+    unfold wordModulus goldilocksModulus NativeGoldArithmetic.epsilon at *
+    split_ifs <;> omega
+  obtain ⟨res, hres_run, hres_val⟩ := WP.spec_imp_exists (U64.add_spec (x := res_wrapped) (y := adj) hfinal_le)
+  refine ⟨res, ?_, ?_⟩
+  · unfold reduce128 split add_no_canonicalize_trashing_input
+    rw [lift_bind, hs64, bind_tc_ok, lift_bind, bind_tc_ok]
+    change (do
+      let x_hi_hi' ← x_hi >>> 32#i32
+      let i ← EPSILON
+      let x_hi_lo' ← lift (x_hi &&& i)
+      let (t0', borrow) ← lift (core.num.U64.overflowing_sub x_lo x_hi_hi')
+      let t01 ← if borrow then t0' - i else ok t0'
+      let t1' ← x_hi_lo' * i
+      let (rw', c') ← lift (core.num.U64.overflowing_add t01 t1')
+      let i' ← lift (UScalar.cast_fromBool .U64 c')
+      let i1' ← EPSILON
+      let i2' ← i1' * i'
+      rw' + i2') = ok res
+    rw [hshift32, bind_tc_ok, epsilon_eq, bind_tc_ok, lift_bind, lift_bind, hp0_eq]
+    dsimp only
+    split_ifs at ht0_run ⊢ <;>
+    · rw [ht0_run, bind_tc_ok]
+      change (do
+        let t1' ← x_hi_lo * epsU64
+        let (rw', c') ← lift (core.num.U64.overflowing_add t0 t1')
+        let i' ← lift (UScalar.cast_fromBool .U64 c')
+        let i1' ← ok epsU64
+        let i2' ← i1' * i'
+        rw' + i2') = ok res
+      rw [ht1_run, bind_tc_ok, lift_bind, hp1_eq]
+      dsimp only
+      rw [lift_bind, bind_tc_ok, hadj_run, bind_tc_ok, hres_run]
+  · apply Fin.ext
+    change res.val = NativeGoldArithmetic.reduceRaw x.bv.toFin
+    rw [hres_val, hp1_val, hadj_eq, ht0_val, ht1_eq]
+    rfl
+
+theorem mul_reduce_exact (a b : Std.U64) :
+    ∃ out, mul_reduce a b = ok out ∧ out.bv.toFin = NativeGoldArithmetic.mul a.bv.toFin b.bv.toFin := by
+  have ha := a.bv.isLt
+  have hb := b.bv.isLt
+  change a.val < 2 ^ 64 at ha
+  change b.val < 2 ^ 64 at hb
+  have hca : (UScalar.cast .U128 a).val = a.val := by
+    rw [UScalar.cast_val_eq]
+    change a.val % 2 ^ 128 = a.val
+    exact Nat.mod_eq_of_lt (by omega)
+  have hcb : (UScalar.cast .U128 b).val = b.val := by
+    rw [UScalar.cast_val_eq]
+    change b.val % 2 ^ 128 = b.val
+    exact Nat.mod_eq_of_lt (by omega)
+  obtain ⟨prod, hprod_run, hprod_val⟩ := WP.spec_imp_exists
+    (U128.mul_spec (x := UScalar.cast .U128 a) (y := UScalar.cast .U128 b) (by
+      rw [hca, hcb, u128_max]
+      have : a.val * b.val ≤ (2 ^ 64 - 1) * (2 ^ 64 - 1) := Nat.mul_le_mul (by omega) (by omega)
+      omega))
+  obtain ⟨out, hout_run, hout_val⟩ := reduce128_exact prod
+  refine ⟨out, ?_, ?_⟩
+  · unfold mul_reduce
+    rw [lift_bind, lift_bind, hprod_run, bind_tc_ok, hout_run]
+  · rw [hout_val]
+    congr 1
+    apply Fin.ext
+    change prod.val = a.val * b.val
+    rw [hprod_val, hca, hcb]
+
+#print axioms to_canonical_exact
+#print axioms goldilocks_eq_exact
+#print axioms add_reduce_exact
+#print axioms sub_reduce_exact
+#print axioms neg_reduce_exact
+#print axioms reduce128_exact
+#print axioms mul_reduce_exact
+
+end gold_arithmetic

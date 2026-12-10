@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Extract and verify Goldilocks lazy scalar arithmetic from pinned HasteBoots against NativeGoldArithmetic."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+
+
+def extract_pinned_goldilocks_arithmetic(source):
+    root = Path(__file__).resolve().parents[1]
+    profile = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())
+    commit = profile["source_commit"]
+
+    mod_rs = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:algebra/src/modulus/goldilocks/mod.rs"], text=True)
+    ops_rs = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:algebra/src/modulus/goldilocks/ops.rs"], text=True)
+    field_rs = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:algebra/src/goldilocks/mod.rs"], text=True)
+
+    # Extract exact constants and functions from pinned HasteBoots source
+    eps, = re.findall(r"^const EPSILON: u64 = .*?;$", mod_rs, re.M)
+    prime, = re.findall(r"^pub const P: u64 = .*?;$", mod_rs, re.M)
+    to_canon, = re.findall(r"^pub fn to_canonical_u64\(value: u64\) -> u64 \{.*?^\}", mod_rs, re.M | re.S)
+    add_no_canon, = re.findall(
+        r"^#\[cfg\(not\(target_arch = \"x86_64\"\)\)\]\n(const unsafe fn add_no_canonicalize_trashing_input\(x: u64, y: u64\) -> u64 \{.*?^\})",
+        mod_rs, re.M | re.S)
+    reduce128, = re.findall(r"^fn reduce128\(x: u128\) -> u64 \{.*?^\}", mod_rs, re.M | re.S)
+    split_fn, = re.findall(r"^const fn split\(x: u128\) -> \(u64, u64\) \{.*?^\}", mod_rs, re.M | re.S)
+
+    add_body, = re.findall(r"fn add_reduce\(self, rhs: Self, _: GoldilocksModulus\) -> Self::Output \{(.*?)\n    \}", ops_rs, re.S)
+    sub_body, = re.findall(r"fn sub_reduce\(self, rhs: Self, _: GoldilocksModulus\) -> Self::Output \{(.*?)\n    \}", ops_rs, re.S)
+    neg_body, = re.findall(r"fn neg_reduce\(self, _: GoldilocksModulus\) -> Self::Output \{(.*?)\n    \}", ops_rs, re.S)
+    mul_body, = re.findall(r"fn mul_reduce\(self, rhs: Self, _: GoldilocksModulus\) -> Self::Output \{(.*?)\n    \}", ops_rs, re.S)
+
+    # Check PartialEq for Goldilocks delegates to as_canonical_u64() == other.as_canonical_u64()
+    if "self.as_canonical_u64() == other.as_canonical_u64()" not in field_rs:
+        raise SystemExit("Unexpected Goldilocks PartialEq implementation")
+
+    rust = "\n".join([
+        eps,
+        prime,
+        to_canon,
+        add_no_canon.replace("const unsafe fn", "fn", 1),
+        split_fn,
+        reduce128.replace("unsafe { add_no_canonicalize_trashing_input(t0, t1) }",
+                          "add_no_canonicalize_trashing_input(t0, t1)", 1).replace("fn reduce128", "pub fn reduce128", 1),
+        f"pub fn add_reduce(lhs: u64, rhs: u64) -> u64 {{{add_body.replace('self', 'lhs')}\n}}",
+        f"pub fn sub_reduce(lhs: u64, rhs: u64) -> u64 {{{sub_body.replace('self', 'lhs')}\n}}",
+        f"pub fn neg_reduce(lhs: u64) -> u64 {{{neg_body.replace('self', 'lhs').replace('super::', '')}\n}}",
+        f"pub fn mul_reduce(lhs: u64, rhs: u64) -> u64 {{{mul_body.replace('self', 'lhs')}\n}}",
+        "pub fn goldilocks_eq(lhs: u64, rhs: u64) -> bool { to_canonical_u64(lhs) == to_canonical_u64(rhs) }",
+    ]) + "\n"
+    return rust
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("hasteboots", type=Path, help="HasteBoots git repository")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    helper = runpy.run_path(str(root / "scripts/check-hasteboots-parent-serde"))
+    rust = extract_pinned_goldilocks_arithmetic(args.hasteboots)
+    helper["check_extracted"](
+        "gold_arithmetic", rust, "NativeGoldArithmetic", ("GoldArithmeticProof.lean.in",),
+        ("to_canonical_exact", "goldilocks_eq_exact", "add_reduce_exact",
+         "sub_reduce_exact", "neg_reduce_exact", "reduce128_exact", "mul_reduce_exact"),
+    )
+    print("Lean verified pinned Goldilocks lazy add, sub, neg, reduce128, mul, canonicalize, and eq against NativeGoldArithmetic.")
+
+
+if __name__ == "__main__":
+    main()
