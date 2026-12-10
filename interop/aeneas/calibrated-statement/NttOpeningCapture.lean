@@ -370,10 +370,8 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
       (Std.Usize × Slice (alloc.vec.Vec (statement.GroupPair Std.U64)) × Slice (alloc.vec.Vec Std.U64) ×
         statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
       (core.result.Result Unit E)) (openingStart : F) :
-    let finalize := fun bytes : InputIndexedOracle.Input => HasteBootsSamplerDiagnostic.shake256ReferenceFinalize
-      (bytes.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
-    let world := HasteBootsSamplerDiagnostic.shake256CoreWorld finalize
-      HasteBootsSamplerDiagnostic.shake256KeccakPermute HasteBootsSamplerDiagnostic.shake256RustRateByte digest
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld digest
+      HasteBootsSamplerDiagnostic.shake256ReferenceSqueeze
     (OracleProgram.run (NativeGoldNttRelationProgram.sampling ctx) world).run.1 = .prepared work →
     (batchOpeningOfNativeArrays target (alloc.vec.Vec.deref child.coefficient_opening.test)
       (wireBatchEvaluationView child.coefficient_opening) (wireBatchColumnView child.coefficient_opening) =
@@ -425,7 +423,10 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
                (OracleProgram.run (NativeGoldBatchPcsProgram.program
                  (evaluation.call.context ctx.tables ctx.fieldFuel evaluation.before) choose ctx.workerFuel
                  evaluation.memory) world).run.2)) := by
-  intro finalize world sampled agreement coefficientRows evaluationRows
+  intro world sampled agreement coefficientRows evaluationRows
+  have nativeSampled := sampled
+  dsimp only [world] at nativeSampled
+  rw [← shake256_ntt_world_eq_deployment digest] at nativeSampled
   have frame := match_wire_ntt_child_frame target input start stop child matched
   change (input.val.drop start.val).map wireByte =
     NativeGoldNttRelationWire.proofCodec.encode (wireNttChildModel target child) ++
@@ -450,7 +451,7 @@ theorem prepared_ntt_opening_tail_from_entry_child {E F M : Type}
   obtain ⟨config, row, matrices, points, queries, coefficients, evaluations, constructed, rowRan,
     compressionRan, pointsAt, collected, queriesAt, coefficientsAt, evaluationsAt⟩ :=
     prepared_ntt_openings_from_compression_loop_exact target digest ctx work copy width count chunk widthAt
-      countAt chunkAt positive fits coefficientRows evaluationRows tail rest decoded sampled
+      countAt chunkAt positive fits coefficientRows evaluationRows tail rest decoded nativeSampled
   have coefficientOpeningAt := (wireBatchOpeningModel_arrays target child.coefficient_opening).trans
     (congrArg NativeGoldNttRelationWire.Proof.coefficientOpening proofAt)
   have evaluationOpeningAt := (wireBatchOpeningModel_arrays target child.evaluation_opening).trans
