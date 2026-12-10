@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Check NTT and deferred-opening-batch transcript serializers against the Lean models."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tomllib
+
+
+def compact(code):
+    return re.sub(r"\s+", "", code)
+
+
+def check_pinned_ntt_batch_domains(source):
+    root = Path(__file__).resolve().parents[1]
+    profile = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())
+    commit = profile["source_commit"]
+
+    backend = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:pcs/src/matrix_weighted/backend.rs"], text=True)
+    ntt = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_ntt.rs"], text=True)
+    batch = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_opening_batch.rs"], text=True)
+
+    params_impl = re.findall(
+        r"impl<F, H, C> CanonicalPcs<F, H> for Parameters<C>.*?^\}", backend, re.M | re.S)
+    if len(params_impl) != 1:
+        raise SystemExit("Unexpected Parameters<C> CanonicalPcs impl")
+    for expected in (
+        'const NTT_DOMAIN: &\'static [u8] = b"packed tensor NTT v2";',
+        'const CLAIM_DOMAIN: &\'static [u8] = b"packed deferred opening claim v1";',
+        'const SEAL_DOMAIN: &\'static [u8] = b"packed deferred opening seal v1";',
+    ):
+        if expected not in params_impl[0]:
+            raise SystemExit(f"Missing expected CanonicalPcs constant: {expected}")
+
+    checks = (
+        (ntt, '''trans.append_message(
+            P::NTT_DOMAIN,
+            &(
+                F::MODULUS_VALUE.to_string(),
+                shape,
+                table.root(),
+                contexts,
+                coefficients.commitment,
+                evaluations.commitment,
+            ),
+        );'''),
+        (ntt, '''trans.append_message(
+            b"packed NTT folded polynomials",
+            &(&proof.coefficients, &proof.evaluations),
+        );'''),
+        (batch, "trans.append_message(P::CLAIM_DOMAIN, &(self.claims, slot, &query, &value));"),
+        (batch, "trans.append_message(P::SEAL_DOMAIN, &(self.claims, self.used_sources()));"),
+    )
+    for text, expected in checks:
+        if compact(expected) not in compact(text):
+            raise SystemExit(f"Missing expected NTT/batch append: {expected}")
+
+    print("Checked pinned NTT/CLAIM/SEAL domains and all four NTT / opening-batch append_message call sites.")
+
+
+def check_ntt_batch_records(records, helper):
+    names = {
+        ("packed_ntt", "Shape"): "NttShape",
+    }
+    rust = """pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeStruct: SerializeStruct<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_struct(self, name: &str, len: usize) -> Result<Self::SerializeStruct, Self::Error>;
+}
+pub trait SerializeStruct {
+    type Ok;
+    type Error;
+    fn serialize_field(&mut self, key: &str, value: &Vec<u8>) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+"""
+    for module, name, fields, body in records:
+        target = names.get((module, name), name)
+        declaration = "".join(f"    {field}: Vec<u8>,\n" for field in fields)
+        adapted = body.replace("_serde::ser::", "").replace("_serde::", "")
+        rust += f"\npub struct {target} {{\n{declaration}}}\n"
+        rust += f"""impl {target} {{
+    pub fn serialize<S: Serializer>(&self, __serializer: S) -> Result<S::Ok, S::Error> {{
+{adapted.strip()}
+    }}
+}}
+"""
+    lean = helper["check_extracted"](
+        "ntt_batch_records", rust, "NativeGoldNttRelationWire", ("NttBatchRecordsProof.lean.in",),
+        ("ntt_shape_bytes", "matrix_bytes", "matrix_pair_bytes", "commitment_bytes"),
+    )
+    print("Lean verified derived NttShape, Matrix, MatrixPair, and Commitment serializers against their codecs.")
+    return lean
+
+
+def check_ntt_batch_tuples(implementations, crate_root, dependencies, helper):
+    tri, = re.findall(r"^        macro_rules! tri \{.*?^        \}", crate_root, re.M | re.S)
+    tuples, = re.findall(r"^macro_rules! tuple_impls \{.*?^\}", implementations, re.M | re.S)
+    serialize, = re.findall(r"^macro_rules! tuple_impl_body \{.*?^\}", implementations, re.M | re.S)
+    arities = [re.findall(rf"^    {n} => \(.*?\)$", implementations, re.M)[0] for n in (2, 4, 6)]
+    tuples = tuples.replace("impl<$($name),+> Serialize for", "impl<$($name),+> SerializeTupleValue for", 1)
+    rust = """pub trait Serialize {
+    fn bytes(&self) -> Vec<u8>;
+}
+
+pub trait SerializeTupleValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeTuple: SerializeTuple<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_tuple(self, len: usize) -> Result<Self::SerializeTuple, Self::Error>;
+}
+
+pub trait SerializeTuple {
+    type Ok;
+    type Error;
+    fn serialize_element<T: Serialize>(&mut self, item: &T) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+""" + "\n".join([tri, tuples, serialize, "tuple_impls! {", *arities, "}"]) + "\n"
+    composed = (
+        "pair_tuple_payload",
+        "quad_tuple_payload",
+        "six_tuple_payload",
+        "ntt_shape_field_encodes",
+        "matrix_field_encodes",
+        "matrix_pair_field_encodes",
+        "query_slice_encodes",
+        "append_ntt_binding",
+        "append_ntt_folded",
+        "append_deferred_claim",
+        "append_deferred_seal",
+    )
+    lean = helper["check_extracted"](
+        "ntt_batch_tuples", rust, "ConstructedGoldClassicalStandardEntry", ("NttBatchSerdeProof.lean.in",),
+        (), dependencies=dependencies, composed_declarations=composed,
+    )
+    print("Lean verified all four NTT and deferred-opening-batch transcript appends end-to-end.")
+    return lean
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("snarks_expanded", type=Path, help="expanded snarks crate")
+    parser.add_argument("algebra_expanded", type=Path, help="expanded algebra crate")
+    parser.add_argument("pcs_expanded", type=Path, help="expanded pcs crate")
+    parser.add_argument("lock", type=Path, help="HasteBoots Cargo.lock")
+    parser.add_argument("bincode", type=Path, help="Cargo's cached bincode .crate archive")
+    parser.add_argument("serde_core", type=Path, help="Cargo's cached serde_core .crate archive")
+    parser.add_argument("hasteboots", type=Path, help="HasteBoots git repository")
+    parser.add_argument("classical_frame", type=Path, help="Checked ClassicalFrame.lean extraction")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    helper = runpy.run_path(str(root / "scripts/check-hasteboots-parent-serde"))
+    radix_helper = runpy.run_path(str(root / "scripts/check-hasteboots-radix-linear-serde"))
+
+    records = helper["derived_records"](args.snarks_expanded.read_text(), {
+        "packed_ntt": {"Shape": "polynomial_size width num_polynomials"},
+    })
+    records.extend(helper["derived_records"](args.algebra_expanded.read_text(), {
+        "matrix_weighted": {
+            "Matrix": "width values",
+            "MatrixPair": "zero one",
+        },
+    }))
+    records.extend(helper["derived_records"](args.pcs_expanded.read_text(), {
+        "matrix_weighted": {"Commitment": "root"},
+    }))
+    check_pinned_ntt_batch_domains(args.hasteboots)
+
+    lock = tomllib.loads(args.lock.read_text())
+    helper["check_bincode"](args.bincode, lock)
+    radix_helper["check_bincode_unit_and_str"](args.bincode, lock)
+    implementations, crate_root = helper["check_serde_core"](args.serde_core, lock)
+
+    records_lean = check_ntt_batch_records(records, helper)
+    integers_lean = helper["check_integer_encoders"](args.bincode, lock)
+    digest_lean = helper["check_digest"](args.hasteboots)
+    check_ntt_batch_tuples(
+        implementations, crate_root,
+        (args.classical_frame, integers_lean, digest_lean, records_lean),
+        helper,
+    )
+
+
+if __name__ == "__main__":
+    main()

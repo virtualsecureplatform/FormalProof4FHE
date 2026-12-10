@@ -1,0 +1,81 @@
+
+namespace ntt_batch_records
+
+open FormalProof4FHE.HasteBoots
+
+def bytesOf (bytes : alloc.vec.Vec Std.U8) : InputIndexedOracle.Input :=
+  bytes.val.map (fun byte => byte.bv.toFin)
+
+def recordFields : Serializer InputIndexedOracle.Input InputIndexedOracle.Input Unit InputIndexedOracle.Input where
+  serialize_struct state _ _ := ok (.Ok state)
+  SerializeStructInst := {
+    serialize_field state _ value := ok (.Ok (), state ++ bytesOf value)
+    «end» := fun state => ok (.Ok state)
+  }
+
+private theorem count_add (x z : Std.Usize) (same : x.val + 1 = z.val) :
+    x + 1#usize = ok z := by
+  obtain ⟨next, computed, equals, _⟩ := WP.spec_imp_exists
+    (Usize.add_bv_spec (x := x) (y := 1#usize) (by scalar_tac))
+  have sameNext : next = z := UScalar.eq_of_val_eq (equals.trans same)
+  exact sameNext ▸ computed
+
+private theorem count_zero : UScalar.cast_fromBool .Usize false = 0#usize := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_fromBool_val_eq]
+  rfl
+
+private theorem count_1 : 0#usize + 1#usize = ok 1#usize := count_add _ _ rfl
+private theorem count_2 : 1#usize + 1#usize = ok 2#usize := count_add _ _ rfl
+private theorem count_3 : 2#usize + 1#usize = ok 3#usize := count_add _ _ rfl
+
+theorem ntt_shape_bytes (native : NttShape) (model : NativeGoldNttRelationWire.Shape)
+    (state : InputIndexedOracle.Input)
+    (polyBytes : bytesOf native.polynomial_size = NativeUsizeMessage.encode model.polynomialSize)
+    (widthBytes : bytesOf native.width = NativeUsizeMessage.encode model.width)
+    (numBytes : bytesOf native.num_polynomials = NativeUsizeMessage.encode model.numPolynomials) :
+    NttShape.serialize recordFields native state =
+      ok (.Ok (state ++ NativeGoldNttRelationWire.shapeCodec.encode model)) := by
+  simp only [NttShape.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2, count_3,
+    polyBytes, widthBytes, numBytes, NativeGoldNttRelationWire.shape_encode, List.append_assoc]
+
+theorem matrix_bytes (native : Matrix) (model : NativeGoldPcsWire.Matrix)
+    (state : InputIndexedOracle.Input)
+    (widthBytes : bytesOf native.width = NativePrefixCodec.usize.encode model.width)
+    (valuesBytes : bytesOf native.values = NativeLookupRequestWire.rowCodec.encode model.values) :
+    Matrix.serialize recordFields native state =
+      ok (.Ok (state ++ NativeGoldPcsWire.matrixCodec.encode model)) := by
+  simp only [Matrix.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2,
+    widthBytes, valuesBytes]
+  simp only [NativeGoldPcsWire.matrixCodec, NativeGoldPcsWire.matrixEquiv,
+    NativePrefixCodec.transport, NativePrefixCodec.product, List.append_assoc]
+  rfl
+
+theorem matrix_pair_bytes (native : MatrixPair) (model : NativeGoldPcsWire.Pair)
+    (state : InputIndexedOracle.Input)
+    (zeroBytes : bytesOf native.zero = NativeGoldPcsWire.matrixCodec.encode model.1)
+    (oneBytes : bytesOf native.one = NativeGoldPcsWire.matrixCodec.encode model.2) :
+    MatrixPair.serialize recordFields native state =
+      ok (.Ok (state ++ NativeGoldPcsWire.pairCodec.encode model)) := by
+  simp only [MatrixPair.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2,
+    zeroBytes, oneBytes, NativeGoldPcsWire.pairCodec, NativePrefixCodec.product, List.append_assoc]
+
+theorem commitment_bytes (native : Commitment) (root : NativeRootMessage.Digest)
+    (state : InputIndexedOracle.Input) (rootBytes : bytesOf native.root = NativeByteCodec.digest.encode root) :
+    Commitment.serialize recordFields native state =
+      ok (.Ok (state ++ NativeByteCodec.digest.encode root)) := by
+  simp only [Commitment.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch, count_zero, count_1, rootBytes]
+
+#print axioms ntt_shape_bytes
+#print axioms matrix_bytes
+#print axioms matrix_pair_bytes
+#print axioms commitment_bytes
+
+end ntt_batch_records
