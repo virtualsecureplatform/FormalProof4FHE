@@ -1021,6 +1021,7 @@ def main():
                         capture += (sources / "ProductionBatchField.lean").read_text()
                         declarations += ("HasteBootsExtractedStatement.production_prepared_batch_field_return",)
                         declarations += ("HasteBootsExtractedStatement.production_prepared_batch_field_state",)
+                        declarations += ("HasteBootsExtractedStatement.production_prepared_batch_field_callback",)
                         declarations += (
                             "HasteBootsExtractedStatement.production_batch_verify_prefix_exact",
                             "HasteBootsExtractedStatement.production_batch_verify_prefix_of_prepared",

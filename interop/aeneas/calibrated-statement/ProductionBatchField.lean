@@ -62,6 +62,62 @@ theorem production_prepared_batch_field_state
     rfl
   exact ⟨fieldParent, prelude, words, phase, profileAt, attempts, raw, reads, receipt⟩
 
+/-- The native field callback returns the modeled field words and the same
+complete pre-column transcript, provided its observed receipt and profile agree. -/
+theorem production_prepared_batch_field_callback {S F : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (work : NativeGoldBatchPcsProgram.Prepared)
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx)
+      (ConstructedGoldPbsExternalVerifier.concreteHashWorld digest shake256ReferenceSqueeze)).run.1 =
+        .prepared work)
+    (sampler : CanonicalSampler) (fits : sampler.bytes ≤ 16#usize)
+    (pEq : sampler.p.val = NativeFields.goldilocksModulus)
+    (mask : sampler.mask.val = CanonicalByteSampler.nativeMask NativeFields.goldilocksModulus)
+    (width : sampler.bytes.val = CanonicalByteSampler.byteCount NativeFields.goldilocksModulus)
+    (start final : NativeFieldPhase batchFieldFinalize digest) (values : List Std.U128)
+    (phaseAt : start.buffered.phase = NativePrimeRequest.phase NativeFields.goldilocksModulus work.binding.parent
+      .vector NativeGoldBatchPrelude.randomLabel work.geometry.randomCount)
+    (padding : InputIndexedOracle.Input) (paddingSize : padding.length = 7)
+    (cacheSize : start.reader.stored.length = 136) (cursorValid : start.reader.cursor < 136)
+    (receiptFits : final.buffered.phase.consumed.length < 2 ^ 128)
+    (sampled : sampleCoefficients sampler
+      (nativeFieldCallback batchFieldFinalize digest sampler.bytes.val ((UScalar.le_equiv _ _).mp fits))
+      work.geometry.randomCount.val start = ok (values, final))
+    (field : core.ops.function.FnOnce F S (List Nat × S)) (fieldFn : F)
+    (transcript afterField : S) (represents : S → NativeTranscript.Transcript)
+    (returned : field.call_once fieldFn transcript = ok (values.map UScalar.val, afterField))
+    (profileAt : (represents afterField).profile = final.buffered.phase.pending.profile)
+    (receiptAt : let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld digest shake256ReferenceSqueeze
+      let serialize := fun state : NativeFieldPhase batchFieldFinalize digest =>
+        shake256NativeLayout state.reader (shake256NativeCapacityBytes state.reader) padding
+      ∀ attempts raw,
+        shake256NativeMemoryReads (List.replicate attempts sampler.bytes.val) (serialize start) =
+          some (raw, serialize final) →
+        (represents afterField).input = final.buffered.phase.pending.input ++ TranscriptFrame.encode
+          ⟨5, final.buffered.phase.label,
+            (CanonicalTranscriptSampler.rustFieldReceipt world start.buffered.phase.consumed [raw]).run.1⟩) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld digest shake256ReferenceSqueeze
+    field.call_once fieldFn transcript = ok (work.state.values, afterField) ∧
+      ∀ next,
+        (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description
+          ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+            .sampling work.geometry work.binding (.finished work.state next) →
+          represents afterField = next := by
+  intro world
+  obtain ⟨fieldParent, prelude, words, _, profile, attempts, raw, reads, receipt⟩ :=
+    production_prepared_batch_field_state ctx work digest prepared sampler fits
+      pEq mask width start final values phaseAt padding paddingSize cacheSize cursorValid receiptFits sampled
+  refine ⟨words.symm ▸ returned, ?_⟩
+  intro next evaluated
+  have sameParent := (NativeFieldVector.Status.finished.inj
+    (NativeGoldBatchPrelude.Outcome.sampling.inj (prelude.symm.trans evaluated)).2.2).2
+  have inputEq : (represents afterField).input = fieldParent.input :=
+    (receiptAt attempts raw reads).trans receipt.symm
+  have profileEq : (represents afterField).profile = fieldParent.profile := profileAt.trans profile.symm
+  have parentEq : represents afterField = fieldParent :=
+    congrArg₂ NativeTranscript.Transcript.mk inputEq profileEq
+  exact parentEq.trans sameParent
+
 /-- In the deployment world, the native sampler supplies the prepared batch's
 random words and the exact field receipt consumed by the column request. -/
 theorem production_prepared_batch_field_return
