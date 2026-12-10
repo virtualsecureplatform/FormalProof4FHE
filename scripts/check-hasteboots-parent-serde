@@ -185,7 +185,8 @@ def check_serde_core(archive, lock):
     return implementations, crate_root
 
 
-def check_extracted(stem, rust_source, model, proofs, declarations, extra_axioms=()):
+def check_extracted(stem, rust_source, model, proofs, declarations, extra_axioms=(), dependencies=(),
+                    composed_declarations=()):
     root = Path(__file__).resolve().parents[1]
     tools = root / "build/aeneas-release"
     pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
@@ -211,7 +212,11 @@ def check_extracted(stem, rust_source, model, proofs, declarations, extra_axioms
         f"import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.{model}\n")
     code = code.replace("@[discriminant isize]\n", "")
     code = re.sub(r'toStr\s+("(?:[^"\\]|\\.)*")\)', r'toStr \1 (by rw [U32.max_eq]; decide +kernel))', code)
-    lean.write_text(code + "".join((proof_dir / proof).read_text() for proof in proofs))
+    sources = [code, *(path.read_text() for path in dependencies)]
+    lines = [line for source in sources for line in source.splitlines(keepends=True)]
+    imports = dict.fromkeys(line for line in lines if line.startswith("import "))
+    combined = "".join(imports) + "\n" + "".join(line for line in lines if not line.startswith("import "))
+    lean.write_text(combined + "".join((proof_dir / proof).read_text() for proof in proofs))
     with (out / "lean.log").open("w") as log:
         subprocess.run([root / "scripts/in-container", "bash", "-euc",
                         'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
@@ -220,8 +225,9 @@ def check_extracted(stem, rust_source, model, proofs, declarations, extra_axioms
                         "_", f"/workspace/build/{out.name}/{lean.name}"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     report = (out / "lean.log").read_text()
-    allowed = {"propext", "Classical.choice", "Quot.sound", *extra_axioms}
-    for theorem in declarations:
+    baseline = {"propext", "Classical.choice", "Quot.sound", *extra_axioms}
+    for theorem in (*declarations, *composed_declarations):
+        allowed = baseline | ({"core.fmt.Formatter"} if theorem in composed_declarations else set())
         name = f"{stem}.{theorem}"
         if f"'{name}' does not depend on any axioms" in report:
             continue
@@ -302,7 +308,7 @@ impl Serialize for (&[u8; 32], &[u8; 32]) {
     print("Lean verified the pinned digest serializer's byte order against the parent codec.")
 
 
-def check_parent_tuple(implementations, crate_root):
+def check_parent_tuple(implementations, crate_root, append_dependencies=()):
     tri, = re.findall(r"^        macro_rules! tri \{.*?^        \}", crate_root, re.M | re.S)
     tuples, = re.findall(r"^macro_rules! tuple_impls \{.*?^\}", implementations, re.M | re.S)
     serialize, = re.findall(r"^macro_rules! tuple_impl_body \{.*?^\}", implementations, re.M | re.S)
@@ -332,10 +338,17 @@ pub trait SerializeTuple {
     fn end(self) -> Result<Self::Ok, Self::Error>;
 }
 """ + "\n".join([tri, tuples, serialize, "tuple_impls! {", arity, "}"]) + "\n"
+    proofs = ["ParentTupleProof.lean.in"]
+    composed = []
+    if append_dependencies:
+        proofs.append("ParentTranscriptComposition.lean.in")
+        composed = ["append_serialized_parent", "append_parent_binding_input", "append_parent_from_fields"]
     check_extracted(
-        "parent_tuple", rust, "NativeGoldPbsInnerBinding", ("ParentTupleProof.lean.in",),
-        ("parent_tuple_payload",),
+        "parent_tuple", rust, "NativeGoldPbsInnerBinding", proofs, ("parent_tuple_payload",),
+        dependencies=append_dependencies, composed_declarations=composed,
     )
+    if append_dependencies:
+        print("Lean verified composition of the parent operand, tuple and transcript append extractions.")
     print("Lean verified the ten-element parent tuple against the payload codec under exact field writes.")
 
 
@@ -390,9 +403,11 @@ def main():
     parser.add_argument("--pcs-expanded", type=Path, help="expanded HasteBoots PCS crate")
     parser.add_argument("--check-records", action="store_true", help="prove composition of the derived record writers")
     parser.add_argument("--check-tuple", action="store_true", help="extract Serde's ten-element tuple serializer")
+    parser.add_argument("--check-parent-append", type=Path, nargs=2, metavar=("CLASSICAL_FRAME", "PARENT_APPEND"),
+                        help="compose the checked frame and append operand Lean extractions with the tuple")
     args = parser.parse_args()
-    if args.check_tuple and not args.serde_core:
-        parser.error("--check-tuple requires the pinned archive from --serde-core")
+    if (args.check_tuple or args.check_parent_append) and not args.serde_core:
+        parser.error("The tuple and append checks require the pinned archive from --serde-core")
     if args.check_records and not args.pcs_expanded:
         parser.error("--check-records requires the expanded commitment serializer from --pcs-expanded")
     records = check_derived(args.expanded.read_text())
@@ -404,8 +419,8 @@ def main():
     check_bincode(args.bincode, lock)
     if args.serde_core:
         implementations, crate_root = check_serde_core(args.serde_core, lock)
-        if args.check_tuple:
-            check_parent_tuple(implementations, crate_root)
+        if args.check_tuple or args.check_parent_append:
+            check_parent_tuple(implementations, crate_root, args.check_parent_append or ())
     if args.check_records:
         check_record_encoders(records)
     if args.check_integers:
