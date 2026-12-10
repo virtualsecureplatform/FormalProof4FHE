@@ -325,6 +325,18 @@ theorem request_status (p fuel : ℕ) (transcript : Transcript) (label : Input) 
   simp only [run_request, driveExecute]
   exact finish_status _ _
 
+/-- A completed field request returns the transcript produced by committing
+the receipt for its final sampling phase. -/
+theorem request_finished_parent (p fuel : ℕ) (transcript : Transcript) (label : Input)
+    (count : ℕ) (world : World) (state : State) (parent : Transcript)
+    (finished : (run (request p fuel transcript label count) world).run.1 = .finished state parent) :
+    parent = (NativeTranscript.finishField world state.phase).run.1 := by
+  simp only [run_request, driveExecute, finishExecute] at finished
+  split at finished
+  · obtain ⟨rfl, rfl⟩ := Status.finished.inj finished
+    rfl
+  · contradiction
+
 theorem request_count (p fuel : ℕ) (transcript : Transcript) (label : Input) (count : ℕ) (world : World) :
     let result := stateOf (run (request p fuel transcript label count) world).run.1
     result.remaining + result.values.length = count := by
