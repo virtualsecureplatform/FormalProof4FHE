@@ -854,6 +854,7 @@ def main():
                 "HasteBootsExtractedStatement.replayCapturedRayon_batch_vector_returns",
             )
         if has_lean_declaration(statement, "theorem", "batch_gold_vector_native_worker_exact"):
+            capture += (sources / "ProductionSha512Updates.lean").read_text()
             capture += (sources / "BatchNativeCapture.lean").read_text()
             declarations += (
                 "HasteBootsExtractedStatement.batch_native_callback_error_branch",
@@ -1457,6 +1458,8 @@ def main():
             if not all(has_lean_declaration(statement, "theorem", name) for name in
                        ("context_digest_updates_exact", "compiled_gold_context_metadata_exact", "ntt_collect_rows_exact")):
                 raise SystemExit("The role collector requires the context digest and collector proofs in the statement extraction")
+            if not has_lean_declaration(capture, "def", "sha512UnixX86Updates"):
+                capture += (proof_dir / "ProductionSha512Updates.lean").read_text()
             if not has_lean_declaration(capture, "def", "productionContextDigest"):
                 capture += (proof_dir / "ProductionContextDigestCapture.lean").read_text()
                 declarations += ("HasteBootsExtractedStatement.production_context_digest_refines",)
