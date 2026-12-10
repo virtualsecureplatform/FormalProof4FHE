@@ -51,6 +51,52 @@ theorem production_batch_verify_prefix_exact {S T B P : Type}
     simp only [prepared, bind_tc_ok, BuiltinFnOnce, dimensions, openingAt]
     split <;> rfl
 
+/-- The prepared batch determines the successful extracted prefix and the
+bound transcript handed to its sampler. -/
+theorem production_batch_verify_prefix_of_prepared {S T B P : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (openingAt : wireBatchOpeningModel target opening = ctx.opening)
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (preparedWork : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 =
+      .prepared work)
+    (boundState : NativeGoldBatchBinding.Bound → S)
+    (bind : core.ops.function.FnOnce B S (core.result.Result S String))
+    (prepare : core.ops.function.FnOnce P Unit T)
+    (transcript : S) (binder : B) (preparation : P) (operands : T) (bindingError : String)
+    (bindingAt : bind.call_once binder transcript = ok
+      (match (OracleProgram.run (NativeGoldBatchBinding.protocol NativeGoldBlockCode.description.row
+        ctx.parameters ctx.parent ctx.root ctx.queries ctx.values) world).run.1 with
+      | none => .Err bindingError
+      | some bound => .Ok (boundState bound)))
+    (prepared : prepare.call_once preparation () = ok operands)
+    (response groups maxColumns columnWords pathWords : Std.Usize)
+    (responseAt : response.val = work.geometry.responseWords)
+    (groupsAt : ∀ bound, (OracleProgram.run (NativeGoldBatchBinding.protocol NativeGoldBlockCode.description.row
+      ctx.parameters ctx.parent ctx.root ctx.queries ctx.values) world).run.1 = some bound →
+      groups.val = NativeGoldQueryGroups.groupCount ctx.parameters.leftVariables.val bound.queries)
+    (maxAt : maxColumns.val = min ctx.parameters.queries.val work.geometry.blocks)
+    (columnAt : columnWords.val = work.geometry.columnWords)
+    (pathAt : pathWords.val = work.geometry.height + 1) :
+    statement.batch_verify_prefix bind prepare (BuiltinFnOnce T Bool) transcript
+      "malformed batch opening dimensions" binder preparation
+      (fun _ => productionBatchOpeningDimensions opening response groups maxColumns columnWords pathWords) =
+        ok (.Ok (boundState work.binding, operands)) := by
+  obtain ⟨geometry, binding, state, weights, sample, root, test, evaluations, jobs,
+    columns, _, _, _, _, rfl⟩ :=
+    NativeGoldBatchPcsProgram.prepared_origin ctx world work preparedWork
+  obtain ⟨parent, prelude, _, _, _⟩ := NativeGoldBatchColumns.columns_origin
+    NativeGoldBlockCode.description ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening
+    ctx.fieldFuel world geometry binding state weights sample columns
+  obtain ⟨_, bound, shape, _⟩ := NativeGoldBatchPrelude.sampling_origin NativeGoldBlockCode.description
+    ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel world
+    geometry binding (.finished state parent) prelude
+  rw [production_batch_verify_prefix_exact target ctx world opening openingAt geometry boundState
+    bind prepare transcript binder preparation operands bindingError bindingAt prepared
+    response groups maxColumns columnWords pathWords responseAt groupsAt maxAt columnAt pathAt]
+  simp only [bound, shape, ite_true]
+
 /-- Both prefix rejections avoid the first field callback. On an accepted
 prefix, the callback consumes the bound transcript and supplies the random
 challenge and next transcript of the modeled prelude. -/
