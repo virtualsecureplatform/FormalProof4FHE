@@ -89,4 +89,57 @@ theorem batch_draw_samples_of_columns {S F P B D E : Type}
         simp only [batch_draw_samples_exact, fieldStep, bind_tc_ok, prepareStep _ computed, bindStep, ran]
       next _ => contradiction
 
+open FormalProof4FHE.HasteBoots in
+/-- The verifier's sampling adapter places the prefix operands and the
+modeled challenge, weights and worklist in the tuple consumed by the tail. -/
+theorem batch_draw_samples_with_operands_of_columns {S F P B D E G : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (geometry : NativeBrakedownParameters.Geometry) (binding : NativeGoldBatchBinding.Bound)
+    (state : NativeFieldVector.State) (next : NativeTranscript.Transcript)
+    (weights : List (List NativeFieldRepresentation.GoldWord)) (sample : NativeIndexRequest.Result)
+    (field : core.ops.function.FnOnce F S (List Nat × S))
+    (prepare : core.ops.function.FnOnce P Unit (core.result.Result
+      (List (List NativeFieldRepresentation.GoldWord)) E))
+    (bind : core.ops.function.FnOnce B S S)
+    (draw : core.ops.function.FnOnce D S (List Nat × S))
+    (fieldFn : F) (prepareFn : P) (bindFn : B) (drawFn : D)
+    (transcript afterField afterResponses : S) (represents : S → NativeTranscript.Transcript)
+    (fieldStep : field.call_once fieldFn transcript = ok (state.values, afterField))
+    (fieldAt : represents afterField = next)
+    (prepareStep : ∀ actual,
+      NativeGoldBatchColumns.structured ctx.parameters binding.queries = some actual →
+      prepare.call_once prepareFn () = ok (.Ok actual))
+    (bindStep : bind.call_once bindFn afterField = ok afterResponses)
+    (writesAt : represents afterResponses =
+      { represents afterField with input :=
+        (represents afterField).input ++ (compiledBatchResponseWrites ctx.opening).flatten })
+    (drawStep : ∀ actual,
+      represents afterResponses = NativeGoldBatchOpening.bindResponses next ctx.opening →
+      (OracleProgram.run (NativeIndexRequest.request
+        (represents afterResponses) NativeGoldBatchColumns.label
+        (NativeGoldBlockCode.description.row.blocks ctx.parameters.code) ctx.parameters.queries)
+        world).run.1 = some actual →
+      ∃ afterIndices, draw.call_once drawFn afterResponses = ok (actual.indices, afterIndices) ∧
+        represents afterIndices = actual.transcript)
+    (columns : (OracleProgram.run (NativeGoldBatchColumns.afterField NativeGoldBlockCode.description
+      ctx.parameters ctx.opening geometry binding (.finished state next)) world).run.1 =
+        .columns geometry binding state weights sample)
+    (groups : G) (block stride rows : Std.Usize) :
+    ∃ afterIndices,
+      (do
+        let (samples, transcript) ← statement.batch_draw_samples field prepare bind draw
+          transcript fieldFn prepareFn bindFn drawFn
+        let packed := match samples with
+          | .Ok (random, structured, indices) =>
+            core.result.Result.Ok (groups, block, stride, rows, random, structured, indices)
+          | .Err error => core.result.Result.Err error
+        ok (packed, transcript)) =
+          ok (.Ok (groups, block, stride, rows, state.values, weights, sample.indices), afterIndices) ∧
+      represents afterIndices = sample.transcript := by
+  obtain ⟨afterIndices, sampled, transcriptAt⟩ :=
+    batch_draw_samples_of_columns ctx world geometry binding state next weights sample field prepare bind
+      draw fieldFn prepareFn bindFn drawFn transcript afterField afterResponses represents fieldStep
+      fieldAt prepareStep bindStep writesAt drawStep columns
+  exact ⟨afterIndices, by simp only [sampled, bind_tc_ok], transcriptAt⟩
+
 end HasteBootsExtractedStatement
