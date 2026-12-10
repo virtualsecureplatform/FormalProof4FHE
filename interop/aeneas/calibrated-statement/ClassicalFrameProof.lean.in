@@ -1,0 +1,23 @@
+
+namespace classical_frame
+
+def recordUpdates : Update (List (Slice Std.U8)) where
+  update state bytes := ok (state ++ [bytes])
+
+theorem frame_record_updates (state : List (Slice Std.U8)) (kind : Std.U8)
+    (label message : Slice Std.U8) :
+    frame recordUpdates state kind label message = (do
+      let kindBytes ← lift (Array.to_slice (Array.make 1#usize [kind]))
+      let labelLength ← lift (UScalar.cast .U64 (Slice.len label))
+      let labelLengthBytes ← lift (core.num.U64.to_le_bytes labelLength)
+      let labelLengthSlice ← lift (Array.to_slice labelLengthBytes)
+      let messageLength ← lift (UScalar.cast .U64 (Slice.len message))
+      let messageLengthBytes ← lift (core.num.U64.to_le_bytes messageLength)
+      let messageLengthSlice ← lift (Array.to_slice messageLengthBytes)
+      ok (state ++ [kindBytes, labelLengthSlice, label, messageLengthSlice, message])) := by
+  unfold frame recordUpdates
+  simp [bind_tc_ok, List.append_assoc]
+
+#print axioms frame_record_updates
+
+end classical_frame

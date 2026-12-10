@@ -71,6 +71,10 @@ parser.add_argument(
     "--check-generic-append", action="store_true",
     help="extract and check the parent binding tuple with an explicit serialization callback",
 )
+parser.add_argument(
+    "--check-classical-frame", action="store_true",
+    help="extract and check the classical transcript frame's update sequence",
+)
 args = parser.parse_args()
 if args.collector_reference and not args.check_generic_contexts:
     parser.error("--collector-reference requires --check-generic-contexts")
@@ -236,6 +240,36 @@ def check_generic_append(source, out):
     print("Lean verified the extracted parent append domain and callback tuple.")
 
 
+def check_classical_frame(source, out):
+    transcript = (source / "helper/src/classical_transcript.rs").read_text()
+    frame, = re.findall(r"^fn frame\(.*?^\}", transcript, re.MULTILINE | re.DOTALL)
+    rust = out / "classical_frame.rs"
+    rust.write_text("pub trait Update { fn update(&mut self, bytes: &[u8]); }\n\npub " + frame + "\n")
+    ir = out / "ClassicalFrame.llbc"
+    with (out / "charon.log").open("w") as log:
+        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--start-from", "crate::frame",
+                        "--dest-file", ir, "--", rust, "--crate-type=lib"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    with (out / "aeneas.log").open("w") as log:
+        subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    lean = out / "ClassicalFrame.lean"
+    proof = root / "interop/aeneas/calibrated-statement/ClassicalFrameProof.lean.in"
+    lean.write_text(lean.read_text().replace("import Aeneas\n", "import Aeneas.Std\n") + proof.read_text())
+    with (out / "lean.log").open("w") as log:
+        subprocess.run([root / "scripts/in-container", "bash", "-euc",
+                        'cd /workspace/build/aeneas-probe/backends/lean; lake env lean -DwarningAsError=true "$1"',
+                        "_", f"/workspace/build/{out.name}/{lean.name}"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    name = "classical_frame.frame_record_updates"
+    report = (out / "lean.log").read_text()
+    if f"'{name}' does not depend on any axioms" not in report:
+        axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.MULTILINE)
+        if set(re.split(r",\s*", axioms)) - {"propext", "Classical.choice", "Quot.sound"}:
+            raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
+    print("Lean verified the order of the five Rust frame updates.")
+
+
 out = Path(tempfile.mkdtemp(prefix="classical-parent-prefix-", dir=root / "build"))
 print(f"Parent prefix probe output: {out}", flush=True)
 with tempfile.TemporaryDirectory(prefix="classical-parent-source-") as scratch:
@@ -291,6 +325,9 @@ pub fn probe_context_digest(
                             out / "Digest.ir"], check=True)
         raise SystemExit(0)
 
+    if args.check_classical_frame:
+        check_classical_frame(source, out)
+        raise SystemExit(0)
     if args.check_generic_append:
         check_generic_append(source, out)
         raise SystemExit(0)
