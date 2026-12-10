@@ -1122,6 +1122,7 @@ def main():
                                         "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_driver",
                                         "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_completed_return",
                                         "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_prepared_return",
+                                        "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_prepared_flow",
                                         "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_completed_driver",
                                         "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_prepared_driver",
                                     )

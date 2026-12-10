@@ -147,6 +147,56 @@ theorem ntt_batch_callback_evidence_of_prepared_return {E F M C K : Type}
     openBatch mapError mapStart convert converted coefficients evaluations queries values opening
     index current updated result returned work _ _ executed verdict
 
+/-- The transcript-aware batch-flow verdict supplies the two NTT callback
+branches at the same native transcript that the driver returned. -/
+theorem ntt_batch_callback_evidence_of_prepared_flow {E F M C K T U P D V : Type}
+    (finisher : NttBatchFinisher)
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldNttRelationProgram.Context) (world : InputIndexedOracle.World)
+    (choose : NativeGoldBatchPcsProgram.Scheduler M) (before : Progress M) (call : Call)
+    (openBatch : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)) →
+      Slice (alloc.vec.Vec Std.U64) →
+      statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512 →
+      core.ops.function.FnMut F C (core.result.Result Unit String))
+    (mapError : core.ops.function.FnOnce K String E) (mapStart : K) (convert : String → E)
+    (converted : ∀ error, mapError.call_once mapStart error = ok (convert error))
+    (coefficients evaluations : C)
+    (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64))) (values : Slice (alloc.vec.Vec Std.U64))
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (index : Std.Usize) (current updated : F)
+    (result : core.result.Result Unit String)
+    (prepare : core.ops.function.FnOnce P F (core.result.Result T String × F))
+    (sample : core.ops.function.FnOnce D (F × T) (core.result.Result U String × F))
+    (finish : core.ops.function.FnOnce V U (core.result.Result Unit String))
+    (preparation : P) (sampler : D) (finishFn : V)
+    (selected : (openBatch queries values opening).call_mut current
+      (if index = 0#usize then coefficients else evaluations) =
+      statement.batch_verify_flow prepare sample finish current preparation sampler finishFn)
+    (returned : statement.batch_verify_flow prepare sample finish current preparation sampler finishFn =
+      ok (result, updated))
+    (work : NativeGoldBatchPcsProgram.Prepared)
+    (pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest M work.jobs.length)
+    (workerLog : List NativeTranscript.Observation)
+    (prepared : (OracleProgram.run
+      (NativeGoldBatchPcsProgram.prepareProgram (call.context ctx.tables ctx.fieldFuel before.parent))
+      world).run.1 = .prepared work)
+    (ranPool : (OracleProgram.run (CausalHashWorkerPool.program (choose work) ctx.workerFuel
+      (NativeGoldBatchPcsProgram.workers work) before.memory) world).run = (pool, workerLog))
+    (represents : F → NativeTranscript.Transcript)
+    (committed : represents updated = work.sample.transcript)
+    (driverAccepts :
+      statement.batch_verify_flow prepare sample finish current preparation sampler finishFn =
+        ok (.Ok (), updated) ↔
+      NativeGoldBatchPcsProgram.status (call.context ctx.tables ctx.fieldFuel before.parent)
+        work pool = .accepted (represents updated)) :
+    NttBatchCallbackEvidence finisher target ctx world choose before call
+      (nttExtractedBatchCallback openBatch mapError mapStart coefficients evaluations)
+      queries values opening index current updated (nttConvertBatchError convert result) := by
+  apply ntt_batch_callback_evidence_of_prepared_return finisher target ctx world choose before call
+    openBatch mapError mapStart convert converted coefficients evaluations queries values opening
+    index current updated result (selected.trans returned) work pool workerLog prepared ranPool
+  simpa only [selected, committed] using driverAccepts
+
 /-- For a completed replay, the sampled tail verdict determines whether the
 NTT opening advances. The accepting transcript is the one in the work. -/
 theorem ntt_batch_callback_evidence_of_completed_driver {E F M C K T U P D V : Type}
