@@ -51,4 +51,66 @@ theorem production_batch_verify_prefix_exact {S T B P : Type}
     simp only [prepared, bind_tc_ok, BuiltinFnOnce, dimensions, openingAt]
     split <;> rfl
 
+/-- Both prefix rejections avoid the first field callback. On an accepted
+prefix, the callback consumes the bound transcript and supplies the random
+challenge and next transcript of the modeled prelude. -/
+theorem production_batch_prefix_field_exact {S T R B P F : Type}
+    (target : System.Platform.numBits = 64)
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (openingAt : wireBatchOpeningModel target opening = ctx.opening)
+    (geometry : NativeBrakedownParameters.Geometry)
+    (boundState : NativeGoldBatchBinding.Bound → S)
+    (bind : core.ops.function.FnOnce B S (core.result.Result S String))
+    (prepare : core.ops.function.FnOnce P Unit T)
+    (transcript : S) (binder : B) (preparation : P) (operands : T) (bindingError : String)
+    (bindingAt : bind.call_once binder transcript = ok
+      (match (OracleProgram.run (NativeGoldBatchBinding.protocol NativeGoldBlockCode.description.row
+        ctx.parameters ctx.parent ctx.root ctx.queries ctx.values) world).run.1 with
+      | none => .Err bindingError
+      | some bound => .Ok (boundState bound)))
+    (prepared : prepare.call_once preparation () = ok operands)
+    (response groups maxColumns columnWords pathWords : Std.Usize)
+    (responseAt : response.val = geometry.responseWords)
+    (groupsAt : ∀ bound, (OracleProgram.run (NativeGoldBatchBinding.protocol NativeGoldBlockCode.description.row
+      ctx.parameters ctx.parent ctx.root ctx.queries ctx.values) world).run.1 = some bound →
+      groups.val = NativeGoldQueryGroups.groupCount ctx.parameters.leftVariables.val bound.queries)
+    (maxAt : maxColumns.val = min ctx.parameters.queries.val geometry.blocks)
+    (columnAt : columnWords.val = geometry.columnWords)
+    (pathAt : pathWords.val = geometry.height + 1)
+    (constructed : NativeBrakedownParameters.build NativeGoldBlockCode.description ctx.parameters = some geometry)
+    (field : core.ops.function.FnOnce F S (R × S)) (fieldFn : F)
+    (fieldResult : NativeFieldVector.Status → R × S)
+    (fieldAt : ∀ bound, (OracleProgram.run (NativeGoldBatchBinding.protocol NativeGoldBlockCode.description.row
+      ctx.parameters ctx.parent ctx.root ctx.queries ctx.values) world).run.1 = some bound →
+      field.call_once fieldFn (boundState bound) = ok
+        (fieldResult ((OracleProgram.run (NativeGoldBatchPrelude.sample geometry ctx.fieldFuel bound.parent)
+          world).run.1))) :
+    (show Result (core.result.Result (T × (R × S)) String) from do
+      let prefixResult ← statement.batch_verify_prefix bind prepare (BuiltinFnOnce T Bool) transcript
+        "malformed batch opening dimensions" binder preparation
+        (fun _ => productionBatchOpeningDimensions opening response groups maxColumns columnWords pathWords)
+      match prefixResult with
+      | .Err error => ok (.Err error)
+      | .Ok (next, ready) =>
+        let random ← field.call_once fieldFn next
+        ok (.Ok (ready, random))) =
+      ok (match (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description
+        ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 with
+      | .rejected .parameters _ | .rejected .binding _ => .Err bindingError
+      | .rejected .proofShape _ => .Err "malformed batch opening dimensions"
+      | .sampling _ _ status => .Ok (operands, fieldResult status)) := by
+  rw [production_batch_verify_prefix_exact target ctx world opening openingAt geometry boundState
+    bind prepare transcript binder preparation operands bindingError bindingAt prepared
+    response groups maxColumns columnWords pathWords responseAt groupsAt maxAt columnAt pathAt,
+    bind_tc_ok, NativeGoldBatchPrelude.run_protocol, constructed]
+  cases boundAt : (OracleProgram.run (NativeGoldBatchBinding.protocol NativeGoldBlockCode.description.row
+    ctx.parameters ctx.parent ctx.root ctx.queries ctx.values) world).run.1 with
+  | none => simp [boundAt]
+  | some bound =>
+    by_cases valid : NativeGoldBatchOpening.check geometry ctx.parameters.queries
+        (NativeGoldQueryGroups.groupCount ctx.parameters.leftVariables.val bound.queries) ctx.opening = true
+    · simp only [boundAt, ite_eq_left valid, fieldAt bound boundAt, bind_tc_ok]
+    · simp only [boundAt, ite_eq_right valid]
+
 end HasteBootsExtractedStatement
