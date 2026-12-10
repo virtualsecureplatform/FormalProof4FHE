@@ -54,6 +54,10 @@ parser.add_argument(
     "--extract-normalization", action="store_true",
     help="probe the calibrated public statement normalization and its field operands",
 )
+parser.add_argument(
+    "--extract-public-inputs", action="store_true",
+    help="probe the public input dimension check, monomial plan, and initial accumulator",
+)
 args = parser.parse_args()
 if args.borrow_row_domain and not args.translate_context_digest:
     parser.error("--borrow-row-domain requires --translate-context-digest")
@@ -68,6 +72,11 @@ if args.extract_context_collector:
 if args.extract_normalization:
     for name in ("calibrated_statement", "statement"):
         helper_includes.extend(["--include", f"crate::packed_pbs::canonical::{name}"])
+if args.extract_public_inputs:
+    helper_includes.extend([
+        "--include", "crate::packed_pbs::canonical::calibrated_public_inputs",
+        "--include", "crate::packed_pbs::public_inputs",
+    ])
 if args.extract_context_call:
     context_call = "crate::packed_pbs::canonical::calibrated_context_call"
     helper_includes.extend([
@@ -308,6 +317,10 @@ if args.extract_context_call:
 
 if args.extract_normalization:
     subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", "--normalization",
+                    out / "Parent.ir"], check=True)
+
+if args.extract_public_inputs:
+    subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", "--public-inputs",
                     out / "Parent.ir"], check=True)
 
 with (out / "aeneas.log").open("w") as log:

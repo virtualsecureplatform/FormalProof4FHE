@@ -233,6 +233,80 @@ def check_statement_normalization(ir):
     one(body, rf"^    _0 = PublicStatement \{{ {', '.join(outputs)} \}}$")
 
 
+def check_public_inputs(ir):
+    local = r"_\d+"
+    wrapper = function(ir, "calibrated_public_inputs")
+    config = one(wrapper, rf"^    ({local}) = &\(\*cfg\)$")
+    statement = one(wrapper, rf"^    ({local}) = &\(\*s\)$")
+    one(wrapper, rf"^    _0 = public_inputs<[^\n]+, Goldilocks>\[impl_NTTField_for_Goldilocks\]"
+                 rf"\(move {config}, move {statement}\)$")
+
+    body = function(ir, "public_inputs", "snarks::packed_pbs::public_inputs")
+    lengths = []
+    for side in ("left", "right", "output"):
+        field = re.escape(f"((*s)).{side}_a")
+        read = one(body, rf"^    ({local}) = &\(\*{field}\) with_metadata\(copy {field}\.metadata\)$")
+        lengths.append(one(body, rf"^    ({local}) = core::slice::\{{\[T\]\}}::len<[^\n]+>\(move {read}\)$"))
+    operands = ", ".join(f"move {length}" for length in lengths)
+    array = one(body, rf"^    ({local}) = \[{operands}\]$")
+    ref = one(body, rf"^    ({local}) = &{array}$")
+    sliced = one(body, rf"^    ({local}) = @ArrayToSliceShared<[^\n]+, 3usize>\(move {ref}\)$")
+    iterator = one(body, rf"^    ({local}) = iter<[^\n]+>\(move {sliced}\)$")
+    iterator_ref = one(body, rf"^    ({local}) = &two-phase-mut {iterator}$")
+    config_ref = one(body, rf"^    ({local}) = &\(\*cfg\)$")
+    predicate = one(body, rf"^    ({local}) = snarks::packed_pbs::public_inputs::closure "
+                          rf"\{{ 0: move {config_ref} \}}$")
+    rejected = one(body, rf"^    ({local}) = impl_Iterator_for_Iter::any<[^\n]+\]"
+                         rf"\(move {iterator_ref}, move {predicate}\)$")
+    accepted = one(body, rf"^    if move {rejected} \{{\n    \}} else \{{\n([\s\S]*?)^    \}}$")
+    one(body, rf'^    {local} = const "public ciphertext dimensions"$')
+
+    left = one(accepted, rf"^        ({local}) = &\(\*\(\(\*s\)\)\.left_a\) "
+                         r"with_metadata\(copy \(\(\*s\)\)\.left_a\.metadata\)$")
+    left_iter = one(accepted, rf"^        ({local}) = iter<[^\n]+>\(move {left}\)$")
+    right = one(accepted, rf"^        ({local}) = copy \(\(\*s\)\)\.right_a$")
+    zipped = one(accepted, rf"^        ({local}) = impl_Iterator_for_Iter::zip<[^\n]+\]"
+                           rf"\(move {left_iter}, move {right}\)$")
+    closure = one(accepted, rf"^        ({local}) = snarks::packed_pbs::public_inputs::closure#1 \{{  \}}$")
+    mapped = one(accepted, rf"^        ({local}) = impl_Iterator_for_Zip::map<[^\n]+\]"
+                            rf"\(move {zipped}, move {closure}\)$")
+    one(accepted, rf"^        mask = impl_Iterator_for_Map::collect<[^\n]+\]"
+                  rf"\(move {mapped}\)$")
+    mask = one(accepted, rf"^        ({local}) = &mask$")
+    mask_ref = one(accepted, rf"^        ({local}) = &\(\*{mask}\)$")
+    deref = one(accepted, rf"^        ({local}) = deref<[^\n]+>\(move {mask_ref}\)$")
+    mask_slice = one(accepted, rf"^        ({local}) = &\(\*{deref}\) with_metadata\(copy {deref}\.metadata\)$")
+    ring = one(accepted, rf"^        ({local}) = copy \(\(\*cfg\)\)\.n$")
+    planned = one(accepted, rf"^        ({local}) = from_field_mask<[^\n]+\]\(move {ring}, move {mask_slice}\)$")
+
+    ring = one(accepted, rf"^                ({local}) = copy \(\(\*cfg\)\)\.n$")
+    step = one(accepted, rf"^                ({local}) = copy \(\(\*cfg\)\)\.lut_step$")
+    table = one(accepted, rf"^                ({local}) = nand_lut<[^\n]+\]\(move {ring}, move {step}\)$")
+    lut = one(accepted, rf"^                        ({local}) = &lut$")
+    lut_ref = one(accepted, rf"^                        ({local}) = &\(\*{lut}\)$")
+    deref = one(accepted, rf"^                        ({local}) = deref<[^\n]+>\(move {lut_ref}\)$")
+    lut_slice = one(accepted, rf"^                        ({local}) = &\(\*{deref}\) "
+                              rf"with_metadata\(copy {deref}\.metadata\)$")
+    left = one(accepted, rf"^                        ({local}) = copy \(\(\*s\)\)\.left_b$")
+    right = one(accepted, rf"^                        ({local}) = copy \(\(\*s\)\)\.right_b$")
+    body_sum = one(accepted, rf"^                        ({local}) = TraitClause0::ImpliedClause0::"
+                             rf"ImpliedClause0::ImpliedClause13::add\(move {left}, move {right}\)$")
+    accumulator = one(accepted, rf"^                        ({local}) = initial_accumulator<[^\n]+\]"
+                  rf"\(move {lut_slice}, move {body_sum}\)$")
+    for result, output in [(planned, "plan"), (table, "lut"), (accumulator, "initial")]:
+        converted = one(accepted, rf"^ +({local}) = map_err<[^\n]+\]"
+                        rf"\(move {result}, const convert<snarks::packed_monomial::Error>"
+                        r"\[impl_Display_for_Error\]\)$")
+        branch = one(accepted, rf"^ +({local}) = branch<[^\n]+>\(move {converted}\)$")
+        value = one(accepted, rf"^ +(val_\d+) = move \({branch} as variant ControlFlow::Continue\)\.0$")
+        one(accepted, rf"^ +{output} = move {value}$")
+
+    plan = one(accepted, rf"^ +({local}) = move plan$")
+    initial = one(accepted, rf"^ +({local}) = move initial$")
+    returned = one(accepted, rf"^ +({local}) = \(move {plan}, move {initial}\)$")
+    one(accepted, rf"^ +_0 = Result::Ok \{{ 0: move {returned} \}}$")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ir", type=Path)
@@ -246,9 +320,14 @@ def main():
                         help="check the callbacks passed to the verified PCS digest helper")
     parser.add_argument("--normalization", action="store_true",
                         help="check the calibrated statement normalization operands")
+    parser.add_argument("--public-inputs", action="store_true",
+                        help="check the verifier's public-input operand flow")
     args = parser.parse_args()
     ir = args.ir.read_text()
-    if args.normalization:
+    if args.public_inputs:
+        check_public_inputs(ir)
+        print("The calibrated public inputs use the expected dimensions, mask, plan, LUT, and body.")
+    elif args.normalization:
         check_statement_normalization(ir)
         print("The calibrated statement normalizer forwards all three masks and bodies in order.")
     elif args.deployed_digest:
