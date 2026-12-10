@@ -36,6 +36,30 @@ theorem batch_verify_flow_exact {S T U E P D F : Type}
         obtain ⟨drawn, _⟩ := step
         cases drawn <;> rfl
 
+/-- The prefix rejection is returned with the prefix transcript. -/
+theorem batch_verify_flow_prefix_rejection {S T U E P D F : Type}
+    (prepare : core.ops.function.FnOnce P S (core.result.Result T E × S))
+    (sample : core.ops.function.FnOnce D (S × T) (core.result.Result U E × S))
+    (finish : core.ops.function.FnOnce F U (core.result.Result Unit E))
+    (start afterPrepare : S) (preparation : P) (sampler : D) (finisher : F) (error : E)
+    (prefixReturn : prepare.call_once preparation start = ok (.Err error, afterPrepare)) :
+    statement.batch_verify_flow prepare sample finish start preparation sampler finisher =
+      ok (.Err error, afterPrepare) := by
+  simp only [batch_verify_flow_exact, prefixReturn, bind_tc_ok]
+
+/-- The sampler rejection is returned with the transcript from the failed draw. -/
+theorem batch_verify_flow_sampler_rejection {S T U E P D F : Type}
+    (prepare : core.ops.function.FnOnce P S (core.result.Result T E × S))
+    (sample : core.ops.function.FnOnce D (S × T) (core.result.Result U E × S))
+    (finish : core.ops.function.FnOnce F U (core.result.Result Unit E))
+    (start afterPrepare afterSample : S) (preparation : P) (sampler : D) (finisher : F)
+    (operands : T) (error : E)
+    (prefixReturn : prepare.call_once preparation start = ok (.Ok operands, afterPrepare))
+    (sampleReturn : sample.call_once sampler (afterPrepare, operands) = ok (.Err error, afterSample)) :
+    statement.batch_verify_flow prepare sample finish start preparation sampler finisher =
+      ok (.Err error, afterSample) := by
+  simp only [batch_verify_flow_exact, prefixReturn, sampleReturn, bind_tc_ok]
+
 /-- Once binding and sampling succeed, the driver forwards the tail's
 Rust return and retains the sampled transcript, including on tail rejection. -/
 theorem batch_verify_flow_return_of_sample {S T U E P D F : Type}
