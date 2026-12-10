@@ -191,6 +191,10 @@ if helper_includes:
         subprocess.run([tools / "charon", "pretty-print", out / "Parent.llbc"],
                        stdout=ir, check=True)
 
+if args.extract_contexts:
+    subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", out / "Parent.ir"],
+                   check=True)
+
 with (out / "aeneas.log").open("w") as log:
     subprocess.run(
         [tools / "aeneas", "-backend", "lean", "-dest", out, "-abort-on-error", out / "Parent.llbc"],

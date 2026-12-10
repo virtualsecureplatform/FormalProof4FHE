@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Check the ordered parent context inputs in Charon's --extract-contexts IR."""
+
+import argparse
+from pathlib import Path
+import re
+
+
+def one(text, pattern):
+    matches = re.findall(pattern, text, re.MULTILINE)
+    if len(matches) != 1:
+        raise SystemExit(f"Expected one match for {pattern}, found {len(matches)}")
+    return matches[0]
+
+
+def function(ir, name):
+    return one(ir, rf"^// Full name: snarks::packed_pbs::canonical::{name}\n"
+                   rf"fn {name}<[^\n]+\n[\s\S]*?^\{{\n([\s\S]*?)^\}}")
+
+
+def check(ir):
+    body = function(ir, "contexts")
+    local = r"_\d+"
+    array, operands = one(body, rf"^    ({local}) = \[((?:move {local}, )*move {local})\]$")
+    inputs = re.findall(local, operands)
+    expected = ["coefficients", "evaluations", "key", "inputs", "borrows", "helper"]
+    if len(inputs) != 17:
+        raise SystemExit(f"Expected 17 context inputs, found {len(inputs)}")
+
+    for operand, field in zip(inputs[:6], expected):
+        access = re.escape(f"((*pp)).{field}")
+        one(body, rf"^    {operand} = (?:copy {access}|&\(\*{access}\))$")
+    for index, operand in enumerate(inputs[6:10]):
+        entry = one(body, rf"^    {operand} = &\(\*\(\*({local})\)\)$")
+        base, offset = one(body, rf"^    {entry} = @ArrayIndexShared<[^\n]+, 4usize>"
+                                 rf"\(move ({local}), copy ({local})\)$")
+        one(body, rf"^    {base} = &\(\(\*pp\)\)\.accumulators$")
+        one(body, rf"^    {offset} = const {index}usize$")
+    one(body, rf"^    {inputs[10]} = &\(\*\(\(\*pp\)\)\.monomial\)$")
+    for index, operand in enumerate(inputs[11:]):
+        one(body, rf"^    {operand} = &\(\*\(\(\(\*pp\)\)\.final_stage\)\.{index}\)$")
+
+    borrowed = one(body, rf"^    ({local}) = &{array}$")
+    sliced = one(body, rf"^    ({local}) = @ArrayToSliceShared<[^\n]+, 17usize>\(move {borrowed}\)$")
+    iterator = one(body, rf"^    ({local}) = iter<[^\n]+>\(move {sliced}\)$")
+    mapped = one(body, rf"^    ({local}) = impl_Iterator_for_Iter::map<[^\n]+>"
+                       rf"(?:\[[^\n]+\])?\(move {iterator}, move {local}\)$")
+    one(body, rf"^    _0 = impl_Iterator_for_Map::collect<[^\n]+>"
+              rf"(?:\[[^\n]+\])?\(move {mapped}\)$")
+
+    wrapper = function(ir, "calibrated_contexts")
+    forwarded = one(wrapper, rf"^    ({local}) = &\(\*pp\)$")
+    one(wrapper, rf"^    _0 = contexts<[^\n]+>(?:\[[^\n]+\])?\(move {forwarded}\)$")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ir", type=Path)
+    args = parser.parse_args()
+    check(args.ir.read_text())
+    print("The calibrated context wrapper forwards all 17 role inputs in model order.")
+
+
+if __name__ == "__main__":
+    main()
