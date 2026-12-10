@@ -1118,6 +1118,10 @@ def main():
                                         "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_completed_driver",
                                         "HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_prepared_driver",
                                     )
+                                    if (has_lean_declaration(statement, "theorem", "batch_verify_flow_prefix_rejection") and
+                                            has_lean_declaration(statement, "theorem", "batch_verify_flow_sampler_rejection")):
+                                        capture += (sources / "ProductionNttBatchRejectionCapture.lean").read_text()
+                                        declarations += ("HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_early_rejection",)
                         if has_lean_declaration(statement, "theorem", "batch_finish_claims_indexed_exact"):
                             capture += (sources / "ProductionNttOpeningCapture.lean").read_text()
                             declarations += (
