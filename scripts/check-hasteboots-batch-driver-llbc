@@ -2,12 +2,47 @@
 """Check the native verify_many call and operand routing in Charon LLBC."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import runpy
 import subprocess
+import tarfile
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+PROBES = """\
+/// Forward to the production batch verifier for extraction.
+pub fn extract_live_verify_many<C, F, H>(
+    parameters: &Parameters<C>,
+    trans: &mut Transcript<F>,
+    commitment: &Commitment<H::Output>,
+    queries: &[Vec<MatrixPair<F>>],
+    values: &[Vec<F>],
+    proof: &BatchOpening<F, H::Output>,
+) -> Result<(), Error>
+where
+    F: PrimeField + Serialize,
+    H: Hash + Send + Sync,
+    C: RowCode<F> + Serialize,
+{
+    parameters.verify_many::<F, H>(trans, commitment, queries, values, proof)
+}
+
+/// Resolve the calibrated PCS trait method for compiler-IR inspection.
+pub fn extract_calibrated_pcs_verify_many(
+    parameters: &Parameters<BlockReedSolomonCode<algebra::Goldilocks>>,
+    transcript: &mut Transcript<algebra::Goldilocks>,
+    commitment: &Commitment<crate::utils::hash::Digest512>,
+    queries: &[Vec<MatrixPair<algebra::Goldilocks>>],
+    values: &[Vec<algebra::Goldilocks>],
+    proof: &BatchOpening<algebra::Goldilocks, crate::utils::hash::Digest512>,
+) -> Result<(), Error> {
+    <Parameters<BlockReedSolomonCode<algebra::Goldilocks>> as backend::CanonicalPcs<
+        algebra::Goldilocks, sha2::Sha512,
+    >>::verify_many(parameters, transcript, commitment, queries, values, proof)
+}
+"""
 METHOD = "pcs::matrix_weighted::{Parameters<C>}::verify_many"
 STORAGE = re.compile(r"(?:↳⚡ )?storage_(?:live|dead)\(\w+\)")
 CALL = re.compile(r"_7 = batch_verify_flow<&'\d+ mut Transcript<.+\]\]\(move _8, move _9, move _15, move _19\)")
@@ -46,7 +81,8 @@ def statements(declaration, call):
 
 
 def check(text):
-    declarations = text.split(f"// Full name: {METHOD}\n")
+    declaration = re.compile(rf"^(?:// Full name: {re.escape(METHOD)}$|pub fn {re.escape(METHOD)}<)", re.MULTILINE)
+    declarations = declaration.split(text)
     if len(declarations) != 2:
         raise ValueError("Expected exactly one native verify_many declaration")
     if statements(declarations[1], CALL) != EXPECTED:
@@ -130,16 +166,61 @@ def check_canonical_pcs(text):
             raise ValueError("Calibrated CanonicalPcs dispatch differs from the matrix-weighted verifier")
 
 
+def extract(charon, repository):
+    interop = ROOT / "interop/hasteboots-calibrated"
+    pin = json.loads((interop / "profile.json").read_text())["source_commit"]
+    out = Path(tempfile.mkdtemp(prefix="batch-driver-llbc-", dir=ROOT / "build"))
+    print(f"Compiler IR output: {out}", flush=True)
+    with tempfile.TemporaryDirectory(prefix="batch-driver-source-") as scratch:
+        work = Path(scratch)
+        archive = work / "source.tar"
+        subprocess.run(
+            ["git", "-C", repository, "archive", "--format=tar", "-o", archive, pin], check=True,
+        )
+        source = work / "source"
+        source.mkdir()
+        with tarfile.open(archive) as tree:
+            tree.extractall(source, filter="data")
+        subprocess.run(["git", "apply", interop / "export-vector.patch"], cwd=source, check=True)
+        with (source / "pcs/src/matrix_weighted.rs").open("a") as code:
+            code.write("\n" + PROBES)
+
+        def translate(package, item_names):
+            llbc = out / f"{package}.llbc"
+            starts = [arg for item in item_names for arg in ("--start-from", item)]
+            subprocess.run(
+                [charon, "cargo", "--preset=aeneas", *starts, "--dest-file", llbc, "--",
+                 "-p", package, "--lib", "--offline", "--locked", "--target-dir", work / "target"],
+                cwd=source, check=True,
+            )
+            return llbc
+
+        pcs = translate("pcs", (
+            "crate::matrix_weighted::extract_live_verify_many",
+            "crate::matrix_weighted::extract_calibrated_pcs_verify_many",
+        ))
+        ntt = translate("snarks", ("crate::packed_ntt::verify_canonical",))
+        return pcs, ntt, pcs
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("llbc", type=Path)
+    parser.add_argument("llbc", type=Path, nargs="?")
+    parser.add_argument("--source", type=Path, help="extract all three routes from the pinned commit in this Git repository")
     parser.add_argument("--ntt-llbc", type=Path)
     parser.add_argument("--canonical-llbc", type=Path)
     args = parser.parse_args()
+    if args.source:
+        if args.llbc or args.ntt_llbc or args.canonical_llbc:
+            parser.error("--source cannot be combined with pre-extracted LLBC inputs")
+    elif not args.llbc:
+        parser.error("provide an LLBC file or --source")
     charon = ROOT / "build/aeneas-release/charon"
     pins = runpy.run_path(str(ROOT / "scripts/extract-hasteboots-sampler"))["TOOLS"]
     if hashlib.sha256(charon.read_bytes()).hexdigest() != pins["charon"]:
         raise SystemExit("Unexpected Charon binary")
+    if args.source:
+        args.llbc, args.ntt_llbc, args.canonical_llbc = extract(charon, args.source.resolve())
     try:
         check(subprocess.check_output([charon, "pretty-print", args.llbc], text=True))
         if args.ntt_llbc:
