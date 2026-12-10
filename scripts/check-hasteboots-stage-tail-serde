@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Check accumulator, monomial, and key-switch transcript serializers against the Lean models."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tomllib
+
+
+def compact(code):
+    return re.sub(r"\s+", "", code)
+
+
+def check_pinned_stage_tail_domains(source):
+    root = Path(__file__).resolve().parents[1]
+    profile = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())
+    commit = profile["source_commit"]
+
+    backend = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:pcs/src/matrix_weighted/backend.rs"], text=True)
+    acc = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_accumulator.rs"], text=True)
+    mono = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_monomial/canonical.rs"], text=True)
+    ks = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_key_switch/canonical/protocol.rs"], text=True)
+    ks_cmp = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_key_switch/canonical/protocol/comparison.rs"], text=True)
+
+    params_impl = re.findall(
+        r"impl<F, H, C> CanonicalPcs<F, H> for Parameters<C>.*?^\}", backend, re.M | re.S)
+    if len(params_impl) != 1 or 'const ACCUMULATOR_DOMAIN: &\'static [u8] = b"packed accumulator canonical linkage v1";' not in params_impl[0]:
+        raise SystemExit("Unexpected Parameters<C> CanonicalPcs::ACCUMULATOR_DOMAIN")
+
+    checks = (
+        (acc, "trans.append_message(P::ACCUMULATOR_DOMAIN, &(shape, initial, final_acc, contexts),);"),
+        (mono, '''trans.append_message(
+            b"packed canonical backend expected monomial product v1",
+            &(
+                plan,
+                root,
+                evaluation_parameters.context().map_err(convert)?,
+                contexts,
+            ),
+        );'''),
+        (mono, 'trans.append_message(b"public canonical monomial NTT roots", &proof.evaluations);'),
+        (ks_cmp, 'b"canonical shared-comparison final key switch v1"'),
+        (ks, '''trans.append_message(
+            b"packed canonical backend original key switch v1",
+            &(key, EF::D, contexts, acc, a, b, co, ev, input),
+        );'''),
+        (ks, '''trans.append_message(
+            b"canonical key-switch known input v1",
+            &(
+                pp.context().map_err(convert)?,
+                root,
+                pp.normalize_values(table.values().to_vec()),
+            ),
+        );'''),
+    )
+    for text, expected in checks:
+        if compact(expected) not in compact(text):
+            raise SystemExit(f"Missing expected stage-tail append: {expected}")
+
+    print("Checked pinned ACCUMULATOR_DOMAIN and all six accumulator / monomial / key-switch append_message call sites.")
+
+
+def check_stage_tail_records(records, helper):
+    names = {
+        ("packed_accumulator", "Shape"): "AccumulatorShape",
+        ("packed_monomial", "Plan"): "MonomialPlan",
+        ("packed_key_switch", "Config"): "SwitchingConfig",
+    }
+    rust = """pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeStruct: SerializeStruct<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_struct(self, name: &str, len: usize) -> Result<Self::SerializeStruct, Self::Error>;
+}
+pub trait SerializeStruct {
+    type Ok;
+    type Error;
+    fn serialize_field(&mut self, key: &str, value: &Vec<u8>) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+"""
+    for module, name, fields, body in records:
+        target = names.get((module, name), name)
+        declaration = "".join(f"    {field}: Vec<u8>,\n" for field in fields)
+        adapted = body.replace("_serde::ser::", "").replace("_serde::", "")
+        rust += f"\npub struct {target} {{\n{declaration}}}\n"
+        rust += f"""impl {target} {{
+    pub fn serialize<S: Serializer>(&self, __serializer: S) -> Result<S::Ok, S::Error> {{
+{adapted.strip()}
+    }}
+}}
+"""
+    lean = helper["check_extracted"](
+        "stage_tail_records", rust, "ConstructedGoldClassicalStandardEntry", ("StageTailRecordsProof.lean.in",),
+        ("accumulator_shape_bytes", "monomial_plan_bytes", "switching_config_bytes",
+         "expected_key_bytes", "commitment_bytes"),
+    )
+    print("Lean verified derived AccumulatorShape, MonomialPlan, SwitchingConfig, ExpectedKey, and Commitment serializers.")
+    return lean
+
+
+def check_stage_tail_tuples(implementations, crate_root, dependencies, helper):
+    tri, = re.findall(r"^        macro_rules! tri \{.*?^        \}", crate_root, re.M | re.S)
+    tuples, = re.findall(r"^macro_rules! tuple_impls \{.*?^\}", implementations, re.M | re.S)
+    serialize, = re.findall(r"^macro_rules! tuple_impl_body \{.*?^\}", implementations, re.M | re.S)
+    arities = [re.findall(rf"^    {n} => \(.*?\)$", implementations, re.M)[0] for n in (2, 3, 4, 9)]
+    tuples = tuples.replace("impl<$($name),+> Serialize for", "impl<$($name),+> SerializeTupleValue for", 1)
+    rust = """pub trait Serialize {
+    fn bytes(&self) -> Vec<u8>;
+}
+
+pub trait SerializeTupleValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeTuple: SerializeTuple<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_tuple(self, len: usize) -> Result<Self::SerializeTuple, Self::Error>;
+}
+
+pub trait SerializeTuple {
+    type Ok;
+    type Error;
+    fn serialize_element<T: Serialize>(&mut self, item: &T) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+""" + "\n".join([tri, tuples, serialize, "tuple_impls! {", *arities, "}"]) + "\n"
+    composed = (
+        "pair_tuple_payload",
+        "triple_tuple_payload",
+        "quad_tuple_payload",
+        "nine_tuple_payload",
+        "accumulator_shape_field_encodes",
+        "monomial_plan_field_encodes",
+        "expected_key_field_encodes",
+        "append_accumulator_linkage",
+        "append_monomial_binding",
+        "append_monomial_roots",
+        "append_key_switch_shared",
+        "append_key_switch_binding",
+        "append_key_switch_known_input",
+    )
+    lean = helper["check_extracted"](
+        "stage_tail_tuples", rust, "ConstructedGoldClassicalStandardEntry", ("StageTailSerdeProof.lean.in",),
+        (), dependencies=dependencies, composed_declarations=composed,
+    )
+    print("Lean verified all six accumulator, monomial, and key-switch transcript appends end-to-end.")
+    return lean
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("snarks_expanded", type=Path, help="expanded snarks crate")
+    parser.add_argument("pcs_expanded", type=Path, help="expanded pcs crate")
+    parser.add_argument("lock", type=Path, help="HasteBoots Cargo.lock")
+    parser.add_argument("bincode", type=Path, help="Cargo's cached bincode .crate archive")
+    parser.add_argument("serde_core", type=Path, help="Cargo's cached serde_core .crate archive")
+    parser.add_argument("hasteboots", type=Path, help="HasteBoots git repository")
+    parser.add_argument("classical_frame", type=Path, help="Checked ClassicalFrame.lean extraction")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    helper = runpy.run_path(str(root / "scripts/check-hasteboots-parent-serde"))
+    radix_helper = runpy.run_path(str(root / "scripts/check-hasteboots-radix-linear-serde"))
+
+    records = helper["derived_records"](args.snarks_expanded.read_text(), {
+        "packed_accumulator": {"Shape": "polynomial_size rounds padded_rounds"},
+        "packed_monomial": {"Plan": "polynomial_size rotations padded_rounds"},
+        "packed_key_switch": {
+            "Config": "n lwe bits repetitions",
+            "ExpectedKey": "config context roots",
+        },
+    })
+    records.extend(helper["derived_records"](args.pcs_expanded.read_text(), {
+        "matrix_weighted": {"Commitment": "root"},
+    }))
+    check_pinned_stage_tail_domains(args.hasteboots)
+
+    lock = tomllib.loads(args.lock.read_text())
+    helper["check_bincode"](args.bincode, lock)
+    radix_helper["check_bincode_unit_and_str"](args.bincode, lock)
+    implementations, crate_root = helper["check_serde_core"](args.serde_core, lock)
+
+    records_lean = check_stage_tail_records(records, helper)
+    integers_lean = helper["check_integer_encoders"](args.bincode, lock)
+    digest_lean = helper["check_digest"](args.hasteboots)
+    check_stage_tail_tuples(
+        implementations, crate_root,
+        (args.classical_frame, integers_lean, digest_lean, records_lean),
+        helper,
+    )
+
+
+if __name__ == "__main__":
+    main()

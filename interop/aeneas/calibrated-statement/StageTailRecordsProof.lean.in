@@ -1,0 +1,107 @@
+
+namespace stage_tail_records
+
+open FormalProof4FHE.HasteBoots
+
+def bytesOf (bytes : alloc.vec.Vec Std.U8) : InputIndexedOracle.Input :=
+  bytes.val.map (fun byte => byte.bv.toFin)
+
+def recordFields : Serializer InputIndexedOracle.Input InputIndexedOracle.Input Unit InputIndexedOracle.Input where
+  serialize_struct state _ _ := ok (.Ok state)
+  SerializeStructInst := {
+    serialize_field state _ value := ok (.Ok (), state ++ bytesOf value)
+    «end» := fun state => ok (.Ok state)
+  }
+
+private theorem count_add (x z : Std.Usize) (same : x.val + 1 = z.val) :
+    x + 1#usize = ok z := by
+  obtain ⟨next, computed, equals, _⟩ := WP.spec_imp_exists
+    (Usize.add_bv_spec (x := x) (y := 1#usize) (by scalar_tac))
+  have sameNext : next = z := UScalar.eq_of_val_eq (equals.trans same)
+  exact sameNext ▸ computed
+
+private theorem count_zero : UScalar.cast_fromBool .Usize false = 0#usize := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_fromBool_val_eq]
+  rfl
+
+private theorem count_1 : 0#usize + 1#usize = ok 1#usize := count_add _ _ rfl
+private theorem count_2 : 1#usize + 1#usize = ok 2#usize := count_add _ _ rfl
+private theorem count_3 : 2#usize + 1#usize = ok 3#usize := count_add _ _ rfl
+private theorem count_4 : 3#usize + 1#usize = ok 4#usize := count_add _ _ rfl
+
+theorem accumulator_shape_bytes (native : AccumulatorShape) (model : NativeGoldAccumulatorWire.Shape)
+    (state : InputIndexedOracle.Input)
+    (polyBytes : bytesOf native.polynomial_size = NativePrefixCodec.usize.encode model.polynomialSize)
+    (roundsBytes : bytesOf native.rounds = NativePrefixCodec.usize.encode model.rounds)
+    (paddedBytes : bytesOf native.padded_rounds = NativePrefixCodec.usize.encode model.paddedRounds) :
+    AccumulatorShape.serialize recordFields native state =
+      ok (.Ok (state ++ NativeGoldAccumulatorWire.shapeCodec.encode model)) := by
+  simp only [AccumulatorShape.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2, count_3,
+    polyBytes, roundsBytes, paddedBytes]
+  simp only [NativeGoldAccumulatorWire.shapeCodec, NativeGoldAccumulatorWire.shapeEquiv,
+    NativePrefixCodec.transport, NativePrefixCodec.product, List.append_assoc]
+  rfl
+
+theorem monomial_plan_bytes (native : MonomialPlan) (plan : NativeGoldPbsPublicInputs.Plan)
+    (fits : plan.rotations.length < 2 ^ 64)
+    (state : InputIndexedOracle.Input)
+    (polyBytes : bytesOf native.polynomial_size = NativeUsizeMessage.encode plan.n)
+    (rotBytes : bytesOf native.rotations = (NativePrefixCodec.vector NativePrefixCodec.usize).encode ⟨plan.rotations, fits⟩)
+    (paddedBytes : bytesOf native.padded_rounds = NativeUsizeMessage.encode plan.paddedRounds) :
+    MonomialPlan.serialize recordFields native state =
+      ok (.Ok (state ++ (NativeUsizeMessage.encode plan.n ++
+        ((NativePrefixCodec.vector NativePrefixCodec.usize).encode ⟨plan.rotations, fits⟩ ++
+          NativeUsizeMessage.encode plan.paddedRounds)))) := by
+  simp only [MonomialPlan.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2, count_3,
+    polyBytes, rotBytes, paddedBytes, List.append_assoc]
+
+theorem switching_config_bytes (native : SwitchingConfig) (model : NativeGoldPbsSetupWire.SwitchingConfig)
+    (state : InputIndexedOracle.Input)
+    (nBytes : bytesOf native.n = NativePrefixCodec.usize.encode model.n)
+    (lweBytes : bytesOf native.lwe = NativePrefixCodec.usize.encode model.lwe)
+    (bitsBytes : bytesOf native.bits = NativeGoldPbsSetupWire.bitsCodec.encode model.bits)
+    (repetitionsBytes : bytesOf native.repetitions = NativePrefixCodec.usize.encode model.repetitions) :
+    SwitchingConfig.serialize recordFields native state =
+      ok (.Ok (state ++ NativeGoldPbsSetupWire.switchingCodec.encode model)) := by
+  simp only [SwitchingConfig.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2, count_3, count_4,
+    nBytes, lweBytes, bitsBytes, repetitionsBytes]
+  simp only [NativeGoldPbsSetupWire.switchingCodec, NativeGoldPbsSetupWire.switchingFields,
+    NativePrefixCodec.transport, NativePrefixCodec.product, List.append_assoc]
+  rfl
+
+theorem expected_key_bytes (native : ExpectedKey) (model : NativeGoldPbsSetupWire.SwitchingKey)
+    (state : InputIndexedOracle.Input)
+    (configBytes : bytesOf native.config = NativeGoldPbsSetupWire.switchingCodec.encode model.config)
+    (contextBytes : bytesOf native.context = NativeByteCodec.digest.encode model.context)
+    (rootsBytes : bytesOf native.roots = NativeGoldPbsSetupWire.rootsCodec.encode model.roots) :
+    ExpectedKey.serialize recordFields native state =
+      ok (.Ok (state ++ NativeGoldPbsSetupWire.keyCodec.encode model)) := by
+  simp only [ExpectedKey.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2, count_3,
+    configBytes, contextBytes, rootsBytes]
+  simp only [NativeGoldPbsSetupWire.keyCodec, NativeGoldPbsSetupWire.keyFields,
+    NativePrefixCodec.transport, NativePrefixCodec.product, List.append_assoc]
+  rfl
+
+theorem commitment_bytes (native : Commitment) (root : NativeRootMessage.Digest)
+    (state : InputIndexedOracle.Input) (rootBytes : bytesOf native.root = NativeByteCodec.digest.encode root) :
+    Commitment.serialize recordFields native state =
+      ok (.Ok (state ++ NativeByteCodec.digest.encode root)) := by
+  simp only [Commitment.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch, count_zero, count_1, rootBytes]
+
+#print axioms accumulator_shape_bytes
+#print axioms monomial_plan_bytes
+#print axioms switching_config_bytes
+#print axioms expected_key_bytes
+#print axioms commitment_bytes
+
+end stage_tail_records
