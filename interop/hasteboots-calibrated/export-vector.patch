@@ -393,13 +393,21 @@ diff --git a/helper/src/classical_transcript.rs b/helper/src/classical_transcrip
 +    draws
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
-index 5215991..d87b08e 100644
+index 5215991..6b9cc4f 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
-@@ -500,79 +500,86 @@
-         let stride = blocks * block;
-         let rows = (1usize << self.left_vars) * self.width;
-         let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
+@@ -492,87 +492,105 @@
+         H: Hash + Send + Sync,
+         C: RowCode<F> + Serialize,
+     {
+-        self.bind_many::<F, H>(trans, commitment, queries, values)?;
+-        let (representatives, groups) = self.query_groups(queries);
+-        let cols = self.code.message_len();
+-        let blocks = self.code.codeword_blocks();
+-        let block = self.code.block_width();
+-        let stride = blocks * block;
+-        let rows = (1usize << self.left_vars) * self.width;
+-        let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
 -        if proof.test.len() != self.width * cols
 -            || proof.evaluations.len() != representatives.len()
 -            || proof
@@ -413,13 +421,8 @@ index 5215991..d87b08e 100644
 -                .iter()
 -                .any(|c| c.values.len() != rows * block || c.path.len() != path_len)
 -        {
-+        if !batch_opening_dimensions(
-+            &proof.test, &proof.evaluations, &proof.columns, self.width * cols,
-+            representatives.len(), self.queries.min(blocks),
-+            |column| column.values.len() == rows * block && column.path.len() == path_len,
-+        ) {
-             return Err(Error("malformed batch opening dimensions"));
-         }
+-            return Err(Error("malformed batch opening dimensions"));
+-        }
 -        let random = trans.get_vec_challenge(b"mw batch random linear test", self.width * rows);
 -        let structured = representatives
 -            .iter()
@@ -428,6 +431,32 @@ index 5215991..d87b08e 100644
 -        trans.append_message(
 -            b"mw batch linear responses",
 -            &(&proof.test, &proof.evaluations),
++        let (trans, (representatives, groups, _, blocks, block, stride, rows, _)) =
++            batch_verify_prefix(
++                trans, Error("malformed batch opening dimensions"),
++                |trans| {
++                    self.bind_many::<F, H>(trans, commitment, queries, values)?;
++                    Ok(trans)
++                },
++                || {
++                    let (representatives, groups) = self.query_groups(queries);
++                    let cols = self.code.message_len();
++                    let blocks = self.code.codeword_blocks();
++                    let block = self.code.block_width();
++                    let stride = blocks * block;
++                    let rows = (1usize << self.left_vars) * self.width;
++                    let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
++                    (representatives, groups, cols, blocks, block, stride, rows, path_len)
++                },
++                |prepared| {
++                    let (representatives, _, cols, blocks, block, _, rows, path_len) = prepared;
++                    batch_opening_dimensions(
++                        &proof.test, &proof.evaluations, &proof.columns, self.width * *cols,
++                        representatives.len(), self.queries.min(*blocks),
++                        |column| column.values.len() == *rows * *block && column.path.len() == *path_len,
++                    )
++                },
++            )?;
 +        let (samples, _) = batch_draw_samples(
 +            trans,
 +            |trans| {
@@ -550,7 +579,7 @@ index 5215991..d87b08e 100644
      }
 
      fn bind_many<F, H>(
-@@ -587,44 +594,24 @@
+@@ -587,44 +605,24 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -607,7 +636,7 @@ index 5215991..d87b08e 100644
      }
 
      fn bind<F, H>(
-@@ -659,39 +646,37 @@
+@@ -659,39 +657,37 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -675,7 +704,7 @@ index 5215991..d87b08e 100644
      }
 
      fn aggregate<F: PrimeField>(&self, table: &PackedTable<F>, weights: &[F]) -> Vec<F>
-@@ -739,20 +724,18 @@
+@@ -739,20 +735,18 @@
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -702,7 +731,7 @@ index 5215991..d87b08e 100644
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +871,14 @@
+@@ -888,12 +882,14 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -721,7 +750,7 @@ index 5215991..d87b08e 100644
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1072,415 @@
+@@ -1087,3 +1083,432 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -1136,6 +1165,23 @@ index 5215991..d87b08e 100644
 +    let encoded = encode();
 +    let checked = workers(encoded);
 +    finish(checked)
++}
++
++/// Bind and validate a batch opening before drawing any challenges.
++pub fn batch_verify_prefix<S, T, E, B, P, V>(
++    transcript: S, dimension_error: E, bind: B, prepare: P, validate: V,
++) -> Result<(S, T), E>
++where
++    B: FnOnce(S) -> Result<S, E>,
++    P: FnOnce() -> T,
++    V: FnOnce(&T) -> bool,
++{
++    let transcript = bind(transcript)?;
++    let prepared = prepare();
++    if !validate(&prepared) {
++        return Err(dimension_error);
++    }
++    Ok((transcript, prepared))
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644

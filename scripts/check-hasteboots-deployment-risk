@@ -1372,6 +1372,8 @@ def main():
         declarations += ("HasteBootsExtractedStatement.batch_atomic_reply_count_exact",)
     if has_lean_declaration(statement, "theorem", "batch_verify_sampled_tail_exact"):
         declarations += ("HasteBootsExtractedStatement.batch_verify_sampled_tail_exact",)
+    if has_lean_declaration(statement, "theorem", "batch_verify_prefix_exact"):
+        declarations += ("HasteBootsExtractedStatement.batch_verify_prefix_exact",)
     if has_lean_declaration(statement, "theorem", "batch_draw_samples_of_columns"):
         declarations += (
             "HasteBootsExtractedStatement.batch_draw_samples_exact",
