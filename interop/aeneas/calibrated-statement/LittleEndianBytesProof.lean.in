@@ -1,0 +1,31 @@
+
+namespace HasteBootsExtractedBytes
+
+open FormalProof4FHE.HasteBoots
+
+theorem bitvec_to_le_bytes (width : Nat) (value : BitVec (8 * width)) :
+    value.toLEBytes.map BitVec.toFin = TranscriptFrame.littleEndian width value.toNat := by
+  induction width with
+  | zero =>
+    simp [BitVec.toLEBytes, TranscriptFrame.littleEndian]
+  | succ width ih =>
+    have positive : 0 < 8 * (width + 1) := by omega
+    have tailWidth : 8 * (width + 1) - 8 = 8 * width := by omega
+    have tailSmall : value.toNat / 256 < 2 ^ (8 * width) := by
+      apply (Nat.div_lt_iff_lt_mul (by decide : 0 < 256)).2
+      simpa [Nat.mul_succ, Nat.pow_add] using value.isLt
+    rw [BitVec.toLEBytes, ite_eq_left positive]
+    simp only [List.map_cons, TranscriptFrame.littleEndian]
+    congr 1
+    · apply Fin.ext
+      simp
+    · rw [ih]
+      apply congrArg (TranscriptFrame.littleEndian width)
+      calc
+        ((value >>> (8 : Nat)).setWidth (8 * (width + 1) - 8)).toNat =
+            (value.toNat / 256) % 2 ^ (8 * width) := by
+          simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
+            tailWidth, show 2 ^ 8 = 256 by decide]
+        _ = value.toNat / 256 := Nat.mod_eq_of_lt tailSmall
+
+end HasteBootsExtractedBytes
