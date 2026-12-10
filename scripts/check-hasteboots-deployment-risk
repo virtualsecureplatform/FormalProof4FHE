@@ -1401,6 +1401,8 @@ def main():
         declarations += ("HasteBootsExtractedStatement.batch_verify_prefix_exact",)
     if has_lean_declaration(statement, "theorem", "batch_verify_flow_exact"):
         declarations += ("HasteBootsExtractedStatement.batch_verify_flow_exact",)
+    if has_lean_declaration(statement, "theorem", "ntt_verify_opening_inputs_acceptance_iff"):
+        declarations += ("HasteBootsExtractedStatement.ntt_verify_opening_inputs_acceptance_iff",)
     if has_lean_declaration(statement, "theorem", "ntt_extracted_batch_callback_of_driver"):
         declarations += ("HasteBootsExtractedStatement.ntt_extracted_batch_callback_of_driver",)
     if has_lean_declaration(statement, "theorem", "batch_verify_flow_prefix_rejection"):
