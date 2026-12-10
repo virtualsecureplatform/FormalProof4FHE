@@ -284,6 +284,59 @@ def check_sampler(text):
         raise ValueError("Native sampling callback differs from the extracted sampler handoff")
 
 
+def check_sampler_draw_callbacks(text):
+    sampler = f"{METHOD}::closure#1"
+
+    def check_body(suffix, stage, expected):
+        closure = f"{sampler}::closure{suffix}"
+        body = callback_statements(
+            text, lambda name: name.startswith(f"{sampler}::{{impl FnOnce<")
+            and f" for {closure}<" in name and name.endswith("::call_once"), stage,
+        )
+
+        def normalize(statement):
+            if match := re.fullmatch(r"conditional_drop\[.+\] (\w+)", statement):
+                return f"<drop {match[1]}>"
+            if match := re.fullmatch(r"(\w+ = \w+)<.+>\[.+\](\(.*\))", statement):
+                return match[1] + match[2]
+            return re.sub(r"(deref|@ArrayToSliceShared)<'(?:\d+|_),", r"\1<'_,", statement)
+
+        if list(map(normalize, body)) != expected:
+            raise ValueError(f"Native {stage} callback differs from the extracted sampler")
+
+    field_label = ", ".join(f"const {byte}u8" for byte in b"mw batch random linear test")
+    response_label = ", ".join(f"const {byte}u8" for byte in b"mw batch linear responses")
+    check_body("", "field draw", [
+        "trans = move tupled_args.0", "_5 = &two-phase-mut (*trans)", f"_15 = [{field_label}]",
+        "_16 = &_15", "_8 = move _16", "_7 = &(*_8)",
+        "_6 = @ArrayToSliceShared<'_, u8, 27usize>(move _7)",
+        "_10 = copy ((*(_1).0)).width", "_11 = copy (*(_1).1)", "_12 = copy _10 panic.* copy _11",
+        "_9 = move _12", "random = get_vec_challenge(move _5, move _6, move _9)",
+        "_13 = move random", "_14 = &mut (*trans)", "_0 = (move _13, move _14)",
+        "<drop _13>", "<drop random>", "return",
+    ])
+    check_body("#1", "structured weights", [
+        "_6 = &(*(_1).0)", "_5 = &(*_6)", "_4 = deref<'_, usize, Global>(move _5)",
+        "_3 = &(*_4) with_metadata(copy _4.metadata)", "_8 = &(*(_1).1) with_metadata(copy (_1).1.metadata)",
+        "_9 = &(*(_1).2)", f"_7 = {sampler}::closure#1::closure {{ 0: move _8, 1: move _9 }}",
+        "_0 = batch_collect_structured(move _3, move _7)", "return",
+    ])
+    check_body("#2", "response binding", [
+        "trans = move tupled_args.0", "_6 = &two-phase-mut (*trans)", f"_15 = [{response_label}]",
+        "_16 = &_15", "_9 = move _16", "_8 = &(*_9)",
+        "_7 = @ArrayToSliceShared<'_, u8, 25usize>(move _8)",
+        "_13 = &((*(_1).0)).test", "_14 = &((*(_1).0)).evaluations", "_12 = (move _13, move _14)",
+        "_11 = &_12", "_10 = &(*_11)", "_5 = append_message(move _6, move _7, move _10)",
+        "_4 = &mut (*trans)", "_0 = &mut (*_4)", "return",
+    ])
+    check_body("#3", "column draw", [
+        "trans = move tupled_args.0", "_5 = &two-phase-mut (*trans)", "_6 = copy (*(_1).0)",
+        "_7 = copy ((*(_1).1)).queries", "indices = sample_columns(move _5, move _6, move _7)",
+        "_8 = move indices", "_9 = &mut (*trans)", "_0 = (move _8, move _9)",
+        "<drop _8>", "<drop indices>", "return",
+    ])
+
+
 def check_tail(text):
     tail = f"{METHOD}::closure#2"
     callback = callback_statements(
@@ -482,6 +535,7 @@ def main():
         check_prefix(pcs)
         check_binding(pcs)
         check_sampler(pcs)
+        check_sampler_draw_callbacks(pcs)
         check_tail(pcs)
         if args.ntt_llbc:
             check_ntt(subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True))
@@ -493,6 +547,7 @@ def main():
     print("Native preparation routes the transcript and captured operands through the extracted prefix.")
     print("Native binding forwards the checked inputs, context callback and transcript writer to the extracted binder.")
     print("Native sampling forwards the sampler transcript and packs the prefix geometry and sampled operands for the tail.")
+    print("Native sampler callbacks use the checked field label and count, structured query inputs, response frame, and column draw inputs.")
     print("Native finisher routes the column counts and captured encoder, workers and claim finish through the sampled tail.")
     if args.ntt_llbc:
         print("Native NTT callbacks forward the selected source and opening operands to the PCS trait call.")
