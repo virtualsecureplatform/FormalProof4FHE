@@ -1016,6 +1016,9 @@ def main():
                         "HasteBootsExtractedStatement.bound_batch_groups_exact",
                         "HasteBootsExtractedStatement.bound_batch_grouped_dimensions_exact",
                     )
+                    if has_lean_declaration(statement, "theorem", "batch_verify_prefix_exact"):
+                        capture += (sources / "ProductionBatchPrefix.lean").read_text()
+                        declarations += ("HasteBootsExtractedStatement.production_batch_verify_prefix_exact",)
                 if has_lean_declaration(statement, "theorem", "finish_fold_suffix_exact"):
                     capture += (sources / "ProductionFinishSuffixCapture.lean").read_text()
                     declarations += (
