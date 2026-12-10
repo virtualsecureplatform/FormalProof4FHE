@@ -13,8 +13,8 @@ def one(text, pattern):
     return matches[0]
 
 
-def function(ir, name):
-    return one(ir, rf"^// Full name: snarks::packed_pbs::canonical::{name}\n"
+def function(ir, name, qualified=None):
+    return one(ir, rf"^// Full name: snarks::packed_pbs::canonical::{qualified or name}\n"
                    rf"fn {name}<[^\n]+\n[\s\S]*?^\{{\n([\s\S]*?)^\}}")
 
 
@@ -43,14 +43,26 @@ def check(ir):
     borrowed = one(body, rf"^    ({local}) = &{array}$")
     sliced = one(body, rf"^    ({local}) = @ArrayToSliceShared<[^\n]+, 17usize>\(move {borrowed}\)$")
     iterator = one(body, rf"^    ({local}) = iter<[^\n]+>\(move {sliced}\)$")
-    mapped = one(body, rf"^    ({local}) = impl_Iterator_for_Iter::map<[^\n]+>"
-                       rf"(?:\[[^\n]+\])?\(move {iterator}, move {local}\)$")
+    mapped, callback = one(body, rf"^    ({local}) = impl_Iterator_for_Iter::map<[^\n]+>"
+                                 rf"\[[^\n]+\]\(move {iterator}, move ({local})\)$")
+    one(body, rf"^    {callback} = closure \{{  \}}$")
     one(body, rf"^    _0 = impl_Iterator_for_Map::collect<[^\n]+>"
-              rf"(?:\[[^\n]+\])?\(move {mapped}\)$")
+              rf"\[[^\n]*impl_FromIterator_Result_for_Result<Clause1_Output, snarks::packed_pbs::Error, "
+              rf"Vec<Clause1_Output>>\[impl_FromIterator_for_Vec_Global<Clause1_Output>\]\]"
+              rf"\(move {mapped}\)$")
+
+    closure = function(ir, "call_mut", r"contexts::\{impl FnMut[^\n]+\}::call_mut")
+    parameter = one(closure, r"^    (\w+) = move tupled_args\.0$")
+    receiver = one(closure, rf"^    ({local}) = &\(\*\(\*{parameter}\)\)$")
+    result = one(closure, rf"^    ({local}) = TraitClause4::context<[^\n]+>\(move {receiver}\)$")
+    one(closure, rf"^    _0 = map_err<[^\n]+>\[[^\n]+\]\(move {result}, "
+                 r"const convert<Clause4_Error>\[TraitClause4::ImpliedClause6\]\)$")
 
     wrapper = function(ir, "calibrated_contexts")
     forwarded = one(wrapper, rf"^    ({local}) = &\(\*pp\)$")
-    one(wrapper, rf"^    _0 = contexts<[^\n]+>(?:\[[^\n]+\])?\(move {forwarded}\)$")
+    one(wrapper, rf"^    _0 = contexts<[^\n]+Goldilocks, [^\n]+OidSha512[^\n]+>"
+                 rf"\[[^\n]+impl_CanonicalPcs_for_Parameters<[^\n]+BlockReedSolomonCode<Goldilocks>"
+                 rf"[^\n]+\]\(move {forwarded}\)$")
 
 
 def main():
@@ -58,7 +70,7 @@ def main():
     parser.add_argument("ir", type=Path)
     args = parser.parse_args()
     check(args.ir.read_text())
-    print("The calibrated context wrapper forwards all 17 role inputs in model order.")
+    print("The calibrated context wrapper maps all 17 ordered roles through context and collects the results.")
 
 
 if __name__ == "__main__":
