@@ -22,11 +22,17 @@ parser.add_argument(
     "--extract-append", action="store_true",
     help="probe the append wrapper; inspect Parent.llbc and aeneas.log if translation fails",
 )
-args = parser.parse_args()
-append_includes = (
-    ["--include", "crate::packed_pbs::canonical::calibrated_append_parent"]
-    if args.extract_append else []
+parser.add_argument(
+    "--extract-contexts", action="store_true",
+    help="probe the ordered context collection and its calibrated wrapper",
 )
+args = parser.parse_args()
+helper_includes = []
+if args.extract_append:
+    helper_includes.extend(["--include", "crate::packed_pbs::canonical::calibrated_append_parent"])
+if args.extract_contexts:
+    for name in ("calibrated_contexts", "contexts"):
+        helper_includes.extend(["--include", f"crate::packed_pbs::canonical::{name}"])
 pin = json.loads((interop / "profile.json").read_text())["source_commit"]
 tools = root / "build/aeneas-release"
 pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
@@ -176,10 +182,15 @@ fn calibrated_append_parent(
           "--include", "crate::packed_pbs::canonical::extract_classical_prefix",
           "--include", "crate::packed_pbs::canonical::calibrated_bind",
           "--include", "crate::packed_pbs::canonical::classical::PROTOCOL_VERSION",
-          *append_includes,
+          *helper_includes,
           "--start-from", "crate::packed_pbs::canonical::extract_classical_prefix",
           "--dest-file", out/"Parent.llbc", "--", "-p", "snarks", "--lib", "--offline", "--locked",
           "--target-dir", work / "target"], cwd=source, stdout=log, stderr=subprocess.STDOUT, check=True)
+if helper_includes:
+    with (out / "Parent.ir").open("w") as ir:
+        subprocess.run([tools / "charon", "pretty-print", out / "Parent.llbc"],
+                       stdout=ir, check=True)
+
 with (out / "aeneas.log").open("w") as log:
     subprocess.run(
         [tools / "aeneas", "-backend", "lean", "-dest", out, "-abort-on-error", out / "Parent.llbc"],
