@@ -1281,6 +1281,8 @@ def main():
                     declarations += ("HasteBootsExtractedStatement.production_prepared_batch_reply_verdict",)
                     capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchWorkerOperands.lean").read_text()
                     declarations += ("HasteBootsExtractedStatement.production_batch_worklist_sha512_callbacks_exact",)
+                    capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchWorkerReplay.lean").read_text()
+                    declarations += ("HasteBootsExtractedStatement.replayCapturedRayon_batch_worklist_sha512_flows",)
     if has_lean_declaration(statement, "theorem", "production_batch_worklist_dispatch_exact"):
         declarations += ("HasteBootsExtractedStatement.production_batch_worklist_dispatch_exact",)
     if has_lean_declaration(statement, "theorem", "production_structured_weight_row_exact"):
