@@ -98,6 +98,59 @@ theorem production_parent_context_digests
       simp only [List.mapM_cons, List.map_cons, headAt, ih, bind_tc_ok, pure]
   · simp only [collected_context_trace, List.map_map, Function.comp_def, digest]
 
+/-- Collect the calibrated role digests through a verified Rust vector
+collector and identify the returned vector with the parent binding model. -/
+theorem production_parent_context_collector
+    (target : System.Platform.numBits = 64) (hasAvx2 : Bool)
+    (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
+    (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
+    (roles : NativeGoldPbsParameters.Roles)
+    (rows : Slice {p : NativeBrakedownContext.Parameters NativeGoldBlockCode.Stored //
+      p.code.modulus = NativeBrakedownContext.modulus})
+    (roleOrder : rows.val.map Subtype.val = List.ofFn roles) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+    let call : core.ops.function.FnMut Unit _ (core.result.Result NativeRootMessage.Digest String) :=
+      ⟨⟨fun _ p => (productionGoldContextDigest target hasAvx2 p.val p.property).call_once () ()⟩,
+       fun _ p => do
+         let digest ← (productionGoldContextDigest target hasAvx2 p.val p.property).call_once () ()
+         ok (digest, ())⟩
+    ∃ returned,
+      statement.ntt_collect_rows call rows () = ok (.Ok returned) ∧
+      (OracleProgram.run (NativeGoldPbsParameters.contexts roles) world).run.1.map Subtype.val =
+        some returned.val := by
+  intro world call
+  let digest := fun p => InputIndexedOracle.sha512 world (NativeGoldPbsParameters.contextInput p)
+  have related : ∀ entries : List _, List.Forall₂ (fun p expected => ∀ current, ∃ actual updated,
+      call.call_mut current p = ok (.Ok actual, updated) ∧ id actual = expected)
+      entries (entries.map (fun p => digest p.val)) := by
+    intro entries
+    induction entries with
+    | nil => exact .nil
+    | cons p rest ih =>
+      refine .cons (fun current => ?_) ih
+      have head :=
+        (production_parent_context_digests target hasAvx2 partition complete squeeze [p]).1
+      simp only [List.mapM_cons, List.mapM_nil, List.map_cons, List.map_nil, pure] at head
+      cases callAt : (productionGoldContextDigest target hasAvx2 p.val p.property).call_once () () with
+      | fail error => simp [callAt, bind_tc_fail] at head
+      | div => simp [callAt, bind_tc_div] at head
+      | ok result =>
+        have equality : result = .Ok (digest p.val) := by
+          simpa [callAt, bind_tc_ok, pure, digest, world] using head
+        exact ⟨digest p.val, (), by simp only [call, callAt, equality, bind_tc_ok], rfl⟩
+  obtain ⟨returned, computed, values⟩ := ntt_collect_rows_exact call rows () id _ (related rows.val)
+  refine ⟨returned, computed, ?_⟩
+  simp only [List.map_id] at values
+  have ordered : rows.val.map (fun p => digest p.val) = (List.ofFn roles).map digest := by
+    rw [← roleOrder, List.map_map]
+    rfl
+  rw [values, ordered]
+  simp only [NativeGoldPbsParameters.contexts, OracleProgram.run_bind, ObservationReplay.run_bind,
+    collected_context_trace, List.length_map, List.length_ofFn]
+  rw [dite_eq_left (by decide)]
+  rfl
+
 /-- Use the source-derived Goldilocks metadata writer and SHA-512 digest
 in the extracted batch binding handoff, for a checked row-code modulus. -/
 theorem production_batch_bind_with_compiled_context {G : Type}

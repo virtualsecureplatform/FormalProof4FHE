@@ -1011,6 +1011,7 @@ def main():
                                             "HasteBootsExtractedStatement.compiled_gold_context_metadata_exact",
                                             "HasteBootsExtractedStatement.production_batch_bind_with_compiled_context",
                                             "HasteBootsExtractedStatement.production_parent_context_digests",
+                                            "HasteBootsExtractedStatement.production_parent_context_collector",
                                         )
                 if has_lean_declaration(statement, "theorem", "production_batch_opening_dimensions_exact"):
                     capture += (sources / "BoundBatchDimensionsCapture.lean").read_text()
