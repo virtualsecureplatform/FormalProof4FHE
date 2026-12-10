@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import runpy
@@ -174,13 +175,52 @@ def check_serde_core(archive, lock):
     print("Checked pinned Serde slice, vector, fixed array, tuple and integer routing.")
 
 
-def check_integer_encoders(archive, lock):
+def check_extracted(stem, rust_source, model, proofs, declarations, extra_axioms=()):
     root = Path(__file__).resolve().parents[1]
     tools = root / "build/aeneas-release"
     pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
     for name in ("charon", "aeneas"):
         if hashlib.sha256((tools / name).read_bytes()).hexdigest() != pins[name]:
             raise SystemExit(f"Unexpected {name} binary")
+
+    out = Path(tempfile.mkdtemp(prefix=f"{stem.replace('_', '-')}-", dir=root / "build"))
+    print(f"Parent serializer proof output: {out}", flush=True)
+    rust = out / f"{stem}.rs"
+    rust.write_text(rust_source)
+    module = "".join(part.title() for part in stem.split("_"))
+    ir = out / f"{module}.llbc"
+    with (out / "charon.log").open("w") as log:
+        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+                        "--", rust, "--crate-type=lib"], stdout=log, stderr=subprocess.STDOUT, check=True)
+    with (out / "aeneas.log").open("w") as log:
+        subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    proof_dir = root / "interop/aeneas/calibrated-statement"
+    lean = out / f"{module}.lean"
+    code = lean.read_text().replace("import Aeneas\n",
+        f"import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.{model}\n")
+    code = code.replace("@[discriminant isize]\n", "")
+    code = re.sub(r'toStr\s+("(?:[^"\\]|\\.)*")\)', r'toStr \1 (by rw [U32.max_eq]; decide +kernel))', code)
+    lean.write_text(code + "".join((proof_dir / proof).read_text() for proof in proofs))
+    with (out / "lean.log").open("w") as log:
+        subprocess.run([root / "scripts/in-container", "bash", "-euc",
+                        'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+                        'backend=$(lake env printenv LEAN_PATH); '
+                        'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
+                        "_", f"/workspace/build/{out.name}/{lean.name}"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    report = (out / "lean.log").read_text()
+    allowed = {"propext", "Classical.choice", "Quot.sound", *extra_axioms}
+    for theorem in declarations:
+        name = f"{stem}.{theorem}"
+        if f"'{name}' does not depend on any axioms" in report:
+            continue
+        axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.M)
+        if {axiom.strip() for axiom in axioms.split(",")} - allowed:
+            raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
+
+
+def check_integer_encoders(archive, lock):
     package, = [entry for entry in lock["package"] if entry["name"] == "bincode"]
     source = f"bincode-{package['version']}/src/varint"
     with tarfile.open(archive) as crate:
@@ -190,9 +230,6 @@ def check_integer_encoders(archive, lock):
     writer, = re.findall(r"^pub\(crate\) struct VecWriter \{.*?^\}", allocator, re.M | re.S)
     write, = re.findall(r"^impl enc::write::Writer for VecWriter \{.*?^\}", allocator, re.M | re.S)
 
-    out = Path(tempfile.mkdtemp(prefix="parent-varint-", dir=root / "build"))
-    print(f"Parent integer proof output: {out}", flush=True)
-    rust = out / "parent_varint.rs"
     constants = ("SINGLE_BYTE_MAX", "U16_BYTE", "U32_BYTE", "U64_BYTE")
     bodies = [
         re.findall(rf"^pub fn varint_encode_{ty}<.*?^\}}", encoders, re.M | re.S)
@@ -201,44 +238,59 @@ def check_integer_encoders(archive, lock):
     fields = [re.findall(rf"^const {name}: .*?;$", definitions, re.M) for name in constants]
     if any(len(group) != 1 for group in fields + bodies):
         raise SystemExit("Unexpected bincode integer encoder declarations")
-    rust.write_text("""pub enum Endianness { Big, Little }
+    rust = """pub enum Endianness { Big, Little }
 pub struct EncodeError;
 pub trait Writer {
     fn write(&mut self, bytes: &[u8]) -> Result<(), EncodeError>;
 }
 """ + "\n".join([writer, write.replace("impl enc::write::Writer", "impl Writer", 1),
-                   *(group[0] for group in fields + bodies)]) + "\n")
-    ir = out / "ParentVarint.llbc"
-    with (out / "charon.log").open("w") as log:
-        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
-                        "--", rust, "--crate-type=lib"], stdout=log, stderr=subprocess.STDOUT, check=True)
-    with (out / "aeneas.log").open("w") as log:
-        subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
-                       stdout=log, stderr=subprocess.STDOUT, check=True)
-    proof_dir = root / "interop/aeneas/calibrated-statement"
-    lean = out / "ParentVarint.lean"
-    code = lean.read_text().replace("import Aeneas\n",
-        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativePrefixCodec\n")
-    code = code.replace("@[discriminant isize]\n", "")
-    lean.write_text(code + (proof_dir / "LittleEndianBytesProof.lean.in").read_text()
-                    + (proof_dir / "ParentVarintProof.lean.in").read_text())
-    with (out / "lean.log").open("w") as log:
-        subprocess.run([root / "scripts/in-container", "bash", "-euc",
-                        'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
-                        'backend=$(lake env printenv LEAN_PATH); '
-                        'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
-                        "_", f"/workspace/build/{out.name}/{lean.name}"],
-                       stdout=log, stderr=subprocess.STDOUT, check=True)
-    report = (out / "lean.log").read_text()
-    for theorem in ("vec_writer_exact", "vec_writer_records", "u32_exact", "u64_exact", "usize_exact",
-                    "serialize_sequence_exact"):
-        name = f"parent_varint.{theorem}"
-        if f"'{name}' does not depend on any axioms" in report:
-            continue
-        axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.M)
-        if {axiom.strip() for axiom in axioms.split(",")} - {"propext", "Classical.choice", "Quot.sound"}:
-            raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
+                   *(group[0] for group in fields + bodies)]) + "\n"
+    check_extracted(
+        "parent_varint", rust, "NativePrefixCodec",
+        ("LittleEndianBytesProof.lean.in", "ParentVarintProof.lean.in"),
+        ("vec_writer_exact", "vec_writer_records", "u32_exact", "u64_exact", "usize_exact",
+         "serialize_sequence_exact"),
+    )
     print("Lean verified bincode's little-endian integer writers against the parent codec.")
+
+
+def check_digest(source):
+    root = Path(__file__).resolve().parents[1]
+    profile = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())
+    pinned = subprocess.check_output(
+        ["git", "-C", source, "show", f"{profile['source_commit']}:pcs/src/utils/hash.rs"], text=True)
+    digest, = re.findall(r"^pub struct Digest512\(.*?\);$", pinned, re.M)
+    impl, = re.findall(r"^impl Serialize for Digest512 \{.*?^\}", pinned, re.M | re.S)
+    rust = """use std::convert::TryInto;
+
+pub mod serde {
+    pub trait Serializer {
+        type Ok;
+        type Error;
+        fn serialize_halves(self, first: &[u8; 32], last: &[u8; 32]) -> Result<Self::Ok, Self::Error>;
+    }
+}
+
+pub trait Serialize {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+""" + digest + """
+
+impl Serialize for (&[u8; 32], &[u8; 32]) {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_halves(self.0, self.1)
+    }
+}
+""" + "\n" + impl + "\n"
+    check_extracted(
+        "parent_digest", rust, "NativeByteCodec", ("ParentDigestProof.lean.in",),
+        ("digest_bytes_exact", "digest_codec_exact"),
+        # The extracted expect calls include the Debug formatter type.
+        ("core.fmt.Formatter",),
+    )
+    print("Lean verified the pinned digest serializer's byte order against the parent codec.")
+
 
 
 def main():
@@ -249,6 +301,7 @@ def main():
     parser.add_argument("--algebra-expanded", type=Path, help="expanded HasteBoots algebra crate")
     parser.add_argument("--serde-core", type=Path, help="Cargo's cached serde_core .crate archive")
     parser.add_argument("--check-integers", action="store_true", help="extract and prove the integer writers")
+    parser.add_argument("--check-digest", type=Path, metavar="HASTEBOOTS", help="extract the pinned Digest512 serializer")
     args = parser.parse_args()
     check_derived(args.expanded.read_text())
     if args.algebra_expanded:
@@ -259,6 +312,8 @@ def main():
         check_serde_core(args.serde_core, lock)
     if args.check_integers:
         check_integer_encoders(args.bincode, lock)
+    if args.check_digest:
+        check_digest(args.check_digest)
     print("Checked six derived parent records and bincode struct, tuple, and sequence framing.")
 
 
