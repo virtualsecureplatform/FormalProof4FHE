@@ -193,6 +193,46 @@ def check_deployed_digest(ir):
     one(finalize, rf"^    _0 = TraitClause2::output_reset<[^\n]+>\(move {state_ref}\)$")
 
 
+def check_statement_normalization(ir):
+    local = r"_\d+"
+    wrapper = function(ir, "calibrated_statement")
+    pp = one(wrapper, rf"^    ({local}) = &\(\*pp\)$")
+    source = one(wrapper, rf"^    ({local}) = &\(\*s\)$")
+    one(wrapper, rf"^    _0 = statement<[^\n]+Goldilocks, [^\n]+OidSha512[^\n]+"
+                 rf"impl_CanonicalPcs_for_Parameters<[^\n]+BlockReedSolomonCode<Goldilocks>"
+                 rf"[^\n]+\(move {pp}, move {source}\)$")
+
+    body = function(ir, "statement")
+    sides = ("left", "right", "output")
+    scalars = [one(body, rf"^    ({local}) = copy \(\(\*s\)\)\.{side}_b$") for side in sides]
+    operands = ", ".join(f"move {scalar}" for scalar in scalars)
+    array = one(body, rf"^    ({local}) = \[{operands}\]$")
+    storage = one(body, rf"^    ({local}) = @BoxNew<\[F; 3usize\]>\(move {array}\)$")
+    one(body, rf"^    x = move {storage}$")
+    one(body, r"^    y = unsize_cast<alloc::boxed::Box<\[F; 3usize\]>, "
+              r"alloc::boxed::Box<\[F\]>, 3usize>\(move x\)$")
+    one(body, r"^    ret = into_vec<F, Global>\(move y\)$")
+    values = one(body, rf"^    ({local}) = move ret$")
+    receiver = one(body, rf"^    scalars = TraitClause4::normalize_values<[^\n]+>"
+                         rf"\(move ({local}), move {values}\)$")
+    one(body, rf"^    {receiver} = &\(\*pp\)$")
+
+    outputs = []
+    for ordinal, side in enumerate(sides):
+        field = re.escape(f"((*s)).{side}_a")
+        mask = one(body, rf"^    ({local}) = &\(\*{field}\) with_metadata\(copy {field}\.metadata\)$")
+        copied = one(body, rf"^    ({local}) = to_vec<[^\n]+>\[[^\n]+\]\(move {mask}\)$")
+        normalized, receiver = one(body, rf"^    ({local}) = TraitClause4::normalize_values<[^\n]+>"
+                                         rf"\(move ({local}), move {copied}\)$")
+        one(body, rf"^    {receiver} = &\(\*pp\)$")
+        scalar, vector = one(body, rf"^    ({local}) = impl_Index_for_Vec::index<[^\n]+\]"
+                                   rf"\(move ({local}), const {ordinal}usize\)$")
+        one(body, rf"^    {vector} = &scalars$")
+        word = one(body, rf"^    ({local}) = copy \(\*{scalar}\)$")
+        outputs.extend([f"{side}_a: move {normalized}", f"{side}_b: move {word}"])
+    one(body, rf"^    _0 = PublicStatement \{{ {', '.join(outputs)} \}}$")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ir", type=Path)
@@ -204,9 +244,14 @@ def main():
                         help="check the alternative verified collector call")
     parser.add_argument("--deployed-digest", action="store_true",
                         help="check the callbacks passed to the verified PCS digest helper")
+    parser.add_argument("--normalization", action="store_true",
+                        help="check the calibrated statement normalization operands")
     args = parser.parse_args()
     ir = args.ir.read_text()
-    if args.deployed_digest:
+    if args.normalization:
+        check_statement_normalization(ir)
+        print("The calibrated statement normalizer forwards all three masks and bodies in order.")
+    elif args.deployed_digest:
         check_deployed_digest(ir)
         print("The deployed PCS digest passes its metadata, hash update, and finalization callbacks to the verified helper.")
     elif args.digest:
