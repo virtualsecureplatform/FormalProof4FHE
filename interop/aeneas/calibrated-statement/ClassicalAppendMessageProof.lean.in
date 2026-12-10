@@ -1,0 +1,37 @@
+
+namespace classical_frame
+
+open FormalProof4FHE.HasteBoots
+
+theorem append_message_serialization_error {U T : Type} (update : Update U)
+    (serializer : Serialize T) (self : ClassicalTranscript U) (label : Slice Std.U8) (message : T)
+    (error : bincode.error.EncodeError)
+    (encoded : serializer.encode_standard message () = ok (.Err error)) :
+    self.append_message update serializer label message = ok (.Err error, self) := by
+  simp [ClassicalTranscript.append_message, bincode.config.standard,
+    bincode.serde.encode_to_vec, encoded, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTryTraitFromResidualResultInfallible.from_residual]
+
+theorem append_message_transcript_bytes {T : Type}
+    (serializer : Serialize T) (self : ClassicalTranscript (List (Slice Std.U8)))
+    (label : Slice Std.U8) (message : T) (bytes : alloc.vec.Vec Std.U8)
+    (encoded : serializer.encode_standard message () = ok (.Ok bytes))
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (messageFits : bytes.deref.length < TranscriptFrame.lengthLimit) :
+    (do
+      let (result, next) ← self.append_message recordUpdates serializer label message
+      ok (result, next.state.flatMap sliceBytes)) =
+      ok (.Ok (), self.state.flatMap sliceBytes ++
+        TranscriptFrame.encode ⟨⟨1, by decide⟩, sliceBytes label, sliceBytes bytes.deref⟩) := by
+  simp only [ClassicalTranscript.append_message, bincode.config.standard,
+    bincode.serde.encode_to_vec, encoded, bind_tc_ok, core.result.Result.Insts.CoreOpsTry.branch,
+    ClassicalTranscript.append_bytes]
+  have framed := frame_encoded self.state 1#u8 (by decide) label bytes.deref labelFits messageFits
+  cases h : frame recordUpdates self.state 1#u8 label bytes.deref <;>
+    simp_all [bind_tc_ok]
+
+#print axioms append_message_serialization_error
+#print axioms append_message_transcript_bytes
+
+end classical_frame

@@ -243,20 +243,48 @@ def check_generic_append(source, out):
 def check_classical_frame(source, out):
     transcript = (source / "helper/src/classical_transcript.rs").read_text()
     frame, = re.findall(r"^fn frame\(.*?^\}", transcript, re.MULTILINE | re.DOTALL)
+    append_bytes, = re.findall(r"^    pub fn append_bytes\(.*?^    \}", transcript, re.MULTILINE | re.DOTALL)
+    append_message, = re.findall(r"^    pub fn append_message<.*?^    \}", transcript, re.MULTILINE | re.DOTALL)
+    # Keep the Rust control flow and standard-config call. Model the actual
+    # SHAKE state and bincode serializer as explicit callbacks.
     rust = out / "classical_frame.rs"
-    rust.write_text("pub trait Update { fn update(&mut self, bytes: &[u8]); }\n\npub " + frame + "\n")
+    rust.write_text("""pub trait Update { fn update(&mut self, bytes: &[u8]); }
+
+pub trait Serialize {
+    fn encode_standard(&self, config: bincode::config::Standard) -> Result<Vec<u8>, bincode::error::EncodeError>;
+}
+
+mod bincode {
+    pub mod error {
+        pub struct EncodeError;
+    }
+    pub mod config {
+        pub struct Standard;
+        pub fn standard() -> Standard { Standard }
+    }
+    pub mod serde {
+        pub fn encode_to_vec<T: super::super::Serialize>(message: &T, config: super::config::Standard)
+            -> Result<Vec<u8>, super::error::EncodeError> {
+            message.encode_standard(config)
+        }
+    }
+}
+
+pub struct ClassicalTranscript<U> { state: U }
+""" + "\n" + frame + "\n\nimpl<U: Update> ClassicalTranscript<U> {\n"
+        + append_bytes + "\n\n" + append_message + "\n}\n")
     ir = out / "ClassicalFrame.llbc"
     with (out / "charon.log").open("w") as log:
-        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--start-from", "crate::frame",
-                        "--dest-file", ir, "--", rust, "--crate-type=lib"],
+        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir, "--", rust, "--crate-type=lib"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     with (out / "aeneas.log").open("w") as log:
         subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     lean = out / "ClassicalFrame.lean"
     proof = root / "interop/aeneas/calibrated-statement/ClassicalFrameProof.lean.in"
+    append_proof = proof.with_name("ClassicalAppendMessageProof.lean.in")
     lean.write_text(lean.read_text().replace("import Aeneas\n",
-        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.TranscriptFrame\n") + proof.read_text())
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.TranscriptFrame\n") + proof.read_text() + append_proof.read_text())
     with (out / "lean.log").open("w") as log:
         subprocess.run([root / "scripts/in-container", "bash", "-euc",
                         'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
@@ -265,14 +293,15 @@ def check_classical_frame(source, out):
                         "_", f"/workspace/build/{out.name}/{lean.name}"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     report = (out / "lean.log").read_text()
-    for theorem in ("frame_record_updates", "frame_encoded"):
+    for theorem in ("frame_record_updates", "frame_encoded", "append_message_serialization_error",
+                    "append_message_transcript_bytes"):
         name = f"classical_frame.{theorem}"
         if f"'{name}' does not depend on any axioms" in report:
             continue
         axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.MULTILINE)
         if set(re.split(r",\s*", axioms)) - {"propext", "Classical.choice", "Quot.sound"}:
             raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
-    print("Lean verified the extracted Rust frame bytes against the transcript codec.")
+    print("Lean verified the Rust append control flow and the framed bytes returned by its serializer.")
 
 
 out = Path(tempfile.mkdtemp(prefix="classical-parent-prefix-", dir=root / "build"))
