@@ -6,12 +6,12 @@ open FormalProof4FHE.HasteBoots OracleSpec OracleComp
 /-- Lift the sampled tail verdict through the Rust driver at the operands
 returned by the prefix and sampler. The Rust acceptance carries exactly the
 sampled transcript, which represents the transcript committed by the model. -/
-theorem production_batch_flow_verdict {S T U P D F M : Type}
+theorem production_batch_flow_verdict {S T U P D F M E : Type}
     (ctx : NativeGoldBatchPcsProgram.Context) (work : NativeGoldBatchPcsProgram.Prepared)
     (pool : HashWorkerPool.Outcome InputIndexedOracle.Input NativeRootMessage.Digest M work.jobs.length)
-    (prepare : core.ops.function.FnOnce P S (core.result.Result T String × S))
-    (sample : core.ops.function.FnOnce D (S × T) (core.result.Result U String × S))
-    (finish : core.ops.function.FnOnce F U (core.result.Result Unit String))
+    (prepare : core.ops.function.FnOnce P S (core.result.Result T E × S))
+    (sample : core.ops.function.FnOnce D (S × T) (core.result.Result U E × S))
+    (finish : core.ops.function.FnOnce F U (core.result.Result Unit E))
     (preparation : P) (sampler : D) (finisher : F)
     (start afterPrepare afterSample : S) (operands : T) (sampled : U)
     (represents : S → NativeTranscript.Transcript)

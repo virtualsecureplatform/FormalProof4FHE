@@ -1336,6 +1336,9 @@ def main():
                                 "HasteBootsExtractedStatement.production_batch_flow_verdict",
                                 "HasteBootsExtractedStatement.production_batch_flow_with_sampled_tail",
                             )
+                            if has_lean_declaration(capture, "theorem", "prepared_batch_grouped_sampler_return"):
+                                capture += (sources / "ProductionGroupedSamplerFlow.lean").read_text()
+                                declarations += ("HasteBootsExtractedStatement.production_batch_flow_of_grouped_sampler",)
     if has_lean_declaration(statement, "theorem", "production_batch_worklist_dispatch_exact"):
         declarations += ("HasteBootsExtractedStatement.production_batch_worklist_dispatch_exact",)
     if has_lean_declaration(statement, "theorem", "production_structured_weight_row_exact"):
