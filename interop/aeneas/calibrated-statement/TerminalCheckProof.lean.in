@@ -1,0 +1,950 @@
+
+namespace terminal_check
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldCanonical)
+
+private theorem usize_max_lt_word : Usize.max < 2 ^ 64 := by
+  have hlt : Usize.max < Usize.size := by
+    simp [Usize.max, Usize.size, Usize.numBits]
+  have hsz : Usize.size ≤ 2 ^ 64 := by
+    simp only [Usize.size, Usize.numBits, UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with h | h
+    · rw [h]; decide
+    · rw [h]
+  omega
+
+private theorem usize_val_lt_word (u : Std.Usize) : u.val < 2 ^ 64 := by
+  have h := u.hBounds
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with h32 | h64
+  · rw [h32] at h; omega
+  · rw [h64] at h; exact h
+
+private def usizeToNative (u : Std.Usize) : NativeUsizeMessage.Usize :=
+  ⟨u.val, usize_val_lt_word u⟩
+
+private def goldToNative (g : Goldilocks) : GoldWord :=
+  g.bv.toFin
+
+private def vecUsizeToNative (v : alloc.vec.Vec Std.Usize) :
+    NativePrefixCodec.Vector NativeUsizeMessage.Usize :=
+  ⟨v.val.map usizeToNative, by
+    rw [List.length_map]
+    exact Nat.lt_of_le_of_lt v.property usize_max_lt_word⟩
+
+private def termToNative (t : Goldilocks × alloc.vec.Vec Std.Usize) : NativeGoldPackedShape.Term :=
+  (goldToNative t.1, vecUsizeToNative t.2)
+
+private def shapeToNative (s : PackedShape Goldilocks) : NativeGoldPackedShape.Shape :=
+  ⟨usizeToNative s.num_vars, usizeToNative s.width, usizeToNative s.num_factors,
+    ⟨s.terms.val.map termToNative, by
+      rw [List.length_map]
+      exact Nat.lt_of_le_of_lt s.terms.property usize_max_lt_word⟩⟩
+
+private def vecToRow (v : alloc.vec.Vec Goldilocks) : NativeGoldPackedZeroWire.Row :=
+  ⟨v.val.map goldToNative, by
+    rw [List.length_map]
+    exact Nat.lt_of_le_of_lt v.property usize_max_lt_word⟩
+
+private def factorsToRows (factors : Slice (alloc.vec.Vec Goldilocks)) :
+    List NativeGoldPackedZeroWire.Row :=
+  factors.val.map vecToRow
+
+private theorem slice_index_eq_ok {α : Type} {s : Slice α} {i : Std.Usize} {x : α}
+    (h : Slice.index_usize s i = ok x) : s.val[i.val]? = some x := by
+  unfold Slice.index_usize at h
+  cases hget : s[i]? with
+  | none => simp [hget] at h
+  | some y =>
+    simp only [hget, ok.injEq] at h
+    subst h
+    simp [Slice.getElem?_Usize_eq] at hget ⊢
+
+private theorem vec_index_eq_ok {α : Type} {v : alloc.vec.Vec α} {i : Std.Usize} {x : α}
+    (h : alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice α) v i = ok x) :
+    v.val[i.val]? = some x := by
+  unfold alloc.vec.Vec.index core.slice.index.SliceIndexUsizeSlice at h
+  dsimp only at h
+  exact slice_index_eq_ok h
+
+private theorem vec_index_mut_eq_ok {α : Type} {v : alloc.vec.Vec α} {i : Std.Usize}
+    {x : α} {back : α → alloc.vec.Vec α}
+    (h : alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice α) v i = ok (x, back)) :
+    v.val[i.val]? = some x ∧ ∀ y, (back y).val = v.val.set i.val y := by
+  unfold alloc.vec.Vec.index_mut core.slice.index.SliceIndexUsizeSlice
+    core.slice.index.Usize.index_mut Slice.index_mut_usize at h
+  dsimp only at h
+  cases hidx : Slice.index_usize (v : Slice α) i with
+  | fail e => rw [hidx] at h; cases h
+  | div => rw [hidx] at h; cases h
+  | ok y =>
+    rw [hidx, bind_tc_ok] at h
+    cases ok.inj h
+    exact ⟨slice_index_eq_ok hidx, fun z => Slice.set_val_eq (v : Slice α) i z⟩
+
+private theorem usize_add_one_val {i i1 : Std.Usize} (h : i + 1#usize = ok i1) :
+    i1.val = i.val + 1 := by
+  have hspec := UScalar.add_equiv (x := i) (y := 1#usize)
+  rw [h] at hspec
+  dsimp only at hspec
+  have h1 : (1#usize).val = 1 := by decide
+  omega
+
+private theorem check_indices_loop_ok (indices : Slice Std.Usize) (num_factors : Std.Usize) :
+    ∀ (n : ℕ) (i : Std.Usize), indices.val.length - i.val = n →
+      check_indices_loop indices num_factors i = ok (core.result.Result.Ok ()) →
+      ∀ k, i.val ≤ k → k < indices.val.length →
+        ∀ idx, indices.val[k]? = some idx → idx.val < num_factors.val := by
+  intro n
+  induction n with
+  | zero => intro i hdiff _ k hge hlt; omega
+  | succ m ih =>
+    intro i hdiff hok k hge hlt idx hidx
+    unfold check_indices_loop at hok
+    rw [loop] at hok
+    unfold check_indices_loop.body at hok
+    have hi_lt : i < Slice.len indices := by change i.val < indices.val.length; omega
+    simp only [ite_eq_left hi_lt] at hok
+    cases hget : Slice.index_usize indices i with
+    | fail e => simp [hget] at hok
+    | div => simp [hget] at hok
+    | ok v =>
+      simp only [hget, bind_tc_ok] at hok
+      have hv_get := slice_index_eq_ok hget
+      by_cases hge_nf : v ≥ num_factors
+      · simp only [ite_eq_left hge_nf] at hok; cases hok
+      · simp only [ite_eq_right hge_nf] at hok
+        have hv_lt : v.val < num_factors.val := by
+          have : ¬ num_factors.val ≤ v.val := hge_nf
+          omega
+        cases hinc : i + 1#usize with
+        | fail e => simp [hinc] at hok
+        | div => simp [hinc] at hok
+        | ok i1 =>
+          simp only [hinc, bind_tc_ok] at hok
+          have hi1_val := usize_add_one_val hinc
+          by_cases hk : k = i.val
+          · subst hk; rw [hv_get] at hidx; cases Option.some.inj hidx; exact hv_lt
+          · exact ih i1 (by omega) hok k (by omega) hlt idx hidx
+
+private theorem check_indices_ok (indices : Slice Std.Usize) (num_factors : Std.Usize)
+    (hok : check_indices indices num_factors = ok (core.result.Result.Ok ())) :
+    indices.val ≠ [] ∧ ∀ idx ∈ indices.val, idx.val < num_factors.val := by
+  unfold check_indices at hok
+  simp only [core.slice.Slice.is_empty, bind_tc_ok] at hok
+  by_cases hempty : indices.val.length = 0
+  · simp only [hempty, decide_true, ite_true] at hok; cases hok
+  · have hfalse : decide (indices.val.length = 0) = false := decide_eq_false hempty
+    simp only [hfalse, Bool.false_eq_true, ite_false] at hok
+    have hloop := check_indices_loop_ok indices num_factors indices.val.length 0#usize
+      (by change indices.val.length - 0 = indices.val.length; omega) hok
+    refine ⟨List.ne_nil_of_length_pos (Nat.pos_of_ne_zero hempty), ?_⟩
+    intro idx hmem
+    rcases List.mem_iff_getElem?.mp hmem with ⟨k, hk⟩
+    rcases List.getElem?_eq_some_iff.mp hk with ⟨hlt, _⟩
+    exact hloop k (Nat.zero_le k) hlt idx hk
+
+private theorem foldr_max_acc (l : List (Goldilocks × alloc.vec.Vec Std.Usize)) (acc : ℕ) :
+    max acc (l.foldr (fun t r => max t.2.val.length r) 0) =
+      l.foldl (fun a t => max a t.2.val.length) acc := by
+  induction l generalizing acc with
+  | nil => simp
+  | cons hd tl ih =>
+    simp only [List.foldr_cons, List.foldl_cons]
+    rw [← ih, Nat.max_assoc]
+
+private theorem check_terms_loop_ok
+    (terms : Slice (Goldilocks × alloc.vec.Vec Std.Usize)) (num_factors : Std.Usize) :
+    ∀ (n : ℕ) (i max_deg out : Std.Usize), terms.val.length - i.val = n →
+      check_terms_loop terms num_factors i max_deg = ok (core.result.Result.Ok out) →
+      (∀ k, i.val ≤ k → k < terms.val.length →
+        ∀ term, terms.val[k]? = some term →
+          term.2.val ≠ [] ∧ ∀ idx ∈ term.2.val, idx.val < num_factors.val) ∧
+      out.val = (terms.val.drop i.val).foldl (fun a t => max a t.2.val.length) max_deg.val := by
+  intro n
+  induction n with
+  | zero =>
+    intro i max_deg out hdiff hok
+    unfold check_terms_loop at hok
+    rw [loop] at hok
+    unfold check_terms_loop.body at hok
+    have hnot : ¬ (i < Slice.len terms) := by change ¬ (i.val < terms.val.length); omega
+    simp only [ite_eq_right hnot, ok.injEq, core.result.Result.Ok.injEq] at hok
+    subst hok
+    have hdrop : terms.val.drop i.val = [] := List.drop_eq_nil_iff.mpr (by omega)
+    refine ⟨fun k hge hlt => by omega, ?_⟩
+    rw [hdrop]; rfl
+  | succ m ih =>
+    intro i max_deg out hdiff hok
+    unfold check_terms_loop at hok
+    rw [loop] at hok
+    unfold check_terms_loop.body at hok
+    have hi_lt : i < Slice.len terms := by change i.val < terms.val.length; omega
+    simp only [ite_eq_left hi_lt] at hok
+    cases hget : Slice.index_usize terms i with
+    | fail e => simp [hget] at hok
+    | div => simp [hget] at hok
+    | ok term =>
+      simp only [hget, bind_tc_ok] at hok
+      have hterm_get := slice_index_eq_ok hget
+      cases hci : check_indices (alloc.vec.Vec.deref term.2) num_factors with
+      | fail e => simp [hci] at hok
+      | div => simp [hci] at hok
+      | ok res =>
+        simp only [hci, bind_tc_ok] at hok
+        cases res with
+        | Err e =>
+          simp only [core.result.Result.Insts.CoreOpsTry.branch,
+            core.result.Result.Insts.CoreOpsTryTraitFromResidualResultInfallible.from_residual,
+            bind_tc_ok] at hok
+          cases hok
+        | Ok u =>
+          simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok] at hok
+          have hidx_ok := check_indices_ok (alloc.vec.Vec.deref term.2) num_factors hci
+          let md1 : Std.Usize := if alloc.vec.Vec.len term.2 > max_deg then alloc.vec.Vec.len term.2 else max_deg
+          have hmd1_val : md1.val = max max_deg.val term.2.val.length := by
+            dsimp only [md1]
+            split_ifs with hgt
+            · have : max_deg.val < term.2.val.length := hgt
+              change term.2.val.length = max max_deg.val term.2.val.length
+              omega
+            · have : ¬ max_deg.val < term.2.val.length := hgt
+              omega
+          have hite : (if alloc.vec.Vec.len term.2 > max_deg then (do
+              let i3 ← i + 1#usize
+              ok (cont (i3, alloc.vec.Vec.len term.2)) :
+                Result (ControlFlow (Std.Usize × Std.Usize) (core.result.Result Std.Usize Error)))
+            else do
+              let i3 ← i + 1#usize
+              ok (cont (i3, max_deg))) =
+            (do let i3 ← i + 1#usize; ok (cont (i3, md1))) := by
+            dsimp only [md1]; split_ifs <;> rfl
+          rw [hite] at hok
+          cases hinc : i + 1#usize with
+          | fail e => simp [hinc] at hok
+          | div => simp [hinc] at hok
+          | ok i1 =>
+            simp only [hinc, bind_tc_ok] at hok
+            have hi1_val := usize_add_one_val hinc
+            obtain ⟨hall_rest, hmax_rest⟩ := ih i1 md1 out (by omega) hok
+            have hdrop_cons : terms.val.drop i.val = term :: terms.val.drop i1.val := by
+              rw [hi1_val]
+              have := List.getElem?_eq_some_iff.mp hterm_get
+              rcases this with ⟨hlt', heq⟩
+              rw [List.drop_eq_getElem_cons hlt', heq]
+            refine ⟨?_, ?_⟩
+            · intro k hge hlt t ht
+              by_cases hk : k = i.val
+              · subst hk; rw [hterm_get] at ht; cases Option.some.inj ht; exact hidx_ok
+              · exact hall_rest k (by omega) hlt t ht
+            · rw [hdrop_cons, List.foldl_cons, ← hmd1_val]
+              exact hmax_rest
+
+private theorem validate_shape_ok (shape : PackedShape Goldilocks) (deg : Std.Usize)
+    (hok : validate_shape Goldilocks.Insts.Terminal_checkPrimeField shape = ok (core.result.Result.Ok deg)) :
+    NativeGoldPackedShape.validate (shapeToNative shape) = some deg.val := by
+  unfold validate_shape at hok
+  by_cases hw0 : shape.width = 0#usize
+  · simp only [ite_eq_left hw0] at hok; cases hok
+  simp only [ite_eq_right hw0] at hok
+  have hw_ne : shape.width.val ≠ 0 := fun h => hw0 (UScalar.eq_of_val_eq h)
+  by_cases hnf0 : shape.num_factors = 0#usize
+  · simp only [ite_eq_left hnf0] at hok; cases hok
+  simp only [ite_eq_right hnf0] at hok
+  have hnf_ne : shape.num_factors.val ≠ 0 := fun h => hnf0 (UScalar.eq_of_val_eq h)
+  by_cases ht0 : alloc.vec.Vec.len shape.terms = 0#usize
+  · simp only [ite_eq_left ht0] at hok; cases hok
+  simp only [ite_eq_right ht0] at hok
+  have ht_ne : shape.terms.val ≠ [] := by
+    intro hemp
+    apply ht0
+    apply UScalar.eq_of_val_eq
+    change shape.terms.val.length = 0
+    simp [hemp]
+  rw [lift_bind] at hok
+  by_cases hnv : shape.num_vars ≥ UScalar.cast .Usize core.num.Usize.BITS
+  · simp only [ite_eq_left hnv] at hok; cases hok
+  simp only [ite_eq_right hnv] at hok
+  have hnv_lt : shape.num_vars.val < 64 := by
+    have hnot : ¬ (UScalar.cast .Usize core.num.Usize.BITS).val ≤ shape.num_vars.val := hnv
+    have hbits : (UScalar.cast .Usize core.num.Usize.BITS).val = System.Platform.numBits := by
+      rw [UScalar.cast_val_eq, UScalarTy.Usize_numBits_eq]
+      have hcb : core.num.Usize.BITS.val = System.Platform.numBits := by
+        simp [core.num.Usize.BITS]
+      rw [hcb]
+      rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide
+    rcases System.Platform.numBits_eq with h | h <;> omega
+  cases hct : check_terms Goldilocks.Insts.Terminal_checkPrimeField (alloc.vec.Vec.deref shape.terms) shape.num_factors with
+  | fail e => simp [hct] at hok
+  | div => simp [hct] at hok
+  | ok ct_res =>
+    simp only [hct, bind_tc_ok] at hok
+    cases ct_res with
+    | Err e =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTryTraitFromResidualResultInfallible.from_residual,
+        bind_tc_ok] at hok
+      cases hok
+    | Ok max_deg =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok] at hok
+      obtain ⟨hall_terms, hmax_deg⟩ := check_terms_loop_ok (alloc.vec.Vec.deref shape.terms)
+        shape.num_factors shape.terms.val.length 0#usize 0#usize max_deg
+        (by change shape.terms.val.length - 0 = shape.terms.val.length; omega) hct
+      have hmax_arity : max_deg.val = NativeGoldPackedShape.maxArity (shapeToNative shape) := by
+        change max_deg.val = (shape.terms.val.map termToNative).foldr (fun term rest => max term.2.val.length rest) 0
+        have hfold : (shape.terms.val.map termToNative).foldr (fun term rest => max term.2.val.length rest) 0 =
+            shape.terms.val.foldr (fun term rest => max term.2.val.length rest) 0 := by
+          induction shape.terms.val with
+          | nil => rfl
+          | cons hd tl ih => simp [termToNative, vecUsizeToNative, ih]
+        rw [hfold, ← Nat.zero_max (shape.terms.val.foldr _ 0), foldr_max_acc]
+        simpa [alloc.vec.Vec.deref] using hmax_deg
+      rw [lift_bind] at hok
+      cases hmul2 : Usize.checked_mul shape.width 2#usize with
+      | none => simp [hmul2] at hok
+      | some v =>
+        simp only [hmul2] at hok
+        have hv_val : v.val = 2 * shape.width.val := by
+          have hspec := Usize.checked_mul_bv_spec shape.width 2#usize
+          rw [hmul2] at hspec
+          dsimp only at hspec
+          have h2 : (2#usize).val = 2 := by decide
+          have hmul_eq := hspec.2.1
+          rw [h2] at hmul_eq
+          omega
+        have h2w_lt : 2 * shape.width.val < 2 ^ 64 := by
+          rw [← hv_val]; exact usize_val_lt_word v
+        rw [lift_bind] at hok
+        cases hsub1 : Usize.checked_sub v 1#usize with
+        | none => simp [hsub1] at hok
+        | some v1 =>
+          simp only [hsub1] at hok
+          have hv1_val : v1.val = 2 * shape.width.val - 1 := by
+            have hspec := Usize.checked_sub_bv_spec v 1#usize
+            rw [hsub1] at hspec
+            dsimp only at hspec
+            have h1 : (1#usize).val = 1 := by decide
+            omega
+          rw [lift_bind] at hok
+          cases hmuld : Usize.checked_mul v1 max_deg with
+          | none => simp [hmuld] at hok
+          | some v2 =>
+            simp only [hmuld] at hok
+            have hv2_val : v2.val = NativeGoldPackedShape.roundDegree (shapeToNative shape) := by
+              have hspec := Usize.checked_mul_bv_spec v1 max_deg
+              rw [hmuld] at hspec
+              dsimp only at hspec
+              unfold NativeGoldPackedShape.roundDegree
+              change v2.val = (2 * shape.width.val - 1) * NativeGoldPackedShape.maxArity (shapeToNative shape)
+              rw [hspec.2.1, hv1_val, hmax_arity]
+            have hrd_lt : NativeGoldPackedShape.roundDegree (shapeToNative shape) < 2 ^ 64 := by
+              rw [← hv2_val]; exact usize_val_lt_word v2
+            rw [lift_bind] at hok
+            cases hadd1 : UScalar.cast .U128 v2 + 1#u128 with
+            | fail e => simp [hadd1] at hok
+            | div => simp [hadd1] at hok
+            | ok i2 =>
+              simp only [hadd1, bind_tc_ok] at hok
+              have hi2_val : i2.val = v2.val + 1 := by
+                have hspec := UScalar.add_equiv (x := UScalar.cast .U128 v2) (y := 1#u128)
+                rw [hadd1] at hspec
+                dsimp only at hspec
+                have hc : (UScalar.cast .U128 v2).val = v2.val := by
+                  rw [UScalar.cast_val_eq]
+                  change v2.val % 2 ^ 128 = v2.val
+                  exact Nat.mod_eq_of_lt (Nat.lt_trans (usize_val_lt_word v2) (by decide))
+                have h1 : (1#u128).val = 1 := by decide
+                omega
+              have hmod_run : Goldilocks.Insts.Terminal_checkPrimeField.MODULUS_U128 =
+                  ok (UScalar.cast .U128 P) := by
+                unfold Goldilocks.Insts.Terminal_checkPrimeField.MODULUS_U128; rfl
+              change (do
+                let i3 ← Goldilocks.Insts.Terminal_checkPrimeField.MODULUS_U128
+                if i2 >= i3 then ok (core.result.Result.Err ())
+                else ok (core.result.Result.Ok v2)) = ok (core.result.Result.Ok deg) at hok
+              rw [hmod_run, bind_tc_ok] at hok
+              by_cases hge_p : i2 ≥ UScalar.cast .U128 P
+              · simp only [ite_eq_left hge_p] at hok; cases hok
+              simp only [ite_eq_right hge_p, ok.injEq, core.result.Result.Ok.injEq] at hok
+              subst hok
+              have hlt_p : NativeGoldPackedShape.roundDegree (shapeToNative shape) + 1 < NativeFields.goldilocksModulus := by
+                have hnot : ¬ (UScalar.cast .U128 P).val ≤ i2.val := hge_p
+                have hp128 : (UScalar.cast .U128 P).val = NativeFields.goldilocksModulus := by
+                  rw [UScalar.cast_val_eq]
+                  change P.val % 2 ^ 128 = NativeFields.goldilocksModulus
+                  rw [p_val]
+                  exact Nat.mod_eq_of_lt (by unfold NativeFields.goldilocksModulus; decide)
+                omega
+              rw [NativeGoldPackedShape.validate_iff]
+              refine ⟨⟨hw_ne, hnf_ne, ?_, hnv_lt, ?_, h2w_lt, hrd_lt, hlt_p⟩, hv2_val⟩
+              · change shape.terms.val.map termToNative ≠ []
+                exact mt List.map_eq_nil_iff.mp ht_ne
+              · intro term hmem
+                change term ∈ shape.terms.val.map termToNative at hmem
+                rcases List.mem_map.mp hmem with ⟨t, ht_mem, rfl⟩
+                rcases List.mem_iff_getElem?.mp ht_mem with ⟨k, hk⟩
+                rcases List.getElem?_eq_some_iff.mp hk with ⟨hlt', _⟩
+                obtain ⟨hne_i, hall_i⟩ := hall_terms k (Nat.zero_le k) hlt' t hk
+                refine ⟨?_, ?_⟩
+                · change t.2.val.map usizeToNative ≠ []
+                  exact mt List.map_eq_nil_iff.mp hne_i
+                · intro idx hidx_mem
+                  change idx ∈ t.2.val.map usizeToNative at hidx_mem
+                  rcases List.mem_map.mp hidx_mem with ⟨u, hu_mem, rfl⟩
+                  exact hall_i u hu_mem
+
+private theorem check_factor_widths_loop_ok
+    (factors : Slice (alloc.vec.Vec Goldilocks)) (width : Std.Usize) :
+    ∀ (n : ℕ) (i : Std.Usize), factors.val.length - i.val = n →
+      check_factor_widths_loop factors width i = ok (core.result.Result.Ok ()) →
+      ∀ k, i.val ≤ k → k < factors.val.length →
+        ∀ row, factors.val[k]? = some row → row.val.length = width.val := by
+  intro n
+  induction n with
+  | zero => intro i hdiff _ k hge hlt; omega
+  | succ m ih =>
+    intro i hdiff hok k hge hlt row hrow
+    unfold check_factor_widths_loop at hok
+    rw [loop] at hok
+    unfold check_factor_widths_loop.body at hok
+    have hi_lt : i < Slice.len factors := by change i.val < factors.val.length; omega
+    simp only [ite_eq_left hi_lt] at hok
+    cases hget : Slice.index_usize factors i with
+    | fail e => simp [hget] at hok
+    | div => simp [hget] at hok
+    | ok v =>
+      simp only [hget, bind_tc_ok] at hok
+      have hv_get := slice_index_eq_ok hget
+      by_cases hne : alloc.vec.Vec.len v != width
+      · simp only [ite_eq_left hne] at hok; cases hok
+      · simp only [ite_eq_right hne] at hok
+        have heq_len : v.val.length = width.val := by simpa [bne_iff_ne] using hne
+        cases hinc : i + 1#usize with
+        | fail e => simp [hinc] at hok
+        | div => simp [hinc] at hok
+        | ok i1 =>
+          simp only [hinc, bind_tc_ok] at hok
+          have hi1_val := usize_add_one_val hinc
+          by_cases hk : k = i.val
+          · subst hk; rw [hv_get] at hrow; cases Option.some.inj hrow; exact heq_len
+          · exact ih i1 (by omega) hok k (by omega) hlt row hrow
+
+private theorem eval_product_loop_ok
+    (factors : Slice (alloc.vec.Vec Goldilocks))
+    (indices : Slice Std.Usize) (lane : Std.Usize) :
+    ∀ (n : ℕ) (acc : Goldilocks) (i : Std.Usize) (out : Goldilocks),
+      indices.val.length - i.val = n →
+      eval_product_loop Goldilocks.Insts.Terminal_checkPrimeField factors indices lane acc i = ok out →
+      NativeGoldPackedExpression.product (factorsToRows factors) lane.val
+        ((indices.val.map usizeToNative).drop i.val) (goldToNative acc) = some (goldToNative out) := by
+  intro n
+  induction n with
+  | zero =>
+    intro acc i out hdiff hok
+    unfold eval_product_loop at hok
+    rw [loop] at hok
+    unfold eval_product_loop.body at hok
+    have hnot : ¬ (i < Slice.len indices) := by change ¬ (i.val < indices.val.length); omega
+    simp only [ite_eq_right hnot, ok.injEq] at hok
+    subst hok
+    have hdrop : (indices.val.map usizeToNative).drop i.val = [] := by
+      rw [List.drop_eq_nil_iff, List.length_map]; omega
+    rw [hdrop]; rfl
+  | succ m ih =>
+    intro acc i out hdiff hok
+    unfold eval_product_loop at hok
+    rw [loop] at hok
+    unfold eval_product_loop.body at hok
+    have hi_lt : i < Slice.len indices := by change i.val < indices.val.length; omega
+    simp only [ite_eq_left hi_lt] at hok
+    cases hidx : Slice.index_usize indices i with
+    | fail e => simp [hidx] at hok
+    | div => simp [hidx] at hok
+    | ok idx =>
+      simp only [hidx, bind_tc_ok] at hok
+      have hidx_get := slice_index_eq_ok hidx
+      cases hv : Slice.index_usize factors idx with
+      | fail e => simp [hv] at hok
+      | div => simp [hv] at hok
+      | ok v =>
+        simp only [hv, bind_tc_ok] at hok
+        have hv_get := slice_index_eq_ok hv
+        cases ht : alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Goldilocks) v lane with
+        | fail e => simp [ht] at hok
+        | div => simp [ht] at hok
+        | ok t =>
+          simp only [ht, bind_tc_ok] at hok
+          have ht_get := vec_index_eq_ok ht
+          obtain ⟨prod, hmul_run, hmul_val⟩ := mul_reduce_exact acc t
+          have hmul' : Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul acc t = ok prod := by
+            unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+            rw [hmul_run, bind_tc_ok]
+          simp only [hmul', bind_tc_ok] at hok
+          cases hinc : i + 1#usize with
+          | fail e => simp [hinc] at hok
+          | div => simp [hinc] at hok
+          | ok i1 =>
+            simp only [hinc, bind_tc_ok] at hok
+            have hi1_val := usize_add_one_val hinc
+            have hdrop_cons : (indices.val.map usizeToNative).drop i.val =
+                usizeToNative idx :: (indices.val.map usizeToNative).drop i1.val := by
+              rw [hi1_val]
+              have hget_m : (indices.val.map usizeToNative)[i.val]? = some (usizeToNative idx) := by
+                rw [List.getElem?_map, hidx_get]; rfl
+              rcases List.getElem?_eq_some_iff.mp hget_m with ⟨hlt', heq⟩
+              rw [List.drop_eq_getElem_cons hlt', heq]
+            rw [hdrop_cons]
+            unfold NativeGoldPackedExpression.product NativeGoldPackedExpression.read
+            have hf_get : (factorsToRows factors)[idx.val]? = some (vecToRow v) := by
+              unfold factorsToRows; rw [List.getElem?_map, hv_get]; rfl
+            have hr_get : (vecToRow v).val[lane.val]? = some (goldToNative t) := by
+              unfold vecToRow; rw [List.getElem?_map, ht_get]; rfl
+            change (((factorsToRows factors)[idx.val]?).bind (fun row => row.val[lane.val]?)).bind
+              (fun value => NativeGoldPackedExpression.product (factorsToRows factors) lane.val
+                ((indices.val.map usizeToNative).drop i1.val)
+                (NativeGoldArithmetic.mul (goldToNative acc) value)) = some (goldToNative out)
+            rw [hf_get, Option.bind_some, hr_get, Option.bind_some]
+            have hacc_eq : NativeGoldArithmetic.mul (goldToNative acc) (goldToNative t) = goldToNative prod := by
+              unfold goldToNative; rw [← hmul_val]
+            rw [hacc_eq]
+            exact ih prod i1 out (by omega) hok
+
+private theorem apply_term_loop_ok
+    (factors : Slice (alloc.vec.Vec Goldilocks))
+    (coeff : Goldilocks) (indices : alloc.vec.Vec Std.Usize) (width : Std.Usize) :
+    ∀ (n : ℕ) (output out : alloc.vec.Vec Goldilocks) (lane : Std.Usize),
+      width.val - lane.val = n →
+      output.val.length = width.val →
+      apply_term_loop Goldilocks.Insts.Terminal_checkPrimeField factors coeff
+        (alloc.vec.Vec.deref indices) width output lane = ok out →
+      out.val.length = width.val ∧
+      (∀ k < lane.val, out.val[k]? = output.val[k]?) ∧
+      NativeGoldPackedExpression.applyTerm (factorsToRows factors) (termToNative (coeff, indices))
+        lane.val ((output.val.map goldToNative).drop lane.val) =
+        some ((out.val.map goldToNative).drop lane.val) := by
+  intro n
+  induction n with
+  | zero =>
+    intro output out lane hdiff hlen hok
+    unfold apply_term_loop at hok
+    rw [loop] at hok
+    unfold apply_term_loop.body at hok
+    have hnot : ¬ (lane < width) := by change ¬ (lane.val < width.val); omega
+    simp only [ite_eq_right hnot, ok.injEq] at hok
+    subst hok
+    have hdrop : (output.val.map goldToNative).drop lane.val = [] := by
+      rw [List.drop_eq_nil_iff, List.length_map]; omega
+    refine ⟨hlen, fun _ _ => rfl, ?_⟩
+    rw [hdrop]; rfl
+  | succ m ih =>
+    intro output out lane hdiff hlen hok
+    unfold apply_term_loop at hok
+    rw [loop] at hok
+    unfold apply_term_loop.body at hok
+    have hl_lt : lane < width := by change lane.val < width.val; omega
+    simp only [ite_eq_left hl_lt] at hok
+    cases hprod : eval_product Goldilocks.Insts.Terminal_checkPrimeField factors
+        (alloc.vec.Vec.deref indices) lane coeff with
+    | fail e => simp [hprod] at hok
+    | div => simp [hprod] at hok
+    | ok prod =>
+      simp only [hprod, bind_tc_ok] at hok
+      cases hcur : alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Goldilocks) output lane with
+      | fail e => simp [hcur] at hok
+      | div => simp [hcur] at hok
+      | ok cur =>
+        simp only [hcur, bind_tc_ok] at hok
+        have hcur_get := vec_index_eq_ok hcur
+        obtain ⟨sum, hadd_run, hadd_val⟩ := add_reduce_exact cur prod
+        have hadd' : Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add cur prod = ok sum := by
+          unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+          rw [hadd_run, bind_tc_ok]
+        simp only [hadd', bind_tc_ok] at hok
+        cases hmut : alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice Goldilocks) output lane with
+        | fail e => simp [hmut] at hok
+        | div => simp [hmut] at hok
+        | ok pair =>
+          rcases pair with ⟨_, back⟩
+          simp only [hmut, bind_tc_ok] at hok
+          have ⟨_, hback_val⟩ := vec_index_mut_eq_ok hmut
+          cases hinc : lane + 1#usize with
+          | fail e => simp [hinc] at hok
+          | div => simp [hinc] at hok
+          | ok lane1 =>
+            simp only [hinc, bind_tc_ok] at hok
+            have hl1_val := usize_add_one_val hinc
+            let output1 := back sum
+            have hout1_val : output1.val = output.val.set lane.val sum := hback_val sum
+            have hout1_len : output1.val.length = width.val := by
+              rw [hout1_val, List.length_set, hlen]
+            obtain ⟨hout_len, hpre, happly_rest⟩ := ih output1 out lane1 (by omega) hout1_len hok
+            have hprod_nat := eval_product_loop_ok factors (alloc.vec.Vec.deref indices) lane
+              (alloc.vec.Vec.deref indices).val.length coeff 0#usize prod
+              (by change (alloc.vec.Vec.deref indices).val.length - 0 = _; omega) hprod
+            have hdrop_eq : (output1.val.map goldToNative).drop lane1.val =
+                (output.val.map goldToNative).drop lane1.val := by
+              rw [hout1_val, hl1_val, List.map_set]
+              apply List.ext_getElem?
+              intro j
+              rw [List.getElem?_drop, List.getElem?_drop, List.getElem?_set_ne (by omega)]
+            rw [hdrop_eq] at happly_rest
+            have hout_at_lane : out.val[lane.val]? = some sum := by
+              rw [hpre lane.val (by omega), hout1_val, List.getElem?_set_self (by omega)]
+            have hdrop_in : (output.val.map goldToNative).drop lane.val =
+                goldToNative cur :: (output.val.map goldToNative).drop lane1.val := by
+              rw [hl1_val]
+              have hm : (output.val.map goldToNative)[lane.val]? = some (goldToNative cur) := by
+                rw [List.getElem?_map, hcur_get]; rfl
+              rcases List.getElem?_eq_some_iff.mp hm with ⟨hlt', heq⟩
+              rw [List.drop_eq_getElem_cons hlt', heq]
+            have hdrop_out : (out.val.map goldToNative).drop lane.val =
+                goldToNative sum :: (out.val.map goldToNative).drop lane1.val := by
+              rw [hl1_val]
+              have hm : (out.val.map goldToNative)[lane.val]? = some (goldToNative sum) := by
+                rw [List.getElem?_map, hout_at_lane]; rfl
+              rcases List.getElem?_eq_some_iff.mp hm with ⟨hlt', heq⟩
+              rw [List.drop_eq_getElem_cons hlt', heq]
+            refine ⟨hout_len, ?_, ?_⟩
+            · intro k hk
+              rw [hpre k (by omega), hout1_val, List.getElem?_set_ne (by omega)]
+            · rw [hdrop_in, hdrop_out]
+              unfold NativeGoldPackedExpression.applyTerm
+              have hprod' : NativeGoldPackedExpression.product (factorsToRows factors) lane.val
+                  (termToNative (coeff, indices)).2.val (termToNative (coeff, indices)).1 =
+                  some (goldToNative prod) := by
+                simpa [termToNative, vecUsizeToNative, alloc.vec.Vec.deref] using hprod_nat
+              rw [hprod', Option.bind_some, ← hl1_val, happly_rest, Option.map_some]
+              congr 2
+              unfold goldToNative
+              exact hadd_val.symm
+
+private theorem make_zeros_loop_ok (width : Std.Usize) :
+    ∀ (n : ℕ) (acc out : alloc.vec.Vec Goldilocks) (i : Std.Usize),
+      i.val ≤ width.val →
+      width.val - i.val = n →
+      acc.val.map goldToNative = List.replicate i.val 0 →
+      make_zeros_loop Goldilocks.Insts.Terminal_checkPrimeField width acc i = ok out →
+      out.val.map goldToNative = List.replicate width.val 0 := by
+  intro n
+  induction n with
+  | zero =>
+    intro acc out i hle hdiff hacc hok
+    unfold make_zeros_loop at hok
+    rw [loop] at hok
+    unfold make_zeros_loop.body at hok
+    have hnot : ¬ (i < width) := by change ¬ (i.val < width.val); omega
+    simp only [ite_eq_right hnot, ok.injEq] at hok
+    subst hok
+    have heq : i.val = width.val := by omega
+    rw [← heq]; exact hacc
+  | succ m ih =>
+    intro acc out i hle hdiff hacc hok
+    unfold make_zeros_loop at hok
+    rw [loop] at hok
+    unfold make_zeros_loop.body at hok
+    have hi_lt : i < width := by change i.val < width.val; omega
+    simp only [ite_eq_left hi_lt] at hok
+    have hz : Goldilocks.Insts.Terminal_checkPrimeField.zero = ok 0#u64 := rfl
+    simp only [hz, bind_tc_ok] at hok
+    cases hpush : alloc.vec.Vec.push acc 0#u64 with
+    | fail e => simp [hpush] at hok
+    | div => simp [hpush] at hok
+    | ok acc1 =>
+      simp only [hpush, bind_tc_ok] at hok
+      have hacc1_val : acc1.val = acc.val ++ [0#u64] := by
+        unfold alloc.vec.Vec.push at hpush
+        dsimp only at hpush
+        split_ifs at hpush
+        cases ok.inj hpush
+        simp [List.concat_eq_append]
+      cases hinc : i + 1#usize with
+      | fail e => simp [hinc] at hok
+      | div => simp [hinc] at hok
+      | ok i1 =>
+        simp only [hinc, bind_tc_ok] at hok
+        have hi1_val := usize_add_one_val hinc
+        have hacc1_map : acc1.val.map goldToNative = List.replicate i1.val 0 := by
+          rw [hacc1_val, List.map_append, hacc, hi1_val, List.replicate_succ']
+          rfl
+        exact ih acc1 out i1 (by omega) (by omega) hacc1_map hok
+
+private theorem evaluate_shape_loop_ok
+    (width : Std.Usize)
+    (terms : alloc.vec.Vec (Goldilocks × alloc.vec.Vec Std.Usize))
+    (factors : Slice (alloc.vec.Vec Goldilocks)) :
+    ∀ (n : ℕ) (output out : alloc.vec.Vec Goldilocks) (ti : Std.Usize),
+      terms.val.length - ti.val = n →
+      output.val.length = width.val →
+      evaluate_shape_loop Goldilocks.Insts.Terminal_checkPrimeField width terms factors output ti = ok out →
+      NativeGoldPackedExpression.terms (factorsToRows factors)
+        ((terms.val.map termToNative).drop ti.val) (output.val.map goldToNative) =
+        some (out.val.map goldToNative) := by
+  intro n
+  induction n with
+  | zero =>
+    intro output out ti hdiff _ hok
+    unfold evaluate_shape_loop at hok
+    rw [loop] at hok
+    unfold evaluate_shape_loop.body at hok
+    have hnot : ¬ (ti < alloc.vec.Vec.len terms) := by change ¬ (ti.val < terms.val.length); omega
+    simp only [ite_eq_right hnot, ok.injEq] at hok
+    subst hok
+    have hdrop : (terms.val.map termToNative).drop ti.val = [] := by
+      rw [List.drop_eq_nil_iff, List.length_map]; omega
+    rw [hdrop]; rfl
+  | succ m ih =>
+    intro output out ti hdiff hlen hok
+    unfold evaluate_shape_loop at hok
+    rw [loop] at hok
+    unfold evaluate_shape_loop.body at hok
+    have hti_lt : ti < alloc.vec.Vec.len terms := by change ti.val < terms.val.length; omega
+    simp only [ite_eq_left hti_lt] at hok
+    cases hget : alloc.vec.Vec.index
+        (core.slice.index.SliceIndexUsizeSlice (Goldilocks × alloc.vec.Vec Std.Usize)) terms ti with
+    | fail e => simp [hget] at hok
+    | div => simp [hget] at hok
+    | ok pair =>
+      rcases pair with ⟨coeff, indices⟩
+      simp only [hget, bind_tc_ok] at hok
+      have hterm_get := vec_index_eq_ok hget
+      cases happly : apply_term Goldilocks.Insts.Terminal_checkPrimeField factors coeff
+          (alloc.vec.Vec.deref indices) width output with
+      | fail e => simp [happly] at hok
+      | div => simp [happly] at hok
+      | ok output1 =>
+        simp only [happly, bind_tc_ok] at hok
+        cases hinc : ti + 1#usize with
+        | fail e => simp [hinc] at hok
+        | div => simp [hinc] at hok
+        | ok ti1 =>
+          simp only [hinc, bind_tc_ok] at hok
+          have hti1_val := usize_add_one_val hinc
+          obtain ⟨hout1_len, _, happly_nat⟩ := apply_term_loop_ok factors coeff indices width
+            width.val output output1 0#usize (by change width.val - 0 = width.val; omega) hlen happly
+          have hdrop_cons : (terms.val.map termToNative).drop ti.val =
+              termToNative (coeff, indices) :: (terms.val.map termToNative).drop ti1.val := by
+            rw [hti1_val]
+            have hm : (terms.val.map termToNative)[ti.val]? = some (termToNative (coeff, indices)) := by
+              rw [List.getElem?_map, hterm_get]; rfl
+            rcases List.getElem?_eq_some_iff.mp hm with ⟨hlt', heq⟩
+            rw [List.drop_eq_getElem_cons hlt', heq]
+          rw [hdrop_cons]
+          unfold NativeGoldPackedExpression.terms
+          have happly0 : NativeGoldPackedExpression.applyTerm (factorsToRows factors)
+              (termToNative (coeff, indices)) 0 (output.val.map goldToNative) =
+              some (output1.val.map goldToNative) := by
+            simpa using happly_nat
+          rw [happly0, Option.bind_some]
+          exact ih output1 out ti1 (by omega) hout1_len hok
+
+private theorem evaluate_shape_ok
+    (shape : PackedShape Goldilocks) (factors : Slice (alloc.vec.Vec Goldilocks))
+    (actual : alloc.vec.Vec Goldilocks)
+    (hok : evaluate_shape Goldilocks.Insts.Terminal_checkPrimeField shape factors =
+      ok (core.result.Result.Ok actual)) :
+    NativeGoldPackedExpression.evaluate (shapeToNative shape) (factorsToRows factors) =
+      some (actual.val.map goldToNative) := by
+  unfold evaluate_shape at hok
+  cases hval : validate_shape Goldilocks.Insts.Terminal_checkPrimeField shape with
+  | fail e => simp [hval] at hok
+  | div => simp [hval] at hok
+  | ok val_res =>
+    simp only [hval, bind_tc_ok] at hok
+    cases val_res with
+    | Err e =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTryTraitFromResidualResultInfallible.from_residual,
+        bind_tc_ok] at hok
+      cases hok
+    | Ok deg =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok] at hok
+      have hval_nat := validate_shape_ok shape deg hval
+      by_cases hfl : Slice.len factors != shape.num_factors
+      · simp only [ite_eq_left hfl] at hok; cases hok
+      simp only [ite_eq_right hfl] at hok
+      have hfl_eq : factors.val.length = shape.num_factors.val := by simpa [bne_iff_ne] using hfl
+      cases hfw : check_factor_widths Goldilocks.Insts.Terminal_checkPrimeField factors shape.width with
+      | fail e => simp [hfw] at hok
+      | div => simp [hfw] at hok
+      | ok fw_res =>
+        simp only [hfw, bind_tc_ok] at hok
+        cases fw_res with
+        | Err e =>
+          simp only [core.result.Result.Insts.CoreOpsTryTraitFromResidualResultInfallible.from_residual,
+            bind_tc_ok] at hok
+          cases hok
+        | Ok u =>
+          simp only [bind_tc_ok] at hok
+          have hwidths := check_factor_widths_loop_ok factors shape.width factors.val.length 0#usize
+            (by change factors.val.length - 0 = factors.val.length; omega) hfw
+          cases hzeros : make_zeros Goldilocks.Insts.Terminal_checkPrimeField shape.width with
+          | fail e => simp [hzeros] at hok
+          | div => simp [hzeros] at hok
+          | ok output =>
+            simp only [hzeros, bind_tc_ok] at hok
+            have hzeros_map := make_zeros_loop_ok shape.width shape.width.val
+              (alloc.vec.Vec.new Goldilocks) output 0#usize
+              (Nat.zero_le _)
+              (by change shape.width.val - 0 = shape.width.val; omega)
+              (by simp) hzeros
+            have hout_len : output.val.length = shape.width.val := by
+              have := congrArg List.length hzeros_map; simp at this; exact this
+            cases heval : evaluate_shape_loop Goldilocks.Insts.Terminal_checkPrimeField
+                shape.width shape.terms factors output 0#usize with
+            | fail e => simp [heval] at hok
+            | div => simp [heval] at hok
+            | ok output1 =>
+              simp only [heval, bind_tc_ok, ok.injEq, core.result.Result.Ok.injEq] at hok
+              subst hok
+              have hterms_nat := evaluate_shape_loop_ok shape.width shape.terms factors
+                shape.terms.val.length output output1 0#usize
+                (by change shape.terms.val.length - 0 = shape.terms.val.length; omega) hout_len heval
+              unfold NativeGoldPackedExpression.evaluate
+              rw [hval_nat, Option.bind_some]
+              have hdim : NativeGoldPackedExpression.dimensions (shapeToNative shape) (factorsToRows factors) = true := by
+                rw [NativeGoldPackedExpression.dimensions_iff]
+                refine ⟨by simpa [factorsToRows, shapeToNative, usizeToNative] using hfl_eq, ?_⟩
+                intro row hmem
+                unfold factorsToRows at hmem
+                rcases List.mem_map.mp hmem with ⟨v, hv_mem, rfl⟩
+                rcases List.mem_iff_getElem?.mp hv_mem with ⟨k, hk⟩
+                rcases List.getElem?_eq_some_iff.mp hk with ⟨hlt', _⟩
+                simpa [vecToRow, shapeToNative, usizeToNative] using hwidths k (Nat.zero_le k) hlt' v hk
+              rw [ite_eq_left hdim]
+              simpa [shapeToNative, usizeToNative, hzeros_map] using hterms_nat
+
+private theorem check_identity_loop_ok
+    (actual equality expected : Slice Goldilocks) :
+    ∀ (n : ℕ) (i : Std.Usize), actual.val.length - i.val = n →
+      check_identity_loop Goldilocks.Insts.Terminal_checkPrimeField actual equality expected i =
+        ok (core.result.Result.Ok ()) →
+      ∀ k, i.val ≤ k → k < actual.val.length →
+        ∀ a b c, actual.val[k]? = some a → equality.val[k]? = some b → expected.val[k]? = some c →
+          goldCanonical (NativeGoldArithmetic.mul (goldToNative a) (goldToNative b)) =
+            goldCanonical (goldToNative c) := by
+  intro n
+  induction n with
+  | zero => intro i hdiff _ k hge hlt; omega
+  | succ m ih =>
+    intro i hdiff hok k hge hlt a b c ha hb hc
+    unfold check_identity_loop at hok
+    rw [loop] at hok
+    unfold check_identity_loop.body at hok
+    have hi_lt : i < Slice.len actual := by change i.val < actual.val.length; omega
+    simp only [ite_eq_left hi_lt] at hok
+    cases hta : Slice.index_usize actual i with
+    | fail e => simp [hta] at hok
+    | div => simp [hta] at hok
+    | ok ta =>
+      simp only [hta, bind_tc_ok] at hok
+      have hta_get := slice_index_eq_ok hta
+      cases htb : Slice.index_usize equality i with
+      | fail e => simp [htb] at hok
+      | div => simp [htb] at hok
+      | ok tb =>
+        simp only [htb, bind_tc_ok] at hok
+        have htb_get := slice_index_eq_ok htb
+        obtain ⟨prod, hmul_run, hmul_val⟩ := mul_reduce_exact ta tb
+        have hmul' : Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul ta tb = ok prod := by
+          unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+          rw [hmul_run, bind_tc_ok]
+        simp only [hmul', bind_tc_ok] at hok
+        cases htc : Slice.index_usize expected i with
+        | fail e => simp [htc] at hok
+        | div => simp [htc] at hok
+        | ok tc =>
+          simp only [htc, bind_tc_ok] at hok
+          have htc_get := slice_index_eq_ok htc
+          have hne_run : Goldilocks.Insts.CoreCmpPartialEqGoldilocks.ne prod tc =
+              ok (!decide (goldCanonical prod.bv.toFin = goldCanonical tc.bv.toFin)) := by
+            unfold Goldilocks.Insts.CoreCmpPartialEqGoldilocks.ne
+            rw [goldilocks_eq_exact, bind_tc_ok]
+            congr 1
+          simp only [hne_run, bind_tc_ok] at hok
+          by_cases hneq : (!decide (goldCanonical prod.bv.toFin = goldCanonical tc.bv.toFin)) = true
+          · simp only [ite_eq_left hneq] at hok; cases hok
+          · simp only [ite_eq_right hneq] at hok
+            have hcan_eq : goldCanonical prod.bv.toFin = goldCanonical tc.bv.toFin := by
+              have hdec : decide (goldCanonical prod.bv.toFin = goldCanonical tc.bv.toFin) = true := by
+                cases hd : decide (goldCanonical prod.bv.toFin = goldCanonical tc.bv.toFin) <;> simp_all
+              exact of_decide_eq_true hdec
+            cases hinc : i + 1#usize with
+            | fail e => simp [hinc] at hok
+            | div => simp [hinc] at hok
+            | ok i1 =>
+              simp only [hinc, bind_tc_ok] at hok
+              have hi1_val := usize_add_one_val hinc
+              by_cases hk : k = i.val
+              · subst hk
+                rw [hta_get] at ha; cases Option.some.inj ha
+                rw [htb_get] at hb; cases Option.some.inj hb
+                rw [htc_get] at hc; cases Option.some.inj hc
+                unfold goldToNative
+                rw [← hmul_val]
+                exact hcan_eq
+              · exact ih i1 (by omega) hok k (by omega) hlt a b c ha hb hc
+
+theorem check_terminal_goldilocks_implies_native
+    (claim : ZeroSubclaim Goldilocks)
+    (shape : PackedShape Goldilocks)
+    (factors : Slice (alloc.vec.Vec Goldilocks))
+    (query : List NativeGoldCoefficientsQuery.Pair)
+    (hok : check_terminal_goldilocks claim shape factors = ok (core.result.Result.Ok ())) :
+    NativeGoldPackedTerminal.check (shapeToNative shape)
+      ⟨query, claim.expected.val.map goldToNative, claim.equality.val.map goldToNative⟩
+      (factorsToRows factors) = true := by
+  unfold check_terminal_goldilocks check_zero_subclaim at hok
+  cases heval : evaluate_shape Goldilocks.Insts.Terminal_checkPrimeField shape factors with
+  | fail e => simp [heval] at hok
+  | div => simp [heval] at hok
+  | ok eval_res =>
+    simp only [heval, bind_tc_ok] at hok
+    cases eval_res with
+    | Err e =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTryTraitFromResidualResultInfallible.from_residual,
+        bind_tc_ok] at hok
+      cases hok
+    | Ok actual =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok] at hok
+      have heval_nat := evaluate_shape_ok shape factors actual heval
+      unfold check_identity at hok
+      by_cases hne1 : Slice.len (alloc.vec.Vec.deref actual) != Slice.len (alloc.vec.Vec.deref claim.expected)
+      · simp only [ite_eq_left hne1] at hok; cases hok
+      simp only [ite_eq_right hne1] at hok
+      by_cases hne2 : Slice.len (alloc.vec.Vec.deref actual) != Slice.len (alloc.vec.Vec.deref claim.equality)
+      · simp only [ite_eq_left hne2] at hok; cases hok
+      simp only [ite_eq_right hne2] at hok
+      have hlen_exp : actual.val.length = claim.expected.val.length := by
+        simpa [bne_iff_ne, alloc.vec.Vec.deref] using hne1
+      have hlen_eq : actual.val.length = claim.equality.val.length := by
+        simpa [bne_iff_ne, alloc.vec.Vec.deref] using hne2
+      have hid := check_identity_loop_ok (alloc.vec.Vec.deref actual)
+        (alloc.vec.Vec.deref claim.equality) (alloc.vec.Vec.deref claim.expected)
+        actual.val.length 0#usize (by change actual.val.length - 0 = actual.val.length; omega) hok
+      unfold NativeGoldPackedTerminal.check
+      rw [heval_nat]
+      unfold NativeGoldPackedTerminal.identity
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.length_map]
+      refine ⟨⟨hlen_exp, hlen_eq⟩, ?_⟩
+      intro entry hmem
+      rcases List.mem_iff_getElem?.mp hmem with ⟨k, hk⟩
+      rcases List.getElem?_eq_some_iff.mp hk with ⟨hlt_zip, hval_zip⟩
+      have hlt_a : k < actual.val.length := by
+        simp [List.length_zip, hlen_eq] at hlt_zip; omega
+      have hlt_b : k < claim.equality.val.length := by omega
+      have hlt_c : k < claim.expected.val.length := by omega
+      have ha : actual.val[k]? = some actual.val[k] := List.getElem?_eq_getElem hlt_a
+      have hb : claim.equality.val[k]? = some claim.equality.val[k] := List.getElem?_eq_getElem hlt_b
+      have hc : claim.expected.val[k]? = some claim.expected.val[k] := List.getElem?_eq_getElem hlt_c
+      have hentry : entry = ((goldToNative actual.val[k], goldToNative claim.equality.val[k]),
+          goldToNative claim.expected.val[k]) := by
+        rw [← hval_zip]
+        simp [List.getElem_zip]
+      rw [hentry]
+      exact hid k (Nat.zero_le k) hlt_a _ _ _ ha hb hc
+
+#print axioms check_terminal_goldilocks_implies_native
+
+end terminal_check
