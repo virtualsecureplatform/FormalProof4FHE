@@ -10,6 +10,44 @@ private def written (bytes : InputIndexedOracle.Input) :
 def record : Writer InputIndexedOracle.Input where
   write state bytes := written (state ++ bytes.val.map (fun byte => byte.bv.toFin))
 
+/-- The extracted bincode writer appends exactly the supplied slice whenever
+the new vector length fits the native target. -/
+theorem vec_writer_exact (writer : VecWriter) (bytes : Slice Std.U8)
+    (fits : writer.inner.length + bytes.length ≤ Usize.max) :
+    (do
+      let (result, next) ← VecWriter.Insts.Parent_varintWriter.write writer bytes
+      ok (result, next.inner.val)) =
+      ok (.Ok (), writer.inner.val ++ bytes.val) := by
+  obtain ⟨clone, returned, same⟩ := WP.spec_imp_exists
+    (Slice.clone_spec (s := bytes) (clone := liftFun1 core.clone.impls.CloneU8.clone) (by intros; rfl))
+  subst clone
+  unfold VecWriter.Insts.Parent_varintWriter.write alloc.vec.Vec.extend_from_slice
+  rw [dite_eq_left fits]
+  split <;> rename_i copied
+  · have same := Result.ok.inj (copied.symm.trans returned)
+    subst_vars
+    rfl
+  · simp_all
+  · simp_all
+
+private def writerBytes (writer : VecWriter) : InputIndexedOracle.Input :=
+  writer.inner.val.map (fun byte => byte.bv.toFin)
+
+/-- Connect the native vector writer to the byte recorder used in the integer proofs. -/
+theorem vec_writer_records (writer : VecWriter) (bytes : Slice Std.U8)
+    (fits : writer.inner.length + bytes.length ≤ Usize.max) :
+    (do
+      let (result, next) ← VecWriter.Insts.Parent_varintWriter.write writer bytes
+      ok (result, writerBytes next)) =
+      record.write (writerBytes writer) bytes := by
+  have exactWrite := vec_writer_exact writer bytes fits
+  cases h : VecWriter.Insts.Parent_varintWriter.write writer bytes with
+  | ok pair =>
+      obtain ⟨result, next⟩ := pair
+      simp_all [bind_tc_ok, record, written, writerBytes, List.map_append]
+  | fail error => simp_all
+  | div => simp_all
+
 theorem u64_exact (state : InputIndexedOracle.Input) (value : Std.U64) :
     varint_encode_u64 record state .Little value =
       ok (.Ok (), state ++ NativeUsizeMessage.encode value.bv.toFin) := by
@@ -108,6 +146,8 @@ theorem u32_exact (state : InputIndexedOracle.Input) (value : Std.U32) :
       rw [List.map_map]
       exact congrArg (fun bytes => written (state ++ (252 :: bytes))) (bitvec_to_le_bytes 4 value.bv)
 
+#print axioms vec_writer_exact
+#print axioms vec_writer_records
 #print axioms u32_exact
 #print axioms u64_exact
 #print axioms usize_exact

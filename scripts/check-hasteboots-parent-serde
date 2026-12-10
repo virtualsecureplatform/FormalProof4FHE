@@ -186,6 +186,9 @@ def check_integer_encoders(archive, lock):
     with tarfile.open(archive) as crate:
         definitions = crate.extractfile(f"{source}/mod.rs").read().decode()
         encoders = crate.extractfile(f"{source}/encode_unsigned.rs").read().decode()
+        allocator = crate.extractfile(f"bincode-{package['version']}/src/features/impl_alloc.rs").read().decode()
+    writer, = re.findall(r"^pub\(crate\) struct VecWriter \{.*?^\}", allocator, re.M | re.S)
+    write, = re.findall(r"^impl enc::write::Writer for VecWriter \{.*?^\}", allocator, re.M | re.S)
 
     out = Path(tempfile.mkdtemp(prefix="parent-varint-", dir=root / "build"))
     print(f"Parent integer proof output: {out}", flush=True)
@@ -203,7 +206,8 @@ pub struct EncodeError;
 pub trait Writer {
     fn write(&mut self, bytes: &[u8]) -> Result<(), EncodeError>;
 }
-""" + "\n".join(group[0] for group in fields + bodies) + "\n")
+""" + "\n".join([writer, write.replace("impl enc::write::Writer", "impl Writer", 1),
+                   *(group[0] for group in fields + bodies)]) + "\n")
     ir = out / "ParentVarint.llbc"
     with (out / "charon.log").open("w") as log:
         subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
@@ -226,7 +230,7 @@ pub trait Writer {
                         "_", f"/workspace/build/{out.name}/{lean.name}"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     report = (out / "lean.log").read_text()
-    for theorem in ("u32_exact", "u64_exact", "usize_exact"):
+    for theorem in ("vec_writer_exact", "vec_writer_records", "u32_exact", "u64_exact", "usize_exact"):
         name = f"parent_varint.{theorem}"
         if f"'{name}' does not depend on any axioms" in report:
             continue
