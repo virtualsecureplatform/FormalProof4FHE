@@ -1293,6 +1293,7 @@ def main():
                         capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchSampledTail.lean").read_text()
                         declarations += (
                             "HasteBootsExtractedStatement.production_batch_sampled_tail_eq",
+                            "HasteBootsExtractedStatement.production_batch_sampled_tail_replay_return",
                             "HasteBootsExtractedStatement.production_batch_sampled_tail_verdict",
                         )
                         capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchReplySampledTail.lean").read_text()

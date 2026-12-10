@@ -62,6 +62,11 @@ theorem production_prepared_batch_reply_sampled_tail_verdict {M : Type}
       batchIndexReader parent ctx.opening ctx.parameters.code.blocks ctx.parameters.queries = ok reader ∧
       chunks.val.flatMap (fun bytes => bytes.val.map wireByte) =
         (shake256NativeRead reader (ctx.parameters.queries.val * 8)).1 ∧
+      (do
+        let draws ← statement.batch_decode_atomic_indices chunks indexDomain
+        statement.batch_atomic_sort_dedup callback callback draws batchSortCallback batchDedupCallback) =
+          ok selected ∧
+      batchResponseAfterCount selected.len columns encode = ok (.Ok (test, evaluations)) ∧
       test.val.map wireWord = work.test ∧
       evaluations.map (fun row => row.val.map wireWord) = work.evaluations ∧
       selected.val.map UScalar.val = work.jobs.map NativeGoldColumnWorker.Job.index ∧
@@ -102,7 +107,7 @@ theorem production_prepared_batch_reply_sampled_tail_verdict {M : Type}
     intro row _
     rfl
   refine ⟨parent, reader, chunks, selected, test, evaluations, field, requested, bytesAt,
-    testAt, evaluationsAt, indicesAt, slots, ?_⟩
+    normalized, encoded, testAt, evaluationsAt, indicesAt, slots, ?_⟩
   intro returns
   dsimp only [callback]
   simp only [decoded, bind_tc_ok] at normalized

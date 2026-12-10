@@ -27,6 +27,49 @@ theorem production_batch_sampled_tail_eq {count : Nat}
     obtain ⟨test, evaluations⟩ := rows
     simp only [BuiltinFnOnce, extracted_batch_finish_tail_eq]
 
+/-- On a checked Rayon capture, the extracted sampled tail returns the exact
+grouped claim result, including the worker error when the capture rejects. -/
+theorem production_batch_sampled_tail_replay_return
+    (threads length : Nat) [NeZero length]
+    (capture : List (List Bool × RayonCapturedEvent String))
+    (result : core.result.Result Unit String) (flag : Bool) (drive : RayonDrive Nat String)
+    (checked : replayCapturedRayonDrive threads length capture = some (result, flag, drive))
+    (worklist : Result (alloc.vec.Vec Std.Usize)) (selected : alloc.vec.Vec Std.Usize)
+    (selectedAt : worklist = ok selected) (columns : Std.Usize)
+    (encode : Unit → Result (Slice Std.U64 × List (Slice Std.U64)))
+    (callback : Slice Std.U64 → List (Slice Std.U64) → Fin length →
+      Result (statement.rayon_control.Flow String))
+    (test : Slice Std.U64) (evaluations : List (Slice Std.U64))
+    (encoded : batchResponseAfterCount selected.len columns encode = ok (.Ok (test, evaluations)))
+    (callbacksChecked : checkCapturedRayonCallbacks drive (callback test evaluations) = true)
+    (finish : core.result.Result Unit String → Result (core.result.Result Unit String)) :
+    (do
+      let indices ← worklist
+      statement.batch_verify_sampled_tail (BuiltinFnOnce _ _) (BuiltinFnOnce _ _) (BuiltinFnOnce _ _)
+        indices.len columns "incorrect distinct column count" encode
+        (fun rows => (drive.mapJobs (Fin.ofNat length)).runCallbacks (callback rows.1 rows.2)
+          >>= statement.rayon_control.result_finish) finish) = finish result := by
+  have sameCount : selected.len.val = columns.val := by
+    by_contra mismatch
+    unfold batchResponseAfterCount at encoded
+    rw [batch_column_count_mismatch_exact, bind_tc_ok,
+      ite_eq_left (decide_eq_true mismatch)] at encoded
+    cases Result.ok.inj encoded
+  have encodedRows : encode () = ok (test, evaluations) := by
+    unfold batchResponseAfterCount at encoded
+    simp only [batch_column_count_mismatch_exact, sameCount, ne_self_iff_false, decide_false,
+      bind_tc_ok, Bool.false_eq_true, ite_false] at encoded
+    cases ran : encode () with
+    | fail _ | div => simp [ran] at encoded
+    | ok rows =>
+      rw [ran, bind_tc_ok] at encoded
+      exact congrArg ok (core.result.Result.Ok.inj (Result.ok.inj encoded))
+  have returned := (replayCapturedRayonDrive_checked_callbacks_returned
+    threads length capture result flag drive checked (callback test evaluations) callbacksChecked).2.2
+  have countMatches : ¬ selected.len.val ≠ columns.val := fun mismatch => mismatch sameCount
+  rw [selectedAt, bind_tc_ok, batch_verify_sampled_tail_exact, ite_eq_right countMatches]
+  simp only [BuiltinFnOnce, encodedRows, bind_tc_ok, returned]
+
 /-- With the verified encoder and worker returns, the extracted Rust tail
 accepts exactly when the prepared batch accepts. -/
 theorem production_batch_sampled_tail_verdict {M : Type} (target : System.Platform.numBits = 64)
