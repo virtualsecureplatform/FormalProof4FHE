@@ -707,6 +707,24 @@ def classical_binding_statements(text):
     return statements
 
 
+def check_classical_mode(text):
+    mode = "snarks::packed_pbs::canonical::stages::{impl Mode for ClassicalShared}"
+    version = callback_statements(text, lambda name: name == f"{mode}::VERSION", "protocol version")
+    domain = callback_statements(text, lambda name: name == f"{mode}::DOMAIN", "parent transcript domain")
+    label = b"HasteBoots complete classical-profile binary NAND PBS v12"
+    bytes_literal = ", ".join(f"const {byte}u8" for byte in label)
+    expected_domain = [
+        f"_3 = [{bytes_literal}]",
+        "_4 = &_3",
+        "_2 = move _4",
+        "_1 = &(*_2)",
+        f"_0 = @ArrayToSliceShared<'_, u8, {len(label)}usize>(move _1)",
+        "return",
+    ]
+    if version != ["_0 = const 12u32", "return"] or domain != expected_domain:
+        raise ValueError("Native classical protocol version or parent transcript domain changed")
+
+
 def check_classical_binding(text):
     rejected = [
         '_58 = const "canonical source or endpoint counts"',
@@ -1108,6 +1126,7 @@ def main():
             check_classical_wrapper(parent)
             check_classical_parent_guards(parent)
             check_classical_binding(parent)
+            check_classical_mode(parent)
         if args.canonical_llbc:
             canonical = pcs if args.canonical_llbc == args.llbc else subprocess.check_output(
                 [charon, "pretty-print", args.canonical_llbc], text=True,
