@@ -1390,6 +1390,8 @@ def main():
         declarations += ("HasteBootsExtractedStatement.batch_verify_prefix_exact",)
     if has_lean_declaration(statement, "theorem", "batch_verify_flow_exact"):
         declarations += ("HasteBootsExtractedStatement.batch_verify_flow_exact",)
+    if has_lean_declaration(statement, "theorem", "batch_verify_flow_return_of_sample"):
+        declarations += ("HasteBootsExtractedStatement.batch_verify_flow_return_of_sample",)
     if has_lean_declaration(statement, "theorem", "batch_verify_flow_acceptance_iff"):
         declarations += ("HasteBootsExtractedStatement.batch_verify_flow_acceptance_iff",)
     if has_lean_declaration(statement, "theorem", "batch_draw_samples_of_columns"):

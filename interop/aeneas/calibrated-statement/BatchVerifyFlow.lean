@@ -36,6 +36,21 @@ theorem batch_verify_flow_exact {S T U E P D F : Type}
         obtain ⟨drawn, _⟩ := step
         cases drawn <;> rfl
 
+/-- Once binding and sampling succeed, the driver forwards the tail's
+Rust return and retains the sampled transcript, including on tail rejection. -/
+theorem batch_verify_flow_return_of_sample {S T U E P D F : Type}
+    (prepare : core.ops.function.FnOnce P S (core.result.Result T E × S))
+    (sample : core.ops.function.FnOnce D (S × T) (core.result.Result U E × S))
+    (finish : core.ops.function.FnOnce F U (core.result.Result Unit E))
+    (start afterPrepare afterSample : S) (preparation : P) (sampler : D) (finisher : F)
+    (operands : T) (sampled : U) (verdict : core.result.Result Unit E)
+    (prefixReturn : prepare.call_once preparation start = ok (.Ok operands, afterPrepare))
+    (sampleReturn : sample.call_once sampler (afterPrepare, operands) = ok (.Ok sampled, afterSample))
+    (tailReturn : finish.call_once finisher sampled = ok verdict) :
+    statement.batch_verify_flow prepare sample finish start preparation sampler finisher =
+      ok (verdict, afterSample) := by
+  simp only [batch_verify_flow_exact, prefixReturn, sampleReturn, tailReturn, bind_tc_ok]
+
 /-- An accepting Rust return gives the operands passed from the prefix to
 sampling, the sampled input actually passed to the tail, and the final
 transcript returned by sampling. -/
