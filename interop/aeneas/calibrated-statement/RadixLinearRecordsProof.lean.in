@@ -1,0 +1,66 @@
+
+namespace radix_linear_records
+
+open FormalProof4FHE.HasteBoots
+
+def bytesOf (bytes : alloc.vec.Vec Std.U8) : InputIndexedOracle.Input :=
+  bytes.val.map (fun byte => byte.bv.toFin)
+
+def recordFields : Serializer InputIndexedOracle.Input InputIndexedOracle.Input Unit InputIndexedOracle.Input where
+  serialize_struct state _ _ := ok (.Ok state)
+  SerializeStructInst := {
+    serialize_field state _ value := ok (.Ok (), state ++ bytesOf value)
+    «end» := fun state => ok (.Ok state)
+  }
+
+private theorem count_add (x z : Std.Usize) (same : x.val + 1 = z.val) :
+    x + 1#usize = ok z := by
+  obtain ⟨next, computed, equals, _⟩ := WP.spec_imp_exists
+    (Usize.add_bv_spec (x := x) (y := 1#usize) (by scalar_tac))
+  have sameNext : next = z := UScalar.eq_of_val_eq (equals.trans same)
+  exact sameNext ▸ computed
+
+private theorem count_zero : UScalar.cast_fromBool .Usize false = 0#usize := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_fromBool_val_eq]
+  rfl
+
+private theorem count_1 : 0#usize + 1#usize = ok 1#usize := count_add _ _ rfl
+private theorem count_2 : 1#usize + 1#usize = ok 2#usize := count_add _ _ rfl
+private theorem count_3 : 2#usize + 1#usize = ok 3#usize := count_add _ _ rfl
+
+theorem radix_config_bytes (native : RadixConfig) (model : NativeGoldRadixBinding.Config)
+    (state : InputIndexedOracle.Input)
+    (bitsBytes : bytesOf native.basis_bits = NativeGoldPbsSetupWire.bitsCodec.encode model.bits)
+    (lenBytes : bytesOf native.logical_len = NativePrefixCodec.usize.encode model.logicalLength)
+    (repBytes : bytesOf native.repetitions = NativePrefixCodec.usize.encode model.repetitions) :
+    RadixConfig.serialize recordFields native state =
+      ok (.Ok (state ++ NativeGoldRadixBinding.configCodec.encode model)) := by
+  simp only [RadixConfig.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2, count_3,
+    bitsBytes, lenBytes, repBytes]
+  simp only [NativeGoldRadixBinding.configCodec, NativeGoldRadixBinding.configEquiv,
+    NativePrefixCodec.transport, NativePrefixCodec.product, List.append_assoc]
+  rfl
+
+theorem linear_relation_bytes (native : Relation) (model : NativeGoldLinearWire.Relation)
+    (state : InputIndexedOracle.Input)
+    (termsBytes : bytesOf native.terms = NativeGoldLinearWire.relationCodec.encode model) :
+    Relation.serialize recordFields native state =
+      ok (.Ok (state ++ NativeGoldLinearWire.relationCodec.encode model)) := by
+  simp only [Relation.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch, count_zero, count_1, termsBytes]
+
+theorem commitment_bytes (native : Commitment) (root : NativeRootMessage.Digest)
+    (state : InputIndexedOracle.Input) (rootBytes : bytesOf native.root = NativeByteCodec.digest.encode root) :
+    Commitment.serialize recordFields native state =
+      ok (.Ok (state ++ NativeByteCodec.digest.encode root)) := by
+  simp only [Commitment.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch, count_zero, count_1, rootBytes]
+
+#print axioms radix_config_bytes
+#print axioms linear_relation_bytes
+#print axioms commitment_bytes
+
+end radix_linear_records

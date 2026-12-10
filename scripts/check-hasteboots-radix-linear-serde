@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Check radix-decomposition and linear-relation transcript serializers against the Lean models."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tarfile
+import tomllib
+
+
+def compact(code):
+    return re.sub(r"\s+", "", code)
+
+
+def check_bincode_unit_and_str(archive, lock):
+    package, = [entry for entry in lock["package"] if entry["name"] == "bincode"]
+    root = f"bincode-{package['version']}/src"
+    with tarfile.open(archive) as crate:
+        serde = crate.extractfile(f"{root}/features/serde/ser.rs").read().decode()
+    for signature, expected in (
+        ("serialize_unit", "Ok(())"),
+        ("serialize_str", "v.encode(self.enc)"),
+    ):
+        body, = re.findall(rf"^    fn {signature}\(.*?\{{\n(.*?)^    \}}$", serde, re.M | re.S)
+        if compact(body) != compact(expected):
+            raise SystemExit(f"Unexpected bincode {signature} framing")
+
+
+def check_pinned_radix_linear_domains(source):
+    root = Path(__file__).resolve().parents[1]
+    profile = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())
+    commit = profile["source_commit"]
+
+    backend = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:pcs/src/matrix_weighted/backend.rs"], text=True)
+    shared = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_decomposition/canonical/shared.rs"], text=True)
+    canonical = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_decomposition/canonical.rs"], text=True)
+    linear = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_linear.rs"], text=True)
+
+    params_impl = re.findall(
+        r"impl<F, H, C> CanonicalPcs<F, H> for Parameters<C>.*?^\}", backend, re.M | re.S)
+    if len(params_impl) != 1 or 'const LINEAR_DOMAIN: &\'static [u8] = b"packed canonical linear relations v1";' not in params_impl[0]:
+        raise SystemExit("Unexpected Parameters<C> CanonicalPcs::LINEAR_DOMAIN")
+
+    checks = (
+        (shared, 'trans.append_message(b"packed canonical shared radix decomposition v1", &());'),
+        (shared, 'trans.append_message(b"packed canonical decomposition borrow roots", &proof.borrow_commitments,);'),
+        (canonical, '''trans.append_message(
+            b"packed canonical backend radix decomposition v1",
+            &(
+                config,
+                F::MODULUS_VALUE.to_string(),
+                EF::D,
+                borrow.context().map_err(convert)?,
+                helper.context().map_err(convert)?,
+                contexts,
+            ),
+        );'''),
+        (linear, "trans.append_message(P::LINEAR_DOMAIN, &(contexts, &normalized));"),
+    )
+    for text, expected in checks:
+        if compact(expected) not in compact(text):
+            raise SystemExit(f"Missing expected radix/linear append: {expected}")
+
+    print("Checked pinned LINEAR_DOMAIN and all four radix-decomposition / linear-relation append_message call sites.")
+
+
+def check_radix_linear_records(records, helper):
+    names = {
+        ("packed_decomposition", "Config"): "RadixConfig",
+    }
+    rust = """pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeStruct: SerializeStruct<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_struct(self, name: &str, len: usize) -> Result<Self::SerializeStruct, Self::Error>;
+}
+pub trait SerializeStruct {
+    type Ok;
+    type Error;
+    fn serialize_field(&mut self, key: &str, value: &Vec<u8>) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+"""
+    for module, name, fields, body in records:
+        target = names.get((module, name), name)
+        declaration = "".join(f"    {field}: Vec<u8>,\n" for field in fields)
+        adapted = body.replace("_serde::ser::", "").replace("_serde::", "")
+        rust += f"\npub struct {target} {{\n{declaration}}}\n"
+        rust += f"""impl {target} {{
+    pub fn serialize<S: Serializer>(&self, __serializer: S) -> Result<S::Ok, S::Error> {{
+{adapted.strip()}
+    }}
+}}
+"""
+    lean = helper["check_extracted"](
+        "radix_linear_records", rust, "NativeGoldRadixBinding", ("RadixLinearRecordsProof.lean.in",),
+        ("radix_config_bytes", "linear_relation_bytes", "commitment_bytes"),
+    )
+    print("Lean verified derived RadixConfig, Relation, and Commitment serializers against their codecs.")
+    return lean
+
+
+def check_radix_linear_tuples(implementations, crate_root, dependencies, helper):
+    tri, = re.findall(r"^        macro_rules! tri \{.*?^        \}", crate_root, re.M | re.S)
+    tuples, = re.findall(r"^macro_rules! tuple_impls \{.*?^\}", implementations, re.M | re.S)
+    serialize, = re.findall(r"^macro_rules! tuple_impl_body \{.*?^\}", implementations, re.M | re.S)
+    arity2, = re.findall(r"^    2 => \(.*?\)$", implementations, re.M)
+    arity6, = re.findall(r"^    6 => \(.*?\)$", implementations, re.M)
+    tuples = tuples.replace("impl<$($name),+> Serialize for", "impl<$($name),+> SerializeTupleValue for", 1)
+    rust = """pub trait Serialize {
+    fn bytes(&self) -> Vec<u8>;
+}
+
+pub trait SerializeTupleValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeTuple: SerializeTuple<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_tuple(self, len: usize) -> Result<Self::SerializeTuple, Self::Error>;
+}
+
+pub trait SerializeTuple {
+    type Ok;
+    type Error;
+    fn serialize_element<T: Serialize>(&mut self, item: &T) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+""" + "\n".join([tri, tuples, serialize, "tuple_impls! {", arity2, arity6, "}"]) + "\n"
+    composed = (
+        "pair_tuple_payload",
+        "six_tuple_payload",
+        "source_key_field_encodes",
+        "radix_config_field_encodes",
+        "linear_term_field_encodes",
+        "linear_relation_field_encodes",
+        "append_radix_shared",
+        "append_radix_binding",
+        "append_radix_borrow_roots",
+        "append_linear_relations",
+    )
+    lean = helper["check_extracted"](
+        "radix_linear_tuples", rust, "NativeGoldRadixBinding", ("RadixLinearSerdeProof.lean.in",),
+        (), dependencies=dependencies, composed_declarations=composed,
+    )
+    print("Lean verified all four radix-decomposition and linear-relation transcript appends end-to-end.")
+    return lean
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("snarks_expanded", type=Path, help="expanded snarks crate")
+    parser.add_argument("pcs_expanded", type=Path, help="expanded pcs crate")
+    parser.add_argument("lock", type=Path, help="HasteBoots Cargo.lock")
+    parser.add_argument("bincode", type=Path, help="Cargo's cached bincode .crate archive")
+    parser.add_argument("serde_core", type=Path, help="Cargo's cached serde_core .crate archive")
+    parser.add_argument("hasteboots", type=Path, help="HasteBoots git repository")
+    parser.add_argument("classical_frame", type=Path, help="Checked ClassicalFrame.lean extraction")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    helper = runpy.run_path(str(root / "scripts/check-hasteboots-parent-serde"))
+
+    records = helper["derived_records"](args.snarks_expanded.read_text(), {
+        "packed_decomposition": {"Config": "basis_bits logical_len repetitions"},
+        "packed_linear": {"Relation": "terms"},
+    })
+    records.extend(helper["derived_records"](args.pcs_expanded.read_text(), {
+        "matrix_weighted": {"Commitment": "root"},
+    }))
+    check_pinned_radix_linear_domains(args.hasteboots)
+
+    lock = tomllib.loads(args.lock.read_text())
+    helper["check_bincode"](args.bincode, lock)
+    check_bincode_unit_and_str(args.bincode, lock)
+    implementations, crate_root = helper["check_serde_core"](args.serde_core, lock)
+
+    records_lean = check_radix_linear_records(records, helper)
+    integers_lean = helper["check_integer_encoders"](args.bincode, lock)
+    digest_lean = helper["check_digest"](args.hasteboots)
+    check_radix_linear_tuples(
+        implementations, crate_root,
+        (args.classical_frame, integers_lean, digest_lean, records_lean),
+        helper,
+    )
+
+
+if __name__ == "__main__":
+    main()
