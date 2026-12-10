@@ -1111,6 +1111,9 @@ def main():
                                     "HasteBootsExtractedStatement.ntt_extracted_batch_callback_return",
                                     "HasteBootsExtractedStatement.ntt_extracted_batch_callback_evidence_of_matrix_finish",
                                 )
+                                if has_lean_declaration(statement, "theorem", "ntt_extracted_batch_callback_of_driver"):
+                                    capture += (sources / "ProductionNttBatchDriverCapture.lean").read_text()
+                                    declarations += ("HasteBootsExtractedStatement.ntt_batch_callback_evidence_of_driver",)
                         if has_lean_declaration(statement, "theorem", "batch_finish_claims_indexed_exact"):
                             capture += (sources / "ProductionNttOpeningCapture.lean").read_text()
                             declarations += (
