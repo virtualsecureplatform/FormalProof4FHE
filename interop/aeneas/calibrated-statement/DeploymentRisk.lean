@@ -19,6 +19,7 @@ theorem shake256_ntt_world_eq_deployment
   | inl pair => cases pair; rfl
   | inr pair => cases pair; rfl
 
+open Aeneas Aeneas.Std
   ConstructedGoldClassicalStandardEntry ConstructedGoldPbsExternalSetup
   ConstructedGoldPbsExternalVerifier InputIndexedOracle PrivateCoinReplay MeasureTheory in
 /-- Specialize the deployment risk theorem to the modeled SHA-512
