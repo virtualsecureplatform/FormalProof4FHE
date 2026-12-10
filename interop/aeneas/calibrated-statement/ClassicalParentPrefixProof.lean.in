@@ -147,10 +147,12 @@ theorem extracted_parent_prefix_models_bound
     (alloc.vec.Vec.deref proof.coefficients) (alloc.vec.Vec.deref proof.evaluations)
     (alloc.vec.Vec.deref proof.decomposition_inputs) (alloc.vec.Vec.deref proof.accumulators)
     (alloc.vec.Vec.deref proof.final_accumulator) = ok bound)
-  (appendedAt : ∀ contexts : NativePrefixCodec.Vector NativeRootMessage.Digest,
+  (profilePreserved : (represents bound).profile = (represents started).profile)
+  (frameAppended : ∀ contexts : NativePrefixCodec.Vector NativeRootMessage.Digest,
     digestValues digests = contexts.val →
-    represents bound = NativeGoldPbsInnerBinding.append (represents started)
-      modelSetup modelStatement sources contexts)
+    (represents bound).input = (represents started).input ++ TranscriptFrame.encode
+      ⟨1, NativeGoldPbsInnerBinding.label,
+        NativeGoldPbsInnerBinding.payload (modelSetup, contexts, modelStatement, sources)⟩)
   (ntt : proof.ntt.val.length = 17)
   (radix : proof.decomposition.val.length = 2) :
     packed_pbs.canonical.extract_classical_prefix calls pp setup s proof (some started) = ok (.Ok bound) ∧
@@ -169,7 +171,17 @@ theorem extracted_parent_prefix_models_bound
     (coefficients.trans sourceCoefficients) (evaluations.trans sourceEvaluations)
     (inputs.trans sourceInputs) (accumulators.trans sourceAccumulators) (endpoint.trans sourceEndpoint)
     contexts appended ntt radix, ?_⟩
-  rw [appendedAt output.contexts digestsAt, startedAt, ← parentAt]
+  rw [parentAt, ← startedAt]
+  cases boundState : represents bound with
+  | mk input profile =>
+    cases startState : represents started with
+    | mk startInput startProfile =>
+      have framed := frameAppended output.contexts digestsAt
+      rw [boundState, startState] at framed profilePreserved
+      change input = _ at framed
+      change profile = startProfile at profilePreserved
+      rw [framed, profilePreserved]
+      rfl
 
 #print axioms extracted_parent_prefix_bound
 #print axioms extracted_parent_prefix_models_bound

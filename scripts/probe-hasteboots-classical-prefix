@@ -126,6 +126,11 @@ fn calibrated_transcript(transcript: Option<Transcript<F>>) -> Transcript<F> {
     binding = binding[:count_start] + "    let count = 2 * calibrated_digits(&setup.config)? + 1;\n" + binding[count_end:]
     append_start = binding.index("    trans.append_message(")
     append_end = binding.index("    Ok(())", append_start)
+    append_call = (binding[append_start:append_end]
+        .replace("M::DOMAIN", "<stages::ClassicalShared as stages::Mode>::DOMAIN")
+        .replace("M::VERSION", "<stages::ClassicalShared as stages::Mode>::VERSION")
+        .replace("EF::D", "<EF as AbstractExtensionField<F>>::D")
+        .replace("contexts::<F, H, P>(pp)?", "digests"))
     binding = binding[:append_start] + """    let digests = calibrated_contexts(pp)?;
     calibrated_append_parent(trans, setup, digests, s, co, ev, inputs, acc, final_acc);
 """ + binding[append_end:]
@@ -139,12 +144,7 @@ fn calibrated_append_parent(
     co: &[Commitment<<H as Hash>::Output>], ev: &[Commitment<<H as Hash>::Output>],
     inputs: &[Commitment<<H as Hash>::Output>], acc: &[Commitment<<H as Hash>::Output>], final_acc: &[F],
 ) {
-    trans.append_message(
-        <stages::ClassicalShared as stages::Mode>::DOMAIN,
-        &(<stages::ClassicalShared as stages::Mode>::VERSION,
-          <EF as AbstractExtensionField<F>>::D, setup, digests, s, co, ev, inputs, acc, final_acc),
-    );
-}
+""" + append_call + """}
 """
 
     (out / "prefix.rs").write_text(specialized)
