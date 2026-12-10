@@ -299,6 +299,7 @@ def check_sampler_draw_callbacks(text):
                 return f"<drop {match[1]}>"
             if match := re.fullmatch(r"(\w+ = \w+)<.+>\[.+\](\(.*\))", statement):
                 return match[1] + match[2]
+            statement = statement.replace("impl_Deref_for_Vec::deref<", "deref<")
             return re.sub(r"(deref|@ArrayToSliceShared)<'(?:\d+|_),", r"\1<'_,", statement)
 
         if list(map(normalize, body)) != expected:
