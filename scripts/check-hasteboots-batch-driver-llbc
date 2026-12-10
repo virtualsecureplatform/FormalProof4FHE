@@ -284,31 +284,36 @@ def check_sampler(text):
         raise ValueError("Native sampling callback differs from the extracted sampler handoff")
 
 
+def check_sampler_or_tail_body(text, parent, suffix, call, stage, expected):
+    closure = f"{parent}::closure{suffix}"
+    trait = {"call_once": "FnOnce", "call_mut": "FnMut"}[call]
+    body = callback_statements(
+        text, lambda name: name.startswith(f"{parent}::{{impl {trait}<")
+        and f" for {closure}<" in name and name.endswith(f"::{call}"), stage,
+    )
+
+    def normalize(statement):
+        if match := re.fullmatch(r"conditional_drop\[.+\] (\w+)", statement):
+            return f"<drop {match[1]}>"
+        statement = statement.replace(
+            "{impl ParallelIterator<&'data T> for rayon::slice::Iter<'data, T>}::map",
+            "impl_ParallelIterator_for_Iter::map",
+        )
+        if match := re.fullmatch(r"(\w+ = [\w:]+)<.+>\[.+\](\(.*\))", statement):
+            return match[1] + match[2]
+        statement = statement.replace("impl_Deref_for_Vec::deref<", "deref<")
+        return re.sub(r"(deref|@ArrayToSliceShared)<'(?:\d+|_),", r"\1<'_,", statement)
+
+    if list(map(normalize, body)) != expected:
+        raise ValueError(f"Native {stage} callback differs from the extracted verifier")
+
+
 def check_sampler_draw_callbacks(text):
     sampler = f"{METHOD}::closure#1"
 
-    def check_body(parent, suffix, call, stage, expected):
-        closure = f"{parent}::closure{suffix}"
-        trait = {"call_once": "FnOnce", "call_mut": "FnMut"}[call]
-        body = callback_statements(
-            text, lambda name: name.startswith(f"{parent}::{{impl {trait}<")
-            and f" for {closure}<" in name and name.endswith(f"::{call}"), stage,
-        )
-
-        def normalize(statement):
-            if match := re.fullmatch(r"conditional_drop\[.+\] (\w+)", statement):
-                return f"<drop {match[1]}>"
-            if match := re.fullmatch(r"(\w+ = \w+)<.+>\[.+\](\(.*\))", statement):
-                return match[1] + match[2]
-            statement = statement.replace("impl_Deref_for_Vec::deref<", "deref<")
-            return re.sub(r"(deref|@ArrayToSliceShared)<'(?:\d+|_),", r"\1<'_,", statement)
-
-        if list(map(normalize, body)) != expected:
-            raise ValueError(f"Native {stage} callback differs from the extracted sampler")
-
     field_label = ", ".join(f"const {byte}u8" for byte in b"mw batch random linear test")
     response_label = ", ".join(f"const {byte}u8" for byte in b"mw batch linear responses")
-    check_body(sampler, "", "call_once", "field draw", [
+    check_sampler_or_tail_body(text, sampler, "", "call_once", "field draw", [
         "trans = move tupled_args.0", "_5 = &two-phase-mut (*trans)", f"_15 = [{field_label}]",
         "_16 = &_15", "_8 = move _16", "_7 = &(*_8)",
         "_6 = @ArrayToSliceShared<'_, u8, 27usize>(move _7)",
@@ -317,7 +322,7 @@ def check_sampler_draw_callbacks(text):
         "_13 = move random", "_14 = &mut (*trans)", "_0 = (move _13, move _14)",
         "<drop _13>", "<drop random>", "return",
     ])
-    check_body(sampler, "#1", "call_once", "structured weights", [
+    check_sampler_or_tail_body(text, sampler, "#1", "call_once", "structured weights", [
         "_6 = &(*(_1).0)", "_5 = &(*_6)", "_4 = deref<'_, usize, Global>(move _5)",
         "_3 = &(*_4) with_metadata(copy _4.metadata)", "_8 = &(*(_1).1) with_metadata(copy (_1).1.metadata)",
         "_9 = &(*(_1).2)", f"_7 = {sampler}::closure#1::closure {{ 0: move _8, 1: move _9 }}",
@@ -325,16 +330,16 @@ def check_sampler_draw_callbacks(text):
     ])
     collector = f"{sampler}::closure#1"
     query = f"{collector}::closure"
-    check_body(collector, "", "call_mut", "representative query lookup", [
+    check_sampler_or_tail_body(text, collector, "", "call_mut", "representative query lookup", [
         "i = move tupled_args.0", "_4 = &(*((*_1)).0) with_metadata(copy ((*_1)).0.metadata)",
         "_5 = copy i", "_7 = &(*((*_1)).1)", f"_6 = {query}::closure {{ 0: move _7 }}",
         "_0 = batch_structured_at(move _4, move _5, move _6)", "return",
     ])
-    check_body(query, "", "call_once", "structured query", [
+    check_sampler_or_tail_body(text, query, "", "call_once", "structured query", [
         "query = move tupled_args.0", "_4 = &(*(_1).0)",
         "_5 = &(*query) with_metadata(copy query.metadata)", "_0 = structured(move _4, move _5)", "return",
     ])
-    check_body(sampler, "#2", "call_once", "response binding", [
+    check_sampler_or_tail_body(text, sampler, "#2", "call_once", "response binding", [
         "trans = move tupled_args.0", "_6 = &two-phase-mut (*trans)", f"_15 = [{response_label}]",
         "_16 = &_15", "_9 = move _16", "_8 = &(*_9)",
         "_7 = @ArrayToSliceShared<'_, u8, 25usize>(move _8)",
@@ -342,7 +347,7 @@ def check_sampler_draw_callbacks(text):
         "_11 = &_12", "_10 = &(*_11)", "_5 = append_message(move _6, move _7, move _10)",
         "_4 = &mut (*trans)", "_0 = &mut (*_4)", "return",
     ])
-    check_body(sampler, "#3", "call_once", "column draw", [
+    check_sampler_or_tail_body(text, sampler, "#3", "call_once", "column draw", [
         "trans = move tupled_args.0", "_5 = &two-phase-mut (*trans)", "_6 = copy (*(_1).0)",
         "_7 = copy ((*(_1).1)).queries", "indices = sample_columns(move _5, move _6, move _7)",
         "_8 = move indices", "_9 = &mut (*trans)", "_0 = (move _8, move _9)",
@@ -408,6 +413,75 @@ def check_tail(text):
     ]
     if list(map(normalize, callback)) != expected:
         raise ValueError("Native finisher callback differs from the extracted sampled-tail handoff")
+
+
+def check_finisher_callbacks(text):
+    tail = f"{METHOD}::closure#2"
+    check_sampler_or_tail_body(text, tail, "", "call_once", "response encoding", [
+        '_4 = &(*(_1).0)',
+        '_8 = &((*(_1).1)).test',
+        '_7 = &(*_8)',
+        "_6 = deref<'_, F, Global>(move _7)",
+        '_5 = &(*_6) with_metadata(copy _6.metadata)',
+        'encoded_test = encode_responses(move _4, move _5)',
+        '_12 = &((*(_1).1)).evaluations',
+        '_11 = par_iter(move _12)',
+        '_14 = &(*(_1).0)',
+        f'_13 = {tail}::closure::closure {{ 0: move _14 }}',
+        '_10 = impl_ParallelIterator_for_Iter::map(move _11, move _13)',
+        'encoded_values = impl_ParallelIterator_for_Map::collect(move _10)',
+        '_15 = move encoded_test',
+        '_16 = move encoded_values',
+        '_0 = (move _15, move _16)',
+        '<drop _16>',
+        '<drop _15>',
+        '<drop encoded_values>',
+        '<drop encoded_test>',
+        'return',
+    ])
+    check_sampler_or_tail_body(text, tail, "#1", "call_once", "worker reduction", [
+        '_3 = move tupled_args.0',
+        'encoded_test = move _3.0',
+        'encoded_values = move _3.1',
+        '_8 = &((*(_1).0)).columns',
+        '_7 = par_iter(move _8)',
+        '_10 = &(*(_1).1)',
+        '_9 = par_iter(move _10)',
+        '_6 = impl_IndexedParallelIterator_for_Iter::zip(move _7, move _9)',
+        '_12 = &(*(_1).2)',
+        '_13 = &(*(_1).3)',
+        '_14 = &(*(_1).4)',
+        '_15 = &(*(_1).5)',
+        '_16 = &(*(_1).6)',
+        '_17 = &(*(_1).7)',
+        '_18 = &encoded_test',
+        '_19 = &(*(_1).8)',
+        '_20 = &encoded_values',
+        f'_11 = {tail}::closure#1::closure {{ 0: move _12, 1: move _13, 2: move _14, 3: move _15, 4: move _16, 5: move _17, 6: move _18, 7: move _19, 8: move _20 }}',
+        '_0 = impl_ParallelIterator_for_Zip::try_for_each(move _6, move _11)',
+        '<drop encoded_values>',
+        '<drop encoded_test>',
+        '<drop _3>',
+        'return',
+    ])
+    check_sampler_or_tail_body(text, tail, "#2", "call_once", "claim dispatch", [
+        'workers = move tupled_args.0',
+        '_4 = move workers',
+        '_5 = &(*(_1).0) with_metadata(copy (_1).0.metadata)',
+        '_9 = &((*(_1).1)).evaluations',
+        '_8 = &(*_9)',
+        "_7 = deref<'_, Vec<F>, Global>(move _8)",
+        '_6 = &(*_7) with_metadata(copy _7.metadata)',
+        '_10 = &(*(_1).2) with_metadata(copy (_1).2.metadata)',
+        '_14 = &(*(_1).3)',
+        '_13 = &(*_14)',
+        "_12 = deref<'_, usize, Global>(move _13)",
+        '_11 = &(*_12) with_metadata(copy _12.metadata)',
+        '_16 = &(*(_1).4)',
+        f'_15 = {tail}::closure#2::closure {{ 0: move _16 }}',
+        '_0 = batch_finish_claims(move _4, move _5, move _6, move _10, move _11, move _15)',
+        'return',
+    ])
 
 
 def check_ntt(text):
@@ -550,6 +624,7 @@ def main():
         check_sampler(pcs)
         check_sampler_draw_callbacks(pcs)
         check_tail(pcs)
+        check_finisher_callbacks(pcs)
         if args.ntt_llbc:
             check_ntt(subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True))
         if args.canonical_llbc:
@@ -561,7 +636,7 @@ def main():
     print("Native binding forwards the checked inputs, context callback and transcript writer to the extracted binder.")
     print("Native sampling forwards the sampler transcript and packs the prefix geometry and sampled operands for the tail.")
     print("Native sampler callbacks use the checked field label and count, structured query inputs, response frame, and column draw inputs.")
-    print("Native finisher routes the column counts and captured encoder, workers and claim finish through the sampled tail.")
+    print("Native finisher checks the column counts, encodes the responses, pairs columns with indices, and forwards the worker result to the claim check.")
     if args.ntt_llbc:
         print("Native NTT callbacks forward the selected source and opening operands to the PCS trait call.")
     if args.canonical_llbc:
