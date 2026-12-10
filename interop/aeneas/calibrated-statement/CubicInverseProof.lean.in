@@ -1,0 +1,234 @@
+
+namespace cubic_inverse
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldCanonical)
+open NativeGoldExtensionArithmetic (Word)
+
+private def arrayToWord (a : Array Goldilocks 3#usize) : Word :=
+  fun i => (a.val[i.val]'(by have := a.property; simp at this; omega)).bv.toFin
+
+private theorem array_index_0 (a : Array Goldilocks 3#usize) :
+    Array.index_usize a 0#usize = ok (a.val[0]'(by have := a.property; simp at this; omega)) := by
+  unfold Array.index_usize
+  have hlt : 0 < a.val.length := by have := a.property; simp at this; omega
+  have hget : a[0#usize]? = some (a.val[0]'hlt) := by
+    rw [Array.getElem?_Usize_eq]; exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem array_index_1 (a : Array Goldilocks 3#usize) :
+    Array.index_usize a 1#usize = ok (a.val[1]'(by have := a.property; simp at this; omega)) := by
+  unfold Array.index_usize
+  have hlt : 1 < a.val.length := by have := a.property; simp at this; omega
+  have hget : a[1#usize]? = some (a.val[1]'hlt) := by
+    rw [Array.getElem?_Usize_eq]; exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem array_index_2 (a : Array Goldilocks 3#usize) :
+    Array.index_usize a 2#usize = ok (a.val[2]'(by have := a.property; simp at this; omega)) := by
+  unfold Array.index_usize
+  have hlt : 2 < a.val.length := by have := a.property; simp at this; omega
+  have hget : a[2#usize]? = some (a.val[2]'hlt) := by
+    rw [Array.getElem?_Usize_eq]; exact List.getElem?_eq_getElem hlt
+  rw [hget]
+
+private theorem gold_add_ok (a b : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add a b = ok out ∧
+      out.bv.toFin = NativeGoldArithmetic.add a.bv.toFin b.bv.toFin := by
+  obtain ⟨out, hrun, hval⟩ := add_reduce_exact a b
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add; rw [hrun, bind_tc_ok], hval⟩
+
+private theorem gold_sub_ok (a b : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub a b = ok out ∧
+      out.bv.toFin = NativeGoldArithmetic.sub a.bv.toFin b.bv.toFin := by
+  obtain ⟨out, hrun, hval⟩ := sub_reduce_exact a b
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub; rw [hrun, bind_tc_ok], hval⟩
+
+private theorem gold_mul_ok (a b : Goldilocks) :
+    ∃ out, Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul a b = ok out ∧
+      out.bv.toFin = NativeGoldArithmetic.mul a.bv.toFin b.bv.toFin := by
+  obtain ⟨out, hrun, hval⟩ := mul_reduce_exact a b
+  exact ⟨out, by unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul; rw [hrun, bind_tc_ok], hval⟩
+
+private theorem square_exact (x : Std.U64) :
+    ∃ out, square x = ok out ∧ out.bv.toFin = NativeGoldInverse.square x.bv.toFin :=
+  mul_reduce_exact x x
+
+private theorem squares_loop_exact (n : Std.Usize) (hn : n.val < Usize.max) :
+    ∀ (k : ℕ) (acc : Std.U64) (i : Std.Usize),
+      i.val ≤ n.val → n.val - i.val = k →
+      ∃ out, squares_loop n acc i = ok out ∧
+        out.bv.toFin = NativeGoldInverse.squares k acc.bv.toFin := by
+  intro k
+  induction k with
+  | zero =>
+    intro acc i hle hdiff
+    refine ⟨acc, ?_, ?_⟩
+    · unfold squares_loop
+      rw [loop]
+      unfold squares_loop.body
+      have hnot : ¬ (i < n) := by change ¬ (i.val < n.val); omega
+      simp only [ite_eq_right hnot]
+    · rfl
+  | succ m ih =>
+    intro acc i hle hdiff
+    obtain ⟨sq, hsq_run, hsq_val⟩ := mul_reduce_exact acc acc
+    have hadd_le : i.val + (1#usize).val ≤ Usize.max := by
+      have h1 : (1#usize).val = 1 := by decide
+      omega
+    obtain ⟨i1, hi1_run, hi1_val⟩ := WP.spec_imp_exists (Usize.add_spec hadd_le)
+    have h1 : (1#usize).val = 1 := by decide
+    obtain ⟨out, hout_run, hout_val⟩ := ih sq i1 (by omega) (by omega)
+    refine ⟨out, ?_, ?_⟩
+    · unfold squares_loop
+      rw [loop]
+      unfold squares_loop.body
+      have hlt : i < n := by change i.val < n.val; omega
+      simp only [ite_eq_left hlt, hsq_run, hi1_run, bind_tc_ok]
+      exact hout_run
+    · rw [hout_val, hsq_val]
+      change NativeGoldInverse.squares m (NativeGoldInverse.square acc.bv.toFin) =
+        NativeGoldInverse.square^[m + 1] acc.bv.toFin
+      rw [Function.iterate_succ_apply]
+      rfl
+
+private theorem exp_acc_exact (n : Std.Usize) (hn : n.val < Usize.max) (base tail : Std.U64) :
+    ∃ out, exp_acc n base tail = ok out ∧
+      out.bv.toFin = NativeGoldInverse.expAcc n.val base.bv.toFin tail.bv.toFin := by
+  obtain ⟨c, hc_run, hc_val⟩ := to_canonical_exact base
+  have hc_fin : c.bv.toFin = NativeGoldInverse.canonical base.bv.toFin := by
+    apply Fin.ext; exact hc_val
+  obtain ⟨sq, hsq_run, hsq_val⟩ := squares_loop_exact n hn n.val c 0#usize
+    (Nat.zero_le _) (by change n.val - 0 = n.val; omega)
+  obtain ⟨out, hout_run, hout_val⟩ := mul_reduce_exact sq tail
+  refine ⟨out, ?_, ?_⟩
+  · unfold exp_acc squares
+    rw [hc_run, bind_tc_ok, hsq_run, bind_tc_ok, hout_run]
+  · rw [hout_val, hsq_val, hc_fin]; rfl
+
+theorem try_inverse_exact (x : Std.U64) :
+    ∃ out, try_inverse x = ok out ∧
+      out.map (fun y => y.bv.toFin) = NativeGoldInverse.tryInverse x.bv.toFin := by
+  obtain ⟨v, hv_run, hv_val⟩ := to_canonical_exact x
+  have hv_fin : v.bv.toFin = NativeGoldInverse.canonical x.bv.toFin := by
+    apply Fin.ext; exact hv_val
+  by_cases hz : v = 0#u64
+  · subst hz
+    have hzero : goldCanonical x.bv.toFin = 0 := hv_val.symm
+    refine ⟨none, ?_, ?_⟩
+    · unfold try_inverse
+      rw [hv_run, bind_tc_ok, ite_eq_left rfl]
+    · unfold NativeGoldInverse.tryInverse
+      rw [ite_eq_left hzero]; rfl
+  · have hnz : goldCanonical x.bv.toFin ≠ 0 := by
+      intro eq; apply hz; apply UScalar.eq_of_val_eq; exact hv_val.trans eq
+    have hmax32 : 32 < Usize.max := by
+      have : Usize.max = 2 ^ System.Platform.numBits - 1 := by
+        simp [Usize.max, Usize.numBits, UScalarTy.Usize_numBits_eq]
+      rcases System.Platform.numBits_eq with h | h <;> rw [h] at this <;> omega
+    obtain ⟨s0, hs0, hvs0⟩ := square_exact v
+    obtain ⟨t2, ht2, hvt2⟩ := mul_reduce_exact s0 v
+    obtain ⟨s2, hs2, hvs2⟩ := square_exact t2
+    obtain ⟨t3, ht3, hvt3⟩ := mul_reduce_exact s2 v
+    obtain ⟨t6, ht6, hvt6⟩ := exp_acc_exact 3#usize (by change 3 < Usize.max; omega) t3 t3
+    obtain ⟨t12, ht12, hvt12⟩ := exp_acc_exact 6#usize (by change 6 < Usize.max; omega) t6 t6
+    obtain ⟨t24, ht24, hvt24⟩ := exp_acc_exact 12#usize (by change 12 < Usize.max; omega) t12 t12
+    obtain ⟨t30, ht30, hvt30⟩ := exp_acc_exact 6#usize (by change 6 < Usize.max; omega) t24 t6
+    obtain ⟨s30, hs30, hvs30⟩ := square_exact t30
+    obtain ⟨t31, ht31, hvt31⟩ := mul_reduce_exact s30 v
+    obtain ⟨t63, ht63, hvt63⟩ := exp_acc_exact 32#usize (by change 32 < Usize.max; omega) t31 t31
+    obtain ⟨s63, hs63, hvs63⟩ := square_exact t63
+    obtain ⟨res, hres, hvres⟩ := mul_reduce_exact s63 v
+    refine ⟨some res, ?_, ?_⟩
+    · unfold try_inverse mul
+      rw [hv_run, bind_tc_ok, ite_eq_right hz,
+        hs0, bind_tc_ok, ht2, bind_tc_ok,
+        hs2, bind_tc_ok, ht3, bind_tc_ok,
+        ht6, bind_tc_ok, ht12, bind_tc_ok, ht24, bind_tc_ok, ht30, bind_tc_ok,
+        hs30, bind_tc_ok, ht31, bind_tc_ok, ht63, bind_tc_ok,
+        hs63, bind_tc_ok, hres, bind_tc_ok]
+    · unfold NativeGoldInverse.tryInverse NativeGoldInverse.chain
+      rw [ite_eq_right hnz]
+      simp only [Option.map_some, Option.some.injEq]
+      rw [hvres, hvs63, hvt63, hvt31, hvs30, hvt30, hvt24, hvt12, hvt6, hvt3, hvs2, hvt2, hvs0, hv_fin]
+      rfl
+
+theorem cubic_try_inv_exact (a : Array Goldilocks 3#usize) :
+    ∃ out, cubic_try_inv a = ok out ∧
+      out.map arrayToWord = NativeGoldCubicInverse.inverseResult (arrayToWord a) := by
+  let a0 := a.val[0]'(by have := a.property; simp at this; omega)
+  let a1 := a.val[1]'(by have := a.property; simp at this; omega)
+  let a2 := a.val[2]'(by have := a.property; simp at this; omega)
+  obtain ⟨a0sq, ha0sq, hva0sq⟩ := gold_mul_ok a0 a0
+  obtain ⟨a1sq, ha1sq, hva1sq⟩ := gold_mul_ok a1 a1
+  obtain ⟨a2w, ha2w, hva2w⟩ := gold_mul_ok 7#u64 a2
+  obtain ⟨a0a1, ha0a1, hva0a1⟩ := gold_mul_ok a0 a1
+  obtain ⟨a0cb, ha0cb, hva0cb⟩ := gold_mul_ok a0sq a0
+  obtain ⟨wa1, hwa1, hvwa1⟩ := gold_mul_ok 7#u64 a1
+  obtain ⟨wa1cb, hwa1cb, hvwa1cb⟩ := gold_mul_ok wa1 a1sq
+  obtain ⟨sum1, hsum1, hvsum1⟩ := gold_add_ok a0cb wa1cb
+  obtain ⟨a2wsq, ha2wsq, hva2wsq⟩ := gold_mul_ok a2w a2w
+  obtain ⟨a2wcb, ha2wcb, hva2wcb⟩ := gold_mul_ok a2wsq a2
+  obtain ⟨sum2, hsum2, hvsum2⟩ := gold_add_ok sum1 a2wcb
+  obtain ⟨two, htwo, hvtwo⟩ := gold_add_ok 1#u64 1#u64
+  obtain ⟨three, hthree, hvthree⟩ := gold_add_ok two 1#u64
+  obtain ⟨th_a2w, hth_a2w, hvth_a2w⟩ := gold_mul_ok three a2w
+  obtain ⟨cross, hcross, hvcross⟩ := gold_mul_ok th_a2w a0a1
+  obtain ⟨det, hdet, hvdet⟩ := gold_sub_ok sum2 cross
+  have hdet_eq : det.bv.toFin = NativeGoldCubicInverse.determinant (arrayToWord a) := by
+    unfold NativeGoldCubicInverse.determinant
+    rw [hvdet, hvsum2, hvsum1, hva0cb, hvwa1cb, hvwa1, hva2wcb, hva2wsq,
+      hvcross, hvth_a2w, hvthree, hvtwo, hva0sq, hva1sq, hva2w, hva0a1]
+    rfl
+  obtain ⟨inv_opt, hinv_run, hinv_val⟩ := try_inverse_exact det
+  cases inv_opt with
+  | none =>
+    refine ⟨none, ?_, ?_⟩
+    · unfold cubic_try_inv
+      rw [array_index_0, bind_tc_ok, ha0sq, bind_tc_ok,
+        array_index_1, bind_tc_ok, ha1sq, bind_tc_ok,
+        array_index_2, bind_tc_ok, ha2w, bind_tc_ok,
+        ha0a1, bind_tc_ok, ha0cb, bind_tc_ok,
+        hwa1, bind_tc_ok, hwa1cb, bind_tc_ok, hsum1, bind_tc_ok,
+        ha2wsq, bind_tc_ok, ha2wcb, bind_tc_ok, hsum2, bind_tc_ok,
+        htwo, bind_tc_ok, hthree, bind_tc_ok, hth_a2w, bind_tc_ok, hcross, bind_tc_ok,
+        hdet, bind_tc_ok, hinv_run, bind_tc_ok]
+    · unfold NativeGoldCubicInverse.inverseResult
+      rw [← hdet_eq, ← hinv_val]; rfl
+  | some scalar =>
+    obtain ⟨p0, hp0, hvp0⟩ := gold_mul_ok a1 a2w
+    obtain ⟨d0, hd0, hvd0⟩ := gold_sub_ok a0sq p0
+    obtain ⟨c0, hc0, hvc0⟩ := gold_mul_ok scalar d0
+    obtain ⟨p1, hp1, hvp1⟩ := gold_mul_ok a2w a2
+    obtain ⟨d1, hd1, hvd1⟩ := gold_sub_ok p1 a0a1
+    obtain ⟨c1, hc1, hvc1⟩ := gold_mul_ok scalar d1
+    obtain ⟨p2, hp2, hvp2⟩ := gold_mul_ok a0 a2
+    obtain ⟨d2, hd2, hvd2⟩ := gold_sub_ok a1sq p2
+    obtain ⟨c2, hc2, hvc2⟩ := gold_mul_ok scalar d2
+    refine ⟨some (Array.make 3#usize [c0, c1, c2]), ?_, ?_⟩
+    · unfold cubic_try_inv
+      rw [array_index_0, bind_tc_ok, ha0sq, bind_tc_ok,
+        array_index_1, bind_tc_ok, ha1sq, bind_tc_ok,
+        array_index_2, bind_tc_ok, ha2w, bind_tc_ok,
+        ha0a1, bind_tc_ok, ha0cb, bind_tc_ok,
+        hwa1, bind_tc_ok, hwa1cb, bind_tc_ok, hsum1, bind_tc_ok,
+        ha2wsq, bind_tc_ok, ha2wcb, bind_tc_ok, hsum2, bind_tc_ok,
+        htwo, bind_tc_ok, hthree, bind_tc_ok, hth_a2w, bind_tc_ok, hcross, bind_tc_ok,
+        hdet, bind_tc_ok, hinv_run, bind_tc_ok]
+      dsimp only
+      rw [hp0, bind_tc_ok, hd0, bind_tc_ok, hc0, bind_tc_ok,
+        hp1, bind_tc_ok, hd1, bind_tc_ok, hc1, bind_tc_ok,
+        hp2, bind_tc_ok, hd2, bind_tc_ok, hc2, bind_tc_ok]
+    · unfold NativeGoldCubicInverse.inverseResult
+      rw [← hdet_eq, ← hinv_val]
+      simp only [Option.map_some, Option.some.injEq]
+      funext i
+      fin_cases i <;>
+        simp [arrayToWord, Array.make, NativeGoldCubicInverse.finish, NativeGoldCubicInverse.adjugate,
+          hvc0, hvc1, hvc2, hvd0, hvd1, hvd2, hvp0, hvp1, hvp2,
+          hva0sq, hva1sq, hva2w, hva0a1, a0, a1, a2]
+
+#print axioms try_inverse_exact
+#print axioms cubic_try_inv_exact
+
+end cubic_inverse
