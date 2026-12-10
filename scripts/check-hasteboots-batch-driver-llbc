@@ -89,30 +89,29 @@ def check(text):
         raise ValueError("Native verify_many operand routing or return differs from the extracted driver")
 
 
+def callback_statements(text, matcher, stage):
+    selected = [
+        declaration for declaration in text.split("// Full name: ")[1:]
+        if matcher(declaration.partition("\n")[0])
+        and declaration.split("\n}\n", 1)[0].count("\n{\n") == 1
+    ]
+    if len(selected) != 1:
+        raise ValueError(f"Expected one native {stage} callback body")
+    body = selected[0].split("\n{\n", 1)[1].split("\n}\n", 1)[0]
+    return [
+        statement for line in body.splitlines()
+        if line.startswith("    ") and not line.startswith("     ")
+        if (statement := line.strip())
+        and not statement.startswith(("let ", "↳⚡ "))
+        and not STORAGE.fullmatch(statement)
+    ]
+
+
 def check_prefix(text):
     prefix = f"{METHOD}::closure"
-    declarations = text.split("// Full name: ")[1:]
-
-    def callback(matcher):
-        selected = [
-            declaration for declaration in declarations
-            if matcher(declaration.partition("\n")[0])
-            and declaration.split("\n}\n", 1)[0].count("\n{\n") == 1
-        ]
-        if len(selected) != 1:
-            raise ValueError("Expected one native preparation callback body")
-        body = selected[0].split("\n{\n", 1)[1].split("\n}\n", 1)[0]
-        return [
-            statement for line in body.splitlines()
-            if line.startswith("    ") and not line.startswith("     ")
-            if (statement := line.strip())
-            and not statement.startswith(("let ", "↳⚡ "))
-            and not STORAGE.fullmatch(statement)
-        ]
-
-    prepare = callback(
-        lambda name: name.startswith(f"{METHOD}::{{impl FnOnce<")
-        and f" for {prefix}<" in name and name.endswith("::call_once"),
+    prepare = callback_statements(
+        text, lambda name: name.startswith(f"{METHOD}::{{impl FnOnce<")
+        and f" for {prefix}<" in name and name.endswith("::call_once"), "preparation",
     )
     prefix_call = re.compile(r"_5 = batch_verify_prefix<&'\d+ mut Transcript<.+\]\]\(move _6, move _7, move _8, move _13, move _16\)")
     map_call = re.compile(r"prepared = core::result::\{Result<T, E>\}::map<.+\]\]\(move _5, move _19\)")
@@ -151,9 +150,9 @@ def check_prefix(text):
             return f"<drop {match[1]}>"
         return statement
 
-    project = callback(
-        lambda name: name.startswith(f"{prefix}::{{impl FnOnce<")
-        and f" for {prefix}::closure#3<" in name and name.endswith("::call_once"),
+    project = callback_statements(
+        text, lambda name: name.startswith(f"{prefix}::{{impl FnOnce<")
+        and f" for {prefix}::closure#3<" in name and name.endswith("::call_once"), "prefix projection",
     )
     projection = ["_3 = move tupled_args.0", "prepared = move _3.1", "_0 = move prepared"]
     if [normalize(statement) for statement in prepare] != expected or (
@@ -161,6 +160,86 @@ def check_prefix(text):
         len(project) != 6 or not all(line.startswith("conditional_drop[") for line in project[3:5])
     ):
         raise ValueError("Native preparation callback differs from the extracted prefix handoff")
+
+
+def check_sampler(text):
+    sampler = f"{METHOD}::closure#1"
+    draw = re.compile(r"_13 = batch_draw_samples<&'\d+ mut Transcript<.+\]\]\(move _14, move _15, move _18, move _22, move _24\)")
+    pack = re.compile(r"_27 = core::result::\{Result<T, E>\}::map<.+\]\]\(move _28, move _29\)")
+
+    def normalize(statement):
+        if draw.fullmatch(statement):
+            return "<draw>"
+        if pack.fullmatch(statement):
+            return "<pack>"
+        if match := re.fullmatch(r"conditional_drop\[.+\] (\w+)", statement):
+            return f"<drop {match[1]}>"
+        return statement
+
+    sampling = callback_statements(
+        text, lambda name: name.startswith(f"{METHOD}::{{impl FnOnce<")
+        and f" for {sampler}<" in name and name.endswith("::call_once"), "sampling",
+    )
+    packed = callback_statements(
+        text, lambda name: name.startswith(f"{sampler}::{{impl FnOnce<")
+        and f" for {sampler}::closure#4<" in name and name.endswith("::call_once"), "sample tuple",
+    )
+    expected_sampling = [
+        "trans_3 = move tupled_args.0",
+        "_4 = move tupled_args.1",
+        "representatives = move _4.0",
+        "groups = move _4.1",
+        "blocks = copy _4.3",
+        "block = copy _4.4",
+        "stride = copy _4.5",
+        "rows = copy _4.6",
+        "_14 = move trans_3",
+        "_16 = &(*(_1).0)",
+        "_17 = &rows",
+        f"_15 = {sampler}::closure {{ 0: move _16, 1: move _17 }}",
+        "_19 = &representatives",
+        "_20 = &(*(_1).1) with_metadata(copy (_1).1.metadata)",
+        "_21 = &(*(_1).0)",
+        f"_18 = {sampler}::closure#1 {{ 0: move _19, 1: move _20, 2: move _21 }}",
+        "_23 = &(*(_1).2)",
+        f"_22 = {sampler}::closure#2 {{ 0: move _23 }}",
+        "_25 = &blocks",
+        "_26 = &(*(_1).0)",
+        f"_24 = {sampler}::closure#3 {{ 0: move _25, 1: move _26 }}",
+        "<draw>",
+        "samples = move _13.0",
+        "trans_12 = move _13.1",
+        "<drop _13>",
+        "_28 = move samples",
+        "_30 = &block",
+        "_31 = &stride",
+        "_32 = &rows",
+        f"_29 = {sampler}::closure#4 {{ 0: move groups, 1: move _30, 2: move _31, 3: move _32 }}",
+        "<pack>",
+        "_33 = &mut (*trans_12)",
+        "_0 = (move _27, move _33)",
+        "<drop _27>", "<drop samples>", "<drop groups>", "<drop representatives>", "<drop _4>",
+        "return",
+    ]
+    expected_tuple = [
+        "_3 = move tupled_args.0",
+        "random = move _3.0",
+        "structured = move _3.1",
+        "indices = move _3.2",
+        "_7 = move (_1).0",
+        "_8 = copy (*(_1).1)",
+        "_9 = copy (*(_1).2)",
+        "_10 = copy (*(_1).3)",
+        "_11 = move random",
+        "_12 = move structured",
+        "_13 = move indices",
+        "_0 = (move _7, move _8, move _9, move _10, move _11, move _12, move _13)",
+        "<drop _13>", "<drop _12>", "<drop _11>", "<drop _7>", "<drop indices>",
+        "<drop structured>", "<drop random>", "<drop _3>", "<drop _1>",
+        "return",
+    ]
+    if list(map(normalize, sampling)) != expected_sampling or list(map(normalize, packed)) != expected_tuple:
+        raise ValueError("Native sampling callback differs from the extracted sampler handoff")
 
 
 def check_ntt(text):
@@ -299,6 +378,7 @@ def main():
         pcs = subprocess.check_output([charon, "pretty-print", args.llbc], text=True)
         check(pcs)
         check_prefix(pcs)
+        check_sampler(pcs)
         if args.ntt_llbc:
             check_ntt(subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True))
         if args.canonical_llbc:
@@ -307,6 +387,7 @@ def main():
         raise SystemExit(str(error)) from error
     print("Native verify_many passes the mutable transcript and three captured callbacks to batch_verify_flow and returns its verdict.")
     print("Native preparation routes the transcript and captured operands through the extracted prefix.")
+    print("Native sampling forwards the sampler transcript and packs the prefix geometry and sampled operands for the tail.")
     if args.ntt_llbc:
         print("Native NTT callbacks forward the selected source and opening operands to the PCS trait call.")
     if args.canonical_llbc:
