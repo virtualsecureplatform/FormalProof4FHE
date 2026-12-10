@@ -3068,8 +3068,9 @@ theorem recorded_batch_opening_program_exact
         (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++ log) := by
   have schedule : recordedBatchOpeningScheduler work = recordedOpeningSchedule (recordedBatchOpeningScheduleKey work) := rfl
   have replay := recorded_opening_schedule_exact world (recordedBatchOpeningScheduleKey work) trace extra memory pending
-  simp only [NativeGoldBatchPcsProgram.program, OracleProgram.run_bind, ObservationReplay.run_bind,
-    prepared, schedule, replay, OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+  apply NativeGoldBatchPcsProgram.run_program_of_prepared_pool _ _ _ _ _ _ _ _ prepared
+  rw [schedule]
+  exact replay
 
 /-- Insert a recorded opening at any position of the relation trace.
 An accepted opening forwards the updated schedule memory to the suffix. -/
