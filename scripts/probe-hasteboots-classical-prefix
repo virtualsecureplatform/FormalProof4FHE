@@ -35,6 +35,10 @@ parser.add_argument(
     help="emit compiler IR for the unchanged digest method from its defining PCS crate",
 )
 parser.add_argument(
+    "--extract-deployed-context-digest", action="store_true",
+    help="check compiler IR for the PCS digest from the calibrated deployment patch",
+)
+parser.add_argument(
     "--translate-context-digest", action="store_true",
     help="monomorphize the PCS digest probe and try translating it to Lean",
 )
@@ -85,7 +89,9 @@ with tempfile.TemporaryDirectory(prefix="classical-parent-source-") as scratch:
     source.mkdir()
     with tarfile.open(archive) as tree:
         tree.extractall(source, filter="data")
-    if args.extract_context_digest or args.translate_context_digest:
+    if args.extract_context_digest or args.translate_context_digest or args.extract_deployed_context_digest:
+        if args.extract_deployed_context_digest:
+            subprocess.run(["git", "apply", interop / "export-vector.patch"], cwd=source, check=True)
         if args.borrow_row_domain:
             row_code = source / "pcs/src/utils/code/block.rs"
             text = row_code.read_text()
@@ -120,7 +126,8 @@ pub fn probe_context_digest(
                                 "-abort-on-error", "-dest", out, ir], stdout=log,
                                stderr=subprocess.STDOUT, check=True)
         else:
-            subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", "--digest",
+            digest_check = "--deployed-digest" if args.extract_deployed_context_digest else "--digest"
+            subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", digest_check,
                             out / "Digest.ir"], check=True)
         raise SystemExit(0)
 
