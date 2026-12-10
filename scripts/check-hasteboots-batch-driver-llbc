@@ -685,6 +685,69 @@ def check_classical_wrapper(text):
         raise ValueError("Native classical verifier differs from the checked profile and parent dispatch")
 
 
+def check_classical_parent_guards(text):
+    name = "snarks::packed_pbs::canonical::verify_inner"
+    declaration = re.search(rf"(?m)^fn {re.escape(name)}<", text)
+    if declaration is None:
+        raise ValueError("Missing native classical parent verifier")
+    start = text.index("\n{\n", declaration.start()) + 3
+    body = text[start:].split("\n}\n", 1)[0]
+    binding = "_66 = bind_inner("
+    key = "_131 = snarks::packed_bootstrap_key::canonical::public_oracles("
+    guards = []
+    binding_indent = 0
+    key_indent = 0
+    for line in body.splitlines():
+        statement = line.strip()
+        if not statement or statement.startswith(("let ", "↳⚡ ", "unwind_", "conditional_drop", "drop[")):
+            continue
+        if STORAGE.fullmatch(statement):
+            continue
+        statement = statement.replace("alloc::vec::{Vec<T>}::len<", "vec_len<")
+        statement = re.sub(r"<.*>.*?(?=\(move _)", "", statement, count=1)
+        if not guards and not statement.startswith(binding):
+            continue
+        if not guards:
+            binding_indent = len(line) - len(line.lstrip())
+        guards.append(statement)
+        if statement.startswith(key):
+            key_indent = len(line) - len(line.lstrip())
+            break
+    rejected = [
+        '_109 = const "child proof counts"',
+        "_108 = &(*_109) with_metadata(copy _109.metadata)",
+        "_107 = snarks::packed_pbs::error(move _108)",
+        "_0 = Result::Err { 0: move _107 }",
+    ]
+    expected = [
+        "_66 = bind_inner(move _67, move _69, move _70, move _71, move _73, move _77, move _81, move _85, move _89)",
+        "_65 = branch(move _66)",
+        "match _65 {",
+        "ControlFlow::Continue => {",
+        "val_95 = copy (_65 as variant ControlFlow::Continue).0",
+        "_98 = &((*proof)).ntt",
+        "_97 = vec_len(move _98)",
+        "_101 = copy d",
+        "_102 = const 2usize panic.* copy _101",
+        "_100 = move _102",
+        "_103 = copy _100 panic.+ const 1usize",
+        "_99 = move _103",
+        "_96 = move _97 != move _99",
+        "if move _96 {",
+        *rejected,
+        "} else {",
+        "_106 = &((*proof)).decomposition",
+        "_105 = vec_len(move _106)",
+        "_104 = move _105 != const 2usize",
+        "if move _104 {",
+        *rejected,
+        "} else {",
+    ]
+    if (guards[:len(expected)] != expected or not guards[-1].startswith(key)
+            or key_indent != binding_indent + 16):
+        raise ValueError("Native classical parent binding or child-count dispatch differs from the extracted guards")
+
+
 def check_canonical_pcs(text):
     wrapper = "pcs::matrix_weighted::extract_calibrated_pcs_verify_many"
     impl = "pcs::matrix_weighted::backend::{impl CanonicalPcs<"
@@ -795,6 +858,7 @@ def main():
                 [charon, "pretty-print", args.parent_llbc], text=True,
             )
             check_classical_wrapper(parent)
+            check_classical_parent_guards(parent)
         if args.canonical_llbc:
             canonical = pcs if args.canonical_llbc == args.llbc else subprocess.check_output(
                 [charon, "pretty-print", args.canonical_llbc], text=True,
