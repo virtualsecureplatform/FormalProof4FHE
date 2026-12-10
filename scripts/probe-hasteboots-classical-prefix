@@ -38,7 +38,13 @@ parser.add_argument(
     "--translate-context-digest", action="store_true",
     help="monomorphize the PCS digest probe and try translating it to Lean",
 )
+parser.add_argument(
+    "--borrow-row-domain", action="store_true",
+    help="shorten the row-code domain slice lifetime in the scratch digest translation",
+)
 args = parser.parse_args()
+if args.borrow_row_domain and not args.translate_context_digest:
+    parser.error("--borrow-row-domain requires --translate-context-digest")
 helper_includes = []
 if args.extract_append:
     helper_includes.extend(["--include", "crate::packed_pbs::canonical::calibrated_append_parent"])
@@ -74,6 +80,13 @@ with tempfile.TemporaryDirectory(prefix="classical-parent-source-") as scratch:
     with tarfile.open(archive) as tree:
         tree.extractall(source, filter="data")
     if args.extract_context_digest or args.translate_context_digest:
+        if args.borrow_row_domain:
+            row_code = source / "pcs/src/utils/code/block.rs"
+            text = row_code.read_text()
+            static_domain = "fn domain_separator(&self) -> &'static [u8]"
+            if text.count(static_domain) != 3:
+                raise SystemExit("Expected one row-domain declaration and two implementations")
+            row_code.write_text(text.replace(static_domain, "fn domain_separator(&self) -> &[u8]"))
         matrix = source / "pcs/src/matrix_weighted.rs"
         with matrix.open("a") as code:
             code.write("""
