@@ -1276,6 +1276,7 @@ def main():
             "HasteBootsExtractedStatement.compiled_batch_index_receipt_exact",
             "HasteBootsExtractedStatement.batch_index_reader_refines",
             "HasteBootsExtractedStatement.batch_index_reader_decoder_exact",
+            "HasteBootsExtractedStatement.production_prepared_batch_column_callback",
         )
         if (has_lean_declaration(statement, "theorem", "production_batch_worklist_dispatch_exact") and
                 has_lean_declaration(statement, "theorem", "batch_dedup_callback_spec") and

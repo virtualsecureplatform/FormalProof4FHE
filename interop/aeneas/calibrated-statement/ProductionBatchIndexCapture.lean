@@ -109,4 +109,50 @@ theorem batch_index_reader_decoder_exact (target : System.Platform.numBits = 64)
   exact ⟨reader, _, chunks, draws, finalized, sampled, decoded.length_eq.trans countAt, serialized,
     serialized.trans outputAt, decoded, ordered, congrArg NativeIndexRequest.distinct ordered⟩
 
+/-- The observed draw callback returns the indices and receipt transcript of
+the same prepared batch. The selected words and the receipt use the same reply. -/
+theorem production_prepared_batch_column_callback {S D : Type}
+    (ctx : NativeGoldBatchPcsProgram.Context) (world : InputIndexedOracle.World)
+    (work : NativeGoldBatchPcsProgram.Prepared) (fieldParent : NativeTranscript.Transcript)
+    (prepared : (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.1 =
+      .prepared work)
+    (fieldRun : (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description
+      ctx.parameters ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+        .sampling work.geometry work.binding (.finished work.state fieldParent))
+    (draw : core.ops.function.FnOnce D S (List Nat × S)) (drawFn : D)
+    (afterResponses afterIndices : S) (represents : S → NativeTranscript.Transcript)
+    (responsesAt : represents afterResponses = NativeGoldBatchOpening.bindResponses fieldParent ctx.opening)
+    (selected : alloc.vec.Vec Std.Usize)
+    (returned : draw.call_once drawFn afterResponses = ok (selected.val.map UScalar.val, afterIndices)) :
+    let domain := NativeGoldBlockCode.description.row.blocks ctx.parameters.code
+    let label := NativeGoldBatchColumns.label
+    let count := ctx.parameters.queries.val * 8
+    let bound := NativeIndexRequest.prepare (represents afterResponses) domain
+    let key := NativeTranscript.requestInput bound label count
+    let reply := InputIndexedOracle.bytes world key 0 count
+    selected.val.map UScalar.val =
+      NativeIndexRequest.distinct (NativeIndexRequest.ordered domain.val ctx.parameters.queries.val reply) →
+    represents afterIndices = NativeTranscript.absorb
+      (NativeTranscript.absorb bound 2 label (TranscriptFrame.littleEndian 8 count)) 3 label reply →
+    draw.call_once drawFn afterResponses = ok (work.sample.indices, afterIndices) ∧
+      represents afterIndices = work.sample.transcript := by
+  intro domain label count bound key reply indicesAt transcriptAt
+  obtain ⟨parent, prelude, sampleAt⟩ :=
+    NativeGoldBatchPcsProgram.prepared_column_receipt ctx world work prepared
+  have parentAt := (NativeFieldVector.Status.finished.inj
+    (NativeGoldBatchPrelude.Outcome.sampling.inj (prelude.symm.trans fieldRun)).2.2).2
+  subst parent
+  have receiptAt :
+      work.sample = ⟨NativeIndexRequest.ordered domain.val ctx.parameters.queries.val reply,
+        NativeIndexRequest.distinct (NativeIndexRequest.ordered domain.val ctx.parameters.queries.val reply),
+        NativeTranscript.absorb (NativeTranscript.absorb bound 2 label
+          (TranscriptFrame.littleEndian 8 count)) 3 label reply⟩ := by
+    dsimp only [bound, key, reply]
+    rw [responsesAt]
+    exact sampleAt
+  refine ⟨?_, ?_⟩
+  · rw [returned, indicesAt, receiptAt]
+  · rw [receiptAt]
+    exact transcriptAt
+
 end HasteBootsExtractedStatement
