@@ -151,6 +151,34 @@ theorem prepared_sampler_origin (ctx : Context) (world : World) (work : Prepared
   refine ⟨next, prelude, ?_⟩
   simpa only [NativeGoldBatchColumns.run_protocol, prelude, NativeGoldBatchColumns.continuePrelude] using columns
 
+/-- The prepared batch retains both the normalized indices and the transcript
+that absorbed the bytes of the same column reply. -/
+theorem prepared_column_receipt (ctx : Context) (world : World) (work : Prepared)
+    (executed : (run (prepareProgram ctx) world).run.1 = .prepared work) :
+    ∃ parent,
+      (run (NativeGoldBatchPrelude.protocol description ctx.parameters ctx.parent ctx.root
+        ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+          .sampling work.geometry work.binding (.finished work.state parent) ∧
+      let domain := description.row.blocks ctx.parameters.code
+      let label := NativeGoldBatchColumns.label
+      let count := ctx.parameters.queries.val * 8
+      let bound := NativeIndexRequest.prepare (NativeGoldBatchOpening.bindResponses parent ctx.opening) domain
+      let key := NativeTranscript.requestInput bound label count
+      let reply := InputIndexedOracle.bytes world key 0 count
+      let draws := NativeIndexRequest.ordered domain.val ctx.parameters.queries.val reply
+      work.sample = ⟨draws, NativeIndexRequest.distinct draws,
+        NativeTranscript.absorb (NativeTranscript.absorb bound 2 label
+          (TranscriptFrame.littleEndian 8 count)) 3 label reply⟩ := by
+  obtain ⟨geometry, binding, state, weights, sample, planRoot, test, evaluations, jobs,
+    columns, _, _, _, _, rfl⟩ := prepared_origin ctx world work executed
+  obtain ⟨parent, prelude, _, sampled, _⟩ := NativeGoldBatchColumns.columns_origin description ctx.parameters
+    ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel world
+    geometry binding state weights sample columns
+  refine ⟨parent, prelude, ?_⟩
+  have valid := NativeIndexRequest.accepted_check _ _ _ _ _ _ sampled
+  rw [NativeIndexRequest.run_request _ _ _ _ _ valid] at sampled
+  exact (Option.some.inj sampled).symm
+
 /-- Prepared root, width and original ordered queries/values come from the same checked binding. -/
 theorem prepared_binding (ctx : Context) (world : World) (work : Prepared)
     (executed : (run (prepareProgram ctx) world).run.1 = .prepared work) :
