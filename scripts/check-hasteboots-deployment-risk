@@ -1417,6 +1417,8 @@ def main():
         declarations += ("HasteBootsExtractedStatement.batch_verify_flow_return_of_sample",)
     if has_lean_declaration(statement, "theorem", "batch_verify_flow_acceptance_iff"):
         declarations += ("HasteBootsExtractedStatement.batch_verify_flow_acceptance_iff",)
+    if has_lean_declaration(statement, "theorem", "batch_draw_samples_pack_of_returns"):
+        declarations += ("HasteBootsExtractedStatement.batch_draw_samples_pack_of_returns",)
     if has_lean_declaration(statement, "theorem", "batch_draw_samples_with_operands_of_prepared"):
         declarations += ("HasteBootsExtractedStatement.batch_draw_samples_with_operands_of_prepared",)
     if has_lean_declaration(statement, "theorem", "batch_draw_samples_with_operands_of_columns"):

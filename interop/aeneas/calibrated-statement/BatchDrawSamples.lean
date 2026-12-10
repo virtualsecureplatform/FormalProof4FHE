@@ -28,6 +28,31 @@ theorem batch_draw_samples_exact {S R W I E F P B D : Type}
   funext structured
   cases structured <;> rfl
 
+/-- Compose the four observed callback returns at their shared states to
+obtain the exact tuple and transcript passed to the verifier tail. -/
+theorem batch_draw_samples_pack_of_returns {S R W I E F P B D G : Type}
+    (field : core.ops.function.FnOnce F S (R × S))
+    (prepare : core.ops.function.FnOnce P Unit (core.result.Result W E))
+    (bind : core.ops.function.FnOnce B S S)
+    (draw : core.ops.function.FnOnce D S (I × S))
+    (fieldFn : F) (prepareFn : P) (bindFn : B) (drawFn : D)
+    (start afterField afterResponses afterIndices : S)
+    (random : R) (weights : W) (indices : I) (groups : G) (block stride rows : Std.Usize)
+    (fieldReturn : field.call_once fieldFn start = ok (random, afterField))
+    (structuredReturn : prepare.call_once prepareFn () = ok (.Ok weights))
+    (bindReturn : bind.call_once bindFn afterField = ok afterResponses)
+    (columnReturn : draw.call_once drawFn afterResponses = ok (indices, afterIndices)) :
+    (do
+      let (samples, transcript) ← statement.batch_draw_samples field prepare bind draw
+        start fieldFn prepareFn bindFn drawFn
+      let packed := match samples with
+        | .Ok (challenge, structured, selected) =>
+          core.result.Result.Ok (groups, block, stride, rows, challenge, structured, selected)
+        | .Err error => core.result.Result.Err error
+      ok (packed, transcript)) =
+        ok (.Ok (groups, block, stride, rows, random, weights, indices), afterIndices) := by
+  simp only [batch_draw_samples_exact, fieldReturn, structuredReturn, bindReturn, columnReturn, bind_tc_ok]
+
 open FormalProof4FHE.HasteBoots in
 /-- The serialized response frame relates the state handed to the column
 callback to the modeled index request. The returned challenge, weights,
