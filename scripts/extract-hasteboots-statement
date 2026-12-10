@@ -1944,13 +1944,64 @@ def route_batch_verify_prefix(source):
         + batch_verify_prefix_source
     )
 
+batch_verify_flow_source = """
+/// Run the binding and shape checks, sampling, and verifier tail in order.
+pub fn batch_verify_flow<S, T, U, E, P, D, F>(
+    transcript: S, prepare: P, sample: D, finish: F,
+) -> (Result<(), E>, S)
+where
+    P: FnOnce(S) -> (Result<T, E>, S),
+    D: FnOnce(S, T) -> (Result<U, E>, S),
+    F: FnOnce(U) -> Result<(), E>,
+{
+    let (prepared, transcript) = prepare(transcript);
+    let prepared = match prepared {
+        Ok(value) => value,
+        Err(error) => return (Err(error), transcript),
+    };
+    let (sampled, transcript) = sample(transcript, prepared);
+    let result = match sampled {
+        Ok(value) => finish(value),
+        Err(error) => Err(error),
+    };
+    (result, transcript)
+}
+"""
+
+def route_batch_verify_flow(source):
+    start = source.index("        let (trans, (representatives, groups, _, blocks, block, stride, rows, _)) =")
+    prefix_call = source.index("            batch_verify_prefix(", start)
+    sampling = source.index("        let (samples, _) = batch_draw_samples(", prefix_call)
+    tail = source.index("        batch_verify_sampled_tail(", sampling)
+    end = source.index("\n    }", tail)
+    prepared = source[prefix_call:sampling].rstrip().removesuffix("?;")
+    prepared = prepared.replace("            batch_verify_prefix(", "            let prepared = batch_verify_prefix(", 1)
+    prepared = prepared.replace("trans, Error(", "&mut *trans, Error(", 1)
+    sampled = source[sampling:tail].replace("let (samples, _)", "let (samples, trans)", 1)
+    sampled = sampled.removesuffix("        let (random, structured, indices) = samples?;\n")
+    sampled += ("        (samples.map(|(random, structured, indices)|\n"
+                "            (groups, block, stride, rows, random, structured, indices)), trans)\n")
+    return (
+        source[:start]
+        + "        batch_verify_flow(\n            trans,\n            |trans| {\n"
+        + textwrap.indent(prepared, "    ") + "\n                .map(|(_, prepared)| prepared);\n"
+        + "                (prepared, trans)\n            },\n"
+        + "            |trans, (representatives, groups, _, blocks, block, stride, rows, _)| {\n"
+        + textwrap.indent(sampled, "        ")
+        + "            },\n            |(groups, block, stride, rows, random, structured, indices)| {\n"
+        + textwrap.indent(source[tail:end], "        ")
+        + "\n            },\n        ).0"
+        + source[end:]
+        + batch_verify_flow_source
+    )
+
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(original_batch_dimensions) != 1
         or batch_source.count(original_batch_binding_tail) != 1
         or batch_source.count(original_structured_weight_traversal) != 1
         or batch_source.count(original_atomic_worklist) != 1 or batch_source.count(original_batch_count_guard) != 1
         or batch_source.count(original_batch_dimensions + batch_sampling_guard_end + original_batch_sampling) != 1
-        or batch_source.count(original_context_digest_sequence) != 1 or patched_batch_source != route_batch_verify_prefix(route_batch_sampled_tail(
+        or batch_source.count(original_context_digest_sequence) != 1 or patched_batch_source != route_batch_verify_flow(route_batch_verify_prefix(route_batch_sampled_tail(
         batch_source.replace(original_batch_finish, patched_batch_finish)
         .replace(native_group_method, patched_group_method)
         .replace(original_batch_dimensions + batch_sampling_guard_end + original_batch_sampling,
@@ -1969,7 +2020,7 @@ if (batch_source.count(original_batch_finish) != 1 or batch_source.count(origina
         + batch_check_finished_claim_source + copy_response_row_source + copy_response_rows_source + finish_fold_source
         + batch_dimensions_loop_source + batch_dimensions_source + batch_bind_inputs_source + batch_bind_message_source + context_digest_updates_source + batch_draw_samples_source
         + batch_atomic_worklist_source + batch_dedup_source + batch_sort_source + batch_structured_weights_source + structured_weight_copy_source + structured_weight_allocation_source + structured_weight_query_source + batch_weight_query_source
-    ))
+    )))
 ):
     raise SystemExit("Production verifier differs from the checked batch shape, sampling, finish, grouping or response copy")
 batch_dimensions_loop_fn = "\n" + fragment(patched_batch_source, r"^pub fn batch_dimensions_all<.*?^\}") + "\n"
@@ -3689,6 +3740,9 @@ batch_atomic_sort_dedup_fn = "\n" + fragment(
 ) + "\n"
 batch_dedup_fn = "\n" + fragment(
     patched_batch_source, r"^pub fn batch_dedup_sorted_indices\(.*?^\}"
+) + "\n"
+batch_verify_flow_fn = "\n" + fragment(
+    patched_batch_source, r"^pub fn batch_verify_flow<.*?^\}"
 ) + "\n"
 batch_verify_prefix_fn = "\n" + fragment(
     patched_batch_source, r"^pub fn batch_verify_prefix<.*?^\}"
@@ -9626,7 +9680,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_index_decode_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_verify_prefix_fn + batch_verify_sampled_tail_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + structured_weight_allocation_fn + structured_weight_query_fn + batch_weight_query_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn + matrix_weight_expansion_fn + matrix_weight_step_fn + matrix_identity_fn + matrix_weight_start_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_index_decode_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_verify_flow_fn + batch_verify_prefix_fn + batch_verify_sampled_tail_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + structured_weight_allocation_fn + structured_weight_query_fn + batch_weight_query_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn + matrix_weight_expansion_fn + matrix_weight_step_fn + matrix_identity_fn + matrix_weight_start_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10804,6 +10858,7 @@ decls.append("HasteBootsExtractedStatement.batch_atomic_reply_dispatch_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_reply_count_exact")
 decls.append("HasteBootsExtractedStatement.batch_verify_sampled_tail_exact")
 decls.append("HasteBootsExtractedStatement.batch_verify_prefix_exact")
+decls.append("HasteBootsExtractedStatement.batch_verify_flow_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_reply_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_worklist_exact")
 decls.append("HasteBootsExtractedStatement.batch_merge_indices_exact")
@@ -10959,6 +11014,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["ProofFile.lean"]
                    + proof_sources["BatchSampledTail.lean"]
                    + proof_sources["BatchVerifyPrefix.lean"]
+                   + proof_sources["BatchVerifyFlow.lean"]
                    + opening_serialization_proof
                    + proof_sources["Serialization.lean"]
                    + proof_sources["NormalizeSlice.lean"]
