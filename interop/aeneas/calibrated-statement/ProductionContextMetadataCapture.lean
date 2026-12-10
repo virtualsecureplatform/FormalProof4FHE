@@ -59,6 +59,45 @@ def productionGoldContextDigest (target : System.Platform.numBits = 64) (hasAvx2
     core.ops.function.FnOnce Unit Unit (core.result.Result NativeRootMessage.Digest String) :=
   productionContextDigest hasAvx2 ⟨fun _ _ => ok (.Ok (compiledGoldContextMetadataVector target params modulusAt))⟩
 
+/-- Run the verified digest writer for each ordered parent role. -/
+theorem production_parent_context_digests
+    (target : System.Platform.numBits = 64) (hasAvx2 : Bool)
+    (partition : InputIndexedOracle.Input → List InputIndexedOracle.Input)
+    (complete : ∀ input, (partition input).flatten = input)
+    (squeeze : InputIndexedOracle.Input → Nat → InputIndexedOracle.Byte)
+    (parameters : List {p : NativeBrakedownContext.Parameters NativeGoldBlockCode.Stored //
+      p.code.modulus = NativeBrakedownContext.modulus}) :
+    let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
+    let digest := fun p => InputIndexedOracle.sha512 world (NativeGoldPbsParameters.contextInput p)
+    (parameters.mapM (m := Result) (fun p =>
+      (productionGoldContextDigest target hasAvx2 p.val p.property).call_once () ())) =
+      ok (parameters.map (fun p => .Ok (digest p.val))) ∧
+    (OracleProgram.run (NativeGoldPbsParameters.collect (parameters.map Subtype.val)) world).run =
+      (some (parameters.map (fun p => digest p.val)),
+       parameters.map (fun p => .hash (NativeGoldPbsParameters.contextInput p.val) (List.ofFn (digest p.val)))) := by
+  intro world digest
+  constructor
+  · induction parameters with
+    | nil => rfl
+    | cons p rest ih =>
+      let encoded := compiledGoldContextMetadataVector target p.val p.property
+      let metadata : core.ops.function.FnOnce Unit Unit (core.result.Result (alloc.vec.Vec Std.U8) String) :=
+        ⟨fun _ _ => ok (.Ok encoded)⟩
+      obtain ⟨returned, native, modeled⟩ := production_context_digest_refines hasAvx2 partition complete squeeze
+        NativeGoldBlockCode.description.row p.val metadata () (.Ok encoded) rfl
+        (compiled_gold_context_metadata_vector_exact target p.val p.property)
+      rw [NativeGoldPbsParameters.context_exact] at modeled
+      have returnedAt : returned = .Ok (digest p.val) := by
+        cases returned with
+        | Err error => cases congrArg Prod.fst modeled
+        | Ok actual =>
+          exact congrArg core.result.Result.Ok (Option.some.inj (congrArg Prod.fst modeled)).symm
+      have headAt :
+          (productionGoldContextDigest target hasAvx2 p.val p.property).call_once () () =
+            ok (.Ok (digest p.val)) := native.trans (congrArg ok returnedAt)
+      simp only [List.mapM_cons, List.map_cons, headAt, ih, bind_tc_ok, pure]
+  · simp only [collected_context_trace, List.map_map, Function.comp_def, digest]
+
 /-- Use the source-derived Goldilocks metadata writer and SHA-512 digest
 in the extracted batch binding handoff, for a checked row-code modulus. -/
 theorem production_batch_bind_with_compiled_context {G : Type}
