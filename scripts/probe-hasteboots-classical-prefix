@@ -15,7 +15,18 @@ interop = root / "interop/hasteboots-calibrated"
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("source", type=Path, help="HasteBoots Git repository")
+# Charon emits the wrapper and its concrete tuple call in Parent.llbc.
+# The pinned Aeneas translator currently erases the domain slice lifetime
+# before checking it against append_message's &'static [u8] parameter.
+parser.add_argument(
+    "--extract-append", action="store_true",
+    help="probe the append wrapper; inspect Parent.llbc and aeneas.log if translation fails",
+)
 args = parser.parse_args()
+append_includes = (
+    ["--include", "crate::packed_pbs::canonical::calibrated_append_parent"]
+    if args.extract_append else []
+)
 pin = json.loads((interop / "profile.json").read_text())["source_commit"]
 tools = root / "build/aeneas-release"
 pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
@@ -165,6 +176,7 @@ fn calibrated_append_parent(
           "--include", "crate::packed_pbs::canonical::extract_classical_prefix",
           "--include", "crate::packed_pbs::canonical::calibrated_bind",
           "--include", "crate::packed_pbs::canonical::classical::PROTOCOL_VERSION",
+          *append_includes,
           "--start-from", "crate::packed_pbs::canonical::extract_classical_prefix",
           "--dest-file", out/"Parent.llbc", "--", "-p", "snarks", "--lib", "--offline", "--locked",
           "--target-dir", work / "target"], cwd=source, stdout=log, stderr=subprocess.STDOUT, check=True)
