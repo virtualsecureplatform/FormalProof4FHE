@@ -393,9 +393,10 @@ diff --git a/helper/src/classical_transcript.rs b/helper/src/classical_transcrip
 +    draws
 +}
 diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
+index 5215991..d87b08e 100644
 --- a/pcs/src/matrix_weighted.rs
 +++ b/pcs/src/matrix_weighted.rs
-@@ -500,32 +500,33 @@
+@@ -500,79 +500,86 @@
          let stride = blocks * block;
          let rows = (1usize << self.left_vars) * self.width;
          let path_len = blocks.next_power_of_two().ilog2() as usize + 1;
@@ -447,24 +448,87 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
          );
 -        let indices = sample_columns(trans, blocks, self.queries);
 -        if indices.len() != proof.columns.len() {
-+        let (random, structured, indices) = samples?;
-+        if batch_column_count_mismatch(indices.len(), proof.columns.len()) {
-             return Err(Error("incorrect distinct column count"));
-         }
-         let encoded_test = self.encode_responses(&proof.test);
-@@ -534,7 +535,7 @@
-             .par_iter()
-             .map(|v| self.encode_responses(v))
-             .collect();
+-            return Err(Error("incorrect distinct column count"));
+-        }
+-        let encoded_test = self.encode_responses(&proof.test);
+-        let encoded_values: Vec<_> = proof
+-            .evaluations
+-            .par_iter()
+-            .map(|v| self.encode_responses(v))
+-            .collect();
 -        proof
-+        let workers = proof
-             .columns
-             .par_iter()
-             .zip(indices.par_iter())
-@@ -566,13 +567,12 @@
-                     }
-                 }
-                 Ok(())
+-            .columns
+-            .par_iter()
+-            .zip(indices.par_iter())
+-            .try_for_each(|(column, &index)| {
+-                if column.path[0] != hash_column::<F, H>(&column.values)
+-                    || !MerkleTree::<H>::check(&commitment.root, index, &column.path)
+-                {
+-                    return Err(Error("invalid batch column authentication"));
+-                }
+-                for lane in 0..self.width {
+-                    for coordinate in 0..block {
+-                        let dot = |weights: &[F]| {
+-                            weights[lane * rows..(lane + 1) * rows]
+-                                .iter()
+-                                .enumerate()
+-                                .fold(F::zero(), |sum, (row, &a)| {
+-                                    sum + a * column.values[row * block + coordinate]
+-                                })
+-                        };
+-                        let at = lane * stride + index * block + coordinate;
+-                        if dot(&random) != encoded_test[at] {
+-                            return Err(Error("batch random test mismatch"));
++        let (random, structured, indices) = samples?;
++        batch_verify_sampled_tail(
++            indices.len(), proof.columns.len(), Error("incorrect distinct column count"),
++            || {
++                let encoded_test = self.encode_responses(&proof.test);
++                let encoded_values: Vec<_> = proof
++                    .evaluations
++                    .par_iter()
++                    .map(|v| self.encode_responses(v))
++                    .collect();
++                (encoded_test, encoded_values)
++            },
++            |(encoded_test, encoded_values)| {
++                proof
++                    .columns
++                    .par_iter()
++                    .zip(indices.par_iter())
++                    .try_for_each(|(column, &index)| {
++                        if column.path[0] != hash_column::<F, H>(&column.values)
++                            || !MerkleTree::<H>::check(&commitment.root, index, &column.path)
++                        {
++                            return Err(Error("invalid batch column authentication"));
+                         }
+-                        for (weights, encoded) in structured.iter().zip(&encoded_values) {
+-                            if dot(weights) != encoded[at] {
+-                                return Err(Error("batch structured response mismatch"));
++                        for lane in 0..self.width {
++                            for coordinate in 0..block {
++                                let dot = |weights: &[F]| {
++                                    weights[lane * rows..(lane + 1) * rows]
++                                        .iter()
++                                        .enumerate()
++                                        .fold(F::zero(), |sum, (row, &a)| {
++                                            sum + a * column.values[row * block + coordinate]
++                                        })
++                                };
++                                let at = lane * stride + index * block + coordinate;
++                                if dot(&random) != encoded_test[at] {
++                                    return Err(Error("batch random test mismatch"));
++                                }
++                                for (weights, encoded) in structured.iter().zip(&encoded_values) {
++                                    if dot(weights) != encoded[at] {
++                                        return Err(Error("batch structured response mismatch"));
++                                    }
++                                }
+                             }
+                         }
+-                    }
+-                }
+-                Ok(())
 -            })?;
 -        for (i, query) in queries.iter().enumerate() {
 -            if self.finish(query, &proof.evaluations[groups[i]])? != values[i] {
@@ -472,16 +536,21 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 -            }
 -        }
 -        Ok(())
-+            });
-+        batch_finish_claims(workers, queries, &proof.evaluations, values, &groups,
-+            |query, response, value| batch_check_finished_claim(
-+                self.finish(query, response), value, Error("incorrect batch opening value"),
-+            ),
++                        Ok(())
++                    })
++            },
++            |workers| {
++                batch_finish_claims(workers, queries, &proof.evaluations, values, &groups,
++                    |query, response, value| batch_check_finished_claim(
++                        self.finish(query, response), value, Error("incorrect batch opening value"),
++                    ),
++                )
++            },
 +        )
      }
 
      fn bind_many<F, H>(
-@@ -587,44 +587,24 @@
+@@ -587,44 +594,24 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -538,7 +607,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
 
      fn bind<F, H>(
-@@ -659,39 +639,37 @@
+@@ -659,39 +646,37 @@
          H: Hash,
          C: RowCode<F> + Serialize,
      {
@@ -606,7 +675,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
 
      fn aggregate<F: PrimeField>(&self, table: &PackedTable<F>, weights: &[F]) -> Vec<F>
-@@ -739,20 +717,18 @@
+@@ -739,20 +724,18 @@
          let remaining = self.num_vars - self.left_vars;
          let cols = 1usize << remaining;
          let mut values = vec![F::zero(); self.width * cols];
@@ -633,7 +702,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
          Ok(table.values().to_vec())
      }
  }
-@@ -888,12 +864,14 @@
+@@ -888,12 +871,14 @@
      count: usize,
  ) -> Vec<usize> {
      if trans.uses_atomic_brakedown_columns() {
@@ -652,7 +721,7 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
      }
      let sampled = rejection_columns(length, count, || {
          let mut bytes = [0u8; 8];
-@@ -1087,3 +1065,398 @@
+@@ -1087,3 +1072,415 @@
          roundtrip::<algebra::Goldilocks>();
      }
  }
@@ -1050,6 +1119,23 @@ diff --git a/pcs/src/matrix_weighted.rs b/pcs/src/matrix_weighted.rs
 +    queries: &[Vec<P>], index: usize, prepare: impl FnOnce(&[P]) -> Result<W, E>,
 +) -> Result<W, E> {
 +    prepare(&queries[index])
++}
++
++/// Run the sampled batch suffix in verifier order.
++pub fn batch_verify_sampled_tail<T, E, A, W, C>(
++    indices: usize, columns: usize, count_error: E, encode: A, workers: W, finish: C,
++) -> Result<(), E>
++where
++    A: FnOnce() -> T,
++    W: FnOnce(T) -> Result<(), E>,
++    C: FnOnce(Result<(), E>) -> Result<(), E>,
++{
++    if batch_column_count_mismatch(indices, columns) {
++        return Err(count_error);
++    }
++    let encoded = encode();
++    let checked = workers(encoded);
++    finish(checked)
 +}
 diff --git a/snarks/src/packed_ntt.rs b/snarks/src/packed_ntt.rs
 index 60390d2..e659c66 100644

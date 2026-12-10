@@ -9,6 +9,7 @@ import os
 import re
 import runpy
 import subprocess
+import textwrap
 import tarfile
 import tempfile
 import tomllib
@@ -1853,13 +1854,55 @@ pub fn batch_structured_at<P, W, E>(
     prepare(&queries[index])
 }
 """
+batch_verify_sampled_tail_source = """
+/// Run the sampled batch suffix in verifier order.
+pub fn batch_verify_sampled_tail<T, E, A, W, C>(
+    indices: usize, columns: usize, count_error: E, encode: A, workers: W, finish: C,
+) -> Result<(), E>
+where
+    A: FnOnce() -> T,
+    W: FnOnce(T) -> Result<(), E>,
+    C: FnOnce(Result<(), E>) -> Result<(), E>,
+{
+    if batch_column_count_mismatch(indices, columns) {
+        return Err(count_error);
+    }
+    let encoded = encode();
+    let checked = workers(encoded);
+    finish(checked)
+}
+"""
+
+def route_batch_sampled_tail(source):
+    start = source.index(patched_batch_count_guard)
+    encode = source.index("        let encoded_test", start)
+    workers = source.index("        let workers = ", encode)
+    finish = source.index("        batch_finish_claims(workers,", workers)
+    end = source.index("\n    }", finish)
+    indentation = "        "
+    encoded = source[encode:workers] + indentation + "(encoded_test, encoded_values)\n"
+    checked = indentation + source[workers:finish].removeprefix("        let workers = ").rstrip().removesuffix(";")
+    finished = source[finish:end]
+    return (
+        source[:start]
+        + "        batch_verify_sampled_tail(\n"
+        + "            indices.len(), proof.columns.len(), Error(\"incorrect distinct column count\"),\n"
+        + "            || {\n" + textwrap.indent(encoded, "        ")
+        + "            },\n            |(encoded_test, encoded_values)| {\n"
+        + textwrap.indent(checked, "        ") + "\n"
+        + "            },\n            |workers| {\n" + textwrap.indent(finished, "        ")
+        + "\n            },\n        )"
+        + source[end:]
+        + batch_verify_sampled_tail_source
+    )
+
 patched_batch_source = (checkout / batch_path).read_text()
 if (batch_source.count(original_batch_finish) != 1 or batch_source.count(original_batch_dimensions) != 1
         or batch_source.count(original_batch_binding_tail) != 1
         or batch_source.count(original_structured_weight_traversal) != 1
         or batch_source.count(original_atomic_worklist) != 1 or batch_source.count(original_batch_count_guard) != 1
         or batch_source.count(original_batch_dimensions + batch_sampling_guard_end + original_batch_sampling) != 1
-        or batch_source.count(original_context_digest_sequence) != 1 or patched_batch_source != (
+        or batch_source.count(original_context_digest_sequence) != 1 or patched_batch_source != route_batch_sampled_tail(
         batch_source.replace(original_batch_finish, patched_batch_finish)
         .replace(native_group_method, patched_group_method)
         .replace(original_batch_dimensions + batch_sampling_guard_end + original_batch_sampling,
@@ -3598,6 +3641,9 @@ batch_atomic_sort_dedup_fn = "\n" + fragment(
 ) + "\n"
 batch_dedup_fn = "\n" + fragment(
     patched_batch_source, r"^pub fn batch_dedup_sorted_indices\(.*?^\}"
+) + "\n"
+batch_verify_sampled_tail_fn = "\n" + fragment(
+    patched_batch_source, r"^pub fn batch_verify_sampled_tail<.*?^\}"
 ) + "\n"
 batch_sort_fn = "\n".join(fragment(patched_batch_source, rf"^pub fn {name}\(.*?^\}}")
     for name in ("batch_merge_indices", "batch_sort_indices")) + "\n"
@@ -9529,7 +9575,7 @@ combined.write_text(statement_reader.read_text() + gold_wire_table + digit_count
                     + linear_term_value_fn
                     + linear_claim_normalizer_fn
                     + linear_capacity_fn
-                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_index_decode_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + structured_weight_allocation_fn + structured_weight_query_fn + batch_weight_query_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn + matrix_weight_expansion_fn + matrix_weight_step_fn + matrix_identity_fn + matrix_weight_start_fn
+                    + linear_scalar_normalizer_fn + ntt_opening_tail_fn + ntt_collect_rows_fn + ntt_collect_opening_inputs_fn + ntt_collect_compression_fn + ntt_verify_opening_inputs_fn + ntt_open_batch_fn + batch_dimensions_loop_fn + batch_dimensions_fn + batch_bind_inputs_fn + batch_bind_message_fn + context_digest_updates_fn + batch_draw_samples_fn + batch_sampling_tail_fn + batch_finish_tail_fn + batch_finish_claims_fn + batch_claim_operands_fn + batch_group_update_fn + batch_group_find_fn + batch_prefix_equal_fn + batch_group_compare_fn + batch_group_queries_fn + batch_prefix_equality_types + matrix_dimensions_fn + batch_atomic_index_word_fn + batch_atomic_index_decode_fn + batch_atomic_sort_dedup_fn + batch_dedup_fn + batch_sort_fn + batch_verify_sampled_tail_fn + batch_structured_weights_fn + structured_weight_row_fn + structured_weight_matrix_fn + structured_weight_buffer_fn + structured_weight_allocation_fn + structured_weight_query_fn + batch_weight_query_fn + matrix_product_row_fn + matrix_product_coefficients_fn + matrix_product_rows_fn + matrix_product_checked_fn + matrix_weight_products_fn + matrix_multiply_fn + matrix_weight_expansion_fn + matrix_weight_step_fn + matrix_identity_fn + matrix_weight_start_fn
                     + "\npub fn normalize_slice(polynomial_slice: &mut [native_field::Goldilocks]) { use native_field::Field;\n"
                     + normalize_loop + "\n}\n" + batch_worker)
 subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--include", "core::cmp::PartialEq::ne", "--dest-file", llbc, "--",
@@ -10705,6 +10751,7 @@ decls.append("HasteBootsExtractedStatement.batch_atomic_index_words_exact")
 decls.append("HasteBootsExtractedStatement.batch_decode_atomic_indices_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_reply_dispatch_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_reply_count_exact")
+decls.append("HasteBootsExtractedStatement.batch_verify_sampled_tail_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_reply_exact")
 decls.append("HasteBootsExtractedStatement.batch_atomic_index_worklist_exact")
 decls.append("HasteBootsExtractedStatement.batch_merge_indices_exact")
@@ -10858,6 +10905,7 @@ checked.write_text(generated.replace("import Aeneas\n", "import Mathlib.Data.Lis
                    + proof_sources["Sources.lean"]
                    + proof_sources["Scan.lean"]
                    + proof_sources["ProofFile.lean"]
+                   + proof_sources["BatchSampledTail.lean"]
                    + opening_serialization_proof
                    + proof_sources["Serialization.lean"]
                    + proof_sources["NormalizeSlice.lean"]
