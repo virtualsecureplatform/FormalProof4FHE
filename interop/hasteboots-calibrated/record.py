@@ -2,9 +2,11 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 PROFILE = json.loads((HERE / "profile.json").read_text())
@@ -919,6 +921,18 @@ def verify_opening_workers(trace, distinct, replay, lean):
     require(trace.at == len(trace.data), "trailing worker trace bytes")
 
 
+def check_source_patch(source, patch):
+    # The checked-in patch can use different hunk boundaries from git diff.
+    # Apply it to a temporary index and compare the resulting tracked files.
+    with tempfile.TemporaryDirectory(prefix="hasteboots-patch-index-") as scratch:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(scratch) / "index"))
+        git = ["git", "-C", str(source)]
+        subprocess.run([*git, "read-tree", "HEAD"], env=env, check=True)
+        subprocess.run([*git, "apply", "--cached", "-"], env=env, input=patch, check=True)
+        result = subprocess.run([*git, "diff", "--quiet", "--no-ext-diff"], env=env)
+        require(result.returncode == 0, "unexpected source changes")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
@@ -928,9 +942,7 @@ def main():
     git = lambda *cmd: subprocess.check_output(["git", "-C", str(source), *cmd])
     require(git("rev-parse", "HEAD").decode().strip() == PROFILE["source_commit"], "wrong Rust commit")
     patch = (HERE / "export-vector.patch").read_bytes()
-    # Git may emit an optional space on empty unified-diff context lines.
-    require(git("-c", "diff.suppressBlankEmpty=true", "diff", "HEAD", "--no-ext-diff")
-            == patch.replace(b"\n \n", b"\n\n"), "unexpected source changes")
+    check_source_patch(source, patch)
     sys.path.insert(0, str(source / "tools"))
     from classical_profile_descriptor import Reader, decode_descriptor
     lines = (vector / "run.log").read_text().splitlines()
