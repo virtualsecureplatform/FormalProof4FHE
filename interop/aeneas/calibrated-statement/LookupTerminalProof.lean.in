@@ -1,0 +1,465 @@
+
+namespace lookup_terminal
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldCanonical)
+open NativeGoldExtensionArithmetic (Word)
+
+private theorem usize_val_lt_word (u : Std.Usize) : u.val < 2 ^ 64 := by
+  have h := u.hBounds
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with h32 | h64
+  · rw [h32] at h; omega
+  · rw [h64] at h; exact h
+
+private def usizeToNative (u : Std.Usize) : NativeUsizeMessage.Usize :=
+  ⟨u.val, usize_val_lt_word u⟩
+
+private theorem slice_index_eq_ok {α : Type} {s : Slice α} {i : Std.Usize} {x : α}
+    (h : Slice.index_usize s i = ok x) : s.val[i.val]? = some x := by
+  unfold Slice.index_usize at h
+  cases hget : s[i]? with
+  | none => simp [hget] at h
+  | some y =>
+    simp only [hget, ok.injEq] at h
+    subst h
+    simp [Slice.getElem?_Usize_eq] at hget ⊢
+
+private theorem usize_add_one_val {i i1 : Std.Usize} (h : i + 1#usize = ok i1) :
+    i1.val = i.val + 1 := by
+  have hspec := UScalar.add_equiv (x := i) (y := 1#usize)
+  rw [h] at hspec
+  dsimp only at hspec
+  have h1 : (1#usize).val = 1 := by decide
+  omega
+
+private theorem usize_sub_one_val {i i1 : Std.Usize} (h : i - 1#usize = ok i1) :
+    i1.val = i.val - 1 ∧ 1 ≤ i.val := by
+  have hspec := UScalar.sub_equiv (x := i) (y := 1#usize)
+  rw [h] at hspec
+  dsimp only at hspec
+  have h1 : (1#usize).val = 1 := by decide
+  omega
+
+private theorem ef_zero_ok :
+    ∃ z, ef_zero = ok z ∧ arrayToWord z = NativeGoldLookup.zero := by
+  refine ⟨Array.make 3#usize [0#u64, 0#u64, 0#u64], rfl, ?_⟩
+  funext i; fin_cases i <;> rfl
+
+private theorem ef_one_ok :
+    ∃ o, ef_one = ok o ∧ arrayToWord o = NativeGoldLookup.one := by
+  refine ⟨Array.make 3#usize [1#u64, 0#u64, 0#u64], rfl, ?_⟩
+  funext i; fin_cases i <;> rfl
+
+private theorem equality_loop_ok
+    (one_arr : Array Goldilocks 3#usize) (hone : arrayToWord one_arr = NativeGoldLookup.one)
+    (a b : Slice (Array Goldilocks 3#usize)) (n : Std.Usize)
+    (hn : n.val = min a.val.length b.val.length) :
+    ∀ (k : ℕ) (acc : Array Goldilocks 3#usize) (i : Std.Usize) (out : Array Goldilocks 3#usize),
+      n.val - i.val = k →
+      equality_loop one_arr a b n acc i = ok out →
+      arrayToWord out = NativeTerminalCore.equalityFrom NativeGoldInterpolation.arithmetic
+        (((a.val.map arrayToWord).zip (b.val.map arrayToWord)).drop i.val) (arrayToWord acc) := by
+  intro k
+  induction k with
+  | zero =>
+    intro acc i out hdiff hok
+    unfold equality_loop at hok
+    rw [loop] at hok
+    unfold equality_loop.body at hok
+    have hnot : ¬ (i < n) := by change ¬ (i.val < n.val); omega
+    simp only [ite_eq_right hnot, ok.injEq] at hok
+    subst hok
+    have hdrop : ((a.val.map arrayToWord).zip (b.val.map arrayToWord)).drop i.val = [] := by
+      rw [List.drop_eq_nil_iff, List.length_zip, List.length_map, List.length_map]; omega
+    rw [hdrop]; rfl
+  | succ m ih =>
+    intro acc i out hdiff hok
+    unfold equality_loop at hok
+    rw [loop] at hok
+    unfold equality_loop.body at hok
+    have hi_lt : i < n := by change i.val < n.val; omega
+    simp only [ite_eq_left hi_lt] at hok
+    cases hx : Slice.index_usize a i with
+    | fail e => simp [hx] at hok
+    | div => simp [hx] at hok
+    | ok x =>
+      simp only [hx, bind_tc_ok] at hok
+      have hx_get := slice_index_eq_ok hx
+      cases hy : Slice.index_usize b i with
+      | fail e => simp [hy] at hok
+      | div => simp [hy] at hok
+      | ok y =>
+        simp only [hy, bind_tc_ok] at hok
+        have hy_get := slice_index_eq_ok hy
+        obtain ⟨xy, hxy, hvxy⟩ := cubic_mul_exact x y
+        obtain ⟨ox, hox, hvox⟩ := cubic_sub_exact one_arr x
+        obtain ⟨oy, hoy, hvoy⟩ := cubic_sub_exact one_arr y
+        obtain ⟨oxoy, hoxoy, hvoxoy⟩ := cubic_mul_exact ox oy
+        obtain ⟨fac, hfac, hvfac⟩ := cubic_add_exact xy oxoy
+        obtain ⟨acc1, hacc1, hvacc1⟩ := cubic_mul_exact acc fac
+        simp only [hxy, hox, hoy, hoxoy, hfac, hacc1, bind_tc_ok] at hok
+        cases hinc : i + 1#usize with
+        | fail e => simp [hinc] at hok
+        | div => simp [hinc] at hok
+        | ok i1 =>
+          simp only [hinc, bind_tc_ok] at hok
+          have hi1_val := usize_add_one_val hinc
+          have hdrop_cons : ((a.val.map arrayToWord).zip (b.val.map arrayToWord)).drop i.val =
+              (arrayToWord x, arrayToWord y) ::
+                ((a.val.map arrayToWord).zip (b.val.map arrayToWord)).drop i1.val := by
+            rw [hi1_val]
+            have hlt_a : i.val < a.val.length := by omega
+            have hlt_b : i.val < b.val.length := by omega
+            have hlt_z : i.val < ((a.val.map arrayToWord).zip (b.val.map arrayToWord)).length := by
+              rw [List.length_zip, List.length_map, List.length_map]; omega
+            rw [List.drop_eq_getElem_cons hlt_z, List.getElem_zip]
+            have hx_eq : a.val[i.val] = x := Option.some.inj ((List.getElem?_eq_getElem hlt_a).symm.trans hx_get)
+            have hy_eq : b.val[i.val] = y := Option.some.inj ((List.getElem?_eq_getElem hlt_b).symm.trans hy_get)
+            simp [hx_eq, hy_eq]
+          rw [hdrop_cons]
+          unfold NativeTerminalCore.equalityFrom
+          have hstep : arrayToWord acc1 =
+              NativeGoldInterpolation.arithmetic.mul (arrayToWord acc)
+                (NativeGoldInterpolation.arithmetic.add
+                  (NativeGoldInterpolation.arithmetic.mul (arrayToWord x) (arrayToWord y))
+                  (NativeGoldInterpolation.arithmetic.mul
+                    (NativeGoldInterpolation.arithmetic.sub NativeGoldInterpolation.arithmetic.one (arrayToWord x))
+                    (NativeGoldInterpolation.arithmetic.sub NativeGoldInterpolation.arithmetic.one (arrayToWord y)))) := by
+            rw [hvacc1, hvfac, hvxy, hvoxoy, hvox, hvoy, hone]; rfl
+          rw [← hstep]
+          exact ih acc1 i1 out (by omega) hok
+
+private theorem equality_ok (a b : Slice (Array Goldilocks 3#usize)) (out : Array Goldilocks 3#usize)
+    (hok : equality a b = ok out) :
+    arrayToWord out = NativeGoldTerminalArithmetic.equality (a.val.map arrayToWord) (b.val.map arrayToWord) := by
+  unfold equality at hok
+  dsimp only at hok
+  obtain ⟨o, ho, hvo⟩ := ef_one_ok
+  split_ifs at hok with hlt
+  · simp only [bind_tc_ok, ho] at hok
+    have hn_val : (Slice.len a).val = min a.val.length b.val.length := by
+      have : a.val.length < b.val.length := hlt
+      change a.val.length = min a.val.length b.val.length
+      omega
+    have hloop := equality_loop_ok o hvo a b (Slice.len a) hn_val (Slice.len a).val o 0#usize out
+      (by change (Slice.len a).val - 0 = (Slice.len a).val; omega) hok
+    rw [hvo] at hloop
+    exact hloop
+  · simp only [bind_tc_ok, ho] at hok
+    have hn_val : (Slice.len b).val = min a.val.length b.val.length := by
+      have : ¬ a.val.length < b.val.length := hlt
+      change b.val.length = min a.val.length b.val.length
+      omega
+    have hloop := equality_loop_ok o hvo a b (Slice.len b) hn_val (Slice.len b).val o 0#usize out
+      (by change (Slice.len b).val - 0 = (Slice.len b).val; omega) hok
+    rw [hvo] at hloop
+    exact hloop
+
+private theorem prefix_mask_loop_ok
+    (one_arr : Array Goldilocks 3#usize) (hone : arrayToWord one_arr = NativeGoldLookup.one)
+    (point : Slice (Array Goldilocks 3#usize)) (count : Std.Usize) :
+    ∀ (k : ℕ) (same out res : Array Goldilocks 3#usize) (rem : Std.Usize),
+      rem.val = k →
+      prefix_mask_loop one_arr point count same out rem = ok res →
+      (NativeTerminalCore.prefixLoop NativeGoldInterpolation.arithmetic
+        (point.val.map arrayToWord) (usizeToNative count) k
+        ⟨arrayToWord same, arrayToWord out⟩).map NativeTerminalCore.PrefixState.out =
+        some (arrayToWord res) := by
+  intro k
+  induction k with
+  | zero =>
+    intro same out res rem hrem hok
+    unfold prefix_mask_loop at hok
+    rw [loop] at hok
+    unfold prefix_mask_loop.body at hok
+    have hnot : ¬ (rem > 0#usize) := by change ¬ (0 < rem.val); omega
+    simp only [ite_eq_right hnot, ok.injEq] at hok
+    subst hok
+    rfl
+  | succ m ih =>
+    intro same out res rem hrem hok
+    unfold prefix_mask_loop at hok
+    rw [loop] at hok
+    unfold prefix_mask_loop.body at hok
+    have hgt : rem > 0#usize := by change 0 < rem.val; omega
+    simp only [ite_eq_left hgt] at hok
+    cases hsub : rem - 1#usize with
+    | fail e => simp [hsub] at hok
+    | div => simp [hsub] at hok
+    | ok i =>
+      simp only [hsub, bind_tc_ok] at hok
+      have ⟨hi_val, _⟩ := usize_sub_one_val hsub
+      have hi_eq : i.val = m := by omega
+      cases hp : Slice.index_usize point i with
+      | fail e => simp [hp] at hok
+      | div => simp [hp] at hok
+      | ok p =>
+        simp only [hp, bind_tc_ok] at hok
+        have hp_get := slice_index_eq_ok hp
+        have hp_map : (point.val.map arrayToWord)[m]? = some (arrayToWord p) := by
+          rw [List.getElem?_map, ← hi_eq, hp_get]; rfl
+        cases hsh : count >>> i with
+        | fail e => simp [hsh] at hok
+        | div => simp [hsh] at hok
+        | ok sh =>
+          simp only [hsh, bind_tc_ok] at hok
+          have hsh_lt : i.val < System.Platform.numBits := by
+            change UScalar.shiftRight_UScalar count i = ok sh at hsh
+            unfold UScalar.shiftRight_UScalar UScalar.shiftRight at hsh
+            split_ifs at hsh with hlt
+            rw [UScalarTy.Usize_numBits_eq] at hlt; exact hlt
+          have hsh_val : sh.val = count.val >>> i.val := by
+            have hspec := Usize.ShiftRight_spec (x := count) (y := i) hsh_lt
+            obtain ⟨s', hs', hs_val, _⟩ := WP.spec_imp_exists hspec
+            rw [hsh] at hs'
+            cases ok.inj hs'
+            exact hs_val
+          rw [lift_bind] at hok
+          have hand_val : (sh &&& 1#usize).val = (count.val >>> i.val) &&& 1 := by
+            change (sh.bv &&& (1#usize).bv).toNat = (count.val >>> i.val) &&& 1
+            rw [BitVec.toNat_and, ← hsh_val]
+            rfl
+          have hbit_iff : ((sh &&& 1#usize) = 1#usize) ↔ NativeTerminalBits.bit (usizeToNative count) m = true := by
+            simp only [NativeTerminalBits.bit, usizeToNative, decide_eq_true_eq, ← hi_eq, ← hand_val]
+            constructor
+            · intro eq; exact congrArg UScalar.val eq
+            · intro eq; exact UScalar.eq_of_val_eq eq
+          obtain ⟨omp, homp, hvomp⟩ := cubic_sub_exact one_arr p
+          unfold NativeTerminalCore.prefixLoop
+          rw [hp_map, Option.bind_some]
+          by_cases hbit : (sh &&& 1#usize) = 1#usize
+          · have hbt : NativeTerminalBits.bit (usizeToNative count) m = true := hbit_iff.mp hbit
+            obtain ⟨term, hterm, hvterm⟩ := cubic_mul_exact same omp
+            obtain ⟨out1, hout1, hvout1⟩ := cubic_add_exact out term
+            obtain ⟨same1, hsame1, hvsame1⟩ := cubic_mul_exact same p
+            simp only [ite_eq_left hbit, homp, hterm, hout1, hsame1, bind_tc_ok] at hok
+            have hstep : NativeTerminalCore.prefixStep NativeGoldInterpolation.arithmetic (arrayToWord p)
+                (NativeTerminalBits.bit (usizeToNative count) m) ⟨arrayToWord same, arrayToWord out⟩ =
+                ⟨arrayToWord same1, arrayToWord out1⟩ := by
+              unfold NativeTerminalCore.prefixStep
+              rw [ite_eq_left hbt, hvsame1, hvout1, hvterm, hvomp, hone]; rfl
+            rw [hstep]
+            exact ih same1 out1 res i hi_eq hok
+          · have hbf : NativeTerminalBits.bit (usizeToNative count) m = false :=
+              Bool.eq_false_iff.mpr (mt hbit_iff.mpr hbit)
+            obtain ⟨same1, hsame1, hvsame1⟩ := cubic_mul_exact same omp
+            simp only [ite_eq_right hbit, homp, hsame1, bind_tc_ok] at hok
+            have hstep : NativeTerminalCore.prefixStep NativeGoldInterpolation.arithmetic (arrayToWord p)
+                (NativeTerminalBits.bit (usizeToNative count) m) ⟨arrayToWord same, arrayToWord out⟩ =
+                ⟨arrayToWord same1, arrayToWord out⟩ := by
+              unfold NativeTerminalCore.prefixStep
+              rw [hbf]; simp only [Bool.false_eq_true, ite_false]
+              rw [hvsame1, hvomp, hone]; rfl
+            rw [hstep]
+            exact ih same1 out res i hi_eq hok
+
+private theorem prefix_mask_ok
+    (point : Slice (Array Goldilocks 3#usize)) (count : Std.Usize) (res : Array Goldilocks 3#usize)
+    (hok : prefix_mask point count = ok res) :
+    NativeGoldTerminalArithmetic.prefixValue (point.val.map arrayToWord) (usizeToNative count) =
+      some (arrayToWord res) := by
+  unfold prefix_mask at hok
+  cases hsh : 1#usize <<< Slice.len point with
+  | fail e => simp [hsh] at hok
+  | div => simp [hsh] at hok
+  | ok sh =>
+    simp only [hsh, bind_tc_ok] at hok
+    have hlt_bits : point.val.length < System.Platform.numBits := by
+      change UScalar.shiftLeft_UScalar 1#usize (Slice.len point) = ok sh at hsh
+      unfold UScalar.shiftLeft_UScalar UScalar.shiftLeft at hsh
+      split_ifs at hsh with hlt
+      rw [UScalarTy.Usize_numBits_eq] at hlt; exact hlt
+    have hlt64 : point.val.length < 64 := by
+      rcases System.Platform.numBits_eq with h | h <;> omega
+    have hsh_val : sh.val = 2 ^ point.val.length := by
+      have hspec := Usize.ShiftLeft_spec (x := 1#usize) (y := Slice.len point) hlt_bits
+      obtain ⟨s', hs', hs_val, _⟩ := WP.spec_imp_exists hspec
+      rw [hsh] at hs'
+      cases ok.inj hs'
+      have h1 : (1#usize).val = 1 := by decide
+      have hpow_lt : 2 ^ point.val.length < Usize.size := by
+        simp only [Usize.size, Usize.numBits, UScalarTy.Usize_numBits_eq]
+        exact Nat.pow_lt_pow_right (by decide) hlt_bits
+      rw [h1, Nat.shiftLeft_eq, one_mul] at hs_val
+      change sh.val = 2 ^ point.val.length % Usize.size at hs_val
+      rw [Nat.mod_eq_of_lt hpow_lt] at hs_val
+      exact hs_val
+    unfold NativeGoldTerminalArithmetic.prefixValue NativeTerminalCore.prefixValue
+    rw [List.length_map, ite_eq_left hlt64]
+    by_cases hfull : count = sh
+    · rw [ite_eq_left hfull] at hok
+      obtain ⟨o1, ho1, hvo1⟩ := ef_one_ok
+      rw [ho1] at hok
+      cases ok.inj hok
+      have hceq : (usizeToNative count).val = 2 ^ point.val.length := by
+        change count.val = 2 ^ point.val.length
+        rw [hfull, hsh_val]
+      rw [ite_eq_left hceq, hvo1]; rfl
+    · rw [ite_eq_right hfull] at hok
+      have hcne : (usizeToNative count).val ≠ 2 ^ point.val.length := by
+        intro eq
+        apply hfull
+        apply UScalar.eq_of_val_eq
+        exact eq.trans hsh_val.symm
+      rw [ite_eq_right hcne]
+      obtain ⟨o1, ho1, hvo1⟩ := ef_one_ok
+      obtain ⟨z0, hz0, hvz0⟩ := ef_zero_ok
+      rw [ho1, bind_tc_ok, hz0, bind_tc_ok] at hok
+      have hloop := prefix_mask_loop_ok o1 hvo1 point count point.val.length o1 z0 res (Slice.len point) rfl hok
+      rw [hvo1, hvz0] at hloop
+      exact hloop
+
+private theorem compress_elements_loop_ok
+    (sources powers : Slice (Array Goldilocks 3#usize)) (n : Std.Usize)
+    (hn : n.val = min sources.val.length powers.val.length) :
+    ∀ (k : ℕ) (acc : Array Goldilocks 3#usize) (i : Std.Usize) (out : Array Goldilocks 3#usize),
+      n.val - i.val = k →
+      compress_elements_loop sources powers n acc i = ok out →
+      arrayToWord out = NativeGoldTerminalArithmetic.compressFrom
+        (((sources.val.map arrayToWord).zip (powers.val.map arrayToWord)).drop i.val) (arrayToWord acc) := by
+  intro k
+  induction k with
+  | zero =>
+    intro acc i out hdiff hok
+    unfold compress_elements_loop at hok
+    rw [loop] at hok
+    unfold compress_elements_loop.body at hok
+    have hnot : ¬ (i < n) := by change ¬ (i.val < n.val); omega
+    simp only [ite_eq_right hnot, ok.injEq] at hok
+    subst hok
+    have hdrop : ((sources.val.map arrayToWord).zip (powers.val.map arrayToWord)).drop i.val = [] := by
+      rw [List.drop_eq_nil_iff, List.length_zip, List.length_map, List.length_map]; omega
+    rw [hdrop]; rfl
+  | succ m ih =>
+    intro acc i out hdiff hok
+    unfold compress_elements_loop at hok
+    rw [loop] at hok
+    unfold compress_elements_loop.body at hok
+    have hi_lt : i < n := by change i.val < n.val; omega
+    simp only [ite_eq_left hi_lt] at hok
+    cases hp : Slice.index_usize powers i with
+    | fail e => simp [hp] at hok
+    | div => simp [hp] at hok
+    | ok pw =>
+      simp only [hp, bind_tc_ok] at hok
+      have hp_get := slice_index_eq_ok hp
+      cases hs : Slice.index_usize sources i with
+      | fail e => simp [hs] at hok
+      | div => simp [hs] at hok
+      | ok src =>
+        simp only [hs, bind_tc_ok] at hok
+        have hs_get := slice_index_eq_ok hs
+        obtain ⟨prod, hprod, hvprod⟩ := cubic_mul_exact pw src
+        obtain ⟨acc1, hacc1, hvacc1⟩ := cubic_add_exact acc prod
+        simp only [hprod, hacc1, bind_tc_ok] at hok
+        cases hinc : i + 1#usize with
+        | fail e => simp [hinc] at hok
+        | div => simp [hinc] at hok
+        | ok i1 =>
+          simp only [hinc, bind_tc_ok] at hok
+          have hi1_val := usize_add_one_val hinc
+          have hdrop_cons : ((sources.val.map arrayToWord).zip (powers.val.map arrayToWord)).drop i.val =
+              (arrayToWord src, arrayToWord pw) ::
+                ((sources.val.map arrayToWord).zip (powers.val.map arrayToWord)).drop i1.val := by
+            rw [hi1_val]
+            have hlt_s : i.val < sources.val.length := by omega
+            have hlt_p : i.val < powers.val.length := by omega
+            have hlt_z : i.val < ((sources.val.map arrayToWord).zip (powers.val.map arrayToWord)).length := by
+              rw [List.length_zip, List.length_map, List.length_map]; omega
+            rw [List.drop_eq_getElem_cons hlt_z, List.getElem_zip]
+            have hs_eq : sources.val[i.val] = src := Option.some.inj ((List.getElem?_eq_getElem hlt_s).symm.trans hs_get)
+            have hp_eq : powers.val[i.val] = pw := Option.some.inj ((List.getElem?_eq_getElem hlt_p).symm.trans hp_get)
+            simp [hs_eq, hp_eq]
+          rw [hdrop_cons]
+          unfold NativeGoldTerminalArithmetic.compressFrom
+          rw [← hvprod, ← hvacc1]
+          exact ih acc1 i1 out (by omega) hok
+
+private theorem compress_elements_ok
+    (sources powers : Slice (Array Goldilocks 3#usize)) (out : Array Goldilocks 3#usize)
+    (hok : compress_elements sources powers = ok out) :
+    arrayToWord out = NativeGoldTerminalArithmetic.compress (sources.val.map arrayToWord) (powers.val.map arrayToWord) := by
+  unfold compress_elements at hok
+  dsimp only at hok
+  obtain ⟨z0, hz0, hvz0⟩ := ef_zero_ok
+  split_ifs at hok with hlt
+  · simp only [bind_tc_ok, hz0] at hok
+    have hn_val : (Slice.len sources).val = min sources.val.length powers.val.length := by
+      have : sources.val.length < powers.val.length := hlt
+      change sources.val.length = min sources.val.length powers.val.length
+      omega
+    have hloop := compress_elements_loop_ok sources powers (Slice.len sources) hn_val
+      (Slice.len sources).val z0 0#usize out
+      (by change (Slice.len sources).val - 0 = (Slice.len sources).val; omega) hok
+    simpa [NativeGoldTerminalArithmetic.compress, hvz0] using hloop
+  · simp only [bind_tc_ok, hz0] at hok
+    have hn_val : (Slice.len powers).val = min sources.val.length powers.val.length := by
+      have : ¬ sources.val.length < powers.val.length := hlt
+      change powers.val.length = min sources.val.length powers.val.length
+      omega
+    have hloop := compress_elements_loop_ok sources powers (Slice.len powers) hn_val
+      (Slice.len powers).val z0 0#usize out
+      (by change (Slice.len powers).val - 0 = (Slice.len powers).val; omega) hok
+    simpa [NativeGoldTerminalArithmetic.compress, hvz0] using hloop
+
+theorem check_terminal_elements_implies_native
+    (logical_len : Std.Usize)
+    (r : Array Goldilocks 3#usize)
+    (powers eq_point point sources : Slice (Array Goldilocks 3#usize))
+    (h expected : Array Goldilocks 3#usize)
+    (hok : check_terminal_elements logical_len r powers eq_point point sources h expected =
+      ok (core.result.Result.Ok ())) :
+    NativeGoldTerminalArithmetic.checkFromElements
+      (eq_point.val.map arrayToWord) (point.val.map arrayToWord) (usizeToNative logical_len)
+      (arrayToWord r) (sources.val.map arrayToWord) (powers.val.map arrayToWord)
+      (arrayToWord h) (arrayToWord expected) = some true := by
+  unfold check_terminal_elements at hok
+  cases hg : compress_elements sources powers with
+  | fail e => rw [hg] at hok; cases hok
+  | div => rw [hg] at hok; cases hok
+  | ok g =>
+    rw [hg, bind_tc_ok] at hok
+    cases hmask : prefix_mask point logical_len with
+    | fail e => rw [hmask] at hok; cases hok
+    | div => rw [hmask] at hok; cases hok
+    | ok mask =>
+      rw [hmask, bind_tc_ok] at hok
+      obtain ⟨rh, hrh, hvrh⟩ := cubic_mul_exact r h
+      obtain ⟨mg, hmg, hvmg⟩ := cubic_mul_exact mask g
+      obtain ⟨mgh, hmgh, hvmgh⟩ := cubic_mul_exact mg h
+      obtain ⟨sum, hsum, hvsum⟩ := cubic_add_exact rh mgh
+      obtain ⟨res, hres, hvres⟩ := cubic_sub_exact sum mask
+      rw [hrh, bind_tc_ok, hmg, bind_tc_ok, hmgh, bind_tc_ok, hsum, bind_tc_ok, hres, bind_tc_ok] at hok
+      cases heq_v : equality eq_point point with
+      | fail e => rw [heq_v] at hok; cases hok
+      | div => rw [heq_v] at hok; cases hok
+      | ok eq_val =>
+        rw [heq_v, bind_tc_ok] at hok
+        obtain ⟨val, hval, hvval⟩ := cubic_mul_exact eq_val res
+        obtain ⟨beq, hbeq, hvbeq⟩ := cubic_eq_exact val expected
+        rw [hval, bind_tc_ok, hbeq, bind_tc_ok] at hok
+        by_cases hb : beq = true
+        · have hequal := hvbeq.mp hb
+          have hg_w := compress_elements_ok sources powers g hg
+          have hmask_w := prefix_mask_ok point logical_len mask hmask
+          have heq_w := equality_ok eq_point point eq_val heq_v
+          unfold NativeGoldTerminalArithmetic.checkFromElements NativeGoldTerminalArithmetic.valueFromElements
+          rw [hmask_w, Option.map_some, Option.map_some]
+          apply congrArg some
+          have hval_eq : NativeGoldCubic.mul (NativeGoldTerminalArithmetic.equality (eq_point.val.map arrayToWord) (point.val.map arrayToWord))
+              (NativeGoldTerminalArithmetic.residual (arrayToWord r) (arrayToWord mask)
+                (NativeGoldTerminalArithmetic.compress (sources.val.map arrayToWord) (powers.val.map arrayToWord))
+                (arrayToWord h)) = arrayToWord val := by
+            unfold NativeGoldTerminalArithmetic.residual
+            rw [hvval, heq_w, hvres, hvsum, hvrh, hvmgh, hvmg, hg_w]
+          rw [hval_eq]
+          unfold NativeGoldInterpolation.equal
+          exact decide_eq_true hequal
+        · have hbf : beq = false := Bool.eq_false_iff.mpr hb
+          rw [hbf] at hok
+          cases hok
+
+#print axioms check_terminal_elements_implies_native
+
+end lookup_terminal

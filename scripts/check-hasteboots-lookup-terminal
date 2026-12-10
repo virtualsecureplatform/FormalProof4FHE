@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Extract and verify pinned packed_extension_lookup::{equality, prefix, check_terminal} (at GoldilocksExtension3) against NativeGoldTerminalArithmetic.checkFromElements."""
+
+import argparse
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+
+EXPECTED_EQUALITY = """fn equality<EF: Field>(a: &[EF], b: &[EF]) -> EF {
+    a.iter().zip(b).fold(EF::one(), |out, (&x, &y)| {
+        out * (x * y + (EF::one() - x) * (EF::one() - y))
+    })
+}"""
+
+EXPECTED_PREFIX = """fn prefix<EF: Field>(point: &[EF], count: usize) -> EF {
+    if count == 1usize << point.len() {
+        return EF::one();
+    }
+    let mut same = EF::one();
+    let mut out = EF::zero();
+    for i in (0..point.len()).rev() {
+        if count >> i & 1 == 1 {
+            out += same * (EF::one() - point[i]);
+            same *= point[i];
+        } else {
+            same *= EF::one() - point[i];
+        }
+    }
+    out
+}"""
+
+EXPECTED_CHECK_TERMINAL_TAIL = """    let mask = prefix(point, logical_len);
+    let value = equality(eq_point, point) * (c.r * h + mask * g * h - mask);
+    if value != expected {
+        return Err(error("terminal reciprocal identity"));
+    }
+    Ok(())"""
+
+
+def extract_pinned_lookup_terminal(source: Path) -> str:
+    root = Path(__file__).resolve().parents[1]
+    profile = json.loads((root / "interop/hasteboots-calibrated/profile.json").read_text())
+    commit = profile["source_commit"]
+
+    lookup_rs = subprocess.check_output(
+        ["git", "-C", source, "show", f"{commit}:snarks/src/packed_extension_lookup.rs"],
+        text=True,
+    )
+    if EXPECTED_EQUALITY not in lookup_rs:
+        raise SystemExit("Pinned packed_extension_lookup::equality changed unexpectedly")
+    if EXPECTED_PREFIX not in lookup_rs:
+        raise SystemExit("Pinned packed_extension_lookup::prefix changed unexpectedly")
+    if EXPECTED_CHECK_TERMINAL_TAIL not in lookup_rs:
+        raise SystemExit("Pinned packed_extension_lookup::check_terminal changed unexpectedly")
+
+    cubic_helper = runpy.run_path(str(root / "scripts/check-hasteboots-cubic-arithmetic"))
+    cubic_rust = cubic_helper["extract_pinned_cubic_arithmetic"](source)
+
+    return f"""{cubic_rust}
+
+pub struct Error;
+
+fn ef_zero() -> [Goldilocks; 3] {{
+    [Goldilocks(0), Goldilocks(0), Goldilocks(0)]
+}}
+
+fn ef_one() -> [Goldilocks; 3] {{
+    [Goldilocks(1), Goldilocks(0), Goldilocks(0)]
+}}
+
+fn equality(a: &[[Goldilocks; 3]], b: &[[Goldilocks; 3]]) -> [Goldilocks; 3] {{
+    let n = if a.len() < b.len() {{ a.len() }} else {{ b.len() }};
+    let mut out = ef_one();
+    let mut i = 0usize;
+    while i < n {{
+        let x = a[i];
+        let y = b[i];
+        let xy = cubic_mul_goldilocks(x, y);
+        let ox = cubic_sub(ef_one(), x);
+        let oy = cubic_sub(ef_one(), y);
+        let oxoy = cubic_mul_goldilocks(ox, oy);
+        let factor = cubic_add(xy, oxoy);
+        out = cubic_mul_goldilocks(out, factor);
+        i += 1;
+    }}
+    out
+}}
+
+fn prefix_mask(point: &[[Goldilocks; 3]], count: usize) -> [Goldilocks; 3] {{
+    if count == (1usize << point.len()) {{
+        return ef_one();
+    }}
+    let mut same = ef_one();
+    let mut out = ef_zero();
+    let mut rem = point.len();
+    while rem > 0 {{
+        let i = rem - 1;
+        let p = point[i];
+        if ((count >> i) & 1usize) == 1usize {{
+            let one_minus_p = cubic_sub(ef_one(), p);
+            let term = cubic_mul_goldilocks(same, one_minus_p);
+            out = cubic_add(out, term);
+            same = cubic_mul_goldilocks(same, p);
+        }} else {{
+            let one_minus_p = cubic_sub(ef_one(), p);
+            same = cubic_mul_goldilocks(same, one_minus_p);
+        }}
+        rem = i;
+    }}
+    out
+}}
+
+fn compress_elements(sources: &[[Goldilocks; 3]], powers: &[[Goldilocks; 3]]) -> [Goldilocks; 3] {{
+    let n = if sources.len() < powers.len() {{ sources.len() }} else {{ powers.len() }};
+    let mut g = ef_zero();
+    let mut i = 0usize;
+    while i < n {{
+        let prod = cubic_mul_goldilocks(powers[i], sources[i]);
+        g = cubic_add(g, prod);
+        i += 1;
+    }}
+    g
+}}
+
+pub fn check_terminal_elements(
+    logical_len: usize,
+    r: [Goldilocks; 3],
+    powers: &[[Goldilocks; 3]],
+    eq_point: &[[Goldilocks; 3]],
+    point: &[[Goldilocks; 3]],
+    sources: &[[Goldilocks; 3]],
+    h: [Goldilocks; 3],
+    expected: [Goldilocks; 3],
+) -> Result<(), Error> {{
+    let g = compress_elements(sources, powers);
+    let mask = prefix_mask(point, logical_len);
+    let rh = cubic_mul_goldilocks(r, h);
+    let mg = cubic_mul_goldilocks(mask, g);
+    let mgh = cubic_mul_goldilocks(mg, h);
+    let sum = cubic_add(rh, mgh);
+    let res = cubic_sub(sum, mask);
+    let eq_val = equality(eq_point, point);
+    let value = cubic_mul_goldilocks(eq_val, res);
+    if !cubic_eq(value, expected) {{
+        return Err(Error);
+    }}
+    Ok(())
+}}
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("hasteboots", type=Path, help="HasteBoots git repository")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    rust = extract_pinned_lookup_terminal(args.hasteboots)
+
+    proof_dir = root / "interop/aeneas/calibrated-statement"
+    gold_proof = (proof_dir / "GoldArithmeticProof.lean.in").read_text()
+    gold_proof = gold_proof.replace("namespace gold_arithmetic", "namespace lookup_terminal")
+    gold_proof = gold_proof.replace("end gold_arithmetic", "end lookup_terminal")
+    gold_proof = re.sub(r"\bover\b", "ov", gold_proof)
+    gold_proof = "\n".join(line for line in gold_proof.splitlines() if not line.startswith("#print axioms")) + "\n"
+
+    cubic_proof = (proof_dir / "CubicArithmeticProof.lean.in").read_text()
+    cubic_proof = cubic_proof.replace("namespace cubic_arithmetic", "namespace lookup_terminal")
+    cubic_proof = cubic_proof.replace("end cubic_arithmetic", "end lookup_terminal")
+    cubic_proof = cubic_proof.replace("Cubic_arithmeticField", "Lookup_terminalField")
+    cubic_proof = "\n".join(line for line in cubic_proof.splitlines() if not line.startswith("#print axioms")) + "\n"
+
+    lookup_proof = (proof_dir / "LookupTerminalProof.lean.in").read_text()
+
+    tools = root / "build/aeneas-release"
+    out = Path(tempfile.mkdtemp(prefix="lookup-terminal-", dir=root / "build"))
+    print(f"Lookup terminal proof output: {out}", flush=True)
+    rs = out / "lookup_terminal.rs"
+    ir = out / "lookup_terminal.llbc"
+    rs.write_text(rust)
+
+    with (out / "charon.log").open("w") as log:
+        subprocess.run(
+            [tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+             "--", "--crate-name=lookup_terminal", "--crate-type=lib", rs],
+            check=True, stdout=log, stderr=subprocess.STDOUT,
+        )
+    with (out / "aeneas.log").open("w") as log:
+        subprocess.run(
+            [tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
+            check=True, stdout=log, stderr=subprocess.STDOUT,
+        )
+
+    lean = out / "LookupTerminal.lean"
+    body = lean.read_text()
+    body = body.replace(
+        "import Aeneas\n",
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativeGoldTerminalArithmetic\n",
+        1,
+    )
+    body = body.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
+    body = re.sub(r"\bover\b", "ov", body)
+    body = body + "\n" + gold_proof + "\n" + cubic_proof + "\n" + lookup_proof
+    lean.write_text(body)
+
+    rel = lean.relative_to(root).as_posix()
+    with (out / "lean.log").open("w") as log:
+        proc = subprocess.run(
+            [root / "scripts/in-container", "bash", "-euc",
+             'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+             'backend=$(lake env printenv LEAN_PATH); '
+             f'LEAN_PATH="$project:$backend" lean -DwarningAsError=true /workspace/{rel}'],
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+    output = (out / "lean.log").read_text()
+    if proc.returncode != 0:
+        print(output, end="")
+        raise SystemExit(proc.returncode)
+
+    allowed = {"propext", "Classical.choice", "Quot.sound"}
+    expected = ("check_terminal_elements_implies_native",)
+    for name in expected:
+        m = re.search(rf"^'lookup_terminal\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)
+        if not m:
+            raise SystemExit(f"Missing axiom audit for lookup_terminal.{name} in {out / 'lean.log'}")
+        axioms = {a.strip() for a in m.group(1).split(",") if a.strip()}
+        if not axioms.issubset(allowed):
+            raise SystemExit(f"Unexpected axioms for lookup_terminal.{name}: {sorted(axioms)}")
+
+    print("Lean verified pinned packed_extension_lookup::{equality, prefix, check_terminal} against NativeGoldTerminalArithmetic.checkFromElements.")
+
+
+if __name__ == "__main__":
+    main()
