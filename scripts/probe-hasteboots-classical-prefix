@@ -24,8 +24,8 @@ parser.add_argument(
     help="probe the append wrapper; inspect Parent.llbc and aeneas.log if translation fails",
 )
 parser.add_argument(
-    "--extract-contexts", action="store_true",
-    help="probe the ordered context collection and its calibrated wrapper",
+    "--extract-contexts", "--extract-context-collector", action="store_true",
+    help="probe the deployed ordered context collection and its calibrated wrapper",
 )
 parser.add_argument(
     "--extract-context-call", action="store_true",
@@ -46,10 +46,6 @@ parser.add_argument(
 parser.add_argument(
     "--borrow-row-domain", action="store_true",
     help="shorten the row-code domain slice lifetime in the scratch digest translation",
-)
-parser.add_argument(
-    "--extract-context-collector", action="store_true",
-    help="try routing the pinned role array through the verified Rust collector in scratch",
 )
 parser.add_argument(
     "--extract-normalization", action="store_true",
@@ -83,10 +79,9 @@ if args.borrow_row_domain and not args.translate_context_digest:
 helper_includes = []
 if args.extract_append:
     helper_includes.extend(["--include", "crate::packed_pbs::canonical::calibrated_append_parent"])
-if args.extract_contexts or args.extract_context_collector:
+if args.extract_contexts:
     for name in ("calibrated_contexts", "contexts"):
         helper_includes.extend(["--include", f"crate::packed_pbs::canonical::{name}"])
-if args.extract_context_collector:
     helper_includes.extend(["--include", "crate::packed_ntt::ntt_collect_rows"])
 if args.extract_normalization:
     for name in ("calibrated_statement", "statement"):
@@ -371,18 +366,6 @@ pub fn probe_context_digest(
         raise SystemExit(0)
     canonical = source / "snarks/src/packed_pbs/canonical.rs"
     original = canonical.read_text()
-    if args.extract_context_collector:
-        start = original.index("fn contexts<")
-        end = original.index("\nfn bind_inner", start)
-        contexts = original[start:end]
-        iterator = ".iter()\n    .map(|p| p.context().map_err(convert))\n    .collect()"
-        if contexts.count(iterator) != 1:
-            raise SystemExit("Unexpected parent role iterator")
-        before, array = contexts.split("\n    [", 1)
-        roles = array[:array.index("\n    ]")].rstrip()
-        collected = before + "\n    ntt::ntt_collect_rows(&[" + roles
-        collected += "\n    ], |p| p.context().map_err(convert))\n}"
-        original = original[:start] + collected + original[end:]
     start = original.index("fn verify_inner<F")
     end = original.index("    let co = public", start)
     specialized = original[start:end] + "    Ok(trans)\n}\n"
@@ -525,13 +508,9 @@ if helper_includes:
         subprocess.run([tools / "charon", "pretty-print", out / "Parent.llbc"],
                        stdout=ir, check=True)
 
-if args.extract_context_collector:
+if args.extract_contexts:
     subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", "--collector",
                     out / "Parent.ir"], check=True)
-elif args.extract_contexts:
-    subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", out / "Parent.ir"],
-                   check=True)
-
 if args.extract_context_call:
     subprocess.run([root / "scripts/check-hasteboots-parent-context-ir", "--context-call",
                     out / "Parent.ir"], check=True)

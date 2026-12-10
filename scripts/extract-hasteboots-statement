@@ -67,7 +67,18 @@ def pinned_file(path, appended=b""):
         if contents.count(original) != 1:
             raise SystemExit("Unexpected pinned atomic index decoder")
         expected = contents.replace(original, patched_atomic_index_decode.encode()) + atomic_index_decoder_source.encode()
-    if (checkout / path).read_bytes() != expected + appended:
+    actual = (checkout / path).read_bytes()
+    if path == "snarks/src/packed_pbs/canonical.rs" and actual != contents + appended:
+        start = contents.index(b"fn contexts<")
+        end = contents.index(b"\nfn bind_inner", start)
+        contexts = contents[start:end]
+        before, array = contexts.split(b"\n    [", 1)
+        roles, tail = array.split(b"\n    ]", 1)
+        if tail.strip() != b".iter()\n    .map(|p| p.context().map_err(convert))\n    .collect()\n}":
+            raise SystemExit("Unexpected pinned parent context collection")
+        expected = (contents[:start] + before + b"\n    ntt::ntt_collect_rows(&[" + roles
+            + b"\n    ], |p| p.context().map_err(convert))\n}" + contents[end:])
+    if actual != expected + appended:
         raise SystemExit(f"Native source differs from pinned revision: {path}")
     return contents.decode()
 

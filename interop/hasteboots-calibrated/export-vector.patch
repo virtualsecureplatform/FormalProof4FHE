@@ -1383,6 +1383,31 @@ index 60390d2..e659c66 100644
 +        Err(error) => Err(convert(error)),
 +    }
 +}
+diff --git a/snarks/src/packed_pbs/canonical.rs b/snarks/src/packed_pbs/canonical.rs
+index 3c74a89..33a59a2 100644
+--- a/snarks/src/packed_pbs/canonical.rs
++++ b/snarks/src/packed_pbs/canonical.rs
+@@ -165,7 +165,7 @@ where
+     H: Hash + Send + Sync,
+     P: CanonicalPcs<F, H>,
+ {
+-    [
++    ntt::ntt_collect_rows(&[
+         pp.coefficients,
+         pp.evaluations,
+         pp.key,
+@@ -183,10 +183,7 @@ where
+         pp.final_stage.input,
+         pp.final_stage.borrows,
+         pp.final_stage.helper,
+-    ]
+-    .iter()
+-    .map(|p| p.context().map_err(convert))
+-    .collect()
++    ], |p| p.context().map_err(convert))
+ }
+ fn bind_inner<F, EF, H, P, M>(
+     trans: &mut Transcript<F>,
 diff --git a/snarks/src/packed_pbs/canonical/classical.rs b/snarks/src/packed_pbs/canonical/classical.rs
 index daac448..726a5a7 100644
 --- a/snarks/src/packed_pbs/canonical/classical.rs

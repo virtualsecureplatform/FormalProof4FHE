@@ -2,9 +2,9 @@
   "profile_id_sha512": "ca0dce715b33360240ee60b79651bea3cd0b80430cb4b5b141660103947e3953f918edf3ba2dd303a2096b1263adac27300657429f90aa33d69b3dd2a42bf3ab",
   "source_commit": "dff353006322693cab3dc6b654f82151f658f294",
   "cargo_lock_sha256": "64b68afadcfa608560b5c9e6be63f2ab71065cea1bc5ef4de113f865550cc273",
-  "harness_patch_sha256": "cbef25c84bac84b5ede15c4a13764075146ced66c59f8bafb1ee8201b7fd0b8c",
-  "binary_sha256": "a1835c56f5fc451db2be0fa80328ff058555459a0aa54ec42b1df09900a24b9b",
-  "replay_binary_sha256": "2a1ed61e0b99f8f659d479e79419038bd75c588cb0a44b38d48e92ad9783ab42",
+  "harness_patch_sha256": "9e2c2917a0415fc8236e9c400abaeaa95aa2130f217836eb1cca2570c9469ea9",
+  "binary_sha256": "04b1ae608aba926cb73811333368694e2f1ad8bfd22cb1ccc1ca010ea84e2de1",
+  "replay_binary_sha256": "f3025ad957944ebaf1ac7836163b78c79e965554fce26e08a3bcfd1f69e7d3cc",
   "sha256": {
     "descriptor.bin": "873bdca2e6337f09fd4c79e128f7fffc3e8233415583f3081376450a2852cb58",
     "proof.bin": "f90a435960605e060a50a8416d076cc930fd46e0449b5b43981a94f44d0941ab",
@@ -17,13 +17,15 @@
     "zerocheck-readers.bin": "c38e58c98403c6222424656f86c65f5fd214cde2507d6415675371b289b76722",
     "opening-proof.bin": "22c88ae8ebff2e9fdb3a851bdecb5e118c55006b370abef8026b8efe16305d36",
     "opening-parent.bin": "ce14cb7cc939a2382e6aa2e1309d4b598f74a5082abdc337ad9fdb6eefc04b54",
-    "opening-zerocheck.bin": "47dc7f1a17e9b0f10c4b46f8803425babf4242798175aa8f401fc256f479f0e4"
+    "opening-zerocheck.bin": "47dc7f1a17e9b0f10c4b46f8803425babf4242798175aa8f401fc256f479f0e4",
+    "opening-readers.bin": "4aa6e9fc60334d407d9682e404e18e19e5592da851bcee683922d829435fa3c8",
+    "opening-workers.bin": "4cd68a0f292423a0ab0bc07ca3656e103795fb050af67bbea01920a505cf0b0e"
   },
   "timing": {
-    "setup_ms": 993,
-    "prove_ms": 29679,
-    "decode_ms": 1399,
-    "verify_ms": 2697
+    "setup_ms": 1009,
+    "prove_ms": 29949,
+    "decode_ms": 1384,
+    "verify_ms": 2916
   },
   "result": {
     "prime": "18446744069414584321",
@@ -1369,6 +1371,16 @@
     "readers": 40,
     "observations": 224,
     "oracle_volume": 6399734
+  },
+  "first_hadamard_opening_rejection": {
+    "readers": 3,
+    "observations": 8197,
+    "oracle_volume": 375274145,
+    "fields": 8192,
+    "field_draws": 8192,
+    "column_draws": 544,
+    "distinct_columns": 333,
+    "supplied_columns": 1
   },
   "compact_zerocheck": {
     "readers": 4,
