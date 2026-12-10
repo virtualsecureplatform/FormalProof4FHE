@@ -173,6 +173,14 @@ inductive NttBatchCallbackEvidence {E F M : Type}
         values left copy width cols workers = ok result)
       (called : native.call_mut current (index, queries, values, opening) = ok (returned, updated))
       (returnedAt : returned = nttConvertBatchError convert result)
+  | replayed (result : core.result.Result Unit String) (convert : String → E)
+      (outcome : NativeGoldBatchPcsProgram.Outcome M) (log : List NativeTranscript.Observation)
+      (executed : (OracleProgram.run (NativeGoldBatchPcsProgram.program
+        (call.context ctx.tables ctx.fieldFuel before.parent) choose ctx.workerFuel before.memory) world).run =
+          (outcome, log))
+      (verdict : result = .Ok () ↔ (advance before call outcome).isSome = true)
+      (called : native.call_mut current (index, queries, values, opening) = ok (returned, updated))
+      (returnedAt : returned = nttConvertBatchError convert result)
 
 open NativeGoldNttRelationOpenings in
 theorem ntt_batch_callback_evidence_exact {E F M : Type}
@@ -203,6 +211,10 @@ theorem ntt_batch_callback_evidence_exact {E F M : Type}
       subst computed
       refine ⟨called, ?_⟩
       rw [returnedAt, ← verdict]
+      cases result <;> simp [nttConvertBatchError]
+  | replayed result convert outcome log executed verdict called returnedAt =>
+      refine ⟨called, ?_⟩
+      rw [returnedAt, nttOpeningStep, executed, ← verdict]
       cases result <;> simp [nttConvertBatchError]
 
 open NativeGoldNttRelationOpenings in
