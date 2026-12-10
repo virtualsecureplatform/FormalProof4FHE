@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""Probe the calibrated parent prefix with opaque Rust helper boundaries."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import subprocess
+import tarfile
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+interop = root / "interop/hasteboots-calibrated"
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("source", type=Path, help="HasteBoots Git repository")
+args = parser.parse_args()
+pin = json.loads((interop / "profile.json").read_text())["source_commit"]
+tools = root / "build/aeneas-release"
+pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
+for name in ("charon", "aeneas"):
+    if hashlib.sha256((tools / name).read_bytes()).hexdigest() != pins[name]:
+        raise SystemExit(f"Unexpected {name} binary")
+
+out = Path(tempfile.mkdtemp(prefix="classical-parent-prefix-", dir=root / "build"))
+print(f"Parent prefix probe output: {out}", flush=True)
+with tempfile.TemporaryDirectory(prefix="classical-parent-source-") as scratch:
+    work = Path(scratch)
+    archive = work / "source.tar"
+    subprocess.run(
+        ["git", "-C", args.source.resolve(), "archive", "--format=tar", "-o", archive, pin],
+        check=True,
+    )
+    source = work / "source"
+    source.mkdir()
+    with tarfile.open(archive) as tree:
+        tree.extractall(source, filter="data")
+    subprocess.run(["git", "apply", interop / "export-vector.patch"], cwd=source, check=True)
+    canonical = source / "snarks/src/packed_pbs/canonical.rs"
+    original = canonical.read_text()
+    start = original.index("fn verify_inner<F")
+    end = original.index("    let co = public", start)
+    specialized = original[start:end] + "    Ok(trans)\n}\n"
+    specialized = specialized.replace("fn verify_inner<F, EF, H, P, D>", "pub fn extract_classical_prefix<F, EF, H, P>")
+    specialized = specialized.replace("""    proof: &BackendProof<
+        F,
+        H::Output,
+        P::SingleProof,
+        P::BatchProof,
+        D::Decomposition,
+        D::KeySwitch,
+    >,""", "    proof: &shared::Proof<F, EF, H::Output, P::SingleProof, P::BatchProof>,")
+    specialized = specialized.replace("D::VERSION", "classical::PROTOCOL_VERSION")
+    specialized = specialized.replace("bind_inner::<F, EF, H, P, D>", "bind_inner::<F, EF, H, P, stages::ClassicalShared>")
+    specialized = specialized.replace(") -> Result<(), Error>", ") -> Result<Transcript<F>, Error>", 1)
+    specialized = specialized.replace("    let s = normalized.borrowed();", """    let s = Statement {
+        left_a: &normalized.left_a,
+        left_b: normalized.left_b,
+        right_a: &normalized.right_a,
+        right_b: normalized.right_b,
+        output_a: &normalized.output_a,
+        output_b: normalized.output_b,
+    };""")
+    bounds_start = specialized.index("\nwhere\n")
+    bounds_end = specialized.index("\n{\n", bounds_start)
+    specialized = specialized[:bounds_start] + specialized[bounds_end:]
+    specialized = specialized.replace("extract_classical_prefix<F, EF, H, P>", "extract_classical_prefix")
+    specialized = specialized.replace("H::Output", "<H as Hash>::Output")
+    specialized = specialized.replace("P::SingleProof", "<P as CanonicalPcs<F, H>>::SingleProof")
+    specialized = specialized.replace("P::BatchProof", "<P as CanonicalPcs<F, H>>::BatchProof")
+    specialized = specialized.replace(
+        "    pp.coefficients\n        .validate_values(&proof.final_accumulator)",
+        "    <P as CanonicalPcs<F, H>>::validate_values(pp.coefficients, &proof.final_accumulator)",
+    )
+    aliases = """
+type F = algebra::Goldilocks;
+type EF = algebra::GoldilocksExtension3;
+type H = sha2::Sha512;
+type P = pcs::matrix_weighted::Parameters<pcs::utils::code::BlockReedSolomonCode<F>>;
+"""
+    calls = """
+fn calibrated_validate(pp: &Parameters<'_, P>, setup: &VerifierSetup<<H as Hash>::Output>) -> Result<(), Error> {
+    validate::<F, EF, H, P>(pp, setup)
+}
+fn calibrated_validate_values(pp: &P, values: &[F]) -> Result<(), Error> {
+    <P as CanonicalPcs<F, H>>::validate_values(pp, values).map_err(convert)
+}
+fn calibrated_digits(cfg: &Config) -> Result<usize, Error> {
+    cfg.decomposition::<F>()?.num_digits::<F>().map_err(convert)
+}
+fn calibrated_statement(pp: &P, s: &Statement<'_, F>) -> PublicStatement<F> {
+    statement::<F, H, P>(pp, s)
+}
+fn calibrated_public_inputs(cfg: &Config, s: &Statement<'_, F>) -> Result<(mono::Plan, Vec<F>), Error> {
+    public_inputs(cfg, s)
+}
+fn calibrated_transcript(transcript: Option<Transcript<F>>) -> Transcript<F> {
+    transcript.unwrap_or_else(Transcript::new_direct)
+}
+"""
+    specialized = specialized.replace("validate::<F, EF, H, P>(pp, setup)?;", "calibrated_validate(pp, setup)?;")
+    specialized = specialized.replace(
+        "<P as CanonicalPcs<F, H>>::validate_values(pp.coefficients, &proof.final_accumulator)\n        .map_err(convert)?;",
+        "calibrated_validate_values(pp.coefficients, &proof.final_accumulator)?;",
+    )
+    specialized = specialized.replace("    let width = pp.coefficients.width();\n", "")
+    digits_start = specialized.index("    let d = cfg")
+    digits_end = specialized.index("    let normalized", digits_start)
+    specialized = specialized[:digits_start] + "    let d = calibrated_digits(cfg)?;\n" + specialized[digits_end:]
+    specialized = specialized.replace("statement::<F, H, P>(pp.coefficients, s)", "calibrated_statement(pp.coefficients, s)")
+    specialized = specialized.replace("public_inputs(cfg, &s)?", "calibrated_public_inputs(cfg, &s)?")
+    specialized = specialized.replace("transcript.unwrap_or_else(Transcript::new_direct)", "calibrated_transcript(transcript)")
+    specialized = specialized.replace("bind_inner::<F, EF, H, P, stages::ClassicalShared>(", "calibrated_bind(")
+    binding_start = original.index("fn bind_inner<F")
+    binding_end = original.index("\nfn shape<", binding_start)
+    binding = original[binding_start:binding_end]
+    header_end = binding.index("\nwhere\n")
+    body_start = binding.index("\n{\n", header_end)
+    binding = binding[:header_end] + binding[body_start:]
+    binding = binding.replace("fn bind_inner<F, EF, H, P, M>", "fn calibrated_bind")
+    binding = binding.replace("H::Output", "<H as Hash>::Output")
+    binding = binding.replace("validate::<F, EF, H, P>(pp, setup)?;", "calibrated_validate(pp, setup)?;")
+    count_start = binding.index("    let count =")
+    count_end = binding.index("    if co.len()", count_start)
+    binding = binding[:count_start] + "    let count = 2 * calibrated_digits(&setup.config)? + 1;\n" + binding[count_end:]
+    append_start = binding.index("    trans.append_message(")
+    append_end = binding.index("    Ok(())", append_start)
+    binding = binding[:append_start] + """    let digests = calibrated_contexts(pp)?;
+    calibrated_append_parent(trans, setup, digests, s, co, ev, inputs, acc, final_acc);
+""" + binding[append_end:]
+    helpers = """
+fn calibrated_contexts(pp: &Parameters<'_, P>) -> Result<Vec<<H as Hash>::Output>, Error> {
+    contexts::<F, H, P>(pp)
+}
+fn calibrated_append_parent(
+    trans: &mut Transcript<F>, setup: &VerifierSetup<<H as Hash>::Output>,
+    digests: Vec<<H as Hash>::Output>, s: &PublicStatement<F>,
+    co: &[Commitment<<H as Hash>::Output>], ev: &[Commitment<<H as Hash>::Output>],
+    inputs: &[Commitment<<H as Hash>::Output>], acc: &[Commitment<<H as Hash>::Output>], final_acc: &[F],
+) {
+    trans.append_message(
+        <stages::ClassicalShared as stages::Mode>::DOMAIN,
+        &(<stages::ClassicalShared as stages::Mode>::VERSION,
+          <EF as AbstractExtensionField<F>>::D, setup, digests, s, co, ev, inputs, acc, final_acc),
+    );
+}
+"""
+
+    (out / "prefix.rs").write_text(specialized)
+    (out / "binding.rs").write_text(binding)
+    canonical.write_text(original + "\n" + aliases + calls + helpers + binding + specialized)
+    charon = root/"build/aeneas-release/charon"
+    with (out/"charon.log").open("w") as log:
+        subprocess.run([charon, "cargo", "--preset=aeneas",
+          "--opaque", "crate",
+          "--include", "crate::packed_pbs::canonical::BackendProof",
+          "--include", "crate::packed_pbs::canonical::Parameters",
+          "--include", "crate::packed_pbs::VerifierSetup",
+          "--include", "crate::packed_pbs::Statement",
+          "--include", "crate::packed_pbs::Config",
+          "--include", "crate::packed_pbs::canonical::PublicStatement",
+          "--include", "crate::packed_pbs::canonical::classical::Proof",
+          "--include", "crate::packed_pbs::canonical::classical::VerifierSetup",
+          "--include", "crate::packed_pbs::canonical::extract_classical_prefix",
+          "--include", "crate::packed_pbs::canonical::calibrated_bind",
+          "--include", "crate::packed_pbs::canonical::classical::PROTOCOL_VERSION",
+          "--start-from", "crate::packed_pbs::canonical::extract_classical_prefix",
+          "--dest-file", out/"Parent.llbc", "--", "-p", "snarks", "--lib", "--offline", "--locked",
+          "--target-dir", work / "target"], cwd=source, stdout=log, stderr=subprocess.STDOUT, check=True)
+with (out / "aeneas.log").open("w") as log:
+    subprocess.run(
+        [tools / "aeneas", "-backend", "lean", "-dest", out, "-abort-on-error", out / "Parent.llbc"],
+        stdout=log, stderr=subprocess.STDOUT, check=True,
+    )
