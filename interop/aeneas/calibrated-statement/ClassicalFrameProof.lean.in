@@ -1,6 +1,8 @@
 
 namespace classical_frame
 
+open FormalProof4FHE.HasteBoots
+
 def recordUpdates : Update (List (Slice Std.U8)) where
   update state bytes := ok (state ++ [bytes])
 
@@ -18,6 +20,65 @@ theorem frame_record_updates (state : List (Slice Std.U8)) (kind : Std.U8)
   unfold frame recordUpdates
   simp [bind_tc_ok, List.append_assoc]
 
+private theorem bitvec_bytes (width : Nat) (value : BitVec (8 * width)) :
+    value.toLEBytes.map BitVec.toFin = TranscriptFrame.littleEndian width value.toNat := by
+  induction width with
+  | zero =>
+    simp [BitVec.toLEBytes, TranscriptFrame.littleEndian]
+  | succ width ih =>
+    have positive : 0 < 8 * (width + 1) := by omega
+    have tailWidth : 8 * (width + 1) - 8 = 8 * width := by omega
+    have tailSmall : value.toNat / 256 < 2 ^ (8 * width) := by
+      apply (Nat.div_lt_iff_lt_mul (by decide : 0 < 256)).2
+      simpa [Nat.mul_succ, Nat.pow_add] using value.isLt
+    rw [BitVec.toLEBytes, ite_eq_left positive]
+    simp only [List.map_cons, TranscriptFrame.littleEndian]
+    congr 1
+    · apply Fin.ext
+      simp
+    · rw [ih]
+      apply congrArg (TranscriptFrame.littleEndian width)
+      calc
+        ((value >>> (8 : Nat)).setWidth (8 * (width + 1) - 8)).toNat =
+            (value.toNat / 256) % 2 ^ (8 * width) := by
+          simp only [BitVec.toNat_setWidth, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow,
+            tailWidth, show 2 ^ 8 = 256 by decide]
+        _ = value.toNat / 256 := Nat.mod_eq_of_lt tailSmall
+
+def sliceBytes (bytes : Slice Std.U8) : InputIndexedOracle.Input :=
+  bytes.val.map (fun byte => byte.bv.toFin)
+
+private theorem slice_length_bytes (bytes : Slice Std.U8)
+    (fits : bytes.length < TranscriptFrame.lengthLimit) :
+    sliceBytes ((core.num.U64.to_le_bytes (UScalar.cast .U64 bytes.len)).to_slice) =
+      TranscriptFrame.littleEndian 8 bytes.length := by
+  change (((UScalar.cast .U64 bytes.len).bv.toLEBytes.map (@UScalar.mk .U8)).map
+    (fun byte => byte.bv.toFin)) = _
+  rw [List.map_map]
+  change ((UScalar.cast .U64 bytes.len).bv.toLEBytes.map BitVec.toFin) = _
+  rw [bitvec_bytes 8]
+  change TranscriptFrame.littleEndian 8 (UScalar.cast .U64 bytes.len).val = _
+  rw [UScalar.cast_val_eq, Slice.len_val]
+  change TranscriptFrame.littleEndian 8 (bytes.length % 2 ^ 64) = _
+  rw [Nat.mod_eq_of_lt (TranscriptFrame.lengthLimit_eq ▸ fits)]
+
+theorem frame_encoded (state : List (Slice Std.U8)) (kind : Std.U8)
+    (validKind : kind.val < 9) (label message : Slice Std.U8)
+    (labelFits : label.length < TranscriptFrame.lengthLimit)
+    (messageFits : message.length < TranscriptFrame.lengthLimit) :
+    (do
+      let chunks ← frame recordUpdates state kind label message
+      ok (chunks.flatMap sliceBytes)) =
+      ok (state.flatMap sliceBytes ++
+        TranscriptFrame.encode ⟨⟨kind.val, validKind⟩, sliceBytes label, sliceBytes message⟩) := by
+  rw [frame_record_updates]
+  simp only [lift, bind_tc_ok, List.flatMap_append, List.flatMap_cons, List.flatMap_nil,
+    TranscriptFrame.encode, TranscriptFrame.sized]
+  rw [slice_length_bytes label labelFits, slice_length_bytes message messageFits]
+  simp [sliceBytes, Array.to_slice, Array.make, List.append_assoc]
+  exact Fin.ext (U8.bv_toNat kind)
+
 #print axioms frame_record_updates
+#print axioms frame_encoded
 
 end classical_frame

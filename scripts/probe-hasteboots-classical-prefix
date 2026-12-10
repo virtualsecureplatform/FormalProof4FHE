@@ -255,19 +255,24 @@ def check_classical_frame(source, out):
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     lean = out / "ClassicalFrame.lean"
     proof = root / "interop/aeneas/calibrated-statement/ClassicalFrameProof.lean.in"
-    lean.write_text(lean.read_text().replace("import Aeneas\n", "import Aeneas.Std\n") + proof.read_text())
+    lean.write_text(lean.read_text().replace("import Aeneas\n",
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.TranscriptFrame\n") + proof.read_text())
     with (out / "lean.log").open("w") as log:
         subprocess.run([root / "scripts/in-container", "bash", "-euc",
-                        'cd /workspace/build/aeneas-probe/backends/lean; lake env lean -DwarningAsError=true "$1"',
+                        'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+                        'backend=$(lake env printenv LEAN_PATH); '
+                        'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
                         "_", f"/workspace/build/{out.name}/{lean.name}"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
-    name = "classical_frame.frame_record_updates"
     report = (out / "lean.log").read_text()
-    if f"'{name}' does not depend on any axioms" not in report:
+    for theorem in ("frame_record_updates", "frame_encoded"):
+        name = f"classical_frame.{theorem}"
+        if f"'{name}' does not depend on any axioms" in report:
+            continue
         axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.MULTILINE)
         if set(re.split(r",\s*", axioms)) - {"propext", "Classical.choice", "Quot.sound"}:
             raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
-    print("Lean verified the order of the five Rust frame updates.")
+    print("Lean verified the extracted Rust frame bytes against the transcript codec.")
 
 
 out = Path(tempfile.mkdtemp(prefix="classical-parent-prefix-", dir=root / "build"))
