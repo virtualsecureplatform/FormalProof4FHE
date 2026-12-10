@@ -51,6 +51,17 @@ def check_derived(expanded):
                 raise SystemExit(f"Unexpected derived serializer for {module}::{name}")
 
 
+def check_goldilocks(expanded):
+    if "pub struct Goldilocks(u64);" not in expanded:
+        raise SystemExit("Unexpected Goldilocks representation")
+    body, = re.findall(
+        r"impl _serde::Serialize for Goldilocks \{\s*fn serialize\b[^{]*\{([^{}]*)\}", expanded)
+    expected = '_serde::Serializer::serialize_newtype_struct(__serializer, "Goldilocks", &self.0)'
+    if compact(body) != compact(expected):
+        raise SystemExit("Unexpected derived Goldilocks serializer")
+    print("Checked that Serde passes the concrete Goldilocks u64 field to bincode.")
+
+
 def check_bincode(archive, lock):
     package, = [entry for entry in lock["package"] if entry["name"] == "bincode"]
     if hashlib.sha256(archive.read_bytes()).hexdigest() != package["checksum"]:
@@ -92,6 +103,11 @@ def check_bincode(archive, lock):
         if compact(body) != compact(expected):
             raise SystemExit(f"Unexpected bincode {signature} framing")
 
+    newtype, = re.findall(r"^    fn serialize_newtype_struct<T>.*?^    \{\n(.*?)^    \}$",
+                          serde, re.M | re.S)
+    if compact(newtype) != compact("value.serialize(self)"):
+        raise SystemExit("Unexpected bincode newtype serialization")
+
     for trait, method in (
         ("SerializeStruct", "serialize_field"),
         ("SerializeSeq", "serialize_element"),
@@ -103,6 +119,59 @@ def check_bincode(archive, lock):
             raise SystemExit(f"Unexpected bincode {trait} field write")
         if compact("fn end(self) -> Result<Self::Ok, Self::Error> { Ok(()) }") not in compact(impl):
             raise SystemExit(f"Unexpected bincode {trait} finalization")
+
+
+def check_serde_core(archive, lock):
+    package, = [entry for entry in lock["package"] if entry["name"] == "serde_core"]
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != package["checksum"]:
+        raise SystemExit("Serde core archive does not match Cargo.lock")
+    root = f"serde_core-{package['version']}/src/ser"
+    with tarfile.open(archive) as crate:
+        implementations = crate.extractfile(f"{root}/impls.rs").read().decode()
+        serializer = crate.extractfile(f"{root}/mod.rs").read().decode()
+
+    for name, source, pattern, expected in (
+        ("collect_seq", serializer, r"^    fn collect_seq<I>.*?^    \{\n(.*?)^    \}",
+         """
+         let mut iter = iter.into_iter();
+         let mut serializer = tri!(self.serialize_seq(iterator_len_hint(&iter)));
+         tri!(iter.try_for_each(|item| serializer.serialize_element(&item)));
+         serializer.end()
+         """),
+        ("exact iterator length", serializer, r"^fn iterator_len_hint<I>.*?^\{\n(.*?)^\}",
+         "match iter.size_hint() { (lo, Some(hi)) if lo == hi => Some(lo), _ => None, }"),
+        ("fixed arrays", implementations, r"^macro_rules! array_impls \{.*?S: Serializer,\s*\{(.*?)^                \}",
+         """
+         let mut seq = tri!(serializer.serialize_tuple($len));
+         for e in self { tri!(seq.serialize_element(e)); }
+         seq.end()
+         """),
+        ("ordered tuples", implementations, r"^macro_rules! tuple_impl_body \{.*?S: Serializer,\s*\{(.*?)^        \}",
+         """
+         let mut tuple = tri!(serializer.serialize_tuple($len));
+         $( tri!(tuple.serialize_element(&self.$n)); )+
+         tuple.end()
+         """),
+        ("slice sequence", implementations, r"^impl<T> Serialize for \[T\].*?S: Serializer,\s*\{(.*?)^    \}",
+         "serializer.collect_seq(self)"),
+        ("vector sequence", implementations, r"^macro_rules! seq_impl \{.*?S: Serializer,\s*\{(.*?)^            \}",
+         "serializer.collect_seq(self)"),
+        ("reference serialization", implementations, r"^macro_rules! deref_impl \{.*?S: Serializer,\s*\{(.*?)^            \}",
+         "(**self).serialize(serializer)"),
+    ):
+        body, = re.findall(pattern, source, re.M | re.S)
+        if compact(body) != compact(expected):
+            raise SystemExit(f"Unexpected Serde {name}")
+
+    tuples, = re.findall(r"^tuple_impls! \{\n(.*?)^\}", implementations, re.M | re.S)
+    for count in (2, 10):
+        indices = " ".join(f"{i} T{i}" for i in range(count))
+        if f"    {count} => ({indices})" not in tuples.splitlines():
+            raise SystemExit(f"Unexpected Serde {count}-tuple ordering")
+    for signature in ("usize, serialize_u64 as u64", "u8, serialize_u8", "u32, serialize_u32", "u64, serialize_u64"):
+        if f"primitive_impl!({signature});" not in implementations:
+            raise SystemExit(f"Unexpected Serde routing for {signature}")
+    print("Checked pinned Serde slice, vector, fixed array, tuple and integer routing.")
 
 
 def check_integer_encoders(archive, lock):
@@ -172,11 +241,17 @@ def main():
     parser.add_argument("expanded", type=Path, help="snarks source from cargo rustc -- -Zunpretty=expanded")
     parser.add_argument("lock", type=Path, help="HasteBoots Cargo.lock")
     parser.add_argument("bincode", type=Path, help="Cargo's cached bincode .crate archive")
+    parser.add_argument("--algebra-expanded", type=Path, help="expanded HasteBoots algebra crate")
+    parser.add_argument("--serde-core", type=Path, help="Cargo's cached serde_core .crate archive")
     parser.add_argument("--check-integers", action="store_true", help="extract and prove the integer writers")
     args = parser.parse_args()
     check_derived(args.expanded.read_text())
+    if args.algebra_expanded:
+        check_goldilocks(args.algebra_expanded.read_text())
     lock = tomllib.loads(args.lock.read_text())
     check_bincode(args.bincode, lock)
+    if args.serde_core:
+        check_serde_core(args.serde_core, lock)
     if args.check_integers:
         check_integer_encoders(args.bincode, lock)
     print("Checked six derived parent records and bincode struct, tuple, and sequence framing.")
