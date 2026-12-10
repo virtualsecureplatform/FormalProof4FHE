@@ -62,4 +62,35 @@ theorem ntt_extracted_batch_callback_return {Q R P C E G O F : Type}
       ok (core.result.Result.Err (T := Unit) (mapError error), after)
     rw [converted, bind_tc_ok]
 
+/-- For a selected PCS implementation that executes the extracted batch driver,
+propagate its exact returned verdict and transcript through the NTT callback. -/
+theorem ntt_extracted_batch_callback_of_driver {Q R P C E G S F T U A D K : Type}
+    (openBatch : Slice Q → Slice R → P → core.ops.function.FnMut S C (core.result.Result Unit G))
+    (convert : core.ops.function.FnOnce F G E) (convertStart : F) (mapError : G → E)
+    (converted : ∀ error, convert.call_once convertStart error = ok (mapError error))
+    (coefficients evaluations : C)
+    (queries : Slice Q) (values : Slice R) (opening : P) (index : Std.Usize)
+    (prepare : core.ops.function.FnOnce A S (core.result.Result T G × S))
+    (sample : core.ops.function.FnOnce D (S × T) (core.result.Result U G × S))
+    (finish : core.ops.function.FnOnce K U (core.result.Result Unit G))
+    (preparation : A) (sampler : D) (finisher : K)
+    (before afterPrepare afterSample : S) (operands : T) (sampled : U)
+    (verdict : core.result.Result Unit G)
+    (prefixReturn : prepare.call_once preparation before = ok (.Ok operands, afterPrepare))
+    (sampleReturn : sample.call_once sampler (afterPrepare, operands) = ok (.Ok sampled, afterSample))
+    (tailReturn : finish.call_once finisher sampled = ok verdict)
+    (selected : (openBatch queries values opening).call_mut before
+      (if index = 0#usize then coefficients else evaluations) =
+        statement.batch_verify_flow prepare sample finish before preparation sampler finisher) :
+    (nttExtractedBatchCallback openBatch convert convertStart coefficients evaluations).call_mut before
+      (index, queries, values, opening) =
+      ok ((match verdict with
+        | .Ok _ => .Ok ()
+        | .Err error => .Err (mapError error)), afterSample) := by
+  have called := selected.trans (batch_verify_flow_return_of_sample prepare sample finish before afterPrepare
+    afterSample preparation sampler finisher operands sampled verdict prefixReturn sampleReturn tailReturn)
+  have returned := ntt_extracted_batch_callback_return openBatch convert convertStart mapError converted
+    coefficients evaluations queries values opening index before afterSample verdict called
+  cases verdict <;> exact returned
+
 end HasteBootsExtractedStatement
