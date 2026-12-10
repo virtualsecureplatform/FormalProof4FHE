@@ -173,3 +173,22 @@ with (out / "aeneas.log").open("w") as log:
         [tools / "aeneas", "-backend", "lean", "-dest", out, "-abort-on-error", out / "Parent.llbc"],
         stdout=log, stderr=subprocess.STDOUT, check=True,
     )
+
+# Extract the standard-library initializer separately so its implementation can
+# be used in the proof even when it is opaque in the parent translation.
+option_source = out / "option_method.rs"
+option_source.write_text("""pub fn forward<T>(value: Option<T>, fallback: impl FnOnce() -> T) -> T {
+    value.unwrap_or_else(fallback)
+}
+""")
+option_ir = out / "OptionMethod.llbc"
+with (out / "option.log").open("w") as log:
+    subprocess.run(
+        [tools / "charon", "rustc", "--preset=aeneas", "--include", "core::option",
+         "--dest-file", option_ir, "--", option_source, "--crate-type=lib"],
+        stdout=log, stderr=subprocess.STDOUT, check=True,
+    )
+    subprocess.run(
+        [tools / "aeneas", "-backend", "lean", "-dest", out, "-abort-on-error", option_ir],
+        stdout=log, stderr=subprocess.STDOUT, check=True,
+    )

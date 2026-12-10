@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Check the isolated parent prefix using explicit contracts for Rust helpers."""
+
+import argparse
+import re
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PREFIX = "packed_pbs.canonical.extract_classical_prefix"
+BIND = "packed_pbs.canonical.calibrated_bind"
+INITIALIZE = "packed_pbs.canonical.calibrated_transcript"
+VERSION = "packed_pbs.canonical.classical.PROTOCOL_VERSION"
+OPTION = "core.option.Option.unwrap_or_else"
+CALLS = {
+    "packed_pbs.canonical.calibrated_validate": "validate",
+    "packed_pbs.canonical.calibrated_validate_values": "validateValues",
+    "packed_pbs.canonical.calibrated_digits": "digits",
+    "packed_pbs.canonical.calibrated_statement": "normalize",
+    "packed_pbs.canonical.calibrated_public_inputs": "publicInputs",
+    "packed_pbs.canonical.calibrated_contexts": "contexts",
+    "packed_pbs.canonical.calibrated_append_parent": "appendParent",
+    "packed_pbs.error": "error",
+}
+
+
+def declarations(text):
+    # Generated comments and attributes describe source provenance but do not
+    # affect the executable definitions in this dependency slice.
+    text = re.sub(r"/-[\s\S]*?-/", "", text)
+    text = re.sub(r"^@\[.*?\]\n", "", text, flags=re.M | re.S)
+    matches = list(re.finditer(r"(?m)^(axiom|def|structure|inductive|abbrev)\s+([\w.]+)", text))
+    result = {}
+    for index, match in enumerate(matches):
+        stop = matches[index + 1].start() if index + 1 < len(matches) else len(text)
+        body = text[match.end():stop].split("\nend ", 1)[0].rstrip()
+        result.setdefault(match[2], []).append((match[1], body))
+    return result
+
+
+def unique(items, name, kind=None):
+    entries = items.get(name, [])
+    if len(entries) != 1 or (kind and entries[0][0] != kind):
+        raise ValueError(f"Expected one {kind or 'declaration'} for {name}")
+    return entries[0]
+
+
+def render(kind, name, body):
+    return f"{kind} {name}{body}\n"
+
+
+def compose(parent, option):
+    items = declarations(parent)
+    roots = {PREFIX, BIND, VERSION, *CALLS}
+    seen = set()
+    while roots:
+        name = roots.pop()
+        if name in seen or name == INITIALIZE:
+            continue
+        seen.add(name)
+        _, body = unique(items, name)
+        roots.update((set(re.findall(r"[\w.]+", body)) & items.keys()) - seen)
+
+    type_declarations = []
+    for name in items:
+        if name in seen and name not in {*CALLS, PREFIX, BIND}:
+            kind, body = unique(items, name)
+            if kind == "axiom" and not body.endswith(": Type"):
+                raise ValueError(f"Unresolved executable declaration {name}")
+            type_declarations.append(render(kind, name, body))
+
+    fields = []
+    for name, field in CALLS.items():
+        _, body = unique(items, name, "axiom")
+        fields.append(f"  {field}" + body.replace("\n", "\n  "))
+
+    _, initialize_type = unique(items, INITIALIZE, "axiom")
+    _, result = initialize_type.split("→ Result", 1)
+    transcript = result.strip()
+    fields.append(f"  defaultTranscript : Result {transcript}")
+    interface = "structure ClassicalPrefixCalls where\n" + "\n".join(fields)
+    definition = f"""def ClassicalPrefixCalls.initializeTranscript
+    (calls : ClassicalPrefixCalls) (supplied : Option {transcript}) :
+    Result {transcript} :=
+  {OPTION} (BuiltinFnOnce Unit _) supplied (fun () => calls.defaultTranscript)
+"""
+
+    def with_calls(name):
+        _, body = unique(items, name, "def")
+        body = "\n  (calls : ClassicalPrefixCalls)" + body
+        for source, field in CALLS.items():
+            body = re.sub(rf"{re.escape(source)}\b", f"calls.{field}", body)
+        body = body.replace(INITIALIZE, "calls.initializeTranscript")
+        body = body.replace(f"{BIND} trans", f"{BIND} calls trans")
+        body = re.sub(r'toStr\s+("(?:[^"\\]|\\.)*")\)', r'toStr \1 (by rw [U32.max_eq]; decide +kernel))', body)
+        return render("def", name, body)
+
+    template = (ROOT / "interop/aeneas/calibrated-statement/ClassicalParentPrefixProof.lean.in").read_text()
+    initializer, proofs = template.split("\ntheorem calibrated_bind_success", 1)
+    _, bind_body = unique(items, BIND, "def")
+    _, prefix_body = unique(items, PREFIX, "def")
+    bindings = {
+        "BIND_PARAMETERS": bind_body.split(" :\n  Result", 1)[0],
+        "PREFIX_PARAMETERS": prefix_body.split("\n  (transcript :", 1)[0],
+    }
+    for marker, parameters in bindings.items():
+        proofs = proofs.replace("{{" + marker + "}}", "  (calls : ClassicalPrefixCalls)" + parameters)
+    if "{{" in proofs:
+        raise ValueError("Unexpanded proof parameter marker")
+
+    return "\n".join([
+        "import Aeneas.Std", "open Aeneas Aeneas.Std Result", "namespace snarks",
+        "\n".join(type_declarations), interface,
+        render("def", OPTION, unique(declarations(option), OPTION, "def")[1]),
+        definition, initializer, with_calls(BIND), with_calls(PREFIX),
+        "theorem calibrated_bind_success" + proofs, "end snarks",
+    ])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("parent", type=Path, help="Parent.lean emitted by the classical prefix probe")
+    parser.add_argument("option", type=Path, nargs="?", help="Defaults to OptionMethod.lean beside Parent.lean")
+    args = parser.parse_args()
+    out = Path(tempfile.mkdtemp(prefix="classical-parent-check-", dir=ROOT / "build"))
+    checked = out / "Checked.lean"
+    option = args.option or args.parent.with_name("OptionMethod.lean")
+    checked.write_text(compose(args.parent.read_text(), option.read_text()))
+    print(f"Parent prefix proof output: {out}", flush=True)
+    command = ('project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+               'backend=$(lake env printenv LEAN_PATH); LEAN_PATH="$project:$backend" '
+               'lean -DwarningAsError=true "$1"')
+    with (out / "lean.log").open("w") as log:
+        subprocess.run([ROOT / "scripts/in-container", "bash", "-euc", command, "_",
+                        "/workspace/" + str(checked.relative_to(ROOT))],
+                       cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
+    audited = (out / "lean.log").read_text()
+    report = re.search(r"'snarks.extracted_parent_prefix_bound' depends on axioms: \[([^\]]*)\]", audited)
+    if not report:
+        raise SystemExit("Missing parent prefix axiom report")
+    abstract_types = {
+        name for name, entries in declarations(checked.read_text()).items()
+        if len(entries) == 1 and entries[0][0] == "axiom" and entries[0][1].endswith(": Type")
+    }
+    allowed = abstract_types | {"propext", "Classical.choice", "Quot.sound"}
+    unexpected = {name.strip() for name in report[1].split(",")} - allowed
+    if unexpected:
+        raise SystemExit(f"Unexpected parent prefix axioms: {sorted(unexpected)}")
+    print("The parent prefix and binding proof passed with explicit Rust helper contracts.")
+
+
+if __name__ == "__main__":
+    main()

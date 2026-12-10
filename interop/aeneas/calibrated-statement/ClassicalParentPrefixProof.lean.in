@@ -1,0 +1,110 @@
+theorem ClassicalPrefixCalls.initializeTranscript_some
+    (calls : ClassicalPrefixCalls) (supplied : (helper.transcript.Transcript algebra.goldilocks.Goldilocks Std.U64 Std.U64
+      Std.I64 (Array Std.U8 8#usize) (Array Std.U8 8#usize)
+      core.num.error.ParseIntError Std.U64 (rand.distr.uniform.int.UniformInt
+      Std.U64) core.num.error.ParseIntError Std.U128
+      core.num.error.TryFromIntError core.num.error.TryFromIntError (Array Std.U8
+      8#usize) (Array Std.U8 8#usize) core.num.error.ParseIntError Std.I64
+      (rand.distr.uniform.int.UniformInt Std.I64))) :
+    calls.initializeTranscript (some supplied) = ok supplied := rfl
+
+theorem calibrated_bind_success
+{{BIND_PARAMETERS}}
+  (digests : _) (bound : _)
+  (validate : calls.validate pp setup = ok (.Ok ()))
+  (digits : calls.digits setup.config = ok (.Ok 8#usize))
+  (ringSize : setup.config.n = 1024#usize)
+  (coefficients : co.val.length = 17)
+  (evaluations : ev.val.length = 17)
+  (inputsCount : inputs.val.length = 2)
+  (accumulators : acc.val.length = 4)
+  (endpoint : final_acc.val.length = 2048)
+  (contexts : calls.contexts pp = ok (.Ok digests))
+  (appended : calls.appendParent trans setup digests s co ev inputs acc final_acc = ok bound) :
+    packed_pbs.canonical.calibrated_bind calls trans pp setup s co ev inputs acc final_acc =
+      ok (.Ok (), bound) := by
+  obtain ⟨n, mul, nVal⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := 8#usize) (by scalar_tac))
+  have sixteen : n.val = 16 := nVal
+  obtain ⟨m, add, mVal⟩ := WP.spec_imp_exists (Usize.add_spec (x := n) (y := 1#usize) (by scalar_tac))
+  obtain ⟨stop, double, stopVal⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 2#usize) (y := 1024#usize) (by scalar_tac))
+  have coAt : Slice.len co = m := UScalar.eq_of_val_eq (coefficients.trans (by scalar_tac))
+  have evAt : Slice.len ev = m := UScalar.eq_of_val_eq (evaluations.trans (by scalar_tac))
+  have inputAt : Slice.len inputs = 2#usize := UScalar.eq_of_val_eq inputsCount
+  have accAt : Slice.len acc = 4#usize := UScalar.eq_of_val_eq accumulators
+  have endAt : Slice.len final_acc = stop := UScalar.eq_of_val_eq (endpoint.trans (by scalar_tac))
+  simp only [packed_pbs.canonical.calibrated_bind, validate, digits, ringSize, contexts, appended,
+    core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok, mul, add, double,
+    coAt, evAt, inputAt, accAt, endAt, bne_self_eq_false, Bool.false_eq_true, ite_false]
+
+theorem extracted_parent_prefix_success
+{{PREFIX_PARAMETERS}}
+  (normalized : _) (plan : _) (initial : _) (started bound : _)
+  (proofVersion : proof.protocol_version = 12#u32)
+  (valid : calls.validate pp setup = ok (.Ok ()))
+  (valuesValid : calls.validateValues pp.coefficients
+    (alloc.vec.Vec.deref proof.final_accumulator) = ok (.Ok ()))
+  (digits : calls.digits setup.config = ok (.Ok 8#usize))
+  (normalizedAt : calls.normalize pp.coefficients s = ok normalized)
+  (initialized : calls.publicInputs setup.config
+    ⟨alloc.vec.Vec.deref normalized.left_a, normalized.left_b,
+      alloc.vec.Vec.deref normalized.right_a, normalized.right_b,
+      alloc.vec.Vec.deref normalized.output_a, normalized.output_b⟩ = ok (.Ok (plan, initial)))
+  (binding : packed_pbs.canonical.calibrated_bind calls started pp setup normalized
+    (alloc.vec.Vec.deref proof.coefficients) (alloc.vec.Vec.deref proof.evaluations)
+    (alloc.vec.Vec.deref proof.decomposition_inputs) (alloc.vec.Vec.deref proof.accumulators)
+    (alloc.vec.Vec.deref proof.final_accumulator) = ok (.Ok (), bound))
+  (ntt : proof.ntt.val.length = 17)
+  (radix : proof.decomposition.val.length = 2) :
+    packed_pbs.canonical.extract_classical_prefix calls pp setup s proof (some started) = ok (.Ok bound) := by
+  obtain ⟨n, mul, value⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := 8#usize) (by scalar_tac))
+  have sixteen : n.val = 16 := value
+  obtain ⟨m, add, mValue⟩ := WP.spec_imp_exists (Usize.add_spec (x := n) (y := 1#usize) (by scalar_tac))
+  have nttCount : alloc.vec.Vec.len proof.ntt = m := by
+    apply UScalar.eq_of_val_eq
+    change proof.ntt.val.length = m.val
+    exact ntt.trans (by scalar_tac)
+  have radixCount : alloc.vec.Vec.len proof.decomposition = 2#usize := by
+    exact UScalar.eq_of_val_eq radix
+  simp only [packed_pbs.canonical.extract_classical_prefix,
+    packed_pbs.canonical.classical.PROTOCOL_VERSION, proofVersion,
+    valid, valuesValid, digits, normalizedAt, initialized, ClassicalPrefixCalls.initializeTranscript_some, binding,
+    core.result.Result.Insts.CoreOpsTry.branch, bind_tc_ok, mul, add,
+    nttCount, radixCount, bne_self_eq_false, Bool.false_eq_true, ite_false]
+
+theorem extracted_parent_prefix_bound
+{{PREFIX_PARAMETERS}}
+  (normalized : _) (plan : _) (initial : _) (started bound : _) (digests : _)
+  (proofVersion : proof.protocol_version = 12#u32)
+  (valid : calls.validate pp setup = ok (.Ok ()))
+  (valuesValid : calls.validateValues pp.coefficients
+    (alloc.vec.Vec.deref proof.final_accumulator) = ok (.Ok ()))
+  (digits : calls.digits setup.config = ok (.Ok 8#usize))
+  (normalizedAt : calls.normalize pp.coefficients s = ok normalized)
+  (initialized : calls.publicInputs setup.config
+    ⟨alloc.vec.Vec.deref normalized.left_a, normalized.left_b,
+      alloc.vec.Vec.deref normalized.right_a, normalized.right_b,
+      alloc.vec.Vec.deref normalized.output_a, normalized.output_b⟩ = ok (.Ok (plan, initial)))
+  (ringSize : setup.config.n = 1024#usize)
+  (coefficients : proof.coefficients.val.length = 17)
+  (evaluations : proof.evaluations.val.length = 17)
+  (inputs : proof.decomposition_inputs.val.length = 2)
+  (accumulators : proof.accumulators.val.length = 4)
+  (endpoint : proof.final_accumulator.val.length = 2048)
+  (contexts : calls.contexts pp = ok (.Ok digests))
+  (appended : calls.appendParent started setup digests normalized
+    (alloc.vec.Vec.deref proof.coefficients) (alloc.vec.Vec.deref proof.evaluations)
+    (alloc.vec.Vec.deref proof.decomposition_inputs) (alloc.vec.Vec.deref proof.accumulators)
+    (alloc.vec.Vec.deref proof.final_accumulator) = ok bound)
+  (ntt : proof.ntt.val.length = 17)
+  (radix : proof.decomposition.val.length = 2) :
+    packed_pbs.canonical.extract_classical_prefix calls pp setup s proof (some started) = ok (.Ok bound) := by
+  have returned := calibrated_bind_success calls started pp setup normalized
+    (alloc.vec.Vec.deref proof.coefficients) (alloc.vec.Vec.deref proof.evaluations)
+    (alloc.vec.Vec.deref proof.decomposition_inputs) (alloc.vec.Vec.deref proof.accumulators)
+    (alloc.vec.Vec.deref proof.final_accumulator) digests bound valid digits ringSize
+    coefficients evaluations inputs accumulators endpoint contexts appended
+  exact extracted_parent_prefix_success calls pp setup s proof normalized plan initial started bound
+    proofVersion valid valuesValid digits normalizedAt initialized returned ntt radix
+
+#print axioms extracted_parent_prefix_bound
