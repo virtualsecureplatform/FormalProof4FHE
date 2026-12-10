@@ -1,0 +1,99 @@
+namespace role_collector
+
+theorem contexts_role_slice {P D E State : Type}
+    (callback : core.ops.function.FnMut State P (core.result.Result D E))
+    (pp : Parameters P) (initial : State) (a0 a1 a2 a3 : P)
+    (at0 : Array.index_usize pp.accumulators 0#usize = ok a0)
+    (at1 : Array.index_usize pp.accumulators 1#usize = ok a1)
+    (at2 : Array.index_usize pp.accumulators 2#usize = ok a2)
+    (at3 : Array.index_usize pp.accumulators 3#usize = ok a3) :
+    contexts callback pp initial =
+      ntt_collect_rows (contexts.closure.Insts.CoreOpsFunctionFnMutTupleSharedSharedPResult callback)
+        (Array.to_slice (Array.make 17#usize
+          [pp.coefficients, pp.evaluations, pp.key, pp.inputs, pp.borrows,
+           pp.helper, a0, a1, a2, a3, pp.monomial, pp.final_stage.coefficients,
+           pp.final_stage.evaluations, pp.final_stage.key, pp.final_stage.input,
+           pp.final_stage.borrows, pp.final_stage.helper])) initial := by
+  simp only [contexts, at0, at1, at2, at3, bind_tc_ok, lift]
+
+#print axioms contexts_role_slice
+
+end role_collector
+
+namespace role_collector
+
+def roleValues {P : Type} (pp : Parameters P) : List P :=
+  [pp.coefficients, pp.evaluations, pp.key, pp.inputs, pp.borrows,
+   pp.helper, pp.accumulators.val[0]'(by simp [pp.accumulators.property]),
+   pp.accumulators.val[1]'(by simp [pp.accumulators.property]),
+   pp.accumulators.val[2]'(by simp [pp.accumulators.property]),
+   pp.accumulators.val[3]'(by simp [pp.accumulators.property]),
+   pp.monomial, pp.final_stage.coefficients, pp.final_stage.evaluations,
+   pp.final_stage.key, pp.final_stage.input, pp.final_stage.borrows, pp.final_stage.helper]
+
+theorem contexts_all_roles {P D E State : Type}
+    (callback : core.ops.function.FnMut State P (core.result.Result D E))
+    (pp : Parameters P) (initial : State) :
+    ∃ rows : Slice P,
+      rows.val = roleValues pp ∧
+      contexts callback pp initial =
+        ntt_collect_rows (contexts.closure.Insts.CoreOpsFunctionFnMutTupleSharedSharedPResult callback)
+          rows initial := by
+  obtain ⟨a0, at0, eq0⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec pp.accumulators 0#usize (by rw [Array.length, Array.length_eq]; decide))
+  obtain ⟨a1, at1, eq1⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec pp.accumulators 1#usize (by rw [Array.length, Array.length_eq]; decide))
+  obtain ⟨a2, at2, eq2⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec pp.accumulators 2#usize (by rw [Array.length, Array.length_eq]; decide))
+  obtain ⟨a3, at3, eq3⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec pp.accumulators 3#usize (by rw [Array.length, Array.length_eq]; decide))
+  refine ⟨_, ?_, contexts_role_slice callback pp initial a0 a1 a2 a3 at0 at1 at2 at3⟩
+  rw [eq0, eq1, eq2, eq3]
+  rfl
+
+#print axioms contexts_all_roles
+
+end role_collector
+
+-- Reference collector
+
+section
+
+open Aeneas Aeneas.Std Result
+
+theorem parent_collector_eq {P D E S : Type}
+    (callback : core.ops.function.FnMut S P (core.result.Result D E))
+    (rows : Slice P) (before : S) :
+    role_collector.ntt_collect_rows callback rows before =
+      statement.ntt_collect_rows callback rows before := rfl
+
+theorem parent_contexts_return {P D E S M : Type}
+    (callback : core.ops.function.FnMut S P (core.result.Result D E))
+    (pp : role_collector.Parameters P) (before : S) (represents : D → M)
+    (expected : List M)
+    (related : List.Forall₂ (fun role digest => ∀ state, ∃ actual updated,
+      callback.call_mut state role = ok (.Ok actual, updated) ∧ represents actual = digest)
+      (role_collector.roleValues pp) expected) :
+    ∃ output, role_collector.contexts callback pp before = ok (.Ok output) ∧
+      output.val.map represents = expected := by
+  obtain ⟨rows, order, dispatch⟩ := role_collector.contexts_all_roles callback pp before
+  let call := role_collector.contexts.closure.Insts.CoreOpsFunctionFnMutTupleSharedSharedPResult callback
+  have each : List.Forall₂ (fun role digest => ∀ state, ∃ actual updated,
+      call.call_mut state role = ok (.Ok actual, updated) ∧ represents actual = digest)
+      rows.val expected := by
+    rw [order]
+    apply related.imp
+    intro role digest computes state
+    obtain ⟨actual, updated, called, meaning⟩ := computes state
+    exact ⟨actual, updated, by
+      simp only [call,
+        role_collector.contexts.closure.Insts.CoreOpsFunctionFnMutTupleSharedSharedPResult.call_mut,
+        called, bind_tc_ok], meaning⟩
+  have returns := HasteBootsExtractedStatement.ntt_collect_rows_exact call rows before represents expected each
+  rw [dispatch, parent_collector_eq]
+  exact returns
+
+#print axioms parent_collector_eq
+#print axioms parent_contexts_return
+
+end

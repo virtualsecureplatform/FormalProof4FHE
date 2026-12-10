@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import runpy
 import subprocess
@@ -58,7 +59,17 @@ parser.add_argument(
     "--extract-public-inputs", action="store_true",
     help="probe the public input dimension check, monomial plan, and initial accumulator",
 )
+parser.add_argument(
+    "--check-generic-contexts", action="store_true",
+    help="extract and check the deployed role selector with an explicit digest callback",
+)
+parser.add_argument(
+    "--collector-reference", type=Path, metavar="STATEMENT_LEAN",
+    help="compare the generic collector with the helper in a statement extraction",
+)
 args = parser.parse_args()
+if args.collector_reference and not args.check_generic_contexts:
+    parser.error("--collector-reference requires --check-generic-contexts")
 if args.borrow_row_domain and not args.translate_context_digest:
     parser.error("--borrow-row-domain requires --translate-context-digest")
 helper_includes = []
@@ -91,6 +102,80 @@ pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
 for name in ("charon", "aeneas"):
     if hashlib.sha256((tools / name).read_bytes()).hexdigest() != pins[name]:
         raise SystemExit(f"Unexpected {name} binary")
+
+def check_generic_contexts(source, out):
+    snarks = source / "snarks/src"
+    canonical = (snarks / "packed_pbs/canonical.rs").read_text()
+    final = (snarks / "packed_key_switch/canonical/protocol.rs").read_text()
+    ntt = (snarks / "packed_ntt.rs").read_text()
+
+    def declaration(text, pattern):
+        matches = re.findall(pattern, text, re.MULTILINE | re.DOTALL)
+        if len(matches) != 1:
+            raise SystemExit(f"Expected one native declaration for {pattern}")
+        return matches[0]
+
+    parameters = r"^pub struct Parameters<'a, P> \{.*?^\}"
+    collector = declaration(ntt, r"^pub fn ntt_collect_rows<.*?^\}")
+    contexts = declaration(canonical, r"^fn contexts<.*?^\}")
+    body = contexts[contexts.index("\n{"):]
+    call = "ntt::ntt_collect_rows"
+    digest = "|p| p.context().map_err(convert)"
+    original = "    ]\n    .iter()\n    .map(" + digest + ")\n    .collect()"
+    if body.count(original) == 1:
+        body = body.replace("\n    [", "\n    " + call + "(&[", 1)
+        body = body.replace(original, "    ], " + digest + ")", 1)
+    if body.count(call) != 1 or body.count(digest) != 1:
+        raise SystemExit("The parent role collector or its callback changed")
+    body = body.replace(call, "ntt_collect_rows").replace(digest, "move |p| context(*p)")
+    rust = out / "role_collector.rs"
+    rust.write_text(
+        "mod final_stage {\n" + declaration(final, parameters) + "\n}\n"
+        + declaration(canonical, parameters) + "\n" + collector + "\n"
+        + "pub fn contexts<P, D, E>(pp: &Parameters<'_, P>, mut context: impl FnMut(&P) -> Result<D, E>)"
+        + " -> Result<Vec<D>, E>" + body + "\n"
+    )
+    ir = out / "RoleCollector.llbc"
+    with (out / "charon.log").open("w") as log:
+        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--start-from", "crate::contexts",
+                        "--dest-file", ir, "--", rust, "--crate-type=lib"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    with (out / "aeneas.log").open("w") as log:
+        subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    lean = out / "RoleCollector.lean"
+    code = lean.read_text().replace("import Aeneas\n", "import Aeneas.Std\nimport Aeneas.Tactic.RustAttributes\n")
+    proof = root / "interop/aeneas/calibrated-statement/GenericParentCollectorProof.lean.in"
+    selection, _, transfer = proof.read_text().partition("\n-- Reference collector\n")
+    code += "\n" + selection
+    expected = ["role_collector.contexts_role_slice", "role_collector.contexts_all_roles"]
+    if args.collector_reference:
+        reference = args.collector_reference.read_text()
+        definitions = [declaration(reference, rf"^def {re.escape(name)}\n[\s\S]*?(?=\n\n/--)")
+                       for name in ("ntt_collect_rows_loop.body", "ntt_collect_rows_loop", "ntt_collect_rows")]
+        code = "import Mathlib.Data.List.Forall2\n" + code
+        code += "\nnamespace statement\n\n" + "\n\n".join(definitions) + "\n\nend statement\n"
+        collector_proofs = (proof.parent / "GoldFields.lean").read_text()
+        start = collector_proofs.index("private theorem ntt_collect_rows_loop_unfold")
+        end = collector_proofs.index("/-- A model traversal can be checked row by row", start)
+        code += "\nnamespace HasteBootsExtractedStatement\n" + collector_proofs[start:end]
+        code += "\nend HasteBootsExtractedStatement\n" + transfer
+        expected.extend(["parent_collector_eq", "parent_contexts_return"])
+    lean.write_text(code)
+    with (out / "lean.log").open("w") as log:
+        subprocess.run([root / "scripts/in-container", "bash", "-euc",
+                        'cd /workspace/build/aeneas-probe/backends/lean; lake env lean -DwarningAsError=true "$1"',
+                        "_", f"/workspace/build/{out.name}/{lean.name}"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    report = (out / "lean.log").read_text()
+    for theorem in expected:
+        if f"'{theorem}' does not depend on any axioms" in report:
+            continue
+        axioms = declaration(report, rf"^'{re.escape(theorem)}' depends on axioms: \[([^\]]*)\]")
+        if set(re.split(r",\s*", axioms)) - {"propext", "Classical.choice", "Quot.sound"}:
+            raise SystemExit(f"Unexpected axioms for {theorem}: {axioms}")
+    print("Lean verified the extracted parent role slice with an explicit digest callback.")
+
 
 out = Path(tempfile.mkdtemp(prefix="classical-parent-prefix-", dir=root / "build"))
 print(f"Parent prefix probe output: {out}", flush=True)
@@ -148,6 +233,9 @@ pub fn probe_context_digest(
         raise SystemExit(0)
 
     subprocess.run(["git", "apply", interop / "export-vector.patch"], cwd=source, check=True)
+    if args.check_generic_contexts:
+        check_generic_contexts(source, out)
+        raise SystemExit(0)
     canonical = source / "snarks/src/packed_pbs/canonical.rs"
     original = canonical.read_text()
     if args.extract_context_collector:

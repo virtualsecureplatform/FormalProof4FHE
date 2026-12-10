@@ -716,6 +716,8 @@ def main():
                         help="native second successful batch-opening JSON from the same fixture as the first")
     parser.add_argument("--second-batch-hash-calls", type=Path, help="native second batch SHA-512 call evidence")
     parser.add_argument("--ntt-batch-handoff-trace", type=Path, help="native first NTT child's transcript snapshots")
+    parser.add_argument("--parent-role-collector", type=Path, metavar="ROLE_COLLECTOR_LEAN",
+                        help="generic collector extraction from --check-generic-contexts without a reference")
     args = parser.parse_args()
     if args.batch_hash_calls is not None and args.successful_batch_rayon_trace is None:
         parser.error("--batch-hash-calls requires --successful-batch-rayon-trace")
@@ -743,7 +745,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.NativeGoldPcsProgram\n",
         "import FormalProof4FHE.HasteBoots.NativeGoldBatchResponseMeaning\n",
     ]
-    imports = "".join(dict.fromkeys(statement_imports + sampler_imports + worker_imports))
+    collector_imports, collector = proof_parts(args.parent_role_collector) if args.parent_role_collector else ([], "")
+    imports = "".join(dict.fromkeys(statement_imports + sampler_imports + worker_imports + collector_imports))
     declarations = (
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_openingCheck",
         "FormalProof4FHE.HasteBoots.NativeGoldColumnWorker.worker_register_compile",
@@ -1006,11 +1009,13 @@ def main():
                                     )
                                     if has_lean_declaration(statement, "theorem", "compiled_gold_context_metadata_exact"):
                                         capture += (sources / "ProductionContextMetadataCapture.lean").read_text()
+                                        capture += (sources / "ProductionBatchCompiledContextCapture.lean").read_text()
                                         declarations += (
                                             "HasteBootsExtractedStatement.compiled_context_metadata_exact",
                                             "HasteBootsExtractedStatement.compiled_gold_context_metadata_exact",
                                             "HasteBootsExtractedStatement.production_batch_bind_with_compiled_context",
                                             "HasteBootsExtractedStatement.production_parent_context_digests",
+                                            "HasteBootsExtractedStatement.production_gold_context_digest_success",
                                             "HasteBootsExtractedStatement.production_parent_context_collector",
                                         )
                 if has_lean_declaration(statement, "theorem", "production_batch_opening_dimensions_exact"):
@@ -1446,10 +1451,34 @@ def main():
             "HasteBootsExtractedStatement.batch_draw_samples_of_columns",
         )
 
+    if collector:
+        proof_dir = root / "interop/aeneas/calibrated-statement"
+        if not has_lean_declaration(capture, "def", "productionGoldContextDigest"):
+            if not all(has_lean_declaration(statement, "theorem", name) for name in
+                       ("context_digest_updates_exact", "compiled_gold_context_metadata_exact", "ntt_collect_rows_exact")):
+                raise SystemExit("The role collector requires the context digest and collector proofs in the statement extraction")
+            if not has_lean_declaration(capture, "def", "productionContextDigest"):
+                capture += (proof_dir / "ProductionContextDigestCapture.lean").read_text()
+                declarations += ("HasteBootsExtractedStatement.production_context_digest_refines",)
+            capture += (proof_dir / "ProductionContextMetadataCapture.lean").read_text()
+            declarations += ("HasteBootsExtractedStatement.production_gold_context_digest_success",)
+        _, _, transfer = (proof_dir / "GenericParentCollectorProof.lean.in").read_text().partition(
+            "\n-- Reference collector\n"
+        )
+        transfer = "\n".join(line for line in transfer.splitlines() if not line.startswith("#print axioms "))
+        capture += transfer + "\n" + (proof_dir / "ProductionParentRoleCollector.lean").read_text()
+        declarations += (
+            "role_collector.contexts_all_roles",
+            "parent_collector_eq",
+            "parent_contexts_return",
+            "HasteBootsExtractedStatement.production_parent_role_collector",
+        )
+
     checked.write_text(
         imports + "\nsection\n" + statement + "\nend\nsection\n" + sampler + "\nend\n"
         + (root / "interop/aeneas/calibrated-statement/RayonRegisterReplay.lean").read_text()
         + (root / "interop/aeneas/calibrated-statement/DeploymentRisk.lean").read_text()
+        + ("section\n" + collector + "\nend\n" if collector else "")
         + capture
         + "".join(f"\n#print axioms {name}\n" for name in declarations)
     )
