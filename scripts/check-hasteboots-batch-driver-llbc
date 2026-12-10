@@ -287,11 +287,12 @@ def check_sampler(text):
 def check_sampler_draw_callbacks(text):
     sampler = f"{METHOD}::closure#1"
 
-    def check_body(suffix, stage, expected):
-        closure = f"{sampler}::closure{suffix}"
+    def check_body(parent, suffix, call, stage, expected):
+        closure = f"{parent}::closure{suffix}"
+        trait = {"call_once": "FnOnce", "call_mut": "FnMut"}[call]
         body = callback_statements(
-            text, lambda name: name.startswith(f"{sampler}::{{impl FnOnce<")
-            and f" for {closure}<" in name and name.endswith("::call_once"), stage,
+            text, lambda name: name.startswith(f"{parent}::{{impl {trait}<")
+            and f" for {closure}<" in name and name.endswith(f"::{call}"), stage,
         )
 
         def normalize(statement):
@@ -307,7 +308,7 @@ def check_sampler_draw_callbacks(text):
 
     field_label = ", ".join(f"const {byte}u8" for byte in b"mw batch random linear test")
     response_label = ", ".join(f"const {byte}u8" for byte in b"mw batch linear responses")
-    check_body("", "field draw", [
+    check_body(sampler, "", "call_once", "field draw", [
         "trans = move tupled_args.0", "_5 = &two-phase-mut (*trans)", f"_15 = [{field_label}]",
         "_16 = &_15", "_8 = move _16", "_7 = &(*_8)",
         "_6 = @ArrayToSliceShared<'_, u8, 27usize>(move _7)",
@@ -316,13 +317,24 @@ def check_sampler_draw_callbacks(text):
         "_13 = move random", "_14 = &mut (*trans)", "_0 = (move _13, move _14)",
         "<drop _13>", "<drop random>", "return",
     ])
-    check_body("#1", "structured weights", [
+    check_body(sampler, "#1", "call_once", "structured weights", [
         "_6 = &(*(_1).0)", "_5 = &(*_6)", "_4 = deref<'_, usize, Global>(move _5)",
         "_3 = &(*_4) with_metadata(copy _4.metadata)", "_8 = &(*(_1).1) with_metadata(copy (_1).1.metadata)",
         "_9 = &(*(_1).2)", f"_7 = {sampler}::closure#1::closure {{ 0: move _8, 1: move _9 }}",
         "_0 = batch_collect_structured(move _3, move _7)", "return",
     ])
-    check_body("#2", "response binding", [
+    collector = f"{sampler}::closure#1"
+    query = f"{collector}::closure"
+    check_body(collector, "", "call_mut", "representative query lookup", [
+        "i = move tupled_args.0", "_4 = &(*((*_1)).0) with_metadata(copy ((*_1)).0.metadata)",
+        "_5 = copy i", "_7 = &(*((*_1)).1)", f"_6 = {query}::closure {{ 0: move _7 }}",
+        "_0 = batch_structured_at(move _4, move _5, move _6)", "return",
+    ])
+    check_body(query, "", "call_once", "structured query", [
+        "query = move tupled_args.0", "_4 = &(*(_1).0)",
+        "_5 = &(*query) with_metadata(copy query.metadata)", "_0 = structured(move _4, move _5)", "return",
+    ])
+    check_body(sampler, "#2", "call_once", "response binding", [
         "trans = move tupled_args.0", "_6 = &two-phase-mut (*trans)", f"_15 = [{response_label}]",
         "_16 = &_15", "_9 = move _16", "_8 = &(*_9)",
         "_7 = @ArrayToSliceShared<'_, u8, 25usize>(move _8)",
@@ -330,7 +342,7 @@ def check_sampler_draw_callbacks(text):
         "_11 = &_12", "_10 = &(*_11)", "_5 = append_message(move _6, move _7, move _10)",
         "_4 = &mut (*trans)", "_0 = &mut (*_4)", "return",
     ])
-    check_body("#3", "column draw", [
+    check_body(sampler, "#3", "call_once", "column draw", [
         "trans = move tupled_args.0", "_5 = &two-phase-mut (*trans)", "_6 = copy (*(_1).0)",
         "_7 = copy ((*(_1).1)).queries", "indices = sample_columns(move _5, move _6, move _7)",
         "_8 = move indices", "_9 = &mut (*trans)", "_0 = (move _8, move _9)",
