@@ -67,6 +67,10 @@ parser.add_argument(
     "--collector-reference", type=Path, metavar="STATEMENT_LEAN",
     help="compare the generic collector with the helper in a statement extraction",
 )
+parser.add_argument(
+    "--check-generic-append", action="store_true",
+    help="extract and check the parent binding tuple with an explicit serialization callback",
+)
 args = parser.parse_args()
 if args.collector_reference and not args.check_generic_contexts:
     parser.error("--collector-reference requires --check-generic-contexts")
@@ -96,7 +100,8 @@ if args.extract_context_call:
         "--include", "pcs::matrix_weighted::backend::{impl pcs::matrix_weighted::backend::CanonicalPcs<_, _> for _}::context",
     ])
 
-pin = json.loads((interop / "profile.json").read_text())["source_commit"]
+profile = json.loads((interop / "profile.json").read_text())
+pin = profile["source_commit"]
 tools = root / "build/aeneas-release"
 pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
 for name in ("charon", "aeneas"):
@@ -177,6 +182,60 @@ def check_generic_contexts(source, out):
     print("Lean verified the extracted parent role slice with an explicit digest callback.")
 
 
+def check_generic_append(source, out):
+    directory = source / "snarks/src/packed_pbs"
+    canonical = (directory / "canonical.rs").read_text()
+    stages = (directory / "canonical/stages.rs").read_text()
+    bind, = re.findall(r"^fn bind_inner<.*?^\}", canonical, re.MULTILINE | re.DOTALL)
+    operands, = re.findall(r"trans\.append_message\(\s*M::DOMAIN,\s*&\(\s*(.*?)\s*\),\s*\);",
+                           bind, re.DOTALL)
+    (version, label), = re.findall(
+        r'ClassicalShared,\s*shared_radix,\s*shared_key,\s*(\d+),\s*(b"[^"\\]+")', stages)
+    operands = (operands.replace("M::VERSION", version)
+                .replace("EF::D", str(profile["descriptor"]["extension_degree"]))
+                .replace("contexts::<F, H, P>(pp)?", "digests"))
+    rust = out / "parent_append.rs"
+    rust.write_text("""pub fn append_parent<'a, Setup, Digest, Statement, Commitment, F, R>(
+    setup: &'a Setup, digests: Vec<Digest>, s: &'a Statement,
+    co: &'a [Commitment], ev: &'a [Commitment], inputs: &'a [Commitment],
+    acc: &'a [Commitment], final_acc: &'a [F],
+    emit: impl FnOnce(&[u8], (u32, usize, &'a Setup, Vec<Digest>, &'a Statement,
+        &'a [Commitment], &'a [Commitment], &'a [Commitment], &'a [Commitment], &'a [F])) -> R,
+) -> R {
+    emit(""" + label + ", (\n            " + operands + "\n    ))\n}\n")
+    ir = out / "ParentAppend.llbc"
+    with (out / "charon.log").open("w") as log:
+        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--start-from", "crate::append_parent",
+                        "--dest-file", ir, "--", rust, "--crate-type=lib"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    with (out / "aeneas.log").open("w") as log:
+        subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    lean = out / "ParentAppend.lean"
+    code = lean.read_text()
+    domain, = re.findall(r"Array\.make \d+#usize \[[\s\S]*?\]", code)
+    proof = root / "interop/aeneas/calibrated-statement/GenericParentAppendProof.lean.in"
+    lean.write_text(code.replace("import Aeneas\n",
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativeGoldPbsInnerBinding\n")
+        + "\n" + proof.read_text().replace("{{DOMAIN_ARRAY}}", domain))
+    with (out / "lean.log").open("w") as log:
+        subprocess.run([root / "scripts/in-container", "bash", "-euc",
+                        'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+                        'backend=$(lake env printenv LEAN_PATH); '
+                        'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
+                        "_", f"/workspace/build/{out.name}/{lean.name}"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    report = (out / "lean.log").read_text()
+    for theorem in ("binding_domain_exact", "append_parent_operands"):
+        name = f"parent_append.{theorem}"
+        if f"'{name}' does not depend on any axioms" in report:
+            continue
+        axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.MULTILINE)
+        if set(re.split(r",\s*", axioms)) - {"propext", "Classical.choice", "Quot.sound"}:
+            raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
+    print("Lean verified the extracted parent append domain and callback tuple.")
+
+
 out = Path(tempfile.mkdtemp(prefix="classical-parent-prefix-", dir=root / "build"))
 print(f"Parent prefix probe output: {out}", flush=True)
 with tempfile.TemporaryDirectory(prefix="classical-parent-source-") as scratch:
@@ -232,6 +291,9 @@ pub fn probe_context_digest(
                             out / "Digest.ir"], check=True)
         raise SystemExit(0)
 
+    if args.check_generic_append:
+        check_generic_append(source, out)
+        raise SystemExit(0)
     subprocess.run(["git", "apply", interop / "export-vector.patch"], cwd=source, check=True)
     if args.check_generic_contexts:
         check_generic_contexts(source, out)

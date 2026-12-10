@@ -1,0 +1,28 @@
+namespace parent_append
+
+open FormalProof4FHE.HasteBoots
+
+def bindingDomain : Slice Std.U8 :=
+  Array.to_slice ({{DOMAIN_ARRAY}})
+
+theorem binding_domain_exact :
+    bindingDomain.val.map (fun byte => byte.bv.toFin) = NativeGoldPbsInnerBinding.label := by
+  decide +kernel
+
+theorem append_parent_operands
+    {Setup Digest Statement Commitment F R E : Type}
+    (emit : core.ops.function.FnOnce E (Slice Std.U8 × (Std.U32 × Std.Usize × Setup ×
+      alloc.vec.Vec Digest × Statement × Slice Commitment × Slice Commitment ×
+      Slice Commitment × Slice Commitment × Slice F)) R)
+    (setup : Setup) (digests : alloc.vec.Vec Digest) (statement : Statement)
+    (coefficients evaluations inputs accumulators : Slice Commitment)
+    (endpoint : Slice F) (state : E) :
+    append_parent emit setup digests statement coefficients evaluations inputs accumulators endpoint state =
+      emit.call_once state
+        (bindingDomain, (12#u32, 3#usize, setup, digests, statement, coefficients, evaluations,
+          inputs, accumulators, endpoint)) := rfl
+
+#print axioms binding_domain_exact
+#print axioms append_parent_operands
+
+end parent_append
