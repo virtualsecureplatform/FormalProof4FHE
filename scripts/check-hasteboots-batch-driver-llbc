@@ -694,6 +694,7 @@ def check_classical_parent_guards(text):
     body = text[start:].split("\n}\n", 1)[0]
     binding = "_66 = bind_inner("
     key = "_131 = snarks::packed_bootstrap_key::canonical::public_oracles("
+    prefix = []
     guards = []
     binding_indent = 0
     key_indent = 0
@@ -706,6 +707,7 @@ def check_classical_parent_guards(text):
         statement = statement.replace("alloc::vec::{Vec<T>}::len<", "vec_len<")
         statement = re.sub(r"<.*>.*?(?=\(move _)", "", statement, count=1)
         if not guards and not statement.startswith(binding):
+            prefix.append(statement)
             continue
         if not guards:
             binding_indent = len(line) - len(line.lstrip())
@@ -713,6 +715,36 @@ def check_classical_parent_guards(text):
         if statement.startswith(key):
             key_indent = len(line) - len(line.lstrip())
             break
+    expected_prefix = [
+        "_7 = copy ((*proof)).protocol_version",
+        "_6 = move _7 != const TraitClause8::ImpliedClause0::VERSION",
+        "if move _6 {",
+        '_10 = const "unsupported canonical complete PBS protocol version"',
+        "_9 = &(*_10) with_metadata(copy _10.metadata)",
+        "_8 = snarks::packed_pbs::error(move _9)",
+        "_0 = Result::Err { 0: move _8 }",
+        "} else {",
+        "_13 = &(*pp)",
+        "_14 = &(*setup)",
+        "_12 = snarks::packed_pbs::canonical::validate(move _13, move _14)",
+        "_11 = branch(move _12)",
+        "match _11 {",
+        "ControlFlow::Continue => {",
+        "val_17 = copy (_11 as variant ControlFlow::Continue).0",
+        "_21 = &(*((*pp)).coefficients)",
+        "_25 = &((*proof)).final_accumulator",
+        "_24 = &(*_25)",
+        "_23 = impl_Deref_for_Vec::deref(move _24)",
+        "_22 = &(*_23) with_metadata(copy _23.metadata)",
+        "_20 = TraitClause7::validate_values(move _21, move _22)",
+        "_19 = map_err(move _20, const snarks::packed_pbs::convert<Clause7_Error>[TraitClause7::ImpliedClause6])",
+        "_18 = branch(move _19)",
+        "match _18 {",
+        "ControlFlow::Continue => {",
+        "val_28 = copy (_18 as variant ControlFlow::Continue).0",
+    ]
+    if prefix[:len(expected_prefix)] != expected_prefix:
+        raise ValueError("Native classical parent version, setup or accumulator guard differs from the extracted prefix")
     rejected = [
         '_109 = const "child proof counts"',
         "_108 = &(*_109) with_metadata(copy _109.metadata)",
