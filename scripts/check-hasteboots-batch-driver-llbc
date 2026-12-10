@@ -579,6 +579,112 @@ def check_ntt(text):
             raise ValueError("Native NTT opening callback operand routing differs from the extracted callback")
 
 
+def classical_wrapper_statements(text):
+    name = "snarks::packed_pbs::canonical::classical::verify"
+    declaration = re.search(rf"(?m)^pub fn {re.escape(name)}<", text)
+    if declaration is None:
+        raise ValueError("Missing native classical verifier wrapper")
+    start = text.index("\n{\n", declaration.start()) + 3
+    body = text[start:].split("\n}\n", 1)[0]
+    result = []
+    for line in body.splitlines():
+        statement = line.strip()
+        if not statement or statement.startswith(("let ", "↳⚡ ", "unwind_", "conditional_drop", "drop[")):
+            continue
+        if STORAGE.fullmatch(statement):
+            continue
+        if " = snarks::packed_pbs::canonical::verify_inner<" in statement and (
+                "Sha512VarCore" not in statement or ", P, ClassicalShared," not in statement):
+            raise ValueError("Native classical verifier must use SHA-512 and the classical stages")
+        if match := re.fullmatch(r"(\w+ = [\w:]+)<.*?>.*?(\((?:move _\d+|const convert<).*)", statement):
+            operands = re.sub(
+                r"(const snarks::packed_pbs::convert)<&'\d+ str>\[.*\]",
+                r"\1", match[2],
+            )
+            statement = match[1] + operands
+        result.append(statement)
+    return result
+
+
+def check_classical_wrapper(text):
+    expected = [
+        '_10 = &(*bundle)',
+        '_9 = profile(move _10)',
+        '_8 = &(*_9)',
+        '_7 = validate_field(move _8)',
+        "_6 = map_err(move _7, const snarks::packed_pbs::convert)",
+        '_5 = branch(move _6)',
+        'match _5 {',
+        'ControlFlow::Continue => {',
+        '},',
+        'ControlFlow::Break => {',
+        'residual_11 = move (_5 as variant ControlFlow::Break).0',
+        '_12 = move residual_11',
+        '_0 = from_residual(move _12)',
+        'return',
+        '},',
+        '}',
+        'val_13 = copy (_5 as variant ControlFlow::Continue).0',
+        '_17 = &(*bundle)',
+        '_16 = profile(move _17)',
+        '_15 = &(*_16)',
+        'id = id(move _15)',
+        '_19 = &id',
+        '_20 = &((*setup)).profile_id',
+        '_18 = impl_PartialEq_Digest512_for_Digest512::ne(move _19, move _20)',
+        'if move _18 {',
+        '_26 = const "classical verifier profile mismatch"',
+        '_25 = &(*_26) with_metadata(copy _26.metadata)',
+        '_24 = snarks::packed_pbs::error(move _25)',
+        '_0 = Result::Err { 0: move _24 }',
+        '} else {',
+        '_22 = &id',
+        '_23 = &((*proof)).profile_id',
+        '_21 = impl_PartialEq_Digest512_for_Digest512::ne(move _22, move _23)',
+        'if move _21 {',
+        '_26 = const "classical verifier profile mismatch"',
+        '_25 = &(*_26) with_metadata(copy _26.metadata)',
+        '_24 = snarks::packed_pbs::error(move _25)',
+        '_0 = Result::Err { 0: move _24 }',
+        '} else {',
+        '_33 = &(*bundle)',
+        '_32 = profile(move _33)',
+        '_31 = &(*_32)',
+        '_30 = parent_transcript(move _31)',
+        "_29 = map_err(move _30, const snarks::packed_pbs::convert)",
+        '_28 = branch(move _29)',
+        'match _28 {',
+        'ControlFlow::Continue => {',
+        'val_36 = move (_28 as variant ControlFlow::Continue).0',
+        'transcript = move val_36',
+        '_40 = &(*bundle)',
+        '_39 = parameters(move _40)',
+        '_38 = &_39',
+        '_37 = &(*_38)',
+        '_42 = &((*setup)).inner',
+        '_41 = &(*_42)',
+        '_43 = &(*s)',
+        '_45 = &((*proof)).payload',
+        '_44 = &(*_45)',
+        '_47 = move transcript',
+        '_46 = Option::Some { 0: move _47 }',
+        '_0 = snarks::packed_pbs::canonical::verify_inner(move _37, move _41, move _43, move _44, move _46)',
+        'return',
+        '},',
+        'ControlFlow::Break => {',
+        'residual_34 = move (_28 as variant ControlFlow::Break).0',
+        '_35 = move residual_34',
+        '_0 = from_residual(move _35)',
+        '},',
+        '}',
+        '}',
+        '}',
+        'return',
+    ]
+    if classical_wrapper_statements(text) != expected:
+        raise ValueError("Native classical verifier differs from the checked profile and parent dispatch")
+
+
 def check_canonical_pcs(text):
     wrapper = "pcs::matrix_weighted::extract_calibrated_pcs_verify_many"
     impl = "pcs::matrix_weighted::backend::{impl CanonicalPcs<"
@@ -629,8 +735,8 @@ def extract(charon, repository):
         with (source / "pcs/src/matrix_weighted.rs").open("a") as code:
             code.write("\n" + PROBES)
 
-        def translate(package, item_names):
-            llbc = out / f"{package}.llbc"
+        def translate(package, item_names, *, filename=None):
+            llbc = out / (filename or f"{package}.llbc")
             starts = [arg for item in item_names for arg in ("--start-from", item)]
             subprocess.run(
                 [charon, "cargo", "--preset=aeneas", *starts, "--dest-file", llbc, "--",
@@ -644,7 +750,11 @@ def extract(charon, repository):
             "crate::matrix_weighted::extract_calibrated_pcs_verify_many",
         ))
         ntt = translate("snarks", ("crate::packed_ntt::verify_canonical",))
-        return pcs, ntt, pcs
+        parent = translate("snarks", (
+            "crate::packed_pbs::canonical::classical::verify",
+            "crate::packed_pbs::canonical::verify_inner",
+        ), filename="classical-parent.llbc")
+        return pcs, ntt, parent
 
 
 def main():
@@ -653,9 +763,10 @@ def main():
     parser.add_argument("--source", type=Path, help="extract all three routes from the pinned commit in this Git repository")
     parser.add_argument("--ntt-llbc", type=Path)
     parser.add_argument("--canonical-llbc", type=Path)
+    parser.add_argument("--parent-llbc", type=Path)
     args = parser.parse_args()
     if args.source:
-        if args.llbc or args.ntt_llbc or args.canonical_llbc:
+        if args.llbc or args.ntt_llbc or args.canonical_llbc or args.parent_llbc:
             parser.error("--source cannot be combined with pre-extracted LLBC inputs")
     elif not args.llbc:
         parser.error("provide an LLBC file or --source")
@@ -664,7 +775,8 @@ def main():
     if hashlib.sha256(charon.read_bytes()).hexdigest() != pins["charon"]:
         raise SystemExit("Unexpected Charon binary")
     if args.source:
-        args.llbc, args.ntt_llbc, args.canonical_llbc = extract(charon, args.source.resolve())
+        args.llbc, args.ntt_llbc, args.parent_llbc = extract(charon, args.source.resolve())
+        args.canonical_llbc = args.llbc
     try:
         pcs = subprocess.check_output([charon, "pretty-print", args.llbc], text=True)
         check(pcs)
@@ -676,9 +788,18 @@ def main():
         check_finisher_callbacks(pcs)
         check_worker_authentication(pcs)
         if args.ntt_llbc:
-            check_ntt(subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True))
+            ntt = subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True)
+            check_ntt(ntt)
+        if args.parent_llbc:
+            parent = ntt if args.parent_llbc == args.ntt_llbc else subprocess.check_output(
+                [charon, "pretty-print", args.parent_llbc], text=True,
+            )
+            check_classical_wrapper(parent)
         if args.canonical_llbc:
-            check_canonical_pcs(subprocess.check_output([charon, "pretty-print", args.canonical_llbc], text=True))
+            canonical = pcs if args.canonical_llbc == args.llbc else subprocess.check_output(
+                [charon, "pretty-print", args.canonical_llbc], text=True,
+            )
+            check_canonical_pcs(canonical)
     except (ValueError, IndexError) as error:
         raise SystemExit(str(error)) from error
     print("Native verify_many passes the mutable transcript and three captured callbacks to batch_verify_flow and returns its verdict.")
@@ -689,6 +810,8 @@ def main():
     print("Native finisher checks the column counts, encodes the responses, pairs columns with indices, and forwards the worker result to the claim check.")
     if args.ntt_llbc:
         print("Native NTT callbacks forward the selected source and opening operands to the PCS trait call.")
+    if args.parent_llbc:
+        print("Native classical verification checks both profile IDs and passes the initialized transcript to the guarded parent.")
     if args.canonical_llbc:
         print("Calibrated Goldilocks/SHA-512 CanonicalPcs dispatch forwards to matrix-weighted verify_many.")
 
