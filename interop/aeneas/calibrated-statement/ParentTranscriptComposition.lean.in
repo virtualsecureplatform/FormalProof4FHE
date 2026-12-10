@@ -136,7 +136,596 @@ theorem append_parent_from_fields
     modelSetup modelDigests modelStatement modelSources [] versionBytes degreeBytes setupBytes digestsBytes
     statementBytes coefficientsBytes evaluationsBytes inputsBytes accumulatorsBytes endpointBytes
 
+private def scalarVector
+    (run : Result (core.result.Result Unit parent_varint.EncodeError × InputIndexedOracle.Input)) :
+    Result (alloc.vec.Vec Std.U8) := do
+  let (status, input) ← run
+  match status with
+  | .Err _ => .fail .panic
+  | .Ok () =>
+    if fits : input.length ≤ Usize.max then ok (inputVec input fits) else .fail .panic
+
+def u32FieldSerializer : Serialize Std.U32 where
+  bytes value := scalarVector (parent_varint.varint_encode_u32 parent_varint.record [] .Little value)
+
+def usizeFieldSerializer : Serialize Std.Usize where
+  bytes value := scalarVector (parent_varint.varint_encode_usize parent_varint.record [] .Little value)
+
+def u64FieldSerializer : Serialize Std.U64 where
+  bytes value := scalarVector (parent_varint.varint_encode_u64 parent_varint.record [] .Little value)
+
+private theorem scalar_fits (value : NativeUsizeMessage.Usize) :
+    (NativeUsizeMessage.encode value).length ≤ Usize.max :=
+  (NativeUsizeMessage.encode_length value).trans (by scalar_tac)
+
+private theorem u32_field_encodes (value : Std.U32) :
+    Encodes u32FieldSerializer value (NativeUsizeMessage.encode (UScalar.cast .U64 value).bv.toFin) := by
+  let word := (UScalar.cast .U64 value).bv.toFin
+  refine ⟨inputVec _ (scalar_fits word), ?_, input_vec_bytes _ (scalar_fits word)⟩
+  simp only [u32FieldSerializer, scalarVector, parent_varint.u32_exact, List.nil_append, bind_tc_ok,
+    dite_eq_left (scalar_fits (UScalar.cast .U64 value).bv.toFin), word]
+
+private theorem usize_field_encodes (value : Std.Usize) :
+    Encodes usizeFieldSerializer value (NativeUsizeMessage.encode (UScalar.cast .U64 value).bv.toFin) := by
+  let word := (UScalar.cast .U64 value).bv.toFin
+  refine ⟨inputVec _ (scalar_fits word), ?_, input_vec_bytes _ (scalar_fits word)⟩
+  simp only [usizeFieldSerializer, scalarVector, parent_varint.usize_exact, List.nil_append, bind_tc_ok,
+    dite_eq_left (scalar_fits (UScalar.cast .U64 value).bv.toFin), word]
+
+theorem goldilocks_field_encodes (value : Std.U64) :
+    Encodes u64FieldSerializer value (NativePrefixCodec.usize.encode value.bv.toFin) := by
+  refine ⟨inputVec _ (scalar_fits value.bv.toFin), ?_, input_vec_bytes _ (scalar_fits value.bv.toFin)⟩
+  simp only [u64FieldSerializer, scalarVector, parent_varint.u64_exact, List.nil_append, bind_tc_ok,
+    dite_eq_left (scalar_fits value.bv.toFin)]
+
+theorem binding_version_encodes :
+    Encodes u32FieldSerializer 12#u32 (NativeGoldPbsSetupWire.bitsCodec.encode 12) :=
+  u32_field_encodes 12#u32
+
+theorem binding_degree_encodes :
+    Encodes usizeFieldSerializer 3#usize (NativeUsizeMessage.encode 3) := by
+  have degree : (UScalar.cast .U64 3#usize).bv.toFin = (3 : NativeUsizeMessage.Usize) := by
+    apply Fin.ext
+    change (UScalar.cast .U64 3#usize).val = 3
+    rw [UScalar.cast_val_eq]
+    rfl
+  simpa only [degree] using usize_field_encodes 3#usize
+
+private def emitWord (state : InputIndexedOracle.Input) (value : Std.U64) :
+    Result InputIndexedOracle.Input := do
+  let bytes ← u64FieldSerializer.bytes value
+  ok (state ++ bytesOf bytes)
+
+private def wordsPayload (values : Slice Std.U64) : Result InputIndexedOracle.Input := do
+  let (_, withLength) ← parent_varint.varint_encode_usize parent_varint.record [] .Little values.len
+  values.val.foldlM emitWord withLength
+
+def wordsFieldSerializer : Serialize (Slice Std.U64) where
+  bytes values := do
+    let payload ← wordsPayload values
+    if fits : payload.length ≤ Usize.max then ok (inputVec payload fits) else .fail .panic
+
+/-- Compose the checked length and word writes for Goldilocks slices on
+the 64-bit target. These are the scalar-vector fields in the parent payload. -/
+theorem goldilocks_slice_encodes (target : System.Platform.numBits = 64)
+    (values : Slice Std.U64)
+    (fits : (NativeGoldPbsSetupWire.wordsCodec.encode
+      (parent_varint.sliceVector target (fun word : Std.U64 => word.bv.toFin) values)).length ≤ Usize.max) :
+    Encodes wordsFieldSerializer values (NativeGoldPbsSetupWire.wordsCodec.encode
+      (parent_varint.sliceVector target (fun word : Std.U64 => word.bv.toFin) values)) := by
+  have writes (state : InputIndexedOracle.Input) (value : Std.U64) :
+      emitWord state value = ok (state ++ NativePrefixCodec.usize.encode value.bv.toFin) := by
+    obtain ⟨bytes, returned, encoded⟩ := goldilocks_field_encodes value
+    simp only [emitWord, returned, bind_tc_ok, encoded]
+  have encoded : wordsPayload values = ok (NativeGoldPbsSetupWire.wordsCodec.encode
+      (parent_varint.sliceVector target (fun word : Std.U64 => word.bv.toFin) values)) := by
+    simpa only [wordsPayload, List.nil_append, NativeGoldPbsSetupWire.wordsCodec] using
+      parent_varint.serialize_sequence_exact target NativePrefixCodec.usize
+        (fun word : Std.U64 => word.bv.toFin) emitWord writes values []
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [wordsFieldSerializer, encoded, bind_tc_ok, dite_eq_left fits]
+
+/-- Use the checked bincode integer routines for the fixed protocol version
+and extension degree in the composed parent append. -/
+theorem append_parent_from_native_scalars
+    {NativeSetup NativeDigest NativeStatement NativeCommitment NativeField V : Type}
+    (setupSer : Serialize NativeSetup) (digestsSer : Serialize (alloc.vec.Vec NativeDigest))
+    (statementSer : Serialize NativeStatement) (rootsSer : Serialize (Slice NativeCommitment))
+    (fieldSer : Serialize (Slice NativeField))
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (setup : NativeSetup) (digests : alloc.vec.Vec NativeDigest) (statement : NativeStatement)
+    (coefficients evaluations inputs accumulators : Slice NativeCommitment) (endpoint : Slice NativeField)
+    (modelSetup : NativeGoldPbsSetupWire.Setup) (modelDigests : NativePrefixCodec.Vector NativeRootMessage.Digest)
+    (modelStatement : NativeGoldPbsSetupWire.Statement) (modelSources : NativeGoldPbsSetupWire.Sources)
+    (prior : NativeTranscript.Transcript)
+    (setupBytes : Encodes setupSer setup (NativeGoldPbsSetupWire.setupCodec.encode modelSetup))
+    (digestsBytes : Encodes digestsSer digests (NativeGoldPbsSetupWire.rootsCodec.encode modelDigests))
+    (statementBytes : Encodes statementSer statement (NativeGoldPbsSetupWire.statementCodec.encode modelStatement))
+    (coefficientsBytes : Encodes rootsSer coefficients (NativeGoldPbsSetupWire.rootsCodec.encode modelSources.coefficients))
+    (evaluationsBytes : Encodes rootsSer evaluations (NativeGoldPbsSetupWire.rootsCodec.encode modelSources.evaluations))
+    (inputsBytes : Encodes rootsSer inputs (NativeGoldPbsSetupWire.rootsCodec.encode modelSources.inputs))
+    (accumulatorsBytes : Encodes rootsSer accumulators (NativeGoldPbsSetupWire.rootsCodec.encode modelSources.accumulators))
+    (endpointBytes : Encodes fieldSer endpoint (NativeGoldPbsSetupWire.wordsCodec.encode modelSources.finalAccumulator))
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (fits : (NativeGoldPbsInnerBinding.payload (modelSetup, modelDigests, modelStatement, modelSources)).length ≤ Usize.max)
+    (messageFits : (NativeGoldPbsInnerBinding.payload (modelSetup, modelDigests, modelStatement, modelSources)).length <
+      TranscriptFrame.lengthLimit) :
+    let serializer := TupleT0T1T2T3T4T5T6T7T8T9.Insts.Parent_tupleSerializeTupleValue
+      u32FieldSerializer usizeFieldSerializer setupSer digestsSer statementSer rootsSer rootsSer rootsSer rootsSer fieldSer
+    parent_append.append_parent (BuiltinFnOnce _ _) setup digests statement coefficients evaluations
+      inputs accumulators endpoint (emitParentFrame serializer legacy state fallback) =
+      ok (some (NativeGoldPbsInnerBinding.append prior modelSetup modelStatement modelSources modelDigests).input,
+        fallback) := by
+  exact append_parent_from_fields u32FieldSerializer usizeFieldSerializer setupSer digestsSer statementSer
+    rootsSer fieldSer legacy state fallback setup digests statement coefficients evaluations inputs accumulators
+    endpoint modelSetup modelDigests modelStatement modelSources prior binding_version_encodes binding_degree_encodes
+    setupBytes digestsBytes statementBytes coefficientsBytes evaluationsBytes inputsBytes accumulatorsBytes endpointBytes
+    initial fits messageFits
+
+private def recordVector
+    (run : Result (core.result.Result InputIndexedOracle.Input Unit)) :
+    Result (alloc.vec.Vec Std.U8) := do
+  match ← run with
+  | .Err _ => .fail .panic
+  | .Ok input =>
+    if fits : input.length ≤ Usize.max then ok (inputVec input fits) else .fail .panic
+
+private theorem u32_bits_encodes (value : Std.U32) :
+    Encodes u32FieldSerializer value (NativeGoldPbsSetupWire.bitsCodec.encode value.bv.toFin) := by
+  have wordEq : (UScalar.cast .U64 value).bv.toFin = NativeGoldPbsSetupWire.bitsWord value.bv.toFin := by
+    apply Fin.ext
+    exact U32.cast_U64_val_eq value
+  simpa only [NativeGoldPbsSetupWire.bitsCodec, NativePrefixCodec.usize, wordEq] using u32_field_encodes value
+
+private theorem digest_fits (digest : NativeRootMessage.Digest) :
+    (NativeByteCodec.digest.encode digest).length ≤ Usize.max := by
+  rw [NativeByteCodec.digest_encode, List.length_ofFn]
+  scalar_tac
+
+def digestFieldSerializer : Serialize parent_digest.Digest512 where
+  bytes value := recordVector (parent_digest.Digest512.Insts.Parent_digestSerialize.serialize
+    parent_digest.recordHalves value ())
+
+theorem digest_field_encodes (digest : parent_digest.Digest512) :
+    Encodes digestFieldSerializer digest (NativeByteCodec.digest.encode (parent_digest.modelDigest digest)) := by
+  let model := parent_digest.modelDigest digest
+  refine ⟨inputVec _ (digest_fits model), ?_, input_vec_bytes _ (digest_fits model)⟩
+  simp only [digestFieldSerializer, recordVector, parent_digest.digest_codec_exact, bind_tc_ok,
+    dite_eq_left (digest_fits model), model]
+
+def commitmentFieldSerializer : Serialize parent_digest.Digest512 where
+  bytes value := do
+    let root ← digestFieldSerializer.bytes value
+    recordVector (parent_records.Commitment.serialize parent_records.recordFields ⟨root⟩ [])
+
+theorem commitment_field_encodes (digest : parent_digest.Digest512) :
+    Encodes commitmentFieldSerializer digest (NativeByteCodec.digest.encode (parent_digest.modelDigest digest)) := by
+  let model := parent_digest.modelDigest digest
+  obtain ⟨root, encoded, exact⟩ := digest_field_encodes digest
+  have serialized := parent_records.commitment_bytes ⟨root⟩ model [] exact
+  refine ⟨inputVec _ (digest_fits model), ?_, input_vec_bytes _ (digest_fits model)⟩
+  simp only [commitmentFieldSerializer, recordVector, encoded, serialized, List.nil_append, bind_tc_ok,
+    dite_eq_left (digest_fits model), model]
+
+private def emitDigest (state : InputIndexedOracle.Input) (value : parent_digest.Digest512) :
+    Result InputIndexedOracle.Input := do
+  let bytes ← digestFieldSerializer.bytes value
+  ok (state ++ bytesOf bytes)
+
+private def digestsPayload (values : Slice parent_digest.Digest512) : Result InputIndexedOracle.Input := do
+  let (_, withLength) ← parent_varint.varint_encode_usize parent_varint.record [] .Little values.len
+  values.val.foldlM emitDigest withLength
+
+def digestsVecSerializer : Serialize (alloc.vec.Vec parent_digest.Digest512) where
+  bytes values := do
+    let payload ← digestsPayload values.deref
+    if fits : payload.length ≤ Usize.max then ok (inputVec payload fits) else .fail .panic
+
+theorem digests_vec_encodes (target : System.Platform.numBits = 64)
+    (values : alloc.vec.Vec parent_digest.Digest512)
+    (fits : (NativeGoldPbsSetupWire.rootsCodec.encode
+      (parent_varint.sliceVector target parent_digest.modelDigest values.deref)).length ≤ Usize.max) :
+    Encodes digestsVecSerializer values (NativeGoldPbsSetupWire.rootsCodec.encode
+      (parent_varint.sliceVector target parent_digest.modelDigest values.deref)) := by
+  have writes (state : InputIndexedOracle.Input) (value : parent_digest.Digest512) :
+      emitDigest state value = ok (state ++ NativeByteCodec.digest.encode (parent_digest.modelDigest value)) := by
+    obtain ⟨bytes, returned, encoded⟩ := digest_field_encodes value
+    simp only [emitDigest, returned, bind_tc_ok, encoded]
+  have encoded : digestsPayload values.deref = ok (NativeGoldPbsSetupWire.rootsCodec.encode
+      (parent_varint.sliceVector target parent_digest.modelDigest values.deref)) := by
+    simpa only [digestsPayload, List.nil_append, NativeGoldPbsSetupWire.rootsCodec] using
+      parent_varint.serialize_sequence_exact target NativeByteCodec.digest
+        parent_digest.modelDigest emitDigest writes values.deref []
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [digestsVecSerializer, encoded, bind_tc_ok, dite_eq_left fits]
+
+private def emitCommitment (state : InputIndexedOracle.Input) (value : parent_digest.Digest512) :
+    Result InputIndexedOracle.Input := do
+  let bytes ← commitmentFieldSerializer.bytes value
+  ok (state ++ bytesOf bytes)
+
+private def commitmentsPayload (values : Slice parent_digest.Digest512) : Result InputIndexedOracle.Input := do
+  let (_, withLength) ← parent_varint.varint_encode_usize parent_varint.record [] .Little values.len
+  values.val.foldlM emitCommitment withLength
+
+def commitmentsFieldSerializer : Serialize (Slice parent_digest.Digest512) where
+  bytes values := do
+    let payload ← commitmentsPayload values
+    if fits : payload.length ≤ Usize.max then ok (inputVec payload fits) else .fail .panic
+
+theorem commitments_slice_encodes (target : System.Platform.numBits = 64)
+    (values : Slice parent_digest.Digest512)
+    (fits : (NativeGoldPbsSetupWire.rootsCodec.encode
+      (parent_varint.sliceVector target parent_digest.modelDigest values)).length ≤ Usize.max) :
+    Encodes commitmentsFieldSerializer values (NativeGoldPbsSetupWire.rootsCodec.encode
+      (parent_varint.sliceVector target parent_digest.modelDigest values)) := by
+  have writes (state : InputIndexedOracle.Input) (value : parent_digest.Digest512) :
+      emitCommitment state value = ok (state ++ NativeByteCodec.digest.encode (parent_digest.modelDigest value)) := by
+    obtain ⟨bytes, returned, encoded⟩ := commitment_field_encodes value
+    simp only [emitCommitment, returned, bind_tc_ok, encoded]
+  have encoded : commitmentsPayload values = ok (NativeGoldPbsSetupWire.rootsCodec.encode
+      (parent_varint.sliceVector target parent_digest.modelDigest values)) := by
+    simpa only [commitmentsPayload, List.nil_append, NativeGoldPbsSetupWire.rootsCodec] using
+      parent_varint.serialize_sequence_exact target NativeByteCodec.digest
+        parent_digest.modelDigest emitCommitment writes values []
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [commitmentsFieldSerializer, encoded, bind_tc_ok, dite_eq_left fits]
+
+structure NativeStatement where
+  left_a : Slice Std.U64
+  left_b : Std.U64
+  right_a : Slice Std.U64
+  right_b : Std.U64
+  output_a : Slice Std.U64
+  output_b : Std.U64
+
+def modelStatement (target : System.Platform.numBits = 64) (s : NativeStatement) :
+    NativeGoldPbsSetupWire.Statement where
+  leftA := parent_varint.sliceVector target (fun word : Std.U64 => word.bv.toFin) s.left_a
+  leftB := s.left_b.bv.toFin
+  rightA := parent_varint.sliceVector target (fun word : Std.U64 => word.bv.toFin) s.right_a
+  rightB := s.right_b.bv.toFin
+  outputA := parent_varint.sliceVector target (fun word : Std.U64 => word.bv.toFin) s.output_a
+  outputB := s.output_b.bv.toFin
+
+def statementFieldSerializer : Serialize NativeStatement where
+  bytes s := do
+    let left_a ← wordsFieldSerializer.bytes s.left_a
+    let left_b ← u64FieldSerializer.bytes s.left_b
+    let right_a ← wordsFieldSerializer.bytes s.right_a
+    let right_b ← u64FieldSerializer.bytes s.right_b
+    let output_a ← wordsFieldSerializer.bytes s.output_a
+    let output_b ← u64FieldSerializer.bytes s.output_b
+    recordVector (parent_records.PublicStatement.serialize parent_records.recordFields
+      ⟨left_a, left_b, right_a, right_b, output_a, output_b⟩ [])
+
+theorem statement_field_encodes (target : System.Platform.numBits = 64) (s : NativeStatement)
+    (fits : (NativeGoldPbsSetupWire.statementCodec.encode (modelStatement target s)).length ≤ Usize.max) :
+    Encodes statementFieldSerializer s (NativeGoldPbsSetupWire.statementCodec.encode (modelStatement target s)) := by
+  let m := modelStatement target s
+  have fitsSum :
+      (NativeGoldPbsSetupWire.wordsCodec.encode m.leftA).length +
+      ((NativePrefixCodec.usize.encode m.leftB).length +
+      ((NativeGoldPbsSetupWire.wordsCodec.encode m.rightA).length +
+      ((NativePrefixCodec.usize.encode m.rightB).length +
+      ((NativeGoldPbsSetupWire.wordsCodec.encode m.outputA).length +
+      (NativePrefixCodec.usize.encode m.outputB).length)))) ≤ Usize.max := by
+    simpa only [m, NativeGoldPbsSetupWire.statement_encode, List.length_append] using fits
+  obtain ⟨la, laRun, laBytes⟩ := goldilocks_slice_encodes target s.left_a (by change (NativeGoldPbsSetupWire.wordsCodec.encode m.leftA).length ≤ _; omega)
+  obtain ⟨lb, lbRun, lbBytes⟩ := goldilocks_field_encodes s.left_b
+  obtain ⟨ra, raRun, raBytes⟩ := goldilocks_slice_encodes target s.right_a (by change (NativeGoldPbsSetupWire.wordsCodec.encode m.rightA).length ≤ _; omega)
+  obtain ⟨rb, rbRun, rbBytes⟩ := goldilocks_field_encodes s.right_b
+  obtain ⟨oa, oaRun, oaBytes⟩ := goldilocks_slice_encodes target s.output_a (by change (NativeGoldPbsSetupWire.wordsCodec.encode m.outputA).length ≤ _; omega)
+  obtain ⟨ob, obRun, obBytes⟩ := goldilocks_field_encodes s.output_b
+  have serialized := parent_records.public_statement_bytes ⟨la, lb, ra, rb, oa, ob⟩ m []
+    laBytes lbBytes raBytes rbBytes oaBytes obBytes
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [statementFieldSerializer, recordVector, laRun, lbRun, raRun, rbRun, oaRun, obRun,
+    serialized, List.nil_append, bind_tc_ok, dite_eq_left fits, m]
+
+structure NativePbsConfig where
+  n : Std.Usize
+  lwe : Std.Usize
+  br_bits : Std.U32
+  ks_bits : Std.U32
+  lut_step : Std.Usize
+  repetitions : Std.Usize
+
+def modelPbsConfig (c : NativePbsConfig) : NativeGoldPbsSetupWire.Config where
+  n := (UScalar.cast .U64 c.n).bv.toFin
+  lwe := (UScalar.cast .U64 c.lwe).bv.toFin
+  brBits := c.br_bits.bv.toFin
+  ksBits := c.ks_bits.bv.toFin
+  lutStep := (UScalar.cast .U64 c.lut_step).bv.toFin
+  repetitions := (UScalar.cast .U64 c.repetitions).bv.toFin
+
+def pbsConfigFieldSerializer : Serialize NativePbsConfig where
+  bytes c := do
+    let n ← usizeFieldSerializer.bytes c.n
+    let lwe ← usizeFieldSerializer.bytes c.lwe
+    let br_bits ← u32FieldSerializer.bytes c.br_bits
+    let ks_bits ← u32FieldSerializer.bytes c.ks_bits
+    let lut_step ← usizeFieldSerializer.bytes c.lut_step
+    let repetitions ← usizeFieldSerializer.bytes c.repetitions
+    recordVector (parent_records.PbsConfig.serialize parent_records.recordFields
+      ⟨n, lwe, br_bits, ks_bits, lut_step, repetitions⟩ [])
+
+theorem pbs_config_field_encodes (c : NativePbsConfig)
+    (fits : (NativeGoldPbsSetupWire.configCodec.encode (modelPbsConfig c)).length ≤ Usize.max) :
+    Encodes pbsConfigFieldSerializer c (NativeGoldPbsSetupWire.configCodec.encode (modelPbsConfig c)) := by
+  let m := modelPbsConfig c
+  obtain ⟨vn, vnRun, vnBytes⟩ := usize_field_encodes c.n
+  obtain ⟨vl, vlRun, vlBytes⟩ := usize_field_encodes c.lwe
+  obtain ⟨vb, vbRun, vbBytes⟩ := u32_bits_encodes c.br_bits
+  obtain ⟨vk, vkRun, vkBytes⟩ := u32_bits_encodes c.ks_bits
+  obtain ⟨vs, vsRun, vsBytes⟩ := usize_field_encodes c.lut_step
+  obtain ⟨vr, vrRun, vrBytes⟩ := usize_field_encodes c.repetitions
+  have serialized := parent_records.pbs_config_bytes ⟨vn, vl, vb, vk, vs, vr⟩ m []
+    vnBytes vlBytes vbBytes vkBytes vsBytes vrBytes
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [pbsConfigFieldSerializer, recordVector, vnRun, vlRun, vbRun, vkRun, vsRun, vrRun,
+    serialized, List.nil_append, bind_tc_ok, dite_eq_left fits, m]
+
+structure NativeSwitchingConfig where
+  n : Std.Usize
+  lwe : Std.Usize
+  bits : Std.U32
+  repetitions : Std.Usize
+
+def modelSwitchingConfig (c : NativeSwitchingConfig) : NativeGoldPbsSetupWire.SwitchingConfig where
+  n := (UScalar.cast .U64 c.n).bv.toFin
+  lwe := (UScalar.cast .U64 c.lwe).bv.toFin
+  bits := c.bits.bv.toFin
+  repetitions := (UScalar.cast .U64 c.repetitions).bv.toFin
+
+def switchingConfigFieldSerializer : Serialize NativeSwitchingConfig where
+  bytes c := do
+    let n ← usizeFieldSerializer.bytes c.n
+    let lwe ← usizeFieldSerializer.bytes c.lwe
+    let bits ← u32FieldSerializer.bytes c.bits
+    let repetitions ← usizeFieldSerializer.bytes c.repetitions
+    recordVector (parent_records.SwitchingConfig.serialize parent_records.recordFields
+      ⟨n, lwe, bits, repetitions⟩ [])
+
+theorem switching_config_field_encodes (c : NativeSwitchingConfig)
+    (fits : (NativeGoldPbsSetupWire.switchingCodec.encode (modelSwitchingConfig c)).length ≤ Usize.max) :
+    Encodes switchingConfigFieldSerializer c (NativeGoldPbsSetupWire.switchingCodec.encode (modelSwitchingConfig c)) := by
+  let m := modelSwitchingConfig c
+  obtain ⟨vn, vnRun, vnBytes⟩ := usize_field_encodes c.n
+  obtain ⟨vl, vlRun, vlBytes⟩ := usize_field_encodes c.lwe
+  obtain ⟨vb, vbRun, vbBytes⟩ := u32_bits_encodes c.bits
+  obtain ⟨vr, vrRun, vrBytes⟩ := usize_field_encodes c.repetitions
+  have serialized := parent_records.switching_config_bytes ⟨vn, vl, vb, vr⟩ m []
+    vnBytes vlBytes vbBytes vrBytes
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [switchingConfigFieldSerializer, recordVector, vnRun, vlRun, vbRun, vrRun,
+    serialized, List.nil_append, bind_tc_ok, dite_eq_left fits, m]
+
+structure NativePublicKey where
+  roots : Slice parent_digest.Digest512
+  context : parent_digest.Digest512
+  polynomial_size : Std.Usize
+  rounds : Std.Usize
+  basis_bits : Std.U32
+
+def modelPublicKey (target : System.Platform.numBits = 64) (k : NativePublicKey) :
+    NativeGoldPbsSetupWire.BinaryKey where
+  roots := parent_varint.sliceVector target parent_digest.modelDigest k.roots
+  context := parent_digest.modelDigest k.context
+  polynomialSize := (UScalar.cast .U64 k.polynomial_size).bv.toFin
+  rounds := (UScalar.cast .U64 k.rounds).bv.toFin
+  basisBits := k.basis_bits.bv.toFin
+
+def publicKeyFieldSerializer : Serialize NativePublicKey where
+  bytes k := do
+    let roots ← commitmentsFieldSerializer.bytes k.roots
+    let context ← digestFieldSerializer.bytes k.context
+    let polynomial_size ← usizeFieldSerializer.bytes k.polynomial_size
+    let rounds ← usizeFieldSerializer.bytes k.rounds
+    let basis_bits ← u32FieldSerializer.bytes k.basis_bits
+    recordVector (parent_records.PublicKey.serialize parent_records.recordFields
+      ⟨roots, context, polynomial_size, rounds, basis_bits⟩ [])
+
+theorem public_key_field_encodes (target : System.Platform.numBits = 64) (k : NativePublicKey)
+    (fits : (NativeGoldPbsSetupWire.binaryCodec.encode (modelPublicKey target k)).length ≤ Usize.max) :
+    Encodes publicKeyFieldSerializer k (NativeGoldPbsSetupWire.binaryCodec.encode (modelPublicKey target k)) := by
+  let m := modelPublicKey target k
+  have fitsSum :
+      (NativeGoldPbsSetupWire.rootsCodec.encode m.roots).length +
+      ((NativeByteCodec.digest.encode m.context).length +
+      ((NativePrefixCodec.usize.encode m.polynomialSize).length +
+      ((NativePrefixCodec.usize.encode m.rounds).length +
+      (NativeGoldPbsSetupWire.bitsCodec.encode m.basisBits).length))) ≤ Usize.max := by
+    simpa only [m, NativeGoldPbsSetupWire.binaryCodec, NativeGoldPbsSetupWire.binaryFields,
+      NativePrefixCodec.transport, NativePrefixCodec.product, List.length_append,
+      Equiv.symm_symm, Equiv.coe_fn_mk] using fits
+  obtain ⟨vr, vrRun, vrBytes⟩ := commitments_slice_encodes target k.roots
+    (by change (NativeGoldPbsSetupWire.rootsCodec.encode m.roots).length ≤ _; omega)
+  obtain ⟨vc, vcRun, vcBytes⟩ := digest_field_encodes k.context
+  obtain ⟨vp, vpRun, vpBytes⟩ := usize_field_encodes k.polynomial_size
+  obtain ⟨vd, vdRun, vdBytes⟩ := usize_field_encodes k.rounds
+  obtain ⟨vb, vbRun, vbBytes⟩ := u32_bits_encodes k.basis_bits
+  have serialized := parent_records.public_key_bytes ⟨vr, vc, vp, vd, vb⟩ m []
+    vrBytes vcBytes vpBytes vdBytes vbBytes
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [publicKeyFieldSerializer, recordVector, vrRun, vcRun, vpRun, vdRun, vbRun,
+    serialized, List.nil_append, bind_tc_ok, dite_eq_left fits, m]
+
+structure NativeExpectedKey where
+  config : NativeSwitchingConfig
+  context : parent_digest.Digest512
+  roots : Slice parent_digest.Digest512
+
+def modelExpectedKey (target : System.Platform.numBits = 64) (k : NativeExpectedKey) :
+    NativeGoldPbsSetupWire.SwitchingKey where
+  config := modelSwitchingConfig k.config
+  context := parent_digest.modelDigest k.context
+  roots := parent_varint.sliceVector target parent_digest.modelDigest k.roots
+
+def expectedKeyFieldSerializer : Serialize NativeExpectedKey where
+  bytes k := do
+    let config ← switchingConfigFieldSerializer.bytes k.config
+    let context ← digestFieldSerializer.bytes k.context
+    let roots ← commitmentsFieldSerializer.bytes k.roots
+    recordVector (parent_records.ExpectedKey.serialize parent_records.recordFields
+      ⟨config, context, roots⟩ [])
+
+theorem expected_key_field_encodes (target : System.Platform.numBits = 64) (k : NativeExpectedKey)
+    (fits : (NativeGoldPbsSetupWire.keyCodec.encode (modelExpectedKey target k)).length ≤ Usize.max) :
+    Encodes expectedKeyFieldSerializer k (NativeGoldPbsSetupWire.keyCodec.encode (modelExpectedKey target k)) := by
+  let m := modelExpectedKey target k
+  have fitsSum :
+      (NativeGoldPbsSetupWire.switchingCodec.encode m.config).length +
+      ((NativeByteCodec.digest.encode m.context).length +
+      (NativeGoldPbsSetupWire.rootsCodec.encode m.roots).length) ≤ Usize.max := by
+    simpa only [m, NativeGoldPbsSetupWire.keyCodec, NativeGoldPbsSetupWire.keyFields,
+      NativePrefixCodec.transport, NativePrefixCodec.product, List.length_append,
+      Equiv.symm_symm, Equiv.coe_fn_mk] using fits
+  obtain ⟨vk, vkRun, vkBytes⟩ := switching_config_field_encodes k.config
+    (by change (NativeGoldPbsSetupWire.switchingCodec.encode m.config).length ≤ _; omega)
+  obtain ⟨vc, vcRun, vcBytes⟩ := digest_field_encodes k.context
+  obtain ⟨vr, vrRun, vrBytes⟩ := commitments_slice_encodes target k.roots
+    (by change (NativeGoldPbsSetupWire.rootsCodec.encode m.roots).length ≤ _; omega)
+  have serialized := parent_records.expected_key_bytes ⟨vk, vc, vr⟩ m [] vkBytes vcBytes vrBytes
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [expectedKeyFieldSerializer, recordVector, vkRun, vcRun, vrRun,
+    serialized, List.nil_append, bind_tc_ok, dite_eq_left fits, m]
+
+structure NativeVerifierSetup where
+  config : NativePbsConfig
+  br : NativePublicKey
+  ks : NativeExpectedKey
+
+def modelVerifierSetup (target : System.Platform.numBits = 64) (s : NativeVerifierSetup) :
+    NativeGoldPbsSetupWire.Setup where
+  config := modelPbsConfig s.config
+  br := modelPublicKey target s.br
+  ks := modelExpectedKey target s.ks
+
+def verifierSetupFieldSerializer : Serialize NativeVerifierSetup where
+  bytes s := do
+    let config ← pbsConfigFieldSerializer.bytes s.config
+    let br ← publicKeyFieldSerializer.bytes s.br
+    let ks ← expectedKeyFieldSerializer.bytes s.ks
+    recordVector (parent_records.VerifierSetup.serialize parent_records.recordFields
+      ⟨config, br, ks⟩ [])
+
+theorem verifier_setup_field_encodes (target : System.Platform.numBits = 64) (s : NativeVerifierSetup)
+    (fits : (NativeGoldPbsSetupWire.setupCodec.encode (modelVerifierSetup target s)).length ≤ Usize.max) :
+    Encodes verifierSetupFieldSerializer s (NativeGoldPbsSetupWire.setupCodec.encode (modelVerifierSetup target s)) := by
+  let m := modelVerifierSetup target s
+  have fitsSum :
+      (NativeGoldPbsSetupWire.configCodec.encode m.config).length +
+      ((NativeGoldPbsSetupWire.binaryCodec.encode m.br).length +
+      (NativeGoldPbsSetupWire.keyCodec.encode m.ks).length) ≤ Usize.max := by
+    simpa only [m, NativeGoldPbsSetupWire.setup_encode, List.length_append] using fits
+  obtain ⟨vc, vcRun, vcBytes⟩ := pbs_config_field_encodes s.config
+    (by change (NativeGoldPbsSetupWire.configCodec.encode m.config).length ≤ _; omega)
+  obtain ⟨vb, vbRun, vbBytes⟩ := public_key_field_encodes target s.br
+    (by change (NativeGoldPbsSetupWire.binaryCodec.encode m.br).length ≤ _; omega)
+  obtain ⟨vk, vkRun, vkBytes⟩ := expected_key_field_encodes target s.ks
+    (by change (NativeGoldPbsSetupWire.keyCodec.encode m.ks).length ≤ _; omega)
+  have serialized := parent_records.verifier_setup_bytes ⟨vc, vb, vk⟩ m [] vcBytes vbBytes vkBytes
+  refine ⟨inputVec _ fits, ?_, input_vec_bytes _ fits⟩
+  simp only [verifierSetupFieldSerializer, recordVector, vcRun, vbRun, vkRun,
+    serialized, List.nil_append, bind_tc_ok, dite_eq_left fits, m]
+
+def modelSources (target : System.Platform.numBits = 64)
+    (coefficients evaluations inputs accumulators : Slice parent_digest.Digest512)
+    (endpoint : Slice Std.U64) : NativeGoldPbsSetupWire.Sources where
+  coefficients := parent_varint.sliceVector target parent_digest.modelDigest coefficients
+  evaluations := parent_varint.sliceVector target parent_digest.modelDigest evaluations
+  inputs := parent_varint.sliceVector target parent_digest.modelDigest inputs
+  accumulators := parent_varint.sliceVector target parent_digest.modelDigest accumulators
+  finalAccumulator := parent_varint.sliceVector target (fun word : Std.U64 => word.bv.toFin) endpoint
+
+/-- End-to-end composition of the extracted parent binding operands, all native
+Serde/bincode/digest/record/tuple serializers, and the classical transcript append.
+Zero abstract serializer premises remain. -/
+theorem append_parent_from_native {V : Type} (target : System.Platform.numBits = 64)
+    (legacy : classical_frame.Legacy V)
+    (state : classical_frame.ClassicalTranscript (List (Slice Std.U8))) (fallback : V)
+    (setup : NativeVerifierSetup) (digests : alloc.vec.Vec parent_digest.Digest512)
+    (statement : NativeStatement)
+    (coefficients evaluations inputs accumulators : Slice parent_digest.Digest512)
+    (endpoint : Slice Std.U64)
+    (prior : NativeTranscript.Transcript)
+    (initial : state.state.flatMap classical_frame.sliceBytes = prior.input)
+    (fits : (NativeGoldPbsInnerBinding.payload
+      (modelVerifierSetup target setup,
+        parent_varint.sliceVector target parent_digest.modelDigest digests.deref,
+        modelStatement target statement,
+        modelSources target coefficients evaluations inputs accumulators endpoint)).length ≤ Usize.max)
+    (messageFits : (NativeGoldPbsInnerBinding.payload
+      (modelVerifierSetup target setup,
+        parent_varint.sliceVector target parent_digest.modelDigest digests.deref,
+        modelStatement target statement,
+        modelSources target coefficients evaluations inputs accumulators endpoint)).length <
+      TranscriptFrame.lengthLimit) :
+    let serializer := TupleT0T1T2T3T4T5T6T7T8T9.Insts.Parent_tupleSerializeTupleValue
+      u32FieldSerializer usizeFieldSerializer verifierSetupFieldSerializer digestsVecSerializer
+      statementFieldSerializer commitmentsFieldSerializer commitmentsFieldSerializer
+      commitmentsFieldSerializer commitmentsFieldSerializer wordsFieldSerializer
+    parent_append.append_parent (BuiltinFnOnce _ _) setup digests statement coefficients evaluations
+      inputs accumulators endpoint (emitParentFrame serializer legacy state fallback) =
+      ok (some (NativeGoldPbsInnerBinding.append prior
+        (modelVerifierSetup target setup)
+        (modelStatement target statement)
+        (modelSources target coefficients evaluations inputs accumulators endpoint)
+        (parent_varint.sliceVector target parent_digest.modelDigest digests.deref)).input,
+        fallback) := by
+  let mSetup := modelVerifierSetup target setup
+  let mDigests := parent_varint.sliceVector target parent_digest.modelDigest digests.deref
+  let mStatement := modelStatement target statement
+  let mSources := modelSources target coefficients evaluations inputs accumulators endpoint
+  have fitsSum :
+      (NativeGoldPbsSetupWire.bitsCodec.encode 12).length +
+      ((NativeUsizeMessage.encode 3).length +
+      ((NativeGoldPbsSetupWire.setupCodec.encode mSetup).length +
+      ((NativeGoldPbsSetupWire.rootsCodec.encode mDigests).length +
+      ((NativeGoldPbsSetupWire.statementCodec.encode mStatement).length +
+      ((NativeGoldPbsSetupWire.rootsCodec.encode mSources.coefficients).length +
+      ((NativeGoldPbsSetupWire.rootsCodec.encode mSources.evaluations).length +
+      ((NativeGoldPbsSetupWire.rootsCodec.encode mSources.inputs).length +
+      ((NativeGoldPbsSetupWire.rootsCodec.encode mSources.accumulators).length +
+      (NativeGoldPbsSetupWire.wordsCodec.encode mSources.finalAccumulator).length)))))))) ≤ Usize.max := by
+    simpa only [mSetup, mDigests, mStatement, mSources, NativeGoldPbsInnerBinding.payload,
+      NativeGoldPbsInnerBinding.messageCodec, NativeGoldPbsSetupWire.sourceCodec,
+      NativeGoldPbsSetupWire.sourceFields, NativePrefixCodec.product,
+      NativePrefixCodec.transport, List.length_append,
+      Equiv.symm_symm, Equiv.coe_fn_mk] using fits
+  exact append_parent_from_native_scalars verifierSetupFieldSerializer digestsVecSerializer
+    statementFieldSerializer commitmentsFieldSerializer wordsFieldSerializer
+    legacy state fallback setup digests statement coefficients evaluations inputs accumulators endpoint
+    mSetup mDigests mStatement mSources prior
+    (verifier_setup_field_encodes target setup (by change (NativeGoldPbsSetupWire.setupCodec.encode mSetup).length ≤ _; omega))
+    (digests_vec_encodes target digests (by change (NativeGoldPbsSetupWire.rootsCodec.encode mDigests).length ≤ _; omega))
+    (statement_field_encodes target statement (by change (NativeGoldPbsSetupWire.statementCodec.encode mStatement).length ≤ _; omega))
+    (commitments_slice_encodes target coefficients (by change (NativeGoldPbsSetupWire.rootsCodec.encode mSources.coefficients).length ≤ _; omega))
+    (commitments_slice_encodes target evaluations (by change (NativeGoldPbsSetupWire.rootsCodec.encode mSources.evaluations).length ≤ _; omega))
+    (commitments_slice_encodes target inputs (by change (NativeGoldPbsSetupWire.rootsCodec.encode mSources.inputs).length ≤ _; omega))
+    (commitments_slice_encodes target accumulators (by change (NativeGoldPbsSetupWire.rootsCodec.encode mSources.accumulators).length ≤ _; omega))
+    (goldilocks_slice_encodes target endpoint (by change (NativeGoldPbsSetupWire.wordsCodec.encode mSources.finalAccumulator).length ≤ _; omega))
+    initial fits messageFits
+
 #print axioms append_parent_binding_input
 #print axioms append_parent_from_fields
+#print axioms goldilocks_field_encodes
+#print axioms goldilocks_slice_encodes
+#print axioms binding_version_encodes
+#print axioms binding_degree_encodes
+#print axioms append_parent_from_native_scalars
+#print axioms digest_field_encodes
+#print axioms commitment_field_encodes
+#print axioms digests_vec_encodes
+#print axioms commitments_slice_encodes
+#print axioms statement_field_encodes
+#print axioms pbs_config_field_encodes
+#print axioms switching_config_field_encodes
+#print axioms public_key_field_encodes
+#print axioms expected_key_field_encodes
+#print axioms verifier_setup_field_encodes
+#print axioms append_parent_from_native
 
 end parent_tuple

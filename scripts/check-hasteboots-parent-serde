@@ -213,6 +213,12 @@ def check_extracted(stem, rust_source, model, proofs, declarations, extra_axioms
     code = code.replace("@[discriminant isize]\n", "")
     code = re.sub(r'toStr\s+("(?:[^"\\]|\\.)*")\)', r'toStr \1 (by rw [U32.max_eq]; decide +kernel))', code)
     sources = [code, *(path.read_text() for path in dependencies)]
+    shared_endian = (proof_dir / "LittleEndianBytesProof.lean.in").read_text()
+    # The frame and integer checks each embed this exact shared proof.
+    for index, source in enumerate(sources):
+        if shared_endian in source:
+            sources[index + 1:] = [chunk.replace(shared_endian, "") for chunk in sources[index + 1:]]
+            break
     lines = [line for source in sources for line in source.splitlines(keepends=True)]
     imports = dict.fromkeys(line for line in lines if line.startswith("import "))
     combined = "".join(imports) + "\n" + "".join(line for line in lines if not line.startswith("import "))
@@ -234,6 +240,7 @@ def check_extracted(stem, rust_source, model, proofs, declarations, extra_axioms
         axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.M)
         if {axiom.strip() for axiom in axioms.split(",")} - allowed:
             raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
+    return lean
 
 
 def check_integer_encoders(archive, lock):
@@ -261,13 +268,14 @@ pub trait Writer {
 }
 """ + "\n".join([writer, write.replace("impl enc::write::Writer", "impl Writer", 1),
                    *(group[0] for group in fields + bodies)]) + "\n"
-    check_extracted(
+    lean = check_extracted(
         "parent_varint", rust, "NativePrefixCodec",
         ("LittleEndianBytesProof.lean.in", "ParentVarintProof.lean.in"),
         ("vec_writer_exact", "vec_writer_records", "u32_exact", "u64_exact", "usize_exact",
          "serialize_sequence_exact"),
     )
     print("Lean verified bincode's little-endian integer writers against the parent codec.")
+    return lean
 
 
 def check_digest(source):
@@ -299,13 +307,14 @@ impl Serialize for (&[u8; 32], &[u8; 32]) {
     }
 }
 """ + "\n" + impl + "\n"
-    check_extracted(
+    lean = check_extracted(
         "parent_digest", rust, "NativeByteCodec", ("ParentDigestProof.lean.in",),
         ("digest_bytes_exact", "digest_codec_exact"),
         # The extracted expect calls include the Debug formatter type.
         ("core.fmt.Formatter",),
     )
     print("Lean verified the pinned digest serializer's byte order against the parent codec.")
+    return lean
 
 
 def check_parent_tuple(implementations, crate_root, append_dependencies=()):
@@ -342,7 +351,12 @@ pub trait SerializeTuple {
     composed = []
     if append_dependencies:
         proofs.append("ParentTranscriptComposition.lean.in")
-        composed = ["append_serialized_parent", "append_parent_binding_input", "append_parent_from_fields"]
+        composed = ["append_serialized_parent", "append_parent_binding_input", "append_parent_from_fields",
+                    "goldilocks_field_encodes", "goldilocks_slice_encodes", "binding_version_encodes", "binding_degree_encodes",
+                    "append_parent_from_native_scalars", "digest_field_encodes", "commitment_field_encodes",
+                    "digests_vec_encodes", "commitments_slice_encodes", "statement_field_encodes",
+                    "pbs_config_field_encodes", "switching_config_field_encodes", "public_key_field_encodes",
+                    "expected_key_field_encodes", "verifier_setup_field_encodes", "append_parent_from_native"]
     check_extracted(
         "parent_tuple", rust, "NativeGoldPbsInnerBinding", proofs, ("parent_tuple_payload",),
         dependencies=append_dependencies, composed_declarations=composed,
@@ -383,12 +397,13 @@ pub trait SerializeStruct {
     }}
 }}
 """
-    check_extracted(
+    lean = check_extracted(
         "parent_records", rust, "NativeGoldPbsSetupWire", ("ParentRecordsProof.lean.in",),
         ("pbs_config_bytes", "switching_config_bytes", "public_key_bytes",
          "expected_key_bytes", "public_statement_bytes", "verifier_setup_bytes", "commitment_bytes"),
     )
     print("Lean verified the derived parent records against their codecs under exact field writes.")
+    return lean
 
 
 def main():
@@ -408,8 +423,10 @@ def main():
     args = parser.parse_args()
     if (args.check_tuple or args.check_parent_append) and not args.serde_core:
         parser.error("The tuple and append checks require the pinned archive from --serde-core")
-    if args.check_records and not args.pcs_expanded:
-        parser.error("--check-records requires the expanded commitment serializer from --pcs-expanded")
+    if (args.check_records or args.check_parent_append) and not args.pcs_expanded:
+        parser.error("--check-records and --check-parent-append require the expanded commitment serializer from --pcs-expanded")
+    if args.check_parent_append and not args.check_digest:
+        parser.error("--check-parent-append requires the pinned HasteBoots checkout from --check-digest")
     records = check_derived(args.expanded.read_text())
     if args.pcs_expanded:
         records.extend(derived_records(args.pcs_expanded.read_text(), {"matrix_weighted": {"Commitment": "root"}}))
@@ -419,14 +436,20 @@ def main():
     check_bincode(args.bincode, lock)
     if args.serde_core:
         implementations, crate_root = check_serde_core(args.serde_core, lock)
-        if args.check_tuple or args.check_parent_append:
-            check_parent_tuple(implementations, crate_root, args.check_parent_append or ())
-    if args.check_records:
-        check_record_encoders(records)
-    if args.check_integers:
-        check_integer_encoders(args.bincode, lock)
+
+    records_lean = None
+    if args.check_records or args.check_parent_append:
+        records_lean = check_record_encoders(records)
+    integers = None
+    if args.check_integers or args.check_parent_append:
+        integers = check_integer_encoders(args.bincode, lock)
+    digest_lean = None
     if args.check_digest:
-        check_digest(args.check_digest)
+        digest_lean = check_digest(args.check_digest)
+    if args.check_parent_append:
+        check_parent_tuple(implementations, crate_root, (*args.check_parent_append, integers, digest_lean, records_lean))
+    elif args.check_tuple:
+        check_parent_tuple(implementations, crate_root)
     print("Checked six derived parent records and bincode struct, tuple, and sequence framing.")
 
 
