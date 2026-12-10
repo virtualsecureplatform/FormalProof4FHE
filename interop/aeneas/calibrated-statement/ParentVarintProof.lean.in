@@ -1,0 +1,115 @@
+
+namespace parent_varint
+
+open FormalProof4FHE.HasteBoots HasteBootsExtractedBytes
+
+private def written (bytes : InputIndexedOracle.Input) :
+    Result (core.result.Result Unit EncodeError × InputIndexedOracle.Input) :=
+  ok (.Ok (), bytes)
+
+def record : Writer InputIndexedOracle.Input where
+  write state bytes := written (state ++ bytes.val.map (fun byte => byte.bv.toFin))
+
+theorem u64_exact (state : InputIndexedOracle.Input) (value : Std.U64) :
+    varint_encode_u64 record state .Little value =
+      ok (.Ok (), state ++ NativeUsizeMessage.encode value.bv.toFin) := by
+  rw [← NativeUsizeMessage.encodeWord_eq]
+  unfold varint_encode_u64 NativeUsizeMessage.encodeWord
+  have small : value ≤ UScalar.cast .U64 SINGLE_BYTE_MAX ↔ value.bv.toNat < 251 := by
+    rw [UScalar.le_equiv, SINGLE_BYTE_MAX]
+    change value.val ≤ 250 ↔ value.val < 251
+    omega
+  have middle : value ≤ UScalar.cast .U64 core.num.U16.MAX ↔ value.bv.toNat < 65536 := by
+    rw [UScalar.le_equiv]
+    change value.val ≤ 65535 ↔ value.val < 65536
+    omega
+  have large : value ≤ UScalar.cast .U64 core.num.U32.MAX ↔ value.bv.toNat < 4294967296 := by
+    rw [UScalar.le_equiv]
+    change value.val ≤ 4294967295 ↔ value.val < 4294967296
+    omega
+  simp only [lift, bind_tc_ok, record, written, small, middle, large, U16_BYTE, U32_BYTE, U64_BYTE,
+    core.result.Result.Insts.CoreOpsTry.branch, Array.to_slice, Array.make, List.append_assoc]
+  split
+  · rfl
+  · split
+    ·
+      change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+        (251 :: (((UScalar.cast .U16 value).bv.toLEBytes.map (@UScalar.mk .U8)).map
+          (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+      rw [List.map_map]
+      exact congrArg (fun bytes => written (state ++ (251 :: bytes))) (bitvec_to_le_bytes 2 ((UScalar.cast .U16 value).bv))
+    · split
+      ·
+        change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+          (252 :: (((UScalar.cast .U32 value).bv.toLEBytes.map (@UScalar.mk .U8)).map
+            (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+        rw [List.map_map]
+        exact congrArg (fun bytes => written (state ++ (252 :: bytes))) (bitvec_to_le_bytes 4 ((UScalar.cast .U32 value).bv))
+      ·
+        change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+          (253 :: ((value.bv.toLEBytes.map (@UScalar.mk .U8)).map
+            (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+        rw [List.map_map]
+        exact congrArg (fun bytes => written (state ++ (253 :: bytes))) (bitvec_to_le_bytes 8 value.bv)
+
+theorem usize_exact (state : InputIndexedOracle.Input) (value : Std.Usize) :
+    varint_encode_usize record state .Little value =
+      ok (.Ok (), state ++ NativeUsizeMessage.encode (UScalar.cast .U64 value).bv.toFin) := by
+  simpa only [varint_encode_usize, lift, bind_tc_ok] using u64_exact state (UScalar.cast .U64 value)
+
+theorem u32_exact (state : InputIndexedOracle.Input) (value : Std.U32) :
+    varint_encode_u32 record state .Little value =
+      ok (.Ok (), state ++ NativeUsizeMessage.encode (UScalar.cast .U64 value).bv.toFin) := by
+  have widen : (UScalar.cast .U64 value).bv.toFin.val = value.val := by
+    exact U32.cast_U64_val_eq value
+  have limit : value.val < 2 ^ 32 := value.bv.isLt
+  have small : value ≤ UScalar.cast .U32 SINGLE_BYTE_MAX ↔ value.val < 251 := by
+    rw [UScalar.le_equiv, SINGLE_BYTE_MAX]
+    change value.val ≤ 250 ↔ value.val < 251
+    omega
+  have middle : value ≤ UScalar.cast .U32 core.num.U16.MAX ↔ value.val < 2 ^ 16 := by
+    rw [UScalar.le_equiv]
+    change value.val ≤ 65535 ↔ value.val < 65536
+    omega
+  unfold varint_encode_u32 NativeUsizeMessage.encode
+  simp only [lift, bind_tc_ok, record, written, small, middle, U16_BYTE, U32_BYTE,
+    core.result.Result.Insts.CoreOpsTry.branch, Array.to_slice, Array.make, List.append_assoc, widen,
+    ite_eq_left limit]
+  by_cases h : value.val < 251
+  · simp only [ite_eq_left h, dite_eq_left h]
+    have low : ((UScalar.cast .U8 value).bv.toFin : InputIndexedOracle.Byte) = ⟨value.val, by change value.val < 256; omega⟩ := by
+      apply Fin.ext
+      change (UScalar.cast .U8 value).val = value.val
+      rw [UScalar.cast_val_eq]
+      exact Nat.mod_eq_of_lt (by change value.val < 256; omega)
+    let byte : InputIndexedOracle.Byte := (UScalar.cast .U8 value).bv.toFin
+    change written (state ++ [byte]) = _
+    change byte = _ at low
+    rw [low]
+    rfl
+  · simp only [ite_eq_right h, dite_eq_right h]
+    by_cases medium : value.val < 2 ^ 16
+    · simp only [ite_eq_left medium]
+      change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+        (251 :: (((UScalar.cast .U16 value).bv.toLEBytes.map (@UScalar.mk .U8)).map
+          (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+      rw [List.map_map]
+      have narrowed : (UScalar.cast .U16 value).bv.toNat = value.val := by
+        change (UScalar.cast .U16 value).val = value.val
+        rw [UScalar.cast_val_eq]
+        exact Nat.mod_eq_of_lt medium
+      have bytes := (bitvec_to_le_bytes 2 (UScalar.cast .U16 value).bv).trans
+        (congrArg (TranscriptFrame.littleEndian 2) narrowed)
+      exact congrArg (fun output => written (state ++ (251 :: output))) bytes
+    · simp only [ite_eq_right medium]
+      change ok ((core.result.Result.Ok () : core.result.Result Unit EncodeError), state ++
+        (252 :: ((value.bv.toLEBytes.map (@UScalar.mk .U8)).map
+          (fun byte => (byte.bv.toFin : InputIndexedOracle.Byte))))) = _
+      rw [List.map_map]
+      exact congrArg (fun bytes => written (state ++ (252 :: bytes))) (bitvec_to_le_bytes 4 value.bv)
+
+#print axioms u32_exact
+#print axioms u64_exact
+#print axioms usize_exact
+
+end parent_varint

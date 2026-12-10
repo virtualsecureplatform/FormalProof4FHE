@@ -5,7 +5,10 @@ import argparse
 import hashlib
 from pathlib import Path
 import re
+import runpy
+import subprocess
 import tarfile
+import tempfile
 import tomllib
 
 
@@ -102,14 +105,80 @@ def check_bincode(archive, lock):
             raise SystemExit(f"Unexpected bincode {trait} finalization")
 
 
+def check_integer_encoders(archive, lock):
+    root = Path(__file__).resolve().parents[1]
+    tools = root / "build/aeneas-release"
+    pins = runpy.run_path(str(root / "scripts/extract-hasteboots-sampler"))["TOOLS"]
+    for name in ("charon", "aeneas"):
+        if hashlib.sha256((tools / name).read_bytes()).hexdigest() != pins[name]:
+            raise SystemExit(f"Unexpected {name} binary")
+    package, = [entry for entry in lock["package"] if entry["name"] == "bincode"]
+    source = f"bincode-{package['version']}/src/varint"
+    with tarfile.open(archive) as crate:
+        definitions = crate.extractfile(f"{source}/mod.rs").read().decode()
+        encoders = crate.extractfile(f"{source}/encode_unsigned.rs").read().decode()
+
+    out = Path(tempfile.mkdtemp(prefix="parent-varint-", dir=root / "build"))
+    print(f"Parent integer proof output: {out}", flush=True)
+    rust = out / "parent_varint.rs"
+    constants = ("SINGLE_BYTE_MAX", "U16_BYTE", "U32_BYTE", "U64_BYTE")
+    bodies = [
+        re.findall(rf"^pub fn varint_encode_{ty}<.*?^\}}", encoders, re.M | re.S)
+        for ty in ("u32", "u64", "usize")
+    ]
+    fields = [re.findall(rf"^const {name}: .*?;$", definitions, re.M) for name in constants]
+    if any(len(group) != 1 for group in fields + bodies):
+        raise SystemExit("Unexpected bincode integer encoder declarations")
+    rust.write_text("""pub enum Endianness { Big, Little }
+pub struct EncodeError;
+pub trait Writer {
+    fn write(&mut self, bytes: &[u8]) -> Result<(), EncodeError>;
+}
+""" + "\n".join(group[0] for group in fields + bodies) + "\n")
+    ir = out / "ParentVarint.llbc"
+    with (out / "charon.log").open("w") as log:
+        subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+                        "--", rust, "--crate-type=lib"], stdout=log, stderr=subprocess.STDOUT, check=True)
+    with (out / "aeneas.log").open("w") as log:
+        subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    proof_dir = root / "interop/aeneas/calibrated-statement"
+    lean = out / "ParentVarint.lean"
+    code = lean.read_text().replace("import Aeneas\n",
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativeUsizeMessage\n")
+    code = code.replace("@[discriminant isize]\n", "")
+    lean.write_text(code + (proof_dir / "LittleEndianBytesProof.lean.in").read_text()
+                    + (proof_dir / "ParentVarintProof.lean.in").read_text())
+    with (out / "lean.log").open("w") as log:
+        subprocess.run([root / "scripts/in-container", "bash", "-euc",
+                        'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+                        'backend=$(lake env printenv LEAN_PATH); '
+                        'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
+                        "_", f"/workspace/build/{out.name}/{lean.name}"],
+                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    report = (out / "lean.log").read_text()
+    for theorem in ("u32_exact", "u64_exact", "usize_exact"):
+        name = f"parent_varint.{theorem}"
+        if f"'{name}' does not depend on any axioms" in report:
+            continue
+        axioms, = re.findall(rf"^'{re.escape(name)}' depends on axioms: \[([^\]]*)\]", report, re.M)
+        if {axiom.strip() for axiom in axioms.split(",")} - {"propext", "Classical.choice", "Quot.sound"}:
+            raise SystemExit(f"Unexpected axioms for {name}: {axioms}")
+    print("Lean verified bincode's little-endian integer writers against the parent codec.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("expanded", type=Path, help="snarks source from cargo rustc -- -Zunpretty=expanded")
     parser.add_argument("lock", type=Path, help="HasteBoots Cargo.lock")
     parser.add_argument("bincode", type=Path, help="Cargo's cached bincode .crate archive")
+    parser.add_argument("--check-integers", action="store_true", help="extract and prove the integer writers")
     args = parser.parse_args()
     check_derived(args.expanded.read_text())
-    check_bincode(args.bincode, tomllib.loads(args.lock.read_text()))
+    lock = tomllib.loads(args.lock.read_text())
+    check_bincode(args.bincode, lock)
+    if args.check_integers:
+        check_integer_encoders(args.bincode, lock)
     print("Checked six derived parent records and bincode struct, tuple, and sequence framing.")
 
 
