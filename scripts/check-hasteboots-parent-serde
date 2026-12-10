@@ -130,6 +130,7 @@ def check_serde_core(archive, lock):
     with tarfile.open(archive) as crate:
         implementations = crate.extractfile(f"{root}/impls.rs").read().decode()
         serializer = crate.extractfile(f"{root}/mod.rs").read().decode()
+        crate_root = crate.extractfile(f"serde_core-{package['version']}/src/crate_root.rs").read().decode()
 
     for name, source, pattern, expected in (
         ("collect_seq", serializer, r"^    fn collect_seq<I>.*?^    \{\n(.*?)^    \}",
@@ -173,6 +174,7 @@ def check_serde_core(archive, lock):
         if f"primitive_impl!({signature});" not in implementations:
             raise SystemExit(f"Unexpected Serde routing for {signature}")
     print("Checked pinned Serde slice, vector, fixed array, tuple and integer routing.")
+    return implementations, crate_root
 
 
 def check_extracted(stem, rust_source, model, proofs, declarations, extra_axioms=()):
@@ -292,6 +294,42 @@ impl Serialize for (&[u8; 32], &[u8; 32]) {
     print("Lean verified the pinned digest serializer's byte order against the parent codec.")
 
 
+def check_parent_tuple(implementations, crate_root):
+    tri, = re.findall(r"^        macro_rules! tri \{.*?^        \}", crate_root, re.M | re.S)
+    tuples, = re.findall(r"^macro_rules! tuple_impls \{.*?^\}", implementations, re.M | re.S)
+    serialize, = re.findall(r"^macro_rules! tuple_impl_body \{.*?^\}", implementations, re.M | re.S)
+    arity, = re.findall(r"^    10 => \(.*?\)$", implementations, re.M)
+    # Treat the field serializer as a callback to avoid the cyclic generic
+    # trait dictionaries in Serde. The tuple macro's method body stays intact.
+    tuples = tuples.replace("impl<$($name),+> Serialize for", "impl<$($name),+> SerializeTupleValue for", 1)
+    rust = """pub trait Serialize {
+    fn bytes(&self) -> Vec<u8>;
+}
+
+pub trait SerializeTupleValue {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error>;
+}
+
+pub trait Serializer {
+    type Ok;
+    type Error;
+    type SerializeTuple: SerializeTuple<Ok = Self::Ok, Error = Self::Error>;
+    fn serialize_tuple(self, len: usize) -> Result<Self::SerializeTuple, Self::Error>;
+}
+
+pub trait SerializeTuple {
+    type Ok;
+    type Error;
+    fn serialize_element<T: Serialize>(&mut self, item: &T) -> Result<(), Self::Error>;
+    fn end(self) -> Result<Self::Ok, Self::Error>;
+}
+""" + "\n".join([tri, tuples, serialize, "tuple_impls! {", arity, "}"]) + "\n"
+    check_extracted(
+        "parent_tuple", rust, "NativeGoldPbsInnerBinding", ("ParentTupleProof.lean.in",),
+        ("parent_tuple_payload",),
+    )
+    print("Lean verified the ten-element parent tuple against the payload codec under exact field writes.")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -302,14 +340,19 @@ def main():
     parser.add_argument("--serde-core", type=Path, help="Cargo's cached serde_core .crate archive")
     parser.add_argument("--check-integers", action="store_true", help="extract and prove the integer writers")
     parser.add_argument("--check-digest", type=Path, metavar="HASTEBOOTS", help="extract the pinned Digest512 serializer")
+    parser.add_argument("--check-tuple", action="store_true", help="extract Serde's ten-element tuple serializer")
     args = parser.parse_args()
+    if args.check_tuple and not args.serde_core:
+        parser.error("--check-tuple requires the pinned archive from --serde-core")
     check_derived(args.expanded.read_text())
     if args.algebra_expanded:
         check_goldilocks(args.algebra_expanded.read_text())
     lock = tomllib.loads(args.lock.read_text())
     check_bincode(args.bincode, lock)
     if args.serde_core:
-        check_serde_core(args.serde_core, lock)
+        implementations, crate_root = check_serde_core(args.serde_core, lock)
+        if args.check_tuple:
+            check_parent_tuple(implementations, crate_root)
     if args.check_integers:
         check_integer_encoders(args.bincode, lock)
     if args.check_digest:

@@ -1,0 +1,68 @@
+
+namespace parent_tuple
+
+open FormalProof4FHE.HasteBoots
+open NativeGoldPbsSetupWire
+
+def bytesOf (bytes : alloc.vec.Vec Std.U8) : InputIndexedOracle.Input :=
+  bytes.val.map (fun byte => byte.bv.toFin)
+
+def Encodes {T : Type} (serializer : Serialize T) (value : T) (expected : InputIndexedOracle.Input) : Prop :=
+  ∃ bytes, serializer.bytes value = ok bytes ∧ bytesOf bytes = expected
+
+def recordTuple : Serializer InputIndexedOracle.Input InputIndexedOracle.Input Unit InputIndexedOracle.Input where
+  serialize_tuple state _ := ok (.Ok state)
+  SerializeTupleInst := {
+    serialize_element serializer state value := do
+      let bytes ← serializer.bytes value
+      ok (.Ok (), state ++ bytesOf bytes)
+    «end» := fun state => ok (.Ok state)
+  }
+
+/-- The ten-element tuple taken from Serde's macro emits exactly the modeled
+parent payload when each supplied operand's serializer refines its codec. -/
+theorem parent_tuple_payload
+    {NativeSetup NativeDigest NativeStatement NativeCommitment NativeField : Type}
+    (versionSer : Serialize Std.U32) (degreeSer : Serialize Std.Usize)
+    (setupSer : Serialize NativeSetup) (digestsSer : Serialize (alloc.vec.Vec NativeDigest))
+    (statementSer : Serialize NativeStatement) (rootsSer : Serialize (Slice NativeCommitment))
+    (fieldSer : Serialize (Slice NativeField))
+    (setup : NativeSetup) (digests : alloc.vec.Vec NativeDigest) (statement : NativeStatement)
+    (coefficients evaluations inputs accumulators : Slice NativeCommitment) (endpoint : Slice NativeField)
+    (modelSetup : Setup) (modelDigests : NativePrefixCodec.Vector NativeRootMessage.Digest)
+    (modelStatement : Statement) (modelSources : Sources) (state : InputIndexedOracle.Input)
+    (versionBytes : Encodes versionSer 12#u32 (bitsCodec.encode 12))
+    (degreeBytes : Encodes degreeSer 3#usize (NativeUsizeMessage.encode 3))
+    (setupBytes : Encodes setupSer setup (setupCodec.encode modelSetup))
+    (digestsBytes : Encodes digestsSer digests (rootsCodec.encode modelDigests))
+    (statementBytes : Encodes statementSer statement (statementCodec.encode modelStatement))
+    (coefficientsBytes : Encodes rootsSer coefficients (rootsCodec.encode modelSources.coefficients))
+    (evaluationsBytes : Encodes rootsSer evaluations (rootsCodec.encode modelSources.evaluations))
+    (inputsBytes : Encodes rootsSer inputs (rootsCodec.encode modelSources.inputs))
+    (accumulatorsBytes : Encodes rootsSer accumulators (rootsCodec.encode modelSources.accumulators))
+    (endpointBytes : Encodes fieldSer endpoint (wordsCodec.encode modelSources.finalAccumulator)) :
+    TupleT0T1T2T3T4T5T6T7T8T9.Insts.Parent_tupleSerializeTupleValue.serialize
+      versionSer degreeSer setupSer digestsSer statementSer rootsSer rootsSer rootsSer rootsSer fieldSer
+      recordTuple (12#u32, 3#usize, setup, digests, statement, coefficients, evaluations, inputs, accumulators, endpoint)
+      state =
+      ok (.Ok (state ++ NativeGoldPbsInnerBinding.payload (modelSetup, modelDigests, modelStatement, modelSources))) := by
+  obtain ⟨_, v0, e0⟩ := versionBytes
+  obtain ⟨_, v1, e1⟩ := degreeBytes
+  obtain ⟨_, v2, e2⟩ := setupBytes
+  obtain ⟨_, v3, e3⟩ := digestsBytes
+  obtain ⟨_, v4, e4⟩ := statementBytes
+  obtain ⟨_, v5, e5⟩ := coefficientsBytes
+  obtain ⟨_, v6, e6⟩ := evaluationsBytes
+  obtain ⟨_, v7, e7⟩ := inputsBytes
+  obtain ⟨_, v8, e8⟩ := accumulatorsBytes
+  obtain ⟨_, v9, e9⟩ := endpointBytes
+  simp only [TupleT0T1T2T3T4T5T6T7T8T9.Insts.Parent_tupleSerializeTupleValue.serialize, recordTuple,
+    v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, bind_tc_ok, e0, e1, e2, e3, e4, e5, e6, e7, e8, e9]
+  simp only [NativeGoldPbsInnerBinding.payload, NativeGoldPbsInnerBinding.messageCodec, sourceCodec,
+    NativePrefixCodec.product, NativePrefixCodec.transport, sourceFields,
+    List.append_assoc]
+  rfl
+
+#print axioms parent_tuple_payload
+
+end parent_tuple
