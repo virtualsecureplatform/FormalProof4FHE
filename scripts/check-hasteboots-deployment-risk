@@ -1307,6 +1307,9 @@ def main():
                     if has_lean_declaration(capture, "theorem", "production_prepared_batch_field_return"):
                         capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchFieldWorklist.lean").read_text()
                         declarations += ("HasteBootsExtractedStatement.production_prepared_batch_field_worklist_exact",)
+                        if has_lean_declaration(statement, "theorem", "batch_draw_samples_exact"):
+                            capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchSamplerReturn.lean").read_text()
+                            declarations += ("HasteBootsExtractedStatement.production_prepared_batch_sampler_return",)
                     capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchReplyEncoding.lean").read_text()
                     declarations += ("HasteBootsExtractedStatement.production_prepared_batch_reply_encoding",)
                     capture += (root / "interop/aeneas/calibrated-statement/ProductionBatchReplyVerdict.lean").read_text()
