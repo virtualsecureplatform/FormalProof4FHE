@@ -3,7 +3,7 @@ namespace HasteBootsExtractedStatement
 open Aeneas Aeneas.Std Result
 open FormalProof4FHE.HasteBoots HasteBootsSamplerDiagnostic hasteboots_sampler
 
-private def batchFieldFinalize (input : InputIndexedOracle.Input) : Fin 25 → Std.U64 :=
+def batchFieldFinalize (input : InputIndexedOracle.Input) : Fin 25 → Std.U64 :=
   shake256ReferenceFinalize (input.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte)))
 
 /-- In the deployment world, the native sampler supplies the prepared batch's

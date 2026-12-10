@@ -20,6 +20,9 @@ theorem production_prepared_batch_reply_observation
     ∃ (parent : NativeTranscript.Transcript) (reader : NativeShakeReader)
       (key : InputIndexedOracle.Input) (chunks : Slice (Array Std.U8 8#usize))
       (selected : alloc.vec.Vec Std.Usize),
+      (OracleProgram.run (NativeGoldBatchPrelude.protocol NativeGoldBlockCode.description ctx.parameters
+        ctx.parent ctx.root ctx.queries ctx.values ctx.opening ctx.fieldFuel) world).run.1 =
+        .sampling work.geometry work.binding (.finished work.state parent) ∧
       batchIndexReader parent ctx.opening ctx.parameters.code.blocks ctx.parameters.queries = ok reader ∧
       chunks.val.flatMap (fun bytes => bytes.val.map wireByte) =
         (shake256NativeRead reader (ctx.parameters.queries.val * 8)).1 ∧
@@ -54,7 +57,7 @@ theorem production_prepared_batch_reply_observation
   have replyAt : reply = (shake256NativeRead reader (ctx.parameters.queries.val * 8)).1 := by
     rw [squeezed, keyAt]
     exact actualBytes.symm
-  refine ⟨parent, reader, key, chunks, selected, requested, bytesAt, ?_, normalized, ?_⟩
+  refine ⟨parent, reader, key, chunks, selected, field, requested, bytesAt, ?_, normalized, ?_⟩
   · rw [history, List.getLast?_append_of_ne_nil _ (by simp)]
     simp only [List.getLast?_cons_cons, List.getLast?_singleton, replyAt]
   · rw [← replyAt]
