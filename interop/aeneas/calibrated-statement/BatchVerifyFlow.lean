@@ -36,4 +36,46 @@ theorem batch_verify_flow_exact {S T U E P D F : Type}
         obtain ⟨drawn, _⟩ := step
         cases drawn <;> rfl
 
+/-- An accepting Rust return gives the operands passed from the prefix to
+sampling, the sampled input actually passed to the tail, and the final
+transcript returned by sampling. -/
+theorem batch_verify_flow_acceptance_iff {S T U E P D F : Type}
+    (prepare : core.ops.function.FnOnce P S (core.result.Result T E × S))
+    (sample : core.ops.function.FnOnce D (S × T) (core.result.Result U E × S))
+    (finish : core.ops.function.FnOnce F U (core.result.Result Unit E))
+    (transcript final : S) (preparation : P) (sampler : D) (finisher : F) :
+    statement.batch_verify_flow prepare sample finish transcript preparation sampler finisher =
+      ok (.Ok (), final) ↔
+      ∃ operands afterPrepare samples,
+        prepare.call_once preparation transcript = ok (.Ok operands, afterPrepare) ∧
+        sample.call_once sampler (afterPrepare, operands) = ok (.Ok samples, final) ∧
+        finish.call_once finisher samples = ok (.Ok ()) := by
+  rw [batch_verify_flow_exact]
+  constructor
+  · intro accepted
+    cases hPrepare : prepare.call_once preparation transcript with
+    | fail _ | div => simp [hPrepare, bind_tc_fail, bind_tc_div] at accepted
+    | ok ready =>
+      obtain ⟨ready, afterPrepare⟩ := ready
+      cases ready with
+      | Err _ => simp [hPrepare, bind_tc_ok] at accepted
+      | Ok operands =>
+        cases hSample : sample.call_once sampler (afterPrepare, operands) with
+        | fail _ | div => simp [hPrepare, hSample, bind_tc_ok, bind_tc_fail, bind_tc_div] at accepted
+        | ok drawn =>
+          obtain ⟨drawn, afterSample⟩ := drawn
+          cases drawn with
+          | Err _ => simp [hPrepare, hSample, bind_tc_ok] at accepted
+          | Ok samples =>
+            cases hFinish : finish.call_once finisher samples with
+            | fail _ | div =>
+              simp [hPrepare, hSample, hFinish, bind_tc_ok, bind_tc_fail, bind_tc_div] at accepted
+            | ok verdict =>
+              simp only [hPrepare, hSample, hFinish, bind_tc_ok, Result.ok.injEq,
+                Prod.mk.injEq] at accepted
+              obtain ⟨verdictAt, rfl⟩ := accepted
+              exact ⟨operands, afterPrepare, samples, rfl, hSample, by rw [hFinish, verdictAt]⟩
+  · rintro ⟨operands, afterPrepare, samples, hPrepare, hSample, hFinish⟩
+    simp only [hPrepare, hSample, hFinish, bind_tc_ok]
+
 end HasteBootsExtractedStatement
