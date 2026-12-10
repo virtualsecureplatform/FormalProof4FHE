@@ -54,10 +54,7 @@ theorem replayCapturedRayon_batch_worklist_sha512_flows
     (c : core.marker.Copy Std.U64) (widthClaim cols : Std.Usize)
     (w : widthClaim.val = ctx.parameters.width.val)
     (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val))
-    (nativeCount : Std.Usize) (countAt : nativeCount.val = work.binding.queries.val.length)
-    (claimsTotal : ∃ accepted,
-      batchClaimLoop (preparedBatchComparison target ctx work c widthClaim cols)
-        (List.finRange work.binding.queries.val.length) = ok accepted) :
+    (nativeCount : Std.Usize) (countAt : nativeCount.val = work.binding.queries.val.length) :
     let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
     let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
       recordedBatchOpeningScheduler (extra + events.length) before.memory) world).run
@@ -69,7 +66,8 @@ theorem replayCapturedRayon_batch_worklist_sha512_flows
   apply replayCapturedRayon_batch_sha512_flows target hasAvx2 partition complete squeeze
     ctx work prepared workers capture result flag drive checked tables message blockSize blowup
     constructed events authenticated exhausted copy _ extra before call pending
-    c widthClaim cols w right nativeCount countAt claimsTotal
+    c widthClaim cols w right nativeCount countAt
+    ⟨_, prepared_batch_claim_loop_exact target ctx _ work prepared c widthClaim cols w right⟩
   intro slot flow completed
   obtain ⟨columnOffset, indexOffset, _, paired⟩ :=
     checkCapturedRayonOperands_sound drive offsets offsetsChecked slot.val flow completed

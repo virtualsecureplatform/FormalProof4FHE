@@ -55,9 +55,6 @@ theorem ntt_batch_callback_evidence_of_worklist_replay {E F C K : Type}
     (w : widthClaim.val = ctx.parameters.width.val)
     (right : cols.val = 2^(ctx.parameters.numVariables.val-ctx.parameters.leftVariables.val))
     (nativeCount : Std.Usize) (countAt : nativeCount.val = work.binding.queries.val.length)
-    (claimsTotal : ∃ accepted,
-      batchClaimLoop (preparedBatchComparison target ctx work c widthClaim cols)
-        (List.finRange work.binding.queries.val.length) = ok accepted)
     (ntt : NativeGoldNttRelationProgram.Context)
     (contextAt : ctx = call.context ntt.tables ntt.fieldFuel before.parent)
     (fuelAt : extra + events.length = ntt.workerFuel)
@@ -72,10 +69,14 @@ theorem ntt_batch_callback_evidence_of_worklist_replay {E F C K : Type}
     (queries : Slice (alloc.vec.Vec (statement.GroupPair Std.U64)))
     (values : Slice (alloc.vec.Vec Std.U64))
     (opening : statement.WireBatchOpening statement.native_field.Goldilocks statement.Digest512)
+    (queriesAt : queries.val.map (batchLiveQueryModel target) = work.binding.queries.val)
+    (valuesAt : values.val.map (batchLiveRowModel target) = work.binding.values.val)
+    (openingAt : ctx.opening = wireBatchOpeningModel target opening)
+    (left : Std.Usize) (leftAt : left.val = ctx.parameters.leftVariables.val)
     (index : Std.Usize) (current updated : F)
     (called : ∀ finishedResult,
-      batchNativeFinish result (preparedBatchComparison target ctx work c widthClaim cols)
-        "incorrect batch opening value" nativeCount = ok finishedResult →
+      finisher.run queries (alloc.vec.Vec.deref opening.evaluations) values left c widthClaim cols result =
+        ok finishedResult →
       (openBatch queries values opening).call_mut current
         (if index = 0#usize then coefficients else evaluationsSource) = ok (finishedResult, updated)) :
     ∃ returned, NttBatchCallbackEvidence finisher target ntt
@@ -89,14 +90,31 @@ theorem ntt_batch_callback_evidence_of_worklist_replay {E F C K : Type}
       events authenticated exhausted indices columns indicesAt columnsAt random test structured evaluations fits
       width rows stride block widthAt rowsAt strideAt blockAt randomAt testAt structuredAt evaluationsAt
       copy offsets offsetsChecked callbacksChecked extra before call pending c widthClaim cols w right
-      nativeCount countAt claimsTotal
+      nativeCount countAt
   let world := ConstructedGoldPbsExternalVerifier.concreteHashWorld (sha512UnixX86Oracle hasAvx2 partition) squeeze
   let execution := (OracleProgram.run (NativeGoldBatchPcsProgram.program ctx
     recordedBatchOpeningScheduler (extra + events.length) before.memory) world).run
   let log := (OracleProgram.run (NativeGoldBatchPcsProgram.prepareProgram ctx) world).run.2 ++ events.map Prod.snd
+  have responsesAt : (alloc.vec.Vec.deref opening.evaluations).val.map (batchLiveRowModel target) =
+      ctx.opening.evaluations.val := by
+    rw [openingAt]
+    simp only [wireBatchOpeningModel, wireOpeningModel, goldWireTable]
+    apply List.map_congr_left
+    intro row _
+    rfl
+  have grouped := prepared_batch_grouped_claim_finish_return target ctx world work prepared
+    queries (alloc.vec.Vec.deref opening.evaluations) values queriesAt responsesAt valuesAt
+    left leftAt c widthClaim cols w right result
+  have modeled := prepared_batch_extracted_finish_return target ctx world work prepared result
+    c widthClaim cols w right nativeCount countAt
+  rw [extracted_batch_finish_tail_eq] at modeled
+  have liveFinished : finisher.run queries (alloc.vec.Vec.deref opening.evaluations) values left
+      c widthClaim cols result = ok finishedResult := by
+    rw [finisher.run_eq, grouped]
+    exact modeled.symm.trans ran
   have outer := ntt_extracted_batch_callback_return openBatch mapError mapStart convert converted
     coefficients evaluationsSource queries values opening index current updated finishedResult
-    (called _ ran)
+    (called _ liveFinished)
   refine ⟨nttConvertBatchError convert finishedResult,
     .replayed finishedResult convert execution.1 log ?_ verdict ?_ rfl⟩
   · rw [← contextAt, ← fuelAt]
