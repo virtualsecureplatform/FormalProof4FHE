@@ -377,6 +377,34 @@ theorem output_mem_iff {Memory : Type} (ctx : Context) (choose : Scheduler Memor
   | _ =>
     simp only [run, CanonicalTranscriptSampler.run_pure, List.not_mem_nil, or_false]
 
+/-- An unsuccessful preparation returns its own log without starting workers. -/
+theorem run_program_of_unprepared {Memory : Type} (ctx : Context) (choose : Scheduler Memory)
+    (fuel : ℕ) (memory : Memory) (world : World) (failure : PrefixOutcome)
+    (prepared : (run (prepareProgram ctx) world).run.1 = failure)
+    (unprepared : ∀ work, failure ≠ .prepared work) :
+    (run (program ctx choose fuel memory) world).run =
+      (.prior failure, (run (prepareProgram ctx) world).run.2) := by
+  cases failure with
+  | prepared work => exact (unprepared work rfl).elim
+  | prior _ | encodingUnavailable | pairingUnavailable =>
+    simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind, prepared, OracleProgram.run,
+      CanonicalTranscriptSampler.run_pure, List.append_nil]
+
+/-- A successful preparation followed by a worker execution determines the
+complete outcome and ordered observation log. -/
+theorem run_program_of_prepared_pool {Memory : Type} (ctx : Context) (choose : Scheduler Memory)
+    (fuel : ℕ) (memory : Memory) (world : World) (work : Prepared)
+    (pool : HashWorkerPool.Outcome Input Digest Memory work.jobs.length)
+    (workerLog : List Observation)
+    (prepared : (run (prepareProgram ctx) world).run.1 = .prepared work)
+    (ranPool : (run (CausalHashWorkerPool.program (choose work) fuel (workers work) memory) world).run =
+      (pool, workerLog)) :
+    (run (program ctx choose fuel memory) world).run =
+      (.completed work ⟨pool, status ctx work pool⟩,
+        (run (prepareProgram ctx) world).run.2 ++ workerLog) := by
+  simp only [program, OracleProgram.run_bind, ObservationReplay.run_bind, prepared, ranPool,
+    OracleProgram.run, CanonicalTranscriptSampler.run_pure, List.append_nil]
+
 structure Origin {Memory : Type} (ctx : Context) (choose : Scheduler Memory) (fuel : ℕ) (memory : Memory) (world : World)
     (work : Prepared) (completion : Completion Memory work.jobs.length) : Prop where
   prepared : (run (prepareProgram ctx) world).run.1 = .prepared work
