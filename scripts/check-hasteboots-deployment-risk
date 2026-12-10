@@ -820,6 +820,7 @@ def main():
         "HasteBootsExtractedStatement.calibrated_classical_typed_child_rejection_count",
         "HasteBootsExtractedStatement.calibrated_entry_typed_child_rejection_count",
         "HasteBootsSamplerDiagnostic.shake256_native_finalize_prefix_refines",
+        "HasteBootsExtractedStatement.shake256_ntt_world_eq_deployment",
         "HasteBootsExtractedStatement.calibrated_guarded_verifier_modeled_hash_risk",
         "HasteBootsExtractedStatement.calibrated_typed_verifier_modeled_hash_risk",
         "HasteBootsExtractedStatement.calibrated_guarded_execution_modeled_hash_risk",

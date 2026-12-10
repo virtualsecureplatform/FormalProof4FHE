@@ -2,6 +2,23 @@
 namespace HasteBootsExtractedStatement
 open FormalProof4FHE.HasteBoots
 open Aeneas Aeneas.Std
+
+open HasteBootsSamplerDiagnostic in
+/-- The NTT sampler and the deployment bound interpret both hash coordinates
+in the same world. -/
+theorem shake256_ntt_world_eq_deployment
+    (digest : InputIndexedOracle.Input → Fin 64 → InputIndexedOracle.Byte) :
+    shake256CoreWorld
+      (fun input : InputIndexedOracle.Input => shake256ReferenceFinalize
+        (input.map (fun byte => UScalar.mk (ty := .U8) (BitVec.ofFin byte))))
+      shake256KeccakPermute shake256RustRateByte digest =
+      ConstructedGoldPbsExternalVerifier.concreteHashWorld digest shake256ReferenceSqueeze := by
+  rw [shake256_keccak_permutation_eq]
+  funext coordinate
+  cases coordinate with
+  | inl pair => cases pair; rfl
+  | inr pair => cases pair; rfl
+
   ConstructedGoldClassicalStandardEntry ConstructedGoldPbsExternalSetup
   ConstructedGoldPbsExternalVerifier InputIndexedOracle PrivateCoinReplay MeasureTheory in
 /-- Specialize the deployment risk theorem to the modeled SHA-512
