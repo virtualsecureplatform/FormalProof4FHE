@@ -1,0 +1,68 @@
+
+namespace lookup_records
+
+open FormalProof4FHE.HasteBoots
+
+def bytesOf (bytes : alloc.vec.Vec Std.U8) : InputIndexedOracle.Input :=
+  bytes.val.map (fun byte => byte.bv.toFin)
+
+def recordFields : Serializer InputIndexedOracle.Input InputIndexedOracle.Input Unit InputIndexedOracle.Input where
+  serialize_struct state _ _ := ok (.Ok state)
+  SerializeStructInst := {
+    serialize_field state _ value := ok (.Ok (), state ++ bytesOf value)
+    «end» := fun state => ok (.Ok state)
+  }
+
+private theorem count_add (x z : Std.Usize) (same : x.val + 1 = z.val) :
+    x + 1#usize = ok z := by
+  obtain ⟨next, computed, equals, _⟩ := WP.spec_imp_exists
+    (Usize.add_bv_spec (x := x) (y := 1#usize) (by scalar_tac))
+  have sameNext : next = z := UScalar.eq_of_val_eq (equals.trans same)
+  exact sameNext ▸ computed
+
+private theorem count_zero : UScalar.cast_fromBool .Usize false = 0#usize := by
+  apply UScalar.eq_of_val_eq
+  rw [UScalar.cast_fromBool_val_eq]
+  rfl
+
+private theorem count_1 : 0#usize + 1#usize = ok 1#usize := count_add _ _ rfl
+private theorem count_2 : 1#usize + 1#usize = ok 2#usize := count_add _ _ rfl
+private theorem count_3 : 2#usize + 1#usize = ok 3#usize := count_add _ _ rfl
+
+theorem lookup_config_bytes (native : LookupConfig) (model : NativeLookupRequestWire.Config)
+    (state : InputIndexedOracle.Input)
+    (lenBytes : bytesOf native.logical_len = NativeUsizeMessage.encode model.logicalLength)
+    (tableBytes : bytesOf native.table = NativeLookupRequestWire.tableCodec.encode model.table)
+    (repBytes : bytesOf native.repetitions = NativeUsizeMessage.encode model.repetitions) :
+    LookupConfig.serialize recordFields native state =
+      ok (.Ok (state ++ NativeLookupRequestWire.configCodec.encode model)) := by
+  simp only [LookupConfig.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2, count_3,
+    lenBytes, tableBytes, repBytes, NativeLookupRequestWire.config_encode, List.append_assoc]
+
+theorem lookup_request_bytes (native : Request) (model : NativeLookupRequestWire.Request)
+    (state : InputIndexedOracle.Input)
+    (cfgBytes : bytesOf native.config = NativeLookupRequestWire.configCodec.encode model.config)
+    (slotsBytes : bytesOf native.source_slots =
+      (NativePrefixCodec.vector NativePrefixCodec.usize).encode model.sourceSlots) :
+    Request.serialize recordFields native state =
+      ok (.Ok (state ++ NativeLookupRequestWire.requestCodec.encode model)) := by
+  simp only [Request.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch,
+    count_zero, count_1, count_2,
+    cfgBytes, slotsBytes, NativeLookupRequestWire.request_encode,
+    NativePrefixCodec.vector, NativePrefixCodec.usize, List.append_assoc]
+
+theorem commitment_bytes (native : Commitment) (root : NativeRootMessage.Digest)
+    (state : InputIndexedOracle.Input) (rootBytes : bytesOf native.root = NativeByteCodec.digest.encode root) :
+    Commitment.serialize recordFields native state =
+      ok (.Ok (state ++ NativeByteCodec.digest.encode root)) := by
+  simp only [Commitment.serialize, recordFields, lift, bind_tc_ok,
+    core.result.Result.Insts.CoreOpsTry.branch, count_zero, count_1, rootBytes]
+
+#print axioms lookup_config_bytes
+#print axioms lookup_request_bytes
+#print axioms commitment_bytes
+
+end lookup_records
