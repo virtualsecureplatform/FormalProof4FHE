@@ -89,6 +89,80 @@ def check(text):
         raise ValueError("Native verify_many operand routing or return differs from the extracted driver")
 
 
+def check_prefix(text):
+    prefix = f"{METHOD}::closure"
+    declarations = text.split("// Full name: ")[1:]
+
+    def callback(matcher):
+        selected = [
+            declaration for declaration in declarations
+            if matcher(declaration.partition("\n")[0])
+            and declaration.split("\n}\n", 1)[0].count("\n{\n") == 1
+        ]
+        if len(selected) != 1:
+            raise ValueError("Expected one native preparation callback body")
+        body = selected[0].split("\n{\n", 1)[1].split("\n}\n", 1)[0]
+        return [
+            statement for line in body.splitlines()
+            if line.startswith("    ") and not line.startswith("     ")
+            if (statement := line.strip())
+            and not statement.startswith(("let ", "↳⚡ "))
+            and not STORAGE.fullmatch(statement)
+        ]
+
+    prepare = callback(
+        lambda name: name.startswith(f"{METHOD}::{{impl FnOnce<")
+        and f" for {prefix}<" in name and name.endswith("::call_once"),
+    )
+    prefix_call = re.compile(r"_5 = batch_verify_prefix<&'\d+ mut Transcript<.+\]\]\(move _6, move _7, move _8, move _13, move _16\)")
+    map_call = re.compile(r"prepared = core::result::\{Result<T, E>\}::map<.+\]\]\(move _5, move _19\)")
+    expected = [
+        "trans = move tupled_args.0",
+        "_6 = &mut (*trans)",
+        '_7 = pcs::matrix_weighted::Error { 0: const "malformed batch opening dimensions" }',
+        "_9 = &(*(_1).0)",
+        "_10 = &(*(_1).1)",
+        "_11 = &(*(_1).2) with_metadata(copy (_1).2.metadata)",
+        "_12 = &(*(_1).3) with_metadata(copy (_1).3.metadata)",
+        f"_8 = {prefix}::closure {{ 0: move _9, 1: move _10, 2: move _11, 3: move _12 }}",
+        "_14 = &(*(_1).0)",
+        "_15 = &(*(_1).2) with_metadata(copy (_1).2.metadata)",
+        f"_13 = {prefix}::closure#1 {{ 0: move _14, 1: move _15 }}",
+        "_17 = &(*(_1).4)",
+        "_18 = &(*(_1).0)",
+        f"_16 = {prefix}::closure#2 {{ 0: move _17, 1: move _18 }}",
+        "<prefix>",
+        f"_19 = {prefix}::closure#3 {{  }}",
+        "<map>",
+        "_20 = move prepared",
+        "_21 = &mut (*trans)",
+        "_0 = (move _20, move _21)",
+        "<drop _20>",
+        "<drop prepared>",
+        "return",
+    ]
+
+    def normalize(statement):
+        if prefix_call.fullmatch(statement):
+            return "<prefix>"
+        if map_call.fullmatch(statement):
+            return "<map>"
+        if match := re.fullmatch(r"conditional_drop\[.+\] (_20|prepared)", statement):
+            return f"<drop {match[1]}>"
+        return statement
+
+    project = callback(
+        lambda name: name.startswith(f"{prefix}::{{impl FnOnce<")
+        and f" for {prefix}::closure#3<" in name and name.endswith("::call_once"),
+    )
+    projection = ["_3 = move tupled_args.0", "prepared = move _3.1", "_0 = move prepared"]
+    if [normalize(statement) for statement in prepare] != expected or (
+        project[:3] != projection or project[-1:] != ["return"] or
+        len(project) != 6 or not all(line.startswith("conditional_drop[") for line in project[3:5])
+    ):
+        raise ValueError("Native preparation callback differs from the extracted prefix handoff")
+
+
 def check_ntt(text):
     prefix = "snarks::packed_ntt::verify_canonical"
     callbacks = [
@@ -222,7 +296,9 @@ def main():
     if args.source:
         args.llbc, args.ntt_llbc, args.canonical_llbc = extract(charon, args.source.resolve())
     try:
-        check(subprocess.check_output([charon, "pretty-print", args.llbc], text=True))
+        pcs = subprocess.check_output([charon, "pretty-print", args.llbc], text=True)
+        check(pcs)
+        check_prefix(pcs)
         if args.ntt_llbc:
             check_ntt(subprocess.check_output([charon, "pretty-print", args.ntt_llbc], text=True))
         if args.canonical_llbc:
@@ -230,6 +306,7 @@ def main():
     except (ValueError, IndexError) as error:
         raise SystemExit(str(error)) from error
     print("Native verify_many passes the mutable transcript and three captured callbacks to batch_verify_flow and returns its verdict.")
+    print("Native preparation routes the transcript and captured operands through the extracted prefix.")
     if args.ntt_llbc:
         print("Native NTT callbacks forward the selected source and opening operands to the PCS trait call.")
     if args.canonical_llbc:
