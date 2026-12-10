@@ -16,7 +16,7 @@ def one(text, pattern):
 def function(ir, name, qualified=None):
     canonical = "snarks::packed_pbs::canonical::"
     return one(ir, rf"^// Full name: {qualified or canonical + name}\n"
-                   rf"(?:pub )?fn {name}<[^\n]+\n[\s\S]*?^\{{\n([\s\S]*?)^\}}")
+                   rf"(?:pub )?fn (?:[^\n]*::)?{name}<[^\n]+\n[\s\S]*?^\{{\n([\s\S]*?)^\}}")
 
 
 def check(ir, collector=False):
@@ -89,6 +89,27 @@ def check_context_call(ir):
                  rf"\(move {receiver}\)$")
 
 
+def check_digest_metadata(body, parameter):
+    local = r"_\d+"
+    tuple_fields = one(body, rf"^    metadata = \(((?:move {local}, )*move {local})\)$")
+    fields = re.findall(local, tuple_fields)
+    if len(fields) != 9:
+        raise SystemExit("Expected nine PCS digest metadata fields")
+    modulus = one(body, rf"^    ({local}) = const TraitClause0::ImpliedClause0::MODULUS_VALUE$")
+    modulus_ref = one(body, rf"^    ({local}) = &{modulus}$")
+    one(body, rf"^    {fields[0]} = to_string<[^\n]+\]\(move {modulus_ref}\)$")
+    for operand, field in zip(fields[1:5], ("num_vars", "width", "left_vars", "queries")):
+        one(body, rf"^    {operand} = copy {parameter}\.{field}$")
+    for operand, method in zip(fields[5:8], ("block_width", "codeword_blocks", "domain_separator")):
+        code = one(body, rf"^    {operand} = TraitClause3::{method}<[^\n]+>\(move ({local})\)$")
+        one(body, rf"^    {code} = &{parameter}\.code$")
+    one(body, rf"^    {fields[8]} = &{parameter}\.code$")
+    metadata = one(body, rf"^    ({local}) = move metadata$")
+    config = one(body, rf"^    ({local}) = standard\(\)$")
+    return one(body, rf"^    ({local}) = encode_to_vec<[^\n]+Configuration<LittleEndian, "
+                           rf"Varint, NoLimit>>\[[^\n]+\]\(move {metadata}, move {config}\)$")
+
+
 def check_digest(ir):
     local = r"_\d+"
     wrapper = function(ir, "probe_context_digest", "pcs::matrix_weighted::probe_context_digest")
@@ -110,23 +131,7 @@ def check_digest(ir):
     domain_slice = one(body, rf"^    ({local}) = @ArrayToSliceShared<[^\n]+, 27usize>"
                              rf"\(move {domain_borrowed}\)$")
 
-    tuple_fields = one(body, rf"^    metadata = \(((?:move {local}, )*move {local})\)$")
-    fields = re.findall(local, tuple_fields)
-    if len(fields) != 9:
-        raise SystemExit("Expected nine PCS digest metadata fields")
-    modulus = one(body, rf"^    ({local}) = const TraitClause0::ImpliedClause0::MODULUS_VALUE$")
-    modulus_ref = one(body, rf"^    ({local}) = &{modulus}$")
-    one(body, rf"^    {fields[0]} = to_string<[^\n]+\]\(move {modulus_ref}\)$")
-    for operand, field in zip(fields[1:5], ("num_vars", "width", "left_vars", "queries")):
-        one(body, rf"^    {operand} = copy \(\(\*self\)\)\.{field}$")
-    for operand, method in zip(fields[5:8], ("block_width", "codeword_blocks", "domain_separator")):
-        code = one(body, rf"^    {operand} = TraitClause3::{method}<[^\n]+>\(move ({local})\)$")
-        one(body, rf"^    {code} = &\(\(\*self\)\)\.code$")
-    one(body, rf"^    {fields[8]} = &\(\(\*self\)\)\.code$")
-    metadata = one(body, rf"^    ({local}) = move metadata$")
-    config = one(body, rf"^    ({local}) = standard\(\)$")
-    serialized = one(body, rf"^    ({local}) = encode_to_vec<[^\n]+Configuration<LittleEndian, "
-                           rf"Varint, NoLimit>>\[[^\n]+\]\(move {metadata}, move {config}\)$")
+    serialized = check_digest_metadata(body, re.escape("((*self))"))
     converted = one(body, rf"^    ({local}) = map_err<Vec<u8>, bincode::error::EncodeError, "
                           rf"pcs::matrix_weighted::Error, [^\n]+\(move {serialized}, move {local}\)$")
     branch = one(body, rf"^    ({local}) = branch<Vec<u8>, pcs::matrix_weighted::Error>"
@@ -153,6 +158,41 @@ def check_digest(ir):
     one(body, rf"^    _0 = Result::Ok \{{ 0: move {output} \}}$")
 
 
+def check_deployed_digest(ir):
+    local = r"_\d+"
+    prefix = r"pcs::matrix_weighted::\{Parameters<C>\}::context_digest"
+    body = function(ir, "context_digest", prefix)
+    state = one(body, rf"^    ({local}) = TraitClause2::new\(\)$")
+    update = one(body, rf"^    ({local}) = {prefix}::closure \{{  \}}$")
+    captured = one(body, rf"^    ({local}) = &\(\*self\)$")
+    metadata = one(body, rf"^    ({local}) = {prefix}::closure#1 \{{ 0: move {captured} \}}$")
+    finish = one(body, rf"^    ({local}) = {prefix}::closure#2 \{{  \}}$")
+    one(body, rf"^    _0 = context_digest_updates<[^\n]+\]\(move {state}, move {update}, "
+              rf"move {metadata}, move {finish}\)$")
+
+    encode = function(ir, "call_once", prefix + r"::\{impl FnOnce<\(\), Result<Vec<u8>, "
+                      r"pcs::matrix_weighted::Error>> for [^\n]+::closure#1[^\n]+\}::call_once")
+    serialized = check_digest_metadata(encode, re.escape("((*(_1).0))"))
+    one(encode, rf"^    _0 = map_err<Vec<u8>, bincode::error::EncodeError, "
+                rf"pcs::matrix_weighted::Error, [^\n]+\(move {serialized}, move {local}\)$")
+
+    absorb = function(ir, "call_mut", prefix + r"::\{impl FnMut<\(H, &'_ \[u8\]\), H> "
+                      r"for [^\n]+::closure<[^\n]+\}::call_mut")
+    one(absorb, r"^    hash = move tupled_args\.0$")
+    one(absorb, r"^    bytes = move tupled_args\.1$")
+    state_ref = one(absorb, rf"^    ({local}) = &two-phase-mut hash$")
+    bytes_ref = one(absorb, rf"^    ({local}) = &\(\*bytes\) with_metadata\(copy bytes\.metadata\)$")
+    one(absorb, rf"^    {local} = TraitClause2::update_hash_value<[^\n]+>"
+                rf"\(move {state_ref}, move {bytes_ref}\)$")
+    one(absorb, r"^    _0 = move hash$")
+
+    finalize = function(ir, "call_once", prefix + r"::\{impl FnOnce<\(H,\), Clause2_Output> "
+                        r"for [^\n]+::closure#2<[^\n]+\}::call_once")
+    one(finalize, r"^    hash = move tupled_args\.0$")
+    state_ref = one(finalize, rf"^    ({local}) = &two-phase-mut hash$")
+    one(finalize, rf"^    _0 = TraitClause2::output_reset<[^\n]+>\(move {state_ref}\)$")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ir", type=Path)
@@ -162,9 +202,14 @@ def main():
                         help="check the PCS digest serialization and hash input flow")
     parser.add_argument("--collector", action="store_true",
                         help="check the alternative verified collector call")
+    parser.add_argument("--deployed-digest", action="store_true",
+                        help="check the callbacks passed to the verified PCS digest helper")
     args = parser.parse_args()
     ir = args.ir.read_text()
-    if args.digest:
+    if args.deployed_digest:
+        check_deployed_digest(ir)
+        print("The deployed PCS digest passes its metadata, hash update, and finalization callbacks to the verified helper.")
+    elif args.digest:
         check_digest(ir)
         print("The PCS digest serializes the expected metadata and hashes it after the domain.")
     elif args.context_call:
