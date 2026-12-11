@@ -3,6 +3,7 @@ import all FormalProof4FHE.HasteBoots.WhirParameters
 import all FormalProof4FHE.HasteBoots.WhirSoundness
 import all FormalProof4FHE.HasteBoots.WhirPbsSoundness
 import all FormalProof4FHE.HasteBoots.WhirVcvio
+import all FormalProof4FHE.HasteBoots.WhirRomSecurity
 
 /-- info: 'FormalProof4FHE.HasteBoots.WhirSoundness.oneMinusDeltaUpper_exceeds_johnson_margin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -47,3 +48,19 @@ import all FormalProof4FHE.HasteBoots.WhirVcvio
 /-- info: 'FormalProof4FHE.HasteBoots.WhirVcvio.mod_whir_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirVcvio.mod_whir_work_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRomSecurity.sha512_pair_collision_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRomSecurity.sha512_pair_collision_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRomSecurity.sha512_q_query_collision_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRomSecurity.sha512_q_query_collision_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRomSecurity.whirPbs_blowup8_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRomSecurity.whirPbs_blowup8_rom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRomSecurity.whirPbs_blowup4_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRomSecurity.whirPbs_blowup4_rom_128
