@@ -165,9 +165,9 @@ theorem goldRole0_johnson_ext4_rbr_129 :
   norm_num
 
 /-- Unconditional Johnson-bound 128-bit RBR soundness over `GoldilocksExtension4`
-    for Role 1 (`m_0 = 23`). -/
+    for Role 1 (`m_0 = 23`, width 4 helper matching `GoldilocksExtension4` degree 4). -/
 theorem goldRole1_johnson_ext4_rbr_129 :
-    totalRbrError errJohnson goldRole1Schedule 16 3 goldExt4Size ≤
+    totalRbrError errJohnson goldRole1Schedule 16 4 goldExt4Size ≤
       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
   simp only [totalRbrError, goldRole1Schedule, goldExt4Size, goldilocksPrime,
     WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
@@ -189,9 +189,9 @@ theorem goldRole2_johnson_ext4_rbr_129 :
   norm_num
 
 /-- Unconditional Johnson-bound 128-bit RBR soundness over `GoldilocksExtension4`
-    for Role 3 (`m_0 = 13`). -/
+    for Role 3 (`m_0 = 13`, width 4 helper matching `GoldilocksExtension4` degree 4). -/
 theorem goldRole3_johnson_ext4_rbr_129 :
-    totalRbrError errJohnson goldRole3Schedule 16 3 goldExt4Size ≤
+    totalRbrError errJohnson goldRole3Schedule 16 4 goldExt4Size ≤
       (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
   simp only [totalRbrError, goldRole3Schedule, goldExt4Size, goldilocksPrime,
     WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
@@ -243,15 +243,15 @@ theorem goldRole3_capacity_ext3_rbr_129 :
   norm_num
 
 /-- End-to-end 128-bit BCS/Fiat-Shamir work-to-forge security for all 4 Goldilocks PBS roles
-    under the unconditional Johnson bound over `GoldilocksExtension4`. -/
+    under the unconditional Johnson bound over `GoldilocksExtension4` (`width = 4`). -/
 theorem goldPbs_whir_johnson_ext4_work_128 {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
     bcsForgingBound (totalRbrError errJohnson goldRole0Schedule 16 4 goldExt4Size) Q ≤
       (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) ∧
-    bcsForgingBound (totalRbrError errJohnson goldRole1Schedule 16 3 goldExt4Size) Q ≤
+    bcsForgingBound (totalRbrError errJohnson goldRole1Schedule 16 4 goldExt4Size) Q ≤
       (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) ∧
     bcsForgingBound (totalRbrError errJohnson goldRole2Schedule 16 4 goldExt4Size) Q ≤
       (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) ∧
-    bcsForgingBound (totalRbrError errJohnson goldRole3Schedule 16 3 goldExt4Size) Q ≤
+    bcsForgingBound (totalRbrError errJohnson goldRole3Schedule 16 4 goldExt4Size) Q ≤
       (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) :=
   ⟨bcs_work_security_128 goldRole0_johnson_ext4_rbr_129 hQ,
    bcs_work_security_128 goldRole1_johnson_ext4_rbr_129 hQ,
