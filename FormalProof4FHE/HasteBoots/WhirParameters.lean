@@ -1,0 +1,151 @@
+module
+public import Mathlib.Data.Rat.Defs
+public import Mathlib.Data.List.Basic
+public import Mathlib.Tactic.NormNum
+
+@[expose] public section
+
+namespace FormalProof4FHE.HasteBoots.WhirParameters
+
+/-- Goldilocks base field prime `p = 2^64 - 2^32 + 1`. -/
+def goldilocksPrime : ℕ := 2 ^ 64 - 2 ^ 32 + 1
+
+/-- Cubic extension field size `|GoldilocksExtension3| = p^3`. -/
+def goldExt3Size : ℕ := goldilocksPrime ^ 3
+
+/-- Quartic extension field size `|GoldilocksExtension4| = p^4`. -/
+def goldExt4Size : ℕ := goldilocksPrime ^ 4
+
+theorem goldExt3Size_ge_pow191 : 2 ^ 191 ≤ goldExt3Size := by
+  unfold goldExt3Size goldilocksPrime
+  norm_num
+
+theorem goldExt4Size_ge_pow255 : 2 ^ 255 ≤ goldExt4Size := by
+  unfold goldExt4Size goldilocksPrime
+  norm_num
+
+/-- Concrete WHIR folding and query schedule mirroring `pcs::whir::Parameters`. -/
+structure WhirSchedule where
+  /-- Total multilinear variables `m_0 = logical_vars + lane_vars`. -/
+  numVars : ℕ
+  /-- Initial log2 blowup `beta_0` (so initial rate is `rho_0 = 2^(-beta_0)`). -/
+  logBlowup : ℕ
+  /-- Per-round folding factors `[k_0, ..., k_{M-1}]`. -/
+  foldingFactors : List ℕ
+  /-- Per-round coset query counts `[t_0, ..., t_{M-1}]`. -/
+  queries : List ℕ
+  /-- Remaining variables `m_M` sent in the clear. -/
+  finalVars : ℕ
+deriving DecidableEq, Repr
+
+namespace WhirSchedule
+
+/-- Number of WHIR rounds `M`. -/
+def numRounds (s : WhirSchedule) : ℕ := s.foldingFactors.length
+
+/-- Remaining multilinear variables `m_i` at the start of round `i`. -/
+def roundVars (s : WhirSchedule) (i : ℕ) : ℕ :=
+  s.numVars - (s.foldingFactors.take i).sum
+
+/-- Log2 inverse rate `beta_i` at round `i` (`beta_0 = logBlowup`, `beta_{i+1} = beta_i + k_i - 1`). -/
+def roundLogInvRate (s : WhirSchedule) (i : ℕ) : ℕ :=
+  s.logBlowup + ((s.foldingFactors.take i).map (fun k => k - 1)).sum
+
+/-- Log2 domain size `L_i = m_0 + beta_0 - i` at round `i`. -/
+def roundDomainBits (s : WhirSchedule) (i : ℕ) : ℕ :=
+  s.numVars + s.logBlowup - i
+
+/-- Structural validity matching `pcs::whir::Parameters::with_schedule`. -/
+def Valid (s : WhirSchedule) : Prop :=
+  0 < s.numVars ∧
+  1 ≤ s.logBlowup ∧
+  0 < s.foldingFactors.length ∧
+  s.foldingFactors.length = s.queries.length ∧
+  s.foldingFactors.sum + s.finalVars = s.numVars ∧
+  (∀ k ∈ s.foldingFactors, 1 ≤ k) ∧
+  (∀ t ∈ s.queries, 1 ≤ t)
+
+/-- Rate-scaled query count formula `t_i = ceil(t_0 * beta_0 / beta_i)` from `pcs/src/whir.rs`. -/
+def scaledQuery (t0 beta0 beta : ℕ) : ℕ :=
+  max 1 ((t0 * beta0 + beta - 1) / beta)
+
+/-- Check that every round's query count matches `scaledQuery`. -/
+def QueriesMatchSchedule (s : WhirSchedule) (t0 : ℕ) : Prop :=
+  ∀ i (hi : i < s.queries.length),
+    s.queries[i] = scaledQuery t0 s.logBlowup (s.roundLogInvRate i)
+
+end WhirSchedule
+
+/-- Role 0 (main source): `num_vars = 19, width = 4` -> `m_0 = 21`, `blowup = 8` (`beta_0 = 3`), `t_0 = 90`. -/
+def goldRole0Schedule : WhirSchedule :=
+  { numVars := 21
+    logBlowup := 3
+    foldingFactors := [4, 4, 4, 4, 1]
+    queries := [90, 45, 30, 23, 18]
+    finalVars := 4 }
+
+/-- Role 1 (main helper): `num_vars = 21, width = 3` -> `m_0 = 23`, `blowup = 8` (`beta_0 = 3`), `t_0 = 90`. -/
+def goldRole1Schedule : WhirSchedule :=
+  { numVars := 23
+    logBlowup := 3
+    foldingFactors := [4, 4, 4, 4, 3]
+    queries := [90, 45, 30, 23, 18]
+    finalVars := 4 }
+
+/-- Role 2 (final source): `num_vars = 9, width = 4` -> `m_0 = 11`, `blowup = 8` (`beta_0 = 3`), `t_0 = 90`. -/
+def goldRole2Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 3
+    foldingFactors := [4, 3]
+    queries := [90, 45]
+    finalVars := 4 }
+
+/-- Role 3 (final helper): `num_vars = 11, width = 3` -> `m_0 = 13`, `blowup = 8` (`beta_0 = 3`), `t_0 = 90`. -/
+def goldRole3Schedule : WhirSchedule :=
+  { numVars := 13
+    logBlowup := 3
+    foldingFactors := [4, 4, 1]
+    queries := [90, 45, 30]
+    finalVars := 4 }
+
+/-- All four calibrated Goldilocks PBS WHIR role schedules. -/
+def goldPbsWhirSchedules : List WhirSchedule :=
+  [goldRole0Schedule, goldRole1Schedule, goldRole2Schedule, goldRole3Schedule]
+
+theorem goldRole0_valid : goldRole0Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole0Schedule
+  decide
+
+theorem goldRole1_valid : goldRole1Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole1Schedule
+  decide
+
+theorem goldRole2_valid : goldRole2Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole2Schedule
+  decide
+
+theorem goldRole3_valid : goldRole3Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole3Schedule
+  decide
+
+theorem goldRole0_queries_match : goldRole0Schedule.QueriesMatchSchedule 90 := by
+  intro i hi
+  simp only [goldRole0Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole1_queries_match : goldRole1Schedule.QueriesMatchSchedule 90 := by
+  intro i hi
+  simp only [goldRole1Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole2_queries_match : goldRole2Schedule.QueriesMatchSchedule 90 := by
+  intro i hi
+  simp only [goldRole2Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | i <;> first | rfl | omega
+
+theorem goldRole3_queries_match : goldRole3Schedule.QueriesMatchSchedule 90 := by
+  intro i hi
+  simp only [goldRole3Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | i <;> first | rfl | omega
+
+end FormalProof4FHE.HasteBoots.WhirParameters

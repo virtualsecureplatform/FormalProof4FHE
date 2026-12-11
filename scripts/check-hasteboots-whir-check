@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Extract and verify WHIR core verifier checks (SumcheckPoly::eval, boolean_sum, scaled_query) against Lean models."""
+
+import argparse
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+
+def extract_whir_checks(source: Path) -> str:
+    root = Path(__file__).resolve().parents[1]
+    whir_rs = (source / "pcs/src/whir.rs").read_text()
+
+    # Verify the exact snippets exist in HasteBoots/pcs/src/whir.rs
+    for snippet in [
+        "self.c0 + x * (self.c1 + x * self.c2)",
+        "self.c0 + self.c0 + self.c1 + self.c2",
+        "let t_i = (initial_queries * beta0).div_ceil(beta).max(1);",
+    ]:
+        if snippet not in whir_rs:
+            raise SystemExit(f"Expected WHIR snippet not found in pcs/src/whir.rs: {snippet}")
+
+    gold_helper = runpy.run_path(str(root / "scripts/check-hasteboots-gold-arithmetic"))
+    gold_rust = gold_helper["extract_pinned_goldilocks_arithmetic"](source)
+
+    return f"""#[derive(Copy, Clone)]
+pub struct Goldilocks(pub u64);
+
+impl core::ops::Add for Goldilocks {{
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self {{ Goldilocks(add_reduce(self.0, rhs.0)) }}
+}}
+impl core::ops::Mul for Goldilocks {{
+    type Output = Self;
+    fn mul(self, rhs: Self) -> Self {{ Goldilocks(mul_reduce(self.0, rhs.0)) }}
+}}
+
+{gold_rust}
+
+#[derive(Copy, Clone)]
+pub struct SumcheckPoly {{
+    pub c0: Goldilocks,
+    pub c1: Goldilocks,
+    pub c2: Goldilocks,
+}}
+
+impl SumcheckPoly {{
+    pub fn eval(&self, x: Goldilocks) -> Goldilocks {{
+        self.c0 + x * (self.c1 + x * self.c2)
+    }}
+
+    pub fn boolean_sum(&self) -> Goldilocks {{
+        self.c0 + self.c0 + self.c1 + self.c2
+    }}
+}}
+
+pub fn scaled_query(initial_queries: u64, beta0: u64, beta: u64) -> u64 {{
+    let prod = initial_queries * beta0;
+    let ceil_div = (prod + beta - 1) / beta;
+    if ceil_div < 1 {{ 1 }} else {{ ceil_div }}
+}}
+"""
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--source",
+        type=Path,
+        default=Path("/home/work-bleaker/kmatsuoka/sources/VC-workspace/HasteBoots"),
+        help="Path to HasteBoots repository",
+    )
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parents[1]
+    rust = extract_whir_checks(args.source)
+    proof_dir = root / "interop/aeneas/calibrated-statement"
+    gold_proof = (proof_dir / "GoldArithmeticProof.lean.in").read_text()
+    gold_proof = gold_proof.replace("namespace gold_arithmetic", "namespace whir_check")
+    gold_proof = gold_proof.replace("end gold_arithmetic", "end whir_check")
+    gold_proof = re.sub(r"^#print axioms .*$", "", gold_proof, flags=re.M)
+    whir_proof = (proof_dir / "WhirCheckProof.lean.in").read_text()
+
+    tools = root / "build/aeneas-release"
+    out = Path(tempfile.mkdtemp(prefix="whir-check-", dir=root / "build"))
+    print(f"WHIR check proof output: {out}", flush=True)
+    rs = out / "whir_check.rs"
+    ir = out / "whir_check.llbc"
+    rs.write_text(rust)
+
+    with (out / "charon.log").open("w") as log:
+        subprocess.run(
+            [tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+             "--", "--crate-name=whir_check", "--crate-type=lib", rs],
+            check=True, stdout=log, stderr=subprocess.STDOUT,
+        )
+    with (out / "aeneas.log").open("w") as log:
+        subprocess.run(
+            [tools / "aeneas", "-backend", "lean", "-abort-on-error", "-dest", out, ir],
+            check=True, stdout=log, stderr=subprocess.STDOUT,
+        )
+
+    lean = out / "WhirCheck.lean"
+    body = lean.read_text()
+    body = body.replace(
+        "import Aeneas\n",
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.NativeGoldArithmetic\nimport FormalProof4FHE.HasteBoots.WhirParameters\n",
+        1,
+    )
+    body = body.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
+    body = re.sub(r"\bover\b", "ov", body)
+    body = body + "\n" + gold_proof + "\n" + whir_proof
+    lean.write_text(body)
+
+    rel = lean.relative_to(root).as_posix()
+    with (out / "lean.log").open("w") as log:
+        proc = subprocess.run(
+            [root / "scripts/in-container", "bash", "-euc",
+             'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+             'backend=$(lake env printenv LEAN_PATH); '
+             f'LEAN_PATH="$project:$backend" lean -DwarningAsError=true /workspace/{rel}'],
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+    output = (out / "lean.log").read_text()
+    if proc.returncode != 0:
+        print(output, end="")
+        raise SystemExit(proc.returncode)
+
+    allowed = {"propext", "Classical.choice", "Quot.sound"}
+    expected = ("sumcheck_eval_mod", "sumcheck_boolean_sum_mod", "scaled_query_eq_spec")
+    for name in expected:
+        m = re.search(rf"^'whir_check\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)
+        if not m:
+            raise SystemExit(f"Missing axiom audit for whir_check.{name} in {out / 'lean.log'}")
+        axioms = {a.strip() for a in m.group(1).split(",") if a.strip()}
+        if not axioms.issubset(allowed):
+            raise SystemExit(f"Unexpected axioms for whir_check.{name}: {sorted(axioms)}")
+
+    print("Lean verified WHIR SumcheckPoly::eval, SumcheckPoly::boolean_sum, and scaled_query against Lean specs.")
+
+
+if __name__ == "__main__":
+    main()

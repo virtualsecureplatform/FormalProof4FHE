@@ -1,0 +1,81 @@
+namespace whir_check
+
+open Aeneas Aeneas.Std
+open FormalProof4FHE.HasteBoots
+open FormalProof4FHE.HasteBoots.WhirParameters
+
+theorem sumcheck_eval_mod (p : SumcheckPoly) (x : Goldilocks) :
+    ∃ r, SumcheckPoly.eval p x = .ok r ∧
+      r.bv.toFin =
+        NativeGoldArithmetic.add p.c0.bv.toFin
+          (NativeGoldArithmetic.mul x.bv.toFin
+            (NativeGoldArithmetic.add p.c1.bv.toFin
+              (NativeGoldArithmetic.mul x.bv.toFin p.c2.bv.toFin))) := by
+  unfold SumcheckPoly.eval
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact x p.c2
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact p.c1 m1
+  obtain ⟨m2, hm2, hm2_eq⟩ := mul_reduce_exact x a1
+  obtain ⟨a2, ha2, ha2_eq⟩ := add_reduce_exact p.c0 m2
+  refine ⟨a2, ?_, ?_⟩
+  · simp [hm1, ha1, hm2, ha2]
+  · rw [ha2_eq, hm2_eq, ha1_eq, hm1_eq]
+
+theorem sumcheck_boolean_sum_mod (p : SumcheckPoly) :
+    ∃ r, SumcheckPoly.boolean_sum p = .ok r ∧
+      r.bv.toFin =
+        NativeGoldArithmetic.add
+          (NativeGoldArithmetic.add
+            (NativeGoldArithmetic.add p.c0.bv.toFin p.c0.bv.toFin)
+            p.c1.bv.toFin)
+          p.c2.bv.toFin := by
+  unfold SumcheckPoly.boolean_sum
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact p.c0 p.c0
+  obtain ⟨a2, ha2, ha2_eq⟩ := add_reduce_exact a1 p.c1
+  obtain ⟨a3, ha3, ha3_eq⟩ := add_reduce_exact a2 p.c2
+  refine ⟨a3, ?_, ?_⟩
+  · simp [ha1, ha2, ha3]
+  · rw [ha3_eq, ha2_eq, ha1_eq]
+
+theorem scaled_query_eq_spec (t0 beta0 beta : Std.U64)
+    (hbeta : 0 < beta.val)
+    (hadd : t0.val * beta0.val + beta.val ≤ U64.max) :
+    ∃ r, scaled_query t0 beta0 beta = .ok r ∧
+      r.val = WhirSchedule.scaledQuery t0.val beta0.val beta.val := by
+  unfold scaled_query WhirSchedule.scaledQuery
+  have hmax := u64_max
+  obtain ⟨prod, hprod_run, hprod_val⟩ := WP.spec_imp_exists
+    (U64.mul_spec (x := t0) (y := beta0) (by omega))
+  obtain ⟨sumv, hsum_run, hsum_val⟩ := WP.spec_imp_exists
+    (U64.add_spec (x := prod) (y := beta) (by omega))
+  obtain ⟨numv, hnum_run, hnum_val⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := sumv) (y := 1#u64) (by
+      have h1 : (1#u64 : U64).val = 1 := rfl
+      omega))
+  obtain ⟨q, hq_run, hq_val⟩ := WP.spec_imp_exists
+    (U64.div_spec (x := numv) (y := beta) (by omega))
+  have hq_eq : q.val = (t0.val * beta0.val + beta.val - 1) / beta.val := by
+    have h1 : (1#u64 : U64).val = 1 := rfl
+    rw [hq_val, hnum_val.1, hsum_val, hprod_val, h1]
+  rw [hprod_run, bind_tc_ok, hsum_run, bind_tc_ok, hnum_run, bind_tc_ok, hq_run, bind_tc_ok]
+  by_cases hlt : q < 1#u64
+  · refine ⟨1#u64, ?_, ?_⟩
+    · simp [hlt]
+    · have hq0 : q.val < 1 := hlt
+      have h1 : (1#u64 : U64).val = 1 := rfl
+      omega
+  · refine ⟨q, ?_, ?_⟩
+    · simp [hlt]
+    · have hq1 : 1 ≤ q.val := by
+        change ¬ (q.val < (1#u64 : U64).val) at hlt
+        have h1 : (1#u64 : U64).val = 1 := rfl
+        omega
+      omega
+
+#print axioms sumcheck_eval_mod
+#print axioms sumcheck_boolean_sum_mod
+#print axioms scaled_query_eq_spec
+
+end whir_check
