@@ -2,6 +2,7 @@ module
 import all FormalProof4FHE.HasteBoots.WhirParameters
 import all FormalProof4FHE.HasteBoots.WhirSoundness
 import all FormalProof4FHE.HasteBoots.WhirPbsSoundness
+import all FormalProof4FHE.HasteBoots.WhirVcvio
 
 /-- info: 'FormalProof4FHE.HasteBoots.WhirSoundness.oneMinusDeltaUpper_exceeds_johnson_margin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -26,3 +27,23 @@ import all FormalProof4FHE.HasteBoots.WhirPbsSoundness
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsSoundness.whirPbs_blowup4_end_to_end_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsSoundness.whirPbs_blowup4_end_to_end_work_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVcvio.rbr_final_prob_le_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVcvio.rbr_final_prob_le_sum
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVcvio.whir_pow16_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVcvio.whir_pow16_work_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVcvio.fragmented_whir_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVcvio.fragmented_whir_work_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVcvio.zk_whir_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVcvio.zk_whir_work_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVcvio.mod_whir_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVcvio.mod_whir_work_128
