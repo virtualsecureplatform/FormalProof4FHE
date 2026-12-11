@@ -106,6 +106,26 @@ theorem whir_machine_blowup4_rom_128 {Tape : Type} [MeasurableSpace Tape]
   whirPbs_blowup4_rom_128 coins hQ forged (TapeSha512Collision inputs) rbrFlipEvent
     hcover (tape_sha512_collision_bound coins inputs hcoll_meas) hflip
 
+/-- Concrete WHIR ROM machine 128-bit security theorem (`blowup = 4, t_0 = 146, k = 5, s = 3`,
+    `GoldilocksExtension4`) with the SHA-512 collision bound discharged directly
+    from `InputIndexedOracle.law` on `Tape × World`. -/
+theorem whir_machine_fast_blowup4_rom_128 {Tape : Type} [MeasurableSpace Tape]
+    (coins : Measure Tape) [IsProbabilityMeasure coins]
+    {Q : ℕ} (hQ : Q ≤ 2 ^ 128)
+    (inputs : Tape → Fin Q → Input)
+    (hcoll_meas : MeasurableSet (TapeSha512Collision inputs))
+    (forged : Set (Tape × World))
+    (rbrFlipEvent : Fin Q → Set (Tape × World))
+    (hcover : forged ⊆ TapeSha512Collision inputs ∪ ⋃ q : Fin Q, rbrFlipEvent q)
+    (hflip : ∀ q : Fin Q,
+      (coins.prod law) (rbrFlipEvent q) ≤
+        ENNReal.ofReal ((whirPbsTotalRbrError
+          goldRole0FastBlowup4Schedule goldRole1FastBlowup4Schedule
+          goldRole2FastBlowup4Schedule goldRole3FastBlowup4Schedule goldExt4Size : ℚ) : ℝ)) :
+    (2 : ENNReal) ^ 128 * (coins.prod law) forged ≤ (Q : ENNReal) :=
+  whirPbs_fast_blowup4_rom_128 coins hQ forged (TapeSha512Collision inputs) rbrFlipEvent
+    hcover (tape_sha512_collision_bound coins inputs hcoll_meas) hflip
+
 /-! ### 2. Formal Honest-Verifier Zero-Knowledge (HVZK) Perfect Hiding Theorem -/
 
 /-- Masking map `r ↦ f + ρ • r` used by ZK-WHIR (`prove_zk`). -/

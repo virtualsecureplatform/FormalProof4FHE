@@ -88,4 +88,32 @@ theorem whirPbs_blowup4_end_to_end_work_128 {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
       (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) :=
   bcs_work_security_128 whirPbs_blowup4_total_rbr_129 hQ
 
+/-- End-to-end Protocol-12 WHIR PBS (`blowup = 4, t_0 = 146, k = 5, s = 3`,
+    `GoldilocksExtension4`) total RBR soundness error is strictly `<= 2^(-129)`
+    under the unconditional Johnson bound. -/
+theorem whirPbs_fast_blowup4_total_rbr_129 :
+    whirPbsTotalRbrError
+      goldRole0FastBlowup4Schedule goldRole1FastBlowup4Schedule
+      goldRole2FastBlowup4Schedule goldRole3FastBlowup4Schedule goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
+  unfold whirPbsTotalRbrError
+  have hpiop := pbsAlgebraicPiopError_ext4_le
+  have h0 := goldRole0_fast_blowup4_multiroot_ext4_rbr_132
+  have h1 := goldRole1_fast_blowup4_multiroot_ext4_rbr_132
+  have h2 := goldRole2_fast_blowup4_multiroot_ext4_rbr_132
+  have h3 := goldRole3_fast_blowup4_multiroot_ext4_rbr_132
+  have hfive : (5 : ℚ) * ((1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ)) ≤
+      (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by norm_num
+  linarith
+
+/-- Complete end-to-end 128-bit BCS/Fiat-Shamir work-to-forge security for fast
+    `k = 5, s = 3` WHIR Protocol-12 PBS over `GoldilocksExtension4` (`B = 4, t_0 = 146`). -/
+theorem whirPbs_fast_blowup4_end_to_end_work_128 {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
+    bcsForgingBound
+      (whirPbsTotalRbrError
+        goldRole0FastBlowup4Schedule goldRole1FastBlowup4Schedule
+        goldRole2FastBlowup4Schedule goldRole3FastBlowup4Schedule goldExt4Size) Q ≤
+      (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) :=
+  bcs_work_security_128 whirPbs_fast_blowup4_total_rbr_129 hQ
+
 end FormalProof4FHE.HasteBoots.WhirPbsSoundness

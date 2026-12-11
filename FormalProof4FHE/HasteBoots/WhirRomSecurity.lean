@@ -295,6 +295,31 @@ theorem whirPbs_blowup4_rom_128 {Tape : Type} [MeasurableSpace Tape]
   exact (whir_rom_forging_measure_le coins Q _ hnn forged collisionEvent rbrFlipEvent
     hcover hcoll hflip).trans (ofReal_rat_le_of_le (whirPbs_blowup4_end_to_end_work_128 hQ))
 
+/-- Direct ROM 128-bit work-to-forge security theorem on `InputIndexedOracle.law` for
+    fast `k = 5, s = 3` WHIR Protocol-12 PBS (`blowup = 4, t_0 = 146`, `GoldilocksExtension4`):
+    `(2 ^ 128) * (coins.prod law) forged ≤ Q` for every `Q ≤ 2 ^ 128`. -/
+theorem whirPbs_fast_blowup4_rom_128 {Tape : Type} [MeasurableSpace Tape]
+    (coins : Measure Tape) {Q : ℕ} (hQ : Q ≤ 2 ^ 128)
+    (forged collisionEvent : Set (Tape × World))
+    (rbrFlipEvent : Fin Q → Set (Tape × World))
+    (hcover : forged ⊆ collisionEvent ∪ ⋃ q : Fin Q, rbrFlipEvent q)
+    (hcoll : (coins.prod law) collisionEvent ≤ ((Q : ENNReal) ^ 2) / ((2 ^ 512 : ℕ) : ENNReal))
+    (hflip : ∀ q : Fin Q,
+      (coins.prod law) (rbrFlipEvent q) ≤
+        ENNReal.ofReal ((whirPbsTotalRbrError
+          goldRole0FastBlowup4Schedule goldRole1FastBlowup4Schedule
+          goldRole2FastBlowup4Schedule goldRole3FastBlowup4Schedule goldExt4Size : ℚ) : ℝ)) :
+    (2 : ENNReal) ^ 128 * (coins.prod law) forged ≤ (Q : ENNReal) := by
+  have hnn : 0 ≤ whirPbsTotalRbrError
+      goldRole0FastBlowup4Schedule goldRole1FastBlowup4Schedule
+      goldRole2FastBlowup4Schedule goldRole3FastBlowup4Schedule goldExt4Size := by
+    unfold whirPbsTotalRbrError pbsAlgebraicPiopError
+    refine add_nonneg (add_nonneg (add_nonneg (add_nonneg (by positivity) ?_) ?_) ?_) ?_ <;>
+      exact totalMultiRootRbrError_nonneg _ _ _ _ _
+  apply work_128_of_ofReal_le
+  exact (whir_rom_forging_measure_le coins Q _ hnn forged collisionEvent rbrFlipEvent
+    hcover hcoll hflip).trans (ofReal_rat_le_of_le (whirPbs_fast_blowup4_end_to_end_work_128 hQ))
+
 end
 
 end FormalProof4FHE.HasteBoots.WhirRomSecurity

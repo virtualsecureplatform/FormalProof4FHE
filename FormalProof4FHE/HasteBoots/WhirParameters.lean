@@ -36,6 +36,8 @@ structure WhirSchedule where
   queries : List ℕ
   /-- Remaining variables `m_M` sent in the clear. -/
   finalVars : ℕ
+  /-- Per-round log2 domain shrink `[s_0, ..., s_{M-1}]` (`|L_{i+1}| = |L_i| / 2^{s_i}`). -/
+  domainShifts : List ℕ := foldingFactors.map (fun _ => 1)
 deriving DecidableEq, Repr
 
 namespace WhirSchedule
@@ -47,13 +49,13 @@ def numRounds (s : WhirSchedule) : ℕ := s.foldingFactors.length
 def roundVars (s : WhirSchedule) (i : ℕ) : ℕ :=
   s.numVars - (s.foldingFactors.take i).sum
 
-/-- Log2 inverse rate `beta_i` at round `i` (`beta_0 = logBlowup`, `beta_{i+1} = beta_i + k_i - 1`). -/
+/-- Log2 inverse rate `beta_i` at round `i` (`beta_0 = logBlowup`, `beta_{i+1} = beta_i + k_i - s_i`). -/
 def roundLogInvRate (s : WhirSchedule) (i : ℕ) : ℕ :=
-  s.logBlowup + ((s.foldingFactors.take i).map (fun k => k - 1)).sum
+  s.logBlowup + (((s.foldingFactors.zip s.domainShifts).take i).map (fun p => p.1 - p.2)).sum
 
-/-- Log2 domain size `L_i = m_0 + beta_0 - i` at round `i`. -/
+/-- Log2 domain size `L_i = m_0 + beta_0 - sum_{j < i} s_j` at round `i`. -/
 def roundDomainBits (s : WhirSchedule) (i : ℕ) : ℕ :=
-  s.numVars + s.logBlowup - i
+  s.numVars + s.logBlowup - (s.domainShifts.take i).sum
 
 /-- Structural validity matching `pcs::whir::Parameters::with_schedule`. -/
 def Valid (s : WhirSchedule) : Prop :=
@@ -61,9 +63,11 @@ def Valid (s : WhirSchedule) : Prop :=
   1 ≤ s.logBlowup ∧
   0 < s.foldingFactors.length ∧
   s.foldingFactors.length = s.queries.length ∧
+  s.domainShifts.length = s.foldingFactors.length ∧
   s.foldingFactors.sum + s.finalVars = s.numVars ∧
   (∀ k ∈ s.foldingFactors, 1 ≤ k) ∧
-  (∀ t ∈ s.queries, 1 ≤ t)
+  (∀ t ∈ s.queries, 1 ≤ t) ∧
+  (∀ p ∈ s.foldingFactors.zip s.domainShifts, 1 ≤ p.2 ∧ p.2 ≤ p.1)
 
 /-- Rate-scaled query count formula `t_i = ceil(t_0 * beta_0 / beta_i)` from `pcs/src/whir.rs`. -/
 def scaledQuery (t0 beta0 beta : ℕ) : ℕ :=
@@ -265,5 +269,82 @@ theorem goldRole3Blowup4_queries_match : goldRole3Blowup4Schedule.QueriesMatchSc
   intro i hi
   simp only [goldRole3Blowup4Schedule, List.length_cons, List.length_nil] at hi
   rcases i with _ | _ | _ | i <;> first | rfl | omega
+
+/-- Fast Blowup-4 (`beta_0 = 2`, `t_0 = 146`, `k = 5, s = 3` -> 8x domain shrink/round)
+    Role 0 (`m_0 = 21`) schedule matching `pcs::whir::Parameters::new(21, 4, 146)`. -/
+def goldRole0FastBlowup4Schedule : WhirSchedule :=
+  { numVars := 21
+    logBlowup := 2
+    foldingFactors := [5, 5, 5, 2]
+    domainShifts := [3, 3, 3, 1]
+    queries := [146, 73, 49, 37]
+    finalVars := 4 }
+
+/-- Fast Blowup-4 (`k = 5, s = 3`, `t_0 = 146`) Role 1 (`m_0 = 23`) schedule. -/
+def goldRole1FastBlowup4Schedule : WhirSchedule :=
+  { numVars := 23
+    logBlowup := 2
+    foldingFactors := [5, 5, 5, 4]
+    domainShifts := [3, 3, 3, 2]
+    queries := [146, 73, 49, 37]
+    finalVars := 4 }
+
+/-- Fast Blowup-4 (`k = 5, s = 3`, `t_0 = 146`) Role 2 (`m_0 = 11`) schedule. -/
+def goldRole2FastBlowup4Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 2
+    foldingFactors := [5, 2]
+    domainShifts := [3, 1]
+    queries := [146, 73]
+    finalVars := 4 }
+
+/-- Fast Blowup-4 (`k = 5, s = 3`, `t_0 = 146`) Role 3 (`m_0 = 13`) schedule. -/
+def goldRole3FastBlowup4Schedule : WhirSchedule :=
+  { numVars := 13
+    logBlowup := 2
+    foldingFactors := [5, 4]
+    domainShifts := [3, 2]
+    queries := [146, 73]
+    finalVars := 4 }
+
+theorem goldRole0FastBlowup4_valid : goldRole0FastBlowup4Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole0FastBlowup4Schedule
+  decide
+
+theorem goldRole1FastBlowup4_valid : goldRole1FastBlowup4Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole1FastBlowup4Schedule
+  decide
+
+theorem goldRole2FastBlowup4_valid : goldRole2FastBlowup4Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole2FastBlowup4Schedule
+  decide
+
+theorem goldRole3FastBlowup4_valid : goldRole3FastBlowup4Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole3FastBlowup4Schedule
+  decide
+
+theorem goldRole0FastBlowup4_queries_match :
+    goldRole0FastBlowup4Schedule.QueriesMatchSchedule 146 := by
+  intro i hi
+  simp only [goldRole0FastBlowup4Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole1FastBlowup4_queries_match :
+    goldRole1FastBlowup4Schedule.QueriesMatchSchedule 146 := by
+  intro i hi
+  simp only [goldRole1FastBlowup4Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole2FastBlowup4_queries_match :
+    goldRole2FastBlowup4Schedule.QueriesMatchSchedule 146 := by
+  intro i hi
+  simp only [goldRole2FastBlowup4Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | i <;> first | rfl | omega
+
+theorem goldRole3FastBlowup4_queries_match :
+    goldRole3FastBlowup4Schedule.QueriesMatchSchedule 146 := by
+  intro i hi
+  simp only [goldRole3FastBlowup4Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | i <;> first | rfl | omega
 
 end FormalProof4FHE.HasteBoots.WhirParameters
