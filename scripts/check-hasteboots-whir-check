@@ -18,6 +18,9 @@ def extract_whir_checks(source: Path) -> str:
         "self.c0 + x * (self.c1 + x * self.c2)",
         "self.c0 + self.c0 + self.c1 + self.c2",
         "let t_i = (initial_queries * beta0).div_ceil(beta).max(1);",
+        "(E::one() - p) * (E::one() - x) + p * x",
+        "((a + b) + alpha * (a - b) * x_inv) * inv_two",
+        "cur[2 * i] + z_pow * (cur[2 * i + 1] - cur[2 * i])",
     ]:
         if snippet not in whir_rs:
             raise SystemExit(f"Expected WHIR snippet not found in pcs/src/whir.rs: {snippet}")
@@ -31,6 +34,10 @@ pub struct Goldilocks(pub u64);
 impl core::ops::Add for Goldilocks {{
     type Output = Self;
     fn add(self, rhs: Self) -> Self {{ Goldilocks(add_reduce(self.0, rhs.0)) }}
+}}
+impl core::ops::Sub for Goldilocks {{
+    type Output = Self;
+    fn sub(self, rhs: Self) -> Self {{ Goldilocks(sub_reduce(self.0, rhs.0)) }}
 }}
 impl core::ops::Mul for Goldilocks {{
     type Output = Self;
@@ -60,6 +67,25 @@ pub fn scaled_query(initial_queries: u64, beta0: u64, beta: u64) -> u64 {{
     let prod = initial_queries * beta0;
     let ceil_div = (prod + beta - 1) / beta;
     if ceil_div < 1 {{ 1 }} else {{ ceil_div }}
+}}
+
+pub fn eq_term_gold(p: Goldilocks, x: Goldilocks) -> Goldilocks {{
+    let one = Goldilocks(1);
+    (one - p) * (one - x) + p * x
+}}
+
+pub fn fold_pair_gold(
+    a: Goldilocks,
+    b: Goldilocks,
+    alpha: Goldilocks,
+    x_inv: Goldilocks,
+    inv_two: Goldilocks,
+) -> Goldilocks {{
+    ((a + b) + alpha * (a - b) * x_inv) * inv_two
+}}
+
+pub fn eval_step_gold(c0: Goldilocks, c1: Goldilocks, z_pow: Goldilocks) -> Goldilocks {{
+    c0 + z_pow * (c1 - c0)
 }}
 """
 
@@ -129,7 +155,14 @@ def main() -> None:
         raise SystemExit(proc.returncode)
 
     allowed = {"propext", "Classical.choice", "Quot.sound"}
-    expected = ("sumcheck_eval_mod", "sumcheck_boolean_sum_mod", "scaled_query_eq_spec")
+    expected = (
+        "sumcheck_eval_mod",
+        "sumcheck_boolean_sum_mod",
+        "scaled_query_eq_spec",
+        "eq_term_gold_exact",
+        "fold_pair_gold_exact",
+        "eval_step_gold_exact",
+    )
     for name in expected:
         m = re.search(rf"^'whir_check\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)
         if not m:

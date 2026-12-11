@@ -4,6 +4,7 @@ import all FormalProof4FHE.HasteBoots.WhirSoundness
 import all FormalProof4FHE.HasteBoots.WhirPbsSoundness
 import all FormalProof4FHE.HasteBoots.WhirVcvio
 import all FormalProof4FHE.HasteBoots.WhirRomSecurity
+import all FormalProof4FHE.HasteBoots.WhirZkAndMachine
 
 /-- info: 'FormalProof4FHE.HasteBoots.WhirSoundness.oneMinusDeltaUpper_exceeds_johnson_margin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -64,3 +65,19 @@ import all FormalProof4FHE.HasteBoots.WhirRomSecurity
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRomSecurity.whirPbs_blowup4_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRomSecurity.whirPbs_blowup4_rom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirZkAndMachine.whir_machine_blowup8_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirZkAndMachine.whir_machine_blowup8_rom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirZkAndMachine.whir_machine_blowup4_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirZkAndMachine.whir_machine_blowup4_rom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirZkAndMachine.whir_zk_perfect_hiding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirZkAndMachine.whir_zk_perfect_hiding
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirZkAndMachine.whir_zk_simulator_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirZkAndMachine.whir_zk_simulator_exact

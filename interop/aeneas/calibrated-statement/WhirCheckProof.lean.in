@@ -74,8 +74,74 @@ theorem scaled_query_eq_spec (t0 beta0 beta : Std.U64)
         omega
       omega
 
+theorem eq_term_gold_exact (p x : Goldilocks) :
+    ∃ r, eq_term_gold p x = .ok r ∧
+      r.bv.toFin =
+        NativeGoldArithmetic.add
+          (NativeGoldArithmetic.mul
+            (NativeGoldArithmetic.sub (1#u64 : Std.U64).bv.toFin p.bv.toFin)
+            (NativeGoldArithmetic.sub (1#u64 : Std.U64).bv.toFin x.bv.toFin))
+          (NativeGoldArithmetic.mul p.bv.toFin x.bv.toFin) := by
+  unfold eq_term_gold
+  unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨s1, hs1, hs1_eq⟩ := sub_reduce_exact 1#u64 p
+  obtain ⟨s2, hs2, hs2_eq⟩ := sub_reduce_exact 1#u64 x
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact s1 s2
+  obtain ⟨m2, hm2, hm2_eq⟩ := mul_reduce_exact p x
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact m1 m2
+  refine ⟨a1, ?_, ?_⟩
+  · simp [hs1, hs2, hm1, hm2, ha1]
+  · rw [ha1_eq, hm1_eq, hm2_eq, hs1_eq, hs2_eq]
+
+theorem fold_pair_gold_exact (a b alpha x_inv inv_two : Goldilocks) :
+    ∃ r, fold_pair_gold a b alpha x_inv inv_two = .ok r ∧
+      r.bv.toFin =
+        NativeGoldArithmetic.mul
+          (NativeGoldArithmetic.add
+            (NativeGoldArithmetic.add a.bv.toFin b.bv.toFin)
+            (NativeGoldArithmetic.mul
+              (NativeGoldArithmetic.mul alpha.bv.toFin
+                (NativeGoldArithmetic.sub a.bv.toFin b.bv.toFin))
+              x_inv.bv.toFin))
+          inv_two.bv.toFin := by
+  unfold fold_pair_gold
+  unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact a b
+  obtain ⟨s1, hs1, hs1_eq⟩ := sub_reduce_exact a b
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact alpha s1
+  obtain ⟨m2, hm2, hm2_eq⟩ := mul_reduce_exact m1 x_inv
+  obtain ⟨a2, ha2, ha2_eq⟩ := add_reduce_exact a1 m2
+  obtain ⟨m3, hm3, hm3_eq⟩ := mul_reduce_exact a2 inv_two
+  refine ⟨m3, ?_, ?_⟩
+  · simp [ha1, hs1, hm1, hm2, ha2, hm3]
+  · rw [hm3_eq, ha2_eq, ha1_eq, hm2_eq, hm1_eq, hs1_eq]
+
+theorem eval_step_gold_exact (c0 c1 z_pow : Goldilocks) :
+    ∃ r, eval_step_gold c0 c1 z_pow = .ok r ∧
+      r.bv.toFin =
+        NativeGoldArithmetic.add c0.bv.toFin
+          (NativeGoldArithmetic.mul z_pow.bv.toFin
+            (NativeGoldArithmetic.sub c1.bv.toFin c0.bv.toFin)) := by
+  unfold eval_step_gold
+  unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨s1, hs1, hs1_eq⟩ := sub_reduce_exact c1 c0
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact z_pow s1
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact c0 m1
+  refine ⟨a1, ?_, ?_⟩
+  · simp [hs1, hm1, ha1]
+  · rw [ha1_eq, hm1_eq, hs1_eq]
+
 #print axioms sumcheck_eval_mod
 #print axioms sumcheck_boolean_sum_mod
 #print axioms scaled_query_eq_spec
+#print axioms eq_term_gold_exact
+#print axioms fold_pair_gold_exact
+#print axioms eval_step_gold_exact
 
 end whir_check
