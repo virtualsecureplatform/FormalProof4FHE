@@ -148,4 +148,122 @@ theorem goldRole3_queries_match : goldRole3Schedule.QueriesMatchSchedule 90 := b
   simp only [goldRole3Schedule, List.length_cons, List.length_nil] at hi
   rcases i with _ | _ | _ | i <;> first | rfl | omega
 
+/-- Blowup-8 (`beta_0 = 3`, `t_0 = 92`) full-PBS schedules with `<= 2^(-132)` per-role
+    headroom so the 4-role + PIOP sum is strictly `<= 2^(-129)`. -/
+def goldRole0PbsSchedule : WhirSchedule :=
+  { numVars := 21
+    logBlowup := 3
+    foldingFactors := [4, 4, 4, 4, 1]
+    queries := [92, 46, 31, 23, 19]
+    finalVars := 4 }
+
+def goldRole1PbsSchedule : WhirSchedule :=
+  { numVars := 23
+    logBlowup := 3
+    foldingFactors := [4, 4, 4, 4, 3]
+    queries := [92, 46, 31, 23, 19]
+    finalVars := 4 }
+
+def goldRole2PbsSchedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 3
+    foldingFactors := [4, 3]
+    queries := [92, 46]
+    finalVars := 4 }
+
+def goldRole3PbsSchedule : WhirSchedule :=
+  { numVars := 13
+    logBlowup := 3
+    foldingFactors := [4, 4, 1]
+    queries := [92, 46, 31]
+    finalVars := 4 }
+
+theorem goldRole0Pbs_queries_match : goldRole0PbsSchedule.QueriesMatchSchedule 92 := by
+  intro i hi
+  simp only [goldRole0PbsSchedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole1Pbs_queries_match : goldRole1PbsSchedule.QueriesMatchSchedule 92 := by
+  intro i hi
+  simp only [goldRole1PbsSchedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole2Pbs_queries_match : goldRole2PbsSchedule.QueriesMatchSchedule 92 := by
+  intro i hi
+  simp only [goldRole2PbsSchedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | i <;> first | rfl | omega
+
+theorem goldRole3Pbs_queries_match : goldRole3PbsSchedule.QueriesMatchSchedule 92 := by
+  intro i hi
+  simp only [goldRole3PbsSchedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | i <;> first | rfl | omega
+
+/-- Blowup-4 (`beta_0 = 2`, `t_0 = 146`) Role 0 (`m_0 = 21`) schedule for lower RAM & faster FFT. -/
+def goldRole0Blowup4Schedule : WhirSchedule :=
+  { numVars := 21
+    logBlowup := 2
+    foldingFactors := [4, 4, 4, 4, 1]
+    queries := [146, 59, 37, 27, 21]
+    finalVars := 4 }
+
+/-- Blowup-4 (`beta_0 = 2`, `t_0 = 146`) Role 1 (`m_0 = 23`) schedule. -/
+def goldRole1Blowup4Schedule : WhirSchedule :=
+  { numVars := 23
+    logBlowup := 2
+    foldingFactors := [4, 4, 4, 4, 3]
+    queries := [146, 59, 37, 27, 21]
+    finalVars := 4 }
+
+/-- Blowup-4 (`beta_0 = 2`, `t_0 = 146`) Role 2 (`m_0 = 11`) schedule. -/
+def goldRole2Blowup4Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 2
+    foldingFactors := [4, 3]
+    queries := [146, 59]
+    finalVars := 4 }
+
+/-- Blowup-4 (`beta_0 = 2`, `t_0 = 146`) Role 3 (`m_0 = 13`) schedule. -/
+def goldRole3Blowup4Schedule : WhirSchedule :=
+  { numVars := 13
+    logBlowup := 2
+    foldingFactors := [4, 4, 1]
+    queries := [146, 59, 37]
+    finalVars := 4 }
+
+theorem goldRole0Blowup4_valid : goldRole0Blowup4Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole0Blowup4Schedule
+  decide
+
+theorem goldRole1Blowup4_valid : goldRole1Blowup4Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole1Blowup4Schedule
+  decide
+
+theorem goldRole2Blowup4_valid : goldRole2Blowup4Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole2Blowup4Schedule
+  decide
+
+theorem goldRole3Blowup4_valid : goldRole3Blowup4Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole3Blowup4Schedule
+  decide
+
+theorem goldRole0Blowup4_queries_match : goldRole0Blowup4Schedule.QueriesMatchSchedule 146 := by
+  intro i hi
+  simp only [goldRole0Blowup4Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole1Blowup4_queries_match : goldRole1Blowup4Schedule.QueriesMatchSchedule 146 := by
+  intro i hi
+  simp only [goldRole1Blowup4Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole2Blowup4_queries_match : goldRole2Blowup4Schedule.QueriesMatchSchedule 146 := by
+  intro i hi
+  simp only [goldRole2Blowup4Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | i <;> first | rfl | omega
+
+theorem goldRole3Blowup4_queries_match : goldRole3Blowup4Schedule.QueriesMatchSchedule 146 := by
+  intro i hi
+  simp only [goldRole3Blowup4Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | i <;> first | rfl | omega
+
 end FormalProof4FHE.HasteBoots.WhirParameters

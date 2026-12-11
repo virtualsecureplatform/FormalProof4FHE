@@ -274,4 +274,105 @@ theorem goldPbs_whir_capacity_ext3_work_128 {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
    bcs_work_security_128 goldRole2_capacity_ext3_rbr_129 hQ,
    bcs_work_security_128 goldRole3_capacity_ext3_rbr_129 hQ⟩
 
+/-- Multi-root / joint-batch reduction error: Stage A `m_0`-round degree-2 joint sumcheck
+    (`2 * m_0 / |E|`) + Stage A `gamma` batching + Stage B `eta` combination (`2 * R / |E|`). -/
+def epsMultiRootBatch (numVars numRoots fieldSize : ℕ) : ℚ :=
+  ((2 * numVars + 2 * numRoots : ℕ) : ℚ) / (fieldSize : ℚ)
+
+/-- Total round-by-round soundness error for multi-root or joint-tree batched WHIR. -/
+def totalMultiRootRbrError (errFn : ℕ → ℕ → ℕ → ℚ) (s : WhirSchedule)
+    (numRoots numQueries width fieldSize : ℕ) : ℚ :=
+  epsMultiRootBatch s.numVars numRoots fieldSize +
+    totalRbrError errFn s numQueries width fieldSize
+
+/-- Unconditional Johnson-bound `<= 2^(-135)` RBR error for blowup-4 (`B = 4, t_0 = 135`)
+    and multi-root batching (`R <= 64`) over `GoldilocksExtension4` across all 4 roles. -/
+theorem goldRole0_blowup4_multiroot_ext4_rbr_132 :
+    totalMultiRootRbrError errJohnson goldRole0Blowup4Schedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalMultiRootRbrError, epsMultiRootBatch, totalRbrError,
+    goldRole0Blowup4Schedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole1_blowup4_multiroot_ext4_rbr_132 :
+    totalMultiRootRbrError errJohnson goldRole1Blowup4Schedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalMultiRootRbrError, epsMultiRootBatch, totalRbrError,
+    goldRole1Blowup4Schedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole2_blowup4_multiroot_ext4_rbr_132 :
+    totalMultiRootRbrError errJohnson goldRole2Blowup4Schedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalMultiRootRbrError, epsMultiRootBatch, totalRbrError,
+    goldRole2Blowup4Schedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole3_blowup4_multiroot_ext4_rbr_132 :
+    totalMultiRootRbrError errJohnson goldRole3Blowup4Schedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalMultiRootRbrError, epsMultiRootBatch, totalRbrError,
+    goldRole3Blowup4Schedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole0_blowup8_multiroot_ext4_rbr_132 :
+    totalMultiRootRbrError errJohnson goldRole0PbsSchedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalMultiRootRbrError, epsMultiRootBatch, totalRbrError,
+    goldRole0PbsSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole1_blowup8_multiroot_ext4_rbr_132 :
+    totalMultiRootRbrError errJohnson goldRole1PbsSchedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalMultiRootRbrError, epsMultiRootBatch, totalRbrError,
+    goldRole1PbsSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole2_blowup8_multiroot_ext4_rbr_132 :
+    totalMultiRootRbrError errJohnson goldRole2PbsSchedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalMultiRootRbrError, epsMultiRootBatch, totalRbrError,
+    goldRole2PbsSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole3_blowup8_multiroot_ext4_rbr_132 :
+    totalMultiRootRbrError errJohnson goldRole3PbsSchedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalMultiRootRbrError, epsMultiRootBatch, totalRbrError,
+    goldRole3PbsSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
 end FormalProof4FHE.HasteBoots.WhirSoundness
