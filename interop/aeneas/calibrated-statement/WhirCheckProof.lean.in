@@ -137,11 +137,72 @@ theorem eval_step_gold_exact (c0 c1 z_pow : Goldilocks) :
   · simp [hs1, hm1, ha1]
   · rw [ha1_eq, hm1_eq, hs1_eq]
 
+theorem cubic_eval_mod (p : CubicPoly) (x : Goldilocks) :
+    ∃ r, CubicPoly.eval p x = .ok r ∧
+      r.bv.toFin =
+        NativeGoldArithmetic.add p.c0.bv.toFin
+          (NativeGoldArithmetic.mul x.bv.toFin
+            (NativeGoldArithmetic.add p.c1.bv.toFin
+              (NativeGoldArithmetic.mul x.bv.toFin
+                (NativeGoldArithmetic.add p.c2.bv.toFin
+                  (NativeGoldArithmetic.mul x.bv.toFin p.c3.bv.toFin))))) := by
+  unfold CubicPoly.eval
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact x p.c3
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact p.c2 m1
+  obtain ⟨m2, hm2, hm2_eq⟩ := mul_reduce_exact x a1
+  obtain ⟨a2, ha2, ha2_eq⟩ := add_reduce_exact p.c1 m2
+  obtain ⟨m3, hm3, hm3_eq⟩ := mul_reduce_exact x a2
+  obtain ⟨a3, ha3, ha3_eq⟩ := add_reduce_exact p.c0 m3
+  refine ⟨a3, ?_, ?_⟩
+  · simp [hm1, ha1, hm2, ha2, hm3, ha3]
+  · rw [ha3_eq, hm3_eq, ha2_eq, hm2_eq, ha1_eq, hm1_eq]
+
+theorem cubic_boolean_sum_mod (p : CubicPoly) :
+    ∃ r, CubicPoly.boolean_sum p = .ok r ∧
+      r.bv.toFin =
+        NativeGoldArithmetic.add
+          (NativeGoldArithmetic.add
+            (NativeGoldArithmetic.add
+              (NativeGoldArithmetic.add p.c0.bv.toFin p.c0.bv.toFin)
+              p.c1.bv.toFin)
+            p.c2.bv.toFin)
+          p.c3.bv.toFin := by
+  unfold CubicPoly.boolean_sum
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact p.c0 p.c0
+  obtain ⟨a2, ha2, ha2_eq⟩ := add_reduce_exact a1 p.c1
+  obtain ⟨a3, ha3, ha3_eq⟩ := add_reduce_exact a2 p.c2
+  obtain ⟨a4, ha4, ha4_eq⟩ := add_reduce_exact a3 p.c3
+  refine ⟨a4, ?_, ?_⟩
+  · simp [ha1, ha2, ha3, ha4]
+  · rw [ha4_eq, ha3_eq, ha2_eq, ha1_eq]
+
+theorem gkr_fraction_numer_exact (p0 p1 q0 q1 : Goldilocks) :
+    ∃ r, gkr_fraction_numer_gold p0 p1 q0 q1 = .ok r ∧
+      r.bv.toFin =
+        NativeGoldArithmetic.add
+          (NativeGoldArithmetic.mul p0.bv.toFin q1.bv.toFin)
+          (NativeGoldArithmetic.mul p1.bv.toFin q0.bv.toFin) := by
+  unfold gkr_fraction_numer_gold
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact p0 q1
+  obtain ⟨m2, hm2, hm2_eq⟩ := mul_reduce_exact p1 q0
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact m1 m2
+  refine ⟨a1, ?_, ?_⟩
+  · simp [hm1, hm2, ha1]
+  · rw [ha1_eq, hm1_eq, hm2_eq]
+
 #print axioms sumcheck_eval_mod
 #print axioms sumcheck_boolean_sum_mod
 #print axioms scaled_query_eq_spec
 #print axioms eq_term_gold_exact
 #print axioms fold_pair_gold_exact
 #print axioms eval_step_gold_exact
+#print axioms cubic_eval_mod
+#print axioms cubic_boolean_sum_mod
+#print axioms gkr_fraction_numer_exact
 
 end whir_check

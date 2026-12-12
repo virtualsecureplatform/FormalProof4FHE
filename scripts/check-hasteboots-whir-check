@@ -12,6 +12,7 @@ import tempfile
 def extract_whir_checks(source: Path) -> str:
     root = Path(__file__).resolve().parents[1]
     whir_rs = (source / "pcs/src/whir.rs").read_text()
+    gkr_rs = (source / "snarks/src/packed_extension_lookup/canonical/gkr.rs").read_text()
 
     # Verify the exact snippets exist in HasteBoots/pcs/src/whir.rs
     for snippet in [
@@ -21,9 +22,19 @@ def extract_whir_checks(source: Path) -> str:
         "(E::one() - p) * (E::one() - x) + p * x",
         "((a + b) + alpha * (a - b) * x_inv) * inv_two",
         "cur[2 * i] + z_pow * (cur[2 * i + 1] - cur[2 * i])",
+        "leading_zero_bits(digest) >= pow_bits",
     ]:
         if snippet not in whir_rs:
             raise SystemExit(f"Expected WHIR snippet not found in pcs/src/whir.rs: {snippet}")
+
+    # Verify the exact LogUp-GKR verifier snippets exist in HasteBoots/snarks/.../gkr.rs
+    for snippet in [
+        "self.c0 + x * (self.c1 + x * (self.c2 + x * self.c3))",
+        "self.c0 + self.c0 + self.c1 + self.c2 + self.c3",
+        "p0 * q1 + p1 * q0",
+    ]:
+        if snippet not in gkr_rs:
+            raise SystemExit(f"Expected LogUp-GKR snippet not found in gkr.rs: {snippet}")
 
     gold_helper = runpy.run_path(str(root / "scripts/check-hasteboots-gold-arithmetic"))
     gold_rust = gold_helper["extract_pinned_goldilocks_arithmetic"](source)
@@ -86,6 +97,33 @@ pub fn fold_pair_gold(
 
 pub fn eval_step_gold(c0: Goldilocks, c1: Goldilocks, z_pow: Goldilocks) -> Goldilocks {{
     c0 + z_pow * (c1 - c0)
+}}
+
+#[derive(Copy, Clone)]
+pub struct CubicPoly {{
+    pub c0: Goldilocks,
+    pub c1: Goldilocks,
+    pub c2: Goldilocks,
+    pub c3: Goldilocks,
+}}
+
+impl CubicPoly {{
+    pub fn eval(&self, x: Goldilocks) -> Goldilocks {{
+        self.c0 + x * (self.c1 + x * (self.c2 + x * self.c3))
+    }}
+
+    pub fn boolean_sum(&self) -> Goldilocks {{
+        self.c0 + self.c0 + self.c1 + self.c2 + self.c3
+    }}
+}}
+
+pub fn gkr_fraction_numer_gold(
+    p0: Goldilocks,
+    p1: Goldilocks,
+    q0: Goldilocks,
+    q1: Goldilocks,
+) -> Goldilocks {{
+    p0 * q1 + p1 * q0
 }}
 """
 
@@ -162,6 +200,9 @@ def main() -> None:
         "eq_term_gold_exact",
         "fold_pair_gold_exact",
         "eval_step_gold_exact",
+        "cubic_eval_mod",
+        "cubic_boolean_sum_mod",
+        "gkr_fraction_numer_exact",
     )
     for name in expected:
         m = re.search(rf"^'whir_check\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)
@@ -171,7 +212,7 @@ def main() -> None:
         if not axioms.issubset(allowed):
             raise SystemExit(f"Unexpected axioms for whir_check.{name}: {sorted(axioms)}")
 
-    print("Lean verified WHIR SumcheckPoly::eval, SumcheckPoly::boolean_sum, and scaled_query against Lean specs.")
+    print("Lean verified WHIR SumcheckPoly, scaled_query, LogUp-GKR CubicPoly, and fraction gate against Lean specs.")
 
 
 if __name__ == "__main__":

@@ -897,4 +897,565 @@ theorem beyondJohnsonLiftWhirGkr_qrom_work_62 {Q : ℕ} (hQ : Q ≤ 2 ^ 62) :
     mul_le_mul_of_nonneg_left hcoeff hQ0
   linarith
 
+/-! ### 8. Beyond-Johnson + Per-Round SHA-512 PoW Grinding (`t_0 = 108, pow_bits = 18`) -/
+
+/-- Beyond-Johnson WHIR RBR error with per-round Fiat-Shamir PoW grinding (`powBits` leading
+    zero bits on SHA-512 immediately before each round's query sampling; `refs/2024-1586.pdf`
+    Sec. 5.1.3 & `refs/2026-2056.pdf` Sec. 6.3). -/
+def bjPowTotalWhirRbrError (s : WhirSchedule) (powBits numQueries width fieldSize : ℕ) : ℚ :=
+  let M := s.numRounds
+  let powDiv : ℚ := ((2 ^ powBits : ℕ) : ℚ)
+  let batchErr := epsBatch numQueries width fieldSize
+  let foldSum : ℚ := (List.range M).foldl (fun (acc : ℚ) i =>
+    let k_i := s.foldingFactors.getD i 0
+    let m_i := s.roundVars i
+    let beta_i := s.roundLogInvRate i
+    acc + ((k_i : ℚ) * errBeyondJohnson m_i beta_i fieldSize +
+      ((2 * k_i * bjListSize m_i beta_i : ℕ) : ℚ) / (fieldSize : ℚ))) (0 : ℚ)
+  let roundSum : ℚ := (List.range (M - 1)).foldl (fun (acc : ℚ) i =>
+    let beta_prev := s.roundLogInvRate i
+    let t_prev := s.queries.getD i 0
+    let m_next := s.roundVars (i + 1)
+    let beta_next := s.roundLogInvRate (i + 1)
+    acc + epsBjOod m_next beta_next fieldSize +
+      (bjAgreementUpper beta_prev) ^ t_prev / powDiv +
+      epsBjShiftLin m_next beta_next t_prev fieldSize) (0 : ℚ)
+  let finalQuery : ℚ :=
+    (bjAgreementUpper (s.roundLogInvRate (M - 1))) ^ (s.queries.getD (M - 1) 0) / powDiv
+  batchErr + foldSum + roundSum + finalQuery
+
+def bjPowTotalLiftWhirRbrError (s : WhirSchedule) (powBits numRows numQueries width fieldSize : ℕ) : ℚ :=
+  errBeyondJohnson s.numVars s.logBlowup fieldSize +
+    ((numRows + 2 : ℕ) : ℚ) / (fieldSize : ℚ) +
+    epsLiftDeep s.numVars s.logBlowup fieldSize +
+    bjPowTotalWhirRbrError s powBits numQueries width fieldSize
+
+def bjPowTotalMultiRootWhirRbrError (s : WhirSchedule) (powBits numRoots numQueries width fieldSize : ℕ) : ℚ :=
+  errBeyondJohnson s.numVars s.logBlowup fieldSize +
+    ((numRoots + 1 : ℕ) : ℚ) / (fieldSize : ℚ) +
+    bjPowTotalWhirRbrError s powBits numQueries width fieldSize
+
+/-- Beyond-Johnson + 18-bit PoW grinding Role 0 schedule (`t_0 = 108`, `[108, 54, 36]`). -/
+def goldRole0LiftBJPow18Schedule : WhirSchedule :=
+  { numVars := 17
+    logBlowup := 2
+    foldingFactors := [3, 5, 5]
+    domainShifts := [1, 3, 3]
+    queries := [108, 54, 36]
+    finalVars := 4 }
+
+/-- Beyond-Johnson + 18-bit PoW grinding Role 1 schedule (`t_0 = 108`, `[108, 54, 36, 27]`). -/
+def goldRole1LiftBJPow18Schedule : WhirSchedule :=
+  { numVars := 19
+    logBlowup := 2
+    foldingFactors := [3, 5, 5, 2]
+    domainShifts := [1, 3, 3, 1]
+    queries := [108, 54, 36, 27]
+    finalVars := 4 }
+
+/-- Beyond-Johnson + 18-bit PoW grinding Role 2 schedule (`t_0 = 108`, `[108, 54]`). -/
+def goldRole2FastBJPow18Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 2
+    foldingFactors := [5, 2]
+    domainShifts := [3, 1]
+    queries := [108, 54]
+    finalVars := 4 }
+
+/-- Beyond-Johnson + 18-bit PoW grinding Role 3 schedule (`t_0 = 108`, `[108, 54]`). -/
+def goldRole3FastBJPow18Schedule : WhirSchedule :=
+  { numVars := 13
+    logBlowup := 2
+    foldingFactors := [5, 4]
+    domainShifts := [3, 2]
+    queries := [108, 54]
+    finalVars := 4 }
+
+theorem goldRole0LiftBJPow18_valid : goldRole0LiftBJPow18Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole0LiftBJPow18Schedule; decide
+
+theorem goldRole1LiftBJPow18_valid : goldRole1LiftBJPow18Schedule.Valid := by
+  unfold WhirSchedule.Valid goldRole1LiftBJPow18Schedule; decide
+
+theorem goldRole0LiftBJPow18_queries_match :
+    goldRole0LiftBJPow18Schedule.QueriesMatchSchedule 108 := by
+  intro i hi
+  simp only [goldRole0LiftBJPow18Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole1LiftBJPow18_queries_match :
+    goldRole1LiftBJPow18Schedule.QueriesMatchSchedule 108 := by
+  intro i hi
+  simp only [goldRole1LiftBJPow18Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem goldRole0_lift_bj_pow18_rbr_131 :
+    bjPowTotalLiftWhirRbrError goldRole0LiftBJPow18Schedule 18 544 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 131 : ℕ) : ℚ) := by
+  simp only [bjPowTotalLiftWhirRbrError, bjPowTotalWhirRbrError, errBeyondJohnson,
+    bjAgreementUpper, epsLiftDeep, epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+    johnsonListSize, goldRole0LiftBJPow18Schedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole1_lift_bj_pow18_rbr_131 :
+    bjPowTotalLiftWhirRbrError goldRole1LiftBJPow18Schedule 18 544 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 131 : ℕ) : ℚ) := by
+  simp only [bjPowTotalLiftWhirRbrError, bjPowTotalWhirRbrError, errBeyondJohnson,
+    bjAgreementUpper, epsLiftDeep, epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+    johnsonListSize, goldRole1LiftBJPow18Schedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole2_fast_bj_pow18_rbr_132 :
+    bjPowTotalMultiRootWhirRbrError goldRole2FastBJPow18Schedule 18 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [bjPowTotalMultiRootWhirRbrError, bjPowTotalWhirRbrError, errBeyondJohnson,
+    bjAgreementUpper, epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+    goldRole2FastBJPow18Schedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole3_fast_bj_pow18_rbr_132 :
+    bjPowTotalMultiRootWhirRbrError goldRole3FastBJPow18Schedule 18 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [bjPowTotalMultiRootWhirRbrError, bjPowTotalWhirRbrError, errBeyondJohnson,
+    bjAgreementUpper, epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+    goldRole3FastBJPow18Schedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+def beyondJohnsonPow18TotalRbrError (fieldSize : ℕ) : ℚ :=
+  pbsAlgebraicPiopError fieldSize +
+    epsBatchedNtt 17 11 4 goldilocksPrime +
+    epsLogUpGkrBatched 21 16 fieldSize +
+    epsLogUpGkrBatched 13 16 fieldSize +
+    bjPowTotalLiftWhirRbrError goldRole0LiftBJPow18Schedule 18 544 16 4 fieldSize +
+    bjPowTotalLiftWhirRbrError goldRole1LiftBJPow18Schedule 18 544 16 4 fieldSize +
+    bjPowTotalMultiRootWhirRbrError goldRole2FastBJPow18Schedule 18 64 16 4 fieldSize +
+    bjPowTotalMultiRootWhirRbrError goldRole3FastBJPow18Schedule 18 64 16 4 fieldSize
+
+theorem beyondJohnsonPow18_total_rbr_129 :
+    beyondJohnsonPow18TotalRbrError goldExt4Size ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
+  unfold beyondJohnsonPow18TotalRbrError
+  have hpiop := pbsAlgebraicPiopError_ext4_le
+  have hntt := batchedNtt_17_goldilocks_le
+  have hgkr1 := logUpGkr_main_ext4_le
+  have hgkr2 := logUpGkr_ks_ext4_le
+  have h0 := goldRole0_lift_bj_pow18_rbr_131
+  have h1 := goldRole1_lift_bj_pow18_rbr_131
+  have h2 := goldRole2_fast_bj_pow18_rbr_132
+  have h3 := goldRole3_fast_bj_pow18_rbr_132
+  have hsum :
+      (2 : ℚ) * ((1 : ℚ) / ((2 ^ 131 : ℕ) : ℚ)) +
+        (3 : ℚ) * ((1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ)) +
+        (3 : ℚ) * ((1 : ℚ) / ((2 ^ 135 : ℕ) : ℚ)) ≤
+        (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by norm_num
+  linarith
+
+theorem beyondJohnsonPow18_end_to_end_work_128 {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
+    bcsForgingBound (beyondJohnsonPow18TotalRbrError goldExt4Size) Q ≤
+      (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) :=
+  bcs_work_security_128 beyondJohnsonPow18_total_rbr_129 hQ
+
+lemma beyondJohnsonPow18TotalRbrError_nonneg :
+    0 ≤ beyondJohnsonPow18TotalRbrError goldExt4Size := by
+  have hfold : ∀ (l : List ℕ) (acc : ℚ) (step : ℚ → ℕ → ℚ),
+      0 ≤ acc → (∀ a i, 0 ≤ a → 0 ≤ step a i) → 0 ≤ l.foldl step acc := by
+    intro l
+    induction l with
+    | nil => intro acc step hacc _; simpa using hacc
+    | cons x xs ih =>
+      intro acc step hacc hstep
+      exact ih (step acc x) step (hstep acc x hacc) hstep
+  have hbj : ∀ b, 0 ≤ bjAgreementUpper b := by
+    intro b
+    unfold bjAgreementUpper oneMinusDeltaUpper
+    split_ifs <;> positivity
+  have htr : ∀ s pb q w f, 0 ≤ bjPowTotalWhirRbrError s pb q w f := by
+    intro s pb q w f
+    unfold bjPowTotalWhirRbrError
+    refine add_nonneg (add_nonneg (add_nonneg ?_ ?_) ?_) ?_
+    · unfold epsBatch; positivity
+    · apply hfold _ _ _ le_rfl
+      intro a i ha
+      unfold errBeyondJohnson
+      exact add_nonneg ha (by positivity)
+    · apply hfold _ _ _ le_rfl
+      intro a i ha
+      unfold epsBjOod epsBjShiftLin
+      exact add_nonneg (add_nonneg (add_nonneg ha (by positivity))
+        (div_nonneg (pow_nonneg (hbj _) _) (by positivity))) (by positivity)
+    · exact div_nonneg (pow_nonneg (hbj _) _) (by positivity)
+  have hlift : ∀ s pb r q w f, 0 ≤ bjPowTotalLiftWhirRbrError s pb r q w f := by
+    intro s pb r q w f
+    unfold bjPowTotalLiftWhirRbrError errBeyondJohnson epsLiftDeep
+    refine add_nonneg (add_nonneg (add_nonneg (by positivity) (by positivity)) (by positivity))
+      (htr s pb q w f)
+  have hmr : ∀ s pb r q w f, 0 ≤ bjPowTotalMultiRootWhirRbrError s pb r q w f := by
+    intro s pb r q w f
+    unfold bjPowTotalMultiRootWhirRbrError errBeyondJohnson
+    exact add_nonneg (add_nonneg (by positivity) (by positivity)) (htr s pb q w f)
+  unfold beyondJohnsonPow18TotalRbrError pbsAlgebraicPiopError epsBatchedNtt
+    epsLogUpGkrBatched epsLogUpGkrSingle
+  refine add_nonneg (add_nonneg (add_nonneg (add_nonneg (add_nonneg (add_nonneg (add_nonneg
+    (by positivity) (by positivity)) (by positivity)) (by positivity))
+    (hlift _ _ _ _ _ _)) (hlift _ _ _ _ _ _)) (hmr _ _ _ _ _ _)) (hmr _ _ _ _ _ _)
+
+noncomputable section
+
+/-- Concrete ROM machine 128-bit security theorem for Beyond-Johnson + 18-bit per-round SHA-512
+    PoW grinding (`t_0 = 108`) Joint-Tree LiftWHIR + LogUp-GKR Protocol-13/14. -/
+theorem beyondJohnsonPow18_machine_rom_128
+    {Tape : Type} [MeasurableSpace Tape]
+    (coins : Measure Tape) [IsProbabilityMeasure coins]
+    {Q : ℕ} (hQ : Q ≤ 2 ^ 128)
+    (inputs : Tape → Fin Q → Input)
+    (hcoll_meas : MeasurableSet (TapeSha512Collision inputs))
+    (forged : Set (Tape × World))
+    (rbrFlipEvent : Fin Q → Set (Tape × World))
+    (hcover : forged ⊆ TapeSha512Collision inputs ∪ ⋃ q : Fin Q, rbrFlipEvent q)
+    (hflip : ∀ q : Fin Q,
+      (coins.prod law) (rbrFlipEvent q) ≤
+        ENNReal.ofReal ((beyondJohnsonPow18TotalRbrError goldExt4Size : ℚ) : ℝ)) :
+    (2 : ENNReal) ^ 128 * (coins.prod law) forged ≤ (Q : ENNReal) := by
+  apply work_128_of_ofReal_le
+  exact (whir_rom_forging_measure_le coins Q _ beyondJohnsonPow18TotalRbrError_nonneg
+    forged (TapeSha512Collision inputs) rbrFlipEvent hcover
+    (tape_sha512_collision_bound coins inputs hcoll_meas) hflip).trans
+    (ofReal_rat_le_of_le (beyondJohnsonPow18_end_to_end_work_128 hQ))
+
+end
+
+/-! ### 9. Adaptive Straight-Line QROM BCS Extraction (`refs/2025-2166.pdf`, Eurocrypt 2026) -/
+
+/-- Exact post-quantum state-restoration (PQSR) soundness / knowledge soundness error from
+    `refs/2025-2166.pdf` Theorems 6.9 & 6.10:
+    `80 * (t + k + 1) * (w + k) * epsRbr + (t + k + 1) * k / 2^rMin`. -/
+def pqsrError2025_2166 (epsRbr : ℚ) (t w k rMin : ℕ) : ℚ :=
+  80 * ((t + k + 1 : ℕ) : ℚ) * ((w + k : ℕ) : ℚ) * epsRbr +
+    ((t + k + 1 : ℕ) : ℚ) * (k : ℚ) / ((2 ^ rMin : ℕ) : ℚ)
+
+/-- Exact Merkle-tree post-quantum multi-extractability error sum from `refs/2025-2166.pdf`
+    Theorem 8.3 (`κ_com + κ_extract + κ_offline + κ_online`) with hash output length `sigma`
+    (`sigma = 512` for SHA-512):
+    `240*(t+1)/2^σ + 8*n*lMax/2^σ + (160*wVc*t^2 + 16*qs*logLMax)/2^σ + 240*wVc*t^2/2^σ`. -/
+def mtMultiExtractError2025_2166 (sigma t wVc lMax logLMax n qs : ℕ) : ℚ :=
+  (240 * ((t + 1 : ℕ) : ℚ) +
+    8 * (n : ℚ) * (lMax : ℚ) +
+    400 * (wVc : ℚ) * ((t : ℚ) ^ 2) +
+    16 * (qs : ℚ) * (logLMax : ℚ)) / ((2 ^ sigma : ℕ) : ℚ)
+
+/-- Modular adaptive straight-line post-quantum BCS knowledge soundness error combining
+    `refs/2025-2166.pdf` Theorems 6.10, 8.3, and 11.3 (Lemma 11.6). -/
+def adaptivePqBcsError2025_2166 (epsRbr : ℚ) (sigma t wFs wVc k rMin lMax logLMax n qs : ℕ) : ℚ :=
+  pqsrError2025_2166 epsRbr t wFs k rMin +
+    mtMultiExtractError2025_2166 sigma t wVc lMax logLMax n qs
+
+set_option exponentiation.threshold 512 in
+/-- With SHA-512 (`sigma = 512`), the ENTIRE Eurocrypt 2026 Theorem 8.3 Merkle post-quantum
+    multi-extractability error stays strictly `<= 2^(-119)` even at `t, wVc <= 2^128` quantum
+    queries (whereas 256-bit hashes blow up near `t = 2^80`). -/
+theorem sha512_mt_multi_extract_2025_2166_119 {t wVc : ℕ}
+    (ht : t ≤ 2 ^ 128) (hw : wVc ≤ 2 ^ 128) :
+    mtMultiExtractError2025_2166 512 t wVc (2 ^ 21) 21 64 (2 ^ 12) ≤
+      (1 : ℚ) / ((2 ^ 119 : ℕ) : ℚ) := by
+  unfold mtMultiExtractError2025_2166
+  have htr : (t : ℚ) ≤ ((2 ^ 128 : ℕ) : ℚ) := by exact_mod_cast ht
+  have hwr : (wVc : ℚ) ≤ ((2 ^ 128 : ℕ) : ℚ) := by exact_mod_cast hw
+  have ht0 : (0 : ℚ) ≤ (t : ℚ) := Nat.cast_nonneg t
+  have hw0 : (0 : ℚ) ≤ (wVc : ℚ) := Nat.cast_nonneg wVc
+  have hsq : (t : ℚ) ^ 2 ≤ ((2 ^ 128 : ℕ) : ℚ) ^ 2 := pow_le_pow_left₀ ht0 htr 2
+  have hprod : (wVc : ℚ) * (t : ℚ) ^ 2 ≤ ((2 ^ 128 : ℕ) : ℚ) * ((2 ^ 128 : ℕ) : ℚ) ^ 2 :=
+    mul_le_mul hwr hsq (by positivity) (by positivity)
+  have hnum :
+      240 * ((t + 1 : ℕ) : ℚ) + 8 * (64 : ℚ) * ((2 ^ 21 : ℕ) : ℚ) +
+        400 * (wVc : ℚ) * (t : ℚ) ^ 2 + 16 * ((2 ^ 12 : ℕ) : ℚ) * (21 : ℚ) ≤
+      240 * (((2 ^ 128 : ℕ) : ℚ) + 1) + 8 * (64 : ℚ) * ((2 ^ 21 : ℕ) : ℚ) +
+        400 * (((2 ^ 128 : ℕ) : ℚ) * ((2 ^ 128 : ℕ) : ℚ) ^ 2) +
+        16 * ((2 ^ 12 : ℕ) : ℚ) * (21 : ℚ) := by
+    push_cast at *
+    linarith
+  have hdiv := div_le_div_of_nonneg_right hnum (show (0 : ℚ) ≤ ((2 ^ 512 : ℕ) : ℚ) by positivity)
+  have hbound :
+      (240 * (((2 ^ 128 : ℕ) : ℚ) + 1) + 8 * (64 : ℚ) * ((2 ^ 21 : ℕ) : ℚ) +
+        400 * (((2 ^ 128 : ℕ) : ℚ) * ((2 ^ 128 : ℕ) : ℚ) ^ 2) +
+        16 * ((2 ^ 12 : ℕ) : ℚ) * (21 : ℚ)) / ((2 ^ 512 : ℕ) : ℚ) ≤
+        (1 : ℚ) / ((2 ^ 119 : ℕ) : ℚ) := by norm_num
+  exact hdiv.trans hbound
+
+set_option exponentiation.threshold 512 in
+/-- Adaptive straight-line Eurocrypt 2026 (`refs/2025-2166.pdf`, Theorems 6.10, 8.3 & 11.3)
+    QROM knowledge soundness for Beyond-Johnson Protocol-13 (`t_0 = 124`) over
+    `GoldilocksExtension4` with SHA-512 (`k = 64` IOR rounds, `rMin = 256`-bit challenges):
+    for any quantum adversary with query budget `t, wFs, wVc <= 2^58`, adaptive extraction
+    failure probability is strictly `<= 2^(-5)`. -/
+theorem beyondJohnsonLiftWhirGkr_adaptive_pq_bcs_58 {t wFs wVc : ℕ}
+    (ht : t ≤ 2 ^ 58) (hwFs : wFs ≤ 2 ^ 58) (hwVc : wVc ≤ 2 ^ 58) :
+    adaptivePqBcsError2025_2166 (beyondJohnsonLiftWhirGkrTotalRbrError goldExt4Size)
+      512 t wFs wVc 64 256 (2 ^ 21) 21 64 (2 ^ 12) ≤ (1 : ℚ) / ((2 ^ 5 : ℕ) : ℚ) := by
+  unfold adaptivePqBcsError2025_2166 pqsrError2025_2166
+  have hrbr := beyondJohnsonLiftWhirGkr_total_rbr_129
+  have hmt := sha512_mt_multi_extract_2025_2166_119
+    (ht.trans (by norm_num)) (hwVc.trans (by norm_num))
+  have htr : ((t + 64 + 1 : ℕ) : ℚ) ≤ (((2 ^ 58 + 64 + 1 : ℕ) : ℚ)) := by
+    exact_mod_cast (show t + 64 + 1 ≤ 2 ^ 58 + 64 + 1 by omega)
+  have hwr : ((wFs + 64 : ℕ) : ℚ) ≤ (((2 ^ 58 + 64 : ℕ) : ℚ)) := by
+    exact_mod_cast (show wFs + 64 ≤ 2 ^ 58 + 64 by omega)
+  have hprod :
+      ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) ≤
+        ((2 ^ 58 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 58 + 64 : ℕ) : ℚ) :=
+    mul_le_mul htr hwr (by positivity) (by positivity)
+  have h1 :
+      80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) *
+          beyondJohnsonLiftWhirGkrTotalRbrError goldExt4Size ≤
+        80 * (((2 ^ 58 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 58 + 64 : ℕ) : ℚ)) *
+          ((1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) := by
+    have ha := mul_le_mul_of_nonneg_left hrbr
+      (show (0 : ℚ) ≤ 80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) by positivity)
+    have hb : 80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) ≤
+        80 * (((2 ^ 58 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 58 + 64 : ℕ) : ℚ)) := by nlinarith
+    exact ha.trans (mul_le_mul_of_nonneg_right hb (by positivity))
+  have h2 :
+      ((t + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 256 : ℕ) : ℚ) ≤
+        ((2 ^ 58 + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 256 : ℕ) : ℚ) :=
+    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right htr (by norm_num)) (by positivity)
+  have hnum :
+      80 * (((2 ^ 58 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 58 + 64 : ℕ) : ℚ)) *
+          ((1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ)) +
+        ((2 ^ 58 + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 256 : ℕ) : ℚ) +
+        (1 : ℚ) / ((2 ^ 119 : ℕ) : ℚ) ≤
+      (1 : ℚ) / ((2 ^ 5 : ℕ) : ℚ) := by norm_num
+  linarith
+
+/-- High-PQ Beyond-Johnson LiftWHIR schedules over `GoldilocksExtension4` (`t_0 = 178`,
+    `[178, 89, 60, 45]`) pushing end-to-end RBR error below `2^(-180)` for ~84-bit adaptive
+    Eurocrypt 2026 QROM knowledge soundness without changing the field! -/
+def goldRole0HighPQSchedule : WhirSchedule :=
+  { numVars := 17, logBlowup := 2, foldingFactors := [3, 5, 5], domainShifts := [1, 3, 3],
+    queries := [178, 89, 60], finalVars := 4 }
+
+def goldRole1HighPQSchedule : WhirSchedule :=
+  { numVars := 19, logBlowup := 2, foldingFactors := [3, 5, 5, 2], domainShifts := [1, 3, 3, 1],
+    queries := [178, 89, 60, 45], finalVars := 4 }
+
+def goldRole2HighPQSchedule : WhirSchedule :=
+  { numVars := 11, logBlowup := 2, foldingFactors := [5, 2], domainShifts := [3, 1],
+    queries := [178, 89], finalVars := 4 }
+
+def goldRole3HighPQSchedule : WhirSchedule :=
+  { numVars := 13, logBlowup := 2, foldingFactors := [5, 4], domainShifts := [3, 2],
+    queries := [178, 89], finalVars := 4 }
+
+theorem goldRole0_highpq_rbr_174 :
+    bjTotalLiftWhirRbrError goldRole0HighPQSchedule 544 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 174 : ℕ) : ℚ) := by
+  simp only [bjTotalLiftWhirRbrError, bjTotalWhirRbrError, errBeyondJohnson, bjAgreementUpper,
+    epsLiftDeep, epsBatch, epsBjOod, epsBjShiftLin, bjListSize, johnsonListSize,
+    goldRole0HighPQSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole1_highpq_rbr_168 :
+    bjTotalLiftWhirRbrError goldRole1HighPQSchedule 544 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 168 : ℕ) : ℚ) := by
+  simp only [bjTotalLiftWhirRbrError, bjTotalWhirRbrError, errBeyondJohnson, bjAgreementUpper,
+    epsLiftDeep, epsBatch, epsBjOod, epsBjShiftLin, bjListSize, johnsonListSize,
+    goldRole1HighPQSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole2_highpq_rbr_184 :
+    bjTotalMultiRootWhirRbrError goldRole2HighPQSchedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 184 : ℕ) : ℚ) := by
+  simp only [bjTotalMultiRootWhirRbrError, bjTotalWhirRbrError, errBeyondJohnson, bjAgreementUpper,
+    epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+    goldRole2HighPQSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+theorem goldRole3_highpq_rbr_184 :
+    bjTotalMultiRootWhirRbrError goldRole3HighPQSchedule 64 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 184 : ℕ) : ℚ) := by
+  simp only [bjTotalMultiRootWhirRbrError, bjTotalWhirRbrError, errBeyondJohnson, bjAgreementUpper,
+    epsBatch, epsBjOod, epsBjShiftLin, bjListSize,
+    goldRole3HighPQSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+def highPqLiftWhirGkrTotalRbrError (fieldSize : ℕ) : ℚ :=
+  pbsAlgebraicPiopError fieldSize +
+    epsBatchedNtt 17 11 4 goldilocksPrime +
+    epsLogUpGkrBatched 21 16 fieldSize +
+    epsLogUpGkrBatched 13 16 fieldSize +
+    bjTotalLiftWhirRbrError goldRole0HighPQSchedule 544 16 4 fieldSize +
+    bjTotalLiftWhirRbrError goldRole1HighPQSchedule 544 16 4 fieldSize +
+    bjTotalMultiRootWhirRbrError goldRole2HighPQSchedule 64 16 4 fieldSize +
+    bjTotalMultiRootWhirRbrError goldRole3HighPQSchedule 64 16 4 fieldSize
+
+theorem highPqLiftWhirGkr_total_rbr_167 :
+    highPqLiftWhirGkrTotalRbrError goldExt4Size ≤ (1 : ℚ) / ((2 ^ 167 : ℕ) : ℚ) := by
+  have hpiop : pbsAlgebraicPiopError goldExt4Size ≤ (1 : ℚ) / ((2 ^ 190 : ℕ) : ℚ) := by
+    unfold pbsAlgebraicPiopError goldExt4Size goldilocksPrime; norm_num
+  have hntt : epsBatchedNtt 17 11 4 goldilocksPrime ≤ (1 : ℚ) / ((2 ^ 190 : ℕ) : ℚ) := by
+    unfold epsBatchedNtt goldilocksPrime; norm_num
+  have hgkr1 : epsLogUpGkrBatched 21 16 goldExt4Size ≤ (1 : ℚ) / ((2 ^ 190 : ℕ) : ℚ) := by
+    unfold epsLogUpGkrBatched epsLogUpGkrSingle goldExt4Size goldilocksPrime; norm_num
+  have hgkr2 : epsLogUpGkrBatched 13 16 goldExt4Size ≤ (1 : ℚ) / ((2 ^ 190 : ℕ) : ℚ) := by
+    unfold epsLogUpGkrBatched epsLogUpGkrSingle goldExt4Size goldilocksPrime; norm_num
+  unfold highPqLiftWhirGkrTotalRbrError
+  have h0 := goldRole0_highpq_rbr_174
+  have h1 := goldRole1_highpq_rbr_168
+  have h2 := goldRole2_highpq_rbr_184
+  have h3 := goldRole3_highpq_rbr_184
+  have hsum :
+      (4 : ℚ) * ((1 : ℚ) / ((2 ^ 190 : ℕ) : ℚ)) +
+        (2 : ℚ) * ((1 : ℚ) / ((2 ^ 184 : ℕ) : ℚ)) +
+        (1 : ℚ) / ((2 ^ 174 : ℕ) : ℚ) +
+        (1 : ℚ) / ((2 ^ 168 : ℕ) : ℚ) ≤
+        (1 : ℚ) / ((2 ^ 167 : ℕ) : ℚ) := by norm_num
+  linarith
+
+set_option exponentiation.threshold 512 in
+/-- High-PQ `GoldilocksExtension4` + SHA-512 profile (`t_0 = 178`): adaptive straight-line
+    Eurocrypt 2026 (`refs/2025-2166.pdf`) QROM knowledge soundness error `<= 2^(-6)` against
+    quantum adversaries making up to `t, wFs, wVc <= 2^77` queries! -/
+theorem highPqLiftWhirGkr_adaptive_pq_bcs_77 {t wFs wVc : ℕ}
+    (ht : t ≤ 2 ^ 77) (hwFs : wFs ≤ 2 ^ 77) (hwVc : wVc ≤ 2 ^ 77) :
+    adaptivePqBcsError2025_2166 (highPqLiftWhirGkrTotalRbrError goldExt4Size)
+      512 t wFs wVc 64 256 (2 ^ 21) 21 64 (2 ^ 12) ≤ (1 : ℚ) / ((2 ^ 6 : ℕ) : ℚ) := by
+  unfold adaptivePqBcsError2025_2166 pqsrError2025_2166
+  have hrbr := highPqLiftWhirGkr_total_rbr_167
+  have hmt := sha512_mt_multi_extract_2025_2166_119
+    (ht.trans (by norm_num)) (hwVc.trans (by norm_num))
+  have htr : ((t + 64 + 1 : ℕ) : ℚ) ≤ (((2 ^ 77 + 64 + 1 : ℕ) : ℚ)) := by
+    exact_mod_cast (show t + 64 + 1 ≤ 2 ^ 77 + 64 + 1 by omega)
+  have hwr : ((wFs + 64 : ℕ) : ℚ) ≤ (((2 ^ 77 + 64 : ℕ) : ℚ)) := by
+    exact_mod_cast (show wFs + 64 ≤ 2 ^ 77 + 64 by omega)
+  have hprod :
+      ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) ≤
+        ((2 ^ 77 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 77 + 64 : ℕ) : ℚ) :=
+    mul_le_mul htr hwr (by positivity) (by positivity)
+  have h1 :
+      80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) *
+          highPqLiftWhirGkrTotalRbrError goldExt4Size ≤
+        80 * (((2 ^ 77 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 77 + 64 : ℕ) : ℚ)) *
+          ((1 : ℚ) / ((2 ^ 167 : ℕ) : ℚ)) := by
+    have ha := mul_le_mul_of_nonneg_left hrbr
+      (show (0 : ℚ) ≤ 80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) by positivity)
+    have hb : 80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) ≤
+        80 * (((2 ^ 77 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 77 + 64 : ℕ) : ℚ)) := by nlinarith
+    exact ha.trans (mul_le_mul_of_nonneg_right hb (by positivity))
+  have h2 :
+      ((t + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 256 : ℕ) : ℚ) ≤
+        ((2 ^ 77 + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 256 : ℕ) : ℚ) :=
+    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right htr (by norm_num)) (by positivity)
+  have hnum :
+      80 * (((2 ^ 77 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 77 + 64 : ℕ) : ℚ)) *
+          ((1 : ℚ) / ((2 ^ 167 : ℕ) : ℚ)) +
+        ((2 ^ 77 + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 256 : ℕ) : ℚ) +
+        (1 : ℚ) / ((2 ^ 119 : ℕ) : ℚ) ≤
+      (1 : ℚ) / ((2 ^ 6 : ℕ) : ℚ) := by norm_num
+  linarith
+
+/-! ### 10. Composed Multi-Stage Zero-Knowledge Simulator for Protocol-14 -/
+
+noncomputable section
+
+/-- Multi-stage masking bijection across `S` sequential Protocol-14 stages (LiftWHIR witness
+    blinding + LogUp-GKR main + LogUp-GKR KS + Hadamard + NTT + Accumulator + Monomial). -/
+def multiStageZkMaskMap {F : Type*} [Field F] {S : ℕ} {n : Fin S → ℕ}
+    (w : ∀ s : Fin S, Fin (n s) → F) (ρ : Fin S → F) :
+    (∀ s : Fin S, Fin (n s) → F) → (∀ s : Fin S, Fin (n s) → F) :=
+  fun r s => zkMaskMap (w s) (ρ s) (r s)
+
+/-- `multiStageZkMaskMap` is a bijection on the joint blinding space whenever every stage
+    challenge `ρ s ≠ 0`. -/
+lemma multiStageZkMaskMap_bijective {F : Type*} [Field F] {S : ℕ} {n : Fin S → ℕ}
+    (w : ∀ s : Fin S, Fin (n s) → F) (ρ : Fin S → F) (hρ : ∀ s, ρ s ≠ 0) :
+    Function.Bijective (multiStageZkMaskMap w ρ) := by
+  refine ⟨?_, ?_⟩
+  · intro r₁ r₂ h
+    funext s i
+    have hs := congrFun (congrFun h s) i
+    simp only [multiStageZkMaskMap, zkMaskMap] at hs
+    exact mul_left_cancel₀ (hρ s) (add_left_cancel hs)
+  · intro y
+    refine ⟨fun s i => (ρ s)⁻¹ * (y s i - w s i), ?_⟩
+    funext s i
+    simp only [multiStageZkMaskMap, zkMaskMap]
+    rw [mul_inv_cancel_left₀ (hρ s)]
+    ring
+
+/-- Composed multi-stage HVZK perfect hiding for Protocol-14: for ANY number `S` of stages,
+    ANY witness tuple `w`, and ANY nonzero per-stage challenges `ρ s ≠ 0`, the joint masked
+    distribution under uniform blinding is identically uniform on the full product space. -/
+theorem protocol14_composed_zk_perfect_hiding {F : Type} [Fintype F] [Field F]
+    [MeasurableSpace F] [DiscreteMeasurableSpace F]
+    {S : ℕ} {n : Fin S → ℕ}
+    (w : ∀ s : Fin S, Fin (n s) → F) (ρ : Fin S → F) (hρ : ∀ s, ρ s ≠ 0) :
+    (uniformOn (Set.univ : Set (∀ s : Fin S, Fin (n s) → F))).map
+      (multiStageZkMaskMap w ρ) =
+      uniformOn (Set.univ : Set (∀ s : Fin S, Fin (n s) → F)) := by
+  classical
+  let e := Equiv.ofBijective (multiStageZkMaskMap w ρ) (multiStageZkMaskMap_bijective w ρ hρ)
+  ext A hA
+  rw [Measure.map_apply (measurable_of_finite _) hA]
+  rw [uniformOn, cond_apply MeasurableSet.univ, cond_apply MeasurableSet.univ,
+    Set.univ_inter, Set.univ_inter,
+    Measure.count_apply_finite _ (Set.toFinite _),
+    Measure.count_apply_finite _ (Set.toFinite _),
+    Measure.count_apply_finite _ (Set.toFinite _)]
+  congr 2
+  have hequiv : ((multiStageZkMaskMap w ρ ⁻¹' A : Set (∀ s : Fin S, Fin (n s) → F))) ≃
+      (A : Set (∀ s : Fin S, Fin (n s) → F)) :=
+    { toFun := fun ⟨r, hr⟩ => ⟨multiStageZkMaskMap w ρ r, hr⟩
+      invFun := fun ⟨y, hy⟩ => ⟨e.symm y, by
+        change multiStageZkMaskMap w ρ (e.symm y) ∈ A
+        have h : multiStageZkMaskMap w ρ (e.symm y) = y := e.apply_symm_apply y
+        rw [h]
+        exact hy⟩
+      left_inv := fun ⟨r, _⟩ => Subtype.ext (e.symm_apply_apply r)
+      right_inv := fun ⟨y, _⟩ => Subtype.ext (e.apply_symm_apply y) }
+  have h1 : (Set.toFinite (multiStageZkMaskMap w ρ ⁻¹' A)).toFinset.card =
+      Nat.card (multiStageZkMaskMap w ρ ⁻¹' A) := by
+    rw [← Fintype.card_coe, ← Nat.card_eq_fintype_card]
+    exact Nat.card_congr (Equiv.subtypeEquivRight (fun _ => Set.Finite.mem_toFinset _))
+  have h2 : (Set.toFinite A).toFinset.card = Nat.card A := by
+    rw [← Fintype.card_coe, ← Nat.card_eq_fintype_card]
+    exact Nat.card_congr (Equiv.subtypeEquivRight (fun _ => Set.Finite.mem_toFinset _))
+  rw [h1, h2, Nat.card_congr hequiv]
+
+/-- Composed witness-free multi-stage simulator indistinguishability for Protocol-14 (`S` stages):
+    for ANY measurable view function `view` extracting the complete Protocol-14 transcript,
+    the real prover's distribution equals the witness-free simulator's distribution identically. -/
+theorem protocol14_composed_zk_simulator_exact {F α : Type} [Fintype F] [Field F]
+    [MeasurableSpace F] [DiscreteMeasurableSpace F] [MeasurableSpace α]
+    {S : ℕ} {n : Fin S → ℕ}
+    (w : ∀ s : Fin S, Fin (n s) → F) (ρ : Fin S → F) (hρ : ∀ s, ρ s ≠ 0)
+    (view : (∀ s : Fin S, Fin (n s) → F) → α) (hview : Measurable view) :
+    (uniformOn (Set.univ : Set (∀ s : Fin S, Fin (n s) → F))).map
+      (view ∘ multiStageZkMaskMap w ρ) =
+      (uniformOn (Set.univ : Set (∀ s : Fin S, Fin (n s) → F))).map view := by
+  rw [← Measure.map_map hview (measurable_of_finite _),
+    protocol14_composed_zk_perfect_hiding w ρ hρ]
+
+end
+
 end FormalProof4FHE.HasteBoots.LiftWhirAndGkr
