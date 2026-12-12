@@ -110,3 +110,27 @@ import all FormalProof4FHE.HasteBoots.LiftWhirAndGkr
 /-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkrBatched_machine_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkrBatched_machine_rom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.beyondJohnsonLiftWhirGkr_end_to_end_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.beyondJohnsonLiftWhirGkr_end_to_end_work_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.beyondJohnsonLiftWhirGkr_machine_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.beyondJohnsonLiftWhirGkr_machine_rom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkr_zk_perfect_hiding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkr_zk_perfect_hiding
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkr_zk_simulator_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkr_zk_simulator_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.sha512_bht_quantum_collision_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.sha512_bht_quantum_collision_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.beyondJohnsonLiftWhirGkr_qrom_work_62' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.beyondJohnsonLiftWhirGkr_qrom_work_62
