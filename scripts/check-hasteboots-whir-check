@@ -14,6 +14,7 @@ def extract_whir_checks(source: Path) -> str:
     whir_rs = (source / "pcs/src/whir.rs").read_text()
     gkr_rs = (source / "snarks/src/packed_extension_lookup/canonical/gkr.rs").read_text()
     gold_mod_rs = (source / "algebra/src/modulus/goldilocks/mod.rs").read_text()
+    gold_ext_rs = (source / "algebra/src/goldilocks/extension.rs").read_text()
 
     # Verify the exact snippets exist in HasteBoots/pcs/src/whir.rs
     for snippet in [
@@ -45,6 +46,16 @@ def extract_whir_checks(source: Path) -> str:
     ]:
         if snippet not in gold_mod_rs:
             raise SystemExit(f"Expected reduce160 snippet not found in goldilocks/mod.rs: {snippet}")
+
+    # Verify the exact lazy 160-bit E4 & E6 extension mul kernels exist in algebra/src/goldilocks/extension.rs
+    for snippet in [
+        "fn add160(lo: u128, hi: u64, prod: u128) -> (u128, u64)",
+        "fn mul7_160(lo: u128, hi: u64) -> (u128, u64)",
+        "fn goldilocks_ext4_mul(a: &[Goldilocks; 4], b: &[Goldilocks; 4]) -> [Goldilocks; 4]",
+        "fn goldilocks_ext6_mul(a: &[Goldilocks; 6], b: &[Goldilocks; 6]) -> [Goldilocks; 6]",
+    ]:
+        if snippet not in gold_ext_rs:
+            raise SystemExit(f"Expected ext4/ext6 snippet not found in goldilocks/extension.rs: {snippet}")
 
     gold_helper = runpy.run_path(str(root / "scripts/check-hasteboots-gold-arithmetic"))
     gold_rust = gold_helper["extract_pinned_goldilocks_arithmetic"](source)
@@ -150,6 +161,45 @@ pub fn check_pow_word(word: u64, pow_bits: u32) -> bool {{
         (word >> (64 - pow_bits)) == 0
     }}
 }}
+
+pub fn add160(lo: u128, hi: u64, prod: u128) -> (u128, u64) {{
+    let (lo2, carry) = lo.overflowing_add(prod);
+    (lo2, hi + if carry {{ 1u64 }} else {{ 0u64 }})
+}}
+
+pub fn mul7_160(lo: u128, hi: u64) -> (u128, u64) {{
+    let lo_lo = (lo as u64) as u128;
+    let lo_hi = (lo >> 64) as u128;
+    let t0 = lo_lo * 7u128;
+    let t1 = lo_hi * 7u128 + (t0 >> 64);
+    let new_lo = (t0 as u64 as u128) + ((t1 as u64 as u128) << 64);
+    let new_hi = hi * 7u64 + (t1 >> 64) as u64;
+    (new_lo, new_hi)
+}}
+
+pub fn ext4_mul_c0(
+    a0: u64, a1: u64, a2: u64, a3: u64,
+    b0: u64, b1: u64, b2: u64, b3: u64,
+) -> u64 {{
+    let (lo, hi) = add160((a1 as u128) * (b3 as u128), 0u64, (a2 as u128) * (b2 as u128));
+    let (lo, hi) = add160(lo, hi, (a3 as u128) * (b1 as u128));
+    let (lo, hi) = mul7_160(lo, hi);
+    let (lo, hi) = add160(lo, hi, (a0 as u128) * (b0 as u128));
+    reduce160(lo, hi)
+}}
+
+pub fn ext6_mul_c0(
+    a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64,
+    b0: u64, b1: u64, b2: u64, b3: u64, b4: u64, b5: u64,
+) -> u64 {{
+    let (lo, hi) = add160((a1 as u128) * (b5 as u128), 0u64, (a2 as u128) * (b4 as u128));
+    let (lo, hi) = add160(lo, hi, (a3 as u128) * (b3 as u128));
+    let (lo, hi) = add160(lo, hi, (a4 as u128) * (b2 as u128));
+    let (lo, hi) = add160(lo, hi, (a5 as u128) * (b1 as u128));
+    let (lo, hi) = mul7_160(lo, hi);
+    let (lo, hi) = add160(lo, hi, (a0 as u128) * (b0 as u128));
+    reduce160(lo, hi)
+}}
 """
 
 
@@ -230,6 +280,10 @@ def main() -> None:
         "gkr_fraction_numer_exact",
         "reduce160_value_exact",
         "check_pow_word_exact",
+        "add160_exact",
+        "mul7_160_exact",
+        "ext4_mul_c0_exact",
+        "ext6_mul_c0_exact",
     )
     for name in expected:
         m = re.search(rf"^'whir_check\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)

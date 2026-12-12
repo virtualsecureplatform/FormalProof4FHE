@@ -174,3 +174,27 @@ import all FormalProof4FHE.HasteBoots.LiftWhirAndGkr
 /-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_adaptive_pq_bcs_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_adaptive_pq_bcs_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.veilZkProtocol14_end_to_end_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.veilZkProtocol14_end_to_end_work_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_pow20_adaptive_pq_bcs_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_pow20_adaptive_pq_bcs_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.dualPow_xfs_grinding_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.dualPow_xfs_grinding_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.affineCombiner_ext4_245' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.affineCombiner_ext4_245
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.affineCombiner_ext6_373' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.affineCombiner_ext6_373
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.deepRevisited_ext4_huge_list_130' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.deepRevisited_ext4_huge_list_130

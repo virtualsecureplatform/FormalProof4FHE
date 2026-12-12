@@ -268,6 +268,241 @@ theorem check_pow_word_exact (word : Std.U64) (pow_bits : Std.U32)
       have := congrArg UScalar.val eq; change shifted.val = 0 at this; omega
     simp [hne, hltw]
 
+private theorem u128_overflowing_add_parts (x y : Std.U128) :
+    let p := core.num.U128.overflowing_add x y
+    p.1.val + (if p.2 then 2 ^ 128 else 0) = x.val + y.val := by
+  have hx := x.bv.isLt; change x.val < 2 ^ 128 at hx
+  have hy := y.bv.isLt; change y.val < 2 ^ 128 at hy
+  have hspec := core.num.U128.overflowing_add_eq x y
+  dsimp only at hspec ⊢
+  have hmax : UScalar.max .U128 = 2 ^ 128 - 1 := by
+    rw [UScalar.max_UScalarTy_U128_eq, U128.max_eq]; omega
+  have hsize : UScalar.size .U128 = 2 ^ 128 := by
+    simp [U128.size, U128.numBits]
+  split_ifs at hspec with hgt
+  · rcases hspec with ⟨hval, hov⟩
+    rw [hov]; simp only [ite_true]; omega
+  · rcases hspec with ⟨hval, hov⟩
+    rw [hov]; simp only [Bool.false_eq_true, ite_false]; omega
+
+theorem add160_exact (lo : Std.U128) (hi : Std.U64) (prod : Std.U128)
+    (hhi : hi.val + 1 ≤ U64.max) :
+    ∃ lo2 hi2, add160 lo hi prod = .ok (lo2, hi2) ∧
+      lo2.val + hi2.val * 2 ^ 128 = lo.val + hi.val * 2 ^ 128 + prod.val ∧
+      hi2.val ≤ hi.val + 1 := by
+  unfold add160
+  rcases hp_eq : core.num.U128.overflowing_add lo prod with ⟨lo2, carry⟩
+  have hparts := u128_overflowing_add_parts lo prod
+  rw [hp_eq] at hparts
+  dsimp only at hparts
+  by_cases hc : carry
+  · have hc1 : carry = true := hc
+    obtain ⟨hi2, hhi2_run, hhi2_val⟩ := WP.spec_imp_exists
+      (U64.add_spec (x := hi) (y := 1#u64) (by
+        have h1 : (1#u64 : U64).val = 1 := by decide
+        omega))
+    refine ⟨lo2, hi2, ?_, ?_, ?_⟩
+    · simp [lift_bind, hc1, hhi2_run]
+    · have h1 : (1#u64 : U64).val = 1 := by decide
+      rw [hc1] at hparts; simp only [ite_true] at hparts
+      rw [hhi2_val, h1]; ring_nf at *; omega
+    · have h1 : (1#u64 : U64).val = 1 := by decide
+      omega
+  · have hc0 : carry = false := Bool.eq_false_iff.mpr hc
+    obtain ⟨hi2, hhi2_run, hhi2_val⟩ := WP.spec_imp_exists
+      (U64.add_spec (x := hi) (y := 0#u64) (by
+        have h0 : (0#u64 : U64).val = 0 := by decide
+        omega))
+    refine ⟨lo2, hi2, ?_, ?_, ?_⟩
+    · simp [lift_bind, hc0, hhi2_run]
+    · have h0 : (0#u64 : U64).val = 0 := by decide
+      rw [hc0] at hparts; simp only [Bool.false_eq_true, ite_false] at hparts
+      rw [hhi2_val, h0]; omega
+    · have h0 : (0#u64 : U64).val = 0 := by decide
+      omega
+
+theorem mul7_160_exact (lo : Std.U128) (hi : Std.U64) (hhi : hi.val * 7 + 7 ≤ U64.max) :
+    ∃ new_lo new_hi, mul7_160 lo hi = .ok (new_lo, new_hi) ∧
+      new_lo.val + new_hi.val * 2 ^ 128 = 7 * (lo.val + hi.val * 2 ^ 128) ∧
+      new_hi.val ≤ hi.val * 7 + 6 := by
+  unfold mul7_160
+  have hlo_lt := lo.bv.isLt; change lo.val < 2 ^ 128 at hlo_lt
+  have hu128max := u128_max
+  have hu64max := u64_max
+  let lo_lo64 : Std.U64 := UScalar.cast .U64 lo
+  let lo_lo : Std.U128 := UScalar.cast .U128 lo_lo64
+  have hlo_lo_val : lo_lo.val = lo.val % 2 ^ 64 := by
+    simp only [lo_lo, lo_lo64, UScalar.cast_val_eq]
+    have hlt : lo.val % 2 ^ 64 < 2 ^ 128 := Nat.lt_trans (Nat.mod_lt _ (by decide)) (by decide)
+    change (lo.val % 2 ^ 64) % 2 ^ 128 = lo.val % 2 ^ 64
+    exact Nat.mod_eq_of_lt hlt
+  obtain ⟨lo_hi_s, hlo_hi_run, hlo_hi_spec⟩ := WP.spec_imp_exists
+    (U128.ShiftRight_IScalar_spec (x := lo) (y := 64#i32) (by decide) (by decide))
+  have hlo_hi_val : lo_hi_s.val = lo.val / 2 ^ 64 := by
+    have hbv : lo_hi_s.bv = lo.bv >>> (64#i32).toNat := hlo_hi_spec.2
+    have h64 : (64#i32).toNat = 64 := by decide
+    change lo_hi_s.bv.toNat = lo.val / 2 ^ 64
+    rw [hbv, h64, BitVec.toNat_ushiftRight]
+    exact Nat.shiftRight_eq_div_pow lo.bv.toNat 64
+  have hlo_hi_lt : lo_hi_s.val < 2 ^ 64 := by omega
+  have hlo_lo_lt : lo_lo.val < 2 ^ 64 := by rw [hlo_lo_val]; exact Nat.mod_lt _ (by decide)
+  obtain ⟨t0, ht0_run, ht0_val⟩ := WP.spec_imp_exists
+    (U128.mul_spec (x := lo_lo) (y := 7#u128) (by
+      have h7 : (7#u128 : U128).val = 7 := by decide
+      rw [h7]; omega))
+  have ht0_eq : t0.val = lo_lo.val * 7 := by
+    have h7 : (7#u128 : U128).val = 7 := by decide
+    rw [ht0_val, h7]
+  obtain ⟨p1, hp1_run, hp1_val⟩ := WP.spec_imp_exists
+    (U128.mul_spec (x := lo_hi_s) (y := 7#u128) (by
+      have h7 : (7#u128 : U128).val = 7 := by decide
+      rw [h7]; omega))
+  have hp1_eq : p1.val = lo_hi_s.val * 7 := by
+    have h7 : (7#u128 : U128).val = 7 := by decide
+    rw [hp1_val, h7]
+  obtain ⟨t0_hi, ht0hi_run, ht0hi_spec⟩ := WP.spec_imp_exists
+    (U128.ShiftRight_IScalar_spec (x := t0) (y := 64#i32) (by decide) (by decide))
+  have ht0hi_val : t0_hi.val = t0.val / 2 ^ 64 := by
+    have hbv : t0_hi.bv = t0.bv >>> (64#i32).toNat := ht0hi_spec.2
+    have h64 : (64#i32).toNat = 64 := by decide
+    change t0_hi.bv.toNat = t0.val / 2 ^ 64
+    rw [hbv, h64, BitVec.toNat_ushiftRight]
+    exact Nat.shiftRight_eq_div_pow t0.bv.toNat 64
+  obtain ⟨t1, ht1_run, ht1_val⟩ := WP.spec_imp_exists
+    (U128.add_spec (x := p1) (y := t0_hi) (by omega))
+  let t0_lo64 : Std.U64 := UScalar.cast .U64 t0
+  let t0_lo128 : Std.U128 := UScalar.cast .U128 t0_lo64
+  have ht0_lo_val : t0_lo128.val = t0.val % 2 ^ 64 := by
+    simp only [t0_lo128, t0_lo64, UScalar.cast_val_eq]
+    have hlt : t0.val % 2 ^ 64 < 2 ^ 128 := Nat.lt_trans (Nat.mod_lt _ (by decide)) (by decide)
+    change (t0.val % 2 ^ 64) % 2 ^ 128 = t0.val % 2 ^ 64
+    exact Nat.mod_eq_of_lt hlt
+  let t1_lo64 : Std.U64 := UScalar.cast .U64 t1
+  let t1_lo128 : Std.U128 := UScalar.cast .U128 t1_lo64
+  have ht1_lo_val : t1_lo128.val = t1.val % 2 ^ 64 := by
+    simp only [t1_lo128, t1_lo64, UScalar.cast_val_eq]
+    have hlt : t1.val % 2 ^ 64 < 2 ^ 128 := Nat.lt_trans (Nat.mod_lt _ (by decide)) (by decide)
+    change (t1.val % 2 ^ 64) % 2 ^ 128 = t1.val % 2 ^ 64
+    exact Nat.mod_eq_of_lt hlt
+  obtain ⟨t1_shl, ht1shl_run, ht1shl_spec⟩ := WP.spec_imp_exists
+    (U128.ShiftLeft_IScalar_spec (x := t1_lo128) (y := 64#i32) (by decide) (by decide))
+  have ht1shl_val : t1_shl.val = (t1.val % 2 ^ 64) * 2 ^ 64 := by
+    have h64 : (64#i32).toNat = 64 := by decide
+    have hsz : U128.size = 2 ^ 128 := by simp [U128.size, U128.numBits]
+    have hv := ht1shl_spec.1
+    rw [h64, hsz, Nat.shiftLeft_eq, ht1_lo_val] at hv
+    have hlt : (t1.val % 2 ^ 64) * 2 ^ 64 < 2 ^ 128 := by
+      have : t1.val % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
+      omega
+    rw [Nat.mod_eq_of_lt hlt] at hv
+    exact hv
+  obtain ⟨new_lo, hnewlo_run, hnewlo_val⟩ := WP.spec_imp_exists
+    (U128.add_spec (x := t0_lo128) (y := t1_shl) (by
+      have : t0.val % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
+      have : t1.val % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
+      omega))
+  obtain ⟨hi7, hhi7_run, hhi7_val⟩ := WP.spec_imp_exists
+    (U64.mul_spec (x := hi) (y := 7#u64) (by
+      have h7 : (7#u64 : U64).val = 7 := by decide
+      rw [h7]; omega))
+  have hhi7_eq : hi7.val = hi.val * 7 := by
+    have h7 : (7#u64 : U64).val = 7 := by decide
+    rw [hhi7_val, h7]
+  obtain ⟨t1_hi, ht1hi_run, ht1hi_spec⟩ := WP.spec_imp_exists
+    (U128.ShiftRight_IScalar_spec (x := t1) (y := 64#i32) (by decide) (by decide))
+  have ht1hi_val : t1_hi.val = t1.val / 2 ^ 64 := by
+    have hbv : t1_hi.bv = t1.bv >>> (64#i32).toNat := ht1hi_spec.2
+    have h64 : (64#i32).toNat = 64 := by decide
+    change t1_hi.bv.toNat = t1.val / 2 ^ 64
+    rw [hbv, h64, BitVec.toNat_ushiftRight]
+    exact Nat.shiftRight_eq_div_pow t1.bv.toNat 64
+  let t1_hi64 : Std.U64 := UScalar.cast .U64 t1_hi
+  have ht1hi64_val : t1_hi64.val = t1.val / 2 ^ 64 := by
+    simp only [t1_hi64, UScalar.cast_val_eq]
+    change t1_hi.val % 2 ^ 64 = t1.val / 2 ^ 64
+    rw [ht1hi_val]
+    exact Nat.mod_eq_of_lt (by omega)
+  obtain ⟨new_hi, hnewhi_run, hnewhi_val⟩ := WP.spec_imp_exists
+    (U64.add_spec (x := hi7) (y := t1_hi64) (by omega))
+  refine ⟨new_lo, new_hi, ?_, ?_, ?_⟩
+  · simp only [lift_bind, bind_tc_ok, hlo_hi_run, ht0_run, hp1_run, ht0hi_run, ht1_run,
+      ht1shl_run, hnewlo_run, hhi7_run, ht1hi_run, hnewhi_run,
+      lo_lo, lo_lo64, t0_lo128, t0_lo64, t1_lo128, t1_lo64, t1_hi64]
+  · have hdiv_lo : lo.val % 2 ^ 64 + (lo.val / 2 ^ 64) * 2 ^ 64 = lo.val := by omega
+    have hdiv_t0 : t0.val % 2 ^ 64 + (t0.val / 2 ^ 64) * 2 ^ 64 = t0.val := by omega
+    have hdiv_t1 : t1.val % 2 ^ 64 + (t1.val / 2 ^ 64) * 2 ^ 64 = t1.val := by omega
+    rw [hnewlo_val, ht0_lo_val, ht1shl_val, hnewhi_val, hhi7_eq, ht1hi64_val]
+    omega
+  · omega
+
+private theorem u64_mul_to_u128 (a b : Std.U64) :
+    ∃ p : Std.U128,
+      (UScalar.cast .U128 a) * (UScalar.cast .U128 b) = ok p ∧
+      p.val = a.val * b.val := by
+  have ha := a.bv.isLt; change a.val < 2 ^ 64 at ha
+  have hb := b.bv.isLt; change b.val < 2 ^ 64 at hb
+  have hca : (UScalar.cast .U128 a).val = a.val := by
+    rw [UScalar.cast_val_eq]; change a.val % 2 ^ 128 = a.val; exact Nat.mod_eq_of_lt (by omega)
+  have hcb : (UScalar.cast .U128 b).val = b.val := by
+    rw [UScalar.cast_val_eq]; change b.val % 2 ^ 128 = b.val; exact Nat.mod_eq_of_lt (by omega)
+  obtain ⟨p, hp_run, hp_val⟩ := WP.spec_imp_exists
+    (U128.mul_spec (x := UScalar.cast .U128 a) (y := UScalar.cast .U128 b) (by
+      rw [hca, hcb, u128_max]
+      have : a.val * b.val ≤ (2 ^ 64 - 1) * (2 ^ 64 - 1) := Nat.mul_le_mul (by omega) (by omega)
+      omega))
+  exact ⟨p, hp_run, by rw [hp_val, hca, hcb]⟩
+
+theorem ext4_mul_c0_exact (a0 a1 a2 a3 b0 b1 b2 b3 : Std.U64) :
+    ∃ out, ext4_mul_c0 a0 a1 a2 a3 b0 b1 b2 b3 = .ok out ∧
+      NativeFieldRepresentation.goldValue out.bv.toFin =
+        ((a0.val * b0.val + 7 * (a1.val * b3.val + a2.val * b2.val + a3.val * b1.val) : ℕ) :
+          NativeFields.Goldilocks) := by
+  unfold ext4_mul_c0
+  have hu64 := u64_max
+  obtain ⟨p13, hp13, hv13⟩ := u64_mul_to_u128 a1 b3
+  obtain ⟨p22, hp22, hv22⟩ := u64_mul_to_u128 a2 b2
+  obtain ⟨p31, hp31, hv31⟩ := u64_mul_to_u128 a3 b1
+  obtain ⟨p00, hp00, hv00⟩ := u64_mul_to_u128 a0 b0
+  have h0 : (0#u64 : U64).val = 0 := by decide
+  obtain ⟨l1, h1, ha1, hv1, hb1⟩ := add160_exact p13 0#u64 p22 (by omega)
+  obtain ⟨l2, h2, ha2, hv2, hb2⟩ := add160_exact l1 h1 p31 (by omega)
+  obtain ⟨l3, h3, hm7, hv3, hb3⟩ := mul7_160_exact l2 h2 (by omega)
+  obtain ⟨l4, h4, ha4, hv4, hb4⟩ := add160_exact l3 h3 p00 (by omega)
+  obtain ⟨out, hout, hvout⟩ := reduce160_value_exact l4 h4 (by omega)
+  refine ⟨out, ?_, ?_⟩
+  · simp only [lift_bind, bind_tc_ok, hp13, hp22, hp31, hp00, ha1, ha2, hm7, ha4, hout]
+  · rw [hvout]
+    congr 1
+    omega
+
+theorem ext6_mul_c0_exact (a0 a1 a2 a3 a4 a5 b0 b1 b2 b3 b4 b5 : Std.U64) :
+    ∃ out, ext6_mul_c0 a0 a1 a2 a3 a4 a5 b0 b1 b2 b3 b4 b5 = .ok out ∧
+      NativeFieldRepresentation.goldValue out.bv.toFin =
+        ((a0.val * b0.val + 7 * (a1.val * b5.val + a2.val * b4.val + a3.val * b3.val +
+            a4.val * b2.val + a5.val * b1.val) : ℕ) :
+          NativeFields.Goldilocks) := by
+  unfold ext6_mul_c0
+  have hu64 := u64_max
+  obtain ⟨p15, hp15, hv15⟩ := u64_mul_to_u128 a1 b5
+  obtain ⟨p24, hp24, hv24⟩ := u64_mul_to_u128 a2 b4
+  obtain ⟨p33, hp33, hv33⟩ := u64_mul_to_u128 a3 b3
+  obtain ⟨p42, hp42, hv42⟩ := u64_mul_to_u128 a4 b2
+  obtain ⟨p51, hp51, hv51⟩ := u64_mul_to_u128 a5 b1
+  obtain ⟨p00, hp00, hv00⟩ := u64_mul_to_u128 a0 b0
+  have h0 : (0#u64 : U64).val = 0 := by decide
+  obtain ⟨l1, h1, ha1, hv1, hb1⟩ := add160_exact p15 0#u64 p24 (by omega)
+  obtain ⟨l2, h2, ha2, hv2, hb2⟩ := add160_exact l1 h1 p33 (by omega)
+  obtain ⟨l3, h3, ha3, hv3, hb3⟩ := add160_exact l2 h2 p42 (by omega)
+  obtain ⟨l4, h4, ha4, hv4, hb4⟩ := add160_exact l3 h3 p51 (by omega)
+  obtain ⟨l5, h5, hm7, hv5, hb5⟩ := mul7_160_exact l4 h4 (by omega)
+  obtain ⟨l6, h6, ha6, hv6, hb6⟩ := add160_exact l5 h5 p00 (by omega)
+  obtain ⟨out, hout, hvout⟩ := reduce160_value_exact l6 h6 (by omega)
+  refine ⟨out, ?_, ?_⟩
+  · simp only [lift_bind, bind_tc_ok, hp15, hp24, hp33, hp42, hp51, hp00, ha1, ha2, ha3, ha4, hm7, ha6, hout]
+  · rw [hvout]
+    congr 1
+    omega
+
 #print axioms sumcheck_eval_mod
 #print axioms sumcheck_boolean_sum_mod
 #print axioms scaled_query_eq_spec
@@ -279,5 +514,9 @@ theorem check_pow_word_exact (word : Std.U64) (pow_bits : Std.U32)
 #print axioms gkr_fraction_numer_exact
 #print axioms reduce160_value_exact
 #print axioms check_pow_word_exact
+#print axioms add160_exact
+#print axioms mul7_160_exact
+#print axioms ext4_mul_c0_exact
+#print axioms ext6_mul_c0_exact
 
 end whir_check
