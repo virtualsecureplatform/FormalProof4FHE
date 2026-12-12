@@ -249,4 +249,164 @@ theorem liftWhirGkr_machine_rom_128 {Tape : Type} [MeasurableSpace Tape]
 
 end
 
+/-! ### 4. Multi-Root Batched LiftWHIR (`R <= 34`, `544` rows) & Batched NTT Soundness -/
+
+/-- Multi-root batched LiftWHIR soundness for Role 0 across up to `R = 34` committed tables
+    (`34 * 16 = 544` interleaved base-field rows folded into one shared inner WHIR chain with
+    a single fresh post-commitment DEEP OOD point and deduplicated Merkle multiproofs):
+    covers batched NTT (`34` roots), Hadamard (`33` roots), decomposition linear (`18` roots),
+    and LogUp-GKR lookup (`17` roots). -/
+theorem goldRole0_lift_multiroot_rbr_132 :
+    totalLiftWhirRbrError goldRole0LiftSchedule 544 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalLiftWhirRbrError, epsLiftRowFold, epsLiftDeep, totalRbrError,
+    goldRole0LiftSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+/-- Multi-root batched LiftWHIR soundness for Role 1 across up to `R = 34` committed tables
+    (`544` interleaved rows). -/
+theorem goldRole1_lift_multiroot_rbr_132 :
+    totalLiftWhirRbrError goldRole1LiftSchedule 544 16 4 goldExt4Size ≤
+      (1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ) := by
+  simp only [totalLiftWhirRbrError, epsLiftRowFold, epsLiftDeep, totalRbrError,
+    goldRole1LiftSchedule, goldExt4Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    epsBatch, epsFoldBlock, epsOod, epsShift, epsQuery, errJohnson, johnsonListSize,
+    oneMinusDeltaUpper, List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+/-- Schwartz-Zippel soundness error for sharing `width` independent random row-folding points
+    across `numPairs` `(coefficient, evaluation)` NTT pairs after all `2 * numPairs` roots are
+    bound in the transcript: `numPairs * (rowVars / |F|)^width`. -/
+def epsBatchedNtt (numPairs rowVars width baseFieldSize : ℕ) : ℚ :=
+  ((numPairs * rowVars ^ width : ℕ) : ℚ) / ((baseFieldSize ^ width : ℕ) : ℚ)
+
+theorem batchedNtt_17_goldilocks_le :
+    epsBatchedNtt 17 11 4 goldilocksPrime ≤ (1 : ℚ) / ((2 ^ 135 : ℕ) : ℚ) := by
+  unfold epsBatchedNtt goldilocksPrime
+  norm_num
+
+/-- Total end-to-end Protocol-13 RBR soundness error with Multi-Root Batched LiftWHIR
+    (`R <= 34`, `544` rows), shared-point Batched NTT (`17` pairs), and batched LogUp-GKR
+    (main `n = 21` and key-switch `n = 13`). -/
+def liftWhirGkrBatchedPbsTotalRbrError (fieldSize : ℕ) : ℚ :=
+  pbsAlgebraicPiopError fieldSize +
+    epsBatchedNtt 17 11 4 goldilocksPrime +
+    epsLogUpGkrBatched 21 16 fieldSize +
+    epsLogUpGkrBatched 13 16 fieldSize +
+    totalLiftWhirRbrError goldRole0LiftSchedule 544 16 4 fieldSize +
+    totalLiftWhirRbrError goldRole1LiftSchedule 544 16 4 fieldSize +
+    totalMultiRootRbrError errJohnson goldRole2FastBlowup4Schedule 64 16 4 fieldSize +
+    totalMultiRootRbrError errJohnson goldRole3FastBlowup4Schedule 64 16 4 fieldSize
+
+theorem liftWhirGkrBatchedPbs_total_rbr_129 :
+    liftWhirGkrBatchedPbsTotalRbrError goldExt4Size ≤ (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
+  unfold liftWhirGkrBatchedPbsTotalRbrError
+  have hpiop := pbsAlgebraicPiopError_ext4_le
+  have hntt := batchedNtt_17_goldilocks_le
+  have hgkr1 := logUpGkr_main_ext4_le
+  have hgkr2 := logUpGkr_ks_ext4_le
+  have h0 := goldRole0_lift_multiroot_rbr_132
+  have h1 := goldRole1_lift_multiroot_rbr_132
+  have h2 := goldRole2_fast_blowup4_multiroot_ext4_rbr_132
+  have h3 := goldRole3_fast_blowup4_multiroot_ext4_rbr_132
+  have hsum :
+      (5 : ℚ) * ((1 : ℚ) / ((2 ^ 132 : ℕ) : ℚ)) +
+        (3 : ℚ) * ((1 : ℚ) / ((2 ^ 135 : ℕ) : ℚ)) ≤
+        (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by norm_num
+  linarith
+
+/-- End-to-end 128-bit BCS/Fiat-Shamir work-to-forge security for Multi-Root Batched
+    LiftWHIR + LogUp-GKR Protocol-13 over `GoldilocksExtension4` with SHA-512. -/
+theorem liftWhirGkrBatchedPbs_end_to_end_work_128 {Q : ℕ} (hQ : Q ≤ 2 ^ 128) :
+    bcsForgingBound (liftWhirGkrBatchedPbsTotalRbrError goldExt4Size) Q ≤
+      (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) :=
+  bcs_work_security_128 liftWhirGkrBatchedPbs_total_rbr_129 hQ
+
+lemma liftWhirGkrBatchedPbsTotalRbrError_nonneg :
+    0 ≤ liftWhirGkrBatchedPbsTotalRbrError goldExt4Size := by
+  have hfold : ∀ (l : List ℕ) (acc : ℚ) (step : ℚ → ℕ → ℚ),
+      0 ≤ acc → (∀ a i, 0 ≤ a → 0 ≤ step a i) → 0 ≤ l.foldl step acc := by
+    intro l
+    induction l with
+    | nil => intro acc step hacc _; simpa using hacc
+    | cons x xs ih =>
+      intro acc step hacc hstep
+      exact ih (step acc x) step (hstep acc x hacc) hstep
+  have honem : ∀ b, 0 ≤ oneMinusDeltaUpper b := by
+    intro b
+    unfold oneMinusDeltaUpper
+    split_ifs <;> positivity
+  have htr : ∀ s q w f, 0 ≤ totalRbrError errJohnson s q w f := by
+    intro s q w f
+    unfold totalRbrError
+    refine add_nonneg (add_nonneg (add_nonneg ?_ ?_) ?_) ?_
+    · unfold epsBatch; positivity
+    · apply hfold _ _ _ le_rfl
+      intro a i ha
+      unfold epsFoldBlock errJohnson
+      exact add_nonneg ha (by positivity)
+    · apply hfold _ _ _ le_rfl
+      intro a i ha
+      unfold epsOod epsShift epsQuery
+      exact add_nonneg (add_nonneg ha (by positivity))
+        (add_nonneg (pow_nonneg (honem _) _) (by positivity))
+    · unfold epsQuery
+      exact pow_nonneg (honem _) _
+  have hlift : ∀ s r q w f, 0 ≤ totalLiftWhirRbrError s r q w f := by
+    intro s r q w f
+    unfold totalLiftWhirRbrError epsLiftRowFold epsLiftDeep errJohnson
+    refine add_nonneg (add_nonneg (add_nonneg (by positivity) (by positivity)) (by positivity))
+      (htr s q w f)
+  unfold liftWhirGkrBatchedPbsTotalRbrError pbsAlgebraicPiopError epsBatchedNtt
+    epsLogUpGkrBatched epsLogUpGkrSingle
+  refine add_nonneg (add_nonneg (add_nonneg (add_nonneg (add_nonneg (add_nonneg (add_nonneg
+    (by positivity) (by positivity)) (by positivity)) (by positivity))
+    (hlift _ _ _ _ _)) (hlift _ _ _ _ _))
+    (totalMultiRootRbrError_nonneg _ _ _ _ _)) (totalMultiRootRbrError_nonneg _ _ _ _ _)
+
+noncomputable section
+
+/-- Direct `MeasureTheory` / `InputIndexedOracle.law` 128-bit SHA-512 ROM security theorem
+    for Multi-Root Batched LiftWHIR + LogUp-GKR Protocol-13 over `GoldilocksExtension4`. -/
+theorem liftWhirGkrBatchedPbs_rom_128 {Tape : Type} [MeasurableSpace Tape]
+    (coins : Measure Tape) {Q : ℕ} (hQ : Q ≤ 2 ^ 128)
+    (forged collisionEvent : Set (Tape × World))
+    (rbrFlipEvent : Fin Q → Set (Tape × World))
+    (hcover : forged ⊆ collisionEvent ∪ ⋃ q : Fin Q, rbrFlipEvent q)
+    (hcoll : (coins.prod law) collisionEvent ≤ ((Q : ENNReal) ^ 2) / ((2 ^ 512 : ℕ) : ENNReal))
+    (hflip : ∀ q : Fin Q,
+      (coins.prod law) (rbrFlipEvent q) ≤
+        ENNReal.ofReal ((liftWhirGkrBatchedPbsTotalRbrError goldExt4Size : ℚ) : ℝ)) :
+    (2 : ENNReal) ^ 128 * (coins.prod law) forged ≤ (Q : ENNReal) := by
+  apply work_128_of_ofReal_le
+  exact (whir_rom_forging_measure_le coins Q _ liftWhirGkrBatchedPbsTotalRbrError_nonneg
+    forged collisionEvent rbrFlipEvent hcover hcoll hflip).trans
+    (ofReal_rat_le_of_le (liftWhirGkrBatchedPbs_end_to_end_work_128 hQ))
+
+/-- Concrete ROM machine 128-bit security theorem for Multi-Root Batched LiftWHIR + LogUp-GKR
+    Protocol-13 (`GoldilocksExtension4`, SHA-512) with collisions discharged directly from
+    `InputIndexedOracle.law` via `tape_sha512_collision_bound`. -/
+theorem liftWhirGkrBatched_machine_rom_128 {Tape : Type} [MeasurableSpace Tape]
+    (coins : Measure Tape) [IsProbabilityMeasure coins]
+    {Q : ℕ} (hQ : Q ≤ 2 ^ 128)
+    (inputs : Tape → Fin Q → Input)
+    (hcoll_meas : MeasurableSet (TapeSha512Collision inputs))
+    (forged : Set (Tape × World))
+    (rbrFlipEvent : Fin Q → Set (Tape × World))
+    (hcover : forged ⊆ TapeSha512Collision inputs ∪ ⋃ q : Fin Q, rbrFlipEvent q)
+    (hflip : ∀ q : Fin Q,
+      (coins.prod law) (rbrFlipEvent q) ≤
+        ENNReal.ofReal ((liftWhirGkrBatchedPbsTotalRbrError goldExt4Size : ℚ) : ℝ)) :
+    (2 : ENNReal) ^ 128 * (coins.prod law) forged ≤ (Q : ENNReal) :=
+  liftWhirGkrBatchedPbs_rom_128 coins hQ forged (TapeSha512Collision inputs) rbrFlipEvent
+    hcover (tape_sha512_collision_bound coins inputs hcoll_meas) hflip
+
+end
+
 end FormalProof4FHE.HasteBoots.LiftWhirAndGkr

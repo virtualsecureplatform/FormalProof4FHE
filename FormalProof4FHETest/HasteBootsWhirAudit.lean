@@ -102,3 +102,11 @@ import all FormalProof4FHE.HasteBoots.LiftWhirAndGkr
 /-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkr_machine_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkr_machine_rom_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkrBatchedPbs_end_to_end_work_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkrBatchedPbs_end_to_end_work_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkrBatched_machine_rom_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.liftWhirGkrBatched_machine_rom_128
