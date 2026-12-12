@@ -162,3 +162,15 @@ import all FormalProof4FHE.HasteBoots.LiftWhirAndGkr
 /-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.protocol14_composed_zk_simulator_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.protocol14_composed_zk_simulator_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.protocol14_true_zk_masked_gkr_simulator_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.protocol14_true_zk_masked_gkr_simulator_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_total_rbr_271' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_total_rbr_271
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_adaptive_pq_bcs_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_adaptive_pq_bcs_128

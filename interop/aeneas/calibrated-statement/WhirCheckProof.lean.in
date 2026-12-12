@@ -195,6 +195,79 @@ theorem gkr_fraction_numer_exact (p0 p1 q0 q1 : Goldilocks) :
   · simp [hm1, hm2, ha1]
   · rw [ha1_eq, hm1_eq, hm2_eq]
 
+private theorem two_pow_128_add_32_zero :
+    ((2 ^ 128 : ℕ) : NativeFields.Goldilocks) + ((2 ^ 32 : ℕ) : NativeFields.Goldilocks) = 0 := by
+  have hmul : (2 ^ 128 + 2 ^ 32 : ℕ) = (2 ^ 32 * (2 ^ 32 + 1)) * NativeFields.goldilocksModulus := by
+    unfold NativeFields.goldilocksModulus; norm_num
+  have hcast := congrArg (fun n : ℕ => (n : NativeFields.Goldilocks)) hmul
+  simp only [Nat.cast_add, Nat.cast_mul, ZMod.natCast_self, mul_zero] at hcast
+  exact hcast
+
+theorem reduce160_value_exact (lo : Std.U128) (hi : Std.U64) (hhi : hi.val < 2 ^ 32) :
+    ∃ out, reduce160 lo hi = .ok out ∧
+      NativeFieldRepresentation.goldValue out.bv.toFin =
+        ((lo.val + hi.val * 2 ^ 128 : ℕ) : NativeFields.Goldilocks) := by
+  unfold reduce160
+  obtain ⟨lo_r, hlo_run, hlo_eq⟩ := reduce128_exact lo
+  obtain ⟨hi_shl, hshl_run, hshl_spec⟩ := WP.spec_imp_exists
+    (U64.ShiftLeft_IScalar_spec (x := hi) (y := 32#i32) (by decide) (by decide))
+  obtain ⟨out, hout_run, hout_eq⟩ := sub_reduce_exact lo_r hi_shl
+  refine ⟨out, ?_, ?_⟩
+  · simp [hlo_run, hshl_run, hout_run]
+  · have hshl_val : hi_shl.val = hi.val * 2 ^ 32 := by
+      have h32 : (32#i32).toNat = 32 := by decide
+      have hsz : U64.size = 2 ^ 64 := by simp [U64.size, U64.numBits]
+      have hv := hshl_spec.1
+      rw [h32, hsz, Nat.shiftLeft_eq] at hv
+      have hlt : hi.val * 2 ^ 32 < 2 ^ 64 := by omega
+      rw [Nat.mod_eq_of_lt hlt] at hv
+      exact hv
+    rw [hout_eq, NativeGoldArithmetic.sub_value, hlo_eq, NativeGoldArithmetic.reduce_value]
+    change (lo.val : NativeFields.Goldilocks) - (hi_shl.val : NativeFields.Goldilocks) =
+      ((lo.val + hi.val * 2 ^ 128 : ℕ) : NativeFields.Goldilocks)
+    rw [hshl_val]
+    simp only [Nat.cast_add, Nat.cast_mul]
+    have hzero := two_pow_128_add_32_zero
+    have hneg : ((2 ^ 128 : ℕ) : NativeFields.Goldilocks) =
+        -((2 ^ 32 : ℕ) : NativeFields.Goldilocks) := eq_neg_of_add_eq_zero_left hzero
+    rw [hneg]
+    ring
+
+theorem check_pow_word_exact (word : Std.U64) (pow_bits : Std.U32)
+    (hpos : 0 < pow_bits.val) (hlt : pow_bits.val < 64) :
+    check_pow_word word pow_bits = .ok (decide (word.val < 2 ^ (64 - pow_bits.val))) := by
+  unfold check_pow_word
+  have hne0 : ¬ (pow_bits = 0#u32) := by
+    intro h; have := congrArg UScalar.val h; change pow_bits.val = 0 at this; omega
+  have hlt64 : ¬ (pow_bits ≥ 64#u32) := by
+    intro h; change 64 ≤ pow_bits.val at h; omega
+  rw [ite_eq_right hne0, ite_eq_right hlt64]
+  obtain ⟨shift, hsub_run, hsub_val, _⟩ := WP.spec_imp_exists
+    (UScalar.sub_spec (x := 64#u32) (y := pow_bits) (by
+      change pow_bits.val ≤ 64; omega))
+  have hshift_val : shift.val = 64 - pow_bits.val := by
+    have h64 : (64#u32 : U32).val = 64 := by decide
+    omega
+  obtain ⟨shifted, hshr_run, hshr_spec⟩ := WP.spec_imp_exists
+    (U64.ShiftRight_spec (x := word) (y := shift) (by omega))
+  rw [hsub_run, bind_tc_ok, hshr_run, bind_tc_ok]
+  have hshifted_val : shifted.val = word.val / 2 ^ (64 - pow_bits.val) := by
+    have hbv : shifted.bv = word.bv >>> shift.val := hshr_spec.2
+    change shifted.bv.toNat = word.val / 2 ^ (64 - pow_bits.val)
+    rw [hbv, hshift_val, BitVec.toNat_ushiftRight]
+    exact Nat.shiftRight_eq_div_pow word.bv.toNat (64 - pow_bits.val)
+  congr 1
+  by_cases hltw : word.val < 2 ^ (64 - pow_bits.val)
+  · have hzero : shifted.val = 0 := by rw [hshifted_val]; exact Nat.div_eq_of_lt hltw
+    have heq : shifted = 0#u64 := UScalar.eq_of_val_eq hzero
+    simp [heq, hltw]
+  · have hposq : 0 < shifted.val := by
+      rw [hshifted_val]
+      exact Nat.div_pos (Nat.le_of_not_lt hltw) (Nat.pow_pos (by decide))
+    have hne : shifted ≠ 0#u64 := fun eq => by
+      have := congrArg UScalar.val eq; change shifted.val = 0 at this; omega
+    simp [hne, hltw]
+
 #print axioms sumcheck_eval_mod
 #print axioms sumcheck_boolean_sum_mod
 #print axioms scaled_query_eq_spec
@@ -204,5 +277,7 @@ theorem gkr_fraction_numer_exact (p0 p1 q0 q1 : Goldilocks) :
 #print axioms cubic_eval_mod
 #print axioms cubic_boolean_sum_mod
 #print axioms gkr_fraction_numer_exact
+#print axioms reduce160_value_exact
+#print axioms check_pow_word_exact
 
 end whir_check

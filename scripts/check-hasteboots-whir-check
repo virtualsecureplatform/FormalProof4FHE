@@ -13,6 +13,7 @@ def extract_whir_checks(source: Path) -> str:
     root = Path(__file__).resolve().parents[1]
     whir_rs = (source / "pcs/src/whir.rs").read_text()
     gkr_rs = (source / "snarks/src/packed_extension_lookup/canonical/gkr.rs").read_text()
+    gold_mod_rs = (source / "algebra/src/modulus/goldilocks/mod.rs").read_text()
 
     # Verify the exact snippets exist in HasteBoots/pcs/src/whir.rs
     for snippet in [
@@ -35,6 +36,15 @@ def extract_whir_checks(source: Path) -> str:
     ]:
         if snippet not in gkr_rs:
             raise SystemExit(f"Expected LogUp-GKR snippet not found in gkr.rs: {snippet}")
+
+    # Verify the exact lazy 160-bit Goldilocks reduction exists in algebra/src/modulus/goldilocks/mod.rs
+    for snippet in [
+        "pub(crate) fn reduce160(lo: u128, hi: u64) -> u64",
+        "let lo_r = reduce128(lo);",
+        "lo_r.sub_reduce(hi << 32, GoldilocksModulus)",
+    ]:
+        if snippet not in gold_mod_rs:
+            raise SystemExit(f"Expected reduce160 snippet not found in goldilocks/mod.rs: {snippet}")
 
     gold_helper = runpy.run_path(str(root / "scripts/check-hasteboots-gold-arithmetic"))
     gold_rust = gold_helper["extract_pinned_goldilocks_arithmetic"](source)
@@ -125,6 +135,21 @@ pub fn gkr_fraction_numer_gold(
 ) -> Goldilocks {{
     p0 * q1 + p1 * q0
 }}
+
+pub fn reduce160(lo: u128, hi: u64) -> u64 {{
+    let lo_r = reduce128(lo);
+    sub_reduce(lo_r, hi << 32)
+}}
+
+pub fn check_pow_word(word: u64, pow_bits: u32) -> bool {{
+    if pow_bits == 0 {{
+        true
+    }} else if pow_bits >= 64 {{
+        word == 0
+    }} else {{
+        (word >> (64 - pow_bits)) == 0
+    }}
+}}
 """
 
 
@@ -203,6 +228,8 @@ def main() -> None:
         "cubic_eval_mod",
         "cubic_boolean_sum_mod",
         "gkr_fraction_numer_exact",
+        "reduce160_value_exact",
+        "check_pow_word_exact",
     )
     for name in expected:
         m = re.search(rf"^'whir_check\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)
