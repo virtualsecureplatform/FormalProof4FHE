@@ -198,3 +198,39 @@ import all FormalProof4FHE.HasteBoots.LiftWhirAndGkr
 /-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.deepRevisited_ext4_huge_list_130' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.deepRevisited_ext4_huge_list_130
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.goldilocks_1bit_canonical_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.goldilocks_1bit_canonical_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.projective_bind_eq_standard' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.projective_bind_eq_standard
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.projective_sumcheck_poly_exact' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.projective_sumcheck_poly_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_veilZk_pow20_adaptive_pq_bcs_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Ext6_veilZk_pow20_adaptive_pq_bcs_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Zk_quantumAdvice_reprogram_2026_2140' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.pq128Zk_quantumAdvice_reprogram_2026_2140
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.protocol14_simExt_nonmalleable_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.protocol14_simExt_nonmalleable_128
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.batchEval_2026_448_ext4_235' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.batchEval_2026_448_ext4_235
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.batchEval_2026_448_ext6_363' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.batchEval_2026_448_ext6_363
+
+/-- info: 'FormalProof4FHE.HasteBoots.LiftWhirAndGkr.thresholdHalving_2026_858_fallback_128' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.LiftWhirAndGkr.thresholdHalving_2026_858_fallback_128

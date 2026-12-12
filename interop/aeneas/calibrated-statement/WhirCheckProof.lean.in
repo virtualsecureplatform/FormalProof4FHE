@@ -503,6 +503,200 @@ theorem ext6_mul_c0_exact (a0 a1 a2 a3 a4 a5 b0 b1 b2 b3 b4 b5 : Std.U64) :
     congr 1
     omega
 
+theorem projective_bind_gold_exact (v0 v_inf r : Goldilocks) :
+    ∃ out, projective_bind_gold v0 v_inf r = .ok out ∧
+      out.bv.toFin =
+        NativeGoldArithmetic.add v0.bv.toFin
+          (NativeGoldArithmetic.mul r.bv.toFin v_inf.bv.toFin) := by
+  unfold projective_bind_gold
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithAddGoldilocksGoldilocks.add
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact r v_inf
+  obtain ⟨a1, ha1, ha1_eq⟩ := add_reduce_exact v0 m1
+  refine ⟨a1, ?_, ?_⟩
+  · simp [hm1, ha1]
+  · rw [ha1_eq, hm1_eq]
+
+theorem projective_sumcheck_poly_gold_exact (sigma h0 c2 : Goldilocks) :
+    ∃ p, projective_sumcheck_poly_gold sigma h0 c2 = .ok p ∧
+      p.c0 = h0 ∧ p.c2 = c2 ∧
+      NativeFieldRepresentation.goldValue p.c0.bv.toFin +
+        NativeFieldRepresentation.goldValue p.c0.bv.toFin +
+        NativeFieldRepresentation.goldValue p.c1.bv.toFin +
+        NativeFieldRepresentation.goldValue p.c2.bv.toFin =
+      NativeFieldRepresentation.goldValue sigma.bv.toFin := by
+  unfold projective_sumcheck_poly_gold
+  unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub
+  obtain ⟨s1, hs1, hs1_eq⟩ := sub_reduce_exact sigma h0
+  obtain ⟨s2, hs2, hs2_eq⟩ := sub_reduce_exact s1 h0
+  obtain ⟨s3, hs3, hs3_eq⟩ := sub_reduce_exact s2 c2
+  refine ⟨⟨h0, s3, c2⟩, ?_, rfl, rfl, ?_⟩
+  · simp [hs1, hs2, hs3]
+  · rw [hs3_eq, NativeGoldArithmetic.sub_value, hs2_eq, NativeGoldArithmetic.sub_value,
+      hs1_eq, NativeGoldArithmetic.sub_value]
+    ring
+
+theorem veil_zk_unblind_gold_exact (claim_blinded alpha_row_pow tail_eval : Goldilocks) :
+    ∃ out, veil_zk_unblind_gold claim_blinded alpha_row_pow tail_eval = .ok out ∧
+      out.bv.toFin =
+        NativeGoldArithmetic.sub claim_blinded.bv.toFin
+          (NativeGoldArithmetic.mul alpha_row_pow.bv.toFin tail_eval.bv.toFin) := by
+  unfold veil_zk_unblind_gold
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact alpha_row_pow tail_eval
+  obtain ⟨s1, hs1, hs1_eq⟩ := sub_reduce_exact claim_blinded m1
+  refine ⟨s1, ?_, ?_⟩
+  · simp [hm1, hs1]
+  · rw [hs1_eq, hm1_eq]
+
+theorem goldilocks_1bit_canonical_check_u64_exact
+    (d0 d1 d2 d3 d4 d5 d6 d7 borrow : Std.U64) :
+    goldilocks_1bit_canonical_check_u64 d0 d1 d2 d3 d4 d5 d6 d7 borrow =
+      .ok (decide (borrow.val ≤ 1 ∧
+        d0.val < 256 ∧ d1.val < 256 ∧ d2.val < 256 ∧ d3.val < 256 ∧
+        d4.val < 256 ∧ d5.val < 256 ∧ d6.val < 256 ∧ d7.val < 256 ∧
+        (borrow.val = 1 → d0.val = 0 ∧ d1.val = 0 ∧ d2.val = 0 ∧ d3.val = 0) ∧
+        1 ≤ (255 - d4.val) + (255 - d5.val) + (255 - d6.val) + (255 - d7.val) + borrow.val ∧
+        (255 - d4.val) + (255 - d5.val) + (255 - d6.val) + (255 - d7.val) + borrow.val ≤ 1021)) := by
+  unfold goldilocks_1bit_canonical_check_u64
+  have hu64 := u64_max
+  have h1v : (1#u64 : U64).val = 1 := by decide
+  have h0v : (0#u64 : U64).val = 0 := by decide
+  have h255v : (255#u64 : U64).val = 255 := by decide
+  have h256v : (256#u64 : U64).val = 256 := by decide
+  have h1021v : (1021#u64 : U64).val = 1021 := by decide
+  by_cases hb : borrow > 1#u64
+  · have hbg : borrow.val > 1 := hb
+    simp [hb, (show ¬ (borrow.val ≤ 1) by omega)]
+  have hble : borrow.val ≤ 1 := by change ¬ (borrow.val > (1#u64 : U64).val) at hb; omega
+  rw [ite_eq_right hb]
+  by_cases h0 : d0 ≥ 256#u64
+  · have h0v' : 256 ≤ d0.val := h0
+    simp [h0, (show ¬ (d0.val < 256) by omega)]
+  have hd0 : d0.val < 256 := by change ¬ (256 ≤ d0.val) at h0; omega
+  rw [ite_eq_right h0]
+  by_cases h1 : d1 ≥ 256#u64
+  · have h1v' : 256 ≤ d1.val := h1
+    simp [h1, (show ¬ (d1.val < 256) by omega)]
+  have hd1 : d1.val < 256 := by change ¬ (256 ≤ d1.val) at h1; omega
+  rw [ite_eq_right h1]
+  by_cases h2 : d2 ≥ 256#u64
+  · have h2v' : 256 ≤ d2.val := h2
+    simp [h2, (show ¬ (d2.val < 256) by omega)]
+  have hd2 : d2.val < 256 := by change ¬ (256 ≤ d2.val) at h2; omega
+  rw [ite_eq_right h2]
+  by_cases h3 : d3 ≥ 256#u64
+  · have h3v' : 256 ≤ d3.val := h3
+    simp [h3, (show ¬ (d3.val < 256) by omega)]
+  have hd3 : d3.val < 256 := by change ¬ (256 ≤ d3.val) at h3; omega
+  rw [ite_eq_right h3]
+  by_cases h4 : d4 ≥ 256#u64
+  · have h4v' : 256 ≤ d4.val := h4
+    simp [h4, (show ¬ (d4.val < 256) by omega)]
+  have hd4 : d4.val < 256 := by change ¬ (256 ≤ d4.val) at h4; omega
+  rw [ite_eq_right h4]
+  by_cases h5 : d5 ≥ 256#u64
+  · have h5v' : 256 ≤ d5.val := h5
+    simp [h5, (show ¬ (d5.val < 256) by omega)]
+  have hd5 : d5.val < 256 := by change ¬ (256 ≤ d5.val) at h5; omega
+  rw [ite_eq_right h5]
+  by_cases h6 : d6 ≥ 256#u64
+  · have h6v' : 256 ≤ d6.val := h6
+    simp [h6, (show ¬ (d6.val < 256) by omega)]
+  have hd6 : d6.val < 256 := by change ¬ (256 ≤ d6.val) at h6; omega
+  rw [ite_eq_right h6]
+  by_cases h7 : d7 ≥ 256#u64
+  · have h7v' : 256 ≤ d7.val := h7
+    simp [h7, (show ¬ (d7.val < 256) by omega)]
+  have hd7 : d7.val < 256 := by change ¬ (256 ≤ d7.val) at h7; omega
+  rw [ite_eq_right h7]
+  obtain ⟨c4, hc4_run, hc4_val, _⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := 255#u64) (y := d4) (by omega))
+  obtain ⟨c5, hc5_run, hc5_val, _⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := 255#u64) (y := d5) (by omega))
+  obtain ⟨c6, hc6_run, hc6_val, _⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := 255#u64) (y := d6) (by omega))
+  obtain ⟨c7, hc7_run, hc7_val, _⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := 255#u64) (y := d7) (by omega))
+  obtain ⟨s45, hs45_run, hs45_val⟩ := WP.spec_imp_exists
+    (U64.add_spec (x := c4) (y := c5) (by omega))
+  obtain ⟨s456, hs456_run, hs456_val⟩ := WP.spec_imp_exists
+    (U64.add_spec (x := s45) (y := c6) (by omega))
+  obtain ⟨shi, hshi_run, hshi_val⟩ := WP.spec_imp_exists
+    (U64.add_spec (x := s456) (y := c7) (by omega))
+  obtain ⟨z, hz_run, hz_val⟩ := WP.spec_imp_exists
+    (U64.add_spec (x := shi) (y := borrow) (by omega))
+  have hz_eq : z.val =
+      (255 - d4.val) + (255 - d5.val) + (255 - d6.val) + (255 - d7.val) + borrow.val := by
+    omega
+  have htail :
+      (do
+        let i ← 255#u64 - d4
+        let i1 ← 255#u64 - d5
+        let i2 ← i + i1
+        let i3 ← 255#u64 - d6
+        let i4 ← i2 + i3
+        let i5 ← 255#u64 - d7
+        let s_hi ← i4 + i5
+        let z' ← s_hi + borrow
+        if z' ≥ 1#u64 then ok (decide (z' ≤ 1021#u64)) else ok false) =
+      .ok (decide (1 ≤ z.val ∧ z.val ≤ 1021)) := by
+    simp only [hc4_run, hc5_run, hc6_run, hc7_run, hs45_run, hs456_run, hshi_run, hz_run, bind_tc_ok]
+    by_cases hge1 : z ≥ 1#u64
+    · have hz1 : 1 ≤ z.val := hge1
+      rw [ite_eq_left hge1]
+      congr 1
+      by_cases hle : z ≤ 1021#u64
+      · have hzle : z.val ≤ 1021 := hle
+        simp [hle, hz1, hzle]
+      · have hzgt : ¬ (z.val ≤ 1021) := hle
+        simp [hle, hzgt]
+    · have hz0 : ¬ (1 ≤ z.val) := hge1
+      rw [ite_eq_right hge1]
+      simp [hz0]
+  by_cases hb1 : borrow = 1#u64
+  · have hb1v : borrow.val = 1 := by rw [hb1]; exact h1v
+    rw [ite_eq_left hb1]
+    by_cases nz0 : d0 ≠ 0#u64
+    · have hne0 : d0.val ≠ 0 := fun hz => nz0 (UScalar.eq_of_val_eq hz)
+      have hne0b : (d0 != 0#u64) = true := by simp [nz0]
+      rw [ite_eq_left hne0b]; simp [hb1v, hne0]
+    have ez0 : d0 = 0#u64 := by by_contra h; exact nz0 h
+    have ez0v : d0.val = 0 := by rw [ez0]; exact h0v
+    have ez0b : ¬ ((d0 != 0#u64) = true) := by simp [ez0]
+    rw [ite_eq_right ez0b]
+    by_cases nz1 : d1 ≠ 0#u64
+    · have hne1 : d1.val ≠ 0 := fun hz => nz1 (UScalar.eq_of_val_eq hz)
+      have hne1b : (d1 != 0#u64) = true := by simp [nz1]
+      rw [ite_eq_left hne1b]; simp [hb1v, hne1]
+    have ez1 : d1 = 0#u64 := by by_contra h; exact nz1 h
+    have ez1v : d1.val = 0 := by rw [ez1]; exact h0v
+    have ez1b : ¬ ((d1 != 0#u64) = true) := by simp [ez1]
+    rw [ite_eq_right ez1b]
+    by_cases nz2 : d2 ≠ 0#u64
+    · have hne2 : d2.val ≠ 0 := fun hz => nz2 (UScalar.eq_of_val_eq hz)
+      have hne2b : (d2 != 0#u64) = true := by simp [nz2]
+      rw [ite_eq_left hne2b]; simp [hb1v, hne2]
+    have ez2 : d2 = 0#u64 := by by_contra h; exact nz2 h
+    have ez2v : d2.val = 0 := by rw [ez2]; exact h0v
+    have ez2b : ¬ ((d2 != 0#u64) = true) := by simp [ez2]
+    rw [ite_eq_right ez2b]
+    by_cases nz3 : d3 ≠ 0#u64
+    · have hne3 : d3.val ≠ 0 := fun hz => nz3 (UScalar.eq_of_val_eq hz)
+      have hne3b : (d3 != 0#u64) = true := by simp [nz3]
+      rw [ite_eq_left hne3b]; simp [hb1v, hne3]
+    have ez3 : d3 = 0#u64 := by by_contra h; exact nz3 h
+    have ez3v : d3.val = 0 := by rw [ez3]; exact h0v
+    have ez3b : ¬ ((d3 != 0#u64) = true) := by simp [ez3]
+    rw [ite_eq_right ez3b, htail, hz_eq]
+    congr 1
+    simp [hble, hd4, hd5, hd6, hd7, ez0v, ez1v, ez2v, ez3v]
+  · have hbne1 : borrow.val ≠ 1 := fun h => hb1 (UScalar.eq_of_val_eq h)
+    rw [ite_eq_right hb1, htail, hz_eq]
+    congr 1
+    simp [hble, hd0, hd1, hd2, hd3, hd4, hd5, hd6, hd7, hbne1]
+
 #print axioms sumcheck_eval_mod
 #print axioms sumcheck_boolean_sum_mod
 #print axioms scaled_query_eq_spec
@@ -518,5 +712,9 @@ theorem ext6_mul_c0_exact (a0 a1 a2 a3 a4 a5 b0 b1 b2 b3 b4 b5 : Std.U64) :
 #print axioms mul7_160_exact
 #print axioms ext4_mul_c0_exact
 #print axioms ext6_mul_c0_exact
+#print axioms projective_bind_gold_exact
+#print axioms projective_sumcheck_poly_gold_exact
+#print axioms veil_zk_unblind_gold_exact
+#print axioms goldilocks_1bit_canonical_check_u64_exact
 
 end whir_check

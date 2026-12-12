@@ -13,6 +13,7 @@ def extract_whir_checks(source: Path) -> str:
     root = Path(__file__).resolve().parents[1]
     whir_rs = (source / "pcs/src/whir.rs").read_text()
     gkr_rs = (source / "snarks/src/packed_extension_lookup/canonical/gkr.rs").read_text()
+    decomp_gkr_rs = (source / "snarks/src/packed_decomposition/canonical/gkr.rs").read_text()
     gold_mod_rs = (source / "algebra/src/modulus/goldilocks/mod.rs").read_text()
     gold_ext_rs = (source / "algebra/src/goldilocks/extension.rs").read_text()
 
@@ -25,9 +26,20 @@ def extract_whir_checks(source: Path) -> str:
         "((a + b) + alpha * (a - b) * x_inv) * inv_two",
         "cur[2 * i] + z_pow * (cur[2 * i + 1] - cur[2 * i])",
         "leading_zero_bits(digest) >= pow_bits",
+        "pub fn projective_bind_step<E: Field>(v0: E, v_inf: E, r: E) -> E",
+        "c1: sigma - h0 - h0 - c2,",
     ]:
         if snippet not in whir_rs:
             raise SystemExit(f"Expected WHIR snippet not found in pcs/src/whir.rs: {snippet}")
+
+    # Verify Goldilocks 1-bit canonicity check exists in packed_decomposition/canonical/gkr.rs
+    for snippet in [
+        "pub fn goldilocks_1bit_canonical_check(digits: [u64; 8], borrow: u64) -> bool",
+        "let s_hi = (255 - digits[4]) + (255 - digits[5]) + (255 - digits[6]) + (255 - digits[7]);",
+        "z >= 1 && z <= 1021",
+    ]:
+        if snippet not in decomp_gkr_rs:
+            raise SystemExit(f"Expected 1-bit canonicity snippet not found in packed_decomposition/canonical/gkr.rs: {snippet}")
 
     # Verify the exact LogUp-GKR verifier snippets exist in HasteBoots/snarks/.../gkr.rs
     for snippet in [
@@ -200,6 +212,47 @@ pub fn ext6_mul_c0(
     let (lo, hi) = add160(lo, hi, (a0 as u128) * (b0 as u128));
     reduce160(lo, hi)
 }}
+
+pub fn projective_bind_gold(v0: Goldilocks, v_inf: Goldilocks, r: Goldilocks) -> Goldilocks {{
+    v0 + r * v_inf
+}}
+
+pub fn projective_sumcheck_poly_gold(sigma: Goldilocks, h0: Goldilocks, c2: Goldilocks) -> SumcheckPoly {{
+    SumcheckPoly {{
+        c0: h0,
+        c1: sigma - h0 - h0 - c2,
+        c2,
+    }}
+}}
+
+pub fn veil_zk_unblind_gold(
+    claim_blinded: Goldilocks,
+    alpha_row_pow: Goldilocks,
+    tail_eval: Goldilocks,
+) -> Goldilocks {{
+    claim_blinded - alpha_row_pow * tail_eval
+}}
+
+pub fn goldilocks_1bit_canonical_check_u64(
+    d0: u64, d1: u64, d2: u64, d3: u64,
+    d4: u64, d5: u64, d6: u64, d7: u64,
+    borrow: u64,
+) -> bool {{
+    if borrow > 1 {{
+        return false;
+    }}
+    if d0 >= 256 || d1 >= 256 || d2 >= 256 || d3 >= 256
+        || d4 >= 256 || d5 >= 256 || d6 >= 256 || d7 >= 256
+    {{
+        return false;
+    }}
+    if borrow == 1 && (d0 != 0 || d1 != 0 || d2 != 0 || d3 != 0) {{
+        return false;
+    }}
+    let s_hi = (255 - d4) + (255 - d5) + (255 - d6) + (255 - d7);
+    let z = s_hi + borrow;
+    z >= 1 && z <= 1021
+}}
 """
 
 
@@ -284,6 +337,10 @@ def main() -> None:
         "mul7_160_exact",
         "ext4_mul_c0_exact",
         "ext6_mul_c0_exact",
+        "projective_bind_gold_exact",
+        "projective_sumcheck_poly_gold_exact",
+        "veil_zk_unblind_gold_exact",
+        "goldilocks_1bit_canonical_check_u64_exact",
     )
     for name in expected:
         m = re.search(rf"^'whir_check\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)

@@ -2021,4 +2021,277 @@ theorem deepRevisited_ext4_huge_list_130 :
         (1 : ℚ) / ((2 ^ 236 : ℕ) : ℚ) ≤ (1 : ℚ) / ((2 ^ 130 : ℕ) : ℚ) := by norm_num
   linarith
 
+/-! ### 13. Wave 8 Formal Proofs: Goldilocks 1-Bit Canonicity, Projective Sumcheck (`2026/762`),
+    Quantum-Advice Adaptive PQ-ZK (`2026/2140`), Simulation-Extractability (`2026/335`),
+    Batch Evaluation (`2026/448`), and Threshold-Halving Fallback (`2026/858`) -/
+
+/-- Radix-256 integer value of 8 base-256 digits `d 0 .. d 7` (LSB first). -/
+def goldilocksRadix8Value (d : Fin 8 → ℕ) : ℕ :=
+  d 0 + 256 * d 1 + 256 ^ 2 * d 2 + 256 ^ 3 * d 3 +
+    256 ^ 4 * d 4 + 256 ^ 5 * d 5 + 256 ^ 6 * d 6 + 256 ^ 7 * d 7
+
+/-- Goldilocks 1-bit canonicity certificate replacing 7 interior borrow columns per half
+    with 1 boolean flag `b` + virtual affine lookup `1 <= 1020 - (d4+d5+d6+d7) + b <= 1021`
+    (matching `snarks::packed_decomposition::canonical::gkr::goldilocks_1bit_canonical_check`). -/
+def Goldilocks1BitCanonical (d : Fin 8 → ℕ) (b : ℕ) : Prop :=
+  (∀ i : Fin 8, d i < 256) ∧
+    b ≤ 1 ∧
+    (b = 1 → d 0 = 0 ∧ d 1 = 0 ∧ d 2 = 0 ∧ d 3 = 0) ∧
+    1 ≤ (255 - d 4) + (255 - d 5) + (255 - d 6) + (255 - d 7) + b ∧
+    (255 - d 4) + (255 - d 5) + (255 - d 6) + (255 - d 7) + b ≤ 1021
+
+/-- Exact arithmetic soundness and completeness of Goldilocks 1-bit canonicity:
+    an 8-byte digit vector represents a canonical integer `< 2^64 - 2^32 + 1`
+    if and only if there exists a 1-bit flag `b` satisfying `Goldilocks1BitCanonical d b`. -/
+theorem goldilocks_1bit_canonical_iff (d : Fin 8 → ℕ) :
+    ((∀ i : Fin 8, d i < 256) ∧ goldilocksRadix8Value d < goldilocksPrime) ↔
+      ∃ b : ℕ, Goldilocks1BitCanonical d b := by
+  constructor
+  · rintro ⟨hd, hlt⟩
+    have h0 := hd 0; have h1 := hd 1; have h2 := hd 2; have h3 := hd 3
+    have h4 := hd 4; have h5 := hd 5; have h6 := hd 6; have h7 := hd 7
+    unfold goldilocksRadix8Value goldilocksPrime at hlt
+    by_cases htop : d 4 = 255 ∧ d 5 = 255 ∧ d 6 = 255 ∧ d 7 = 255
+    · rcases htop with ⟨e4, e5, e6, e7⟩
+      refine ⟨1, hd, by omega, ?_, by omega, by omega⟩
+      intro _
+      omega
+    · refine ⟨0, hd, by omega, by omega, by omega, by omega⟩
+  · rintro ⟨b, hd, hb, hzero, hlo, hhi⟩
+    refine ⟨hd, ?_⟩
+    have h0 := hd 0; have h1 := hd 1; have h2 := hd 2; have h3 := hd 3
+    have h4 := hd 4; have h5 := hd 5; have h6 := hd 6; have h7 := hd 7
+    unfold goldilocksRadix8Value goldilocksPrime
+    by_cases htop : d 4 = 255 ∧ d 5 = 255 ∧ d 6 = 255 ∧ d 7 = 255
+    · rcases htop with ⟨e4, e5, e6, e7⟩
+      have hb1 : b = 1 := by omega
+      have ⟨z0, z1, z2, z3⟩ := hzero hb1
+      omega
+    · omega
+
+/-- Projective `{0, ∞}` multilinear binding (`refs/2026-762.pdf`, Sec. 2) equals standard
+    Boolean-basis linear interpolation for every commutative ring. -/
+theorem projective_bind_eq_standard {R : Type*} [CommRing R] (v0 v1 r : R) :
+    v0 + r * (v1 - v0) = (1 - r) * v0 + r * v1 := by
+  ring
+
+/-- Projective `{0, ∞}` degree-2 sumcheck recovery (`refs/2026-762.pdf`, matching
+    `pcs::whir::projective_sumcheck_poly`): given `sigma = h(0) + h(1)`, `h0 = h(0)`,
+    and leading coefficient `c2 = h(∞)`, the recovered quadratic `c0 + c1*X + c2*X^2`
+    satisfies `P(0) = h0`, `P(0) + P(1) = sigma`, and `P(1) = sigma - h0`. -/
+theorem projective_sumcheck_poly_exact {R : Type*} [CommRing R] (sigma h0 c2 : R) :
+    let c0 := h0
+    let c1 := sigma - h0 - h0 - c2
+    c0 + (c0 + c1 + c2) = sigma ∧ c0 + c1 + c2 = sigma - h0 := by
+  constructor <;> ring
+
+/-- VEIL/CFW26 (`q = 4096`) + Grover-safe 20-bit PoW (`10` bits/round QROM) LiftWHIR Role 0
+    schedule over `GoldilocksExtension6` (`--pq128 --zk`, `t_0 = 320`, `B = 4`). -/
+def pq128Ext6VeilZkPow20TotalRbrError (fieldSize : ℕ) : ℚ :=
+  pbsAlgebraicPiopError fieldSize +
+    epsBatchedNtt 17 11 8 goldilocksPrime +
+    epsLogUpGkrBatched 21 18 fieldSize +
+    epsLogUpGkrBatched 13 16 fieldSize +
+    veilZkPowLiftWhirRbrError goldRole0PQ128Pow20Schedule 4096 (2 ^ 19) 10 544 16 8 fieldSize +
+    veilZkPowLiftWhirRbrError goldRole1PQ128Pow20Schedule 4096 (2 ^ 21) 10 544 16 8 fieldSize +
+    bjPowTotalMultiRootWhirRbrError goldRole2PQ128Pow20Schedule 10 64 16 8 fieldSize +
+    bjPowTotalMultiRootWhirRbrError goldRole3PQ128Pow20Schedule 10 64 16 8 fieldSize
+
+set_option exponentiation.threshold 512 in
+theorem pq128Ext6_veilZk_role0_rbr_272 :
+    veilZkPowLiftWhirRbrError goldRole0PQ128Pow20Schedule 4096 (2 ^ 19) 10 544 16 8 goldExt6Size ≤
+      (1 : ℚ) / ((2 ^ 272 : ℕ) : ℚ) := by
+  simp only [veilZkPowLiftWhirRbrError, veilZkPowWhirRbrError, veilZkAgreementUpper,
+    errBeyondJohnson, bjAgreementUpper, epsLiftDeep, epsBatch, epsBjOod, epsBjShiftLin,
+    bjListSize, johnsonListSize, goldRole0PQ128Pow20Schedule, goldExt6Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+set_option exponentiation.threshold 512 in
+theorem pq128Ext6_veilZk_role1_rbr_272 :
+    veilZkPowLiftWhirRbrError goldRole1PQ128Pow20Schedule 4096 (2 ^ 21) 10 544 16 8 goldExt6Size ≤
+      (1 : ℚ) / ((2 ^ 272 : ℕ) : ℚ) := by
+  simp only [veilZkPowLiftWhirRbrError, veilZkPowWhirRbrError, veilZkAgreementUpper,
+    errBeyondJohnson, bjAgreementUpper, epsLiftDeep, epsBatch, epsBjOod, epsBjShiftLin,
+    bjListSize, johnsonListSize, goldRole1PQ128Pow20Schedule, goldExt6Size, goldilocksPrime,
+    WhirSchedule.numRounds, WhirSchedule.roundVars, WhirSchedule.roundLogInvRate,
+    List.length_cons, List.length_nil, List.range_succ, List.range_zero,
+    List.foldl_append, List.foldl_cons, List.foldl_nil]
+  norm_num
+
+set_option exponentiation.threshold 512 in
+theorem pq128Ext6_veilZk_pow20_total_rbr_270 :
+    pq128Ext6VeilZkPow20TotalRbrError goldExt6Size ≤ (1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ) := by
+  have hpiop : pbsAlgebraicPiopError goldExt6Size ≤ (1 : ℚ) / ((2 ^ 300 : ℕ) : ℚ) := by
+    unfold pbsAlgebraicPiopError goldExt6Size goldilocksPrime; norm_num
+  have hntt : epsBatchedNtt 17 11 8 goldilocksPrime ≤ (1 : ℚ) / ((2 ^ 300 : ℕ) : ℚ) := by
+    unfold epsBatchedNtt goldilocksPrime; norm_num
+  have hgkr1 : epsLogUpGkrBatched 21 18 goldExt6Size ≤ (1 : ℚ) / ((2 ^ 300 : ℕ) : ℚ) := by
+    unfold epsLogUpGkrBatched epsLogUpGkrSingle goldExt6Size goldilocksPrime; norm_num
+  have hgkr2 : epsLogUpGkrBatched 13 16 goldExt6Size ≤ (1 : ℚ) / ((2 ^ 300 : ℕ) : ℚ) := by
+    unfold epsLogUpGkrBatched epsLogUpGkrSingle goldExt6Size goldilocksPrime; norm_num
+  unfold pq128Ext6VeilZkPow20TotalRbrError
+  have h0 := pq128Ext6_veilZk_role0_rbr_272
+  have h1 := pq128Ext6_veilZk_role1_rbr_272
+  have h2 := goldRole2_pq128_pow20_rbr_285
+  have h3 := goldRole3_pq128_pow20_rbr_285
+  have hsum :
+      (4 : ℚ) * ((1 : ℚ) / ((2 ^ 300 : ℕ) : ℚ)) +
+        (2 : ℚ) * ((1 : ℚ) / ((2 ^ 285 : ℕ) : ℚ)) +
+        (2 : ℚ) * ((1 : ℚ) / ((2 ^ 272 : ℕ) : ℚ)) ≤
+        (1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ) := by norm_num
+  linarith
+
+set_option exponentiation.threshold 512 in
+/-- FULL 128-bit adaptive straight-line QROM knowledge soundness for `--pq128 --zk`
+    (VEIL/CFW26 `q = 4096` + HyperPlonk masked LogUp-GKR + Grover-safe 20-bit PoW, `E_6`). -/
+theorem pq128Ext6_veilZk_pow20_adaptive_pq_bcs_128 {t wFs wVc : ℕ}
+    (ht : t ≤ 2 ^ 128) (hwFs : wFs ≤ 2 ^ 128) (hwVc : wVc ≤ 2 ^ 128) :
+    adaptivePqBcsError2025_2166 (pq128Ext6VeilZkPow20TotalRbrError goldExt6Size)
+      512 t wFs wVc 64 384 (2 ^ 21) 21 64 (2 ^ 12) ≤ (1 : ℚ) / ((2 ^ 7 : ℕ) : ℚ) := by
+  unfold adaptivePqBcsError2025_2166 pqsrError2025_2166
+  have hrbr := pq128Ext6_veilZk_pow20_total_rbr_270
+  have hmt := sha512_mt_multi_extract_2025_2166_119 ht hwVc
+  have htr : ((t + 64 + 1 : ℕ) : ℚ) ≤ (((2 ^ 128 + 64 + 1 : ℕ) : ℚ)) := by
+    exact_mod_cast (show t + 64 + 1 ≤ 2 ^ 128 + 64 + 1 by omega)
+  have hwr : ((wFs + 64 : ℕ) : ℚ) ≤ (((2 ^ 128 + 64 : ℕ) : ℚ)) := by
+    exact_mod_cast (show wFs + 64 ≤ 2 ^ 128 + 64 by omega)
+  have hprod :
+      ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) ≤
+        ((2 ^ 128 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 128 + 64 : ℕ) : ℚ) :=
+    mul_le_mul htr hwr (by positivity) (by positivity)
+  have h1 :
+      80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) *
+          pq128Ext6VeilZkPow20TotalRbrError goldExt6Size ≤
+        80 * (((2 ^ 128 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 128 + 64 : ℕ) : ℚ)) *
+          ((1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ)) := by
+    have ha := mul_le_mul_of_nonneg_left hrbr
+      (show (0 : ℚ) ≤ 80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) by positivity)
+    have hb : 80 * ((t + 64 + 1 : ℕ) : ℚ) * ((wFs + 64 : ℕ) : ℚ) ≤
+        80 * (((2 ^ 128 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 128 + 64 : ℕ) : ℚ)) := by nlinarith
+    exact ha.trans (mul_le_mul_of_nonneg_right hb (by positivity))
+  have h2 :
+      ((t + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 384 : ℕ) : ℚ) ≤
+        ((2 ^ 128 + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 384 : ℕ) : ℚ) :=
+    div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_right htr (by norm_num)) (by positivity)
+  have hnum :
+      80 * (((2 ^ 128 + 64 + 1 : ℕ) : ℚ) * ((2 ^ 128 + 64 : ℕ) : ℚ)) *
+          ((1 : ℚ) / ((2 ^ 270 : ℕ) : ℚ)) +
+        ((2 ^ 128 + 64 + 1 : ℕ) : ℚ) * (64 : ℚ) / ((2 ^ 384 : ℕ) : ℚ) +
+        (1 : ℚ) / ((2 ^ 119 : ℕ) : ℚ) ≤
+      (1 : ℚ) / ((2 ^ 7 : ℕ) : ℚ) := by norm_num
+  linarith
+
+/-- Cubed QROM multi-reprogramming advantage with quantum advice (`refs/2026-2140.pdf`,
+    Huang–Liao, Theorem 1): `Adv^3 <= C * q_H * q_S * L * eps`, scaling as `O((q_H * q_S * L * eps)^{1/3})`
+    instead of linear-in-`q_S` hybrid loss. -/
+def qromQuantumAdviceReprogramCube (cConst qH qS adviceQubits : ℕ) (eps : ℚ) : ℚ :=
+  (cConst : ℚ) * (qH : ℚ) * (qS : ℚ) * (adviceQubits : ℚ) * eps
+
+set_option exponentiation.threshold 512 in
+/-- Adaptive post-quantum zero-knowledge reprogramming bound with quantum advice (`2026-2140.pdf`):
+    with 512-bit SHA-512 root + fresh 256-bit `zk_salt` (`eps <= 1/2^512`), even against
+    `q_H <= 2^128` QROM queries, `q_S <= 2^64` adaptive proof queries, and `L <= 2^64` qubits
+    of quantum advice, `Adv^3 <= 1/2^240` (hence distinguishing advantage `Adv <= 1/2^80`). -/
+theorem pq128Zk_quantumAdvice_reprogram_2026_2140 {qH qS adviceQubits : ℕ}
+    (hqH : qH ≤ 2 ^ 128) (hqS : qS ≤ 2 ^ 64) (hL : adviceQubits ≤ 2 ^ 64) :
+    qromQuantumAdviceReprogramCube 65536 qH qS adviceQubits ((1 : ℚ) / ((2 ^ 512 : ℕ) : ℚ)) ≤
+      (1 : ℚ) / ((2 ^ 240 : ℕ) : ℚ) := by
+  unfold qromQuantumAdviceReprogramCube
+  have h1 : (qH : ℚ) ≤ ((2 ^ 128 : ℕ) : ℚ) := by exact_mod_cast hqH
+  have h2 : (qS : ℚ) ≤ ((2 ^ 64 : ℕ) : ℚ) := by exact_mod_cast hqS
+  have h3 : (adviceQubits : ℚ) ≤ ((2 ^ 64 : ℕ) : ℚ) := by exact_mod_cast hL
+  have hprod : (qH : ℚ) * (qS : ℚ) * (adviceQubits : ℚ) ≤
+      ((2 ^ 128 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) := by
+    have h12 : (qH : ℚ) * (qS : ℚ) ≤ ((2 ^ 128 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) :=
+      mul_le_mul h1 h2 (by positivity) (by positivity)
+    exact mul_le_mul h12 h3 (by positivity) (by positivity)
+  have hmul :
+      (65536 : ℚ) * (qH : ℚ) * (qS : ℚ) * (adviceQubits : ℚ) *
+          ((1 : ℚ) / ((2 ^ 512 : ℕ) : ℚ)) ≤
+        (65536 : ℚ) * (((2 ^ 128 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ)) *
+          ((1 : ℚ) / ((2 ^ 512 : ℕ) : ℚ)) := by
+    have ha : (65536 : ℚ) * (qH : ℚ) * (qS : ℚ) * (adviceQubits : ℚ) ≤
+        (65536 : ℚ) * (((2 ^ 128 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ)) := by
+      nlinarith
+    exact mul_le_mul_of_nonneg_right ha (by positivity)
+  have hnum :
+      (65536 : ℚ) * (((2 ^ 128 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ) * ((2 ^ 64 : ℕ) : ℚ)) *
+          ((1 : ℚ) / ((2 ^ 512 : ℕ) : ℚ)) ≤
+        (1 : ℚ) / ((2 ^ 240 : ℕ) : ℚ) := by norm_num
+  linarith
+
+/-- Simulation-extractability (non-malleability) error bound for Protocol-14
+    (`refs/2026-335.pdf`, Faonio–Russo, specialized to non-homomorphic ROM-binding
+    SHA-512 LiftWHIR + unique-salt Fiat-Shamir transcripts): knowledge soundness plus
+    `qSim` simulated proof queries plus SHA-512 transcript collision bound. -/
+def simExtError2026_335 (epsRbr epsZkSim : ℚ) (qSim Q : ℕ) : ℚ :=
+  bcsForgingBound epsRbr Q + (qSim : ℚ) * epsZkSim +
+    (((qSim + Q : ℕ) : ℚ) ^ 2) / ((2 ^ 512 : ℕ) : ℚ)
+
+set_option exponentiation.threshold 512 in
+/-- Protocol-14 (VEIL/CFW26 ZK-LiftWHIR + HyperPlonk masked LogUp-GKR) achieves 128-bit
+    simulation-extractability (non-malleability) under `Q <= 2^128` ROM queries and
+    `qSim <= 2^64` adaptive simulated proofs (with `epsZkSim <= 1/2^200`). -/
+theorem protocol14_simExt_nonmalleable_128 {qSim Q : ℕ}
+    (hqSim : qSim ≤ 2 ^ 64) (hQ : Q ≤ 2 ^ 128)
+    {epsZkSim : ℚ} (heps : epsZkSim ≤ (1 : ℚ) / ((2 ^ 200 : ℕ) : ℚ)) :
+    simExtError2026_335 (veilZkProtocol14TotalRbrError goldExt4Size) epsZkSim qSim Q ≤
+      ((Q : ℚ) + 1) / ((2 ^ 128 : ℕ) : ℚ) := by
+  unfold simExtError2026_335
+  have hbcs := veilZkProtocol14_end_to_end_work_128 hQ
+  have hqSim0 : (0 : ℚ) ≤ (qSim : ℚ) := Nat.cast_nonneg qSim
+  have hsim1 : (qSim : ℚ) * epsZkSim ≤ ((2 ^ 64 : ℕ) : ℚ) * ((1 : ℚ) / ((2 ^ 200 : ℕ) : ℚ)) := by
+    have h1 := mul_le_mul_of_nonneg_left heps hqSim0
+    have h2 : (qSim : ℚ) ≤ ((2 ^ 64 : ℕ) : ℚ) := by exact_mod_cast hqSim
+    exact h1.trans (mul_le_mul_of_nonneg_right h2 (by positivity))
+  have hsumQ : ((qSim + Q : ℕ) : ℚ) ≤ ((2 ^ 64 + 2 ^ 128 : ℕ) : ℚ) := by
+    exact_mod_cast (show qSim + Q ≤ 2 ^ 64 + 2 ^ 128 by omega)
+  have hcoll :
+      (((qSim + Q : ℕ) : ℚ) ^ 2) / ((2 ^ 512 : ℕ) : ℚ) ≤
+        (((2 ^ 64 + 2 ^ 128 : ℕ) : ℚ) ^ 2) / ((2 ^ 512 : ℕ) : ℚ) :=
+    div_le_div_of_nonneg_right
+      (pow_le_pow_left₀ (by positivity) hsumQ 2) (by positivity)
+  have hnum :
+      ((2 ^ 64 : ℕ) : ℚ) * ((1 : ℚ) / ((2 ^ 200 : ℕ) : ℚ)) +
+        (((2 ^ 64 + 2 ^ 128 : ℕ) : ℚ) ^ 2) / ((2 ^ 512 : ℕ) : ℚ) ≤
+      (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := by norm_num
+  have hsplit : ((Q : ℚ) + 1) / ((2 ^ 128 : ℕ) : ℚ) =
+      (Q : ℚ) / ((2 ^ 128 : ℕ) : ℚ) + (1 : ℚ) / ((2 ^ 128 : ℕ) : ℚ) := add_div _ _ _
+  linarith
+
+/-- Batch polynomial evaluation zero-multiplicity distance error (`refs/2026-448.pdf`,
+    Arnon–Chiesa–Fenzi–Yogev, Lemma 3.1 & Theorem 4.2): evaluating a degree-`d` polynomial
+    at `m` points via the linear-time verifier MA/AMA protocol incurs error `(d + m) / |F|`. -/
+def batchEvalError2026_448 (d m fieldSize : ℕ) : ℚ :=
+  ((d + m : ℕ) : ℚ) / (fieldSize : ℚ)
+
+set_option exponentiation.threshold 512 in
+theorem batchEval_2026_448_ext4_235 :
+    batchEvalError2026_448 (2 ^ 19) 16 goldExt4Size ≤ (1 : ℚ) / ((2 ^ 235 : ℕ) : ℚ) := by
+  unfold batchEvalError2026_448 goldExt4Size goldilocksPrime
+  norm_num
+
+set_option exponentiation.threshold 512 in
+theorem batchEval_2026_448_ext6_363 :
+    batchEvalError2026_448 (2 ^ 19) 16 goldExt6Size ≤ (1 : ℚ) / ((2 ^ 363 : ℕ) : ℚ) := by
+  unfold batchEvalError2026_448 goldExt6Size goldilocksPrime
+  norm_num
+
+/-- Characteristic-free FRI/STIR/WHIR soundness above the Johnson bound via threshold halving
+    (`refs/2026-858.pdf`, Chai–Fan, Theorem 1): `n * R / |F| + (1 - delta / 2)^q` for any
+    `delta in (delta_J, 1 - rho)`. Serves as a characteristic-free fallback (`~2x` queries)
+    while Goldilocks (`p ≈ 2^64 >> k`) uses the sharper `2026-2056.pdf` Prop. C.2 bound. -/
+def thresholdHalvingError2026_858 (n R q fieldSize : ℕ) (delta : ℚ) : ℚ :=
+  ((n * R : ℕ) : ℚ) / (fieldSize : ℚ) + (1 - delta / 2) ^ q
+
+set_option exponentiation.threshold 512 in
+theorem thresholdHalving_2026_858_fallback_128 :
+    thresholdHalvingError2026_858 (2 ^ 19) 4 216 goldExt4Size (11 / 16) ≤
+      (1 : ℚ) / ((2 ^ 129 : ℕ) : ℚ) := by
+  unfold thresholdHalvingError2026_858 goldExt4Size goldilocksPrime
+  norm_num
+
 end FormalProof4FHE.HasteBoots.LiftWhirAndGkr
