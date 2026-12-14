@@ -1,0 +1,295 @@
+namespace lift_budget.MaskedRoots
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open WhirTableSlots (Tables Valid key count slot order index members shared member table)
+open MaskedLayout (Tree tree rep rep_tree resolved)
+open scoped Classical
+noncomputable section
+
+variable {r cap : ℕ} (a : Tables r) (root : Tree a → Digest)
+
+/-- Replace each joint tree's identifier with its computed Merkle root.
+    Slot counts, row order and singleton identities are unchanged. -/
+def refresh : Tables r :=
+  { a with desc := fun j => { a.desc j with tree := root (tree a j) } }
+
+def Separate : Prop :=
+  ∀ i j, count a i ≠ 1 → count a j ≠ 1 →
+    root (tree a i) = root (tree a j) → key a i = key a j
+
+variable (valid : Valid a cap)
+include valid in
+theorem preserve (i j : Fin r) (eq : key a i = key a j) :
+    key (refresh a root) i = key (refresh a root) j := by
+  have same : tree a i = tree a j := Fin.ext ((shared a i j).mpr eq)
+  have size := valid.agree _ _ eq
+  change (if count a i = 1 then .inl i else Sum.inr (root (tree a i))) =
+    (if count a j = 1 then .inl j else Sum.inr (root (tree a j)))
+  by_cases one : count a j = 1
+  · unfold key at eq
+    simp only [size,one,ite_true,Sum.inl.injEq] at eq
+    rw [eq]
+  · simp only [size,one,ite_false,same]
+
+include valid in
+theorem stable (sep : Separate a root) (i j : Fin r) :
+    key (refresh a root) i = key (refresh a root) j ↔ key a i = key a j := by
+  refine ⟨?_,preserve a root valid i j⟩
+  change (if count a i = 1 then .inl i else Sum.inr (root (tree a i))) =
+    (if count a j = 1 then .inl j else Sum.inr (root (tree a j))) → _
+  split <;> split
+  · exact fun h => congrArg (key a) (Sum.inl.inj h)
+  · simp
+  · simp
+  · rename_i hi hj
+    exact fun h => sep i j hi hj (Sum.inr.inj h)
+
+include valid in
+theorem accepted : Valid (refresh a root) cap ↔ Separate a root := by
+  constructor
+  · intro post i j hi hj same
+    have joined : key (refresh a root) i = key (refresh a root) j := by
+      change (if count a i = 1 then .inl i else Sum.inr (root (tree a i))) =
+        (if count a j = 1 then .inl j else Sum.inr (root (tree a j)))
+      simp only [hi,hj,ite_false,same]
+    have sub : members a i ⊆ members (refresh a root) i := by
+      intro x hx
+      exact Finset.mem_filter.mpr ⟨Finset.mem_univ _,
+        preserve a root valid x i (Finset.mem_filter.mp hx).2⟩
+    have eq := Finset.eq_of_subset_of_card_le sub (by rw [valid.full,post.full]; exact le_rfl)
+    have mem : j ∈ members a i := eq.symm ▸
+      (show j ∈ members (refresh a root) i from Finset.mem_filter.mpr ⟨Finset.mem_univ _,joined.symm⟩)
+    exact (Finset.mem_filter.mp mem).2.symm
+  · intro sep
+    have law := stable a root valid sep
+    refine ⟨valid.nonempty,valid.sizes,valid.range,?_,?_,?_⟩
+    · exact fun i j h => valid.agree i j ((law i j).mp h)
+    · exact fun i j h => valid.distinct i j ((law i j).mp h)
+    · intro i
+      have eq : members (refresh a root) i = members a i := by
+        ext
+        simp only [members,Finset.mem_filter,law]
+      rw [eq]
+      exact valid.full i
+
+include valid in
+/-- A merge between two joint groups always repeats slot zero, even
+    when their declared sizes differ. -/
+theorem duplicate (bad : ¬Separate a root) :
+    ∃ i j, i ≠ j ∧ key (refresh a root) i = key (refresh a root) j ∧
+      slot a i = 0 ∧ slot a j = 0 := by
+  unfold Separate at bad
+  push Not at bad
+  obtain ⟨i,j,hi,hj,eq,ne⟩ := bad
+  let x : Fin (count a i) := ⟨0,Nat.zero_lt_of_lt (valid.range i)⟩
+  let y : Fin (count a j) := ⟨0,Nat.zero_lt_of_lt (valid.range j)⟩
+  obtain ⟨hx,sx⟩ := member a valid i x
+  obtain ⟨hy,sy⟩ := member a valid j y
+  have joined : key (refresh a root) i = key (refresh a root) j := by
+    change (if count a i = 1 then .inl i else Sum.inr (root (tree a i))) =
+      (if count a j = 1 then .inl j else Sum.inr (root (tree a j)))
+    simp only [hi,hj,ite_false,eq]
+  refine ⟨table a valid i x,table a valid j y,?_,
+    (preserve a root valid _ _ hx).trans (joined.trans (preserve a root valid _ _ hy).symm),sx,sy⟩
+  exact fun h => ne (hx.symm.trans ((congrArg (key a) h).trans hy))
+
+theorem parsed (pass : (WhirTableWire.parse a cap r).isSome = true) :
+    (WhirTableWire.parse (refresh a root) cap r).isSome = true ↔ Separate a root := by
+  obtain ⟨ok,total⟩ := (WhirTableWire.parsed a cap r).mp pass
+  rw [WhirTableWire.parsed,accepted a root ok]
+  exact and_iff_left total
+
+/-- Select the same occurrence in both lists when equality of keys is preserved. -/
+theorem align {A B : Type} [DecidableEq B] (f h : A → B)
+    (same : ∀ i j, f i = f j ↔ h i = h j) (xs : List A) :
+    ∃ ys : List A, (xs.map f).dedup = ys.map f ∧ (xs.map h).dedup = ys.map h := by
+  induction xs with
+  | nil => exact ⟨[],rfl,rfl⟩
+  | cons i xs ih =>
+    obtain ⟨ys,left,right⟩ := ih
+    have mem : f i ∈ xs.map f ↔ h i ∈ xs.map h := by simp only [List.mem_map,same]
+    by_cases hit : f i ∈ xs.map f
+    · exact ⟨ys, (List.dedup_cons_of_mem hit).trans left,
+        (List.dedup_cons_of_mem (mem.mp hit)).trans right⟩
+    · refine ⟨i::ys,?_,?_⟩
+      · rw [List.map_cons,List.dedup_cons_of_notMem hit,left,List.map_cons]
+      · rw [List.map_cons,List.dedup_cons_of_notMem (mem.not.mp hit),right,List.map_cons]
+
+theorem position {A B : Type} [BEq B] [LawfulBEq B] (f h : A → B)
+    (same : ∀ i j, f i = f j ↔ h i = h j) (xs : List A) (i : A) :
+    (xs.map f).idxOf (f i) = (xs.map h).idxOf (h i) := by
+  induction xs with
+  | nil => rfl
+  | cons j xs ih =>
+    by_cases eq : f j = f i
+    · simp [eq,(same j i).mp eq]
+    · simp [eq,(same j i).not.mp eq,ih]
+
+include valid in
+theorem ordering (sep : Separate a root) :
+    (order (refresh a root)).length = (order a).length ∧
+      ∀ i, index (refresh a root) i = index a i := by
+  have same := stable a root valid sep
+  obtain ⟨xs,left,right⟩ := align _ _ same (List.ofFn (fun i : Fin r => i)).reverse
+  have shape (b : Tables r) :
+      (List.ofFn (fun i : Fin r => i)).reverse.map (key b) = (List.ofFn (key b)).reverse := by
+    rw [List.map_reverse,List.map_ofFn]
+    rfl
+  rw [shape] at left right
+  simp only [index,order,left,right,← List.map_reverse,List.length_map,true_and]
+  exact position _ _ same xs.reverse
+
+include valid in
+/-- Every resolved slot number and multiproof position agrees with the original
+    layout after a successful reparse. -/
+theorem slots (sep : Separate a root) (u : Tree a) (s : Fin ((resolved a valid).size u))
+    (j : Fin r) :
+    (index (refresh a root) j = u.val ∧ slot (refresh a root) j = s.val) ↔
+      j = (resolved a valid).row u s := by
+  have h := MaskedLayout.lookup a valid u s
+  have hj : index a ((resolved a valid).row u s) = u.val := congrArg Fin.val h.1
+  rw [(ordering a root valid sep).2]
+  constructor
+  · intro eq
+    exact valid.distinct _ _ ((shared a _ _).mp (eq.1.trans hj.symm)) (eq.2.trans h.2.symm)
+  · rintro rfl
+    exact ⟨hj,h.2⟩
+
+open MaskedGroups (Labels Pick Strategy Layout)
+open MaskedBatch (Ext blocks rows maskBlocks coordinates)
+open PlainHiding (fold)
+open StagedFFT (F)
+
+variable {k n m t q : ℕ} (hash : TaggedTree.Node Digest) (pad : Digest)
+abbrev Views (k n : ℕ) := Labels Digest (order a).length k n
+
+def roots (h : Views a k n) (u : Tree a) :=
+  (AuthPath.view hash pad (fun j => h (some u,j))).digest
+
+def acceptedRoots (h : Views a k n) :=
+  (WhirTableWire.parse (refresh a (roots a hash pad h)) 1 r).isSome
+
+theorem roots_exact (pass : (WhirTableWire.parse a 1 r).isSome = true)
+    (h : Views a k n) :
+    acceptedRoots a hash pad h = true ↔ Separate a (roots a hash pad h) :=
+  parsed a _ pass
+
+theorem resolved_slots (pass : (WhirTableWire.parse a 1 r).isSome = true)
+    (h : Views a k n) (success : acceptedRoots a hash pad h = true) :
+    let v := ((WhirTableWire.parsed a 1 r).mp pass).1
+    let b := refresh a (roots a hash pad h)
+    (order b).length = (order a).length ∧
+      ∀ (u : Tree a) (s : Fin ((resolved a v).size u)) j,
+      (index b j = u.val ∧ slot b j = s.val) ↔ j = (resolved a v).row u s := by
+  have v := ((WhirTableWire.parsed a 1 r).mp pass).1
+  have sep := (roots_exact a hash pad pass h).mp success
+  exact ⟨(ordering a _ v sep).1,slots a _ v sep⟩
+
+/-- The resolver runs before the prover draws its challenge. Use a nonzero
+    placeholder on rejected layouts so they incur no zero-challenge loss. -/
+def choose (pick : Pick Digest r (order a).length k n) : Pick Digest r (order a).length k n :=
+  fun h v c => if acceptedRoots a hash pad h then pick h v c else 1
+
+def watch (reject : Views a k n → Bool) (see : Strategy Digest r (order a).length k n m t q) :
+    Strategy Digest r (order a).length k n m t q :=
+  fun h c e z => if acceptedRoots a hash pad h then see h c e z else .done (reject h)
+
+variable (extra : InputIndexedOracle.Input → Digest) (room : fold k ≤ n) (w : F)
+    (weights : Fin m → Ext) (v : Fin r → Ext)
+    (pick : Pick Digest r (order a).length k n) (reject : Views a k n → Bool)
+    (see : Strategy Digest r (order a).length k n m t q)
+
+def sampled (layout : Layout r (order a).length)
+    (h : MaskedGroups.Table a.ctx layout Digest k n) (x : Fin r → Fin m → F)
+    (coins : MaskedBatch.MaskCoins Ext m) : Views a k n :=
+  fun j => MaskedGroups.oracle a.ctx layout extra h
+    (MaskedGroups.code a.ctx layout (blocks room w x) (maskBlocks room w coordinates coins.2) j)
+
+theorem branch (layout : Layout r (order a).length)
+    (h : MaskedGroups.Table a.ctx layout Digest k n) (x : Fin r → Fin m → F)
+    (coins : MaskedBatch.MaskCoins Ext m) :
+    let labels := sampled a extra room w layout h x coins
+    MaskedGroups.actual a.ctx layout extra room w weights v (choose a hash pad pick)
+      (watch a hash pad reject see) h x coins =
+    if acceptedRoots a hash pad labels then
+      MaskedGroups.actual a.ctx layout extra room w weights v pick see h x coins
+    else reject labels := by
+  dsimp only
+  by_cases ok : acceptedRoots a hash pad (sampled a extra room w layout h x coins) = true
+  · simp only [ok,ite_true]
+    unfold sampled at ok
+    simp only [MaskedGroups.actual,choose,watch,ok,ite_true]
+  · rw [ite_eq_right ok]
+    unfold sampled at ok
+    simp only [MaskedGroups.actual,watch,ok,Bool.false_eq_true,ite_false,MaskedWire.run]
+    rfl
+
+theorem rejected (h : Views a k n) (bad : acceptedRoots a hash pad h ≠ true) :
+    MaskedBatch.failures (choose a hash pad pick h) v m = 0 := by
+  simp [MaskedBatch.failures,choose,bad]
+
+theorem shifted (h : Views a k n) :
+    (∑ u : Ext, MaskedBatch.failures
+      (choose a hash pad (fun h v c => pick h v c + u) h) v m) =
+    if acceptedRoots a hash pad h then Fintype.card (MaskedBatch.MaskCoins Ext m) else 0 := by
+  by_cases ok : acceptedRoots a hash pad h = true
+  · have same (p : Pick Digest r (order a).length k n) :
+        choose a hash pad p h = p h := by
+      funext v c
+      simp [choose,ok]
+    simp only [same,ok,ite_true]
+    exact MaskedBatch.zero_count m v (pick h)
+  · rw [ite_eq_right ok]
+    exact Finset.sum_eq_zero (fun _ _ => rejected a hash pad v _ h ok)
+
+/-- Root-dependent rejection is observable. The count bound is unconditional,
+    so even a constant internal hash needs no root separation assumption. -/
+theorem gold {k : ℕ}
+    (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) (small : bits.val-fold k ≤ 64) (parse : (WhirTableWire.parse a 1 r).isSome = true) :
+    ∃ (layout : Layout r (order a).length) (i : Fin r),
+      (∀ u s, tree a (layout.row u s) = u ∧ slot a (layout.row u s) = s.val) ∧
+      (∀ j, ∃ s, layout.row (tree a j) s = j) ∧
+      (∀ h : Views a k bits.val, acceptedRoots a hash pad h = true →
+        let b := refresh a (roots a hash pad h)
+        (order b).length = (order a).length ∧
+        ∀ (u : Tree a) (s : Fin (layout.size u)) j, (index b j = u.val ∧ slot b j = s.val) ↔ j = layout.row u s) ∧
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (heads : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (weights : Fin (2^k) → Ext) (v : Fin r → Ext) (pick : Pick Digest r (order a).length k bits.val)
+        (q : ℕ) (see : Strategy Digest r (order a).length k bits.val (2^k) initial.val q) (reject : Views a k bits.val → Bool) (out : Bool),
+        MaskedGroups.bound a.ctx layout extra room (DomainRoot.value root) i weights v
+          (choose a hash pad pick) (watch a hash pad reject see) (rows size heads)
+          (fun tapes => blocks room (DomainRoot.value root) (rows size 0 tapes)) out := by
+  have ok := ((WhirTableWire.parsed a 1 r).mp parse).1
+  let i : Fin r := ⟨0,ok.nonempty⟩
+  obtain ⟨room,suffix,size,space,law⟩ := MaskedGroups.gold a.ctx (resolved a ok)
+    extra cached width vars initial bits x root setup pass len domain length count fits small i
+  refine ⟨resolved a ok,i,MaskedLayout.lookup a ok,MaskedLayout.cover a ok,
+    resolved_slots a hash pad parse,room,suffix,size,space,?_⟩
+  intro heads weights v pick q see reject out
+  exact law heads weights v (choose a hash pad pick) q (watch a hash pad reject see) out
+
+end
+end lift_budget.MaskedRoots
+
+#print axioms lift_budget.MaskedRoots.preserve
+#print axioms lift_budget.MaskedRoots.stable
+#print axioms lift_budget.MaskedRoots.accepted
+#print axioms lift_budget.MaskedRoots.duplicate
+#print axioms lift_budget.MaskedRoots.parsed
+#print axioms lift_budget.MaskedRoots.align
+#print axioms lift_budget.MaskedRoots.position
+#print axioms lift_budget.MaskedRoots.ordering
+#print axioms lift_budget.MaskedRoots.slots
+#print axioms lift_budget.MaskedRoots.roots_exact
+#print axioms lift_budget.MaskedRoots.resolved_slots
+#print axioms lift_budget.MaskedRoots.branch
+#print axioms lift_budget.MaskedRoots.rejected
+#print axioms lift_budget.MaskedRoots.shifted
+#print axioms lift_budget.MaskedRoots.gold

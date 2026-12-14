@@ -139,6 +139,15 @@ def check_plain_claim_sources(source):
         bodies = list(re.finditer(rf"^(?P<i> *)(?:pub )?fn {name}<.*?^(?P=i)}}", src, re.M | re.S))
         if len(bodies) != 1 or hashlib.sha256(bodies[0][0].encode()).hexdigest() != digest:
             raise SystemExit(f"Review {name} against PlainHiding.gold_hiding")
+    # Sampled roots may merge joint groups. Check changes to the resolver
+    # against the rejection and order rules before using the hiding bound.
+    for name, digest in (
+        ("resolve_lift_groups", "790659432f7d7b6dbbf629fd10cb36e4b00be98113d4c6f835aea23d3bfda7a9"),
+        ("reserve_lift_slots", "1afac8bde5f0ee612534743a041ce990ddd6859e87c0f47f5234fb9240d96c03"),
+    ):
+        bodies = re.findall(rf"^fn {name}\b.*?^}}", core, re.M | re.S)
+        if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against MaskedRoots.gold")
     # The witness trees and the mask tree share the leaf domain through the
     # mask commitment. Later combinations are outside SharedLeaf.gold.
     shared, = re.findall(r"^fn prove_shared_multi_root_inner<.*?^}", core, re.M | re.S)
@@ -1220,6 +1229,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskedShared.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedGroups.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedLayout.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskedRoots.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1452,6 +1462,11 @@ def main():
         "MaskedGroups.simulate", "MaskedGroups.shifted", "MaskedGroups.gold",
         "MaskedLayout.exists_rep", "MaskedLayout.rep_tree", "MaskedLayout.row_tree",
         "MaskedLayout.lookup", "MaskedLayout.cover", "MaskedLayout.parsed", "MaskedLayout.gold",
+        "MaskedRoots.preserve", "MaskedRoots.stable", "MaskedRoots.accepted",
+        "MaskedRoots.duplicate", "MaskedRoots.parsed", "MaskedRoots.align",
+        "MaskedRoots.position", "MaskedRoots.ordering", "MaskedRoots.slots",
+        "MaskedRoots.roots_exact", "MaskedRoots.resolved_slots", "MaskedRoots.branch",
+        "MaskedRoots.rejected", "MaskedRoots.shifted", "MaskedRoots.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
