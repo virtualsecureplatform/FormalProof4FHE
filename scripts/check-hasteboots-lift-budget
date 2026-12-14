@@ -1382,6 +1382,7 @@ def main():
         "BlockGuess.equal_guesses", "BlockGuess.conditional", "BlockGuess.single",
         "BlockGuess.many", "BlockGuess.gold", "BlockGuess.seeded",
         "PublicLeaf.fixed_path", "PublicLeaf.extend", "PublicLeaf.history",
+        "PublicLeaf.uniform", "PublicLeaf.simulate",
         "PublicLeaf.split_count", "PublicLeaf.seen_cons", "PublicLeaf.compare",
         "PublicLeaf.swap_read", "PublicLeaf.simulator", "PublicLeaf.ratio",
         "PublicLeaf.seeded", "PublicLeaf.gold",

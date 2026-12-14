@@ -84,26 +84,44 @@ theorem seen_cons (draw : Fin d → A) (a : A) :
   ext x
   simp [Set.mem_range,eq_comm]
 
+/-- The two codes agree on histories up to the opening budget. Every fresh
+    reply of the real code is uniform conditional on the previous history. -/
+structure Uniform {X : Type} [Fintype X] [Fintype B] (L R : X → A → B) (cap : ℕ) : Prop where
+  equal : ∀ {d : ℕ}, d ≤ cap → ∀ (draw : Fin d → A) (y : Fin d → B),
+    (hist L draw y).card = (hist R draw y).card
+  fresh : ∀ {d : ℕ}, d ≤ cap → ∀ (draw : Fin d → A) (y : Fin d → B) (a : A) (g : B),
+    a ∉ Set.range draw →
+    Fintype.card B * (hist L (Fin.cons a draw) (Fin.cons g y)).card = (hist L draw y).card
+
 include enc fit root in
+theorem uniform {cap : ℕ} (budget : (cap+1)*4 ≤ s) (left right : Fin p → K) :
+    Uniform (word room size w left) (word room size w right) cap where
+  equal := by
+    intro d le draw y
+    rw [history,history]
+    exact fiber_count room enc size fit root (by omega) (fixed draw) left right y
+  fresh := by
+    intro d le draw y a g seen
+    rw [extend,history]
+    refine Eq.trans ?_ (BlockGuess.conditional room enc size fit root (by omega) (fixed draw) left y a
+      (by rw [fixed_path]; exact fun i e => seen ⟨i,e⟩) g)
+    congr 2
+    ext r
+    simp only [Finset.mem_filter]
+    rfl
+
 /-- At any prefix the next hash probe costs at most one fresh block guess. -/
-theorem compare (h : Table (Address k n) (Block K k) D) (left right : Fin p → K)
-    (out : Bool) (game : Game (Address k n) (Block K k) D t q)
-    (draw : Draws d k n) (y : Fin d → Block K k) (budget : (d+t+1)*4 ≤ s) :
-    let L := word room size w left
-    let R := word room size w right
-    let N := Fintype.card (Block K k)
+theorem compare {X : Type} [Fintype X] [Fintype B] {L R : X → A → B} {cap : ℕ}
+    (law : Uniform L R cap) (h : Table A B D) (out : Bool) (game : Game A B D t q)
+    (draw : Fin d → A) (y : Fin d → B) (budget : d+t ≤ cap) :
+    let N := Fintype.card B
     N * ((hist L draw y).filter fun r => run (L r) (programmed h (L r)) game = out).card ≤
       N * ((hist R draw y).filter fun r => sim h (R r) (Set.range draw) game = out).card +
         q * (hist L draw y).card := by
-  let L := word room size w left
-  let R := word room size w right
-  let N := Fintype.card (Block K k)
+  let N := Fintype.card B
   induction game generalizing d with
   | done b =>
-    have eq : (hist L draw y).card = (hist R draw y).card := by
-      unfold L R
-      rw [history,history]
-      exact fiber_count room enc size fit root (by omega) (fixed draw) left right y
+    have eq := law.equal (by omega : d ≤ cap) draw y
     by_cases hb : b = out
     · simp only [run,sim,hb,Finset.filter_true]
       rw [eq]
@@ -129,34 +147,31 @@ theorem compare (h : Table (Address k n) (Block K k) D) (left right : Fin p → 
     by_cases seen : a ∈ Set.range draw
     · obtain ⟨i,rfl⟩ := seen
       let reply := if y i = g then h (draw i) none else h (draw i) (some g)
-      have same (head : Fin p → K) (r) (hr : r ∈ hist (word room size w head) draw y) :
-          programmed h (word room size w head r) (draw i) g = reply := by
+      have same (head : X → A → B) (r) (hr : r ∈ hist head draw y) :
+          programmed h (head r) (draw i) g = reply := by
         simp only [hist,Finset.mem_filter] at hr
         rw [programmed,hr.2 i]
-        unfold reply
-        congr 1
       simp only [Set.mem_range_self,ite_true]
       refine le_trans (le_of_eq ?_) (le_trans (ih reply draw y budget) ?_)
       · congr 2
         apply Finset.filter_congr
         intro r hr
-        rw [same left r hr]
+        rw [same L r hr]
       · apply Nat.add_le_add
         · apply le_of_eq
           congr 2
           apply Finset.filter_congr
           intro r hr
-          rw [same right r hr]
+          rw [same R r hr]
         · exact Nat.mul_le_mul_right _ (Nat.le_succ _)
     · simp only [seen,ite_false]
       let good := (hist L draw y).filter fun r =>
         run (L r) (programmed h (L r)) (next (h a (some g))) = out
       let bad := (hist L draw y).filter fun r => L r a = g
       have cost : N * bad.card = (hist L draw y).card := by
-        unfold bad L
-        rw [history]
-        exact BlockGuess.conditional room enc size fit root (by omega) (fixed draw) left y a
-          (by rw [fixed_path]; exact fun i e => seen ⟨i,e⟩) g
+        have eq := law.fresh (by omega : d ≤ cap) draw y a g seen
+        rw [extend] at eq
+        exact eq
       rw [Nat.succ_mul,← Nat.add_assoc]
       refine le_trans (Nat.mul_le_mul_left _ (le_trans (Finset.card_le_card ?_)
         (Finset.card_union_le good bad))) ?_
@@ -166,7 +181,7 @@ theorem compare (h : Table (Address k n) (Block K k) D) (left right : Fin p → 
         · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨mem,hit⟩)
         · apply Finset.mem_union_left
           apply Finset.mem_filter.mpr
-          exact ⟨mem,by simpa only [programmed,show word room size w left r a ≠ g from hit,
+          exact ⟨mem,by simpa only [programmed,hit,
             ite_false] using win⟩
       · rw [Nat.mul_add,cost]
         exact Nat.add_le_add_right (ih (h a (some g)) draw y budget) _
@@ -200,27 +215,24 @@ def ideal {R : Type} [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B] [Fi
   (Finset.univ.filter fun z : Table A B D × R =>
     sim z.1 (code z.2) ∅ (strategy (fun a => z.1 a none)) = out).card
 
-include enc fit root in
-theorem simulator (budget : (t+1)*4 ≤ s) (head : Fin p → K)
-    (strategy : (Address k n → D) → Game (Address k n) (Block K k) D t q) (out : Bool) :
-    Fintype.card (Block K k) * actual (word room size w head) strategy out ≤
-    Fintype.card (Block K k) * ideal (word room size w 0) strategy out +
-      q * Fintype.card (Table (Address k n) (Block K k) D × (Fin s → K)) := by
-  let L := word room size w head
-  let R := word room size w (0 : Fin p → K)
+theorem simulate {X : Type} [Fintype X] [Fintype A] [Fintype B]
+    [DecidableEq A] [DecidableEq B] {L R : X → A → B} (law : Uniform L R t)
+    (strategy : (A → D) → Game A B D t q) (out : Bool) :
+    Fintype.card B * actual L strategy out ≤
+    Fintype.card B * ideal R strategy out + q * Fintype.card (Table A B D × X) := by
   let sw := swapTable (D := D) L
   unfold actual ideal
   rw [Finset.card_filter,Finset.card_filter,← Equiv.sum_comp sw,
     Fintype.sum_prod_type,Fintype.sum_prod_type,Finset.mul_sum,Finset.mul_sum]
-  have total : q * Fintype.card (Table (Address k n) (Block K k) D × (Fin s → K)) =
-      ∑ _ : Table (Address k n) (Block K k) D, q * Fintype.card (Fin s → K) := by
+  have total : q * Fintype.card (Table A B D × X) =
+      ∑ _ : Table A B D, q * Fintype.card X := by
     simp [mul_left_comm]
   rw [total,← Finset.sum_add_distrib]
   apply Finset.sum_le_sum
   intro h _
-  have bound := compare room enc size fit root h head 0 out (strategy (fun a => h a none))
+  have bound := compare law h out (strategy (fun a => h a none))
     (d := 0) Fin.elim0 Fin.elim0 (by omega)
-  have empty (f : (Fin s → K) → Address k n → Block K k) :
+  have empty (f : X → A → B) :
       hist f (d := 0) Fin.elim0 Fin.elim0 = Finset.univ := by
     ext
     simp [hist]
@@ -238,6 +250,14 @@ theorem simulator (budget : (t+1)*4 ≤ s) (head : Fin p → K)
   rw [label]
   unfold sw
   rw [read]
+
+include enc fit root in
+theorem simulator (budget : (t+1)*4 ≤ s) (head : Fin p → K)
+    (strategy : (Address k n → D) → Game (Address k n) (Block K k) D t q) (out : Bool) :
+    Fintype.card (Block K k) * actual (word room size w head) strategy out ≤
+    Fintype.card (Block K k) * ideal (word room size w 0) strategy out +
+      q * Fintype.card (Table (Address k n) (Block K k) D × (Fin s → K)) :=
+  simulate (uniform room enc size fit root budget head 0) strategy out
 
 theorem ratio (a b u v q : ℕ) (hu : 0 < u) (hv : 0 < v)
     (h : u * a ≤ u * b + q * v) :
@@ -322,7 +342,9 @@ end lift_budget.PublicLeaf
 #print axioms lift_budget.PublicLeaf.history
 #print axioms lift_budget.PublicLeaf.split_count
 #print axioms lift_budget.PublicLeaf.seen_cons
+#print axioms lift_budget.PublicLeaf.uniform
 #print axioms lift_budget.PublicLeaf.compare
+#print axioms lift_budget.PublicLeaf.simulate
 #print axioms lift_budget.PublicLeaf.swap_read
 #print axioms lift_budget.PublicLeaf.simulator
 #print axioms lift_budget.PublicLeaf.ratio
