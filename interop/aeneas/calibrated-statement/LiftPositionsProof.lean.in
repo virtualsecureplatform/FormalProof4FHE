@@ -1,0 +1,293 @@
+namespace lift_budget
+open alloc.vec
+abbrev Slots := Vec (Option Usize)
+
+theorem slots_init (n : Usize) (k : ℕ) (xs : Slots)
+    (gap : xs.val.length + k = n.val) :
+    ∃ out, stage_positions_loop0 n xs = ok out ∧
+      out.val = xs.val ++ List.replicate k none := by
+  induction k generalizing xs with
+  | zero =>
+    have stop : ¬ xs.len < n := by change ¬ xs.val.length < n.val; omega
+    unfold stage_positions_loop0
+    rw [loop]
+    unfold stage_positions_loop0.body
+    simp only [ite_eq_right stop,List.replicate_zero,List.append_nil]
+    exact ⟨xs,rfl,rfl⟩
+  | succ k ih =>
+    have lt : xs.len < n := by change xs.val.length < n.val; omega
+    have bound : n.val ≤ Usize.max := by scalar_tac
+    obtain ⟨ys,run,eq⟩ := WP.spec_imp_exists (Vec.push_spec xs none (by omega))
+    obtain ⟨out,runTail,done⟩ := ih ys (by rw [eq,List.length_append,List.length_singleton]; omega)
+    refine ⟨out,?_,?_⟩
+    · unfold stage_positions_loop0
+      rw [loop]
+      unfold stage_positions_loop0.body
+      simp only [ite_eq_left lt,run,bind_tc_ok]
+      exact runTail
+    · rw [done,eq,List.append_assoc,List.replicate_succ]; rfl
+
+def inverse (xs : List Usize) (slots : List (Option Usize)) :=
+  ∀ u j : ℕ, (slots[u]?.bind (fun o => o.map (fun x => x.val))) = some j ↔
+    xs[j]?.map (fun x => x.val) = some u
+
+
+theorem inverse_set {pre : List Usize} {slots : List (Option Usize)} {v i : Usize}
+    (len : pre.length = i.val) (idx : v.val < slots.length) (free : slots[v.val] = none)
+    (inv : inverse pre slots) :
+    inverse (pre ++ [v]) (slots.set v.val (some i)) := by
+  intro u j
+  rw [List.getElem?_set]
+  have old := inv u j
+  by_cases hj : j < pre.length
+  · rw [List.getElem?_append_left hj]
+    by_cases hu : v.val = u
+    · subst u
+      rw [List.getElem?_eq_getElem idx,free] at old
+      have ne : i.val ≠ j := by omega
+      simpa [idx,ne] using old
+    rw [ite_eq_right hu]
+    exact old
+  rw [List.getElem?_eq_none (by omega : pre.length ≤ j)] at old
+  rw [List.getElem?_append_right (by omega)]
+  by_cases hit : j = i.val
+  · subst j
+    by_cases hu : v.val = u
+    · subst u; simp [len,idx]
+    · rw [ite_eq_right hu]
+      simpa [len,hu] using old
+  have large : [v].length ≤ j - pre.length := by simp only [List.length_singleton]; omega
+  rw [List.getElem?_eq_none large]
+  by_cases hu : v.val = u
+  · rw [ite_eq_left hu,ite_eq_left idx]
+    simp [Ne.symm hit]
+  rw [ite_eq_right hu]
+  exact old
+
+#print axioms slots_init
+#print axioms inverse_set
+
+def Proper (xs : Slice Usize) (n : Usize) :=
+  (∀ j : Fin xs.val.length, (xs.val.get j).val < n.val) ∧
+  Function.Injective (fun j => (xs.val.get j).val)
+
+theorem slots_loop (xs : Slice Usize) (n : Usize) (k : ℕ) (i : Usize)
+    (slots : Slots) (size : slots.val.length = n.val)
+    (rem : xs.val.length - i.val = k) (inv : inverse (xs.val.take i.val) slots.val) :
+    (stage_positions_loop1 xs n slots i = ok none ∧ ¬ Proper xs n) ∨
+    ∃ out, stage_positions_loop1 xs n slots i = ok (some out) ∧
+      out.val.length = n.val ∧ inverse xs.val out.val := by
+  induction k generalizing i slots with
+  | zero =>
+    have stop : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold stage_positions_loop1
+    rw [loop]
+    unfold stage_positions_loop1.body
+    simp only [ite_eq_right stop]
+    rw [List.take_of_length_le (by omega : xs.val.length ≤ i.val)] at inv
+    exact .inr ⟨slots,rfl,size,inv⟩
+  | succ k ih =>
+    have lt : i.val < xs.val.length := by omega
+    have next : i < xs.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i lt)
+    unfold stage_positions_loop1
+    rw [loop]
+    unfold stage_positions_loop1.body
+    simp only [ite_eq_left next,ev,bind_tc_ok]
+    by_cases big : v ≥ n
+    · rw [ite_eq_left big]
+      refine .inl ⟨rfl,fun ok => ?_⟩
+      have h : xs.val[i.val].val < n.val := ok.1 ⟨i.val,lt⟩
+      erw [← hv] at h
+      exact (Nat.not_lt_of_ge big) h
+    have idx : v.val < slots.val.length := by
+      change ¬ n.val ≤ v.val at big
+      omega
+    obtain ⟨o,eo,ho⟩ := WP.spec_imp_exists (Vec.index_usize_spec slots v idx)
+    simp only [ite_eq_right big,Vec.index_slice_index,eo,bind_tc_ok]
+    cases o with
+    | some z =>
+      refine .inl ⟨rfl,fun ok => ?_⟩
+      have old := (inv v.val z.val).mp (by rw [List.getElem?_eq_getElem idx,← ho]; rfl)
+      have prior : z.val < i.val := by
+        by_contra! bad
+        rw [List.getElem?_eq_none (by rw [List.length_take]; omega)] at old
+        cases old
+      have hz := prior.trans lt
+      rw [List.getElem?_eq_getElem (by rw [List.length_take]; omega),List.getElem_take,
+        Option.map_some,Option.some.injEq,hv] at old
+      have eq := ok.2 (a₁ := ⟨z.val,hz⟩) (a₂ := ⟨i.val,lt⟩) old
+      have e := congrArg Fin.val eq
+      exact prior.ne e
+    | none =>
+      have one : (1#usize).val = 1 := by decide
+      have limit := Slice.length_ineq xs
+      obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+      rw [one] at vj
+      simp only [core.option.Option.is_some,
+        Vec.index_mut_slice_index,Vec.index_mut_usize,eo,bind_tc_ok,ej]
+      apply ih j (slots.set v (some i)) _ (by omega) _
+      · simpa using size
+      · rw [vj,List.take_succ_eq_append_getElem lt,← hv]
+        exact inverse_set (by rw [List.length_take,Nat.min_eq_left lt.le]) idx ho.symm inv
+
+theorem slots_total (xs : Slice Usize) (n : Usize) :
+    (stage_positions xs n = ok none ∧ ¬ (xs.val ≠ [] ∧ Proper xs n)) ∨
+    ∃ out, stage_positions xs n = ok (some out) ∧ xs.val ≠ [] ∧
+      out.val.length = n.val ∧ inverse xs.val out.val := by
+  unfold stage_positions
+  obtain ⟨b,eb,hb⟩ := WP.spec_imp_exists (core.slice.Slice.is_empty_spec xs)
+  simp only [eb,bind_tc_ok]
+  cases b with
+  | true =>
+    refine .inl ⟨rfl,fun ok => ok.1 (List.length_eq_zero_iff.mp ?_)⟩
+    exact hb.mp rfl
+  | false =>
+    have ne : xs.val ≠ [] := by
+      intro eq
+      have zero : xs.length = 0 := by change xs.val.length = 0; rw [eq]; rfl
+      simp [zero] at hb
+    by_cases large : xs.len > n
+    · simp only [Bool.false_eq_true,↓reduceIte,ite_eq_left large]
+      refine .inl ⟨trivial,fun ok => ?_⟩
+      let f : Fin xs.val.length → Fin n.val := fun j => ⟨_,ok.2.1 j⟩
+      have inj : Function.Injective f := by
+        intro i j eq
+        have h := congrArg Fin.val eq
+        exact ok.2.2 h
+      have le := Fintype.card_le_of_injective f inj
+      simp only [Fintype.card_fin] at le
+      exact Nat.not_lt_of_ge le large
+    obtain ⟨slots,init,len⟩ := slots_init n n.val (Vec.with_capacity (Option Usize) n)
+      (by change 0 + n.val = n.val; omega)
+    change slots.val = [] ++ List.replicate n.val none at len
+    rw [List.nil_append] at len
+    simp only [Bool.false_eq_true,↓reduceIte,ite_eq_right large,init,bind_tc_ok]
+    have inv : inverse (xs.val.take (0#usize).val) slots.val := by
+      intro u j
+      rw [len,List.getElem?_replicate]
+      change _ ↔ (xs.val.take 0)[j]?.map _ = _
+      split <;> simp
+    rcases slots_loop xs n xs.val.length 0#usize slots
+      (by rw [len,List.length_replicate]) (by simp) inv with ⟨run,bad⟩ | ⟨out,run,info⟩
+    · exact .inl ⟨run,fun ok => bad ok.2⟩
+    exact .inr ⟨out,run,ne,info⟩
+
+theorem slots_success (xs : Slice Usize) (n : Usize) (out : Slots)
+    (run : stage_positions xs n = ok (some out)) :
+    xs.val ≠ [] ∧ out.val.length = n.val ∧ inverse xs.val out.val := by
+  rcases slots_total xs n with ⟨reject,_⟩ | ⟨y,eq,info⟩
+  · rw [run] at reject; cases reject
+  rw [run] at eq
+  exact (Option.some.inj (Result.ok.inj eq)).symm ▸ info
+
+#print axioms slots_loop
+#print axioms slots_total
+#print axioms slots_success
+
+/-- The inverse equation uses natural indices, including out-of-bounds reads. -/
+theorem slots_forward {xs : Slice Usize} {n : Usize} {out : Slots}
+    (run : stage_positions xs n = ok (some out)) (j : Fin xs.val.length) :
+    (xs.val.get j).val < n.val ∧
+    (out.val[(xs.val.get j).val]?.bind (fun o => o.map (fun x => x.val))) = some j.val := by
+  obtain ⟨_,size,inv⟩ := slots_success xs n out run
+  have h := (inv (xs.val.get j).val j.val).mpr (by rw [List.getElem?_eq_getElem j.isLt]; rfl)
+  refine ⟨?_,h⟩
+  by_contra! bad
+  rw [List.getElem?_eq_none (size.trans_le bad)] at h
+  cases h
+
+structure ValidRow (g : ℕ) where
+  raw : Slice Usize
+  slots : Slots
+  bound : ∀ j : Fin raw.val.length, (raw.val.get j).val < g
+  distinct : Function.Injective (fun j => (raw.val.get j).val)
+  nonempty : raw.val ≠ []
+  size : slots.val.length = g
+  inv : inverse raw.val slots.val
+
+def validRow {xs : Slice Usize} {n : Usize} {out : Slots} {g : ℕ}
+    (eq : n.val = g) (run : stage_positions xs n = ok (some out)) : ValidRow g where
+  raw := xs
+  slots := out
+  bound j := (slots_forward run j).1.trans_eq eq
+  distinct := by
+    intro i j h
+    have hi := (slots_forward run i).2
+    change (xs.val.get i).val = (xs.val.get j).val at h
+    rw [h,(slots_forward run j).2] at hi
+    exact Fin.ext (Option.some.inj hi.symm)
+  nonempty := (slots_success xs n out run).1
+  size := (slots_success xs n out run).2.1.trans eq
+  inv := (slots_success xs n out run).2.2
+
+theorem slots_iff (xs : Slice Usize) (n : Usize) :
+    (∃ out, stage_positions xs n = ok (some out)) ↔ xs.val ≠ [] ∧ Proper xs n := by
+  constructor
+  · rintro ⟨out,h⟩
+    let r := validRow (g := n.val) rfl h
+    exact ⟨r.nonempty,r.bound,r.distinct⟩
+  · intro valid
+    rcases slots_total xs n with ⟨_,bad⟩ | ⟨out,h,_⟩
+    · exact False.elim (bad valid)
+    exact ⟨out,h⟩
+
+#print axioms slots_iff
+
+namespace ValidRow
+variable {g : ℕ} (r : ValidRow g)
+def atPos (j : Fin r.raw.val.length) : Fin g := ⟨_,r.bound j⟩
+
+def indices : Slice (Fin g) :=
+  ⟨List.ofFn r.atPos,by rw [List.length_ofFn]; exact r.raw.property⟩
+
+theorem raw_indices : r.indices.val.map Fin.val = r.raw.val.map (fun x => x.val) := by
+  change (List.ofFn r.atPos).map Fin.val = _
+  rw [List.map_ofFn]
+  exact List.ofFn_getElem_eq_map r.raw.val (fun x => x.val)
+
+theorem nodup : r.indices.val.Nodup := by
+  change (List.ofFn r.atPos).Nodup
+  apply List.nodup_ofFn.mpr
+  intro i j eq
+  have h := congrArg Fin.val eq
+  exact r.distinct h
+
+theorem ne : r.indices.val ≠ [] := by
+  intro e
+  have h := r.raw_indices
+  rw [e,List.map_nil] at h
+  exact r.nonempty (List.map_eq_nil_iff.mp h.symm)
+
+theorem missing (t : Fin g) :
+    r.slots.val[t.val]'(by rw [r.size]; exact t.isLt) = none ↔ t ∉ r.indices.val := by
+  have idx : t.val < r.slots.val.length := by rw [r.size]; exact t.isLt
+  constructor
+  · intro free mem
+    have hit : t.val ∈ r.raw.val.map (fun x => x.val) := by
+      rw [← r.raw_indices]
+      exact List.mem_map.mpr ⟨t,mem,rfl⟩
+    obtain ⟨j,b,eq⟩ := List.mem_iff_getElem.mp hit
+    have inv := r.inv t.val j
+    rw [List.getElem?_eq_getElem idx,free] at inv
+    have bad := inv.mpr (by rw [← List.getElem?_map,List.getElem?_eq_getElem b,eq])
+    cases bad
+  · intro miss
+    cases eq : r.slots.val[t.val] with
+    | none => rfl
+    | some j =>
+      have hit := (r.inv t.val j.val).mp (by rw [List.getElem?_eq_getElem idx,eq]; rfl)
+      rw [← List.getElem?_map,← r.raw_indices] at hit
+      obtain ⟨k,hk,e⟩ := List.mem_map.mp (List.mem_of_getElem? hit)
+      exact False.elim (miss ((Fin.ext e : k = t) ▸ hk))
+
+end ValidRow
+
+
+#print axioms slots_forward
+#print axioms ValidRow.raw_indices
+#print axioms ValidRow.nodup
+#print axioms ValidRow.ne
+#print axioms ValidRow.missing
+end lift_budget

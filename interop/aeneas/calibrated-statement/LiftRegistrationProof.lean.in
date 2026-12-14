@@ -1,0 +1,1366 @@
+namespace lift_budget
+open FormalProof4FHE.HasteBoots
+open WhirStageWire (Shape Part Book Present Missing)
+open NativeGoldCoefficientsQuery (readMatrix)
+open WhirGoldFour (K)
+noncomputable section
+
+/-- The stage input and its actual successful conversion. The row cube
+    limit and quartet width restrict this bridge to the audited geometry. -/
+structure Accepted (S E : Type) where
+  source : S → Slice PairVec
+  stages : Slice S
+  bad : E
+  shapeError : E
+  empty : E
+  w : Usize
+  vars : Usize
+  liftVars : ℕ
+  wide : 4 ≤ w.val
+  cut : liftVars ≤ vars.val
+  fit : 2 ^ (vars.val - liftVars) * w.val ≤ 2^18
+  nonempty : stages.val ≠ []
+  out : alloc.vec.Vec (alloc.vec.Vec PairVec)
+  done : canonicalStages (BuiltinFn _ _) (queryCall bad shapeError w vars) source empty stages =
+    ok (.Ok out)
+
+namespace Accepted
+variable {S E : Type} (a : Accepted S E)
+
+def extra := a.w.val - 4
+def low := a.vars.val - a.liftVars
+theorem width : a.w.val = 4 + a.extra := (Nat.add_sub_of_le a.wide).symm
+
+abbrev Index := Fin a.stages.val.length
+def inputs (i : a.Index) := a.source (a.stages.val.get i)
+abbrev Pos (i : a.Index) := Fin (a.inputs i).val.length
+def original (i : a.Index) (j : a.Pos i) := (a.inputs i).val.get j
+
+theorem stage_at (i : a.Index) :
+    (a.inputs i).val ≠ [] ∧ ∃ ys, a.out.val[i.val]? = some ys ∧
+      List.Forall₂ (fun q r => q.val.length = a.vars.val ∧
+        q.val.all (fun p => validPair p a.w) = true ∧ r.val = q.val.map both)
+        (a.inputs i).val ys.val := by
+  have rel := stages_ok a.bad a.shapeError a.w a.vars a.source a.empty a.stages a.out a.done
+  have hi := i.isLt
+  have ho : i.val < a.out.val.length := rel.length_eq ▸ hi
+  have h := rel.get hi ho
+  exact ⟨h.1,_,List.getElem?_eq_getElem ho,h.2⟩
+
+theorem query_at (i : a.Index) (j : a.Pos i) :
+    (a.original i j).val.length = a.vars.val ∧
+    (a.original i j).val.all (fun p => validPair p a.w) = true ∧
+    (a.out.val[i.val]?.bind (fun ys => ys.val[j.val]?)).map (fun r => r.val.take a.low) =
+      some (((a.original i j).val.take a.low).map both) := by
+  obtain ⟨_,ys,eq,rel⟩ := a.stage_at i
+  have hj := j.isLt
+  have hy : j.val < ys.val.length := rel.length_eq ▸ hj
+  have h := rel.get hj hy
+  refine ⟨h.1,h.2.1,?_⟩
+  rw [eq,Option.bind_some,List.getElem?_eq_getElem hy,Option.map_some]
+  change some ((ys.val.get ⟨j.val,hy⟩).val.take a.low) = _
+  rw [h.2.2,List.map_take]
+  rfl
+
+theorem split_lengths (i : a.Index) (j : a.Pos i) :
+    ((a.original i j).val.take a.low).length = a.low ∧
+    ((a.original i j).val.drop a.low).length = a.liftVars := by
+  rw [List.length_take,List.length_drop,(a.query_at i j).1,low]
+  have h := a.cut
+  omega
+
+def pair (i : a.Index) (j : a.Pos i) (k : Fin a.low) :=
+  (a.original i j).val[k.val]'(by
+    rw [(a.query_at i j).1]
+    exact lt_of_lt_of_le k.isLt (Nat.sub_le _ _))
+
+def select (p : MatrixPair U64) (b : Bool) := if b then p.one else p.zero
+
+theorem selected_valid (i : a.Index) (j : a.Pos i) (k : Fin a.low) (b : Bool) :
+    NativeGoldMatrix.validate (model (select (a.pair i j k) b)) (4+a.extra) = true := by
+  have mem : a.pair i j k ∈ (a.original i j).val := List.getElem_mem _
+  have ok := List.all_eq_true.mp (a.query_at i j).2.1 _ mem
+  rw [validPair,Bool.and_eq_true] at ok
+  rw [← a.width]
+  cases b
+  · exact ok.1
+  · exact ok.2
+
+def query (i : a.Index) (j : a.Pos i) : WhirStageRows.Query a.extra where
+  xs := List.ofFn fun k : Fin a.low => fun b =>
+    NativeGoldMatrixMeaning.semantic _ _ (a.selected_valid i j k b)
+  fit := by rw [List.length_ofFn,← a.width]; exact a.fit
+
+theorem query_read (i : a.Index) (j : a.Pos i) (k : Fin a.low) (b : Bool) :
+    readMatrix (4+a.extra) (model (select (both (a.pair i j k)) b)) =
+      some (((a.query i j).xs[k.val]'(by simp only [query,List.length_ofFn]; exact k.isLt)) b) := by
+  have same : select (both (a.pair i j k)) b = normalized (select (a.pair i j k) b) := by
+    cases b <;> rfl
+  have eq := read_normalized a.w (select (a.pair i j k) b)
+  rw [a.width] at eq
+  rw [same,eq]
+  unfold readMatrix
+  rw [dite_eq_left (a.selected_valid i j k b)]
+  simp only [query]
+  erw [List.getElem_ofFn]
+
+
+def size64 (n : Usize) : NativeUsizeMessage.Usize :=
+  ⟨n.val,by
+    have h := n.bv.isLt
+    change n.val < 2 ^ UScalarTy.Usize.numBits at h
+    rw [UScalarTy.Usize_numBits_eq] at h
+    rcases System.Platform.numBits_eq with e | e <;> rw [e] at h <;> omega⟩
+
+/-- Non-query dimensions still come from the table routing and cross claims. -/
+structure Tables (n : ℕ) where
+  tables : Fin n → NativeUsizeMessage.Usize
+  cells : ∀ i, Fin (tables i).val → NativeUsizeMessage.Usize
+  missing : NativeUsizeMessage.Usize
+  counts : Fin missing.val → NativeUsizeMessage.Usize
+
+variable (u : Tables a.stages.val.length)
+
+def wire : Shape where
+  stages := size64 a.stages.len
+  tables := u.tables
+  queries i := size64 (a.inputs i).len
+  cells := u.cells
+  missing := u.missing
+  counts := u.counts
+
+theorem counts : a.stages.val.map (fun s => (a.source s).val.length) =
+    List.ofFn (fun i => ((a.wire u).queries i).val) :=
+  (List.ofFn_getElem_eq_map a.stages.val (fun s => (a.source s).val.length)).symm
+
+def depth := a.stages.val.length - 1
+theorem depth_eq : a.depth + 1 = (a.wire u).stages.val :=
+  Nat.sub_add_cancel (List.length_pos_iff.mpr a.nonempty)
+
+variable {r : ℕ}
+/-- Physical locations carry no caller-selected auxiliary offsets. -/
+inductive Location (i : a.Index) where
+  | present (table : Fin ((a.wire u).tables i).val) (row : ℕ)
+      (fits : (row+1)*(4+a.extra) ≤ ((a.wire u).cells i table).val)
+  | missing (vector : Fin (a.wire u).missing.val) (row : Fin ((a.wire u).counts vector).val)
+
+def locate (i : a.Index) : a.Location u i → Present (a.wire u) a.extra i ⊕ Missing (a.wire u)
+  | .present t j h => .inl ⟨t,j,h,fun _ => 0⟩
+  | .missing v j => .inr ⟨v,j,0⟩
+
+structure Routing (r : ℕ) where
+  route : ∀ i : a.Index, Fin r → a.Location u i
+  plan : WhirVirtualNTT.Plan a.stages.val.length
+
+def part (t : a.Routing u r) (i : a.Index) : Part (a.wire u) a.extra r i where
+  degree := (a.inputs i).val.length * (4 + a.extra) - 1
+  width := (Nat.sub_add_cancel (Nat.mul_pos (List.length_pos_iff.mpr (a.stage_at i).1)
+    (by omega : 0 < 4 + a.extra))).symm
+  query := a.query i
+  route j := a.locate u i (t.route i j)
+  transpose := t.plan.apply i
+
+def book (t : a.Routing u r) : Book (a.wire u) a.extra r a.depth where
+  count := a.depth_eq u
+  parts j := a.part u t (finCongr (a.depth_eq u) j)
+
+
+/-- The selected reader position is the GKR entry of the stage plan. -/
+structure Reader (r : ℕ) where
+  routing : a.Routing u r
+  start : Usize
+  stop : Usize
+  reserved : Trace (WhirStageOffsets.requests (a.wire u)) start stop
+  headBytes : ℕ
+  middleBytes : ℕ
+  gamma : InputIndexedOracle.Input → K
+  base : InputIndexedOracle.Input → WhirStageWire.Batch r a.depth
+
+variable (d : a.Reader u r)
+
+def chosen : Fin (a.depth+1) := d.routing.plan.selected.cast (a.depth_eq u).symm
+
+theorem chosen_direct :
+    ((a.book u d.routing).parts (a.chosen u d)).transpose = id :=
+  d.routing.plan.plain
+
+#print axioms chosen_direct
+
+def spec : WhirStageReader.Spec a.extra r :=
+  WhirStageOffsets.reader d.start.val (a.book u d.routing) (a.chosen u d) (a.chosen_direct u d)
+    ((trace_shape _ _ _).mp d.reserved).1 d.headBytes d.middleBytes d.gamma d.base
+
+theorem end_offset : (a.spec u d).off + 4 = d.stop.val :=
+  ((trace_shape _ _ _).mp d.reserved).2.symm
+
+#print axioms end_offset
+
+theorem budget {g : ℕ} (layout : WhirTableWire.Layout g r) (src : RowSource)
+    (target : System.Platform.numBits = 64)
+    (same : sizes src = List.ofFn layout.tables.rows) :
+    (∃ rows, computed src = ok (some rows) ∧ lift_stages_fit rows a.out.deref a.w = ok true) ↔
+      0 < r ∧ AllFit (a.spec u d) :=
+  input_budget_iff (BuiltinFn _ _) (queryCall a.bad a.shapeError a.w a.vars) a.source a.empty
+    layout src (a.spec u d) a.stages a.out a.w target same a.width (a.counts u) a.done
+
+end Accepted
+
+open NativeRootMessage (Digest)
+
+/-- Feed the physical counts to the same metadata check used by WhirCheckedAudit.
+    Roots, slots and opening payloads are separate verifier inputs. -/
+structure Metadata (src : RowSource) where
+  ctx : Digest → Digest
+  commit : Digest → Fin (sizes src).length → Digest
+  desc : Digest → Fin (sizes src).length → WhirMultiProof.Descriptor
+  cap : ℕ
+
+def Metadata.tables {src : RowSource} (m : Metadata src) (d : Digest) :
+    WhirTableSlots.Tables (sizes src).length :=
+  ⟨m.ctx d,(sizes src).get,m.commit d,m.desc d⟩
+
+
+/-- In-range table indices in the order supplied to each stage. -/
+structure Schedule (n g : ℕ) where
+  indices : Fin n → Slice (Fin g)
+  distinct : ∀ i, (indices i).val.Nodup
+  nonempty : ∀ i, (indices i).val ≠ []
+
+namespace Schedule
+variable {n g : ℕ} (s : Schedule n g)
+
+/-- Rust walks tables first and stages second, omitting queried positions. -/
+def cross (ts : List (Fin g)) := ts.flatMap fun t =>
+  ((List.finRange n).filter fun i => t ∉ (s.indices i).val).map (fun _ => t)
+
+theorem cross_limit (ts : List (Fin g)) : (s.cross ts).length ≤ ts.length * n := by
+  induction ts with
+  | nil => simp [cross]
+  | cons t ts ih =>
+    unfold cross at *
+    simp only [List.flatMap_cons,List.length_append,List.length_map,List.length_cons,Nat.succ_mul]
+    have le := List.length_filter_le (fun i => decide (t ∉ (s.indices i).val)) (List.finRange n)
+    rw [List.length_finRange] at le
+    omega
+
+def word64 (v : ℕ) : NativeUsizeMessage.Usize := ⟨v % 2^64,Nat.mod_lt _ (by decide)⟩
+
+def dimensions {src : RowSource} (t : Schedule n (sizes src).length) (w : Usize) :
+    Accepted.Tables n where
+  tables i := Accepted.size64 (t.indices i).len
+  cells i j := word64 ((sizes src).get ((t.indices i).val.get j) * w.val)
+  missing := word64 (t.cross (List.finRange _)).length
+  counts i := word64 (((t.cross (List.finRange _)).map (sizes src).get)[i.val]?.getD 0)
+
+end Schedule
+
+
+def positionCall {S E : Type} (indices : S → Slice Usize) (tables : Usize) (err : E)
+    (stage : S) : Result (core.result.Result Slots E) := do
+  let row ← stage_positions (indices stage) tables
+  match row with
+  | none => ok (.Err err)
+  | some xs => ok (.Ok xs)
+
+
+theorem position_map_iff {S E : Type} (indices : S → Slice Usize) (tables : Usize)
+    (err : E) (stages : Slice S) :
+    (∃ out, map_queries (BuiltinFn _ _) stages (positionCall indices tables err) = ok (.Ok out)) ↔
+      ∀ s ∈ stages.val, (indices s).val ≠ [] ∧ Proper (indices s) tables := by
+  let call := positionCall indices tables err
+  constructor
+  · rintro ⟨out,h⟩ s mem
+    have rel := map_success (BuiltinFn _ _) call stages out h
+    obtain ⟨j,lt,eq⟩ := List.mem_iff_getElem.mp mem
+    have lt' : j < out.val.length := rel.length_eq ▸ lt
+    have run := rel.get lt lt'
+    change positionCall indices tables err stages.val[j] = ok (.Ok out.val[j]) at run
+    rw [eq] at run
+    unfold positionCall at run
+    apply (slots_iff _ _).mp
+    cases e : stage_positions (indices s) tables with
+    | fail reason => rw [e] at run; cases run
+    | div => rw [e] at run; cases run
+    | ok opt =>
+      cases opt with
+      | none => rw [e] at run; cases run
+      | some v => exact ⟨v,rfl⟩
+  · intro valid
+    have good (xs : List S) (acc : List Slots)
+        (hs : ∀ s ∈ xs, (indices s).val ≠ [] ∧ Proper (indices s) tables) :
+        ∃ ys, traverse (BuiltinFn _ _) call xs acc = ok (.Ok ys) := by
+      induction xs generalizing acc with
+      | nil => exact ⟨acc,rfl⟩
+      | cons s xs ih =>
+        obtain ⟨v,ev⟩ := (slots_iff _ _).mpr (hs s List.mem_cons_self)
+        have run : (BuiltinFn S (core.result.Result Slots E)).call call s = ok (.Ok v) := by
+          change positionCall indices tables err s = _
+          unfold positionCall
+          rw [ev]
+          rfl
+        rw [traverse,run]
+        exact ih (acc ++ [v]) (fun t ht => hs t (List.mem_cons_of_mem s ht))
+    obtain ⟨ys,run⟩ := good stages.val [] valid
+    have he := map_exact (BuiltinFn _ _) call stages
+    rw [run] at he
+    change ∃ out, map_queries (BuiltinFn _ _) stages call = ok (.Ok out)
+    cases e : map_queries (BuiltinFn _ _) stages call with
+    | fail reason => rw [e] at he; cases he
+    | div => rw [e] at he; cases he
+    | ok res =>
+      cases res with
+      | Err reason => rw [e] at he; cases he
+      | Ok out => exact ⟨out,rfl⟩
+
+#print axioms position_map_iff
+
+def tableCount : RowSource → Usize
+  | .custom ls => ls.len
+  | .dense _ tables => tables
+
+theorem table_count (src : RowSource) : (tableCount src).val = (sizes src).length := by
+  cases src with
+  | custom ls => rw [sizes,List.length_map]; rfl
+  | dense _ t => rw [sizes,List.length_replicate]; rfl
+
+namespace Routes
+def layouts : RowSource → Slice LiftRowLayout
+  | .custom ls => ls
+  | .dense rows tables =>
+    let map : alloc.vec.Vec (Option Usize) :=
+      ⟨List.ofFn (fun i : Fin rows.val => some (Usize.ofNatCore i.val
+        (by have := i.isLt; scalar_tac))),by rw [List.length_ofFn]; scalar_tac⟩
+    ⟨List.replicate tables.val ⟨rows,map⟩,by rw [List.length_replicate]; scalar_tac⟩
+
+end Routes
+
+/-- Index the same stages as the query conversion, using the physical layout count. -/
+structure Routes {S E : Type} (a : Accepted S E) (src : RowSource) where
+  indices : S → Slice Usize
+  err : E
+  out : alloc.vec.Vec Slots
+  crosses : Otp.Group
+  built : otp_cross_blocks out.deref (Routes.layouts src) 4#usize = ok (some crosses)
+  run : map_queries (BuiltinFn _ _) a.stages (positionCall indices (tableCount src) err) = ok (.Ok out)
+
+namespace Routes
+variable {S E : Type} {a : Accepted S E} {src : RowSource} (z : Routes a src)
+
+theorem length : a.stages.val.length = z.out.val.length :=
+  (map_success (BuiltinFn _ _) (positionCall z.indices (tableCount src) z.err) a.stages z.out z.run).length_eq
+
+def lookup (i : a.Index) := z.out.val.get (i.cast z.length)
+def raw (i : a.Index) := z.indices (a.stages.val.get i)
+
+theorem indexed (i : a.Index) :
+    stage_positions (z.raw i) (tableCount src) = ok (some (z.lookup i)) := by
+  have rel := map_success (BuiltinFn _ _) (positionCall z.indices (tableCount src) z.err) a.stages z.out z.run
+  have h := rel.get i.isLt ((i.cast z.length).isLt)
+  change positionCall z.indices (tableCount src) z.err (a.stages.val.get i) = ok (.Ok (z.lookup i)) at h
+  unfold positionCall at h
+  unfold raw
+  cases e : stage_positions (z.indices (a.stages.val.get i)) (tableCount src) with
+  | fail err => rw [e] at h; cases h
+  | div => rw [e] at h; cases h
+  | ok opt =>
+    rw [e] at h
+    cases opt with
+    | none => cases h
+    | some row =>
+      have eq : row = z.lookup i := by injection h with e; injection e
+      rw [eq]
+
+def row (i : a.Index) := validRow (table_count src) (z.indexed i)
+
+def schedule : Schedule a.stages.val.length (sizes src).length where
+  indices i := (z.row i).indices
+  distinct i := (z.row i).nodup
+  nonempty i := (z.row i).ne
+
+theorem ordered (i : a.Index) :
+    (z.schedule.indices i).val.map Fin.val = (z.raw i).val.map (fun x => x.val) :=
+  (z.row i).raw_indices
+
+theorem inverse_at (i : a.Index) :
+    (z.lookup i).val.length = (sizes src).length ∧ inverse (z.raw i).val (z.lookup i).val :=
+  ⟨(z.row i).size,(z.row i).inv⟩
+
+def absent (t : Fin (sizes src).length) (i : a.Index) :=
+  ((z.lookup i).val[t.val]'(by rw [(z.inverse_at i).1]; exact t.isLt)).isNone
+
+theorem absent_iff (t : Fin (sizes src).length) (i : a.Index) :
+    z.absent t i = true ↔ t ∉ (z.schedule.indices i).val := by
+  rw [absent,Option.isNone_iff_eq_none]
+  exact (z.row i).missing t
+
+def missingTables := (List.finRange (sizes src).length).flatMap fun t =>
+  ((List.finRange a.stages.val.length).filter (z.absent t)).map (fun _ => t)
+
+theorem missing_order : z.missingTables = z.schedule.cross (List.finRange (sizes src).length) := by
+  have eq (t : Fin (sizes src).length) : z.absent t = fun i => decide (t ∉ (z.schedule.indices i).val) := by
+    funext i
+    exact Bool.eq_iff_iff.mpr (by rw [z.absent_iff,decide_eq_true_eq])
+  simp only [missingTables,Schedule.cross,eq]
+
+end Routes
+
+#print axioms table_count
+#print axioms Routes.length
+#print axioms Routes.indexed
+#print axioms Routes.ordered
+#print axioms Routes.inverse_at
+#print axioms Routes.absent_iff
+#print axioms Routes.missing_order
+
+
+namespace Routes
+variable {S E : Type} {a : Accepted S E} {src : RowSource} (z : Routes a src)
+
+abbrev wire := Schedule.dimensions (src := src) z.schedule a.w
+
+/-- Conditions on the layout and the two extracted budget loops before
+    assigning global physical rows. -/
+structure Ready (a : Accepted S E) (src : RowSource) : Prop where
+  checked : ∃ rows, computed src = ok (some rows) ∧
+    lift_stages_fit rows a.out.deref a.w = ok true
+
+variable (ok : Ready a src)
+include ok in
+theorem physical_limits :
+    (sizes src).sum * a.w.val < 2^64 ∧
+    (sizes src).sum * a.stages.val.length ≤ 2^48 := by
+  obtain ⟨rows,total,pass⟩ := ok.checked
+  have size : rows.val = (sizes src).sum := by
+    have h := source_exact src
+    rw [ExactTotal,total] at h
+    split at h
+    · obtain ⟨y,eq,e⟩ := h
+      exact (congrArg (fun z : Usize => z.val) (Option.some.inj (Result.ok.inj eq))).trans e
+    cases Result.ok.inj h
+  have counts := ordered_counts (BuiltinFn _ _) (queryCall a.bad a.shapeError a.w a.vars)
+    a.source a.empty a.stages a.out a.done
+  have stages := congrArg List.length counts
+  simp only [List.length_map] at stages
+  rw [stages_exact,all_iff] at pass
+  have len : 0 < a.out.val.length := by rw [stages]; exact List.length_pos_iff.mpr a.nonempty
+  let q := count64 (a.out.val[0]'len)
+  have mem : q ∈ (dimensions rows a.out.deref a.w).counts :=
+    List.mem_map.mpr ⟨_,List.getElem_mem len,rfl⟩
+  obtain ⟨_,qp,_,_,cap⟩ := (cost_exact _ _ _ _).mp (pass q mem)
+  simp only [dimensions,cast_exact] at cap
+  change rows.val * (q.val * a.w.val - 1 + (a.out.val.length - 1)) ≤ 2^48 at cap
+  rw [size,stages] at cap
+  have wide := a.wide
+  have le := Nat.le_mul_of_pos_left a.w.val qp
+  have ns := (Nat.mul_le_mul_left (sizes src).sum
+    (show a.stages.val.length ≤ q.val * a.w.val - 1 + (a.stages.val.length - 1) by omega)).trans cap
+  have rs := (Nat.le_mul_of_pos_right (sizes src).sum (List.length_pos_iff.mpr a.nonempty)).trans ns
+  have cells := Nat.mul_le_mul_left (sizes src).sum
+    (show a.w.val ≤ q.val * a.w.val - 1 + (a.stages.val.length - 1) + 1 by omega)
+  rw [Nat.mul_add _ _ 1,Nat.mul_one] at cells
+  exact ⟨by omega,ns⟩
+
+abbrev Id (src : RowSource) := Fin (sizes src).length
+def pairs := (List.finRange (sizes src).length).flatMap fun t =>
+  ((List.finRange a.stages.val.length).filter (z.absent t)).map (fun i => (t,i))
+
+theorem pair_tables : z.pairs.map Prod.fst = z.schedule.cross (List.finRange _) := by
+  rw [← z.missing_order,pairs,List.map_flatMap]
+  simp only [List.map_map,Function.comp_def,missingTables]
+
+theorem pair_mem (t : Id src) (i : a.Index) (miss : t ∉ (z.schedule.indices i).val) :
+    (t,i) ∈ z.pairs := by
+  apply List.mem_flatMap.mpr
+  refine ⟨t,by simp,List.mem_map.mpr ⟨i,?_,rfl⟩⟩
+  exact List.mem_filter.mpr ⟨by simp,(z.absent_iff t i).mpr miss⟩
+
+
+theorem lookup_pos (i : a.Index) (t : Id src) (hit : t ∈ (z.schedule.indices i).val) :
+    ((z.lookup i).val[t.val]?.bind (fun p => p.map (fun j => j.val))) =
+      some ((z.schedule.indices i).val.idxOf t) := by
+  apply ((z.inverse_at i).2 _ _).mpr
+  rw [← List.getElem?_map,← z.ordered,List.getElem?_map,
+    List.getElem?_eq_getElem (List.idxOf_lt_length_of_mem hit),
+    List.getElem_idxOf (List.idxOf_lt_length_of_mem hit)]
+  rfl
+
+theorem pair_distinct : z.pairs.Nodup := by
+  apply List.nodup_flatMap.mpr
+  constructor
+  · intro t _
+    apply List.Nodup.map (fun i j h => congrArg Prod.snd h)
+    exact (List.nodup_finRange _).filter _
+  · apply (List.nodup_finRange _).imp
+    intro t u ne x ht hu
+    obtain ⟨i,_,rfl⟩ := List.mem_map.mp ht
+    obtain ⟨j,_,eq⟩ := List.mem_map.mp hu
+    exact ne (congrArg Prod.fst eq.symm)
+
+theorem pair_rank (j : Fin z.pairs.length) : z.pairs.idxOf (z.pairs.get j) = j.val :=
+  z.pair_distinct.idxOf_getElem j.val j.isLt
+
+open Blocks
+theorem heights_eq (s : RowSource) : heights (layouts s) = sizes s := by
+  cases s with
+  | custom => rfl
+  | dense => simp [heights,layouts,sizes]
+
+theorem missing_plan (d : ℕ) :
+    crossPlan z.out.val (sizes src) d (List.range (sizes src).length) =
+      z.missingTables.map (fun t => ((sizes src).get t,d)) := by
+  have tables : List.range (sizes src).length = (List.finRange (sizes src).length).map Fin.val := by
+    apply List.ext_getElem (by simp)
+    intro i l r
+    simp
+  have look : z.out.val = (List.finRange a.stages.val.length).map z.lookup := by
+    apply List.ext_getElem (by simp [z.length])
+    intro i l r
+    rw [List.getElem_map,List.getElem_finRange]
+    rfl
+  rw [crossPlan,tables,List.flatMap_map,look,missingTables,List.map_flatMap]
+  apply congrArg (fun f => (List.finRange (sizes src).length).flatMap f)
+  funext t
+  have same : missing t.val ∘ z.lookup = z.absent t := by
+    funext i
+    have lt : t.val < (z.lookup i).val.length := by rw [(z.inverse_at i).1]; exact t.isLt
+    rw [Function.comp_apply,missing,List.getElem?_eq_getElem lt]
+    rfl
+  rw [oneTable,List.filter_map,same,List.map_map,List.map_map,List.getElem?_eq_getElem t.isLt]
+  rfl
+
+theorem pair_length : z.wire.missing.val = z.pairs.length := by
+  have h := Blocks.crosses _ _ _ _ z.built
+  rw [heights_eq] at h
+  change vals z.crosses = crossPlan z.out.val (sizes src) 4 (List.range (sizes src).length) at h
+  rw [z.missing_plan,z.missing_order,← z.pair_tables] at h
+  have len := congrArg List.length h
+  simp only [vals,List.length_map] at len
+  have small : z.pairs.length < 2^64 := by
+    rw [← len]
+    exact (Accepted.size64 z.crosses.len).isLt
+  rw [← List.length_map (f := Prod.fst),z.pair_tables]
+  apply Nat.mod_eq_of_lt
+  rw [← z.pair_tables,List.length_map]
+  exact small
+
+include ok in
+theorem row_small (t : Id src) : (sizes src).get t * a.w.val < 2^64 := by
+  have h := Finset.single_le_sum (s := Finset.univ) (f := (sizes src).get)
+    (fun j _ => Nat.zero_le _) (Finset.mem_univ t)
+  rw [← List.sum_ofFn,List.ofFn_get] at h
+  exact lt_of_le_of_lt (Nat.mul_le_mul_right _ h) (physical_limits ok).1
+
+
+include ok in
+theorem vector_rows (t : Id src) (i : a.Index) (miss : t ∉ (z.schedule.indices i).val) :
+    (z.wire.counts ⟨z.pairs.idxOf (t,i),
+      (List.idxOf_lt_length_of_mem (z.pair_mem t i miss)).trans_eq (z.pair_length).symm⟩).val =
+    (sizes src).get t := by
+  have lt := List.idxOf_lt_length_of_mem (z.pair_mem t i miss)
+  have small := row_small ok t
+  have le := Nat.le_mul_of_pos_right ((sizes src).get t) (by have := a.wide; omega : 0 < a.w.val)
+  change (((z.schedule.cross (List.finRange _)).map (sizes src).get)[z.pairs.idxOf (t,i)]?.getD 0)
+    % 2^64 = _
+  rw [← z.pair_tables,List.getElem?_map,List.getElem?_map,List.getElem?_eq_getElem lt,
+    List.getElem_idxOf lt]
+  exact Nat.mod_eq_of_lt (le.trans_lt small)
+
+include ok in
+theorem present_rows (t : Id src) (i : a.Index) (hit : t ∈ (z.schedule.indices i).val) :
+    (z.wire.cells i ⟨(z.schedule.indices i).val.idxOf t,List.idxOf_lt_length_of_mem hit⟩).val =
+    (sizes src).get t * a.w.val := by
+  have lt := List.idxOf_lt_length_of_mem hit
+  change ((sizes src).get ((z.schedule.indices i).val[(z.schedule.indices i).val.idxOf t]'lt)
+    * a.w.val) % 2^64 = _
+  rw [List.getElem_idxOf lt]
+  exact Nat.mod_eq_of_lt (row_small ok t)
+
+def physical (i : a.Index) (t : Id src) (r : Fin ((sizes src).get t)) :
+    a.Location z.wire i :=
+  if hit : t ∈ (z.schedule.indices i).val then
+    .present ⟨_,List.idxOf_lt_length_of_mem hit⟩ r.val (by
+      change _ ≤ (z.wire.cells i _).val
+      erw [z.present_rows ok t i hit,← a.width]
+      exact Nat.mul_le_mul_right _ r.isLt)
+  else
+    .missing ⟨z.pairs.idxOf (t,i),
+      (List.idxOf_lt_length_of_mem (z.pair_mem t i hit)).trans_eq (z.pair_length).symm⟩
+      ⟨r.val,by erw [z.vector_rows ok t i hit]; exact r.isLt⟩
+
+def flattenRows (src : RowSource) :
+    (Σ t : Id src, Fin ((sizes src).get t)) ≃ Fin (sizes src).sum :=
+  (finSigmaFinEquiv (n := (sizes src).get)).trans
+    (finCongr (by rw [← List.sum_ofFn,List.ofFn_get]))
+
+def route (i : a.Index) (j : Fin (sizes src).sum) : a.Location z.wire i :=
+  let p := (flattenRows src).symm j
+  z.physical ok i p.1 p.2
+
+theorem route_at (i : a.Index) (t : Id src) (r : Fin ((sizes src).get t)) :
+    z.route ok i (flattenRows src ⟨t,r⟩) = z.physical ok i t r := by
+  exact congrArg (fun p : Σ t : Id src, Fin ((sizes src).get t) => z.physical ok i p.1 p.2)
+    ((flattenRows src).symm_apply_apply ⟨t,r⟩)
+
+theorem flattened_offset (t : Id src) (r : Fin ((sizes src).get t)) :
+    (flattenRows src ⟨t,r⟩).val = WhirTableRows.offset (sizes src).get t + r.val := by
+  simp only [flattenRows,Equiv.trans_apply,finCongr_apply,Fin.val_cast,finSigmaFinEquiv_apply]
+  rfl
+
+
+
+variable (target : System.Platform.numBits = 64)
+include ok in
+theorem rows_eq (out : alloc.vec.Vec Otp.Group)
+    (run : otp_row_blocks (BuiltinFn _ _) a.stages (fun s => Result.ok (z.indices s))
+      a.out.deref (layouts src) a.w = Result.ok (some out)) :
+    out = Otp.rows target (a.wire z.wire) := by
+  have counts := ordered_counts (BuiltinFn _ _) (queryCall a.bad a.shapeError a.w a.vars)
+    a.source a.empty a.stages a.out a.done
+  have cq : a.out.deref.val.map Blocks.count =
+      a.stages.val.map (fun s => (a.source s).val.length) := counts
+  apply Subtype.ext
+  apply List.map_injective_iff.mpr Blocks.unique
+  rw [Blocks.rows _ z.indices _ _ _ _ run,heights_eq,cq]
+  change _ = (List.ofFn (fun i : a.Index =>
+    Otp.arrayOf target (z.wire.tables i) fun j =>
+      (Otp.word target ((a.wire z.wire).queries i),Otp.word target (z.wire.cells i j)))).map vals
+  apply List.ext_getElem (by simp)
+  intro i left right
+  have hi : i < a.stages.val.length := by simpa using left
+  let s : a.Index := ⟨i,hi⟩
+  rw [List.getElem_zipWith,List.getElem_map,List.getElem_map,List.getElem_map,List.getElem_ofFn]
+  change stage (sizes src) a.w.val ((z.raw s).val.map fun x => x.val)
+    (a.inputs s).val.length = _
+  rw [← z.ordered s]
+  unfold stage vals Otp.arrayOf
+  apply List.ext_getElem (by simp only [List.length_map,List.length_ofFn]; rfl)
+  intro j l r
+  rw [List.getElem_map,List.getElem_map,List.getElem_map,List.getElem_ofFn]
+  have hj : j < (z.schedule.indices s).val.length := by simpa using l
+  let t := (z.schedule.indices s).val[j]'hj
+  rw [List.getElem?_eq_getElem t.isLt,Option.getD_some]
+  simp only [pair,Otp.word_val]
+  exact Prod.ext rfl (Nat.mod_eq_of_lt (row_small ok t)).symm
+
+include ok in
+theorem cross_counts :
+    List.ofFn (fun i => (z.wire.counts i).val) = z.missingTables.map (sizes src).get := by
+  rw [z.missing_order,← z.pair_tables]
+  apply List.ext_getElem (by rw [List.length_ofFn,List.length_map,List.length_map,z.pair_length])
+  intro i l r
+  rw [List.getElem_ofFn,List.getElem_map]
+  change (( (z.schedule.cross (List.finRange _)).map (sizes src).get)[i]?.getD 0) % 2^64 = _
+  rw [← z.pair_tables,List.getElem?_eq_getElem r,Option.getD_some,List.getElem_map]
+  exact Nat.mod_eq_of_lt ((Nat.le_mul_of_pos_right _ (by have := a.wide; omega :
+    0 < a.w.val)).trans_lt (row_small ok _))
+
+include ok in
+theorem cross_eq (out : Otp.Group)
+    (run : otp_cross_blocks z.out.deref (layouts src) 4#usize = Result.ok (some out)) :
+    out = Otp.cross target (a.wire z.wire) := by
+  apply Blocks.unique
+  rw [Blocks.crosses _ _ _ _ run,heights_eq]
+  change crossPlan z.out.val (sizes src) 4 (List.range (sizes src).length) = _
+  rw [z.missing_plan]
+  have h := congrArg (List.map (fun n : ℕ => (n,4))) (z.cross_counts ok)
+  rw [List.map_map,List.map_ofFn] at h
+  simp only [vals,Otp.cross,Otp.arrayOf,List.map_ofFn,Function.comp_def,pair,Otp.word_val]
+  exact h.symm
+
+/-- Stage tags determine the transpose and selected direct stage. -/
+structure Replay where
+  plan : WhirVirtualNTT.Plan a.stages.val.length
+  start : Usize
+  stop : Usize
+  target : System.Platform.numBits = 64
+  offsets : Otp.Output
+  built : ∃ rows,
+    otp_row_blocks (BuiltinFn _ _) a.stages (fun s => Result.ok (z.indices s))
+      a.out.deref (layouts src) a.w = Result.ok (some rows) ∧
+    lift_otp_offsets Otp.allocator rows.deref z.crosses.deref 4#usize start =
+      Result.ok (.Ok offsets,stop)
+  headBytes : ℕ
+  middleBytes : ℕ
+  gamma : InputIndexedOracle.Input → K
+  base : InputIndexedOracle.Input → WhirStageWire.Batch (sizes src).sum a.depth
+
+theorem Replay.allocated {z : Routes a src} (p : z.Replay) (ready : Ready a src) :
+    Otp.Executed p.target (a.wire z.wire) p.start p.stop p.offsets := by
+  obtain ⟨rows,hr,run⟩ := p.built
+  rw [z.rows_eq ready p.target _ hr,z.cross_eq ready p.target _ z.built] at run
+  exact run
+
+theorem Replay.reserved {z : Routes a src} (p : z.Replay) (ready : Ready a src) :
+    Trace (WhirStageOffsets.requests (a.wire z.wire)) p.start p.stop :=
+  (Otp.executed _ _ (p.allocated ready)).2.2.trace
+
+#print axioms heights_eq
+#print axioms rows_eq
+#print axioms cross_counts
+#print axioms missing_plan
+#print axioms cross_eq
+#print axioms Replay.allocated
+#print axioms Replay.reserved
+
+def makeReader (p : z.Replay) : a.Reader z.wire (sizes src).sum where
+  routing := ⟨z.route ok,p.plan⟩
+  start := p.start
+  stop := p.stop
+  reserved := p.reserved ok
+  headBytes := p.headBytes
+  middleBytes := p.middleBytes
+  gamma := p.gamma
+  base := p.base
+
+#print axioms lookup_pos
+#print axioms pair_distinct
+#print axioms pair_rank
+#print axioms physical_limits
+#print axioms pair_tables
+#print axioms pair_mem
+#print axioms pair_length
+#print axioms row_small
+#print axioms vector_rows
+#print axioms present_rows
+#print axioms route_at
+#print axioms flattened_offset
+
+end Routes
+
+structure Instance (S E : Type) where
+  input : Accepted S E
+  src : RowSource
+  routes : Routes input src
+  ready : Routes.Ready input src
+  replay : routes.Replay
+  metadata : Metadata src
+  payload : (x : WhirAuxFork.Parent) →
+    WhirTableWire.Payload (metadata.tables (WhirRootRegistration.root x))
+
+namespace Instance
+variable {S E : Type} (x : Instance S E)
+
+abbrev schedule := x.routes.schedule
+abbrev wire := Schedule.dimensions (src := x.src) x.schedule x.input.w
+
+def reader := x.routes.makeReader x.ready x.replay
+def spec := x.input.spec x.wire x.reader
+def side : WhirTableInput.Side (sizes x.src).length :=
+  ⟨x.metadata.tables,x.metadata.cap,x.payload⟩
+
+open WhirVirtualNTT (Slot block rootWord embed)
+
+/-- The installed reader uses the cached Goldilocks transpose for every
+virtual block. This identity refers to the scalar logical forward kernel. -/
+theorem virtual_dot (i : Fin (x.input.depth+1)) {log : ℕ}
+    (tag : x.replay.plan.kind (finCongr (x.input.depth_eq x.wire) i) = some (2^log))
+    (m : ConcreteNTTGoldCacheRCU.Machine) (reachable : ConcreteNTTGoldCacheRCU.Reachable m)
+    (table : ConcreteNTTGoldTable.Table)
+    (found : ConcreteNTTCacheLookup.lookup m.current.tables log = some table)
+    (xs : List NativeFieldRepresentation.GoldWord) (size : xs.length = 2^log)
+    (w : ℕ → K) (b : ℕ) :
+    let built := ConcreteNTTGoldCacheRCU.retained_table_origin m reachable log table found
+    let ys := NativeGoldNtt.forwardData log (rootWord table built) xs
+    (∑ j : Slot log, embed (NativeFieldRepresentation.goldValue (ys[j.val]?.getD 0)) *
+        block log w b j) =
+      ∑ j : Slot log, WhirVirtualNTT.input log xs j * block log ((x.spec.book.parts i).transpose w) b j := by
+  intro built ys
+  have h := WhirVirtualNTT.native_dot built xs size w b
+  rw [← tag] at h
+  exact h
+
+#print axioms virtual_dot
+
+/-- Both scalar inverse implementations give the registered weight block. -/
+theorem virtual_inverse (i : Fin (x.input.depth+1)) {log : ℕ}
+    (tag : x.replay.plan.kind (finCongr (x.input.depth_eq x.wire) i) = some (2^log))
+    (m : ConcreteNTTGoldCacheRCU.Machine) (reachable : ConcreteNTTGoldCacheRCU.Reachable m)
+    (table : ConcreteNTTGoldTable.Table)
+    (found : ConcreteNTTCacheLookup.lookup m.current.tables log = some table)
+    (w : ℕ → K) (b : ℕ) :
+    let out := block log ((x.spec.book.parts i).transpose w) b
+    NativeGoldNttInverse.extension table (block log w b) = out ∧
+      NativeGoldNttInverse.baseLanes table (block log w b) = out := by
+  have built := ConcreteNTTGoldCacheRCU.retained_table_origin m reachable log table found
+  have h := WhirVirtualNTT.at_block built w b
+  rw [← tag] at h
+  exact ⟨(NativeGoldNttInverse.extension_exact built _).trans h.symm,
+    (NativeGoldNttInverse.base_lanes_exact built _).trans h.symm⟩
+
+#print axioms virtual_inverse
+
+/-- The exact-length check and the serial and parallel dispatch branches. -/
+theorem virtual_dispatch (i : Fin (x.input.depth+1)) {log : ℕ}
+    (tag : x.replay.plan.kind (finCongr (x.input.depth_eq x.wire) i) = some (2^log))
+    (m : ConcreteNTTGoldCacheRCU.Machine) (reachable : ConcreteNTTGoldCacheRCU.Reachable m)
+    (table : ConcreteNTTGoldTable.Table)
+    (found : ConcreteNTTCacheLookup.lookup m.current.tables log = some table)
+    (base : Bool) (xs : List K) (parallel : List ℕ)
+    (all : xs.length ≥ 4096 → parallel.Perm (List.range (xs.length / 2^log))) :
+    WhirNttBlocks.dispatch log table base xs parallel =
+      if xs.length % 2^log ≠ 0 then none
+      else some (List.ofFn (fun j : Fin xs.length =>
+        (x.spec.book.parts i).transpose (WhirNttBlocks.read xs) j.val)) := by
+  have built := ConcreteNTTGoldCacheRCU.retained_table_origin m reachable log table found
+  have h := WhirNttBlocks.dispatch_eq built base xs parallel all
+  rw [← tag] at h
+  exact h
+
+#print axioms virtual_dispatch
+
+/-- Reconstruct every final weight from the installed stage's actual queries.
+The row payload and cross evaluations can be arbitrary. -/
+theorem final_cube (i : Fin (x.input.depth+1))
+    (data : (WhirStageWire.rows x.spec.shape).Val)
+    (cross : (WhirStageWire.crosses x.spec.shape).Val)
+    (gamma : K) (alphas : List K) (laneVars m : ℕ) (zk : Bool)
+    (plan : WhirFinalCube.Plan) (lo : WhirLiftSource.Pairs x.input.extra)
+    (width : 2^laneVars = x.input.w.val)
+    (tag : x.replay.plan.kind (finCongr (x.input.depth_eq x.wire) i) = WhirFinalCube.tag plan)
+    (valid : WhirFinalCube.Valid laneVars x.input.low plan)
+    (mode : zk = true ∨ alphas.length ≤ laneVars+x.input.low)
+    (common : ∀ a, ((x.spec.book.parts i).query a).xs.take lo.length = lo) :
+    WhirFinalCube.evaluate (WhirStageWire.stage (x.spec.book.parts i) data)
+        gamma alphas laneVars x.input.low m zk plan lo =
+      WhirFinalCube.pack (2^m) (WhirSharedSumcheck.folds alphas
+        ((WhirStageWire.assemble x.spec.book data cross gamma).weights i)) := by
+  have same : ∀ a, ((x.spec.book.parts i).query a).xs.length = x.input.low := by
+    intro a
+    change (x.input.query (finCongr (x.input.depth_eq x.wire) i) a).xs.length = _
+    exact List.length_ofFn
+  have h := WhirFinalCube.evaluate_eq (WhirStageWire.stage (x.spec.book.parts i) data)
+    gamma alphas laneVars x.input.low m zk plan lo (width.trans x.input.width) same mode valid common
+  rw [← tag] at h
+  exact h
+
+#print axioms final_cube
+
+theorem combined_cube
+    (data : (WhirStageWire.rows x.spec.shape).Val)
+    (cross : (WhirStageWire.crosses x.spec.shape).Val)
+    (gamma beta : K) (alphas : List K) (laneVars m : ℕ) (zk : Bool)
+    (plan : Fin (x.input.depth+1) → WhirFinalCube.Plan)
+    (width : 2^laneVars = x.input.w.val)
+    (tag : ∀ i, x.replay.plan.kind (finCongr (x.input.depth_eq x.wire) i) = WhirFinalCube.tag (plan i))
+    (valid : ∀ i, WhirFinalCube.Valid laneVars x.input.low (plan i))
+    (mode : zk = true ∨ alphas.length ≤ laneVars+x.input.low) :
+    WhirFinalCube.accumulate m beta (fun i : Fin (x.input.depth+1) =>
+      WhirFinalCube.evaluate (WhirStageWire.stage (x.spec.book.parts i) data)
+        gamma alphas laneVars x.input.low m zk (plan i)
+          (WhirFinalCube.shared (WhirStageWire.stage (x.spec.book.parts i) data))) =
+      WhirFinalCube.pack (2^m) (WhirSharedSumcheck.folds alphas
+        (WhirJointWeights.compress (WhirStageWire.assemble x.spec.book data cross gamma).weights beta)) := by
+  apply WhirFinalCube.accumulate_eq
+  intro i
+  exact x.final_cube i data cross gamma alphas laneVars m zk (plan i)
+    (WhirFinalCube.shared (WhirStageWire.stage (x.spec.book.parts i) data))
+    width (tag i) (valid i) mode (WhirFinalCube.shared_eq (WhirStageWire.stage (x.spec.book.parts i) data))
+
+#print axioms combined_cube
+
+theorem parsed_rows (d : Digest) (h : WhirTableInput.passes x.side (sizes x.src).sum d = true) :
+    sizes x.src = List.ofFn (WhirTableInput.parsed x.side _ d h).tables.rows :=
+  (List.ofFn_get (sizes x.src)).symm
+
+def pass := ∃ rows, computed x.src = ok (some rows) ∧
+    lift_stages_fit rows x.input.out.deref x.input.w = ok true
+
+theorem budget_iff (d : Digest) (h : WhirTableInput.passes x.side (sizes x.src).sum d = true)
+    (target : System.Platform.numBits = 64) :
+    x.pass ↔ 0 < (sizes x.src).sum ∧ AllFit x.spec :=
+  x.input.budget x.wire x.reader (WhirTableInput.parsed x.side _ d h) x.src target (x.parsed_rows d h)
+
+theorem registered_input (rows : Usize) (total : computed x.src = ok (some rows)) :
+    registered x.spec (⟨rows,x.input.out.deref,x.input.w⟩ : Inputs PairVec) := by
+  have h := source_exact x.src
+  rw [ExactTotal,total] at h
+  refine ⟨?_,x.input.width,?_⟩
+  · split at h
+    · obtain ⟨y,eq,e⟩ := h
+      exact (congrArg (fun z : Usize => z.val) (Option.some.inj (Result.ok.inj eq))).trans e
+    cases Result.ok.inj h
+  · exact (ordered_counts (BuiltinFn _ _)
+      (queryCall x.input.bad x.input.shapeError x.input.w x.input.vars)
+      x.input.source x.input.empty x.input.stages x.input.out x.input.done).trans
+        (x.input.counts x.wire)
+
+
+theorem limits :
+    (sizes x.src).sum * x.input.w.val < 2^64 ∧
+    (sizes x.src).sum * x.input.stages.val.length ≤ 2^48 :=
+  Routes.physical_limits x.ready
+
+theorem row_le (i : Fin (sizes x.src).length) : (sizes x.src).get i ≤ (sizes x.src).sum := by
+  have h := Finset.single_le_sum (s := Finset.univ) (f := (sizes x.src).get)
+    (fun j _ => Nat.zero_le _) (Finset.mem_univ i)
+  rwa [← List.sum_ofFn,List.ofFn_get] at h
+
+theorem cells_exact (i : x.input.Index) (j : Fin (x.schedule.indices i).val.length) :
+    (x.spec.shape.cells i j).val =
+      (sizes x.src).get ((x.schedule.indices i).val.get j) * x.input.w.val :=
+  Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.mul_le_mul_right _ (x.row_le _)) x.limits.1)
+
+def crosses := x.schedule.cross (List.finRange _)
+
+theorem cross_exact :
+    List.ofFn (fun i => (x.spec.shape.counts i).val) = x.crosses.map (sizes x.src).get := by
+  have h := x.routes.cross_counts x.ready
+  rw [x.routes.missing_order] at h
+  exact h
+
+/-- Every address installed by the reader comes from one of the actual
+    translated allocation steps over the declared request sequence. -/
+def IssuedOffsets : Prop :=
+  let sh := x.spec.shape
+  let grant := Issued (WhirStageOffsets.requests sh) x.replay.start x.replay.stop
+  (∀ i j q, grant (WhirStageOffsets.rowStart sh x.replay.start.val i j q) (sh.cells i j).val) ∧
+  (∀ v j, grant (WhirStageOffsets.crossStart sh x.replay.start.val v j) 4) ∧
+  grant x.spec.off 4 ∧ x.spec.off + 4 = x.replay.stop.val ∧
+  Otp.Indexed sh x.replay.start.val x.replay.offsets ∧
+  x.replay.offsets.2.2.val = x.spec.off ∧
+  (Otp.resultWords x.replay.offsets).map (fun u => u.val) =
+    Otp.starts (WhirStageOffsets.requests sh) x.replay.start.val
+
+theorem offsets : x.IssuedOffsets :=
+  ⟨issued_row _ _ _ (x.replay.reserved x.ready),issued_cross _ _ _ (x.replay.reserved x.ready),
+   issued_mask _ _ _ (x.replay.reserved x.ready),x.input.end_offset x.wire x.reader,
+   Otp.indexed _ _ (x.replay.allocated x.ready),Otp.mask_returned _ _ (x.replay.allocated x.ready),
+   (Otp.executed _ _ (x.replay.allocated x.ready)).2.2.offsets⟩
+
+#print axioms offsets
+
+def ExactShape : Prop :=
+  x.IssuedOffsets ∧
+  (∀ i : x.input.Index, (x.schedule.indices i).val.map Fin.val =
+    (x.routes.raw i).val.map (fun v => v.val)) ∧
+  (∀ i : x.input.Index, inverse (x.routes.raw i).val (x.routes.lookup i).val) ∧
+  (∀ (i : x.input.Index) (j : Fin (x.schedule.indices i).val.length),
+    (x.spec.shape.cells i j).val =
+      (sizes x.src).get ((x.schedule.indices i).val.get j) * x.input.w.val) ∧
+  List.ofFn (fun i => (x.spec.shape.counts i).val) = x.routes.missingTables.map (sizes x.src).get ∧
+  x.input.stages.val.map (fun s => (x.input.source s).val.length) =
+    List.ofFn (fun i => (x.spec.shape.queries i).val)
+
+theorem exact_shape : x.ExactShape :=
+  ⟨x.offsets,x.routes.ordered,fun i => (x.routes.inverse_at i).2,x.cells_exact,
+    by rw [x.routes.missing_order]; exact x.cross_exact,x.input.counts x.wire⟩
+
+theorem preflight {T F : Type} (y : Instance T F) (pr : Digest) (commands : ℕ)
+    (n : Usize) (qcap : commands ≤ 2^46)
+    (eqs : aux_equations_fit (UScalar.cast .U64 n) = ok true) :
+    0 < (sizes x.src).sum ∧ 0 < (sizes y.src).sum ∧
+      WhirPlanBudget.preflight x.spec y.spec commands n.val = true := by
+  obtain ⟨l,hl,ls⟩ := x.ready.checked
+  obtain ⟨r,hr,rs⟩ := y.ready.checked
+  exact preflight_of_loops x.spec y.spec pr commands n (x.registered_input l hl)
+    (y.registered_input r hr) qcap eqs ls rs
+
+
+open WhirMainStages (Machine)
+open WhirRootRegistration (Registry packets root)
+open WhirLookupRegistration (Setup Prelude)
+open InputIndexedOracle NativeTranscript
+open WhirSharedMachine (history shared)
+open WhirForkVerifier (Output)
+open WhirRepresentative (step)
+open WhirWireAudit (prog Report)
+open WhirTableInput (parsed groups)
+open MeasureTheory
+
+open WhirPointwiseAudit (Accepts Facts failure Extracted)
+
+/-- The input checks and actual stage addresses hold pointwise. No
+distribution, query budget or equation count bound is needed. -/
+theorem deterministic {T F : Type} (y : Instance T F) {br ks : Setup} {m k index : ℕ}
+    (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ) (n : Usize)
+    (mode : Prelude br ks index k) (reg : Registry x.spec y.spec br ks n.val m k) (ctx : Digest)
+    (l r : Machine k q) (lc rc : Digest)
+    (w : World) (a : WhirAuxFork.Parent) (p : WhirForkVerifier.Wire k) (o : Output k) :
+    Accepts x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side l r lc rc w a p o ↔
+      x.ExactShape ∧ y.ExactShape ∧
+      Facts x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side l r lc rc w a p o := by
+  rw [WhirPointwiseAudit.accepts_iff]
+  exact ⟨fun h => ⟨x.exact_shape,y.exact_shape,h⟩,fun h => h.2.2⟩
+
+/-- For any distribution of response functions the exact report guarantee
+is equivalent to one bound on accepted executions lacking extraction.
+This statement uses no ideal-oracle law or numerical budget. -/
+theorem guarantee_iff {T F : Type} (y : Instance T F) {br ks : Setup} {m k index : ℕ}
+    (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ) (n : Usize)
+    (mode : Prelude br ks index k) (reg : Registry x.spec y.spec br ks n.val m k) (ctx : Digest)
+    (l r : Machine k q) (lc rc : Digest)
+    (μ : Measure World) (ε : ENNReal) :
+    (∃ exc : Set World, μ exc ≤ ε ∧
+      ∀ w ∉ exc, ∀ a p (o : Output k),
+        (OracleProgram.run (WhirInputAudit.verifier x.spec y.spec pow18 pr q fuel attempts mode
+          reg ctx x.side y.side l r lc rc) (shared w)).run.1 = some (a,p,o) →
+        ∃ (hl : WhirTableInput.passes x.side (sizes x.src).sum (root a) = true)
+          (hr : WhirTableInput.passes y.side (sizes y.src).sum (root a) = true),
+          x.ExactShape ∧ y.ExactShape ∧
+          let lp := (parsed x.side _ (root a) hl).valid.nonempty
+          let rp := (parsed y.side _ (root a) hr).valid.nonempty
+          let lhs := groups x.side (sizes x.src).sum lp
+          let rhs := groups y.side (sizes y.src).sum rp
+          let run := prog x.spec y.spec pow18 pr q fuel attempts mode reg ctx lhs rhs l r lc rc
+            (WhirTableInput.payload x.side _ lp) (WhirTableInput.payload y.side _ rp)
+          Report (index := index) x.spec y.spec pow18 pr q fuel attempts reg ctx lhs rhs run w a p o ∧
+            WhirStageAudit.Pair x.spec y.spec pr fuel (packets reg) a w (history (step k) q run w).2) ↔
+    μ (failure x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side l r lc rc) ≤ ε := by
+  constructor
+  · rintro ⟨exc,limit,sound⟩
+    refine le_trans (measure_mono ?_) limit
+    rintro w ⟨a,p,o,accept,missing⟩
+    by_contra outside
+    obtain ⟨hl,hr,_,_,report,_⟩ := sound w outside a p o accept
+    exact missing ⟨hl,hr,report.2.2.2⟩
+  · intro limit
+    refine ⟨failure x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side l r lc rc,
+      limit,?_⟩
+    intro w outside a p o accept
+    obtain ⟨xs,ys,_,_,_,_,pair,_,seen,left,right,_⟩ :=
+      (x.deterministic y pow18 pr q fuel attempts n mode reg ctx l r lc rc w a p o).mp accept
+    have ex : Extracted x.spec y.spec pow18 pr q fuel attempts mode reg ctx
+        x.side y.side l r lc rc w a p o := by
+      by_contra missing
+      exact outside ⟨a,p,o,accept,missing⟩
+    obtain ⟨hl,hr,report⟩ := ex
+    exact ⟨hl,hr,xs,ys,⟨seen,left,right,report⟩,pair⟩
+
+/-- Only changes to the probabilities of reachable SHAKE replay logs
+enter the transfer penalty. The reader performs no extra queries. -/
+theorem risk {T F : Type} (y : Instance T F) {br ks : Setup} {m k index : ℕ}
+    (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ) (n : Usize)
+    (mode : Prelude br ks index k) (reg : Registry x.spec y.spec br ks n.val m k) (ctx : Digest)
+    (l r : Machine k q) (lc rc : Digest)
+    (μ : Measure World) (hq : q ≤ 2^46) (eqs : aux_equations_fit (UScalar.cast .U64 n) = ok true) :
+    μ (failure x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side l r lc rc) ≤
+      1 / 2^80 + WhirExtractionReplay.deviation x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side l r lc rc μ := by
+  obtain ⟨_,hn,fl,fr⟩ := (WhirPlanBudget.preflight_iff x.spec y.spec pr q n.val).mp
+    (x.preflight y pr q n hq eqs).2.2
+  exact WhirExtractionReplay.transfer _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ μ hq hn fl fr
+
+theorem accepted_risk {T F : Type} (y : Instance T F) {br ks : Setup} {m k index : ℕ}
+    (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ) (n : Usize)
+    (mode : Prelude br ks index k) (reg : Registry x.spec y.spec br ks n.val m k) (ctx : Digest)
+    (l r : Machine k q) (lc rc : Digest)
+    (μ : Measure World) (ρ : ENNReal) (hq : q ≤ 2^46) (eqs : aux_equations_fit (UScalar.cast .U64 n) = ok true) :
+    μ (failure x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side l r lc rc) ≤
+      ρ * (1 / 2^80) +
+      (WhirExtractionReplay.acceptedLogs x.spec y.spec pow18 pr q fuel attempts mode reg ctx
+        x.side y.side l r lc rc).sum (fun log =>
+          μ (WhirExtractionReplay.cell log) - ρ * WhirPacketMass.weight log) := by
+  obtain ⟨_,hn,fl,fr⟩ := (WhirPlanBudget.preflight_iff x.spec y.spec pr q n.val).mp
+    (x.preflight y pr q n hq eqs).2.2
+  exact WhirExtractionReplay.accepted_transfer _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ μ ρ hq hn fl fr
+
+/-- Apply the extraction report directly to the input verifier with both
+    readers and both physical table layouts constructed from adapter data. -/
+theorem audit {T F : Type} (y : Instance T F) {br ks : Setup} {m k index : ℕ}
+    (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ) (n : Usize)
+    (mode : Prelude br ks index k) (reg : Registry x.spec y.spec br ks n.val m k) (ctx : Digest)
+    (l r : Machine k q) (lc rc : Digest)
+    (hq : q ≤ 2^46) (eqs : aux_equations_fit (UScalar.cast .U64 n) = ok true) :
+    ∃ exc : Set World, law exc ≤ 1 / 2^80 ∧
+      ∀ w ∉ exc, ∀ a p (o : Output k),
+        (OracleProgram.run (WhirInputAudit.verifier x.spec y.spec pow18 pr q fuel attempts mode
+          reg ctx x.side y.side l r lc rc) (shared w)).run.1 = some (a,p,o) →
+        ∃ (hl : WhirTableInput.passes x.side (sizes x.src).sum (root a) = true)
+          (hr : WhirTableInput.passes y.side (sizes y.src).sum (root a) = true),
+          x.ExactShape ∧ y.ExactShape ∧
+          let lp := (parsed x.side _ (root a) hl).valid.nonempty
+          let rp := (parsed y.side _ (root a) hr).valid.nonempty
+          let lhs := groups x.side (sizes x.src).sum lp
+          let rhs := groups y.side (sizes y.src).sum rp
+          let run := prog x.spec y.spec pow18 pr q fuel attempts mode reg ctx lhs rhs l r lc rc
+            (WhirTableInput.payload x.side _ lp) (WhirTableInput.payload y.side _ rp)
+          Report (index := index) x.spec y.spec pow18 pr q fuel attempts reg ctx lhs rhs run w a p o ∧
+            WhirStageAudit.Pair x.spec y.spec pr fuel (packets reg) a w (history (step k) q run w).2 := by
+  apply (x.guarantee_iff y pow18 pr q fuel attempts n mode reg ctx l r lc rc law (1 / 2^80)).mpr
+  have h := x.risk y pow18 pr q fuel attempts n mode reg ctx l r lc rc law hq eqs
+  rwa [WhirExtractionReplay.deviation,WhirExtractionReplay.ideal_zero,add_zero] at h
+
+open WhirStreamLaw in
+/-- One stream per input suffices for the entire extraction guarantee. -/
+theorem stream_risk {T F : Type} (y : Instance T F) {br ks : Setup} {m k index : ℕ}
+    (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ) (n : Usize)
+    (mode : Prelude br ks index k) (reg : Registry x.spec y.spec br ks n.val m k) (ctx : Digest)
+    (l r : Machine k q) (lc rc : Digest)
+    (hq : q ≤ 2^46) (eqs : aux_equations_fit (UScalar.cast .U64 n) = ok true) :
+    single (expand ⁻¹' failure x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side l r lc rc) ≤
+      1 / 2^80 := by
+  have h := x.risk y pow18 pr q fuel attempts n mode reg ctx l r lc rc (single.map expand) hq eqs
+  rw [WhirExtractionReplay.deviation, single_zero, add_zero] at h
+  exact (Measure.le_map_apply measurable_expand.aemeasurable _).trans h
+
+def stageTag (i : Fin (x.input.depth+1)) :=
+  x.replay.plan.kind (finCongr (x.input.depth_eq x.wire) i)
+
+def lanes := x.input.w.val.log2
+
+def CubeReady :=
+  2^x.lanes = x.input.w.val ∧
+  ∀ i, WhirPlanRange.Geometry x.input.w.val x.input.low (x.stageTag i)
+
+theorem plan_valid (ready : x.CubeReady) (i : Fin (x.input.depth+1)) :
+    x.stageTag i = WhirFinalCube.tag (WhirLiftFinal.resolve (x.stageTag i)) ∧
+    WhirFinalCube.Valid x.lanes x.input.low (WhirLiftFinal.resolve (x.stageTag i)) :=
+  WhirLiftFinal.resolve_ok (WhirPlanRange.supported ready.1 x.input.fit (ready.2 i))
+
+/-- All virtual tags in either canonical builder carry the same polynomial
+size. The direct tags impose no additional polynomial conditions. -/
+theorem canonical_ready (poly : Usize)
+    (roles : x.replay.plan.tags = (role0Plan poly).tags ∨
+      x.replay.plan.tags = (role2Plan poly).tags)
+    (width : 2^x.lanes = x.input.w.val)
+    (size : poly.val = 2^poly.val.log2) (minSize : 16 ≤ poly.val)
+    (lo : x.input.w.val ≤ poly.val) (hi : poly.val ≤ 2^x.input.low*x.input.w.val) :
+    x.CubeReady := by
+  refine ⟨width,fun i => ?_⟩
+  have mem : x.stageTag i ∈ x.replay.plan.tags := List.get_mem _ _
+  have cases' : x.stageTag i = some poly.val ∨ x.stageTag i = none := by
+    rcases roles with h|h
+    · rw [h] at mem
+      simp only [role0Plan,List.mem_cons,List.not_mem_nil] at mem
+      tauto
+    · rw [h] at mem
+      simp only [role2Plan,List.mem_cons,List.not_mem_nil] at mem
+      tauto
+  rcases cases' with e|e
+  · rw [e]
+    exact ⟨size,minSize,lo,hi⟩
+  · rw [e]
+    trivial
+
+theorem calibrated_ready (poly : Usize)
+    (roles : x.replay.plan.tags = (role0Plan poly).tags ∨
+      x.replay.plan.tags = (role2Plan poly).tags)
+    (width : x.input.w.val = 4) (size : poly.val = 1024) (low : 8 ≤ x.input.low) :
+    x.CubeReady := by
+  apply x.canonical_ready poly roles
+  · rw [lanes,width]; decide
+  · rw [size]; decide
+  · rw [size]; decide
+  · rw [width,size]; decide
+  · rw [size,width]
+    exact Nat.mul_le_mul_right 4 (Nat.pow_le_pow_right (by decide : 0 < 2) low)
+
+#print axioms plan_valid
+#print axioms canonical_ready
+#print axioms calibrated_ready
+
+/-- Both stage tags and the number of lane bits come from the reader.
+The constructor supplies the scalar transform table. -/
+def cube (data : (WhirStageWire.rows x.spec.shape).Val) (gamma beta : K) (xs : List K) :=
+  WhirFinalCube.accumulate 6 beta (fun i : Fin (x.input.depth+1) =>
+    let s := WhirStageWire.stage (x.spec.book.parts i) data
+    WhirFinalCube.evaluate s gamma xs x.lanes x.input.low 6 true
+      (WhirLiftFinal.resolve (x.stageTag i)) (WhirFinalCube.shared s))
+
+theorem cube_eq (ready : x.CubeReady) (data : (WhirStageWire.rows x.spec.shape).Val)
+    (cross : (WhirStageWire.crosses x.spec.shape).Val) (gamma beta : K) (xs : List K) :
+    x.cube data gamma beta xs =
+      WhirFinalCube.pack 64 (WhirSharedSumcheck.folds xs
+        (WhirJointWeights.compress (WhirStageWire.assemble x.spec.book data cross gamma).weights beta)) :=
+  x.combined_cube data cross gamma beta xs x.lanes 6 true
+    (fun i => WhirLiftFinal.resolve (x.stageTag i)) ready.1
+    (fun i => (x.plan_valid ready i).1)
+    (fun i => (x.plan_valid ready i).2) (.inl rfl)
+
+/-- Reconstruct directly from the reader's transcript, including on
+rejected messages for which challenge receipts need not exist. -/
+def callback : WhirLiftFinal.Callback x.spec := fun _ msg =>
+  let pre := WhirStageReader.pre x.spec msg
+  let data := WhirStageWire.decode (WhirStageWire.rows x.spec.shape)
+    (pre.take (WhirStageReader.gpSize x.spec))
+  x.cube data (x.spec.gamma pre) (x.spec.base pre).beta
+
+theorem callback_exact (ready : x.CubeReady) : WhirLiftFinal.Exact x.spec x.callback := by
+  intro pr msg xs _
+  let pre := WhirStageReader.pre x.spec msg
+  let cross := WhirStageWire.decode (WhirStageWire.crosses x.spec.shape)
+    (pre.take (WhirStageReader.bpSize x.spec pr))
+  exact x.cube_eq ready _ cross _ _ xs
+
+theorem row_plan (target : System.Platform.numBits = 64) (sh : Shape) :
+    (Otp.rows target sh).val.map Blocks.vals = WhirStageSerde.rowPlan sh := by
+  change (List.ofFn (fun i : Fin sh.stages.val =>
+    Otp.arrayOf target (sh.tables i) fun j =>
+      (Otp.word target (sh.queries i),Otp.word target (sh.cells i j)))).map Blocks.vals = _
+  rw [List.map_ofFn]
+  unfold WhirStageSerde.rowPlan
+  apply congrArg List.ofFn
+  funext i
+  change (List.ofFn (fun j : Fin (sh.tables i).val =>
+    (Otp.word target (sh.queries i),Otp.word target (sh.cells i j)))).map Blocks.pair = _
+  rw [List.map_ofFn]
+  apply congrArg List.ofFn
+  funext j
+  exact Prod.ext (Otp.word_val target (sh.queries i)) (Otp.word_val target (sh.cells i j))
+
+/-- The two length scans compare the message against the actual output
+of the extracted allocation block builders, before any OTP allocation. -/
+theorem checked_shapes (rs : WhirStageSerde.RowList) (cs : WhirStageSerde.CrossList)
+    (blocks : alloc.vec.Vec Otp.Group)
+    (built : otp_row_blocks (BuiltinFn _ _) x.input.stages
+      (fun s => Result.ok (x.routes.indices s)) x.input.out.deref
+      (Routes.layouts x.src) x.input.w = Result.ok (some blocks))
+    (rowPass : WhirStageSerde.rowCheck rs (blocks.val.map Blocks.vals) = true)
+    (crossPass : WhirStageSerde.crossCheck cs (Blocks.vals x.routes.crosses) = true) :
+    WhirStageSerde.RowsFit x.spec.shape rs ∧ WhirStageSerde.CrossFit x.spec.shape cs := by
+  have rows : blocks = Otp.rows x.replay.target x.spec.shape :=
+    x.routes.rows_eq x.ready x.replay.target _ built
+  have cross : x.routes.crosses = Otp.cross x.replay.target x.spec.shape :=
+    x.routes.cross_eq x.ready x.replay.target _ x.routes.built
+  rw [rows] at rowPass
+  rw [cross] at crossPass
+  constructor
+  · apply WhirStageSerde.row_checked
+    rw [row_plan] at rowPass
+    exact rowPass
+  · apply WhirStageSerde.cross_checked
+    simpa only [Otp.cross,Otp.arrayOf,Blocks.vals,List.map_ofFn,Function.comp_def,
+      Blocks.pair,Otp.word_val,WhirStageSerde.crossPlan,show (4#usize).val = 4 by decide] using crossPass
+
+/-- Evaluate the callback from nested row vectors. The two transcript
+cuts use public lengths and require no sampling or plan hypotheses. -/
+theorem callback_bytes (pr : Digest) (msg : WhirStageReader.Message x.spec)
+    (rs : WhirStageSerde.RowList) (cs : WhirStageSerde.CrossList)
+    (head exchange rest : Input) (rowsOk : WhirStageSerde.RowsFit x.spec.shape rs)
+    (crossOk : WhirStageSerde.CrossFit x.spec.shape cs)
+    (start : head.length = x.spec.headBytes)
+    (stride : exchange.length = WhirRowReplay.stride pr WhirLiftPhysical.tag)
+    (bytes : WhirStageReader.pre x.spec msg = WhirStageSerde.input rs cs head exchange rest)
+    (xs : List K) :
+    x.callback pr msg xs =
+      x.cube (WhirStageSerde.rowValues x.spec.shape rs)
+        (x.spec.gamma (WhirStageReader.pre x.spec msg))
+        (x.spec.base (WhirStageReader.pre x.spec msg)).beta xs := by
+  have hit := WhirStageSerde.parse_input rs cs x.spec pr head exchange rest
+    rowsOk crossOk start stride
+  rw [← bytes] at hit
+  have eq := (WhirStageReader.checkedFrames x.spec pr _ _ _ hit).1
+  dsimp only [callback]
+  rw [eq]
+
+/-- Compose the extracted builders and scans in verifier order. The
+registered routes already identify the successful cross block list. -/
+def scanPayload (rs : Slice (ShapeScan.Stage U64))
+    (cs : Slice (alloc.vec.Vec WhirMultiProof.Quartic)) : Result Bool := do
+  let some blocks ← otp_row_blocks (BuiltinFn _ _) x.input.stages
+    (fun s => Result.ok (x.routes.indices s)) x.input.out.deref (Routes.layouts x.src) x.input.w
+    | ok false
+  let .none ← lift_row_mismatch rs blocks.deref | ok false
+  let some missing ← otp_cross_blocks x.routes.out.deref (Routes.layouts x.src) 4#usize | ok false
+  lift_cross_fit cs missing.deref
+
+def rawRows (rs : Slice (ShapeScan.Stage U64)) := rs.val.map (ShapeScan.payload word)
+def rawCross (cs : Slice (alloc.vec.Vec WhirMultiProof.Quartic)) :=
+  cs.val.map (ShapeScan.cross id)
+
+theorem scanned_shapes (rs : Slice (ShapeScan.Stage U64))
+    (cs : Slice (alloc.vec.Vec WhirMultiProof.Quartic)) (pass : x.scanPayload rs cs = ok true) :
+    WhirStageSerde.RowsFit x.spec.shape (rawRows rs) ∧
+    WhirStageSerde.CrossFit x.spec.shape (rawCross cs) := by
+  obtain ⟨blocks,built,_⟩ := x.replay.built
+  unfold scanPayload at pass
+  simp only [built,bind_tc_ok] at pass
+  cases hit : lift_row_mismatch rs blocks.deref with
+  | fail _ => rw [hit] at pass; cases pass
+  | div => rw [hit] at pass; cases pass
+  | ok err =>
+    cases err with
+    | some _ => rw [hit] at pass; cases pass
+    | none =>
+      simp only [hit,bind_tc_ok,x.routes.built] at pass
+      exact x.checked_shapes _ _ blocks built ((ShapeScan.rows_iff word _ _).mp hit)
+        ((ShapeScan.cross_iff id _ _).mp pass)
+
+theorem callback_scanned (pr : Digest) (msg : WhirStageReader.Message x.spec)
+    (rs : Slice (ShapeScan.Stage U64)) (cs : Slice (alloc.vec.Vec WhirMultiProof.Quartic))
+    (pass : x.scanPayload rs cs = ok true)
+    (head exchange rest : Input) (start : head.length = x.spec.headBytes)
+    (stride : exchange.length = WhirRowReplay.stride pr WhirLiftPhysical.tag)
+    (bytes : WhirStageReader.pre x.spec msg =
+      WhirStageSerde.input (rawRows rs) (rawCross cs) head exchange rest)
+    (xs : List K) :
+    x.callback pr msg xs =
+      x.cube (WhirStageSerde.rowValues x.spec.shape (rawRows rs))
+        (x.spec.gamma (WhirStageReader.pre x.spec msg))
+        (x.spec.base (WhirStageReader.pre x.spec msg)).beta xs := by
+  obtain ⟨rows,cross⟩ := x.scanned_shapes rs cs pass
+  exact x.callback_bytes pr msg _ _ head exchange rest rows cross start stride bytes xs
+
+theorem callback_recorded (ready : x.CubeReady) (pr : Digest) (fuel : ℕ)
+    (msg : WhirStageReader.Message x.spec) (w : World) (obs : List Observation)
+    (draw : WhirStageAudit.Draws pr fuel x.spec msg w obs)
+    (xs : List K) (len : xs.length = 12) :
+    x.callback pr msg xs = x.cube msg.values msg.out.gamma.2 msg.out.beta.2 xs := by
+  rw [x.callback_exact ready pr msg xs len,WhirLiftFinal.recorded_weights _ _ _ _ draw,
+    x.cube_eq ready _ msg.cross]
+
+theorem optimized_eq {T F : Type} (y : Instance T F) {br ks : Setup} {m k index : ℕ}
+    (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ) (n : Usize)
+    (mode : Prelude br ks index k) (reg : Registry x.spec y.spec br ks n.val m k) (ctx : Digest)
+    (l r : Machine k q) (lc rc : Digest) (left : x.CubeReady) (right : y.CubeReady) :
+    WhirLiftFinal.verifier x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side
+      l r lc rc x.callback y.callback =
+    WhirInputAudit.verifier x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side
+      l r lc rc :=
+  WhirLiftFinal.verifier_eq _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    (x.callback_exact left) (y.callback_exact right)
+
+open WhirStreamLaw in
+theorem optimized_risk {T F : Type} (y : Instance T F) {br ks : Setup} {m k index : ℕ}
+    (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ) (n : Usize)
+    (mode : Prelude br ks index k) (reg : Registry x.spec y.spec br ks n.val m k) (ctx : Digest)
+    (l r : Machine k q) (lc rc : Digest) (left : x.CubeReady) (right : y.CubeReady)
+    (hq : q ≤ 2^46) (eqs : aux_equations_fit (UScalar.cast .U64 n) = ok true) :
+    single {s | ∃ a p o, (OracleProgram.run
+        (WhirLiftFinal.verifier x.spec y.spec pow18 pr q fuel attempts mode reg ctx
+          x.side y.side l r lc rc x.callback y.callback) (shared (expand s))).run.1 = some (a,p,o) ∧
+      ¬ Extracted x.spec y.spec pow18 pr q fuel attempts mode reg ctx x.side y.side
+        l r lc rc (expand s) a p o} ≤ 1 / 2^80 := by
+  rw [x.optimized_eq y pow18 pr q fuel attempts n mode reg ctx l r lc rc left right]
+  exact x.stream_risk y pow18 pr q fuel attempts n mode reg ctx l r lc rc hq eqs
+
+#print axioms cube_eq
+#print axioms callback_exact
+#print axioms row_plan
+#print axioms checked_shapes
+#print axioms scanned_shapes
+#print axioms callback_scanned
+#print axioms callback_bytes
+#print axioms callback_recorded
+#print axioms optimized_eq
+#print axioms optimized_risk
+
+end Instance
+
+#print axioms Instance.exact_shape
+#print axioms Instance.limits
+#print axioms Instance.row_le
+#print axioms Instance.cells_exact
+#print axioms Instance.cross_exact
+#print axioms Schedule.cross_limit
+#print axioms Accepted.split_lengths
+#print axioms Accepted.width
+#print axioms Accepted.stage_at
+#print axioms Accepted.query_at
+#print axioms Accepted.selected_valid
+#print axioms Accepted.query_read
+#print axioms Accepted.counts
+#print axioms Accepted.depth_eq
+#print axioms Accepted.budget
+#print axioms Instance.parsed_rows
+#print axioms Instance.budget_iff
+#print axioms Instance.registered_input
+#print axioms Instance.preflight
+#print axioms Instance.deterministic
+#print axioms Instance.guarantee_iff
+#print axioms Instance.risk
+#print axioms Instance.audit
+#print axioms Instance.stream_risk
+#print axioms Instance.accepted_risk
+
+end
+end lift_budget

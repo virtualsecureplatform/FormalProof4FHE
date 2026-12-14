@@ -1,0 +1,228 @@
+namespace lift_budget.RowMap
+open alloc.vec
+
+def InRange (n : Usize) (xs : List (Option Usize)) :=
+  ∀ p, some p ∈ xs → p < n
+
+def Tracked (xs : List (Option Usize)) (bits : List Bool) :=
+  ∀ p : Usize, bits[p.val]? = some true ↔ some p ∈ xs
+
+theorem tracked_set (xs : List (Option Usize)) (bits : List Bool) (p : Usize)
+    (lt : p.val < bits.length) (inv : Tracked xs bits) :
+    Tracked (xs ++ [some p]) (bits.set p.val true) := by
+  intro q
+  rw [List.getElem?_set]
+  by_cases h : p = q
+  · subst q
+    simp [lt]
+  · have ne : p.val ≠ q.val := by scalar_tac
+    simp [ne,inv q,Ne.symm h]
+
+def Valid (l : LiftRowLayout) :=
+  0 < l.phys_rows.val ∧ l.phys_rows.val ≤ l.row_map.val.length ∧
+    InRange l.phys_rows l.row_map.val ∧
+    ∀ p : Usize, p < l.phys_rows → some p ∈ l.row_map.val
+
+def Marked (xs : Slice (Option Usize)) (n : Usize) (r : Result (Option (Vec Bool))) :=
+  (r = ok none ∧ ¬ InRange n xs.val) ∨
+  ∃ out, r = ok (some out) ∧ InRange n xs.val ∧
+    out.val.length = n.val ∧ Tracked xs.val out.val
+
+theorem mark_loop (xs : Slice (Option Usize)) (n : Usize) (k : ℕ) (i : Usize)
+    (bits : Vec Bool) (size : bits.val.length = n.val)
+    (rem : xs.val.length - i.val = k) (inv : Tracked (xs.val.take i.val) bits.val)
+    (good : InRange n (xs.val.take i.val)) :
+    Marked xs n (mark_lift_rows_loop xs n bits i) := by
+  induction k generalizing i bits with
+  | zero =>
+    have stop : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold mark_lift_rows_loop
+    rw [loop]
+    unfold mark_lift_rows_loop.body
+    simp only [ite_eq_right stop]
+    rw [List.take_of_length_le (by omega : xs.val.length ≤ i.val)] at inv good
+    exact .inr ⟨bits,rfl,good,size,inv⟩
+  | succ k ih =>
+    have lt : i.val < xs.val.length := by omega
+    have next : i < xs.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq xs
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    have taken : xs.val.take j.val = xs.val.take i.val ++ [v] := by
+      rw [vj,List.take_succ_eq_append_getElem lt,← hv]
+    unfold mark_lift_rows_loop
+    rw [loop]
+    unfold mark_lift_rows_loop.body
+    simp only [ite_eq_left next,ev,bind_tc_ok]
+    cases v with
+    | none =>
+      simp only [ej,bind_tc_ok]
+      apply ih j bits size (by omega)
+      · rw [taken]
+        simpa [Tracked] using inv
+      · rw [taken]
+        simpa [InRange] using good
+    | some p =>
+      by_cases big : p ≥ n
+      · simp only [ite_eq_left big]
+        refine .inl ⟨rfl,fun ok => (not_lt_of_ge big) (ok p ?_)⟩
+        rw [hv]
+        exact List.getElem_mem lt
+      have small : p < n := lt_of_not_ge big
+      have idx : p.val < bits.val.length := by rw [size]; exact small
+      obtain ⟨b,eb,_⟩ := WP.spec_imp_exists (Vec.index_usize_spec bits p idx)
+      simp only [ite_eq_right big,Vec.index_mut_slice_index,Vec.index_mut_usize,eb,bind_tc_ok,ej]
+      apply ih j (bits.set p true) _ (by omega)
+      · rw [taken]
+        exact tracked_set _ _ _ idx inv
+      · rw [taken]
+        intro q h
+        simp only [List.mem_append,List.mem_singleton,Option.some.injEq] at h
+        rcases h with old | rfl
+        · exact good _ old
+        · exact small
+      · simpa using size
+
+theorem mark (xs : Slice (Option Usize)) (n : Usize) :
+    Marked xs n (mark_lift_rows xs n) := by
+  obtain ⟨bits,eb,eq,len⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec core.clone.CloneBool false n rfl)
+  simp only [mark_lift_rows,eb,bind_tc_ok]
+  apply mark_loop xs n xs.val.length _ _ len (by simp)
+  · intro p
+    rw [eq,List.getElem?_replicate]
+    simp
+  · simp [InRange]
+
+theorem scan (xs : Slice Bool) (k : ℕ) (i : Usize) (rem : xs.val.length - i.val = k) :
+    all_lift_rows_seen_loop xs i = ok ((xs.val.drop i.val).all id) := by
+  induction k generalizing i with
+  | zero =>
+    have stop : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold all_lift_rows_seen_loop
+    rw [loop]
+    unfold all_lift_rows_seen_loop.body
+    simp only [ite_eq_right stop,List.drop_eq_nil_of_le (by omega : xs.val.length ≤ i.val),List.all_nil]
+  | succ k ih =>
+    have lt : i.val < xs.val.length := by omega
+    have next : i < xs.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq xs
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    have tail := ih j (by omega)
+    rw [vj,one] at tail
+    unfold all_lift_rows_seen_loop
+    rw [loop]
+    unfold all_lift_rows_seen_loop.body
+    rw [List.drop_eq_getElem_cons lt,← hv,List.all_cons]
+    cases v <;> simp only [ite_eq_left next,ev,bind_tc_ok,id_eq,Bool.false_eq_true,↓reduceIte,
+      Bool.false_and,Bool.true_and,ej]
+    exact tail
+
+theorem coverage {n : Usize} {xs : List (Option Usize)} {bits : Vec Bool}
+    (size : bits.val.length = n.val) (inv : Tracked xs bits.val) :
+    bits.val.all id = true ↔ ∀ p : Usize, p < n → some p ∈ xs := by
+  rw [List.all_eq_true]
+  constructor
+  · intro h p hp
+    have lt : p.val < bits.val.length := by rw [size]; exact hp
+    rw [← inv,List.getElem?_eq_getElem lt]
+    exact congrArg some (h _ (List.getElem_mem lt))
+  · intro h b hb
+    obtain ⟨i,lt,rfl⟩ := List.mem_iff_getElem.mp hb
+    have bound : i < n.val := by omega
+    let p := Usize.ofNatCore i (by scalar_tac)
+    have hp : p < n := bound
+    have hit : bits.val[i]? = some true := (inv p).mpr (h p hp)
+    rw [List.getElem?_eq_getElem lt] at hit
+    exact Option.some.inj hit
+
+theorem one (l : LiftRowLayout) :
+    (lift_map_issue l = ok none ∧ Valid l) ∨
+    ∃ err, lift_map_issue l = ok (some err) ∧ ¬ Valid l := by
+  unfold lift_map_issue Valid
+  by_cases zero : l.phys_rows = 0#usize
+  · rw [ite_eq_left zero]
+    exact .inr ⟨_,rfl,fun h => by have := h.1; scalar_tac⟩
+  rw [ite_eq_right zero]
+  have pos : 0 < l.phys_rows.val := by scalar_tac
+  by_cases big : l.phys_rows > l.row_map.len
+  · rw [ite_eq_left big]
+    exact .inr ⟨_,rfl,fun h => (not_le_of_gt big) h.2.1⟩
+  have fit : l.phys_rows.val ≤ l.row_map.val.length := le_of_not_gt big
+  rw [ite_eq_right big]
+  rcases mark l.row_map.deref l.phys_rows with ⟨run,bad⟩ | ⟨bits,run,good,len,inv⟩
+  · simp only [run,bind_tc_ok]
+    exact .inr ⟨_,rfl,fun h => bad h.2.2.1⟩
+  · have seen : all_lift_rows_seen bits.deref = ok (bits.val.all id) := by
+      have h := scan bits.deref bits.deref.val.length 0#usize (by simp)
+      rw [show (0#usize).val = 0 by decide,List.drop_zero] at h
+      exact h
+    simp only [run,bind_tc_ok,seen]
+    split
+    · rename_i yes
+      exact .inl ⟨rfl,pos,fit,good,(coverage len inv).mp yes⟩
+    · rename_i no
+      exact .inr ⟨_,rfl,fun h => no ((coverage len inv).mpr h.2.2.2)⟩
+
+theorem tables (ls : Slice LiftRowLayout) (k : ℕ) (i : Usize)
+    (rem : ls.val.length - i.val = k) :
+    lift_maps_issue_loop ls i = ok none ↔ ∀ l ∈ ls.val.drop i.val, Valid l := by
+  induction k generalizing i with
+  | zero =>
+    have stop : ¬ i < ls.len := by change ¬ i.val < ls.val.length; omega
+    unfold lift_maps_issue_loop
+    rw [loop]
+    unfold lift_maps_issue_loop.body
+    simp [stop,List.drop_eq_nil_of_le (by omega : ls.val.length ≤ i.val)]
+  | succ k ih =>
+    have lt : i.val < ls.val.length := by omega
+    have next : i < ls.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec ls i lt)
+    unfold lift_maps_issue_loop
+    rw [loop]
+    unfold lift_maps_issue_loop.body
+    rw [List.drop_eq_getElem_cons lt,← hv,List.forall_mem_cons]
+    simp only [ite_eq_left next,ev,bind_tc_ok]
+    rcases one v with ⟨okv,good⟩ | ⟨err,run,bad⟩
+    · have unit : (1#usize).val = 1 := by decide
+      have limit := Slice.length_ineq ls
+      obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+      have tail := ih j (by omega)
+      rw [vj,unit] at tail
+      simp only [okv,bind_tc_ok,ej,good,true_and]
+      exact tail
+    · simp only [run,bind_tc_ok,bad,false_and,reduceCtorEq,Result.ok.injEq]
+
+theorem exact_check (ls : Slice LiftRowLayout) :
+    lift_maps_issue ls = ok none ↔ ∀ l ∈ ls.val, Valid l := by
+  have h := tables ls ls.val.length 0#usize (by simp)
+  rw [show (0#usize).val = 0 by decide,List.drop_zero] at h
+  exact h
+
+/-- Interpret a physical table at every logical row. A row can be an entire
+vector, so this also applies to width-w evaluations. -/
+def expand {A : Type} (l : LiftRowLayout) (zero : A) (physical : Usize → A) : List A :=
+  l.row_map.val.map (fun entry => (entry.map physical).getD zero)
+
+theorem expand_eq {A : Type} (l : LiftRowLayout) (valid : Valid l) (zero : A)
+    (left right : Usize → A) :
+    expand l zero left = expand l zero right ↔
+      ∀ p, p < l.phys_rows → left p = right p := by
+  unfold expand
+  rw [List.map_inj_left]
+  constructor
+  · intro equal p hp
+    exact equal _ (valid.2.2.2 p hp)
+  · intro equal entry h
+    cases entry with
+    | none => rfl
+    | some p => exact equal p (valid.2.2.1 p h)
+
+end lift_budget.RowMap

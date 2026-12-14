@@ -1,0 +1,243 @@
+namespace lift_budget
+open FormalProof4FHE.HasteBoots
+open WhirStageOffsets (advance maskStart requests)
+open WhirStageWeights (usable)
+
+def auxLimit := 32264#usize
+
+theorem calibrated_limit :
+    shamir_tail_len 106#usize = ok 488#usize ∧
+    blind_slot_offset 32768#usize 488#usize 4#usize 0#usize = ok auxLimit ∧
+    auxLimit.val = usable := by
+  constructor
+  · obtain ⟨p,ep,hp⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 106#usize) (y := 4#usize) (by scalar_tac))
+    obtain ⟨q,eq,hq⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := p) (y := 64#usize) (by scalar_tac))
+    unfold shamir_tail_len
+    rw [ep,bind_tc_ok,eq]
+    exact congrArg Result.ok (UScalar.eq_of_val_eq (by scalar_tac))
+  constructor
+  · obtain ⟨p,ep,hp⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := 32768#usize) (y := 488#usize) (by scalar_tac))
+    obtain ⟨q,eq,hq⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := 4#usize) (y := 0#usize) (by scalar_tac))
+    obtain ⟨r,er,hr⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := q) (y := 4#usize) (by scalar_tac))
+    obtain ⟨s,es,hs⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := p) (y := r) (by scalar_tac))
+    unfold blind_slot_offset auxLimit
+    rw [ep,bind_tc_ok,eq,bind_tc_ok,er,bind_tc_ok,es]
+    exact congrArg Result.ok (UScalar.eq_of_val_eq (by scalar_tac))
+  · rw [(WhirStageWeights.layout 0).1]
+    decide
+
+theorem reserve_exact (cursor len limit : Usize) :
+    (∃ stop, reserve_aux cursor len limit = ok (.Ok cursor,stop) ∧
+      stop.val = cursor.val + len.val ∧ stop.val ≤ limit.val) ∨
+    (reserve_aux cursor len limit = ok (.Err .Overflow,cursor) ∧
+      Usize.max < cursor.val + len.val) ∨
+    (∃ stop, reserve_aux cursor len limit = ok (.Err (.Capacity stop),cursor) ∧
+      stop.val = cursor.val + len.val ∧ limit.val < stop.val) := by
+  have spec := Usize.checked_add_bv_spec cursor len
+  unfold reserve_aux
+  cases h : Usize.checked_add cursor len with
+  | none =>
+    rw [h] at spec
+    exact .inr (.inl ⟨rfl,spec⟩)
+  | some stop =>
+    rw [h] at spec
+    simp only [lift,bind_tc_ok]
+    split
+    next high => exact .inr (.inr ⟨stop,rfl,spec.2.1,high⟩)
+    next low => exact .inl ⟨stop,rfl,spec.2.1,Nat.le_of_not_lt low⟩
+
+#print axioms calibrated_limit
+#print axioms reserve_exact
+
+theorem reserved (cursor len limit off stop : Usize) :
+    reserve_aux cursor len limit = ok (.Ok off,stop) ↔
+      off = cursor ∧ stop.val = cursor.val + len.val ∧ stop.val ≤ limit.val := by
+  rcases reserve_exact cursor len limit with ⟨z,h,sum,le⟩ | ⟨h,overflow⟩ | ⟨z,h,sum,gt⟩
+  · rw [h]
+    constructor
+    · intro eq
+      cases eq
+      exact ⟨rfl,sum,le⟩
+    · rintro ⟨rfl,e,_⟩
+      rw [UScalar.eq_of_val_eq (sum.trans e.symm)]
+  · rw [h]
+    have max : limit.val ≤ Usize.max := by scalar_tac
+    constructor
+    · intro eq; cases eq
+    · rintro ⟨_,e,le⟩; omega
+  · rw [h]
+    constructor
+    · intro eq; cases eq
+    · rintro ⟨_,e,le⟩; omega
+
+/-- Each successful allocation supplies its actual input length and the
+    returned offset. Cursor handoff uses the translated mutable output. -/
+inductive Trace : List ℕ → Usize → Usize → Prop
+  | nil (c) : Trace [] c c
+  | cons {ls : List ℕ} {c n off next stop : Usize}
+      (step : reserve_aux c n auxLimit = ok (.Ok off,next))
+      (tail : Trace ls next stop) : Trace (n.val :: ls) c stop
+
+theorem small_word (v : ℕ) (h : v ≤ usable) : ∃ x : Usize, x.val = v := by
+  have lim : v < 2^UScalarTy.Usize.numBits := by
+    rw [(WhirStageWeights.layout 0).1] at h
+    rw [UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with e | e <;> rw [e] <;> omega
+  exact ⟨Usize.ofNatCore v lim,Usize.ofNatCore_val_eq lim⟩
+
+theorem trace_iff (ls : List ℕ) (c stop : Usize) :
+    Trace ls c stop ↔ advance ls c.val = some stop.val := by
+  induction ls generalizing c with
+  | nil =>
+    constructor
+    · intro h; cases h; rfl
+    · intro h
+      have eq : c = stop := UScalar.eq_of_val_eq (Option.some.inj h)
+      rw [eq]; exact .nil _
+  | cons n ls ih =>
+    rw [advance]
+    constructor
+    · intro h
+      cases h with
+      | @cons _ _ len off next _ step tail =>
+        obtain ⟨_,eq,le⟩ := (reserved _ _ _ _ _).mp step
+        rw [calibrated_limit.2.2] at le
+        rw [← eq,ite_eq_left le]
+        exact (ih next).mp tail
+    · split
+      next fit =>
+        intro h
+        obtain ⟨len,rfl⟩ := small_word n (by omega)
+        obtain ⟨next,eq⟩ := small_word _ fit
+        rw [← eq] at h
+        exact .cons ((reserved c len auxLimit c next).mpr
+          ⟨rfl,eq,by rw [eq,calibrated_limit.2.2]; exact fit⟩) ((ih next).mpr h)
+      next => intro h; cases h
+
+theorem trace_shape (sh : WhirStageWire.Shape) (c stop : Usize) :
+    Trace (requests sh) c stop ↔
+      maskStart sh c.val + 4 ≤ usable ∧ stop.val = maskStart sh c.val + 4 := by
+  rw [trace_iff,WhirStageOffsets.success]
+
+#print axioms reserved
+#print axioms small_word
+#print axioms trace_iff
+#print axioms trace_shape
+
+open WhirStageOffsets (prior lengths sumLengths stageSize tableSize vectorSize
+  Stage Table Query Vector rowStart crossStart crossBase)
+
+/-- A contiguous sublist starting after exactly delta allocated words. -/
+def BlockAt (xs ys : List ℕ) (delta : ℕ) :=
+  ∃ pre post, xs = pre ++ ys ++ post ∧ pre.sum = delta
+
+theorem BlockAt.inner {xs ys zs : List ℕ} {i j : ℕ}
+    (h : BlockAt xs ys i) (k : BlockAt ys zs j) : BlockAt xs zs (i+j) := by
+  obtain ⟨p,s,rfl,rfl⟩ := h
+  obtain ⟨q,t,rfl,rfl⟩ := k
+  exact ⟨p ++ q,t ++ s,by simp [List.append_assoc],List.sum_append⟩
+
+theorem at_lengths {n : ℕ} (f : Fin n → List ℕ) (i : Fin n) :
+    BlockAt (lengths f) (f i) (prior (fun j => (f j).sum) i) := by
+  let xs := List.ofFn f
+  have lt : i.val < xs.length := by simp [xs]
+  refine ⟨(xs.take i.val).flatten,(xs.drop (i.val+1)).flatten,?_,?_⟩
+  · have split := List.take_append_drop (i.val+1) xs
+    rw [List.take_succ_eq_append_getElem lt] at split
+    have get : xs[i.val] = f i := by simp [xs]
+    change xs.flatten = _
+    rw [← get]
+    simpa only [List.flatten_append,List.flatten_singleton] using
+      (congrArg List.flatten split).symm
+  · unfold xs
+    rw [List.sum_flatten,List.map_take,List.map_ofFn,List.sum_take_ofFn,prior]
+    have eq : Finset.univ.filter (fun j : Fin n => j.val < i.val) = Finset.Iio i := by
+      ext j
+      simp only [Finset.mem_filter,Finset.mem_univ,true_and,Finset.mem_Iio,Fin.lt_def]
+    rw [eq]
+    rfl
+
+theorem at_repeat (n m : ℕ) (i : Fin n) :
+    BlockAt (List.replicate n m) [m] (i.val*m) := by
+  refine ⟨List.replicate i.val m,List.replicate (n-(i.val+1)) m,?_,?_⟩
+  · rw [← List.replicate_succ',← List.replicate_add]
+    rw [Nat.add_sub_of_le i.isLt]
+  · rw [List.sum_replicate,smul_eq_mul]
+
+
+def Issued (xs : List ℕ) (c stop : Usize) (off len : ℕ) :=
+  ∃ (pre post : List ℕ) (cursor n next : Usize), xs = pre ++ n.val :: post ∧
+    Trace pre c cursor ∧ reserve_aux cursor n auxLimit = ok (.Ok cursor,next) ∧
+    Trace post next stop ∧ cursor.val = off ∧ n.val = len
+
+theorem issue {xs : List ℕ} {c stop : Usize} {len i : ℕ}
+    (h : Trace xs c stop) (b : BlockAt xs [len] i) : Issued xs c stop (c.val+i) len := by
+  obtain ⟨pre,post,rfl,rfl⟩ := b
+  rw [List.append_assoc,List.singleton_append] at h ⊢
+  induction pre generalizing c with
+  | nil =>
+    rw [List.nil_append] at h ⊢
+    cases h with
+    | @cons _ _ n off next _ step tail =>
+      obtain ⟨rfl,_,_⟩ := (reserved _ _ _ _ _).mp step
+      exact ⟨[],_,_,n,next,rfl,.nil _,step,tail,rfl,rfl⟩
+  | cons x pre ih =>
+    rw [List.cons_append] at h ⊢
+    cases h with
+    | @cons _ _ n off next _ step tail =>
+      obtain ⟨p,s,cur,m,y,eq,first,found,last,atPos,size⟩ := ih tail
+      obtain ⟨_,sum,_⟩ := (reserved _ _ _ _ _).mp step
+      exact ⟨n.val :: p,s,cur,m,y,by rw [List.cons_append,eq],
+        .cons step first,found,last,by rw [atPos,sum,List.sum_cons,Nat.add_assoc],size⟩
+
+def rowRequests (sh : WhirStageWire.Shape) := lengths (fun i : Stage sh =>
+  lengths fun j : Table sh i => List.replicate (sh.queries i).val (sh.cells i j).val)
+def crossRequests (sh : WhirStageWire.Shape) := lengths (fun v : Vector sh =>
+  List.replicate (sh.counts v).val 4)
+
+variable (sh : WhirStageWire.Shape) (c stop : Usize) (run : Trace (requests sh) c stop)
+include run
+
+theorem issued_row (i : Stage sh) (j : Table sh i) (q : Query sh i) :
+    Issued (requests sh) c stop (rowStart sh c.val i j q) (sh.cells i j).val := by
+  have whole : BlockAt (requests sh) (rowRequests sh) 0 :=
+    ⟨[],crossRequests sh ++ [4],List.append_assoc _ _ _,rfl⟩
+  have stage := at_lengths (fun i : Stage sh => lengths fun j : Table sh i =>
+    List.replicate (sh.queries i).val (sh.cells i j).val) i
+  have table := at_lengths (fun j : Table sh i =>
+    List.replicate (sh.queries i).val (sh.cells i j).val) j
+  have h := issue run (((whole.inner stage).inner table).inner
+    (at_repeat _ _ q))
+  simpa only [rowStart,prior,stageSize,tableSize,sumLengths,List.sum_replicate,nsmul_eq_mul,Nat.cast_id,
+    Nat.zero_add,Nat.add_assoc] using h
+
+theorem issued_cross (v : Vector sh) (j : Fin (sh.counts v).val) :
+    Issued (requests sh) c stop (crossStart sh c.val v j) 4 := by
+  have whole : BlockAt (requests sh) (crossRequests sh) (rowRequests sh).sum :=
+    ⟨rowRequests sh,[4],rfl,rfl⟩
+  have vector := at_lengths (fun v : Vector sh => List.replicate (sh.counts v).val 4) v
+  have h := issue run ((whole.inner vector).inner (at_repeat _ _ j))
+  simpa only [crossStart,prior,crossBase,rowRequests,stageSize,tableSize,vectorSize,sumLengths,
+    List.sum_replicate,nsmul_eq_mul,Nat.cast_id,Nat.add_assoc] using h
+
+theorem issued_mask : Issued (requests sh) c stop (maskStart sh c.val) 4 := by
+  have whole : BlockAt (requests sh) [4] (rowRequests sh ++ crossRequests sh).sum :=
+    ⟨rowRequests sh ++ crossRequests sh,[],(List.append_nil _).symm,rfl⟩
+  have h := issue run whole
+  simpa only [maskStart,crossBase,rowRequests,crossRequests,List.sum_append,stageSize,
+    tableSize,vectorSize,sumLengths,List.sum_replicate,nsmul_eq_mul,Nat.cast_id,Nat.add_assoc] using h
+
+#print axioms BlockAt.inner
+#print axioms at_lengths
+#print axioms at_repeat
+#print axioms issue
+#print axioms issued_row
+#print axioms issued_cross
+#print axioms issued_mask
+end lift_budget

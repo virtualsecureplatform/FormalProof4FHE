@@ -1,0 +1,636 @@
+namespace lift_budget
+open FormalProof4FHE.HasteBoots
+
+def bound (r q w s : ℕ) : Bool :=
+  if r = 0 ∨ q = 0 ∨ w = 0 ∨ s = 0 then false
+  else if s - 1 > 2^48 / r then false
+  else decide (w ≤ (2^48 / r - (s - 1) + 1) / q)
+
+theorem guard_exact (r q w s : U64) :
+    lift_stage_fits r q w s = ok (bound r.val q.val w.val s.val) := by
+  have zero (x : U64) : x = 0#u64 ↔ x.val = 0 := by scalar_tac
+  unfold lift_stage_fits bound
+  simp only [zero]
+  by_cases hr : r.val = 0
+  · simp [hr]
+  by_cases hq : q.val = 0
+  · simp [hq,hr]
+  by_cases hw : w.val = 0
+  · simp [hw,hq,hr]
+  by_cases hs : s.val = 0
+  · simp [hs,hw,hq,hr]
+  simp only [hr,hq,hw,hs,or_self,↓reduceIte]
+  have one : (1#u64 : U64).val = 1 := rfl
+  have cap : (281474976710656#u64 : U64).val = 2^48 := rfl
+  obtain ⟨limit,el,vl⟩ := WP.spec_imp_exists
+    (U64.div_spec (x := 281474976710656#u64) (y := r) (by omega))
+  obtain ⟨t,et,vt⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := s) (y := 1#u64) (by omega))
+  rw [el,bind_tc_ok,et,bind_tc_ok]
+  rw [cap] at vl
+  have tt : t.val = s.val - 1 := by rw [vt.1,one]
+  have gt : t > limit ↔ s.val - 1 > 2^48 / r.val := by
+    change t.val > limit.val ↔ _
+    rw [vl,tt]
+  simp only [gt]
+  split
+  · rfl
+  next h =>
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+      (U64.sub_spec (x := limit) (y := t) (by omega))
+    have small : limit.val ≤ 2^48 := vl.trans_le (Nat.div_le_self _ _)
+    have mx : U64.max = 2^64 - 1 := by rw [U64.max_eq]; omega
+    obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists
+      (U64.add_spec (x := a) (y := 1#u64) (by omega))
+    obtain ⟨c,ec,vc⟩ := WP.spec_imp_exists
+      (U64.div_spec (x := b) (y := q) (by omega))
+    rw [ea,bind_tc_ok,eb,bind_tc_ok,ec,bind_tc_ok]
+    change ok (decide (w.val ≤ c.val)) = _
+    rw [vc,vb,va.1,one,vl,tt]
+
+open WhirPlanBudget (stage queries)
+open WhirStageReader (Spec planAt)
+open NativeRootMessage (Digest)
+
+theorem stage_exact {p r : ℕ} (spec : Spec p r) (pr : Digest)
+    (rows q width stages : U64) (hr : rows.val = r)
+    (hq : q.val = queries spec) (hw : width.val = 4 + p)
+    (hs : stages.val = spec.shape.stages.val) :
+    lift_stage_fits rows q width stages = ok true ↔
+      0 < r ∧ (planAt spec pr).Fits := by
+  have pos : queries spec ≠ 0 := by
+    have h : queries spec * (4+p) = (spec.book.parts spec.j).degree + 1 :=
+      (spec.book.parts spec.j).width
+    intro zero
+    rw [zero,zero_mul] at h
+    omega
+  rw [guard_exact,hr,hq,hw,hs,← WhirPlanBudget.stage_iff]
+  have count := spec.book.count
+  have many : spec.shape.stages.val ≠ 0 := by omega
+  by_cases empty : r = 0
+  · simp [empty,bound]
+  simp only [bound,stage,WhirPlanBudget.check,empty,pos,many,show 4 + p ≠ 0 by omega,
+    or_self,↓reduceIte,show 0 < r by omega,true_and]
+  split
+  · simp
+  · simp only [Result.ok.injEq,decide_eq_true_eq]
+    omega
+
+/-- Widths below four occur in the generic PCS adapter too. -/
+theorem cost_exact (r q w s : U64) :
+    lift_stage_fits r q w s = ok true ↔
+      0 < r.val ∧ 0 < q.val ∧ 0 < w.val ∧ 0 < s.val ∧
+        r.val * (q.val * w.val - 1 + (s.val - 1)) ≤ 2^48 := by
+  rw [guard_exact,bound]
+  split
+  next bad =>
+    simp only [Result.ok.injEq,Bool.false_eq_true,false_iff]
+    omega
+  next good =>
+    have rp : 0 < r.val := by omega
+    have qp : 0 < q.val := by omega
+    have wp : 0 < w.val := by omega
+    have pos := Nat.mul_pos qp wp
+    rw [Nat.mul_comm r.val,← Nat.le_div_iff_mul_le rp]
+    split
+    · simp only [Result.ok.injEq,Bool.false_eq_true,false_iff]
+      omega
+    · rw [Result.ok.injEq,decide_eq_true_eq,Nat.le_div_iff_mul_le qp,Nat.mul_comm w.val]
+      omega
+
+theorem equations_exact (n : U64) :
+    aux_equations_fit n = ok true ↔ n.val ≤ 2^48 := by
+  change ok (decide (n.val ≤ 281474976710656)) = ok true ↔ _
+  simp only [Result.ok.injEq,decide_eq_true_eq]
+  norm_num
+
+/-- Each Rust stage call uses the physical total and the selected
+canonical query count. The command budget belongs to the oracle model. -/
+theorem preflight_exact {pl pk rl rr : ℕ}
+    (l : Spec pl rl) (z : Spec pk rr) (pr : Digest) (commands : ℕ)
+    (n a b c d e f g h : U64)
+    (al : a.val = rl) (bl : b.val = queries l) (cl : c.val = 4 + pl)
+    (dl : d.val = l.shape.stages.val)
+    (ar : e.val = rr) (br : f.val = queries z) (cr : g.val = 4 + pk)
+    (dr : h.val = z.shape.stages.val) :
+    (commands ≤ 2^46 ∧ aux_equations_fit n = ok true ∧
+      lift_stage_fits a b c d = ok true ∧ lift_stage_fits e f g h = ok true) ↔
+      0 < rl ∧ 0 < rr ∧ WhirPlanBudget.preflight l z commands n.val = true := by
+  rw [equations_exact,stage_exact l pr _ _ _ _ al bl cl dl,
+    stage_exact z pr _ _ _ _ ar br cr dr,WhirPlanBudget.preflight_iff l z pr]
+  tauto
+
+/-- The iteration tooBig canonical stage sizes. A short list or missing
+selected stage cannot supply the plan bound. -/
+def checkAll (rows width stages : U64) : List U64 → Result Bool
+  | [] => ok true
+  | q :: qs => do
+    let fits ← lift_stage_fits rows q width stages
+    if fits then checkAll rows width stages qs else ok false
+
+theorem all_iff (rows width stages : U64) (qs : List U64) :
+    checkAll rows width stages qs = ok true ↔
+      ∀ q ∈ qs, lift_stage_fits rows q width stages = ok true := by
+  induction qs with
+  | nil => simp [checkAll]
+  | cons q qs ih =>
+    rw [checkAll,guard_exact,bind_tc_ok,List.forall_mem_cons,guard_exact]
+    cases bound rows.val q.val width.val stages.val <;> simp [ih]
+
+structure Dimensions where
+  rows : U64
+  width : U64
+  stages : U64
+  counts : List U64
+  length : stages.val = counts.length
+
+def Matches {p r : ℕ} (spec : Spec p r) (x : Dimensions) :=
+  x.rows.val = r ∧ x.width.val = 4 + p ∧
+    x.counts.map (fun q => q.val) = List.ofFn (fun i => (spec.shape.queries i).val)
+
+def passes (x : Dimensions) :=
+  checkAll x.rows x.width x.stages x.counts = ok true
+
+theorem selected {p r : ℕ} (spec : Spec p r) (pr : Digest)
+    {x : Dimensions} (same : Matches spec x) (yes : passes x) :
+    0 < r ∧ (planAt spec pr).Fits := by
+  obtain ⟨rows,width,counts⟩ := same
+  have size : x.stages.val = spec.shape.stages.val := by
+    rw [x.length,← List.length_map (f := fun q : U64 => q.val),counts,List.length_ofFn]
+  have mem : queries spec ∈ x.counts.map (fun q => q.val) := by
+    rw [counts]
+    exact List.mem_ofFn.mpr ⟨finCongr spec.book.count spec.j,rfl⟩
+  obtain ⟨q,hq,eq⟩ := List.mem_map.mp mem
+  exact (stage_exact spec pr _ _ _ _ rows eq width size).mp ((all_iff _ _ _ _).mp yes q hq)
+
+theorem preflight_of_all {pl pk rl rr : ℕ}
+    (l : Spec pl rl) (z : Spec pk rr) (pr : Digest) (commands : ℕ)
+    (n : U64) {x y : Dimensions} (left : Matches l x) (right : Matches z y)
+    (qcap : commands ≤ 2^46) (eqs : aux_equations_fit n = ok true)
+    (lhs : passes x) (rhs : passes y) :
+    0 < rl ∧ 0 < rr ∧ WhirPlanBudget.preflight l z commands n.val = true := by
+  obtain ⟨lp,lf⟩ := selected l pr left lhs
+  obtain ⟨rp,rf⟩ := selected z pr right rhs
+  exact ⟨lp,rp,(WhirPlanBudget.preflight_iff l z pr _ _).mpr
+    ⟨qcap,(equations_exact n).mp eqs,lf,rf⟩⟩
+
+theorem cast_exact (x : Usize) : (UScalar.cast .U64 x).val = x.val := by
+  rw [UScalar.cast_val_eq]
+  apply Nat.mod_eq_of_lt
+  change x.val < 2 ^ 64
+  have h := x.bv.isLt
+  change x.val < 2 ^ UScalarTy.Usize.numBits at h
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with eq | eq <;> rw [eq] at h <;> omega
+
+variable {Q : Type} (r : Usize) (qs : Slice (alloc.vec.Vec Q)) (w : Usize)
+
+def count64 (v : alloc.vec.Vec Q) := UScalar.cast .U64 (alloc.vec.Vec.len v)
+
+theorem loop_exact (k : ℕ) (i : Usize) (rem : qs.val.length - i.val = k) :
+    lift_stages_fit_loop r qs w i =
+      checkAll (UScalar.cast .U64 r) (UScalar.cast .U64 w) (UScalar.cast .U64 qs.len)
+        ((qs.val.drop i.val).map count64) := by
+  induction k generalizing i with
+  | zero =>
+    have stop : ¬ i < qs.len := by change ¬ i.val < qs.val.length; omega
+    unfold lift_stages_fit_loop
+    rw [loop]
+    unfold lift_stages_fit_loop.body
+    simp only [ite_eq_right stop,List.drop_eq_nil_of_le (by omega : qs.val.length ≤ i.val),
+      List.map_nil,checkAll]
+  | succ k ih =>
+    have lt : i.val < qs.val.length := by omega
+    have next : i < qs.len := lt
+    obtain ⟨v,ev,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec qs i lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq qs
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    have tail := ih j (by omega)
+    rw [vj,one] at tail
+    unfold lift_stages_fit_loop
+    rw [loop]
+    unfold lift_stages_fit_loop.body
+    rw [List.drop_eq_getElem_cons lt,List.map_cons,checkAll]
+    simp only [ite_eq_left next,lift,ev,bind_tc_ok,count64,guard_exact]
+    split_ifs
+    · simp only [ej,bind_tc_ok]
+      unfold lift_stages_fit_loop lift_stages_fit_loop.body at tail
+      simp only [lift,bind_tc_ok,guard_exact] at tail
+      exact tail
+    · rfl
+
+def dimensions : Dimensions where
+  rows := UScalar.cast .U64 r
+  width := UScalar.cast .U64 w
+  stages := UScalar.cast .U64 qs.len
+  counts := qs.val.map count64
+  length := by rw [cast_exact,List.length_map]; rfl
+
+theorem stages_exact :
+    lift_stages_fit r qs w = checkAll (dimensions r qs w).rows (dimensions r qs w).width
+      (dimensions r qs w).stages (dimensions r qs w).counts := by
+  have h := loop_exact r qs w qs.val.length 0#usize (by simp)
+  rw [show (0#usize).val = 0 by decide,List.drop_zero] at h
+  exact h
+
+theorem dimensions_iff {p n : ℕ} (spec : Spec p n) :
+    Matches spec (dimensions r qs w) ↔
+      r.val = n ∧ w.val = 4 + p ∧
+        qs.val.map (fun v => v.val.length) = List.ofFn (fun i => (spec.shape.queries i).val) := by
+  simp only [Matches,dimensions,cast_exact,List.map_map,Function.comp_def,count64,alloc.vec.Vec.len_val]
+
+structure Inputs (T : Type) where
+  total : Usize
+  canonical : Slice (alloc.vec.Vec T)
+  width : Usize
+
+def registered {p n : ℕ} (spec : Spec p n) (x : Inputs Q) :=
+  x.total.val = n ∧ x.width.val = 4 + p ∧
+    x.canonical.val.map (fun v => v.val.length) =
+      List.ofFn (fun i => (spec.shape.queries i).val)
+
+theorem preflight_of_loops {T : Type} {pl pk rl rr : ℕ}
+    (l : Spec pl rl) (z : Spec pk rr) (pr : Digest) (commands : ℕ)
+    (n : Usize) {x : Inputs Q} {y : Inputs T}
+    (left : registered l x) (right : registered z y)
+    (qcap : commands ≤ 2^46) (eqs : aux_equations_fit (UScalar.cast .U64 n) = ok true)
+    (lhs : lift_stages_fit x.total x.canonical x.width = ok true)
+    (rhs : lift_stages_fit y.total y.canonical y.width = ok true) :
+    0 < rl ∧ 0 < rr ∧ WhirPlanBudget.preflight l z commands n.val = true := by
+  rw [stages_exact] at lhs rhs
+  have h := preflight_of_all l z pr commands _
+    ((dimensions_iff x.total x.canonical x.width l).mpr left)
+    ((dimensions_iff y.total y.canonical y.width z).mpr right) qcap eqs lhs rhs
+  rwa [cast_exact] at h
+
+def ExactTotal (out : Result (Option Usize)) (n : ℕ) :=
+  if n ≤ Usize.max then ∃ x, out = ok (some x) ∧ x.val = n else out = ok none
+
+theorem dense_exact (r t : Usize) :
+    ExactTotal (dense_row_total r t) (r.val * t.val) := by
+  have h := Usize.checked_mul_bv_spec r t
+  unfold dense_row_total ExactTotal
+  cases e : Usize.checked_mul r t with
+  | none =>
+    rw [e] at h
+    rw [ite_eq_right (Nat.not_le.mpr h)]
+  | some z =>
+    rw [e] at h
+    rw [ite_eq_left h.1]
+    exact ⟨z,rfl,h.2.1⟩
+
+def physical (ls : List LiftRowLayout) := (ls.map fun l => l.phys_rows.val).sum
+
+theorem total_loop (ls : Slice LiftRowLayout) (k : ℕ) (acc i : Usize)
+    (rem : ls.val.length - i.val = k) :
+    ExactTotal (lift_row_total_loop ls acc i) (acc.val + physical (ls.val.drop i.val)) := by
+  have mx : core.num.Usize.MAX.val = Usize.max := by rfl
+  induction k generalizing i acc with
+  | zero =>
+    have stop : ¬ i < ls.len := by change ¬ i.val < ls.val.length; omega
+    have le : acc.val ≤ Usize.max := by scalar_tac
+    rw [List.drop_eq_nil_of_le (by omega : ls.val.length ≤ i.val)]
+    change ExactTotal _ (acc.val + 0)
+    rw [Nat.add_zero,ExactTotal,ite_eq_left le]
+    refine ⟨acc,?_,rfl⟩
+    unfold lift_row_total_loop
+    rw [loop]
+    unfold lift_row_total_loop.body
+    simp only [ite_eq_right stop]
+  | succ k ih =>
+    have lt : i.val < ls.val.length := by omega
+    have next : i < ls.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec ls i lt)
+    have le : acc.val ≤ Usize.max := by scalar_tac
+    obtain ⟨left,el,vl⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := core.num.Usize.MAX) (y := acc) (by omega))
+    have eq : physical (ls.val.drop i.val) =
+        v.phys_rows.val + physical (ls.val.drop (i.val + 1)) := by
+      rw [List.drop_eq_getElem_cons lt,hv]
+      simp only [physical,List.map_cons,List.sum_cons]
+    rw [eq,← Nat.add_assoc]
+    unfold lift_row_total_loop
+    rw [loop]
+    unfold lift_row_total_loop.body
+    simp only [ite_eq_left next,ev,bind_tc_ok,el]
+    by_cases tooBig : v.phys_rows > left
+    · have big : left.val < v.phys_rows.val := tooBig
+      simp only [ite_eq_left tooBig]
+      rw [ExactTotal,ite_eq_right (by omega)]
+    · have small : v.phys_rows.val ≤ left.val := Nat.le_of_not_gt tooBig
+      obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := acc) (y := v.phys_rows) (by omega))
+      have one : (1#usize).val = 1 := by decide
+      have limit := Slice.length_ineq ls
+      obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+      have tail := ih a j (by omega)
+      rw [vj,one,va] at tail
+      simp only [ite_eq_right tooBig,ea,ej,bind_tc_ok]
+      exact tail
+
+theorem total_exact (ls : Slice LiftRowLayout) :
+    ExactTotal (lift_row_total ls) (physical ls.val) := by
+  have h := total_loop ls ls.val.length 0#usize 0#usize (by simp)
+  rw [show (0#usize).val = 0 by decide,List.drop_zero,zero_add] at h
+  exact h
+
+inductive RowSource where
+  | custom (ls : Slice LiftRowLayout)
+  | dense (rows tables : Usize)
+
+def sizes : RowSource → List ℕ
+  | .custom ls => ls.val.map fun l => l.phys_rows.val
+  | .dense rows tables => List.replicate tables.val rows.val
+
+def computed : RowSource → Result (Option Usize)
+  | .custom ls => lift_row_total ls
+  | .dense rows tables => dense_row_total rows tables
+
+theorem source_exact (src : RowSource) :
+    ExactTotal (computed src) (sizes src).sum := by
+  cases src with
+  | custom ls => exact total_exact ls
+  | dense rows tables =>
+    rw [sizes,List.sum_replicate,nsmul_eq_mul,Nat.mul_comm]
+    exact dense_exact rows tables
+
+theorem layout_total {g n : ℕ} (a : WhirTableWire.Layout g n) (src : RowSource)
+    (same : sizes src = List.ofFn a.tables.rows)
+    (out : Usize) (success : computed src = ok (some out)) : out.val = n := by
+  have h := source_exact src
+  rw [same,List.sum_ofFn,a.total,ExactTotal,success] at h
+  split at h
+  · obtain ⟨x,eq,val⟩ := h
+    exact (congrArg (fun z : Usize => z.val) (Option.some.inj (Result.ok.inj eq))).trans val
+  · cases Result.ok.inj h
+
+theorem registered_of_layout {g p n : ℕ} (a : WhirTableWire.Layout g n)
+    (src : RowSource) (spec : Spec p n) (x : Inputs Q)
+    (same : sizes src = List.ofFn a.tables.rows)
+    (total : computed src = ok (some x.total))
+    (width : x.width.val = 4 + p)
+    (canonical : x.canonical.val.map (fun v => v.val.length) =
+      List.ofFn (fun i => (spec.shape.queries i).val)) :
+    registered spec x :=
+  ⟨layout_total a src same x.total total,width,canonical⟩
+
+def AllFit {p n : ℕ} (spec : Spec p n) :=
+  ∀ j, n * ((spec.book.parts j).degree + spec.t) ≤ 2^48
+
+theorem all_stages_exact {p n : ℕ} (spec : Spec p n) (x : Inputs Q)
+    (same : registered spec x) :
+    lift_stages_fit x.total x.canonical x.width = ok true ↔ 0 < n ∧ AllFit spec := by
+  let d := dimensions x.total x.canonical x.width
+  have matchD : Matches spec d := (dimensions_iff _ _ _ _).mpr same
+  obtain ⟨rows,width,counts⟩ := matchD
+  have stages : d.stages.val = spec.t + 1 := by
+    rw [d.length,← List.length_map (f := fun q : U64 => q.val),counts,List.length_ofFn,
+      spec.book.count]
+  rw [stages_exact,all_iff]
+  have part (j : Fin (spec.t+1)) (q : U64)
+      (hq : q.val = (spec.shape.queries (finCongr spec.book.count j)).val) :
+      lift_stage_fits d.rows q d.width d.stages = ok true ↔
+        0 < n ∧ n * ((spec.book.parts j).degree + spec.t) ≤ 2^48 := by
+    have shape : q.val * (4 + p) = (spec.book.parts j).degree + 1 := by
+      rw [hq]
+      exact (spec.book.parts j).width
+    have pos : 0 < q.val := Nat.pos_of_ne_zero (by
+      intro h
+      rw [h,zero_mul] at shape
+      omega)
+    rw [cost_exact,rows,width,stages,shape]
+    simp [pos]
+  constructor
+  · intro accepted
+    have each (j : Fin (spec.t + 1)) :
+        0 < n ∧ n * ((spec.book.parts j).degree + spec.t) ≤ 2^48 := by
+      have mem : (spec.shape.queries (finCongr spec.book.count j)).val ∈
+          d.counts.map (fun q => q.val) := by
+        rw [counts]
+        exact List.mem_ofFn.mpr ⟨_,rfl⟩
+      obtain ⟨q,hq,eq⟩ := List.mem_map.mp mem
+      exact (part j q eq).mp (accepted q hq)
+    exact ⟨(each spec.j).1,fun j => (each j).2⟩
+  · rintro ⟨pos,fit⟩ q hq
+    have mem : q.val ∈ d.counts.map (fun q => q.val) := List.mem_map.mpr ⟨q,hq,rfl⟩
+    rw [counts] at mem
+    obtain ⟨i,eq⟩ := List.mem_ofFn.mp mem
+    obtain ⟨j,rfl⟩ := (finCongr spec.book.count).surjective i
+    exact (part j q eq.symm).mpr ⟨pos,fit j⟩
+
+theorem layout_complete {g p n : ℕ} (a : WhirTableWire.Layout g n)
+    (src : RowSource) (spec : Spec p n) (pr : Digest)
+    (same : sizes src = List.ofFn a.tables.rows)
+    (target : System.Platform.numBits = 64) (fits : (planAt spec pr).Fits) :
+    ∃ out, computed src = ok (some out) ∧ out.val = n := by
+  have h := source_exact src
+  have cap : n ≤ Usize.max := by
+    rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq,target]
+    exact (WhirTableWire.row_limit spec pr fits).trans (by decide)
+  rw [same,List.sum_ofFn,a.total,ExactTotal,ite_eq_left cap] at h
+  exact h
+
+#print axioms all_stages_exact
+#print axioms layout_complete
+
+#print axioms source_exact
+#print axioms layout_total
+#print axioms registered_of_layout
+
+#print axioms dense_exact
+#print axioms total_loop
+#print axioms total_exact
+
+#print axioms preflight_of_loops
+
+#print axioms stages_exact
+#print axioms dimensions_iff
+
+#print axioms cast_exact
+#print axioms loop_exact
+
+#print axioms all_iff
+#print axioms selected
+#print axioms preflight_of_all
+#print axioms equations_exact
+#print axioms preflight_exact
+#print axioms cost_exact
+#print axioms guard_exact
+#print axioms stage_exact
+
+section Canonical
+variable {Q T E C : Type} (f : core.ops.function.Fn C Q (core.result.Result T E))
+    (c : C)
+
+def unpack : Result (core.result.Result (alloc.vec.Vec T) E) →
+    Result (core.result.Result (List T) E)
+  | .ok (.Ok v) => .ok (.Ok v.val)
+  | .ok (.Err e) => .ok (.Err e)
+  | .fail e => .fail e
+  | .div => .div
+
+def traverse : List Q → List T → Result (core.result.Result (List T) E)
+  | [], ys => .ok (.Ok ys)
+  | x :: xs, ys => match f.call c x with
+    | .ok (.Ok y) => traverse xs (ys ++ [y])
+    | .ok (.Err e) => .ok (.Err e)
+    | .fail e => .fail e
+    | .div => .div
+
+theorem map_loop_exact (qs : Slice Q) (k : ℕ) (i : Usize) (acc : alloc.vec.Vec T)
+    (len : acc.val.length = i.val) (rem : qs.val.length - i.val = k) :
+    unpack (map_queries_loop f qs c acc i) =
+      traverse f c (qs.val.drop i.val) acc.val := by
+  induction k generalizing i acc with
+  | zero =>
+    have stop : ¬ i < qs.len := by change ¬ i.val < qs.val.length; omega
+    unfold map_queries_loop
+    rw [loop]
+    unfold map_queries_loop.body
+    simp only [ite_eq_right stop,List.drop_eq_nil_of_le (by omega : qs.val.length ≤ i.val),
+      traverse]
+    rfl
+  | succ k ih =>
+    have lt : i.val < qs.val.length := by omega
+    have next : i < qs.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec qs i lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq qs
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    unfold map_queries_loop
+    rw [loop]
+    unfold map_queries_loop.body
+    rw [List.drop_eq_getElem_cons lt,← hv,traverse]
+    simp only [ite_eq_left next,ev,bind_tc_ok]
+    cases call : f.call c v with
+    | fail e => rfl
+    | div => rfl
+    | ok res =>
+      cases res with
+      | Err e => rfl
+      | Ok y =>
+        obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (alloc.vec.Vec.push_spec acc y (by omega))
+        have tail := ih j a (by rw [va,List.length_append,List.length_singleton]; omega) (by omega)
+        rw [vj,one,va] at tail
+        simp only [bind_tc_ok,core.result.Result.Insts.CoreOpsTry.branch,ej,ea]
+        exact tail
+
+theorem map_exact (qs : Slice Q) :
+    unpack (map_queries f qs c) = traverse f c qs.val [] := by
+  have h := map_loop_exact f c qs qs.val.length 0#usize (alloc.vec.Vec.with_capacity T qs.len)
+    (by rfl) (by simp)
+  rw [show (0#usize).val = 0 by decide,List.drop_zero] at h
+  exact h
+
+theorem traverse_success (xs : List Q) (acc ys : List T)
+    (h : traverse f c xs acc = ok (.Ok ys)) :
+    ∃ zs, List.Forall₂ (fun x y => f.call c x = ok (.Ok y)) xs zs ∧ ys = acc ++ zs := by
+  induction xs generalizing acc with
+  | nil =>
+    rw [traverse] at h
+    cases h
+    exact ⟨[],.nil,(List.append_nil _).symm⟩
+  | cons x xs ih =>
+    rw [traverse] at h
+    cases e : f.call c x with
+    | fail err => rw [e] at h; cases h
+    | div => rw [e] at h; cases h
+    | ok res =>
+      cases res with
+      | Err err => rw [e] at h; cases h
+      | Ok y =>
+        rw [e] at h
+        obtain ⟨zs,rel,equal⟩ := ih (acc ++ [y]) h
+        exact ⟨y :: zs,.cons e rel,by simpa using equal⟩
+
+theorem map_success (xs : Slice Q) (ys : alloc.vec.Vec T)
+    (h : map_queries f xs c = ok (.Ok ys)) :
+    List.Forall₂ (fun x y => f.call c x = ok (.Ok y)) xs.val ys.val := by
+  have he := map_exact f c xs
+  rw [h] at he
+  obtain ⟨zs,rel,eq⟩ := traverse_success f c xs.val [] ys.val he.symm
+  rw [eq,List.nil_append]
+  exact rel
+
+#print axioms traverse_success
+#print axioms map_success
+
+variable {S : Type} (source : S → Slice Q) (empty : E)
+
+/-- Model the two adapter closures around the translated traversal.
+The callback for each individual query remains arbitrary. -/
+def stageCall (stage : S) : Result (core.result.Result (alloc.vec.Vec T) E) :=
+  if (source stage).val.isEmpty then ok (.Err empty)
+  else map_queries f (source stage) c
+
+def canonicalStages (stages : Slice S) :=
+  map_queries (BuiltinFn _ _) stages (stageCall f c source empty)
+
+theorem ordered_counts (stages : Slice S) (out : alloc.vec.Vec (alloc.vec.Vec T))
+    (h : canonicalStages f c source empty stages = ok (.Ok out)) :
+    out.val.map (fun v => v.val.length) =
+      stages.val.map (fun stage => (source stage).val.length) := by
+  have rel := map_success (BuiltinFn _ _) (stageCall f c source empty) stages out h
+  change List.Forall₂ (fun x y => stageCall f c source empty x = ok (.Ok y)) _ _ at rel
+  suffices ∀ xs ys, List.Forall₂ (fun x y => stageCall f c source empty x = ok (.Ok y)) xs ys →
+      ys.map (fun v => v.val.length) = xs.map (fun stage => (source stage).val.length) from
+    this _ _ rel
+  intro xs ys runs
+  induction runs with
+  | nil => rfl
+  | @cons x y xs ys head _ ih =>
+    unfold stageCall at head
+    split at head
+    · cases head
+    · have eq := (map_success f c (source x) y head).length_eq
+      rw [List.map_cons,List.map_cons,ih,eq]
+
+#print axioms ordered_counts
+
+/-- Supply the query shape on the original stages, before canonicalization.
+Both mapping levels preserve the corresponding positions. -/
+theorem input_registered {g p n : ℕ}
+    (layout : WhirTableWire.Layout g n) (src : RowSource) (spec : Spec p n)
+    (stages : Slice S) (out : alloc.vec.Vec (alloc.vec.Vec T)) (rows width : Usize)
+    (same : sizes src = List.ofFn layout.tables.rows)
+    (total : computed src = ok (some rows))
+    (w : width.val = 4 + p)
+    (shape : stages.val.map (fun s => (source s).val.length) =
+      List.ofFn (fun i => (spec.shape.queries i).val))
+    (done : canonicalStages f c source empty stages = ok (.Ok out)) :
+    registered spec (⟨rows,out.deref,width⟩ : Inputs T) :=
+  registered_of_layout layout src spec _ same total w ((ordered_counts f c source empty stages out done).trans shape)
+
+theorem input_budget_iff {g p n : ℕ}
+    (layout : WhirTableWire.Layout g n) (src : RowSource) (spec : Spec p n)
+    (stages : Slice S) (out : alloc.vec.Vec (alloc.vec.Vec T)) (width : Usize)
+    (target : System.Platform.numBits = 64)
+    (same : sizes src = List.ofFn layout.tables.rows)
+    (w : width.val = 4 + p)
+    (shape : stages.val.map (fun s => (source s).val.length) =
+      List.ofFn (fun i => (spec.shape.queries i).val))
+    (done : canonicalStages f c source empty stages = ok (.Ok out)) :
+    (∃ rows, computed src = ok (some rows) ∧ lift_stages_fit rows out.deref width = ok true) ↔
+      0 < n ∧ AllFit spec := by
+  have transfer (rows : Usize) (h : computed src = ok (some rows)) :=
+    all_stages_exact spec _ (input_registered f c source empty layout src spec stages out
+      rows width same h w shape done)
+  constructor
+  · rintro ⟨rows,h,accepted⟩
+    exact (transfer rows h).mp accepted
+  · intro yes
+    obtain ⟨rows,h,_⟩ := layout_complete layout src spec 0 same target (yes.2 spec.j)
+    exact ⟨rows,h,(transfer rows h).mpr yes⟩
+
+#print axioms input_registered
+#print axioms input_budget_iff
+
+end Canonical
+
+#print axioms map_loop_exact
+#print axioms map_exact
+end lift_budget

@@ -1,0 +1,259 @@
+namespace lift_budget
+namespace Blocks
+open alloc.vec
+open Otp (Block Group)
+def pair (b : Block) := (b.1.val,b.2.val)
+def vals (g : Group) := g.val.map pair
+def heights (ls : Slice LiftRowLayout) := ls.val.map fun l => l.phys_rows.val
+def stage (hs : List ℕ) (w : ℕ) (ts : List ℕ) (n : ℕ) :=
+  ts.map fun t => (n,(hs[t]?.getD 0) * w)
+
+theorem table_loop (xs : Slice Usize) (n : Usize) (ls : Slice LiftRowLayout)
+    (w : Usize) (out : Group) (k : ℕ) (i : Usize) (acc : Group)
+    (size : acc.val.length = i.val) (rem : xs.val.length - i.val = k)
+    (run : otp_table_blocks_loop xs n ls w acc i = ok (some out)) :
+    vals out = vals acc ++ stage (heights ls) w.val
+      ((xs.val.drop i.val).map fun x => x.val) n.val := by
+  induction k generalizing i acc with
+  | zero =>
+    have done : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold otp_table_blocks_loop at run
+    rw [loop] at run
+    unfold otp_table_blocks_loop.body at run
+    simp only [ite_eq_right done] at run
+    cases run
+    rw [List.drop_eq_nil_of_le (by omega : xs.val.length ≤ i.val)]
+    simp [stage]
+  | succ k ih =>
+    have hi : i.val < xs.val.length := by omega
+    have lt : i < xs.len := hi
+    have bound := Slice.length_ineq xs
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨t,et,ht⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i hi)
+    unfold otp_table_blocks_loop at run
+    rw [loop] at run
+    unfold otp_table_blocks_loop.body at run
+    simp only [ite_eq_left lt,et,bind_tc_ok] at run
+    by_cases big : t ≥ ls.len
+    · rw [ite_eq_left big] at run
+      cases run
+    have idx : t.val < ls.val.length := Nat.lt_of_not_ge big
+    obtain ⟨l,el,hl⟩ := WP.spec_imp_exists (Slice.index_usize_spec ls t idx)
+    simp only [ite_eq_right big,el,bind_tc_ok] at run
+    have spec := Usize.checked_mul_bv_spec l.phys_rows w
+    cases mul : Usize.checked_mul l.phys_rows w with
+    | none => rw [mul] at run; cases run
+    | some cells =>
+      rw [mul] at spec
+      obtain ⟨ys,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec acc (n,cells) (by omega))
+      simp only [lift,mul,bind_tc_ok,push,ej] at run
+      have tail := ih j ys (by rw [eq,List.length_append,List.length_singleton]; omega)
+        (by omega) run
+      rw [tail,List.drop_eq_getElem_cons hi,← ht]
+      simp only [vals,eq,List.map_append,List.map_cons,List.map_nil,List.append_assoc,
+        List.cons_append,List.nil_append,stage,pair,heights,List.getElem?_map,
+        List.getElem?_eq_getElem idx,← hl,Option.map_some,Option.getD_some,spec.2.1,vj,one]
+
+theorem tables (xs : Slice Usize) (n : Usize) (ls : Slice LiftRowLayout) (w : Usize)
+    (out : Group) (run : otp_table_blocks xs n ls w = ok (some out)) :
+    vals out = stage (heights ls) w.val (xs.val.map fun x => x.val) n.val :=
+  table_loop xs n ls w out xs.val.length 0#usize (Vec.with_capacity _ xs.len) rfl rfl run
+
+variable {S Q : Type}
+def ids (f : S → Slice Usize) (s : S) := (f s).val.map fun x => x.val
+def count (v : Vec Q) := v.val.length
+
+theorem row_loop (xs : Slice S) (f : S → Slice Usize) (qs : Slice (Vec Q))
+    (ls : Slice LiftRowLayout) (w : Usize) (out : Vec Group)
+    (same : xs.val.length = qs.val.length) (k : ℕ) (i : Usize) (acc : Vec Group)
+    (size : acc.val.length = i.val) (rem : xs.val.length - i.val = k)
+    (run : otp_row_blocks_loop (BuiltinFn _ _) xs (fun s => ok (f s)) qs ls w acc i =
+      ok (some out)) :
+    out.val.map vals = acc.val.map vals ++ List.zipWith (stage (heights ls) w.val)
+      ((xs.val.drop i.val).map (ids f)) ((qs.val.drop i.val).map count) := by
+  induction k generalizing i acc with
+  | zero =>
+    have done : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold otp_row_blocks_loop at run
+    rw [loop] at run
+    unfold otp_row_blocks_loop.body at run
+    simp only [ite_eq_right done] at run
+    cases run
+    rw [List.drop_eq_nil_of_le (by omega : xs.val.length ≤ i.val)]
+    simp
+  | succ k ih =>
+    have hi : i.val < xs.val.length := by omega
+    have hq : i.val < qs.val.length := by omega
+    have lt : i < xs.len := hi
+    have bound := Slice.length_ineq xs
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨t,et,ht⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i hi)
+    obtain ⟨q,eq,hqv⟩ := WP.spec_imp_exists (Slice.index_usize_spec qs i hq)
+    unfold otp_row_blocks_loop at run
+    rw [loop] at run
+    unfold otp_row_blocks_loop.body at run
+    simp only [ite_eq_left lt,et,BuiltinFn,eq,bind_tc_ok] at run
+    cases e : otp_table_blocks (f t) q.len ls w with
+    | fail err => rw [e] at run; cases run
+    | div => rw [e] at run; cases run
+    | ok v =>
+      rw [e] at run
+      cases v with
+      | none => cases run
+      | some g =>
+        obtain ⟨ys,push,hy⟩ := WP.spec_imp_exists (Vec.push_spec acc g (by omega))
+        simp only [bind_tc_ok,push,ej] at run
+        have tail := ih j ys (by rw [hy,List.length_append,List.length_singleton]; omega)
+          (by omega) run
+        rw [tail,List.drop_eq_getElem_cons hi,List.drop_eq_getElem_cons hq,← ht,← hqv]
+        simp only [hy,List.map_append,List.map_cons,List.map_nil,List.append_assoc,
+          List.cons_append,List.nil_append,List.zipWith_cons_cons,tables _ _ _ _ _ e,vj,one]
+        rfl
+
+theorem rows (xs : Slice S) (f : S → Slice Usize) (qs : Slice (Vec Q))
+    (ls : Slice LiftRowLayout) (w : Usize) (out : Vec Group)
+    (run : otp_row_blocks (BuiltinFn _ _) xs (fun s => ok (f s)) qs ls w =
+      ok (some out)) :
+    out.val.map vals = List.zipWith (stage (heights ls) w.val)
+      (xs.val.map (ids f)) (qs.val.map count) := by
+  simp only [otp_row_blocks] at run
+  split at run
+  · cases run
+  next same =>
+    have h : xs.val.length = qs.val.length := by simpa using same
+    exact row_loop xs f qs ls w out h
+      xs.val.length 0#usize (Vec.with_capacity _ xs.len) rfl rfl run
+
+def missing (u : ℕ) (v : Slots) := v.val[u]?.join.isNone
+def oneTable (xs : List Slots) (u : ℕ) (b : ℕ × ℕ) :=
+  (xs.filter (missing u)).map (fun _ => b)
+
+theorem cross_loop (xs : Slice Slots) (u : Usize) (b : Block) (out : Group)
+    (k : ℕ) (i : Usize) (acc : Group) (rem : xs.val.length - i.val = k)
+    (run : otp_cross_table_loop xs u b acc i = ok (some out)) :
+    vals out = vals acc ++ oneTable (xs.val.drop i.val) u.val (pair b) := by
+  induction k generalizing i acc with
+  | zero =>
+    have done : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold otp_cross_table_loop at run
+    rw [loop] at run
+    unfold otp_cross_table_loop.body at run
+    simp only [ite_eq_right done] at run
+    cases run
+    rw [List.drop_eq_nil_of_le (by omega : xs.val.length ≤ i.val)]
+    simp [oneTable]
+  | succ k ih =>
+    have hi : i.val < xs.val.length := by omega
+    have lt : i < xs.len := hi
+    have bound := Slice.length_ineq xs
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i hi)
+    unfold otp_cross_table_loop at run
+    rw [loop] at run
+    unfold otp_cross_table_loop.body at run
+    simp only [ite_eq_left lt,ev,bind_tc_ok] at run
+    by_cases big : u ≥ v.len
+    · rw [ite_eq_left big] at run
+      cases run
+    have idx : u.val < v.val.length := Nat.lt_of_not_ge big
+    obtain ⟨o,eo,ho⟩ := WP.spec_imp_exists (Vec.index_usize_spec v u idx)
+    simp only [ite_eq_right big,Vec.index_slice_index,eo,bind_tc_ok] at run
+    rw [List.drop_eq_getElem_cons hi,← hv,oneTable,List.filter_cons]
+    have hm : missing u.val v = o.isNone := by
+      rw [missing,List.getElem?_eq_getElem idx,← ho]; rfl
+    rw [hm]
+    cases o with
+    | some x =>
+      simp only [core.option.Option.is_none,bind_tc_ok,ej] at run
+      rw [ih j acc (by omega) run,vj,one]
+      rfl
+    | none =>
+      simp only [core.option.Option.is_none,Option.isNone_none,ite_true] at run
+      cases p : Vec.push acc b with
+      | fail err => rw [p] at run; cases run
+      | div => rw [p] at run; cases run
+      | ok ys =>
+        simp only [p,bind_tc_ok,ej] at run
+        have hy : ys.val = acc.val ++ [b] := by
+          simp only [Vec.push] at p
+          split at p
+          · cases p; exact List.concat_eq_append
+          · cases p
+        rw [ih j ys (by omega) run,vj,one]
+        simp [vals,hy,oneTable]
+
+def crossPlan (pos : List Slots) (hs : List ℕ) (d : ℕ) (us : List ℕ) :=
+  us.flatMap fun u => oneTable pos u (hs[u]?.getD 0,d)
+
+theorem outer_loop (pos : Slice Slots) (xs : Slice LiftRowLayout) (d : Usize)
+    (out : Group) (k : ℕ) (i : Usize) (acc : Group) (rem : xs.val.length - i.val = k)
+    (run : otp_cross_blocks_loop pos xs d acc i = ok (some out)) :
+    vals out = vals acc ++ crossPlan pos.val (heights xs) d.val
+      ((List.range xs.val.length).drop i.val) := by
+  induction k generalizing i acc with
+  | zero =>
+    have done : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold otp_cross_blocks_loop at run
+    rw [loop] at run
+    unfold otp_cross_blocks_loop.body at run
+    simp only [ite_eq_right done] at run
+    cases run
+    rw [List.drop_eq_nil_of_le (by rw [List.length_range]; omega :
+      (List.range xs.val.length).length ≤ i.val)]
+    simp [crossPlan]
+  | succ k ih =>
+    have hi : i.val < xs.val.length := by omega
+    have lt : i < xs.len := hi
+    have bound := Slice.length_ineq xs
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨t,et,ht⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i hi)
+    unfold otp_cross_blocks_loop at run
+    rw [loop] at run
+    unfold otp_cross_blocks_loop.body at run
+    simp only [ite_eq_left lt,et,bind_tc_ok] at run
+    cases e : otp_cross_table pos i (t.phys_rows,d) acc with
+    | fail err => rw [e] at run; cases run
+    | div => rw [e] at run; cases run
+    | ok v =>
+      rw [e] at run
+      cases v with
+      | none => cases run
+      | some g =>
+        simp only [bind_tc_ok,ej] at run
+        have first := cross_loop pos i (t.phys_rows,d) g pos.val.length 0#usize acc rfl e
+        have hr : i.val < (List.range xs.val.length).length := by simpa using hi
+        rw [ih j g (by omega) run,first,List.drop_eq_getElem_cons hr,List.getElem_range]
+        simp only [crossPlan,List.flatMap_cons,List.append_assoc,heights,
+          List.getElem?_map,List.getElem?_eq_getElem hi,← ht,Option.map_some,
+          Option.getD_some,vj,one]
+        rfl
+
+theorem crosses (pos : Slice Slots) (xs : Slice LiftRowLayout) (d : Usize)
+    (out : Group) (run : otp_cross_blocks pos xs d = ok (some out)) :
+    vals out = crossPlan pos.val (heights xs) d.val (List.range (heights xs).length) := by
+  rw [show (heights xs).length = xs.val.length by simp [heights]]
+  exact outer_loop pos xs d out xs.val.length 0#usize (Vec.new _) rfl run
+
+theorem unique : Function.Injective vals := by
+  intro x y h
+  apply Subtype.ext
+  refine List.map_injective_iff.mpr (show Function.Injective pair from ?_) h
+  intro a b eq
+  exact Prod.ext (UScalar.eq_of_val_eq (congrArg Prod.fst eq))
+    (UScalar.eq_of_val_eq (congrArg Prod.snd eq))
+
+#print axioms table_loop
+#print axioms tables
+#print axioms row_loop
+#print axioms rows
+#print axioms cross_loop
+#print axioms outer_loop
+#print axioms crosses
+#print axioms unique
+
+end Blocks
+end lift_budget

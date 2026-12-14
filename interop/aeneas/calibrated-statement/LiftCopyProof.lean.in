@@ -1,0 +1,541 @@
+namespace lift_budget.RowCopy
+open alloc.vec
+variable {A : Type}
+
+def block (xs : List A) (w i : ℕ) := (xs.drop (i*w)).take w
+
+theorem updated (xs ys : List A) (i j w : ℕ)
+    (len : ys.length = w) (fit : (i+1)*w ≤ xs.length) :
+    block (xs.setSlice! (i*w) ys) w j = if j = i then ys else block xs w j := by
+  rw [Nat.succ_mul] at fit
+  by_cases same : j = i
+  · subst j
+    rw [ite_eq_left rfl]
+    apply List.ext_getElem?
+    intro k
+    by_cases lt : k < w
+    · simp only [block,List.getElem?_take,ite_eq_left lt,List.getElem?_drop]
+      rw [List.setSlice!_getElem?_middle _ _ _ _ (by omega),Nat.add_sub_cancel_left]
+    · simp [block,lt,List.getElem?_eq_none (by omega : ys.length ≤ k)]
+  · rw [ite_eq_right same]
+    apply List.ext_getElem?
+    intro k
+    simp only [block,List.getElem?_take,List.getElem?_drop]
+    split
+    · apply List.setSlice!_getElem?_same
+      rcases Nat.lt_or_gt_of_ne same with h | h
+      · have := Nat.mul_le_mul_right w (show j+1 ≤ i from h)
+        rw [Nat.succ_mul] at this
+        omega
+      · have := Nat.mul_le_mul_right w (show i+1 ≤ j from h)
+        rw [Nat.succ_mul] at this
+        omega
+    · rfl
+
+theorem block_zero (z : A) (n w i : ℕ) (fit : (i+1)*w ≤ n) :
+    block (List.replicate n z) w i = List.replicate w z := by
+  rw [Nat.succ_mul] at fit
+  simp [block,List.drop_replicate,List.take_replicate,Nat.min_eq_left (by omega : w ≤ n-i*w)]
+
+theorem bounds (r w : Usize) (small : r.val < Usize.max)
+    (fit : (r.val+1)*w.val ≤ Usize.max) :
+    ∃ a b c : Usize, r * w = ok a ∧ r + 1#usize = ok b ∧ b * w = ok c ∧
+      a.val = r.val*w.val ∧ c.val = (r.val+1)*w.val := by
+  have one : (1#usize).val = 1 := by decide
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists (Usize.add_spec (x := r) (y := 1#usize) (by omega))
+  obtain ⟨c,ec,vc⟩ := WP.spec_imp_exists (Usize.mul_spec (x := b) (y := w) (by rwa [vb,one]))
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Usize.mul_spec (x := r) (y := w)
+    (by rw [Nat.succ_mul] at fit; omega))
+  exact ⟨a,b,c,ea,eb,ec,va,by rw [vc,vb,one]⟩
+
+theorem read (xs : Slice A) (r w : Usize) (small : r.val < Usize.max)
+    (fit : (r.val+1)*w.val ≤ xs.val.length) :
+    ∃ s, lift_read xs r w = ok s ∧ s.val = block xs.val w.val r.val ∧ s.val.length = w.val := by
+  obtain ⟨a,b,c,ea,eb,ec,va,vc⟩ := bounds r w small (fit.trans (Slice.length_ineq xs))
+  rw [Nat.succ_mul] at fit vc
+  have ac : a ≤ c := by scalar_tac
+  have last : c.val ≤ xs.length := by change c.val ≤ xs.val.length; omega
+  obtain ⟨s,es,vs,len⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec
+      (⟨a,c⟩ : core.ops.range.Range Usize) xs ac last)
+  refine ⟨s,?_,?_,?_⟩
+  · simp only [lift_read,ea,eb,ec,bind_tc_ok]
+    exact es
+  · change s.val = xs.val.slice a.val c.val at vs
+    rw [vs,List.slice,va,vc,Nat.add_sub_cancel_left]
+    rfl
+  · change s.val.length = c.val - a.val at len
+    omega
+
+theorem write (cp : core.marker.Copy A) (xs : Vec A) (r w : Usize) (s : Slice A)
+    (small : r.val < Usize.max) (fit : (r.val+1)*w.val ≤ xs.val.length)
+    (len : s.val.length = w.val) :
+    ∃ out, lift_write cp xs r w s = ok out ∧ out.val.length = xs.val.length ∧
+      ∀ j, block out.val w.val j = if j = r.val then s.val else block xs.val w.val j := by
+  have lim : xs.val.length ≤ Usize.max := xs.property
+  obtain ⟨a,b,c,ea,eb,ec,va,vc⟩ := bounds r w small (fit.trans lim)
+  have ac : a ≤ c := by rw [Nat.succ_mul] at vc; scalar_tac
+  have last : c.val ≤ xs.length := by change c.val ≤ xs.val.length; omega
+  obtain ⟨⟨dst,back⟩,run,_,ld,hback⟩ := WP.spec_imp_exists
+    (Vec.index_mut_Range_spec xs ⟨a,c⟩ ac last)
+  have same : dst.len = s.len := by
+    apply UScalar.eq_of_val_eq
+    change dst.val.length = s.val.length
+    change dst.val.length = c.val - a.val at ld
+    rw [Nat.succ_mul] at vc
+    omega
+  refine ⟨back s,?_,?_,?_⟩
+  · simp only [lift_write,ea,eb,ec,bind_tc_ok,run,core.slice.Slice.copy_from_slice,same,↓reduceIte]
+  · rw [hback]
+    exact List.length_setSlice! _ _ _
+  · intro j
+    rw [hback,va]
+    exact updated xs.val s.val _ j _ len fit
+
+def select (xs : List A) (z : A) (w : ℕ) (e : Option Usize) : List A :=
+  (e.map (fun p => block xs w p.val)).getD (List.replicate w z)
+
+def Expanded (v : Vec (Option Usize)) (z : A) (w : Usize) (xs ys : List A) :=
+  ys.length = v.val.length*w.val ∧
+    ∀ (j : ℕ) (lt : j < v.val.length), block ys w.val j = select xs z w.val v.val[j]
+
+theorem expand_loop (cp : core.marker.Copy A) (n : Usize) (v : Vec (Option Usize))
+    (phys : Slice A) (w : Usize) (z : A)
+    (range : ∀ p, some p ∈ v.val → p < n) (plen : phys.val.length = n.val*w.val)
+    (k : ℕ) (i : Usize) (out : Vec A)
+    (rem : v.val.length - i.val = k) (len : out.val.length = v.val.length*w.val)
+    (inv : ∀ (j : ℕ) (lt : j < v.val.length), block out.val w.val j =
+      if j < i.val then select phys.val z w.val v.val[j] else List.replicate w.val z) :
+    ∃ result, lift_expand_loop cp n v phys w out i = ok (some result) ∧
+      Expanded v z w phys.val result.val := by
+  induction k generalizing i out with
+  | zero =>
+    have stop : ¬ i < v.len := by change ¬ i.val < v.val.length; omega
+    unfold lift_expand_loop
+    rw [loop]
+    unfold lift_expand_loop.body
+    simp only [ite_eq_right stop]
+    exact ⟨out,rfl,len,fun j lt => (inv j lt).trans (ite_eq_left (by omega))⟩
+  | succ k ih =>
+    have lt : i.val < v.val.length := by omega
+    have next : i < v.len := lt
+    have lim : v.val.length ≤ Usize.max := v.property
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at va
+    obtain ⟨entry,ev,hv⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    unfold lift_expand_loop
+    rw [loop]
+    unfold lift_expand_loop.body
+    simp only [ite_eq_left next,Vec.index_slice_index,ev,bind_tc_ok]
+    cases entry with
+    | none =>
+      simp only [ea,bind_tc_ok]
+      apply ih a out (by omega) len
+      intro j hj
+      rw [inv j hj,va]
+      by_cases eq : j = i.val
+      · subst j
+        rw [← hv,ite_eq_right (by omega),ite_eq_left (by omega)]
+        rfl
+      · split_ifs <;> first | rfl | omega
+    | some p =>
+      have hp : p < n := range p (by rw [hv]; exact List.getElem_mem lt)
+      have ps : p.val < n.val := hp
+      have fit : (p.val+1)*w.val ≤ phys.val.length := by
+        rw [plen]; exact Nat.mul_le_mul_right _ ps
+      obtain ⟨s,es,vs,sl⟩ := read phys p w (by scalar_tac) fit
+      obtain ⟨ys,ey,yl,rows⟩ := write cp out i w s (by omega)
+        (by rw [len]; exact Nat.mul_le_mul_right _ lt) sl
+      simp only [ite_eq_right (not_le_of_gt hp),es,ey,ea,bind_tc_ok]
+      apply ih a ys (by omega) (yl.trans len)
+      intro j hj
+      rw [rows,inv j hj,va]
+      by_cases eq : j = i.val
+      · subst j
+        rw [← hv,ite_eq_left rfl,ite_eq_left (by omega)]
+        exact vs
+      · split_ifs <;> first | rfl | omega
+
+theorem mul_ok (r w : Usize) (fit : r.val*w.val ≤ Usize.max) :
+    ∃ x, r.checked_mul w = some x ∧ x.val = r.val*w.val := by
+  have h := Usize.checked_mul_bv_spec r w
+  cases e : Usize.checked_mul r w with
+  | none => rw [e] at h; omega
+  | some x => rw [e] at h; exact ⟨x,rfl,h.2.1⟩
+
+theorem expand (cp : core.marker.Copy A) (l : LiftRowLayout) (phys : Slice A) (w : Usize)
+    (z : A) (clone : cp.cloneInst.clone z = ok z)
+    (range : ∀ p, some p ∈ l.row_map.val → p < l.phys_rows)
+    (plen : phys.val.length = l.phys_rows.val*w.val)
+    (fit : l.row_map.val.length*w.val ≤ Usize.max) :
+    ∃ out, lift_expand cp l phys w z = ok (some out) ∧
+      Expanded l.row_map z w phys.val out.val := by
+  obtain ⟨size,esize,vsize⟩ := mul_ok l.phys_rows w (by rw [← plen]; exact Slice.length_ineq phys)
+  have same : phys.len = size := UScalar.eq_of_val_eq (plen.trans vsize.symm)
+  obtain ⟨len,elen,vlen⟩ := mul_ok l.row_map.len w fit
+  obtain ⟨out,eo,vo,lo⟩ := WP.spec_imp_exists (alloc.vec.from_elem_spec cp.cloneInst z len clone)
+  simp only [lift_expand,esize,lift,bind_tc_ok,same,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,
+    elen,eo]
+  apply expand_loop cp l.phys_rows l.row_map phys w z range plen l.row_map.val.length _ out
+    (by simp) (lo.trans vlen)
+  intro j lt
+  rw [vo,ite_eq_right (by simp)]
+  apply block_zero
+  rw [vlen]
+  exact Nat.mul_le_mul_right _ lt
+
+def Assigned (z : A) (w : ℕ) (phys : List A) (bits : List Bool)
+    (e : Option Usize) (row : List A) : Prop :=
+  row = select phys z w e ∧ ∀ p, e = some p → bits[p.val]? = some true
+
+def PrefixOk (v : Vec (Option Usize)) (z : A) (w : Usize) (full : Slice A)
+    (i : ℕ) (phys : Vec A) (bits : Vec Bool) :=
+  ∀ (j : ℕ) (lt : j < v.val.length), j < i →
+    Assigned z w.val phys.val bits.val v.val[j] (block full.val w.val j)
+
+theorem add (v : Vec (Option Usize)) (z : A) (w : Usize) (full : Slice A)
+    (i : Usize) (phys : Vec A) (bits : Vec Bool)
+    (lt : i.val < v.val.length) (inv : PrefixOk v z w full i.val phys bits)
+    (h : Assigned z w.val phys.val bits.val v.val[i.val] (block full.val w.val i.val)) :
+    PrefixOk v z w full (i.val+1) phys bits := by
+  intro j hj prior
+  by_cases eq : j = i.val
+  · subst j; exact h
+  exact inv j hj (by omega)
+
+theorem fresh (v : Vec (Option Usize)) (z : A) (w : Usize) (full : Slice A)
+    (i : Usize) (phys : Vec A) (bits : Vec Bool)
+    (lt : i.val < v.val.length) (inv : PrefixOk v z w full i.val phys bits)
+    (p : Usize) (entry : v.val[i.val] = some p)
+    (idx : p.val < bits.val.length) (free : bits.val[p.val] = false)
+    (ys : Vec A) (rows : ∀ j, block ys.val w.val j =
+      if j = p.val then block full.val w.val i.val else block phys.val w.val j) :
+    PrefixOk v z w full (i.val+1) ys (bits.set p true) := by
+  apply add _ _ _ _ _ _ _ lt
+  · intro j hj prior
+    obtain ⟨eq,seen⟩ := inv j hj prior
+    rw [eq]
+    cases e : v.val[j] with
+    | none => exact ⟨rfl,by simp⟩
+    | some q =>
+      have marked := seen q e
+      have ne : q.val ≠ p.val := by
+        intro same
+        rw [same,List.getElem?_eq_getElem idx,free] at marked
+        cases marked
+      constructor
+      · change block phys.val w.val q.val = block ys.val w.val q.val
+        rw [rows,ite_eq_right ne]
+      · intro r hr
+        cases hr
+        change (bits.val.set p.val true)[q.val]? = some true
+        rw [List.getElem?_set,ite_eq_right (Ne.symm ne)]
+        exact marked
+  · rw [entry]
+    constructor
+    · change _ = block ys.val w.val p.val
+      rw [rows,ite_eq_left rfl]
+    · intro r hr
+      cases hr
+      change (bits.val.set p.val true)[p.val]? = some true
+      simp [idx]
+
+variable [DecidableEq A]
+
+def zeroRow (z : A) (s : Slice A) : Result Bool :=
+  ok (decide (s.val = List.replicate s.val.length z))
+
+def equalRows (s : Slice A × Slice A) : Result Bool := ok (decide (s.1.val = s.2.val))
+
+theorem extract_loop (cp : core.marker.Copy A) (n : Usize) (v : Vec (Option Usize))
+    (full : Slice A) (w : Usize) (z : A) (result : Vec A)
+    (flen : full.val.length = v.val.length*w.val)
+    (k : ℕ) (i : Usize) (phys : Vec A) (bits : Vec Bool)
+    (rem : i.val + k = v.val.length) (len : phys.val.length = n.val*w.val)
+    (blen : bits.val.length = n.val) (inv : PrefixOk v z w full i.val phys bits)
+    (run : lift_extract_loop cp (BuiltinFn _ _) (BuiltinFn _ _) n v full w (zeroRow z)
+      equalRows phys bits i = ok (.Ok result)) :
+    result.val.length = n.val*w.val ∧ Expanded v z w result.val full.val := by
+  induction k generalizing i phys bits with
+  | zero =>
+    have stop : i = v.len := UScalar.eq_of_val_eq (by simpa using rem)
+    unfold lift_extract_loop at run
+    rw [loop] at run
+    unfold lift_extract_loop.body at run
+    simp only [ite_eq_left stop] at run
+    cases run
+    exact ⟨len,flen,fun j hj => (inv j hj (by omega)).1⟩
+  | succ k ih =>
+    have lt : i.val < v.val.length := by omega
+    have next : i ≠ v.len := ne_of_lt (show i < v.len from lt)
+    have lim : v.val.length ≤ Usize.max := v.property
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at va
+    obtain ⟨entry,ev,hv⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    obtain ⟨s,es,vs,sl⟩ := read full i w (by omega)
+      (by rw [flen]; exact Nat.mul_le_mul_right _ lt)
+    unfold lift_extract_loop at run
+    rw [loop] at run
+    unfold lift_extract_loop.body at run
+    simp only [ite_eq_right next,es,bind_tc_ok,Vec.index_slice_index,ev] at run
+    cases entry with
+    | none =>
+      by_cases zero : s.val = List.replicate s.val.length z
+      · have step : PrefixOk v z w full a.val phys bits := by
+          rw [va]
+          apply add _ _ _ _ _ _ _ lt inv
+          rw [← hv,← vs]
+          rw [sl] at zero
+          exact ⟨zero,by simp⟩
+        apply ih a phys bits (by omega) len blen step
+        simpa only [lift_extract_loop,lift_extract_loop.body,Vec.index_slice_index,BuiltinFn,zeroRow,decide_eq_true_eq,ite_eq_left zero,bind_tc_ok,ea] using run
+      · simp only [BuiltinFn,zeroRow,decide_eq_true_eq,ite_eq_right zero,bind_tc_ok] at run
+        cases run
+    | some p =>
+      by_cases big : p ≥ n
+      · simp only [ite_eq_left big] at run
+        cases run
+      have hp : p.val < n.val := lt_of_not_ge big
+      have idx : p.val < bits.val.length := by omega
+      obtain ⟨b,eb,hb⟩ := WP.spec_imp_exists (Vec.index_usize_spec bits p idx)
+      simp only [ite_eq_right big,eb,bind_tc_ok] at run
+      have fit : (p.val+1)*w.val ≤ phys.val.length := by rw [len]; exact Nat.mul_le_mul_right _ hp
+      cases b with
+      | true =>
+        obtain ⟨dst,ed,vd,_⟩ := read phys.deref p w (by scalar_tac) fit
+        by_cases same : dst.val = s.val
+        · have step : PrefixOk v z w full a.val phys bits := by
+            rw [va]
+            apply add _ _ _ _ _ _ _ lt inv
+            rw [← hv,← vs,← same]
+            refine ⟨vd,?_⟩
+            intro r h
+            cases h
+            rw [List.getElem?_eq_getElem idx,← hb]
+          apply ih a phys bits (by omega) len blen step
+          simpa only [lift_extract_loop,lift_extract_loop.body,Vec.index_slice_index,↓reduceIte,ed,bind_tc_ok,BuiltinFn,equalRows,decide_eq_true_eq,ite_eq_left same,ea] using run
+        · simp only [ed,bind_tc_ok,BuiltinFn,equalRows,decide_eq_true_eq,ite_eq_right same] at run
+          cases run
+      | false =>
+        obtain ⟨ys,ey,yl,rows⟩ := write cp phys p w s (by scalar_tac) fit sl
+        rw [vs] at rows
+        have step := fresh v z w full i phys bits lt inv p hv.symm idx hb.symm ys rows
+        rw [← va] at step
+        apply ih a ys (bits.set p true) (by omega) (yl.trans len) (by simpa using blen) step
+        simpa only [lift_extract_loop,lift_extract_loop.body,Vec.index_slice_index,Bool.false_eq_true,↓reduceIte,ey,bind_tc_ok,Vec.index_mut_slice_index,Vec.index_mut_usize,eb,ea] using run
+
+theorem extract (cp : core.marker.Copy A) (l : LiftRowLayout) (full : Slice A) (w : Usize)
+    (z : A) (clone : cp.cloneInst.clone z = ok z) (result : Vec A)
+    (run : lift_extract cp (BuiltinFn _ _) (BuiltinFn _ _) l full w z (zeroRow z) equalRows =
+      ok (.Ok result)) :
+    result.val.length = l.phys_rows.val*w.val ∧ Expanded l.row_map z w result.val full.val := by
+  unfold lift_extract at run
+  cases h : l.row_map.len.checked_mul w with
+  | none => simp only [h,lift,bind_tc_ok] at run; cases run
+  | some len =>
+    have prod := Usize.checked_mul_bv_spec l.row_map.len w
+    rw [h] at prod
+    simp only [h,lift,bind_tc_ok,bne_iff_ne] at run
+    split at run
+    · cases run
+    · rename_i ne
+      have same : full.len = len := of_not_not ne
+      have flen : full.val.length = l.row_map.val.length*w.val :=
+        (congrArg (fun x : Usize => x.val) same).trans prod.2.1
+      cases hs : l.phys_rows.checked_mul w with
+      | none => simp only [hs] at run; cases run
+      | some size =>
+        have mul := Usize.checked_mul_bv_spec l.phys_rows w
+        rw [hs] at mul
+        obtain ⟨phys,ep,_,lp⟩ := WP.spec_imp_exists
+          (alloc.vec.from_elem_spec cp.cloneInst z size clone)
+        obtain ⟨bits,eb,_,lb⟩ := WP.spec_imp_exists
+          (alloc.vec.from_elem_spec core.clone.CloneBool false l.phys_rows rfl)
+        simp only [hs,bind_tc_ok,ep,eb] at run
+        exact extract_loop cp _ _ full w z result flen l.row_map.val.length 0#usize phys bits
+          (by simp) (lp.trans mul.2.1) lb (by simp [PrefixOk]) run
+
+omit [DecidableEq A] in
+theorem flat_eq {n w : ℕ} {ys zs : List A}
+    (ay : ys.length = n*w) (bz : zs.length = n*w)
+    (blocks : ∀ i, i < n → block ys w i = block zs w i) : ys = zs := by
+  apply List.ext_getElem?
+  intro k
+  by_cases lt : k < n*w
+  · have pos : 0 < w := Nat.pos_of_ne_zero (by intro h; simp [h] at lt)
+    have idx : k / w < n := (Nat.div_lt_iff_lt_mul pos).mpr lt
+    have eq := blocks _ idx
+    have hit := congrArg (fun s => s[k % w]?) eq
+    have div : k / w * w + k % w = k := Nat.div_add_mod' k w
+    simpa only [block,List.getElem?_take,ite_eq_left (Nat.mod_lt k pos),
+      List.getElem?_drop,div] using hit
+  · rw [List.getElem?_eq_none (by rw [ay]; omega),List.getElem?_eq_none (by rw [bz]; omega)]
+
+omit [DecidableEq A] in
+theorem unique {v : Vec (Option Usize)} {z : A} {w : Usize} {xs ys zs : List A}
+    (a : Expanded v z w xs ys) (b : Expanded v z w xs zs) : ys = zs :=
+  flat_eq a.1 b.1 fun i lt => (a.2 i lt).trans (b.2 i lt).symm
+
+def plainCopy (A : Type) : core.marker.Copy A := ⟨{ clone := ok }⟩
+
+theorem round_trip (l : LiftRowLayout) (full : Slice A) (w : Usize)
+    (z : A) (result : Vec A) (range : ∀ p, some p ∈ l.row_map.val → p < l.phys_rows)
+    (run : lift_extract (plainCopy A) (BuiltinFn _ _) (BuiltinFn _ _) l full w z
+        (zeroRow z) equalRows = ok (.Ok result)) :
+    ∃ out, lift_expand (plainCopy A) l result.deref w z = ok (some out) ∧ out.val = full.val := by
+  obtain ⟨len,inverse⟩ := extract _ _ _ _ _ rfl _ run
+  obtain ⟨out,pass,eq⟩ := expand (plainCopy A) l result.deref w z rfl range len
+    (by rw [← inverse.1]; exact Slice.length_ineq full)
+  exact ⟨out,pass,unique eq inverse⟩
+
+theorem reconstruct_loop (cp : core.marker.Copy A) (n : Usize) (v : Vec (Option Usize))
+    (full : Slice A) (w : Usize) (z : A) (original : List A)
+    (range : ∀ p, some p ∈ v.val → p < n) (model : Expanded v z w original full.val)
+    (k : ℕ) (i : Usize) (phys : Vec A) (bits : Vec Bool)
+    (rem : i.val + k = v.val.length) (len : phys.val.length = n.val*w.val)
+    (blen : bits.val.length = n.val)
+    (inv : ∀ p : Usize, bits.val[p.val]? = some true →
+      block phys.val w.val p.val = block original w.val p.val) :
+    ∃ out, lift_extract_loop cp (BuiltinFn _ _) (BuiltinFn _ _) n v full w (zeroRow z)
+      equalRows phys bits i = ok (.Ok out) := by
+  induction k generalizing i phys bits with
+  | zero =>
+    have stop : i = v.len := UScalar.eq_of_val_eq (by simpa using rem)
+    unfold lift_extract_loop
+    rw [loop]
+    unfold lift_extract_loop.body
+    simp only [ite_eq_left stop]
+    exact ⟨phys,rfl⟩
+  | succ k ih =>
+    have lt : i.val < v.val.length := by omega
+    have next : i ≠ v.len := ne_of_lt (show i < v.len from lt)
+    have lim : v.val.length ≤ Usize.max := v.property
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at va
+    obtain ⟨entry,ev,hv⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    obtain ⟨s,es,vs,sl⟩ := read full i w (by omega)
+      (by rw [model.1]; exact Nat.mul_le_mul_right _ lt)
+    rw [model.2 i.val lt,← hv] at vs
+    unfold lift_extract_loop
+    rw [loop]
+    unfold lift_extract_loop.body
+    simp only [ite_eq_right next,es,bind_tc_ok,Vec.index_slice_index,ev]
+    cases entry with
+    | none =>
+      have zero : s.val = List.replicate s.val.length z := by rw [sl]; exact vs
+      simpa only [lift_extract_loop,lift_extract_loop.body,Vec.index_slice_index,BuiltinFn,
+        zeroRow,decide_eq_true_eq,ite_eq_left zero,bind_tc_ok,ea] using
+        ih a phys bits (by omega) len blen inv
+    | some p =>
+      have hp : p < n := range p (by rw [hv]; exact List.getElem_mem lt)
+      have idx : p.val < bits.val.length := by rw [blen]; exact hp
+      obtain ⟨b,eb,hb⟩ := WP.spec_imp_exists (Vec.index_usize_spec bits p idx)
+      simp only [ite_eq_right (not_le_of_gt hp),eb,bind_tc_ok]
+      have fit : (p.val+1)*w.val ≤ phys.val.length := by rw [len]; exact Nat.mul_le_mul_right _ hp
+      change s.val = block original w.val p.val at vs
+      cases b with
+      | true =>
+        obtain ⟨dst,ed,vd,_⟩ := read phys.deref p w (by scalar_tac) fit
+        have same : dst.val = s.val := vd.trans ((inv p
+          (by rw [List.getElem?_eq_getElem idx,← hb])).trans vs.symm)
+        simpa only [lift_extract_loop,lift_extract_loop.body,Vec.index_slice_index,↓reduceIte,
+          ed,bind_tc_ok,BuiltinFn,equalRows,decide_eq_true_eq,ite_eq_left same,ea] using
+          ih a phys bits (by omega) len blen inv
+      | false =>
+        obtain ⟨ys,ey,yl,rows⟩ := write cp phys p w s (by scalar_tac) fit sl
+        have step : ∀ q : Usize, (bits.set p true).val[q.val]? = some true →
+            block ys.val w.val q.val = block original w.val q.val := by
+          intro q marked
+          rw [rows]
+          split
+          · rename_i eq; rw [eq]; exact vs
+          · rename_i ne
+            change (bits.val.set p.val true)[q.val]? = some true at marked
+            rw [List.getElem?_set,ite_eq_right (Ne.symm ne)] at marked
+            exact inv q marked
+        simpa only [lift_extract_loop,lift_extract_loop.body,Vec.index_slice_index,Bool.false_eq_true,
+          ↓reduceIte,ey,bind_tc_ok,Vec.index_mut_slice_index,Vec.index_mut_usize,eb,ea] using
+          ih a ys (bits.set p true) (by omega) (yl.trans len) (by simpa using blen) step
+
+theorem reconstruct (l : LiftRowLayout) (original full : Slice A) (w : Usize) (z : A)
+    (range : ∀ p, some p ∈ l.row_map.val → p < l.phys_rows)
+    (size : original.val.length = l.phys_rows.val*w.val)
+    (model : Expanded l.row_map z w original.val full.val) :
+    ∃ out, lift_extract (plainCopy A) (BuiltinFn _ _) (BuiltinFn _ _) l full w z
+      (zeroRow z) equalRows = ok (.Ok out) := by
+  obtain ⟨n,en,vn⟩ := mul_ok l.phys_rows w (by rw [← size]; exact Slice.length_ineq original)
+  have fit : l.row_map.val.length*w.val ≤ Usize.max := by rw [← model.1]; exact Slice.length_ineq full
+  obtain ⟨len,elen,vlen⟩ := mul_ok l.row_map.len w fit
+  have same : full.len = len := UScalar.eq_of_val_eq (model.1.trans vlen.symm)
+  obtain ⟨phys,ep,_,lp⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec (plainCopy A).cloneInst z n rfl)
+  obtain ⟨bits,eb,vb,lb⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec core.clone.CloneBool false l.phys_rows rfl)
+  simp only [lift_extract,elen,lift,bind_tc_ok,same,bne_self_eq_false,Bool.false_eq_true,↓reduceIte,
+    en,ep,eb]
+  apply reconstruct_loop _ _ _ _ _ _ original.val range model l.row_map.val.length _ _ _
+    (by simp) (lp.trans vn) lb
+  intro p
+  rw [vb,List.getElem?_replicate]
+  simp
+
+theorem extract_iff (l : LiftRowLayout) (original full : Slice A) (w : Usize) (z : A)
+    (range : ∀ p, some p ∈ l.row_map.val → p < l.phys_rows)
+    (cover : ∀ p : Usize, p < l.phys_rows → some p ∈ l.row_map.val) :
+    (∃ out, lift_extract (plainCopy A) (BuiltinFn _ _) (BuiltinFn _ _) l full w z
+      (zeroRow z) equalRows = ok (.Ok out) ∧ out.val = original.val) ↔
+      original.val.length = l.phys_rows.val*w.val ∧ Expanded l.row_map z w original.val full.val := by
+  constructor
+  · rintro ⟨out,run,eq⟩
+    rw [← eq]
+    exact extract _ _ _ _ _ rfl _ run
+  · rintro ⟨size,model⟩
+    obtain ⟨out,run⟩ := reconstruct l original full w z range size model
+    obtain ⟨len,other⟩ := extract _ _ _ _ _ rfl _ run
+    refine ⟨out,run,flat_eq len size ?_⟩
+    intro i hi
+    let p := Usize.ofNatCore i (by scalar_tac)
+    obtain ⟨j,lt,hj⟩ := List.mem_iff_getElem.mp (cover p hi)
+    have eq := (other.2 j lt).symm.trans (model.2 j lt)
+    rw [hj] at eq
+    exact eq
+
+theorem expand_then_extract (l : LiftRowLayout) (original : Slice A) (w : Usize) (z : A)
+    (range : ∀ p, some p ∈ l.row_map.val → p < l.phys_rows)
+    (cover : ∀ p : Usize, p < l.phys_rows → some p ∈ l.row_map.val)
+    (size : original.val.length = l.phys_rows.val*w.val)
+    (fit : l.row_map.val.length*w.val ≤ Usize.max) :
+    ∃ full out, lift_expand (plainCopy A) l original w z = ok (some full) ∧
+      lift_extract (plainCopy A) (BuiltinFn _ _) (BuiltinFn _ _) l full.deref w z
+        (zeroRow z) equalRows = ok (.Ok out) ∧ out.val = original.val := by
+  obtain ⟨full,run,model⟩ := expand (plainCopy A) l original w z rfl range size fit
+  obtain ⟨out,pass,eq⟩ := (extract_iff l original full.deref w z range cover).mpr ⟨size,model⟩
+  exact ⟨full,out,run,pass,eq⟩
+
+end lift_budget.RowCopy
+
+#print axioms lift_budget.RowCopy.updated
+#print axioms lift_budget.RowCopy.block_zero
+#print axioms lift_budget.RowCopy.bounds
+#print axioms lift_budget.RowCopy.read
+#print axioms lift_budget.RowCopy.write
+#print axioms lift_budget.RowCopy.expand_loop
+#print axioms lift_budget.RowCopy.mul_ok
+#print axioms lift_budget.RowCopy.expand
+#print axioms lift_budget.RowCopy.add
+#print axioms lift_budget.RowCopy.fresh
+#print axioms lift_budget.RowCopy.extract_loop
+#print axioms lift_budget.RowCopy.extract
+#print axioms lift_budget.RowCopy.flat_eq
+#print axioms lift_budget.RowCopy.unique
+#print axioms lift_budget.RowCopy.round_trip
+#print axioms lift_budget.RowCopy.reconstruct_loop
+#print axioms lift_budget.RowCopy.reconstruct
+#print axioms lift_budget.RowCopy.extract_iff
+#print axioms lift_budget.RowCopy.expand_then_extract

@@ -1,0 +1,337 @@
+namespace lift_budget
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldCanonical goldValue)
+open NativeFields (goldilocksModulus)
+open NativeGoldInverse (canonical canonical_value)
+
+abbrev ops := Goldilocks.Insts.Lift_budgetField
+def word (x : U64) : GoldWord := x.bv.toFin
+def norm (x : U64) : U64 := ⟨BitVec.ofFin (canonical (word x))⟩
+
+theorem norm_value (x : U64) :
+    (norm x).val < goldilocksModulus ∧ goldValue (word (norm x)) = goldValue (word x) :=
+  ⟨NativeFieldRepresentation.goldCanonical_lt _,canonical_value _⟩
+
+theorem scalar_exact (x : U64) : Goldilocks.Insts.Lift_budgetField.canonicalized x = ok (norm x) := by
+  change (do let y ← to_canonical_u64 x; ok y) = _
+  have hp : P.val = goldilocksModulus := by unfold P goldilocksModulus; decide
+  have nv : (norm x).val = if goldilocksModulus ≤ x.val then x.val - goldilocksModulus else x.val := rfl
+  unfold to_canonical_u64
+  split
+  next ge =>
+    have large : P.val ≤ x.val := ge
+    obtain ⟨y,run,eq,_⟩ := WP.spec_imp_exists (U64.sub_spec (x := x) (y := P) large)
+    rw [run,bind_tc_ok]
+    have h : y.val = (norm x).val := by rw [nv,ite_eq_left (by omega)]; omega
+    exact congrArg Result.ok (UScalar.eq_of_val_eq h)
+  next small =>
+    have lt : ¬ P.val ≤ x.val := small
+    have h : x.val = (norm x).val := by rw [nv,ite_eq_right (by omega)]
+    rw [bind_tc_ok]
+    exact congrArg Result.ok (UScalar.eq_of_val_eq h)
+
+/-- A blinded row is normalized word by word before bincode serialization.
+The Rust iterator calls this extracted scalar operation for every word. -/
+theorem wire_scalar (x : U64) :
+    (do let y ← Goldilocks.Insts.Lift_budgetField.canonicalized x
+        ok (WhirMultiProof.raw (word y))) =
+      ok (WhirMultiProof.raw (canonical (word x))) := by
+  rw [scalar_exact,bind_tc_ok]
+  rfl
+
+theorem wire_row (xs : List U64) :
+    WhirStageSerde.vector (fun x => WhirMultiProof.raw (word x)) (xs.map norm) =
+      WhirStageSerde.vector (fun x => WhirMultiProof.raw (canonical x)) (xs.map word) := by
+  simp only [WhirStageSerde.vector,List.length_map,List.flatMap_map]
+  rfl
+
+theorem entries_loop (xs : Slice U64) (k : ℕ) (i : Usize) (acc : alloc.vec.Vec U64)
+    (len : acc.val.length = i.val) (rem : xs.val.length - i.val = k) :
+    ∃ out, canonical_entries_loop ops xs acc i = ok out ∧
+      out.val = acc.val ++ (xs.val.drop i.val).map norm := by
+  induction k generalizing i acc with
+  | zero =>
+    have stop : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    refine ⟨acc,?_,by rw [List.drop_eq_nil_of_le (by omega : xs.val.length ≤ i.val),
+      List.map_nil,List.append_nil]⟩
+    unfold canonical_entries_loop
+    rw [loop]
+    unfold canonical_entries_loop.body
+    simp only [ite_eq_right stop]
+  | succ k ih =>
+    have lt : i.val < xs.val.length := by omega
+    have next : i < xs.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq xs
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (alloc.vec.Vec.push_spec acc (norm v) (by omega))
+    obtain ⟨out,tail,eq⟩ := ih j a (by rw [va,List.length_append,List.length_singleton]; omega) (by omega)
+    refine ⟨out,?_,?_⟩
+    · unfold canonical_entries_loop
+      rw [loop]
+      unfold canonical_entries_loop.body
+      simp only [ite_eq_left next,ev,bind_tc_ok,ej,scalar_exact,ea]
+      unfold canonical_entries_loop canonical_entries_loop.body at tail
+      simp only [scalar_exact,bind_tc_ok] at tail
+      exact tail
+    · rw [eq,va,vj,one,List.drop_eq_getElem_cons lt,← hv,List.map_cons,List.append_assoc]
+      rfl
+
+theorem entries_exact (xs : Slice U64) :
+    ∃ out, canonical_entries ops xs = ok out ∧ out.val = xs.val.map norm := by
+  have h := entries_loop xs xs.val.length 0#usize (alloc.vec.Vec.with_capacity U64 xs.len)
+    (by rfl) (by simp)
+  rw [show (0#usize).val = 0 by decide,List.drop_zero] at h
+  exact h
+
+
+def normalized (m : Matrix U64) : Matrix U64 :=
+  ⟨m.width,⟨m.values.val.map norm,by rw [List.length_map]; exact m.values.property⟩⟩
+
+def both (p : MatrixPair U64) : MatrixPair U64 := ⟨normalized p.zero,normalized p.one⟩
+
+def model (m : Matrix U64) : NativeGoldMatrix.Matrix :=
+  ⟨m.width.val,m.values.val.map word⟩
+
+def valid (m : Matrix U64) (w : Usize) := NativeGoldMatrix.validate (model m) w.val
+
+theorem matrix_exact (m : Matrix U64) : Matrix.canonical_copy ops m = ok (normalized m) := by
+  obtain ⟨out,h,e⟩ := entries_exact m.values.deref
+  have eq : out = (normalized m).values := Subtype.ext e
+  unfold Matrix.canonical_copy
+  simp only [h,bind_tc_ok,eq]
+  rfl
+
+theorem valid_iff (m : Matrix U64) (w : Usize) :
+    valid m w = true ↔ w.val ≠ 0 ∧ m.width = w ∧ m.values.val.length = w.val * w.val := by
+  rw [valid,NativeGoldMatrix.validate_iff]
+  simp only [model,List.length_map]
+  constructor
+  · rintro ⟨pos,eq,_,len⟩
+    exact ⟨pos,UScalar.eq_of_val_eq eq,len⟩
+  · rintro ⟨pos,eq,len⟩
+    have size := m.values.len.bv.isLt
+    change m.values.val.length < 2 ^ UScalarTy.Usize.numBits at size
+    rw [UScalarTy.Usize_numBits_eq] at size
+    refine ⟨pos,by rw [eq],?_,len⟩
+    rcases System.Platform.numBits_eq with e | e <;> rw [e] at size <;> omega
+
+theorem shape_exact (m : Matrix U64) (w a : Usize) (pos : w.val ≠ 0)
+    (area : a.val = w.val * w.val) :
+    Matrix.has_shape ops m w a = ok (valid m w) := by
+  unfold Matrix.has_shape
+  by_cases eq : m.width = w
+  · rw [ite_eq_left eq]
+    apply congrArg Result.ok
+    apply Bool.eq_iff_iff.mpr
+    rw [decide_eq_true_eq,valid_iff]
+    exact ⟨fun h => ⟨pos,eq,(show m.values.val.length = a.val from congrArg (fun z : Usize => z.val) h).trans area⟩,
+      fun h => UScalar.eq_of_val_eq (h.2.2.trans area.symm)⟩
+  · rw [ite_eq_right eq]
+    have h : valid m w = false := Bool.eq_false_iff.mpr (fun h => eq ((valid_iff m w).mp h).2.1)
+    rw [h]
+
+#print axioms matrix_exact
+#print axioms valid_iff
+#print axioms shape_exact
+
+def validPair (p : MatrixPair U64) (w : Usize) := valid p.zero w && valid p.one w
+
+theorem pair_exact (p : MatrixPair U64) (w : Usize) :
+    MatrixPair.canonical_pair ops p w =
+      ok (if validPair p w then some (both p) else none) := by
+  unfold MatrixPair.canonical_pair validPair
+  by_cases zero : w = 0#usize
+  · have bad : valid p.zero w = false := by
+      apply Bool.eq_false_iff.mpr
+      intro h
+      rw [valid_iff] at h
+      exact h.1 (by rw [zero]; decide)
+    simp only [ite_eq_left zero,bad,Bool.false_and,Bool.false_eq_true,↓reduceIte]
+  have pos : w.val ≠ 0 := fun h => zero (UScalar.eq_of_val_eq h)
+  rw [ite_eq_right zero]
+  have spec := Usize.checked_mul_bv_spec w w
+  cases sq : Usize.checked_mul w w with
+  | none =>
+    rw [sq] at spec
+    have bad : valid p.zero w = false := by
+      apply Bool.eq_false_iff.mpr
+      intro h
+      have len := ((valid_iff p.zero w).mp h).2.2
+      exact (Nat.not_le.mpr spec) (len ▸ p.zero.values.property)
+    simp only [bad,Bool.false_and,Bool.false_eq_true,↓reduceIte]
+    rfl
+  | some a =>
+    rw [sq] at spec
+    simp only [lift,bind_tc_ok,shape_exact _ w a pos spec.2.1,matrix_exact]
+    cases valid p.zero w <;> cases valid p.one w <;> rfl
+
+#print axioms pair_exact
+
+#print axioms norm_value
+#print axioms scalar_exact
+#print axioms wire_scalar
+#print axioms wire_row
+#print axioms entries_loop
+#print axioms entries_exact
+
+abbrev PairVec := alloc.vec.Vec (MatrixPair U64)
+variable {E : Type} (bad shape : E) (w vars : Usize)
+
+def pairCall (p : MatrixPair U64) : Result (core.result.Result (MatrixPair U64) E) := do
+  let v ← MatrixPair.canonical_pair ops p w
+  match v with
+  | none => ok (.Err bad)
+  | some y => ok (.Ok y)
+
+theorem pairs_traverse (xs acc : List (MatrixPair U64)) :
+    traverse (BuiltinFn _ _) (pairCall bad w) xs acc =
+      ok (if xs.all (fun p => validPair p w) then .Ok (acc ++ xs.map both) else .Err bad) := by
+  induction xs generalizing acc with
+  | nil => simp [traverse]
+  | cons x xs ih =>
+    have h : (BuiltinFn (MatrixPair U64) (core.result.Result (MatrixPair U64) E)).call
+        (pairCall bad w) x = ok (if validPair x w then .Ok (both x) else .Err bad) := by
+      change pairCall bad w x = _
+      unfold pairCall
+      rw [pair_exact]
+      cases validPair x w <;> rfl
+    rw [traverse,h,List.all_cons,List.map_cons]
+    cases validPair x w <;> simp [ih]
+
+def queryCall (q : PairVec) : Result (core.result.Result PairVec E) :=
+  if q.val.length ≠ vars.val then ok (.Err shape)
+  else map_queries (BuiltinFn _ _) q.deref (pairCall bad w)
+
+theorem query_exact (q : PairVec) :
+    unpack (queryCall bad shape w vars q) =
+      ok (if q.val.length ≠ vars.val then .Err shape
+        else if q.val.all (fun p => validPair p w) then .Ok (q.val.map both) else .Err bad) := by
+  unfold queryCall
+  split
+  · rfl
+  rw [map_exact,pairs_traverse,List.nil_append]
+  rfl
+
+#print axioms pairs_traverse
+#print axioms query_exact
+
+abbrev RowVec := alloc.vec.Vec U64
+
+def rowCall (r : RowVec) : Result (core.result.Result RowVec E) := do
+  if r.val.length ≠ w.val then return .Err shape
+  let v ← canonical_entries ops r.deref
+  return .Ok v
+
+def responses (count : Usize) (rows : Slice RowVec) :=
+  if rows.val.length ≠ count.val then ok (.Err bad)
+  else map_queries (BuiltinFn _ _) rows (rowCall shape w)
+
+theorem responses_ok (count : Usize) (rows : Slice RowVec) (out : alloc.vec.Vec RowVec)
+    (h : responses bad shape w count rows = ok (.Ok out)) :
+    rows.val.length = count.val ∧
+      List.Forall₂ (fun r s => r.val.length = w.val ∧ s.val = r.val.map norm) rows.val out.val := by
+  unfold responses at h
+  split at h
+  · cases h
+  rename_i eq
+  refine ⟨of_not_not eq, ?_⟩
+  have rel := map_success (BuiltinFn _ _) (rowCall shape w) rows out h
+  apply List.Forall₂.imp _ rel
+  intro r s hs
+  change rowCall shape w r = ok (.Ok s) at hs
+  unfold rowCall at hs
+  split at hs
+  · cases hs
+  rename_i len
+  obtain ⟨v,run,vals⟩ := entries_exact r.deref
+  rw [run] at hs
+  have same : v = s := by injection hs with he; injection he
+  exact ⟨of_not_not len,same ▸ vals⟩
+
+variable {S : Type} (source : S → Slice PairVec) (empty : E)
+
+theorem stages_ok (stages : Slice S) (out : alloc.vec.Vec (alloc.vec.Vec PairVec))
+    (h : canonicalStages (BuiltinFn _ _) (queryCall bad shape w vars) source empty stages =
+      ok (.Ok out)) :
+    List.Forall₂ (fun x ys => (source x).val ≠ [] ∧
+      List.Forall₂ (fun q r => q.val.length = vars.val ∧
+        q.val.all (fun p => validPair p w) = true ∧ r.val = q.val.map both)
+        (source x).val ys.val) stages.val out.val := by
+  have rel := map_success (BuiltinFn _ _)
+    (stageCall (BuiltinFn _ _) (queryCall bad shape w vars) source empty) stages out h
+  apply List.Forall₂.imp _ rel
+  intro x ys hx
+  change stageCall (BuiltinFn _ _) (queryCall bad shape w vars) source empty x = ok (.Ok ys) at hx
+  unfold stageCall at hx
+  split at hx
+  · cases hx
+  rename_i ne
+  refine ⟨fun eq => ne (by rw [eq]; rfl),?_⟩
+  have pairs := map_success (BuiltinFn _ _) (queryCall bad shape w vars) (source x) ys hx
+  apply List.Forall₂.imp _ pairs
+  intro q r hr
+  change queryCall bad shape w vars q = ok (.Ok r) at hr
+  have he := query_exact bad shape w vars q
+  rw [hr] at he
+  simp only [unpack] at he
+  split at he
+  · cases he
+  rename_i len
+  split at he
+  · rename_i valid
+    exact ⟨of_not_not len,valid,by injection he with e; injection e⟩
+  cases he
+
+#print axioms responses_ok
+#print axioms stages_ok
+
+open NativeGoldCoefficientsQuery (readMatrix readPairs)
+
+def rawPair (p : MatrixPair U64) : NativeGoldCoefficientsQuery.Pair :=
+  ⟨model p.zero,model p.one⟩
+
+theorem read_normalized (m : Matrix U64) :
+    readMatrix w.val (model (normalized m)) = readMatrix w.val (model m) := by
+  have eq : NativeGoldMatrix.validate (model (normalized m)) w.val = true ↔
+      NativeGoldMatrix.validate (model m) w.val = true := by
+    simp only [NativeGoldMatrix.validate_iff,model,normalized,List.length_map]
+  unfold readMatrix
+  by_cases h : NativeGoldMatrix.validate (model m) w.val = true
+  · rw [dite_eq_left (eq.mpr h),dite_eq_left h]
+    apply congrArg some
+    funext i j
+    simp only [NativeGoldMatrixMeaning.semantic,model,normalized,List.getElem_map]
+    exact (norm_value _).2
+  rw [dite_eq_right (mt eq.mp h),dite_eq_right h]
+
+theorem read_both (n : ℕ) (ps : List (MatrixPair U64)) :
+    readPairs w.val n ((ps.map both).map rawPair) = readPairs w.val n (ps.map rawPair) := by
+  induction n generalizing ps with
+  | zero => cases ps <;> rfl
+  | succ n ih =>
+    cases ps with
+    | nil => rfl
+    | cons p ps =>
+      simp only [List.map_cons,readPairs,rawPair,both,read_normalized,ih]
+
+theorem query_meaning (q r : PairVec)
+    (h : queryCall bad shape w vars q = ok (.Ok r)) :
+    readPairs w.val vars.val (r.val.map rawPair) = readPairs w.val vars.val (q.val.map rawPair) := by
+  have he := query_exact bad shape w vars q
+  rw [h] at he
+  simp only [unpack] at he
+  split at he
+  · cases he
+  split at he
+  · have eq : r.val = q.val.map both := by injection he with e; injection e
+    rw [eq,read_both]
+  cases he
+
+#print axioms read_normalized
+#print axioms read_both
+#print axioms query_meaning
+end lift_budget

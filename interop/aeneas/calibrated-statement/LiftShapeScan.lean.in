@@ -1,0 +1,212 @@
+
+namespace lift_budget
+namespace ShapeScan
+open FormalProof4FHE.HasteBoots
+open WhirStageSerde (checkZip)
+open alloc.vec
+deriving instance DecidableEq for LiftRowMismatch
+
+variable {A B R : Type} [DecidableEq R]
+
+def first (good : R) (step : A → B → R) (xs : List A) (ys : List B) :=
+  (List.zipWith step xs ys).foldr (fun r tail => if r = good then tail else r) good
+
+theorem visit (good : R) (step : A → B → R) (xs : Slice A) (ys : Slice B)
+    (same : xs.val.length = ys.val.length) (body : Usize → Result (ControlFlow Usize R))
+    (stop : ∀ i, ¬ i < xs.len → body i = ok (.done good))
+    (next : ∀ (i j : Usize) (a : A) (b : B), i < xs.len →
+      xs.index_usize i = ok a → ys.index_usize i = ok b → i + 1#usize = ok j →
+      body i = ok (if step a b = good then .cont j else .done (step a b)))
+    (k : ℕ) (i : Usize) (rem : xs.val.length - i.val = k) :
+    loop body i = ok (first good step (xs.val.drop i.val) (ys.val.drop i.val)) := by
+  induction k generalizing i with
+  | zero =>
+    have end' : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    rw [loop,stop i end',List.drop_eq_nil_of_le (by omega : xs.val.length ≤ i.val)]
+    rfl
+  | succ k ih =>
+    have hi : i.val < xs.val.length := by omega
+    have hj : i.val < ys.val.length := by omega
+    have one : (1#usize).val = 1 := by decide
+    have bound := Slice.length_ineq xs
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨a,ea,ha⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i hi)
+    obtain ⟨b,eb,hb⟩ := WP.spec_imp_exists (Slice.index_usize_spec ys i hj)
+    rw [loop,next i j a b hi ea eb ej,List.drop_eq_getElem_cons hi,
+      List.drop_eq_getElem_cons hj,← ha,← hb,first,List.zipWith_cons_cons,List.foldr_cons]
+    by_cases h : step a b = good
+    · rw [ite_eq_left h,ite_eq_left h]
+      have tail := ih j (by omega)
+      rw [vj,one] at tail
+      exact tail
+    · rw [ite_eq_right h,ite_eq_right h]
+
+theorem different (x y : Usize) : (x != y) = true ↔ x.val ≠ y.val := by
+  rw [bne_iff_ne]
+  exact not_congr ⟨fun h => h ▸ rfl, UScalar.eq_of_val_eq⟩
+
+theorem first_ok {X Y : Type} (good : R) (step : A → B → R) (f : A → X) (g : B → Y)
+    (test : X → Y → Bool) (each : ∀ a b, step a b = good ↔ test (f a) (g b) = true)
+    (xs : List A) (ys : List B) :
+    first good step xs ys = good ↔
+      (List.zipWith test (xs.map f) (ys.map g)).all id = true := by
+  induction xs generalizing ys with
+  | nil => simp [first]
+  | cons a xs ih =>
+    cases ys with
+    | nil => simp [first]
+    | cons b ys =>
+      change (if step a b = good then first good step xs ys else step a b) = good ↔
+        (test (f a) (g b) && (List.zipWith test (xs.map f) (ys.map g)).all id) = true
+      rw [Bool.and_eq_true,← each,← ih]
+      split <;> simp_all
+
+variable {F : Type}
+
+def cellsStep (n : Usize) (a _ : Vec F) := a.val.length == n.val
+
+theorem cells (xs : Slice (Vec F)) (n : Usize) :
+    lift_cells_fit xs n = ok (xs.val.all fun v => v.val.length == n.val) := by
+  have model (l : List (Vec F)) :
+      first true (cellsStep n) l l = l.all (fun v => v.val.length == n.val) := by
+    induction l with
+    | nil => rfl
+    | cons v vs ih =>
+      change (if cellsStep n v v = true then first true (cellsStep n) vs vs else cellsStep n v v) =
+        (cellsStep n v v && _)
+      rw [ih]
+      cases cellsStep n v v <;> rfl
+  rw [← model]
+  apply visit true (cellsStep n) xs xs rfl (lift_cells_fit_loop.body xs n) _ _ xs.val.length 0#usize rfl
+  · intro i h
+    simp only [lift_cells_fit_loop.body,ite_eq_right h]
+  · intro i j a b h ha _ hj
+    simp only [lift_cells_fit_loop.body,ite_eq_left h,ha,bind_tc_ok,different,Vec.len_val,
+      cellsStep,beq_iff_eq]
+    change (if a.val.length ≠ n.val then _ else _) = _
+    by_cases eq : a.val.length = n.val <;> simp [eq,hj]
+
+def checked (good bad : R) (step : A → B → R) (xs : List A) (ys : List B) :=
+  if xs.length ≠ ys.length then bad else first good step xs ys
+
+theorem checked_ok {X Y : Type} (good bad : R) (ne : bad ≠ good)
+    (step : A → B → R) (f : A → X) (g : B → Y)
+    (test : X → Y → Bool) (each : ∀ a b, step a b = good ↔ test (f a) (g b) = true)
+    (xs : List A) (ys : List B) :
+    checked good bad step xs ys = good ↔ checkZip test (xs.map f) (ys.map g) = true := by
+  by_cases h : xs.length = ys.length
+  · simp only [checked,h,ne_eq,not_true_eq_false,ite_false,checkZip,List.length_map,
+      beq_self_eq_true,Bool.true_and]
+    exact first_ok _ _ _ _ _ each xs ys
+  · simp [checked,checkZip,h,ne]
+
+abbrev Block := Usize × Usize
+abbrev Table (T : Type) := Vec (Vec T)
+abbrev Stage (T : Type) := Vec (Table T)
+
+def column (t : Table F) (b : Block) : Option LiftRowMismatch :=
+  if t.val.length ≠ b.1.val then some .Queries
+  else if t.val.all (fun v => v.val.length == b.2.val) then none else some .Cells
+
+def stage (vs : List (Table F)) (bs : List Block) :=
+  checked none (some .Tables) column vs bs
+
+theorem tables (xs : Slice (Table F)) (ys : Slice Block) :
+    lift_table_mismatch xs ys = ok (stage xs.val ys.val) := by
+  unfold lift_table_mismatch stage checked
+  simp only [different]
+  change (if xs.val.length ≠ ys.val.length then _ else _) = _
+  by_cases eq : xs.val.length = ys.val.length
+  · rw [ite_eq_right (not_not.mpr eq),ite_eq_right (not_not.mpr eq)]
+    apply visit none column xs ys eq (lift_table_mismatch_loop.body xs ys) _ _ xs.val.length 0#usize rfl
+    · intro i h
+      simp only [lift_table_mismatch_loop.body,ite_eq_right h]
+    · intro i j a b h ha hb hj
+      rcases b with ⟨n,w⟩
+      simp only [lift_table_mismatch_loop.body,ite_eq_left h,ha,hb,bind_tc_ok,different,
+        Vec.len_val,cells,column]
+      change (if a.val.length ≠ n.val then _ else _) = _
+      by_cases len : a.val.length = n.val
+      · have e : a.deref.val = a.val := rfl
+        cases ok' : a.val.all (fun v => v.val.length == w.val) <;> simp [e,ok',len,hj]
+      · simp [len]
+  · rw [ite_eq_left eq,ite_eq_left eq]
+
+def batch (t : Stage F) (bs : Vec Block) := stage t.val bs.val
+
+theorem rows (xs : Slice (Stage F)) (ys : Slice (Vec Block)) :
+    lift_row_mismatch xs ys = ok (checked none (some .Stages) batch xs.val ys.val) := by
+  unfold lift_row_mismatch checked
+  simp only [different]
+  change (if xs.val.length ≠ ys.val.length then _ else _) = _
+  by_cases eq : xs.val.length = ys.val.length
+  · rw [ite_eq_right (not_not.mpr eq),ite_eq_right (not_not.mpr eq)]
+    apply visit none batch xs ys eq (lift_row_mismatch_loop.body xs ys) _ _ xs.val.length 0#usize rfl
+    · intro i h
+      simp only [lift_row_mismatch_loop.body,ite_eq_right h]
+    · intro i j a b h ha hb hj
+      simp only [lift_row_mismatch_loop.body,ite_eq_left h,ha,hb,bind_tc_ok,tables]
+      have e : stage a.deref.val b.deref.val = batch a b := rfl
+      rw [e]
+      cases batch a b <;> simp [hj]
+  · rw [ite_eq_left eq,ite_eq_left eq]
+
+def crossing (t : Vec F) (b : Block) := t.val.length == b.1.val
+
+theorem crosses (xs : Slice (Vec F)) (ys : Slice Block) :
+    lift_cross_fit xs ys = ok (checked true false crossing xs.val ys.val) := by
+  unfold lift_cross_fit checked
+  simp only [different]
+  change (if xs.val.length ≠ ys.val.length then _ else _) = _
+  by_cases eq : xs.val.length = ys.val.length
+  · rw [ite_eq_right (not_not.mpr eq),ite_eq_right (not_not.mpr eq)]
+    apply visit true crossing xs ys eq (lift_cross_fit_loop.body xs ys) _ _ xs.val.length 0#usize rfl
+    · intro i h
+      simp only [lift_cross_fit_loop.body,ite_eq_right h]
+    · intro i j a b h ha hb hj
+      rcases b with ⟨n,w⟩
+      simp only [lift_cross_fit_loop.body,ite_eq_left h,ha,hb,bind_tc_ok,different,
+        Vec.len_val,crossing,beq_iff_eq]
+      change (if a.val.length ≠ n.val then _ else _) = _
+      by_cases len : a.val.length = n.val <;> simp [len,hj]
+  · rw [ite_eq_left eq,ite_eq_left eq]
+
+open WhirMultiProof (Raw Quartic)
+def pair (b : Block) := (b.1.val,b.2.val)
+def group (bs : Vec Block) := bs.val.map pair
+def row (toWord : F → Raw) (v : Vec F) := v.val.map toWord
+def table (toWord : F → Raw) (t : Table F) := t.val.map (row toWord)
+def payload (toWord : F → Raw) (s : Stage F) := s.val.map (table toWord)
+def cross (toExt : F → Quartic) (v : Vec F) := v.val.map toExt
+
+theorem rows_iff (toWord : F → Raw) (xs : Slice (Stage F)) (ys : Slice (Vec Block)) :
+    lift_row_mismatch xs ys = ok none ↔
+      WhirStageSerde.rowCheck (xs.val.map (payload toWord)) (ys.val.map group) = true := by
+  rw [rows,Result.ok.injEq]
+  apply checked_ok none (some .Stages) (by decide) batch (payload toWord) group
+  intro s bs
+  apply checked_ok none (some .Tables) (by decide) column (table toWord) pair
+  intro t b
+  simp only [table,row,pair,List.length_map,List.all_map,Function.comp_def,column]
+  by_cases eq : t.val.length = b.1.val <;> simp [eq]
+
+theorem cross_iff (toExt : F → Quartic) (xs : Slice (Vec F)) (ys : Slice Block) :
+    lift_cross_fit xs ys = ok true ↔
+      WhirStageSerde.crossCheck (xs.val.map (cross toExt)) (ys.val.map pair) = true := by
+  rw [crosses,Result.ok.injEq]
+  apply checked_ok true false (by decide) crossing (cross toExt) pair
+  intro v b
+  simp only [cross,pair,crossing,List.length_map]
+
+#print axioms visit
+#print axioms first_ok
+#print axioms different
+#print axioms checked_ok
+#print axioms cells
+#print axioms tables
+#print axioms rows
+#print axioms crosses
+#print axioms rows_iff
+#print axioms cross_iff
+end ShapeScan
+end lift_budget

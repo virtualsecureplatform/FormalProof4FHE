@@ -1,0 +1,517 @@
+namespace lift_budget
+namespace Otp
+open alloc.vec
+abbrev Block := Usize × Usize
+abbrev Group := Vec Block
+abbrev Offsets := Vec Usize
+abbrev Batch := Vec Offsets
+abbrev Stages := Vec Batch
+abbrev Output := Stages × Batch × Usize
+
+def allocator : core.ops.function.FnMut Usize Usize (core.result.Result Usize AuxCursorError) where
+  FnOnceInst := ⟨fun c n => do
+    let (r,_) ← reserve_aux c n auxLimit
+    return r⟩
+  call_mut c n := reserve_aux c n auxLimit
+
+inductive Calls : List ℕ → List Usize → Usize → Usize → Prop
+  | nil (c) : Calls [] [] c c
+  | cons {ls os c n off next stop}
+      (step : reserve_aux c n auxLimit = ok (.Ok off,next))
+      (tail : Calls ls os next stop) : Calls (n.val :: ls) (off :: os) c stop
+
+theorem Calls.trace {ls os c stop} (h : Calls ls os c stop) : Trace ls c stop := by
+  induction h with
+  | nil => exact .nil _
+  | cons e _ ih => exact .cons e ih
+
+theorem Calls.append {a b c d start mid stop}
+    (h : Calls a b start mid) (k : Calls c d mid stop) :
+    Calls (a ++ c) (b ++ d) start stop := by
+  induction h with
+  | nil => exact k
+  | cons e _ ih => exact .cons e (ih k)
+
+theorem run_loop (count len stop : Usize) (out : Offsets)
+    (k : ℕ) (i c : Usize) (acc : Offsets)
+    (size : acc.val.length = i.val) (rem : count.val - i.val = k)
+    (run : otp_run_loop allocator count len c acc i = ok (.Ok out,stop)) :
+    ∃ os, out.val = acc.val ++ os ∧ Calls (List.replicate k len.val) os c stop := by
+  induction k generalizing i c acc with
+  | zero =>
+    have done : ¬ i < count := by change ¬ i.val < count.val; omega
+    unfold otp_run_loop at run
+    rw [loop] at run
+    unfold otp_run_loop.body at run
+    simp only [ite_eq_right done] at run
+    have e : (acc,c) = (out,stop) := by
+      have he := Result.ok.inj run
+      change (core.result.Result.Ok acc, c) = (core.result.Result.Ok out,stop) at he
+      cases he; rfl
+    cases e
+    exact ⟨[],(List.append_nil _).symm,.nil _⟩
+  | succ k ih =>
+    have lt : i < count := by change i.val < count.val; omega
+    have bound : count.val ≤ Usize.max := by scalar_tac
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    unfold otp_run_loop at run
+    rw [loop] at run
+    unfold otp_run_loop.body at run
+    simp only [ite_eq_left lt,allocator] at run
+    rcases reserve_exact c len auxLimit with ⟨next,e,_⟩ | ⟨e,_⟩ | ⟨_,e,_⟩
+    · obtain ⟨ys,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec acc c (by omega))
+      simp only [e,bind_tc_ok,core.result.Result.Insts.CoreOpsTry.branch,push,ej] at run
+      obtain ⟨os,tail,calls⟩ := ih j next ys
+        (by rw [eq,List.length_append,List.length_singleton]; omega) (by omega) run
+      exact ⟨c :: os,by rw [tail,eq,List.append_assoc]; rfl,
+        by rw [List.replicate_succ]; exact .cons e calls⟩
+    · rw [e] at run; cases run
+    · rw [e] at run; cases run
+
+theorem run_ok (count len start stop : Usize) (out : Offsets)
+    (run : otp_run allocator count len start = ok (.Ok out,stop)) :
+    Calls (List.replicate count.val len.val) out.val start stop := by
+  obtain ⟨os,h,calls⟩ := run_loop count len stop out count.val 0#usize start (Vec.new _)
+    rfl (by simp) run
+  change out.val = [] ++ os at h
+  rw [h,List.nil_append]
+  exact calls
+
+
+def expand (b : Block) := List.replicate b.1.val b.2.val
+def words (os : Offsets) := os.val
+def requestsFor (g : Group) := g.val.flatMap expand
+def returned (b : Batch) := b.val.flatMap words
+
+theorem Calls.length {ls os c stop} (h : Calls ls os c stop) :
+    os.length = ls.length := by
+  induction h with
+  | nil => rfl
+  | cons _ _ ih => simp only [List.length_cons,ih]
+
+theorem group_loop (xs : Slice Block) (stop : Usize) (out : Batch)
+    (k : ℕ) (i c : Usize) (acc : Batch)
+    (size : acc.val.length = i.val) (rem : xs.val.length - i.val = k)
+    (run : otp_group_loop allocator xs c acc i = ok (.Ok out,stop)) :
+    ∃ os, out.val = acc.val ++ os ∧
+      os.map (fun b => b.val.length) = (xs.val.drop i.val).map (fun b => b.1.val) ∧
+      Calls ((xs.val.drop i.val).flatMap expand) (os.flatMap words) c stop := by
+  induction k generalizing i c acc with
+  | zero =>
+    have done : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold otp_group_loop at run
+    rw [loop] at run
+    unfold otp_group_loop.body at run
+    simp only [ite_eq_right done] at run
+    have he := Result.ok.inj run
+    change (core.result.Result.Ok acc, c) = (core.result.Result.Ok out,stop) at he
+    cases he
+    rw [List.drop_eq_nil_of_le (by omega : xs.val.length ≤ i.val)]
+    exact ⟨[],(List.append_nil _).symm,rfl,.nil _⟩
+  | succ k ih =>
+    have hi : i.val < xs.val.length := by omega
+    have lt : i < xs.len := hi
+    have bound := Slice.length_ineq xs
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨b,eb,hb⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i hi)
+    unfold otp_group_loop at run
+    rw [loop] at run
+    unfold otp_group_loop.body at run
+    simp only [ite_eq_left lt,eb,bind_tc_ok] at run
+    cases e : otp_run allocator b.1 b.2 c with
+    | fail err => rw [e] at run; cases run
+    | div => rw [e] at run; cases run
+    | ok res =>
+      obtain ⟨res,next⟩ := res
+      rw [e] at run
+      cases res with
+      | Err err => cases run
+      | Ok v =>
+        have first := run_ok b.1 b.2 c next v e
+        obtain ⟨ys,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec acc v (by omega))
+        simp only [bind_tc_ok,core.result.Result.Insts.CoreOpsTry.branch,push,ej] at run
+        obtain ⟨os,tail,shape,calls⟩ := ih j next ys
+          (by rw [eq,List.length_append,List.length_singleton]; omega) (by omega) run
+        rw [vj,one] at shape calls
+        rw [List.drop_eq_getElem_cons hi,← hb]
+        have len := first.length
+        rw [List.length_replicate] at len
+        exact ⟨v :: os,by rw [tail,eq,List.append_assoc]; rfl,
+          by simp only [List.map_cons,shape,len],first.append calls⟩
+
+
+def shape (b : Batch) := b.val.map fun v => v.val.length
+def sizes (xs : List Block) := xs.map fun b => b.1.val
+
+theorem group_ok (xs : Slice Block) (c stop : Usize) (out : Batch)
+    (run : otp_group allocator xs c = ok (.Ok out,stop)) :
+    shape out = sizes xs.val ∧ Calls (xs.val.flatMap expand) (returned out) c stop := by
+  obtain ⟨os,h,sh,calls⟩ := group_loop xs stop out xs.val.length 0#usize c
+    (Vec.with_capacity _ xs.len) rfl (by simp) run
+  change out.val = [] ++ os at h
+  simp only [shape,sizes,returned,h,List.nil_append]
+  exact ⟨sh,calls⟩
+
+def lengths (rows : List Group) (crosses : List Block) (dim : Usize) :=
+  rows.flatMap requestsFor ++ crosses.flatMap expand ++ [dim.val]
+
+def resultWords (out : Output) :=
+  out.1.val.flatMap returned ++ returned out.2.1 ++ [out.2.2]
+
+
+theorem stages_loop (xs : Slice Group) (cross : Slice Block) (dim stop : Usize)
+    (out : Output) (k : ℕ) (i c : Usize) (acc : Stages)
+    (size : acc.val.length = i.val) (rem : xs.val.length - i.val = k)
+    (run : lift_otp_offsets_loop allocator xs cross dim c acc i = ok (.Ok out,stop)) :
+    ∃ os, out.1.val = acc.val ++ os ∧
+      os.map shape = (xs.val.drop i.val).map (fun g => sizes g.val) ∧
+      shape out.2.1 = sizes cross.val ∧
+      Calls (lengths (xs.val.drop i.val) cross.val dim)
+        (os.flatMap returned ++ returned out.2.1 ++ [out.2.2]) c stop := by
+  induction k generalizing i c acc with
+  | zero =>
+    have done : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    unfold lift_otp_offsets_loop at run
+    rw [loop] at run
+    unfold lift_otp_offsets_loop.body at run
+    simp only [ite_eq_right done] at run
+    rw [List.drop_eq_nil_of_le (by omega : xs.val.length ≤ i.val)]
+    cases e : otp_group allocator cross c with
+    | fail err => rw [e] at run; cases run
+    | div => rw [e] at run; cases run
+    | ok res =>
+      obtain ⟨res,next⟩ := res
+      rw [e] at run
+      cases res with
+      | Err err => cases run
+      | Ok v =>
+        obtain ⟨shapeEq,calls⟩ := group_ok cross c next v e
+        simp only [bind_tc_ok,core.result.Result.Insts.CoreOpsTry.branch,allocator] at run
+        rcases reserve_exact next dim auxLimit with ⟨last,step,_⟩ | ⟨step,_⟩ | ⟨_,step,_⟩
+        · rw [step] at run
+          have he := Result.ok.inj run
+          change (core.result.Result.Ok (acc,v,next),last) =
+            (core.result.Result.Ok out,stop) at he
+          cases he
+          exact ⟨[],(List.append_nil _).symm,rfl,shapeEq,calls.append (.cons step (.nil _))⟩
+        · rw [step] at run; cases run
+        · rw [step] at run; cases run
+  | succ k ih =>
+    have hi : i.val < xs.val.length := by omega
+    have lt : i < xs.len := hi
+    have bound := Slice.length_ineq xs
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨g,eg,hg⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i hi)
+    unfold lift_otp_offsets_loop at run
+    rw [loop] at run
+    unfold lift_otp_offsets_loop.body at run
+    simp only [ite_eq_left lt,eg,bind_tc_ok] at run
+    cases e : otp_group allocator g.deref c with
+    | fail err => rw [e] at run; cases run
+    | div => rw [e] at run; cases run
+    | ok res =>
+      obtain ⟨res,next⟩ := res
+      rw [e] at run
+      cases res with
+      | Err err => cases run
+      | Ok v =>
+        obtain ⟨shapeEq,first⟩ := group_ok g.deref c next v e
+        obtain ⟨ys,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec acc v (by omega))
+        simp only [bind_tc_ok,core.result.Result.Insts.CoreOpsTry.branch,push,ej] at run
+        obtain ⟨os,tail,sh,crossShape,calls⟩ := ih j next ys
+          (by rw [eq,List.length_append,List.length_singleton]; omega) (by omega) run
+        rw [vj,one] at sh calls
+        rw [List.drop_eq_getElem_cons hi,← hg]
+        refine ⟨v :: os,by rw [tail,eq,List.append_assoc]; rfl,
+          by rw [List.map_cons,List.map_cons,sh,shapeEq]; rfl,crossShape,?_⟩
+        simp only [lengths,List.flatMap_cons,List.append_assoc]
+        simp only [lengths,List.append_assoc] at calls
+        exact first.append calls
+
+theorem sequence (xs : Slice Group) (cross : Slice Block) (dim c stop : Usize)
+    (out : Output) (run : lift_otp_offsets allocator xs cross dim c = ok (.Ok out,stop)) :
+    out.1.val.map shape = xs.val.map (fun g => sizes g.val) ∧
+    shape out.2.1 = sizes cross.val ∧
+    Calls (lengths xs.val cross.val dim) (resultWords out) c stop := by
+  obtain ⟨os,h,sh,sc,calls⟩ := stages_loop xs cross dim stop out xs.val.length 0#usize c
+    (Vec.with_capacity _ xs.len) rfl (by simp) run
+  change out.1.val = [] ++ os at h
+  simp only [resultWords,h,List.nil_append]
+  exact ⟨sh,sc,calls⟩
+
+
+open FormalProof4FHE.HasteBoots
+open WhirStageWire (Shape)
+abbrev Count := NativeUsizeMessage.Usize
+
+variable (target : System.Platform.numBits = 64)
+
+def word (n : Count) : Usize :=
+  Usize.ofNatCore n.val (by rw [UScalarTy.Usize_numBits_eq,target]; exact n.isLt)
+
+theorem word_val (n : Count) : (word target n).val = n.val := Usize.ofNatCore_val_eq _
+
+def arrayOf {A : Type} (n : Count) (f : Fin n.val → A) : Vec A :=
+  ⟨List.ofFn f,by
+    rw [List.length_ofFn,Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq,target]
+    have h := n.isLt
+    omega⟩
+
+variable (sh : Shape)
+
+def rows := arrayOf target sh.stages fun i =>
+  arrayOf target (sh.tables i) fun j => (word target (sh.queries i),word target (sh.cells i j))
+
+def cross := arrayOf target sh.missing fun i => (word target (sh.counts i),4#usize)
+
+theorem plan :
+    lengths (rows target sh).val (cross target sh).val 4#usize = WhirStageOffsets.requests sh := by
+  have four : (4#usize).val = 4 := by decide
+  unfold lengths rows
+  rw [List.flatMap_def]
+  erw [List.map_ofFn]
+  unfold Function.comp requestsFor
+  simp only [cross,arrayOf,expand,List.flatMap_def,List.map_ofFn,
+    Function.comp_def,word_val,four,WhirStageOffsets.requests,WhirStageOffsets.lengths]
+
+def Executed (start stop : Usize) (out : Output) :=
+  lift_otp_offsets allocator (rows target sh).deref (cross target sh).deref 4#usize start =
+    ok (.Ok out,stop)
+
+theorem executed {start stop : Usize} {out : Output} (h : Executed target sh start stop out) :
+    out.1.val.map shape = (rows target sh).val.map (fun g => sizes g.val) ∧
+    shape out.2.1 = sizes (cross target sh).val ∧
+    Calls (WhirStageOffsets.requests sh) (resultWords out) start stop := by
+  rw [← plan target]
+  exact sequence _ _ _ _ _ _ h
+
+
+/-- Successive starting offsets in request order, including the final mask. -/
+def starts : List ℕ → ℕ → List ℕ
+  | [], _ => []
+  | n :: ns, c => c :: starts ns (c+n)
+
+theorem Calls.offsets {ls os c stop} (h : Calls ls os c stop) :
+    os.map (fun x => x.val) = starts ls c.val := by
+  induction h with
+  | nil => rfl
+  | cons step _ ih =>
+    obtain ⟨rfl,eq,_⟩ := (reserved _ _ _ _ _).mp step
+    rw [List.map_cons,starts,ih,eq]
+
+theorem starts_append (ls more : List ℕ) (c : ℕ) :
+    starts (ls ++ more) c = starts ls c ++ starts more (c+ls.sum) := by
+  induction ls generalizing c with
+  | nil => simp [starts]
+  | cons n ns ih => simp only [List.cons_append,starts,ih,List.sum_cons,Nat.add_assoc]
+
+theorem mask_returned {start stop : Usize} {out : Output} (h : Executed target sh start stop out) :
+    out.2.2.val = WhirStageOffsets.maskStart sh start.val := by
+  have calls := (executed target sh h).2.2
+  have eq := calls.offsets
+  let prior := rowRequests sh ++ crossRequests sh
+  change (_ ++ [out.2.2]).map (fun x => x.val) = starts (prior ++ [4]) start.val at eq
+  rw [List.map_append,starts_append] at eq
+  have last := congrArg List.getLast? eq
+  simp [starts] at last
+  have endAt := WhirStageOffsets.cursor sh start.val
+  change start.val + (prior ++ [4]).sum = _ at endAt
+  rw [List.sum_append,List.sum_singleton] at endAt
+  omega
+
+#print axioms Calls.trace
+#print axioms Calls.append
+#print axioms run_loop
+#print axioms run_ok
+#print axioms Calls.length
+#print axioms group_loop
+#print axioms group_ok
+#print axioms stages_loop
+#print axioms sequence
+#print axioms word_val
+#print axioms plan
+#print axioms executed
+#print axioms Calls.offsets
+#print axioms starts_append
+#print axioms mask_returned
+end Otp
+end lift_budget
+
+namespace lift_budget.Otp
+open FormalProof4FHE.HasteBoots
+open WhirStageOffsets (Stage Table Query Vector prior rowStart crossStart stageSize tableSize
+  vectorSize crossBase sumLengths)
+open WhirStageWire (Shape)
+
+theorem starts_length (xs : List ℕ) (c : ℕ) : (starts xs c).length = xs.length := by
+  induction xs generalizing c with
+  | nil => rfl
+  | cons _ _ ih => simp only [starts,List.length_cons,ih]
+
+theorem parts (xs ys us vs : List ℕ) (c : ℕ) (size : us.length = xs.length)
+    (flat : us ++ vs = starts (xs ++ ys) c) :
+    us = starts xs c ∧ vs = starts ys (c + xs.sum) := by
+  rw [starts_append] at flat
+  exact List.append_inj flat (size.trans (starts_length _ _).symm)
+
+theorem chunks {n : ℕ} (xs : Fin n → List ℕ) (ys : List (List ℕ)) (c : ℕ)
+    (size : ys.map List.length = (List.ofFn xs).map List.length)
+    (flat : ys.flatten = starts (List.ofFn xs).flatten c) (i : Fin n) :
+    ys[i.val]? = some (starts (xs i) (c + prior (fun j => (xs j).sum) i)) := by
+  have len := congrArg List.length size
+  simp only [List.length_map,List.length_ofFn] at len
+  have hi : i.val < ys.length := len.symm ▸ i.isLt
+  have hx : i.val < (List.ofFn xs).length := by simp
+  have first : (ys.take i.val).flatten.length = ((List.ofFn xs).take i.val).flatten.length := by
+    rw [List.length_flatten,List.length_flatten,List.map_take,List.map_take,size]
+  have here := congrArg (fun l : List ℕ => l[i.val]?) size
+  simp only [List.getElem?_map,List.getElem?_eq_getElem hi,List.getElem?_eq_getElem hx,
+    List.getElem_ofFn,Option.map_some,Option.some.injEq,Fin.eta] at here
+  have decomp (l : List (List ℕ)) (h : i.val < l.length) :
+      l.flatten = (l.take i.val).flatten ++ (l[i.val] ++ (l.drop (i.val+1)).flatten) := by
+    have t := List.take_append_drop i.val l
+    rw [List.drop_eq_getElem_cons h] at t
+    simpa only [List.flatten_append,List.flatten_cons] using (congrArg List.flatten t).symm
+  rw [decomp ys hi,decomp _ hx,List.getElem_ofFn] at flat
+  have tail := (parts _ _ _ _ _ first flat).2
+  have val := (parts _ _ _ _ _ here tail).1
+  rw [List.getElem?_eq_getElem hi,val,List.sum_flatten,List.map_take,List.map_ofFn,
+    List.sum_take_ofFn,prior]
+  have eq : Finset.univ.filter (fun j : Fin n => j.val < i.val) = Finset.Iio i := by
+    ext j
+    simp only [Finset.mem_filter,Finset.mem_univ,true_and,Finset.mem_Iio,Fin.lt_def]
+  rw [eq]
+  rfl
+
+theorem repeated (n m c : ℕ) :
+    starts (List.replicate n m) c = List.ofFn (fun i : Fin n => c + i.val * m) := by
+  induction n generalizing c with
+  | zero => simp [starts]
+  | succ n ih =>
+    rw [List.replicate_succ,starts,ih,List.ofFn_succ]
+    simp [Nat.succ_mul, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
+
+theorem groups {n : ℕ} (xs : Fin n → List ℕ) (ys : List (List ℕ)) (c : ℕ)
+    (size : ys.map List.length = (List.ofFn xs).map List.length)
+    (flat : ys.flatten = starts (List.ofFn xs).flatten c) :
+    ys = List.ofFn (fun i => starts (xs i) (c + prior (fun j => (xs j).sum) i)) := by
+  have len := congrArg List.length size
+  simp only [List.length_map,List.length_ofFn] at len
+  apply List.ext_getElem (by simpa using len)
+  intro i l r
+  have h := chunks xs ys c size flat ⟨i,l.trans_eq len⟩
+  rw [List.getElem_ofFn]
+  exact Option.some.inj ((List.getElem?_eq_getElem l).symm.trans h)
+
+def batchValues (b : Batch) := b.val.map fun v => v.val.map (fun x => x.val)
+def stageValues (out : Output) := out.1.val.map batchValues
+def vectorValues (out : Output) := batchValues out.2.1
+
+def queryLens (sh : Shape) (i : Stage sh) (j : Table sh i) :=
+  List.replicate (sh.queries i).val (sh.cells i j).val
+def stageLens (sh : Shape) (i : Stage sh) := WhirStageOffsets.lengths (queryLens sh i)
+def vectorLens (sh : Shape) (i : Vector sh) := List.replicate (sh.counts i).val 4
+
+variable (target : System.Platform.numBits = 64) (sh : Shape)
+  {start stop : Usize} {out : Output}
+
+theorem returned_shape (run : Executed target sh start stop out) :
+    (stageValues out).map (List.map List.length) =
+      List.ofFn (fun i => (List.ofFn (queryLens sh i)).map List.length) ∧
+    (vectorValues out).map List.length = (List.ofFn (vectorLens sh)).map List.length := by
+  obtain ⟨left,right,_⟩ := executed target sh run
+  unfold rows at left
+  erw [List.map_ofFn] at left
+  unfold Function.comp at left
+  simp only [cross,sizes,arrayOf,List.map_ofFn,Function.comp_def,word_val] at left right
+  simp only [stageValues,vectorValues,batchValues,List.map_map,Function.comp_def,List.length_map,
+    queryLens,vectorLens,List.map_ofFn,List.length_replicate]
+  exact ⟨left,right⟩
+
+theorem returned_flat (run : Executed target sh start stop out) :
+    (stageValues out).flatten.flatten ++ (vectorValues out).flatten ++ [out.2.2.val] =
+      starts (rowRequests sh ++ crossRequests sh ++ [4]) start.val := by
+  have h := (executed target sh run).2.2.offsets
+  simp only [stageValues,vectorValues,batchValues,resultWords,returned,words,
+    List.map_append,List.map_cons,List.map_nil,List.flatMap_def,
+    List.map_map,Function.comp_def,List.flatten_flatten,List.map_flatten] at h ⊢
+  exact h
+
+theorem returned_groups (run : Executed target sh start stop out) :
+    (stageValues out).map List.flatten =
+      List.ofFn (fun i => starts (stageLens sh i) (start.val + prior (stageSize sh) i)) ∧
+    vectorValues out =
+      List.ofFn (fun i => starts (vectorLens sh i) (crossBase sh start.val + prior (vectorSize sh) i)) := by
+  obtain ⟨shape,vs⟩ := returned_shape target sh run
+  have ss : ((stageValues out).map List.flatten).map List.length =
+      (List.ofFn (stageLens sh)).map List.length := by
+    have h := congrArg (List.map List.sum) shape
+    simp only [List.map_map,List.map_ofFn,Function.comp_def] at h
+    simp only [List.map_map,List.map_ofFn,Function.comp_def,List.length_flatten,
+      stageLens,WhirStageOffsets.lengths]
+    exact h
+  have flat := returned_flat target sh run
+  rw [List.append_assoc,List.append_assoc,List.flatten_flatten] at flat
+  have sl : ((stageValues out).map List.flatten).flatten.length = (rowRequests sh).length := by
+    unfold rowRequests WhirStageOffsets.lengths
+    rw [List.length_flatten,List.length_flatten,ss]
+    rfl
+  obtain ⟨rf,tail⟩ := parts _ _ _ _ _ sl flat
+  have vl : (vectorValues out).flatten.length = (crossRequests sh).length := by
+    unfold crossRequests WhirStageOffsets.lengths
+    rw [List.length_flatten,List.length_flatten,vs]
+    rfl
+  have vf := (parts _ _ _ _ _ vl tail).1
+  constructor
+  · have h := groups (stageLens sh) _ _ ss rf
+    simp only [stageLens,queryLens,sumLengths,List.sum_replicate,nsmul_eq_mul,Nat.cast_id] at h
+    exact h
+  · have h := groups (vectorLens sh) _ _ vs vf
+    simp only [vectorLens,rowRequests,sumLengths,List.sum_replicate,nsmul_eq_mul,Nat.cast_id] at h
+    exact h
+
+
+def Indexed (sh : Shape) (c : ℕ) (out : Output) :=
+  stageValues out = List.ofFn (fun i : Stage sh => List.ofFn fun j : Table sh i =>
+    List.ofFn (rowStart sh c i j)) ∧
+  vectorValues out = List.ofFn (fun v : Vector sh => List.ofFn (crossStart sh c v))
+
+theorem indexed (run : Executed target sh start stop out) : Indexed sh start.val out := by
+  obtain ⟨rows,cross⟩ := returned_groups target sh run
+  have shape := (returned_shape target sh run).1
+  constructor
+  · have len := congrArg List.length rows
+    simp only [List.length_map,List.length_ofFn] at len
+    apply List.ext_getElem (by rw [List.length_ofFn]; exact len)
+    intro i l r
+    let s : Stage sh := ⟨i,l.trans_eq len⟩
+    have get (f : List (List ℕ) → List ℕ) (g : Stage sh → List ℕ)
+        (h : (stageValues out).map f = List.ofFn g) : f ((stageValues out)[i]) = g s := by
+      have eq := congrArg (fun xs => xs[i]?) h
+      simp only [List.getElem?_map,List.getElem?_eq_getElem l,List.getElem?_eq_getElem
+        (show i < (List.ofFn g).length by rw [List.length_ofFn]; exact s.isLt),
+        Option.map_some,List.getElem_ofFn,Option.some.injEq] at eq
+      exact eq
+    have h := groups (queryLens sh s) ((stageValues out)[i])
+      (start.val + prior (stageSize sh) s) (get _ _ shape) (get _ _ rows)
+    rw [List.getElem_ofFn,h]
+    simp only [queryLens, List.sum_replicate,nsmul_eq_mul,Nat.cast_id,repeated]
+    rfl
+  · rw [cross]
+    simp only [vectorLens,repeated]
+    rfl
+
+#print axioms starts_length
+#print axioms parts
+#print axioms chunks
+#print axioms repeated
+#print axioms groups
+#print axioms returned_shape
+#print axioms returned_flat
+#print axioms returned_groups
+#print axioms indexed
+
+end lift_budget.Otp

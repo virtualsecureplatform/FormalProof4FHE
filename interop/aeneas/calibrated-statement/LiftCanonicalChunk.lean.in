@@ -1,0 +1,84 @@
+namespace lift_budget
+
+/-- At cursor i the remaining work acts only on the suffix. -/
+theorem chunk_loop (xs : Slice U64) (k : ℕ) (i : Usize)
+    (rem : xs.val.length - i.val = k) :
+    ∃ out, canonicalize_chunk_loop ops xs i = ok out ∧
+      out.val = xs.val.take i.val ++ (xs.val.drop i.val).map norm := by
+  induction k generalizing i xs with
+  | zero =>
+    have stop : ¬ i < xs.len := by change ¬ i.val < xs.val.length; omega
+    have le : xs.val.length ≤ i.val := by omega
+    refine ⟨xs,?_,by rw [List.take_of_length_le le,List.drop_eq_nil_of_le le,
+      List.map_nil,List.append_nil]⟩
+    unfold canonicalize_chunk_loop
+    rw [loop]
+    unfold canonicalize_chunk_loop.body
+    simp only [ite_eq_right stop]
+  | succ k ih =>
+    have lt : i.val < xs.val.length := by omega
+    have next : i < xs.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i lt)
+    obtain ⟨ys,ey,rfl⟩ := WP.spec_imp_exists (Slice.update_spec xs i (norm v) lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq xs
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    obtain ⟨out,tail,eq⟩ := ih (xs.set i (norm v)) j
+      (by rw [Slice.set_val_eq,List.length_set]; omega)
+    refine ⟨out,?_,?_⟩
+    · unfold canonicalize_chunk_loop
+      rw [loop]
+      unfold canonicalize_chunk_loop.body
+      simp only [ite_eq_left next,ev,bind_tc_ok,ej,scalar_exact,ey]
+      unfold canonicalize_chunk_loop canonicalize_chunk_loop.body at tail
+      simp only [scalar_exact,bind_tc_ok] at tail
+      exact tail
+    · rw [eq,Slice.set_val_eq,vj,one,List.drop_set,ite_eq_left (by omega),
+        List.take_succ_eq_append_getElem (by rw [List.length_set]; omega),
+        List.getElem_set_self,List.take_set,List.set_eq_of_length_le
+          (by rw [List.length_take]; omega),List.drop_eq_getElem_cons lt,← hv,
+        List.map_cons,List.append_assoc]
+      rfl
+
+theorem chunk_exact (xs : Slice U64) :
+    ∃ out, canonicalize_chunk ops xs = ok out ∧ out.val = xs.val.map norm := by
+  have h := chunk_loop xs xs.val.length 0#usize (by simp)
+  rw [show (0#usize).val = 0 by decide,List.drop_zero,List.take_zero,List.nil_append] at h
+  exact h
+
+def chunkWords (xs : List (Slice U64)) := xs.flatMap (fun s => s.val)
+
+theorem chunks_exact {chunks outs : List (Slice U64)}
+    (runs : List.Forall₂ (fun x y => canonicalize_chunk ops x = ok y) chunks outs) :
+    chunkWords outs = (chunkWords chunks).map norm := by
+  induction runs with
+  | nil => rfl
+  | @cons x y xs ys run _ ih =>
+    obtain ⟨out,eq,words⟩ := chunk_exact x
+    rw [run] at eq
+    cases eq
+    change y.val ++ chunkWords ys = (x.val ++ chunkWords xs).map norm
+    rw [words,ih,List.map_append]
+
+/-- Any ordered partition works, including a single serial chunk.
+Partitioning and writeback are the interface to the parallel runtime. -/
+theorem owned_borrowed (input owned borrowed : alloc.vec.Vec U64)
+    (chunks outs : List (Slice U64))
+    (partition : chunkWords chunks = input.val)
+    (runs : List.Forall₂ (fun x y => canonicalize_chunk ops x = ok y) chunks outs)
+    (writeback : chunkWords outs = owned.val)
+    (copy : canonical_entries ops input.deref = ok borrowed) :
+    owned = borrowed := by
+  obtain ⟨out,eq,words⟩ := entries_exact input.deref
+  rw [copy] at eq
+  cases eq
+  apply Subtype.ext
+  rw [← writeback,chunks_exact runs,partition,words]
+  rfl
+
+end lift_budget
+#print axioms lift_budget.chunk_loop
+#print axioms lift_budget.chunk_exact
+#print axioms lift_budget.chunks_exact
+#print axioms lift_budget.owned_borrowed
