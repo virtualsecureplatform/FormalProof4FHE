@@ -73,10 +73,22 @@ def Valid (s : WhirSchedule) : Prop :=
 def scaledQuery (t0 beta0 beta : ℕ) : ℕ :=
   max 1 ((t0 * beta0 + beta - 1) / beta)
 
+/-- Step-5/Step-6 rate-scaled query count formula with `11/10` safety margin on higher-`beta`
+    rounds matching `pcs/src/whir.rs`:
+    `if beta == beta0 { t0 } else { (t0 * beta0 * 11).div_ceil(beta * 10).max(1) }`. -/
+def scaledQueryStep5 (t0 beta0 beta : ℕ) : ℕ :=
+  if beta = beta0 then t0
+  else max 1 ((t0 * beta0 * 11 + beta * 10 - 1) / (beta * 10))
+
 /-- Check that every round's query count matches `scaledQuery`. -/
 def QueriesMatchSchedule (s : WhirSchedule) (t0 : ℕ) : Prop :=
   ∀ i (hi : i < s.queries.length),
     s.queries[i] = scaledQuery t0 s.logBlowup (s.roundLogInvRate i)
+
+/-- Check that every round's query count matches `scaledQueryStep5`. -/
+def QueriesMatchStep5 (s : WhirSchedule) (t0 : ℕ) : Prop :=
+  ∀ i (hi : i < s.queries.length),
+    s.queries[i] = scaledQueryStep5 t0 s.logBlowup (s.roundLogInvRate i)
 
 end WhirSchedule
 
@@ -346,5 +358,209 @@ theorem goldRole3FastBlowup4_queries_match :
   intro i hi
   simp only [goldRole3FastBlowup4Schedule, List.length_cons, List.length_nil] at hi
   rcases i with _ | _ | i <;> first | rfl | omega
+
+/-! ### Step-6 `lift_vars = 3` (`m_0 = 18`, `186` rows), `fv = 6`, and Batched 4-Root Aux ZK-WHIR Schedules -/
+
+/-- Step-6 Role-0 Classical-128 LiftWHIR schedule (`lift_vars = 3`, `m_0 = 18`, `k = [2, 4, 4, 2]`,
+    `s = [1, 2, 2, 1]`, `fv = 6`, `t_0 = 106, pow = 18`, `betas = [2, 3, 5, 7]`). -/
+def step6Role0C128Schedule : WhirSchedule :=
+  { numVars := 18
+    logBlowup := 2
+    foldingFactors := [2, 4, 4, 2]
+    domainShifts := [1, 2, 2, 1]
+    queries := [106, 78, 47, 34]
+    finalVars := 6 }
+
+/-- Step-6 Role-2 Protocol-13 Classical-128 Plain WHIR schedule (`m_0 = 11`, `k = [2, 3]`,
+    `s = [1, 1]`, `fv = 6`, `t_0 = 106, pow = 18`, `betas = [2, 3]`). -/
+def step6Role2V13C128Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 2
+    foldingFactors := [2, 3]
+    domainShifts := [1, 1]
+    queries := [106, 78]
+    finalVars := 6 }
+
+/-- Step-6 Role-2 Protocol-14 ZK Classical-128 schedule (`m_pad = 12`, `k = [2, 3, 1]`,
+    `s = [1, 1, 1]`, `fv = 6`, `t_0 = 106, pow = 18`, `betas = [2, 3, 5]`). -/
+def step6Role2V14C128Schedule : WhirSchedule :=
+  { numVars := 12
+    logBlowup := 2
+    foldingFactors := [2, 3, 1]
+    domainShifts := [1, 1, 1]
+    queries := [106, 78, 47]
+    finalVars := 6 }
+
+/-- Step-6 Batched 4-Root Aux ZK-WHIR Classical-128 schedule (`m_pad = 16`, `k = [2, 3, 3, 2]`,
+    `s = [1, 1, 1, 1]`, `fv = 6`, `t_0 = 106, pow = 18`, `betas = [2, 3, 5, 7]`). -/
+def step6Aux4C128Schedule : WhirSchedule :=
+  { numVars := 16
+    logBlowup := 2
+    foldingFactors := [2, 3, 3, 2]
+    domainShifts := [1, 1, 1, 1]
+    queries := [106, 78, 47, 34]
+    finalVars := 6 }
+
+/-- Step-6 Role-0 PQ-128 LiftWHIR schedule (`lift_vars = 3`, `m_0 = 18`, `k = [2, 4, 4, 2]`,
+    `s = [1, 2, 2, 1]`, `fv = 6`, `t_0 = 244, pow = 20` -> `10` QROM bits). -/
+def step6Role0PQ128Schedule : WhirSchedule :=
+  { numVars := 18
+    logBlowup := 2
+    foldingFactors := [2, 4, 4, 2]
+    domainShifts := [1, 2, 2, 1]
+    queries := [244, 179, 108, 77]
+    finalVars := 6 }
+
+/-- Step-6 Role-2 Protocol-13 PQ-128 Plain WHIR schedule (`m_0 = 11`, `k = [2, 3]`,
+    `s = [1, 1]`, `fv = 6`, `t_0 = 244, pow = 20`). -/
+def step6Role2V13PQ128Schedule : WhirSchedule :=
+  { numVars := 11
+    logBlowup := 2
+    foldingFactors := [2, 3]
+    domainShifts := [1, 1]
+    queries := [244, 179]
+    finalVars := 6 }
+
+/-- Step-6 Role-2 Protocol-14 ZK PQ-128 schedule (`m_pad = 12`, `k = [2, 3, 1]`,
+    `s = [1, 1, 1]`, `fv = 6`, `t_0 = 244, pow = 20`). -/
+def step6Role2V14PQ128Schedule : WhirSchedule :=
+  { numVars := 12
+    logBlowup := 2
+    foldingFactors := [2, 3, 1]
+    domainShifts := [1, 1, 1]
+    queries := [244, 179, 108]
+    finalVars := 6 }
+
+/-- Step-6 Batched 4-Root Aux ZK-WHIR PQ-128 schedule (`m_pad = 16`, `k = [2, 3, 3, 2]`,
+    `s = [1, 1, 1, 1]`, `fv = 6`, `t_0 = 244, pow = 20`). -/
+def step6Aux4PQ128Schedule : WhirSchedule :=
+  { numVars := 16
+    logBlowup := 2
+    foldingFactors := [2, 3, 3, 2]
+    domainShifts := [1, 1, 1, 1]
+    queries := [244, 179, 108, 77]
+    finalVars := 6 }
+
+theorem step6Role0C128_valid : step6Role0C128Schedule.Valid := by
+  unfold WhirSchedule.Valid step6Role0C128Schedule; decide
+
+theorem step6Role2V13C128_valid : step6Role2V13C128Schedule.Valid := by
+  unfold WhirSchedule.Valid step6Role2V13C128Schedule; decide
+
+theorem step6Role2V14C128_valid : step6Role2V14C128Schedule.Valid := by
+  unfold WhirSchedule.Valid step6Role2V14C128Schedule; decide
+
+theorem step6Aux4C128_valid : step6Aux4C128Schedule.Valid := by
+  unfold WhirSchedule.Valid step6Aux4C128Schedule; decide
+
+theorem step6Role0PQ128_valid : step6Role0PQ128Schedule.Valid := by
+  unfold WhirSchedule.Valid step6Role0PQ128Schedule; decide
+
+theorem step6Role2V13PQ128_valid : step6Role2V13PQ128Schedule.Valid := by
+  unfold WhirSchedule.Valid step6Role2V13PQ128Schedule; decide
+
+theorem step6Role2V14PQ128_valid : step6Role2V14PQ128Schedule.Valid := by
+  unfold WhirSchedule.Valid step6Role2V14PQ128Schedule; decide
+
+theorem step6Aux4PQ128_valid : step6Aux4PQ128Schedule.Valid := by
+  unfold WhirSchedule.Valid step6Aux4PQ128Schedule; decide
+
+theorem step6Role0C128_queries_match : step6Role0C128Schedule.QueriesMatchStep5 106 := by
+  intro i hi
+  simp only [step6Role0C128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem step6Role2V13C128_queries_match : step6Role2V13C128Schedule.QueriesMatchStep5 106 := by
+  intro i hi
+  simp only [step6Role2V13C128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | i <;> first | rfl | omega
+
+theorem step6Role2V14C128_queries_match : step6Role2V14C128Schedule.QueriesMatchStep5 106 := by
+  intro i hi
+  simp only [step6Role2V14C128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | i <;> first | rfl | omega
+
+theorem step6Aux4C128_queries_match : step6Aux4C128Schedule.QueriesMatchStep5 106 := by
+  intro i hi
+  simp only [step6Aux4C128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem step6Role0PQ128_queries_match : step6Role0PQ128Schedule.QueriesMatchStep5 244 := by
+  intro i hi
+  simp only [step6Role0PQ128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem step6Role2V13PQ128_queries_match : step6Role2V13PQ128Schedule.QueriesMatchStep5 244 := by
+  intro i hi
+  simp only [step6Role2V13PQ128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | i <;> first | rfl | omega
+
+theorem step6Role2V14PQ128_queries_match : step6Role2V14PQ128Schedule.QueriesMatchStep5 244 := by
+  intro i hi
+  simp only [step6Role2V14PQ128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | i <;> first | rfl | omega
+
+theorem step6Aux4PQ128_queries_match : step6Aux4PQ128Schedule.QueriesMatchStep5 244 := by
+  intro i hi
+  simp only [step6Aux4PQ128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+/-! ### Round-7 Compact `k_0 = 1` Role-0 LiftWHIR & `m_pad = 15` C128 Aux4 Schedules -/
+
+/-- Round-7 Role-0 Classical-128 LiftWHIR schedule (`lift_vars = 3`, `m_0 = 18`, `k = [1, 4, 4, 3]`,
+    `s = [1, 2, 2, 1]`, `fv = 6`, `t_0 = 106, pow = 18`, `betas = [2, 2, 4, 6]`,
+    halving `column_values` and VEIL `zk_tail_len` to `228`). -/
+def round7Role0C128Schedule : WhirSchedule :=
+  { numVars := 18
+    logBlowup := 2
+    foldingFactors := [1, 4, 4, 3]
+    domainShifts := [1, 2, 2, 1]
+    queries := [106, 106, 59, 39]
+    finalVars := 6 }
+
+/-- Round-7 Role-0 PQ-128 LiftWHIR schedule (`lift_vars = 3`, `m_0 = 18`, `k = [1, 4, 4, 3]`,
+    `s = [1, 2, 2, 1]`, `fv = 6`, `t_0 = 244, pow = 20`, `betas = [2, 2, 4, 6]`,
+    halving `column_values` and VEIL `zk_tail_len` to `504`). -/
+def round7Role0PQ128Schedule : WhirSchedule :=
+  { numVars := 18
+    logBlowup := 2
+    foldingFactors := [1, 4, 4, 3]
+    domainShifts := [1, 2, 2, 1]
+    queries := [244, 244, 135, 90]
+    finalVars := 6 }
+
+/-- Round-7 Batched 4-Root Aux ZK-WHIR Classical-128 schedule (`m_pad = 15`, `k = [2, 3, 3, 1]`,
+    `s = [1, 1, 1, 1]`, `fv = 6`, `t_0 = 106, pow = 18`, `betas = [2, 3, 5, 7]`). -/
+def round7Aux4M15C128Schedule : WhirSchedule :=
+  { numVars := 15
+    logBlowup := 2
+    foldingFactors := [2, 3, 3, 1]
+    domainShifts := [1, 1, 1, 1]
+    queries := [106, 78, 47, 34]
+    finalVars := 6 }
+
+theorem round7Role0C128_valid : round7Role0C128Schedule.Valid := by
+  unfold WhirSchedule.Valid round7Role0C128Schedule; decide
+
+theorem round7Role0PQ128_valid : round7Role0PQ128Schedule.Valid := by
+  unfold WhirSchedule.Valid round7Role0PQ128Schedule; decide
+
+theorem round7Aux4M15C128_valid : round7Aux4M15C128Schedule.Valid := by
+  unfold WhirSchedule.Valid round7Aux4M15C128Schedule; decide
+
+theorem round7Role0C128_queries_match : round7Role0C128Schedule.QueriesMatchStep5 106 := by
+  intro i hi
+  simp only [round7Role0C128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem round7Role0PQ128_queries_match : round7Role0PQ128Schedule.QueriesMatchStep5 244 := by
+  intro i hi
+  simp only [round7Role0PQ128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
+
+theorem round7Aux4M15C128_queries_match : round7Aux4M15C128Schedule.QueriesMatchStep5 106 := by
+  intro i hi
+  simp only [round7Aux4M15C128Schedule, List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | i <;> first | rfl | omega
 
 end FormalProof4FHE.HasteBoots.WhirParameters
