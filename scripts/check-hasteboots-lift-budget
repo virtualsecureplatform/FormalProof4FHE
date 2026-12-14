@@ -1275,6 +1275,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskedRoots.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedEta.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxPad.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxCursor.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1522,6 +1523,11 @@ def main():
         "AuxPad.earlier_exact", "AuxPad.independent", "AuxPad.simulated", "AuxPad.guesses",
         "AuxPad.previous", "AuxPad.slice", "AuxPad.reindex", "AuxPad.allocated",
         "AuxPad.rate", "AuxPad.gold",
+        "AuxCursor.idx_inj", "AuxCursor.cleared", "AuxCursor.earlier", "AuxCursor.adjusted",
+        "AuxCursor.point", "AuxCursor.same", "AuxCursor.fixed", "AuxCursor.count",
+        "AuxCursor.causal", "AuxCursor.consumed", "AuxCursor.reserved_pad", "AuxCursor.run",
+        "AuxCursor.sim", "AuxCursor.ideal", "AuxCursor.actual", "AuxCursor.exposures",
+        "AuxCursor.scaled", "AuxCursor.total", "AuxCursor.width", "AuxCursor.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

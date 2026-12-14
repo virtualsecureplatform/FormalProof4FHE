@@ -1,0 +1,390 @@
+namespace lift_budget.AuxCursor
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World)
+open NativeTranscript (Execution)
+open WhirGoldFour (K basis)
+open StagedFFT (F)
+open PublicLeaf (Table Game Uniform)
+open MeasureTheory ProbabilityTheory
+open scoped Classical
+noncomputable section
+
+abbrev Tape := Fin 32280 → F
+
+structure Slot where
+  off : ℕ
+  fits : off + 4 ≤ 32264
+
+def index (s : Slot) (i : Fin 4) : Fin 32280 := ⟨s.off+i.val,by have := s.fits; omega⟩
+
+theorem idx_inj (s : Slot) : Function.Injective (index s) := by
+  intro i j h
+  exact Fin.ext (Nat.add_left_cancel (congrArg Fin.val h))
+
+def pad (s : Slot) (x : Tape) := basis.equivFun.symm (x ∘ index s)
+
+theorem cleared (s : Slot) (x : Tape) : pad s (AuxPad.clear x) = pad s x := by
+  have e : AuxPad.clear x ∘ index s = x ∘ index s := by
+    funext i
+    simp only [Function.comp_apply,AuxPad.clear]
+    rw [ite_eq_right (by simp only [index]; have := s.fits; omega)]
+  rw [pad,e]
+  rfl
+
+def delta (s : Slot) (c : K) : Tape :=
+  Function.extend (index s) (basis.equivFun c) 0
+
+theorem earlier (s : Slot) (c : K) (i : Fin 32280) (h : i.val < s.off) :
+    delta s c i = 0 := by
+  apply Function.extend_apply'
+  rintro ⟨j,rfl⟩
+  simp [index] at h
+
+theorem adjusted (s : Slot) (x : Tape) (c : K) :
+    pad s (x + delta s c) = pad s x + c := by
+  apply basis.equivFun.injective
+  rw [map_add,pad,pad,basis.equivFun.apply_symm_apply,basis.equivFun.apply_symm_apply]
+  funext i
+  simp only [Function.comp_apply,Pi.add_apply,delta,(idx_inj s).extend_apply]
+
+variable {P A B D : Type} {limit t q : ℕ}
+
+structure Trial (P : Type) (limit : ℕ) where
+  req : MaskedEta.Request
+  shift : K
+  past : World → Execution P
+  world : World
+  replay : ObservationReplay.Replayable past
+  bound : (MaskedEta.inputs (past world).run.2).card ≤ limit
+
+abbrev End (P : Type) (limit : ℕ) := Option (Slot × Trial P limit)
+
+def seen (a : Trial P limit) (c : K) :=
+  CausalStreamExposure.seen (a.past a.world).run.2 (MaskedEta.key a.req (c + a.shift))
+
+def hit (x : Tape) : End P limit → Bool
+  | none => false
+  | some (s,a) => seen a (pad s x)
+
+def risk (x : Tape) : End P limit → ENNReal
+  | none => 0
+  | some (s,a) => MaskedEta.posterior a.past a.world
+      {u | MaskedEta.draw a.req u (pad s x + a.shift) = 0}
+
+theorem point (x : Tape) (out : End P limit) :
+    risk x out ≤ (if hit x out then 1 else 0) + 1 / (Fintype.card K : ENNReal) := by
+  rcases out with _|⟨s,a⟩
+  · exact bot_le
+  simp only [risk,hit]
+  by_cases h : seen a (pad s x) = false
+  · simp only [h,Bool.false_eq_true,↓reduceIte,zero_add]
+    exact MaskedEta.untouched a.req a.past a.world a.replay _ h
+  · simp only [Bool.eq_true_of_not_eq_false h,↓reduceIte]
+    refine le_trans ?_ le_self_add
+    rw [MaskedEta.posterior,cond_apply (ObservationReplay.fiber_measurable a.replay a.world)]
+    exact (mul_le_mul_of_nonneg_left (measure_mono Set.inter_subset_left) bot_le).trans
+      (ENNReal.inv_mul_le_one _)
+
+def Stable (finish : Tape → End P limit) :=
+  ∀ x s a, finish x = some (s,a) → ∀ y : Tape, (∀ i : Fin 32280, i.val < s.off → y i = x i) →
+    finish y = some (s,a)
+
+def move (finish : Tape → End P limit) (c : K) (x : Tape) :=
+  match finish x with
+  | none => x
+  | some (s,_) => x + delta s c
+
+theorem same {finish : Tape → End P limit} (stable : Stable finish) (c : K) (x : Tape) :
+    finish (move finish c x) = finish x := by
+  unfold move
+  cases h : finish x with
+  | none => exact h
+  | some p =>
+    rcases p with ⟨s,a⟩
+    exact stable x s a h (x + delta s c) (fun i hi => by rw [Pi.add_apply,earlier s c i hi,add_zero])
+
+def perm {finish : Tape → End P limit} (stable : Stable finish) (c : K) : Equiv.Perm Tape where
+  toFun := move finish c
+  invFun y := match finish y with
+    | none => y
+    | some (s,_) => y - delta s c
+  left_inv x := by
+    simp only [same stable]
+    unfold move
+    cases finish x with
+    | none => rfl
+    | some p => exact add_sub_cancel_right _ _
+  right_inv y := by
+    cases h : finish y with
+    | none => simp [move,h]
+    | some p =>
+      rcases p with ⟨s,a⟩
+      have back := stable y s a h (y - delta s c)
+        (fun i hi => by rw [Pi.sub_apply,earlier s c i hi,sub_zero])
+      simp [move,h,back]
+
+theorem fixed {finish : Tape → End P limit} (stable : Stable finish) (x : Tape) :
+    (∑ c : K, if hit (perm stable c x) (finish (perm stable c x)) then 1 else (0 : ℕ)) ≤ limit := by
+  change (∑ c : K, if hit (move finish c x) (finish (move finish c x)) then 1 else (0 : ℕ)) ≤ limit
+  simp only [same stable]
+  unfold move
+  cases h : finish x with
+  | none => simp [hit]
+  | some p =>
+    rcases p with ⟨s,a⟩
+    simp only [hit,adjusted,seen,← Finset.card_filter]
+    exact (MaskedEta.preimage_le (fun c => MaskedEta.key a.req (pad s x + c + a.shift))
+      ((MaskedEta.key_inj a.req).comp
+        ((add_left_injective a.shift).comp (add_right_injective (pad s x))))
+      (a.past a.world).run.2 _ (fun _ h => h)).trans a.bound
+
+theorem count {finish : Tape → End P limit} (stable : Stable finish) :
+    Fintype.card K * (∑ x : Tape, if hit x (finish x) then 1 else (0 : ℕ)) ≤
+      Fintype.card Tape * limit := by
+  let f := fun x : Tape => if hit x (finish x) then 1 else (0 : ℕ)
+  calc
+    _ = ∑ c : K, ∑ x, f (perm stable c x) := by
+      have eq (c : K) : (∑ x, f (perm stable c x)) = ∑ x, f x := Equiv.sum_comp (perm stable c) f
+      simp only [eq,Finset.sum_const,Finset.card_univ,smul_eq_mul]
+      rfl
+    _ ≤ _ := by
+      rw [Finset.sum_comm]
+      exact (Finset.sum_le_sum (fun x _ => fixed stable x)).trans (by simp)
+
+/-- Private reads consume a prefix. A successful final reservation uses
+    the next four words. Neither a block read nor a hash probe can rewind it. -/
+inductive Plan (P A B D : Type) (limit : ℕ) : ℕ → ℕ → ℕ → Type
+  | abort {j t q : ℕ} : Plan P A B D limit j t q
+  | stop {j t q : ℕ} (space : j+4 ≤ 32264) (a : Trial P limit) : Plan P A B D limit j t q
+  | take {j t q : ℕ} (n : ℕ) (space : j+n ≤ 32264)
+      (next : (Fin n → F) → Plan P A B D limit (j+n) t q) : Plan P A B D limit j t q
+  | read {j t q : ℕ} (a : A) (next : B → Plan P A B D limit j t q) : Plan P A B D limit j (t+1) q
+  | probe {j t q : ℕ} (a : A) (g : B) (next : D → Plan P A B D limit j t q) :
+      Plan P A B D limit j t (q+1)
+
+variable {j : ℕ}
+
+def chunk {j n : ℕ} (space : j+n ≤ 32264) (x : Tape) (i : Fin n) :=
+  x ⟨j+i.val,by omega⟩
+
+def play (x : Tape) (code : A → B) (oracle : Set A → A → B → D) :
+    {j t q : ℕ} → Set A → Plan P A B D limit j t q → End P limit
+  | _, _, _, _, .abort => none
+  | _, _, _, _, .stop space a => some (⟨_,space⟩,a)
+  | _, _, _, opened, .take _ space next => play x code oracle opened (next (chunk space x))
+  | _, _, _, opened, .read a next => play x code oracle (insert a opened) (next (code a))
+  | _, _, _, opened, .probe a g next => play x code oracle opened (next (oracle opened a g))
+
+theorem causal (code : A → B) (oracle : Set A → A → B → D)
+    (game : Plan P A B D limit j t q) (opened : Set A) (x : Tape) (s : Slot) (a : Trial P limit)
+    (ok : play x code oracle opened game = some (s,a)) :
+    j ≤ s.off ∧ ∀ y : Tape, (∀ i : Fin 32280, i.val < s.off → y i = x i) →
+      play y code oracle opened game = some (s,a) := by
+  induction game generalizing opened with
+  | abort => simp [play] at ok
+  | stop space b =>
+    simp only [play,Option.some.injEq,Prod.mk.injEq] at ok
+    obtain ⟨rfl,rfl⟩ := ok
+    exact ⟨le_rfl,fun _ _ => rfl⟩
+  | read a next ih => exact ih (code a) (insert a opened) ok
+  | probe a g next ih => exact ih (oracle opened a g) opened ok
+  | take n space next ih =>
+    obtain ⟨le,same⟩ := ih (chunk space x) opened ok
+    refine ⟨by omega,fun y eq => ?_⟩
+    have e : chunk space y = chunk space x := by
+      funext i
+      exact eq _ (by simp; omega)
+    rw [play,e]
+    exact same y eq
+
+/-- Interpret a successful translated allocator step with its returned
+    offset, cursor and complete slice. -/
+theorem consumed {cursor len start stop : Usize}
+    (step : reserve_aux cursor len auxLimit = ok (.Ok start,stop))
+    (next : (Fin len.val → F) → Plan P A B D limit stop.val t q) :
+    ∃ (space : start.val + len.val ≤ 32264)
+      (game : Plan P A B D limit cursor.val t q),
+      ∀ x : Tape, ∀ code oracle opened,
+      play x code oracle opened game =
+        play x code oracle opened (next (chunk space (AuxPad.clear x))) := by
+  obtain ⟨rfl,eq,le⟩ := (reserved _ _ _ _ _).mp step
+  rw [calibrated_limit.2.2,(WhirStageWeights.layout 0).1] at le
+  have space : start.val + len.val ≤ 32264 := eq ▸ le
+  generalize stop.val = k at eq next
+  subst k
+  refine ⟨space,.take _ space next,?_⟩
+  intro x code oracle opened
+  have e : chunk space (AuxPad.clear x) = chunk space x := by
+    funext i
+    unfold chunk AuxPad.clear
+    rw [ite_eq_right (by simp; omega)]
+  rw [e,play]
+
+theorem reserved_pad {cursor start stop : Usize}
+    (step : reserve_aux cursor 4#usize auxLimit = ok (.Ok start,stop)) (a : Trial P limit) :
+    ∃ (s : Slot) (game : Plan P A B D limit cursor.val t q),
+      s.off = start.val ∧ stop.val = s.off + 4 ∧
+      ∀ x : Tape, ∀ code oracle opened,
+        risk x (play x code oracle opened game) =
+          MaskedEta.posterior a.past a.world
+            {u | MaskedEta.draw a.req u (pad s (AuxPad.clear x) + a.shift) = 0} := by
+  obtain ⟨rfl,space,eq⟩ := AuxPad.allocated step
+  refine ⟨⟨_,space⟩,.stop space a,rfl,eq,?_⟩
+  intro x code oracle opened
+  rw [cleared]
+  rfl
+
+def compile (x : Tape) : {j t q : ℕ} → Plan P A B D limit j t q → Game A B D t q
+  | _, _, _, .abort => .done false
+  | _, _, _, .stop space a => .done (hit x (some (⟨_,space⟩,a)))
+  | _, _, _, .take _ space next => compile x (next (chunk space x))
+  | _, _, _, .read a next => .read a (fun b => compile x (next b))
+  | _, _, _, .probe a g next => .probe a g (fun d => compile x (next d))
+
+theorem run (x : Tape) (code : A → B) (h : A → B → D)
+    (game : Plan P A B D limit j t q) (opened : Set A) :
+    PublicLeaf.run code h (compile x game) = hit x (play x code (fun _ => h) opened game) := by
+  induction game generalizing opened with
+  | abort | stop => rfl
+  | take n space next ih => exact ih (chunk space x) opened
+  | read a next ih => exact ih (code a) (insert a opened)
+  | probe a g next ih => exact ih (h a g) opened
+
+def simulated (code : A → B) (h : Table A B D) (opened : Set A) (a : A) (g : B) :=
+  if a ∈ opened then PublicLeaf.programmed h code a g else h a (some g)
+
+theorem sim (x : Tape) (code : A → B) (h : Table A B D)
+    (game : Plan P A B D limit j t q) (opened : Set A) :
+    PublicLeaf.sim h code opened (compile x game) =
+      hit x (play x code (simulated code h) opened game) := by
+  induction game generalizing opened <;> simp only [compile,play,PublicLeaf.sim,hit,simulated, *]
+
+variable {X : Type} [Fintype X] [Fintype A] [Fintype B] [Fintype D]
+  [DecidableEq A] [DecidableEq B]
+
+abbrev Strategy (P A B D : Type) (limit j t q : ℕ) :=
+  (A → D) → Plan P A B D limit j t q
+
+variable (strategy : Strategy P A B D limit j t q)
+abbrev Coins (A B D X : Type) := Table A B D × X
+
+def result (codes : Tape → X → A → B) (x : Tape) (z : Coins A B D X) :=
+  let code := codes x z.2
+  let oracle := fun a b => z.1 a (some b)
+  play x code (fun _ => oracle) ∅ (strategy (fun a => oracle a (code a)))
+
+theorem ideal (zero : X → A → B) :
+    Fintype.card K * (∑ x : Tape, PublicLeaf.ideal zero
+      (fun labels => compile x (strategy labels)) true) ≤
+      Fintype.card (Coins A B D X) * (Fintype.card Tape * limit) := by
+  simp only [PublicLeaf.ideal,Finset.card_filter,sim]
+  rw [Finset.sum_comm,Finset.mul_sum]
+  refine le_trans (b := ∑ _ : Coins A B D X, Fintype.card Tape * limit)
+    (Finset.sum_le_sum ?_) (by simp)
+  intro z _
+  apply count
+  intro x s a ok
+  exact (causal _ _ _ _ x s a ok).2
+
+theorem actual (codes : Tape → X → A → B) (x : Tape) :
+    PublicLeaf.actual (codes x) (fun labels => compile x (strategy labels)) true =
+      ∑ z, if hit x (result strategy codes x z) then 1 else (0 : ℕ) := by
+  simp only [PublicLeaf.actual,Finset.card_filter,result,run _ _ _ _ ∅]
+  rfl
+
+theorem exposures (codes : Tape → X → A → B) (zero : X → A → B)
+    (law : ∀ x, Uniform (codes x) zero t) (width : Fintype.card B = Fintype.card K) :
+    Fintype.card K * (∑ x : Tape, ∑ z, if hit x (result strategy codes x z) then 1 else (0 : ℕ)) ≤
+      Fintype.card Tape * Fintype.card (Coins A B D X) * (limit + q) := by
+  have h := Finset.sum_le_sum (s := Finset.univ) (fun x _ => PublicLeaf.simulate (law x)
+    (fun labels => compile x (strategy labels)) true)
+  simp only [width,actual strategy codes,Finset.sum_add_distrib,← Finset.mul_sum,
+    Finset.sum_const,Finset.card_univ,smul_eq_mul] at h
+  refine h.trans ((Nat.add_le_add_right (ideal strategy zero) _).trans ?_)
+  unfold Coins
+  exact le_of_eq (by ring)
+
+theorem scaled (x : Tape) (out : End P limit) :
+    (Fintype.card K : ENNReal) * risk x out ≤
+      ((Fintype.card K * (if hit x out then 1 else 0) + 1 : ℕ) : ENNReal) := by
+  refine (mul_le_mul_of_nonneg_left (point x out) bot_le).trans (le_of_eq ?_)
+  rw [mul_add,one_div,ENNReal.mul_inv_cancel (Nat.cast_ne_zero.mpr Fintype.card_ne_zero)
+    (ENNReal.natCast_ne_top _)]
+  simp only [Nat.cast_add,Nat.cast_mul,Nat.cast_one,Nat.cast_ite,Nat.cast_zero]
+
+theorem total (codes : Tape → X → A → B) (zero : X → A → B)
+    (law : ∀ x, Uniform (codes x) zero t) (width : Fintype.card B = Fintype.card K) :
+    (Fintype.card K : ENNReal) * (∑ x : Tape, ∑ z, risk x (result strategy codes x z)) ≤
+      ((Fintype.card Tape * Fintype.card (Coins A B D X) * (limit + q + 1) : ℕ) : ENNReal) := by
+  simp only [Finset.mul_sum]
+  refine (Finset.sum_le_sum (fun x _ => Finset.sum_le_sum (fun z _ =>
+    scaled x (result strategy codes x z)))).trans ?_
+  simp only [← Nat.cast_sum]
+  apply Nat.cast_le.mpr
+  simp only [Finset.sum_add_distrib,← Finset.mul_sum,Finset.sum_const,Finset.card_univ,
+    smul_eq_mul,mul_one]
+  rw [Nat.mul_add _ (limit+q),mul_one]
+  exact Nat.add_le_add_right (exposures strategy codes zero law width) _
+
+open AuxPad (Leaf Pool)
+open AdaptiveBlocks (Address)
+open PlainHiding (fold)
+
+theorem width : Fintype.card Leaf = Fintype.card K :=
+  Fintype.card_congr basis.equivFun.symm.toEquiv
+
+def experiments {n : ℕ} (room : fold 15 ≤ n) (w : F)
+    (policy : Strategy P (Address 15 n) Leaf D limit 0 106 q) :=
+  ∑ x : Tape, ∑ z : Pool D n, risk x (result policy
+    (fun y => PublicLeaf.word room (by decide : 2^15 = 32280+488) w (AuxPad.clear y)) x z)
+
+theorem gold (hash : TaggedTree.Node D) (blank : D) (cached : ℕ → Bool)
+    (bits : Usize) (x r : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^15) (size : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : fold 15 ≤ bits.val,
+      ∀ (limit q : ℕ) (policy : AuthPath.View D (bits.val-fold 15) →
+        Plan P (Address 15 bits.val) Leaf D limit 0 106 q),
+      (Fintype.card K : ENNReal) * experiments room (DomainRoot.value r)
+        (fun labels => policy (AuthPath.view hash blank labels)) ≤
+        ((Fintype.card Tape * Fintype.card (Pool D bits.val) * (limit + q + 1) : ℕ) : ENNReal) := by
+  rw [length,size] at fits
+  have room : fold 15 ≤ bits.val := by
+    have h := (Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp fits
+    exact le_trans (by decide : fold 15 ≤ 15) h
+  refine ⟨room,?_⟩
+  intro limit q policy
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length size fits)
+    cached (DomainRoot.value r)
+  let fit : 2^15 = 32280+488 := by decide
+  exact total (fun labels => policy (AuthPath.view hash blank labels))
+    (fun y => PublicLeaf.word room fit (DomainRoot.value r) (AuxPad.clear y))
+    (PublicLeaf.word room fit (DomainRoot.value r) 0)
+    (fun y => PublicLeaf.uniform room enc fit rfl
+      (DomainRoot.gold_accepted x r bits pass).2.2 (by decide : (106+1)*4 ≤ 488)
+      (AuxPad.clear y) 0) width
+
+end
+end lift_budget.AuxCursor
+
+#print axioms lift_budget.AuxCursor.idx_inj
+#print axioms lift_budget.AuxCursor.cleared
+#print axioms lift_budget.AuxCursor.earlier
+#print axioms lift_budget.AuxCursor.adjusted
+#print axioms lift_budget.AuxCursor.point
+#print axioms lift_budget.AuxCursor.same
+#print axioms lift_budget.AuxCursor.fixed
+#print axioms lift_budget.AuxCursor.count
+#print axioms lift_budget.AuxCursor.causal
+#print axioms lift_budget.AuxCursor.consumed
+#print axioms lift_budget.AuxCursor.reserved_pad
+#print axioms lift_budget.AuxCursor.run
+#print axioms lift_budget.AuxCursor.sim
+#print axioms lift_budget.AuxCursor.ideal
+#print axioms lift_budget.AuxCursor.actual
+#print axioms lift_budget.AuxCursor.exposures
+#print axioms lift_budget.AuxCursor.scaled
+#print axioms lift_budget.AuxCursor.total
+#print axioms lift_budget.AuxCursor.width
+#print axioms lift_budget.AuxCursor.gold
