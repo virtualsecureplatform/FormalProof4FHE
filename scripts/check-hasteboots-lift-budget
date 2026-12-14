@@ -67,7 +67,7 @@ def check_inverse_sources(source):
             "Field<Value = u64> + TransparentWrapper<u64>" not in prime64):
         raise SystemExit("Review the 64-bit NTT slice representation and normalization")
     expected = {
-        "build_batched_weights_for": "b33943da8db3c41da8d8e8dc0e541276ca7b88d5c414fc373bc35415ef40406e",
+        "build_batched_weights_for": "9d8d988095a13191a176ac3ec070e982d7acaa6c0b5f557cf3c83ab301bcfb19",
         "eval_batched_weights_on_final_cube_with_ntt": "0dcdcd14830f0de91e65f4c0627b7eddb3255b9b47cfa207caeb02e39eb05b14",
         "build_base_query_lane_weights": "6bece6b3d83c888c0d46f49a8f683b5896ef82a4fc83042bf16ad478efc28e3a",
         "ntt_coordinates": "a8207d7fbeb648435e98b8cd92995f49e599841da02be3d463ddc6f45a1d2ce5",
@@ -529,7 +529,8 @@ def extract(path):
     side, = re.findall(r"^enum ExtensionSide<.*?^}", source, re.M | re.S)
     maps.extend([kernel, side])
     for name in ("scalar_row", "scalar_diagonal", "query_kernel",
-                 "extension_work", "extension_side_into", "extension_pair_into", "batch_seed_into"):
+                 "extension_work", "extension_side_into", "extension_pair_into", "batch_seed_into",
+                 "copy_weight_lane"):
         selector, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
         maps.append(selector)
     copy_coordinate, = re.findall(r"^fn copy_coordinate<.*?^}", source, re.M | re.S)
@@ -1110,6 +1111,7 @@ def main():
       + "\n" + proof.with_name("LiftExtensionBuffer.lean.in").read_text()
       + "\n" + proof.with_name("LiftQueryBatch.lean.in").read_text()
       + "\n" + proof.with_name("LiftQuerySeed.lean.in").read_text()
+      + "\n" + proof.with_name("LiftWeightLayout.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
@@ -1260,6 +1262,11 @@ def main():
         "QuerySeed.add_exact", "QuerySeed.scale_exact", "QuerySeed.seed_loop",
         "QuerySeed.run_exact", "QuerySeed.prepare_exact", "QuerySeed.weighted_append",
         "QuerySeed.flattened", "QuerySeed.build_exact",
+        "WeightLayout.copy_exact", "WeightLayout.run_exact", "WeightLayout.schedule_exact",
+        "WeightLayout.blank_read", "WeightLayout.finish_exact", "WeightLayout.decoded",
+        "WeightLayout.unique", "WeightLayout.active", "WeightLayout.capacity",
+        "WeightLayout.physical", "WeightLayout.build_exact", "WeightLayout.shift",
+        "WeightLayout.dimensions",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

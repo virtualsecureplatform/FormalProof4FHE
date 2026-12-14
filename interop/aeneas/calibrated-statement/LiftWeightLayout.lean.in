@@ -1,0 +1,244 @@
+namespace lift_budget.WeightLayout
+
+open Coordinates (Row atIndex)
+open ExtensionBuffer (chunk chunk_len chunk_read chunk_write visit)
+open WeightBlocks (Tree jobs_perm)
+open QueryBatch (Grid Holds zeros)
+open ExtensionRows (blank)
+open Transpose (stored)
+
+def copy (dst row : Slice Row) := copy_weight_lane (RowCopy.plainCopy Row) dst row
+
+theorem copy_exact (dst row : Slice Row) (fit : row.val.length ≤ dst.val.length) :
+    ∃ out, copy dst row = ok out ∧ out.val.length = dst.val.length ∧
+      ∀ j, atIndex out j = if j < row.val.length then atIndex row j else atIndex dst j := by
+  have le : row.len ≤ dst.length := fit
+  obtain ⟨⟨s,back⟩,run,_,len,restore⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeToUsizeSlice.index_mut.step_spec ⟨row.len⟩ dst le)
+  have same : s.len = row.len := by
+    apply UScalar.eq_of_val_eq
+    exact len
+  refine ⟨back row,?_,?_,?_⟩
+  · simp only [copy,copy_weight_lane,Slice.index_mut_SliceIndexRangeToUsizeSliceInst,run,
+      bind_tc_ok,core.slice.Slice.copy_from_slice,same,↓reduceIte]
+  · rw [restore,List.length_setSlice!]
+  intro j
+  unfold atIndex
+  rw [restore]
+  split
+  · rw [List.setSlice!_getElem?_middle _ _ _ _ (by omega),Nat.sub_zero]
+  · rw [List.setSlice!_getElem?_same _ _ _ _ (by omega)]
+
+def run (w lanes : ℕ) (src : Slice Row) : List ℕ → Slice Row → Result (Slice Row)
+  | [], dst => ok dst
+  | i::rest, dst => do
+    let part ← copy (chunk lanes i dst) (chunk w i src)
+    run w lanes src rest (dst.setSlice! (i*lanes) part.val)
+
+theorem run_exact (w lanes cells : ℕ) (width : w ≤ lanes)
+    (src : Slice Row) (source : src.val.length = cells*w)
+    (order : List ℕ) (fits : ∀ i ∈ order, i < cells)
+    (dst : Slice Row) (size : cells*lanes ≤ dst.val.length) :
+    ∃ out, run w lanes src order dst = ok out ∧ out.val.length = dst.val.length ∧
+      ∀ i j, j < lanes → atIndex out (i*lanes+j) =
+        if i ∈ order ∧ j < w then atIndex src (i*w+j) else atIndex dst (i*lanes+j) := by
+  induction order generalizing dst with
+  | nil => exact ⟨dst,rfl,rfl,fun _ _ _ => by simp⟩
+  | cons k rest ih =>
+    have lt : k+1 ≤ cells := fits k (by simp)
+    have input := chunk_len w k src (by rw [source]; exact Nat.mul_le_mul_right _ lt)
+    have fit := (Nat.mul_le_mul_right lanes lt).trans size
+    have output := chunk_len lanes k dst fit
+    obtain ⟨part,call,len,post⟩ := copy_exact (chunk lanes k dst) (chunk w k src)
+      (by rw [input,output]; exact width)
+    rw [output] at len
+    let next := dst.setSlice! (k*lanes) part.val
+    have sz : next.val.length = dst.val.length := List.length_setSlice! _ _ _
+    obtain ⟨out,more,lo,h⟩ := ih (fun i hi => fits i (List.mem_cons_of_mem _ hi))
+      next (by rwa [sz])
+    refine ⟨out,by rw [run,call,bind_tc_ok,more],lo.trans sz,?_⟩
+    intro i j hj
+    rw [h i j hj,← chunk_read lanes i next j hj,chunk_write _ _ _ dst part len fit]
+    by_cases eq : i = k
+    · subst i
+      rw [ite_eq_left rfl,post,input,chunk_read _ _ _ _ hj]
+      by_cases small : j < w
+      · rw [ite_eq_left small,chunk_read _ _ _ _ small]
+        simp [small]
+      · simp [small]
+    · simp only [ite_false,chunk_read _ _ _ _ hj,List.mem_cons,eq,false_or]
+
+def schedule (tree : Tree) (w lanes cells : ℕ) (src : Slice Row) :=
+  visit tree (decide (4096 ≤ cells)) (min (cells*lanes / lanes) (src.val.length / w))
+
+theorem schedule_exact (tree : Tree) (w lanes cells : ℕ) (pos : 0 < w) (width : w ≤ lanes)
+    (src : Slice Row) (source : src.val.length = cells*w) :
+    (schedule tree w lanes cells src).Perm (List.range cells) := by
+  rw [schedule,source,Nat.mul_div_cancel _ (by omega : 0 < lanes),Nat.mul_div_cancel _ pos,
+    min_self,visit]
+  split
+  · rw [List.range_eq_range']
+    exact jobs_perm _ _ _
+  · exact List.Perm.refl _
+
+def finish (tree : Tree) (w lanes cells total : ℕ) (cap : total ≤ Usize.max) (src : Slice Row) :=
+  if w = lanes ∧ total = cells*w then ok src
+  else run w lanes src (schedule tree w lanes cells src) (zeros total cap)
+
+def Layout (w lanes cells total : ℕ) (src out : Slice Row) :=
+  out.val.length = total ∧ ∀ i j, j < lanes → i*lanes+j < total →
+    atIndex out (i*lanes+j) = if i < cells ∧ j < w then atIndex src (i*w+j) else blank
+
+theorem blank_read (total : ℕ) (cap : total ≤ Usize.max) (k : ℕ) (lt : k < total) :
+    atIndex (zeros total cap) k = blank := by
+  simp only [zeros,atIndex,List.getElem?_replicate,ite_eq_left lt,Option.getD_some]
+
+theorem finish_exact (tree : Tree) (w lanes cells total : ℕ) (cap : total ≤ Usize.max)
+    (pos : 0 < w) (width : w ≤ lanes) (room : cells*lanes ≤ total)
+    (src : Slice Row) (source : src.val.length = cells*w) :
+    ∃ out, finish tree w lanes cells total cap src = ok out ∧ Layout w lanes cells total src out := by
+  unfold finish
+  split
+  · next direct =>
+      obtain ⟨rfl,rfl⟩ := direct
+      refine ⟨src,rfl,source,?_⟩
+      intro i j hj fit
+      have lt : i < cells := by
+        by_contra! h
+        have := Nat.mul_le_mul_right w h
+        omega
+      rw [ite_eq_left ⟨lt,hj⟩]
+  · have perm := schedule_exact tree w lanes cells pos width src source
+    have size : (zeros total cap).val.length = total := List.length_replicate
+    obtain ⟨out,call,len,h⟩ := run_exact w lanes cells width src source _
+      (fun i hi => List.mem_range.mp (perm.mem_iff.mp hi)) (zeros total cap) (by rwa [size])
+    refine ⟨out,call,len.trans size,?_⟩
+    intro i j hj fit
+    rw [h i j hj,blank_read _ _ _ fit]
+    simp only [perm.mem_iff,List.mem_range]
+
+def padded (w cells : ℕ) (x : Grid) : Grid :=
+  fun i j d => if i < cells ∧ j < w then x i j d else 0
+
+theorem decoded (w lanes cells rows : ℕ) (src out : Slice Row) (x : Grid)
+    (hx : Holds w cells src x) (post : Layout w lanes cells (rows*lanes) src out) :
+    Holds lanes rows out (padded w cells x) := by
+  refine ⟨post.1,?_⟩
+  intro i hi j hj d
+  rw [post.2 i j hj (Padding.locate _ _ _ _ hi hj),padded]
+  split
+  · next h => exact hx.2 i h.1 j h.2 d
+  · rw [blank,Coordinates.assemble_read,QuerySelect.zero]
+
+theorem unique (w lanes cells total : ℕ) (positive : 0 < lanes) (src a b : Slice Row)
+    (ha : Layout w lanes cells total src a) (hb : Layout w lanes cells total src b) :
+    a = b := by
+  apply Subtype.ext
+  apply List.ext_getElem (ha.1.trans hb.1.symm)
+  intro k ka kb
+  have lt : k < total := ka.trans_eq ha.1
+  have eq : k/lanes*lanes+k%lanes = k := by rw [Nat.mul_comm,Nat.div_add_mod]
+  have fit := eq.trans_lt lt
+  have hit := (ha.2 _ _ (Nat.mod_lt k positive) fit).trans (hb.2 _ _ (Nat.mod_lt k positive) fit).symm
+  simpa only [eq,atIndex,List.getElem?_eq_getElem ka,List.getElem?_eq_getElem kb,
+    Option.getD_some] using hit
+
+theorem active (target laneVars totalVars : ℕ) (space : target+laneVars ≤ totalVars) :
+    2^target * 2^laneVars ≤ (2^totalVars : ℕ) := by
+  rw [← pow_add]
+  exact Nat.pow_le_pow_right (by decide) space
+
+theorem capacity (w target laneVars totalVars : ℕ)
+    (width : w ≤ 2^laneVars) (space : target+laneVars ≤ totalVars)
+    (cap : 2^totalVars ≤ Usize.max) : 2^target*w ≤ Usize.max :=
+  (Nat.mul_le_mul_left _ width).trans ((active _ _ _ space).trans cap)
+
+open QuerySeed (Request Valid jobs weighted)
+open Coordinates (decode)
+
+noncomputable def build (tree : Tree) (w : Usize) (target laneVars totalVars : ℕ)
+    (width : w.val ≤ 2^laneVars) (space : target+laneVars ≤ totalVars)
+    (cap : 2^totalVars ≤ Usize.max) (rs : List Request) (gamma : Row) := do
+  if rs.isEmpty then return (zeros _ cap,blank)
+  let (src,claim) ← QuerySeed.build w target (capacity _ _ _ _ width space cap) rs gamma
+  let out ← finish tree w.val (2^laneVars) (2^target) (2^totalVars) cap src
+  ok (out,claim)
+
+theorem physical (laneVars totalVars : ℕ) (le : laneVars ≤ totalVars) :
+    (2^(totalVars-laneVars) : ℕ)*2^laneVars = 2^totalVars := by
+  rw [← pow_add,Nat.sub_add_cancel le]
+
+theorem build_exact (tree : Tree) (w : Usize) (pos : 0 < w.val) (target laneVars totalVars : ℕ)
+    (width : w.val ≤ 2^laneVars) (space : target+laneVars ≤ totalVars)
+    (cap : 2^totalVars ≤ Usize.max) (rs : List Request) (gamma : Row)
+    (valid : ∀ r ∈ rs, Valid w.val target r) :
+    ∃ out claim, build tree w target laneVars totalVars width space cap rs gamma = ok (out,claim) ∧
+      out.val.length = 2^totalVars ∧
+      Holds (2^laneVars) (2^(totalVars-laneVars)) out
+        (padded w.val (2^target)
+          (QueryBatch.accumulate w.val 0 (jobs w.val (decode gamma) rs 0) 0)) ∧
+      decode claim = weighted (decode gamma) 0 (rs.flatMap fun r => r.values.val) := by
+  have len := physical laneVars totalVars (by omega)
+  cases rs with
+  | nil =>
+    refine ⟨zeros _ cap,blank,rfl,List.length_replicate,⟨?_,?_⟩,?_⟩
+    · rw [len]; exact List.length_replicate
+    · intro i hi j hj d
+      have fit := (Padding.locate _ _ _ _ hi hj).trans_eq len
+      rw [blank_read _ _ _ fit,blank,Coordinates.assemble_read,QuerySelect.zero]
+      simp [jobs,QueryBatch.accumulate,padded]
+    · simp [decode,blank,Coordinates.assemble_read,QuerySelect.zero,weighted]
+  | cons r rs =>
+    obtain ⟨src,claim,call,hx,hc⟩ := QuerySeed.build_exact w pos target
+      (capacity _ _ _ _ width space cap) _ gamma valid
+    obtain ⟨out,run,post⟩ := finish_exact tree _ _ _ _ cap pos width (active _ _ _ space) src hx.1
+    refine ⟨out,claim,?_,post.1,?_,hc⟩
+    · simp only [build,List.isEmpty_cons,Bool.false_eq_true,ite_false,call,bind_tc_ok,run]
+    · apply decoded _ _ _ _ src out _ hx
+      rwa [len]
+
+theorem shift (n : Usize) (small : n.val < System.Platform.numBits) :
+    ∃ k : Usize, 1#usize <<< n = ok k ∧ k.val = 2^n.val := by
+  obtain ⟨k,run,h,_⟩ := WP.spec_imp_exists (Usize.ShiftLeft_spec (x := 1#usize) (y := n) small)
+  have bound : 2^n.val < Usize.size := by
+    rw [Usize.size,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    exact Nat.pow_lt_pow_right (by decide) small
+  refine ⟨k,run,?_⟩
+  rw [h,Nat.shiftLeft_eq,show (1#usize).val = 1 by decide,one_mul,Nat.mod_eq_of_lt bound]
+
+theorem dimensions (w target laneVars totalVars : Usize)
+    (width : w.val ≤ 2^laneVars.val) (space : target.val+laneVars.val ≤ totalVars.val)
+    (small : totalVars.val < System.Platform.numBits) :
+    ∃ total lanes cells dense activeLen : Usize,
+      1#usize <<< totalVars = ok total ∧ total.val = 2^totalVars.val ∧
+      1#usize <<< laneVars = ok lanes ∧ lanes.val = 2^laneVars.val ∧
+      1#usize <<< target = ok cells ∧ cells.val = 2^target.val ∧
+      cells*w = ok dense ∧ dense.val = cells.val*w.val ∧
+      cells*lanes = ok activeLen ∧ activeLen.val = cells.val*lanes.val ∧
+      activeLen.val ≤ total.val := by
+  obtain ⟨total,et,ht⟩ := shift totalVars small
+  obtain ⟨lanes,el,hl⟩ := shift laneVars (by omega)
+  obtain ⟨cells,ec,hc⟩ := shift target (by omega)
+  have bound : total.val ≤ Usize.max := by scalar_tac
+  have fit : cells.val*lanes.val ≤ total.val := by
+    rw [hc,hl,ht]; exact active _ _ _ space
+  have raw := Nat.mul_le_mul_left cells.val (width.trans_eq hl.symm)
+  obtain ⟨dense,ed,hd⟩ := WP.spec_imp_exists (Usize.mul_spec (x := cells) (y := w) (by omega))
+  obtain ⟨activeLen,ea,ha⟩ := WP.spec_imp_exists (Usize.mul_spec (x := cells) (y := lanes) (by omega))
+  exact ⟨total,lanes,cells,dense,activeLen,et,ht,el,hl,ec,hc,ed,hd,ea,ha,by omega⟩
+
+end lift_budget.WeightLayout
+
+#print axioms lift_budget.WeightLayout.copy_exact
+#print axioms lift_budget.WeightLayout.run_exact
+#print axioms lift_budget.WeightLayout.schedule_exact
+#print axioms lift_budget.WeightLayout.blank_read
+#print axioms lift_budget.WeightLayout.finish_exact
+#print axioms lift_budget.WeightLayout.decoded
+#print axioms lift_budget.WeightLayout.unique
+#print axioms lift_budget.WeightLayout.active
+#print axioms lift_budget.WeightLayout.capacity
+#print axioms lift_budget.WeightLayout.physical
+#print axioms lift_budget.WeightLayout.build_exact
+#print axioms lift_budget.WeightLayout.shift
+#print axioms lift_budget.WeightLayout.dimensions
