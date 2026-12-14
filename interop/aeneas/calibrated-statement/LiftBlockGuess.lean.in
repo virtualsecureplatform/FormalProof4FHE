@@ -1,0 +1,197 @@
+namespace lift_budget.BlockGuess
+open PlainHiding AdaptiveBlocks FormalProof4FHE.HasteBoots
+open scoped Classical
+noncomputable section
+
+variable {K P T : Type} [_root_.Field K] [Fintype K] {w : K} {p s m n k t : ℕ}
+
+def matchesAt (y : Fin t → Block K k) (g : Block K k)
+    (v : Fin (t+1) × Fin (2^fold k) → K) :=
+  (∀ (i : Fin t) j, v (i.succ,j) = y i j) ∧ ∀ j, v (0,j) = g j
+
+omit [_root_.Field K] in
+/-- Change just the fresh block in the vector of distinct sampled coordinates. -/
+theorem equal_guesses (draw : Draws (t+1) k n) (room : fold k ≤ n)
+    (fresh : ∀ i : Fin t, draw i.succ ≠ draw 0)
+    (y : Fin t → Block K k) (g h : Block K k) :
+    (Finset.univ.filter fun z : Fin (distinctCount draw room) → K =>
+      matchesAt y g (fun j => z (rank draw room j))).card =
+    (Finset.univ.filter fun z : Fin (distinctCount draw room) → K =>
+      matchesAt y h (fun j => z (rank draw room j))).card := by
+  let change : Fin (distinctCount draw room) → Equiv.Perm K := fun r =>
+    let x := (indices draw room r).val
+    let j : Fin (2^fold k) := ⟨x % _, Nat.mod_lt _ (by positivity)⟩
+    if x / 2^fold k = (draw 0).val then Equiv.swap (g j) (h j) else Equiv.refl K
+  have atRank (i : Fin (t+1)) (j : Fin (2^fold k)) :
+      change (rank draw room (i,j)) =
+        if draw i = draw 0 then Equiv.swap (g j) (h j) else Equiv.refl K := by
+    have val : (indices draw room (rank draw room (i,j))).val =
+        2^fold k * (draw i).val + j.val := by
+      rw [replay,Nat.mul_comm]
+      rfl
+    simp only [change,val]
+    rw [Nat.mul_add_div (by positivity),Nat.div_eq_of_lt j.isLt,
+      add_zero]
+    have hj : (⟨(2^fold k * (draw i).val + j.val) % _, Nat.mod_lt _ (by positivity)⟩ :
+        Fin (2^fold k)) = j := by
+      exact Fin.ext ((Nat.mul_add_mod _ _ _).trans (Nat.mod_eq_of_lt j.isLt))
+    simp only [hj,Fin.ext_iff]
+  rw [Finset.card_filter,Finset.card_filter,← (Equiv.piCongrRight change).sum_comp]
+  apply Finset.sum_congr rfl
+  intro z _
+  simp only [matchesAt,Equiv.piCongrRight_apply,Pi.map,atRank,fresh,ite_false,ite_true,
+    Equiv.refl_apply,Equiv.swap_apply_eq_iff,Equiv.swap_apply_left]
+  congr 1
+
+variable (room : fold k ≤ n) (enc : Encoder K P T m n w)
+    (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n))
+    (enough : (t+1)*4 ≤ s) (plan : Plan (Address k n) (Block K k) t) (head : Fin p → K)
+
+include enc fit root enough in
+/-- Exact conditional uniformity, also for repeated openings and impossible histories. -/
+theorem conditional (y : Fin t → Block K k) (a : Address k n)
+    (fresh : ∀ i, path plan y i ≠ a) (g : Block K k) :
+    let hist := Finset.univ.filter fun tape => answers room w size plan head tape = y
+    Fintype.card (Block K k) * (hist.filter fun tape =>
+      reader room w (load size head tape) a = g).card = hist.card := by
+  intro hist
+  let draw : Draws (t+1) k n := Fin.cons a (path plan y)
+  let read := fun tape => reader room w (load size head tape) a
+  have cnt (h : Block K k) :
+      (hist.filter fun tape => read tape = h).card =
+      Fintype.card (Fin (s-distinctCount draw room) → K) *
+        (Finset.univ.filter fun z : Fin (distinctCount draw room) → K =>
+          matchesAt y h (fun j => z (rank draw room j))).card := by
+    have eq := flat_count draw room enc size fit ((count_le _ _).trans enough) root head
+      (Finset.univ.filter (matchesAt y h))
+    simp only [reader_exact room enc fit root,Result.ok.injEq,Finset.mem_filter,
+      Finset.mem_univ,true_and,exists_eq_right'] at eq
+    rw [← eq]
+    unfold hist
+    rw [Finset.filter_filter]
+    congr 1
+    ext tape
+    simp only [Finset.mem_filter,answers,play_iff]
+    simp only [draw,matchesAt,Fin.cons_succ,Fin.cons_zero,
+      read,funext_iff]
+  have eq := Finset.sum_card_fiberwise_eq_card_filter hist Finset.univ read
+  simp only [Finset.mem_univ,Finset.filter_true] at eq
+  refine Eq.trans ?_ eq
+  rw [← Finset.card_univ,← smul_eq_mul,← Finset.sum_const]
+  apply Finset.sum_congr rfl
+  intro h _
+  rw [cnt g,cnt h,equal_guesses draw room (by simpa [draw] using fresh) y g h]
+
+def hit (guess : (Fin t → Block K k) → Address k n × Block K k) (tape : Fin s → K) :=
+  let y := answers room w size plan head tape
+  (∀ i, path plan y i ≠ (guess y).1) ∧
+    reader room w (load size head tape) (guess y).1 = (guess y).2
+
+include enc fit root enough in
+theorem single (guess : (Fin t → Block K k) → Address k n × Block K k) :
+    Fintype.card (Block K k) *
+      (Finset.univ.filter (hit room size plan head guess (w := w))).card ≤
+    Fintype.card (Fin s → K) := by
+  let f := answers room w size plan head
+  have splitHist (u : Finset (Fin s → K)) :
+      u.card = ∑ y, (u.filter fun tape => f tape = y).card := by
+    simpa using (Finset.sum_card_fiberwise_eq_card_filter u Finset.univ f).symm
+  rw [← Finset.card_univ (α := Fin s → K),splitHist,splitHist Finset.univ,Finset.mul_sum]
+  apply Finset.sum_le_sum
+  intro y _
+  by_cases fresh : ∀ i, path plan y i ≠ (guess y).1
+  · refine le_trans (Nat.mul_le_mul_left _ (Finset.card_le_card ?_))
+      (conditional room enc size fit root enough plan head y _ fresh (guess y).2).le
+    intro tape ht
+    simp only [Finset.mem_filter,hit] at ht ⊢
+    exact ⟨⟨ht.1.1,ht.2⟩,by simpa [← ht.2,f] using ht.1.2.2⟩
+  · have empty : ((Finset.univ.filter (hit room size plan head guess (w := w))).filter
+        fun tape => f tape = y) = ∅ := by
+      ext tape
+      simp only [Finset.mem_filter,Finset.notMem_empty,iff_false]
+      rintro ⟨⟨_,h⟩,rfl⟩
+      exact fresh h.1
+    rw [empty,Finset.card_empty,mul_zero]
+    exact Nat.zero_le _
+
+include enc fit root enough in
+/-- Each guess can use all prior decoded openings. No independence between guesses. -/
+theorem many {q : ℕ} (guess : Fin q → (Fin t → Block K k) → Address k n × Block K k) :
+    Fintype.card (Block K k) *
+      (Finset.univ.filter fun tape => ∃ i, hit room size plan head (guess i) tape (w := w)).card ≤
+    q * Fintype.card (Fin s → K) := by
+  let events := fun i => Finset.univ.filter (hit room size plan head (guess i) (w := w))
+  have union : (Finset.univ.filter fun tape =>
+      ∃ i, hit room size plan head (guess i) tape (w := w)) = Finset.univ.biUnion events := by
+    ext
+    simp [events]
+  rw [union]
+  refine le_trans (Nat.mul_le_mul_left _ Finset.card_biUnion_le) ?_
+  rw [Finset.mul_sum]
+  exact (Finset.sum_le_sum (fun i _ => single room enc size fit root enough plan head
+    (guess i))).trans (by simp)
+
+open StagedFFT (F)
+
+theorem gold (lookup : ℕ → Option T) (getRoot : T → U64)
+    (width vars initial bits : Usize) (x r : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (plan : Plan (Address k bits.val) (Block F k) initial.val)
+        (head : Fin (2^(vars.val + PlainLayout.lanes width)) → F) (q : ℕ)
+        (guess : Fin q → (Fin initial.val → Block F k) → Address k bits.val × Block F k),
+        Fintype.card (Block F k) * (Finset.univ.filter fun tape =>
+          ∃ i, hit room size plan head (guess i) tape (w := DomainRoot.value r)).card ≤
+        q * Fintype.card (Fin suffix → F) := by
+  rw [length,count] at fits
+  let encoder := StagedFFT.encode (StagedFFT.inputs len domain length count fits) lookup getRoot r
+  obtain ⟨room,suffix,size,bound,_⟩ :=
+    AdaptiveBlocks.gold_simulator (C := Unit) width vars initial bits x r setup pass encoder
+  refine ⟨room,suffix,size,bound,?_⟩
+  intro strategy table q guess
+  exact many room encoder size rfl (DomainRoot.gold_accepted x r bits pass).2.2
+    (by omega) strategy table guess
+
+/-- One distinguishing test on the seeded field sampler suffices for the guessing bound.
+    Independent auxiliary inputs, including an ideal hash table, can be sampled in C. -/
+theorem seeded {C : Type} [Fintype C] [Nonempty C] {q : ℕ}
+    (room : fold k ≤ n) (enc : Encoder K P T m n w)
+    (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n))
+    (enough : (t+1)*4 ≤ s) (strategy : C → Plan (Address k n) (Block K k) t)
+    (head : Fin p → K) (guess : C → Fin q → (Fin t → Block K k) → Address k n × Block K k)
+    (expand : Seed → Fin s → K) :
+    let test := fun c tape => ∃ i, hit room size (strategy c) head (guess c i) tape (w := w)
+    rate expand test ≤ (q : ℚ) / Fintype.card (Block K k) + gap expand test := by
+  intro test
+  have ideal : rate id test ≤ (q : ℚ) / Fintype.card (Block K k) := by
+    unfold rate
+    rw [div_le_div_iff₀ (by positivity) (by positivity)]
+    norm_cast
+    rw [Nat.mul_comm,Finset.card_filter,Fintype.sum_prod_type,Finset.mul_sum]
+    refine le_trans (Finset.sum_le_sum (fun c _ => ?_))
+      (show (∑ _ : C, q * Fintype.card (Fin s → K)) ≤
+        q * Fintype.card (C × (Fin s → K)) by simp [mul_left_comm])
+    have h := many room enc size fit root enough (strategy c) head (guess c)
+    rw [Finset.card_filter] at h
+    refine le_trans (le_of_eq ?_) h
+    congr 1
+    apply Finset.sum_congr rfl
+    intro tape _
+    congr 1
+  unfold gap
+  linarith [le_abs_self (rate expand test - rate id test)]
+
+end
+end lift_budget.BlockGuess
+
+#print axioms lift_budget.BlockGuess.equal_guesses
+#print axioms lift_budget.BlockGuess.conditional
+#print axioms lift_budget.BlockGuess.single
+#print axioms lift_budget.BlockGuess.many
+#print axioms lift_budget.BlockGuess.gold
+#print axioms lift_budget.BlockGuess.seeded
