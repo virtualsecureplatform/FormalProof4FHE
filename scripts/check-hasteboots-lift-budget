@@ -1300,6 +1300,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxRounds.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxCommit.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxMixed.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxWorld.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1582,6 +1583,14 @@ def main():
         "AuxMixed.unfinished", "AuxMixed.agree", "AuxMixed.exchange", "AuxMixed.hide",
         "AuxMixed.openings", "AuxMixed.reorder", "AuxMixed.terminal", "AuxMixed.combine",
         "AuxMixed.gold", "AuxMixed.overlap", "AuxMixed.separate", "AuxMixed.domains",
+        "AuxWorld.distinct", "AuxWorld.member", "AuxWorld.selected", "AuxWorld.overwritten",
+        "AuxWorld.fiber", "AuxWorld.partition", "AuxWorld.resample", "AuxWorld.outside",
+        "AuxWorld.mixed", "AuxWorld.loaded", "AuxWorld.digest", "AuxWorld.compose",
+        "AuxWorld.joint", "AuxWorld.weight", "AuxWorld.mass", "AuxWorld.sum_order",
+        "AuxWorld.counts", "AuxWorld.leading", "AuxWorld.preserved", "AuxWorld.scalar",
+        "AuxWorld.integrate", "AuxWorld.reset", "AuxWorld.finite_paths", "AuxWorld.replay_paths",
+        "AuxWorld.fixed", "AuxWorld.expand", "AuxWorld.adaptive", "AuxWorld.transfer",
+        "AuxWorld.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

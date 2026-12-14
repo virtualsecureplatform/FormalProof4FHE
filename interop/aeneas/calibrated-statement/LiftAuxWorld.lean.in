@@ -1,0 +1,571 @@
+namespace lift_budget.AuxWorld
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input Byte World Coordinate law assignment shake)
+open NativeRootMessage (Digest)
+open WhirTableSlots (Tables order)
+open AuxMixed (H)
+open MaskedGroups (Layout)
+open MeasureTheory
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {r k d n : ℕ} (a : Tables r) (layout : Layout r (order a).length)
+
+abbrev Cell (k d : ℕ) := MaskedGroups.Cell a.ctx layout k d
+abbrev Index (k d : ℕ) := Cell a layout k d × Fin 64
+
+/-- Separate the simulator labels from all public streams and from
+    the spare column allocated to the auxiliary tree. -/
+def coord : Index a layout k d → Coordinate
+  | (.inr key,j) => .inl (key.val,j.val)
+  | (.inl i,j) => .inr (0 :: List.replicate (Fintype.equivFin _ i).val 0,j)
+
+theorem distinct : Function.Injective (coord (k := k) (d := d) a layout) := by
+  rintro ⟨i|x,j⟩ ⟨i'|x',j'⟩ h <;>
+    simp only [coord,Sum.inl.injEq,Sum.inr.injEq,Prod.mk.injEq] at h
+  · have eq := congrArg List.length h.1
+    simp only [List.length_cons,List.length_replicate,Nat.succ.injEq] at eq
+    obtain rfl := (Fintype.equivFin _).injective (Fin.ext eq)
+    rw [h.2]
+  · contradiction
+  · contradiction
+  · rw [show x = x' from Subtype.ext h.1,Fin.ext h.2]
+
+def cells (k d : ℕ) := Finset.univ.image (coord (k := k) (d := d) a layout)
+def values (h : H a layout k d) := Function.extend (coord a layout) (fun z => h z.1 z.2) 0
+def patch (h : H a layout k d) := OraclePosterior.override (cells a layout k d) (values a layout h)
+def read (k d : ℕ) (u : World) : H a layout k d := fun i j => u (coord a layout (i,j))
+
+theorem member (i : Index a layout k d) : coord a layout i ∈ cells a layout k d :=
+  Finset.mem_image.mpr ⟨i,Finset.mem_univ _,rfl⟩
+
+theorem selected (h : H a layout k d) (i : Index a layout k d) :
+    values a layout h (coord a layout i) = h i.1 i.2 :=
+  (distinct a layout).extend_apply _ _ _
+
+theorem overwritten (h : H a layout k d) (u : World) :
+    read a layout k d (patch a layout h u) = h := by
+  funext i j
+  unfold read patch
+  rw [OraclePosterior.override_seen _ _ _ _ (member a layout _),selected]
+
+theorem fiber (h : H a layout k d) :
+    assignment (cells a layout k d) (values a layout h) = {u | read a layout k d u = h} := by
+  ext u
+  constructor
+  · intro mem
+    funext i j
+    exact (mem _ (member a layout (i,j))).trans (selected a layout h _)
+  · intro mem c hc
+    change read a layout k d u = h at mem
+    obtain ⟨z,_,rfl⟩ := Finset.mem_image.mp hc
+    rw [selected,← mem]
+    rfl
+
+theorem partition (k d : ℕ) (e : Set World) (meas : MeasurableSet e) :
+    law e = ∑ h : H a layout k d, law (assignment (cells a layout k d) (values a layout h) ∩ e) := by
+  have cover : e = ⋃ h : H a layout k d, assignment (cells a layout k d) (values a layout h) ∩ e := by
+    ext u
+    simp only [Set.mem_iUnion,Set.mem_inter_iff,fiber,Set.mem_ofPred_eq]
+    exact ⟨fun hu => ⟨_,rfl,hu⟩,fun ⟨_,_,hu⟩ => hu⟩
+  conv_lhs => rw [cover]
+  rw [measure_iUnion _ (fun h => (InputIndexedOracle.assignment_measurable _ _).inter meas),
+    tsum_fintype]
+  intro h g ne
+  refine Set.disjoint_left.mpr ?_
+  rintro u ⟨hu,_⟩ ⟨gu,_⟩
+  rw [fiber] at hu gu
+  exact ne (Eq.trans (Eq.symm hu) gu)
+
+theorem resample (k d : ℕ) (e : Set World) (meas : MeasurableSet e) :
+    (Fintype.card (H a layout k d) : ENNReal) * law e =
+      ∑ h : H a layout k d, law ((patch a layout h) ⁻¹' e) := by
+  have total := partition a layout k d Set.univ MeasurableSet.univ
+  simp only [Set.inter_univ,InputIndexedOracle.assignment_mass,measure_univ,
+    Finset.sum_const,Finset.card_univ,nsmul_eq_mul] at total
+  conv_lhs => rw [partition a layout k d e meas]
+  simp only [OraclePosterior.assignment_event _ _ e meas,InputIndexedOracle.assignment_mass,
+    ← Finset.mul_sum,← mul_assoc,← total,one_mul,patch]
+
+variable (aux : Digest) (small : n - PlainHiding.fold 15 ≤ 64)
+    (apart : a.ctx ≠ aux ∨ PlainHiding.fold k ≠ PlainHiding.fold 15 ∨ ∀ j, layout.size j ≠ 1)
+
+def install (h : H a layout k d) (ah : AuxOracle.H n) (u : World) :=
+  AuxOracle.patch aux ah (patch a layout h u)
+
+include apart in
+theorem outside (z : Index a layout k d) : coord a layout z ∉ AuxOracle.cells aux n := by
+  intro mem
+  obtain ⟨⟨j,_|b,i⟩,_,eq⟩ := Finset.mem_image.mp mem <;>
+    rcases z with ⟨x|y,l⟩ <;>
+    simp only [AuxOracle.coord,coord,Sum.inl.injEq,Sum.inr.injEq,Prod.mk.injEq] at eq
+  · have bad : (87 : InputIndexedOracle.Byte) = 0 :=
+      congrArg (fun xs : Input => xs.headD 0) eq.1
+    exact (by decide : (87 : InputIndexedOracle.Byte) ≠ 0) bad
+  · contradiction
+  · contradiction
+  · apply AuxMixed.separate (d := d) a layout aux apart j b
+    rw [eq.1]
+    exact y.property
+
+include apart in
+theorem mixed (h : H a layout k d) (ah : AuxOracle.H n) (u : World) :
+    read a layout k d (install a layout aux h ah u) = h := by
+  funext i j
+  unfold read install AuxOracle.patch
+  rw [OraclePosterior.override_unseen _ _ _ _ (outside a layout aux apart _)]
+  exact congrFun (congrFun (overwritten a layout h u) i) j
+
+include small apart in
+theorem loaded (h : H a layout k d) (ah : AuxOracle.H n) (u : World) :
+    (AuxOracle.read aux n (install a layout aux h ah u),
+      read a layout k d (install a layout aux h ah u)) = (ah,h) := by
+  rw [mixed a layout aux apart,install,AuxOracle.overwritten aux small]
+
+theorem digest (u : World) (key : MaskedGroups.Key a.ctx layout k d) :
+    InputIndexedOracle.sha512 (WhirSharedMachine.shared u) key.val =
+      read a layout k d u (.inr key) := by
+  funext j
+  simp [WhirSharedMachine.digest,InputIndexedOracle.block,shake,read,coord]
+
+theorem compose {A B : Type} [Fintype A] [Fintype B]
+    (f : A → World → World) (g : B → World → World)
+    (first : ∀ e, MeasurableSet e →
+      (Fintype.card A : ENNReal) * law e = ∑ x, law (f x ⁻¹' e))
+    (second : ∀ e, MeasurableSet e →
+      (Fintype.card B : ENNReal) * law e = ∑ y, law (g y ⁻¹' e))
+    (mg : ∀ y, Measurable (g y))
+    (e : Set World) (meas : MeasurableSet e) :
+    (Fintype.card A : ENNReal) * ((Fintype.card B : ENNReal) * law e) =
+      ∑ y, ∑ x, law ((fun u => g y (f x u)) ⁻¹' e) := by
+  rw [second e meas,Finset.mul_sum]
+  exact Finset.sum_congr rfl fun y _ => first _ (meas.preimage (mg y))
+
+include small in
+theorem joint (k d : ℕ) (e : Set World) (meas : MeasurableSet e) :
+    (Fintype.card (H a layout k d) : ENNReal) * ((Fintype.card (AuxOracle.H n) : ENNReal) * law e) =
+      ∑ ah : AuxOracle.H n, ∑ h : H a layout k d, law ((install a layout aux h ah) ⁻¹' e) := by
+  unfold install
+  exact compose (patch (k := k) (d := d) a layout) (AuxOracle.patch (n := n) aux)
+    (resample a layout k d) (AuxOracle.resample aux small)
+    (fun ah => OraclePosterior.override_measurable (AuxOracle.cells aux n) (AuxOracle.values aux ah)) e meas
+
+theorem weight {A B : Type} [Fintype A] [Fintype B]
+    (get : World → A) (getB : World → B) (set : A → B → World → World)
+    (ma : ∀ x, MeasurableSet {u | get u = x})
+    (mb : ∀ y, MeasurableSet {u | getB u = y})
+    (put : ∀ x y u, (getB (set x y u),get (set x y u)) = (y,x))
+    (split : ∀ e, MeasurableSet e →
+      (Fintype.card A : ENNReal) * ((Fintype.card B : ENNReal) * law e) =
+        ∑ y, ∑ x, law ((set x y) ⁻¹' e))
+    (f : A → B → Bool) (b : Bool) :
+    (Fintype.card A : ENNReal) * ((Fintype.card B : ENNReal) *
+      law {u | f (get u) (getB u) = b}) =
+    ((∑ x, ∑ y, if f x y = b then 1 else (0 : ℕ) : ℕ) : ENNReal) := by
+  let e := {u | f (get u) (getB u) = b}
+  have cover : e = ⋃ x : A, ⋃ y : B,
+      {u | get u = x} ∩ {u | getB u = y} ∩ { _u : World | f x y = b } := by
+    ext u
+    simp only [e,Set.mem_iUnion,Set.mem_inter_iff,Set.mem_ofPred_eq]
+    constructor
+    · exact fun yes => ⟨_,_,⟨rfl,rfl⟩,yes⟩
+    · rintro ⟨x,y,⟨rfl,rfl⟩,yes⟩
+      exact yes
+  have meas : MeasurableSet e := by
+    rw [cover]
+    refine MeasurableSet.iUnion fun x => MeasurableSet.iUnion fun y =>
+      ((ma x).inter (mb y)).inter ?_
+    by_cases hit : f x y = b <;> simp [hit]
+  rw [split e meas,Finset.sum_comm]
+  simp only [Nat.cast_sum]
+  apply Finset.sum_congr rfl
+  intro x _
+  apply Finset.sum_congr rfl
+  intro y _
+  have pre : (set x y) ⁻¹' e = { _u : World | f x y = b } := by
+    ext u
+    obtain ⟨hy,hx⟩ := Prod.mk.inj (put x y u)
+    simp only [e,Set.mem_preimage,Set.mem_ofPred_eq,hx,hy]
+  rw [pre]
+  by_cases hit : f x y = b <;> simp [hit]
+
+include small apart in
+theorem mass (f : H a layout k d → AuxOracle.H n → Bool) (b : Bool) :
+    (Fintype.card (H a layout k d) : ENNReal) * ((Fintype.card (AuxOracle.H n) : ENNReal) *
+      law {u | f (read a layout k d u) (AuxOracle.read aux n u) = b}) =
+    ((∑ h, ∑ ah, if f h ah = b then 1 else (0 : ℕ) : ℕ) : ENNReal) := by
+  refine weight (read a layout k d) (AuxOracle.read aux n) (install a layout aux) ?_ ?_
+    (loaded a layout aux small apart) (joint a layout aux small k d) f b
+  · intro h
+    rw [← fiber]
+    exact InputIndexedOracle.assignment_measurable _ _
+  · intro ah
+    rw [← AuxOracle.fiber aux small]
+    exact InputIndexedOracle.assignment_measurable _ _
+
+theorem sum_order {A B M X : Type} [Fintype A] [Fintype B] [Fintype M] [Fintype X]
+    (f : M → X → A → B → Bool) (b : Bool) :
+    (∑ m, ∑ x, ∑ h, ∑ ah, if f m x h ah = b then 1 else (0 : ℕ)) =
+      ∑ z : A × M, ∑ w : B × X, if f z.2 w.2 z.1 w.1 = b then 1 else (0 : ℕ) := by
+  rw [Fintype.sum_prod_type_right]
+  apply Finset.sum_congr rfl
+  intro m _
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro h _
+  rw [Fintype.sum_prod_type_right]
+
+variable {M X P : Type} [Fintype M] [Fintype X] {l q : ℕ}
+
+def experiment (test : AuxRounds.Event P (H a layout k d × M) l)
+    (policy : AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (codes : AuxCursor.Tape → X → AuxOracle.Addr n → AuxPad.Leaf) (b : Bool) :=
+  ∑ x : AuxCursor.Tape, ∑ m : M, ∑ y : X,
+    law {u | AuxRounds.observe test x (read a layout k d u,m)
+      (AuxCursor.result policy codes x (AuxOracle.read aux n u,y)) = b}
+
+include small apart in
+theorem counts (test : AuxRounds.Event P (H a layout k d × M) l)
+    (policy : AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (codes : AuxCursor.Tape → X → AuxOracle.Addr n → AuxPad.Leaf) (b : Bool) :
+    (Fintype.card (H a layout k d) : ENNReal) * ((Fintype.card (AuxOracle.H n) : ENNReal) *
+      experiment a layout aux test policy codes b) = (AuxRounds.real test policy codes b : ENNReal) := by
+  unfold experiment AuxRounds.real
+  rw [Finset.mul_sum,Finset.mul_sum,Nat.cast_sum]
+  apply Finset.sum_congr rfl
+  intro x _
+  let f := fun (m : M) (y : X) (h : H a layout k d) (ah : AuxOracle.H n) =>
+    AuxRounds.observe test x (h,m) (AuxCursor.result policy codes x (ah,y))
+  refine Eq.trans ?_ (congrArg (Nat.cast : ℕ → ENNReal) (sum_order f b))
+  simp only [Finset.mul_sum,Nat.cast_sum]
+  apply Finset.sum_congr rfl
+  intro m _
+  apply Finset.sum_congr rfl
+  intro y _
+  simpa only [Nat.cast_sum] using mass a layout aux small apart (f m y) b
+
+/-- Every raw WHB1 or WHG1 frame starts with the byte for W. -/
+theorem leading (key : MaskedGroups.Key a.ctx layout k d) :
+    key.val.headD 0 = 87 := by
+  obtain ⟨_,⟨⟨⟨_|j,addr⟩,x,y⟩,rfl⟩⟩ := key <;>
+    simp only [MaskedGroups.raw,MaskedGroups.encode,MaskedGroups.frame] <;> split <;> rfl
+
+/-- Typed classical transcripts begin with the protocol frame of kind
+    zero. Resampling leaf coordinates therefore preserves the full stream
+    for every request extending the transcript. -/
+theorem preserved (h : H a layout k d) (ah : AuxOracle.H n) (u : World) (xs : Input)
+    (head : xs.headD 0 ≠ 87) :
+    shake (install a layout aux h ah u) xs = shake u xs := by
+  funext j
+  have left : Sum.inl (xs,j) ∉ AuxOracle.cells aux n := by
+    intro mem
+    obtain ⟨⟨i,_|b,l⟩,_,eq⟩ := Finset.mem_image.mp mem
+    · contradiction
+    simp only [AuxOracle.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+    exact head (eq.1 ▸ (show (AuxOracle.frame aux i b).headD 0 = 87 from rfl))
+  have right : Sum.inl (xs,j) ∉ cells a layout k d := by
+    intro mem
+    obtain ⟨⟨i|key,l⟩,_,eq⟩ := Finset.mem_image.mp mem
+    · contradiction
+    simp only [coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+    exact head (eq.1 ▸ leading a layout key)
+  unfold shake install AuxOracle.patch patch
+  rw [OraclePosterior.override_unseen _ _ _ _ left,
+      OraclePosterior.override_unseen _ _ _ _ right]
+
+theorem scalar (h : H a layout k d) (ah : AuxOracle.H n) (u : World)
+    (profile : Digest) (protocol suffix tag : Input) (v : WhirGoldFour.K) :
+    let xs := (NativeTranscript.new protocol profile).input ++ suffix
+    WhirRowSearch.sampled profile tag xs (WhirSharedMachine.shared (install a layout aux h ah u)) v ↔
+    WhirRowSearch.sampled profile tag xs (WhirSharedMachine.shared u) v := by
+  intro xs
+  have head : (WhirRowSearch.streamKey profile tag xs).headD 0 ≠ 87 :=
+    by change (0 : InputIndexedOracle.Byte) ≠ 87; decide
+  have eq := preserved a layout aux h ah u _ head
+  exact ⟨AuxRounds.replay (fun j => (congrFun eq j).symm),AuxRounds.replay (fun j => congrFun eq j)⟩
+
+/-- Reindex a measurable execution after resampling. Its continuation
+    may depend on all the coordinates outside the two leaf tables. -/
+theorem integrate {A B Z : Type} [Fintype A] [Fintype B] [Fintype Z]
+    (set : A → B → World → World) (ms : ∀ x y, Measurable (set x y))
+    (split : ∀ e, MeasurableSet e →
+      (Fintype.card A : ENNReal) * ((Fintype.card B : ENNReal) * law e) =
+        ∑ y, ∑ x, law ((set x y) ⁻¹' e))
+    (event : Z → Set World) (meas : ∀ z, MeasurableSet (event z))
+    (factor : ℕ) (bound : World → ℕ)
+    (point : ∀ u, factor * (∑ z, ∑ x, ∑ y, if set x y u ∈ event z then 1 else (0 : ℕ))
+      ≤ bound u) :
+    (factor : ENNReal) * ((Fintype.card A : ENNReal) *
+      ((Fintype.card B : ENNReal) * ∑ z, law (event z))) ≤ ∫⁻ u, (bound u : ENNReal) ∂law := by
+  let f := fun z x y => (set x y ⁻¹' event z).indicator (fun _ => (1 : ENNReal))
+  have mf (z x y) : Measurable (f z x y) :=
+    measurable_const.indicator ((meas z).preimage (ms x y))
+  have mx (z x) : Measurable (fun u => ∑ y, f z x y u) :=
+    Finset.measurable_fun_sum _ fun y _ => mf z x y
+  have mz (z) : Measurable (fun u => ∑ x, ∑ y, f z x y u) :=
+    Finset.measurable_fun_sum _ fun x _ => mx z x
+  have each (z : Z) : (Fintype.card A : ENNReal) * ((Fintype.card B : ENNReal) * law (event z)) =
+      ∫⁻ u, ∑ x, ∑ y, f z x y u ∂law := by
+    rw [split _ (meas z),Finset.sum_comm,lintegral_finsetSum _ (fun x _ => mx z x)]
+    apply Finset.sum_congr rfl
+    intro x _
+    rw [lintegral_finsetSum _ (fun y _ => mf z x y)]
+    apply Finset.sum_congr rfl
+    intro y _
+    unfold f
+    rw [lintegral_indicator_const ((meas z).preimage (ms x y)),one_mul]
+  rw [Finset.mul_sum (a := (Fintype.card B : ENNReal)),
+    Finset.mul_sum (a := (Fintype.card A : ENNReal))]
+  simp_rw [each]
+  rw [← lintegral_finsetSum _ (fun z _ => mz z),
+    ← lintegral_const_mul _ (Finset.measurable_fun_sum _ (fun z _ => mz z))]
+  apply lintegral_mono
+  intro u
+  have eq (z x y) : f z x y u =
+      ((if set x y u ∈ event z then 1 else (0 : ℕ) : ℕ) : ENNReal) := by
+    by_cases hit : set x y u ∈ event z <;> simp [f,hit]
+  simp only [eq,← Nat.cast_sum,← Nat.cast_mul]
+  exact Nat.cast_le.mpr (point u)
+
+def outsideWorld (k d n : ℕ) (u : World) :=
+  install a layout aux (0 : H a layout k d) (0 : AuxOracle.H n) u
+
+theorem reset (h : H a layout k d) (ah : AuxOracle.H n) (u : World) :
+    outsideWorld a layout aux k d n (install a layout aux h ah u) =
+      outsideWorld a layout aux k d n u := by
+  funext c
+  unfold outsideWorld install AuxOracle.patch patch OraclePosterior.override
+  split_ifs <;> rfl
+
+abbrev Private (M X : Type) := AuxCursor.Tape × M × X
+
+variable (test : World → AuxRounds.Event P (H a layout k d × M) l)
+    (policy : World → AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (codes : AuxCursor.Tape → X → AuxOracle.Addr n → AuxPad.Leaf) (b : Bool)
+
+def event (z : Private M X) : Set World :=
+  {u | let v := outsideWorld a layout aux k d n u
+       AuxRounds.observe (test v) z.1 (read a layout k d u,z.2.1)
+         (AuxCursor.result (policy v) codes z.1 (AuxOracle.read aux n u,z.2.2)) = b}
+
+/-- An accepting path may inspect any finite set of bytes. Its size
+    and addresses need not be chosen in advance. -/
+theorem finite_paths (e : Set World)
+    (paths : ∀ u ∈ e, ∃ s : Finset Coordinate, assignment s u ⊆ e) :
+    MeasurableSet e := by
+  let piece (s : Finset Coordinate) (x : ↥s → InputIndexedOracle.Byte) :=
+    {u : World | ∀ i : ↥s, u i = x i}
+  have ms (s : Finset Coordinate) (x : ↥s → InputIndexedOracle.Byte) : MeasurableSet (piece s x) := by
+    have eq : piece s x = assignment s (fun i => if h : i ∈ s then x ⟨i,h⟩ else 0) := by
+      ext u
+      simp only [piece,assignment,Set.mem_ofPred_eq]
+      exact ⟨fun h i hi => by rw [dite_eq_left hi]; exact h ⟨i,hi⟩,
+        fun h i => by simpa only [dite_eq_left i.property] using h i i.property⟩
+    rw [eq]
+    exact InputIndexedOracle.assignment_measurable _ _
+  have eq : e = ⋃ s, ⋃ x, ⋃ (_ : piece s x ⊆ e), piece s x := by
+    ext u
+    simp only [Set.mem_iUnion]
+    constructor
+    · intro yes
+      obtain ⟨s,hs⟩ := paths u yes
+      exact ⟨s, fun i => u i, fun _ hv => hs (fun i hi => hv ⟨i,hi⟩), fun _ => rfl⟩
+    · rintro ⟨s,x,h,mem⟩
+      exact h mem
+  rw [eq]
+  exact MeasurableSet.iUnion fun s => MeasurableSet.iUnion fun x =>
+    MeasurableSet.iUnion fun _ => ms s x
+
+omit [Fintype M] [Fintype X] in
+theorem replay_paths (z : Private M X)
+    (paths : ∀ u ∈ event a layout aux test policy codes b z,
+      ∃ s : Finset Coordinate, ∀ v ∈ assignment s u,
+        read a layout k d v = read a layout k d u →
+        AuxOracle.read aux n v = AuxOracle.read aux n u →
+        v ∈ event a layout aux test policy codes b z) :
+    MeasurableSet (event a layout aux test policy codes b z) := by
+  apply finite_paths
+  intro u hu
+  obtain ⟨s,hs⟩ := paths u hu
+  refine ⟨s ∪ (cells a layout k d ∪ AuxOracle.cells aux n), ?_⟩
+  intro v hv
+  apply hs v (fun c hc => hv c (Finset.mem_union_left _ hc))
+  · funext i j
+    exact hv _ (Finset.mem_union_right _ (Finset.mem_union_left _ (member a layout (i,j))))
+  · funext i j t
+    exact hv _ (Finset.mem_union_right _ (Finset.mem_union_right _ (AuxOracle.member aux (i,j,t))))
+
+omit [Fintype M] [Fintype X] in
+theorem fixed (t : AuxRounds.Event P (H a layout k d × M) l)
+    (p : AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (z : Private M X) :
+    MeasurableSet (event a layout aux (fun _ => t) (fun _ => p) codes b z) := by
+  apply replay_paths
+  intro u hu
+  refine ⟨∅, ?_⟩
+  intro v _ h ah
+  simp only [event,Set.mem_ofPred_eq,h,ah] at hu ⊢
+  exact hu
+
+include small apart in
+theorem expand (u : World) :
+    (∑ z : Private M X, ∑ h : H a layout k d, ∑ ah : AuxOracle.H n,
+      if install a layout aux h ah u ∈ event a layout aux test policy codes b z then 1 else (0 : ℕ)) =
+    let v := outsideWorld a layout aux k d n u
+    AuxRounds.real (test v) (policy v) codes b := by
+  let v := outsideWorld a layout aux k d n u
+  have eq (z : Private M X) (h : H a layout k d) (ah : AuxOracle.H n) :
+      install a layout aux h ah u ∈ event a layout aux test policy codes b z ↔
+        AuxRounds.observe (test v) z.1 (h,z.2.1) (AuxCursor.result (policy v) codes z.1 (ah,z.2.2)) = b := by
+    simp only [event,Set.mem_ofPred_eq,reset,mixed a layout aux apart,v]
+    rw [install,AuxOracle.overwritten aux small]
+  rw [Fintype.sum_prod_type]
+  unfold AuxRounds.real
+  apply Finset.sum_congr rfl
+  intro x _
+  rw [Fintype.sum_prod_type]
+  simp only [eq]
+  exact sum_order (fun m y h ah => AuxRounds.observe (test v) x (h,m)
+    (AuxCursor.result (policy v) codes x (ah,y))) b
+
+include small apart in
+theorem adaptive (meas : ∀ z, MeasurableSet (event a layout aux test policy codes b z))
+    (factor : ℕ) (bound : World → ℕ)
+    (point : ∀ v, factor * AuxRounds.real (test v) (policy v) codes b ≤ bound v) :
+    (factor : ENNReal) * ((Fintype.card (H a layout k d) : ENNReal) *
+      ((Fintype.card (AuxOracle.H n) : ENNReal) *
+        ∑ z, law (event a layout aux test policy codes b z))) ≤
+    ∫⁻ u, (bound (outsideWorld a layout aux k d n u) : ENNReal) ∂law := by
+  have ms (h : H a layout k d) (ah : AuxOracle.H n) :
+      Measurable (install a layout aux h ah) :=
+    (OraclePosterior.override_measurable (AuxOracle.cells aux n) (AuxOracle.values aux ah)).comp
+      (OraclePosterior.override_measurable (cells a layout k d) (values a layout h))
+  refine integrate (install a layout aux) ms (joint a layout aux small k d)
+    (event a layout aux test policy codes b) meas factor
+    (fun u => bound (outsideWorld a layout aux k d n u)) ?_
+  intro u
+  rw [expand a layout aux small apart test policy codes b u]
+  exact point _
+
+open AuxCursor (Tape Coins Trial Slot)
+open WhirGoldFour (K)
+open AdaptiveBlocks (Block Address)
+open StagedFFT (F)
+open PlainHiding (fold)
+open AuxMixed (Stage Rows)
+
+variable {Y T : Type} [Fintype Y] {m t probes : ℕ}
+    (room : fold k ≤ d) (w : F) (i : Fin r)
+    (zero : Y → Address k d → MaskedGroups.Witness r k)
+    (stage : World → Slot → Trial P l → Stage T a k d m t probes)
+    (rows : World → Slot → Trial P l → Y → Rows r m)
+    (base : X → AuxOracle.Addr n → AuxPad.Leaf)
+
+def realEvent :=
+  event a layout aux (fun v => AuxMixed.honest a layout room w (stage v) (rows v))
+    policy codes b
+
+def cost (v : World) :=
+  Fintype.card (Block F k) * AuxRounds.ideal
+    (AuxMixed.simulated a layout room w i zero (stage v)) (policy v) base b +
+  Fintype.card (Coins (AuxOracle.Addr n) AuxPad.Leaf Digest X) *
+    (Fintype.card Tape * AuxMixed.loss a layout Y k d m probes) +
+  Fintype.card (Block F k) * (Fintype.card Tape *
+    Fintype.card (AuxMixed.Random a layout Y k d m) * q *
+    Fintype.card (Coins (AuxOracle.Addr n) AuxPad.Leaf Digest X))
+
+def bound :=
+  ((Fintype.card (Block F k) * Fintype.card K : ℕ) : ENNReal) *
+    ((Fintype.card (H a layout k d) : ENNReal) *
+      ((Fintype.card (AuxOracle.H n) : ENNReal) *
+        ∑ z, law (realEvent a layout aux policy codes b room w stage rows z))) ≤
+    ∫⁻ u, (cost a layout policy b room w i zero stage base
+      (outsideWorld a layout aux k d n u) : ENNReal) ∂law
+
+include small apart in
+theorem transfer
+    (meas : ∀ z, MeasurableSet (realEvent a layout aux policy codes b room w stage rows z))
+    (finite : ∀ v, AuxMixed.guarantee a layout room w i zero (stage v) (rows v)
+      (policy v) codes base b) :
+    bound a layout aux policy codes b room w i zero stage rows base := by
+  unfold bound
+  apply adaptive a layout aux small apart
+    (fun v => AuxMixed.honest a layout room w (stage v) (rows v))
+    policy codes b meas
+  intro v
+  rw [Nat.mul_assoc]
+  exact finite v
+
+theorem gold (parse : (WhirTableWire.parse a 1 r).isSome = true)
+    (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val)
+    (acached : ℕ → Bool) (abits : Usize) (ax ar : U64)
+    (apass : DomainRoot.check ax abits DomainRoot.square DomainRoot.minusOne = ok (some ar))
+    (alen adomain : Usize) (alength : alen.val = 2^15) (acount : adomain.val = 2^abits.val)
+    (afits : alen.val ≤ adomain.val) :
+    let valid := ((WhirTableWire.parsed a 1 r).mp parse).1
+    let resolved := MaskedLayout.resolved a valid
+    let first : Fin r := ⟨0,valid.nonempty⟩
+    ∃ (room : fold k ≤ bits.val) (aroom : fold 15 ≤ abits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (auxiliary : Digest)
+        (_ : a.ctx ≠ auxiliary ∨ fold k ≠ fold 15 ∨ ∀ j, resolved.size j ≠ 1)
+        (strategy : World → AuxCursor.Strategy P (Address 15 abits.val) AuxPad.Leaf Digest l 0 106 q)
+        (heads : World → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : World → Slot → Trial P l → Stage T a k bits.val (2^k) initial.val probes) (out : Bool),
+        let enc := AuxOracle.codes aroom (DomainRoot.value ar)
+        let inputs := fun v j z => MaskedBatch.rows size (heads v j z)
+        let omega := DomainRoot.value root
+        (∀ z, MeasurableSet (realEvent a resolved auxiliary strategy enc out room omega plan inputs z)) →
+        bound a resolved auxiliary strategy enc out room omega first
+          (fun y => MaskedBatch.blocks room omega
+            (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y))
+          plan inputs (PublicLeaf.word aroom (by decide : 2^15 = 32280+488) (DomainRoot.value ar) 0) := by
+  intro valid resolved first
+  obtain ⟨room,aroom,suffix,size,space,finite⟩ :=
+    AuxMixed.gold (T := T) (P := P) (l := l) (budget := q) (q := probes)
+      a parse cached width vars initial bits x root setup pass len domain length count fits
+      acached abits ax ar apass alen adomain alength acount afits
+  refine ⟨room,aroom,suffix,size,space,?_⟩
+  intro auxiliary sep strategy heads plan out enc inputs omega meas
+  exact transfer a resolved auxiliary (AuxOracle.address_width abits adomain acount) sep
+    strategy enc out room omega first _ plan inputs _ meas
+    (fun v => finite (strategy v) (heads v) (plan v) out)
+
+end
+end lift_budget.AuxWorld
+
+#print axioms lift_budget.AuxWorld.distinct
+#print axioms lift_budget.AuxWorld.member
+#print axioms lift_budget.AuxWorld.selected
+#print axioms lift_budget.AuxWorld.overwritten
+#print axioms lift_budget.AuxWorld.fiber
+#print axioms lift_budget.AuxWorld.partition
+#print axioms lift_budget.AuxWorld.resample
+#print axioms lift_budget.AuxWorld.outside
+#print axioms lift_budget.AuxWorld.mixed
+#print axioms lift_budget.AuxWorld.loaded
+#print axioms lift_budget.AuxWorld.digest
+#print axioms lift_budget.AuxWorld.compose
+#print axioms lift_budget.AuxWorld.joint
+#print axioms lift_budget.AuxWorld.weight
+#print axioms lift_budget.AuxWorld.mass
+#print axioms lift_budget.AuxWorld.sum_order
+#print axioms lift_budget.AuxWorld.counts
+#print axioms lift_budget.AuxWorld.leading
+#print axioms lift_budget.AuxWorld.preserved
+#print axioms lift_budget.AuxWorld.scalar
+#print axioms lift_budget.AuxWorld.integrate
+#print axioms lift_budget.AuxWorld.reset
+#print axioms lift_budget.AuxWorld.finite_paths
+#print axioms lift_budget.AuxWorld.replay_paths
+#print axioms lift_budget.AuxWorld.fixed
+#print axioms lift_budget.AuxWorld.expand
+#print axioms lift_budget.AuxWorld.adaptive
+#print axioms lift_budget.AuxWorld.transfer
+#print axioms lift_budget.AuxWorld.gold
