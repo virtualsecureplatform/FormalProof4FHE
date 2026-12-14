@@ -1,0 +1,213 @@
+namespace lift_budget.GateMaskRun
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open GateFold (coeff pre post term maskPoly)
+open GateUpdate (plus minus times)
+open GateSamples (packed)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+def scales (n : ℕ) (full half : K) :=
+  ((2:K)^n * full, if n = 0 then half else (2:K)^(n-1) * full)
+
+theorem powers (j : Usize) (full half : K) :
+    mask_round_loop plus j full half = ok (scales j.val full half) := by
+  have one : (1#usize).val = 1 := by decide
+  induction counter : j.val generalizing j full half with
+  | zero =>
+    have eq : j = 0#usize := by scalar_tac
+    subst j
+    unfold mask_round_loop
+    rw [loop]
+    simp [mask_round_loop.body,scales]
+  | succ n ih =>
+    have ne : j ≠ 0#usize := by scalar_tac
+    obtain ⟨l,el,vl,_⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := j) (y := 1#usize) (by omega))
+    have v : l.val = n := by omega
+    have step := ih l (full+full) full v
+    have scale : scales n (full+full) full = scales (n+1) full half := by
+      cases n <;> simp [scales,pow_succ] <;> ring_nf; trivial
+    rw [scale] at step
+    unfold mask_round_loop
+    rw [loop]
+    simpa only [mask_round_loop,mask_round_loop.body,bne_iff_ne,ite_eq_left ne,plus,
+      el,bind_tc_ok] using step
+
+variable (cp : core.marker.Copy K) {k : ℕ} (z : Fin k → K) (a : Memory) (off : ℕ)
+
+abbrev Triple := Array K 3#usize
+
+def triple (j : ℕ) : Triple :=
+  Array.make 3#usize [coeff a off j 0,coeff a off j 1,coeff a off j 2]
+
+theorem slots (j : ℕ) :
+    Array.index_usize (triple a off j) 0#usize = ok (coeff a off j 0) ∧
+    Array.index_usize (triple a off j) 1#usize = ok (coeff a off j 1) ∧
+    Array.index_usize (triple a off j) 2#usize = ok (coeff a off j 2) := by
+  exact ⟨rfl,rfl,rfl⟩
+
+theorem round (i : Fin k) (r : Usize) (v : r.val = k-(i.val+1)) :
+    mask_round cp plus times r (pre z a off i.val) (post a off k (i.val+1))
+      (triple a off i.val) 0 1 = ok (packed (maskPoly z i a off)) := by
+  obtain ⟨x,y,w⟩ := slots a off i.val
+  unfold mask_round
+  rw [powers]
+  simp only [scales,v,mul_one,bind_tc_ok,x,y,w,times,plus]
+  rfl
+
+theorem advance (i : Fin k) :
+    gate_advance cp plus times (pre z a off i.val) (triple a off i.val) (z i) =
+      ok (pre z a off (i.val+1)) := by
+  obtain ⟨x,y,w⟩ := slots a off i.val
+  simp only [gate_advance,x,y,w,bind_tc_ok,times,plus,GateFold.prefix_step,term]
+
+theorem remove (i : Fin k) :
+    gate_remove cp plus minus (post a off k i.val) (triple a off i.val) =
+      ok (post a off k (i.val+1)) := by
+  obtain ⟨x,y,w⟩ := slots a off i.val
+  simp only [gate_remove,x,y,w,bind_tc_ok,minus,plus,GateFold.suffix_step i a off,term,
+    one_mul,add_assoc]
+
+theorem initial_loop (ts : Slice Triple) (size : ts.val.length = k)
+    (data : ∀ j < k, ts.val[j]? = some (triple a off j)) (acc : K) (j : Usize) :
+    gate_suffix_loop plus ts acc j = ok (acc + post a off k j.val) := by
+  induction rem : k-j.val generalizing j acc with
+  | zero =>
+    have stop : ¬ j < ts.len := by change ¬ j.val < ts.val.length;omega
+    have empty : post a off k j.val = 0 := by
+      apply Finset.sum_eq_zero
+      intro i _
+      exact ite_eq_right (by omega)
+    unfold gate_suffix_loop
+    rw [loop]
+    unfold gate_suffix_loop.body
+    simp only [ite_eq_right stop,empty,add_zero]
+  | succ n ih =>
+    have go : j < ts.len := by change j.val < ts.val.length;omega
+    have lt : j.val < ts.val.length := by omega
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec ts j lt)
+    have eq := data j.val (by omega)
+    rw [List.getElem?_eq_getElem lt] at eq
+    rw [hv,Option.some.inj eq] at ev
+    obtain ⟨x,y,w⟩ := slots a off j.val
+    have one : (1#usize).val = 1 := by decide
+    have lim := Slice.length_ineq ts
+    obtain ⟨l,el,vl⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by omega))
+    rw [one] at vl
+    have tail := ih (acc + (coeff a off j.val 0 + coeff a off j.val 1 +
+      coeff a off j.val 2)) l (by omega)
+    have next : post a off k l.val = post a off k j.val - term a off j.val 1 := by
+      rw [vl]
+      exact GateFold.suffix_step (k := k) ⟨j.val,by omega⟩ a off
+    rw [next,term] at tail
+    rw [one_mul,one_mul,one_mul,← add_assoc (coeff a off j.val 0),
+      add_assoc acc,add_comm _ (post a off k j.val - _), sub_add_cancel] at tail
+    unfold gate_suffix_loop
+    rw [loop]
+    unfold gate_suffix_loop.body
+    simpa only [gate_suffix_loop,gate_suffix_loop.body,ite_eq_left go,ev,x,y,w,
+      bind_tc_ok,plus,el] using tail
+
+theorem initial (ts : Slice Triple) (size : ts.val.length = k)
+    (data : ∀ j < k, ts.val[j]? = some (triple a off j)) :
+    gate_suffix cp plus ts 0 = ok (post a off k 0) := by
+  simpa only [gate_suffix,zero_add,show (0#usize).val = 0 by decide] using initial_loop a off ts size data 0 0#usize
+
+def terms (fit : k ≤ Usize.max) : Slice Triple :=
+  ⟨List.ofFn (fun j : Fin k => triple a off j.val),by rw [List.length_ofFn];exact fit⟩
+
+theorem start (fit : k ≤ Usize.max) :
+    gate_suffix cp plus (terms a off fit) 0 = ok (post a off k 0) ∧
+      pad a off = pre z a off 0 := by
+  constructor
+  · apply initial cp a off _ List.length_ofFn
+    intro j hj
+    simp [terms,hj]
+  · simp [pre]
+
+open GateSamples (Acc recorded coefficients)
+open GateUpdate (Rows)
+open WhirGateLoop (Checks Run)
+open AuxFour (Front)
+open Diagonal (StageData memory)
+open InputIndexedOracle (Input)
+
+/-- Work before the challenge, with the new suffix and the term retained for
+the prefix update. The inverse is supplied by the caller. -/
+def send (ts : Slice Triple) (j : Usize) (p s : K) (acc : Acc) (rho : K) := do
+  let t ← Slice.index_usize ts j
+  let rest ← gate_remove cp plus minus s t
+  let last ← ts.len - 1#usize
+  let r ← last - j
+  let mask ← mask_round cp plus times r p rest t 0 1
+  let out ← gate_cubic cp plus minus times acc ((6 : K)⁻¹) rho mask
+  ok (out,rest,t)
+
+theorem message (fit : k ≤ Usize.max) (i : Fin k) (j : Usize) (v : j.val = i.val)
+    (acc : Acc) (rho : K) :
+    send cp (terms a off fit) j (pre z a off i.val) (post a off k i.val) acc rho =
+      ok (packed (fun l => GateFold.newton (GateSamples.values acc) l +
+        rho * maskPoly z i a off l),post a off k (i.val+1),triple a off i.val) := by
+  let ts := terms a off fit
+  have size : ts.val.length = k := List.length_ofFn
+  have len : ts.len.val = k := size
+  have lt : j.val < ts.val.length := by omega
+  obtain ⟨u,eu,hu⟩ := WP.spec_imp_exists (Slice.index_usize_spec ts j lt)
+  have read : Slice.index_usize ts j = ok (triple a off i.val) := by
+    rw [eu,hu]
+    simp [ts,terms,v]
+  have one : (1#usize).val = 1 := by decide
+  obtain ⟨last,el,vl,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := ts.len) (y := 1#usize) (by omega))
+  obtain ⟨r,er,vr,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := last) (y := j) (by omega))
+  have mask := round cp z a off i r (by omega)
+  have result := GateSamples.cubic cp acc rho (maskPoly z i a off)
+  unfold coefficients at result
+  simp only [send,← show ts = terms a off fit from rfl,read,remove cp a off i,
+    el,er,mask,result,bind_tc_ok]
+
+def trace (fit : k ≤ Usize.max) (accs : Fin k → Acc) (rho : K)
+    (b : WhirGateLoop.Batch k) :=
+  let ts := terms a off fit
+  gate_suffix cp plus ts 0 = ok (post a off k 0) ∧ pad a off = pre z a off 0 ∧
+    ∀ i : Fin k, ∃ j : Usize, j.val = i.val ∧
+      send cp ts j (pre z a off i.val) (post a off k i.val) (accs i) rho =
+        ok (packed (WhirGateLoop.poly b i),post a off k (i.val+1),triple a off i.val) ∧
+      gate_advance cp plus times (pre z a off i.val) (triple a off i.val) (z i) =
+        ok (pre z a off (i.val+1))
+
+theorem online {n m : ℕ} [NeZero k] (front : Front) (src : GateFold.Source n m k)
+    {res : Input × StageData n m k} (pass : (GateFold.execute front src).1 = some res) :
+    ∃ buf ys accs fit, GateUpdate.history cp front res.2 buf ys ∧
+      (∀ i, GateSamples.execute (buf i) cp = ok (accs i)) ∧
+      let b := recorded front res.2 src.flags accs ys
+      trace cp res.2.x (memory front 0) res.2.circuit.gm fit accs res.2.rho b ∧
+      Checks b ∧ Nonempty (Run b src.digest src.world (GateFold.execute front src).2 src.start res.1) := by
+  obtain ⟨buf,ys,accs,h,run,_,checks⟩ := GateSamples.online cp front src pass
+  have fit : k ≤ Usize.max := Nat.lt_two_pow_self.le.trans (GateUpdate.capacity res.2.circuit)
+  obtain ⟨init,eq⟩ := start cp res.2.x (memory front 0) res.2.circuit.gm fit
+  refine ⟨buf,ys,accs,fit,h,run,⟨init,eq,?_⟩,checks⟩
+  intro i
+  have bound := i.isLt.le.trans fit
+  have le : i.val < 2^UScalarTy.Usize.numBits := by scalar_tac
+  refine ⟨Usize.ofNatCore i.val le,Usize.ofNatCore_val_eq le,?_,advance cp _ _ _ i⟩
+  rw [message cp _ _ _ fit i _ (Usize.ofNatCore_val_eq le)]
+  simp only [WhirGateLoop.poly,recorded,GateFold.unpack]
+
+end
+end lift_budget.GateMaskRun
+
+#print axioms lift_budget.GateMaskRun.powers
+#print axioms lift_budget.GateMaskRun.slots
+#print axioms lift_budget.GateMaskRun.round
+#print axioms lift_budget.GateMaskRun.advance
+#print axioms lift_budget.GateMaskRun.remove
+#print axioms lift_budget.GateMaskRun.initial_loop
+#print axioms lift_budget.GateMaskRun.initial
+#print axioms lift_budget.GateMaskRun.start
+#print axioms lift_budget.GateMaskRun.message
+#print axioms lift_budget.GateMaskRun.online

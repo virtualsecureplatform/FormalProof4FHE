@@ -1006,7 +1006,7 @@ def extract_aux(path):
         (source, "build_eq_table", 0,
          "e5938e3cfeda23b9a61f36065374ce0368a56a7496892fb8f4119d6bfff36a1b"),
         (gkr, "round_poly", 8,
-         "8e50e2855828f6d028aa6cba02e8945b8d7a20f9ddfb9088f439aa2c45c19f90"),
+         "d067eafd3712a41d8446dfb97dc48b97d318a848f2ba983bc6baa9ac672e40ca"),
         (gkr, "pow2_ef", 4,
          "b20ba55598257f0aa3846bd7970c41a80bc790c36d4b60c009fdaecf2885ac13"),
     ):
@@ -1028,7 +1028,7 @@ def extract_aux(path):
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
-         "17cbfa10b74f42450125219603ddc2db2c32b02188ea9f89ad93c6e9124e38de"),
+         "fe8f7890cbf260b26817c2b307f899d9a3c28d01d26a1d78719d0fc263fc28f4"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
          "466cac868a02e634019ca725325c9e4655b744e982dad267da30dbdf8cc11413"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
@@ -1061,7 +1061,10 @@ def extract_aux(path):
             raise SystemExit(f"Review the auxiliary callback in {caller}")
     error, = re.findall(r"^enum AuxCursorError \{.*?^}", source, re.M | re.S)
     parts = [helper, error]
-    for name in ("fold_gate_pair", "fold_gate_tables", "gate_samples", "gate_cubic"):
+    mask, = re.findall(r"^    fn mask_round<T>\(.*?^    }", gkr, re.M | re.S)
+    parts.append(mask)
+    for name in ("fold_gate_pair", "fold_gate_tables", "gate_samples", "gate_cubic",
+                 "gate_suffix", "gate_remove", "gate_advance"):
         fn, = re.findall(rf"^fn {name}<T>\(.*?^}}", source, re.M | re.S)
         parts.append(fn)
     for name in ("reserve_aux", "shamir_tail_len", "blind_slot_offset"):
@@ -1357,6 +1360,7 @@ def main():
       + "\n" + proof.with_name("LiftGateOnline.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateUpdate.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateSamples.lean.in").read_text()
+      + "\n" + proof.with_name("LiftGateMaskRun.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1717,6 +1721,9 @@ def main():
         "GateSamples.inner", "GateSamples.index", "GateSamples.outer", "GateSamples.exact_sum",
         "GateSamples.slot", "GateSamples.cubic", "GateSamples.live", "GateSamples.computed",
         "GateSamples.online",
+        "GateMaskRun.powers", "GateMaskRun.slots", "GateMaskRun.round", "GateMaskRun.advance",
+        "GateMaskRun.remove", "GateMaskRun.initial_loop", "GateMaskRun.initial", "GateMaskRun.start",
+        "GateMaskRun.message", "GateMaskRun.online",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
