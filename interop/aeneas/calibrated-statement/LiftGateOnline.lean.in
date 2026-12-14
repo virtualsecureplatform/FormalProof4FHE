@@ -1,0 +1,218 @@
+namespace lift_budget.GateFold
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateCubic (Vec)
+open WhirGateLayout (Circuit book)
+open AuxFour (Front)
+open Diagonal (memory ledger StageData)
+open WhirClaimWords (encode)
+open WhirGateLoop (Batch poly)
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open WhirForkExecution (Passed Check next scalar returned sampled loop loop_ok)
+open WhirGateWire (yFrame endFrame polyFrame)
+open WhirGateTransfer (zTag rTag)
+open WhirGateReplay (rhoTag)
+open WhirSharedMachine (shared)
+open NativeRootMessage (Digest)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+variable {n m k : ℕ} (pr : Digest) (fuel : ℕ) (start : Input)
+    (msg : Vec k → Fin k → Input) {world : World} {log : List Observation}
+
+/-- Prefix of the prover's online gate sumcheck. Unused z entries are
+initialized to zero and are never needed when emitting a message. -/
+def rounds : ℕ → Check (Input × Vec k)
+  | 0 => .pure (some (start,0))
+  | l+1 =>
+    if h : l < k then
+      let i : Fin k := ⟨l,h⟩
+      next (rounds l) fun prev =>
+      next (scalar pr fuel zTag (prev.1 ++ msg prev.2 i)) fun draw =>
+        .pure (some (draw.1,Function.update prev.2 i draw.2))
+    else .pure none
+
+theorem rounds_ok
+    (past : ∀ (z : Vec k) (i : Fin k) (other : Vec k), (∀ j < i, z j = other j) → msg z i = msg other i)
+    {l : ℕ} (le : l ≤ k) {res : Input × Vec k}
+    (ok : Passed world log (rounds pr fuel start msg l) res) :
+    ∃ states : ℕ → Input, states 0 = start ∧ states l = res.1 ∧
+      ∀ j : Fin k, j.val < l →
+        WhirGamma.completed pr zTag (states j.val ++ msg res.2 j)
+          (states (j.val+1)) (res.2 j) (shared world) log := by
+  induction l generalizing res with
+  | zero =>
+    rw [rounds] at ok
+    obtain rfl := returned ok
+    exact ⟨fun _ => start,rfl,rfl,fun _ h => by omega⟩
+  | succ l ih =>
+    let i : Fin k := ⟨l,le⟩
+    simp only [rounds,dite_eq_left (show l < k from le)] at ok
+    obtain ⟨prev,first,rest⟩ := WhirForkExecution.split ok
+    obtain ⟨draw,drawn,ret⟩ := WhirForkExecution.split rest
+    obtain rfl := returned ret
+    obtain ⟨s,init,last,run⟩ := ih (by omega) first
+    refine ⟨fun j => if j ≤ l then s j else draw.1,by simpa using init,by simp,?_⟩
+    intro j hj
+    have hi : i.val = l := rfl
+    have earlier : msg (Function.update prev.2 i draw.2) j = msg prev.2 j := by
+      apply past
+      intro t lt
+      exact Function.update_of_ne (show t ≠ i by omega) _ _
+    change WhirGamma.completed pr zTag
+      ((if j.val ≤ l then s j.val else draw.1) ++ msg (Function.update prev.2 i draw.2) j)
+      (if j.val+1 ≤ l then s (j.val+1) else draw.1) (Function.update prev.2 i draw.2 j)
+      (shared world) log
+    rw [earlier,ite_eq_left (show j.val ≤ l by omega)]
+    by_cases h : j = i
+    · subst j
+      rw [Function.update_self,ite_eq_right (show ¬i.val+1 ≤ l by omega)]
+      change WhirGamma.completed pr zTag (s l ++ msg prev.2 i) _ _ _ _
+      rw [last]
+      exact sampled pr fuel drawn
+    · rw [Function.update_of_ne h,ite_eq_left (show j.val+1 ≤ l by omega)]
+      exact run j (by omega)
+
+variable (front : Front) (s : StageData n m k) (fl : Choices k)
+
+def frame (r : Vec k) (rho : K) (z : Vec k) (j : Fin k) :=
+  polyFrame j.val (pack (emitted z j s.circuit (memory front 0) (memory front 3) r rho) (fl.coeffs j))
+
+/-- The caller supplies the transcript immediately after gamma_lin.
+Overwrite the three challenge fields using the actual scalar requests. -/
+def prove : Check (Input × StageData n m k) :=
+  let y := encode (linear s.circuit front s.linear) fl.linear
+  next (loop pr fuel rTag k (fun _ => ⟨[],fun _ => True,id⟩) (start ++ yFrame y) 0) fun rs =>
+  next (scalar pr fuel rhoTag rs.post) fun rho =>
+  WhirForkExecution.guard (rho.2 ≠ 0) <|
+  next (rounds pr fuel rho.1 (frame front s fl rs.xs rho.2) k) fun zs =>
+    let t := {s with r := rs.xs, rho := rho.2, x := zs.2}
+    .pure (some (zs.1 ++ endFrame (batch front t fl).sent,t))
+
+theorem transcript {res : Input × StageData n m k}
+    (ok : Passed world log (prove pr fuel start front s fl) res) :
+    res.2.circuit = s.circuit ∧ res.2.linear = s.linear ∧ res.2.rho ≠ 0 ∧
+    Nonempty (WhirGateLoop.Run (batch front res.2 fl) pr world log start res.1) := by
+  obtain ⟨rs,rread,ok⟩ := WhirForkExecution.split ok
+  obtain ⟨rho,scale,ok⟩ := WhirForkExecution.split ok
+  obtain ⟨nz,ok⟩ := WhirForkExecution.checked ok
+  obtain ⟨zs,zread,ok⟩ := WhirForkExecution.split ok
+  obtain rfl := returned ok
+  obtain ⟨⟨rstates,init,last,reads⟩,_⟩ := loop_ok pr fuel rread
+  have past (z : Vec k) (i : Fin k) (other : Vec k) (h : ∀ j < i, z j = other j) :
+      frame front s fl rs.xs rho.2 z i = frame front s fl rs.xs rho.2 other i := by
+    rw [frame,frame,causal _ _ _ _ _ _ _ _ h]
+  obtain ⟨zstates,zinit,zlast,zreads⟩ := rounds_ok pr fuel rho.1 _ past le_rfl zread
+  refine ⟨rfl,rfl,nz,⟨rstates,zstates,?_,reads,?_,fun j => zreads j j.isLt,?_⟩⟩
+  · simpa only [batch] using init
+  · rw [last,zinit]
+    exact sampled pr fuel scale
+  · rw [zlast]
+
+variable [NeZero k]
+
+theorem checks (nz : s.rho ≠ 0) : WhirGateLoop.Checks (batch front s fl) := by
+  let b := batch front s fl
+  have run := Diagonal.trace_lines s.circuit (memory front 0) (memory front 3)
+    s.r s.x s.rho ((ledger front (book s.circuit)).gateValue s.linear) (poly b)
+    (Diagonal.interpolate _ _ _ _ _ _ _ (samples front s fl))
+  refine ⟨nz,?_⟩
+  intro i
+  rw [← run.before]
+  by_cases h : i.val = 0
+  · rw [h]
+    exact run.before 0
+  · let j : Fin k := ⟨i.val-1,by omega⟩
+    have eq : i.val = j.val+1 := by change i.val = i.val-1+1;omega
+    have hj : Fin.ofNat k j.val = j := Fin.ext (Nat.mod_eq_of_lt j.isLt)
+    rw [eq,WhirGateLoop.claim,hj]
+    exact run.after j
+
+open Unblinded (Session View)
+open Diagonal (Public Honesty guarded recover)
+open StagedFFT (F)
+open AuxFour (Stage)
+
+variable {d q : ℕ}
+
+structure Source (n m k : ℕ) where
+  digest : Digest
+  fuel : ℕ
+  start : Input
+  params : StageData n m k
+  flags : Choices k
+  world : World
+
+variable (src : Source n m k)
+
+def execute :=
+  (OracleProgram.run (prove src.digest src.fuel src.start front src.params src.flags)
+    (shared src.world)).run
+
+theorem receipt {res : Input × StageData n m k} (ok : (execute front src).1 = some res) :
+    res.2.circuit = src.params.circuit ∧ res.2.rho ≠ 0 ∧
+    WhirGateLoop.Checks (batch front res.2 src.flags) ∧
+    Nonempty (WhirGateLoop.Run (batch front res.2 src.flags) src.digest src.world
+      (execute front src).2 src.start res.1) := by
+  have run := transcript src.digest src.fuel src.start front src.params src.flags
+    (world := src.world) (log := (execute front src).2) (res := res) ⟨ok,List.Sublist.refl _⟩
+  exact ⟨run.1,run.2.2.1,checks front res.2 src.flags run.2.2.1,run.2.2.2⟩
+
+/-- The existing abort case also handles exhausted scalar sampling fuel.
+Only a completed run supplies gate messages. -/
+def stage (input : View d → Source n m k) (h : View d) :=
+  match (execute front (input h)).1 with
+  | none => {(input h).params with rho := 0}
+  | some res => res.2
+
+theorem delivered (input : View d → Source n m k) (h : View d) :
+    checked front (stage front input) (fun u => (input u).flags) h =
+      (execute front (input h)).1.map (fun res => publish front res.2 (input h).flags) := by
+  unfold checked stage
+  cases ok : (execute front (input h)).1 with
+  | none => simp
+  | some res => simp [(receipt front (input h) ok).2.1]
+
+theorem online (ctx : NativeRootMessage.Digest) (extra : InputIndexedOracle.Input → NativeRootMessage.Digest)
+    (out : Bool) (cached : ℕ → Bool) (bits : Usize) (x root : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (lengthOk : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : PlainHiding.fold 15 ≤ bits.val,
+      ∀ (session : Public k → Session bits.val 106 q) (input : View bits.val → Source n m k)
+        (abort : View bits.val → Bool) (front : Front),
+        (∀ h, Honesty front (input h).params.circuit) →
+      let stage := stage front input
+      let wire := fun h => (execute front (input h)).1.map (fun res => publish front res.2 (input h).flags)
+      let sess := guarded session stage abort wire
+      Fintype.card (AdaptiveBlocks.Block F 15) *
+        (∑ y, Unblinded.real ctx extra (DomainRoot.value root) out sess front room
+          (AuxFour.raw.symm y)) ≤
+      Fintype.card (Stage → K) * ∑ cs, Unblinded.cost ctx extra (DomainRoot.value root)
+        out sess room (recover stage wire) (fun _ => cs) := by
+  obtain ⟨room,main⟩ := gold (q := q) (k := k) (n := n) (m := m)
+    ctx extra out cached bits x root pass len domain lengthOk dim fits
+  refine ⟨room,?_⟩
+  intro session input abort front ok
+  have rewrite := funext (delivered front input)
+  rw [← rewrite]
+  apply main
+  intro h nz
+  unfold stage at nz ⊢
+  cases eq : (execute front (input h)).1 with
+  | none => simp [eq] at nz
+  | some res =>
+    change Honesty front res.2.circuit
+    rw [(receipt front _ eq).1]
+    exact ok h
+
+end
+end lift_budget.GateFold
+
+#print axioms lift_budget.GateFold.rounds_ok
+#print axioms lift_budget.GateFold.transcript
+#print axioms lift_budget.GateFold.checks
+#print axioms lift_budget.GateFold.receipt
+#print axioms lift_budget.GateFold.delivered
+#print axioms lift_budget.GateFold.online

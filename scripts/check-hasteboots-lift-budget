@@ -1349,6 +1349,7 @@ def main():
       + "\n" + proof.with_name("LiftUnblinded.lean.in").read_text()
       + "\n" + proof.with_name("LiftDiagonal.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateFold.lean.in").read_text()
+      + "\n" + proof.with_name("LiftGateOnline.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1699,6 +1700,8 @@ def main():
         "GateFold.forward", "GateFold.evaluation", "GateFold.causal", "GateFold.linear_dot",
         "GateFold.unpack", "GateFold.samples", "GateFold.replay", "GateFold.equal",
         "GateFold.gold",
+        "GateFold.rounds_ok", "GateFold.transcript", "GateFold.checks", "GateFold.receipt",
+        "GateFold.delivered", "GateFold.online",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
