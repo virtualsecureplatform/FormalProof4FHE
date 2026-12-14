@@ -1,0 +1,276 @@
+namespace lift_budget.StagedFFT
+open FormalProof4FHE.HasteBoots NTTButterfly
+open NativeFieldRepresentation (GoldWord goldValue)
+open DomainRoot (value)
+noncomputable section
+
+abbrev F := NativeFields.Goldilocks
+variable {n : ℕ} {T : Type}
+
+def live (x : Fin (2^n) → F) (active : ℕ) :=
+  ∀ i, active ≤ i.val → x i = 0
+
+def advance (w start : F) : ℕ → F
+  | 0 => start
+  | j+1 => advance w start j * w
+
+theorem advance_exact (w start : F) (j : ℕ) : advance w start j = start * w^j := by
+  induction j with
+  | zero => simp [advance]
+  | succ j ih => rw [advance,ih,pow_succ,mul_assoc]
+
+def twiddle (chunks : ℕ) (w : F) (j : ℕ) :=
+  if 4 ≤ chunks then advance w 1 j
+  else advance w (w^(j/2048*2048)) (j%2048)
+
+theorem twiddle_exact (chunks : ℕ) (w : F) (j : ℕ) : twiddle chunks w j = w^j := by
+  unfold twiddle
+  split
+  · rw [advance_exact,one_mul]
+  · rw [advance_exact,← pow_add,Nat.mul_comm,Nat.div_add_mod]
+
+/-- In the sparse branch the inactive right lanes are left untouched. -/
+def step (chunks active : ℕ) (w : F) (x : Fin (2^(n+1)) → F)
+    (odd : Bool) (j : Fin (2^n)) :=
+  let a := x (halves n (.inl j))
+  let b := x (halves n (.inr j))
+  let tw := twiddle chunks w j.val
+  if active ≤ 2^n then
+    if odd then (if j.val < active then a*tw else b) else a
+  else if odd then (a-b)*tw else a+b
+
+theorem step_exact (chunks active : ℕ) (w : F) (x : Fin (2^(n+1)) → F)
+    (sparse : live x active) (odd : Bool) :
+    step chunks active w x odd = DIF.branch w x odd ∧
+    live (step chunks active w x odd) (min active (2^n)) := by
+  have eq : step chunks active w x odd = DIF.branch w x odd := by
+    funext j
+    by_cases le : active ≤ 2^n
+    · have zero := sparse (halves n (.inr j)) (by rw [halves_right_val]; omega)
+      cases odd <;> simp [step,DIF.branch,twiddle_exact,le,zero]
+      intro h
+      exact Or.inl (sparse _ h)
+    · simp [step,DIF.branch,twiddle_exact,le]
+  refine ⟨eq,?_⟩
+  rw [eq]
+  intro j hj
+  have lo := sparse (halves n (.inl j)) (by rw [halves_left_val]; omega)
+  have hi := sparse (halves n (.inr j)) (by rw [halves_right_val]; omega)
+  simp [DIF.branch,lo,hi]
+
+def words (x : Fin (2^n) → F) (cap : 2^n ≤ Usize.max) : Slice GoldWord :=
+  ⟨List.ofFn (fun j => (QuerySeed.word (x j)).bv.toFin),by rw [List.length_ofFn]; exact cap⟩
+
+theorem words_exact (x : Fin (2^n) → F) (cap : 2^n ≤ Usize.max) :
+    SparseFFT.pad goldValue 0 n (words x cap).len.val (words x cap) = x := by
+  funext i
+  have size : (words x cap).len.val = 2^n := List.length_ofFn
+  rw [SparseFFT.pad,size,ite_eq_left i.isLt]
+  unfold SparseFFT.read
+  simp only [words,List.getElem?_ofFn,i.isLt,dite_eq_left,Option.getD_some]
+  exact QuerySeed.word_exact (x i)
+
+def finish (lookup : ℕ → Option T) (getRoot : T → U64)
+    (w : U64) (x : Fin (2^n) → F) : Result (MatrixFold.Cube n → F) :=
+  if 2^n < 64 then ok (DIF.fallback n (value w) x)
+  else if cap : 2^n ≤ Usize.max then
+    DomainRoot.driver lookup getRoot n w (words x cap) (words x cap).len
+  else .fail .panic
+
+theorem finish_exact (lookup : ℕ → Option T) (getRoot : T → U64)
+    (w : U64) (x : Fin (2^n) → F) (cap : 2^n ≤ Usize.max)
+    (root : IsPrimitiveRoot (value w) (2^n)) :
+    finish lookup getRoot w x = ok (DIF.fallback n (value w) x) := by
+  unfold finish
+  split
+  · rfl
+  rw [DomainRoot.driver_exact lookup getRoot n w root (words x cap) (words x cap).len
+    List.length_ofFn (le_refl _),words_exact,DIF.fallback_exact]
+
+/-- One recursive branch per chunk. The prefix length is shared by both children. -/
+def run (lookup : ℕ → Option T) (getRoot : T → U64) :
+    (n : ℕ) → ℕ → ℕ → ℕ → U64 → (Fin (2^n) → F) → Result (MatrixFold.Cube n → F)
+  | 0, _, _, _, w, x => finish lookup getRoot w x
+  | n+1, stages, chunks, active, w, x =>
+    if stages = 0 ∨ 2^(n+1) < 128 then finish lookup getRoot w x
+    else do
+      let next ← DomainRoot.square w
+      let child := run lookup getRoot n (stages-1) (chunks*2) (min active (2^n)) next
+      let even ← child (step chunks active (value w) x false)
+      let odd ← child (step chunks active (value w) x true)
+      ok (fun cell => if cell.1 then odd cell.2 else even cell.2)
+
+theorem run_exact (lookup : ℕ → Option T) (getRoot : T → U64)
+    (n stages chunks active : ℕ) (w : U64) (x : Fin (2^n) → F)
+    (cap : 2^n ≤ Usize.max) (root : IsPrimitiveRoot (value w) (2^n))
+    (sparse : live x active) :
+    run lookup getRoot n stages chunks active w x = ok (DIF.fallback n (value w) x) := by
+  induction n generalizing stages chunks active w with
+  | zero => rw [run,finish_exact lookup getRoot w x cap root]
+  | succ n ih =>
+    rw [run]
+    split
+    · exact finish_exact lookup getRoot w x cap root
+    obtain ⟨next,sq,vs⟩ := DomainRoot.gold_squares w
+    have small : 2^n ≤ Usize.max := (Nat.pow_le_pow_right (by decide) (Nat.le_succ n)).trans cap
+    have child := fun bit => ih (stages-1) (chunks*2) (min active (2^n)) next
+      (step chunks active (value w) x bit) small (by rw [vs]; exact square_primitive root)
+      (step_exact chunks active (value w) x sparse bit).2
+    have eq := fun bit => (step_exact chunks active (value w) x sparse bit).1
+    simp only [sq,bind_tc_ok,child]
+    simp only [vs,eq]
+    apply congrArg Result.ok
+    funext cell
+    rcases cell with ⟨bit,tail⟩
+    cases bit <;> rfl
+
+def top (size : ℕ) :=
+  if 2^16 ≤ size then 4 else if 2^12 ≤ size then 3 else if 2^8 ≤ size then 2 else 0
+
+variable {m : ℕ} {P : Type}
+
+def output (n : ℕ) (v : MatrixFold.Cube n → F) (i : ℕ) :=
+  if h : i < 2^n then v ((outputIndex n).symm ⟨i,h⟩) else 0
+
+def encode (src : PlainHiding.Inputs F P m n) (lookup : ℕ → Option T) (getRoot : T → U64)
+    (w : U64) : PlainHiding.Encoder F P (MatrixFold.Cube n → F) m n (value w) where
+  toInputs := src
+  run b := run lookup getRoot n (top src.domain.val) 1 m w
+    (DIF.window n 0 (PlainHiding.pad (src.read b)))
+  view := output n
+  exact_fft := by
+    intro root b
+    have cap : 2^n ≤ Usize.max := by rw [← src.count]; scalar_tac
+    have sparse : live (DIF.window n 0 (PlainHiding.pad (src.read b))) m := by
+      intro i hi
+      simp [DIF.window,PlainHiding.pad,Nat.not_lt.mpr hi]
+    refine ⟨_,run_exact lookup getRoot _ _ _ _ _ _ cap root sparse,?_⟩
+    intro i
+    rw [output,dite_eq_left i.isLt,DIF.fallback_exact,transform_evaluate n 1 _ root,point,one_mul]
+    rfl
+
+/-- Each high lane reads its low partner from the input to this stage. -/
+def subtract (a b : U64) : U64 :=
+  ⟨BitVec.ofFin (NativeGoldArithmetic.sub a.bv.toFin b.bv.toFin)⟩
+
+theorem subtract_exact (a b : U64) :
+    gold_arithmetic.sub_reduce a b = ok (subtract a b) := by
+  obtain ⟨c,eq,h⟩ := gold_arithmetic.sub_reduce_exact a b
+  exact eq.trans (congrArg Result.ok (UScalar.eq_of_val_eq (congrArg Fin.val h)))
+
+def update (x : Fin m → U64) (s d : ℕ) (i : Fin m) :=
+  if s ≤ i.val % d then subtract (x i) (x ⟨i.val-s,by omega⟩) else x i
+
+def visit (m : ℕ) : Mobius.Visitor (Fin m → U64) where
+  FnOnceInst := ⟨fun _ _ => ok ()⟩
+  call_mut x p := ok ((),update x p.1.val p.2.val)
+
+theorem applies (m : ℕ) : Mobius.Applies (visit m) Mobius.decode := by
+  intro x s d _ hd _
+  refine ⟨_,rfl,?_⟩
+  funext i
+  simp only [Mobius.decode,update,hd,Mobius.stage]
+  split
+  · exact Mobius.lane_value _ _ _ (.inl (subtract_exact _ _))
+  · rfl
+
+def inputs (len domain : Usize) (size : len.val = m) (count : domain.val = 2^n)
+    (fits : m ≤ 2^n) : PlainHiding.Inputs F (Fin m → U64) m n where
+  len := len
+  domain := domain
+  size := size
+  count := count
+  fits := fits
+  init x i := QuerySeed.word (x i)
+  read := Mobius.decode
+  loaded x := funext fun i => QuerySeed.word_exact (x i)
+  visit := visit m
+  applies := applies m
+
+open PlainHiding (fold addr Draws)
+open AdaptiveBlocks (Address Block Plan load path play answers accepted)
+open scoped Classical
+
+variable {k t p s : ℕ} {C : Type} [Fintype C]
+
+/-- Compute the codeword once, then read blocks in the order chosen by the observer. -/
+def execute (lookup : ℕ → Option T) (getRoot : T → U64) (w : U64) (len domain : Usize)
+    (room : fold k ≤ n) (size : 2^k = p+s) (plan : Plan (Address k n) (Block F k) t)
+    (head : Fin p → F) (tape : Fin s → F) : Result (Fin t → Block F k) := do
+  let a := load size head tape
+  let b ← visit_monomial_stages (visit (2^k)) len (fun i => QuerySeed.word (a i))
+  let c ← run lookup getRoot n (top domain.val) 1 (2^k) w
+    (DIF.window n 0 (PlainHiding.pad (Mobius.decode b)))
+  ok (play (fun address j =>
+    output n c (addr (fun _ : Fin 1 => address) room (0,j)).val) plan)
+
+theorem execute_exact (lookup : ℕ → Option T) (getRoot : T → U64) (w : U64) (len domain : Usize)
+    (length : len.val = 2^k) (count : domain.val = 2^n) (fits : 2^k ≤ 2^n)
+    (root : IsPrimitiveRoot (value w) (2^n)) (room : fold k ≤ n) (size : 2^k = p+s)
+    (plan : Plan (Address k n) (Block F k) t) (head : Fin p → F) (tape : Fin s → F) :
+    execute lookup getRoot w len domain room size plan head tape =
+      ok (answers room (value w) size plan head tape) := by
+  let enc := encode (inputs len domain length count fits) lookup getRoot w
+  let a := load size head tape
+  obtain ⟨b,hb,vb⟩ := Mobius.driver enc.visit enc.read enc.applies enc.len enc.size
+    (enc.init a) k rfl
+  obtain ⟨c,hc,vc⟩ := enc.exact_fft root b
+  change (do
+    let b ← visit_monomial_stages enc.visit enc.len (enc.init a)
+    let c ← enc.run b
+    ok (play (fun address j =>
+      enc.view c (addr (fun _ : Fin 1 => address) room (0,j)).val) plan)) = _
+  simp only [hb,hc,bind_tc_ok]
+  unfold answers
+  apply congrArg Result.ok
+  apply congrArg (fun oracle => play oracle plan)
+  funext address j
+  rw [vc,vb,enc.loaded,PlainHiding.zero_pad _ _ enc.fits]
+  rfl
+
+def trials (lookup : ℕ → Option T) (getRoot : T → U64) (w : U64) (len domain : Usize)
+    (room : fold k ≤ n) (size : 2^k = p+s)
+    (strategy : C → Plan (Address k n) (Block F k) t)
+    (test : C → Draws t k n → (Fin t → Block F k) → Prop) (head : Fin p → F) :=
+  (Finset.univ.filter fun r : C × (Fin s → F) =>
+    ∃ y, execute lookup getRoot w len domain room size (strategy r.1) head r.2 = ok y ∧
+      test r.1 (path (strategy r.1) y) y).card
+
+theorem simulator (lookup : ℕ → Option T) (getRoot : T → U64)
+    (width vars initial bits : Usize) (x r : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (strategy : C → Plan (Address k bits.val) (Block F k) initial.val)
+        (test : C → Draws initial.val k bits.val → (Fin initial.val → Block F k) → Prop)
+        (head : Fin (2^(vars.val + PlainLayout.lanes width)) → F),
+        trials lookup getRoot r len domain room size strategy test head =
+          trials lookup getRoot r len domain room size strategy test 0 := by
+  rw [length,count] at fits
+  let enc := encode (inputs len domain length count fits) lookup getRoot r
+  have root := (DomainRoot.gold_accepted x r bits pass).2.2
+  obtain ⟨room,suffix,size,bound,hide⟩ :=
+    AdaptiveBlocks.gold_simulator (C := C) width vars initial bits x r setup pass enc
+  refine ⟨room,suffix,size,bound,?_⟩
+  intro strategy test head
+  simp only [trials,execute_exact lookup getRoot r len domain length count fits root,
+    Result.ok.injEq,exists_eq_left']
+  exact hide strategy test head
+
+end
+end lift_budget.StagedFFT
+
+#print axioms lift_budget.StagedFFT.advance_exact
+#print axioms lift_budget.StagedFFT.twiddle_exact
+#print axioms lift_budget.StagedFFT.step_exact
+#print axioms lift_budget.StagedFFT.words_exact
+#print axioms lift_budget.StagedFFT.finish_exact
+#print axioms lift_budget.StagedFFT.run_exact
+#print axioms lift_budget.StagedFFT.subtract_exact
+#print axioms lift_budget.StagedFFT.applies
+#print axioms lift_budget.StagedFFT.execute_exact
+#print axioms lift_budget.StagedFFT.simulator

@@ -1177,6 +1177,7 @@ def main():
       + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
       + "\n" + proof.with_name("LiftPlainHiding.lean.in").read_text()
       + "\n" + proof.with_name("LiftAdaptiveBlocks.lean.in").read_text()
+      + "\n" + proof.with_name("LiftStagedFFT.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1351,6 +1352,10 @@ def main():
         "AdaptiveBlocks.fiber", "AdaptiveBlocks.fiber_count", "AdaptiveBlocks.count_by_answer",
         "AdaptiveBlocks.adaptive_count", "AdaptiveBlocks.gold_simulator",
         "AdaptiveBlocks.seeded_bound",
+        "StagedFFT.advance_exact", "StagedFFT.twiddle_exact", "StagedFFT.step_exact",
+        "StagedFFT.words_exact", "StagedFFT.finish_exact", "StagedFFT.run_exact",
+        "StagedFFT.subtract_exact", "StagedFFT.applies", "StagedFFT.execute_exact",
+        "StagedFFT.simulator",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

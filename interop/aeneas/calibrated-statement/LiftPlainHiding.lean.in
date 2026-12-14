@@ -65,7 +65,7 @@ theorem zero_pad (a : Fin p → K) (x : K) (fits : p ≤ 2^n) :
     simp [DIF.window,pad]
 
 /-- Fixed input and output layouts for the extracted transform drivers. -/
-structure Encoder (K P T : Type) [_root_.Field K] (m n : ℕ) (w : K) where
+structure Inputs (K P : Type) [_root_.Field K] (m n : ℕ) where
   len : Usize
   size : len.val = m
   domain : Usize
@@ -76,18 +76,35 @@ structure Encoder (K P T : Type) [_root_.Field K] (m n : ℕ) (w : K) where
   loaded : ∀ a, read (init a) = a
   visit : Mobius.Visitor P
   applies : Mobius.Applies visit read
-  extend : P → T
+
+structure Encoder (K P T : Type) [_root_.Field K] (m n : ℕ) (w : K)
+    extends Inputs K P m n where
+  run : P → Result T
   view : T → ℕ → K
-  padded : ∀ b, view (extend b) = pad (read b)
-  fft : DIF.Visitor T
-  passes : DIF.Pass fft view (2^n) w
+  exact_fft : IsPrimitiveRoot w (2^n) → ∀ b, ∃ c, run b = ok c ∧
+    ∀ i : Fin (2^n), view c i.val =
+      evaluate (DIF.window n 0 (pad (read b))) (w ^ (reverseIndex n i).val)
 
 variable {P T : Type} {w : K}
+
+/-- The extracted DIF stage driver is one implementation of the FFT interface. -/
+def ofPass (src : Inputs K P p n) (extend : P → T) (view : T → ℕ → K)
+    (padded : ∀ b, view (extend b) = pad (src.read b))
+    (fft : DIF.Visitor T) (passes : DIF.Pass fft view (2^n) w) :
+    Encoder K P T p n w where
+  toInputs := src
+  run b := visit_dif_stages fft src.domain (extend b)
+  view := view
+  exact_fft := by
+    intro root b
+    obtain ⟨c,hc,vc⟩ := DIF.driver fft view n w passes (extend b) src.domain src.count root
+    rw [padded] at vc
+    exact ⟨c,hc,vc⟩
 
 def observe (enc : Encoder K P T p n w) (idx : Fin q → Fin (2^n))
     (a : Fin p → K) : Result (Fin q → K) := do
   let b ← visit_monomial_stages enc.visit enc.len (enc.init a)
-  let c ← visit_dif_stages enc.fft enc.domain (enc.extend b)
+  let c ← enc.run b
   ok (fun i => enc.view c (idx i).val)
 
 theorem observe_exact (enc : Encoder K P T p n w) (k : ℕ) (fit : 2^k = p)
@@ -96,12 +113,11 @@ theorem observe_exact (enc : Encoder K P T p n w) (k : ℕ) (fit : 2^k = p)
       ok (fun i => eval (Mobius.transform k 1 a) (point w idx i)) := by
   obtain ⟨b,hb,vb⟩ := Mobius.driver enc.visit enc.read enc.applies enc.len enc.size
     (enc.init a) k fit
-  obtain ⟨c,hc,vc⟩ := DIF.driver enc.fft enc.view n w enc.passes (enc.extend b)
-    enc.domain enc.count root
+  obtain ⟨c,hc,vc⟩ := enc.exact_fft root b
   simp only [observe,hb,hc,bind_tc_ok]
   apply congrArg Result.ok
   funext i
-  rw [vc,enc.padded,vb,enc.loaded,zero_pad _ _ enc.fits]
+  rw [vc,vb,enc.loaded,zero_pad _ _ enc.fits]
   rfl
 
 open scoped Classical in
