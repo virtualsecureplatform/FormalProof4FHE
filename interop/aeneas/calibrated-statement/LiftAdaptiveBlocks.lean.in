@@ -1,0 +1,236 @@
+namespace lift_budget.AdaptiveBlocks
+open PlainHiding FormalProof4FHE.HasteBoots NTTButterfly
+open scoped Classical
+noncomputable section
+
+/-- Public coins and any fixed public inputs may be built into the strategy. -/
+inductive Plan (A B : Type) : ℕ → Type
+  | done : Plan A B 0
+  | ask {t : ℕ} (address : A) (next : B → Plan A B t) : Plan A B (t+1)
+
+variable {A B : Type} {t : ℕ}
+
+def play (oracle : A → B) : {t : ℕ} → Plan A B t → Fin t → B
+  | _, .done => Fin.elim0
+  | _, .ask a next => Fin.cons (oracle a) (play oracle (next (oracle a)))
+
+def path : {t : ℕ} → Plan A B t → (Fin t → B) → Fin t → A
+  | _, .done, _ => Fin.elim0
+  | _, .ask a next, y => Fin.cons a (path (next (y 0)) (Fin.tail y))
+
+theorem play_iff (oracle : A → B) (plan : Plan A B t) (y : Fin t → B) :
+    play oracle plan = y ↔ ∀ i, oracle (path plan y i) = y i := by
+  induction plan with
+  | done => exact iff_of_true (funext fun i => Fin.elim0 i) (fun i => Fin.elim0 i)
+  | ask a next ih =>
+    rw [play]
+    constructor
+    · intro h
+      have h0 : oracle a = y 0 := by simpa using congrFun h 0
+      have hs : play oracle (next (y 0)) = Fin.tail y := by
+        rw [← h0]
+        funext i
+        simpa [Fin.tail] using congrFun h i.succ
+      intro i
+      cases i using Fin.cases with
+      | zero => simpa [path] using h0
+      | succ i => simpa [path,Fin.tail] using (ih _ _).mp hs i
+    · intro h
+      have h0 : oracle a = y 0 := by simpa [path] using h 0
+      rw [h0,(ih (y 0) (Fin.tail y)).mpr (fun i => by simpa [path,Fin.tail] using h i.succ)]
+      exact Fin.cons_self_tail y
+
+variable {K P T : Type} [_root_.Field K] {w : K} {p s m n k : ℕ}
+
+/-- The tape length does not depend on which addresses the strategy visits. -/
+def load (size : m = p+s) (head : Fin p → K) (tape : Fin s → K) :=
+  Fin.append head tape ∘ Fin.cast size
+
+theorem flat_count [Fintype K] (draw : Draws t k n) (room : fold k ≤ n)
+    (enc : Encoder K P T m n w) (size : m = p+s) (fit : 2^k = m)
+    (enough : distinctCount draw room ≤ s) (root : IsPrimitiveRoot w (2^n))
+    (head : Fin p → K) (event : Finset (Fin t × Fin (2^fold k) → K)) :
+    (Finset.univ.filter fun tape : Fin s → K =>
+      ∃ y ∈ event, blocks draw room enc (load size head tape) = ok y).card =
+    Fintype.card (Fin (s-distinctCount draw room) → K) *
+      (Finset.univ.filter fun y : Fin (distinctCount draw room) → K =>
+        (fun j => y (rank draw room j)) ∈ event).card := by
+  obtain ⟨d,hd⟩ : ∃ d, s = d + distinctCount draw room :=
+    ⟨_,(Nat.sub_add_cancel enough).symm⟩
+  subst s
+  rw [← Nat.add_assoc] at size
+  subst size
+  rw [Nat.add_sub_cancel,← all_count draw room enc fit root head event]
+  rw [Finset.card_filter,Finset.card_filter,← (Fin.appendEquiv d (distinctCount draw room)).sum_comp]
+  apply Finset.sum_congr rfl
+  rintro ⟨u,v⟩ _
+  rw [Fin.append_assoc]
+  rfl
+
+abbrev Address (k n : ℕ) := Fin (2^(n-fold k))
+abbrev Block (K : Type) (k : ℕ) := Fin (2^fold k) → K
+
+def reader (room : fold k ≤ n) (w : K) (a : Fin m → K)
+    (address : Address k n) : Block K k := fun j =>
+  eval (Mobius.transform k 1 a)
+    (w ^ (reverseIndex n (addr (fun _ : Fin 1 => address) room (0,j))).val)
+
+theorem reader_exact (room : fold k ≤ n) (enc : Encoder K P T m n w)
+    (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n)) (a : Fin m → K)
+    (draw : Draws t k n) :
+    blocks draw room enc a = ok (fun j => reader room w a (draw j.1) j.2) := by
+  rw [blocks_exact draw room enc fit root]
+  rfl
+
+def answers (room : fold k ≤ n) (w : K) (size : m = p+s)
+    (plan : Plan (Address k n) (Block K k) t) (head : Fin p → K) (tape : Fin s → K) :=
+  play (reader room w (load size head tape)) plan
+
+theorem fiber (room : fold k ≤ n) (enc : Encoder K P T m n w)
+    (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n))
+    (plan : Plan (Address k n) (Block K k) t) (head : Fin p → K)
+    (tape : Fin s → K) (y : Fin t → Block K k) :
+    answers room w size plan head tape = y ↔
+      blocks (path plan y) room enc (load size head tape) = ok (fun j => y j.1 j.2) := by
+  rw [answers,play_iff,reader_exact room enc fit root,Result.ok.injEq]
+  constructor
+  · intro h
+    funext j
+    rw [h j.1]
+  · intro h i
+    funext j
+    exact congrFun h (i,j)
+
+theorem fiber_count [Fintype K] (room : fold k ≤ n) (enc : Encoder K P T m n w)
+    (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n)) (enough : t*4 ≤ s)
+    (plan : Plan (Address k n) (Block K k) t) (a b : Fin p → K) (y : Fin t → Block K k) :
+    (Finset.univ.filter fun tape : Fin s → K => answers room w size plan a tape = y).card =
+    (Finset.univ.filter fun tape : Fin s → K => answers room w size plan b tape = y).card := by
+  let event : Finset (Fin t × Fin (2^fold k) → K) := {fun j => y j.1 j.2}
+  have fixed := flat_count (p := p) (path plan y) room enc size fit
+    ((count_le _ _).trans enough) root
+  have eq := (fixed a event).trans (fixed b event).symm
+  simpa only [event,Finset.mem_singleton,exists_eq_left,fiber room enc size fit root] using eq
+
+variable {C : Type} [Fintype C] [Fintype K]
+
+theorem count_by_answer {R Y : Type} [Fintype R] [Fintype Y] [DecidableEq Y]
+    (f : R → Y) (test : Y → Prop) :
+    (Finset.univ.filter fun r => test (f r)).card =
+      ∑ y : Y, if test y then (Finset.univ.filter fun r => f r = y).card else 0 := by
+  rw [Finset.card_filter]
+  simp_rw [Finset.card_filter,Finset.ite_sum_zero]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro r _
+  rw [Finset.sum_eq_single (f r)]
+  · simp
+  · intro y _ ne
+    simp [Ne.symm ne]
+  · simp
+
+def accepted (room : fold k ≤ n) (w : K) (size : m = p+s)
+    (strategy : C → Plan (Address k n) (Block K k) t)
+    (test : C → Draws t k n → (Fin t → Block K k) → Prop) (head : Fin p → K) :=
+  (Finset.univ.filter fun r : C × (Fin s → K) =>
+    let y := answers room w size (strategy r.1) head r.2
+    test r.1 (path (strategy r.1) y) y).card
+
+theorem adaptive_count (room : fold k ≤ n) (enc : Encoder K P T m n w)
+    (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n)) (enough : t*4 ≤ s)
+    (strategy : C → Plan (Address k n) (Block K k) t)
+    (test : C → Draws t k n → (Fin t → Block K k) → Prop) (a b : Fin p → K) :
+    accepted room w size strategy test a = accepted room w size strategy test b := by
+  unfold accepted
+  rw [Finset.card_filter,Finset.card_filter,Fintype.sum_prod_type,Fintype.sum_prod_type]
+  apply Finset.sum_congr rfl
+  intro c _
+  let f := fun y => test c (path (strategy c) y) y
+  have eq := count_by_answer (answers room w size (strategy c) a) f
+  rw [Finset.card_filter] at eq
+  have eq' := count_by_answer (answers room w size (strategy c) b) f
+  rw [Finset.card_filter] at eq'
+  refine eq.trans (Eq.trans ?_ eq'.symm)
+  apply Finset.sum_congr rfl
+  intro y _
+  split
+  · exact fiber_count room enc size fit root enough (strategy c) a b y
+  · rfl
+
+/-- A zero table simulates the block-query view for any finite independent coin
+    tape. The observer sees its coins, chosen addresses and every returned word. -/
+theorem gold_simulator (width vars initial bits : Usize) (x r : U64)
+    (run : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (enc : Encoder NativeFields.Goldilocks P T (2^k) bits.val (DomainRoot.value r)) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (strategy : C → Plan (Address k bits.val) (Block NativeFields.Goldilocks k) initial.val)
+        (test : C → Draws initial.val k bits.val →
+          (Fin initial.val → Block NativeFields.Goldilocks k) → Prop)
+        (head : Fin (2^(vars.val + PlainLayout.lanes width)) → NativeFields.Goldilocks),
+        accepted room (DomainRoot.value r) size strategy test head =
+          accepted room (DomainRoot.value r) size strategy test 0 := by
+  have room : fold k ≤ bits.val := by
+    have h := (Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp enc.fits
+    unfold fold
+    split <;> omega
+  have budget := (PlainLayout.setup_exact _ _ _ _ _ run).suffix rfl
+  have low : 2^(vars.val + PlainLayout.lanes width) ≤ 2^PlainLayout.base width vars :=
+    Nat.pow_le_pow_right (by decide) (le_max_left _ _)
+  let suffix := 2^k - 2^(vars.val + PlainLayout.lanes width)
+  have size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix := by unfold suffix; omega
+  refine ⟨room,suffix,size,by unfold suffix; omega,?_⟩
+  intro strategy test head
+  exact adaptive_count room enc size rfl (DomainRoot.gold_accepted x r bits pass).2.2
+    (by unfold suffix; omega) strategy test head 0
+
+/-- A test on the suffix alone, with the table and adaptive strategy fixed. -/
+def distinguish (room : fold k ≤ n) (w : K) (size : m = p+s)
+    (strategy : C → Plan (Address k n) (Block K k) t)
+    (test : C → Draws t k n → (Fin t → Block K k) → Prop) (head : Fin p → K)
+    (coins : C) (tape : Fin s → K) : Prop :=
+  let y := answers room w size (strategy coins) head tape
+  test coins (path (strategy coins) y) y
+
+def rate {S R : Type} [Fintype S] (expand : S → R) (test : C → R → Prop) : ℚ :=
+  ((Finset.univ.filter fun cs : C × S => test cs.1 (expand cs.2)).card : ℚ) /
+    Fintype.card (C × S)
+
+abbrev Seed := Fin 32 → Fin 256
+
+def gap {R : Type} [Fintype R] (expand : Seed → R) (test : C → R → Prop) :=
+  |rate expand test - rate id test|
+
+/-- Only the two indicated tests on the seeded field sampler need a
+    pseudorandomness bound. The ideal game uses independent uniform words. -/
+theorem seeded_bound (room : fold k ≤ n) (enc : Encoder K P T m n w)
+    (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n)) (enough : t*4 ≤ s)
+    (strategy : C → Plan (Address k n) (Block K k) t)
+    (test : C → Draws t k n → (Fin t → Block K k) → Prop) (a b : Fin p → K)
+    (expand : Seed → Fin s → K) :
+    let left := distinguish room w size strategy test a
+    let right := distinguish room w size strategy test b
+    |rate expand left - rate expand right| ≤ gap expand left + gap expand right := by
+  intro left right
+  have ideal : rate id left = rate id right := by
+    change (accepted room w size strategy test a : ℚ) / Fintype.card (C × (Fin s → K)) =
+      (accepted room w size strategy test b : ℚ) / Fintype.card (C × (Fin s → K))
+    rw [adaptive_count room enc size fit root enough strategy test a b]
+  unfold gap
+  rw [ideal,abs_sub_comm (rate expand right)]
+  exact abs_sub_le _ _ _
+
+end
+end lift_budget.AdaptiveBlocks
+
+#print axioms lift_budget.AdaptiveBlocks.play_iff
+#print axioms lift_budget.AdaptiveBlocks.flat_count
+#print axioms lift_budget.AdaptiveBlocks.reader_exact
+#print axioms lift_budget.AdaptiveBlocks.fiber
+#print axioms lift_budget.AdaptiveBlocks.fiber_count
+#print axioms lift_budget.AdaptiveBlocks.count_by_answer
+#print axioms lift_budget.AdaptiveBlocks.adaptive_count
+#print axioms lift_budget.AdaptiveBlocks.gold_simulator
+#print axioms lift_budget.AdaptiveBlocks.seeded_bound

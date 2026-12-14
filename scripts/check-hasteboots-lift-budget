@@ -1176,6 +1176,7 @@ def main():
       + "\n" + proof.with_name("LiftPlainLayout.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
       + "\n" + proof.with_name("LiftPlainHiding.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAdaptiveBlocks.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1346,6 +1347,10 @@ def main():
         "PlainHiding.block_bound", "PlainHiding.indices_inj", "PlainHiding.replay",
         "PlainHiding.count_le", "PlainHiding.budget", "PlainHiding.blocks_exact",
         "PlainHiding.all_count", "PlainHiding.gold_hiding",
+        "AdaptiveBlocks.play_iff", "AdaptiveBlocks.flat_count", "AdaptiveBlocks.reader_exact",
+        "AdaptiveBlocks.fiber", "AdaptiveBlocks.fiber_count", "AdaptiveBlocks.count_by_answer",
+        "AdaptiveBlocks.adaptive_count", "AdaptiveBlocks.gold_simulator",
+        "AdaptiveBlocks.seeded_bound",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
