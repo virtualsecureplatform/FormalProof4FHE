@@ -14,8 +14,8 @@ def extract_quartic(source: Path) -> str:
     """Share the exact same wide operations with the WHIR seed proof."""
     gold_ext_rs = (source / "algebra/src/goldilocks/extension.rs").read_text()
     gold_mod_rs = (source / "algebra/src/modulus/goldilocks/mod.rs").read_text()
-    # The helper models below lower carry conversion, disjoint bit packing
-    # and modular subtraction. Require review if those implementations change.
+    # Pin the wide helpers, dispatch and the scalar reduction adapter. The two wide helpers
+    # are passed to Charon directly, including u64::from and bitwise OR.
     binomial = (source / "algebra/src/extension/binomial_extension.rs").read_text()
     helpers = []
     for text, pattern in (
@@ -53,25 +53,16 @@ def extract_quartic(source: Path) -> str:
         raise SystemExit("Review quartic multiplication output order")
     quartic_rust = "\n\n".join(quartic)
 
-    return f"""pub fn reduce160(lo: u128, hi: u64) -> u64 {{
-    let lo_r = reduce128(lo);
-    sub_reduce(lo_r, hi << 32)
-}}
+    add160, mul7_160, reduce160 = helpers[:3]
+    reduction = reduce160.replace("    use crate::reduce::SubReduce;\n", "").replace(
+        "lo_r.sub_reduce(hi << 32, GoldilocksModulus)", "sub_reduce(lo_r, hi << 32)"
+    )
+    return f"""{reduction}
 
-pub fn add160(lo: u128, hi: u64, prod: u128) -> (u128, u64) {{
-    let (lo2, carry) = lo.overflowing_add(prod);
-    (lo2, hi + if carry {{ 1u64 }} else {{ 0u64 }})
-}}
 
-pub fn mul7_160(lo: u128, hi: u64) -> (u128, u64) {{
-    let lo_lo = (lo as u64) as u128;
-    let lo_hi = (lo >> 64) as u128;
-    let t0 = lo_lo * 7u128;
-    let t1 = lo_hi * 7u128 + (t0 >> 64);
-    let new_lo = (t0 as u64 as u128) + ((t1 as u64 as u128) << 64);
-    let new_hi = hi * 7u64 + (t1 >> 64) as u64;
-    (new_lo, new_hi)
-}}
+{add160}
+
+{mul7_160}
 
 {quartic_rust}
 """

@@ -75,7 +75,7 @@ theorem add160_exact (lo : Std.U128) (hi : Std.U64) (prod : Std.U128)
         have h1 : (1#u64 : U64).val = 1 := by decide
         omega))
     refine ⟨lo2, hi2, ?_, ?_, ?_⟩
-    · simp [lift_bind, hc1, hhi2_run]
+    · simp [lift_bind, core.convert.num.FromU64Bool.from, hc1, hhi2_run]
     · have h1 : (1#u64 : U64).val = 1 := by decide
       rw [hc1] at hparts; simp only [ite_true] at hparts
       rw [hhi2_val, h1]; ring_nf at *; omega
@@ -87,7 +87,7 @@ theorem add160_exact (lo : Std.U128) (hi : Std.U64) (prod : Std.U128)
         have h0 : (0#u64 : U64).val = 0 := by decide
         omega))
     refine ⟨lo2, hi2, ?_, ?_, ?_⟩
-    · simp [lift_bind, hc0, hhi2_run]
+    · simp [lift_bind, core.convert.num.FromU64Bool.from, hc0, hhi2_run]
     · have h0 : (0#u64 : U64).val = 0 := by decide
       rw [hc0] at hparts; simp only [Bool.false_eq_true, ite_false] at hparts
       rw [hhi2_val, h0]; omega
@@ -169,11 +169,11 @@ theorem mul7_160_exact (lo : Std.U128) (hi : Std.U64) (hhi : hi.val * 7 + 7 ≤ 
       omega
     rw [Nat.mod_eq_of_lt hlt] at hv
     exact hv
-  obtain ⟨new_lo, hnewlo_run, hnewlo_val⟩ := WP.spec_imp_exists
-    (U128.add_spec (x := t0_lo128) (y := t1_shl) (by
-      have : t0.val % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
-      have : t1.val % 2 ^ 64 < 2 ^ 64 := Nat.mod_lt _ (by decide)
-      omega))
+  let new_lo := t0_lo128 ||| t1_shl
+  have hnewlo_val : new_lo.val = t0_lo128.val + t1_shl.val := by
+    have low : t0_lo128.val < 2^64 := by rw [ht0_lo_val]; exact Nat.mod_lt _ (by decide)
+    rw [UScalar.val_or,ht1shl_val,Nat.mul_comm,Nat.or_comm,
+      ← Nat.two_pow_add_eq_or_of_lt low,Nat.add_comm]
   obtain ⟨hi7, hhi7_run, hhi7_val⟩ := WP.spec_imp_exists
     (U64.mul_spec (x := hi) (y := 7#u64) (by
       have h7 : (7#u64 : U64).val = 7 := by decide
@@ -199,7 +199,7 @@ theorem mul7_160_exact (lo : Std.U128) (hi : Std.U64) (hhi : hi.val * 7 + 7 ≤ 
     (U64.add_spec (x := hi7) (y := t1_hi64) (by omega))
   refine ⟨new_lo, new_hi, ?_, ?_, ?_⟩
   · simp only [lift_bind, bind_tc_ok, hlo_hi_run, ht0_run, hp1_run, ht0hi_run, ht1_run,
-      ht1shl_run, hnewlo_run, hhi7_run, ht1hi_run, hnewhi_run,
+      ht1shl_run, new_lo, hhi7_run, ht1hi_run, hnewhi_run,
       lo_lo, lo_lo64, t0_lo128, t0_lo64, t1_lo128, t1_lo64, t1_hi64]
   · have hdiv_lo : lo.val % 2 ^ 64 + (lo.val / 2 ^ 64) * 2 ^ 64 = lo.val := by omega
     have hdiv_t0 : t0.val % 2 ^ 64 + (t0.val / 2 ^ 64) * 2 ^ 64 = t0.val := by omega
