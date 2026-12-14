@@ -1,0 +1,163 @@
+namespace lift_budget.Transpose
+
+variable {A : Type}
+
+def callback (f : A → A → A) (p : A × A) := ok (f p.1 p.2)
+
+def At (s : Slice A) (x : ℕ → A) := ∀ j, j < s.val.length → s.val[j]? = some (x j)
+
+/-- The remaining interval holds the input. All other positions already hold the result. -/
+theorem finish (s : Slice A) (x y : ℕ → A) (f : A → A → A) (neg : A)
+    (rel : ∀ j, 0 < j → j < s.val.length → y j = f (x (s.val.length-j)) neg)
+    (l r : Usize) (pos : 0 < l.val) (sum : l.val + r.val = s.val.length)
+    (inv : At s (fun j => if l.val ≤ j ∧ j ≤ r.val then x j else y j))
+    (k : ℕ) (h : r.val = k) :
+    ∃ out, transpose_lane_loop (BuiltinFn _ _) s neg (callback f) l r = ok out ∧
+      out.val.length = s.val.length ∧ At out y := by
+  induction k generalizing l r s with
+  | zero =>
+    have stop : ¬ l ≤ r := by change ¬ l.val ≤ r.val; omega
+    refine ⟨s,?_,rfl,?_⟩
+    · unfold transpose_lane_loop
+      rw [loop]
+      unfold transpose_lane_loop.body
+      simp only [ite_eq_right stop]
+    · intro j hj
+      simpa only [ite_eq_right (by omega : ¬ (l.val ≤ j ∧ j ≤ r.val))] using inv j hj
+  | succ k ih =>
+    by_cases go : l ≤ r
+    · have lr : l.val ≤ r.val := go
+      have lt : l.val < s.val.length := by omega
+      have rt : r.val < s.val.length := by omega
+      have read (i : Usize) (lo : l.val ≤ i.val) (hi : i.val ≤ r.val) :
+          s.index_usize i = ok (x i.val) := by
+        have b : i.val < s.val.length := by omega
+        obtain ⟨v,run,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec s i b)
+        have e := inv i.val b
+        simp only [List.getElem?_eq_getElem b,ite_eq_left (And.intro lo hi)] at e
+        rw [run,hv,Option.some.inj e]
+      have el := read l le_rfl lr
+      have er := read r lr le_rfl
+      have a : f (x l.val) neg = y r.val := by
+        rw [rel _ (by omega) rt,show s.val.length-r.val = l.val by omega]
+      have b : f (x r.val) neg = y l.val := by
+        rw [rel _ pos lt,show s.val.length-l.val = r.val by omega]
+      obtain ⟨u,eu,rfl⟩ := WP.spec_imp_exists (Slice.update_spec s l (y l.val) lt)
+      obtain ⟨v,ev,rfl⟩ := WP.spec_imp_exists (Slice.update_spec (s.set l (y l.val)) r (y r.val)
+        (by change r.val < (s.set l (y l.val)).val.length; rw [Slice.set_val_eq,List.length_set]; exact rt))
+      have one : (1#usize).val = 1 := by decide
+      have limit := Slice.length_ineq s
+      obtain ⟨i,ei,vi⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := l) (y := 1#usize) (by omega))
+      obtain ⟨j,ej,vj,_⟩ := WP.spec_imp_exists
+        (Usize.sub_spec (x := r) (y := 1#usize) (by omega))
+      let t := (s.set l (y l.val)).set r (y r.val)
+      have len : t.val.length = s.val.length := by simp only [t,Slice.set_val_eq,List.length_set]
+      have next : At t (fun z => if i.val ≤ z ∧ z ≤ j.val then x z else y z) := by
+        intro z hz
+        rw [len] at hz
+        simp only [t,Slice.set_val_eq,List.getElem?_set]
+        split
+        · next e => subst z; simp only [ite_eq_right (by omega : ¬ (i.val ≤ r.val ∧ r.val ≤ j.val)),
+            ite_eq_left (by simpa only [List.length_set] using rt : r.val < (s.val.set l.val (y l.val)).length)]
+        · split
+          · next e => subst z; simp only [ite_eq_right (by omega : ¬ (i.val ≤ l.val ∧ l.val ≤ j.val))]
+          · rw [inv z hz]
+            dsimp only
+            congr 1
+            split <;> split <;> first | rfl | omega
+      obtain ⟨out,tail,sz,oky⟩ := ih t (by rw [len]; exact rel) i j (by omega) (by omega) next (by omega)
+      refine ⟨out,?_,sz.trans len,oky⟩
+      unfold transpose_lane_loop
+      rw [loop]
+      unfold transpose_lane_loop.body
+      simp only [ite_eq_left go,el,er,BuiltinFn,callback,bind_tc_ok,a,b,eu,ev,ei,ej]
+      unfold transpose_lane_loop transpose_lane_loop.body at tail
+      simp only [BuiltinFn,callback,bind_tc_ok] at tail
+      exact tail
+    · have stop : ¬ l.val ≤ r.val := go
+      refine ⟨s,?_,rfl,?_⟩
+      · unfold transpose_lane_loop
+        rw [loop]
+        unfold transpose_lane_loop.body
+        simp only [ite_eq_right go]
+      · intro j hj
+        simpa only [ite_eq_right (by omega : ¬ (l.val ≤ j ∧ j ≤ r.val))] using inv j hj
+
+theorem apply_lane (s : Slice A) (x : ℕ → A) (f : A → A → A) (scale neg : A)
+    (positive : 0 < s.val.length) (input : At s x) :
+    ∃ out, transpose_lane (RowCopy.plainCopy A) (BuiltinFn _ _) s scale neg (callback f) = ok out ∧
+      out.val.length = s.val.length ∧
+      At out (fun j => if j = 0 then f (x 0) scale else f (x (s.val.length-j)) neg) := by
+  have zero : (0#usize).val = 0 := by decide
+  have one : (1#usize).val = 1 := by decide
+  have b : (0#usize).val < s.val.length := by omega
+  obtain ⟨v,run,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec s 0#usize b)
+  have eq := input _ b
+  rw [List.getElem?_eq_getElem b] at eq
+  rw [hv,Option.some.inj eq,zero] at run
+  obtain ⟨u,eu,rfl⟩ := WP.spec_imp_exists (Slice.update_spec s 0#usize (f (x 0) scale) b)
+  let t := s.set 0#usize (f (x 0) scale)
+  have len : t.val.length = s.val.length := by simp only [t,Slice.set_val_eq,List.length_set]
+  have lim : t.len.val = s.val.length := len
+  obtain ⟨r,er,vr,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := t.len) (y := 1#usize) (by omega))
+  let y := fun j => if j = 0 then f (x 0) scale else f (x (s.val.length-j)) neg
+  have rel (j : ℕ) (hj : 0 < j) (_ : j < t.val.length) : y j = f (x (t.val.length-j)) neg := by
+    simp only [y,ite_eq_right (by omega : ¬ j = 0),len]
+  have init : At t (fun j => if (1#usize).val ≤ j ∧ j ≤ r.val then x j else y j) := by
+    intro j hj
+    rw [len] at hj
+    simp only [t,Slice.set_val_eq,List.getElem?_set,zero,one]
+    split
+    · next e => subst j; simp [y]
+    · rw [ite_eq_left (by omega : 1 ≤ j ∧ j ≤ r.val)]
+      exact input j hj
+  obtain ⟨out,tail,sz,res⟩ := finish t x y f neg rel 1#usize r (by omega) (by omega) init _ rfl
+  refine ⟨out,?_,sz.trans len,res⟩
+  unfold transpose_lane
+  simp only [run,BuiltinFn,callback,bind_tc_ok,eu]
+  change (do let right ← t.len - 1#usize
+             transpose_lane_loop (BuiltinFn _ _) t neg (callback f) 1#usize right) = _
+  rw [er,bind_tc_ok]
+  exact tail
+
+open FormalProof4FHE.HasteBoots
+open NativeGoldSolinas (Word value mul_value)
+open NativeGoldNttInverse (encode encode_len inverse_exact value_word lane_exact)
+open NativeGoldNttMeaning (view)
+open ConcreteNTTGoldTable (Table newTable)
+open WhirVirtualNTT (Slot)
+
+/-- The base and extension paths use the same extracted reversal.
+The input here is the output of the scalar inverse model. -/
+theorem gold_lane {n : ℕ} {t : Table} (built : newTable n = .created t)
+    (w : Slot n → NativeFields.Goldilocks) (s : Slice Word)
+    (data : s.val = NativeGoldNttInverse.run n t (encode w)) :
+    ∃ out, transpose_lane (RowCopy.plainCopy Word) (BuiltinFn _ _) s
+        (NativeGoldNttInverse.word ((2^n : ℕ) : NativeFields.Goldilocks))
+        (NativeGoldNttInverse.word (-((2^n : ℕ) : NativeFields.Goldilocks)))
+        (callback NativeGoldSolinas.mul) = ok out ∧
+      out.val.length = 2^n ∧
+      ∀ j : Slot n, view out.val j.val = WhirVirtualNTT.lane t w j := by
+  have len : s.val.length = 2^n := by rw [data,inverse_exact built,encode_len]
+  let x := fun i : ℕ => s.val[i]?.getD 0
+  have init : At s x := by
+    intro i hi
+    simp only [x,List.getElem?_eq_getElem hi,Option.getD_some]
+  obtain ⟨out,run,sz,res⟩ := apply_lane s x NativeGoldSolinas.mul
+    (NativeGoldNttInverse.word ((2^n : ℕ) : NativeFields.Goldilocks))
+    (NativeGoldNttInverse.word (-((2^n : ℕ) : NativeFields.Goldilocks))) (by rw [len]; positivity) init
+  refine ⟨out,run,sz.trans len,?_⟩
+  intro j
+  rw [← lane_exact built,NativeGoldNttInverse.lane,← data]
+  unfold view
+  rw [res j.val (by rw [sz,len]; exact j.isLt),Option.getD_some,len]
+  dsimp only
+  split <;> rw [mul_value,value_word]
+
+end lift_budget.Transpose
+
+#print axioms lift_budget.Transpose.finish
+#print axioms lift_budget.Transpose.apply_lane
+#print axioms lift_budget.Transpose.gold_lane

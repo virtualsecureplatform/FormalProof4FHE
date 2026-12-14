@@ -1,0 +1,132 @@
+namespace lift_budget.gold_arithmetic
+
+/-- Model ADD's result and carry, followed by SBB on the low 32 bits
+of the second register and zero extension of the 32-bit write. -/
+def asmCarry (x y : U64) : Result U64 := do
+  let (low,carry) := core.num.U64.overflowing_add x y
+  let r := y.bv.truncate 32
+  let mask := r - r - (if carry then 1 else 0)
+  low + (⟨mask.zeroExtend 64⟩ : U64)
+
+theorem carry_exact (x y : U64) :
+    asmCarry x y = add_no_canonicalize_trashing_input x y := by
+  have eps : EPSILON = ok 4294967295#u64 := by unfold EPSILON; rfl
+  unfold asmCarry add_no_canonicalize_trashing_input
+  cases h : core.num.U64.overflowing_add x y with
+  | mk lo c =>
+    cases c <;> simp only [bind_tc_ok,lift,eps,BitVec.sub_self,↓reduceIte,Bool.false_eq_true]
+    · have h0 : (4294967295#u64 * UScalar.cast_fromBool .U64 false : Result U64) = ok 0#u64 := by rfl
+      rw [h0,bind_tc_ok]
+      rfl
+    · have h1 : (4294967295#u64 * UScalar.cast_fromBool .U64 true : Result U64) = ok 4294967295#u64 := by rfl
+      rw [h1,bind_tc_ok]
+      rfl
+
+end lift_budget.gold_arithmetic
+namespace lift_budget.Transpose
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (goldValue)
+open NativeFields (goldilocksModulus)
+open NativeGoldNttMeaning (view)
+open NativeGoldNttInverse (encode lane_exact)
+open ConcreteNTTGoldTable (Table newTable)
+open WhirVirtualNTT (Slot)
+
+def stored (a : U64) := goldValue a.bv.toFin
+def lazyMul (a b : U64) : U64 :=
+  ⟨BitVec.ofFin (NativeGoldArithmetic.mul a.bv.toFin b.bv.toFin)⟩
+
+theorem lazy_value (a b : U64) : stored (lazyMul a b) = stored a * stored b :=
+  NativeGoldArithmetic.mul_value _ _
+
+theorem lazy_callback :
+    (fun p : U64 × U64 => gold_arithmetic.mul_reduce p.1 p.2) = callback lazyMul := by
+  funext p
+  obtain ⟨z,run,h⟩ := gold_arithmetic.mul_reduce_exact p.1 p.2
+  rw [run]
+  exact congrArg Result.ok (UScalar.eq_of_val_eq (congrArg Fin.val h))
+
+theorem scale_value (target : System.Platform.numBits = 64) (n : Usize) :
+    ∃ s, gold_arithmetic.scale n = ok s ∧ stored s = (n.val : NativeFields.Goldilocks) := by
+  let m := UScalar.cast .Usize gold_arithmetic.P
+  have hm : m.val = goldilocksModulus := by
+    unfold m
+    rw [UScalar.cast_val_eq]
+    rw [UScalarTy.Usize_numBits_eq,target]
+    unfold gold_arithmetic.P goldilocksModulus
+    decide
+  have val (v : Usize) : stored (UScalar.cast .U64 v) = (v.val : NativeFields.Goldilocks) := by
+    change ((UScalar.cast .U64 v).val : NativeFields.Goldilocks) = _
+    rw [cast_exact]
+  unfold gold_arithmetic.scale
+  simp only [lift,bind_tc_ok]
+  split
+  · exact ⟨_,rfl,val _⟩
+  · next h =>
+    have le : m.val ≤ n.val := Nat.le_of_not_lt h
+    obtain ⟨k,sub,vk,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := n) (y := m) le)
+    rw [sub,bind_tc_ok]
+    exact ⟨_,rfl,by rw [val,vk,Nat.cast_sub le,hm,ZMod.natCast_self,sub_zero]⟩
+
+def finish64 (n : Usize) (s : Slice U64) : Result (Slice U64) := do
+  let scale ← gold_arithmetic.scale n
+  let neg ← gold_arithmetic.neg_reduce scale
+  transpose_lane (RowCopy.plainCopy U64) (BuiltinFn _ _) s scale neg
+    (fun p => gold_arithmetic.mul_reduce p.1 p.2)
+
+def read64 (s : Slice U64) (j : ℕ) := stored (s.val[j]?.getD 0#u64)
+
+theorem finish64_exact (target : System.Platform.numBits = 64)
+    (n : Usize) (s : Slice U64) (len : s.val.length = n.val) (pos : 0 < n.val) :
+    ∃ out, finish64 n s = ok out ∧ out.val.length = n.val ∧
+      ∀ j, j < n.val → read64 out j = if j = 0 then read64 s 0 * n.val
+        else read64 s (n.val-j) * -(n.val : NativeFields.Goldilocks) := by
+  obtain ⟨scale,es,vs⟩ := scale_value target n
+  obtain ⟨neg,en,vn⟩ := gold_arithmetic.neg_reduce_exact scale
+  have negval : stored neg = -(n.val : NativeFields.Goldilocks) := by
+    unfold stored at *
+    rw [vn,NativeGoldArithmetic.neg_value,vs]
+  let x := fun j : ℕ => s.val[j]?.getD 0#u64
+  have init : At s x := by
+    intro i hi
+    simp only [x,List.getElem?_eq_getElem hi,Option.getD_some]
+  obtain ⟨out,run,sz,res⟩ := apply_lane s x lazyMul scale neg (by omega) init
+  refine ⟨out,?_,sz.trans len,?_⟩
+  · unfold finish64
+    rw [es,bind_tc_ok,en,bind_tc_ok,lazy_callback,run]
+  · intro j hj
+    unfold read64
+    rw [res j (by omega),Option.getD_some,len]
+    dsimp only
+    split
+    · rw [lazy_value,vs]
+    · rw [lazy_value,negval]
+
+/-- Only equality in the field is needed at the native inverse boundary.
+The extracted multiplication can return a lazy representative. -/
+theorem lazy_lane (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    (w : Slot n → NativeFields.Goldilocks) (s : Slice U64) (size : Usize)
+    (width : size.val = 2^n) (len : s.val.length = size.val)
+    (data : ∀ j, j < size.val →
+      read64 s j = view (NativeGoldNttInverse.run n t (encode w)) j) :
+    ∃ out, finish64 size s = ok out ∧ out.val.length = 2^n ∧
+      ∀ j : Slot n, read64 out j.val = WhirVirtualNTT.lane t w j := by
+  obtain ⟨out,run,sz,res⟩ := finish64_exact target size s len (by rw [width]; positivity)
+  refine ⟨out,run,sz.trans width,?_⟩
+  intro j
+  have lt : j.val < size.val := by rw [width]; exact j.isLt
+  rw [res j.val lt,← lane_exact built,NativeGoldNttInverse.lane]
+  split
+  · rw [data 0 (by omega),width]
+  · rw [data (size.val-j.val) (by omega),width]
+
+end lift_budget.Transpose
+
+#print axioms lift_budget.gold_arithmetic.carry_exact
+#print axioms lift_budget.Transpose.lazy_value
+#print axioms lift_budget.Transpose.lazy_callback
+#print axioms lift_budget.Transpose.scale_value
+#print axioms lift_budget.Transpose.finish64_exact
+#print axioms lift_budget.Transpose.lazy_lane

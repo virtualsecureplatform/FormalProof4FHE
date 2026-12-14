@@ -1,0 +1,180 @@
+namespace lift_budget.Coordinates
+open RowCopy (plainCopy)
+
+theorem copy_binding {A B M : Type} (inst : core.ops.function.Fn M (A × B) B)
+    (src : Slice A) (dst : Slice B) (w : M) (f : A → B → B)
+    (call : ∀ a b, inst.call w (a,b) = ok (f a b)) :
+    copy_coordinate (plainCopy A) (plainCopy B) inst src dst w = copy src dst f := by
+  unfold copy copy_coordinate copy_coordinate_loop
+  apply congrArg (fun body => loop body (dst,0#usize))
+  funext ⟨buf,i⟩
+  simp only [copy_coordinate_loop.body,call,BuiltinFn,writer]
+
+abbrev Transform := Slice U64 → Result (Slice U64)
+def adapter : LaneTransform Transform U64 := ⟨fun f lane => f lane⟩
+abbrev reader := ntt_coordinates.closure.Insts.CoreOpsFunctionFnPairEUsizeF ops ext4 adapter
+abbrev setter := ntt_coordinates.closure_1.Insts.CoreOpsFunctionFnTupleEUsizeFE ops ext4 adapter
+
+abbrev State := Slice Row × Slice U64
+def step (transform : Transform) (d : Fin 4) (s : State) : Result State := do
+  let input ← copy s.1 s.2 (fun row _ => row d)
+  let out ← transform input
+  let result ← copy out s.1 (fun v row => replaceAt row d v)
+  ok (result,out)
+
+abbrev body (transform : Transform) (s : Slice Row) (lane : Slice U64) (i : Usize) :=
+  sweep_coordinates_loop.body (plainCopy U64) (plainCopy Row) reader setter
+    adapter 4#usize () () transform s lane i
+
+theorem iteration (transform : Transform) (s : Slice Row) (lane : Slice U64) (i j : Usize)
+    (hi : i.val < 4) (add : i + 1#usize = ok j) :
+    body transform s lane i = (do
+      let next ← step transform ⟨i.val,hi⟩ (s,lane)
+      ok (cont (next.1,next.2,j))) := by
+  let d : Fin 4 := ⟨i.val,hi⟩
+  have go : i < 4#usize := by change i.val < (4#usize).val; rwa [show (4#usize).val = 4 by decide]
+  unfold body sweep_coordinates_loop.body
+  simp only [ite_eq_left go]
+  have gather :
+      copy_coordinate (plainCopy Row) (plainCopy U64)
+        (sweep_coordinates.closure.Insts.CoreOpsFunctionFnPairF
+          (plainCopy U64) (plainCopy Row) reader setter adapter)
+        s lane ((),i) = copy s lane (fun row _ => row d) := by
+    apply copy_binding
+    intro a b
+    exact read_component a i hi
+  have scatter (v : Slice U64) :
+      copy_coordinate (plainCopy U64) (plainCopy Row)
+        (sweep_coordinates.closure_1.Insts.CoreOpsFunctionFnPairE
+          (plainCopy U64) (plainCopy Row) reader setter adapter)
+        v s ((),i) = copy v s (fun v row => replaceAt row d v) := by
+    apply copy_binding
+    intro a b
+    exact write_component b i a hi
+  rw [gather]
+  simp only [scatter,step,bind_assoc_eq,bind_tc_ok,add]
+  rfl
+
+def resume (transform : Transform) (i : Usize) (s : State) :=
+  loop (fun (rows,lane,d) => body transform rows lane d) (s.1,s.2,i)
+
+theorem advance (transform : Transform) (s : State) (i j : Usize)
+    (hi : i.val < 4) (add : i + 1#usize = ok j) :
+    resume transform i s = (step transform ⟨i.val,hi⟩ s >>= resume transform j) := by
+  rcases s with ⟨rows,lane⟩
+  unfold resume
+  rw [loop]
+  simp only [iteration transform rows lane i j hi add]
+  cases h : step transform ⟨i.val,hi⟩ (rows,lane) <;> rfl
+
+theorem complete (transform : Transform) (s : State) (i : Usize) (hi : i.val = 4) :
+    resume transform i s = ok s := by
+  have stop : ¬ i < 4#usize := by
+    change ¬ i.val < (4#usize).val
+    rw [hi,show (4#usize).val = 4 by decide]
+    omega
+  unfold resume
+  rw [loop]
+  simp only [body,sweep_coordinates_loop.body,ite_eq_right stop]
+
+theorem prefix_run (transform : Transform) (s : Slice Row) (scratch : Slice U64)
+    (i : Usize) (k : ℕ) (remaining : i.val + k = 4) :
+    (sweep transform s scratch i.val >>= resume transform i) = sweep transform s scratch 4 := by
+  induction k generalizing i with
+  | zero =>
+    have hi : i.val = 4 := by omega
+    rw [hi]
+    cases h : sweep transform s scratch 4 with
+    | ok r => exact complete transform r i hi
+    | fail | div => rfl
+  | succ k ih =>
+    have hi : i.val < 4 := by omega
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,add,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by scalar_tac))
+    rw [← ih j (by omega),vj,one,sweep,bind_assoc_eq]
+    cases h : sweep transform s scratch i.val with
+    | fail | div => rfl
+    | ok r =>
+      rcases r with ⟨rows,lane⟩
+      simp only [bind_tc_ok,dite_eq_left hi]
+      exact advance transform (rows,lane) i j hi add
+
+def extracted (transform : Transform) (s : Slice Row) (scratch : Slice U64) :=
+  sweep_coordinates (plainCopy U64) (plainCopy Row) reader setter
+    adapter s scratch 4#usize () () transform
+
+theorem extracted_eq (transform : Transform) (s : Slice Row) (scratch : Slice U64) :
+    extracted transform s scratch = sweep transform s scratch 4 := by
+  have h := prefix_run transform s scratch 0#usize 4 (by decide)
+  rw [show (0#usize).val = 0 by decide,sweep,bind_tc_ok] at h
+  exact h
+
+theorem allocated (transform : Transform) (s : Slice Row) :
+    ∃ scratch : Slice U64, scratch.val = List.replicate s.val.length 0#u64 ∧
+      ntt_coordinates ops ext4 adapter s transform =
+        (do let (rows,_) ← sweep transform s scratch 4; ok rows) := by
+  obtain ⟨lane,run,vals,_⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec ops.coremarkerCopyInst.cloneInst 0#u64 s.len rfl)
+  refine ⟨lane.deref,vals,?_⟩
+  unfold ntt_coordinates
+  rw [show ops.zero = ok 0#u64 from rfl,bind_tc_ok]
+  dsimp only
+  change alloc.vec.from_elem Goldilocks.Insts.CoreCloneClone 0#u64 s.len = ok lane at run
+  rw [run,bind_tc_ok]
+  simp only [lift,bind_tc_ok]
+  unfold BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.D
+  rw [← extracted_eq]
+  rfl
+
+open FormalProof4FHE.HasteBoots Transpose
+open ConcreteNTTGoldTable (Table newTable)
+open WhirVirtualNTT (Slot)
+
+/-- The extracted driver supplies its own scratch storage. -/
+theorem driver (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    {k : Slice U64 → Result (Slice U64)} (kernel : Kernel n t k)
+    (size : Usize) (width : size.val = 2^n)
+    (s : Slice Row) (len : s.val.length = size.val) :
+    ∃ rows, ntt_coordinates ops ext4 adapter s (pipeline k size) = ok rows ∧
+      rows.val.length = size.val ∧
+      ∀ j : Slot n, decode (atIndex rows j.val) =
+        WhirVirtualNTT.transpose t (fun i => decode (atIndex s i.val)) j := by
+  obtain ⟨scratch,init,eq⟩ := allocated (pipeline k size) s
+  obtain ⟨rows,buf,run,res⟩ := packed_pipeline target built kernel size width s len scratch
+    (by rw [init,List.length_replicate,len])
+  exact ⟨rows,by rw [eq,run,bind_tc_ok],res⟩
+
+theorem scalar_driver (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    (size : Usize) (width : size.val = 2^n)
+    (s : Slice Row) (len : s.val.length = size.val) :
+    ∃ rows, ntt_coordinates ops ext4 adapter s (pipeline (modelInverse n t) size) = ok rows ∧
+      rows.val.length = size.val ∧
+      ∀ j : Slot n, decode (atIndex rows j.val) =
+        WhirVirtualNTT.transpose t (fun i => decode (atIndex s i.val)) j :=
+  driver target built (scalar_output built) size width s len
+
+theorem simd_driver (cpu : NativeGoldSimd.Backend) (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    (size : Usize) (width : size.val = 2^n)
+    (s : Slice Row) (len : s.val.length = size.val) :
+    ∃ rows, ntt_coordinates ops ext4 adapter s (pipeline (simdInverse cpu n t) size) = ok rows ∧
+      rows.val.length = size.val ∧
+      ∀ j : Slot n, decode (atIndex rows j.val) =
+        WhirVirtualNTT.transpose t (fun i => decode (atIndex s i.val)) j :=
+  driver target built (simd_output built cpu) size width s len
+
+end lift_budget.Coordinates
+
+#print axioms lift_budget.Coordinates.copy_binding
+#print axioms lift_budget.Coordinates.iteration
+#print axioms lift_budget.Coordinates.advance
+#print axioms lift_budget.Coordinates.complete
+#print axioms lift_budget.Coordinates.prefix_run
+#print axioms lift_budget.Coordinates.extracted_eq
+#print axioms lift_budget.Coordinates.allocated
+#print axioms lift_budget.Coordinates.driver
+#print axioms lift_budget.Coordinates.scalar_driver
+#print axioms lift_budget.Coordinates.simd_driver

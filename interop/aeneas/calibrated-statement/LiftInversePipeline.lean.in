@@ -1,0 +1,141 @@
+namespace lift_budget.Transpose
+open FormalProof4FHE.HasteBoots
+open NativeGoldNttInverse (encode encode_len encode_read inverse_exact)
+open NativeGoldNttMeaning (view)
+open ConcreteNTTGoldTable (Table newTable)
+open WhirVirtualNTT (Slot baseInverse)
+open NativeGoldSolinas (Word raw value canonical)
+
+def laneInput (n : ℕ) (s : Slice U64) (j : Slot n) := read64 s j.val
+
+/-- The native kernel sees the exact canonical encoding of the original
+field elements, including when the input contains lazy words. -/
+theorem kernel_input {n : ℕ} (s : Slice U64) (len : s.val.length = 2^n) :
+    ∃ words, canonicalize_chunk ops s = ok words ∧
+      words.val.map word = (encode (laneInput n s)).map raw := by
+  obtain ⟨words,run,eq⟩ := chunk_exact s
+  refine ⟨words,run,?_⟩
+  rw [eq]
+  apply List.ext_getElem (by simp only [List.length_map,encode_len,len])
+  intro i hi hj
+  have lt : i < s.val.length := by simpa only [List.length_map] using hi
+  simp only [encode,List.getElem_map,List.getElem_ofFn,Function.comp_apply,laneInput,read64,
+    List.getElem?_eq_getElem lt,Option.getD_some]
+  have h : NativeGoldNttInverse.word (stored s.val[i]) = canonical (word s.val[i]) := by
+    rw [← NativeGoldNttInverse.word_value (canonical (word s.val[i])),NativeGoldSolinas.canonical_value]
+    rfl
+  rw [h]
+  rfl
+
+def toScalar (a : U64) := canonical (word a)
+def fromScalar (x : Word) : U64 := ⟨BitVec.ofFin (raw x)⟩
+
+theorem round_trip (x : Word) : canonical (raw x) = x := by
+  apply Fin.ext
+  change NativeFieldRepresentation.goldCanonical (raw x) = x.val
+  unfold NativeFieldRepresentation.goldCanonical
+  simp only [raw]
+  exact ite_eq_right (Nat.not_le.mpr x.isLt)
+
+def modelInverse (n : ℕ) (t : Table) (s : Slice U64) : Result (Slice U64) :=
+  let data := (NativeGoldNttInverse.run n t (s.val.map toScalar)).map fromScalar
+  if h : data.length ≤ Usize.max then ok ⟨data,h⟩ else fail .panic
+
+theorem scalar_output {n : ℕ} {t : Table} (built : newTable n = .created t)
+    (w : Slot n → NativeFields.Goldilocks) (s : Slice U64)
+    (input : s.val.map word = (encode w).map raw) :
+    ∃ out, modelInverse n t s = ok out ∧ out.val.length = 2^n ∧
+      ∀ j, j < 2^n → read64 out j = view (NativeGoldNttInverse.run n t (encode w)) j := by
+  have h := congrArg (List.map canonical) input
+  simp only [List.map_map,show canonical ∘ raw = id from funext round_trip,List.map_id] at h
+  have eq : s.val.map toScalar = encode w := h
+  have len := congrArg List.length eq
+  rw [List.length_map,encode_len] at len
+  have fit : 2^n ≤ Usize.max := len ▸ s.property
+  unfold modelInverse
+  rw [eq,inverse_exact built]
+  dsimp only
+  rw [dite_eq_left (by rw [List.length_map,encode_len]; exact fit)]
+  refine ⟨_,rfl,by rw [List.length_map,encode_len],?_⟩
+  intro j hj
+  have lt : j < (encode (baseInverse t w)).length := by rw [encode_len]; exact hj
+  simp only [read64,view,List.getElem?_map,List.getElem?_eq_getElem lt,
+    Option.map_some,Option.getD_some]
+  rfl
+
+/-- Interface for the two native calls, inv followed by normalize.
+Only canonical inputs are passed to the plan. -/
+def Kernel (n : ℕ) (t : Table) (k : Slice U64 → Result (Slice U64)) :=
+  ∀ (w : Slot n → NativeFields.Goldilocks) (s : Slice U64),
+    s.val.map word = (encode w).map raw →
+    ∃ out, k s = ok out ∧ out.val.length = 2^n ∧
+      ∀ j, j < 2^n → read64 out j = view (NativeGoldNttInverse.run n t (encode w)) j
+
+def simdInverse (cpu : NativeGoldSimd.Backend) (n : ℕ) (t : Table) (s : Slice U64) :
+    Result (Slice U64) :=
+  let data := (NativeGoldSimdInverse.run cpu n t (s.val.map toScalar)).map fromScalar
+  if h : data.length ≤ Usize.max then ok ⟨data,h⟩ else fail .panic
+
+theorem simd_output {n : ℕ} {t : Table} (built : newTable n = .created t)
+    (cpu : NativeGoldSimd.Backend) : Kernel n t (simdInverse cpu n t) := by
+  have eq : simdInverse cpu n t = modelInverse n t := by
+    funext s
+    simp only [simdInverse,modelInverse,NativeGoldSimdInverse.run_exact built]
+  rw [eq]
+  exact scalar_output built
+
+def pipeline (k : Slice U64 → Result (Slice U64)) (size : Usize) (s : Slice U64) := do
+  let words ← canonicalize_chunk ops s
+  let inv ← k words
+  finish64 size inv
+
+theorem pipeline_exact (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    {k : Slice U64 → Result (Slice U64)} (kernel : Kernel n t k)
+    (size : Usize) (width : size.val = 2^n) (s : Slice U64) (len : s.val.length = size.val) :
+    ∃ out, pipeline k size s = ok out ∧ out.val.length = 2^n ∧
+      ∀ j : Slot n, read64 out j.val = WhirVirtualNTT.lane t (laneInput n s) j := by
+  obtain ⟨words,first,input⟩ := kernel_input s (len.trans width)
+  obtain ⟨inv,second,sz,values⟩ := kernel (laneInput n s) words input
+  obtain ⟨out,last,result⟩ := lazy_lane target built (laneInput n s) inv size width
+    (sz.trans width.symm) (by rw [width]; exact values)
+  exact ⟨out,by rw [pipeline,first,bind_tc_ok,second,bind_tc_ok,last],result⟩
+
+theorem scalar_pipeline (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    (size : Usize) (width : size.val = 2^n) (s : Slice U64) (len : s.val.length = size.val) :
+    ∃ out, pipeline (modelInverse n t) size s = ok out ∧ out.val.length = 2^n ∧
+      ∀ j : Slot n, read64 out j.val = WhirVirtualNTT.lane t (laneInput n s) j :=
+  pipeline_exact target built (scalar_output built) size width s len
+
+theorem extension_pipeline (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    {k : Slice U64 → Result (Slice U64)} (kernel : Kernel n t k)
+    (size : Usize) (width : size.val = 2^n)
+    (w : Slot n → WhirGoldFour.K) (s : Fin 4 → Slice U64)
+    (len : ∀ d, (s d).val.length = size.val)
+    (coords : ∀ d (i : Slot n), read64 (s d) i.val = WhirGoldFour.basis.repr (w i) d) :
+    ∃ out : Fin 4 → Slice U64, (∀ d, pipeline k size (s d) = ok (out d) ∧
+      (out d).val.length = 2^n) ∧
+      ∀ j : Slot n, (∑ d, read64 (out d) j.val • WhirGoldFour.basis d) =
+        WhirVirtualNTT.transpose t w j := by
+  choose out runs lengths eq using
+    (fun d => pipeline_exact target built kernel size width (s d) (len d))
+  refine ⟨out,fun d => ⟨runs d,lengths d⟩,?_⟩
+  intro j
+  rw [← WhirVirtualNTT.coords_eq built,WhirVirtualNTT.coords]
+  apply Finset.sum_congr rfl
+  intro d _
+  have point : laneInput n (s d) = fun i : Slot n => WhirGoldFour.basis.repr (w i) d :=
+    funext (coords d)
+  rw [eq d j,point]
+
+end lift_budget.Transpose
+
+#print axioms lift_budget.Transpose.kernel_input
+#print axioms lift_budget.Transpose.round_trip
+#print axioms lift_budget.Transpose.scalar_output
+#print axioms lift_budget.Transpose.simd_output
+#print axioms lift_budget.Transpose.pipeline_exact
+#print axioms lift_budget.Transpose.scalar_pipeline
+#print axioms lift_budget.Transpose.extension_pipeline

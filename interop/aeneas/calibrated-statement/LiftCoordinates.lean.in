@@ -1,0 +1,298 @@
+namespace lift_budget.Coordinates
+open Transpose
+variable {A B : Type}
+
+def writer (f : A → B → B) (p : A × B) := ok (f p.1 p.2)
+
+theorem get (s : Slice A) (x : ℕ → A) (hx : At s x) (i : Usize)
+    (hi : i.val < s.val.length) : s.index_usize i = ok (x i.val) := by
+  obtain ⟨v,run,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec s i hi)
+  have eq := hx i.val hi
+  rw [List.getElem?_eq_getElem hi] at eq
+  rw [run,hv,Option.some.inj eq]
+
+theorem copy_loop (src : Slice A) (dst : Slice B) (x : ℕ → A) (y : ℕ → B)
+    (f : A → B → B) (hx : At src x) (len : src.val.length = dst.val.length)
+    (i : Usize) (inv : At dst (fun j => if j < i.val then f (x j) (y j) else y j))
+    (k : ℕ) (rem : dst.val.length - i.val = k) :
+    ∃ out, copy_coordinate_loop (BuiltinFn _ _) src dst (writer f) i = ok out ∧
+      out.val.length = src.val.length ∧ At out (fun j => f (x j) (y j)) := by
+  induction k generalizing i dst with
+  | zero =>
+    have stop : ¬ i < dst.len := by change ¬ i.val < dst.val.length; omega
+    refine ⟨dst,?_,len.symm,?_⟩
+    · unfold copy_coordinate_loop
+      rw [loop]
+      unfold copy_coordinate_loop.body
+      simp only [ite_eq_right stop]
+    · intro j hj
+      simpa only [ite_eq_left (by omega : j < i.val)] using inv j hj
+  | succ k ih =>
+    have lt : i.val < dst.val.length := by omega
+    have next : i < dst.len := lt
+    have a := get src x hx i (by omega)
+    have b := get dst _ inv i lt
+    simp only [lt_self_iff_false,ite_false] at b
+    obtain ⟨t,et,rfl⟩ := WP.spec_imp_exists (Slice.update_spec dst i (f (x i.val) (y i.val)) lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq dst
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    let t := dst.set i (f (x i.val) (y i.val))
+    have sz : t.val.length = dst.val.length := by simp only [t,Slice.set_val_eq,List.length_set]
+    have step : At t (fun z => if z < j.val then f (x z) (y z) else y z) := by
+      intro z hz
+      rw [sz] at hz
+      simp only [t,Slice.set_val_eq,List.getElem?_set]
+      split
+      · next e => subst z; simp only [ite_eq_left (by omega : i.val < j.val)]
+      · rw [inv z hz]
+        dsimp only
+        split <;> split <;> first | rfl | omega
+    obtain ⟨out,tail,eq⟩ := ih t (by omega) j step (by omega)
+    refine ⟨out,?_,eq⟩
+    unfold copy_coordinate_loop
+    rw [loop]
+    unfold copy_coordinate_loop.body
+    simp only [ite_eq_left next,a,b,BuiltinFn,writer,bind_tc_ok,et,ej]
+    unfold copy_coordinate_loop copy_coordinate_loop.body at tail
+    simp only [BuiltinFn,writer,bind_tc_ok] at tail
+    exact tail
+
+def copy (src : Slice A) (dst : Slice B) (f : A → B → B) :=
+  copy_coordinate (RowCopy.plainCopy A) (RowCopy.plainCopy B) (BuiltinFn _ _) src dst (writer f)
+
+theorem copied (src : Slice A) (dst : Slice B) (x : ℕ → A) (y : ℕ → B)
+    (f : A → B → B) (hx : At src x) (hy : At dst y) (len : src.val.length = dst.val.length) :
+    ∃ out, copy src dst f = ok out ∧ out.val.length = src.val.length ∧
+      At out (fun j => f (x j) (y j)) := by
+  apply copy_loop src dst x y f hx len 0#usize _ dst.val.length (by simp)
+  simpa only [show (0#usize).val = 0 by decide,Nat.not_lt_zero,ite_false] using hy
+
+abbrev Row := BinomialExtensionField U64 4#usize
+
+def assemble (f : Fin 4 → U64) : Row :=
+  ⟨⟨List.ofFn f,by rw [List.length_ofFn]; rfl⟩⟩
+
+instance : Inhabited Row := ⟨assemble (fun _ => 0#u64)⟩
+
+theorem row_length (r : Row) : r.value.val.length = 4 := r.value.property
+
+def components (r : Row) (d : Fin 4) := r.value.val[d.val]'(by rw [row_length]; exact d.isLt)
+
+instance : CoeFun Row (fun _ => Fin 4 → U64) := ⟨components⟩
+
+theorem assemble_read (f : Fin 4 → U64) (d : Fin 4) : components (assemble f) d = f d := by
+  simp only [components,assemble,List.getElem_ofFn]
+
+theorem row_ext {r s : Row} (h : ∀ d, components r d = components s d) : r = s := by
+  cases r with
+  | mk a =>
+    cases s with
+    | mk b =>
+      congr 1
+      apply Subtype.ext
+      apply List.ext_getElem (a.property.trans b.property.symm)
+      intro i hi _
+      exact h ⟨i,hi.trans_eq a.property⟩
+
+theorem assemble_components (r : Row) : assemble (components r) = r :=
+  row_ext (assemble_read _)
+
+def replaceAt (r : Row) (d : Fin 4) (v : U64) := assemble (Function.update (components r) d v)
+
+abbrev ext4 := BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField 4#usize ops
+
+theorem degree : ext4.D = ok 4#usize := by
+  change ok (BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.D 4#usize ops) = _
+  unfold BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.D
+  rfl
+
+theorem read_component (r : Row) (i : Usize) (hi : i.val < 4) :
+    (do let s ← ext4.as_base_slice r; s.index_usize i) = ok (components r ⟨i.val,hi⟩) := by
+  change (do let s ← ok (Array.to_slice r.value); s.index_usize i) = _
+  rw [bind_tc_ok]
+  obtain ⟨v,run,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec (Array.to_slice r.value) i
+    (by change i.val < r.value.val.length; rw [row_length]; exact hi))
+  rw [run,hv]
+  rfl
+
+theorem write_component (r : Row) (i : Usize) (v : U64) (hi : i.val < 4) :
+    ext4.with_base_component r i v = ok (replaceAt r ⟨i.val,hi⟩ v) := by
+  change (do let a ← Array.update r.value i v; ok (BinomialExtensionField.mk a)) = _
+  obtain ⟨a,run,rfl⟩ := WP.spec_imp_exists (Array.update_spec r.value i v
+    (by change i.val < r.value.val.length; rw [row_length]; exact hi))
+  rw [run,bind_tc_ok]
+  apply congrArg Result.ok
+  apply row_ext
+  intro d
+  rw [replaceAt,assemble_read]
+  by_cases eq : d = ⟨i.val,hi⟩
+  · subst d
+    rw [Function.update_self]
+    simp only [components,Array.set_val_eq,List.getElem_set_self]
+  · have ne : i.val ≠ d.val := fun h => eq (Fin.ext h.symm)
+    rw [Function.update_of_ne eq]
+    simp only [components,Array.set_val_eq,List.getElem_set_ne ne]
+
+
+def atIndex [Inhabited A] (s : Slice A) (i : ℕ) := s.val[i]?.getD default
+
+theorem atIndex_ok [Inhabited A] (s : Slice A) : At s (atIndex s) := by
+  intro i hi
+  simp only [atIndex,List.getElem?_eq_getElem hi,Option.getD_some]
+
+def column (s : Slice Row) (d : Fin 4) : Slice U64 :=
+  ⟨s.val.map (fun row => row d),by rw [List.length_map]; exact s.property⟩
+
+theorem column_len (s : Slice Row) (d : Fin 4) : (column s d).val.length = s.val.length :=
+  List.length_map _
+
+theorem column_words (s : Slice Row) (d : Fin 4) :
+    At (column s d) (fun i => atIndex s i d) := by
+  intro i hi
+  rw [column_len] at hi
+  simp only [column,atIndex,List.getElem?_map,List.getElem?_eq_getElem hi,Option.map_some,
+    Option.getD_some]
+
+def sweep (transform : Slice U64 → Result (Slice U64)) (s : Slice Row) (scratch : Slice U64) :
+    ℕ → Result (Slice Row × Slice U64)
+  | 0 => ok (s,scratch)
+  | k+1 => do
+    let (rows,buf) ← sweep transform s scratch k
+    if h : k < 4 then
+      let d : Fin 4 := ⟨k,h⟩
+      let input ← copy rows buf (fun row _ => row d)
+      let out ← transform input
+      let result ← copy out rows (fun v row => replaceAt row d v)
+      ok (result,out)
+    else fail .panic
+
+theorem unique {a b : Slice A} {x : ℕ → A} (len : a.val.length = b.val.length)
+    (ha : At a x) (hb : At b x) : a = b := by
+  apply Subtype.ext
+  apply List.ext_getElem len
+  intro i hi hj
+  have eq := (ha i hi).trans (hb i hj).symm
+  rw [List.getElem?_eq_getElem hi,List.getElem?_eq_getElem hj] at eq
+  exact Option.some.inj eq
+
+/-- A gather overwrites the scratch lane before each transform. The
+completed prefix contains outputs, the other columns still hold inputs. -/
+theorem sweep_prefix (transform : Slice U64 → Result (Slice U64)) (s : Slice Row)
+    (scratch : Slice U64) (len : scratch.val.length = s.val.length)
+    (lanes : Fin 4 → Slice U64)
+    (runs : ∀ d, transform (column s d) = ok (lanes d) ∧ (lanes d).val.length = s.val.length)
+    (k : ℕ) (hk : k ≤ 4) :
+    ∃ rows buf, sweep transform s scratch k = ok (rows,buf) ∧
+      rows.val.length = s.val.length ∧ buf.val.length = s.val.length ∧
+      At rows (fun i => assemble (fun d => if d.val < k then atIndex (lanes d) i else atIndex s i d)) := by
+  induction k with
+  | zero =>
+    refine ⟨s,scratch,rfl,rfl,len,?_⟩
+    simp only [Nat.not_lt_zero,ite_false,assemble_components]
+    exact atIndex_ok s
+  | succ k ih =>
+    obtain ⟨rows,buf,run,sz,bl,inv⟩ := ih (by omega)
+    let d : Fin 4 := ⟨k,by omega⟩
+    obtain ⟨input,gather,il,words⟩ := copied rows buf _ _ (fun row _ => row d)
+      inv (atIndex_ok buf) (sz.trans bl.symm)
+    have eq : input = column s d := by
+      apply unique (il.trans (sz.trans (column_len s d).symm)) _ (column_words s d)
+      simpa only [assemble_read,d,lt_self_iff_false,ite_false] using words
+    subst input
+    obtain ⟨applyRun,ol⟩ := runs d
+    obtain ⟨out,scatter,os,vals⟩ := copied (lanes d) rows _ _
+      (fun v row => replaceAt row d v) (atIndex_ok _) inv (ol.trans sz.symm)
+    refine ⟨out,lanes d,?_,os.trans ol,ol,?_⟩
+    · rw [sweep,run,bind_tc_ok]
+      simp only [dite_eq_left (by omega : k < 4)]
+      rw [gather,bind_tc_ok,applyRun,bind_tc_ok,scatter,bind_tc_ok]
+    · intro i hi
+      rw [vals i hi]
+      congr 1
+      apply row_ext
+      intro e
+      simp only [replaceAt,assemble_read]
+      by_cases h : e = d
+      · subst e
+        simp only [Function.update_self,d,Nat.lt_succ_self,ite_true]
+      · have ne : e.val ≠ k := fun eq => h (Fin.ext eq)
+        rw [Function.update_of_ne h,assemble_read]
+        split <;> split <;> first | rfl | omega
+
+open FormalProof4FHE.HasteBoots
+open ConcreteNTTGoldTable (Table newTable)
+open WhirVirtualNTT (Slot)
+open WhirGoldFour (basis K)
+
+noncomputable def decode (r : Row) : K := basis.equivFun.symm (fun d => stored (r d))
+
+theorem read_word (s : Slice U64) (i : ℕ) (hi : i < s.val.length) :
+    read64 s i = stored (atIndex s i) := by
+  simp only [read64,atIndex,List.getElem?_eq_getElem hi,Option.getD_some]
+
+theorem packed_pipeline (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    {k : Slice U64 → Result (Slice U64)} (kernel : Kernel n t k)
+    (size : Usize) (width : size.val = 2^n)
+    (s : Slice Row) (len : s.val.length = size.val)
+    (scratch : Slice U64) (sl : scratch.val.length = size.val) :
+    ∃ rows buf, sweep (pipeline k size) s scratch 4 = ok (rows,buf) ∧
+      rows.val.length = size.val ∧
+      ∀ j : Slot n, decode (atIndex rows j.val) =
+        WhirVirtualNTT.transpose t (fun i => decode (atIndex s i.val)) j := by
+  let w := fun i : Slot n => decode (atIndex s i.val)
+  have coords (d : Fin 4) (i : Slot n) :
+      read64 (column s d) i.val = basis.repr (w i) d := by
+    have hi : i.val < (column s d).val.length := by rw [column_len,len,width]; exact i.isLt
+    have eq := (atIndex_ok (column s d) _ hi).symm.trans (column_words s d _ hi)
+    rw [read_word _ _ hi,Option.some.inj eq]
+    change _ = basis.equivFun (basis.equivFun.symm (fun e => stored (atIndex s i.val e))) d
+    rw [LinearEquiv.apply_symm_apply]
+  obtain ⟨lanes,runs,res⟩ := extension_pipeline target built kernel size width w (column s)
+    (fun d => (column_len s d).trans len) coords
+  obtain ⟨rows,buf,run,sz,_,vals⟩ := sweep_prefix (pipeline k size) s scratch (sl.trans len.symm)
+    lanes (fun d => ⟨(runs d).1,(runs d).2.trans (len.trans width).symm⟩) 4 le_rfl
+  refine ⟨rows,buf,run,sz.trans len,?_⟩
+  intro j
+  have hj : j.val < rows.val.length := by rw [sz,len,width]; exact j.isLt
+  have eq := (atIndex_ok rows _ hj).symm.trans (vals _ hj)
+  change _ = WhirVirtualNTT.transpose t w j
+  rw [← res j,decode,basis.equivFun_symm_apply,Option.some.inj eq]
+  apply Finset.sum_congr rfl
+  intro d _
+  rw [read_word _ _ (by rw [(runs d).2]; exact j.isLt)]
+  simp only [assemble_read,ite_eq_left d.isLt]
+
+theorem scalar_coordinates (target : System.Platform.numBits = 64)
+    {n : ℕ} {t : Table} (built : newTable n = .created t)
+    (size : Usize) (width : size.val = 2^n)
+    (s : Slice Row) (len : s.val.length = size.val)
+    (scratch : Slice U64) (sl : scratch.val.length = size.val) :
+    ∃ rows buf, sweep (pipeline (modelInverse n t) size) s scratch 4 = ok (rows,buf) ∧
+      rows.val.length = size.val ∧
+      ∀ j : Slot n, decode (atIndex rows j.val) =
+        WhirVirtualNTT.transpose t (fun i => decode (atIndex s i.val)) j :=
+  packed_pipeline target built (scalar_output built) size width s len scratch sl
+
+end lift_budget.Coordinates
+
+#print axioms lift_budget.Coordinates.get
+#print axioms lift_budget.Coordinates.copy_loop
+#print axioms lift_budget.Coordinates.copied
+#print axioms lift_budget.Coordinates.atIndex_ok
+#print axioms lift_budget.Coordinates.column_len
+#print axioms lift_budget.Coordinates.column_words
+#print axioms lift_budget.Coordinates.unique
+#print axioms lift_budget.Coordinates.sweep_prefix
+#print axioms lift_budget.Coordinates.read_word
+#print axioms lift_budget.Coordinates.packed_pipeline
+#print axioms lift_budget.Coordinates.scalar_coordinates
+#print axioms lift_budget.Coordinates.row_length
+#print axioms lift_budget.Coordinates.assemble_read
+#print axioms lift_budget.Coordinates.row_ext
+#print axioms lift_budget.Coordinates.assemble_components
+#print axioms lift_budget.Coordinates.degree
+#print axioms lift_budget.Coordinates.read_component
+#print axioms lift_budget.Coordinates.write_component
