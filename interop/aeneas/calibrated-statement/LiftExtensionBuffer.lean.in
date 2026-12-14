@@ -1,0 +1,344 @@
+namespace lift_budget.ExtensionBuffer
+
+open Coordinates (Row column atIndex)
+open ExtensionRows (Work plan sides blank mulCall addCall evaluate)
+open WeightBlocks (Tree jobs jobs_perm)
+open RowCopy (plainCopy block)
+open Transpose (stored)
+open QueryRows (dot)
+
+def applyPair (row dst : Slice Row) (work : Work) :=
+  extension_pair_into (plainCopy U64) (plainCopy Row)
+    (BuiltinFn _ _) (plainCopy _) (BuiltinFn _ _) (plainCopy _)
+    row (sides work) dst blank mulCall addCall
+
+def Products (w : ℕ) (a b : Slice U64) (row out : Slice Row) :=
+  ∀ j, j < w → ∀ d : Fin 4,
+    stored (atIndex out j d) = dot (column row d) a j w ∧
+    stored (atIndex out (w+j) d) = dot (column row d) b j w
+
+theorem pair_exact (w cells : Usize) (a b : Slice U64) (pos : 0 < w.val)
+    (sa : a.val.length = w.val*w.val) (sb : b.val.length = w.val*w.val)
+    (work : Work) (selected : plan w cells a b = ok work)
+    (row dst : Slice Row) (width : row.val.length = w.val)
+    (size : dst.val.length = 2*w.val) :
+    ∃ out, applyPair row dst work = ok out ∧ out.val.length = 2*w.val ∧
+      Products w.val a b row out := by
+  have split : row.len.val ≤ dst.length := by
+    change row.val.length ≤ dst.val.length
+    omega
+  obtain ⟨⟨⟨l,r⟩,back⟩,es,ll,lr,_,_,restore⟩ := WP.spec_imp_exists
+    (core.slice.Slice.split_at_mut.spec dst row.len split)
+  change l.val.length = row.val.length at ll
+  change r.val.length = dst.val.length - row.val.length at lr
+  obtain ⟨chosen,run,_,hl,hr⟩ := ExtensionRows.dispatch_exact w cells a b pos sa sb
+    row l r width (by omega) (by omega)
+  rw [selected] at run
+  cases run
+  obtain ⟨x,ex,lx,hx⟩ := hl
+  obtain ⟨y,ey,ly,hy⟩ := hr
+  obtain ⟨words,len⟩ := restore x y lx (by
+    change y.val.length = dst.val.length - row.val.length; omega)
+  refine ⟨back (x,y),?_,len.trans size,?_⟩
+  · unfold evaluate at ex ey
+    unfold applyPair extension_pair_into
+    cases h : sides work with
+    | mk left right =>
+      rw [h] at ex ey
+      simp only [es,bind_tc_ok,ex,ey]
+  · intro j hj d
+    have first : (back (x,y)).val[j]? = x.val[j]? := by
+      rw [words,List.getElem?_append_left (by omega)]
+    have second : (back (x,y)).val[w.val+j]? = y.val[j]? := by
+      rw [words,List.getElem?_append_right (by omega),show w.val+j-x.val.length = j by omega]
+    have left := hx j (by omega) d
+    have right := hy j (by omega) d
+    rw [width] at left right
+    simp only [atIndex,first,second]
+    exact ⟨left,right⟩
+
+def chunk (w i : ℕ) (s : Slice Row) : Slice Row :=
+  ⟨block s.val w i,by
+    rw [block,List.length_take,List.length_drop]
+    exact (min_le_right _ _).trans ((Nat.sub_le _ _).trans s.property)⟩
+
+theorem chunk_len (w i : ℕ) (s : Slice Row) (fit : (i+1)*w ≤ s.val.length) :
+    (chunk w i s).val.length = w := by
+  rw [Nat.succ_mul] at fit
+  simp only [chunk,block,List.length_take,List.length_drop]
+  omega
+
+theorem chunk_read (w i : ℕ) (s : Slice Row) (j : ℕ) (lt : j < w) :
+    atIndex (chunk w i s) j = atIndex s (i*w+j) := by
+  simp only [chunk,block,atIndex,List.getElem?_take,ite_eq_left lt,List.getElem?_drop]
+
+theorem chunk_write (w i j : ℕ) (s part : Slice Row) (len : part.val.length = w)
+    (fit : (i+1)*w ≤ s.val.length) :
+    chunk w j (s.setSlice! (i*w) part.val) = if j = i then part else chunk w j s := by
+  apply Subtype.ext
+  have h := RowCopy.updated s.val part.val i j w len fit
+  split <;> rename_i eq
+  · rw [ite_eq_left eq] at h; exact h
+  · rw [ite_eq_right eq] at h; exact h
+
+def run (w : ℕ) (work : Work) (src : Slice Row) : List ℕ → Slice Row → Result (Slice Row)
+  | [], dst => ok dst
+  | i::rest, dst => do
+    let part ← applyPair (chunk w i src) (chunk (2*w) i dst) work
+    run w work src rest (dst.setSlice! (i*(2*w)) part.val)
+
+theorem run_exact (w cells : Usize) (a b : Slice U64) (pos : 0 < w.val)
+    (sa : a.val.length = w.val*w.val) (sb : b.val.length = w.val*w.val)
+    (work : Work) (selected : plan w cells a b = ok work)
+    (src : Slice Row) (source : src.val.length = cells.val*w.val)
+    (order : List ℕ) (unique : order.Nodup) (fits : ∀ i ∈ order, i < cells.val)
+    (dst : Slice Row) (size : dst.val.length = cells.val*(2*w.val)) :
+    ∃ out, run w.val work src order dst = ok out ∧ out.val.length = dst.val.length ∧
+      ∀ j, j < cells.val →
+        if j ∈ order then Products w.val a b (chunk w.val j src) (chunk (2*w.val) j out)
+        else chunk (2*w.val) j out = chunk (2*w.val) j dst := by
+  induction order generalizing dst with
+  | nil => exact ⟨dst,rfl,rfl,fun _ _ => by simp⟩
+  | cons i rest ih =>
+    have hi : i+1 ≤ cells.val := fits i (by simp)
+    have input : (i+1)*w.val ≤ src.val.length := by rw [source]; exact Nat.mul_le_mul_right _ hi
+    have output : (i+1)*(2*w.val) ≤ dst.val.length := by rw [size]; exact Nat.mul_le_mul_right _ hi
+    obtain ⟨part,call,len,correct⟩ := pair_exact w cells a b pos sa sb work selected
+      (chunk w.val i src) (chunk (2*w.val) i dst) (chunk_len _ _ _ input) (chunk_len _ _ _ output)
+    let next := dst.setSlice! (i*(2*w.val)) part.val
+    have sz : next.val.length = dst.val.length := List.length_setSlice! _ _ _
+    obtain ⟨fresh,nd⟩ := List.nodup_cons.mp unique
+    obtain ⟨out,more,lo,post⟩ := ih nd (fun j hj => fits j (List.mem_cons_of_mem _ hj))
+      next (sz.trans size)
+    refine ⟨out,by rw [run,call,bind_tc_ok,more],lo.trans sz,?_⟩
+    intro j hj
+    have h := post j hj
+    by_cases mem : j ∈ rest
+    · rw [ite_eq_left mem] at h
+      rw [ite_eq_left (List.mem_cons_of_mem _ mem)]
+      exact h
+    rw [ite_eq_right mem] at h
+    rw [h,chunk_write _ _ _ dst part len output]
+    by_cases eq : j = i
+    · subst j; simpa using correct
+    · simp [eq,mem]
+
+-- Rayon splits both indexed producers at the same index and truncates to their minimum.
+def paired (w : ℕ) (src dst : Slice Row) :=
+  min (dst.val.length / (2*w)) (src.val.length / w)
+
+def visit (tree : Tree) (parallel : Bool) (count : ℕ) :=
+  if parallel then jobs tree 0 count else List.range count
+
+theorem visit_perm (tree : Tree) (parallel : Bool) (w cells : ℕ) (pos : 0 < w)
+    (src dst : Slice Row) (source : src.val.length = cells*w)
+    (size : dst.val.length = cells*(2*w)) :
+    (visit tree parallel (paired w src dst)).Perm (List.range cells) := by
+  rw [paired,size,source,Nat.mul_div_cancel _ (by omega : 0 < 2*w),Nat.mul_div_cancel _ pos,
+    min_self,visit]
+  split
+  · rw [List.range_eq_range']
+    exact jobs_perm _ _ _
+  · exact List.Perm.refl _
+
+def dispatch (tree : Tree) (w cells : Usize) (a b : Slice U64) (src dst : Slice Row) := do
+  let work ← plan w cells a b
+  match work with
+  | none => core.slice.Slice.fill (plainCopy Row).cloneInst dst blank
+  | some (parallel,left,right) =>
+    run w.val (some (parallel,left,right)) src (visit tree parallel (paired w.val src dst)) dst
+
+theorem dispatch_exact (tree : Tree) (w cells : Usize) (a b : Slice U64) (pos : 0 < w.val)
+    (sa : a.val.length = w.val*w.val) (sb : b.val.length = w.val*w.val)
+    (src dst : Slice Row) (source : src.val.length = cells.val*w.val)
+    (size : dst.val.length = cells.val*(2*w.val)) :
+    ∃ out, dispatch tree w cells a b src dst = ok out ∧ out.val.length = dst.val.length ∧
+      ∀ i, i < cells.val → ∀ j, j < w.val → ∀ d : Fin 4,
+        stored (atIndex out (i*(2*w.val)+j) d) = dot (column (chunk w.val i src) d) a j w.val ∧
+        stored (atIndex out (i*(2*w.val)+w.val+j) d) = dot (column (chunk w.val i src) d) b j w.val := by
+  have selected := ExtensionRows.plan_exact w cells a b pos sa sb
+  unfold dispatch
+  rw [selected,bind_tc_ok]
+  cases h : ExtensionRows.schedule cells.val (QuerySelect.classify w.val a b) with
+  | none =>
+    rw [h] at selected
+    obtain ⟨out,call,len,post⟩ := ExtensionRows.bulk_zero w cells a b pos sa sb selected dst size
+    refine ⟨out,call,len,?_⟩
+    intro i hi
+    exact post (chunk w.val i src) (chunk_len _ _ _ (by rw [source]; exact Nat.mul_le_mul_right _ hi)) i hi
+  | some args =>
+    obtain ⟨parallel,left,right⟩ := args
+    rw [h] at selected
+    have perm := visit_perm tree parallel w.val cells.val pos src dst source size
+    obtain ⟨out,call,len,post⟩ := run_exact w cells a b pos sa sb _ selected src source _
+      (perm.nodup_iff.mpr List.nodup_range)
+      (fun i hi => List.mem_range.mp (perm.mem_iff.mp hi)) dst size
+    refine ⟨out,call,len,?_⟩
+    intro i hi j hj d
+    have eq := post i hi
+    rw [ite_eq_left (perm.mem_iff.mpr (List.mem_range.mpr hi))] at eq
+    have hit := eq j hj d
+    rw [chunk_read _ _ _ j (by omega),chunk_read _ _ _ (w.val+j) (by omega),
+      ← Nat.add_assoc] at hit
+    exact hit
+
+
+open QueryRows (rows Formula pairWords expand formula dense)
+open QuerySelect (classify words)
+open Coordinates (column_len column_words)
+
+theorem stride (w : Usize) (a : Slice U64) (size : a.val.length = w.val*w.val) :
+    ∃ n : Usize, 2#usize * w = ok n ∧ n.val = 2*w.val := by
+  have two : (2#usize).val = 2 := by decide
+  have cap := Slice.length_ineq a
+  have bound : 2*w.val ≤ Usize.max := by
+    by_cases small : w.val < 2
+    · have : 2 ≤ Usize.max := by scalar_tac
+      omega
+    · rw [size] at cap
+      exact (Nat.mul_le_mul_right _ (Nat.le_of_not_lt small)).trans cap
+  obtain ⟨n,call,val⟩ := WP.spec_imp_exists (Usize.mul_spec (x := 2#usize) (y := w) (by rwa [two]))
+  exact ⟨n,call,by rwa [two] at val⟩
+
+theorem rows_len (w n : ℕ) (f : Formula) (xs : List U64) :
+    (rows w f n xs).length = n*(2*w) := by
+  induction n generalizing xs with
+  | zero => simp [rows]
+  | succ n ih =>
+    rw [rows,List.length_append,ih,Nat.succ_mul n]
+    simp only [pairWords,List.length_append,List.length_ofFn]
+    omega
+
+theorem rows_block (w n : ℕ) (f : Formula) (xs : List U64) (i : ℕ) (hi : i < n) :
+    block (rows w f n xs) (2*w) i = pairWords w (f (block xs w i)) := by
+  induction n generalizing i xs with
+  | zero => omega
+  | succ n ih =>
+    let first := pairWords w (f (xs.take w))
+    have len : first.length = 2*w := by simp [first,pairWords,two_mul]
+    cases i with
+    | zero =>
+      simp only [block,rows,Nat.zero_mul,List.drop_zero]
+      exact List.take_left' len
+    | succ i =>
+      rw [rows,block,Nat.succ_mul i,Nat.add_comm (i*(2*w)),← List.drop_drop]
+      have drop : (first ++ rows w f n (xs.drop w)).drop (2*w) = rows w f n (xs.drop w) := by
+        conv => lhs; arg 1; rw [← len]
+        rw [List.drop_left]
+      rw [drop,block,Nat.succ_mul i,Nat.add_comm (i*w),← List.drop_drop]
+      exact ih _ _ (by omega)
+
+theorem columns (s : Slice Row) (d : Fin 4) (w i : ℕ) :
+    (column (chunk w i s) d).val = block (column s d).val w i := by
+  simp only [column,chunk,block,List.map_take,List.map_drop]
+
+theorem split_read (xs : List U64) (w : ℕ) (f : ℕ → U64 × U64)
+    (len : xs.length = 2*w)
+    (post : ∀ j, j < w → (xs.map stored)[j]? = some (stored (f j).1) ∧
+      (xs.map stored)[w+j]? = some (stored (f j).2)) :
+    xs.map stored = (pairWords w f).map stored := by
+  apply List.ext_getElem?
+  intro k
+  rw [pairWords,List.map_append]
+  by_cases lo : k < w
+  · conv => rhs; rw [List.getElem?_append_left (by simpa using lo),List.getElem?_map,
+                          List.getElem?_ofFn,dite_eq_left lo]
+    exact (post k lo).1
+  by_cases hi : k < 2*w
+  · have lt : k-w < w := by omega
+    conv => rhs; rw [List.getElem?_append_right (by simpa using Nat.le_of_not_lt lo),
+                          List.length_map,List.length_ofFn,List.getElem?_map,List.getElem?_ofFn,dite_eq_left lt]
+    have eq := (post (k-w) lt).2
+    rw [Nat.add_sub_of_le (by omega : w ≤ k)] at eq
+    exact eq
+  · rw [List.getElem?_eq_none (by rw [List.length_map,len]; omega),
+      List.getElem?_eq_none (by simp only [List.length_append,List.length_map,List.length_ofFn]; omega)]
+
+
+theorem product_column (w : Usize) (a b : Slice U64) (sa : a.val.length = w.val*w.val)
+    (sb : b.val.length = w.val*w.val) (row out : Slice Row)
+    (width : row.val.length = w.val) (len : out.val.length = 2*w.val)
+    (post : Products w.val a b row out) (d : Fin 4) :
+    (column out d).val.map stored =
+      (pairWords w.val (formula (dense a b) (column row d).val)).map stored := by
+  apply split_read _ _ _ (by rw [column_len,len])
+  intro j hj
+  let k := UScalar.ofNatCore (ty := .Usize) j (hj.trans w.hmax)
+  have hk : k.val = j := UScalar.ofNatCore_val_eq _
+  have size : (column row d).val.length = w.val := (column_len row d).trans width
+  obtain ⟨x,y,call,hx,hy⟩ := QueryRows.dense_exact (column row d) a b k
+    (by rw [size,hk]; exact hj) (by rwa [size]) (by rwa [size])
+  have eq := QueryRows.formula_eq (dense a b) (column row d) k _ call
+  rw [hk] at eq
+  rw [size,hk] at hx hy
+  have h := post j hj d
+  rw [eq,List.getElem?_map,column_words _ _ _ (by rw [column_len,len]; omega),
+    List.getElem?_map,column_words _ _ _ (by rw [column_len,len]; omega)]
+  simp only [Option.map_some,hx,hy,h.1,h.2,and_self]
+
+theorem column_exact (tree : Tree) (w cells : Usize) (a b : Slice U64) (pos : 0 < w.val)
+    (sa : a.val.length = w.val*w.val) (sb : b.val.length = w.val*w.val)
+    (src dst : Slice Row) (source : src.val.length = cells.val*w.val)
+    (size : dst.val.length = cells.val*(2*w.val)) :
+    ∃ out, dispatch tree w cells a b src dst = ok out ∧ out.val.length = dst.val.length ∧
+      ∀ d : Fin 4, (column out d).val.map stored =
+        (expand w.val (classify w.val a b) (column src d).val).map stored := by
+  obtain ⟨out,call,len,post⟩ := dispatch_exact tree w cells a b pos sa sb src dst source size
+  refine ⟨out,call,len,?_⟩
+  intro d
+  have align : w.val ∣ (column src d).val.length := by rw [column_len,source]; exact dvd_mul_left _ _
+  rw [QuerySelect.expand_same w a b sa sb _ align,expand,column_len,source,Nat.mul_div_cancel _ pos]
+  apply RowCopy.flat_eq (n := cells.val) (w := 2*w.val)
+  · rw [List.length_map,column_len,len,size]
+  · rw [List.length_map,rows_len]
+  intro i hi
+  have inFit : (i+1)*w.val ≤ src.val.length := by rw [source]; exact Nat.mul_le_mul_right _ hi
+  have outFit : (i+1)*(2*w.val) ≤ out.val.length := by rw [len,size]; exact Nat.mul_le_mul_right _ hi
+  have h : Products w.val a b (chunk w.val i src) (chunk (2*w.val) i out) := by
+    intro j hj c
+    rw [chunk_read _ _ _ j (by omega),chunk_read _ _ _ (w.val+j) (by omega),← Nat.add_assoc]
+    exact post i hi j hj c
+  have hit := product_column w a b sa sb _ _ (chunk_len _ _ _ inFit) (chunk_len _ _ _ outFit) h d
+  rw [columns,columns] at hit
+  have map_block (xs : List U64) : block (xs.map stored) (2*w.val) i =
+      (block xs (2*w.val) i).map stored := by simp only [block,List.map_take,List.map_drop]
+  rw [map_block,map_block,rows_block _ _ _ _ i hi]
+  exact hit
+
+
+theorem independent (t u : Tree) (w cells : Usize) (a b : Slice U64) (pos : 0 < w.val)
+    (sa : a.val.length = w.val*w.val) (sb : b.val.length = w.val*w.val)
+    (src dst other : Slice Row) (source : src.val.length = cells.val*w.val)
+    (size : dst.val.length = cells.val*(2*w.val)) (same : other.val.length = dst.val.length) :
+    ∃ x y, dispatch t w cells a b src dst = ok x ∧ dispatch u w cells a b src other = ok y ∧
+      x.val.map Coordinates.decode = y.val.map Coordinates.decode := by
+  obtain ⟨x,ex,lx,hx⟩ := column_exact t w cells a b pos sa sb src dst source size
+  obtain ⟨y,ey,ly,hy⟩ := column_exact u w cells a b pos sa sb src other source (same.trans size)
+  refine ⟨x,y,ex,ey,?_⟩
+  apply List.ext_getElem (by rw [List.length_map,List.length_map,lx,ly,same])
+  intro k left right
+  rw [List.length_map] at left right
+  rw [List.getElem_map,List.getElem_map,Coordinates.decode,Coordinates.decode]
+  congr 1
+  funext d
+  have eq := congrArg (fun xs => xs[k]?) ((hx d).trans (hy d).symm)
+  simpa only [column,List.getElem?_map,List.getElem?_eq_getElem left,
+    List.getElem?_eq_getElem right,Option.map_some,Option.some.injEq] using eq
+
+end lift_budget.ExtensionBuffer
+
+#print axioms lift_budget.ExtensionBuffer.pair_exact
+#print axioms lift_budget.ExtensionBuffer.chunk_len
+#print axioms lift_budget.ExtensionBuffer.chunk_read
+#print axioms lift_budget.ExtensionBuffer.chunk_write
+#print axioms lift_budget.ExtensionBuffer.run_exact
+#print axioms lift_budget.ExtensionBuffer.visit_perm
+#print axioms lift_budget.ExtensionBuffer.dispatch_exact
+#print axioms lift_budget.ExtensionBuffer.stride
+#print axioms lift_budget.ExtensionBuffer.rows_len
+#print axioms lift_budget.ExtensionBuffer.rows_block
+#print axioms lift_budget.ExtensionBuffer.columns
+#print axioms lift_budget.ExtensionBuffer.split_read
+#print axioms lift_budget.ExtensionBuffer.product_column
+#print axioms lift_budget.ExtensionBuffer.column_exact
+#print axioms lift_budget.ExtensionBuffer.independent

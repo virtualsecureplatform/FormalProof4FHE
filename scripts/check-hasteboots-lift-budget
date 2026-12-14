@@ -39,10 +39,11 @@ def check_indexed_collect(source):
     for module, expected in (
         ("slice/mod", "59a08f86184d01c276e921996943114d35eeacde68950e84ccadfd1957dae713"),
         ("slice/chunks", "0f20d0afa6f6fe2b6a65cb67d6460ee89b5b3bfc69ebbc5d91388e101b11201f"),
+        ("iter/zip", "116f65704f553bfa570017ec6ce702d1d9932dc7a7334b4c2ad294ce4aaa3af7"),
         ("iter/try_reduce", "12317a649f777e76e6ae610d205104d7946fbe45804fbf1caa0843118531baed"),
     ):
         if hashlib.sha256((src / (module + ".rs")).read_bytes()).hexdigest() != expected:
-            raise SystemExit(f"Review the resolved Rayon {module} against LiftWeightBlocks")
+            raise SystemExit(f"Review the resolved Rayon {module} against LiftWeightBlocks and LiftExtensionBuffer")
     modules = ("range", "iter/mod", "iter/plumbing/mod", "iter/map", "iter/from_par_iter",
                "iter/extend", "iter/collect/mod", "iter/collect/consumer")
     digest = hashlib.sha256()
@@ -72,7 +73,7 @@ def check_inverse_sources(source):
         "ntt_coordinates": "a8207d7fbeb648435e98b8cd92995f49e599841da02be3d463ddc6f45a1d2ce5",
         "ntt_forward_ext": "63dd3612c0ed446212985852e0b9f5482ea941fe5f4765cf2983211161dd428d",
         "fold_ext_cells_with_pairs": "b54e614136e66cc82d0e39cfb000da764c7465d5b4f8fecacfbfc9810eb4c3c5",
-        "expand_extension_rows": "780ec53205a022a00470277d3cd267beefcbe9f9a8fda0b47de19ca2832eecd2",
+        "expand_extension_rows": "3e240ee50c81b4c19d556d8a08113c532f392864da9b8faddbc95ca5498639f9",
         "row_mul_base_matrix": "5ca0d14eb54d2f099a3b8661d8b21646eca9a4ba8a1030cac09f677e0e4e5184",
         "combined_matrix_mul_col": "18dd2c5205ebc6859d391f8ad312f1c2a464d36ad6cdc8105ac17246721dd033",
         "build_eq_vec": "1287a049175331a0c1edbed91d1dcb8141e748425959d364713e5ae8b35d19f6",
@@ -512,7 +513,8 @@ def extract(path):
     kernel, = re.findall(r"^enum QueryKernel<.*?^}", source, re.M | re.S)
     side, = re.findall(r"^enum ExtensionSide<.*?^}", source, re.M | re.S)
     maps.extend([kernel, side])
-    for name in ("scalar_row", "scalar_diagonal", "query_kernel", "extension_work", "extension_side_into"):
+    for name in ("scalar_row", "scalar_diagonal", "query_kernel",
+                 "extension_work", "extension_side_into", "extension_pair_into"):
         selector, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
         maps.append(selector)
     copy_coordinate, = re.findall(r"^fn copy_coordinate<.*?^}", source, re.M | re.S)
@@ -1089,6 +1091,7 @@ def main():
       + "\n" + proof.with_name("LiftQueryRows.lean.in").read_text()
       + "\n" + proof.with_name("LiftQuerySelect.lean.in").read_text()
       + "\n" + proof.with_name("LiftExtensionRows.lean.in").read_text()
+      + "\n" + proof.with_name("LiftExtensionBuffer.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
@@ -1222,6 +1225,11 @@ def main():
         "ExtensionRows.fill_exact", "ExtensionRows.dense_exact", "ExtensionRows.factor_exact",
         "ExtensionRows.schedule_exact", "ExtensionRows.plan_exact", "ExtensionRows.dispatch_exact",
         "ExtensionRows.bulk_zero",
+        "ExtensionBuffer.pair_exact", "ExtensionBuffer.chunk_len", "ExtensionBuffer.chunk_read",
+        "ExtensionBuffer.chunk_write", "ExtensionBuffer.run_exact", "ExtensionBuffer.visit_perm",
+        "ExtensionBuffer.dispatch_exact", "ExtensionBuffer.stride", "ExtensionBuffer.rows_len",
+        "ExtensionBuffer.rows_block", "ExtensionBuffer.columns", "ExtensionBuffer.split_read",
+        "ExtensionBuffer.product_column", "ExtensionBuffer.column_exact", "ExtensionBuffer.independent",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
