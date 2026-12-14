@@ -1,0 +1,359 @@
+namespace lift_budget.SharedLeaf
+open PublicLeaf
+open scoped Classical
+noncomputable section
+
+variable {A B D X : Type} {g d t q m : ℕ}
+
+/-- An opening returns the blocks of all trees at one address. A leaf
+    query uses a single public hash function shared across the trees. -/
+inductive Observer (A B D : Type) (g : ℕ) : ℕ → ℕ → Type
+  | done {t q : ℕ} (out : Bool) : Observer A B D g t q
+  | read {t q : ℕ} (a : A) (next : (Fin g → B) → Observer A B D g t q) :
+      Observer A B D g (t+1) q
+  | probe {t q : ℕ} (a : A) (b : B) (next : D → Observer A B D g t q) :
+      Observer A B D g t (q+1)
+
+def play (codes : Fin g → A → B) (h : A → B → D) : {t q : ℕ} → Observer A B D g t q → Bool
+  | _, _, .done b => b
+  | _, _, .read a next => play codes h (next (fun i => codes i a))
+  | _, _, .probe a b next => play codes h (next (h a b))
+
+def focus (i : Fin g) (fixed : Fin g → A → B) :
+    {t q : ℕ} → Observer A B D g t q → Game A B D t q
+  | _, _, .done b => .done b
+  | _, _, .read a next => .read a (fun b =>
+      focus i fixed (next (Function.update (fun j => fixed j a) i b)))
+  | _, _, .probe a b next => .probe a b (fun r => focus i fixed (next r))
+
+theorem focus_eq (i : Fin g) (fixed : Fin g → A → B) (code : A → B)
+    (h : A → B → D) (game : Observer A B D g t q) :
+    play (Function.update fixed i code) h game = run code h (focus i fixed game) := by
+  induction game with
+  | done => rfl
+  | read a next ih =>
+    have eq : (fun j => Function.update fixed i code j a) =
+        Function.update (fun j => fixed j a) i (code a) := by
+      funext j
+      by_cases e : j = i <;> simp [e]
+    rw [play,eq,ih,focus,run]
+  | probe a b next ih => rw [play,ih,focus,run]
+
+def preload : {m : ℕ} → (Fin m → A × B) →
+    ((Fin m → D) → Game A B D t q) → Game A B D t (q+m)
+  | 0, _, next => next Fin.elim0
+  | _+1, req, next => .probe (req 0).1 (req 0).2 fun x =>
+      preload (Fin.tail req) (fun xs => next (Fin.cons x xs))
+
+theorem preload_eq (code : A → B) (h : A → B → D) (req : Fin m → A × B)
+    (next : (Fin m → D) → Game A B D t q) :
+    run code h (preload req next) = run code h (next (fun j => h (req j).1 (req j).2)) := by
+  induction m with
+  | zero => rw [preload]; congr 2; exact Subsingleton.elim _ _
+  | succ m ih =>
+    rw [preload,run,ih]
+    congr 2
+    funext j
+    cases j using Fin.cases <;> simp [Fin.tail]
+
+abbrev Other (i : Fin g) := {j : Fin g // j ≠ i}
+abbrev Rows (g : ℕ) (A B : Type) := Fin g → A → B
+abbrev Strategy (A D B : Type) (g d t q : ℕ) :=
+  Rows g A D → Rows d A D → Observer A B D g t q
+
+def observe (side : Rows d A B) (strategy : Strategy A D B g d t q)
+    (codes : Rows g A B) (h : A → B → D) :=
+  play codes h (strategy (fun i a => h a (codes i a)) (fun i a => h a (side i a)))
+
+variable [Fintype A]
+
+theorem reduce (i : Fin g) (fixed : Rows g A B) (side : Rows d A B)
+    (strategy : Strategy A D B g d t q) :
+    ∃ game : (A → D) → Game A B D t (q + ((g-1+d) * Fintype.card A)),
+      ∀ (code : A → B) (h : A → B → D),
+        observe side strategy (Function.update fixed i code) h =
+          run code h (game (fun a => h a (code a))) := by
+  let I := (Other i ⊕ Fin d) × A
+  have count : Fintype.card I = (g-1+d) * Fintype.card A := by
+    simp [I,Other,Fintype.card_subtype_compl]
+  rw [← count]
+  let e := Fintype.equivFin I
+  let ask := fun z : I => (z.2, Sum.elim (fun j : Other i => fixed j.val z.2)
+    (fun j : Fin d => side j z.2) z.1)
+  let labels := fun (own : A → D) (r : Fin (Fintype.card I) → D) (j : Fin g) (a : A) =>
+    if hj : j = i then own a else r (e (.inl ⟨j,hj⟩,a))
+  refine ⟨fun own => preload (ask ∘ e.symm) (fun r =>
+    focus i fixed (strategy (labels own r) (fun j a => r (e (.inr j,a))))),?_⟩
+  intro code h
+  rw [observe,focus_eq,preload_eq]
+  congr 3
+  · funext j a
+    by_cases hj : j = i <;> simp [labels,hj,ask]
+  · funext j a
+    simp [ask]
+
+variable [Fintype X] [Fintype B] [DecidableEq A] [DecidableEq B] [Fintype D]
+
+theorem complement (code : X → A → B) (game : (A → D) → Game A B D t q) (b : Bool) :
+    actual code game b + actual code game (!b) = Fintype.card (Table A B D × X) ∧
+    ideal code game b + ideal code game (!b) = Fintype.card (Table A B D × X) := by
+  unfold actual ideal
+  constructor <;> rw [Finset.card_filter,Finset.card_filter,← Finset.sum_add_distrib]
+  all_goals
+    refine Eq.trans ?_ (show (∑ _ : Table A B D × X, (1 : ℕ)) = _ by simp)
+    apply Finset.sum_congr rfl
+    intro z _
+    split <;> split <;> grind
+
+theorem replace_one (L R : X → A → B) (law : Uniform L R t) (zero : Uniform R R t)
+    (game : (A → D) → Game A B D t q) (out : Bool) :
+    Fintype.card B * actual L game out ≤ Fintype.card B * actual R game out +
+      2 * q * Fintype.card (Table A B D × X) := by
+  have left := simulate law game out
+  have right := simulate zero game (!out)
+  obtain ⟨a,b⟩ := complement R game out
+  have eq := congrArg (Fintype.card B * ·) (a.trans b.symm)
+  simp only [Nat.mul_add] at eq
+  rw [Nat.mul_assoc 2]
+  omega
+
+abbrev Codes (g : ℕ) (X A B : Type) := Fin g → X → A → B
+
+def trials (side : Rows d A B) (strategy : Strategy A D B g d t q)
+    (codes : Codes g X A B) (out : Bool) :=
+  (Finset.univ.filter fun z : Table A B D × (Fin g → X) =>
+    observe side strategy (fun i => codes i (z.2 i)) (fun a b => z.1 a (some b)) = out).card
+
+def rearrange (i : Fin g) :
+    (Table A B D × (Fin g → X)) ≃ ((Other i → X) × (Table A B D × X)) :=
+  (Equiv.prodCongr (Equiv.refl _) (Equiv.piSplitAt i (fun _ => X))).trans
+    ((Equiv.prodAssoc _ _ _).symm.trans (Equiv.prodComm _ _))
+
+theorem change_tree [Nonempty X] (side : Rows d A B) (strategy : Strategy A D B g d t q)
+    (L R : Codes g X A B) (i : Fin g) (same : ∀ j, j ≠ i → L j = R j)
+    (law : Uniform (L i) (R i) t) (zero : Uniform (R i) (R i) t) (out : Bool) :
+    Fintype.card B * trials side strategy L out ≤ Fintype.card B * trials side strategy R out +
+      2 * (q + (g-1+d) * Fintype.card A) * Fintype.card (Table A B D × (Fin g → X)) := by
+  let e := rearrange (A := A) (B := B) (D := D) (X := X) i
+  let cost := 2 * (q + (g-1+d) * Fintype.card A)
+  have total : cost * Fintype.card (Table A B D × (Fin g → X)) =
+      ∑ _ : Other i → X, cost * Fintype.card (Table A B D × X) := by
+    rw [Fintype.card_congr e]
+    simp [mul_left_comm]
+  unfold trials
+  rw [Finset.card_filter,Finset.card_filter,← Equiv.sum_comp e.symm,
+    ← Equiv.sum_comp e.symm (fun z => if observe side strategy
+      (fun j => R j (z.2 j)) (fun a b => z.1 a (some b)) = out then 1 else (0 : ℕ)),
+    Fintype.sum_prod_type,Fintype.sum_prod_type,Finset.mul_sum,Finset.mul_sum,total,
+    ← Finset.sum_add_distrib]
+  apply Finset.sum_le_sum
+  intro other _
+  let fixed := fun j => if h : j = i then L j (Classical.arbitrary X) else L j (other ⟨j,h⟩)
+  obtain ⟨game,eq⟩ := reduce i fixed side strategy
+  have part (M : Codes g X A B) (agree : ∀ j, j ≠ i → L j = M j) :
+      (∑ z : Table A B D × X, if observe side strategy
+        (fun j => M j ((e.symm (other,z)).2 j))
+        (fun a b => (e.symm (other,z)).1 a (some b)) = out then 1 else (0 : ℕ)) =
+        actual (M i) game out := by
+    unfold actual
+    rw [Finset.card_filter]
+    apply Finset.sum_congr rfl
+    intro z _
+    have rows : (fun j => M j ((e.symm (other,z)).2 j)) =
+        Function.update fixed i (M i z.2) := by
+      funext j
+      by_cases hj : j = i
+      · subst j
+        simp [e,rearrange,Equiv.piSplitAt_symm_apply]
+      · simp [e,rearrange,Equiv.piSplitAt_symm_apply,hj,fixed,agree j hj]
+    rw [rows,eq]
+    rfl
+  rw [part L (by intros; rfl),part R same]
+  exact replace_one _ _ law zero game out
+
+theorem hybrid [Nonempty X] (side : Rows d A B) (strategy : Strategy A D B g d t q)
+    (L R : Codes g X A B) (law : ∀ i, Uniform (L i) (R i) t)
+    (zero : ∀ i, Uniform (R i) (R i) t) (out : Bool) :
+    Fintype.card B * trials side strategy L out ≤ Fintype.card B * trials side strategy R out +
+      g * (2 * (q + (g-1+d) * Fintype.card A)) *
+        Fintype.card (Table A B D × (Fin g → X)) := by
+  let M := fun (j : ℕ) (i : Fin g) => if i.val < j then R i else L i
+  let cost := 2 * (q + (g-1+d) * Fintype.card A)
+  let N := Fintype.card (Table A B D × (Fin g → X))
+  have bound (j : ℕ) (hj : j ≤ g) :
+      Fintype.card B * trials side strategy L out ≤
+        Fintype.card B * trials side strategy (M j) out + j * cost * N := by
+    induction j with
+    | zero => simp [M]
+    | succ j ih =>
+      let i : Fin g := ⟨j,hj⟩
+      have same (a : Fin g) (ne : a ≠ i) : M j a = M (j+1) a := by
+        have h : a.val ≠ j := fun eq => ne (Fin.ext eq)
+        simp only [M,show a.val < j+1 ↔ a.val < j by omega]
+      have left : M j i = L i := by simp [M,i]
+      have right : M (j+1) i = R i := by simp [M,i]
+      have step := change_tree side strategy (M j) (M (j+1)) i same
+        (by rw [left,right]; exact law i) (by rw [right]; exact zero i) out
+      rw [Nat.succ_mul,Nat.add_mul]
+      exact le_trans (ih (by omega)) (by
+        rw [← Nat.add_assoc,add_right_comm]
+        exact Nat.add_le_add_right step _)
+  have last : M g = R := funext fun i => ite_eq_left i.isLt
+  have h := bound g le_rfl
+  rw [last] at h
+  exact h
+
+variable {W : Type} [Nonempty B]
+
+def compile (enc : B → W) (extra : A → W → D) :
+    {t q : ℕ} → Observer A W D g t q → Observer A B D g t q
+  | _, _, .done b => .done b
+  | _, _, .read a next => .read a fun ys => compile enc extra (next (enc ∘ ys))
+  | _, _, .probe a x next =>
+      let b := Function.invFun enc x
+      .probe a b (fun r => compile enc extra (next (if enc b = x then r else extra a x)))
+
+omit [Fintype A] [DecidableEq A] [DecidableEq B] [Fintype B] [Fintype D] in
+theorem compile_eq (enc : B → W) (extra : A → W → D) (codes : Rows g A B)
+    (h : A → B → D) (game : Observer A W D g t q) :
+    play (fun i => enc ∘ codes i) (WireLeaf.extend enc extra h) game =
+      play codes h (compile enc extra game) := by
+  induction game with
+  | done => rfl
+  | read a next ih => rw [play,ih,compile,play]; rfl
+  | probe a x next ih => rw [play,ih,compile,play]; rfl
+
+def test (enc : B → W) (extra : A → W → D) (side : Rows d A B)
+    (strategy : Strategy A D W g d t q) (codes : Codes g X A B) (out : Bool)
+    (h : Table A B D) (tapes : Fin g → X) :=
+  observe (fun i => enc ∘ side i) strategy (fun i => enc ∘ codes i (tapes i))
+    (WireLeaf.extend enc extra (fun a b => h a (some b))) = out
+
+open AdaptiveBlocks (rate)
+
+theorem test_rate (enc : B → W) (inj : Function.Injective enc) (extra : A → W → D)
+    (side : Rows d A B) (strategy : Strategy A D W g d t q) (codes : Codes g X A B) (out : Bool) :
+    rate id (test enc extra side strategy codes out) =
+      (trials side (fun labels aux => compile enc extra (strategy labels aux)) codes out : ℚ) /
+        Fintype.card (Table A B D × (Fin g → X)) := by
+  unfold rate trials
+  congr 3
+  ext z
+  simp only [Finset.mem_filter]
+  simp only [test,observe,Function.comp_apply,id_eq,WireLeaf.canonical enc inj]
+  rw [compile_eq]
+
+variable {S : Type} [Fintype S]
+
+def guarantee (enc : B → W) (extra : A → W → D)
+    (side : Rows d A B) (strategy : Strategy A D W g d t q)
+    (L R : Codes g X A B) (out : Bool) (expand : S → Fin g → X) :=
+  let check := test enc extra side strategy L out
+  rate expand check ≤ rate id (test enc extra side strategy R out) +
+    (↑(g * (2 * (q + (g-1+d) * Fintype.card A))) : ℚ) / Fintype.card B +
+      |rate expand check - rate id check|
+
+theorem seeded [Nonempty D] [Nonempty X] (enc : B → W) (inj : Function.Injective enc)
+    (extra : A → W → D) (side : Rows d A B) (strategy : Strategy A D W g d t q)
+    (L R : Codes g X A B) (law : ∀ i, Uniform (L i) (R i) t)
+    (zero : ∀ i, Uniform (R i) (R i) t) (out : Bool) (expand : S → Fin g → X) :
+    guarantee enc extra side strategy L R out expand := by
+  let check := test enc extra side strategy L out
+  have le : rate id check ≤ rate id (test enc extra side strategy R out) +
+      (↑(g * (2 * (q + (g-1+d) * Fintype.card A))) : ℚ) / Fintype.card B := by
+    unfold check
+    rw [test_rate enc inj,test_rate enc inj]
+    exact ratio _ _ _ _ _ Fintype.card_pos Fintype.card_pos
+      (hybrid side _ L R law zero out)
+  exact le_trans (sub_le_iff_le_add'.mp (le_abs_self (rate expand check - rate id check)))
+    (add_le_add le le_rfl)
+
+open AdaptiveBlocks (Address Block Seed)
+open PlainHiding (fold)
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open StagedFFT (F)
+
+variable {K : Type} [_root_.Field K] [Fintype K] {k n p s rows : ℕ}
+
+def family (room : fold k ≤ n) (size : m = p+s) (w : K)
+    (heads : Fin g → Fin rows → Fin p → K) :=
+  fun i => GroupLeaf.pack (fun j => PublicLeaf.word room size w (heads i j))
+
+def claim (enc : (Fin rows → Block K k) → W) (room : fold k ≤ n) (size : m = p+s)
+    (w : K) (heads : Fin g → Fin rows → Fin p → K)
+    (extra : Address k n → W → D) (side : Rows d (Address k n) (Fin rows → Block K k))
+    (strategy : Strategy (Address k n) D W g d t q)
+    (out : Bool) (expand : Seed → Fin s → K) :=
+  guarantee enc extra side strategy (family room size w heads) (family room size w 0) out
+    (fun seeds : Fin g → Fin rows → Seed => fun i j => expand (seeds i j))
+
+theorem grouped {P T : Type} [Nonempty D] (enc : (Fin rows → Block K k) → W)
+    (inj : Function.Injective enc) (room : fold k ≤ n) (size : m = p+s) (w : K)
+    (encoder : PlainHiding.Encoder K P T m n w) (fit : 2^k = m)
+    (root : IsPrimitiveRoot w (2^n)) (budget : (t+1)*4 ≤ s)
+    (heads : Fin g → Fin rows → Fin p → K)
+    (extra : Address k n → W → D) (side : Rows d (Address k n) (Fin rows → Block K k))
+    (strategy : Strategy (Address k n) D W g d t q)
+    (out : Bool) (expand : Seed → Fin s → K) :
+    claim enc room size w heads extra side strategy out expand := by
+  unfold claim
+  apply seeded enc inj
+  · intro i
+    apply GroupLeaf.joint
+    intro j
+    exact uniform room encoder size fit root budget (heads i j) 0
+  · intro i
+    apply GroupLeaf.joint
+    intro j
+    exact uniform room encoder size fit root budget 0 0
+
+/-- Auxiliary rows, such as the opening mask, are fixed independently of
+    the witness tapes. All trees use one public leaf table. -/
+theorem gold [Nonempty D] (hash : TaggedTree.Node D) (pad : D)
+    (cached : ℕ → Bool) (width vars initial bits : Usize) (x r : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (g d rows : ℕ)
+        (heads : Fin g → Fin rows → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (q : ℕ) (extra : Address k bits.val → Input → D)
+        (side : Rows d (Address k bits.val) (Fin rows → Block F k))
+        (strategy : (Fin g → AuthPath.View D (bits.val-fold k)) →
+          (Fin d → AuthPath.View D (bits.val-fold k)) →
+          Observer (Address k bits.val) Input D g initial.val q)
+        (out : Bool) (expand : Seed → Fin suffix → F),
+        claim GroupLeaf.payload room size (DomainRoot.value r) heads extra side
+          (fun labels aux => strategy (AuthPath.view hash pad ∘ labels)
+            (AuthPath.view hash pad ∘ aux)) out expand := by
+  rw [length,count] at fits
+  let encoder := GroupLeaf.serial (StagedFFT.inputs len domain length count fits)
+    cached (DomainRoot.value r)
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars initial bits x r setup pass encoder
+  refine ⟨room,suffix,size,space,?_⟩
+  intro g d rows heads q extra side strategy out expand
+  exact grouped GroupLeaf.payload GroupLeaf.payload_inj room size (DomainRoot.value r) encoder rfl
+    (DomainRoot.gold_accepted x r bits pass).2.2 (by omega) heads extra side
+    (fun labels aux => strategy (AuthPath.view hash pad ∘ labels)
+      (AuthPath.view hash pad ∘ aux)) out expand
+
+end
+end lift_budget.SharedLeaf
+
+#print axioms lift_budget.SharedLeaf.focus_eq
+#print axioms lift_budget.SharedLeaf.preload_eq
+#print axioms lift_budget.SharedLeaf.reduce
+#print axioms lift_budget.SharedLeaf.complement
+#print axioms lift_budget.SharedLeaf.replace_one
+#print axioms lift_budget.SharedLeaf.change_tree
+#print axioms lift_budget.SharedLeaf.hybrid
+#print axioms lift_budget.SharedLeaf.compile_eq
+#print axioms lift_budget.SharedLeaf.test_rate
+#print axioms lift_budget.SharedLeaf.seeded
+#print axioms lift_budget.SharedLeaf.grouped
+#print axioms lift_budget.SharedLeaf.gold
