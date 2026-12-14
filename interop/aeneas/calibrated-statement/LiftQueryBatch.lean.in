@@ -280,12 +280,109 @@ theorem capacity (w target k : ℕ) (cap : 2^target*w ≤ Usize.max) :
     2^(target-k)*w ≤ Usize.max :=
   le_trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _))) cap
 
-noncomputable def build (w : Usize) (target : ℕ) (cap : 2^target*w.val ≤ Usize.max) :
+def wordsEqual : List U64 → List U64 → Result Bool
+  | [], [] => ok true
+  | x::xs, y::ys => do
+    if ← QuerySelect.equal (x,y) then wordsEqual xs ys else ok false
+  | _, _ => ok false
+
+theorem words_exact (xs ys : List U64) :
+    wordsEqual xs ys = ok (decide (xs.map stored = ys.map stored)) := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp [wordsEqual]
+  | cons x xs ih =>
+    cases ys with
+    | nil => simp [wordsEqual]
+    | cons y ys =>
+      by_cases h : stored x = stored y <;>
+        simp [wordsEqual,QuerySelect.equal_exact,bind_tc_ok,ih,h]
+
+theorem reads_iff (a b : Slice U64) (len : a.val.length = b.val.length) :
+    a.val.map stored = b.val.map stored ↔ ∀ j, read64 a j = read64 b j := by
+  constructor
+  · intro eq j
+    have hit := congrArg (fun xs => xs[j]?) eq
+    simp only [List.getElem?_map] at hit
+    unfold read64
+    cases h : a.val[j]? <;> cases e : b.val[j]? <;> simp_all
+  · intro eq
+    apply List.ext_getElem (by rw [List.length_map,List.length_map,len])
+    intro j hj hk
+    rw [List.length_map] at hj hk
+    have hit := eq j
+    simpa only [read64,List.getElem?_eq_getElem hj,List.getElem?_eq_getElem hk,
+      Option.getD_some,List.getElem_map] using hit
+
+def sameMatrices (a b : Frame) : Result Bool := do
+  if ← wordsEqual a.left.val b.left.val then wordsEqual a.right.val b.right.val else ok false
+
+theorem matrices_exact (w : ℕ) (a b : Frame)
+    (l : a.left.val.length = b.left.val.length)
+    (r : a.right.val.length = b.right.val.length) :
+    sameMatrices a b = ok (decide (a.pair w = b.pair w)) := by
+  have eq : a.pair w = b.pair w ↔ a.left.val.map stored = b.left.val.map stored ∧
+      a.right.val.map stored = b.right.val.map stored := by
+    rw [reads_iff _ _ l,reads_iff _ _ r]
+    constructor
+    · intro h
+      constructor
+      · intro j
+        simpa [Frame.pair,matrices] using congrArg (fun m : Pair => m false 0 j) h
+      · intro j
+        simpa [Frame.pair,matrices] using congrArg (fun m : Pair => m true 0 j) h
+    · rintro ⟨hl,hr⟩
+      funext bit i j
+      cases bit
+      · exact hl _
+      · exact hr _
+  by_cases h : a.left.val.map stored = b.left.val.map stored <;>
+    simp [sameMatrices,words_exact,bind_tc_ok,eq,h]
+
+def matchFrames : List Frame → List Frame → Result ℕ
+  | a::as', b::bs => do
+    if ← sameMatrices a b then
+      let k ← matchFrames as' bs
+      ok (k+1)
+    else ok 0
+  | _, _ => ok 0
+
+theorem match_exact (w : ℕ) (xs ys : List Frame) (hx : Fits w 1 xs) (hy : Fits w 1 ys) :
+    matchFrames xs ys = ok (matching (xs.map (Frame.pair w)) (ys.map (Frame.pair w))) := by
+  induction xs generalizing ys with
+  | nil => cases ys <;> simp [matchFrames,matching]
+  | cons a xs ih =>
+    cases ys with
+    | nil => simp [matchFrames,matching]
+    | cons b ys =>
+      obtain ⟨la,ra,_,_,ta⟩ := hx
+      obtain ⟨lb,rb,_,_,tb⟩ := hy
+      have call := matrices_exact w a b (la.trans lb.symm) (ra.trans rb.symm)
+      by_cases h : a.pair w = b.pair w <;>
+        simp [matchFrames,call,bind_tc_ok,matching,h,ih ys ta tb]
+
+def sharedFrames (first : List Frame) : ℕ → List Input → Result ℕ
+  | k, [] => ok k
+  | k, j::js => do
+    let n ← matchFrames first j.frames
+    sharedFrames first (min k n) js
+
+theorem shared_exact (w target : ℕ) (j : Input) (hj : Ready w target j)
+    (k : ℕ) (js : List Input) (ready : ∀ t ∈ js, Ready w target t) :
+    sharedFrames j.frames k js =
+      ok (common (j.job w).1 k (js.map (Input.job w))) := by
+  induction js generalizing k with
+  | nil => rfl
+  | cons t js ih =>
+    have ht := ready t (by simp)
+    rw [sharedFrames,match_exact w _ _ hj.2.1 ht.2.1,bind_tc_ok]
+    exact ih _ (fun s hs => ready s (List.mem_cons_of_mem _ hs))
+
+def build (w : Usize) (target : ℕ) (cap : 2^target*w.val ≤ Usize.max) :
     List Input → Result (Slice Row)
   | [] => ok (zeros _ cap)
   | [j] => execute w j.seed j.frames
   | j::k::js => do
-    let n := common (j.job w.val).1 target ((k::js).map (Input.job w.val))
+    let n ← sharedFrames j.frames target (k::js)
     let acc ← suffixes w n (j::k::js) (zeros _ (capacity _ _ n cap))
     execute w acc (j.frames.take n)
 
@@ -313,6 +410,9 @@ theorem build_exact (w : Usize) (pos : 0 < w.val) (target : ℕ)
     obtain ⟨out,run,post⟩ := execute_exact w pos _ acc _ h _ pre
     rw [List.length_take,len,min_eq_left le,← pow_add,Nat.sub_add_cancel le,List.map_take] at post
     refine ⟨out,?_,post⟩
+    have same := shared_exact w.val target j (ready j (by simp)) target (k::rest)
+      (fun t ht => ready t (List.mem_cons_of_mem _ ht))
+    rw [build,same,bind_tc_ok]
     change (suffixes w n (j::k::rest) (zeros _ (capacity _ _ n cap)) >>= fun v =>
       execute w v (j.frames.take n)) = ok out
     rw [call,bind_tc_ok,run]
@@ -335,3 +435,8 @@ end lift_budget.QueryBatch
 #print axioms lift_budget.QueryBatch.zeros_exact
 #print axioms lift_budget.QueryBatch.capacity
 #print axioms lift_budget.QueryBatch.build_exact
+#print axioms lift_budget.QueryBatch.words_exact
+#print axioms lift_budget.QueryBatch.reads_iff
+#print axioms lift_budget.QueryBatch.matrices_exact
+#print axioms lift_budget.QueryBatch.match_exact
+#print axioms lift_budget.QueryBatch.shared_exact

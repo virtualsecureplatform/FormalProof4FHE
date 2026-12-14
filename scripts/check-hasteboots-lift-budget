@@ -486,6 +486,19 @@ def extract(path):
         '.ok_or(Error("WHIRtablepaddingdimensions"))?};') not in re.sub(r"\s+", "", encode):
         raise SystemExit("Review source table padding")
     packed = (path.parents[3] / "algebra/src/matrix_weighted.rs").read_text()
+    # QueryBatch compares the two value vectors in field order. The two
+    # matrix widths already equal the registered width after validation.
+    for name, fields in (
+        ("Matrix", "width:usize,values:Vec<F>,"),
+        ("MatrixPair", "pubzero:Matrix<F>,pubone:Matrix<F>,"),
+    ):
+        (derive, body), = re.findall(
+            rf"^#\[derive\(([^\n]+)\)\]\npub struct {name}<F> \{{(.*?)^}}",
+            packed, re.M | re.S,
+        )
+        if ("PartialEq" not in [item.strip() for item in derive.split(",")] or
+                "".join(re.sub(r"//[^\n]*", "", body).split()) != fields):
+            raise SystemExit(f"Review {name} equality against QueryBatch")
     if "field::canonicalize_chunk" not in packed:
         raise SystemExit("Review the packed table normalization binding")
     table, = re.findall(r"^pub struct PackedTable<F> \{.*?^}", packed, re.M | re.S)
@@ -1240,7 +1253,8 @@ def main():
         "QueryBatch.expand_zero", "QueryBatch.distribute", "QueryBatch.batched_exact",
         "QueryBatch.execute_exact", "QueryBatch.add_exact", "QueryBatch.split_fit",
         "QueryBatch.suffixes_exact", "QueryBatch.zeros_exact", "QueryBatch.capacity",
-        "QueryBatch.build_exact",
+        "QueryBatch.words_exact", "QueryBatch.reads_iff", "QueryBatch.matrices_exact",
+        "QueryBatch.match_exact", "QueryBatch.shared_exact", "QueryBatch.build_exact",
         "QuerySeed.word_exact", "QuerySeed.encode_exact", "QuerySeed.coordinate",
         "QuerySeed.root_four", "QuerySeed.decode_quartic", "QuerySeed.multiply_exact",
         "QuerySeed.add_exact", "QuerySeed.scale_exact", "QuerySeed.seed_loop",
