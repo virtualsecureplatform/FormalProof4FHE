@@ -234,6 +234,79 @@ theorem probability
   rw [expand aux a layout codes _ strategy b fit apart u,Nat.mul_assoc]
   exact finite _
 
+open InputIndexedOracle (Coordinate assignment shake)
+
+def fallback (n k d : ℕ) (v : World) :=
+  outsideWorld a layout aux k d n v
+
+theorem paths (h : H a layout k d) (L : Address k d → Witness r k)
+    (M : Address k d → Mask k) (code : Word n) (ah : Access n)
+    (g : LateWire.Game r k d n t u q) (x : World) :
+    ∃ s : Finset Coordinate, ∀ v ∈ assignment s x,
+      PublicLeaf.run code ah (LateWire.compile aux
+        (reply (n := n) aux (fallback aux a layout n k d v) a layout h) L M g) =
+      PublicLeaf.run code ah (LateWire.compile aux
+        (reply (n := n) aux (fallback aux a layout n k d x) a layout h) L M g) := by
+  induction g with
+  | done => simp only [LateWire.compile,PublicLeaf.run]; exact ⟨∅,fun _ _ => trivial⟩
+  | read j next ih => simp only [LateWire.compile]; exact ih (L j,M j)
+  | aux j next ih => simp only [LateWire.compile,PublicLeaf.run]; exact ih (code j)
+  | query y next ih =>
+    let i := AuxOracle.decode aux n y
+    let ans := ah i.1 i.2
+    let get := fun v => reply (n := n) aux (fallback aux a layout n k d v) a layout h y ans
+    obtain ⟨s,hs⟩ := ih (get x)
+    let coords : Finset Coordinate := Finset.univ.image fun j : Fin 64 => (Sum.inl (y,0+j.val))
+    refine ⟨s ∪ coords,?_⟩
+    intro v hv
+    have same : get v = get x := by
+      unfold get reply MaskedGroups.oracle
+      split
+      · rfl
+      funext j
+      have eq := hv (Sum.inl (y,0+j.val))
+        (Finset.mem_union_right s (Finset.mem_image.mpr ⟨j,Finset.mem_univ _,rfl⟩))
+      simp only [AuxQuery.reply,AuxOracle.asHash,AuxOracle.stream,shake,fallback,
+        outsideWorld,install,AuxOracle.patch,AuxWorld.patch,OraclePosterior.override,eq]
+    simp only [LateWire.compile,PublicLeaf.run]
+    unfold get ans i at same
+    rw [same]
+    exact hs v (fun c hc => hv c (Finset.mem_union_left _ hc))
+
+omit [Fintype X] [Fintype Y] in
+theorem measurable_fixed (z : Private (Y × (Fin m → K)) X) :
+    MeasurableSet (realEvent aux a layout room w codes (fun _ => policy) b
+      (fun _ => stage) (fun _ => rows) z) := by
+  apply AuxWorld.finite_paths
+  intro x hx
+  let ah := AuxOracle.read aux n x
+  let h := read a layout k d x
+  let out := AuxCursor.result policy codes z.1 (ah,z.2.2)
+  let test := fun v => AuxRounds.observe
+    (honest aux (fallback aux a layout n k d v) a layout room w stage rows (codes z.1 z.2.2)
+      (fun i g => ah i (some g))) z.1 (h,z.2.1) out
+  have path : ∃ s : Finset Coordinate, ∀ v ∈ assignment s x, test v = test x := by
+    unfold test
+    cases out with
+    | none => simp only [AuxRounds.observe]; exact ⟨∅,fun _ _ => trivial⟩
+    | some pair =>
+      obtain ⟨j,trial⟩ := pair
+      simp only [AuxRounds.observe,← correct]
+      unfold post
+      dsimp only
+      apply paths
+  obtain ⟨s,hs⟩ := path
+  refine ⟨s ∪ (AuxWorld.cells a layout k d ∪ AuxOracle.cells aux n),?_⟩
+  intro v hv
+  have left : read a layout k d v = h := by
+    funext i j
+    exact hv _ (Finset.mem_union_right _ (Finset.mem_union_left _ (AuxWorld.member a layout (i,j))))
+  have right : AuxOracle.read aux n v = ah := by
+    funext i j t
+    exact hv _ (Finset.mem_union_right _ (Finset.mem_union_right _ (AuxOracle.member aux (i,j,t))))
+  simp only [realEvent,event,Set.mem_ofPred_eq,left,right]
+  exact (hs v (fun c hc => hv c (Finset.mem_union_left _ hc))).trans hx
+
 end
 end lift_budget.LateSeparate
 
@@ -242,3 +315,5 @@ end lift_budget.LateSeparate
 #print axioms lift_budget.LateSeparate.gold
 #print axioms lift_budget.LateSeparate.expand
 #print axioms lift_budget.LateSeparate.probability
+#print axioms lift_budget.LateSeparate.paths
+#print axioms lift_budget.LateSeparate.measurable_fixed

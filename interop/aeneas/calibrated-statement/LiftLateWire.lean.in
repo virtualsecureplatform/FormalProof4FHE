@@ -361,6 +361,24 @@ theorem probability
   rw [expand a layout room w codes single strategy stages inputs b u,mul_assoc,mul_assoc]
   exact finite _
 
+
+omit [Fintype X] [Fintype Y] in
+include single in
+theorem measurable_fixed (z : Private Y X m) :
+    MeasurableSet (event a layout room w codes (fun _ => policy) (fun _ => plan)
+      (fun _ => rows) b z) := by
+  obtain ⟨j,one⟩ := single
+  have eq (u : World) := AuxPrior.prefix_result z.1 0 a layout j one u policy codes z.2.1
+  apply AuxWorld.finite_paths
+  intro u hu
+  refine ⟨AuxWorld.cells a layout 15 n,?_⟩
+  intro v hv
+  have same : read a layout 15 n v = read a layout 15 n u := by
+    funext i j
+    exact hv _ (AuxWorld.member a layout (i,j))
+  simp only [event,Set.mem_ofPred_eq,← eq,same] at hu ⊢
+  exact hu
+
 end
 end lift_budget.LateWire
 
@@ -374,3 +392,4 @@ end lift_budget.LateWire
 #print axioms lift_budget.LateWire.gold
 #print axioms lift_budget.LateWire.expand
 #print axioms lift_budget.LateWire.probability
+#print axioms lift_budget.LateWire.measurable_fixed
