@@ -1,0 +1,103 @@
+namespace lift_budget.MaskedLayout
+open FormalProof4FHE.HasteBoots
+open WhirTableSlots (Tables Valid key order index lt shared count table slot member)
+open MaskedGroups (Layout)
+open scoped Classical
+noncomputable section
+
+variable {r cap : ℕ} (a : Tables r) (validity : Valid a cap)
+
+/-- Multiproofs follow first occurrence of each tree key. -/
+abbrev Tree := Fin (order a).length
+
+def tree (j : Fin r) : Tree a := ⟨index a j,lt a j⟩
+
+theorem exists_rep (u : Tree a) : ∃ i, tree a i = u := by
+  have mem : (order a)[u.val] ∈ order a := List.getElem_mem u.isLt
+  have source : (order a)[u.val] ∈ List.ofFn (key a) := by
+    simpa only [order,List.mem_reverse,List.mem_dedup] using mem
+  obtain ⟨j,hj⟩ := List.mem_ofFn.mp source
+  refine ⟨j,Fin.ext ?_⟩
+  change (order a).idxOf (key a j) = u.val
+  rw [hj]
+  have unique : (order a).Nodup := by simp [order,List.nodup_dedup]
+  exact unique.idxOf_getElem u.val u.isLt
+
+def rep (u : Tree a) := (exists_rep a u).choose
+
+theorem rep_tree (u : Tree a) : tree a (rep a u) = u := (exists_rep a u).choose_spec
+
+theorem row_tree (u : Tree a) (s : Fin (count a (rep a u))) :
+    tree a (table a validity (rep a u) s) = u := by
+  refine Eq.trans (b := tree a (rep a u)) (Fin.ext ?_) (rep_tree a u)
+  exact (shared a _ _).mpr (member a validity _ s).1
+
+def resolved : Layout r (order a).length where
+  size u := count a (rep a u)
+  first u := WhirTableSlots.own a validity (rep a u)
+  row u := table a validity (rep a u)
+  disjoint i j ne u v eq := ne ((row_tree a validity i u).symm.trans
+    ((congrArg (tree a) eq).trans (row_tree a validity j v)))
+
+theorem lookup (u : Tree a) (s : Fin ((resolved a validity).size u)) :
+    tree a ((resolved a validity).row u s) = u ∧ slot a ((resolved a validity).row u s) = s.val :=
+  ⟨row_tree a validity u s,(member a validity _ s).2⟩
+
+theorem cover (j : Fin r) :
+    ∃ s, (resolved a validity).row (tree a j) s = j := by
+  have same : key a (rep a (tree a j)) = key a j :=
+    (shared a _ _).mp (congrArg Fin.val (rep_tree a (tree a j)))
+  have fits : slot a j < count a (rep a (tree a j)) := by
+    rw [validity.agree _ _ same]
+    exact validity.range j
+  let s : Fin (count a (rep a (tree a j))) := ⟨slot a j,fits⟩
+  have h := member a validity (rep a (tree a j)) s
+  exact ⟨s,validity.distinct _ _ (h.1.trans same) h.2⟩
+
+theorem parsed (pass : (WhirTableWire.parse a cap r).isSome = true) :
+    ∃ layout : Layout r (order a).length,
+      (∀ u s, tree a (layout.row u s) = u ∧ slot a (layout.row u s) = s.val) ∧
+      (∀ j, ∃ s, layout.row (tree a j) s = j) := by
+  have valid := ((WhirTableWire.parsed a cap r).mp pass).1
+  exact ⟨resolved a valid,lookup a valid,cover a valid⟩
+
+open PlainHiding (fold)
+open MaskedBatch (Ext blocks rows)
+open MaskedGroups (Pick Strategy)
+open StagedFFT (F)
+
+/-- Plain WHIR has one row per table. Resolve fixed descriptor metadata
+    once, before sampling the leaf oracle and choosing the challenge. -/
+theorem gold {k : ℕ} {D : Type} [Fintype D] (extra : InputIndexedOracle.Input → D)
+    (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) (small : bits.val-fold k ≤ 64) (parse : (WhirTableWire.parse a 1 r).isSome = true) :
+    ∃ (layout : Layout r (order a).length) (i : Fin r),
+      (∀ u s, tree a (layout.row u s) = u ∧ slot a (layout.row u s) = s.val) ∧
+      (∀ j, ∃ s, layout.row (tree a j) s = j) ∧
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (heads : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (weights : Fin (2^k) → Ext) (v : Fin r → Ext) (pick : Pick D r (order a).length k bits.val)
+        (q : ℕ) (see : Strategy D r (order a).length k bits.val (2^k) initial.val q) (out : Bool),
+        MaskedGroups.bound a.ctx layout extra room (DomainRoot.value root) i weights v pick see (rows size heads)
+          (fun tapes => blocks room (DomainRoot.value root) (rows size 0 tapes)) out := by
+  obtain ⟨layout,ordered,all⟩ := parsed a parse
+  have nonempty := ((WhirTableWire.parsed a 1 r).mp parse).1.nonempty
+  let i : Fin r := ⟨0,nonempty⟩
+  exact ⟨layout,i,ordered,all,MaskedGroups.gold a.ctx layout extra cached width vars initial
+    bits x root setup pass len domain length count fits small i⟩
+
+end
+end lift_budget.MaskedLayout
+
+#print axioms lift_budget.MaskedLayout.exists_rep
+#print axioms lift_budget.MaskedLayout.rep_tree
+#print axioms lift_budget.MaskedLayout.row_tree
+#print axioms lift_budget.MaskedLayout.lookup
+#print axioms lift_budget.MaskedLayout.cover
+#print axioms lift_budget.MaskedLayout.parsed
+#print axioms lift_budget.MaskedLayout.gold

@@ -1149,6 +1149,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.RejectionSampling\n"
         "import FormalProof4FHE.HasteBoots.NativeGoldSimdInverse\n"
         "import FormalProof4FHE.HasteBoots.WhirPlanRange\n"
+        "import FormalProof4FHE.HasteBoots.WhirTableWire\n"
         "import FormalProof4FHE.HasteBoots.LiftWhirAndGkr\n", 1
     ) + "\n" + proof.read_text() + "\n" + proof.with_name("LiftCanonicalProof.lean.in").read_text()
       + "\n" + proof.with_name("LiftCanonicalChunk.lean.in").read_text()
@@ -1218,6 +1219,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskedWire.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedShared.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedGroups.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskedLayout.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1235,6 +1237,7 @@ def main():
          'FormalProof4FHE.HasteBoots.RejectionSampling '
          'FormalProof4FHE.HasteBoots.NativeGoldSimdInverse '
          'FormalProof4FHE.HasteBoots.WhirPlanRange '
+         'FormalProof4FHE.HasteBoots.WhirTableWire '
          'FormalProof4FHE.HasteBoots.LiftWhirAndGkr >&2; '
          'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
          'backend=$(lake env printenv LEAN_PATH); '
@@ -1447,6 +1450,8 @@ def main():
         "MaskedGroups.compile_eq", "MaskedGroups.couple", "MaskedGroups.agree",
         "MaskedGroups.charge", "MaskedGroups.exchange", "MaskedGroups.replace_labels",
         "MaskedGroups.simulate", "MaskedGroups.shifted", "MaskedGroups.gold",
+        "MaskedLayout.exists_rep", "MaskedLayout.rep_tree", "MaskedLayout.row_tree",
+        "MaskedLayout.lookup", "MaskedLayout.cover", "MaskedLayout.parsed", "MaskedLayout.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
