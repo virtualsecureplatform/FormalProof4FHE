@@ -181,6 +181,23 @@ theorem build_exact (tree : Tree) (w : Usize) (pos : 0 < w.val) (target laneVars
     · apply decoded _ _ _ _ src out _ hx
       rwa [len]
 
+theorem paired_exact (tree : Tree) (w : Usize) (pos : 0 < w.val) (target laneVars totalVars : ℕ)
+    (width : w.val ≤ 2^laneVars) (space : target+laneVars ≤ totalVars)
+    (cap : 2^totalVars ≤ Usize.max) (qs : List (List QueryBatch.Frame))
+    (vs : List (Slice U64)) (gamma : Row)
+    (same : vs.length = qs.length)
+    (shape : ∀ q ∈ qs, q.length = target ∧ QueryBatch.Fits w.val q)
+    (rows : ∀ v ∈ vs, v.val.length = w.val) :
+    ∃ out claim, build tree w target laneVars totalVars width space cap (QuerySeed.pairRows qs vs) gamma = ok (out,claim) ∧
+      out.val.length = 2^totalVars ∧
+      Holds (2^laneVars) (2^(totalVars-laneVars)) out
+        (padded w.val (2^target)
+          (QueryBatch.accumulate w.val 0 (QuerySeed.queryJobs w.val (decode gamma) qs 0) 0)) ∧
+      decode claim = weighted (decode gamma) 0 (vs.flatMap fun v => v.val) := by
+  obtain ⟨valid,hj,hv⟩ := QuerySeed.pair_exact w.val target (decode gamma) qs vs same shape rows 0
+  rw [← hj,← hv]
+  exact build_exact tree w pos target laneVars totalVars width space cap _ gamma valid
+
 theorem shift (n : Usize) (small : n.val < System.Platform.numBits) :
     ∃ k : Usize, 1#usize <<< n = ok k ∧ k.val = 2^n.val := by
   obtain ⟨k,run,h,_⟩ := WP.spec_imp_exists (Usize.ShiftLeft_spec (x := 1#usize) (y := n) small)
@@ -226,3 +243,4 @@ end lift_budget.WeightLayout
 #print axioms lift_budget.WeightLayout.build_exact
 #print axioms lift_budget.WeightLayout.shift
 #print axioms lift_budget.WeightLayout.dimensions
+#print axioms lift_budget.WeightLayout.paired_exact

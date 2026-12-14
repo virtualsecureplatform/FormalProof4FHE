@@ -85,7 +85,7 @@ theorem seed_loop (values : Slice U64) (gamma : Row) (offset : ℕ) (base : K)
     (hc : decode claim = base + partialClaim (decode gamma) offset values i.val)
     (written : ∀ j, j < i.val → decode (atIndex dst j) = decode gamma ^ (offset+j)) :
     ∃ out p c, batch_seed_into_loop (BuiltinFn _ _) (BuiltinFn _ _) (BuiltinFn _ _)
-      values dst power claim gamma mulCall addCall multiply i = ok (out,p,c) ∧
+      values power claim gamma mulCall addCall multiply dst i = ok (p,c,out) ∧
       Holds values.val.length 1 out (seedGrid (decode gamma) offset) ∧
       decode p = decode gamma ^ (offset+values.val.length) ∧
       decode c = base + partialClaim (decode gamma) offset values values.val.length := by
@@ -131,34 +131,56 @@ theorem seed_loop (values : Slice U64) (gamma : Row) (offset : ℕ) (base : K)
       addCall,em,bind_tc_ok]
     exact tail
 
-def run (values : Slice U64) (dst : Slice Row) (power claim gamma : Row) :=
-  batch_seed_into (RowCopy.plainCopy _) (RowCopy.plainCopy _)
-    (BuiltinFn _ _) (BuiltinFn _ _) (BuiltinFn _ _) values dst power claim gamma
+open alloc.vec
+open QueryBatch (Frame Fits Job active)
+
+def run (w : Usize) (values : Slice U64) (a : Vec Row) (power claim gamma : Row) :
+    Result ((Row × Row) × Vec Row) := do
+  let (state,buffer) ← batch_seed_into (RowCopy.plainCopy _) (RowCopy.plainCopy _)
+    (BuiltinFn _ _) (BuiltinFn _ _) (BuiltinFn _ _) values ⟨a.val,a.property⟩ w power claim gamma
     mulCall addCall multiply
+  ok (state,⟨buffer.val,buffer.property⟩)
 
-theorem run_exact (values : Slice U64) (dst : Slice Row) (power claim gamma : Row)
+theorem run_exact (w : Usize) (values : Slice U64) (a : Vec Row) (power claim gamma : Row)
     (offset : ℕ) (hp : decode power = decode gamma ^ offset)
-    (size : dst.val.length = values.val.length) :
-    ∃ out p c, run values dst power claim gamma = ok ((p,c),out) ∧
-      Holds values.val.length 1 out (seedGrid (decode gamma) offset) ∧
-      decode p = decode gamma ^ (offset+values.val.length) ∧
-      decode c = decode claim + partialClaim (decode gamma) offset values values.val.length := by
+    (width : values.val.length = w.val) (fit : w.val ≤ a.val.length) :
+    ∃ out p c, run w values a power claim gamma = ok ((p,c),out) ∧
+      out.val.length = a.val.length ∧ out.val.drop w.val = a.val.drop w.val ∧
+      Holds w.val 1 (active out w.val) (seedGrid (decode gamma) offset) ∧
+      decode p = decode gamma ^ (offset+w.val) ∧
+      decode c = decode claim + partialClaim (decode gamma) offset values w.val := by
+  let buffer : Slice Row := ⟨a.val,a.property⟩
+  obtain ⟨⟨dst,back⟩,slice,_,len,restore⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeToUsizeSlice.index_mut.step_spec ⟨w⟩ buffer fit)
+  change dst.val.length = w.val at len
   have zero : (0#usize).val = 0 := by decide
-  obtain ⟨out,p,c,call,post⟩ := seed_loop values gamma offset (decode claim)
-    values.val.length 0#usize dst power claim size (by omega) (by rwa [zero,Nat.add_zero])
-    (by simp [partialClaim,zero]) (by intro j hj; omega)
-  exact ⟨out,p,c,by rw [run,batch_seed_into,call,bind_tc_ok],post⟩
-
-open QueryBatch (Frame Input Ready Fits Job)
+  obtain ⟨seed,p,c,call,holds,pow,acc⟩ := seed_loop values gamma offset (decode claim)
+    values.val.length 0#usize dst power claim (len.trans width.symm) (by omega)
+    (by rwa [zero,Nat.add_zero]) (by simp [partialClaim,zero]) (by intro j hj; omega)
+  rw [width] at holds pow acc
+  have size : seed.val.length = w.val := by simpa using holds.1
+  let out : Vec Row := ⟨(back seed).val,(back seed).property⟩
+  have write : out.val = a.val.setSlice! 0 seed.val := restore _
+  refine ⟨out,p,c,?_,?_,?_,?_,pow,acc⟩
+  · simp only [run,batch_seed_into,Slice.index_mut_SliceIndexRangeToUsizeSliceInst,
+      show (⟨a.val,a.property⟩ : Slice Row) = buffer from rfl,slice,bind_tc_ok,call]
+    rfl
+  · rw [write,List.length_setSlice!]
+  · rw [write,QueryLane.tail_write _ _ _ size.le]
+  · have hit : active out w.val = seed := by
+      apply Subtype.ext
+      change out.val.take w.val = _
+      rw [write,← size]
+      exact QueryLane.prefix_write _ _ (size.trans_le fit)
+    rwa [hit]
 
 structure Request where
   frames : List Frame
   values : Slice U64
-  scratch : Slice Row
 
 def Valid (w target : ℕ) (r : Request) :=
   r.frames.length = target ∧ Fits w r.frames ∧
-    r.values.val.length = w ∧ r.scratch.val.length = w
+    r.values.val.length = w
 
 def jobs (w : ℕ) (g : K) : List Request → ℕ → List Job
   | [], _ => []
@@ -167,43 +189,6 @@ def jobs (w : ℕ) (g : K) : List Request → ℕ → List Job
 def total (w : ℕ) (g : K) : List Request → ℕ → K
   | [], _ => 0
   | r::rs, offset => partialClaim g offset r.values w + total w g rs (offset+w)
-
-def prepare (w : ℕ) (gamma : Row) : List Request → ℕ → Row → Row →
-    Result (List Input × Row × Row)
-  | [], _, p, c => ok ([],p,c)
-  | r::rs, offset, p, c => do
-    let ((next,sum),seed) ← run r.values r.scratch p c gamma
-    let (rest,last,claim) ← prepare w gamma rs (offset+w) next sum
-    ok (⟨r.frames,seed,seedGrid (decode gamma) offset⟩::rest,last,claim)
-
-theorem prepare_exact (w target : ℕ) (gamma : Row) (rs : List Request)
-    (valid : ∀ r ∈ rs, Valid w target r) (offset : ℕ) (p c : Row)
-    (hp : decode p = decode gamma ^ offset) :
-    ∃ inputs last claim, prepare w gamma rs offset p c = ok (inputs,last,claim) ∧
-      (∀ j ∈ inputs, Ready w target j) ∧
-      inputs.map (Input.job w) = jobs w (decode gamma) rs offset ∧
-      decode last = decode gamma ^ (offset+rs.length*w) ∧
-      decode claim = decode c + total w (decode gamma) rs offset := by
-  induction rs generalizing offset p c with
-  | nil => exact ⟨[],p,c,rfl,by simp,rfl,by simpa using hp,by simp [total]⟩
-  | cons r rs ih =>
-    obtain ⟨len,fit,width,size⟩ := valid r (by simp)
-    obtain ⟨seed,next,sum,call,holds,pow,acc⟩ :=
-      run_exact r.values r.scratch p c gamma offset hp (size.trans width.symm)
-    rw [width] at holds pow acc
-    obtain ⟨rest,last,claim,tail,ready,map,final,eq⟩ :=
-      ih (fun v hv => valid v (List.mem_cons_of_mem _ hv)) (offset+w) next sum pow
-    let first : Input := ⟨r.frames,seed,seedGrid (decode gamma) offset⟩
-    refine ⟨first::rest,last,claim,?_,?_,?_,?_,?_⟩
-    · simp only [prepare,call,bind_tc_ok,tail,first]
-    · intro j hj
-      rcases List.mem_cons.mp hj with rfl|mem
-      · exact ⟨len,fit,holds⟩
-      · exact ready j mem
-    · rw [List.map_cons,map,jobs]; rfl
-    · rw [List.length_cons,Nat.succ_mul,final]
-      congr 1; omega
-    · rw [eq,acc,add_assoc,total]
 
 def weighted (g : K) (offset : ℕ) (xs : List U64) :=
   ∑ j ∈ Finset.range xs.length,
@@ -233,11 +218,129 @@ theorem flattened (w : ℕ) (g : K) (rs : List Request)
       ih (fun v hv => width v (List.mem_cons_of_mem _ hv))]
     simp only [weighted,len,partialClaim,read64]
 
+
+def prepare (w : Usize) (k : ℕ) (r : Request) (gamma p c : Row) (a b : Vec Row) :
+    Result (Vec Row × Vec Row × Row × Row) := do
+  let ((next,sum),seeded) ← run w r.values a p c gamma
+  let fs := r.frames.drop k
+  if h : fs.length ≤ Usize.max then
+    let (_,out,spare) ← expand_weight_query QueryBatch.ops ⟨fs,h⟩ w 1#usize seeded b w
+    ok (out,spare,next,sum)
+  else fail .panic
+
+theorem prepare_exact (w : Usize) (pos : 0 < w.val) (target k : ℕ)
+    (r : Request) (valid : Valid w.val target r) (gamma p c : Row)
+    (offset : ℕ) (hp : decode p = decode gamma ^ offset)
+    (a b : Vec Row) (la : a.val.length = 2^target*w.val) (lb : b.val.length = a.val.length) :
+    ∃ out spare next sum, prepare w k r gamma p c a b = ok (out,spare,next,sum) ∧
+      out.val.length = a.val.length ∧ spare.val.length = a.val.length ∧
+      Holds w.val (2^(target-k)) (active out (2^(target-k)*w.val))
+        (QueryBatch.expand w.val ((r.frames.map (Frame.pair w.val)).drop k)
+          (seedGrid (decode gamma) offset)) ∧
+      decode next = decode gamma ^ (offset+w.val) ∧
+      decode sum = decode c + partialClaim (decode gamma) offset r.values w.val := by
+  obtain ⟨len,fit,width⟩ := valid
+  have fitSeed : w.val ≤ a.val.length := by rw [la]; exact Nat.le_mul_of_pos_left _ (by positivity)
+  obtain ⟨seeded,next,sum,call,ls,_,hx,pow,acc⟩ :=
+    run_exact w r.values a p c gamma offset hp width fitSeed
+  have cap : 2^target*w.val ≤ Usize.max := la ▸ a.property
+  have limit : target ≤ Usize.max :=
+    Nat.lt_two_pow_self.le.trans ((Nat.le_mul_of_pos_right _ pos).trans cap)
+  have bound : (r.frames.drop k).length ≤ Usize.max := by rw [List.length_drop,len]; omega
+  let q : Slice Frame := ⟨r.frames.drop k,bound⟩
+  have eq : q.val.length = target-k := by change (r.frames.drop k).length = _; rw [List.length_drop,len]
+  have one : (1#usize).val = 1 := by decide
+  obtain ⟨last,out,spare,step,vl,lo,lsp,post⟩ :=
+    QueryBatch.loop_exact w pos q (QueryBatch.split_fit _ _ fit k).1 q.val.length q.len 1#usize
+      seeded b (seedGrid (decode gamma) offset) rfl le_rfl (lb.trans ls.symm)
+      (by
+        rw [one,one_mul,eq,ls,la]
+        exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _)))
+      (by rwa [one,one_mul])
+  rw [one,one_mul,eq] at vl
+  rw [vl,List.take_of_length_le (le_refl q.val.length)] at post
+  refine ⟨out,spare,next,sum,?_,lo.trans ls,lsp.trans ls,?_,pow,acc⟩
+  · simp only [prepare,call,bind_tc_ok,dite_eq_left bound,expand_weight_query]
+    change (expand_weight_query_loop QueryBatch.ops q w 1#usize seeded b w q.len >>=
+      fun t => ok (t.2.1,t.2.2,next,sum)) = _
+    rw [step,bind_tc_ok]
+  · rw [← List.map_drop]
+    exact post
+
+def shared (first : List Frame) : ℕ → List Request → Result ℕ
+  | k, [] => ok k
+  | k, r::rs => do
+    let n ← QueryBatch.matchFrames first r.frames
+    shared first (min k n) rs
+
+theorem shared_exact (w target : ℕ) (r : Request) (hr : Valid w target r)
+    (k : ℕ) (rs : List Request) (valid : ∀ t ∈ rs, Valid w target t) (g : K) (offset : ℕ) :
+    shared r.frames k rs =
+      ok (QueryBatch.common (r.frames.map (Frame.pair w)) k (jobs w g rs offset)) := by
+  induction rs generalizing k offset with
+  | nil => rfl
+  | cons t rs ih =>
+    have ht := valid t (by simp)
+    rw [shared,QueryBatch.match_exact w _ _ hr.2.1 ht.2.1,bind_tc_ok]
+    exact ih _ (fun s hs => valid s (List.mem_cons_of_mem _ hs)) (offset+w)
+
+def stream (w : Usize) (k : ℕ) (gamma : Row) :
+    List Request → Row → Row → Slice Row → Vec Row → Vec Row →
+    Result (Slice Row × Vec Row × Vec Row × Row × Row)
+  | [], p, c, acc, a, b => ok (acc,a,b,p,c)
+  | r::rs, p, c, acc, a, b => do
+    let (out,spare,next,sum) ← prepare w k r gamma p c a b
+    let part := active out acc.val.length
+    stream w k gamma rs next sum (QueryBatch.addRows acc part) out spare
+
+theorem stream_exact (w : Usize) (pos : 0 < w.val) (target k : ℕ) (gamma : Row)
+    (rs : List Request) (valid : ∀ r ∈ rs, Valid w.val target r)
+    (offset : ℕ) (p c : Row) (hp : decode p = decode gamma ^ offset)
+    (acc : Slice Row) (x : Grid) (hx : Holds w.val (2^(target-k)) acc x)
+    (a b : Vec Row) (la : a.val.length = 2^target*w.val) (lb : b.val.length = a.val.length) :
+    ∃ result out spare last claim,
+      stream w k gamma rs p c acc a b = ok (result,out,spare,last,claim) ∧
+      out.val.length = a.val.length ∧ spare.val.length = a.val.length ∧
+      Holds w.val (2^(target-k)) result
+        (QueryBatch.accumulate w.val k (jobs w.val (decode gamma) rs offset) x) ∧
+      decode last = decode gamma ^ (offset+rs.length*w.val) ∧
+      decode claim = decode c + total w.val (decode gamma) rs offset := by
+  induction rs generalizing offset p c acc x a b with
+  | nil => exact ⟨acc,a,b,p,c,rfl,rfl,lb,hx,by simpa using hp,by simp [total]⟩
+  | cons r rs ih =>
+    obtain ⟨part,other,next,sum,run,lp,lo,hpart,pow,add⟩ :=
+      prepare_exact w pos target k r (valid r (by simp)) gamma p c offset hp a b la lb
+    rw [← hx.1] at hpart
+    obtain ⟨result,out,spare,last,claim,tail,ls,lt,post,final,eq⟩ :=
+      ih (fun v hv => valid v (List.mem_cons_of_mem _ hv)) (offset+w.val) next sum pow
+        _ _ (QueryBatch.add_exact _ _ _ _ _ _ hx hpart) part other (lp.trans la) (lo.trans lp.symm)
+    refine ⟨result,out,spare,last,claim,?_,ls.trans lp,lt.trans lp,post,?_,?_⟩
+    · simp only [stream,run,bind_tc_ok,tail]
+    · rw [List.length_cons,Nat.succ_mul,final]
+      congr 1; omega
+    · rw [eq,add,add_assoc,total]
+
+open QueryBatch (allocate allocateSlice capacity buffers full)
+
 def build (w : Usize) (target : ℕ) (cap : 2^target*w.val ≤ Usize.max)
-    (rs : List Request) (gamma : Row) := do
-  let (inputs,_,claim) ← prepare w.val gamma rs 0 (encode 1) (encode 0)
-  let out ← QueryBatch.build w target cap inputs
-  ok (out,claim)
+    (rs : List Request) (gamma : Row) : Result (Slice Row × Row) := do
+  match rs with
+  | [] =>
+    let empty ← allocateSlice _ cap
+    ok (empty,encode 0)
+  | [r] =>
+    let a ← allocate _ cap
+    let b ← allocate _ cap
+    let (out,_,_,claim) ← prepare w 0 r gamma (encode 1) (encode 0) a b
+    ok (⟨out.val,out.property⟩,claim)
+  | r::s::rest =>
+    let n ← shared r.frames target (s::rest)
+    let a ← allocate _ cap
+    let b ← allocate _ cap
+    let init ← allocateSlice _ (capacity _ _ n cap)
+    let (acc,src,dst,_,claim) ← stream w n gamma rs (encode 1) (encode 0) init a b
+    let (out,_) ← QueryBatch.execute w (2^(target-n)) acc (r.frames.take n) src dst
+    ok (⟨out.val,out.property⟩,claim)
 
 theorem build_exact (w : Usize) (pos : 0 < w.val) (target : ℕ)
     (cap : 2^target*w.val ≤ Usize.max) (rs : List Request) (gamma : Row)
@@ -246,12 +349,69 @@ theorem build_exact (w : Usize) (pos : 0 < w.val) (target : ℕ)
       Holds w.val (2^target) out
         (QueryBatch.accumulate w.val 0 (jobs w.val (decode gamma) rs 0) 0) ∧
       decode claim = weighted (decode gamma) 0 (rs.flatMap fun r => r.values.val) := by
-  obtain ⟨inputs,last,claim,call,ready,map,_,eq⟩ :=
-    prepare_exact w.val target gamma rs valid 0 (encode 1) (encode 0) (by rw [encode_exact,pow_zero])
-  obtain ⟨out,run,h⟩ := QueryBatch.build_exact w pos target cap inputs ready
-  rw [map] at h
-  rw [encode_exact,zero_add,flattened _ _ _ (fun r hr => (valid r hr).2.2.1)] at eq
-  exact ⟨out,claim,by simp only [build,call,bind_tc_ok,run],h,eq⟩
+  have size : (buffers _ cap).val.length = 2^target*w.val := List.length_replicate
+  have hp : decode (encode 1) = decode gamma ^ 0 := by rw [encode_exact,pow_zero]
+  rw [← QueryBatch.batched_exact w.val target,
+    ← flattened w.val _ rs (fun r hr => (valid r hr).2.2)]
+  match rs with
+  | [] =>
+    refine ⟨_,encode 0,?_,QueryBatch.zeros_exact _ _ cap,encode_exact 0⟩
+    simp only [build,QueryBatch.allocateSlice_exact,bind_tc_ok]
+  | [r] =>
+    obtain ⟨out,_,_,claim,run,lo,_,h,_,eq⟩ :=
+      prepare_exact w pos target 0 r (valid r (by simp)) gamma _ (encode 0) 0 hp _ _ size rfl
+    rw [Nat.sub_zero,full _ _ (lo.trans size),List.drop_zero] at h
+    refine ⟨_,claim,?_,h,?_⟩
+    · simp only [build,QueryBatch.allocate_exact,bind_tc_ok,run]
+    · rw [eq,encode_exact,zero_add,total,total,add_zero]
+  | r::s::rest =>
+    let n := QueryBatch.common (r.frames.map (Frame.pair w.val)) target
+      (jobs w.val (decode gamma) (s::rest) (0+w.val))
+    have le : n ≤ target := (QueryBatch.common_bound _ _ _).1
+    have vr := valid r (by simp)
+    have same := shared_exact w.val target r vr target (s::rest)
+      (fun t ht => valid t (List.mem_cons_of_mem _ ht)) (decode gamma) (0+w.val)
+    have pre := (QueryBatch.split_fit _ _ vr.2.1 n).2
+    have bt : 2^(target-n)*2^(r.frames.take n).length = (2:ℕ)^target := by
+      rw [List.length_take,vr.1,min_eq_left le,← pow_add,Nat.sub_add_cancel le]
+    obtain ⟨acc,src,dst,_,claim,call,ls,ld,h,_,eq⟩ := stream_exact w pos target n gamma _
+      valid 0 _ (encode 0) hp _ _ (QueryBatch.zeros_exact _ _ (capacity _ _ n cap)) _ _ size rfl
+    obtain ⟨out,_,run,lo,_,post⟩ := QueryBatch.execute_exact w pos _ (by positivity) acc _ h _ pre
+      src dst (ld.trans ls.symm) (by rw [bt,ls,size])
+    rw [bt,full _ _ (lo.trans (ls.trans size)),List.map_take] at post
+    refine ⟨_,claim,?_,post,by rw [eq,encode_exact,zero_add]⟩
+    change shared r.frames target (s::rest) = ok n at same
+    simp only [build,same,QueryBatch.allocate_exact,QueryBatch.allocateSlice_exact,bind_tc_ok,call,run]
+
+
+def pairRows (qs : List (List Frame)) (vs : List (Slice U64)) :=
+  List.zipWith Request.mk qs vs
+
+def queryJobs (w : ℕ) (g : K) : List (List Frame) → ℕ → List Job
+  | [], _ => []
+  | q::qs, offset => (q.map (Frame.pair w),seedGrid g offset) :: queryJobs w g qs (offset+w)
+
+theorem pair_exact (w target : ℕ) (g : K) (qs : List (List Frame))
+    (vs : List (Slice U64)) (same : vs.length = qs.length)
+    (shape : ∀ q ∈ qs, q.length = target ∧ Fits w q)
+    (width : ∀ v ∈ vs, v.val.length = w) (offset : ℕ) :
+    (∀ r ∈ pairRows qs vs, Valid w target r) ∧
+    jobs w g (pairRows qs vs) offset = queryJobs w g qs offset ∧
+    (pairRows qs vs).flatMap (fun r => r.values.val) = vs.flatMap (fun v => v.val) := by
+  induction qs generalizing vs offset with
+  | nil =>
+    cases vs <;> simp_all [pairRows,jobs,queryJobs]
+  | cons q qs ih =>
+    cases vs with
+    | nil => simp at same
+    | cons v vs =>
+      obtain ⟨valid,hj,hv⟩ := ih vs (Nat.succ.inj same)
+        (fun t ht => shape t (List.mem_cons_of_mem _ ht))
+        (fun t ht => width t (List.mem_cons_of_mem _ ht)) (offset+w)
+      have step : pairRows (q::qs) (v::vs) = Request.mk q v :: pairRows qs vs := rfl
+      rw [step,jobs,queryJobs,hj,List.flatMap_cons,List.flatMap_cons,hv]
+      obtain ⟨len,fit⟩ := shape q (by simp)
+      exact ⟨List.forall_mem_cons.mpr ⟨⟨len,fit,width v (by simp)⟩,valid⟩,rfl,rfl⟩
 
 end
 end lift_budget.QuerySeed
@@ -270,3 +430,6 @@ end lift_budget.QuerySeed
 #print axioms lift_budget.QuerySeed.root_four
 #print axioms lift_budget.QuerySeed.decode_quartic
 #print axioms lift_budget.QuerySeed.multiply_exact
+#print axioms lift_budget.QuerySeed.shared_exact
+#print axioms lift_budget.QuerySeed.stream_exact
+#print axioms lift_budget.QuerySeed.pair_exact
