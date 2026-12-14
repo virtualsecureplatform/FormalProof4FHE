@@ -301,11 +301,12 @@ theorem scaled (f : Vec k → K) (x : Vec k) (j : ℕ) :
     total f x j = 2^j * running f x j :=
   (mul_div_cancel₀ _ (pow_ne_zero _ WhirGoldFour.two)).symm
 
-theorem trace (y : K) :
-    ∃ p : Fin k → Msg, Recurrence (result c a h r x rho y) p
+theorem trace_lines (y : K) (p : Fin k → Msg)
+    (hp : ∀ i : Fin k, ∀ u, line (masked c a h r rho) x i u =
+      2^(i.val+1)*horner (p i) u) :
+    Recurrence (result c a h r x rho y) p
       (running (masked c a h r rho) x) := by
-  choose p hp using cubic c a h r x rho
-  refine ⟨p,⟨?_,?_,?_,?_⟩⟩
+  refine ⟨?_,?_,?_,?_⟩
   · simp [running,total,WhirGateSteps.empty_point,result]
   · intro i
     apply mul_left_cancel₀ (pow_ne_zero (i.val+1) WhirGoldFour.two)
@@ -317,6 +318,12 @@ theorem trace (y : K) :
     simpa only [total,WhirGateSteps.next,line,result] using hp i (x i)
   · simp [running,total,WhirGateSteps.full,result,Cube,nsmul_eq_mul,
       mul_div_cancel_left₀ _ (pow_ne_zero _ WhirGoldFour.two)]
+
+theorem trace (y : K) :
+    ∃ p : Fin k → Msg, Recurrence (result c a h r x rho y) p
+      (running (masked c a h r rho) x) := by
+  choose p hp using cubic c a h r x rho
+  exact ⟨p,trace_lines c a h r x rho y p hp⟩
 
 /-- The padded gate table stores the four coefficients of each
 masked product, then zeros up to the next power of two. -/
@@ -462,6 +469,192 @@ theorem gold (ctx : NativeRootMessage.Digest) (extra : InputIndexedOracle.Input 
   rw [public_diag front session stage ok nz] at h
   exact h
 
+/-- A zero gate challenge ends the run before the gate round.
+The observer can still distinguish aborts using the existing labels. -/
+def checked (h : View d) : Option (Public k) :=
+  if (stage h).rho = 0 then none else some (messages front stage h)
+
+variable (abort : View d → Bool)
+
+def guarded (wire : View d → Option (Public k)) : Session d 106 q where
+  weights h := (wire h).elim 0 (rowWeights (stage h))
+  beta h := (wire h).elim (fun _ => 0) (fun p => (session p).beta h)
+  eta cs h := (wire h).elim (fun _ _ => 1) (fun p => (session p).eta cs h)
+  see cs h := (wire h).elim (fun _ _ _ => .done (abort h)) (fun p => (session p).see cs h)
+
+def recover (wire : View d → Option (Public k)) (h : View d) :=
+  (wire h).elim 0 (exposed (stage h))
+
+theorem zero_inner {l : ℕ} (x : Fin l → F) : AuxFour.inner 0 x = 0 := by
+  simp [AuxFour.inner,MaskedBatch.dot]
+
+theorem guarded_diag (ok : ∀ h, (stage h).rho ≠ 0 → Honesty front (stage h).circuit) :
+    Unblinded.diag (guarded session stage abort (checked front stage)) front =
+      recover stage (checked front stage) := by
+  funext h
+  by_cases nz : (stage h).rho = 0
+  · funext i
+    change inner ((guarded session stage abort (checked front stage)).weights h i) (front i) = _
+    simp only [guarded,recover,checked,ite_eq_left nz,Option.elim]
+    exact zero_inner _
+  · change (AuxFour.split (AuxFour.base front
+      ((guarded session stage abort (checked front stage)).weights h))).1 = _
+    simp only [guarded,checked,ite_eq_right nz,recover,Option.elim]
+    exact generated front (stage h).linear (stage h).fold (stage h).br (stage h).ks
+      (stage h).circuit (stage h).r (stage h).x (stage h).rho (ok h nz) nz
+
+section
+open Unblinded (singles plan)
+variable (ctx : NativeRootMessage.Digest) (extra : InputIndexedOracle.Input → NativeRootMessage.Digest)
+    (room : PlainHiding.fold 15 ≤ d) (w : F)
+    (wire : View d → Option (Public k)) (cs : View d → AuxFour.Wire)
+    (v : View d → Stage → K) (tab : Unblinded.H ctx singles 15 d)
+    (z : Fin AuxFour.length → K)
+
+theorem actual_done {l : ℕ} (p : Unblinded.Plan 4 4 15 d l 106 q)
+    (rows : Stage → Fin l → F) (mask : Fin l → K) (out : Bool)
+    (stop : ∀ c e y, p.see (fun j => MaskedGroups.oracle ctx singles extra tab
+      (MaskedGroups.code ctx singles (MaskedBatch.blocks room w rows)
+        (MaskedBatch.maskBlocks room w MaskedBatch.coordinates mask) j)) c e y = .done out) :
+    Unblinded.actual ctx singles extra room w p v tab rows mask = out := by
+  simp only [Unblinded.actual,MaskedGroups.actual,stop,MaskedWire.run]
+
+theorem actual_abort (rows : Stage → Fin AuxFour.length → F)
+    (stop : wire (fun j => MaskedGroups.oracle ctx singles extra tab
+      (MaskedGroups.code ctx singles (MaskedBatch.blocks room w rows)
+        (MaskedBatch.maskBlocks room w MaskedBatch.coordinates z) j)) = none) :
+    Unblinded.actual ctx singles extra room w (plan (guarded session stage abort wire) cs)
+      v tab rows z =
+    abort (fun j => MaskedGroups.oracle ctx singles extra tab
+      (MaskedGroups.code ctx singles (MaskedBatch.blocks room w rows)
+        (MaskedBatch.maskBlocks room w MaskedBatch.coordinates z) j)) := by
+  apply actual_done
+  intro c e y
+  simp only [plan,guarded,stop,Option.elim]
+
+theorem ideal_abort (L : AdaptiveBlocks.Address 15 d → MaskedGroups.Witness 4 15)
+    (stop : wire (MaskedGroups.spare ctx singles tab) = none) :
+    Unblinded.ideal ctx singles extra room w 0 (plan (guarded session stage abort wire) cs)
+      v tab L z = abort (MaskedGroups.spare ctx singles tab) ∧
+    Unblinded.failure ctx singles (plan (guarded session stage abort wire) cs) v tab z = 0 := by
+  simp [Unblinded.ideal,MaskedGroups.ideal,MaskedProbe.ideal,MaskedGroups.translated,
+    Unblinded.failure,plan,guarded,stop,MaskedGroups.compile,MaskedProbe.sim]
+
+end
+
+theorem checked_gold (ctx : NativeRootMessage.Digest) (extra : InputIndexedOracle.Input → NativeRootMessage.Digest)
+    (out : Bool) (cached : ℕ → Bool) (bits : Usize) (x root : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (lengthOk : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : PlainHiding.fold 15 ≤ bits.val,
+      ∀ (session : Public k → Session bits.val 106 q) (stage : View bits.val → StageData n m k)
+        (abort : View bits.val → Bool) (front : Front),
+        (∀ h, (stage h).rho ≠ 0 → Honesty front (stage h).circuit) →
+      let wire := checked front stage
+      let sess := guarded session stage abort wire
+      Fintype.card (AdaptiveBlocks.Block F 15) *
+        (∑ y, Unblinded.real ctx extra (DomainRoot.value root) out sess front room
+          (AuxFour.raw.symm y)) ≤
+      Fintype.card (Stage → K) * ∑ cs, Unblinded.cost ctx extra (DomainRoot.value root)
+        out sess room (recover stage wire) (fun _ => cs) := by
+  obtain ⟨room,main⟩ := Unblinded.gold (q := q) ctx extra out cached bits x root pass
+    len domain lengthOk dim fits
+  refine ⟨room,?_⟩
+  intro session stage abort front ok
+  have h := main (guarded session stage abort (checked front stage)) front
+  rw [guarded_diag front session stage abort ok] at h
+  exact h
+
+
+/-- Agreement at the four evaluation points of the Rust interpolation loop. -/
+theorem samples (p u : Msg)
+    (eq : ∀ j : Fin 4, horner p j.val = horner u j.val) (y : K) :
+    horner p y = horner u y := by
+  have six : (6 : K) ≠ 0 := by
+    have h : (6 : NativeFields.Goldilocks) ≠ 0 := by
+      unfold NativeFields.Goldilocks NativeFields.goldilocksModulus
+      reduce_mod_char
+      decide
+    intro z
+    apply h
+    apply (algebraMap NativeFields.Goldilocks K).injective
+    rw [map_ofNat,map_zero,z]
+  apply mul_left_cancel₀ six
+  have a := eq 0
+  have b := eq 1
+  have c := eq 2
+  have d := eq 3
+  norm_num [horner] at a b c d
+  unfold horner
+  linear_combination -(y-1)*(y-2)*(y-3)*a + 3*y*(y-2)*(y-3)*b -
+    3*y*(y-1)*(y-3)*c + y*(y-1)*(y-2)*d
+
+theorem interpolate (p : Fin k → Msg)
+    (test : ∀ (i : Fin k) (j : Fin 4), line (masked c a h r rho) x i j.val =
+      2^(i.val+1)*horner (p i) j.val) :
+    ∀ (i : Fin k) (y : K), line (masked c a h r rho) x i y =
+      2^(i.val+1)*horner (p i) y := by
+  intro i y
+  obtain ⟨u,hu⟩ := cubic c a h r x rho i
+  rw [hu]
+  congr 1
+  apply samples
+  intro j
+  exact mul_left_cancel₀ (pow_ne_zero (i.val+1) WhirGoldFour.two)
+    ((hu j.val).symm.trans (test i j))
+
+open WhirForkExecution (Passed Gate gate_ok)
+open WhirGateLoop (Batch poly)
+open InputIndexedOracle (World Input)
+open NativeTranscript (Observation)
+
+variable [NeZero k] (batch : Batch k)
+
+def sampled (p : Batch k) :=
+  ∀ (i : Fin k) (j : Fin 4),
+    line (masked c (memory front 0) (memory front 3) p.rs p.rho) p.zs i j.val =
+      2^(i.val+1)*horner (poly p i) j.val
+
+theorem replay_round
+    (hy : WhirMultiProof.extValue batch.y = (ledger front (book c)).gateValue z)
+    (hs : WhirGateWire.values batch.sent = observe c (memory front 0) (memory front 3) batch.zs)
+    (test : sampled front c batch) :
+    WhirGateLoop.result batch = derived front z c batch.rs batch.zs batch.rho := by
+  have recu := trace_lines c (memory front 0) (memory front 3) batch.rs batch.zs batch.rho
+    ((ledger front (book c)).gateValue z) (poly batch) (interpolate _ _ _ _ _ _ _ test)
+  have start : WhirGateLoop.claim batch 0 =
+      (derived front z c batch.rs batch.zs batch.rho).initial :=
+    (recu.before 0).symm.trans recu.start
+  have last : WhirGateLoop.claim batch k =
+      (derived front z c batch.rs batch.zs batch.rho).current := by
+    refine Eq.trans ?_ recu.finish
+    have steps (j : ℕ) (le : j < k) : WhirGateLoop.claim batch (j+1) =
+        running (masked c (memory front 0) (memory front 3) batch.rs batch.rho)
+          batch.zs (j+1) := by
+      have e : Fin.ofNat k j = ⟨j,le⟩ := Fin.ext (Nat.mod_eq_of_lt le)
+      rw [WhirGateLoop.claim,e]
+      exact (recu.after ⟨j,le⟩).symm
+    have pos := NeZero.pos k
+    simpa only [Nat.sub_add_cancel pos] using steps (k-1) (by omega)
+  unfold WhirGateLoop.result
+  rw [hy,hs,start,last]
+  rfl
+
+theorem replay_diagonal {pr : NativeRootMessage.Digest} {fuel : ℕ} {input post : Input}
+    {proof : Gate k} {world : World} {log : List Observation}
+    (pass : Passed world log (WhirForkExecution.gate pr fuel proof input) (post,batch))
+    (ok : Honesty front c)
+    (hy : WhirMultiProof.extValue batch.y = (ledger front (book c)).gateValue z)
+    (hs : WhirGateWire.values batch.sent = observe c (memory front 0) (memory front 3) batch.zs)
+    (test : sampled front c batch) :
+    let msg := WhirGateLayout.terminal c (WhirGateLoop.result batch)
+    (AuxFour.split (AuxFour.base front (weights (book c) msg z g br ks))).1 =
+      announced (book c) msg z g (br.claim (front 1)) (ks.claim (front 2)) := by
+  rw [replay_round front z c batch hy hs test]
+  exact generated front z g br ks c batch.rs batch.zs batch.rho ok
+    (gate_ok pr fuel proof pass).1.1
+
 end
 end lift_budget.Diagonal
 
@@ -480,6 +673,7 @@ end lift_budget.Diagonal
 #print axioms lift_budget.Diagonal.correct
 #print axioms lift_budget.Diagonal.cubic
 #print axioms lift_budget.Diagonal.scaled
+#print axioms lift_budget.Diagonal.trace_lines
 #print axioms lift_budget.Diagonal.trace
 #print axioms lift_budget.Diagonal.read_gate
 #print axioms lift_budget.Diagonal.computed
@@ -487,3 +681,13 @@ end lift_budget.Diagonal
 #print axioms lift_budget.Diagonal.generated
 #print axioms lift_budget.Diagonal.public_diag
 #print axioms lift_budget.Diagonal.gold
+#print axioms lift_budget.Diagonal.zero_inner
+#print axioms lift_budget.Diagonal.guarded_diag
+#print axioms lift_budget.Diagonal.actual_done
+#print axioms lift_budget.Diagonal.actual_abort
+#print axioms lift_budget.Diagonal.ideal_abort
+#print axioms lift_budget.Diagonal.checked_gold
+#print axioms lift_budget.Diagonal.samples
+#print axioms lift_budget.Diagonal.interpolate
+#print axioms lift_budget.Diagonal.replay_round
+#print axioms lift_budget.Diagonal.replay_diagonal
