@@ -143,15 +143,16 @@ theorem pivot (test : Rows K r k → Prop) (i : Fin r)
       (Finset.mem_filter.mp (Finset.mem_product.mp hy).2).2 rest
 
 
-/-- A probe targets one witness row or the entire reconstructed mask. -/
-abbrev Guess (K : Type) (r d k : ℕ) := (Fin r × Block K k) ⊕ Rows K d k
+/-- A probe targets one witness row, the whole group or the reconstructed mask. -/
+abbrev Guess (K : Type) (r d k : ℕ) := ((Fin r × Block K k) ⊕ Rows K r k) ⊕ Rows K d k
 
 variable (room : fold k ≤ n) (w : K) (coords : Fin d → E →ₗ[K] K)
     (z : Fin m → E) (η : E)
 
 def matchesBlock (a : Address k n) (g : Guess K r d k) (y : Rows K r k) : Prop :=
   match g with
-  | .inl (i,b) => y i = b
+  | .inl (.inl (i,b)) => y i = b
+  | .inl (.inr b) => y = b
   | .inr b => rebuild room w coords z η a y = b
 
 theorem thin (i : Fin r) (u : Fin d) (nz : coords u (coeff r η i) ≠ 0)
@@ -160,8 +161,12 @@ theorem thin (i : Fin r) (u : Fin d) (nz : coords u (coeff r η i) ≠ 0)
       (Finset.univ.filter (matchesBlock room w coords z η a g)).card ≤ Fintype.card (Rows K r k) := by
   cases g with
   | inl g =>
-    obtain ⟨j,b⟩ := g
-    exact pivot _ j (fun _ _ hx hy _ => Eq.trans (show _ = b from hx) (Eq.symm hy))
+    cases g with
+    | inl g =>
+      obtain ⟨j,b⟩ := g
+      exact pivot _ j (fun _ _ hx hy _ => Eq.trans (show _ = b from hx) (Eq.symm hy))
+    | inr b =>
+      exact pivot _ i (fun _ _ hx hy _ => congrFun (Eq.trans (show _ = b from hx) (Eq.symm hy)) i)
   | inr b =>
     apply pivot _ i
     intro x y hx hy rest
@@ -235,18 +240,20 @@ theorem actual_mask (w : F) (x : Fin r → Fin m → F) (mask : Fin m → Ext)
   rw [← rebuild_exact]
   simp [recover]
 
-theorem simulate (w : F) (inputs : X → Fin r → Fin m → F)
+theorem simulate_of (w : F) (inputs : X → Fin r → Fin m → F)
     (zero : X → Address k n → Rows F r k)
     (law : Uniform (fun x => blocks room w (inputs x)) zero t)
-    (i : Fin r) (out : Bool) :
+    (i : Fin r) (out : Bool) (real : X → MaskCoins Ext m → Bool)
+    (agree : ∀ x (z : MaskCoins Ext m), pick v (z.1 + dot weights z.2) ≠ 0 →
+      real x z = actual room weights pick v strategy w (inputs x) z) :
     let N := Fintype.card (Block F k)
     N * (Finset.univ.filter fun a : X × MaskCoins Ext m =>
-        actual room weights pick v strategy w (inputs a.1) a.2 = out).card ≤
+        real a.1 a.2 = out).card ≤
       N * (Finset.univ.filter fun a : X × MaskCoins Ext m =>
         ideal room pick v strategy w (zero a.1) a.2 = out).card +
       q * Fintype.card (X × MaskCoins Ext m) + N * Fintype.card X * failures pick v m := by
   let N := Fintype.card (Block F k)
-  let H := fun x z => actual room weights pick v strategy w (inputs x)
+  let H := fun x z => real x
     (rerandomize weights (inputs x) pick v z)
   let S := fun x z => ideal room pick v strategy w (zero x) z
   have step (z : MaskCoins Ext m) :
@@ -258,7 +265,11 @@ theorem simulate (w : F) (inputs : X → Fin r → Fin m → F)
       exact le_trans (Nat.mul_le_mul_left _ (Finset.card_le_univ _)) (Nat.le_add_left _ _)
     · obtain ⟨u,nz⟩ := coordinate i _ ne
       rw [ite_eq_right ne,mul_zero,add_zero]
-      simp only [H,actual,rerandomize,Equiv.coe_fn_mk,sub_add_cancel,recover]
+      have same (x : X) : H x z = actual room weights pick v strategy w (inputs x)
+          (rerandomize weights (inputs x) pick v z) := by
+        apply agree
+        simpa only [rerandomize,Equiv.coe_fn_mk,sub_add_cancel] using ne
+      simp only [same,actual,rerandomize,Equiv.coe_fn_mk,sub_add_cancel,recover]
       exact fixed room w coordinates z.2 _ law i u nz (strategy z.1 z.2) out
 
   have total := Finset.sum_le_sum (s := Finset.univ) (fun z _ => step z)
@@ -275,7 +286,20 @@ theorem simulate (w : F) (inputs : X → Fin r → Fin m → F)
   apply Finset.sum_congr rfl
   intro x _
   exact (Equiv.sum_comp (rerandomize weights (inputs x) pick v)
-    (fun z => if actual room weights pick v strategy w (inputs x) z = out then 1 else (0 : ℕ))).symm
+    (fun z => if real x z = out then 1 else (0 : ℕ))).symm
+
+theorem simulate (w : F) (inputs : X → Fin r → Fin m → F)
+    (zero : X → Address k n → Rows F r k)
+    (law : Uniform (fun x => blocks room w (inputs x)) zero t)
+    (i : Fin r) (out : Bool) :
+    let N := Fintype.card (Block F k)
+    N * (Finset.univ.filter fun a : X × MaskCoins Ext m =>
+        actual room weights pick v strategy w (inputs a.1) a.2 = out).card ≤
+      N * (Finset.univ.filter fun a : X × MaskCoins Ext m =>
+        ideal room pick v strategy w (zero a.1) a.2 = out).card +
+      q * Fintype.card (X × MaskCoins Ext m) + N * Fintype.card X * failures pick v m := by
+  exact simulate_of room weights pick v strategy w inputs zero law i out
+    (fun x => actual room weights pick v strategy w (inputs x)) (fun _ _ _ => rfl)
 
 def guarantee (w : F) (size : m = p+s) (heads : Fin r → Fin p → F) (out : Bool) :=
   let N := Fintype.card (Block F k)
@@ -319,5 +343,6 @@ end lift_budget.MaskedProbe
 #print axioms lift_budget.MaskedProbe.fixed
 #print axioms lift_budget.MaskedProbe.coordinate
 #print axioms lift_budget.MaskedProbe.actual_mask
+#print axioms lift_budget.MaskedProbe.simulate_of
 #print axioms lift_budget.MaskedProbe.simulate
 #print axioms lift_budget.MaskedProbe.gold

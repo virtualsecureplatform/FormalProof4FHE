@@ -1,0 +1,303 @@
+namespace lift_budget.MaskedWire
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open StagedFFT (F)
+open AdaptiveBlocks (Address Block)
+open PlainHiding (fold)
+open MaskedBatch
+open MaskedProbe (Rows)
+open PublicLeaf (Table)
+open scoped Classical
+noncomputable section
+
+variable {r k n t q m p s : ℕ} {D X : Type}
+
+abbrev Key (r k n : ℕ) := Address k n × (Rows F r k ⊕ Rows F 4 k)
+abbrev Hashes (D : Type) (r k n : ℕ) :=
+  Table (Address k n) (Rows F r k) D × Table (Address k n) (Rows F 4 k) D
+abbrev Labels (D : Type) (k n : ℕ) := (Address k n → D) × (Address k n → D)
+
+variable (ctx : NativeRootMessage.Digest)
+
+def frame (key : Key r k n) : Input :=
+  match key.2 with
+  | .inl b => if h : r = 1 then LeafROM.frame ctx k key.1.val
+      (WireLeaf.fixedBytes (b ⟨0,by omega⟩)) else GroupLeaf.frame ctx key.1.val b
+  | .inr b => GroupLeaf.frame ctx key.1.val b
+
+theorem length (b : Rows F r k) :
+    (GroupLeaf.payload b).length = r * (8 * 2^fold k) := by
+  induction r with
+  | zero => simp [GroupLeaf.payload]
+  | succ r ih =>
+    simp only [GroupLeaf.payload,List.ofFn_succ,List.flatMap_cons,List.length_append,
+      WireLeaf.payload_length]
+    rw [show ((List.ofFn fun i : Fin r => b i.succ).flatMap WireLeaf.payload).length =
+      r * (8 * 2^fold k) from ih (fun i => b i.succ)]
+    ring
+
+theorem separate (diff : r ≠ 4) (a b : Address k n) (x : Rows F r k) (y : Rows F 4 k) :
+    GroupLeaf.frame ctx a.val x ≠ GroupLeaf.frame ctx b.val y := by
+  intro eq
+  have h := congrArg List.length eq
+  simp only [GroupLeaf.frame,List.length_append,TranscriptFrame.littleEndian_length,
+    length,add_right_inj] at h
+  exact diff (Nat.eq_of_mul_eq_mul_right (by positivity) h)
+
+theorem injective (small : n-fold k ≤ 64) (diff : r ≠ 4) :
+    Function.Injective (frame (r := r) (k := k) (n := n) ctx) := by
+  rintro ⟨a,x⟩ ⟨b,y⟩ eq
+  cases x <;> cases y <;> simp only [frame] at eq
+  · split at eq
+    · rename_i x y h
+      obtain ⟨ab,xy⟩ := WireLeaf.frame_inj ctx small a b _ _ eq
+      have same : x = y := by
+        funext i
+        convert xy using 1 <;> congr 1 <;> exact Fin.ext (by simp; omega)
+      rw [ab,same]
+    · obtain ⟨ab,xy⟩ := GroupLeaf.frame_inj ctx small a b _ _ eq
+      rw [ab,xy]
+  · split at eq
+    · exact (GroupLeaf.frame_base ctx _ _ _ _ eq.symm).elim
+    · exact (separate ctx diff a b _ _ eq).elim
+  · split at eq
+    · exact (GroupLeaf.frame_base ctx _ _ _ _ eq).elim
+    · exact (separate ctx diff b a _ _ eq.symm).elim
+  · obtain ⟨ab,xy⟩ := GroupLeaf.frame_inj ctx small a b _ _ eq
+    rw [ab,xy]
+
+def decode (r k n : ℕ) (bytes : Input) : Option (Key r k n) :=
+  if h : ∃ key : Key r k n, frame ctx key = bytes then some h.choose else none
+
+theorem canonical (small : n-fold k ≤ 64) (diff : r ≠ 4) (key : Key r k n) :
+    decode ctx r k n (frame ctx key) = some key := by
+  unfold decode
+  split
+  · rename_i h
+    exact congrArg some (injective ctx small diff h.choose_spec)
+  · rename_i no
+    exact (no ⟨key,rfl⟩).elim
+
+variable (extra : Input → D)
+
+def oracle (h : Hashes D r k n) (bytes : Input) : D :=
+  match decode ctx r k n bytes with
+  | none => extra bytes
+  | some (a,.inl y) => h.1 a (some y)
+  | some (a,.inr y) => h.2 a (some y)
+
+def labels (h : Hashes D r k n) (L : Address k n → Rows F r k)
+    (M : Address k n → Rows F 4 k) : Labels D k n :=
+  (fun a => h.1 a (some (L a)), fun a => h.2 a (some (M a)))
+
+theorem label_bytes (small : n-fold k ≤ 64) (diff : r ≠ 4) (h : Hashes D r k n)
+    (L : Address k n → Rows F r k) (M : Address k n → Rows F 4 k) :
+    labels h L M = ((fun a => oracle ctx extra h (frame ctx (r := r) (a,.inl (L a)))),
+      fun a => oracle ctx extra h (frame ctx (r := r) (a,.inr (M a)))) := by
+  simp only [oracle,canonical ctx small diff]
+  rfl
+
+/-- The observer gets joint openings and may submit arbitrary byte strings. -/
+inductive Game (D : Type) (r k n : ℕ) : ℕ → ℕ → Type
+  | done {t q : ℕ} (out : Bool) : Game D r k n t q
+  | read {t q : ℕ} (a : Address k n) (next : Reply F r 4 k → Game D r k n t q) :
+      Game D r k n (t+1) q
+  | query {t q : ℕ} (bytes : Input) (next : D → Game D r k n t q) : Game D r k n t (q+1)
+
+def run (query : Input → D) (L : Address k n → Rows F r k)
+    (M : Address k n → Rows F 4 k) : {t q : ℕ} → Game D r k n t q → Bool
+  | _, _, .done out => out
+  | _, _, .read a next => run query L M (next (L a,M a))
+  | _, _, .query bytes next => run query L M (next (query bytes))
+
+variable (room : fold k ≤ n) (w : F)
+
+def compile (h : Hashes D r k n) (z : Fin m → Ext) (e : Ext) :
+    {t q : ℕ} → Game D r k n t q → MaskedProbe.PlanGame F r 4 k n t q
+  | _, _, .done out => .done out
+  | _, _, .read a next => .read a fun b =>
+      compile h z e (next (b,rebuild room w coordinates z e a b))
+  | _, _, .query bytes next =>
+      match decode ctx r k n bytes with
+      | none => .probe ⟨0,by positivity⟩ (.inr 0) fun _ => compile h z e (next (extra bytes))
+      | some (a,.inl b) => .probe a (.inl (.inr b)) fun yes =>
+          compile h z e (next (if yes then h.1 a none else h.1 a (some b)))
+      | some (a,.inr b) => .probe a (.inr b) fun yes =>
+          compile h z e (next (if yes then h.2 a none else h.2 a (some b)))
+
+def swap (L : Address k n → Rows F r k) (M : Address k n → Rows F 4 k) :
+    Equiv.Perm (Hashes D r k n) where
+  toFun h := (fun a b => h.1 a (Equiv.swap none (some (L a)) b),
+    fun a b => h.2 a (Equiv.swap none (some (M a)) b))
+  invFun h := (fun a b => h.1 a (Equiv.swap none (some (L a)) b),
+    fun a b => h.2 a (Equiv.swap none (some (M a)) b))
+  left_inv h := by simp
+  right_inv h := by simp
+
+def spare (h : Hashes D r k n) : Labels D k n := (fun a => h.1 a none, fun a => h.2 a none)
+
+theorem swap_labels (h : Hashes D r k n) (L : Address k n → Rows F r k)
+    (M : Address k n → Rows F 4 k) : labels (swap L M h) L M = spare h := by
+  simp [labels,swap,spare]
+
+theorem compile_eq (h : Hashes D r k n) (z : Fin m → Ext) (e : Ext)
+    (L : Address k n → Rows F r k) (M : Address k n → Rows F 4 k)
+    (eq : ∀ a, rebuild room w coordinates z e a (L a) = M a) (game : Game D r k n t q) :
+    run (oracle ctx extra (swap L M h)) L M game =
+      MaskedProbe.run (MaskedProbe.matchesBlock room w coordinates z e) L
+        (compile ctx extra room w h z e game) := by
+  induction game with
+  | done => rfl
+  | read a next ih =>
+    simp only [run,compile,MaskedProbe.run,eq,ih]
+  | query bytes next ih =>
+    rw [run,compile,ih]
+    cases hd : decode ctx r k n bytes with
+    | none => simp only [MaskedProbe.run,oracle,hd]
+    | some key =>
+      obtain ⟨a,b⟩ := key
+      cases b with
+      | inl b =>
+        by_cases hb : L a = b
+        · subst b
+          simp [MaskedProbe.run,oracle,hd,MaskedProbe.matchesBlock,swap]
+        · simp [MaskedProbe.run,oracle,hd,MaskedProbe.matchesBlock,swap,
+            Equiv.swap_apply_def,hb,Ne.symm hb]
+      | inr b =>
+        by_cases hb : M a = b
+        · subst b
+          simp [MaskedProbe.run,oracle,hd,MaskedProbe.matchesBlock,swap,eq]
+        · simp [MaskedProbe.run,oracle,hd,MaskedProbe.matchesBlock,swap,eq,
+            Equiv.swap_apply_def,hb,Ne.symm hb]
+
+abbrev Pick (D : Type) (r k n : ℕ) := Labels D k n → (Fin r → Ext) → Ext → Ext
+abbrev Strategy (D : Type) (r k n m t q : ℕ) :=
+  Labels D k n → Ext → Ext → (Fin m → Ext) → Game D r k n t q
+
+variable (weights : Fin m → Ext) (v : Fin r → Ext) (pick : Pick D r k n)
+    (see : Strategy D r k n m t q)
+
+/-- Labels expose both trees, including the information needed for roots
+    and authentication paths when the internal node function is fixed. -/
+def actual (h : Hashes D r k n) (x : Fin r → Fin m → F) (coins : MaskCoins Ext m) :=
+  let L := blocks room w x
+  let M := maskBlocks room w coordinates coins.2
+  let views := labels h L M
+  let c := coins.1 + dot weights coins.2
+  let e := pick views v c
+  run (oracle ctx extra h) L M (see views c e (combined e x coins.2))
+
+def translated (h : Hashes D r k n) (c : Ext) (z : Fin m → Ext) :=
+  let e := pick (spare h) v c
+  compile ctx extra room w h z e (see (spare h) c e (e^r • z))
+
+def real (h : Hashes D r k n) (x : Fin r → Fin m → F) (coins : MaskCoins Ext m) :=
+  actual ctx extra room w weights v pick see
+    (swap (blocks room w x) (maskBlocks room w coordinates coins.2) h) x coins
+
+theorem couple (h : Hashes D r k n) (x : Fin r → Fin m → F) (coins : MaskCoins Ext m)
+    (ne : pick (spare h) v (coins.1 + dot weights coins.2) ≠ 0) :
+    real ctx extra room w weights v pick see h x coins =
+      MaskedProbe.actual room weights (pick (spare h)) v
+        (translated ctx extra room w v pick see h) w x coins := by
+  let e := pick (spare h) v (coins.1 + dot weights coins.2)
+  let z := coins.2 + mix (coeff r e) x
+  have eq : combined e x coins.2 = e^r • z := by
+    have hx := recover_exact e ne x z
+    simpa only [recover,z,add_sub_cancel_right] using hx
+  simp only [real,actual,swap_labels,MaskedProbe.actual,translated]
+  rw [eq]
+  exact compile_eq ctx extra room w h z e _ _ (MaskedProbe.actual_mask room w x coins.2 e) _
+
+set_option synthInstance.maxSize 512
+variable [Fintype D] [Fintype X]
+
+def count (f : Hashes D r k n → X → MaskCoins Ext m → Bool) (out : Bool) :=
+  ∑ h, (Finset.univ.filter fun a : X × MaskCoins Ext m => f h a.1 a.2 = out).card
+
+theorem exchange (inputs : X → Fin r → Fin m → F) (out : Bool) :
+    count (fun h x => actual ctx extra room w weights v pick see h (inputs x)) out =
+    count (fun h x => real ctx extra room w weights v pick see h (inputs x)) out := by
+  simp only [count,Finset.card_filter]
+  rw [Finset.sum_comm,Finset.sum_comm (s := (Finset.univ : Finset (Hashes D r k n)))]
+  apply Finset.sum_congr rfl
+  intro a _
+  exact (Equiv.sum_comp (swap (blocks room w (inputs a.1)) (maskBlocks room w coordinates a.2.2))
+    (fun h => if actual ctx extra room w weights v pick see h (inputs a.1) a.2 = out
+      then 1 else (0 : ℕ))).symm
+
+def ideal (h : Hashes D r k n) (L : Address k n → Rows F r k) (z : MaskCoins Ext m) :=
+  MaskedProbe.ideal room (pick (spare h)) v (translated ctx extra room w v pick see h) w L z
+
+def bound (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → Rows F r k)
+    (out : Bool) :=
+  let N := Fintype.card (Block F k)
+  N * count (fun h x => actual ctx extra room w weights v pick see h (inputs x)) out ≤
+    N * count (fun h x => ideal ctx extra room w v pick see h (zero x)) out +
+    Fintype.card (Hashes D r k n) * (q * Fintype.card (X × MaskCoins Ext m)) +
+    N * Fintype.card X * ∑ h : Hashes D r k n, failures (pick (spare h)) v m
+
+theorem simulate (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → Rows F r k)
+    (law : PublicLeaf.Uniform (fun x => blocks room w (inputs x)) zero t)
+    (i : Fin r) (out : Bool) :
+    bound ctx extra room w weights v pick see inputs zero out := by
+  have step (h : Hashes D r k n) := MaskedProbe.simulate_of room weights (pick (spare h)) v
+    (translated ctx extra room w v pick see h) w inputs zero law i out
+    (fun x => real ctx extra room w weights v pick see h (inputs x))
+    (fun x => couple ctx extra room w weights v pick see h (inputs x))
+  have total := Finset.sum_le_sum (s := Finset.univ) (fun h _ => step h)
+  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,smul_eq_mul,
+    ← Finset.mul_sum] at total
+  unfold bound
+  rw [exchange]
+  exact total
+
+/-- Average the exceptional challenge term over one independent uniform shift.
+    The fixed lookup can depend on both trees' labels and both wire claims. -/
+theorem shifted :
+    (∑ u : Ext, ∑ h : Hashes D r k n,
+      failures (fun v c => pick (spare h) v c + u) v m) =
+      Fintype.card (Hashes D r k n) * Fintype.card (MaskCoins Ext m) := by
+  rw [Finset.sum_comm]
+  simp only [zero_count,Finset.sum_const,Finset.card_univ,smul_eq_mul]
+
+theorem gold (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) (small : bits.val-fold k ≤ 64) (diff : r ≠ 4) (i : Fin r) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      Function.Injective (frame (r := r) (k := k) (n := bits.val) ctx) ∧
+      ∀ (heads : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (weights : Fin (2^k) → Ext) (v : Fin r → Ext) (pick : Pick D r k bits.val)
+        (q : ℕ) (see : Strategy D r k bits.val (2^k) initial.val q) (out : Bool),
+        bound ctx extra room (DomainRoot.value root) weights v pick see (rows size heads)
+          (fun tapes => blocks room (DomainRoot.value root) (rows size 0 tapes)) out := by
+  rw [length,count] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length count fits)
+    cached (DomainRoot.value root)
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars initial bits x root setup pass enc
+  refine ⟨room,suffix,size,space,injective ctx small diff,?_⟩
+  intro heads weights v pick q see out
+  exact simulate ctx extra room _ weights v pick see _ _
+    (row_law room _ size enc rfl (DomainRoot.gold_accepted x root bits pass).2.2
+      (by omega : (initial.val+1)*4 ≤ suffix) heads) i out
+
+end
+end lift_budget.MaskedWire
+
+#print axioms lift_budget.MaskedWire.length
+#print axioms lift_budget.MaskedWire.separate
+#print axioms lift_budget.MaskedWire.injective
+#print axioms lift_budget.MaskedWire.canonical
+#print axioms lift_budget.MaskedWire.label_bytes
+#print axioms lift_budget.MaskedWire.swap_labels
+#print axioms lift_budget.MaskedWire.compile_eq
+#print axioms lift_budget.MaskedWire.couple
+#print axioms lift_budget.MaskedWire.exchange
+#print axioms lift_budget.MaskedWire.simulate
+#print axioms lift_budget.MaskedWire.shifted
+#print axioms lift_budget.MaskedWire.gold
