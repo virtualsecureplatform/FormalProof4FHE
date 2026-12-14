@@ -13,24 +13,160 @@ def extract_whir_checks(source: Path) -> str:
     root = Path(__file__).resolve().parents[1]
     whir_rs = (source / "pcs/src/whir.rs").read_text()
     gkr_rs = (source / "snarks/src/packed_extension_lookup/canonical/gkr.rs").read_text()
+    mult_gkr_rs = (source / "snarks/src/packed_extension_lookup/canonical/mult_gkr.rs").read_text()
     decomp_gkr_rs = (source / "snarks/src/packed_decomposition/canonical/gkr.rs").read_text()
+    gold_rs = (source / "algebra/src/goldilocks/mod.rs").read_text()
     gold_mod_rs = (source / "algebra/src/modulus/goldilocks/mod.rs").read_text()
     gold_ext_rs = (source / "algebra/src/goldilocks/extension.rs").read_text()
+    packed_zero_rs = (source / "sumcheck/src/packed_zero.rs").read_text()
+    mw_whir_rs = (source / "pcs/src/matrix_weighted/whir.rs").read_text()
+    hash_rs = (source / "pcs/src/utils/hash.rs").read_text()
+    pbs_rs = (source / "snarks/src/packed_pbs/canonical.rs").read_text()
+    pbs_classical_rs = (source / "snarks/src/packed_pbs/canonical/classical.rs").read_text()
+    ks_rs = (source / "snarks/src/packed_key_switch/canonical/protocol.rs").read_text()
+    acc_rs = (source / "snarks/src/packed_accumulator.rs").read_text()
+    zk_aux_rs = (source / "snarks/src/zk_aux.rs").read_text()
+    keccak_rs = (source / "pcs/src/utils/keccak_avx512.rs").read_text()
 
     # Verify the exact snippets exist in HasteBoots/pcs/src/whir.rs
     for snippet in [
         "self.c0 + x * (self.c1 + x * self.c2)",
         "self.c0 + self.c0 + self.c1 + self.c2",
-        "let t_i = (initial_queries * beta0).div_ceil(beta).max(1);",
+        "(initial_queries * beta0 * 11).div_ceil(beta * 10).max(1)",
         "(E::one() - p) * (E::one() - x) + p * x",
         "((a + b) + alpha * (a - b) * x_inv) * inv_two",
         "cur[2 * i] + z_pow * (cur[2 * i + 1] - cur[2 * i])",
         "leading_zero_bits(digest) >= pow_bits",
+        "WHIR_POW_DOMAIN_TAG",
+        "pub fn new_zk(",
+        "pub struct SharedZkMaskOpening<F, E, O>",
         "pub fn projective_bind_step<E: Field>(v0: E, v_inf: E, r: E) -> E",
         "c1: sigma - h0 - h0 - c2,",
+        "fn verify_batch_tail_eval<F, E>(",
+        "pub fn pbs_padded_pair(lwe: usize, num_rows: usize) -> (Self, Self)",
+        "pub fn expand_row_evals<F: Field>(&self, phys_flat: &[F], w: usize) -> Result<Vec<F>, Error>",
+        "pub batch_deep_evals_2: Vec<Vec<E>>,",
+        "expected_logical_vars: usize,",
+        "if m0 != expected_logical_vars || m0 >= params_zk.num_vars {",
+        "non-zero WHIR PoW nonce when pow_bits == 0",
+        "pub fn prove_shared_multi_root_zk_blinded<F, E, H, R>(",
+        "pub fn verify_shared_multi_root_zk_blinded<",
+        "pub fn lift_prove_multi_root_blinded<F, E, H>(",
+        "pub fn lift_verify_multi_root_blinded<",
+        "b\"LiftWHIR VEIL ZK combined tail v1\"",
+        "fn fft_bit_reversed_pruned_rec<",
+        "fn precompute_dif_twiddles<",
     ]:
         if snippet not in whir_rs:
             raise SystemExit(f"Expected WHIR snippet not found in pcs/src/whir.rs: {snippet}")
+
+    # Verify canonical Goldilocks::is_zero & 160-bit lazy dot-pair kernels in algebra/src/goldilocks/mod.rs
+    for snippet in [
+        "self.as_canonical_u64() == 0",
+        "fn wide_mul_add_slice(acc_lo: &mut [u128], acc_hi: &mut [u64], a: &[Self], b: &[Self]) -> bool",
+        "fn wide_dot_pair_8(",
+    ]:
+        if snippet not in gold_rs:
+            raise SystemExit(f"Expected Goldilocks snippet not found in algebra/src/goldilocks/mod.rs: {snippet}")
+
+    # Verify Plaintext-RHS Multiplicative-GKR integer multiplicity sum & product gate
+    for snippet in [
+        "let total: u64 = m.iter().map(|&x| x as u64).sum();",
+        "if total != size {",
+        "if v0 * v1 != expected_prod {",
+    ]:
+        if snippet not in mult_gkr_rs:
+            raise SystemExit(f"Expected mult_gkr snippet not found in mult_gkr.rs: {snippet}")
+
+    # Verify Committed-RHS ZK LogUp-GKR (no plaintext multiplicities), Shared-Table
+    # multiplicity compression, & PackedZeroMask
+    for snippet in [
+        "pub struct CommittedZkMaskedProof<F: Field, EF: Field, O, M>",
+        "pub mult_commitment: O,",
+        "fn group_unique_tables<F: PrimeField>(",
+        "fn shared_table_challenges<F: PrimeField, EF: AbstractExtensionField<F> + Serialize>(",
+        "pub struct HvzkCommittedProof<F: Field, EF: Field, O> {",
+        "let mut dp = delta;",
+        "pub fn verify_deferred_hvzk_with_virtual<F, EF, H, P>(",
+    ]:
+        if snippet not in gkr_rs:
+            raise SystemExit(f"Expected Committed-RHS ZK snippet not found in gkr.rs: {snippet}")
+
+    # Verify Step 4 Virtual-NTT adjoint kernel & 372-row layout
+    for snippet in [
+        "fn ntt_forward_ext<F, E>(poly_size: usize, buf: &mut [E]) -> Result<(), Error>",
+        "fn ntt_transpose_ext<F, E>(poly_size: usize, buf: &mut [E]) -> Result<(), Error>",
+        "transpose_lane(lane, n_scalar, neg_n_scalar, |a, b| a * b);",
+        "transpose_lane(chunk, n_scalar, neg_n_scalar, |a, b| a * b);",
+        "fn apply_ntt_transpose_to_weights<F, E>(poly_size: usize, weights: &mut [E]) -> Result<(), Error>",
+        "pub fn open_deferred_multi_root_blinded_inner<H: Hash + Send + Sync>(",
+        "pub fn verify_deferred_multi_root_blinded_inner<",
+        "fn build_base_query_lane_weights<",
+        "fn apply_ntt_transpose_to_base_weights<",
+    ]:
+        if snippet not in mw_whir_rs:
+            raise SystemExit(f"Expected Virtual-NTT snippet not found in pcs/src/matrix_weighted/whir.rs: {snippet}")
+    for snippet in [
+        "ntt_poly_size: Some(poly_size),",
+        "b\"HasteBoots Virtual-NTT Role-0 v2\"",
+        "pub struct DeferredGkrZkPayload<",
+        "b\"HasteBoots Virtual-NTT Role-0 hidden-final v3\"",
+        "fn verify_deferred_gkr_zk_hidden_inner<F, EF, H, P>(",
+    ]:
+        if snippet not in pbs_rs:
+            raise SystemExit(f"Expected Virtual-NTT Role-0 snippet not found in packed_pbs/canonical.rs: {snippet}")
+    for snippet in [
+        "b\"HasteBoots Protocol-14 TrueZK salt v4\"",
+        "pub zk_salt: [[u8; 32]; 2],",
+        "pub fn verify_gkr_zk_with_hash<F, EF, H, P>(",
+    ]:
+        if snippet not in pbs_classical_rs:
+            raise SystemExit(f"Expected Round-7 TrueZK salt/verifier snippet not found in packed_pbs/canonical/classical.rs: {snippet}")
+    for snippet in [
+        "pub struct ZkExtraction<F: Field, EF: Field, O>",
+        "pub struct HiddenZkExtraction<F: Field, EF: Field, O>",
+        "pub struct HiddenHvzkExtraction<F: Field> {",
+        "fn verify_deferred_gkr_hvzk_hidden_inner<F, EF, H, P>(",
+        "ntt_poly_size: Some(poly_size),",
+    ]:
+        if snippet not in ks_rs:
+            raise SystemExit(f"Expected Virtual-NTT / ZkExtraction snippet not found in packed_key_switch/canonical/protocol.rs: {snippet}")
+    for snippet in [
+        "pub struct HiddenFinalProof<F, M>",
+        "pub fn verify_deferred_hidden_final_canonical<F, H, P>(",
+        "pub fn verify_deferred_hidden_final_hvzk<",
+    ]:
+        if snippet not in acc_rs:
+            raise SystemExit(f"Expected HiddenFinalProof snippet not found in packed_accumulator.rs: {snippet}")
+
+    # Verify Step 4/5 Post-Quantum Sponge/Tree Hash Suites & Position-Tagged Merkle Nodes
+    for snippet in [
+        "pub struct Shake256Hash",
+        "const SUITE_ID: &'static str = \"shake256-512-v1\";",
+        "pub struct Blake3Hash",
+        "const SUITE_ID: &'static str = \"blake3-512-v1\";",
+        "fn hash_internal_nodes_8x(",
+        "h.update_hash_value(&[0x01u8, level, idx[0], idx[1], idx[2], idx[3]]);",
+        "fn stream_hash_8x_batched<Batch, P, I, F>(",
+    ]:
+        if snippet not in hash_rs:
+            raise SystemExit(f"Expected PQ hash suite snippet not found in pcs/src/utils/hash.rs: {snippet}")
+    if "pub struct Shake256Stream8x" not in keccak_rs:
+        raise SystemExit("Expected Shake256Stream8x not found in pcs/src/utils/keccak_avx512.rs")
+    for snippet in [
+        "pub struct AuxBatchProof<F: Field, EF: Field, O> {",
+        "fn blind_slot_offset(full_len: usize, shamir_min: usize, ext_deg: usize, stage: usize) -> usize {",
+        "pub fn verify(",
+    ]:
+        if snippet not in zk_aux_rs:
+            raise SystemExit(f"Expected Step-6 AuxBatchProof snippet not found in snarks/src/zk_aux.rs: {snippet}")
+    for snippet in [
+        "pub struct PackedZeroMask<F>",
+        "pub fn terminal_mask_weights<F: PrimeField, EF: AbstractExtensionField<F>>(",
+        "pub fn terminal_mask_weights_lane<F: PrimeField>(",
+    ]:
+        if snippet not in packed_zero_rs:
+            raise SystemExit(f"Expected PackedZeroMask snippet not found in packed_zero.rs: {snippet}")
 
     # Verify Goldilocks 1-bit canonicity check exists in packed_decomposition/canonical/gkr.rs
     for snippet in [
@@ -59,10 +195,11 @@ def extract_whir_checks(source: Path) -> str:
         if snippet not in gold_mod_rs:
             raise SystemExit(f"Expected reduce160 snippet not found in goldilocks/mod.rs: {snippet}")
 
-    # Verify the exact lazy 160-bit E4 & E6 extension mul kernels exist in algebra/src/goldilocks/extension.rs
+    # Verify the exact lazy 160-bit E4 & E6 extension mul & dot-base kernels exist in algebra/src/goldilocks/extension.rs
     for snippet in [
         "fn add160(lo: u128, hi: u64, prod: u128) -> (u128, u64)",
         "fn mul7_160(lo: u128, hi: u64) -> (u128, u64)",
+        "fn goldilocks_dot_base_160<const D: usize>(",
         "fn goldilocks_ext4_mul(a: &[Goldilocks; 4], b: &[Goldilocks; 4]) -> [Goldilocks; 4]",
         "fn goldilocks_ext6_mul(a: &[Goldilocks; 6], b: &[Goldilocks; 6]) -> [Goldilocks; 6]",
     ]:
@@ -111,6 +248,17 @@ pub fn scaled_query(initial_queries: u64, beta0: u64, beta: u64) -> u64 {{
     let prod = initial_queries * beta0;
     let ceil_div = (prod + beta - 1) / beta;
     if ceil_div < 1 {{ 1 }} else {{ ceil_div }}
+}}
+
+pub fn scaled_query_step5(initial_queries: u64, beta0: u64, beta: u64) -> u64 {{
+    if beta == beta0 {{
+        initial_queries
+    }} else {{
+        let num = initial_queries * beta0 * 11;
+        let den = beta * 10;
+        let ceil_div = (num + den - 1) / den;
+        if ceil_div < 1 {{ 1 }} else {{ ceil_div }}
+    }}
 }}
 
 pub fn eq_term_gold(p: Goldilocks, x: Goldilocks) -> Goldilocks {{
@@ -253,6 +401,32 @@ pub fn goldilocks_1bit_canonical_check_u64(
     let z = s_hi + borrow;
     z >= 1 && z <= 1021
 }}
+
+pub fn aux_gate_residual_gold(
+    a_val: Goldilocks,
+    b_val: Goldilocks,
+    tilde_c_val: Goldilocks,
+    r_c_val: Goldilocks,
+) -> Goldilocks {{
+    a_val * b_val - (tilde_c_val - r_c_val)
+}}
+
+pub fn blinded_sigma_unmask_gold(
+    sigma_blinded: Goldilocks,
+    rho: Goldilocks,
+    mask_claim: Goldilocks,
+) -> Goldilocks {{
+    sigma_blinded - rho * mask_claim
+}}
+
+pub fn blind_slot_offset_u64(
+    full_len: u64,
+    shamir_min: u64,
+    ext_deg: u64,
+    stage: u64,
+) -> u64 {{
+    full_len - shamir_min - (4 - stage) * ext_deg
+}}
 """
 
 
@@ -325,6 +499,7 @@ def main() -> None:
         "sumcheck_eval_mod",
         "sumcheck_boolean_sum_mod",
         "scaled_query_eq_spec",
+        "scaled_query_step5_eq_spec",
         "eq_term_gold_exact",
         "fold_pair_gold_exact",
         "eval_step_gold_exact",
@@ -341,6 +516,9 @@ def main() -> None:
         "projective_sumcheck_poly_gold_exact",
         "veil_zk_unblind_gold_exact",
         "goldilocks_1bit_canonical_check_u64_exact",
+        "aux_gate_residual_gold_exact",
+        "blinded_sigma_unmask_gold_exact",
+        "blind_slot_offset_below_shamir",
     )
     for name in expected:
         m = re.search(rf"^'whir_check\.{re.escape(name)}' depends on axioms: \[(.*)\]$", output, re.M)

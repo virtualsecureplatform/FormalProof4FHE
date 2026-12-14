@@ -74,6 +74,52 @@ theorem scaled_query_eq_spec (t0 beta0 beta : Std.U64)
         omega
       omega
 
+theorem scaled_query_step5_eq_spec (t0 beta0 beta : Std.U64)
+    (hbeta : 0 < beta.val)
+    (hadd : t0.val * beta0.val * 11 + beta.val * 10 ≤ U64.max) :
+    ∃ r, scaled_query_step5 t0 beta0 beta = .ok r ∧
+      r.val = WhirSchedule.scaledQueryStep5 t0.val beta0.val beta.val := by
+  unfold scaled_query_step5 WhirSchedule.scaledQueryStep5
+  have hmax := u64_max
+  by_cases heq : beta = beta0
+  · have hveq : beta.val = beta0.val := congrArg UScalar.val heq
+    refine ⟨t0, ?_, ?_⟩
+    · simp [heq]
+    · simp [hveq]
+  · have hvne : beta.val ≠ beta0.val := fun h => heq (UScalar.eq_of_val_eq h)
+    have h1 : (1#u64 : U64).val = 1 := rfl
+    have h10 : (10#u64 : U64).val = 10 := by decide
+    have h11 : (11#u64 : U64).val = 11 := by decide
+    obtain ⟨p1, hp1_run, hp1_val⟩ := WP.spec_imp_exists
+      (U64.mul_spec (x := t0) (y := beta0) (by omega))
+    obtain ⟨num, hnum_run, hnum_val⟩ := WP.spec_imp_exists
+      (U64.mul_spec (x := p1) (y := 11#u64) (by rw [hp1_val, h11]; omega))
+    obtain ⟨den, hden_run, hden_val⟩ := WP.spec_imp_exists
+      (U64.mul_spec (x := beta) (y := 10#u64) (by rw [h10]; omega))
+    obtain ⟨sumv, hsum_run, hsum_val⟩ := WP.spec_imp_exists
+      (U64.add_spec (x := num) (y := den) (by rw [hnum_val, hp1_val, h11, hden_val, h10]; omega))
+    obtain ⟨adj, hadj_run, hadj_val⟩ := WP.spec_imp_exists
+      (U64.sub_spec (x := sumv) (y := 1#u64) (by rw [hsum_val, hden_val, h10, h1]; omega))
+    obtain ⟨q, hq_run, hq_val⟩ := WP.spec_imp_exists
+      (U64.div_spec (x := adj) (y := den) (by rw [hden_val, h10]; omega))
+    have hq_eq : q.val = (t0.val * beta0.val * 11 + beta.val * 10 - 1) / (beta.val * 10) := by
+      rw [hq_val, hadj_val.1, hsum_val, hnum_val, hp1_val, hden_val, h1, h10, h11]
+    rw [ite_eq_right heq, hp1_run, bind_tc_ok, hnum_run, bind_tc_ok, hden_run, bind_tc_ok,
+      hsum_run, bind_tc_ok, hadj_run, bind_tc_ok, hq_run, bind_tc_ok]
+    by_cases hlt : q < 1#u64
+    · refine ⟨1#u64, ?_, ?_⟩
+      · simp [hlt]
+      · have hq0 : q.val < 1 := hlt
+        have h1 : (1#u64 : U64).val = 1 := rfl
+        simp [hvne]; omega
+    · refine ⟨q, ?_, ?_⟩
+      · simp [hlt]
+      · have hq1 : 1 ≤ q.val := by
+          change ¬ (q.val < (1#u64 : U64).val) at hlt
+          have h1 : (1#u64 : U64).val = 1 := rfl
+          omega
+        simp [hvne]; omega
+
 theorem eq_term_gold_exact (p x : Goldilocks) :
     ∃ r, eq_term_gold p x = .ok r ∧
       r.bv.toFin =
@@ -700,6 +746,7 @@ theorem goldilocks_1bit_canonical_check_u64_exact
 #print axioms sumcheck_eval_mod
 #print axioms sumcheck_boolean_sum_mod
 #print axioms scaled_query_eq_spec
+#print axioms scaled_query_step5_eq_spec
 #print axioms eq_term_gold_exact
 #print axioms fold_pair_gold_exact
 #print axioms eval_step_gold_exact
@@ -716,5 +763,70 @@ theorem goldilocks_1bit_canonical_check_u64_exact
 #print axioms projective_sumcheck_poly_gold_exact
 #print axioms veil_zk_unblind_gold_exact
 #print axioms goldilocks_1bit_canonical_check_u64_exact
+
+theorem aux_gate_residual_gold_exact (a_val b_val tilde_c_val r_c_val : Goldilocks) :
+    ∃ out, aux_gate_residual_gold a_val b_val tilde_c_val r_c_val = .ok out ∧
+      out.bv.toFin =
+        NativeGoldArithmetic.sub
+          (NativeGoldArithmetic.mul a_val.bv.toFin b_val.bv.toFin)
+          (NativeGoldArithmetic.sub tilde_c_val.bv.toFin r_c_val.bv.toFin) := by
+  unfold aux_gate_residual_gold
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact a_val b_val
+  obtain ⟨s1, hs1, hs1_eq⟩ := sub_reduce_exact tilde_c_val r_c_val
+  obtain ⟨s2, hs2, hs2_eq⟩ := sub_reduce_exact m1 s1
+  refine ⟨s2, ?_, ?_⟩
+  · simp [hm1, hs1, hs2]
+  · rw [hs2_eq, hm1_eq, hs1_eq]
+
+theorem blinded_sigma_unmask_gold_exact (sigma_blinded rho mask_claim : Goldilocks) :
+    ∃ out, blinded_sigma_unmask_gold sigma_blinded rho mask_claim = .ok out ∧
+      out.bv.toFin =
+        NativeGoldArithmetic.sub sigma_blinded.bv.toFin
+          (NativeGoldArithmetic.mul rho.bv.toFin mask_claim.bv.toFin) := by
+  unfold blinded_sigma_unmask_gold
+  unfold Goldilocks.Insts.CoreOpsArithMulGoldilocksGoldilocks.mul
+  unfold Goldilocks.Insts.CoreOpsArithSubGoldilocksGoldilocks.sub
+  obtain ⟨m1, hm1, hm1_eq⟩ := mul_reduce_exact rho mask_claim
+  obtain ⟨s1, hs1, hs1_eq⟩ := sub_reduce_exact sigma_blinded m1
+  refine ⟨s1, ?_, ?_⟩
+  · simp [hm1, hs1]
+  · rw [hs1_eq, hm1_eq]
+
+theorem blind_slot_offset_below_shamir (full_len shamir_min ext_deg stage : Std.U64)
+    (hstage : stage.val < 4)
+    (hfit : shamir_min.val + 4 * ext_deg.val ≤ full_len.val) :
+    ∃ off, blind_slot_offset_u64 full_len shamir_min ext_deg stage = .ok off ∧
+      off.val + ext_deg.val ≤ full_len.val - shamir_min.val := by
+  unfold blind_slot_offset_u64
+  have hmax := u64_max
+  have hfull_le : full_len.val ≤ U64.max := by
+    have hlt := full_len.bv.isLt; change full_len.val < 2 ^ 64 at hlt; omega
+  have h4 : (4#u64 : U64).val = 4 := by decide
+  obtain ⟨base, hbase_run, hbase_val, _⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := full_len) (y := shamir_min) (by omega))
+  obtain ⟨rem, hrem_run, hrem_val, _⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := 4#u64) (y := stage) (by omega))
+  obtain ⟨span, hspan_run, hspan_val⟩ := WP.spec_imp_exists
+    (U64.mul_spec (x := rem) (y := ext_deg) (by
+      have hle : rem.val * ext_deg.val ≤ 4 * ext_deg.val :=
+        Nat.mul_le_mul_right ext_deg.val (by omega)
+      omega))
+  obtain ⟨off, hoff_run, hoff_val, _⟩ := WP.spec_imp_exists
+    (U64.sub_spec (x := base) (y := span) (by
+      have hle : rem.val * ext_deg.val ≤ 4 * ext_deg.val :=
+        Nat.mul_le_mul_right ext_deg.val (by omega)
+      omega))
+  refine ⟨off, ?_, ?_⟩
+  · simp [hbase_run, hrem_run, hspan_run, hoff_run]
+  · have hge1 : 1 ≤ rem.val := by omega
+    have hmul_ge : ext_deg.val ≤ rem.val * ext_deg.val := by
+      simpa using Nat.mul_le_mul_right ext_deg.val hge1
+    omega
+
+#print axioms aux_gate_residual_gold_exact
+#print axioms blinded_sigma_unmask_gold_exact
+#print axioms blind_slot_offset_below_shamir
 
 end whir_check

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+native=$(cd -- "${1:-$root/../HasteBoots}" && pwd)
+cd "$root"
+mkdir -p build
+fixture=$(mktemp build/whir-proof.XXXXXXXX)
+trap 'rm -f -- "$fixture"' EXIT
+(cd "$native" && cargo run --quiet --locked -p snarks --example whir_proof_bytes) > "$fixture"
+scripts/in-container lake build FormalProof4FHE.HasteBoots.WhirEnvelope
+scripts/in-container lake env lean --run scripts/WhirProofBytesFixture.lean "$fixture"
