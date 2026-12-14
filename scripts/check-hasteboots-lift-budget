@@ -148,6 +148,11 @@ def check_plain_claim_sources(source):
         bodies = re.findall(rf"^fn {name}\b.*?^}}", core, re.M | re.S)
         if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
             raise SystemExit(f"Review {name} against MaskedRoots.gold")
+    opening, = re.findall(r"^    pub fn open_deferred_multi_root_blinded_inner<.*?^    }",
+                          whir, re.M | re.S)
+    plain, marker, _ = opening.partition("                let mut terms: Vec<(usize, Vec<F>)>")
+    if not marker or hashlib.sha256(plain.encode()).hexdigest() != "4875b98e6b5f7c3a1ab62b0de8b296e6423d5872e803b39d7785401613908dde":
+        raise SystemExit("Review the plain mask pad allocation against AuxPad.gold")
     # MaskedEta models the typed scalar request on the classical path.
     if core.count('let eta: E = transcript.get_challenge(b"WHIR shared multi-root eta v1");') != 2:
         raise SystemExit("Review the shared eta domain against MaskedEta.key_inj")
@@ -972,6 +977,19 @@ def extract_aux(path):
         guard = "if !aux_equations_fit(self.linear_eqs.len() as u64)"
         if guard not in body or body.index(guard) >= body.index("let gamma_lin:"):
             raise SystemExit(f"Review equation count check in {action}")
+    # The four-word pad comes from the already committed auxiliary table.
+    # Check initialization, the returned slice and the plain prover callback.
+    for name, pattern, digest in (
+        ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
+         "0cc3a117c2cdaa35c0279bc35e2951e895f3249e8d5a5760f8fe4fd584985551"),
+        ("AuxZkProver::new", r"^    pub fn new<R: Rng .*?^    }",
+         "7edd3900b7b53278242f75d55d71ffe775579d5679e21727e874d869c76d8785"),
+        ("AuxZkProver::alloc_base", r"^    pub fn alloc_base\([^\n]*Vec<F>.*?^    }",
+         "ebcbfb920eac9eb87c1b974d05d29f75e8e9c155213d18818139803d4b774e98"),
+    ):
+        bodies = re.findall(pattern, source, re.M | re.S)
+        if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against AuxPad.gold")
     alloc = re.findall(r"^    pub fn alloc_base\(.*?^    }", source, re.M | re.S)
     if len(alloc) != 2 or any(
         f.count("reserve_aux(&mut self.cursor, len, self.usable_limit)") != 1
@@ -984,6 +1002,9 @@ def extract_aux(path):
             raise SystemExit("Review auxiliary limit initialization")
     for caller in ("packed_pbs/canonical.rs", "packed_key_switch/canonical/protocol.rs"):
         code = (path.parent / caller).read_text()
+        if not re.search(r"\.open_deferred_multi_root_blinded\([^;]*?"
+                         r"&mut \|len\| aux\.alloc_base\(len\)\.map_err", code):
+            raise SystemExit(f"Review the prover auxiliary callback in {caller}")
         if not re.search(r"\.verify_deferred_multi_root_blinded\([^;]*?"
                          r"&mut \|len\| aux\.alloc_base\(len\)\.map_err", code):
             raise SystemExit(f"Review the auxiliary callback in {caller}")
@@ -1253,6 +1274,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskedLayout.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedRoots.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedEta.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxPad.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1497,6 +1519,9 @@ def main():
         "MaskedEta.cover_mono", "MaskedEta.cover_measurable", "MaskedEta.cover_mass",
         "MaskedEta.product_cover", "MaskedEta.mean", "MaskedEta.exposure_log",
         "MaskedEta.earlier", "MaskedEta.clean", "MaskedEta.gold",
+        "AuxPad.earlier_exact", "AuxPad.independent", "AuxPad.simulated", "AuxPad.guesses",
+        "AuxPad.previous", "AuxPad.slice", "AuxPad.reindex", "AuxPad.allocated",
+        "AuxPad.rate", "AuxPad.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

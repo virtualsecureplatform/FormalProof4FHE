@@ -1,0 +1,222 @@
+namespace lift_budget.AuxPad
+open FormalProof4FHE.HasteBoots
+open PublicLeaf (Game Table sim actual ideal Uniform)
+open StagedFFT (F)
+open WhirGoldFour (K basis)
+open AdaptiveBlocks (Address Block)
+open PlainHiding (fold)
+open scoped Classical
+noncomputable section
+
+variable {A B D X : Type} {t q limit : ℕ}
+
+/-- A bounded set of guesses is chosen after observing the root, openings
+    and public hash answers. Only the terminal test uses the private pad. -/
+inductive Search (A B D : Type) (limit : ℕ) : ℕ → ℕ → Type
+  | stop {t q : ℕ} (s : Finset K) (budget : s.card ≤ limit) : Search A B D limit t q
+  | read {t q : ℕ} (a : A) (next : B → Search A B D limit t q) : Search A B D limit (t+1) q
+  | probe {t q : ℕ} (a : A) (g : B) (next : D → Search A B D limit t q) : Search A B D limit t (q+1)
+
+def test (c : K) : {t q : ℕ} → Search A B D limit t q → Game A B D t q
+  | _, _, .stop s _ => .done (decide (c ∈ s))
+  | _, _, .read a next => .read a (fun b => test c (next b))
+  | _, _, .probe a g next => .probe a g (fun d => test c (next d))
+
+def earlier (req : MaskedEta.Request) (log : List NativeTranscript.Observation)
+    (bound : (MaskedEta.inputs log).card ≤ limit) (shift : K) : Search A B D limit t q :=
+  .stop (Finset.univ.filter fun c =>
+    CausalStreamExposure.seen log (MaskedEta.key req (c+shift)) = true)
+    ((MaskedEta.preimage_le (fun c => MaskedEta.key req (c+shift))
+      ((MaskedEta.key_inj req).comp (add_left_injective shift))
+      log (MaskedEta.inputs log) (fun _ h => h)).trans bound)
+
+theorem earlier_exact (req : MaskedEta.Request) (log : List NativeTranscript.Observation)
+    (bound : (MaskedEta.inputs log).card ≤ limit) (shift c : K) :
+    test c (earlier req log bound shift : Search A B D limit t q) =
+      Game.done (CausalStreamExposure.seen log (MaskedEta.key req (c+shift))) := by
+  simp [test,earlier]
+
+theorem independent (h : Table A B D) (code : A → B) (seen : Set A)
+    (game : Search A B D limit t q) :
+    (∑ c : K, if sim h code seen (test c game) = true then 1 else (0 : ℕ)) ≤ limit := by
+  induction game generalizing seen with
+  | stop s budget =>
+    simp only [test,sim,decide_eq_true_eq,← Finset.card_filter,Finset.filter_mem_eq_inter,
+      Finset.univ_inter]
+    exact budget
+  | read a next ih => exact ih (code a) (insert a seen)
+  | probe a g next ih =>
+    simp only [test,sim]
+    exact ih _ seen
+
+variable [Fintype A] [Fintype B] [Fintype D] [Fintype X] [DecidableEq A] [DecidableEq B]
+
+theorem simulated (code : X → A → B) (strategy : (A → D) → Search A B D limit t q) :
+    (∑ c : K, ideal code (fun labels => test c (strategy labels)) true) ≤
+      Fintype.card (Table A B D × X) * limit := by
+  simp only [ideal,Finset.card_filter]
+  rw [Finset.sum_comm]
+  refine le_trans (b := ∑ _ : Table A B D × X, limit) (Finset.sum_le_sum ?_) (by simp)
+  intro z _
+  exact independent z.1 (code z.2) ∅ (strategy (fun a => z.1 a none))
+
+theorem guesses (codes : K → X → A → B) (zero : X → A → B)
+    (law : ∀ c, Uniform (codes c) zero t) (strategy : (A → D) → Search A B D limit t q) :
+    Fintype.card B * (∑ c : K, actual (codes c) (fun labels => test c (strategy labels)) true) ≤
+      Fintype.card B * (Fintype.card (Table A B D × X) * limit) +
+      Fintype.card K * (q * Fintype.card (Table A B D × X)) := by
+  rw [Finset.mul_sum]
+  refine (Finset.sum_le_sum (fun c _ => PublicLeaf.simulate (law c)
+    (fun labels => test c (strategy labels)) true)).trans ?_
+  rw [Finset.sum_add_distrib,← Finset.mul_sum,Finset.sum_const,Finset.card_univ,smul_eq_mul]
+  exact Nat.add_le_add_right (Nat.mul_le_mul_left _ (simulated zero strategy)) _
+
+
+def arrange (off rest : ℕ) :
+    (Fin off → F) × (K × (Fin rest → F)) ≃ (Fin (off + (4 + rest)) → F) :=
+  (Equiv.prodCongr (Equiv.refl _) ((Equiv.prodCongr basis.equivFun.toEquiv
+    (Equiv.refl _)).trans (Fin.appendEquiv 4 rest))).trans (Fin.appendEquiv off _)
+
+def clear {p : ℕ} (x : Fin p → F) (i : Fin p) : F :=
+  if 32264 ≤ i.val ∧ i.val < 32268 then 0 else x i
+
+variable {off rest : ℕ} (left : Fin off → F) (right : Fin rest → F)
+
+def head (pad : K) := clear (arrange off rest (left,pad,right))
+
+theorem previous (space : off+4 ≤ 32264) (pad : K) (i : Fin off) :
+    head left right pad (Fin.castAdd _ i) = left i := by
+  unfold head clear
+  rw [ite_eq_right (by simp only [Fin.val_castAdd]; omega)]
+  exact Fin.append_left left (Fin.append (basis.equivFun pad) right) i
+
+theorem slice (space : off+4 ≤ 32264) (pad : K) :
+    basis.equivFun.symm (fun i : Fin 4 =>
+      head left right pad (Fin.natAdd off (Fin.castAdd rest i))) = pad := by
+  apply basis.equivFun.injective
+  rw [basis.equivFun.apply_symm_apply]
+  funext i
+  unfold head clear
+  rw [ite_eq_right (by simp only [Fin.val_natAdd,Fin.val_castAdd]; omega)]
+  change Fin.append left (Fin.append (basis.equivFun pad) right) _ = _
+  rw [Fin.append_right,Fin.append_left]
+
+
+/-- Reindex an entire uniform base-field tape, including the overwritten
+    slot. Previous words, pad, later words and hiding tail are separate
+    coordinates, each tuple occurring exactly once. -/
+def tape (off rest : ℕ) :=
+  (Equiv.prodCongr (arrange off rest) (Equiv.refl (Fin 488 → F))).trans
+    (Fin.appendEquiv (off + (4 + rest)) 488)
+
+def prepared (off rest : ℕ) (raw : Fin (off + (4 + rest) + 488) → F) :=
+  clear (fun i : Fin (off + (4 + rest)) => raw (Fin.castAdd 488 i))
+
+def claimPad (off rest : ℕ) (raw : Fin (off + (4 + rest) + 488) → F) :=
+  basis.equivFun.symm (fun i : Fin 4 =>
+    prepared off rest raw (Fin.natAdd off (Fin.castAdd rest i)))
+
+theorem reindex (space : off + 4 ≤ 32264)
+    (event : (Fin (off + (4 + rest)) → F) → K → (Fin 488 → F) → ℕ) :
+    (∑ raw, event (prepared off rest raw) (claimPad off rest raw)
+      (fun j => raw (Fin.natAdd _ j))) =
+    ∑ l : Fin off → F, ∑ r : Fin rest → F, ∑ c : K, ∑ z : Fin 488 → F,
+      event (head l r c) c z := by
+  rw [← (tape off rest).sum_comp,Fintype.sum_prod_type,Fintype.sum_prod_type]
+  apply Finset.sum_congr rfl
+  intro l _
+  rw [Fintype.sum_prod_type_right]
+  apply Finset.sum_congr rfl
+  intro r _
+  apply Finset.sum_congr rfl
+  intro c _
+  apply Finset.sum_congr rfl
+  intro z _
+  let raw := tape off rest ((l,c,r),z)
+  have front : prepared off rest raw = head l r c := by
+    unfold prepared head
+    exact congrArg clear (funext (Fin.append_left (arrange off rest (l,c,r)) z))
+  have last : (fun j => raw (Fin.natAdd _ j)) = z :=
+    funext (Fin.append_right (arrange off rest (l,c,r)) z)
+  change event (prepared off rest raw) (claimPad off rest raw) _ = _
+  rw [claimPad,front,slice l r space,last]
+
+theorem allocated {cursor start stop : Usize}
+    (run : reserve_aux cursor 4#usize auxLimit = ok (.Ok start,stop)) :
+    start = cursor ∧ start.val + 4 ≤ 32264 ∧ stop.val = start.val + 4 := by
+  obtain ⟨rfl,eq,le⟩ := (reserved _ _ _ _ _).mp run
+  rw [calibrated_limit.2.2,(WhirStageWeights.layout 0).1] at le
+  exact ⟨rfl,eq ▸ le,eq⟩
+
+theorem rate (a b k v : ℕ) (hb : 0 < b) (hk : 0 < k) (hv : 0 < v)
+    (h : b*a ≤ b*(v*limit) + k*(q*v)) :
+    (a : ℚ) / (k*v : ℕ) ≤ (limit : ℚ) / k + (q : ℚ) / b := by
+  have eq : ((v*limit : ℕ) : ℚ) / (k*v : ℕ) = (limit : ℚ) / k := by
+    push_cast
+    field_simp
+  rw [← eq]
+  exact PublicLeaf.ratio _ _ _ _ _ hb (by positivity)
+    (by rw [Nat.mul_left_comm q k]; exact h)
+
+variable {n : ℕ}
+
+abbrev Leaf := Block F 15
+abbrev Pool (D : Type) (n : ℕ) := Table (Address 15 n) Leaf D × (Fin 488 → F)
+
+def hits (room : fold 15 ≤ n) (size : 2^15 = off + (4 + rest) + 488) (w : F)
+    (strategy : (Address 15 n → D) → Search (Address 15 n) Leaf D limit t q) :=
+  ∑ c : K, actual (PublicLeaf.word room size w (head left right c))
+    (fun labels => test c (strategy labels)) true
+
+theorem gold [Nonempty D] (hash : TaggedTree.Node D) (pad : D) (cached : ℕ → Bool)
+    {cursor start stop : Usize}
+    (run : reserve_aux cursor 4#usize auxLimit = ok (.Ok start,stop))
+    (bits : Usize) (x r : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^15) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold 15 ≤ bits.val) (after : ℕ)
+      (size : 2^15 = start.val + (4 + after) + 488),
+      stop.val = start.val + 4 ∧
+      ∀ (before : Fin start.val → F) (later : Fin after → F),
+      (∀ c : K, basis.equivFun.symm (fun i : Fin 4 =>
+        head before later c (Fin.natAdd start.val (Fin.castAdd after i))) = c) ∧
+      ∀ (limit q : ℕ) (strategy : AuthPath.View D (bits.val-fold 15) →
+          Search (Address 15 bits.val) Leaf D limit 106 q),
+        (hits before later room size (DomainRoot.value r)
+          (fun labels => strategy (AuthPath.view hash pad labels)) : ℚ) /
+            (Fintype.card K * Fintype.card (Pool D bits.val) : ℕ) ≤
+        (limit : ℚ) / Fintype.card K + (q : ℚ) / Fintype.card Leaf := by
+  obtain ⟨_,space,eq⟩ := allocated run
+  rw [length,count] at fits
+  have room : fold 15 ≤ bits.val := by
+    have h := (Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp fits
+    exact le_trans (by decide : fold 15 ≤ 15) h
+  let after := 32280 - (start.val+4)
+  have size : 2^15 = start.val + (4 + after) + 488 := by unfold after; omega
+  refine ⟨room,after,size,eq,?_⟩
+  intro before later
+  refine ⟨slice before later space,?_⟩
+  intro limit q strategy
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length count fits)
+    cached (DomainRoot.value r)
+  apply rate _ _ _ _ Fintype.card_pos Fintype.card_pos Fintype.card_pos
+  exact guesses _ (PublicLeaf.word room size (DomainRoot.value r) 0)
+    (fun c => PublicLeaf.uniform room enc size rfl
+      (DomainRoot.gold_accepted x r bits pass).2.2 (by decide : (106+1)*4 ≤ 488)
+      (head before later c) 0)
+    (fun labels => strategy (AuthPath.view hash pad labels))
+
+end
+end lift_budget.AuxPad
+
+#print axioms lift_budget.AuxPad.earlier_exact
+#print axioms lift_budget.AuxPad.independent
+#print axioms lift_budget.AuxPad.simulated
+#print axioms lift_budget.AuxPad.guesses
+#print axioms lift_budget.AuxPad.previous
+#print axioms lift_budget.AuxPad.slice
+#print axioms lift_budget.AuxPad.reindex
+#print axioms lift_budget.AuxPad.allocated
+#print axioms lift_budget.AuxPad.rate
+#print axioms lift_budget.AuxPad.gold
