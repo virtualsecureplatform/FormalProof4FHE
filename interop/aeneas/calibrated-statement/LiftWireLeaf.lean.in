@@ -1,0 +1,231 @@
+namespace lift_budget.WireLeaf
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (goldValue goldValue_val)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian fromLittleEndian_littleEndian)
+open InputIndexedOracle (Input)
+open StagedFFT (F)
+open AdaptiveBlocks (Block Address)
+open PublicLeaf (Game Table run sim programmed)
+open scoped Classical
+noncomputable section
+
+variable {k n t q : ℕ}
+
+def payload (g : Block F k) : Input :=
+  (List.ofFn g).flatMap fun x => littleEndian 8 x.val
+
+theorem scalar (x : U64) :
+    WhirMultiProof.raw (word (norm x)) = littleEndian 8 (goldValue (word x)).val := by
+  rw [goldValue_val]
+  rfl
+
+/-- The extracted normalization loop gives the same bytes for any partition.
+    A block may straddle a chunk boundary. -/
+theorem serialized {chunks outs : List (Slice U64)}
+    (runs : List.Forall₂ (fun x y => canonicalize_chunk ops x = ok y) chunks outs)
+    (start : ℕ) (g : Block F k)
+    (values : (((chunkWords chunks).drop start).take (2^PlainHiding.fold k)).map
+      (fun x => goldValue (word x)) = List.ofFn g) :
+    (((chunkWords outs).drop start).take (2^PlainHiding.fold k)).flatMap
+      (fun x => WhirMultiProof.raw (word x)) = payload g := by
+  rw [chunks_exact runs,← List.map_drop,← List.map_take,payload,← values,
+    List.flatMap_map,List.flatMap_map]
+  simp only [scalar]
+
+theorem bytes_inj (xs ys : List F)
+    (h : xs.flatMap (fun x => littleEndian 8 x.val) = ys.flatMap (fun x => littleEndian 8 x.val)) :
+    xs = ys := by
+  have fit (x : F) : x.val < 256^8 := x.val_lt.trans_le (by decide)
+  induction xs generalizing ys with
+  | nil =>
+    cases ys with
+    | nil => rfl
+    | cons y ys =>
+      have eq := congrArg List.length h
+      simp [littleEndian_length] at eq
+  | cons x xs ih =>
+    cases ys with
+    | nil =>
+      have eq := congrArg List.length h
+      simp [littleEndian_length] at eq
+    | cons y ys =>
+      simp only [List.flatMap_cons] at h
+      obtain ⟨front,tail⟩ := List.append_inj h (by simp only [littleEndian_length])
+      have eq := congrArg fromLittleEndian front
+      rw [fromLittleEndian_littleEndian _ _ (fit x),fromLittleEndian_littleEndian _ _ (fit y)] at eq
+      rw [ih ys tail,show x = y from ZMod.val_injective _ eq]
+
+theorem payload_inj : Function.Injective (payload (k := k)) :=
+  fun _ _ h => List.ofFn_injective (bytes_inj _ _ h)
+
+theorem payload_length (g : Block F k) :
+    (payload g).length = 8 * 2^PlainHiding.fold k := by
+  have len (xs : List F) :
+      (xs.flatMap fun x => littleEndian 8 x.val).length = 8 * xs.length := by
+    induction xs with
+    | nil => simp
+    | cons x xs ih => simp only [List.flatMap_cons,List.length_append,littleEndian_length,
+        ih,List.length_cons,Nat.mul_succ,Nat.add_comm]
+  rw [payload,len,List.length_ofFn]
+
+def fixedBytes (g : Block F k) (i : Fin (8 * 2^PlainHiding.fold k)) :=
+  (payload g).get (Fin.cast (payload_length g).symm i)
+
+theorem bytes_exact (g : Block F k) : List.ofFn (fixedBytes g) = payload g := by
+  apply List.ext_getElem
+  · rw [List.length_ofFn,payload_length]
+  · intro i hi hj
+    rw [List.getElem_ofFn]
+    rfl
+
+theorem frame_inj (ctx : NativeRootMessage.Digest) (small : n-PlainHiding.fold k ≤ 64)
+    (i j : Address k n) (a b : Block F k)
+    (h : LeafROM.frame ctx k i.val (fixedBytes a) = LeafROM.frame ctx k j.val (fixedBytes b)) :
+    i = j ∧ a = b := by
+  obtain ⟨idx,data⟩ := LeafROM.frame_inj ctx k n small i j _ _ h
+  exact ⟨idx,payload_inj (by rw [← bytes_exact,← bytes_exact b,data])⟩
+
+variable {A B W D : Type} [Nonempty B]
+
+def extend (enc : B → W) (extra : A → W → D) (h : A → B → D) (a : A) (x : W) :=
+  let g := Function.invFun enc x
+  if enc g = x then h a g else extra a x
+
+/-- Queries outside the canonical image use a separate table. The dummy probe
+    consumes one unit of the budget and its answer is ignored. -/
+def compile (enc : B → W) (extra : A → W → D) :
+    {t q : ℕ} → Game A W D t q → Game A B D t q
+  | _, _, .done b => .done b
+  | _, _, .read a next => .read a (fun g => compile enc extra (next (enc g)))
+  | _, _, .probe a x next =>
+      let g := Function.invFun enc x
+      .probe a g (fun d => compile enc extra (next (if enc g = x then d else extra a x)))
+
+theorem run_eq (enc : B → W) (extra : A → W → D) (h : A → B → D) (code : A → B)
+    (game : Game A W D t q) :
+    run (enc ∘ code) (extend enc extra h) game = run code h (compile enc extra game) := by
+  induction game with
+  | done => simp [compile,run]
+  | read a next ih => simp only [compile,run,Function.comp_apply,ih]
+  | probe a x next ih => simp only [compile,run,extend,ih]
+
+def table (enc : B → W) (extra : A → W → D) (h : Table A B D) : Table A W D
+  | a, none => h a none
+  | a, some x => extend enc extra (fun i g => h i (some g)) a x
+
+theorem sim_eq (enc : B → W) (inj : Function.Injective enc)
+    (extra : A → W → D) (h : Table A B D) (code : A → B) (seen : Set A)
+    (game : Game A W D t q) :
+    sim (table enc extra h) (enc ∘ code) seen game =
+      sim h code seen (compile enc extra game) := by
+  induction game generalizing seen with
+  | done => simp [compile,sim]
+  | read a next ih => simp only [compile,sim,Function.comp_apply,ih]
+  | probe a x next ih =>
+    simp only [compile,sim,ih]
+    by_cases hx : enc (Function.invFun enc x) = x
+    · let g := Function.invFun enc x
+      have eq : x = enc g := hx.symm
+      rw [eq]
+      simp [programmed,table,extend,Function.leftInverse_invFun inj g,inj.eq_iff]
+    · have ne : enc (code a) ≠ x := by
+        intro e
+        apply hx
+        rw [← e,Function.leftInverse_invFun inj]
+      simp [programmed,table,extend,hx,ne]
+
+theorem canonical (enc : B → W) (inj : Function.Injective enc)
+    (extra : A → W → D) (h : A → B → D) (a : A) (g : B) :
+    extend enc extra h a (enc g) = h a g := by
+  simp [extend,Function.leftInverse_invFun inj g]
+
+open AdaptiveBlocks (Seed rate gap)
+variable {R : Type} [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B]
+  [Fintype D] [Fintype R]
+
+def byteTest (enc : B → W) (extra : A → W → D) (code : R → A → B)
+    (strategy : (A → D) → Game A W D t q) (out : Bool) (h : Table A B D) (r : R) :=
+  let oracle := extend enc extra (fun i g => h i (some g))
+  run (enc ∘ code r) oracle (strategy (fun a => oracle a (enc (code r a)))) = out
+
+def byteIdeal (enc : B → W) (extra : A → W → D) (code : R → A → B)
+    (strategy : (A → D) → Game A W D t q) (out : Bool) :=
+  (Finset.univ.filter fun z : Table A B D × R =>
+    sim (table enc extra z.1) (enc ∘ code z.2) ∅ (strategy (fun a => z.1 a none)) = out).card
+
+def bound (enc : B → W) (extra : A → W → D) (real zero : R → A → B)
+    (strategy : (A → D) → Game A W D t q) (out : Bool) (expand : Seed → R) :=
+  let accept := byteTest enc extra real strategy out
+  rate expand accept ≤
+    (byteIdeal enc extra zero strategy out : ℚ) / Fintype.card (Table A B D × R) +
+    (q : ℚ) / Fintype.card B + gap expand accept
+
+variable {K : Type} [_root_.Field K] [Fintype K] {p s m : ℕ}
+
+def claim (enc : Block K k → W) (extra : Address k n → W → D)
+    (room : PlainHiding.fold k ≤ n) (size : m = p+s) (w : K) (head : Fin p → K)
+    (strategy : (Address k n → D) → Game (Address k n) W D t q)
+    (out : Bool) (expand : Seed → Fin s → K) :=
+  bound enc extra (PublicLeaf.word room size w head) (PublicLeaf.word room size w 0)
+    strategy out expand
+
+theorem transfer (enc : Block K k → W) (inj : Function.Injective enc)
+    (extra : Address k n → W → D) (room : PlainHiding.fold k ≤ n)
+    (size : m = p+s) (w : K) (head : Fin p → K)
+    (strategy : (Address k n → D) → Game (Address k n) W D t q)
+    (out : Bool) (expand : Seed → Fin s → K)
+    (h : PublicLeaf.guarantee room size w head (fun labels =>
+      compile enc extra (strategy labels)) out expand) :
+    claim enc extra room size w head strategy out expand := by
+  let real := PublicLeaf.word room size w head
+  have eq : byteTest enc extra real strategy out =
+      PublicLeaf.test real (fun labels => compile enc extra (strategy labels)) out := by
+    funext oracle r
+    simp only [byteTest,canonical enc inj,run_eq,PublicLeaf.test]
+  unfold claim bound
+  rw [eq]
+  unfold byteIdeal
+  simp only [sim_eq enc inj]
+  exact h
+
+open PlainHiding (fold)
+
+theorem gold {T : Type} [Nonempty D] (hash : TaggedTree.Node D) (pad : D) (lookup : ℕ → Option T) (getRoot : T → U64)
+    (width vars initial bits : Usize) (x r : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (head : Fin (2^(vars.val + PlainLayout.lanes width)) → F) (q : ℕ)
+        (extra : Address k bits.val → Input → D)
+        (strategy : AuthPath.View D (bits.val-fold k) →
+          Game (Address k bits.val) Input D initial.val q)
+        (out : Bool) (expand : Seed → Fin suffix → F),
+        claim payload extra room size (DomainRoot.value r) head
+          (fun labels => strategy (AuthPath.view hash pad labels)) out expand := by
+  obtain ⟨room,suffix,size,space,hide⟩ := PublicLeaf.gold hash pad lookup getRoot
+    width vars initial bits x r setup pass len domain length count fits
+  refine ⟨room,suffix,size,space,?_⟩
+  intro head q extra strategy out expand
+  exact transfer payload payload_inj extra room size (DomainRoot.value r) head
+    (fun labels => strategy (AuthPath.view hash pad labels)) out expand
+    (hide head q (fun v => compile payload extra (strategy v)) out expand)
+
+end
+end lift_budget.WireLeaf
+
+#print axioms lift_budget.WireLeaf.scalar
+#print axioms lift_budget.WireLeaf.serialized
+#print axioms lift_budget.WireLeaf.bytes_inj
+#print axioms lift_budget.WireLeaf.payload_inj
+#print axioms lift_budget.WireLeaf.payload_length
+#print axioms lift_budget.WireLeaf.bytes_exact
+#print axioms lift_budget.WireLeaf.frame_inj
+#print axioms lift_budget.WireLeaf.run_eq
+#print axioms lift_budget.WireLeaf.sim_eq
+#print axioms lift_budget.WireLeaf.canonical
+#print axioms lift_budget.WireLeaf.transfer
+#print axioms lift_budget.WireLeaf.gold

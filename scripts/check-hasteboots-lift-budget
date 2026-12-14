@@ -103,6 +103,9 @@ def check_plain_claim_sources(source):
     """Pin the plain branches through claim construction and the base-field embedding."""
     whir = (source / "pcs/src/matrix_weighted/whir.rs").read_text()
     core = (source / "pcs/src/whir.rs").read_text()
+    exports = (source / "algebra/src/lib.rs").read_text()
+    if not re.search(r"pub use field::\{[^}]*\bcanonicalize_chunk\b[^}]*\};", exports):
+        raise SystemExit("Review the plain WHIR normalization binding")
     if "pub const LIFT_MIN_LOGICAL_VARS: usize = 12;" not in whir:
         raise SystemExit("Review the plain layout cutoff")
     for src, name, digest in (
@@ -119,7 +122,8 @@ def check_plain_claim_sources(source):
     for src, name, digest in (
         (whir, "encode_table_evals", "5284e49f97199ecc61177f33d015c13b22169daab2c7ad5ac9c00f2fc954cef1"),
         (whir, "commit_with_rng", "b9743945bc4c1fb35fc67de17477d9349bebda16afbf95035b2dad74117d5ec9"),
-        (core, "commit", "5b18f97f9c8aa701e43801c8930e29b1b2902da736d38d34fde8f286aa71c853"),
+        (core, "commit", "acbb47609e9e99cd47612006fefd3c0aa1b7230a502354d43d6a0a1e3f186369"),
+        (core, "canonical_codeword", "827e34a282c3a97bd213b9a722f7a6af27aeab37fd726b734d2bd008461d2f6f"),
         (core, "hash_base_block", "40c69f5841e4254dfc5d2ba80bc5e25edcd4940f2c671f7d860f5444ab60ae66"),
         (core, "hash_base_blocks_8x", "5adc93315f0e7e9dc2c54c6829bd1c3ef05a46c13d4f3fe5f6c2de4b5abaadc5"),
         (core, "fft_bit_reversed_ntt", "bed530809f22c48652cb7f7773303a8757817e5f790e8ba6b54396a607c80eb0"),
@@ -217,7 +221,7 @@ def extract_gold(source):
             "(),crate::random::" + name + "_candidate,))}" not in impl or
             "fnnew(value:Self::Value)->Self{" + constructor + "}" not in impl):
             raise SystemExit("Review field random and constructor bindings for " + ty)
-    chunk = part(r'^pub\(crate\) fn canonicalize_chunk<F: Field>.*?^}', trait)
+    chunk = part(r'^pub fn canonicalize_chunk<F: Field>.*?^}', trait)
     zero = part(r'^impl Zero for Goldilocks \{.*?^}', field)
     ops = (source / 'algebra/src/modulus/goldilocks/ops.rs').read_text()
     ntt = (source / 'algebra/src/goldilocks/goldilocks_ntt.rs').read_text()
@@ -1192,6 +1196,7 @@ def main():
       + "\n" + proof.with_name("LiftLeafROM.lean.in").read_text()
       + "\n" + proof.with_name("LiftBlockGuess.lean.in").read_text()
       + "\n" + proof.with_name("LiftPublicLeaf.lean.in").read_text()
+      + "\n" + proof.with_name("LiftWireLeaf.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1380,6 +1385,10 @@ def main():
         "PublicLeaf.split_count", "PublicLeaf.seen_cons", "PublicLeaf.compare",
         "PublicLeaf.swap_read", "PublicLeaf.simulator", "PublicLeaf.ratio",
         "PublicLeaf.seeded", "PublicLeaf.gold",
+        "WireLeaf.scalar", "WireLeaf.serialized", "WireLeaf.bytes_inj", "WireLeaf.payload_inj",
+        "WireLeaf.payload_length", "WireLeaf.bytes_exact", "WireLeaf.frame_inj",
+        "WireLeaf.run_eq", "WireLeaf.sim_eq", "WireLeaf.canonical", "WireLeaf.transfer",
+        "WireLeaf.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
