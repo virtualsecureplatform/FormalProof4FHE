@@ -1646,6 +1646,8 @@ def main():
         "Ranked.ordered", "Ranked.budget", "Ranked.indices", "Ranked.transcript",
         "Ranked.recover", "Ranked.resume_eq", "Ranked.collect_eq", "Ranked.exact_opening",
         "Ranked.common_eq", "Ranked.schedule_eq",
+        "Ranked.direct_eq", "Ranked.after_nonce", "Ranked.shape", "Ranked.lanes",
+        "Ranked.replay_eq", "Ranked.shift_eq",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

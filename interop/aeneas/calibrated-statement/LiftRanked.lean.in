@@ -314,6 +314,100 @@ theorem schedule_eq :
   rw [common_eq]
   exact congrArg (MaskedWire.run hash L M) (exact_opening _ _ _).1
 
+open NativeTranscript (Transcript requestInput challengeBytes utf8)
+open InputIndexedOracle (block)
+
+def direct (tr : Transcript) (bits t : ℕ) (w : World) :=
+  NativeIndexRequest.typedDraws bits t
+    (block w (requestInput tr (utf8 "WHIR coset queries v1") (t*8)) 0 (t*8))
+
+/-- With zero grinding the current state is used without a seed or nonce. -/
+theorem direct_eq (tr : Transcript) (bits t : ℕ) (w : World) :
+    (unique (direct tr bits t w)).map Fin.val =
+      (NativeIndexRequest.ordered (2^bits) t
+        (challengeBytes w tr (utf8 "WHIR coset queries v1") (t*8)).run.1.1).mergeSort.dedup := by
+  rw [indices]
+  change _ = (NativeIndexRequest.ordered _ _
+    (List.ofFn (block w (requestInput tr (utf8 "WHIR coset queries v1") (t*8)) 0 (t*8)))).mergeSort.dedup
+  rw [NativeIndexRequest.ordered_ofFn,List.map_ofFn]
+  rfl
+
+theorem after_nonce (s : Seed) (nonce : Nonce) (k n t : ℕ) (w : World) :
+    sample s nonce k n t w =
+      direct (WhirJointQueries.afterNonce s nonce) (n-PlainHiding.fold k) t w := by
+  unfold sample direct
+  congr 1
+  funext i
+  simp [block,InputIndexedOracle.shake,WhirJointQueries.raw,WhirJointQueries.observe,
+    WhirJointQueries.coord,WhirJointQueries.queryInput]
+
+variable {V : Type}
+
+/-- Partition a flat codeword into the contiguous blocks used by the prover. -/
+def slice (size : ℕ) (data : Fin (n*size) → V) (i : Fin n) (j : Fin size) :=
+  data ⟨i.val * size + j.val, by
+    have h := Nat.mul_le_mul_right size i.isLt
+    rw [Nat.succ_mul] at h
+    omega⟩
+
+def opened (draws : Fin t → Fin n) (size : ℕ) (data : Fin (n*size) → V) :=
+  (unique draws).map fun i => List.ofFn (slice size data i)
+
+theorem shape (draws : Fin t → Fin n) (size : ℕ) (data : Fin (n*size) → V) :
+    (opened draws size data).length ≤ t ∧
+    ∀ row ∈ opened draws size data, row.length = size := by
+  unfold opened
+  rw [List.length_map]
+  refine ⟨budget _,?_⟩
+  intro row h
+  obtain ⟨i,_,rfl⟩ := List.mem_map.mp h
+  exact List.length_ofFn
+
+theorem lanes (draws : Fin t → Fin n) (size : ℕ) (data : Fin (n*size) → V)
+    (i : Fin t) (j : Fin size) :
+    let ix := (rank (sortedKeys fun l => (draws l).val)).2 i.val
+    ((opened draws size data)[ix]?).bind (fun row => row[j.val]?) =
+      some (slice size data (draws i) j) := by
+  dsimp only [opened]
+  rw [(recover draws (fun a => List.ofFn (slice size data a)) i).2]
+  simp
+
+open WhirGoldFour (K)
+
+/-- The fold uses a different gamma power for every draw, including
+repeated draws of a block already opened. -/
+def shift (gamma : K) (s : K × K) (y : K) : K × K :=
+  (s.1 * gamma, s.2 + (s.1 * gamma) * y)
+
+def replay (gamma : K) (folded : List K) (ranks : ℕ → ℕ)
+    (s : K × K) : List ℕ → Option (K × K)
+  | [] => some s
+  | i::is => do
+    let y ← folded[ranks i]?
+    replay gamma folded ranks (shift gamma s y) is
+
+theorem replay_eq (gamma : K) (draws : Fin t → Fin n) (f : Fin n → K)
+    (is : List (Fin t)) (s : K × K) :
+    replay gamma ((unique draws).map f) (rank (sortedKeys fun l => (draws l).val)).2 s
+      (is.map Fin.val) =
+      some ((is.map fun i => f (draws i)).foldl (shift gamma) s) := by
+  induction is generalizing s with
+  | nil => rfl
+  | cons i is ih =>
+    rw [List.map_cons,replay,(recover draws f i).2,List.map_cons,List.foldl_cons]
+    exact ih _
+
+theorem shift_eq (gamma sigma ood : K) (draws : Fin t → Fin n) (f : Fin n → K) :
+    replay gamma ((unique draws).map f) (rank (sortedKeys fun l => (draws l).val)).2
+      (gamma,sigma + gamma * ood) (List.range t) =
+      some ((List.ofFn fun i => f (draws i)).foldl (shift gamma) (gamma,sigma + gamma * ood)) := by
+  have eq : (List.ofFn (Fin.val : Fin t → ℕ)) = List.range t := by
+    apply List.ext_getElem
+    · simp
+    · intros; simp
+  simpa [List.map_ofFn,Function.comp_def,eq] using
+    replay_eq gamma draws f (List.ofFn id) (gamma,sigma + gamma * ood)
+
 end
 end lift_budget.Ranked
 
@@ -335,3 +429,9 @@ end lift_budget.Ranked
 #print axioms lift_budget.Ranked.exact_opening
 #print axioms lift_budget.Ranked.common_eq
 #print axioms lift_budget.Ranked.schedule_eq
+#print axioms lift_budget.Ranked.direct_eq
+#print axioms lift_budget.Ranked.after_nonce
+#print axioms lift_budget.Ranked.shape
+#print axioms lift_budget.Ranked.lanes
+#print axioms lift_budget.Ranked.replay_eq
+#print axioms lift_budget.Ranked.shift_eq
