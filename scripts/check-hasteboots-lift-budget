@@ -120,6 +120,8 @@ def check_plain_claim_sources(source):
         (whir, "encode_table_evals", "5284e49f97199ecc61177f33d015c13b22169daab2c7ad5ac9c00f2fc954cef1"),
         (whir, "commit_with_rng", "b9743945bc4c1fb35fc67de17477d9349bebda16afbf95035b2dad74117d5ec9"),
         (core, "commit", "5b18f97f9c8aa701e43801c8930e29b1b2902da736d38d34fde8f286aa71c853"),
+        (core, "hash_base_block", "40c69f5841e4254dfc5d2ba80bc5e25edcd4940f2c671f7d860f5444ab60ae66"),
+        (core, "hash_base_blocks_8x", "5adc93315f0e7e9dc2c54c6829bd1c3ef05a46c13d4f3fe5f6c2de4b5abaadc5"),
         (core, "fft_bit_reversed_ntt", "bed530809f22c48652cb7f7773303a8757817e5f790e8ba6b54396a607c80eb0"),
         (core, "fft_bit_reversed_ntt_staged", "7fc4ad5ca22cbcc589c23665a9f43f42d5d32b6ef56ffc0b2e37f6b592875e1d"),
         (core, "sample_indices", "9bbe7904c5cd401dfc8bfcb0ecd07b00e63df264f4195b1a68d942ba7187a1e9"),
@@ -444,6 +446,14 @@ def extract_root_binding(rows, hashes):
 def extract_merkle(utils):
     """Extract the tagged builder, including sizing, initialization and root read."""
     tree = (utils / "merkle_tree.rs").read_text()
+    for name, digest in (
+        ("query", "c79dcdb56800261494201d324a743b18a412195aeb64c81f10bad1c2d63ea630"),
+        ("check", "c7e99b8953c0a0c044cf45e436bd9aa01b9e8334a69ba7848e2d1687c87182b8"),
+        ("check_with_depth", "09025fcd4f6d49c7403ebba8500cbf0525738e5c946585e8240cc91a51c1ef0f"),
+    ):
+        body, = re.findall(rf"^    pub fn {name}\(.*?^    }}", tree, re.M | re.S)
+        if hashlib.sha256(body.encode()).hexdigest() != digest:
+            raise SystemExit(f"Review MerkleTree::{name} against LiftAuthPath")
     hashes = (utils / "hash.rs").read_text()
     interface, = re.findall(r"^trait MerkleLayer<.*?^}", tree, re.M | re.S)
     traversal, = re.findall(r"^fn build_merkle_layers<.*?^}", tree, re.M | re.S)
@@ -1178,6 +1188,8 @@ def main():
       + "\n" + proof.with_name("LiftPlainHiding.lean.in").read_text()
       + "\n" + proof.with_name("LiftAdaptiveBlocks.lean.in").read_text()
       + "\n" + proof.with_name("LiftStagedFFT.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuthPath.lean.in").read_text()
+      + "\n" + proof.with_name("LiftLeafROM.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1356,6 +1368,10 @@ def main():
         "StagedFFT.words_exact", "StagedFFT.finish_exact", "StagedFFT.run_exact",
         "StagedFFT.subtract_exact", "StagedFFT.applies", "StagedFFT.execute_exact",
         "StagedFFT.simulator",
+        "AuthPath.sibling", "AuthPath.row_at", "AuthPath.walk_exact",
+        "AuthPath.climb_exact", "AuthPath.query_exact", "AuthPath.valid", "AuthPath.generated",
+        "LeafROM.relabel", "LeafROM.real_eq", "LeafROM.simulator",
+        "LeafROM.frame_inj", "LeafROM.frame_node",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

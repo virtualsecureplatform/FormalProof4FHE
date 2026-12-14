@@ -1,0 +1,135 @@
+namespace lift_budget.AuthPath
+open TaggedTree (Node parent layers row root)
+variable {D : Type}
+
+theorem sibling (i : ℕ) :
+    i ^^^ 1 = if i%2 = 0 then i+1 else i-1 := by
+  split
+  · exact Nat.xor_one_of_even (Nat.even_iff.mpr (by assumption))
+  · exact Nat.xor_one_of_odd (Nat.odd_iff.mpr (by omega))
+
+/-- The Rust query walks the flat layers from leaves to root. -/
+def walk (tree : List D) : ℕ → ℕ → ℕ → Option (List D)
+  | 0, _, _ => some []
+  | d+1, base, i => do
+    let peer ← tree[base + (i ^^^ 1)]?
+    let rest ← walk tree d (base + 2^(d+1)) (i/2)
+    some (peer::rest)
+
+def query (tree : List D) (d i : ℕ) : Option (List D) := do
+  let leaf ← tree[i]?
+  let rest ← walk tree d 0 i
+  some (leaf::rest)
+
+def peers (hash : Node D) (level : ℕ) (f : ℕ → D) : ℕ → ℕ → List D
+  | 0, _ => []
+  | d+1, i => f (i ^^^ 1) :: peers hash (level+1) (parent hash level f) d (i/2)
+
+theorem row_at (f : ℕ → D) (n i : ℕ) (hi : i < n) (rest : List D) :
+    (row n f ++ rest)[i]? = some (f i) := by
+  rw [List.getElem?_append_left (by rw [TaggedTree.lengths]; exact hi)]
+  simp [row,hi]
+
+theorem walk_exact (hash : Node D) (level : ℕ) (f : ℕ → D) (d i : ℕ)
+    (hi : i < 2^d) (pre : List D) :
+    walk (pre ++ layers hash level f d) d pre.length i = some (peers hash level f d i) := by
+  induction d generalizing level f i pre with
+  | zero => rfl
+  | succ d ih =>
+    rw [pow_succ] at hi
+    have hs : i ^^^ 1 < 2^(d+1) := by rw [sibling,pow_succ]; split <;> omega
+    have recCall := ih (level+1) (parent hash level f) (i/2) (by omega)
+      (pre ++ row (2^(d+1)) f)
+    rw [List.length_append,TaggedTree.lengths,List.append_assoc] at recCall
+    rw [walk,peers,layers,List.getElem?_append_right (by omega),Nat.add_sub_cancel_left,
+      row_at _ _ _ hs,recCall]
+    rfl
+
+def climb (hash : Node D) : ℕ → ℕ → D → List D → D
+  | _, _, leaf, [] => leaf
+  | level, i, leaf, peer::rest =>
+    let up := if i%2 = 0 then hash level (i/2) leaf peer else hash level (i/2) peer leaf
+    climb hash (level+1) (i/2) up rest
+
+theorem climb_exact (hash : Node D) (level : ℕ) (f : ℕ → D) (d i : ℕ) (hi : i < 2^d) :
+    climb hash level i (f i) (peers hash level f d i) = root hash level f d ∧
+      (peers hash level f d i).length = d := by
+  induction d generalizing level i f with
+  | zero =>
+    have : i = 0 := by simpa using hi
+    subst i
+    exact ⟨rfl,rfl⟩
+  | succ d ih =>
+    rw [pow_succ] at hi
+    obtain ⟨eq,len⟩ := ih (level+1) (parent hash level f) (i/2) (by omega)
+    rw [peers,climb,root,List.length_cons,len]
+    refine ⟨?_,rfl⟩
+    rw [← eq,parent,sibling]
+    by_cases h : i%2 = 0
+    · simp only [ite_eq_left h,show 2*(i/2) = i by omega]
+    · simp only [ite_eq_right h,show i-1+1 = i by omega,show 2*(i/2) = i-1 by omega]
+
+theorem query_exact (hash : Node D) (f : ℕ → D) (d i : ℕ) (hi : i < 2^d) :
+    ∃ rest, query (layers hash 1 f d) d i = some (f i::rest) ∧ rest.length = d ∧
+      climb hash 1 i (f i) rest = root hash 1 f d := by
+  obtain ⟨check,len⟩ := climb_exact hash 1 f d i hi
+  refine ⟨_,?_,len,check⟩
+  have first : (layers hash 1 f d)[i]? = some (f i) := by
+    cases d with
+    | zero =>
+      have : i = 0 := by simpa using hi
+      subst i
+      rfl
+    | succ d => exact row_at _ _ _ hi _
+  have walkOk := walk_exact hash 1 f d i hi []
+  rw [List.nil_append,List.length_nil] at walkOk
+  rw [query,first,walkOk]
+  rfl
+
+/-- The public root and indexed opening responses for a full binary tree. -/
+structure View (D : Type) (d : ℕ) where
+  digest : D
+  proof : Fin (2^d) → Option (List D)
+
+variable {d : ℕ}
+
+def leaf (pad : D) (labels : Fin (2^d) → D) (i : ℕ) :=
+  (List.ofFn labels)[i]?.getD pad
+
+def view (hash : Node D) (pad : D) (labels : Fin (2^d) → D) : View D d :=
+  let f := leaf pad labels
+  ⟨root hash 1 f d,fun i => query (layers hash 1 f d) d i.val⟩
+
+theorem valid (hash : Node D) (pad : D) (labels : Fin (2^d) → D) (i : Fin (2^d)) :
+    ∃ rest, (view hash pad labels).proof i = some (labels i::rest) ∧ rest.length = d ∧
+      climb hash 1 i.val (labels i) rest = (view hash pad labels).digest := by
+  have e := query_exact hash (leaf pad labels) d i.val i.isLt
+  have h : leaf pad labels i.val = labels i := by simp [leaf,i.isLt]
+  rw [h] at e
+  exact e
+
+theorem generated {L : Type} (impl : MerkleLayer L D) (layer : L) (hash : Node D)
+    (correct : TaggedTree.Correct impl layer hash) (depth : Usize) (limit : depth.val ≤ 32)
+    (bits : depth.val+1 < UScalarTy.Usize.numBits)
+    (labels : Fin (2^depth.val) → D) (pad : D) (tree : Slice D)
+    (init : tree.val = TaggedTree.padded (List.ofFn labels) pad (2^(depth.val+1)-1)) :
+    ∃ size out, merkle_tree_size depth = ok size ∧
+      build_merkle_layers impl tree depth layer = ok out ∧
+      merkle_root_slot out size = ok (view hash pad labels).digest ∧
+      ∀ i : Fin (2^depth.val), query out.val depth.val i.val = (view hash pad labels).proof i := by
+  obtain ⟨s,out,sz,run,eq,_,rt⟩ := TaggedTree.generate impl layer hash correct depth limit bits
+    (List.ofFn labels) pad tree (by rw [List.length_ofFn]) init
+  refine ⟨s,out,sz,run,rt,?_⟩
+  intro i
+  rw [eq]
+  rfl
+
+end lift_budget.AuthPath
+
+#print axioms lift_budget.AuthPath.sibling
+#print axioms lift_budget.AuthPath.row_at
+#print axioms lift_budget.AuthPath.walk_exact
+#print axioms lift_budget.AuthPath.climb_exact
+#print axioms lift_budget.AuthPath.query_exact
+#print axioms lift_budget.AuthPath.valid
+#print axioms lift_budget.AuthPath.generated

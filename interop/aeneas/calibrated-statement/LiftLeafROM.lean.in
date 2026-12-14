@@ -1,0 +1,129 @@
+namespace lift_budget.LeafROM
+open AuthPath (View view)
+open TaggedTree (Node)
+open AdaptiveBlocks (Address Block Plan path load reader answers accepted)
+open PlainHiding (fold Draws)
+open StagedFFT (F)
+open scoped Classical
+noncomputable section
+
+variable {A B C D R : Type}
+
+/-- Each address gets a separate row of the ideal leaf hash table. -/
+abbrev Table (A B D : Type) := A → B → D
+
+/-- Swap the actual block and the zero block in each row. The tape stays fixed. -/
+def shuffle [Zero B] (code : R → A → B) :
+    Equiv.Perm ((C × Table A B D) × R) where
+  toFun z := ((z.1.1,fun a b => z.1.2 a (Equiv.swap 0 (code z.2 a) b)),z.2)
+  invFun z := ((z.1.1,fun a b => z.1.2 a (Equiv.swap 0 (code z.2 a) b)),z.2)
+  left_inv z := by simp
+  right_inv z := by simp
+
+def labels (code : A → B) (h : Table A B D) : A → D := fun i => h i (code i)
+
+theorem relabel [Zero B] (code : R → A → B) (z : (C × Table A B D) × R) :
+    labels (code z.2) ((shuffle code z).1.2) = labels 0 z.1.2 := by
+  funext i
+  change z.1.2 i (Equiv.swap 0 (code z.2 i) (code z.2 i)) = z.1.2 i 0
+  rw [Equiv.swap_apply_right]
+
+variable [Fintype C] [Fintype D] [Fintype B] [Zero B] {k n t p s : ℕ} {T : Type}
+
+abbrev Oracle (k n : ℕ) (B D : Type) := Table (Address k n) B D
+
+def publicTree (hash : Node D) (pad : D) (h : Oracle k n B D) :=
+  view hash pad (labels 0 h)
+
+variable (hash : Node D) (pad : D)
+    (lookup : ℕ → Option T) (getRoot : T → U64) (w : U64) (len domain : Usize)
+    (room : fold k ≤ n) (size : 2^k = p+s)
+    (strategy : C → View D (n-fold k) → Plan (Address k n) (Block F k) t)
+    (test : C → View D (n-fold k) → Draws t k n → (Fin t → Block F k) → Prop)
+
+/-- The leaf payload may contain the stored representative, including lazy words.
+    The returned block values in this game are decoded field elements. -/
+def real (wire : (Fin s → F) → Address k n → B) (head : Fin p → F) :=
+  (Finset.univ.filter fun z : (C × Oracle k n B D) × (Fin s → F) =>
+    let tree := view hash pad (labels (wire z.2) z.1.2)
+    let plan := strategy z.1.1 tree
+    ∃ y, StagedFFT.execute lookup getRoot w len domain room size plan head z.2 = ok y ∧
+      test z.1.1 tree (path plan y) y).card
+
+theorem real_eq (wire : (Fin s → F) → Address k n → B) (head : Fin p → F) :
+    real hash pad lookup getRoot w len domain room size strategy test wire head =
+      StagedFFT.trials lookup getRoot w len domain room size
+        (fun c : C × Oracle k n B D => strategy c.1 (publicTree hash pad c.2))
+        (fun c => test c.1 (publicTree hash pad c.2)) head := by
+  let swap := shuffle (C := C) (D := D) wire
+  unfold real StagedFFT.trials
+  rw [Finset.card_filter,Finset.card_filter,← Equiv.sum_comp swap]
+  apply Finset.sum_congr rfl
+  intro z _
+  have h : labels (wire (swap z).2) (swap z).1.2 = labels 0 z.1.2 := relabel wire z
+  simp only [h]
+  rfl
+
+/-- The ideal simulator uses independently labelled leaves and a zero table.
+    It has no access to the witness or its encoded payloads. -/
+theorem simulator (width vars initial bits : Usize) (x r : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (length : len.val = 2^k) (count : domain.val = 2^bits.val) (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (strategy : C → View D (bits.val-fold k) →
+          Plan (Address k bits.val) (Block F k) initial.val)
+        (test : C → View D (bits.val-fold k) → Draws initial.val k bits.val →
+          (Fin initial.val → Block F k) → Prop)
+        (wire : (Fin suffix → F) → Address k bits.val → B)
+        (head : Fin (2^(vars.val + PlainLayout.lanes width)) → F),
+        real hash pad lookup getRoot r len domain room size strategy test wire head =
+          StagedFFT.trials lookup getRoot r len domain room size
+            (fun c : C × Oracle k bits.val B D => strategy c.1 (publicTree hash pad c.2))
+            (fun c => test c.1 (publicTree hash pad c.2)) 0 := by
+  obtain ⟨h,d,e,bound,hide⟩ := StagedFFT.simulator (C := C × Oracle k bits.val B D)
+    lookup getRoot width vars initial bits x r setup pass len domain length count fits
+  refine ⟨h,d,e,bound,?_⟩
+  intro choose accept wire head
+  rw [real_eq]
+  exact hide _ _ head
+
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian fromLittleEndian_littleEndian)
+
+/-- Fixed-int WHB1 frame at round zero for a Goldilocks block. -/
+def frame (ctx : Digest) (k : ℕ) (index : ℕ) (bytes : Fin (8 * 2^fold k) → InputIndexedOracle.Byte) : Input :=
+  ([87,72,66,49] ++ List.ofFn ctx ++ littleEndian 4 0) ++
+    (littleEndian 8 index ++ (littleEndian 8 (2^fold k) ++ List.ofFn bytes))
+
+theorem frame_inj (ctx : Digest) (k n : ℕ) (small : n-fold k ≤ 64)
+    (i j : Address k n) (a b : Fin (8 * 2^fold k) → InputIndexedOracle.Byte)
+    (h : frame ctx k i.val a = frame ctx k j.val b) : i = j ∧ a = b := by
+  unfold frame at h
+  obtain ⟨idx,data⟩ := List.append_inj (List.append_cancel_left h)
+    (by simp only [littleEndian_length])
+  have fit (z : Address k n) : z.val < 256^8 :=
+    z.isLt.trans_le ((Nat.pow_le_pow_right (by decide : 0 < (2:ℕ)) small).trans (by decide))
+  have eq := congrArg fromLittleEndian idx
+  rw [fromLittleEndian_littleEndian _ _ (fit i),fromLittleEndian_littleEndian _ _ (fit j)] at eq
+  exact ⟨Fin.ext eq,List.ofFn_injective (List.append_cancel_left data)⟩
+
+theorem frame_node (ctx : Digest) (k index : ℕ) (a : Fin (8 * 2^fold k) → InputIndexedOracle.Byte)
+    (level pos : ℕ) (pair : WhirMultiProof.Pair) :
+    frame ctx k index a ≠ WhirMultiProof.node level pos pair := by
+  intro h
+  have e : (87 : InputIndexedOracle.Byte) = 1 := congrArg (fun xs : Input => xs.headD 0) h
+  exact (by decide : (87 : InputIndexedOracle.Byte) ≠ 1) e
+
+end
+end lift_budget.LeafROM
+
+#print axioms lift_budget.LeafROM.relabel
+#print axioms lift_budget.LeafROM.real_eq
+#print axioms lift_budget.LeafROM.simulator
+#print axioms lift_budget.LeafROM.frame_inj
+#print axioms lift_budget.LeafROM.frame_node
