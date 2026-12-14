@@ -1,0 +1,219 @@
+namespace lift_budget.AuxResume
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open AuxCursor (Tape Slot Trial End Plan Strategy Coins pad play simulated)
+open AuxRounds (Event observe fresh)
+open PublicLeaf (Game Table Uniform)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {P A B D M X : Type} {l j t p q : ℕ}
+
+abbrev Oracle (A B D : Type) := A → B → D
+abbrev Test (P M A B D : Type) (l : ℕ) := Oracle A B D → Event P M l
+abbrev Post (P M A B D : Type) (l q : ℕ) :=
+  Slot → Trial P l → K → M → Game A B D 0 q
+
+def widen (t p : ℕ) : {i q : ℕ} → Game A B D i q → Game A B D (t+i) (p+q)
+  | _, _, .done out => .done out
+  | _, _, .probe a b next => .probe a b (fun d => widen t p (next d))
+  | _, _, .read a next => .read a (fun b => widen t p (next b))
+
+def tail (t p : ℕ) (g : Game A B D 0 q) : Game A B D t (q+p) :=
+  Nat.add_comm p q ▸ widen t p g
+
+theorem run_tail (t p : ℕ) (g : Game A B D 0 q) (code : A → B) (h : Oracle A B D) :
+    PublicLeaf.run code h (tail t p g) = PublicLeaf.run code h g := by
+  have all {i q : ℕ} (f : Game A B D i q) :
+      PublicLeaf.run code h (widen t p f) = PublicLeaf.run code h f := by
+    induction f <;> simp only [widen,PublicLeaf.run, *]
+  have castEq (a b : ℕ) (eq : a = b) (f : Game A B D t a) :
+      PublicLeaf.run code h (t := t) (q := b) (eq ▸ f) =
+        PublicLeaf.run code h f := by subst b; rfl
+  exact (castEq _ _ (Nat.add_comm p q) (widen t p g)).trans (all g)
+
+theorem sim_tail (t p : ℕ) (g : Game A B D 0 q) (code : A → B) (h : Table A B D)
+    (seen : Set A) :
+    PublicLeaf.sim h code seen (tail t p g) =
+      PublicLeaf.run code (simulated code h seen) g := by
+  have all {i q : ℕ} (f : Game A B D i q) (s : Set A) :
+      PublicLeaf.sim h code s (widen t p f) = PublicLeaf.sim h code s f := by
+    induction f generalizing s <;> simp only [widen,PublicLeaf.sim, *]
+  have fixed {q : ℕ} (f : Game A B D 0 q) :
+      PublicLeaf.sim h code seen f = PublicLeaf.run code (simulated code h seen) f := by
+    generalize hx : 0 = i at f
+    induction f with
+    | done => rfl
+    | read => contradiction
+    | probe a b next ih => exact ih _ hx
+  rw [← fixed]
+  have castEq (a b : ℕ) (eq : a = b) (f : Game A B D t a) :
+      PublicLeaf.sim h code seen (t := t) (q := b) (eq ▸ f) =
+        PublicLeaf.sim h code seen f := by subst b; rfl
+  exact (castEq _ _ (Nat.add_comm p q) (widen t p g)).trans (all g seen)
+
+/-- After reserving the pad, a continuation may make up to q more
+    probes. It has no additional budget for disclosing codeword blocks. -/
+def compile (post : Post P M A B D l q) (x : Tape) (m : M) :
+    {j t p : ℕ} → Plan P A B D l j t p → Game A B D t (q+p)
+  | _, _, _, .abort => .done false
+  | _, t, p, .stop space a => tail t p (post ⟨_,space⟩ a (pad ⟨_,space⟩ x) m)
+  | _, _, _, .take _ space next => compile post x m (next (AuxCursor.chunk space x))
+  | _, _, _, .read a next => .read a (fun b => compile post x m (next b))
+  | _, _, _, .probe a g next => .probe a g (fun d => compile post x m (next d))
+
+/-- Record exactly the addresses opened before the switch. -/
+def opened (x : Tape) (code : A → B) (oracle : Set A → Oracle A B D) :
+    {j t p : ℕ} → Set A → Plan P A B D l j t p → Set A
+  | _, _, _, seen, .abort => seen
+  | _, _, _, seen, .stop _ _ => seen
+  | _, _, _, seen, .take _ space next => opened x code oracle seen (next (AuxCursor.chunk space x))
+  | _, _, _, seen, .read a next => opened x code oracle (insert a seen) (next (code a))
+  | _, _, _, seen, .probe a g next => opened x code oracle seen (next (oracle seen a g))
+
+theorem causal (code : A → B) (oracle : Set A → Oracle A B D)
+    (game : Plan P A B D l j t p) (seen : Set A) (x : Tape) (s : Slot) (a : Trial P l)
+    (ok : play x code oracle seen game = some (s,a)) (y : Tape)
+    (eq : ∀ i : Fin 32280, i.val < s.off → y i = x i) :
+    opened y code oracle seen game = opened x code oracle seen game := by
+  induction game generalizing seen with
+  | abort | stop => rfl
+  | read i next ih => exact ih (code i) (insert i seen) ok
+  | probe i g next ih => exact ih (oracle seen i g) seen ok
+  | take n space next ih =>
+    have le := (AuxCursor.causal code oracle (next (AuxCursor.chunk space x)) seen x s a ok).1
+    have e : AuxCursor.chunk space y = AuxCursor.chunk space x := by
+      funext i
+      exact eq _ (by simp; omega)
+    rw [opened,e,opened]
+    exact ih _ seen ok
+
+variable (post : Post P M A B D l q) (e : Test P M A B D l)
+    (correct : ∀ (s : Slot) (a : Trial P l) c m code h,
+      PublicLeaf.run code h (post s a c m) = e h s a c m)
+
+include correct in
+theorem run (x : Tape) (m : M) (code : A → B) (h : Oracle A B D)
+    (game : Plan P A B D l j t p) (seen : Set A) :
+    PublicLeaf.run code h (compile post x m game) =
+      observe (e h) x m (play x code (fun _ => h) seen game) := by
+  induction game generalizing seen with
+  | abort => rfl
+  | stop => rw [compile,run_tail,correct]; rfl
+  | take n space next ih => exact ih (AuxCursor.chunk space x) seen
+  | read i next ih => exact ih (code i) (insert i seen)
+  | probe i g next ih => exact ih (h i g) seen
+
+include correct in
+theorem sim (x : Tape) (m : M) (code : A → B) (h : Table A B D)
+    (game : Plan P A B D l j t p) (seen : Set A) :
+    PublicLeaf.sim h code seen (compile post x m game) =
+      observe (e (simulated code h (opened x code (simulated code h) seen game))) x m
+        (play x code (simulated code h) seen game) := by
+  induction game generalizing seen with
+  | abort => rfl
+  | stop => rw [compile,sim_tail,correct]; rfl
+  | take n space next ih => exact ih (AuxCursor.chunk space x) seen
+  | read i next ih => exact ih (code i) (insert i seen)
+  | probe i g next ih => exact ih (simulated code h seen i g) seen
+
+variable [Fintype M]
+
+/-- The translated pad changes neither the stopping point nor the table
+    used to answer subsequent probes. -/
+theorem average {f : Tape → End P l} (stable : AuxCursor.Stable f)
+    (h : Tape → Oracle A B D)
+    (same : ∀ x c, h (AuxCursor.move f c x) = h x) (b : Bool) :
+    Fintype.card K * (∑ x : Tape, ∑ m : M,
+      if observe (e (h x)) x m (f x) = b then 1 else (0 : ℕ)) =
+      ∑ x : Tape, fresh (e (h x)) (f x) b := by
+  let g := fun x => ∑ m : M, if observe (e (h x)) x m (f x) = b then 1 else (0 : ℕ)
+  calc
+    _ = ∑ c : K, ∑ x, g (AuxCursor.perm stable c x) := by
+      have eq (c : K) := Equiv.sum_comp (AuxCursor.perm stable c) g
+      simp only [eq,Finset.sum_const,Finset.card_univ,smul_eq_mul]
+      rfl
+    _ = _ := by
+      rw [Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro x _
+      change (∑ c, g (AuxCursor.move f c x)) = _
+      simp only [g,same]
+      exact AuxRounds.rotate (e (h x)) stable b x
+
+variable [Fintype X] [Fintype A] [Fintype B] [Fintype D] [DecidableEq A] [DecidableEq B]
+  (policy : Strategy P A B D l j t p)
+
+def resume (zero : X → A → B) (z : Coins A B D X) (x : Tape) :=
+  let code := zero z.2
+  simulated code z.1 (opened x code (simulated code z.1) ∅ (policy (fun a => z.1 a none)))
+
+def real (codes : Tape → X → A → B) (b : Bool) :=
+  ∑ x : Tape, ∑ m : M, ∑ z : Coins A B D X,
+    if observe (e (fun i g => z.1 i (some g))) x m (AuxCursor.result policy codes x z) = b
+    then 1 else (0 : ℕ)
+
+def ideal (zero : X → A → B) (b : Bool) :=
+  ∑ z : Coins A B D X, ∑ x : Tape,
+    fresh (e (resume policy zero z x)) (AuxRounds.prefixRun policy zero z x) b
+
+include correct in
+theorem result (codes : Tape → X → A → B) (b : Bool) :
+    (∑ x : Tape, ∑ m : M, PublicLeaf.actual (codes x)
+      (fun labels => compile post x m (policy labels)) b) = real e policy codes b := by
+  simp only [PublicLeaf.actual,Finset.card_filter,real,AuxCursor.result,
+    run post e correct _ _ _ _ _ ∅]
+  rfl
+
+include correct in
+theorem independent (zero : X → A → B) (b : Bool) :
+    Fintype.card K * (∑ x : Tape, ∑ m : M, PublicLeaf.ideal zero
+      (fun labels => compile post x m (policy labels)) b) = ideal e policy zero b := by
+  simp only [PublicLeaf.ideal,Finset.card_filter,sim post e correct,ideal]
+  conv_lhs =>
+    arg 2
+    enter [2,x]
+    rw [Finset.sum_comm]
+  rw [Finset.sum_comm,Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro z _
+  refine average e (f := AuxRounds.prefixRun policy zero z) ?_ (resume policy zero z) ?_ b
+  · intro x s a ok
+    exact (AuxCursor.causal _ _ _ _ x s a ok).2
+  intro x c
+  unfold AuxCursor.move
+  cases hx : AuxRounds.prefixRun policy zero z x with
+  | none => rfl
+  | some out =>
+    obtain ⟨s,a⟩ := out
+    have eq := causal (zero z.2) (simulated (zero z.2) z.1) (policy (fun i => z.1 i none))
+      ∅ x s a hx (x + AuxCursor.delta s c)
+      (fun i hi => by rw [Pi.add_apply,AuxCursor.earlier s c i hi,add_zero])
+    simp only [resume,eq]
+
+include correct in
+theorem transfer (codes : Tape → X → A → B) (zero : X → A → B)
+    (law : ∀ x, Uniform (codes x) zero t) (width : Fintype.card B = Fintype.card K) (b : Bool) :
+    Fintype.card K * real e policy codes b ≤ ideal e policy zero b +
+      Fintype.card Tape * Fintype.card M * (q+p) * Fintype.card (Coins A B D X) := by
+  have h := Finset.sum_le_sum (s := Finset.univ) fun x _ =>
+    Finset.sum_le_sum (s := Finset.univ) fun m _ =>
+      PublicLeaf.simulate (law x) (fun labels => compile post x m (policy labels)) b
+  simp only [width,Finset.sum_add_distrib,← Finset.mul_sum,
+    Finset.sum_const,Finset.card_univ,smul_eq_mul,result post e correct,
+    independent post e correct] at h
+  exact h.trans (le_of_eq (by unfold Coins; ring))
+
+end
+end lift_budget.AuxResume
+
+#print axioms lift_budget.AuxResume.run_tail
+#print axioms lift_budget.AuxResume.sim_tail
+#print axioms lift_budget.AuxResume.causal
+#print axioms lift_budget.AuxResume.run
+#print axioms lift_budget.AuxResume.sim
+#print axioms lift_budget.AuxResume.average
+#print axioms lift_budget.AuxResume.result
+#print axioms lift_budget.AuxResume.independent
+#print axioms lift_budget.AuxResume.transfer

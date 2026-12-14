@@ -1302,6 +1302,8 @@ def main():
       + "\n" + proof.with_name("LiftAuxMixed.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxWorld.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxContext.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxResume.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxQuery.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1597,6 +1599,11 @@ def main():
         "AuxContext.combine", "AuxContext.stable", "AuxContext.localized", "AuxContext.head",
         "AuxContext.different", "AuxContext.schedule", "AuxContext.normalize", "AuxContext.contextual",
         "AuxContext.mixed", "AuxContext.dimension", "AuxContext.plain",
+        "AuxResume.run_tail", "AuxResume.sim_tail", "AuxResume.causal", "AuxResume.run",
+        "AuxResume.sim", "AuxResume.average", "AuxResume.result", "AuxResume.independent",
+        "AuxResume.transfer", "AuxQuery.lookup_eq", "AuxQuery.shared", "AuxQuery.exact_run",
+        "AuxQuery.labels", "AuxQuery.correct", "AuxQuery.combine", "AuxQuery.gold",
+        "AuxQuery.sum", "AuxQuery.expand", "AuxQuery.probability",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
