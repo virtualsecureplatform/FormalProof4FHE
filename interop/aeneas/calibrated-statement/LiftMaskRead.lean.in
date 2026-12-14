@@ -1,0 +1,186 @@
+namespace lift_budget.MaskRead
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open Coordinates (Row decode ext4)
+open Transpose (stored)
+open alloc.vec (Vec)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable (xs : Slice U64) (a : Memory) (off : ℕ)
+
+def matchesAt := ∀ j (h : j < xs.val.length), stored (xs.val[j]'h) = a (off+j)
+
+theorem copy (s : Slice U64) (size : s.val.length = 4) :
+    ext4.from_base_slice s = ok (BinomialExtensionField.mk (D := 4#usize) ⟨s.val,size⟩) := by
+  change copy_extension 4#usize ops.coremarkerCopyInst s = _
+  have eq : s.length = (4#usize).val := size
+  simp only [copy_extension,core.array.TryFromArrayCopySlice.try_from,eq,dite_true,
+    bind_tc_ok]
+
+theorem wrong_width (s : Slice U64) (size : s.val.length ≠ 4) :
+    ext4.from_base_slice s = fail panic := by
+  change copy_extension 4#usize ops.coremarkerCopyInst s = _
+  have ne : s.length ≠ (4#usize).val := size
+  simp only [copy_extension,core.array.TryFromArrayCopySlice.try_from,dite_eq_right ne,bind_tc_ok]
+
+theorem word (data : matchesAt xs a off) (p : Usize) (fits : p.val+4 ≤ xs.val.length) :
+    ∃ w q, mask_word ops ext4 xs p = ok (w,q) ∧ q.val = p.val+4 ∧
+      decode w = pad a (off+p.val) := by
+  have lim := Slice.length_ineq xs
+  have four : (4#usize).val = 4 := by decide
+  obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists (Usize.add_spec (x := p) (y := 4#usize) (by omega))
+  rw [four] at vq
+  obtain ⟨b,eb,vb,_⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec ⟨p,q⟩ xs
+      (by change p.val ≤ q.val; omega) (by change q.val ≤ xs.val.length; omega))
+  change b.val = xs.val.slice p.val q.val at vb
+  rw [List.slice,vq,Nat.add_sub_cancel_left] at vb
+  have size : b.val.length = 4 := by rw [vb,List.length_take,List.length_drop];omega
+  have deg : ext4.D = ok 4#usize := Coordinates.degree
+  refine ⟨⟨⟨b.val,size⟩⟩,q,?_,vq,?_⟩
+  · unfold mask_word
+    rw [deg,bind_tc_ok,eq,bind_tc_ok,Slice.index_SliceIndexRangeUsizeSliceInst,eb,bind_tc_ok,copy b size,bind_tc_ok]
+  · unfold decode pad
+    congr 1
+    funext i
+    change stored (b.val[i.val]'(by omega)) = _
+    rw [List.getElem_of_eq vb,List.getElem_take,List.getElem_drop,data,add_assoc]
+
+abbrev Raw := Array Row 3#usize
+
+def interpret (t : Raw) : GateMaskRun.Triple :=
+  ⟨t.val.map decode,by rw [List.length_map,Array.length_eq]⟩
+
+def triples (n : ℕ) := (List.range n).map (GateMaskRun.triple a off)
+
+theorem read_loop (data : matchesAt xs a off) (start count : Usize)
+    (fits : start.val + (1+3*count.val)*4 ≤ xs.val.length)
+    (terms : Vec Raw) (pos : Usize)
+    (cursor : pos.val = start.val + (1+3*terms.val.length)*4)
+    (inv : terms.val.map interpret = triples a (off+start.val) terms.val.length)
+    (bound : terms.val.length ≤ count.val) :
+    ∃ q out, decode_mask_loop ops ext4 xs count pos terms = ok (q,out) ∧
+      q.val = start.val + (1+3*count.val)*4 ∧
+      out.val.map interpret = triples a (off+start.val) count.val := by
+  induction rem : count.val - terms.val.length generalizing pos terms with
+  | zero =>
+    have stop : ¬ terms.len < count := by change ¬ terms.val.length < count.val;omega
+    have eq : terms.val.length = count.val := by omega
+    refine ⟨pos,terms,?_,by omega,by rw [inv,eq]⟩
+    unfold decode_mask_loop
+    rw [loop]
+    unfold decode_mask_loop.body
+    simp only [ite_eq_right stop]
+  | succ n ih =>
+    have go : terms.len < count := by change terms.val.length < count.val;omega
+    obtain ⟨x,p,ex,vp,hx⟩ := word xs a off data pos (by omega)
+    obtain ⟨y,r,ey,vr,hy⟩ := word xs a off data p (by omega)
+    obtain ⟨z,s,ez,vs,hz⟩ := word xs a off data r (by omega)
+    let t : Raw := Array.make 3#usize [x,y,z]
+    have block : interpret t = GateMaskRun.triple a (off+start.val) terms.val.length := by
+      change Array.make 3#usize [decode x,decode y,decode z] = _
+      rw [hx,hy,hz]
+      unfold GateMaskRun.triple GateFold.coeff
+      rw [show off + pos.val = off+start.val+(1+3*terms.val.length+0)*4 by omega,
+          show off + p.val = off+start.val+(1+3*terms.val.length+1)*4 by omega,
+          show off + r.val = off+start.val+(1+3*terms.val.length+2)*4 by omega]
+    have lim := Slice.length_ineq xs
+    obtain ⟨ts,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec terms t (by omega))
+    have len : ts.val.length = terms.val.length+1 := by simp [eq]
+    have next : ts.val.map interpret = triples a (off+start.val) ts.val.length := by
+      rw [len,eq,List.map_append,inv,triples,triples,List.range_succ,List.map_append]
+      simp only [List.map_cons,List.map_nil,block]
+    obtain ⟨q,out,tail,vq,h⟩ := ih ts s (by omega) next (by omega) (by omega)
+    refine ⟨q,out,?_,vq,h⟩
+    unfold decode_mask_loop
+    rw [loop]
+    unfold decode_mask_loop.body
+    unfold t at push
+    simpa only [decode_mask_loop,decode_mask_loop.body,ite_eq_left go,ex,ey,ez,bind_tc_ok,push]
+      using tail
+
+theorem exact_decode (data : matchesAt xs a off) (start count : Usize)
+    (fits : start.val + (1+3*count.val)*4 ≤ xs.val.length) :
+    ∃ c ts q, decode_mask ops ext4 xs start count = ok (c,ts,q) ∧
+      q.val = start.val + (1+3*count.val)*4 ∧ decode c = pad a (off+start.val) ∧
+      ts.val.map interpret = triples a (off+start.val) count.val := by
+  obtain ⟨c,p,ec,vp,hc⟩ := word xs a off data start (by omega)
+  obtain ⟨q,ts,run,vq,h⟩ := read_loop xs a off data start count fits
+    (Vec.with_capacity Raw count) p (by change p.val = start.val+(1+3*0)*4;omega) rfl
+    (Nat.zero_le _)
+  refine ⟨c,ts,q,?_,vq,hc,h⟩
+  simp only [decode_mask,ec,bind_tc_ok,run]
+
+open WhirStageWeights (usable)
+open AuxFour (Front)
+open Diagonal (StageData memory)
+open InputIndexedOracle (Input)
+open WhirGateLoop (Checks Run)
+
+def represents := usable ≤ xs.val.length ∧
+  ∀ j (h : j < xs.val.length), j < usable → stored (xs.val[j]'h) = a j
+
+def allocated (n : ℕ) (fit : n ≤ Usize.max) :=
+  ∃ start len stop count : Usize, start.val = off ∧ len.val = (1+3*n)*4 ∧ count.val = n ∧
+    reserve_aux start len auxLimit = ok (.Ok start,stop) ∧
+    ∃ b c ts q, core.slice.index.SliceIndexRangeUsizeSlice.index ⟨start,stop⟩ xs = ok b ∧
+      decode_mask ops ext4 b 0#usize count = ok (c,ts,q) ∧
+      start.val + q.val = stop.val ∧ q.val = b.val.length ∧
+      decode c = pad a off ∧ ts.val.map interpret = (GateMaskRun.terms a off fit).val
+
+theorem window (h : represents xs a) (n : ℕ) (fit : n ≤ Usize.max)
+    (space : off + (1+3*n)*4 ≤ usable) : allocated xs a off n fit := by
+  obtain ⟨start,vs⟩ := small_word off (by omega)
+  obtain ⟨len,vl⟩ := small_word ((1+3*n)*4) (by omega)
+  obtain ⟨stop,ve⟩ := small_word _ space
+  obtain ⟨count,vc⟩ := small_word n (by omega)
+  have reserve := (reserved start len auxLimit start stop).2
+    ⟨rfl,by omega,by rw [calibrated_limit.2.2,ve];exact space⟩
+  obtain ⟨size,data⟩ := h
+  obtain ⟨b,eb,vb,_⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec ⟨start,stop⟩ xs
+      (by change start.val ≤ stop.val;omega) (by change stop.val ≤ xs.val.length;omega))
+  change b.val = xs.val.slice start.val stop.val at vb
+  rw [List.slice,vs,ve,Nat.add_sub_cancel_left] at vb
+  have bl : b.val.length = (1+3*n)*4 := by
+    rw [vb,List.length_take,List.length_drop];omega
+  have input : matchesAt b a off := by
+    intro j hj
+    rw [List.getElem_of_eq vb,List.getElem_take,List.getElem_drop]
+    apply data
+    omega
+  have zero : (0#usize).val = 0 := by decide
+  obtain ⟨c,ts,q,run,vq,hc,ht⟩ := exact_decode b a off input 0#usize count (by omega)
+  refine ⟨start,len,stop,count,vs,vl,vc,reserve,b,c,ts,q,eb,run,by omega,by omega,?_,?_⟩
+  · simpa only [zero,Nat.add_zero] using hc
+  · rw [ht,zero,Nat.add_zero,vc]
+    apply List.ext_getElem
+    · simp [triples,GateMaskRun.terms]
+    · intro i hi _
+      simp [triples,GateMaskRun.terms]
+
+theorem online {n m k : ℕ} [NeZero k] (cp : core.marker.Copy K)
+    (front : Front) (src : GateFold.Source n m k)
+    {res : Input × StageData n m k} (pass : (GateFold.execute front src).1 = some res)
+    (data : represents xs (memory front 0)) :
+    ∃ buf ys accs fit, GateUpdate.history cp front res.2 buf ys ∧
+      (∀ i, GateSamples.execute (buf i) cp = ok (accs i)) ∧
+      allocated xs (memory front 0) res.2.circuit.gm k fit ∧
+      let b := GateSamples.recorded front res.2 src.flags accs ys
+      GateMaskRun.trace cp res.2.x (memory front 0) res.2.circuit.gm fit accs res.2.rho b ∧
+      Checks b ∧ Nonempty (Run b src.digest src.world (GateFold.execute front src).2 src.start res.1) := by
+  obtain ⟨buf,ys,accs,fit,h,run,rest⟩ := GateMaskRun.online cp front src pass
+  exact ⟨buf,ys,accs,fit,h,run,window xs _ _ data k fit res.2.circuit.allocation,rest⟩
+
+end
+end lift_budget.MaskRead
+
+#print axioms lift_budget.MaskRead.copy
+#print axioms lift_budget.MaskRead.wrong_width
+#print axioms lift_budget.MaskRead.word
+#print axioms lift_budget.MaskRead.read_loop
+#print axioms lift_budget.MaskRead.exact_decode
+#print axioms lift_budget.MaskRead.window
+#print axioms lift_budget.MaskRead.online

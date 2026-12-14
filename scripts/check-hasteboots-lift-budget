@@ -688,10 +688,10 @@ def extract(path):
     sweep, = re.findall(r"^fn sweep_coordinates<.*?^}", source, re.M | re.S)
     maps.extend([lane_transform, sweep])
     ext = (path.parents[3] / "algebra/src/extension/mod.rs").read_text()
-    # Keep the three operations used by the NTT driver. The adapter
+    # Retain the mask decoder and the NTT coordinate operations. The adapter
     # checked above supplies LaneTransform for its Fn argument.
     interface = ["pub trait AbstractExtensionField<Base: Field>: Copy {"]
-    for sig in ("const D: usize;", "fn as_base_slice(&self) -> &[Base];",
+    for sig in ("const D: usize;", "fn from_base_slice(bs: &[Base]) -> Self;", "fn as_base_slice(&self) -> &[Base];",
                 "fn with_base_component(self, d: usize, value: Base) -> Self"):
         if ext.count(sig) != 1:
             raise SystemExit("Review extension field accessors")
@@ -719,12 +719,14 @@ def extract(path):
     impl, = re.findall(r"^impl<F: Field \+ BinomialExtensionParameters<D> \+ Packable, const D: usize> "
                        r"AbstractExtensionField<F>\s+for BinomialExtensionField<F, D>.*?^}",
                        binomial, re.M | re.S)
-    # The three retained methods only use Field and the fixed-size array.
+    decoder, = re.findall(r"^fn copy_extension<.*?^}", binomial, re.M | re.S)
+    maps.extend(["use std::convert::TryInto;", decoder])
+    # The retained methods only use Field and the fixed-size array.
     maps.extend(["#[derive(Copy, Clone)]", storage,
                  impl.split("{", 1)[0].replace(" + BinomialExtensionParameters<D> + Packable", "") + "{"])
     degree, = re.findall(r"^    const D: usize = .*?;$", impl, re.M)
     maps.append(degree)
-    for name in ("as_base_slice", "with_base_component"):
+    for name in ("from_base_slice", "as_base_slice", "with_base_component"):
         method, = re.findall(rf"^    fn {name}\(.*?^    }}", impl, re.M | re.S)
         maps.append(method)
     maps.append("}")
@@ -1028,7 +1030,7 @@ def extract_aux(path):
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
-         "fe8f7890cbf260b26817c2b307f899d9a3c28d01d26a1d78719d0fc263fc28f4"),
+         "ad28ab704c108b1d07233b2c26e9826dcf00924cf0cc818ec27956236952dc8d"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
          "466cac868a02e634019ca725325c9e4655b744e982dad267da30dbdf8cc11413"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
@@ -1061,6 +1063,9 @@ def extract_aux(path):
             raise SystemExit(f"Review the auxiliary callback in {caller}")
     error, = re.findall(r"^enum AuxCursorError \{.*?^}", source, re.M | re.S)
     parts = [helper, error]
+    for name in ("mask_word", "decode_mask"):
+        fn, = re.findall(rf"^fn {name}<F: Field,.*?^}}", source, re.M | re.S)
+        parts.append(fn)
     mask, = re.findall(r"^    fn mask_round<T>\(.*?^    }", gkr, re.M | re.S)
     parts.append(mask)
     for name in ("fold_gate_pair", "fold_gate_tables", "gate_samples", "gate_cubic",
@@ -1361,6 +1366,7 @@ def main():
       + "\n" + proof.with_name("LiftGateUpdate.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateSamples.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateMaskRun.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskRead.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1724,6 +1730,8 @@ def main():
         "GateMaskRun.powers", "GateMaskRun.slots", "GateMaskRun.round", "GateMaskRun.advance",
         "GateMaskRun.remove", "GateMaskRun.initial_loop", "GateMaskRun.initial", "GateMaskRun.start",
         "GateMaskRun.message", "GateMaskRun.online",
+        "MaskRead.copy", "MaskRead.wrong_width", "MaskRead.word", "MaskRead.read_loop",
+        "MaskRead.exact_decode", "MaskRead.window", "MaskRead.online",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
