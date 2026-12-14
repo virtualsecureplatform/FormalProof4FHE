@@ -1258,6 +1258,7 @@ def main():
         "QueryBatch.common_bound", "QueryBatch.expand_append", "QueryBatch.expand_add",
         "QueryBatch.expand_zero", "QueryBatch.distribute", "QueryBatch.batched_exact",
         "QueryBatch.loop_exact", "QueryBatch.execute_exact", "QueryBatch.full",
+        "QueryBatch.allocate_exact", "QueryBatch.allocateSlice_exact",
         "QueryBatch.add_exact", "QueryBatch.split_fit",
         "QueryBatch.suffixes_exact", "QueryBatch.zeros_exact", "QueryBatch.capacity",
         "QueryBatch.words_exact", "QueryBatch.reads_iff", "QueryBatch.matrices_exact",

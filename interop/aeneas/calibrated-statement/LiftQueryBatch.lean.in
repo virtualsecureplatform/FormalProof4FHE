@@ -516,18 +516,50 @@ theorem shared_exact (w target : ℕ) (j : Input) (hj : Ready w target j)
 def buffers (size : ℕ) (cap : size ≤ Usize.max) : Vec Row :=
   ⟨List.replicate size ExtensionRows.blank,by rwa [List.length_replicate]⟩
 
+def count (size : ℕ) (cap : size ≤ Usize.max) : Usize :=
+  UScalar.ofNatCore size (by
+    rw [Usize.max,Usize.numBits] at cap
+    have : 0 < (2:ℕ)^UScalarTy.Usize.numBits := by positivity
+    omega)
+
+def allocate (size : ℕ) (cap : size ≤ Usize.max) :=
+  from_elem (RowCopy.plainCopy Row).cloneInst ExtensionRows.blank (count size cap)
+
+theorem allocate_exact (size : ℕ) (cap : size ≤ Usize.max) :
+    allocate size cap = ok (buffers size cap) := by
+  have val : (count size cap).val = size := UScalar.ofNatCore_val_eq _
+  obtain ⟨v,run,words,_⟩ := WP.spec_imp_exists
+    (from_elem_spec (RowCopy.plainCopy Row).cloneInst ExtensionRows.blank (count size cap) rfl)
+  have eq : v = buffers size cap := by
+    apply Subtype.ext
+    rw [words,val]
+    rfl
+  exact run.trans (congrArg Result.ok eq)
+
+def allocateSlice (size : ℕ) (cap : size ≤ Usize.max) : Result (Slice Row) := do
+  let v ← allocate size cap
+  ok ⟨v.val,v.property⟩
+
+theorem allocateSlice_exact (size : ℕ) (cap : size ≤ Usize.max) :
+    allocateSlice size cap = ok (zeros size cap) := by
+  rw [allocateSlice,allocate_exact,bind_tc_ok]
+  rfl
+
 def build (w : Usize) (target : ℕ) (cap : 2^target*w.val ≤ Usize.max)
     (js : List Input) : Result (Slice Row) := do
-  let a := buffers _ cap
-  let b := buffers _ cap
   match js with
-  | [] => ok (zeros _ cap)
+  | [] => allocateSlice _ cap
   | [j] =>
+    let a ← allocate _ cap
+    let b ← allocate _ cap
     let (out,_) ← execute w 1 j.seed j.frames a b
     ok ⟨out.val,out.property⟩
   | j::k::rest =>
     let n ← sharedFrames j.frames target (k::rest)
-    let (acc,src,dst) ← suffixes w n js (zeros _ (capacity _ _ n cap)) a b
+    let a ← allocate _ cap
+    let b ← allocate _ cap
+    let init ← allocateSlice _ (capacity _ _ n cap)
+    let (acc,src,dst) ← suffixes w n js init a b
     let (out,_) ← execute w (2^(target-n)) acc (j.frames.take n) src dst
     ok ⟨out.val,out.property⟩
 
@@ -544,13 +576,13 @@ theorem build_exact (w : Usize) (pos : 0 < w.val) (target : ℕ)
   rw [← batched_exact w.val target]
   have size : (buffers _ cap).val.length = 2^target*w.val := List.length_replicate
   match js with
-  | [] => exact ⟨_,rfl,zeros_exact _ _ cap⟩
+  | [] => exact ⟨_,allocateSlice_exact _ cap,zeros_exact _ _ cap⟩
   | [j] =>
     obtain ⟨len,fit,seed⟩ := ready j (by simp)
     obtain ⟨out,spare,run,lo,_,h⟩ := execute_exact w pos 1 (by decide) j.seed j.x seed _ fit
       (buffers _ cap) (buffers _ cap) rfl (by rw [len,one_mul,size])
     rw [len,one_mul,full _ _ (lo.trans size)] at h
-    exact ⟨_,by simp only [build,run,bind_tc_ok],h⟩
+    exact ⟨_,by simp only [build,allocate_exact,run,bind_tc_ok],h⟩
   | j::k::rest =>
     let n := common (j.job w.val).1 target ((k::rest).map (Input.job w.val))
     have le : n ≤ target := (common_bound _ _ _).1
@@ -566,7 +598,7 @@ theorem build_exact (w : Usize) (pos : 0 < w.val) (target : ℕ)
     have same := shared_exact w.val target j (ready j (by simp)) target (k::rest)
       (fun t ht => ready t (List.mem_cons_of_mem _ ht))
     refine ⟨_,?_,post⟩
-    simp only [build,same,bind_tc_ok,show common (j.job w.val).1 target
+    simp only [build,same,allocate_exact,allocateSlice_exact,bind_tc_ok,show common (j.job w.val).1 target
       ((k::rest).map (Input.job w.val)) = n from rfl,call,run]
 
 end lift_budget.QueryBatch
@@ -594,3 +626,5 @@ end lift_budget.QueryBatch
 #print axioms lift_budget.QueryBatch.shared_exact
 #print axioms lift_budget.QueryBatch.loop_exact
 #print axioms lift_budget.QueryBatch.full
+#print axioms lift_budget.QueryBatch.allocate_exact
+#print axioms lift_budget.QueryBatch.allocateSlice_exact

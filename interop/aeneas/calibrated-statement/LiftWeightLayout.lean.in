@@ -61,7 +61,9 @@ theorem schedule_exact (tree : Tree) (w lanes cells : ℕ) (pos : 0 < w) (width 
 
 def finish (tree : Tree) (w lanes cells total : ℕ) (cap : total ≤ Usize.max) (src : Slice Row) :=
   if w = lanes ∧ total = cells*w then ok src
-  else run w lanes src (schedule tree w lanes cells src) (zeros total cap)
+  else do
+    let dst ← QueryBatch.allocateSlice total cap
+    run w lanes src (schedule tree w lanes cells src) dst
 
 def Layout (w lanes cells total : ℕ) (src out : Slice Row) :=
   out.val.length = total ∧ ∀ i j, j < lanes → i*lanes+j < total →
@@ -90,7 +92,7 @@ theorem finish_exact (tree : Tree) (w lanes cells total : ℕ) (cap : total ≤ 
     have size : (zeros total cap).val.length = total := List.length_replicate
     obtain ⟨out,call,len,h⟩ := run_exact w lanes cells width src source _
       (fun i hi => List.mem_range.mp (perm.mem_iff.mp hi)) (zeros total cap) (by rwa [size])
-    refine ⟨out,call,len.trans size,?_⟩
+    refine ⟨out,by rw [QueryBatch.allocateSlice_exact,bind_tc_ok,call],len.trans size,?_⟩
     intro i j hj fit
     rw [h i j hj,blank_read _ _ _ fit]
     simp only [perm.mem_iff,List.mem_range]
@@ -137,7 +139,9 @@ open Coordinates (decode)
 noncomputable def build (tree : Tree) (w : Usize) (target laneVars totalVars : ℕ)
     (width : w.val ≤ 2^laneVars) (space : target+laneVars ≤ totalVars)
     (cap : 2^totalVars ≤ Usize.max) (rs : List Request) (gamma : Row) := do
-  if rs.isEmpty then return (zeros _ cap,blank)
+  if rs.isEmpty then
+    let empty ← QueryBatch.allocateSlice _ cap
+    return (empty,blank)
   let (src,claim) ← QuerySeed.build w target (capacity _ _ _ _ width space cap) rs gamma
   let out ← finish tree w.val (2^laneVars) (2^target) (2^totalVars) cap src
   ok (out,claim)
@@ -159,7 +163,9 @@ theorem build_exact (tree : Tree) (w : Usize) (pos : 0 < w.val) (target laneVars
   have len := physical laneVars totalVars (by omega)
   cases rs with
   | nil =>
-    refine ⟨zeros _ cap,blank,rfl,List.length_replicate,⟨?_,?_⟩,?_⟩
+    refine ⟨zeros _ cap,blank,?_,List.length_replicate,⟨?_,?_⟩,?_⟩
+    · simp [build,QueryBatch.allocateSlice_exact]
+      rfl
     · rw [len]; exact List.length_replicate
     · intro i hi j hj d
       have fit := (Padding.locate _ _ _ _ hi hj).trans_eq len
