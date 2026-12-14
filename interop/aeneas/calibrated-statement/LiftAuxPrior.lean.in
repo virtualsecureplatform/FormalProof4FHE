@@ -1,0 +1,412 @@
+namespace lift_budget.AuxPrior
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open StagedFFT (F)
+open AdaptiveBlocks (Address Block)
+open PlainHiding (fold)
+open AuxCursor (Tape Slot Plan Trial End Strategy play)
+open AuxOracle (Addr frame)
+open AuxPad (Leaf)
+open MaskedGroups (Layout Witness Mask Table code oracle shuffle)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {P V Y : Type} {l j t p n r g k d : ℕ} (aux : Digest)
+
+def query (h : Input → Digest) (_ : Set (Addr n)) (i : Addr n) (b : Leaf) :=
+  h (frame aux i b)
+
+def probes (x : Tape) (word : Addr n → Leaf) (h : Input → Digest) :
+    {j t p : ℕ} → Plan P (Addr n) Leaf Digest l j t p → Finset Input
+  | _, _, _, .abort => ∅
+  | _, _, _, .stop _ _ => ∅
+  | _, _, _, .take _ space next => probes x word h (next (AuxCursor.chunk space x))
+  | _, _, _, .read i next => probes x word h (next (word i))
+  | _, _, _, .probe i b next =>
+    insert (frame aux i b) (probes x word h (next (h (frame aux i b))))
+
+variable (x : Tape) (word : Addr n → Leaf) (h h' : Input → Digest)
+    (game : Plan P (Addr n) Leaf Digest l j t p)
+
+theorem size : (probes aux x word h game).card ≤ p := by
+  induction game with
+  | abort | stop => simp [probes]
+  | take _ space _ ih => exact ih (AuxCursor.chunk space x)
+  | read i _ ih => exact ih (word i)
+  | probe i b next ih =>
+    rw [probes]
+    exact (Finset.card_insert_le _ _).trans (Nat.succ_le_succ (ih _))
+
+theorem tag (y : Input) (mem : y ∈ probes aux x word h game) :
+    (y.drop 2).headD 0 = 66 := by
+  induction game with
+  | abort | stop => simp [probes] at mem
+  | take _ space _ ih => exact ih (AuxCursor.chunk space x) mem
+  | read i _ ih => exact ih (word i) mem
+  | probe i b next ih =>
+    rw [probes,Finset.mem_insert] at mem
+    rcases mem with rfl|mem
+    · rfl
+    exact ih _ mem
+
+theorem replay (seen : Set (Addr n)) (same : ∀ y ∈ probes aux x word h game, h' y = h y) :
+    probes aux x word h' game = probes aux x word h game ∧
+    play x word (query aux h') seen game = play x word (query aux h) seen game := by
+  induction game generalizing seen with
+  | abort | stop => exact ⟨rfl,rfl⟩
+  | take _ space _ ih => exact ih (AuxCursor.chunk space x) seen same
+  | read i _ ih => exact ih (word i) (insert i seen) same
+  | probe i b next ih =>
+    rw [probes] at same
+    have eq := same _ (Finset.mem_insert_self _ _)
+    obtain ⟨log,finish⟩ := ih (h (frame aux i b)) seen
+      (fun y mem => same y (Finset.mem_insert_of_mem mem))
+    simp only [probes,play,query,eq,log,finish,and_self]
+
+/-- Record all leaf inputs used to compute the initial commitment
+    and all probes, including those chosen from earlier replies. -/
+structure Prefix (V : Type) (budget : ℕ) where
+  keys : (Input → Digest) → Finset Input
+  result : (Input → Digest) → V
+  bound : ∀ h, (keys h).card ≤ budget
+  base : ∀ h y, y ∈ keys h → (y.drop 2).headD 0 = 66
+  stable : ∀ h h', (∀ y ∈ keys h, h' y = h y) → keys h' = keys h ∧ result h' = result h
+
+def prior (policy : Strategy P (Addr n) Leaf Digest l j t p) :
+    Prefix (End P l) (Fintype.card (Addr n) + p) :=
+  let labels := fun (h : Input → Digest) i => h (frame aux i (word i))
+  let initial := Finset.univ.image (fun i => frame aux i (word i))
+  { keys := fun h => initial ∪ probes aux x word h (policy (labels h))
+    result := fun h => play x word (query aux h) ∅ (policy (labels h))
+    bound := fun h => (Finset.card_union_le _ _).trans (Nat.add_le_add
+      (Finset.card_image_le.trans (le_of_eq Finset.card_univ)) (size aux x word h _))
+    base := by
+      intro h y mem
+      rcases Finset.mem_union.mp mem with left|right
+      · obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp left
+        rfl
+      exact tag aux x word h _ y right
+    stable := by
+      intro h h' same
+      have eq : labels h' = labels h := funext fun i => same _ (Finset.mem_union_left _
+        (Finset.mem_image.mpr ⟨i,Finset.mem_univ _,rfl⟩))
+      obtain ⟨log,finish⟩ := replay aux x word h h' (policy (labels h)) ∅
+        (fun y mem => same y (Finset.mem_union_right _ mem))
+      rw [eq,log,finish]
+      exact ⟨rfl,rfl⟩ }
+
+variable (ctx : Digest) (layout : Layout r g) (small : d - fold k ≤ 64)
+
+def clean (keys : Finset Input) (L : Address k d → Witness r k) (M : Address k d → Mask k) :=
+  ∀ i, code ctx layout L M i ∉ keys
+
+def matchesKey (a : Address k d) (i : Fin g) (y : Input) (z : Witness r k) :=
+  MaskedGroups.frame ctx a (MaskedGroups.group layout i z) = y
+
+include small in
+theorem thin (a : Address k d) (i : Fin g) (y : Input) :
+    Fintype.card (Block F k) * (Finset.univ.filter (matchesKey ctx layout a i y)).card ≤
+    Fintype.card (Witness r k) := by
+  apply MaskedProbe.pivot _ (layout.row i (layout.first i))
+  intro x z hx hz _
+  unfold matchesKey at hx hz
+  exact congrFun (MaskedGroups.frame_inj ctx small a a _ _ (hx.trans hz.symm)).2 (layout.first i)
+
+variable [Fintype Y] (pre : Prefix V p)
+
+include small in
+theorem conflict {L R : Y → Address k d → Witness r k} (law : PublicLeaf.Uniform L R t)
+    (M : Address k d → Mask k) :
+    Fintype.card (Block F k) *
+      (Finset.univ.filter fun z => ¬clean ctx layout (pre.keys h) (L z) M).card ≤
+    (p*g) * Fintype.card Y := by
+  let S := fun pair : Input × Fin g =>
+    let a := MaskedGroups.locate ctx layout k d pair.1
+    Finset.univ.filter fun z => matchesKey ctx layout a pair.2 pair.1 (L z a)
+  have one (pair : Input × Fin g) : Fintype.card (Block F k) * (S pair).card ≤ Fintype.card Y := by
+    let a := MaskedGroups.locate ctx layout k d pair.1
+    have bound := MaskedProbe.fresh law (Nat.zero_le t) Fin.elim0 Fin.elim0 a (by simp)
+      _ _ (thin ctx layout small a pair.2 pair.1)
+    have empty : PublicLeaf.hist L (d := 0) Fin.elim0 Fin.elim0 = Finset.univ := by
+      ext
+      simp [PublicLeaf.hist]
+    rw [empty,Finset.card_univ] at bound
+    exact bound
+  let pairs := (pre.keys h) ×ˢ (Finset.univ : Finset (Fin g))
+  have sub : (Finset.univ.filter fun z => ¬clean ctx layout (pre.keys h) (L z) M) ⊆
+      pairs.biUnion S := by
+    intro z hz
+    have bad := (Finset.mem_filter.mp hz).2
+    unfold clean at bad
+    push Not at bad
+    obtain ⟨⟨_|i,a⟩,mem⟩ := bad
+    · have no := pre.base h _ mem
+      change (71 : InputIndexedOracle.Byte) = 66 at no
+      contradiction
+    · let key := code ctx layout (L z) M (some i,a)
+      refine Finset.mem_biUnion.mpr ⟨(key,i),Finset.mem_product.mpr ⟨mem,Finset.mem_univ _⟩,?_⟩
+      apply Finset.mem_filter.mpr
+      refine ⟨Finset.mem_univ _,?_⟩
+      dsimp only [key]
+      rw [MaskedGroups.locate_code ctx layout small]
+      rfl
+  refine le_trans (Nat.mul_le_mul_left _ ((Finset.card_le_card sub).trans Finset.card_biUnion_le)) ?_
+  rw [Finset.mul_sum]
+  refine (Finset.sum_le_sum (fun z _ => one z)).trans ?_
+  rw [Finset.sum_const,smul_eq_mul]
+  apply Nat.mul_le_mul_right
+  rw [show pairs.card = (pre.keys h).card * g by simp [pairs]]
+  exact Nat.mul_le_mul_right _ (pre.bound h)
+
+abbrev H (k d : ℕ) := Table ctx layout Digest k d
+
+variable (extra : Input → Digest) (L : V → Address k d → Witness r k) (M : Address k d → Mask k)
+
+def val (u : H ctx layout k d) := pre.result (oracle ctx layout extra u)
+def log (u : H ctx layout k d) := pre.keys (oracle ctx layout extra u)
+
+def ready (u : H ctx layout k d) :=
+  clean ctx layout (log ctx layout pre extra u) (L (val ctx layout pre extra u)) M ∧
+  Function.Injective (code ctx layout (L (val ctx layout pre extra u)) M)
+
+def changeTable (u : H ctx layout k d) :=
+  if ready ctx layout pre extra L M u then
+    shuffle ctx layout (L (val ctx layout pre extra u)) M u
+  else u
+
+include small in
+theorem unchanged (u : H ctx layout k d) :
+    log ctx layout pre extra (changeTable ctx layout pre extra L M u) =
+      log ctx layout pre extra u ∧
+    val ctx layout pre extra (changeTable ctx layout pre extra L M u) =
+      val ctx layout pre extra u := by
+  apply pre.stable
+  intro y mem
+  unfold changeTable
+  split
+  · rename_i ok
+    rw [MaskedGroups.shuffle_query ctx layout extra small _ _ _ ok.2]
+    unfold MaskedGroups.programmed MaskedGroups.respond
+    split
+    · rename_i yes
+      obtain ⟨j,hit⟩ := yes
+      have eq := of_decide_eq_true hit
+      exact (ok.1 _ (eq.symm ▸ mem)).elim
+    · rfl
+  · rfl
+
+include small in
+theorem involutive : Function.Involutive (changeTable ctx layout pre extra L M) := by
+  intro u
+  obtain ⟨keys,same⟩ := unchanged ctx layout small pre extra L M u
+  have stable : ready ctx layout pre extra L M (changeTable ctx layout pre extra L M u) ↔
+      ready ctx layout pre extra L M u := by
+    unfold ready
+    rw [keys,same]
+  rw [changeTable,stable]
+  by_cases good : ready ctx layout pre extra L M u
+  · rw [ite_eq_left good,same,changeTable,ite_eq_left good]
+    rw [shuffle,dite_eq_left good.2]
+    funext z
+    let f := MaskedGroups.atKey ctx layout (L (val ctx layout pre extra u)) M
+    change u (MaskedGroups.flip f (MaskedGroups.flip f z)) = u z
+    rw [MaskedGroups.flip_twice _ (fun _ _ eq => good.2 (congrArg Subtype.val eq))]
+  · rw [ite_eq_right good,changeTable,ite_eq_right good]
+
+variable (inputs : V → Y → Address k d → Witness r k)
+    (zero : Y → Address k d → Witness r k)
+    (law : ∀ v, PublicLeaf.Uniform (inputs v) zero t)
+
+include small law in
+theorem bad (u : H ctx layout k d) :
+    Fintype.card (Block F k) * (Finset.univ.filter fun z : Y =>
+      ¬ready ctx layout pre extra (fun v => inputs v z) M u).card ≤
+    (p*g + Fintype.card (MaskedGroups.Pair g k d)) * Fintype.card Y := by
+  let f := oracle ctx layout extra u
+  let rows := inputs (pre.result f)
+  have sub : (Finset.univ.filter fun z : Y =>
+      ¬ready ctx layout pre extra (fun v => inputs v z) M u) ⊆
+      (Finset.univ.filter fun z => ¬clean ctx layout (pre.keys f) (rows z) M) ∪
+      (Finset.univ.filter fun z => ¬Function.Injective (code ctx layout (rows z) M)) := by
+    intro z hz
+    simp only [Finset.mem_filter,Finset.mem_univ,true_and,Finset.mem_union] at hz ⊢
+    exact Classical.or_iff_not_imp_left.mpr fun ok inj => hz ⟨not_not.mp ok,inj⟩
+  refine le_trans (Nat.mul_le_mul_left _ ((Finset.card_le_card sub).trans
+    (Finset.card_union_le _ _))) ?_
+  rw [Nat.mul_add,Nat.add_mul]
+  exact Nat.add_le_add (conflict f ctx layout small pre (law _) M)
+    (MaskedGroups.collisions ctx layout small (law _) M)
+
+def count (test : V → H ctx layout k d → Y → Bool) (b : Bool) :=
+  ∑ u : H ctx layout k d, ∑ z : Y,
+    if test (val ctx layout pre extra u) u z = b then 1 else (0 : ℕ)
+
+include small law in
+/-- Reprogram the witness leaves after the prefix has already observed
+    commitments and answered probes. Refuse the exchange on any conflict.
+    The exchange is its own inverse even for adaptively selected rows. -/
+theorem exchange (real ideal : V → H ctx layout k d → Y → Bool)
+    (agree : ∀ v h z, Function.Injective (code ctx layout (inputs v z) M) →
+      real v (shuffle ctx layout (inputs v z) M h) z = ideal v h z) (b : Bool) :
+    Fintype.card (Block F k) * count ctx layout pre extra real b ≤
+      Fintype.card (Block F k) * count ctx layout pre extra ideal b +
+      Fintype.card (H ctx layout k d) *
+        ((p*g + Fintype.card (MaskedGroups.Pair g k d)) * Fintype.card Y) := by
+  let swap := fun z => changeTable ctx layout pre extra (fun v => inputs v z) M
+  let f := fun u z => real (val ctx layout pre extra u) u z
+  let alt := fun u z => ideal (val ctx layout pre extra u) u z
+  have rearrange : count ctx layout pre extra real b =
+      ∑ u, ∑ z, if f (swap z u) z = b then 1 else (0 : ℕ) := by
+    unfold count
+    rw [Finset.sum_comm,Finset.sum_comm (s := (Finset.univ : Finset (H ctx layout k d)))]
+    apply Finset.sum_congr rfl
+    intro z _
+    let perm := (involutive ctx layout small pre extra (fun v => inputs v z) M).toPerm _
+    exact (Equiv.sum_comp perm (fun u => if f u z = b then 1 else (0 : ℕ))).symm
+  have point (u : H ctx layout k d) :
+      Fintype.card (Block F k) * (∑ z, if f (swap z u) z = b then 1 else (0 : ℕ)) ≤
+      Fintype.card (Block F k) * (∑ z, if alt u z = b then 1 else (0 : ℕ)) +
+        (p*g + Fintype.card (MaskedGroups.Pair g k d)) * Fintype.card Y := by
+    rw [← Finset.card_filter,← Finset.card_filter]
+    have sub : (Finset.univ.filter fun z => f (swap z u) z = b) ⊆
+        (Finset.univ.filter fun z => alt u z = b) ∪
+        (Finset.univ.filter fun z => ¬ready ctx layout pre extra (fun v => inputs v z) M u) := by
+      intro z hz
+      simp only [Finset.mem_filter,Finset.mem_univ,true_and,Finset.mem_union] at hz ⊢
+      by_cases ok : ready ctx layout pre extra (fun v => inputs v z) M u
+      · left
+        have same := (unchanged ctx layout small pre extra (fun v => inputs v z) M u).2
+        unfold f swap at hz
+        rw [same,changeTable,ite_eq_left ok,agree _ _ _ ok.2] at hz
+        exact hz
+      exact Or.inr ok
+    refine le_trans (Nat.mul_le_mul_left _ ((Finset.card_le_card sub).trans
+      (Finset.card_union_le _ _))) ?_
+    rw [Nat.mul_add]
+    exact Nat.add_le_add_left (bad ctx layout small pre extra M inputs zero law u) _
+  rw [rearrange]
+  have total := Finset.sum_le_sum (s := Finset.univ) fun u _ => point u
+  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,smul_eq_mul,
+    ← Finset.mul_sum] at total
+  exact total
+
+open WhirTableSlots (Tables order)
+open WhirGoldFour (K)
+open MaskedBatch (blocks maskBlocks coordinates)
+open AuxMixed (Stage Rows)
+variable {m q : ℕ} {T : Type} (a : Tables r) (groups : Layout r (order a).length)
+    (room : fold k ≤ d) (w : F)
+    (stage : Slot → Trial P l → Stage T a k d m t q)
+    (rows : Slot → Trial P l → Y → Rows r m)
+    (uniform : ∀ j v, PublicLeaf.Uniform (fun y => blocks room w (rows j v y)) zero t)
+
+def initial (run : Stage T a k d m t q → Trial P l → H a.ctx groups k d →
+    Rows r m → K × (Fin m → K) → Bool)
+    (mask : Fin m → K) (out : End P l) (h : H a.ctx groups k d) (y : Y) :=
+  match out with
+  | none => false
+  | some (j,v) => run (stage j v) v h (rows j v y) (AuxCursor.pad j x,mask)
+
+include small uniform in
+/-- For a fixed auxiliary tape and tail, switch the real mixed
+    commitments to programmed labels on the very same byte table.
+    Rows and the pad come from the actual prefix result. -/
+theorem hide (policy : Strategy P (Addr n) Leaf Digest l 0 106 p)
+    (fallback : Y → Address k d → Witness r k) (valid : PublicLeaf.Uniform fallback zero t)
+    (mask : Fin m → K) (b : Bool) :
+    let history := prior aux x word policy
+    let real := fun s v => AuxMixed.actual a s v groups room w
+    let mid := fun s v => AuxMixed.interim a s v groups room w
+    Fintype.card (Block F k) * count a.ctx groups history extra
+      (initial x a groups stage rows real mask) b ≤
+    Fintype.card (Block F k) * count a.ctx groups history extra
+      (initial x a groups stage rows mid mask) b +
+    Fintype.card (H a.ctx groups k d) *
+      (((Fintype.card (Addr n) + p) * (order a).length +
+        Fintype.card (MaskedGroups.Pair (order a).length k d)) * Fintype.card Y) := by
+  intro history real mid
+  let input : End P l → Y → Address k d → Witness r k := fun out =>
+    match out with
+    | none => fallback
+    | some (j,v) => fun y => blocks room w (rows j v y)
+  have law : ∀ out, PublicLeaf.Uniform (input out) zero t := by
+    rintro (_|⟨j,v⟩)
+    · exact valid
+    · exact uniform j v
+  refine exchange a.ctx groups small history extra (maskBlocks room w coordinates mask)
+    input zero law (initial x a groups stage rows real mask)
+    (initial x a groups stage rows mid mask) ?_ b
+  rintro (_|⟨j,v⟩) h y ok
+  · rfl
+  exact AuxMixed.agree a (stage j v) v groups room w small h (rows j v y)
+    (AuxCursor.pad j x,mask) ok
+
+include small in
+theorem padded {U W : Type} {bvars suffix : ℕ} (size : m = bvars + suffix)
+    (enc : PlainHiding.Encoder F U W m d w) (fit : 2^k = m)
+    (root : IsPrimitiveRoot w (2^d)) (budget : (t+1)*4 ≤ suffix)
+    (heads : Slot → Trial P l → Fin r → Fin bvars → F)
+    (policy : Strategy P (Addr n) Leaf Digest l 0 106 p)
+    (mask : Fin m → K) (b : Bool) :
+    let history := prior aux x word policy
+    let tables := fun j v => MaskedBatch.rows size (heads j v)
+    let real := fun s v => AuxMixed.actual a s v groups room w
+    let mid := fun s v => AuxMixed.interim a s v groups room w
+    Fintype.card (Block F k) * count a.ctx groups history extra
+      (initial x a groups stage tables real mask) b ≤
+    Fintype.card (Block F k) * count a.ctx groups history extra
+      (initial x a groups stage tables mid mask) b +
+    Fintype.card (H a.ctx groups k d) *
+      (((Fintype.card (Addr n) + p) * (order a).length +
+        Fintype.card (MaskedGroups.Pair (order a).length k d)) * Fintype.card (Fin r → Fin suffix → F)) := by
+  let empty := fun y => blocks room w (MaskedBatch.rows size (0 : Fin r → Fin bvars → F) y)
+  exact hide aux x word small extra empty a groups room w stage
+    (fun j v => MaskedBatch.rows size (heads j v))
+    (fun j v => MaskedBatch.row_law room w size enc fit root budget (heads j v)) policy
+    empty (MaskedBatch.row_law room w size enc fit root budget 0) mask b
+
+/-- For identical schedules a single singleton puts every auxiliary
+    input in the mixed table, including probes of incorrect payloads. -/
+theorem covered (j : Fin g) (one : layout.size j = 1) (i : Addr n) (b : Leaf) :
+    frame ctx i b ∈ Set.range (MaskedGroups.raw (k := 15) (n := n) ctx layout) := by
+  refine ⟨((some j,i),(fun _ => b),0),?_⟩
+  simp only [MaskedGroups.raw,MaskedGroups.encode,MaskedGroups.frame,dite_eq_left one]
+  rfl
+
+theorem shared (j : Fin (order a).length) (one : groups.size j = 1) (u : InputIndexedOracle.World)
+    (i : Addr n) (b : Leaf) :
+    oracle a.ctx groups extra (AuxWorld.read a groups 15 n u) (frame a.ctx i b) =
+      AuxOracle.read a.ctx n u i (some b) := by
+  rw [MaskedGroups.oracle,dite_eq_left (covered a.ctx groups j one i b)]
+  rfl
+
+theorem prefix_result {X : Type} (j : Fin (order a).length) (one : groups.size j = 1)
+    (u : InputIndexedOracle.World) (policy : Strategy P (Addr n) Leaf Digest l 0 106 p)
+    (codes : Tape → X → Addr n → Leaf) (z : X) :
+    val a.ctx groups (prior a.ctx x (codes x z) policy) extra (AuxWorld.read a groups 15 n u) =
+      AuxCursor.result policy codes x (AuxOracle.read a.ctx n u,z) := by
+  have eq : query a.ctx (oracle a.ctx groups extra (AuxWorld.read a groups 15 n u)) =
+      (fun _ i b => AuxOracle.read a.ctx n u i (some b) : Set (Addr n) → Addr n → Leaf → Digest) := by
+    funext _ i b
+    exact shared extra a groups j one u i b
+  simp only [val,prior,eq,shared extra a groups j one,AuxCursor.result]
+
+end
+end lift_budget.AuxPrior
+
+#print axioms lift_budget.AuxPrior.size
+#print axioms lift_budget.AuxPrior.tag
+#print axioms lift_budget.AuxPrior.replay
+#print axioms lift_budget.AuxPrior.thin
+#print axioms lift_budget.AuxPrior.conflict
+#print axioms lift_budget.AuxPrior.unchanged
+#print axioms lift_budget.AuxPrior.involutive
+#print axioms lift_budget.AuxPrior.bad
+#print axioms lift_budget.AuxPrior.exchange
+#print axioms lift_budget.AuxPrior.hide
+#print axioms lift_budget.AuxPrior.padded
+#print axioms lift_budget.AuxPrior.covered
+#print axioms lift_budget.AuxPrior.shared
+#print axioms lift_budget.AuxPrior.prefix_result
