@@ -1,0 +1,345 @@
+namespace lift_budget.AuxContext
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World Coordinate law assignment shake)
+open NativeRootMessage (Digest)
+open WhirTableSlots (Tables order)
+open AuxMixed (H)
+open MaskedGroups (Layout)
+open MeasureTheory
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+def digest (x : Input) (u : World) : Digest := fun j => shake u x j.val
+
+theorem shared (x : Input) (u : World) :
+    InputIndexedOracle.sha512 (WhirSharedMachine.shared u) x = digest x u := by
+  funext j
+  simp [WhirSharedMachine.digest,InputIndexedOracle.block,digest]
+
+def pos (x : Input) (j : Fin 64) : Coordinate := .inl (x,j.val)
+def seen (x : Input) := Finset.univ.image (pos x)
+def values (x : Input) (h : Digest) := Function.extend (pos x) h 0
+
+theorem inj (x : Input) : Function.Injective (pos x) := by
+  intro i j eq
+  exact Fin.ext (congrArg Prod.snd (Sum.inl.inj eq))
+
+theorem fiber (x : Input) (h : Digest) :
+    {u | digest x u = h} = assignment (seen x) (values x h) := by
+  have val (i : Fin 64) : values x h (pos x i) = h i := (inj x).extend_apply _ _ _
+  ext u
+  constructor
+  · intro mem c hc
+    obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp hc
+    change digest x u = h at mem
+    rw [val,← mem]
+    rfl
+  · intro mem
+    funext i
+    exact (mem _ (Finset.mem_image.mpr ⟨i,Finset.mem_univ _,rfl⟩)).trans (val i)
+
+theorem measurable (x : Input) (h : Digest) : MeasurableSet {u | digest x u = h} := by
+  rw [fiber]
+  exact InputIndexedOracle.assignment_measurable _ _
+
+def risk := (256 : ENNReal)⁻¹ ^ 64
+
+theorem mass (x : Input) (h : Digest) : law {u | digest x u = h} = risk := by
+  rw [fiber,InputIndexedOracle.assignment_mass,seen,Finset.card_image_of_injective _ (inj x),
+    Finset.card_univ,Fintype.card_fin,risk]
+
+theorem pair (x y : Input) (ne : x ≠ y) (h g : Digest) :
+    law ({u | digest x u = h} ∩ {u | digest y u = g}) = law {u | digest x u = h} * risk := by
+  rw [fiber x,OraclePosterior.assignment_event _ _ _ (measurable y g)]
+  have eq : OraclePosterior.override (seen x) (values x h) ⁻¹' {u | digest y u = g} =
+      {u | digest y u = g} := by
+    ext u
+    have same : digest y (OraclePosterior.override (seen x) (values x h) u) = digest y u := by
+      funext j
+      unfold digest shake
+      rw [OraclePosterior.override_unseen]
+      intro mem
+      obtain ⟨i,_,bad⟩ := Finset.mem_image.mp mem
+      exact ne (congrArg Prod.fst (Sum.inl.inj bad))
+    simp only [Set.mem_preimage,Set.mem_ofPred_eq,same]
+  rw [eq,mass]
+
+theorem collision (x y : Input) (ne : x ≠ y) :
+    law {u | digest x u = digest y u} = risk := by
+  have cover : {u | digest x u = digest y u} =
+      ⋃ h, {u | digest x u = h} ∩ {u | digest y u = h} := by
+    ext u
+    simp only [Set.mem_ofPred_eq,Set.mem_iUnion,Set.mem_inter_iff]
+    exact ⟨fun eq => ⟨_,eq,rfl⟩, fun ⟨_,a,b⟩ => a.trans b.symm⟩
+  have total : ∑ h : Digest, law {u | digest x u = h} = 1 := by
+    have dis : Pairwise (Function.onFun Disjoint (fun h => {u | digest x u = h})) :=
+      fun _ _ diff => Set.disjoint_left.mpr fun _ a b => diff (Eq.trans (Eq.symm a) b)
+    have union := measure_iUnion (μ := law) dis (measurable x)
+    rw [tsum_fintype,show (⋃ h, {u | digest x u = h}) = Set.univ by ext; simp,measure_univ] at union
+    exact union.symm
+  rw [cover,measure_iUnion _ (fun h => (measurable x h).inter (measurable y h)),tsum_fintype]
+  · simp_rw [pair x y ne]
+    rw [← Finset.sum_mul,total,one_mul]
+  intro h g diff
+  exact Set.disjoint_left.mpr fun _ a b => diff (Eq.trans (Eq.symm a.1) b.1)
+
+abbrev Pair := Digest × Digest
+def branch (x y : Input) (c : Pair) := {u | digest x u = c.1} ∩ {u | digest y u = c.2}
+def good : Finset Pair := Finset.univ.filter (fun c => c.1 ≠ c.2)
+
+theorem mem (c : Pair) : c ∈ good ↔ c.1 ≠ c.2 := by
+  simp only [good,Finset.mem_filter,Finset.mem_univ,true_and]
+
+/-- Pay once for equal digests. Only off-diagonal branches need a
+    simulation, and each branch includes its own selection event. -/
+theorem combine (s : Finset Pair) (ok : ∀ c : Pair, c ∈ s ↔ c.1 ≠ c.2) {Z : Type} [Fintype Z] (x y : Input) (ne : x ≠ y)
+    (e : Pair → Z → Set World) (cost : Pair → ENNReal)
+    (safe : ∀ c : Pair, c.1 ≠ c.2 → ∑ z, law (branch x y c ∩ e c z) ≤ cost c) :
+    ∑ z, law {u | u ∈ e (digest x u,digest y u) z} ≤
+      Fintype.card Z * risk + ∑ c ∈ s, cost c := by
+  have per (z : Z) : law {u | u ∈ e (digest x u,digest y u) z} ≤
+      risk + ∑ c ∈ s, law (branch x y c ∩ e c z) := by
+    rw [← collision x y ne]
+    refine le_trans (measure_mono ?_) ((measure_union_le _ _).trans
+      (add_le_add le_rfl (measure_biUnion_finset_le s (fun c => branch x y c ∩ e c z))))
+    intro u hu
+    by_cases h : digest x u = digest y u
+    · exact Or.inl h
+    right
+    simp only [Set.mem_iUnion]
+    exact ⟨(digest x u,digest y u),(ok _).mpr h,⟨rfl,rfl⟩,hu⟩
+  refine (Finset.sum_le_sum (fun z _ => per z)).trans ?_
+  rw [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,nsmul_eq_mul,Finset.sum_comm]
+  exact add_le_add le_rfl (Finset.sum_le_sum fun c hc => safe c ((ok c).mp hc))
+
+open AuxWorld (install event outsideWorld)
+variable {r k d n l q : ℕ} (a : Tables r) (layout : Layout r (order a).length)
+    (aux : Digest) (x y : Input) (hx : x.headD 0 ≠ 87) (hy : y.headD 0 ≠ 87)
+
+include hx hy in
+theorem stable (h : H a layout k d) (ah : AuxOracle.H n) (u : World) :
+    install a layout aux h ah u ∈ branch x y (a.ctx,aux) ↔ u ∈ branch x y (a.ctx,aux) := by
+  have eq (w : Input) (head : w.headD 0 ≠ 87) :
+      digest w (install a layout aux h ah u) = digest w u := by
+    funext j
+    exact congrFun (AuxWorld.preserved a layout aux h ah u w head) j.val
+  simp only [branch, Set.mem_inter_iff,Set.mem_ofPred_eq,eq x hx,eq y hy]
+
+variable {P M X : Type} [Fintype M] [Fintype X]
+    (test : World → AuxRounds.Event P (H a layout k d × M) l)
+    (policy : World → AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (codes : AuxCursor.Tape → X → AuxOracle.Addr n → AuxPad.Leaf) (b : Bool)
+    (small : n - PlainHiding.fold 15 ≤ 64) (apart : a.ctx ≠ aux)
+
+include small apart hx hy in
+/-- Leaf resampling fixes the parameters. Restrict both sides to the
+    same digest pair before comparing real and simulated counts. -/
+theorem localized (meas : ∀ z, MeasurableSet (event a layout aux test policy codes b z))
+    (factor : ℕ) (cost : World → ℕ)
+    (point : ∀ v, factor * AuxRounds.real (test v) (policy v) codes b ≤ cost v) :
+    (factor : ENNReal) * ((Fintype.card (H a layout k d) : ENNReal) *
+      ((Fintype.card (AuxOracle.H n) : ENNReal) *
+        ∑ z, law (branch x y (a.ctx,aux) ∩ event a layout aux test policy codes b z))) ≤
+    ∫⁻ u, ((if u ∈ branch x y (a.ctx,aux) then
+      cost (outsideWorld a layout aux k d n u) else 0 : ℕ) : ENNReal) ∂law := by
+  have ms (h : H a layout k d) (ah : AuxOracle.H n) :
+      Measurable (install a layout aux h ah) :=
+    (OraclePosterior.override_measurable (AuxOracle.cells aux n) (AuxOracle.values aux ah)).comp
+      (OraclePosterior.override_measurable (AuxWorld.cells a layout k d) (AuxWorld.values a layout h))
+  have bm : MeasurableSet (branch x y (a.ctx,aux)) :=
+    (measurable x a.ctx).inter (measurable y aux)
+
+  refine AuxWorld.integrate (install a layout aux) ms (AuxWorld.joint a layout aux small k d)
+    (fun z => branch x y (a.ctx,aux) ∩ event a layout aux test policy codes b z)
+    (fun z => bm.inter (meas z)) factor
+    (fun u => if u ∈ branch x y (a.ctx,aux) then cost (outsideWorld a layout aux k d n u) else 0) ?_
+  intro u
+  by_cases hu : u ∈ branch x y (a.ctx,aux)
+  · simp only [Set.mem_inter_iff,stable a layout aux x y hx hy,hu,true_and,↓reduceIte]
+    rw [AuxWorld.expand a layout aux small (.inl apart) test policy codes b u]
+    exact point _
+  · simp [stable a layout aux x y hx hy,hu]
+
+/-- Goldilocks quartic context through num_vars. In standard bincode
+    all these lengths, the extension degree, and num_vars fit one byte
+    for the small dimensions used here. The tail holds the schedule. -/
+def header : Input :=
+  [29] ++ NativeTranscript.utf8 "HasteBoots WHIR parameters v1" ++
+  [20] ++ NativeTranscript.utf8 "18446744069414584321" ++ [4]
+
+def params (v : Fin 251) (tail : Input) : Input :=
+  header ++ (⟨v.val,lt_trans v.isLt (by decide : 251 < 256)⟩ :: tail)
+
+theorem head (v : Fin 251) (tail : Input) : (params v tail).headD 0 ≠ 87 := by
+  change (29 : InputIndexedOracle.Byte) ≠ 87
+  decide
+
+theorem different {v w : Fin 251} (s t : Input) (ne : v ≠ w) : params v s ≠ params w t := by
+  intro eq
+  unfold params at eq
+  have cons := List.append_cancel_left eq
+  exact ne (Fin.ext (congrArg (Fin.val (n := 256)) (List.cons.inj cons).1))
+
+theorem schedule (v : Fin 251) (s t : Input) : params v s = params v t ↔ s = t := by
+  constructor
+  · intro eq
+    unfold params at eq
+    exact (List.cons.inj (List.append_cancel_left eq)).2
+  · exact congrArg (params v)
+
+theorem normalize {f m n : ℕ} (pf : 0 < f) (pm : 0 < m) (pn : 0 < n)
+    {p z : ENNReal} (h : (f : ENNReal) * (m * (n * p)) ≤ z) :
+    p ≤ z / ((f : ENNReal) * (m * n)) := by
+  rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)),
+    mul_comm p,mul_assoc,mul_assoc]
+  exact h
+
+include small in
+theorem contextual (data : Pair → Tables r) (ctx : ∀ c, (data c).ctx = c.1)
+    (groups : ∀ c, Layout r (order (data c)).length)
+    (run : ∀ c, World → AuxRounds.Event P (H (data c) (groups c) k d × M) l)
+    (strategy : Pair → World → AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (factor : ℕ) (positive : 0 < factor) (cost : Pair → World → ℕ)
+    (v w : Fin 251) (s t : Input) (ne : params v s ≠ params w t)
+    (meas : ∀ c : Pair, c.1 ≠ c.2 → ∀ z, MeasurableSet
+      (event (data c) (groups c) c.2 (run c) (strategy c) codes b z))
+    (point : ∀ c : Pair, c.1 ≠ c.2 → ∀ u,
+      factor * AuxRounds.real (run c u) (strategy c u) codes b ≤ cost c u) :
+    let left := params v s
+    let right := params w t
+    let actual := fun c : Pair => event (data c) (groups c) c.2 (run c) (strategy c) codes b
+    let simulated := fun c : Pair =>
+      (∫⁻ u, ((if u ∈ branch left right c then
+        cost c (outsideWorld (data c) (groups c) c.2 k d n u) else 0 : ℕ) : ENNReal) ∂law) /
+      ((factor : ENNReal) * ((Fintype.card (H (data c) (groups c) k d) : ENNReal) *
+        Fintype.card (AuxOracle.H n)))
+    ∑ z, law {u | u ∈ actual (digest left u,digest right u) z} ≤
+      Fintype.card (AuxWorld.Private M X) * risk + ∑ c ∈ good, simulated c := by
+  intro left right actual simulated
+  refine combine good mem left right ne actual simulated ?_
+  intro c diff
+  have apart : (data c).ctx ≠ c.2 := (ctx c).symm ▸ diff
+  have h := localized (data c) (groups c) c.2 left right (head v s) (head w t)
+    (run c) (strategy c) codes b small apart (meas c diff) factor (cost c) (point c diff)
+  rw [show ((data c).ctx,c.2) = c from Prod.ext (ctx c) rfl] at h
+  exact normalize positive Fintype.card_pos Fintype.card_pos h
+
+open WhirGoldFour (K)
+open AdaptiveBlocks (Address Block)
+open StagedFFT (F)
+open AuxCursor (Slot Trial)
+open AuxMixed (Rows Stage)
+open PlainHiding (fold)
+
+variable {Y T : Type} [Fintype Y] {m t probes : ℕ}
+
+include small in
+/-- Use the finite inequality supplied by AuxMixed.gold for each
+    distinct digest pair. The private tape is still summed explicitly. -/
+theorem mixed (data : Pair → Tables r) (ctx : ∀ c, (data c).ctx = c.1)
+    (groups : ∀ c, Layout r (order (data c)).length)
+    (room : fold k ≤ d) (w : F) (i : Fin r)
+    (zero : Y → Address k d → MaskedGroups.Witness r k)
+    (plan : ∀ c, World → Slot → Trial P l → Stage T (data c) k d m t probes)
+    (rows : Pair → World → Slot → Trial P l → Y → Rows r m)
+    (base : X → AuxOracle.Addr n → AuxPad.Leaf)
+    (strategy : Pair → World → AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (v : Fin 251) (s tail : Input) (ne : params v s ≠ params 15 tail)
+    (meas : ∀ c : Pair, c.1 ≠ c.2 → ∀ z, MeasurableSet
+      (AuxWorld.realEvent (data c) (groups c) c.2 (strategy c) codes b room w (plan c) (rows c) z))
+    (finite : ∀ c : Pair, c.1 ≠ c.2 → ∀ u,
+      AuxMixed.guarantee (data c) (groups c) room w i zero (plan c u) (rows c u)
+        (strategy c u) codes base b) :
+    let left := params v s
+    let right := params 15 tail
+    let actual := fun c : Pair => AuxWorld.realEvent (data c) (groups c) c.2
+      (strategy c) codes b room w (plan c) (rows c)
+    let simulated := fun c : Pair =>
+      (∫⁻ u, ((if u ∈ branch left right c then
+        AuxWorld.cost (data c) (groups c) (strategy c) b room w i zero (plan c) base
+          (outsideWorld (data c) (groups c) c.2 k d n u) else 0 : ℕ) : ENNReal) ∂law) /
+      (((Fintype.card (Block F k) * Fintype.card K : ℕ) : ENNReal) *
+        ((Fintype.card (H (data c) (groups c) k d) : ENNReal) * Fintype.card (AuxOracle.H n)))
+    ∑ z, law {u | u ∈ actual (digest left u,digest right u) z} ≤
+      Fintype.card (AuxWorld.Private (Y × (Fin m → K)) X) * risk + ∑ c ∈ good, simulated c := by
+  exact contextual codes b small data ctx groups
+    (fun c u => AuxMixed.honest (data c) (groups c) room w (plan c u) (rows c u)) strategy
+    (Fintype.card (Block F k) * Fintype.card K) (Nat.mul_pos Fintype.card_pos Fintype.card_pos)
+    (fun c => AuxWorld.cost (data c) (groups c) (strategy c) b room w i zero (plan c) base)
+    v 15 s tail ne meas (fun c diff u => by rw [Nat.mul_assoc]; exact finite c diff u)
+
+open PlainLayout (base lanes rounded setup)
+
+/-- At up to 106 queries the minimum suffix is at most 488 cells.
+    Only a base exponent of 14 can pad to the auxiliary exponent. -/
+theorem dimension (width vars queries : Usize) (run : setup width vars queries true = some k)
+    (budget : queries.val ≤ 106) :
+    (k = 15 ↔ vars.val + lanes width = 14) ∧ (width.val ≤ 4 → k ≤ 14) := by
+  let b := base width vars
+  let full := 2^b + (queries.val*4 + 64)
+  have upper (j : ℕ) (large : 13 ≤ j) (small : b ≤ j) :
+      (rounded full).log2 ≤ j+1 := by
+    rw [rounded,Nat.log2_two_pow]
+    apply Nat.clog_le_of_le_pow
+    have h : (2:ℕ)^b ≤ 2^j := Nat.pow_le_pow_right (by decide) small
+    have lo : (2:ℕ)^13 ≤ 2^j := Nat.pow_le_pow_right (by decide) large
+    unfold full
+    rw [pow_succ]
+    omega
+  unfold setup at run
+  simp only [↓reduceIte] at run
+  split at run
+  · rename_i valid
+    have eq : max (rounded full).log2 (b+1) = k := Option.some.inj run
+    have hb : b = max (vars.val + lanes width) 1 := rfl
+    constructor
+    · constructor
+      · intro same
+        by_cases h : b ≤ 13
+        · have := upper 13 le_rfl h
+          omega
+        omega
+      · intro same
+        have := upper 14 (by decide) (by omega)
+        omega
+    · intro narrow
+      have bound : lanes width ≤ 2 := by
+        rw [lanes,rounded,Nat.log2_two_pow]
+        exact Nat.clog_le_of_le_pow narrow
+      have := valid.1
+      have := upper 13 le_rfl (by omega)
+      omega
+  · cases run
+
+theorem plain (width vars queries : Usize) (run : setup width vars queries true = some k)
+    (budget : queries.val ≤ 106) (narrow : width.val ≤ 4) :
+    ∃ v : Fin 251, v.val = k ∧ ∀ s t, params v s ≠ params 15 t := by
+  have le := (dimension width vars queries run budget).2 narrow
+  refine ⟨⟨k,by omega⟩,rfl,fun s t => different s t ?_⟩
+  intro eq
+  have impossible : k = 15 := congrArg Fin.val eq
+  omega
+
+end
+end lift_budget.AuxContext
+
+#print axioms lift_budget.AuxContext.shared
+#print axioms lift_budget.AuxContext.inj
+#print axioms lift_budget.AuxContext.fiber
+#print axioms lift_budget.AuxContext.measurable
+#print axioms lift_budget.AuxContext.mass
+#print axioms lift_budget.AuxContext.pair
+#print axioms lift_budget.AuxContext.collision
+#print axioms lift_budget.AuxContext.mem
+#print axioms lift_budget.AuxContext.combine
+#print axioms lift_budget.AuxContext.stable
+#print axioms lift_budget.AuxContext.localized
+#print axioms lift_budget.AuxContext.head
+#print axioms lift_budget.AuxContext.different
+#print axioms lift_budget.AuxContext.schedule
+#print axioms lift_budget.AuxContext.normalize
+#print axioms lift_budget.AuxContext.contextual
+#print axioms lift_budget.AuxContext.mixed
+#print axioms lift_budget.AuxContext.dimension
+#print axioms lift_budget.AuxContext.plain

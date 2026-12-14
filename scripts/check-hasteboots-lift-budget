@@ -1301,6 +1301,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxCommit.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxMixed.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxWorld.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxContext.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1591,6 +1592,11 @@ def main():
         "AuxWorld.integrate", "AuxWorld.reset", "AuxWorld.finite_paths", "AuxWorld.replay_paths",
         "AuxWorld.fixed", "AuxWorld.expand", "AuxWorld.adaptive", "AuxWorld.transfer",
         "AuxWorld.gold",
+        "AuxContext.shared", "AuxContext.inj", "AuxContext.fiber", "AuxContext.measurable",
+        "AuxContext.mass", "AuxContext.pair", "AuxContext.collision", "AuxContext.mem",
+        "AuxContext.combine", "AuxContext.stable", "AuxContext.localized", "AuxContext.head",
+        "AuxContext.different", "AuxContext.schedule", "AuxContext.normalize", "AuxContext.contextual",
+        "AuxContext.mixed", "AuxContext.dimension", "AuxContext.plain",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
