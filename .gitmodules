@@ -4,3 +4,6 @@
 [submodule "vendor/ArkLib"]
 	path = vendor/ArkLib
 	url = https://github.com/Verified-zkEVM/ArkLib.git
+[submodule "vendor/BEEP"]
+	path = vendor/BEEP
+	url = https://github.com/worldfnd/BEEP.git
