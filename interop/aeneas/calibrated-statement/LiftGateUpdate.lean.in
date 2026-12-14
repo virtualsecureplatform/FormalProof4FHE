@@ -145,18 +145,43 @@ theorem trimmed {n : ℕ} {t : ℕ → K} {xs : Slice K} (h : Progress z n n t x
     change (xs.val.take n)[b]? = _
     rw [List.getElem?_take,ite_eq_left hb,h.done b hb]
 
-/-- Model the five following Vec::truncate calls by taking the live prefixes. -/
+/-- The extracted reborrow returns the live half. Its write-back function
+only replaces the prefix when the caller keeps that length. -/
+theorem live_half (xs : Slice K) (n : ℕ) (size : xs.val.length = 2*n) :
+    ∃ back, gate_prefix xs = ok (trim n xs,back) ∧
+      ∀ ys : Slice K, (back ys).val = xs.val.setSlice! 0 ys.val := by
+  have two : (2#usize).val = 2 := by decide
+  obtain ⟨half,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec xs.len (y := 2#usize) (by decide))
+  change half.val = xs.val.length / _ at vh
+  have len : half.val = n := by rw [two] at vh;omega
+  obtain ⟨⟨out,back⟩,run,eq,_,restore⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeToUsizeSlice.index_mut.step_spec ⟨half⟩ xs
+      (by change half.val ≤ xs.val.length;omega))
+  have value : out = trim n xs := by
+    apply Subtype.ext
+    change out.val = xs.val.slice 0 half.val at eq
+    change out.val = xs.val.take n
+    simpa only [List.slice,List.drop_zero,Nat.sub_zero,len] using eq
+  refine ⟨back,?_,restore⟩
+  simp only [gate_prefix,eh,bind_tc_ok,Slice.index_mut_SliceIndexRangeToUsizeSliceInst,run,value]
+
+/-- Only the returned slices are read in subsequent rounds. -/
 def advance (xs : Rows) : Result Rows := do
-  let out ← run cp z xs
-  pure (mapFive (trim (xs.2.1.val.length / 2)) out)
+  let (rows,_) ← gate_step cp plus minus times xs.1 xs.2.1 xs.2.2.1 xs.2.2.2.1 xs.2.2.2.2 z
+  ok rows
 
 theorem advance_ok {n : ℕ} {t : Tables} (xs : Rows) (h : All (Contains (2*n)) t xs) :
     ∃ out, advance cp z xs = ok out ∧ All (Contains n) (mapFive (nextRow z) t) out := by
   obtain ⟨ys,ey,p⟩ := execute cp z xs h
   refine ⟨mapFive (trim n) ys,?_,trimmed z p.1,trimmed z p.2.1,trimmed z p.2.2.1,
     trimmed z p.2.2.2.1,trimmed z p.2.2.2.2⟩
-  simp only [advance,ey,bind_tc_ok,h.2.1.1,show 2*n/2 = n by omega]
-  rfl
+  obtain ⟨_,e,_⟩ := live_half _ n p.1.size
+  obtain ⟨_,a,_⟩ := live_half _ n p.2.1.size
+  obtain ⟨_,b,_⟩ := live_half _ n p.2.2.1.size
+  obtain ⟨_,c,_⟩ := live_half _ n p.2.2.2.1.size
+  obtain ⟨_,r,_⟩ := live_half _ n p.2.2.2.2.size
+  unfold run at ey
+  simp only [advance,gate_step,ey,bind_tc_ok,e,a,b,c,r,mapFive]
 
 open WhirGateCubic (Vec)
 variable {k : ℕ} (x : Vec k) (t : Tables)
@@ -362,6 +387,7 @@ end lift_budget.GateUpdate
 #print axioms lift_budget.GateUpdate.start
 #print axioms lift_budget.GateUpdate.execute
 #print axioms lift_budget.GateUpdate.trimmed
+#print axioms lift_budget.GateUpdate.live_half
 #print axioms lift_budget.GateUpdate.advance_ok
 #print axioms lift_budget.GateUpdate.prefix_ok
 #print axioms lift_budget.GateUpdate.input_ok

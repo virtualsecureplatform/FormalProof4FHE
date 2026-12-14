@@ -1,0 +1,64 @@
+namespace lift_budget.OwnedAux
+open FormalProof4FHE.HasteBoots
+open WhirOtp (Memory)
+open WhirStageWeights (usable)
+open WhirStageOffsets (requests Stage Table Query Vector rowStart crossStart maskStart)
+open MaskRead (represents matchesAt)
+open alloc.vec (Vec)
+
+variable (xs : Slice U64) (a : Memory)
+
+def call (start len : Usize) :=
+  own_aux Goldilocks.Insts.CoreMarkerCopy xs start len auxLimit
+
+theorem copied (start len stop : Usize) (b : Slice U64)
+    (run : borrow_aux xs start len auxLimit = ok (.Ok (start,b),stop)) :
+    ∃ v, call xs start len = ok (.Ok (start,v),stop) ∧ v.val = b.val := by
+  obtain ⟨v,h,eq⟩ := WP.spec_imp_exists
+    (alloc.slice.Slice.to_vec_spec Goldilocks.Insts.CoreCloneClone b (by intro x _;rfl))
+  refine ⟨v,?_,congrArg Subtype.val eq.symm⟩
+  simp only [call,own_aux,run,bind_tc_ok,h]
+
+theorem failure (start len : Usize) (bad : usable < start.val+len.val) :
+    ∃ e, reserve_aux start len auxLimit = ok (.Err e,start) ∧
+      call xs start len = ok (.Err e,start) := by
+  have limit := calibrated_limit.2.2
+  rcases reserve_exact start len auxLimit with ⟨stop,_,endPos,h⟩ | ⟨h,_⟩ | ⟨stop,h,_⟩
+  · omega
+  · exact ⟨.Overflow,h,by simp only [call,own_aux,borrow_aux,h,bind_tc_ok]⟩
+  · exact ⟨.Capacity stop,h,by simp only [call,own_aux,borrow_aux,h,bind_tc_ok]⟩
+
+def delivered (off width : ℕ) :=
+  ∃ (start len stop : Usize) (v : Vec U64), start.val = off ∧ len.val = width ∧
+    reserve_aux start len auxLimit = ok (.Ok start,stop) ∧
+    call xs start len = ok (.Ok (start,v),stop) ∧
+    stop.val = off+width ∧ v.val.length = width ∧
+    matchesAt ⟨v.val,v.property⟩ a off
+
+theorem issued (data : represents xs a) {ls : List ℕ} {c stop : Usize} {off width : ℕ}
+    (h : Issued ls c stop off width) : delivered xs a off width := by
+  obtain ⟨_,_,start,len,next,_,_,step,_,rfl,rfl⟩ := h
+  obtain ⟨_,size,lim⟩ := (reserved _ _ _ _ _).mp step
+  rw [calibrated_limit.2.2,size] at lim
+  obtain ⟨endPos,b,okStep,run,eq,bl,input⟩ := MaskRead.borrow xs a data start len lim
+  obtain ⟨v,copy,same⟩ := copied xs start len endPos b run
+  have value : (⟨v.val,v.property⟩ : Slice U64) = b := Subtype.ext same
+  exact ⟨start,len,endPos,v,rfl,rfl,okStep,copy,eq,by rw [same,bl],by rw [value];exact input⟩
+
+theorem schedule (data : represents xs a) (sh : WhirStageWire.Shape) (c stop : Usize)
+    (run : Trace (requests sh) c stop) :
+    (∀ (i : Stage sh) (j : Table sh i) (q : Query sh i),
+      delivered xs a (rowStart sh c.val i j q) (sh.cells i j).val) ∧
+    (∀ (v : Vector sh) (j : Fin (sh.counts v).val),
+      delivered xs a (crossStart sh c.val v j) 4) ∧
+    delivered xs a (maskStart sh c.val) 4 :=
+  ⟨fun i j q => issued xs a data (issued_row sh c stop run i j q),
+   fun v j => issued xs a data (issued_cross sh c stop run v j),
+   issued xs a data (issued_mask sh c stop run)⟩
+
+end lift_budget.OwnedAux
+
+#print axioms lift_budget.OwnedAux.copied
+#print axioms lift_budget.OwnedAux.failure
+#print axioms lift_budget.OwnedAux.issued
+#print axioms lift_budget.OwnedAux.schedule

@@ -1030,7 +1030,7 @@ def extract_aux(path):
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
-         "6fd66bcede6187a61705b802bc245677037f158c4f5931817cc5a636c3eac6d3"),
+         "59ed1035020d8215ec0aa647568341f7d8613f6add21e8fc49b31177c51a0c71"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
          "466cac868a02e634019ca725325c9e4655b744e982dad267da30dbdf8cc11413"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
@@ -1038,19 +1038,19 @@ def extract_aux(path):
         ("AuxZkProver::new", r"^    pub fn new<R: Rng .*?^    }",
          "7edd3900b7b53278242f75d55d71ffe775579d5679e21727e874d869c76d8785"),
         ("AuxZkProver::alloc_slice", r"^    fn alloc_slice\(.*?^    }",
-         "91bab46ddea3a07ba920df376a747b5693bc34e13fd148ba87d36d00bdd96eeb"),
+         "d86f411c08d5201566bedccaea519fee2a04a48f54ef6b223441b743e93ea453"),
         ("AuxZkProver::alloc_gkr_layer_masks", r"^    pub fn alloc_gkr_layer_masks\(\n.*?^    }",
          "da02085f907044543b41a3ceefa7c6d608578c3791ed7f4d6909a855d47a1530"),
         ("AuxZkVerifier::alloc_gkr_layer_masks", r"^    pub fn alloc_gkr_layer_masks\(&mut self,.*?^    }",
          "67a316616768afc92ab3ba41fac00b386085de870eca671e9efde4881820f941"),
         ("AuxZkProver::alloc_base", r"^    pub fn alloc_base\([^\n]*Vec<F>.*?^    }",
-         "7ba7f81d4a3b63a59ced505cfaaad591408b6aeea1db1912abfff99108180256"),
+         "39c4bda9ae4068807ca2319531953a8cb5e085675ad7278f4e1c2f32616c9bc7"),
     ):
         bodies = re.findall(pattern, source, re.M | re.S)
         if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
             raise SystemExit(f"Review {name} against AuxPad.gold")
     alloc = re.findall(r"^    pub fn alloc_base\(.*?^    }", source, re.M | re.S)
-    if (len(alloc) != 2 or alloc[0].count("self.alloc_slice(len)?") != 1
+    if (len(alloc) != 2 or alloc[0].count("own_aux(&self.aux_state.evals, &mut self.cursor, len, self.usable_limit)") != 1
             or alloc[1].count("reserve_aux(&mut self.cursor, len, self.usable_limit)") != 1
             or alloc[1].count("self.cursor") != 1):
         raise SystemExit("Review prover and verifier cursor handoff")
@@ -1073,6 +1073,9 @@ def extract_aux(path):
     parts.append(layer.replace("EF: Field", "EF"))
     borrow, = re.findall(r"^fn borrow_aux<.*?^}", source, re.M | re.S)
     parts.append(borrow)
+    for name in ("own_aux", "gate_prefix", "gate_step"):
+        fn, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
+        parts.append(fn)
     for name in ("mask_word", "decode_mask", "decode_layers"):
         fn, = re.findall(rf"^fn {name}<F: Field,.*?^}}", source, re.M | re.S)
         parts.append(fn)
@@ -1378,6 +1381,7 @@ def main():
       + "\n" + proof.with_name("LiftGateMaskRun.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskRead.lean.in").read_text()
       + "\n" + proof.with_name("LiftBorrowMask.lean.in").read_text()
+      + "\n" + proof.with_name("LiftOwnedAux.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1731,7 +1735,8 @@ def main():
         "GateFold.rounds_ok", "GateFold.transcript", "GateFold.checks", "GateFold.receipt",
         "GateFold.delivered", "GateFold.online",
         "GateUpdate.read", "GateUpdate.step", "GateUpdate.loop_run", "GateUpdate.start",
-        "GateUpdate.execute", "GateUpdate.trimmed", "GateUpdate.advance_ok", "GateUpdate.prefix_ok",
+        "GateUpdate.execute", "GateUpdate.trimmed", "GateUpdate.live_half",
+        "GateUpdate.advance_ok", "GateUpdate.prefix_ok",
         "GateUpdate.input_ok", "GateUpdate.all_rounds", "GateUpdate.capacity", "GateUpdate.value_ok",
         "GateUpdate.last", "GateUpdate.ramp_exact", "GateUpdate.diff_eq", "GateUpdate.sample_eq",
         "GateUpdate.evals_eq", "GateUpdate.current", "GateUpdate.computed", "GateUpdate.online",
@@ -1746,6 +1751,7 @@ def main():
         "BorrowMask.rejected", "BorrowMask.next", "BorrowMask.monotone", "BorrowMask.even",
         "BorrowMask.length", "BorrowMask.loop_exact", "BorrowMask.decoded", "BorrowMask.allocated",
         "BorrowMask.too_large",
+        "OwnedAux.copied", "OwnedAux.failure", "OwnedAux.issued", "OwnedAux.schedule",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
