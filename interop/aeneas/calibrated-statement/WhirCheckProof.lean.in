@@ -521,6 +521,109 @@ theorem ext4_mul_c0_exact (a0 a1 a2 a3 b0 b1 b2 b3 : Std.U64) :
     congr 1
     omega
 
+theorem ext4_mul_c1_exact (a0 a1 a2 a3 b0 b1 b2 b3 : Std.U64) :
+    ∃ out, ext4_mul_c1 a0 a1 a2 a3 b0 b1 b2 b3 = .ok out ∧
+      NativeFieldRepresentation.goldValue out.bv.toFin =
+        ((a0.val * b1.val + a1.val * b0.val + 7 * (a2.val * b3.val + a3.val * b2.val) : ℕ) :
+          NativeFields.Goldilocks) := by
+  unfold ext4_mul_c1
+  have hu64 := u64_max
+  obtain ⟨p23, hp23, hv23⟩ := u64_mul_to_u128 a2 b3
+  obtain ⟨p32, hp32, hv32⟩ := u64_mul_to_u128 a3 b2
+  obtain ⟨p01, hp01, hv01⟩ := u64_mul_to_u128 a0 b1
+  obtain ⟨p10, hp10, hv10⟩ := u64_mul_to_u128 a1 b0
+  have h0 : (0#u64 : U64).val = 0 := by decide
+  obtain ⟨l1, h1, hs1, hv1, hb1⟩ := add160_exact p23 0#u64 p32 (by omega)
+  obtain ⟨l2, h2, hs2, hv2, hb2⟩ := mul7_160_exact l1 h1 (by omega)
+  obtain ⟨l3, h3, hs3, hv3, hb3⟩ := add160_exact l2 h2 p01 (by omega)
+  obtain ⟨l4, h4, hs4, hv4, hb4⟩ := add160_exact l3 h3 p10 (by omega)
+  obtain ⟨out, hout, hvout⟩ := reduce160_value_exact l4 h4 (by omega)
+  refine ⟨out, ?_, ?_⟩
+  · simp only [lift_bind, bind_tc_ok, hp23, hp32, hp01, hp10, hs1, hs2, hs3, hs4, hout]
+  · rw [hvout]
+    congr 1
+    omega
+
+theorem ext4_mul_c2_exact (a0 a1 a2 a3 b0 b1 b2 b3 : Std.U64) :
+    ∃ out, ext4_mul_c2 a0 a1 a2 a3 b0 b1 b2 b3 = .ok out ∧
+      NativeFieldRepresentation.goldValue out.bv.toFin =
+        ((a0.val * b2.val + a1.val * b1.val + a2.val * b0.val + 7 * (a3.val * b3.val) : ℕ) :
+          NativeFields.Goldilocks) := by
+  unfold ext4_mul_c2
+  have hu64 := u64_max
+  obtain ⟨p33, hp33, hv33⟩ := u64_mul_to_u128 a3 b3
+  obtain ⟨p02, hp02, hv02⟩ := u64_mul_to_u128 a0 b2
+  obtain ⟨p11, hp11, hv11⟩ := u64_mul_to_u128 a1 b1
+  obtain ⟨p20, hp20, hv20⟩ := u64_mul_to_u128 a2 b0
+  have h0 : (0#u64 : U64).val = 0 := by decide
+  obtain ⟨l1, h1, hs1, hv1, hb1⟩ := mul7_160_exact p33 0#u64 (by omega)
+  obtain ⟨l2, h2, hs2, hv2, hb2⟩ := add160_exact l1 h1 p02 (by omega)
+  obtain ⟨l3, h3, hs3, hv3, hb3⟩ := add160_exact l2 h2 p11 (by omega)
+  obtain ⟨l4, h4, hs4, hv4, hb4⟩ := add160_exact l3 h3 p20 (by omega)
+  obtain ⟨out, hout, hvout⟩ := reduce160_value_exact l4 h4 (by omega)
+  refine ⟨out, ?_, ?_⟩
+  · simp only [lift_bind, bind_tc_ok, hp33, hp02, hp11, hp20, hs1, hs2, hs3, hs4, hout]
+  · rw [hvout]
+    congr 1
+    omega
+
+theorem ext4_mul_c3_exact (a0 a1 a2 a3 b0 b1 b2 b3 : Std.U64) :
+    ∃ out, ext4_mul_c3 a0 a1 a2 a3 b0 b1 b2 b3 = .ok out ∧
+      NativeFieldRepresentation.goldValue out.bv.toFin =
+        ((a0.val * b3.val + a1.val * b2.val + a2.val * b1.val + a3.val * b0.val : ℕ) :
+          NativeFields.Goldilocks) := by
+  unfold ext4_mul_c3
+  have hu64 := u64_max
+  obtain ⟨p03, hp03, hv03⟩ := u64_mul_to_u128 a0 b3
+  obtain ⟨p12, hp12, hv12⟩ := u64_mul_to_u128 a1 b2
+  obtain ⟨p21, hp21, hv21⟩ := u64_mul_to_u128 a2 b1
+  obtain ⟨p30, hp30, hv30⟩ := u64_mul_to_u128 a3 b0
+  have h0 : (0#u64 : U64).val = 0 := by decide
+  obtain ⟨l1, h1, hs1, hv1, hb1⟩ := add160_exact p03 0#u64 p12 (by omega)
+  obtain ⟨l2, h2, hs2, hv2, hb2⟩ := add160_exact l1 h1 p21 (by omega)
+  obtain ⟨l3, h3, hs3, hv3, hb3⟩ := add160_exact l2 h2 p30 (by omega)
+  obtain ⟨out, hout, hvout⟩ := reduce160_value_exact l3 h3 (by omega)
+  refine ⟨out, ?_, ?_⟩
+  · simp only [lift_bind, bind_tc_ok, hp03, hp12, hp21, hp30, hs1, hs2, hs3, hout]
+  · rw [hvout]
+    congr 1
+    omega
+
+-- Evaluate at any root of X^4 - 7, including the Goldilocks quartic generator.
+private theorem quartic_identity {R : Type} [CommRing R] (z : R) (hz : z^4 = 7)
+    (a b c d e f g h : R) :
+    a*e + 7*(b*h+c*g+d*f) + (a*f+b*e+7*(c*h+d*g))*z +
+      (a*g+b*f+c*e+7*(d*h))*z^2 + (a*h+b*g+c*f+d*e)*z^3 =
+    (a+b*z+c*z^2+d*z^3)*(e+f*z+g*z^2+h*z^3) := by
+  linear_combination -(b*h+c*g+d*f+(c*h+d*g)*z+d*h*z^2) * hz
+
+def quarticValue {R : Type} [CommRing R] (z : R)
+    (f : NativeFields.Goldilocks →+* R) (a b c d : Std.U64) :=
+  f (NativeFieldRepresentation.goldValue a.bv.toFin) +
+  f (NativeFieldRepresentation.goldValue b.bv.toFin) * z +
+  f (NativeFieldRepresentation.goldValue c.bv.toFin) * z^2 +
+  f (NativeFieldRepresentation.goldValue d.bv.toFin) * z^3
+
+theorem ext4_mul_exact {R : Type} [CommRing R] (z : R) (hz : z^4 = 7)
+    (f : NativeFields.Goldilocks →+* R) (a0 a1 a2 a3 b0 b1 b2 b3 : Std.U64) :
+    ∃ c0 c1 c2 c3,
+      ext4_mul_c0 a0 a1 a2 a3 b0 b1 b2 b3 = .ok c0 ∧
+      ext4_mul_c1 a0 a1 a2 a3 b0 b1 b2 b3 = .ok c1 ∧
+      ext4_mul_c2 a0 a1 a2 a3 b0 b1 b2 b3 = .ok c2 ∧
+      ext4_mul_c3 a0 a1 a2 a3 b0 b1 b2 b3 = .ok c3 ∧
+      quarticValue z f c0 c1 c2 c3 =
+        quarticValue z f a0 a1 a2 a3 * quarticValue z f b0 b1 b2 b3 := by
+  obtain ⟨c0,e0,h0⟩ := ext4_mul_c0_exact a0 a1 a2 a3 b0 b1 b2 b3
+  obtain ⟨c1,e1,h1⟩ := ext4_mul_c1_exact a0 a1 a2 a3 b0 b1 b2 b3
+  obtain ⟨c2,e2,h2⟩ := ext4_mul_c2_exact a0 a1 a2 a3 b0 b1 b2 b3
+  obtain ⟨c3,e3,h3⟩ := ext4_mul_c3_exact a0 a1 a2 a3 b0 b1 b2 b3
+  refine ⟨c0,c1,c2,c3,e0,e1,e2,e3,?_⟩
+  unfold quarticValue
+  rw [h0,h1,h2,h3]
+  simp only [NativeFieldRepresentation.goldValue,map_natCast]
+  simp only [Nat.cast_add,Nat.cast_mul,Nat.cast_ofNat]
+  exact quartic_identity z hz _ _ _ _ _ _ _ _
+
 theorem ext6_mul_c0_exact (a0 a1 a2 a3 a4 a5 b0 b1 b2 b3 b4 b5 : Std.U64) :
     ∃ out, ext6_mul_c0 a0 a1 a2 a3 a4 a5 b0 b1 b2 b3 b4 b5 = .ok out ∧
       NativeFieldRepresentation.goldValue out.bv.toFin =
@@ -758,6 +861,10 @@ theorem goldilocks_1bit_canonical_check_u64_exact
 #print axioms add160_exact
 #print axioms mul7_160_exact
 #print axioms ext4_mul_c0_exact
+#print axioms ext4_mul_c1_exact
+#print axioms ext4_mul_c2_exact
+#print axioms ext4_mul_c3_exact
+#print axioms ext4_mul_exact
 #print axioms ext6_mul_c0_exact
 #print axioms projective_bind_gold_exact
 #print axioms projective_sumcheck_poly_gold_exact
