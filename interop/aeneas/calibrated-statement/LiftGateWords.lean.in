@@ -70,6 +70,47 @@ theorem words (full : Usize) (cap : rows.val.length*4 ≤ Usize.max) :
   rw [deg,bind_tc_ok,es,bind_tc_ok,← vs]
   exact fill rows stop 0#usize vs (by change 0 ≤ _;omega) _ rfl
 
+def entry (used i : ℕ) := if i < used*4 then coord rows i else 0#u64
+
+theorem padded (used full : Usize) (le : used.val ≤ rows.val.length)
+    (cap : rows.val.length*4 ≤ Usize.max) :
+    ∃ v, padded_gate_words ops ext4 rows used full = ok v ∧
+      v.val = (List.range (rows.val.length*4)).map (entry rows used.val) := by
+  obtain ⟨s,es,hs,_⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeToUsizeSlice.index.step_spec ⟨used⟩ rows le)
+  change s.val = rows.val.slice 0 used.val at hs
+  simp only [List.slice,List.drop_zero,Nat.sub_zero] at hs
+  have size : s.val.length = used.val := by rw [hs,List.length_take,Nat.min_eq_left le]
+  obtain ⟨raw,er,hr⟩ := words s full (by omega)
+  rw [size] at hr
+  have four : (4#usize).val = 4 := by decide
+  have len : rows.len.val = rows.val.length := rfl
+  obtain ⟨stop,ez,vz⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := rows.len) (y := 4#usize) (by rwa [len,four]))
+  rw [len,four] at vz
+  obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists
+    (Vec.resize_spec Goldilocks.Insts.CoreCloneClone raw stop 0#u64 rfl)
+  refine ⟨v,?_,?_⟩
+  · have deg : BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.D 4#usize ops = 4#usize := by
+      unfold BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.D
+      rfl
+    simp only [padded_gate_words,Slice.index_SliceIndexRangeToUsizeSliceInst,es,
+      bind_tc_ok,er,deg,ez]
+    exact ev
+  rw [hv,hr,vz,List.resize,ite_eq_left (Nat.zero_le _),List.take_of_length_le
+    (by rw [List.length_map,List.length_range];omega)]
+  apply List.ext_getElem
+  · simp only [List.length_append,List.length_replicate,List.length_map,List.length_range]
+    omega
+  intro i hi _
+  rw [List.getElem_map,List.getElem_range,entry]
+  split
+  next h =>
+    rw [List.getElem_append_left (by simpa using h),List.getElem_map,List.getElem_range]
+    simp only [coord,atIndex,hs,List.getElem?_take,ite_eq_left (show i/4 < used.val by omega)]
+  next h =>
+    rw [List.getElem_append_right (by simp;omega),List.getElem_replicate]
+
 open StagedFFT (F)
 open WhirGateLayout (Circuit)
 open GateColumns (column holds Four)
@@ -81,20 +122,23 @@ variable {n m k : ℕ} (c : Circuit n m k) (a : WhirOtp.Memory)
 def packed (v : Vec U64) (rest : Fin 32264 → F) (i : Fin 32264) :=
   if i.val < v.val.length then stored (v.val[i.val]?.getD 0#u64) else rest i
 
-theorem serialize (full : Usize) (cap : 2^k*4 ≤ Usize.max)
+theorem serialize (used full : Usize) (count : used.val = m+1) (cap : 2^k*4 ≤ Usize.max)
     (h : rows.val.map decode = (List.range (2^k)).map (product c a)) :
-    ∃ v, gate_words ops ext4 rows full = ok v ∧ v.val.length = 2^k*4 ∧
+    ∃ v, padded_gate_words ops ext4 rows used full = ok v ∧ v.val.length = 2^k*4 ∧
       (∀ x ∈ v.val, x.val < NativeFields.goldilocksModulus) ∧
       ∀ rest, packed v rest = gateRow c a rest := by
   have sz := congrArg List.length h
   simp only [List.length_map,List.length_range] at sz
-  obtain ⟨v,run,hv⟩ := words rows full (by rwa [sz])
-  rw [sz] at hv
+  obtain ⟨v,run,hv⟩ := padded rows used full (by have := c.padded;omega) (by rwa [sz])
+  rw [sz,count] at hv
   refine ⟨v,run,by rw [hv,List.length_map,List.length_range],?_,?_⟩
   · intro x hx
     rw [hv,List.mem_map] at hx
     obtain ⟨j,_,rfl⟩ := hx
-    exact (norm_value _).1
+    unfold entry
+    split
+    · exact (norm_value _).1
+    · decide
   intro rest
   funext i
   rw [packed,gateRow,hv,List.length_map,List.length_range]
@@ -109,9 +153,15 @@ theorem serialize (full : Usize) (cap : 2^k*4 ≤ Usize.max)
       rw [atIndex,List.getElem?_eq_getElem hr,Option.getD_some]
       exact Option.some.inj eq
     rw [List.getElem?_eq_getElem (by simp [lt]),Option.getD_some,List.getElem_map,
-      List.getElem_range,coord]
-    have keep (x : U64) : stored (norm x) = stored x := (norm_value x).2
-    rw [keep,QuerySeed.coordinate,idx]
+      List.getElem_range,entry]
+    split
+    next live =>
+      unfold coord
+      have keep (x : U64) : stored (norm x) = stored x := (norm_value x).2
+      rw [keep,QuerySeed.coordinate,idx]
+    next empty =>
+      have past : ¬ i.val/4 < m+1 := by omega
+      simp only [QuerySelect.zero,product,dite_eq_right past,map_zero,Pi.zero_apply]
   next => rfl
 
 
@@ -165,7 +215,7 @@ theorem online [NeZero k] (cp : core.marker.Copy K) (xs : Slice U64)
     let f := install front src.params.circuit
     ∃ (w : Usize) (t : Four), ∃ v r z, ∃ buf : Fin k → GateUpdate.Rows, ∃ ys accs fit,
       w.val = 2^k ∧ gate_columns ops ext4 assign scale mul plus xs gs w zero = ok t ∧
-      gate_words ops ext4 (Vec.deref t.2.2.1) full = ok v ∧ v.val.length = 2^k*4 ∧
+      padded_gate_words ops ext4 (Vec.deref t.2.2.1) gs.len full = ok v ∧ v.val.length = 2^k*4 ∧
       (∀ x ∈ v.val, x.val < NativeFields.goldilocksModulus) ∧ packed v (front 3) = f 3 ∧
       matchesRows t (buf 0) ∧
       build_eq_table cp minus times (args res.2.r (GateUpdate.capacity res.2.circuit)) 1 = ok r ∧
@@ -185,7 +235,7 @@ theorem online [NeZero k] (cp : core.marker.Copy K) (xs : Slice U64)
   obtain ⟨t,et,ht⟩ := GateColumns.columns xs _ _ gs data records w
   rw [vw] at ht
   obtain ⟨v,ev,len,canon,eq⟩ := serialize (Vec.deref t.2.2.1) src.params.circuit
-    (memory front 0) full (cap.trans (data.1.trans (Slice.length_ineq xs))) ht.2.2.1
+    (memory front 0) gs.len full records.size (cap.trans (data.1.trans (Slice.length_ineq xs))) ht.2.2.1
   obtain ⟨r,z,buf,ys,accs,fit,er,hr,ez,hz,h,exec,alloc,rest⟩ :=
     GateEquality.online cp xs f src pass (by rw [show memory f 0 = _ from unchanged _ front];exact data)
   refine ⟨w,t,v,r,z,buf,ys,accs,fit,vw,et,ev,len,canon,?_,?_,er,hr,ez,hz,h,exec,alloc,rest⟩
@@ -200,6 +250,7 @@ end lift_budget.GateWords
 
 #print axioms lift_budget.GateWords.fill
 #print axioms lift_budget.GateWords.words
+#print axioms lift_budget.GateWords.padded
 #print axioms lift_budget.GateWords.serialize
 #print axioms lift_budget.GateWords.unchanged
 #print axioms lift_budget.GateWords.as_input

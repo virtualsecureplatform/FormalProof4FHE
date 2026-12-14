@@ -1028,7 +1028,7 @@ def extract_aux(path):
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
-         "9928b77fd9135aa3399effeb6d114a44e050fb3ade77aa278122fd410cc301cd"),
+         "0c4fbfaf3543ba261c735eae470c25df551f5f4d77b248df33f6715d5d3114ef"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
          "b750c12e918195ad15fe9e05cc9ffd6d2e5e8e6914ef307e00eb3eea6a183892"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
@@ -1075,7 +1075,7 @@ def extract_aux(path):
     for name in ("AuxExpr", "RecordedGate"):
         record, = re.findall(rf"^(?:pub )?struct {name}<EF: Field>.*?^}}", source, re.M | re.S)
         parts.append(record.replace("EF: Field", "EF"))
-    for name in ("eval_terms", "gate_values", "gate_columns", "gate_words"):
+    for name in ("eval_terms", "gate_values", "gate_columns", "gate_words", "padded_gate_words"):
         fn, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
         parts.append(fn)
     layer, = re.findall(r"^    pub struct ZkLayerMask<EF: Field>.*?^    }", gkr, re.M | re.S)
@@ -1769,8 +1769,8 @@ def main():
         "GateEquality.built", "GateEquality.exact_table", "GateEquality.online",
         "GateColumns.sparse", "GateColumns.expression", "GateColumns.mask", "GateColumns.row",
         "GateColumns.append", "GateColumns.fill", "GateColumns.columns",
-        "GateWords.fill", "GateWords.words", "GateWords.serialize", "GateWords.unchanged",
-        "GateWords.as_input", "GateWords.initial", "GateWords.online",
+        "GateWords.fill", "GateWords.words", "GateWords.padded", "GateWords.serialize",
+        "GateWords.unchanged", "GateWords.as_input", "GateWords.initial", "GateWords.online",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
