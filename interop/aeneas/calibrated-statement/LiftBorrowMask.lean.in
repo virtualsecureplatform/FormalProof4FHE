@@ -1,0 +1,196 @@
+namespace lift_budget.BorrowMask
+open FormalProof4FHE.HasteBoots
+open WhirOtp (Memory pad)
+open WhirGoldFour (K)
+open WhirStageWeights (usable)
+open Coordinates (Row decode ext4)
+open MaskRead (interpret triples matchesAt represents)
+open alloc.vec (Vec)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable (xs : Slice U64) (a : Memory) (off : ℕ)
+
+theorem rejected {F : Type} (table : Slice F) (cursor len limit : Usize)
+    (tooLarge : limit.val < cursor.val + len.val) :
+    ∃ e, borrow_aux table cursor len limit = ok (.Err e,cursor) := by
+  rcases reserve_exact cursor len limit with ⟨stop,_,v,h⟩ | ⟨h,_⟩ | ⟨stop,h,_⟩
+  · omega
+  · exact ⟨.Overflow,by simp only [borrow_aux,h,bind_tc_ok]⟩
+  · exact ⟨.Capacity stop,by simp only [borrow_aux,h,bind_tc_ok]⟩
+
+/-- Base words consumed by the first n GKR layers at extension degree four. -/
+def total (n : ℕ) := 2*(n*(3*n+5))
+
+theorem next (n : ℕ) : total (n+1) = total n + (1+3*(n+1))*4 := by
+  unfold total
+  ring
+
+theorem monotone : Monotone total := by
+  apply monotone_nat_of_le_succ
+  intro n
+  rw [next]
+  omega
+
+theorem even (n : ℕ) : (n*(3*n+5)/2)*4 = total n := by
+  have ev : ∃ k, n*(3*n+5) = k*2 := by
+    induction n with
+    | zero => exact ⟨0,rfl⟩
+    | succ n ih =>
+      obtain ⟨k,h⟩ := ih
+      exact ⟨k+3*n+4,by nlinarith⟩
+  obtain ⟨k,h⟩ := ev
+  unfold total
+  rw [h,Nat.mul_div_cancel _ (by decide : 0 < 2)]
+  ring
+
+theorem length (n : Usize) :
+    (∃ len, layer_mask_len n 4#usize = ok (some len) ∧ len.val = total n.val) ∨
+    (layer_mask_len n 4#usize = ok none ∧ Usize.max < total n.val) := by
+  have three : (3#usize).val = 3 := by decide
+  have five : (5#usize).val = 5 := by decide
+  have two : (2#usize).val = 2 := by decide
+  have four : (4#usize).val = 4 := by decide
+  have small : 5 ≤ Usize.max := by scalar_tac
+  have large : 3*n.val ≤ total n.val := by unfold total; nlinarith
+  have h := Usize.checked_mul_bv_spec n 3#usize
+  unfold layer_mask_len
+  cases e : n.checked_mul 3#usize with
+  | none =>
+    rw [e,three] at h
+    exact .inr ⟨rfl,by omega⟩
+  | some slope =>
+    rw [e,three] at h
+    have v := h.2.1
+    have h' := Usize.checked_add_bv_spec slope 5#usize
+    cases e' : slope.checked_add 5#usize with
+    | none =>
+      rw [e',five] at h'
+      refine .inr ⟨by simp only [lift,bind_tc_ok,e'],?_⟩
+      have nz : 0 < n.val := by omega
+      unfold total
+      nlinarith
+    | some span =>
+      rw [e',five] at h'
+      have vs : span.val = 3*n.val+5 := by omega
+      have h'' := Usize.checked_mul_bv_spec n span
+      cases e'' : n.checked_mul span with
+      | none =>
+        rw [e'',vs] at h''
+        exact .inr ⟨by simp only [lift,bind_tc_ok,e',e''],by unfold total;omega⟩
+      | some d =>
+        rw [e'',vs] at h''
+        obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists (Usize.div_spec d (y := 2#usize) (by decide))
+        have calcLen : q.val * (4#usize).val = total n.val := by
+          rw [vq,two,four,h''.2.1,even]
+        simp only [lift,bind_tc_ok,e',e'',eq]
+        have prod := Usize.checked_mul_bv_spec q 4#usize
+        cases em : Usize.checked_mul q 4#usize with
+        | none =>
+          rw [em,calcLen] at prod
+          exact .inr ⟨rfl,prod⟩
+        | some len =>
+          rw [em] at prod
+          exact .inl ⟨len,rfl,prod.2.1.trans calcLen⟩
+
+def view (mask : ZkLayerMask Row) :=
+  (decode mask.c0,mask.terms.val.map interpret)
+
+/-- Entry j holds layer j+1 immediately after all smaller layers. -/
+def expected (j : ℕ) :=
+  (pad a (off+total j),triples a (off+total j) (j+1))
+
+def layers (n : ℕ) := (List.range n).map (expected a off)
+
+theorem loop_exact (data : matchesAt xs a off) (count : Usize)
+    (space : total count.val ≤ xs.val.length) (ms : Vec (ZkLayerMask Row)) (pos : Usize)
+    (cursor : pos.val = total ms.val.length)
+    (inv : ms.val.map view = layers a off ms.val.length)
+    (bound : ms.val.length ≤ count.val) :
+    ∃ out, decode_layers_loop ops ext4 xs count ms pos = ok out ∧
+      out.val.map view = layers a off count.val := by
+  induction rem : count.val - ms.val.length generalizing ms pos with
+  | zero =>
+    have stop : ¬ ms.len < count := by change ¬ ms.val.length < count.val;omega
+    have eq : ms.val.length = count.val := by omega
+    refine ⟨ms,?_,by rw [inv,eq]⟩
+    unfold decode_layers_loop
+    rw [loop]
+    unfold decode_layers_loop.body
+    simp only [ite_eq_right stop]
+  | succ n ih =>
+    have go : ms.len < count := by change ms.val.length < count.val;omega
+    have lim := Slice.length_ineq xs
+    have fits := (monotone (show ms.val.length+1 ≤ count.val by omega)).trans space
+    rw [next] at fits
+    have one : (1#usize).val = 1 := by decide
+    have size : ms.len.val = ms.val.length := rfl
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := ms.len) (y := 1#usize) (by omega))
+    rw [size,one] at vk
+    obtain ⟨c,ts,q,run,vq,hc,ht⟩ := MaskRead.exact_decode xs a off data pos k (by omega)
+    let mask : ZkLayerMask Row := ⟨c,ts⟩
+    have entry : view mask = expected a off ms.val.length := by
+      simp only [view,mask,hc,ht,expected,cursor,vk]
+    obtain ⟨out,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec ms mask (by omega))
+    have len : out.val.length = ms.val.length+1 := by simp [eq]
+    have step : out.val.map view = layers a off out.val.length := by
+      rw [len,eq,List.map_append,inv,layers,layers,List.range_succ,List.map_append]
+      simp only [List.map_cons,List.map_nil,entry]
+    obtain ⟨result,tail,h⟩ := ih out q (by rw [len,next];omega) step (by omega) (by omega)
+    refine ⟨result,?_,h⟩
+    unfold decode_layers_loop
+    rw [loop]
+    unfold decode_layers_loop.body
+    unfold mask at push
+    simpa only [decode_layers_loop,decode_layers_loop.body,ite_eq_left go,ek,run,push,bind_tc_ok]
+      using tail
+
+theorem decoded (data : matchesAt xs a off) (count : Usize)
+    (space : total count.val ≤ xs.val.length) :
+    ∃ out, decode_layers ops ext4 xs count = ok out ∧
+      out.val.map view = layers a off count.val := by
+  exact loop_exact xs a off data count space (Vec.with_capacity _ count) 0#usize
+    (by change (0#usize).val = total 0;decide) rfl (Nat.zero_le _)
+
+theorem allocated (data : represents xs a) (start count : Usize)
+    (space : start.val + total count.val ≤ usable) :
+    ∃ len stop b out, layer_mask_len count 4#usize = ok (some len) ∧
+      reserve_aux start len auxLimit = ok (.Ok start,stop) ∧
+      borrow_aux xs start len auxLimit = ok (.Ok (start,b),stop) ∧
+      stop.val = start.val + total count.val ∧ b.val.length = total count.val ∧
+      decode_layers ops ext4 b count = ok out ∧
+      out.val.map view = layers a start.val count.val := by
+  have lim := Slice.length_ineq xs
+  have size := data.1
+  rcases length count with ⟨len,run,v⟩ | ⟨_,bad⟩
+  · obtain ⟨stop,b,reserve,buf,endPos,sz,h⟩ := MaskRead.borrow xs a data start len (by omega)
+    obtain ⟨out,read,eq⟩ := decoded b a start.val h count (by omega)
+    exact ⟨len,stop,b,out,run,reserve,buf,by omega,by omega,read,eq⟩
+  · omega
+
+theorem too_large (start count : Usize) (space : usable < start.val + total count.val) :
+    layer_mask_len count 4#usize = ok none ∨
+      ∃ len e, layer_mask_len count 4#usize = ok (some len) ∧
+        reserve_aux start len auxLimit = ok (.Err e,start) ∧
+        borrow_aux xs start len auxLimit = ok (.Err e,start) := by
+  rcases length count with ⟨len,run,v⟩ | ⟨none,_⟩
+  · have limit := calibrated_limit.2.2
+    rcases reserve_exact start len auxLimit with ⟨stop,_,endPos,h⟩ | ⟨h,_⟩ | ⟨stop,h,_⟩
+    · omega
+    · exact .inr ⟨len,.Overflow,run,h,by simp only [borrow_aux,h,bind_tc_ok]⟩
+    · exact .inr ⟨len,.Capacity stop,run,h,by simp only [borrow_aux,h,bind_tc_ok]⟩
+  · exact .inl none
+
+end
+end lift_budget.BorrowMask
+
+#print axioms lift_budget.BorrowMask.rejected
+#print axioms lift_budget.BorrowMask.next
+#print axioms lift_budget.BorrowMask.monotone
+#print axioms lift_budget.BorrowMask.even
+#print axioms lift_budget.BorrowMask.length
+#print axioms lift_budget.BorrowMask.loop_exact
+#print axioms lift_budget.BorrowMask.decoded
+#print axioms lift_budget.BorrowMask.allocated
+#print axioms lift_budget.BorrowMask.too_large

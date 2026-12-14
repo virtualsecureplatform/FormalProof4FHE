@@ -1026,28 +1026,33 @@ def extract_aux(path):
     # Check initialization, the returned slice and the plain prover callback.
     for name, pattern, digest in (
         ("AuxZkProver::commit_masked_mult", r"^    pub fn commit_masked_mult[(<].*?^    }",
-         "e837078bcc24638891e9b1f7f19b86e93c52c15ca15fba767bc2629bcb4bd8b0"),
+         "55727d42809bb95a55e9939afa0705b3676822d22eff290b043a3cbe8442baa6"),
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
-         "ad28ab704c108b1d07233b2c26e9826dcf00924cf0cc818ec27956236952dc8d"),
+         "6fd66bcede6187a61705b802bc245677037f158c4f5931817cc5a636c3eac6d3"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
          "466cac868a02e634019ca725325c9e4655b744e982dad267da30dbdf8cc11413"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
          "0cc3a117c2cdaa35c0279bc35e2951e895f3249e8d5a5760f8fe4fd584985551"),
         ("AuxZkProver::new", r"^    pub fn new<R: Rng .*?^    }",
          "7edd3900b7b53278242f75d55d71ffe775579d5679e21727e874d869c76d8785"),
+        ("AuxZkProver::alloc_slice", r"^    fn alloc_slice\(.*?^    }",
+         "91bab46ddea3a07ba920df376a747b5693bc34e13fd148ba87d36d00bdd96eeb"),
+        ("AuxZkProver::alloc_gkr_layer_masks", r"^    pub fn alloc_gkr_layer_masks\(\n.*?^    }",
+         "da02085f907044543b41a3ceefa7c6d608578c3791ed7f4d6909a855d47a1530"),
+        ("AuxZkVerifier::alloc_gkr_layer_masks", r"^    pub fn alloc_gkr_layer_masks\(&mut self,.*?^    }",
+         "67a316616768afc92ab3ba41fac00b386085de870eca671e9efde4881820f941"),
         ("AuxZkProver::alloc_base", r"^    pub fn alloc_base\([^\n]*Vec<F>.*?^    }",
-         "ebcbfb920eac9eb87c1b974d05d29f75e8e9c155213d18818139803d4b774e98"),
+         "7ba7f81d4a3b63a59ced505cfaaad591408b6aeea1db1912abfff99108180256"),
     ):
         bodies = re.findall(pattern, source, re.M | re.S)
         if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
             raise SystemExit(f"Review {name} against AuxPad.gold")
     alloc = re.findall(r"^    pub fn alloc_base\(.*?^    }", source, re.M | re.S)
-    if len(alloc) != 2 or any(
-        f.count("reserve_aux(&mut self.cursor, len, self.usable_limit)") != 1
-        or f.count("self.cursor") != count for f, count in zip(alloc, (2, 1))
-    ):
+    if (len(alloc) != 2 or alloc[0].count("self.alloc_slice(len)?") != 1
+            or alloc[1].count("reserve_aux(&mut self.cursor, len, self.usable_limit)") != 1
+            or alloc[1].count("self.cursor") != 1):
         raise SystemExit("Review prover and verifier cursor handoff")
     for stmt in ("let shamir_min = shamir_tail_len(initial_queries);",
                  "let b0 = blind_slot_offset(full_len, shamir_min, EF::D, 0);"):
@@ -1063,7 +1068,12 @@ def extract_aux(path):
             raise SystemExit(f"Review the auxiliary callback in {caller}")
     error, = re.findall(r"^enum AuxCursorError \{.*?^}", source, re.M | re.S)
     parts = [helper, error]
-    for name in ("mask_word", "decode_mask"):
+    layer, = re.findall(r"^    pub struct ZkLayerMask<EF: Field>.*?^    }", gkr, re.M | re.S)
+    # The projected extension interface keeps Copy and the coordinate methods.
+    parts.append(layer.replace("EF: Field", "EF"))
+    borrow, = re.findall(r"^fn borrow_aux<.*?^}", source, re.M | re.S)
+    parts.append(borrow)
+    for name in ("mask_word", "decode_mask", "decode_layers"):
         fn, = re.findall(rf"^fn {name}<F: Field,.*?^}}", source, re.M | re.S)
         parts.append(fn)
     mask, = re.findall(r"^    fn mask_round<T>\(.*?^    }", gkr, re.M | re.S)
@@ -1072,7 +1082,7 @@ def extract_aux(path):
                  "gate_suffix", "gate_remove", "gate_advance"):
         fn, = re.findall(rf"^fn {name}<T>\(.*?^}}", source, re.M | re.S)
         parts.append(fn)
-    for name in ("reserve_aux", "shamir_tail_len", "blind_slot_offset"):
+    for name in ("reserve_aux", "shamir_tail_len", "blind_slot_offset", "layer_mask_len"):
         fn, = re.findall(rf"^fn {name}\(.*?^}}", source, re.M | re.S)
         parts.append(fn)
     return "\n".join(parts) + "\n"
@@ -1367,6 +1377,7 @@ def main():
       + "\n" + proof.with_name("LiftGateSamples.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateMaskRun.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskRead.lean.in").read_text()
+      + "\n" + proof.with_name("LiftBorrowMask.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1731,7 +1742,10 @@ def main():
         "GateMaskRun.remove", "GateMaskRun.initial_loop", "GateMaskRun.initial", "GateMaskRun.start",
         "GateMaskRun.message", "GateMaskRun.online",
         "MaskRead.copy", "MaskRead.wrong_width", "MaskRead.word", "MaskRead.read_loop",
-        "MaskRead.exact_decode", "MaskRead.window", "MaskRead.online",
+        "MaskRead.exact_decode", "MaskRead.borrow", "MaskRead.window", "MaskRead.online",
+        "BorrowMask.rejected", "BorrowMask.next", "BorrowMask.monotone", "BorrowMask.even",
+        "BorrowMask.length", "BorrowMask.loop_exact", "BorrowMask.decoded", "BorrowMask.allocated",
+        "BorrowMask.too_large",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

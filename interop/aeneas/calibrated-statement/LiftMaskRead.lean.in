@@ -122,10 +122,33 @@ open WhirGateLoop (Checks Run)
 def represents := usable ≤ xs.val.length ∧
   ∀ j (h : j < xs.val.length), j < usable → stored (xs.val[j]'h) = a j
 
+theorem borrow (h : represents xs a) (start len : Usize)
+    (space : start.val + len.val ≤ usable) :
+    ∃ stop b, reserve_aux start len auxLimit = ok (.Ok start,stop) ∧
+      borrow_aux xs start len auxLimit = ok (.Ok (start,b),stop) ∧
+      stop.val = start.val + len.val ∧ b.val.length = len.val ∧ matchesAt b a start.val := by
+  obtain ⟨stop,ve⟩ := small_word _ space
+  have reserve := (reserved start len auxLimit start stop).2
+    ⟨rfl,ve,by rw [calibrated_limit.2.2,ve];exact space⟩
+  obtain ⟨size,data⟩ := h
+  obtain ⟨b,eb,vb,_⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec ⟨start,stop⟩ xs
+      (by change start.val ≤ stop.val;omega) (by change stop.val ≤ xs.val.length;omega))
+  change b.val = xs.val.slice start.val stop.val at vb
+  rw [List.slice,ve,Nat.add_sub_cancel_left] at vb
+  have bl : b.val.length = len.val := by
+    rw [vb,List.length_take,List.length_drop];omega
+  refine ⟨stop,b,reserve,?_,ve,bl,?_⟩
+  · simp only [borrow_aux,reserve,bind_tc_ok,Slice.index_SliceIndexRangeUsizeSliceInst,eb]
+  · intro j hj
+    rw [List.getElem_of_eq vb,List.getElem_take,List.getElem_drop]
+    apply data
+    omega
+
 def allocated (n : ℕ) (fit : n ≤ Usize.max) :=
   ∃ start len stop count : Usize, start.val = off ∧ len.val = (1+3*n)*4 ∧ count.val = n ∧
     reserve_aux start len auxLimit = ok (.Ok start,stop) ∧
-    ∃ b c ts q, core.slice.index.SliceIndexRangeUsizeSlice.index ⟨start,stop⟩ xs = ok b ∧
+    ∃ b c ts q, borrow_aux xs start len auxLimit = ok (.Ok (start,b),stop) ∧
       decode_mask ops ext4 b 0#usize count = ok (c,ts,q) ∧
       start.val + q.val = stop.val ∧ q.val = b.val.length ∧
       decode c = pad a off ∧ ts.val.map interpret = (GateMaskRun.terms a off fit).val
@@ -134,23 +157,9 @@ theorem window (h : represents xs a) (n : ℕ) (fit : n ≤ Usize.max)
     (space : off + (1+3*n)*4 ≤ usable) : allocated xs a off n fit := by
   obtain ⟨start,vs⟩ := small_word off (by omega)
   obtain ⟨len,vl⟩ := small_word ((1+3*n)*4) (by omega)
-  obtain ⟨stop,ve⟩ := small_word _ space
   obtain ⟨count,vc⟩ := small_word n (by omega)
-  have reserve := (reserved start len auxLimit start stop).2
-    ⟨rfl,by omega,by rw [calibrated_limit.2.2,ve];exact space⟩
-  obtain ⟨size,data⟩ := h
-  obtain ⟨b,eb,vb,_⟩ := WP.spec_imp_exists
-    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec ⟨start,stop⟩ xs
-      (by change start.val ≤ stop.val;omega) (by change stop.val ≤ xs.val.length;omega))
-  change b.val = xs.val.slice start.val stop.val at vb
-  rw [List.slice,vs,ve,Nat.add_sub_cancel_left] at vb
-  have bl : b.val.length = (1+3*n)*4 := by
-    rw [vb,List.length_take,List.length_drop];omega
-  have input : matchesAt b a off := by
-    intro j hj
-    rw [List.getElem_of_eq vb,List.getElem_take,List.getElem_drop]
-    apply data
-    omega
+  obtain ⟨stop,b,reserve,eb,ve,bl,input⟩ := borrow xs a h start len (by omega)
+  rw [vs] at input
   have zero : (0#usize).val = 0 := by decide
   obtain ⟨c,ts,q,run,vq,hc,ht⟩ := exact_decode b a off input 0#usize count (by omega)
   refine ⟨start,len,stop,count,vs,vl,vc,reserve,b,c,ts,q,eb,run,by omega,by omega,?_,?_⟩
@@ -182,5 +191,6 @@ end lift_budget.MaskRead
 #print axioms lift_budget.MaskRead.word
 #print axioms lift_budget.MaskRead.read_loop
 #print axioms lift_budget.MaskRead.exact_decode
+#print axioms lift_budget.MaskRead.borrow
 #print axioms lift_budget.MaskRead.window
 #print axioms lift_budget.MaskRead.online
