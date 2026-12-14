@@ -1030,7 +1030,7 @@ def extract_aux(path):
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
-         "6d142d47201c9a5def969d1b0b7dfc3d8b4b4272cca9520a1d7500edef0bba5b"),
+         "7875c09a93fbf475c73eb0c7f82378390f9a83a7232457b64b4d1d33d688893a"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
          "466cac868a02e634019ca725325c9e4655b744e982dad267da30dbdf8cc11413"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
@@ -1063,6 +1063,9 @@ def extract_aux(path):
             raise SystemExit(f"Review the auxiliary callback in {caller}")
     error, = re.findall(r"^enum AuxCursorError \{.*?^}", source, re.M | re.S)
     parts = [helper, error]
+    for name in ("fold_gate_pair", "fold_gate_tables"):
+        fn, = re.findall(rf"^fn {name}<T>\(.*?^}}", source, re.M | re.S)
+        parts.append(fn)
     for name in ("reserve_aux", "shamir_tail_len", "blind_slot_offset"):
         fn, = re.findall(rf"^fn {name}\(.*?^}}", source, re.M | re.S)
         parts.append(fn)
@@ -1233,6 +1236,10 @@ def main():
         generated = generated.replace(f"@[discriminant isize]\ninductive {enum}",
                                       f"inductive {enum}")
     generated = generated.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
+    # Std-only imports omit the trait metadata attribute. Keep the generated
+    # operation dictionaries and every call in the extracted gate loop.
+    for op in ("Add", "Sub", "Mul"):
+        generated = generated.replace(f'@[rust_trait "core::ops::arith::{op}"]\n', "")
     generated = generated.replace('@[reducible, rust_type "core::marker::PhantomData"]', '@[reducible]')
     proof = root / "interop/aeneas/calibrated-statement/LiftBudgetProof.lean.in"
     # The larger import set reserves Lean's 'over' token. Escape the
@@ -1350,6 +1357,7 @@ def main():
       + "\n" + proof.with_name("LiftDiagonal.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateFold.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateOnline.lean.in").read_text()
+      + "\n" + proof.with_name("LiftGateUpdate.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1702,6 +1710,11 @@ def main():
         "GateFold.gold",
         "GateFold.rounds_ok", "GateFold.transcript", "GateFold.checks", "GateFold.receipt",
         "GateFold.delivered", "GateFold.online",
+        "GateUpdate.read", "GateUpdate.step", "GateUpdate.loop_run", "GateUpdate.start",
+        "GateUpdate.execute", "GateUpdate.trimmed", "GateUpdate.advance_ok", "GateUpdate.prefix_ok",
+        "GateUpdate.input_ok", "GateUpdate.all_rounds", "GateUpdate.capacity", "GateUpdate.value_ok",
+        "GateUpdate.last", "GateUpdate.ramp_exact", "GateUpdate.diff_eq", "GateUpdate.sample_eq",
+        "GateUpdate.evals_eq", "GateUpdate.current", "GateUpdate.computed", "GateUpdate.online",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

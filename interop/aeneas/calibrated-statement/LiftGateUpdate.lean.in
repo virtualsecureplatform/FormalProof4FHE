@@ -1,0 +1,378 @@
+namespace lift_budget.GateUpdate
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open GateFold (mix state)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+def plus : core.ops.arith.Add K K K := ⟨fun a b => ok (a+b)⟩
+def minus : core.ops.arith.Sub K K K := ⟨fun a b => ok (a-b)⟩
+def times : core.ops.arith.Mul K K K := ⟨fun a b => ok (a*b)⟩
+variable (cp : core.marker.Copy K) (z : K)
+
+def nextRow (t : ℕ → K) (b : ℕ) := mix (t (2*b)) (t (2*b+1)) z
+
+/-- Positions strictly below the cursor hold new outputs. All remaining
+positions, including both inputs of each future iteration, are unchanged. -/
+structure Progress (n p : ℕ) (t : ℕ → K) (xs : Slice K) : Prop where
+  size : xs.val.length = 2*n
+  done : ∀ b < p, xs.val[b]? = some (nextRow z t b)
+  pending : ∀ b, p ≤ b → b < 2*n → xs.val[b]? = some (t b)
+
+theorem read {n p : ℕ} {t : ℕ → K} {xs : Slice K}
+    (h : Progress z n p t xs) (i : Usize) (lo : p ≤ i.val) (hi : i.val < 2*n) :
+    Slice.index_usize xs i = ok (t i.val) := by
+  have lt : i.val < xs.val.length := by rw [h.size]; exact hi
+  obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i lt)
+  have eq := h.pending _ lo hi
+  rw [List.getElem?_eq_getElem lt] at eq
+  rw [ev,hv,Option.some.inj eq]
+
+theorem step {n : ℕ} {t : ℕ → K} {xs : Slice K} (j : Usize)
+    (h : Progress z n j.val t xs) (go : j.val < n) :
+    ∃ out, fold_gate_pair cp plus minus times xs j z = ok out ∧
+      Progress z n (j.val+1) t out := by
+  have one : (1#usize).val = 1 := by decide
+  have two : (2#usize).val = 2 := by decide
+  have lim := Slice.length_ineq xs
+  rw [h.size] at lim
+  obtain ⟨l,el,vl⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := 2#usize) (y := j) (by rw [two];omega))
+  rw [two] at vl
+  obtain ⟨r,er,vr⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := l) (y := 1#usize) (by omega))
+  rw [one,vl] at vr
+  have low := read z h l (by omega) (by omega)
+  have high := read z h r (by omega) (by omega)
+  rw [vl] at low
+  rw [vr] at high
+  have lt : j.val < xs.val.length := by rw [h.size];omega
+  obtain ⟨ys,ey,rfl⟩ := WP.spec_imp_exists (Slice.update_spec xs j (nextRow z t j.val) lt)
+  refine ⟨xs.set j (nextRow z t j.val),?_,?_⟩
+  · simp only [fold_gate_pair,el,low,er,high,bind_tc_ok,plus,minus,times]
+    exact ey
+  constructor
+  · rw [Slice.set_val_eq,List.length_set,h.size]
+  · intro b hb
+    rw [Slice.set_val_eq,List.getElem?_set]
+    by_cases e : j.val = b
+    · subst b
+      simp [lt]
+    · rw [ite_eq_right e,h.done b (by omega)]
+  · intro b hb hi
+    rw [Slice.set_val_eq,List.getElem?_set,ite_eq_right (by omega),h.pending b (by omega) hi]
+
+abbrev Five (A : Type) := A × A × A × A × A
+abbrev Rows := Five (Slice K)
+abbrev Tables := Five (ℕ → K)
+
+def All {A B : Type} (P : A → B → Prop) (t : Five A) (s : Five B) :=
+  P t.1 s.1 ∧ P t.2.1 s.2.1 ∧ P t.2.2.1 s.2.2.1 ∧
+    P t.2.2.2.1 s.2.2.2.1 ∧ P t.2.2.2.2 s.2.2.2.2
+
+def driver (half j : Usize) (xs : Rows) :=
+  fold_gate_tables_loop cp plus minus times xs.1 xs.2.1 xs.2.2.1 xs.2.2.2.1 xs.2.2.2.2 z half j
+
+theorem loop_run {t : Tables} (half j : Usize) (xs : Rows)
+    (le : j.val ≤ half.val) (h : All (Progress z half.val j.val) t xs) :
+    ∃ out, driver cp z half j xs = ok out ∧ All (Progress z half.val half.val) t out := by
+  induction rem : half.val - j.val generalizing j xs with
+  | zero =>
+    have stop : ¬ j < half := by change ¬ j.val < half.val; omega
+    refine ⟨xs,?_,?_⟩
+    · unfold driver fold_gate_tables_loop
+      rw [loop]
+      unfold fold_gate_tables_loop.body
+      simp only [ite_eq_right stop]
+    · rw [show j.val = half.val by omega] at h
+      exact h
+  | succ k ih =>
+    have go : j.val < half.val := by omega
+    have lt : j < half := go
+    have one : (1#usize).val = 1 := by decide
+    have bound : half.val ≤ Usize.max := by scalar_tac
+    obtain ⟨l,el,vl⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := 1#usize) (by omega))
+    rw [one] at vl
+    obtain ⟨e,ee,he⟩ := step cp z j h.1 go
+    obtain ⟨a,ea,ha⟩ := step cp z j h.2.1 go
+    obtain ⟨b,eb,hb⟩ := step cp z j h.2.2.1 go
+    obtain ⟨c,ec,hc⟩ := step cp z j h.2.2.2.1 go
+    obtain ⟨r,er,hr⟩ := step cp z j h.2.2.2.2 go
+    obtain ⟨out,tail,done⟩ := ih l (e,a,b,c,r) (by omega)
+      (by rw [vl];exact ⟨he,ha,hb,hc,hr⟩) (by omega)
+    refine ⟨out,?_,done⟩
+    unfold driver fold_gate_tables_loop
+    rw [loop]
+    unfold fold_gate_tables_loop.body
+    simpa only [driver,fold_gate_tables_loop,fold_gate_tables_loop.body,ite_eq_left lt,
+      ee,ea,eb,ec,er,el,bind_tc_ok] using tail
+
+def run (xs : Rows) :=
+  fold_gate_tables cp plus minus times xs.1 xs.2.1 xs.2.2.1 xs.2.2.2.1 xs.2.2.2.2 z
+
+def Contains (n : ℕ) (t : ℕ → K) (xs : Slice K) :=
+  xs.val.length = n ∧ ∀ b < n, xs.val[b]? = some (t b)
+
+theorem start {n : ℕ} {t : ℕ → K} {xs : Slice K} (h : Contains (2*n) t xs) :
+    Progress z n 0 t xs := ⟨h.1,fun _ hb => (Nat.not_lt_zero _ hb).elim,fun b _ => h.2 b⟩
+
+theorem execute {n : ℕ} {t : Tables} (xs : Rows) (h : All (Contains (2*n)) t xs) :
+    ∃ out, run cp z xs = ok out ∧ All (Progress z n n) t out := by
+  have two : (2#usize).val = 2 := by decide
+  obtain ⟨half,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec xs.2.1.len (y := 2#usize) (by decide))
+  change half.val = xs.2.1.val.length / _ at vh
+  rw [h.2.1.1,two] at vh
+  have size : half.val = n := by omega
+  have zero : (0#usize).val = 0 := by decide
+  obtain ⟨out,exec,post⟩ := loop_run cp z (t := t) half 0#usize xs (by omega)
+    (by rw [size,zero];exact ⟨start z h.1,start z h.2.1,start z h.2.2.1,
+      start z h.2.2.2.1,start z h.2.2.2.2⟩)
+  rw [size] at post
+  exact ⟨out,by simpa only [run,fold_gate_tables,eh,bind_tc_ok,driver] using exec,post⟩
+
+def mapFive {A B : Type} (f : A → B) (xs : Five A) : Five B :=
+  (f xs.1,f xs.2.1,f xs.2.2.1,f xs.2.2.2.1,f xs.2.2.2.2)
+
+def trim (n : ℕ) (xs : Slice K) : Slice K :=
+  ⟨xs.val.take n,by rw [List.length_take];exact (min_le_right _ _).trans xs.property⟩
+
+theorem trimmed {n : ℕ} {t : ℕ → K} {xs : Slice K} (h : Progress z n n t xs) :
+    Contains n (nextRow z t) (trim n xs) := by
+  constructor
+  · change (xs.val.take n).length = n
+    rw [List.length_take,h.size];omega
+  · intro b hb
+    change (xs.val.take n)[b]? = _
+    rw [List.getElem?_take,ite_eq_left hb,h.done b hb]
+
+/-- Model the five following Vec::truncate calls by taking the live prefixes. -/
+def advance (xs : Rows) : Result Rows := do
+  let out ← run cp z xs
+  pure (mapFive (trim (xs.2.1.val.length / 2)) out)
+
+theorem advance_ok {n : ℕ} {t : Tables} (xs : Rows) (h : All (Contains (2*n)) t xs) :
+    ∃ out, advance cp z xs = ok out ∧ All (Contains n) (mapFive (nextRow z) t) out := by
+  obtain ⟨ys,ey,p⟩ := execute cp z xs h
+  refine ⟨mapFive (trim n) ys,?_,trimmed z p.1,trimmed z p.2.1,trimmed z p.2.2.1,
+    trimmed z p.2.2.2.1,trimmed z p.2.2.2.2⟩
+  simp only [advance,ey,bind_tc_ok,h.2.1.1,show 2*n/2 = n by omega]
+  rfl
+
+open WhirGateCubic (Vec)
+variable {k : ℕ} (x : Vec k) (t : Tables)
+
+def after (l : ℕ) := mapFive (fun s => state x s l) t
+
+def rounds (xs : Rows) : ℕ → Result Rows
+  | 0 => ok xs
+  | l+1 => do
+    let prev ← rounds xs l
+    if h : l < k then advance cp (x ⟨l,h⟩) prev else fail .panic
+
+theorem prefix_ok {xs : Rows} (initial : All (Contains (2^k)) t xs) (l : ℕ) (le : l ≤ k) :
+    ∃ out, rounds cp x xs l = ok out ∧ All (Contains (2^(k-l))) (after x t l) out := by
+  induction l with
+  | zero =>
+    refine ⟨xs,rfl,?_⟩
+    rw [Nat.sub_zero]
+    exact initial
+  | succ l ih =>
+    obtain ⟨ys,ey,pre⟩ := ih (by omega)
+    have width : (2 : ℕ)^(k-l) = 2*2^(k-(l+1)) := by
+      rw [show k-l = k-(l+1)+1 by omega,pow_succ,mul_comm]
+    rw [width] at pre
+    obtain ⟨out,eo,done⟩ := advance_ok cp (x ⟨l,le⟩) ys pre
+    have fold (a : ℕ → K) :
+        state x a (l+1) = nextRow (x ⟨l,le⟩) (state x a l) := by
+      funext b
+      rw [state]
+      simp only [dite_eq_left (show l < k from le)]
+      rfl
+    refine ⟨out,?_,?_⟩
+    · simp only [rounds,ey,bind_tc_ok,dite_eq_left (show l < k from le),eo]
+    · simp only [after,mapFive,fold]
+      exact done
+
+def input (n : ℕ) (fit : n ≤ Usize.max) (a : ℕ → K) : Slice K :=
+  ⟨List.ofFn (fun j : Fin n => a j.val),by rw [List.length_ofFn];exact fit⟩
+
+theorem input_ok (n : ℕ) (fit : n ≤ Usize.max) (a : ℕ → K) :
+    Contains n a (input n fit a) := by
+  refine ⟨List.length_ofFn,?_⟩
+  intro b hb
+  rw [List.getElem?_eq_getElem (by rw [show (input n fit a).val.length = n from List.length_ofFn];exact hb)]
+  simp [input]
+
+theorem all_rounds (fit : 2^k ≤ Usize.max) (l : ℕ) (le : l ≤ k) :
+    ∃ out, rounds cp x (mapFive (input (2^k) fit) t) l = ok out ∧
+      All (Contains (2^(k-l))) (after x t l) out :=
+  prefix_ok cp x t ⟨input_ok _ fit _,input_ok _ fit _,input_ok _ fit _,input_ok _ fit _,
+    input_ok _ fit _⟩ l le
+
+open WhirGateLayout (Circuit)
+open WhirGateSteps (Msg)
+open WhirOtp (Memory)
+open GateFold (build extend left right output pads pair raw newton maskPoly emitted finish)
+
+variable {n m : ℕ} (c : Circuit n m k) (a g : Memory) (r : Vec k) (rho : K)
+
+def tables : Tables :=
+  (build r,extend (left c a),extend (right c a),extend (output (k := k) g),extend (pads c a))
+
+include c in
+theorem capacity : 2^k ≤ Usize.max := by
+  have h := c.capacity
+  rw [(WhirStageWeights.layout 0).1] at h
+  have small : 32264 ≤ Usize.max := by scalar_tac
+  omega
+
+def initial : Rows := mapFive (input (2^k) (capacity c)) (tables c a g r)
+
+def value (xs : Slice K) (j : ℕ) := xs.val[j]?.getD 0
+
+theorem value_ok {w : ℕ} {v : ℕ → K} {xs : Slice K} (h : Contains w v xs)
+    (j : ℕ) (hj : j < w) : value xs j = v j := by rw [value,h.2 _ hj];rfl
+
+def terminal (xs : Rows) : Msg :=
+  ![value xs.2.1 0,value xs.2.2.1 0,value xs.2.2.2.1 0,value xs.2.2.2.2 0]
+
+theorem last :
+    ∃ xs, rounds cp x (initial c a g r) k = ok xs ∧
+      terminal xs = GateFold.finish x c a g := by
+  obtain ⟨xs,run,h⟩ := all_rounds cp x (tables c a g r) (capacity c) k le_rfl
+  have pos : 0 < (2:ℕ)^(k-k) := by positivity
+  refine ⟨xs,run,?_⟩
+  rw [terminal,value_ok h.2.1 _ pos,value_ok h.2.2.1 _ pos,value_ok h.2.2.2.1 _ pos,
+    value_ok h.2.2.2.2 _ pos]
+  rfl
+
+/-- Successive additions in the inner sample loop start at the even
+entry and use the difference between the odd and even entries. -/
+def ramp (lo delta : K) : ℕ → K
+  | 0 => lo
+  | j+1 => ramp lo delta j + delta
+
+theorem ramp_exact (lo hi : K) (j : ℕ) : ramp lo (hi-lo) j = mix lo hi j := by
+  induction j with
+  | zero => simp [ramp,mix]
+  | succ j ih => rw [ramp,ih,Nat.cast_succ,mix,mix]; ring
+
+def sample (xs : Slice K) (b j : ℕ) :=
+  let lo := value xs (2*b)
+  ramp lo (value xs (2*b+1) - lo) j
+
+def diff (xs ys : Slice K) (b j : ℕ) :=
+  let lo := value xs (2*b) - value ys (2*b)
+  let hi := value xs (2*b+1) - value ys (2*b+1)
+  ramp lo (hi-lo) j
+
+theorem diff_eq (xs ys : Slice K) (b j : ℕ) :
+    diff xs ys b j = sample xs b j - sample ys b j := by
+  simp only [diff,sample,ramp_exact,mix]
+  ring
+
+variable (i : Fin k)
+
+theorem sample_eq {v : ℕ → K} {xs : Slice K}
+    (h : Contains (2^(k-i.val)) (state x v i.val) xs)
+    (b : Fin (2^(k-(i.val+1)))) (j : ℕ) :
+    sample xs b.val j = pair x i v b.val j := by
+  have lim := GateFold.bound i b.val b.isLt
+  simp only [sample,ramp_exact,value_ok h _ lim.1,value_ok h _ lim.2,pair]
+
+def evals (xs : Rows) (j : Fin 4) :=
+  ∑ b : Fin (xs.2.1.val.length/2),
+    sample xs.1 b.val j.val *
+    (sample xs.2.1 b.val j.val * sample xs.2.2.1 b.val j.val -
+      diff xs.2.2.2.1 xs.2.2.2.2 b.val j.val)
+
+theorem evals_eq {xs : Rows}
+    (h : All (Contains (2^(k-i.val))) (after x (tables c a g r) i.val) xs) :
+    evals xs = fun j => raw x i c a g r j.val := by
+  funext j
+  have size : xs.2.1.val.length/2 = 2^(k-(i.val+1)) := by
+    rw [h.2.1.1,show k-i.val = k-(i.val+1)+1 by omega,pow_succ]
+    omega
+  unfold evals raw
+  rw [size]
+  apply Finset.sum_congr rfl
+  intro b _
+  rw [diff_eq,sample_eq x i h.1 b,sample_eq x i h.2.1 b,sample_eq x i h.2.2.1 b,
+    sample_eq x i h.2.2.2.1 b,sample_eq x i h.2.2.2.2 b]
+  rfl
+
+def message (xs : Rows) : Msg :=
+  fun j => newton (evals xs) j + rho * maskPoly x i a c.gm j
+
+theorem current :
+    ∃ xs, rounds cp x (initial c a g r) i.val = ok xs ∧
+      message x c a rho i xs = emitted x i c a g r rho := by
+  obtain ⟨xs,exec,h⟩ := all_rounds cp x (tables c a g r) (capacity c) i.val i.isLt.le
+  refine ⟨xs,exec,?_⟩
+  unfold message
+  rw [evals_eq x c a g r i h]
+  rfl
+
+open AuxFour (Front)
+open Diagonal (StageData memory)
+open GateFold (batch pack Choices Source)
+open WhirGateLoop (Batch Checks Run)
+open InputIndexedOracle (Input)
+
+variable (front : Front) (s : StageData n m k) (fl : Choices k)
+
+def recorded (buf : Fin k → Rows) (finalRows : Rows) : Batch k where
+  y := (batch front s fl).y
+  polys j := pack (message s.x s.circuit (memory front 0) s.rho j (buf j)) (fl.coeffs j)
+  sent := pack (terminal finalRows) fl.terminal
+  rs := s.r
+  rho := s.rho
+  zs := s.x
+
+def history (buf : Fin k → Rows) (finalRows : Rows) :=
+  let start := initial s.circuit (memory front 0) (memory front 3) s.r
+  (∀ j, rounds cp s.x start j.val = ok (buf j)) ∧ rounds cp s.x start k = ok finalRows
+
+theorem computed :
+    ∃ buf finalRows, history cp front s buf finalRows ∧
+      recorded front s fl buf finalRows = batch front s fl := by
+  choose buf run eq using current cp s.x s.circuit (memory front 0) (memory front 3) s.r s.rho
+  obtain ⟨ys,done,term⟩ := last cp s.x s.circuit (memory front 0) (memory front 3) s.r
+  refine ⟨buf,ys,⟨run,done⟩,?_⟩
+  simp only [recorded,batch,eq,term]
+
+/-- All online gate frames and checks agree with the in-place slice
+updates, including the terminal values after the last truncation. -/
+theorem online [NeZero k] (src : Source n m k) {res : Input × StageData n m k}
+    (ok : (GateFold.execute front src).1 = some res) :
+    ∃ buf finalRows, history cp front res.2 buf finalRows ∧
+      let b := recorded front res.2 src.flags buf finalRows
+      Checks b ∧ Nonempty (Run b src.digest src.world (GateFold.execute front src).2 src.start res.1) := by
+  obtain ⟨buf,ys,exec,eq⟩ := computed cp front res.2 src.flags
+  refine ⟨buf,ys,exec,?_⟩
+  rw [eq]
+  exact (GateFold.receipt front src ok).2.2
+
+end
+end lift_budget.GateUpdate
+
+#print axioms lift_budget.GateUpdate.read
+#print axioms lift_budget.GateUpdate.step
+#print axioms lift_budget.GateUpdate.loop_run
+#print axioms lift_budget.GateUpdate.start
+#print axioms lift_budget.GateUpdate.execute
+#print axioms lift_budget.GateUpdate.trimmed
+#print axioms lift_budget.GateUpdate.advance_ok
+#print axioms lift_budget.GateUpdate.prefix_ok
+#print axioms lift_budget.GateUpdate.input_ok
+#print axioms lift_budget.GateUpdate.all_rounds
+#print axioms lift_budget.GateUpdate.capacity
+#print axioms lift_budget.GateUpdate.value_ok
+#print axioms lift_budget.GateUpdate.last
+#print axioms lift_budget.GateUpdate.ramp_exact
+#print axioms lift_budget.GateUpdate.diff_eq
+#print axioms lift_budget.GateUpdate.sample_eq
+#print axioms lift_budget.GateUpdate.evals_eq
+#print axioms lift_budget.GateUpdate.current
+#print axioms lift_budget.GateUpdate.computed
+#print axioms lift_budget.GateUpdate.online
