@@ -160,3 +160,100 @@ end lift_budget.CanonicalBatch
 #print axioms lift_budget.CanonicalBatch.query_rows
 #print axioms lift_budget.CanonicalBatch.checked
 #print axioms lift_budget.CanonicalBatch.build_exact
+namespace lift_budget.CanonicalBatch
+
+open FormalProof4FHE.HasteBoots
+open Coordinates (Row decode assemble assemble_read)
+open QuerySeed (multiply multiply_exact encode encode_exact add_exact weighted weighted_append)
+open Transpose (stored)
+noncomputable section
+
+def fromBase (v : U64) := assemble ![v,0#u64,0#u64,0#u64]
+
+theorem fromBase_exact (v : U64) :
+    decode (fromBase v) = algebraMap NativeFields.Goldilocks WhirGoldFour.K (stored v) := by
+  rw [QuerySeed.decode_quartic]
+  simp only [fromBase,assemble_read,gold_arithmetic.quarticValue]
+  change algebraMap _ _ (stored v) + algebraMap _ _ (stored 0#u64) * _ +
+    algebraMap _ _ (stored 0#u64) * _ + algebraMap _ _ (stored 0#u64) * _ = _
+  simp [QuerySelect.zero]
+
+def verifyRow (gamma : Row) : List U64 → Row → Row → Result (Row × Row)
+  | [], power, claim => ok (power,claim)
+  | v::vs, power, claim => do
+    let term ← multiply (power,fromBase v)
+    let next ← multiply (power,gamma)
+    verifyRow gamma vs next (ExtensionRows.add claim term)
+
+def verifyRows (gamma : Row) : List RowVec → Row → Row → Result (Row × Row)
+  | [], power, claim => ok (power,claim)
+  | v::vs, power, claim => do
+    let (next,sum) ← verifyRow gamma v.val power claim
+    verifyRows gamma vs next sum
+
+theorem verifyRow_exact (gamma : Row) (xs : List U64) (offset : ℕ) (p c : Row)
+    (hp : decode p = decode gamma ^ offset) :
+    ∃ power claim, verifyRow gamma xs p c = ok (power,claim) ∧
+      decode power = decode gamma ^ (offset+xs.length) ∧
+      decode claim = decode c + weighted (decode gamma) offset xs := by
+  induction xs generalizing offset p c with
+  | nil => exact ⟨p,c,rfl,hp,by simp [weighted]⟩
+  | cons v vs ih =>
+    obtain ⟨term,et,ht⟩ := multiply_exact p (fromBase v)
+    obtain ⟨next,en,hn⟩ := multiply_exact p gamma
+    obtain ⟨power,claim,run,hpow,hclaim⟩ := ih (offset+1) next (ExtensionRows.add c term)
+      (by rw [hn,hp,pow_succ])
+    refine ⟨power,claim,?_,?_,?_⟩
+    · simp only [verifyRow,et,en,bind_tc_ok,run]
+    · rw [hpow,List.length_cons,show offset+1+vs.length = offset+(vs.length+1) by omega]
+    · rw [hclaim,add_exact,ht,hp,fromBase_exact,add_assoc,← List.singleton_append,
+        weighted_append]
+      simp [weighted]
+
+theorem verifyRows_exact (gamma : Row) (xs : List RowVec) (offset : ℕ) (p c : Row)
+    (hp : decode p = decode gamma ^ offset) :
+    ∃ power claim, verifyRows gamma xs p c = ok (power,claim) ∧
+      decode claim = decode c + weighted (decode gamma) offset (xs.flatMap fun x => x.val) := by
+  induction xs generalizing offset p c with
+  | nil => exact ⟨p,c,rfl,by simp [weighted]⟩
+  | cons v vs ih =>
+    obtain ⟨next,sum,row,hn,hs⟩ := verifyRow_exact gamma v.val offset p c hp
+    obtain ⟨power,claim,run,hclaim⟩ := ih _ next sum hn
+    refine ⟨power,claim,?_,?_⟩
+    · simp only [verifyRows,row,bind_tc_ok,run]
+    · rw [hclaim,hs,add_assoc,List.flatMap_cons,weighted_append]
+
+variable {E : Type} (matrixError shapeError countError : E) (w vars : Usize)
+
+/-- The plain prover and verifier compute the same field element for a common gamma. -/
+theorem agree (schedule : MatrixPair U64 → WeightBlocks.Tree) (tree : WeightBlocks.Tree)
+    (pos : 0 < w.val) (laneVars totalVars : ℕ)
+    (width : w.val ≤ 2^laneVars) (space : vars.val+laneVars ≤ totalVars)
+    (cap : 2^totalVars ≤ Usize.max) (qs : Slice PairVec) (vs : Slice RowVec)
+    (queries : Queries) (values : Values) (gamma : Row)
+    (h : claims matrixError shapeError countError w vars qs vs = ok (.Ok (queries,values))) :
+    ∃ out claim, WeightLayout.build tree w vars.val laneVars totalVars width space cap
+      (QuerySeed.pairRows (frames schedule queries.val) (values.val.map fun v => v.deref)) gamma = ok (out,claim) ∧
+      out.val.length = 2^totalVars ∧
+      QueryBatch.Holds (2^laneVars) (2^(totalVars-laneVars)) out
+        (WeightLayout.padded w.val (2^vars.val)
+          (QueryBatch.accumulate w.val 0 (QuerySeed.queryJobs w.val (decode gamma) (frames schedule qs.val) 0) 0)) ∧
+      decode claim = weighted (decode gamma) 0 (vs.val.flatMap fun v => v.val) ∧
+      ∃ power result, verifyRows gamma values.val (encode 1) (encode 0) = ok (power,result) ∧
+        decode result = decode claim := by
+  obtain ⟨out,claim,run,size,grid,eq⟩ := build_exact matrixError shapeError countError w vars
+    schedule tree pos laneVars totalVars width space cap qs vs queries values gamma h
+  obtain ⟨_,_,rel⟩ := checked matrixError shapeError countError w vars qs vs queries values h
+  obtain ⟨_,flat⟩ := rows_exact w _ _ rel
+  obtain ⟨power,result,call,ev⟩ := verifyRows_exact gamma values.val 0 (encode 1) (encode 0)
+    (by rw [encode_exact,pow_zero])
+  refine ⟨out,claim,run,size,grid,eq,power,result,call,?_⟩
+  rw [ev,encode_exact,zero_add,flat,weighted_norm,eq]
+
+end
+end lift_budget.CanonicalBatch
+
+#print axioms lift_budget.CanonicalBatch.fromBase_exact
+#print axioms lift_budget.CanonicalBatch.verifyRow_exact
+#print axioms lift_budget.CanonicalBatch.verifyRows_exact
+#print axioms lift_budget.CanonicalBatch.agree

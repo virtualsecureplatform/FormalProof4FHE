@@ -99,6 +99,28 @@ def check_inverse_sources(source):
         raise SystemExit("Review the concrete-ntt scalar inverse and plan against the new revision")
 
 
+def check_plain_claim_sources(source):
+    """Pin the plain branches through claim construction and the base-field embedding."""
+    whir = (source / "pcs/src/matrix_weighted/whir.rs").read_text()
+    for name, stop, digest in (
+        ("open_many", "use rayon::prelude::*;",
+         "540a1efc0e9da33de8c8000b3cbd61401e2cadbbfa810ba3b765ec3cc661db1f"),
+        ("verify_many", "|all_alphas|",
+         "1f87e1c284d6a43e14221b02fe5802e20595817b4d1871eb50bffdbad3fc430e"),
+    ):
+        _, body = whir.split(f"    pub fn {name}<")
+        prefix, marker, _ = body.partition(stop)
+        if not marker or hashlib.sha256(prefix.encode()).hexdigest() != digest:
+            raise SystemExit(f"Review the plain {name} claim against CanonicalBatch.agree")
+    extension = source / "algebra/src/extension"
+    embedding = (extension / "binomial_extension.rs").read_text()
+    helper = (extension / "helper.rs").read_text()
+    if ("fnfrom_base(b:F)->Self{Self{value:field_to_array(b),}}" not in re.sub(r"\s+", "", embedding)
+            or "fnfield_to_array<F:Field,constD:usize>(x:F)->[F;D]{"
+               "letmutarr=array::from_fn(|_|F::zero());arr[0]=x;arr}" not in re.sub(r"\s+", "", helper)):
+        raise SystemExit("Review the extension embedding against CanonicalBatch.fromBase_exact")
+
+
 def check_final_sources(source):
     """Detect changes to the Rust code modeled in WhirLiftFinal."""
     core = (source / "pcs/src/whir.rs").read_text()
@@ -1034,6 +1056,7 @@ def main():
     check_indexed_collect(args.source)
     check_inverse_sources(args.source)
     check_final_sources(args.source)
+    check_plain_claim_sources(args.source)
     plans = stage_plans(args.source)
     rs.write_text(extract(args.source / "pcs/src/matrix_weighted/whir.rs")
                   + extract_aux(args.source / "snarks/src/zk_aux.rs")
@@ -1284,6 +1307,8 @@ def main():
         "CanonicalBatch.read_norm", "CanonicalBatch.pair_norm", "CanonicalBatch.weighted_norm",
         "CanonicalBatch.rows_exact", "CanonicalBatch.query_rows", "CanonicalBatch.checked",
         "CanonicalBatch.build_exact",
+        "CanonicalBatch.fromBase_exact", "CanonicalBatch.verifyRow_exact",
+        "CanonicalBatch.verifyRows_exact", "CanonicalBatch.agree",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
