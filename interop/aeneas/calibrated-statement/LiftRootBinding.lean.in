@@ -1,0 +1,89 @@
+namespace lift_budget.RootBinding
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open TranscriptFrame (littleEndian)
+open WhirMultiProof (Descriptor)
+
+-- Digest512's Serialize implementation sends two fixed 32-byte arrays.
+def raw (d : Digest) : Input := (List.ofFn d).take 32 ++ (List.ofFn d).drop 32
+
+theorem raw_exact (d : Digest) : raw d = List.ofFn d := List.take_append_drop _ _
+
+def word (x : U32) : Input := x.bv.toLEBytes.map BitVec.toFin
+
+theorem word_exact (x : U32) : word x = littleEndian 4 x.val :=
+  HasteBootsExtractedBytes.bitvec_to_le_bytes 4 x.bv
+
+def bytes (tag : Slice U8) : Input := tag.val.map (fun x => x.bv.toFin)
+
+def fields (tag : Slice U8) (ctx tree : Digest) :=
+  littleEndian 8 (bytes tag).length ++ bytes tag ++ raw ctx ++ raw tree
+
+def single (digest : Input → Result Digest) (p : Slice U8 × Digest × Digest) :=
+  digest (fields p.1 p.2.1 p.2.2)
+
+def group (digest : Input → Result Digest) (p : Slice U8 × Digest × Digest × U32 × U32) :=
+  digest (fields p.1 p.2.1 p.2.2.1 ++ word p.2.2.2.1 ++ word p.2.2.2.2)
+
+def desc (tree : Digest) (i n : U32) : Descriptor :=
+  ⟨tree,⟨i.val,i.hmax⟩,⟨n.val,n.hmax⟩⟩
+
+def bindRoot (digest : Input → Result Digest) (ctx tree : Digest) (i n : U32) :=
+  bind_lift_root (BuiltinFn _ _) (BuiltinFn _ _) ctx tree i n (single digest) (group digest)
+
+theorem bind_exact (digest : Input → Result Digest) (ctx tree : Digest) (i n : U32) :
+    bindRoot digest ctx tree i n = digest (WhirLiftCache.bound ctx (desc tree i n)) := by
+  have one : (desc tree i n).count = 1 ↔ n = 1#u32 := by
+    constructor
+    · intro h; exact UScalar.eq_of_val_eq (congrArg Fin.val h)
+    · rintro rfl; rfl
+  have zero : (desc tree i n).slot = 0 ↔ i = 0#u32 := by
+    constructor
+    · intro h; exact UScalar.eq_of_val_eq (congrArg Fin.val h)
+    · rintro rfl; rfl
+  unfold bindRoot bind_lift_root WhirLiftCache.bound
+  have same : ((desc tree i n).count = 1 ∧ (desc tree i n).slot = 0) ↔
+      n = 1#u32 ∧ i = 0#u32 := and_congr one zero
+  by_cases hn : n = 1#u32
+  · by_cases hi : i = 0#u32
+    · rw [ite_eq_left (same.mpr ⟨hn,hi⟩),ite_eq_left hn,ite_eq_left hi]
+      simp only [core.array.Array.as_slice,BuiltinFn,single,fields,raw_exact]
+      rfl
+    · rw [ite_eq_right (mt same.mp (fun h => hi h.2)),ite_eq_left hn,ite_eq_right hi]
+      simp only [core.array.Array.as_slice,BuiltinFn,group,fields,raw_exact,word_exact]
+      rfl
+  · rw [ite_eq_right (mt same.mp (fun h => hn h.1)),ite_eq_right hn]
+    simp only [core.array.Array.as_slice,BuiltinFn,group,fields,raw_exact,word_exact]
+    rfl
+
+def lookup (cache : WhirMultiProof.Cache) (input : Input) : Result Digest :=
+  match cache input with
+  | some value => ok value
+  | none => .fail .panic
+
+theorem cached (cache : WhirMultiProof.Cache) (ctx tree output : Digest) (i n : U32) :
+    bindRoot (lookup cache) ctx tree i n = ok output ↔
+    cache (WhirLiftCache.bound ctx (desc tree i n)) = some output := by
+  rw [bind_exact]
+  unfold lookup
+  cases h : cache (WhirLiftCache.bound ctx (desc tree i n)) <;> simp
+
+theorem authenticated {b k : ℕ} (a : WhirLiftCache.Group)
+    (old final : WhirMultiProof.Cache) (safe : WhirLiftCache.Protected a b old final)
+    (tree : Digest) (i n : U32)
+    (bound : bindRoot (lookup final) a.ctx tree i n = ok a.commit)
+    (v : ℕ → WhirLiftCache.Block a.rows k) (indices : List ℕ) (aux : List Digest)
+    (proof : WhirMultiProof.Verified (WhirLiftCache.column a.ctx) v final tree b indices aux) :
+    WhirLiftCache.descriptor a old = desc tree i n ∧
+      ∀ j ∈ indices, WhirLiftCache.blockAt a b k old j = v j := by
+  exact WhirLiftCache.authenticated a safe (desc tree i n) ((cached _ _ _ _ _ _).mp bound)
+    v indices aux proof
+
+end lift_budget.RootBinding
+
+#print axioms lift_budget.RootBinding.raw_exact
+#print axioms lift_budget.RootBinding.word_exact
+#print axioms lift_budget.RootBinding.bind_exact
+#print axioms lift_budget.RootBinding.cached
+#print axioms lift_budget.RootBinding.authenticated

@@ -1,0 +1,591 @@
+
+namespace lift_budget.CheckedLift
+open alloc.vec
+open Otp (Output Group)
+abbrev Stage (T : Type) := Vec (Vec (Vec T))
+
+variable {S Q F E C Err I : Type}
+  (alloc : core.ops.function.FnMut C Usize (core.result.Result Usize Err))
+  (idx : core.ops.function.Fn I S (Slice Usize)) (stages : Slice S) (indices : I)
+  (queries : Slice (Vec Q)) (pos : Slice (Vec (Option Usize)))
+  (layouts : Slice LiftRowLayout) (width dim : Usize)
+  (rows : Slice (Stage F)) (cross : Slice (Vec E)) (start : C)
+
+structure Valid (rs : Vec Group) (cs : Group) : Prop where
+  count : rows.len = stages.len
+  rowPlan : otp_row_blocks idx stages indices queries layouts width = ok (some rs)
+  rowPass : lift_row_mismatch rows rs.deref = ok none
+  crossPlan : otp_cross_blocks pos layouts dim = ok (some cs)
+  crossPass : lift_cross_fit cross cs.deref = ok true
+
+def finish : core.result.Result Output Err → core.result.Result Output LiftOffsetError
+  | .Ok os => .Ok os
+  | .Err _ => .Err .Allocation
+
+theorem peel {A B : Type} {x : Result A} {f : A → Result B} {y : B}
+    (h : (x >>= f) = ok y) : ∃ a, x = ok a ∧ f a = ok y := by
+  cases x with
+  | ok a => exact ⟨a,rfl,h⟩
+  | fail _ => cases h
+  | div => cases h
+
+/-- Preflight rejection leaves any allocator untouched. Upon reaching
+allocation, return exactly the allocator's final state, even on failure. -/
+theorem classify {r : core.result.Result Output LiftOffsetError} {stop : C}
+    (run : checked_lift_offsets alloc idx stages indices queries pos layouts width dim rows cross start =
+      ok (r,stop)) :
+    (∃ e, r = .Err e ∧ e ≠ .Allocation ∧ stop = start) ∨
+    ∃ rs cs v, Valid idx stages indices queries pos layouts width dim rows cross rs cs ∧
+      lift_otp_offsets alloc rs.deref cs.deref dim start = ok (v,stop) ∧ r = finish v := by
+  simp only [checked_lift_offsets] at run
+  split at run
+  · cases run
+    exact .inl ⟨_,rfl,by simp⟩
+  next count =>
+    obtain ⟨rs,hr,h⟩ := peel run
+    cases rs with
+    | none => cases h; exact .inl ⟨_,rfl,by simp⟩
+    | some rs =>
+      obtain ⟨err,he,h⟩ := peel h
+      cases err with
+      | some e => cases h; exact .inl ⟨_,rfl,by simp⟩
+      | none =>
+        obtain ⟨cs,hc,h⟩ := peel h
+        cases cs with
+        | none => cases h; exact .inl ⟨_,rfl,by simp⟩
+        | some cs =>
+          obtain ⟨b,hb,h⟩ := peel h
+          cases b with
+          | false => cases h; exact .inl ⟨_,rfl,by simp⟩
+          | true =>
+            obtain ⟨⟨v,last⟩,hv,h⟩ := peel h
+            have eq : rows.len = stages.len := by simpa only [bne_iff_ne,not_not] using count
+            cases v <;> cases h <;>
+              exact .inr ⟨rs,cs,_,⟨eq,hr,he,hc,hb⟩,hv,rfl⟩
+
+theorem allocated (rs : Vec Group) (cs : Group)
+    (valid : Valid idx stages indices queries pos layouts width dim rows cross rs cs)
+    (v : core.result.Result Output Err) (stop : C)
+    (done : lift_otp_offsets alloc rs.deref cs.deref dim start = ok (v,stop)) :
+    checked_lift_offsets alloc idx stages indices queries pos layouts width dim rows cross start =
+      ok (finish v,stop) := by
+  cases v <;> simp [checked_lift_offsets,valid.count,valid.rowPlan,valid.rowPass,
+    valid.crossPlan,valid.crossPass,done,finish]
+
+theorem success (os : Output) (stop : C) :
+    checked_lift_offsets alloc idx stages indices queries pos layouts width dim rows cross start =
+      ok (.Ok os,stop) ↔
+    ∃ rs cs, Valid idx stages indices queries pos layouts width dim rows cross rs cs ∧
+      lift_otp_offsets alloc rs.deref cs.deref dim start = ok (.Ok os,stop) := by
+  constructor
+  · intro h
+    rcases classify _ _ _ _ _ _ _ _ _ _ _ _ h with ⟨e,he,_⟩ | ⟨rs,cs,v,hv,done,eq⟩
+    · cases he
+    cases v with
+    | Err => cases eq
+    | Ok ys =>
+      change core.result.Result.Ok os = (core.result.Result.Ok ys : core.result.Result Output LiftOffsetError) at eq
+      cases eq
+      exact ⟨rs,cs,hv,done⟩
+  · rintro ⟨rs,cs,hv,done⟩
+    exact allocated _ _ _ _ _ _ _ _ _ _ _ _ rs cs hv _ _ done
+
+theorem allocation_error (stop : C) :
+    checked_lift_offsets alloc idx stages indices queries pos layouts width dim rows cross start =
+      ok (.Err .Allocation,stop) ↔
+    ∃ rs cs e, Valid idx stages indices queries pos layouts width dim rows cross rs cs ∧
+      lift_otp_offsets alloc rs.deref cs.deref dim start = ok (.Err e,stop) := by
+  constructor
+  · intro h
+    rcases classify _ _ _ _ _ _ _ _ _ _ _ _ h with ⟨e,he,ne,_⟩ | ⟨rs,cs,v,hv,done,eq⟩
+    · cases he
+      exact absurd rfl ne
+    cases v with
+    | Err e => exact ⟨rs,cs,e,hv,done⟩
+    | Ok => cases eq
+  · rintro ⟨rs,cs,e,hv,done⟩
+    exact allocated _ _ _ _ _ _ _ _ _ _ _ _ rs cs hv _ _ done
+
+theorem rejected (e : LiftOffsetError) (stop : C) (bad : e ≠ .Allocation)
+    (run : checked_lift_offsets alloc idx stages indices queries pos layouts width dim rows cross start =
+      ok (.Err e,stop)) : stop = start := by
+  rcases classify _ _ _ _ _ _ _ _ _ _ _ _ run with ⟨_,_,_,eq⟩ | ⟨_,_,v,_,_,eq⟩
+  · exact eq
+  cases v with
+  | Ok => cases eq
+  | Err =>
+    change core.result.Result.Err e = (core.result.Result.Err .Allocation : core.result.Result Output LiftOffsetError) at eq
+    cases eq
+    exact absurd rfl bad
+
+end lift_budget.CheckedLift
+
+namespace lift_budget
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open InputIndexedOracle NativeTranscript
+open alloc.vec
+noncomputable section
+
+namespace LayoutCheck
+
+def logical (n : Usize) (l : LiftRowLayout) : Bool := l.row_map.len == n
+
+theorem scan (ls : Slice LiftRowLayout) (n : Usize) (k : ℕ) (i : Usize)
+    (rem : ls.val.length - i.val = k) :
+    logical_rows_fit_loop ls n i = ok ((ls.val.drop i.val).all (logical n)) := by
+  induction k generalizing i with
+  | zero =>
+    have stop : ¬ i < ls.len := by change ¬ i.val < ls.val.length; omega
+    unfold logical_rows_fit_loop
+    rw [loop]
+    unfold logical_rows_fit_loop.body
+    simp only [ite_eq_right stop,List.drop_eq_nil_of_le (by omega : ls.val.length ≤ i.val),
+      List.all_nil]
+  | succ k ih =>
+    have lt : i.val < ls.val.length := by omega
+    have next : i < ls.len := lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec ls i lt)
+    have one : (1#usize).val = 1 := by decide
+    have limit := Slice.length_ineq ls
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    have tail := ih j (by omega)
+    rw [vj,one] at tail
+    unfold logical_rows_fit_loop
+    rw [loop]
+    unfold logical_rows_fit_loop.body
+    rw [List.drop_eq_getElem_cons lt,← hv,List.all_cons]
+    simp only [ite_eq_left next,ev,bind_tc_ok,bne_iff_ne]
+    by_cases good : v.row_map.len = n
+    · have yes : logical n v = true := by simp [logical,good]
+      simp only [good,ne_eq,not_true_eq_false,↓reduceIte,ej,bind_tc_ok,yes,Bool.true_and]
+      unfold logical_rows_fit_loop logical_rows_fit_loop.body at tail
+      simp only [bne_iff_ne,ne_eq] at tail
+      exact tail
+    · have no : logical n v = false := by simp [logical,good]
+      simp only [ite_eq_left good,no,Bool.false_and]
+
+theorem logical_exact (ls : Slice LiftRowLayout) (n : Usize) :
+    logical_rows_fit ls n = ok (ls.val.all (logical n)) := by
+  have h := scan ls n ls.val.length 0#usize (by simp)
+  rw [show (0#usize).val = 0 by decide,List.drop_zero] at h
+  exact h
+
+variable {S E : Type} (a : Accepted S E)
+
+def source (ls : Option (Slice LiftRowLayout)) (t n : Usize) : RowSource :=
+  match ls with
+  | some xs => .custom xs
+  | none => .dense n t
+
+def Shape (ls : Option (Slice LiftRowLayout)) (t n : Usize) : Prop :=
+  t ≠ 0#usize ∧ n ≠ 0#usize ∧
+    ∀ xs, ls = some xs → xs.len = t ∧ ∀ l ∈ xs.val, l.row_map.len = n
+
+theorem exact_check (ls : Option (Slice LiftRowLayout)) (t n : Usize) :
+    check_lift_layouts ls t n a.out.deref a.w = ok (.Ok ()) ↔
+      Shape ls t n ∧ Routes.Ready a (source ls t n) := by
+  have ne : a.out.deref.val.length ≠ 0 := by
+    change a.out.val.length ≠ 0
+    rw [← (stages_ok a.bad a.shapeError a.w a.vars a.source a.empty a.stages a.out a.done).length_eq]
+    exact fun h => a.nonempty (List.length_eq_zero_iff.mp h)
+  obtain ⟨b,eb,hb⟩ := WP.spec_imp_exists (core.slice.Slice.is_empty_spec a.out.deref)
+  have no : b = false := by cases b <;> [rfl; exact absurd (hb.mp rfl) ne]
+  unfold check_lift_layouts Shape
+  simp only [eb,no,bind_tc_ok,Bool.false_eq_true,↓reduceIte]
+  by_cases ht : t = 0#usize
+  · simp [ht]
+  by_cases hn : n = 0#usize
+  · simp [hn]
+  simp only [ne_eq,ht,hn,↓reduceIte,not_false_eq_true,true_and]
+  have finish (src : RowSource) :
+      (do
+        let total ← computed src
+        match total with
+        | none => ok (core.result.Result.Err LiftLayoutError.Overflow)
+        | some rows =>
+          let fits ← lift_stages_fit rows a.out.deref a.w
+          if fits then ok (.Ok ()) else ok (.Err .Budget)) = ok (.Ok ()) ↔ Routes.Ready a src := by
+    constructor
+    · intro h
+      obtain ⟨x,hx,h⟩ := CheckedLift.peel h
+      cases x with
+      | none => cases h
+      | some rows =>
+        obtain ⟨fits,hf,h⟩ := CheckedLift.peel h
+        cases fits with
+        | false => cases h
+        | true => exact ⟨rows,hx,hf⟩
+    · rintro ⟨rows,hx,hf⟩
+      simp only [hx,bind_tc_ok,hf,↓reduceIte]
+  cases ls with
+  | none =>
+    simp only [source,reduceCtorEq,false_implies,implies_true,true_and]
+    exact finish (.dense n t)
+  | some xs =>
+    simp only [source,Option.some.injEq,forall_eq',logical_exact,bind_tc_ok,bne_iff_ne]
+    by_cases count : xs.len = t
+    · have all : xs.val.all (logical n) = true ↔ ∀ l ∈ xs.val, l.row_map.len = n := by
+        simp [logical]
+      simp only [count,ne_eq,not_true_eq_false,↓reduceIte,true_and,← all]
+      split
+      · rename_i yes
+        rw [and_iff_right yes]
+        exact finish (.custom xs)
+      · rename_i bad
+        simp [bad]
+    · simp [count]
+
+def Maps (src : RowSource) (n : Usize) :=
+  ∀ l ∈ (Routes.layouts src).val, RowMap.Valid l ∧ l.row_map.len = n
+
+theorem dense (t n : Usize) (pos : n ≠ 0#usize) :
+    Maps (.dense n t) n := by
+  intro l mem
+  simp only [Routes.layouts,List.mem_replicate] at mem
+  obtain ⟨_,rfl⟩ := mem
+  constructor
+  · unfold RowMap.Valid RowMap.InRange
+    simp only [List.length_ofFn,le_refl,true_and]
+    refine ⟨by scalar_tac,?_,?_⟩
+    · intro p h
+      obtain ⟨i,hi⟩ := List.mem_ofFn.mp h
+      cases Option.some.inj hi
+      exact i.isLt
+    · intro p hp
+      refine List.mem_ofFn.mpr ⟨⟨p.val,hp⟩,?_⟩
+      rfl
+  · apply UScalar.eq_of_val_eq
+    exact List.length_ofFn
+
+theorem admission (ls : Option (Slice LiftRowLayout)) (t n : Usize) :
+    admit_lift_layouts ls t n a.out.deref a.w = ok (.Ok ()) ↔
+      Shape ls t n ∧ Routes.Ready a (source ls t n) ∧ Maps (source ls t n) n := by
+  unfold admit_lift_layouts
+  constructor
+  · intro h
+    obtain ⟨result,run,h⟩ := CheckedLift.peel h
+    cases result with
+    | Err => cases h
+    | Ok u =>
+      obtain ⟨shape,ready⟩ := (exact_check a ls t n).mp run
+      refine ⟨shape,ready,?_⟩
+      cases ls with
+      | none => exact dense t n shape.2.1
+      | some xs =>
+        obtain ⟨issue,pass,h⟩ := CheckedLift.peel h
+        cases issue with
+        | some => cases h
+        | none =>
+          intro l mem
+          exact ⟨(RowMap.exact_check xs).mp pass l mem,(shape.2.2 xs rfl).2 l mem⟩
+  · rintro ⟨shape,ready,maps⟩
+    rw [(exact_check a ls t n).mpr ⟨shape,ready⟩,bind_tc_ok]
+    cases ls with
+    | none => rfl
+    | some xs =>
+      have pass := (RowMap.exact_check xs).mpr (fun l h => (maps l h).1)
+      simp only [pass,bind_tc_ok]
+
+end LayoutCheck
+
+/-- Registration inputs before reconstructing either block list. The only
+allocation evidence is the return of the complete extracted Rust call. -/
+structure LiftCall (S E : Type) where
+  input : Accepted S E
+  layouts : Option (Slice LiftRowLayout)
+  tables : Usize
+  logicalRows : Usize
+  admitted : admit_lift_layouts layouts tables logicalRows input.out.deref input.w = ok (.Ok ())
+  indices : S → Slice Usize
+  err : E
+  positions : Vec Slots
+  routed : map_queries (BuiltinFn _ _) input.stages
+    (positionCall indices tables err) = ok (.Ok positions)
+  rows : Slice (ShapeScan.Stage U64)
+  cross : Slice (Vec WhirMultiProof.Quartic)
+  start : Usize
+  stop : Usize
+  offsets : Otp.Output
+  done : checked_lift_offsets Otp.allocator (BuiltinFn _ _) input.stages
+    (fun s => ok (indices s)) input.out.deref positions.deref (Routes.layouts (LayoutCheck.source layouts tables logicalRows))
+    input.w 4#usize rows cross start = ok (.Ok offsets,stop)
+  plan : WhirVirtualNTT.Plan input.stages.val.length
+  target : System.Platform.numBits = 64
+  headBytes : ℕ
+  middleBytes : ℕ
+  gamma : Input → K
+  base : Input → WhirStageWire.Batch (sizes (LayoutCheck.source layouts tables logicalRows)).sum input.depth
+  metadata : Metadata (LayoutCheck.source layouts tables logicalRows)
+  payload : (x : WhirAuxFork.Parent) →
+    WhirTableWire.Payload (metadata.tables (WhirRootRegistration.root x))
+
+namespace LiftCall
+variable {S E : Type} (c : LiftCall S E)
+
+def src := LayoutCheck.source c.layouts c.tables c.logicalRows
+
+theorem ready : Routes.Ready c.input c.src :=
+  ((LayoutCheck.admission c.input _ _ _).mp c.admitted).2.1
+
+theorem maps : LayoutCheck.Maps c.src c.logicalRows :=
+  ((LayoutCheck.admission c.input _ _ _).mp c.admitted).2.2
+
+theorem expanded {A : Type} (l : LiftRowLayout) (mem : l ∈ (Routes.layouts c.src).val)
+    (zero : A) (left right : Usize → A) :
+    RowMap.expand l zero left = RowMap.expand l zero right ↔
+      ∀ p, p < l.phys_rows → left p = right p :=
+  RowMap.expand_eq l (c.maps l mem).1 zero left right
+
+open RowCopy in
+theorem unpack {A : Type} [DecidableEq A] (l : LiftRowLayout)
+    (mem : l ∈ (Routes.layouts c.src).val) (full : Slice A) (w : Usize) (z : A)
+    (phys : Vec A)
+    (run : lift_extract (plainCopy A) (BuiltinFn _ _) (BuiltinFn _ _) l full w z
+      (zeroRow z) equalRows = ok (.Ok phys)) :
+    ∃ out, lift_expand (plainCopy A) l phys.deref w z = ok (some out) ∧ out.val = full.val :=
+  round_trip l full w z phys (c.maps l mem).1.2.2.1 run
+
+open RowCopy in
+theorem pack {A : Type} [DecidableEq A] (l : LiftRowLayout)
+    (mem : l ∈ (Routes.layouts c.src).val) (phys : Slice A) (w : Usize) (z : A)
+    (size : phys.val.length = l.phys_rows.val*w.val)
+    (fit : c.logicalRows.val*w.val ≤ Usize.max) :
+    ∃ full out, lift_expand (plainCopy A) l phys w z = ok (some full) ∧
+      lift_extract (plainCopy A) (BuiltinFn _ _) (BuiltinFn _ _) l full.deref w z
+        (zeroRow z) equalRows = ok (.Ok out) ∧ out.val = phys.val := by
+  obtain ⟨valid,len⟩ := c.maps l mem
+  rw [← len] at fit
+  exact expand_then_extract l phys w z valid.2.2.1 valid.2.2.2 size fit
+
+theorem gold_unpack (l : LiftRowLayout) (mem : l ∈ (Routes.layouts c.src).val)
+    (full : Slice U64) (w : Usize) (phys : Vec U64)
+    (run : GoldRows.pack l full w = ok (.Ok phys)) :
+    ∃ out, lift_expand GoldRows.cp l phys.deref w 0#u64 = ok (some out) ∧
+      out.val.map GoldRows.value = full.val.map GoldRows.value :=
+  GoldRows.unpack_after_pack l full w (c.maps l mem).1.2.2.1 phys run
+
+theorem gold_pack (l : LiftRowLayout) (mem : l ∈ (Routes.layouts c.src).val)
+    (phys : Slice U64) (w : Usize) (size : phys.val.length = l.phys_rows.val*w.val)
+    (fit : c.logicalRows.val*w.val ≤ Usize.max) :
+    ∃ full out, lift_expand GoldRows.cp l phys w 0#u64 = ok (some full) ∧
+      GoldRows.pack l full.deref w = ok (.Ok out) ∧ out.val = phys.val := by
+  obtain ⟨valid,len⟩ := c.maps l mem
+  rw [← len] at fit
+  exact GoldRows.raw_round_trip l phys w valid.2.2.1 valid.2.2.2 size fit
+
+/-- The admitted low-variable geometry fixes the unpadded row size. -/
+theorem source_bound : 2^c.input.low * c.input.w.val < 2^UScalarTy.Usize.numBits := by
+  rw [UScalarTy.Usize_numBits_eq,c.target]
+  exact lt_of_le_of_lt c.input.fit (by decide)
+
+def sourceCells := Usize.ofNatCore (2^c.input.low) (by
+  have positive : 0 < c.input.w.val := lt_of_lt_of_le (by decide) c.input.wide
+  exact lt_of_le_of_lt (Nat.le_mul_of_pos_right _ positive) c.source_bound)
+
+def sourceWidth := Usize.ofNatCore (2^c.input.low * c.input.w.val) c.source_bound
+
+theorem representative {A : Type} (l : LiftRowLayout) (mem : l ∈ (Routes.layouts c.src).val)
+    (full : Slice A) (p : Usize) (hp : p < l.phys_rows)
+    (len : full.val.length = c.logicalRows.val * c.sourceWidth.val) :
+    ∃ xs j src, first_lift_rows l = ok xs ∧ xs.val[p.val]? = some j ∧
+      Representatives.First l.row_map p j ∧ j ≠ Representatives.unset ∧
+      lift_source_row full xs.deref p c.sourceCells c.input.w = ok src ∧
+      src.val = RowCopy.block full.val c.sourceWidth.val j.val ∧
+      src.val.length = c.sourceWidth.val := by
+  obtain ⟨valid,count⟩ := c.maps l mem
+  obtain ⟨xs,run,reps⟩ := Representatives.build l valid
+  rw [← count] at len
+  obtain ⟨j,s,eq,h⟩ := Representatives.source l xs reps full p c.sourceCells c.input.w hp len
+  exact ⟨xs,j,s,run,eq,h⟩
+
+theorem gold_source (l : LiftRowLayout) (mem : l ∈ (Routes.layouts c.src).val)
+    (full : Slice U64) (p : Usize) (hp : p < l.phys_rows) (phys : Vec U64)
+    (run : GoldRows.pack l full c.sourceWidth = ok (.Ok phys)) :
+    ∃ xs src, first_lift_rows l = ok xs ∧
+      lift_source_row full xs.deref p c.sourceCells c.input.w = ok src ∧
+      src.val = RowCopy.block phys.val c.sourceWidth.val p.val ∧
+      src.val.length = c.sourceWidth.val :=
+  Representatives.exact_source l (c.maps l mem).1 full p c.sourceCells c.input.w c.sourceWidth
+    hp rfl GoldRows.cp 0#u64 rfl (lift_zero_row ops) GoldRows.eqPair phys run
+
+theorem gold_padded_source (l : LiftRowLayout) (mem : l ∈ (Routes.layouts c.src).val)
+    (full : Slice U64) (p n lanes width : Usize) (hp : p < l.phys_rows)
+    (count : n.val = c.logicalRows.val*c.sourceCells.val)
+    (padded phys : Vec U64)
+    (encoded : lift_pad_cells GoldRows.cp full n c.input.w lanes 0#u64 = ok (some padded))
+    (run : GoldRows.pack l padded.deref width = ok (.Ok phys)) :
+    ∃ xs src, first_lift_rows l = ok xs ∧
+      lift_source_row full xs.deref p c.sourceCells c.input.w = ok src ∧
+      src.val.length = c.sourceWidth.val ∧
+      Padding.Lanes src.val (RowCopy.block phys.val width.val p.val)
+        c.sourceCells.val c.input.w.val lanes.val 0#u64 := by
+  obtain ⟨valid,len⟩ := c.maps l mem
+  rw [← len] at count
+  exact Padding.padded_source l valid full p n c.sourceCells c.input.w lanes width hp count
+    GoldRows.cp 0#u64 rfl (lift_zero_row ops) GoldRows.eqPair padded phys encoded run
+
+theorem retained_count (n : Usize) (cells : n.val = 2^c.input.vars.val)
+    (rows : c.logicalRows.val = 2^c.input.liftVars) :
+    n.val = c.logicalRows.val * c.sourceCells.val := by
+  rw [cells,rows]
+  change _ = 2^c.input.liftVars * 2^(c.input.vars.val - c.input.liftVars)
+  rw [← pow_add,Nat.add_sub_of_le c.input.cut]
+
+theorem retained_source (l : LiftRowLayout) (mem : l ∈ (Routes.layouts c.src).val)
+    (table kept : PackedTable U64) (phys : Vec U64) (n lanes width p : Usize)
+    (hp : p < l.phys_rows) (w : table.width = c.input.w)
+    (cells : n.val = 2^c.input.vars.val) (rows : c.logicalRows.val = 2^c.input.liftVars)
+    (run : Retained.create table l n lanes width = ok (.Ok (kept,phys))) :
+    kept = table ∧ phys.val.length = l.phys_rows.val*width.val ∧
+    ∃ xs src, first_lift_rows l = ok xs ∧
+      lift_source_row kept.values.deref xs.deref p c.sourceCells c.input.w = ok src ∧
+      src.val.length = c.sourceWidth.val ∧
+      Padding.Lanes src.val (RowCopy.block phys.val width.val p.val)
+        c.sourceCells.val c.input.w.val lanes.val 0#u64 := by
+  obtain ⟨valid,len⟩ := c.maps l mem
+  have count := c.retained_count n cells rows
+  rw [← len] at count
+  have facts := Retained.lengths run
+  refine ⟨facts.1,facts.2.2.2.1,?_⟩
+  have source := Retained.source valid p c.sourceCells hp count run
+  rw [show kept.width = c.input.w by rw [facts.1,w]] at source
+  exact source
+
+theorem shape : LayoutCheck.Shape c.layouts c.tables c.logicalRows :=
+  ((LayoutCheck.admission c.input _ _ _).mp c.admitted).1
+
+theorem count : tableCount c.src = c.tables := by
+  unfold src
+  cases h : c.layouts with
+  | none => rfl
+  | some xs => exact (c.shape.2.2 xs h).1
+
+/-- Read the actual cross list deterministically. Successful calls
+cannot reach the empty fallback branch. -/
+def missing : Otp.Group :=
+  match otp_cross_blocks c.positions.deref (Routes.layouts c.src) 4#usize with
+  | .ok (some bs) => bs
+  | _ => Vec.new _
+
+theorem evidence :
+    ∃ rs, CheckedLift.Valid (BuiltinFn _ _) c.input.stages (fun s => ok (c.indices s))
+      c.input.out.deref c.positions.deref (Routes.layouts c.src) c.input.w 4#usize
+      c.rows c.cross rs c.missing ∧
+      lift_otp_offsets Otp.allocator rs.deref c.missing.deref 4#usize c.start =
+        ok (.Ok c.offsets,c.stop) := by
+  obtain ⟨rs,cs,h,pass⟩ := (CheckedLift.success _ _ _ _ _ _ _ _ _ _ _ _ _ _).mp c.done
+  have same : c.missing = cs := by rw [missing,src,h.crossPlan]
+  rw [same]
+  exact ⟨rs,h,pass⟩
+
+def routes : Routes c.input c.src where
+  indices := c.indices
+  err := c.err
+  out := c.positions
+  crosses := c.missing
+  run := by rw [c.count]; exact c.routed
+  built := by
+    obtain ⟨_,h,_⟩ := c.evidence
+    exact h.crossPlan
+
+def replay : c.routes.Replay where
+  plan := c.plan
+  start := c.start
+  stop := c.stop
+  target := c.target
+  offsets := c.offsets
+  headBytes := c.headBytes
+  middleBytes := c.middleBytes
+  gamma := c.gamma
+  base := c.base
+  built := by
+    obtain ⟨rs,h,run⟩ := c.evidence
+    exact ⟨rs,h.rowPlan,run⟩
+
+def registered : Instance S E :=
+  ⟨c.input,c.src,c.routes,c.ready,c.replay,c.metadata,c.payload⟩
+
+theorem scanned : c.registered.scanPayload c.rows c.cross = ok true := by
+  obtain ⟨rs,h,_⟩ := c.evidence
+  unfold Instance.scanPayload
+  simp only [registered,routes,h.rowPlan,bind_tc_ok,h.rowPass,h.crossPlan,h.crossPass]
+
+theorem shapes :
+    WhirStageSerde.RowsFit c.registered.spec.shape (Instance.rawRows c.rows) ∧
+    WhirStageSerde.CrossFit c.registered.spec.shape (Instance.rawCross c.cross) :=
+  c.registered.scanned_shapes _ _ c.scanned
+
+theorem reservations :
+    Otp.Calls (WhirStageOffsets.requests c.registered.spec.shape)
+      (Otp.resultWords c.offsets) c.start c.stop :=
+  (Otp.executed _ _ (c.replay.allocated c.ready)).2.2
+
+theorem indexed :
+    Otp.Indexed c.registered.spec.shape c.start.val c.offsets :=
+  Otp.indexed _ _ (c.replay.allocated c.ready)
+
+theorem mask :
+    c.offsets.2.2.val = WhirStageOffsets.maskStart c.registered.spec.shape c.start.val :=
+  Otp.mask_returned _ _ (c.replay.allocated c.ready)
+
+theorem callback (pr : NativeRootMessage.Digest)
+    (msg : WhirStageReader.Message c.registered.spec) (head exchange rest : Input)
+    (start : head.length = c.headBytes)
+    (stride : exchange.length = WhirRowReplay.stride pr WhirLiftPhysical.tag)
+    (bytes : WhirStageReader.pre c.registered.spec msg =
+      WhirStageSerde.input (Instance.rawRows c.rows) (Instance.rawCross c.cross) head exchange rest)
+    (xs : List K) :
+    c.registered.callback pr msg xs =
+      c.registered.cube (WhirStageSerde.rowValues c.registered.spec.shape (Instance.rawRows c.rows))
+        (c.gamma (WhirStageReader.pre c.registered.spec msg))
+        (c.base (WhirStageReader.pre c.registered.spec msg)).beta xs :=
+  c.registered.callback_scanned pr msg c.rows c.cross c.scanned head exchange rest start stride bytes xs
+
+end LiftCall
+end
+end lift_budget
+
+#print axioms lift_budget.CheckedLift.peel
+#print axioms lift_budget.CheckedLift.classify
+#print axioms lift_budget.CheckedLift.allocated
+#print axioms lift_budget.CheckedLift.success
+#print axioms lift_budget.CheckedLift.rejected
+#print axioms lift_budget.LiftCall.evidence
+#print axioms lift_budget.LiftCall.scanned
+#print axioms lift_budget.LiftCall.shapes
+#print axioms lift_budget.LiftCall.reservations
+#print axioms lift_budget.LiftCall.mask
+#print axioms lift_budget.LiftCall.callback
+#print axioms lift_budget.CheckedLift.allocation_error
+#print axioms lift_budget.LiftCall.indexed
+#print axioms lift_budget.LayoutCheck.scan
+#print axioms lift_budget.LayoutCheck.logical_exact
+#print axioms lift_budget.LayoutCheck.exact_check
+#print axioms lift_budget.LiftCall.ready
+#print axioms lift_budget.LiftCall.shape
+#print axioms lift_budget.LiftCall.count
+#print axioms lift_budget.RowMap.tracked_set
+#print axioms lift_budget.RowMap.mark_loop
+#print axioms lift_budget.RowMap.mark
+#print axioms lift_budget.RowMap.scan
+#print axioms lift_budget.RowMap.coverage
+#print axioms lift_budget.RowMap.one
+#print axioms lift_budget.RowMap.tables
+#print axioms lift_budget.RowMap.exact_check
+#print axioms lift_budget.LayoutCheck.dense
+#print axioms lift_budget.LayoutCheck.admission
+#print axioms lift_budget.LiftCall.maps
+#print axioms lift_budget.RowMap.expand_eq
+#print axioms lift_budget.LiftCall.expanded
+#print axioms lift_budget.LiftCall.unpack
+#print axioms lift_budget.LiftCall.pack
+#print axioms lift_budget.LiftCall.gold_unpack
+#print axioms lift_budget.LiftCall.gold_pack
+#print axioms lift_budget.LiftCall.source_bound
+#print axioms lift_budget.LiftCall.representative
+#print axioms lift_budget.LiftCall.gold_source
+#print axioms lift_budget.LiftCall.gold_padded_source
+#print axioms lift_budget.LiftCall.retained_count
+#print axioms lift_budget.LiftCall.retained_source

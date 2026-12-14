@@ -1,0 +1,409 @@
+namespace lift_budget.FieldDraw
+set_option maxRecDepth 4096
+open FormalProof4FHE.HasteBoots
+open scoped Classical BigOperators
+noncomputable section
+
+def high {m : ℕ} (p : ℕ) (x : Fin m) := x.val * p / m
+
+def accepted (m p : ℕ) : Finset (Fin m) :=
+  Finset.univ.filter (fun x => m % p ≤ x.val * p % m)
+
+def Balanced (m p k : ℕ) :=
+  ∀ y < p, ((accepted m p).filter (fun x => high p x = y)).card = k
+
+theorem high_lt {m p : ℕ} (hp : 0 < p) (x : Fin m) : high p x < p := by
+  rw [high,Nat.div_lt_iff_lt_mul (Nat.zero_lt_of_lt x.isLt : 0 < m),Nat.mul_comm p]
+  exact Nat.mul_lt_mul_of_pos_right x.isLt hp
+
+theorem counts {m p k : ℕ} (hp : 0 < p) (bal : Balanced m p k) (ev : ℕ → Prop) :
+    ((accepted m p).filter (fun x => ev (high p x))).card =
+      ((Finset.range p).filter ev).card * k := by
+  have maps : Set.MapsTo (high (m:=m) p)
+      (↑((accepted m p).filter (fun x => ev (high p x))))
+      (↑((Finset.range p).filter ev)) := by
+    intro x hx
+    exact Finset.mem_filter.mpr ⟨Finset.mem_range.mpr (high_lt hp x),(Finset.mem_filter.mp hx).2⟩
+  rw [Finset.card_eq_sum_card_fiberwise maps]
+  refine (Finset.sum_congr rfl ?_).trans (by rw [Finset.sum_const,smul_eq_mul])
+  intro y hy
+  obtain ⟨lt,ey⟩ := Finset.mem_filter.mp hy
+  rw [← bal y (Finset.mem_range.mp lt)]
+  congr 1
+  apply Finset.ext
+  intro x
+  simp only [Finset.mem_filter]
+  exact ⟨fun h => ⟨h.1.1,h.2⟩, fun h => ⟨⟨h.1,h.2.symm ▸ ey⟩,h.2⟩⟩
+
+theorem uniform {m p k : ℕ} [NeZero m] (hp : 0 < p) (hk : 0 < k)
+    (bal : Balanced m p k) (ev : ℕ → Prop) :
+    RejectionSampling.eventProbability (accepted m p) (fun x => ev (high p x)) =
+      (((Finset.range p).filter ev).card : ENNReal) / p := by
+  have size : (accepted m p).card = p*k := by
+    simpa using counts hp bal (fun _ => True)
+  rw [RejectionSampling.eventProbability_eq_uniform,ProbComp.prEvent_uniformSelectFinset,
+    counts hp bal,size,Nat.cast_mul,Nat.cast_mul,ENNReal.mul_div_mul_right]
+  · exact_mod_cast hk.ne'
+  · simp
+
+theorem fiber_iff {m p : ℕ} (x : Fin m) (y : ℕ) :
+    x ∈ (accepted m p).filter (fun z => high p z = y) ↔
+      m % p ≤ x.val * p % m ∧ x.val * p / m = y := by
+  rw [Finset.mem_filter,accepted,Finset.mem_filter,high]
+  simp
+
+theorem gold_balanced : Balanced 18446744073709551616 18446744069414584321 1 := by
+  intro y hy
+  let top := ((y+1)*18446744073709551616 - 1) / 18446744069414584321
+  have cap : top < 18446744073709551616 := by unfold top; omega
+  let a : Fin 18446744073709551616 := ⟨top,cap⟩
+  have fiber : ((accepted 18446744073709551616 18446744069414584321).filter
+      (fun x => high 18446744069414584321 x = y)) = {a} := by
+    apply Finset.ext
+    intro x
+    rw [fiber_iff,Finset.mem_singleton]
+    simp only [Fin.ext_iff]
+    change _ ↔ x.val = top
+    have pos : 0 < 18446744069414584321 := by decide
+    have seg : (x.val ≤ top ∧ top < x.val + 1) ↔
+        (x.val * 18446744069414584321 ≤ (y+1)*18446744073709551616-1 ∧ (y+1)*18446744073709551616-1 < (x.val + 1)*18446744069414584321) := by
+      unfold top
+      rw [Nat.le_div_iff_mul_le pos,Nat.div_lt_iff_lt_mul pos]
+
+    rw [← show (x.val ≤ top ∧ top < x.val + 1) ↔
+        (x.val = top) by omega,seg]
+    constructor
+    · rintro ⟨lo,hi⟩
+      rw [Nat.mod_eq_sub_mul_div,Nat.mod_eq_sub_mul_div,hi] at lo
+      have up : x.val * 18446744069414584321 < (y+1)*18446744073709551616 := by
+        rw [← Nat.div_lt_iff_lt_mul (by decide),hi]
+        exact Nat.lt_succ_self _
+      omega
+    · intro between
+      refine ⟨?_,?_⟩
+      · rw [Nat.mod_eq_sub_mul_div,Nat.mod_eq_sub_mul_div]
+        have q : x.val * 18446744069414584321 / 18446744073709551616 = y := by
+          apply Nat.div_eq_of_lt_le <;> omega
+        rw [q]
+        omega
+      · apply Nat.div_eq_of_lt_le <;> omega
+  rw [fiber]
+  exact Finset.card_singleton _
+
+theorem baby_balanced : Balanced 4294967296 2013265921 2 := by
+  intro y hy
+  let top := ((y+1)*4294967296 - 1) / 2013265921
+  have cap : top < 4294967296 := by unfold top; omega
+  let a : Fin 4294967296 := ⟨top,cap⟩
+  let b : Fin 4294967296 := ⟨top-1,by omega⟩
+  have ab : a ≠ b := by simp only [Ne,Fin.ext_iff,a,b,top]; omega
+  have fiber : ((accepted 4294967296 2013265921).filter
+      (fun x => high 2013265921 x = y)) = {a,b} := by
+    apply Finset.ext
+    intro x
+    rw [fiber_iff,Finset.mem_insert,Finset.mem_singleton]
+    simp only [Fin.ext_iff]
+    change _ ↔ x.val = top ∨ x.val = top - 1
+    have pos : 0 < 2013265921 := by decide
+    have seg : (x.val ≤ top ∧ top < x.val + 2) ↔
+        (x.val * 2013265921 ≤ (y+1)*4294967296-1 ∧ (y+1)*4294967296-1 < (x.val + 2)*2013265921) := by
+      unfold top
+      rw [Nat.le_div_iff_mul_le pos,Nat.div_lt_iff_lt_mul pos]
+    have first : 0 < top := by unfold top; omega
+    rw [← show (x.val ≤ top ∧ top < x.val + 2) ↔
+        (x.val = top ∨ x.val = top - 1) by omega,seg]
+    constructor
+    · rintro ⟨lo,hi⟩
+      rw [Nat.mod_eq_sub_mul_div,Nat.mod_eq_sub_mul_div,hi] at lo
+      have up : x.val * 2013265921 < (y+1)*4294967296 := by
+        rw [← Nat.div_lt_iff_lt_mul (by decide),hi]
+        exact Nat.lt_succ_self _
+      omega
+    · intro between
+      refine ⟨?_,?_⟩
+      · rw [Nat.mod_eq_sub_mul_div,Nat.mod_eq_sub_mul_div]
+        have q : x.val * 2013265921 / 4294967296 = y := by
+          apply Nat.div_eq_of_lt_le <;> omega
+        rw [q]
+        omega
+      · apply Nat.div_eq_of_lt_le <;> omega
+  rw [fiber]
+  simp [ab]
+
+theorem gold_exact (x : U64) :
+    ∃ out, gold_candidate x = ok out ∧
+      out.map (fun w => w.val) =
+        (if 18446744073709551616 % 18446744069414584321 ≤ x.val * 18446744069414584321 % 18446744073709551616
+         then some (x.val * 18446744069414584321 / 18446744073709551616) else none) := by
+  let a := UScalar.cast .U128 x
+  let p := UScalar.cast .U128 P
+  have lim : x.val < 18446744073709551616 := by scalar_tac
+  have va : a.val = x.val := by
+    unfold a
+    rw [UScalar.cast_val_eq]
+    exact Nat.mod_eq_of_lt (by change x.val < 340282366920938463463374607431768211456; omega)
+  have vp : p.val = 18446744069414584321 := by unfold p P; rfl
+  have cap : U128.max = 340282366920938463463374607431768211455 := by scalar_tac
+  have vr : (18446744073709551616#u128).val = 18446744073709551616 := by decide
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists (U128.mul_spec (x := a) (y := p)
+    (by rw [va,vp,cap]; omega))
+  rw [va,vp] at vz
+  obtain ⟨lo,el,vl⟩ := WP.spec_imp_exists (U128.rem_spec z (y := 18446744073709551616#u128) (by omega))
+  obtain ⟨r,er,rr⟩ := WP.spec_imp_exists (U128.rem_spec 18446744073709551616#u128 (y := p) (by omega))
+  rw [vr,vz] at vl
+  rw [vr,vp] at rr
+  unfold a p at ez
+  unfold p at er
+  simp only [gold_candidate,lift,bind_tc_ok,ez,el,er]
+  by_cases bad : lo < r
+  · have h : lo.val < r.val := bad
+    rw [ite_eq_left bad,ite_eq_right (by omega : ¬ 18446744073709551616 % 18446744069414584321 ≤ x.val * 18446744069414584321 % 18446744073709551616)]
+    exact ⟨_,rfl,rfl⟩
+  have h : r.val ≤ lo.val := Nat.le_of_not_gt bad
+  obtain ⟨hi,eh,vh⟩ := WP.spec_imp_exists (U128.div_spec z (y := 18446744073709551616#u128) (by omega))
+  rw [vz,vr] at vh
+  rw [ite_eq_right bad,ite_eq_left (by omega : 18446744073709551616 % 18446744069414584321 ≤ x.val * 18446744069414584321 % 18446744073709551616)]
+  simp only [eh,bind_tc_ok,Result.ok.injEq]
+  refine ⟨_,rfl,?_⟩
+  rw [Option.map_some,Option.some.injEq]
+  rw [UScalar.cast_val_eq]
+  exact (Nat.mod_eq_of_lt (by change hi.val < 18446744073709551616; omega)).trans vh
+
+theorem baby_exact (x : U32) :
+    ∃ out, baby_candidate x = ok out ∧
+      out.map (fun w => w.val) =
+        (if 4294967296 % 2013265921 ≤ x.val * 2013265921 % 4294967296
+         then some (x.val * 2013265921 / 4294967296) else none) := by
+  let a := UScalar.cast .U64 x
+  let p := UScalar.cast .U64 modulus.P
+  have lim : x.val < 4294967296 := by scalar_tac
+  have va : a.val = x.val := by
+    unfold a
+    rw [UScalar.cast_val_eq]
+    exact Nat.mod_eq_of_lt (by change x.val < 18446744073709551616; omega)
+  have vp : p.val = 2013265921 := by unfold p modulus.P; rfl
+  have cap : U64.max = 18446744073709551615 := by scalar_tac
+  have vr : (4294967296#u64).val = 4294967296 := by decide
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists (U64.mul_spec (x := a) (y := p)
+    (by rw [va,vp,cap]; omega))
+  rw [va,vp] at vz
+  obtain ⟨lo,el,vl⟩ := WP.spec_imp_exists (U64.rem_spec z (y := 4294967296#u64) (by omega))
+  obtain ⟨r,er,rr⟩ := WP.spec_imp_exists (U64.rem_spec 4294967296#u64 (y := p) (by omega))
+  rw [vr,vz] at vl
+  rw [vr,vp] at rr
+  unfold a p at ez
+  unfold p at er
+  simp only [baby_candidate,lift,bind_tc_ok,ez,el,er]
+  by_cases bad : lo < r
+  · have h : lo.val < r.val := bad
+    rw [ite_eq_left bad,ite_eq_right (by omega : ¬ 4294967296 % 2013265921 ≤ x.val * 2013265921 % 4294967296)]
+    exact ⟨_,rfl,rfl⟩
+  have h : r.val ≤ lo.val := Nat.le_of_not_gt bad
+  obtain ⟨hi,eh,vh⟩ := WP.spec_imp_exists (U64.div_spec z (y := 4294967296#u64) (by omega))
+  rw [vz,vr] at vh
+  rw [ite_eq_right bad,ite_eq_left (by omega : 4294967296 % 2013265921 ≤ x.val * 2013265921 % 4294967296)]
+  simp only [eh,bind_tc_ok,Result.ok.injEq]
+  refine ⟨_,rfl,?_⟩
+  rw [Option.map_some,Option.some.injEq]
+  rw [UScalar.cast_val_eq]
+  exact (Nat.mod_eq_of_lt (by change hi.val < 4294967296; omega)).trans vh
+
+def decoded {W : Type} (value : W → ℕ) (result : Result (Option W)) : Option ℕ :=
+  match result with
+  | ok out => out.map value
+  | _ => none
+
+def law {m : ℕ} [NeZero m] (candidate : Fin m → Option ℕ) (ev : ℕ → Prop) :=
+  RejectionSampling.eventProbability (Finset.univ.filter (fun x => (candidate x).isSome))
+    (fun x => ev ((candidate x).getD 0))
+
+theorem law_uniform {m p k : ℕ} [NeZero m] (hp : 0 < p) (hk : 0 < k)
+    (bal : Balanced m p k) (candidate : Fin m → Option ℕ)
+    (exactWord : ∀ x, candidate x =
+      if m % p ≤ x.val * p % m then some (high p x) else none) (ev : ℕ → Prop) :
+    law candidate ev = (((Finset.range p).filter ev).card : ENNReal) / p := by
+  have sets : (Finset.univ.filter (fun x => (candidate x).isSome)) = accepted m p := by
+    ext x
+    simp [accepted,exactWord]
+  rw [law,sets,← uniform hp hk bal ev,RejectionSampling.eventProbability_eq_uniform,
+    RejectionSampling.eventProbability_eq_uniform,ProbComp.prEvent_uniformSelectFinset,
+    ProbComp.prEvent_uniformSelectFinset]
+  have eq : (accepted m p).filter (fun x => ev ((candidate x).getD 0)) =
+      (accepted m p).filter (fun x => ev (high p x)) := by
+    apply Finset.filter_congr
+    intro x hx
+    have pass := (Finset.mem_filter.mp hx).2
+    rw [exactWord,ite_eq_left pass]
+    rfl
+  rw [eq]
+
+theorem gold_uniform (ev : ℕ → Prop) :
+    law (fun x : Fin 18446744073709551616 =>
+      decoded (fun y => y.val) (gold_candidate (U64.ofNatCore x.val x.isLt))) ev =
+      (((Finset.range 18446744069414584321).filter ev).card : ENNReal) / 18446744069414584321 := by
+  apply law_uniform (by decide) (k := 1) (by decide) gold_balanced
+  intro x
+  obtain ⟨out,run,value⟩ := gold_exact (U64.ofNatCore x.val x.isLt)
+  rw [run]
+  exact value
+
+theorem baby_uniform (ev : ℕ → Prop) :
+    law (fun x : Fin 4294967296 =>
+      decoded (fun y => y.val) (baby_candidate (U32.ofNatCore x.val x.isLt))) ev =
+      (((Finset.range 2013265921).filter ev).card : ENNReal) / 2013265921 := by
+  apply law_uniform (by decide) (k := 2) (by decide) baby_balanced
+  intro x
+  obtain ⟨out,run,value⟩ := baby_exact (U32.ofNatCore x.val x.isLt)
+  rw [run]
+  exact value
+
+variable {D W : Type}
+
+inductive First (draw : core.ops.function.FnMut D Unit W)
+    (candidate : W → Result (Option W)) : D → W → D → Prop where
+  | accept {s w t v} (word : draw.call_mut s () = ok (w,t))
+      (hit : candidate w = ok (some v)) : First draw candidate s v t
+  | retry {s w t v last} (word : draw.call_mut s () = ok (w,t))
+      (miss : candidate w = ok none) (more : First draw candidate t v last) :
+      First draw candidate s v last
+
+theorem first_exact (draw : core.ops.function.FnMut D Unit W)
+    (candidate : W → Result (Option W)) {s last : D} {v : W}
+    (first : First draw candidate s v last) :
+    sample_word draw (BuiltinFn _ _) s candidate = ok (v,last) := by
+  induction first with
+  | accept word hit =>
+    unfold sample_word sample_word_loop
+    rw [loop]
+    unfold sample_word_loop.body
+    simp only [BuiltinFn,word,bind_tc_ok,hit]
+  | retry word miss _ ih =>
+    unfold sample_word sample_word_loop
+    rw [loop]
+    unfold sample_word_loop.body
+    simp only [BuiltinFn,word,bind_tc_ok,miss]
+    exact ih
+
+inductive Reads {m : ℕ} (draw : core.ops.function.FnMut D Unit W)
+    (word : Fin m → W) : D → List (Fin m) → D → Prop where
+  | nil {s} : Reads draw word s [] s
+  | cons {s next last x xs} (step : draw.call_mut s () = ok (word x,next))
+      (more : Reads draw word next xs last) : Reads draw word s (x :: xs) last
+
+open OracleSpec OracleComp
+
+-- Every successful ideal prefix has the same first acceptance and final
+-- generator state in the extracted loop when supplied the recorded words.
+theorem prefix_run {m : ℕ} [NeZero m] (draw : core.ops.function.FnMut D Unit W)
+    (word : Fin m → W) (candidate : W → Aeneas.Std.Result (Option W))
+    (value : W → ℕ) (total : ∀ x, ∃ out, candidate (word x) = ok out)
+    (fuel : ℕ) (out : RejectionSampling.Result (Fin m)) (s last : D)
+    (trace : Reads draw word s out.2 last)
+    (supported : out ∈ support (RejectionSampling.runPrefix
+      (Finset.univ.filter (fun x => (decoded value (candidate (word x))).isSome)) fuel))
+    (x : Fin m) (returned : out.1 = some x) :
+    ∃ v, candidate (word x) = ok (some v) ∧
+      sample_word draw (BuiltinFn _ _) s candidate = ok (v,last) := by
+  suffices ∃ v, candidate (word x) = ok (some v) ∧ First draw candidate s v last by
+    obtain ⟨v,h,r⟩ := this
+    exact ⟨v,h,first_exact draw candidate r⟩
+  induction fuel generalizing out s with
+  | zero =>
+    simp only [RejectionSampling.runPrefix,support_pure,Set.mem_singleton_iff] at supported
+    subst out
+    cases returned
+  | succ n ih =>
+    simp only [RejectionSampling.runPrefix,support_bind,Set.mem_iUnion] at supported
+    obtain ⟨w,_,branch⟩ := supported
+    obtain ⟨o,ho⟩ := total w
+    by_cases member : w ∈ (Finset.univ.filter (fun z => (decoded value (candidate (word z))).isSome))
+    · simp only [member,ite_true,support_pure,Set.mem_singleton_iff] at branch
+      subst out
+      have eq : w = x := Option.some.inj returned
+      subst w
+      rw [Finset.mem_filter] at member
+      cases o with
+      | none => simp [ho,decoded] at member
+      | some v =>
+        cases trace with
+        | cons step more =>
+          cases more
+          exact ⟨v,ho,.accept step ho⟩
+    · simp only [member,ite_false,support_map,Set.mem_image] at branch
+      obtain ⟨t,ht,eq⟩ := branch
+      subst out
+      rw [Finset.mem_filter] at member
+      cases o with
+      | some v => simp [ho,decoded] at member
+      | none =>
+        cases trace with
+        | cons step more =>
+          obtain ⟨v,h,r⟩ := ih t _ more ht returned
+          exact ⟨v,h,.retry step ho r⟩
+
+open NativeFieldRepresentation NativeFields
+
+theorem gold_value (x y : U64) (run : gold_candidate x = ok (some y)) :
+    (goldValue ⟨y.val,by scalar_tac⟩).val = y.val := by
+  obtain ⟨o,h,v⟩ := gold_exact x
+  rw [run] at h
+  cases h
+  have bound : x.val < 18446744073709551616 := by scalar_tac
+  have lt : y.val < goldilocksModulus := by
+    unfold goldilocksModulus
+    split at v
+    · simp only [Option.map_some,Option.some.injEq] at v
+      omega
+    · cases v
+  rw [goldValue_val,goldCanonical,ite_eq_right (Nat.not_le_of_lt lt)]
+
+theorem baby_value (x y : U32) (run : baby_candidate x = ok (some y)) :
+    ∃ w : BabyWord, (∃ raw, modulus.to_monty y = ok raw ∧ raw.val = w.val) ∧
+      (babyValue w).val = y.val := by
+  obtain ⟨o,h,v⟩ := baby_exact x
+  rw [run] at h
+  cases h
+  have bound : x.val < 4294967296 := by scalar_tac
+  have lt : y.val < babyBearModulus := by
+    unfold babyBearModulus
+    split at v
+    · simp only [Option.map_some,Option.some.injEq] at v
+      omega
+    · cases v
+  refine ⟨babyOfValue (y.val : BabyBear),?_,by rw [babyValue_ofValue,ZMod.val_natCast_of_lt lt]⟩
+  have small : y.val < 4294967296 := by scalar_tac
+  have widen : (UScalar.cast .U64 y).val = y.val := by
+    rw [UScalar.cast_val_eq]
+    exact Nat.mod_eq_of_lt (by change y.val < 18446744073709551616; omega)
+  have bits : modulus.MONTY_BITS.val = 32 := by unfold modulus.MONTY_BITS; rfl
+  have p : (UScalar.cast .U64 modulus.P).val = 2013265921 := by unfold modulus.P; rfl
+  obtain ⟨a,ea,va,_⟩ := WP.spec_imp_exists
+    (U64.ShiftLeft_spec (UScalar.cast .U64 y) modulus.MONTY_BITS (by omega))
+  have sz : U64.size = 2 ^ 64 := by simp [U64.size,U64.numBits]
+  rw [sz,bits,widen,Nat.shiftLeft_eq,Nat.mod_eq_of_lt (by omega : y.val * 2^32 < 2^64)] at va
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists
+    (U64.rem_spec a (y := UScalar.cast .U64 modulus.P) (by omega))
+  rw [va,p] at vb
+  refine ⟨UScalar.cast .U32 b,?_,?_⟩
+  · simp only [modulus.to_monty,lift,bind_tc_ok,ea,eb]
+  rw [babyOfValue_raw,ZMod.val_natCast_of_lt lt,UScalar.cast_val_eq]
+  exact (Nat.mod_eq_of_lt (by change b.val < 4294967296; omega)).trans vb
+
+end
+end lift_budget.FieldDraw
+
+#print axioms lift_budget.FieldDraw.high_lt
+#print axioms lift_budget.FieldDraw.counts
+#print axioms lift_budget.FieldDraw.uniform
+#print axioms lift_budget.FieldDraw.fiber_iff
+#print axioms lift_budget.FieldDraw.gold_balanced
+#print axioms lift_budget.FieldDraw.baby_balanced
+#print axioms lift_budget.FieldDraw.gold_exact
+#print axioms lift_budget.FieldDraw.baby_exact
+#print axioms lift_budget.FieldDraw.law_uniform
+#print axioms lift_budget.FieldDraw.gold_uniform
+#print axioms lift_budget.FieldDraw.baby_uniform
+#print axioms lift_budget.FieldDraw.first_exact
+#print axioms lift_budget.FieldDraw.prefix_run
+#print axioms lift_budget.FieldDraw.gold_value
+#print axioms lift_budget.FieldDraw.baby_value

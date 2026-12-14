@@ -1,0 +1,292 @@
+namespace lift_budget.TaggedTree
+variable {T L : Type}
+
+theorem window (tree : Slice T) (base n stop : Usize) (pre xs ys zs : List T)
+    (shape : tree.val = pre ++ (xs ++ (ys ++ zs)))
+    (off : base.val = pre.length) (count : n.val = xs.length)
+    (hi : stop.val = base.val + n.val + ys.length) :
+    ∃ s restore a b back,
+      core.slice.index.SliceIndexRangeUsizeSlice.index_mut ⟨base,stop⟩ tree = ok (s,restore) ∧
+      core.slice.Slice.split_at_mut s n = ok ((a,b),back) ∧ a.val = xs ∧ b.val = ys ∧
+      ∀ new : Slice T, new.val.length = ys.length →
+        (restore (back (a,new))).val = (pre ++ xs) ++ (new.val ++ zs) := by
+  have extent : tree.length = pre.length + (xs.length + (ys.length + zs.length)) := by
+    simp [Slice.length,shape]
+  obtain ⟨⟨s,restore⟩,es,vs,ls,vr⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index_mut.step_spec ⟨base,stop⟩ tree
+      (by change base.val ≤ stop.val; omega) (by change stop.val ≤ tree.length; omega))
+  change s.length = stop.val - base.val at ls
+  change s.val = tree.val.slice base.val stop.val at vs
+  change ∀ t, restore t = tree.setSlice! base.val t at vr
+  have pair : s.val = xs ++ ys := by
+    rw [vs,List.slice,shape,off,List.drop_left,← List.append_assoc]
+    exact List.take_left' (by simp; omega)
+  obtain ⟨⟨⟨a,b⟩,back⟩,eb,la,lb,va,vb,put⟩ := WP.spec_imp_exists
+    (core.slice.Slice.split_at_mut.spec s n (by omega))
+  simp only [pair,count,List.take_left,List.drop_left] at va vb
+  refine ⟨s,restore,a,b,back,es,eb,va,vb,?_⟩
+  intro new len
+  have join := (put a new la (by change new.val.length = s.length - n.val; omega)).1
+  rw [vr,Slice.setSlice!_val,join,va,List.setSlice!,shape,off]
+  simp only [List.length_append,len,Nat.add_sub_cancel_left,Nat.min_eq_left (by omega :
+    xs.length + ys.length ≤ xs.length + (ys.length + zs.length)),List.take_left]
+  rw [← len,← List.length_append,List.take_length,List.length_append,len,← List.drop_drop,List.drop_left,← List.drop_drop,List.drop_left,List.drop_left]
+  simp
+
+abbrev Node (T : Type) := ℕ → ℕ → T → T → T
+
+def row (n : ℕ) (f : ℕ → T) := (List.range n).map f
+
+def parent (hash : Node T) (level : ℕ) (f : ℕ → T) (i : ℕ) :=
+  hash level i (f (2*i)) (f (2*i+1))
+
+def layers (hash : Node T) (level : ℕ) (f : ℕ → T) : ℕ → List T
+  | 0 => [f 0]
+  | k+1 => row (2^(k+1)) f ++ layers hash (level+1) (parent hash level f) k
+
+def Correct (impl : MerkleLayer L T) (layer : L) (hash : Node T) :=
+  ∀ (tag : U8) (wide : Bool) (a b : Slice T) (f : ℕ → T) (n : ℕ),
+    a.val = row (2*n) f → b.val.length = n → n < 2^32 →
+    (wide = true ↔ 8 ≤ n) → (wide = true → 8 ∣ n) →
+    ∃ out, impl.write layer tag wide a b = ok out ∧
+      out.val = row n (parent hash tag.val f)
+
+theorem wide_multiple (k : ℕ) (le : 8 ≤ 2^k) : 8 ∣ 2^k := by
+  have h : 3 ≤ k := by
+    by_contra! lt
+    interval_cases k <;> norm_num at le
+  exact pow_dvd_pow 2 h
+
+theorem lengths (n : ℕ) (f : ℕ → T) : (row n f).length = n := by simp [row]
+
+theorem loop_exact (impl : MerkleLayer L T) (layer : L) (hash : Node T)
+    (correct : Correct impl layer hash) (depth : Usize) (limit : depth.val ≤ 32)
+    (shift : depth.val < UScalarTy.Usize.numBits) (k : ℕ)
+    (tree : Slice T) (base bits : Usize) (pre rest : List T) (f : ℕ → T)
+    (remaining : bits.val = k) (le : k ≤ depth.val) (off : base.val = pre.length)
+    (shape : tree.val = pre ++ (row (2^k) f ++ rest)) (space : rest.length = 2^k-1) :
+    ∃ out, build_merkle_layers_loop impl tree depth layer base bits = ok out ∧
+      out.val = pre ++ layers hash (depth.val-k+1) f k := by
+  induction k generalizing tree base bits pre rest f with
+  | zero =>
+    have stop : ¬ bits > 0#usize := by change ¬ 0 < bits.val; omega
+    have nil : rest = [] := List.eq_nil_of_length_eq_zero space
+    refine ⟨tree,?_,?_⟩
+    · unfold build_merkle_layers_loop
+      rw [loop]
+      unfold build_merkle_layers_loop.body
+      simp only [ite_eq_right stop]
+    · rw [shape,nil,List.append_nil]; rfl
+  | succ k ih =>
+    have go : bits > 0#usize := by change 0 < bits.val; omega
+    have one : (1#usize).val = 1 := by decide
+    have max : depth.val ≤ Usize.max := by scalar_tac
+    obtain ⟨i,ei,vi,_⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := depth) (y := bits) (by omega))
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    have tag : (UScalar.cast .U8 j).val = depth.val-(k+1)+1 := by
+      rw [UScalar.cast_val_eq]
+      change j.val % 256 = _
+      omega
+    obtain ⟨n,en,vn,_⟩ := WP.spec_imp_exists
+      (UScalar.ShiftLeft_spec (1#usize) bits (2^UScalarTy.Usize.numBits)
+        (by omega) (by simp [Usize.size,Usize.numBits]))
+    change n.val = (1 <<< bits.val) % _ at vn
+    rw [Nat.shiftLeft_eq,Nat.one_mul,Nat.mod_eq_of_lt (Nat.pow_lt_pow_right
+      (by decide : 1 < 2) (show bits.val < UScalarTy.Usize.numBits by omega)),remaining] at vn
+    obtain ⟨p,ep,vp,_⟩ := WP.spec_imp_exists
+      (Usize.ShiftRight_IScalar_spec n (1#i32) (by scalar_tac) (by scalar_tac))
+    change p.val = n.val >>> 1 at vp
+    rw [Nat.shiftRight_eq_div_pow,vn,pow_succ] at vp
+    have parents : p.val = 2^k := by omega
+    have pos := Nat.two_pow_pos k
+    have cap : tree.val.length ≤ Usize.max := tree.property
+    rw [shape,List.length_append,List.length_append,lengths,space] at cap
+    have twice : 2^(k+1) = 2^k * 2 := pow_succ _ _
+    obtain ⟨next,ea,va⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := base) (y := n) (by omega))
+    obtain ⟨stop,ee,ve⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := next) (y := p) (by omega))
+    obtain ⟨s,restore,a,b,back,es,eb,xa,xb,put⟩ :=
+      window tree base n stop pre (row (2^(k+1)) f) (rest.take (2^k)) (rest.drop (2^k))
+        (by rw [List.take_append_drop,shape]) off (by rw [lengths,vn])
+        (by rw [List.length_take]; omega)
+    have small : 2^k < 2^32 := Nat.pow_lt_pow_right (by decide) (by omega)
+    have isWide : (p >= 8#usize) ↔ 8 ≤ 2^k := by change 8 ≤ p.val ↔ _; rw [parents]
+    obtain ⟨new,write,values⟩ := correct (UScalar.cast .U8 j) (decide (p >= 8#usize))
+      a b f (2^k) (by rw [xa,twice,Nat.mul_comm])
+      (by rw [xb,List.length_take]; omega) small (by simp only [decide_eq_true_eq,isWide])
+      (fun h => wide_multiple k (isWide.mp (of_decide_eq_true h)))
+    rw [tag] at values
+    obtain ⟨k',ek,vk,_⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := bits) (y := 1#usize) (by omega))
+    have state := put new (by rw [values,lengths,List.length_take]; omega)
+    rw [values] at state
+    obtain ⟨out,run,done⟩ := ih _ next k' _ _ _ (by omega) (by omega)
+      (by rw [List.length_append,lengths]; omega) state (by rw [List.length_drop]; omega)
+    refine ⟨out,?_,?_⟩
+    · unfold build_merkle_layers_loop
+      rw [loop]
+      unfold build_merkle_layers_loop.body
+      by_cases h : p >= 8#usize <;>
+        simp only [h,decide_true,decide_false] at write <;>
+        simpa only [build_merkle_layers_loop,build_merkle_layers_loop.body,ite_eq_left go,
+          ei,ej,lift,bind_tc_ok,en,ep,ea,ee,Slice.index_mut_SliceIndexRangeUsizeSliceInst,
+          es,eb,h,↓reduceIte,write,ek] using run
+    · rw [done,layers,List.append_assoc,show depth.val-k+1 = depth.val-(k+1)+1+1 by omega]
+
+def root (hash : Node T) (level : ℕ) (f : ℕ → T) : ℕ → T
+  | 0 => f 0
+  | k+1 => root hash (level+1) (parent hash level f) k
+
+theorem final_slot (hash : Node T) (level : ℕ) (f : ℕ → T) (k : ℕ) :
+    ∃ pre, layers hash level f k = pre ++ [root hash level f k] ∧
+      pre.length + 1 = 2^(k+1)-1 := by
+  induction k generalizing level f with
+  | zero => exact ⟨[],rfl,rfl⟩
+  | succ k ih =>
+    obtain ⟨pre,eq,len⟩ := ih (level+1) (parent hash level f)
+    refine ⟨row (2^(k+1)) f ++ pre,?_,?_⟩
+    · rw [layers,eq,root,List.append_assoc]
+    · rw [List.length_append,lengths,pow_succ _ (k+1)]
+      omega
+
+def padded (leaves : List T) (pad : T) (n : ℕ) :=
+  leaves ++ List.replicate (n-leaves.length) pad
+
+theorem padded_row (leaves : List T) (pad : T) (n : ℕ) (fit : leaves.length ≤ n) :
+    row n (fun i => leaves[i]?.getD pad) = padded leaves pad n := by
+  apply List.ext_getElem
+  · rw [lengths,padded,List.length_append,List.length_replicate]; omega
+  intro i hi hj
+  simp only [row,List.getElem_map,List.getElem_range,padded]
+  by_cases lt : i < leaves.length
+  · rw [List.getElem_append_left lt,List.getElem?_eq_getElem lt]; rfl
+  · rw [List.getElem_append_right (by omega),List.getElem_replicate,
+        List.getElem?_eq_none (by omega)]; rfl
+
+theorem generate (impl : MerkleLayer L T) (layer : L) (hash : Node T)
+    (correct : Correct impl layer hash) (depth : Usize) (limit : depth.val ≤ 32)
+    (bits : depth.val+1 < UScalarTy.Usize.numBits)
+    (leaves : List T) (pad : T) (tree : Slice T)
+    (fit : leaves.length ≤ 2^depth.val)
+    (init : tree.val = padded leaves pad (2^(depth.val+1)-1)) :
+    ∃ size out, merkle_tree_size depth = ok size ∧
+      build_merkle_layers impl tree depth layer = ok out ∧
+      out.val = layers hash 1 (fun i => leaves[i]?.getD pad) depth.val ∧
+      out.val.length = size.val ∧
+      merkle_root_slot out size = ok (root hash 1 (fun i => leaves[i]?.getD pad) depth.val) := by
+  obtain ⟨size,runSize,num⟩ := merkle_tree_size_exact depth bits
+  let f := fun i : ℕ => leaves[i]?.getD pad
+  let rest := List.replicate (2^depth.val-1) pad
+  have shape : tree.val = [] ++ (row (2^depth.val) f ++ rest) := by
+    unfold rest
+    rw [init,List.nil_append,padded_row leaves pad _ fit,padded,padded,
+        List.append_assoc,List.replicate_append_replicate,pow_succ]
+    congr 2
+    omega
+  obtain ⟨out,run,eq⟩ := loop_exact impl layer hash correct depth limit (by omega)
+    depth.val tree 0#usize depth [] rest f rfl (by omega) rfl shape List.length_replicate
+  rw [List.nil_append,Nat.sub_self] at eq
+  obtain ⟨pre,flat,len⟩ := final_slot hash 1 f depth.val
+  have dump : out.val = pre ++ [root hash 1 f depth.val] := eq.trans flat
+  have extent : out.val.length = size.val := by simp [dump,len,num]
+  refine ⟨size,out,runSize,run,eq,extent,?_⟩
+  rw [merkle_root_slot_exact out size extent (by omega)]
+  have h : out.val[size.val-1]? = some (root hash 1 f depth.val) := by
+    rw [dump,show size.val-1 = pre.length by omega,List.getElem?_append_right (by omega),
+      Nat.sub_self]; rfl
+  rw [List.getElem?_eq_getElem (by omega)] at h
+  exact congrArg Result.ok (Option.some.inj h)
+
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input)
+
+def tagged (digest : Input → Digest) : Node Digest :=
+  fun level index a b => digest (WhirMultiProof.node level index (a,b))
+
+theorem verifier_parents (digest : Input → Digest) (level : ℕ) (f : ℕ → Digest)
+    (indices : List ℕ) :
+    WhirMultiProof.parents (fun input => some (digest input)) level
+      (indices.map (fun i => (i,f (2*i),f (2*i+1)))) =
+      some (indices.map (fun i => (i,parent (tagged digest) level f i))) := by
+  induction indices with
+  | nil => rfl
+  | cons i is ih =>
+    rw [List.map_cons,WhirMultiProof.parents]
+    simp [ih,parent,tagged]
+
+-- Per-lane contract at the parallel writer boundary. No reduction or
+-- tree-level property is assumed of the hash function.
+def Writes (impl : MerkleLayer L T) (layer : L) (hash : Node T) :=
+  ∀ (tag : U8) (wide : Bool) (a b : Slice T),
+    a.val.length = 2*b.val.length → b.val.length < 2^32 →
+    (wide = true ↔ 8 ≤ b.val.length) → (wide = true → 8 ∣ b.val.length) →
+    ∃ out, impl.write layer tag wide a b = ok out ∧ out.val.length = b.val.length ∧
+      (wide = false → ∀ i < b.val.length, ∀ x y,
+        a.val[2*i]? = some x → a.val[2*i+1]? = some y →
+        out.val[i]? = some (hash tag.val (i%2^32) x y)) ∧
+      (wide = true → ∀ chunk < b.val.length / 8, ∀ lane < 8, ∀ x y,
+        a.val[16*chunk+2*lane]? = some x → a.val[16*chunk+2*lane+1]? = some y →
+        out.val[8*chunk+lane]? = some (hash tag.val (((8*chunk)%2^32+lane)%2^32) x y))
+
+theorem lane_order (impl : MerkleLayer L T) (layer : L) (hash : Node T)
+    (writes : Writes impl layer hash) : Correct impl layer hash := by
+  intro tag wide a b f n inputs len cap mode div
+  obtain ⟨out,run,size,scalar,simd⟩ := writes tag wide a b
+    (by rw [inputs,lengths,len]) (by omega) (by rw [len]; exact mode) (by rw [len]; exact div)
+  refine ⟨out,run,?_⟩
+  have atInput (j : ℕ) (hj : j < 2*n) : a.val[j]? = some (f j) := by
+    rw [inputs,row,List.getElem?_map,List.getElem?_range hj]; rfl
+  apply List.ext_getElem
+  · rw [size,len,lengths]
+  intro i hi _
+  have lt : i < n := by omega
+  have value : out.val[i]? = some (parent hash tag.val f i) := by
+    unfold parent
+    cases wide with
+    | false =>
+      have got := scalar rfl i (by omega) _ _ (atInput (2*i) (by omega)) (atInput (2*i+1) (by omega))
+      rwa [Nat.mod_eq_of_lt (by omega : i < 2^32)] at got
+    | true =>
+      have groups := div rfl
+      have got := simd rfl (i/8) (by omega) (i%8) (by omega) _ _
+        (atInput _ (by omega)) (atInput _ (by omega))
+      rw [Nat.mod_eq_of_lt (by omega : 8*(i/8) < 2^32),
+        show 8*(i/8)+i%8 = i by omega, Nat.mod_eq_of_lt (by omega : i < 2^32),
+        show 16*(i/8)+2*(i%8) = 2*i by omega] at got
+      exact got
+  rw [List.getElem?_eq_getElem hi] at value
+  simp only [row,List.getElem_map,List.getElem_range]
+  exact Option.some.inj value
+
+theorem tagged_root (impl : MerkleLayer L Digest) (layer : L) (digest : Input → Digest)
+    (writes : Writes impl layer (tagged digest)) (depth : Usize) (limit : depth.val ≤ 32)
+    (bits : depth.val+1 < UScalarTy.Usize.numBits)
+    (leaves : List Digest) (pad : Digest) (tree : Slice Digest)
+    (fit : leaves.length ≤ 2^depth.val)
+    (init : tree.val = padded leaves pad (2^(depth.val+1)-1)) :
+    ∃ size out, merkle_tree_size depth = ok size ∧
+      build_merkle_layers impl tree depth layer = ok out ∧
+      out.val = layers (tagged digest) 1 (fun i => leaves[i]?.getD pad) depth.val ∧
+      out.val.length = size.val ∧
+      merkle_root_slot out size =
+        ok (root (tagged digest) 1 (fun i => leaves[i]?.getD pad) depth.val) :=
+  generate impl layer _ (lane_order impl layer _ writes) depth limit bits leaves pad tree fit init
+
+end lift_budget.TaggedTree
+
+#print axioms lift_budget.TaggedTree.merkle_tree_size_exact
+#print axioms lift_budget.TaggedTree.merkle_root_slot_exact
+#print axioms lift_budget.TaggedTree.window
+#print axioms lift_budget.TaggedTree.wide_multiple
+#print axioms lift_budget.TaggedTree.lengths
+#print axioms lift_budget.TaggedTree.loop_exact
+#print axioms lift_budget.TaggedTree.final_slot
+#print axioms lift_budget.TaggedTree.padded_row
+#print axioms lift_budget.TaggedTree.generate
+#print axioms lift_budget.TaggedTree.verifier_parents
+#print axioms lift_budget.TaggedTree.lane_order
+#print axioms lift_budget.TaggedTree.tagged_root

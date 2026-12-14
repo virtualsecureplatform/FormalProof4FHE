@@ -1,0 +1,239 @@
+namespace lift_budget.LeafBytes
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open TranscriptFrame (littleEndian littleEndian_length)
+open WhirMultiProof (array)
+
+def wire (s : Slice U8) : Input := s.val.map (fun b => b.bv.toFin)
+
+theorem length (s : Slice U8) : (wire s).length = s.length := List.length_map _
+
+theorem block (s : Slice U8) (i w : Usize) (pre data post : Input)
+    (shape : wire s = pre ++ (data ++ post)) (off : pre.length = i.val * w.val)
+    (size : data.length = w.val) :
+    ∃ b, lift_column_block s i w = ok b ∧ wire b = data := by
+  have len : s.length = i.val*w.val + (w.val + post.length) := by
+    rw [← length,shape,List.length_append,List.length_append,off,size]
+  have bound : s.length ≤ Usize.max := s.property
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Usize.mul_spec (x := i) (y := w) (by omega))
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists (Usize.add_spec (x := a) (y := w) (by omega))
+  obtain ⟨b,eb,vb,_⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec ⟨a,z⟩ s
+      (by change a.val ≤ z.val; omega) (by change z.val ≤ s.length; omega))
+  refine ⟨b,?_,?_⟩
+  · simp only [lift_column_block,ea,ez,bind_tc_ok,Slice.index_SliceIndexRangeUsizeSliceInst,eb]
+  · change b.val = s.val.slice a.val z.val at vb
+    unfold wire at shape ⊢
+    rw [vb,List.slice,List.map_take,List.map_drop,shape,show z.val-a.val = data.length by omega,
+        show a.val = pre.length by omega,List.drop_left,List.take_left]
+
+theorem write (buf src : Slice U8) (pos : Usize) (pre old post : Input)
+    (shape : wire buf = pre ++ (old ++ post)) (off : pre.length = pos.val)
+    (size : old.length = src.length) :
+    ∃ out, write_lift_bytes buf pos src = ok out ∧
+      wire out = pre ++ (wire src ++ post) := by
+  have len : buf.length = pos.val + (src.length + post.length) := by
+    rw [← length,shape,List.length_append,List.length_append,off,size]
+  have bound : buf.length ≤ Usize.max := buf.property
+  have val : src.len.val = src.length := rfl
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists (Usize.add_spec (x := pos) (y := src.len) (by omega))
+  obtain ⟨⟨s,back⟩,es,_,ls,put⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index_mut.step_spec ⟨pos,z⟩ buf
+      (by change pos.val ≤ z.val; omega) (by change z.val ≤ buf.length; omega))
+  change s.length = z.val - pos.val at ls
+  obtain ⟨b,eb,eq⟩ := WP.spec_imp_exists
+    (core.slice.Slice.copy_from_slice.step_spec core.marker.CopyU8 s src (by omega))
+  subst b
+  refine ⟨back src,?_,?_⟩
+  · simp only [write_lift_bytes,ez,bind_tc_ok,Slice.index_mut_SliceIndexRangeUsizeSliceInst,es,eb]
+  · change ∀ t, back t = buf.setSlice! pos.val t at put
+    have m : min src.val.length (buf.val.length - pos.val) = src.val.length := by
+      change min src.length (buf.length - pos.val) = src.length
+      omega
+    change old.length = src.val.length at size
+    unfold wire at shape ⊢
+    rw [put,Slice.setSlice!_val,List.setSlice!,m,List.take_length,List.map_append,
+      List.map_append,List.map_take,List.map_drop,shape,← off,← size,List.take_left,
+      ← List.drop_drop,List.drop_left,List.drop_left,List.append_assoc]
+
+def leIndex (i : Usize) := (core.num.U64.to_le_bytes (UScalar.cast .U64 i)).to_slice
+
+theorem index_word (i : Usize) : wire (leIndex i) = littleEndian 8 i.val := by
+  change (((UScalar.cast .U64 i).bv.toLEBytes.map (@UScalar.mk .U8)).map
+    (fun b => b.bv.toFin)) = _
+  rw [List.map_map]
+  change (UScalar.cast .U64 i).bv.toLEBytes.map BitVec.toFin = _
+  rw [HasteBootsExtractedBytes.bitvec_to_le_bytes 8]
+  change littleEndian 8 (UScalar.cast .U64 i).val = _
+  rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt]
+  have h := i.hmax
+  rw [UScalarTy.Usize_numBits_eq] at h
+  rcases System.Platform.numBits_eq with e | e <;> rw [e] at h <;>
+    change i.val < 2^64 <;> omega
+
+def header (ctx : Digest) (index count : ℕ) :=
+  NativeTranscript.utf8 "LWH1" ++ List.ofFn ctx ++ littleEndian 8 index ++ littleEndian 8 count
+
+theorem index_exact (buf : Slice U8) (ctx : Digest) (prev count : ℕ)
+    (suffix : Input) (len i : Usize) (hlen : len.val = 84)
+    (shape : wire buf = header ctx prev count ++ suffix) :
+    ∃ out, set_lift_index buf len i = ok out ∧ wire out = header ctx i.val count ++ suffix := by
+  have sixteen : (16#usize).val = 16 := by decide
+  obtain ⟨p,ep,vp,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := len) (y := 16#usize) (by omega))
+  have tag : (NativeTranscript.utf8 "LWH1").length = 4 := by decide +kernel
+  obtain ⟨out,run,eq⟩ := write buf (leIndex i) p (NativeTranscript.utf8 "LWH1" ++ List.ofFn ctx)
+    (littleEndian 8 prev) (littleEndian 8 count ++ suffix) (by simpa [header] using shape)
+    (by rw [List.length_append,tag,List.length_ofFn]; omega)
+    (by rw [← length,index_word,littleEndian_length,littleEndian_length])
+  refine ⟨out,?_,by simp [eq,index_word,header]⟩
+  simpa only [set_lift_index,ep,bind_tc_ok,lift,leIndex] using run
+
+-- A lane's row-major codeword. The two sides of the selected block
+-- may contain arbitrary bytes from the other columns.
+def At (i w : Usize) (s : Slice U8) (data : Input) : Prop :=
+  ∃ pre post, wire s = pre ++ (data ++ post) ∧ pre.length = i.val*w.val ∧ data.length = w.val
+
+def copyRows (i w : Usize) : List (Slice U8) → Slice U8 → Usize → Result (Slice U8)
+  | [], buf, _ => ok buf
+  | s :: ss, buf, pos => do
+    let part ← lift_column_block s i w
+    let out ← write_lift_bytes buf pos part
+    let next ← pos + w
+    copyRows i w ss out next
+
+theorem copy_exact (i w : Usize) (rows : List (Slice U8)) (data : List Input)
+    (buf : Slice U8) (pos : Usize) (pre spare post : Input)
+    (valid : List.Forall₂ (At i w) rows data)
+    (shape : wire buf = pre ++ (spare ++ post))
+    (offset : pre.length = pos.val) (space : spare.length = data.flatten.length) :
+    ∃ out, copyRows i w rows buf pos = ok out ∧ wire out = pre ++ (data.flatten ++ post) := by
+  induction valid generalizing buf pos pre spare with
+  | nil =>
+    have empty : spare = [] := List.eq_nil_of_length_eq_zero space
+    exact ⟨buf,rfl,by simpa [empty] using shape⟩
+  | @cons row chunk rows rest here _ ih =>
+    obtain ⟨left,right,span,start,width⟩ := here
+    obtain ⟨b,eb,vb⟩ := block row i w left chunk right span start width
+    rw [List.flatten_cons,List.length_append] at space
+    have len : b.length = chunk.length := by rw [← length,vb]
+    obtain ⟨tmp,et,vt⟩ := write buf b pos pre (spare.take chunk.length)
+      (spare.drop chunk.length ++ post) (by rw [← List.append_assoc _ _ post,List.take_append_drop,shape])
+      offset (by rw [List.length_take]; omega)
+    have bound : (wire buf).length ≤ Usize.max := by rw [length]; exact buf.property
+    rw [shape,List.length_append,List.length_append] at bound
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := pos) (y := w) (by omega))
+    rw [vb,← List.append_assoc] at vt
+    obtain ⟨out,run,value⟩ := ih tmp next (pre ++ chunk) (spare.drop chunk.length) vt
+      (by rw [List.length_append]; omega) (by rw [List.length_drop]; omega)
+    exact ⟨out,by simp only [copyRows,eb,et,en,bind_tc_ok,run],by simp [value]⟩
+
+theorem header_length (ctx : Digest) (i n : ℕ) : (header ctx i n).length = 84 := by
+  have tag : (NativeTranscript.utf8 "LWH1").length = 4 := by decide +kernel
+  simp only [header,List.length_append,tag,List.length_ofFn,littleEndian_length]
+
+abbrev Word (n : ℕ) := Fin (2^(8*n))
+
+def word {n : ℕ} (x : Word n) := littleEndian n x.val
+
+theorem word_length {n : ℕ} (x : Word n) : (word x).length = n := littleEndian_length _ _
+
+def blocks {n r k : ℕ} (v : Fin r → Fin (2^k) → Word n) :=
+  (List.ofFn v).map (array word)
+
+theorem blocks_length {n r k : ℕ} (v : Fin r → Fin (2^k) → Word n) :
+    (blocks v).flatten.length = r * (2^k * n) := by
+  exact WhirMultiProof.array_len (array word)
+    (WhirMultiProof.array_len word word_length) v
+
+theorem words_length {n : ℕ} (xs : List (Word n)) : (xs.flatMap word).length = xs.length * n := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih => simp [word_length,ih,Nat.add_mul,Nat.add_comm]
+
+theorem word_block (i w : Usize) {n k : ℕ} (x : Fin (2^k) → Word n)
+    (prefixWords suffix : List (Word n)) (row : Slice U8)
+    (encoded : wire row = (prefixWords ++ (List.ofFn x ++ suffix)).flatMap word)
+    (offset : prefixWords.length = i.val * 2^k) (width : w.val = 2^k*n) :
+    At i w row (array word x) := by
+  refine ⟨prefixWords.flatMap word,suffix.flatMap word,?_,?_,?_⟩
+  · rw [encoded,List.flatMap_append,List.flatMap_append]
+    rfl
+  · rw [words_length,offset,width,Nat.mul_assoc]
+  · rw [WhirMultiProof.array_len word word_length,width]
+
+theorem tile (row : Slice U8) (t lane i tw w : Usize) (pre left data right post : Input)
+    (encoded : wire row = pre ++ ((left ++ (data ++ right)) ++ post))
+    (start : pre.length = t.val * tw.val) (span : (left ++ (data ++ right)).length = tw.val)
+    (inner : left.length = lane.val * w.val) (width : data.length = w.val)
+    (stride : tw.val = 32 * w.val) (index : i.val = t.val * 32 + lane.val) :
+    (do let sub ← lift_column_block row t tw
+        lift_column_block sub lane w) = lift_column_block row i w := by
+  obtain ⟨sub,es,vs⟩ := block row t tw pre _ post encoded start span
+  obtain ⟨a,ea,va⟩ := block sub lane w left data right vs inner width
+  obtain ⟨b,eb,vb⟩ := block row i w (pre ++ left) data (right ++ post)
+    (by simp [encoded]) (by rw [List.length_append,start,inner,index,stride,Nat.add_mul,Nat.mul_assoc]) width
+  rw [es,bind_tc_ok,ea,eb]
+  have eq := va.trans vb.symm
+  unfold wire at eq
+  have inj : Function.Injective (fun b : U8 => b.bv.toFin) := by
+    intro x y e
+    exact UScalar.eq_of_val_eq (congrArg Fin.val e)
+  exact congrArg _ (Subtype.ext (List.map_injective_iff.mpr inj eq))
+
+theorem streamed {n r k : ℕ} (ctx : Digest) (i : ℕ) (v : Fin r → Fin (2^k) → Word n)
+    (batches : List (List Input)) (ordered : batches.flatten = blocks v) :
+    header ctx i (r*2^k) ++ (batches.map List.flatten).flatten =
+      header ctx i (r*2^k) ++ array (array word) v := by
+  have join (xs : List (List Input)) : (xs.map List.flatten).flatten = xs.flatten.flatten := by
+    induction xs with
+    | nil => rfl
+    | cons x xs ih => simp [ih]
+  rw [join,ordered]
+  rfl
+
+theorem packed_column {n r k : ℕ} (ctx : Digest) (i w : Usize) (rows : List (Slice U8))
+    (v : Fin r → Fin (2^k) → Word n) (buf : Slice U8) (len : Usize) (prev : ℕ) (spare : Input)
+    (valid : List.Forall₂ (At i w) rows (blocks v))
+    (shape : wire buf = header ctx prev (r*2^k) ++ spare)
+    (capacity : spare.length = r*(2^k*n)) (hlen : len.val = 84) :
+    ∃ out, (do let tmp ← set_lift_index buf len i
+               copyRows i w rows tmp len) = ok out ∧
+      wire out = header ctx i.val (r*2^k) ++ array (array word) v := by
+  obtain ⟨tmp,et,vt⟩ := index_exact buf ctx prev (r*2^k) spare len i hlen shape
+  obtain ⟨out,run,value⟩ := copy_exact i w rows (blocks v) tmp len
+    (header ctx i.val (r*2^k)) spare [] valid (by simpa using vt)
+    (by rw [header_length,hlen]) (by rw [capacity,blocks_length])
+  refine ⟨out,by rw [et,bind_tc_ok,run],?_⟩
+  rw [value,List.append_nil]
+  rfl
+
+theorem column {r k : ℕ} (ctx : Digest) (i w : Usize) (rows : List (Slice U8))
+    (v : WhirLiftCache.Block r k) (buf : Slice U8) (len : Usize) (prev : ℕ) (spare : Input)
+    (valid : List.Forall₂ (At i w) rows (blocks (n := 8) v))
+    (shape : wire buf = header ctx prev (r*2^k) ++ spare)
+    (capacity : spare.length = r*(2^k*8)) (hlen : len.val = 84) :
+    ∃ out, (do let tmp ← set_lift_index buf len i
+               copyRows i w rows tmp len) = ok out ∧
+      wire out = WhirLiftCache.column ctx i.val v := by
+  exact packed_column (n := 8) ctx i w rows v buf len prev spare valid shape capacity hlen
+
+end lift_budget.LeafBytes
+
+#print axioms lift_budget.LeafBytes.length
+#print axioms lift_budget.LeafBytes.block
+#print axioms lift_budget.LeafBytes.write
+#print axioms lift_budget.LeafBytes.index_word
+#print axioms lift_budget.LeafBytes.index_exact
+#print axioms lift_budget.LeafBytes.copy_exact
+#print axioms lift_budget.LeafBytes.header_length
+#print axioms lift_budget.LeafBytes.word_length
+#print axioms lift_budget.LeafBytes.blocks_length
+#print axioms lift_budget.LeafBytes.words_length
+#print axioms lift_budget.LeafBytes.word_block
+#print axioms lift_budget.LeafBytes.tile
+#print axioms lift_budget.LeafBytes.streamed
+#print axioms lift_budget.LeafBytes.packed_column
+#print axioms lift_budget.LeafBytes.column

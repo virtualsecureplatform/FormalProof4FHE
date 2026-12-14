@@ -1,0 +1,197 @@
+namespace lift_budget.ExtensionDraw
+open MaskDraws
+
+variable {F S : Type} {d : Usize}
+
+theorem loop_exact (source : Source S F) (s : S) (value : Array F d)
+    (i : Usize) (n : ℕ) (gap : i.val + n = d.val) :
+    (do let (last,out) ← draw_extension_loop source s value i
+        ok (out.val,last)) =
+    (do let (xs,last) ← replay source s n
+        ok (value.val.take i.val ++ xs,last)) := by
+  induction n generalizing s value i with
+  | zero =>
+    have stop : ¬ i < d := by change ¬ i.val < d.val; omega
+    have full : i.val = value.val.length := by rw [Array.length_eq]; omega
+    unfold draw_extension_loop
+    rw [loop]
+    unfold draw_extension_loop.body
+    simp only [ite_eq_right stop,replay,bind_tc_ok,List.append_nil,full,List.take_length]
+  | succ n ih =>
+    have go : i < d := by change i.val < d.val; omega
+    have lt : i.val < value.val.length := by rw [Array.length_eq]; omega
+    have bound : d.val ≤ Usize.max := by scalar_tac
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    unfold draw_extension_loop
+    rw [loop]
+    unfold draw_extension_loop.body
+    simp only [ite_eq_left go,replay]
+    cases h : source.call_mut s () with
+    | fail e => rfl
+    | div => rfl
+    | ok p =>
+      obtain ⟨a,ea,rfl⟩ := WP.spec_imp_exists (Array.update_spec value i p.1 lt)
+      simp only [bind_tc_ok,ea,ej]
+      have step := ih p.2 (value.set i p.1) j (by omega)
+      have take : (value.set i p.1).val.take j.val = value.val.take i.val ++ [p.1] := by
+        rw [Array.set_val_eq,vj,List.take_succ_eq_append_getElem (by simpa using lt),
+          List.getElem_set_self,List.take_set_of_le (Nat.le_refl _)]
+      rw [take] at step
+      cases r : replay source p.2 n <;>
+        simpa only [draw_extension_loop,draw_extension_loop.body,r,List.append_assoc,
+          List.singleton_append,bind_tc_ok] using! step
+
+theorem exact_draw (copy : core.marker.Copy F) (source : Source S F) (zero : F) (s : S) :
+    (do let (out,last) ← draw_extension d copy source zero s
+        ok (out.value.val,last)) = replay source s d.val := by
+  have step := loop_exact source s (Array.repeat d zero) 0#usize d.val (by simp)
+  refine Eq.trans ?_ (step.trans ?_)
+  · simp only [draw_extension]
+    cases draw_extension_loop source s (Array.repeat d zero) 0#usize <;> rfl
+  · cases replay source s d.val <;> rfl
+
+def feed (F : Type) : Source (List F) F where
+  FnOnceInst := ⟨fun xs _ => match xs with
+    | [] => .fail .panic
+    | x :: _ => ok x⟩
+  call_mut xs _ := match xs with
+    | [] => .fail .panic
+    | x :: rest => ok (x,rest)
+
+theorem feed_exact (xs : List F) : replay (feed F) xs xs.length = ok (xs,[]) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+    rw [List.length_cons,replay]
+    have h : (feed F).call_mut (x :: xs) () = ok (x,xs) := rfl
+    simp only [h,bind_tc_ok,ih]
+
+def read (out : BinomialExtensionField F d) (i : Fin d.val) :=
+  out.value.val[i.val]'(by rw [Array.length_eq]; exact i.isLt)
+
+theorem from_words (copy : core.marker.Copy F) (zero : F) (xs : Fin d.val → F) :
+    ∃ out, draw_extension d copy (feed F) zero (List.ofFn xs) = ok (out,[]) ∧
+      read out = xs := by
+  have r := feed_exact (List.ofFn xs)
+  rw [List.length_ofFn] at r
+  have h := exact_draw (d := d) copy (feed F) zero (List.ofFn xs)
+  rw [r] at h
+  cases e : draw_extension d copy (feed F) zero (List.ofFn xs) with
+  | fail er => rw [e] at h; cases h
+  | div => rw [e] at h; cases h
+  | ok p =>
+    obtain ⟨out,last⟩ := p
+    rw [e] at h
+    simp only [bind_tc_ok,Result.ok.injEq,Prod.mk.injEq] at h
+    refine ⟨out,by rw [h.2],?_⟩
+    funext i
+    simp only [read,h.1,List.getElem_ofFn]
+
+open scoped Classical BigOperators
+open FieldDraw
+noncomputable section
+
+-- The probability space is the independent product of the single-coordinate
+-- laws. The deterministic loop above does not require independence.
+def productMass {p n : ℕ} (base : (ℕ → Prop) → ENNReal)
+    (event : (Fin n → Fin p) → Prop) : ENNReal :=
+  ∑ xs ∈ Finset.univ.filter event, ∏ i, base (fun y => y = (xs i).val)
+
+theorem uniform_product {p n : ℕ} (base : (ℕ → Prop) → ENNReal)
+    (uniformBase : ∀ ev : ℕ → Prop, base ev = (((Finset.range p).filter ev).card : ENNReal) / p)
+    (event : (Fin n → Fin p) → Prop) :
+    productMass base event = ((Finset.univ.filter event).card : ENNReal) / (p : ENNReal)^n := by
+  have one (x : Fin p) : base (fun y => y = x.val) = 1 / (p : ENNReal) := by
+    have eq (ev : ℕ → Prop) (h : ev = (fun y => y = x.val)) :
+        (Finset.range p).filter ev = {x.val} := by
+      ext y
+      rw [Finset.mem_filter,h]
+      simp
+      rintro rfl
+      exact x.isLt
+    rw [uniformBase,eq _ rfl,Finset.card_singleton,Nat.cast_one]
+  unfold productMass
+  simp only [one,Finset.prod_const,Finset.card_univ,Fintype.card_fin,Finset.sum_const,
+    nsmul_eq_mul,div_eq_mul_inv,one_mul,ENNReal.inv_pow]
+
+def outputMass {p : ℕ} (degree : Usize) (encode : Fin p → F)
+    (base : (ℕ → Prop) → ENNReal) (zero : F)
+    (event : (Fin degree.val → Fin p) → Prop) : ENNReal :=
+  productMass base (fun xs : Fin degree.val → Fin p =>
+    ∃ out ys, draw_extension degree ⟨{ clone := ok }⟩ (feed F) zero (List.ofFn (encode ∘ xs)) = ok (out,[]) ∧
+      read out = encode ∘ ys ∧ event ys)
+
+theorem output_uniform {p : ℕ} (degree : Usize) (encode : Fin p → F)
+    (injective : Function.Injective encode)
+    (base : (ℕ → Prop) → ENNReal) (zero : F)
+    (uniformBase : ∀ ev : ℕ → Prop, base ev = (((Finset.range p).filter ev).card : ENNReal) / p)
+    (event : (Fin degree.val → Fin p) → Prop) :
+    outputMass degree encode base zero event =
+      ((Finset.univ.filter event).card : ENNReal) / (p : ENNReal)^degree.val := by
+  rw [← uniform_product base uniformBase event]
+  unfold outputMass
+  apply congrArg (productMass base)
+  funext xs
+  apply propext
+  obtain ⟨out,run,vo⟩ := from_words (d := degree) ⟨{ clone := ok }⟩ zero (encode ∘ xs)
+  constructor
+  · rintro ⟨b,ys,h,readEq,yes⟩
+    rw [run] at h
+    cases h
+    have eq : xs = ys := funext fun i => injective (congrFun (vo.symm.trans readEq) i)
+    exact eq.symm ▸ yes
+  · exact fun yes => ⟨out,xs,run,vo,yes⟩
+
+open FormalProof4FHE.HasteBoots.NativeFieldRepresentation
+
+def gold (x : Fin 18446744069414584321) : U64 :=
+  U64.ofNatCore x.val (by change x.val < 18446744073709551616; omega)
+
+def baby (x : Fin 2013265921) : U32 :=
+  let w := babyOfValue x.val
+  U32.ofNatCore w.val (by
+    change w.val < 4294967296
+    have lt : w.val < 2013265921 := w.isLt
+    omega)
+
+theorem baby_injective : Function.Injective baby := by
+  intro x y eq
+  have same : babyOfValue x.val = babyOfValue y.val :=
+    Fin.ext (congrArg (fun w : U32 => w.val) eq)
+  have cast := congrArg babyValue same
+  rw [babyValue_ofValue,babyValue_ofValue] at cast
+  have val := congrArg ZMod.val cast
+  have hx : x.val < FormalProof4FHE.HasteBoots.NativeFields.babyBearModulus := x.isLt
+  have hy : y.val < FormalProof4FHE.HasteBoots.NativeFields.babyBearModulus := y.isLt
+  rw [ZMod.val_natCast_of_lt hx,ZMod.val_natCast_of_lt hy] at val
+  exact Fin.ext val
+
+theorem gold_extension (degree : Usize) (event : (Fin degree.val → Fin 18446744069414584321) → Prop) :
+    outputMass degree gold (law (fun x : Fin 18446744073709551616 =>
+      decoded (fun y => y.val) (gold_candidate (U64.ofNatCore x.val x.isLt)))) 0#u64 event =
+      ((Finset.univ.filter event).card : ENNReal) / (18446744069414584321 : ENNReal)^degree.val := by
+  have inj : Function.Injective gold := fun _ _ h => Fin.ext (congrArg (fun w : U64 => w.val) h)
+  simpa only [Nat.cast_ofNat] using output_uniform degree gold inj _ 0#u64 gold_uniform event
+
+theorem baby_extension (degree : Usize) (event : (Fin degree.val → Fin 2013265921) → Prop) :
+    outputMass degree baby (law (fun x : Fin 4294967296 =>
+      decoded (fun y => y.val) (baby_candidate (U32.ofNatCore x.val x.isLt)))) 0#u32 event =
+      ((Finset.univ.filter event).card : ENNReal) / (2013265921 : ENNReal)^degree.val := by
+  simpa only [Nat.cast_ofNat] using output_uniform degree baby baby_injective _ 0#u32 baby_uniform event
+
+end
+
+end lift_budget.ExtensionDraw
+
+#print axioms lift_budget.ExtensionDraw.loop_exact
+#print axioms lift_budget.ExtensionDraw.exact_draw
+#print axioms lift_budget.ExtensionDraw.feed_exact
+#print axioms lift_budget.ExtensionDraw.from_words
+#print axioms lift_budget.ExtensionDraw.uniform_product
+#print axioms lift_budget.ExtensionDraw.output_uniform
+#print axioms lift_budget.ExtensionDraw.baby_injective
+#print axioms lift_budget.ExtensionDraw.gold_extension
+#print axioms lift_budget.ExtensionDraw.baby_extension

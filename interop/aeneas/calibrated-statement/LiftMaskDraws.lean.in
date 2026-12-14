@@ -1,0 +1,186 @@
+namespace lift_budget.MaskDraws
+open alloc.vec
+variable {F D : Type}
+abbrev Source (D F : Type) := core.ops.function.FnMut D Unit F
+
+-- One call may itself perform rejection sampling. Replay counts returned
+-- values at the callback boundary, without assuming a bit distribution.
+def replay (source : Source D F) (s : D) : ℕ → Result (List F × D)
+  | 0 => ok ([],s)
+  | n+1 => do
+    let (v,next) ← source.call_mut s ()
+    let (vs,last) ← replay source next n
+    ok (v :: vs,last)
+
+theorem length {source : Source D F} {s last : D} {n : ℕ} {vs : List F}
+    (run : replay source s n = ok (vs,last)) : vs.length = n := by
+  induction n generalizing s vs with
+  | zero => simp only [replay,Result.ok.injEq,Prod.mk.injEq] at run; rw [← run.1]; rfl
+  | succ n ih =>
+    rw [replay] at run
+    cases h : source.call_mut s () with
+    | fail e => rw [h] at run; cases run
+    | div => rw [h] at run; cases run
+    | ok p =>
+      simp only [h,bind_tc_ok] at run
+      cases r : replay source p.2 n with
+      | fail e => rw [r] at run; cases run
+      | div => rw [r] at run; cases run
+      | ok q =>
+        rw [r] at run
+        cases run
+        rw [List.length_cons,ih r]
+
+theorem values_loop (source : Source D F) (q : Usize) (s : D) (acc : Vec F)
+    (i : Usize) (n : ℕ) (gap : i.val + n = q.val) (len : acc.val.length = i.val) :
+    (do let (v,d) ← draw_mask_values_loop source q s acc i
+        ok (v.val,d)) =
+    (do let (vs,last) ← replay source s n
+        ok (acc.val ++ vs,last)) := by
+  induction n generalizing s acc i with
+  | zero =>
+    have stop : ¬ i < q := by change ¬ i.val < q.val; omega
+    unfold draw_mask_values_loop
+    rw [loop]
+    unfold draw_mask_values_loop.body
+    simp only [ite_eq_right stop,replay,bind_tc_ok,List.append_nil]
+  | succ n ih =>
+    have go : i < q := by change i.val < q.val; omega
+    have bound : q.val ≤ Usize.max := by scalar_tac
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    unfold draw_mask_values_loop
+    rw [loop]
+    unfold draw_mask_values_loop.body
+    simp only [ite_eq_left go,replay]
+    cases h : source.call_mut s () with
+    | fail e => rfl
+    | div => rfl
+    | ok p =>
+      obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Vec.push_spec acc p.1 (by omega))
+      simp only [bind_tc_ok,ea,ej]
+      have step := ih p.2 a j (by omega) (by simp [va,vj,len])
+      cases r : replay source p.2 n <;>
+        simpa only [draw_mask_values_loop,draw_mask_values_loop.body,r,va,List.append_assoc,
+          List.singleton_append,bind_tc_ok] using! step
+
+theorem tail_loop (source : Source D F) (q : Usize) (s : D) (acc : Vec F)
+    (coeffs : Vec F) (i : Usize) (n : ℕ) (gap : i.val + n = q.val) (len : acc.val.length = i.val)
+    (fit : coeffs.val.length + n ≤ Usize.max) :
+    (do let (v,c,d) ← draw_lift_tail_loop source coeffs q s acc i
+        ok (v.val,c.val,d)) =
+    (do let (vs,last) ← replay source s n
+        ok (acc.val ++ vs,coeffs.val ++ vs,last)) := by
+  induction n generalizing s acc coeffs i with
+  | zero =>
+    have stop : ¬ i < q := by change ¬ i.val < q.val; omega
+    unfold draw_lift_tail_loop
+    rw [loop]
+    unfold draw_lift_tail_loop.body
+    simp only [ite_eq_right stop,replay,bind_tc_ok,List.append_nil]
+  | succ n ih =>
+    have go : i < q := by change i.val < q.val; omega
+    have bound : q.val ≤ Usize.max := by scalar_tac
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    unfold draw_lift_tail_loop
+    rw [loop]
+    unfold draw_lift_tail_loop.body
+    simp only [ite_eq_left go,replay]
+    cases h : source.call_mut s () with
+    | fail e => rfl
+    | div => rfl
+    | ok p =>
+      obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Vec.push_spec acc p.1 (by omega))
+      obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists (Vec.push_spec coeffs p.1 (by omega))
+      simp only [bind_tc_ok,ea,eb,ej]
+      have step := ih p.2 a b j (by omega) (by simp [va,vj,len])
+        (by rw [vb,List.length_append,List.length_singleton]; omega)
+      cases r : replay source p.2 n <;>
+        simpa only [draw_lift_tail_loop,draw_lift_tail_loop.body,r,va,vb,List.append_assoc,
+          List.singleton_append,bind_tc_ok] using! step
+
+theorem values_exact (source : Source D F) (q : Usize) (s : D) :
+    (do let (v,d) ← draw_mask_values source q s
+        ok (v.val,d)) = replay source s q.val := by
+  have step := values_loop source q s (Vec.with_capacity _ q) 0#usize q.val (by simp) rfl
+  unfold draw_mask_values
+  refine step.trans ?_
+  cases replay source s q.val <;> rfl
+
+theorem tail_exact (copy : core.marker.Copy F) (source : Source D F) (q : Usize)
+    (s : D) (coeffs : Vec F) (fit : coeffs.val.length + q.val ≤ Usize.max) :
+    (do let (v,c,d) ← draw_lift_tail copy source coeffs q s
+        ok (v.val,c.val,d)) =
+    (do let (vs,last) ← replay source s q.val
+        ok (vs,coeffs.val ++ vs,last)) := by
+  exact tail_loop source q s (Vec.with_capacity _ q) coeffs 0#usize q.val (by simp) rfl fit
+
+theorem retained {copy : core.marker.Copy F} {source : Source D F} {q : Usize}
+    {s last : D} {coeffs tail out : Vec F} (fit : coeffs.val.length + q.val ≤ Usize.max)
+    (run : draw_lift_tail copy source coeffs q s = ok (tail,out,last)) :
+    replay source s q.val = ok (tail.val,last) ∧
+    out.val = coeffs.val ++ tail.val ∧ tail.val.length = q.val := by
+  have h := tail_exact copy source q s coeffs fit
+  rw [run] at h
+  cases r : replay source s q.val with
+  | fail e => rw [r] at h; cases h
+  | div => rw [r] at h; cases h
+  | ok p =>
+    obtain ⟨vs,d⟩ := p
+    rw [r] at h
+    simp only [bind_tc_ok,Result.ok.injEq,Prod.mk.injEq] at h
+    obtain ⟨eq,vo,ed⟩ := h
+    rw [eq,ed]
+    exact ⟨rfl,vo,length r⟩
+
+theorem consecutive {source : Source D F} {s mid last : D} {m n : ℕ} {xs ys : List F}
+    (first : replay source s m = ok (xs,mid)) (second : replay source mid n = ok (ys,last)) :
+    replay source s (m+n) = ok (xs ++ ys,last) := by
+  induction m generalizing s xs with
+  | zero =>
+    simp only [replay,Result.ok.injEq,Prod.mk.injEq] at first
+    rw [Nat.zero_add,← first.1,first.2,List.nil_append,second]
+  | succ m ih =>
+    rw [replay] at first
+    cases h : source.call_mut s () with
+    | fail e => rw [h] at first; cases first
+    | div => rw [h] at first; cases first
+    | ok p =>
+      simp only [h,bind_tc_ok] at first
+      cases r : replay source p.2 m with
+      | fail e => rw [r] at first; cases first
+      | div => rw [r] at first; cases first
+      | ok t =>
+        rw [r] at first
+        cases first
+        rw [Nat.succ_add,replay]
+        simp only [h,bind_tc_ok,ih r,List.cons_append]
+
+theorem opening {copy : core.marker.Copy F} {source : Source D F} {width q : Usize}
+    {s mid last : D} {msg coeffs tail out : Vec F}
+    (fit : coeffs.val.length + q.val ≤ Usize.max)
+    (message : draw_mask_values source width s = ok (msg,mid))
+    (mask : draw_lift_tail copy source coeffs q mid = ok (tail,out,last)) :
+    replay source s (width.val + q.val) = ok (msg.val ++ tail.val,last) ∧
+    msg.val.length = width.val ∧ tail.val.length = q.val ∧ out.val = coeffs.val ++ tail.val := by
+  have first := (values_exact source width s).symm
+  rw [message] at first
+  simp only [bind_tc_ok] at first
+  obtain ⟨second,eq,len⟩ := retained fit mask
+  exact ⟨consecutive first second,length first,len,eq⟩
+
+end lift_budget.MaskDraws
+
+#print axioms lift_budget.MaskDraws.length
+#print axioms lift_budget.MaskDraws.values_loop
+#print axioms lift_budget.MaskDraws.tail_loop
+#print axioms lift_budget.MaskDraws.values_exact
+#print axioms lift_budget.MaskDraws.tail_exact
+#print axioms lift_budget.MaskDraws.retained
+#print axioms lift_budget.MaskDraws.consecutive
+#print axioms lift_budget.MaskDraws.opening

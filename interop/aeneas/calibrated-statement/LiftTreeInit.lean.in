@@ -1,0 +1,142 @@
+namespace lift_budget.TaggedTree
+open alloc.vec
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input)
+
+theorem depth_exact (n : Usize) :
+    ∃ depth, merkle_depth n = ok depth ∧ depth.val = Nat.clog 2 n.val := by
+  unfold merkle_depth
+  by_cases small : n ≤ 1#usize
+  · rw [ite_eq_left small,Nat.clog_of_right_le_one (show n.val ≤ 1 from small)]
+    exact ⟨_,rfl,rfl⟩
+  have gt : 1 < n.val := Nat.lt_of_not_ge small
+  obtain ⟨v,ev,hv,_⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := n) (y := 1#usize) (by change 1 ≤ n.val; omega))
+  change v.val = n.val - 1 at hv
+  have positive : v.val ≠ 0 := by omega
+  let width := UScalarTy.Usize.numBits
+  have bits : (core.num.Usize.BITS : U32).val = width := UScalar.ofNatCore_val_eq _
+  have widthBound : width ≤ 64 := by
+    rcases System.Platform.numBits_eq with target | target <;>
+      simp [width,UScalarTy.Usize_numBits_eq,target]
+  have logBound : Nat.log 2 v.val < width := Nat.log_lt_of_lt_pow positive v.hmax
+  have nonzero : v.bv ≠ 0 := by
+    intro h
+    have zero := congrArg BitVec.toNat h
+    exact positive zero
+  have zeros : (core.num.Usize.leading_zeros v).val = width - Nat.log 2 v.val - 1 := by
+    change (BitVec.ofNat 32 (BitVec.leadingZeros v.bv)).toNat = _
+    simp only [BitVec.leadingZeros,ite_eq_right nonzero,BitVec.toNat_ofNat]
+    apply Nat.mod_eq_of_lt
+    change width - Nat.log 2 v.val - 1 < 4294967296
+    omega
+  obtain ⟨out,eo,vo,_⟩ := WP.spec_imp_exists
+    (U32.sub_spec (x := core.num.Usize.BITS) (y := core.num.Usize.leading_zeros v) (by omega))
+  have below : Nat.log 2 v.val < Nat.clog 2 n.val :=
+    (Nat.lt_clog_iff_pow_lt (by decide : 1 < 2)).mpr
+      ((Nat.pow_log_le_self 2 positive).trans_lt (by omega))
+  have above : Nat.clog 2 n.val ≤ Nat.log 2 v.val + 1 :=
+    Nat.clog_le_of_le_pow (by
+      have h := Nat.lt_pow_succ_log_self (by decide : 1 < 2) v.val
+      omega)
+  refine ⟨UScalar.cast .Usize out,?_,?_⟩
+  · simp only [ite_eq_right small,ev,eo,lift,bind_tc_ok]
+  · rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt]
+    · omega
+    · exact (show out.val ≤ 64 by omega).trans_lt (by
+        rw [UScalarTy.Usize_numBits_eq]
+        rcases System.Platform.numBits_eq with h | h <;> rw [h] <;> decide)
+
+variable {T L : Type}
+
+theorem initialize_exact (copy : core.marker.Copy T) (leaves : Slice T) (pad : T)
+    (size : Usize) (fit : leaves.val.length ≤ size.val)
+    (clone : copy.cloneInst.clone pad = ok pad) :
+    ∃ tree, initialize_merkle_tree copy leaves pad size = ok tree ∧
+      tree.val = padded leaves.val pad size.val := by
+  obtain ⟨v,ev,vals,len⟩ := WP.spec_imp_exists (from_elem_spec copy.cloneInst pad size clone)
+  obtain ⟨⟨s,back⟩,es,_,ls,restore⟩ := WP.spec_imp_exists
+    (Vec.index_mut_RangeTo_spec v ⟨leaves.len⟩ (by
+      change leaves.val.length ≤ v.length
+      rw [len]; exact fit))
+  obtain ⟨out,eo,eq⟩ := WP.spec_imp_exists
+    (core.slice.Slice.copy_from_slice.step_spec copy s leaves ls)
+  subst out
+  refine ⟨back leaves,?_,?_⟩
+  · simp only [initialize_merkle_tree,ev,es,eo,bind_tc_ok]
+  · rw [restore,vals,List.setSlice!]
+    simp [padded,Nat.min_eq_left fit,List.drop_replicate]
+
+-- The 32-bit node tags cover every parent. The second bound reserves
+-- the extra shift bit used by the flat tree allocation on narrower hosts.
+def maxDepth := min 32 (UScalarTy.Usize.numBits - 2)
+
+theorem builder (copy : core.marker.Copy T) (impl : MerkleLayer L T) (layer : L)
+    (hash : Node T) (writes : Writes impl layer hash)
+    (old : Vec T) (leaves : Slice T) (pad : T)
+    (clone : copy.cloneInst.clone pad = ok pad) (cap : leaves.val.length ≤ 2^maxDepth) :
+    ∃ d r out, generate_merkle_tree copy impl old leaves pad layer = ok ((d,r),out) ∧
+      d.val = Nat.clog 2 leaves.val.length ∧
+      out.val = layers hash 1 (fun i => leaves.val[i]?.getD pad) d.val ∧
+      out.val.length = 2^(d.val+1)-1 ∧
+      r = root hash 1 (fun i => leaves.val[i]?.getD pad) d.val := by
+  obtain ⟨d,ed,vd⟩ := depth_exact leaves.len
+  change d.val = Nat.clog 2 leaves.val.length at vd
+  have limit : d.val ≤ maxDepth := vd.symm ▸ Nat.clog_le_of_le_pow cap
+  have tag : d.val ≤ 32 := limit.trans (min_le_left _ _)
+  have fit : d.val + 1 < UScalarTy.Usize.numBits := by
+    have h := limit.trans (min_le_right 32 (UScalarTy.Usize.numBits - 2))
+    have width : 32 ≤ UScalarTy.Usize.numBits := by
+      rw [UScalarTy.Usize_numBits_eq]
+      rcases System.Platform.numBits_eq with a | a <;> omega
+    omega
+  have fits : leaves.val.length ≤ 2^d.val := by
+    rw [vd]; exact Nat.le_pow_clog (by decide) _
+  obtain ⟨size,es,vs⟩ := merkle_tree_size_exact d fit
+  obtain ⟨v,ev,init⟩ := initialize_exact copy leaves pad size (by rw [vs,pow_succ]; omega) clone
+  rw [vs] at init
+  obtain ⟨size',out,es',run,flat,len,read⟩ :=
+    generate impl layer hash (lane_order impl layer hash writes) d tag fit leaves.val pad
+      v.deref fits init
+  rw [es] at es'
+  cases es'
+  refine ⟨d,_,⟨out.val,out.property⟩,?_,vd,flat,len.trans vs,rfl⟩
+  unfold generate_merkle_tree
+  simp only [ed,es,ev,lift,bind_tc_ok]
+  change (do let s ← build_merkle_layers impl v.deref d layer
+             let t ← merkle_root_slot s size
+             ok ((d,t), (⟨s.val,s.property⟩ : Vec T))) = _
+  rw [run,bind_tc_ok,read,bind_tc_ok]
+  rfl
+
+theorem digest_builder (impl : MerkleLayer L Digest) (layer : L) (digest : Input → Digest)
+    (writes : Writes impl layer (tagged digest)) (old : Vec Digest)
+    (leaves : Slice Digest) (pad : Digest) (cap : leaves.val.length ≤ 2^maxDepth) :
+    ∃ d r out, generate_merkle_tree ⟨{ clone := ok }⟩ impl old leaves pad layer = ok ((d,r),out) ∧
+      d.val = Nat.clog 2 leaves.val.length ∧
+      out.val = layers (tagged digest) 1 (fun i => leaves.val[i]?.getD pad) d.val ∧
+      out.val.length = 2^(d.val+1)-1 ∧
+      r = root (tagged digest) 1 (fun i => leaves.val[i]?.getD pad) d.val :=
+  builder ⟨{ clone := ok }⟩ impl layer _ writes old leaves pad rfl cap
+
+-- Use one fixed digest function for the tagged nodes and the outer binding.
+theorem bound_tree (impl : MerkleLayer L Digest) (layer : L) (digest : Input → Digest)
+    (writes : Writes impl layer (tagged digest)) (old : Vec Digest)
+    (leaves : Slice Digest) (pad ctx : Digest) (i n : U32) (cap : leaves.val.length ≤ 2^maxDepth) :
+    ∃ d r out, generate_merkle_tree ⟨{ clone := ok }⟩ impl old leaves pad layer = ok ((d,r),out) ∧
+      d.val = Nat.clog 2 leaves.val.length ∧
+      out.val = layers (tagged digest) 1 (fun j => leaves.val[j]?.getD pad) d.val ∧
+      RootBinding.bindRoot (fun input => ok (digest input)) ctx r i n =
+        ok (digest (WhirLiftCache.bound ctx (RootBinding.desc
+          (root (tagged digest) 1 (fun j => leaves.val[j]?.getD pad) d.val) i n))) := by
+  obtain ⟨d,r,out,run,vd,flat,_,hr⟩ := digest_builder impl layer digest writes old leaves pad cap
+  exact ⟨d,r,out,run,vd,flat,by rw [RootBinding.bind_exact,hr]⟩
+
+end lift_budget.TaggedTree
+
+#print axioms lift_budget.TaggedTree.depth_exact
+#print axioms lift_budget.TaggedTree.initialize_exact
+#print axioms lift_budget.TaggedTree.builder
+#print axioms lift_budget.TaggedTree.digest_builder
+#print axioms lift_budget.TaggedTree.bound_tree
