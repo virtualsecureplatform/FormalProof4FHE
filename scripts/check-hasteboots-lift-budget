@@ -1329,6 +1329,7 @@ def main():
       + "\n" + proof.with_name("LiftLateSeparate.lean.in").read_text()
       + "\n" + proof.with_name("LiftRanked.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxFour.lean.in").read_text()
+      + "\n" + proof.with_name("LiftUnblinded.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1658,6 +1659,10 @@ def main():
         "AuxFour.packet", "AuxFour.linear", "AuxFour.fold_eq", "AuxFour.support",
         "AuxFour.fixed", "AuxFour.simulate", "AuxFour.stored", "AuxFour.gold",
         "AuxFour.wire", "AuxFour.rust", "AuxFour.average", "AuxFour.exceptional",
+        "Unblinded.point", "Unblinded.probes", "Unblinded.agree", "Unblinded.exchange",
+        "Unblinded.replace", "Unblinded.part_congr", "Unblinded.simulate", "Unblinded.consistent",
+        "Unblinded.single", "Unblinded.localize", "Unblinded.permute", "Unblinded.average",
+        "Unblinded.joint", "Unblinded.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

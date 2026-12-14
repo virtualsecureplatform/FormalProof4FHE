@@ -1,0 +1,376 @@
+namespace lift_budget.Unblinded
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input)
+open StagedFFT (F)
+open PlainHiding (fold)
+open AdaptiveBlocks (Address Block)
+open MaskedBatch
+open MaskedGroups (Layout Labels Witness Table Pair spare)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+variable {m r g k n t q : ℕ} {X : Type} [Fintype X]
+
+/-- The mask is fresh but its dot product is sent without an extra pad.
+Weights, challenge and observations may depend on all leaf labels. -/
+structure Plan (r g k n m t q : ℕ) where
+  weight : Labels Digest g k n → Fin m → K
+  pick : MaskedGroups.Pick Digest r g k n
+  see : MaskedGroups.Strategy Digest r g k n m t q
+
+variable (ctx : Digest) (layout : Layout r g) (extra : Input → Digest)
+    (room : fold k ≤ n) (w : F) (i : Fin r) (p : Plan r g k n m t q)
+    (v : Labels Digest g k n → Fin r → K) (small : n-fold k ≤ 64)
+
+abbrev H (k n : ℕ) := Table ctx layout Digest k n
+
+def c (h : H ctx layout k n) (z : Fin m → K) :=
+  dot (p.weight (spare ctx layout h)) z
+
+def ideal (h : H ctx layout k n) (L : Address k n → Witness r k) (z : Fin m → K) :=
+  let views := spare ctx layout h
+  let claim := c ctx layout p h z
+  let e := p.pick views (v views) claim
+  MaskedGroups.ideal ctx layout extra room w i (v views) p.pick p.see h L
+    (claim,adjusted (p.weight views) (v views) e z)
+
+def mid (h : H ctx layout k n) (x : Fin r → Fin m → F) (z : Fin m → K) :=
+  MaskedGroups.real ctx layout extra room w (p.weight (spare ctx layout h)) (v (spare ctx layout h)) p.pick p.see h x (0,z)
+
+def actual (h : H ctx layout k n) (x : Fin r → Fin m → F) (z : Fin m → K) :=
+  let L := blocks room w x
+  let M := maskBlocks room w coordinates z
+  let labels := fun j => MaskedGroups.oracle ctx layout extra h (MaskedGroups.code ctx layout L M j)
+  MaskedGroups.actual ctx layout extra room w (p.weight labels) (v labels) p.pick p.see h x (0,z)
+
+variable (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → Witness r k)
+    (law : PublicLeaf.Uniform (fun x => blocks room w (inputs x)) zero t)
+    (fixed : ∀ h x, claims (p.weight h) (inputs x) = v h) (out : Bool)
+
+/-- This permutation preserves the transmitted mask claim, including
+when eta depends on that claim. -/
+def shifted (h : H ctx layout k n) (x : Fin r → Fin m → F) (z : Fin m → K) :=
+  let a := spare ctx layout h
+  mid ctx layout extra room w p v h x
+    (translate (p.weight a) x (p.pick a (v a)) z)
+
+include small fixed law in
+theorem point (h : H ctx layout k n) (z : Fin m → K) :
+    let N := Fintype.card (Block F k)
+    N * (Finset.univ.filter fun x => shifted ctx layout extra room w p v h (inputs x) z = out).card ≤
+    N * (Finset.univ.filter fun x => ideal ctx layout extra room w i p v h (zero x) z = out).card +
+      (g+1)*q * Fintype.card X +
+      N * Fintype.card X * (if p.pick (spare ctx layout h) (v (spare ctx layout h)) (c ctx layout p h z) = 0 then 1 else 0) := by
+  dsimp only
+  let a := spare ctx layout h
+  let e := p.pick a (v a) (c ctx layout p h z)
+  by_cases he : e = 0
+  · rw [ite_eq_left he,mul_one]
+    exact le_trans (Nat.mul_le_mul_left _ (Finset.card_le_univ _)) (Nat.le_add_left _ _)
+  rw [ite_eq_right he,mul_zero,add_zero]
+  obtain ⟨u,nu⟩ := MaskedProbe.coordinate i e he
+  let y := adjusted (p.weight a) (v a) e z
+  let strategy := MaskedGroups.translated ctx layout extra room w i (v a) p.pick p.see h
+  have eq (x : X) :
+      shifted ctx layout extra room w p v h (inputs x) z =
+      MaskedProbe.run (MaskedProbe.matchesBlock room w coordinates y e)
+        (blocks room w (inputs x)) (strategy (c ctx layout p h z) y) := by
+    obtain ⟨left,right⟩ := translate_exact (p.weight a) (inputs x) (p.pick a (v a)) z
+    rw [fixed] at right
+    unfold a at left right
+    unfold shifted mid
+    rw [MaskedGroups.couple ctx layout extra room w i small]
+    · simp only [MaskedProbe.actual,zero_add,left]
+      rw [right]
+      simp only [recover,sub_add_cancel]
+      rfl
+    · simp only [zero_add,left]
+      exact he
+  simp only [eq]
+  exact MaskedProbe.fixed room w coordinates y e law i u nu (strategy (c ctx layout p h z) y) out
+
+def count (f : H ctx layout k n → X → (Fin m → K) → Bool) (out : Bool) :=
+  ∑ h, ∑ z, ∑ x, if f h x z = out then 1 else (0 : ℕ)
+
+def failure (h : H ctx layout k n) (z : Fin m → K) :=
+  let a := spare ctx layout h
+  if p.pick a (v a) (c ctx layout p h z) = 0 then 1 else (0 : ℕ)
+
+include small fixed law in
+theorem probes :
+    let N := Fintype.card (Block F k)
+    N * count ctx layout (fun h x => mid ctx layout extra room w p v h (inputs x)) out ≤
+    ∑ h : H ctx layout k n, ∑ z : Fin m → K,
+      (N * (∑ x, if ideal ctx layout extra room w i p v h (zero x) z = out then 1 else (0 : ℕ)) +
+        (g+1)*q * Fintype.card X + N * Fintype.card X * failure ctx layout p v h z) := by
+  have eq (h : H ctx layout k n) :
+      (∑ z, ∑ x, if mid ctx layout extra room w p v h (inputs x) z = out then 1 else (0 : ℕ)) =
+      ∑ z, ∑ x, if shifted ctx layout extra room w p v h (inputs x) z = out then 1 else (0 : ℕ) := by
+    rw [Finset.sum_comm,Finset.sum_comm (s := (Finset.univ : Finset (Fin m → K)))]
+    apply Finset.sum_congr rfl
+    intro x _
+    let a := spare ctx layout h
+    exact (Equiv.sum_comp (translate (p.weight a) (inputs x) (p.pick a (v a)))
+      (fun z => if mid ctx layout extra room w p v h (inputs x) z = out then 1 else (0 : ℕ))).symm
+  dsimp only [count]
+  rw [Finset.mul_sum]
+  apply Finset.sum_le_sum
+  intro h _
+  rw [eq,Finset.mul_sum]
+  apply Finset.sum_le_sum
+  intro z _
+  simpa only [Finset.card_filter,failure] using
+    point ctx layout extra room w i p v small inputs zero law fixed out h z
+
+def permuted (h : H ctx layout k n) (x : Fin r → Fin m → F) (z : Fin m → K) :=
+  actual ctx layout extra room w p v
+    (MaskedGroups.shuffle ctx layout (blocks room w x) (maskBlocks room w coordinates z) h) x z
+
+include small in
+theorem agree (h : H ctx layout k n) (x : Fin r → Fin m → F) (z : Fin m → K)
+    (apart : Function.Injective (MaskedGroups.code ctx layout
+      (blocks room w x) (maskBlocks room w coordinates z))) :
+    permuted ctx layout extra room w p v h x z = mid ctx layout extra room w p v h x z := by
+  simp only [permuted,actual,mid,MaskedGroups.actual,MaskedGroups.real,
+    MaskedGroups.shuffle_label ctx layout extra _ _ _ apart]
+  rw [MaskedGroups.shuffle_query ctx layout extra small _ _ _ apart]
+
+theorem exchange :
+    count ctx layout (fun h x => actual ctx layout extra room w p v h (inputs x)) out =
+    count ctx layout (fun h x => permuted ctx layout extra room w p v h (inputs x)) out := by
+  unfold count
+  rw [Finset.sum_comm,Finset.sum_comm (s := (Finset.univ : Finset (H ctx layout k n)))]
+  apply Finset.sum_congr rfl
+  intro z _
+  rw [Finset.sum_comm,Finset.sum_comm (s := (Finset.univ : Finset (H ctx layout k n)))]
+  apply Finset.sum_congr rfl
+  intro x _
+  exact (Equiv.sum_comp (MaskedGroups.shuffle ctx layout
+    (blocks room w (inputs x)) (maskBlocks room w coordinates z))
+    (fun h => if actual ctx layout extra room w p v h (inputs x) z = out then 1 else (0 : ℕ))).symm
+
+include small law in
+theorem replace :
+    let N := Fintype.card (Block F k)
+    N * count ctx layout (fun h x => actual ctx layout extra room w p v h (inputs x)) out ≤
+    N * count ctx layout (fun h x => mid ctx layout extra room w p v h (inputs x)) out +
+      Fintype.card (H ctx layout k n) * (Fintype.card (Fin m → K) *
+        (Fintype.card (Pair g k n) * Fintype.card X)) := by
+  have step (h : H ctx layout k n) (z : Fin m → K) :=
+    MaskedGroups.charge ctx layout small law (maskBlocks room w coordinates z)
+      (fun x => permuted ctx layout extra room w p v h (inputs x) z)
+      (fun x => mid ctx layout extra room w p v h (inputs x) z)
+      (fun x => agree ctx layout extra room w p v small h (inputs x) z) out
+  have total := Finset.sum_le_sum (s := Finset.univ) (fun h _ =>
+    Finset.sum_le_sum (s := Finset.univ) (fun z _ => step h z))
+  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,smul_eq_mul,
+    ← Finset.mul_sum] at total
+  dsimp only
+  rw [exchange]
+  exact total
+
+def part (zero : X → Address k n → Witness r k) (out : Bool) (h : H ctx layout k n) :=
+  let N := Fintype.card (Block F k)
+  ∑ z : Fin m → K,
+    (N * (∑ x, if ideal ctx layout extra room w i p v h (zero x) z = out then 1 else (0 : ℕ)) +
+      (g+1)*q * Fintype.card X + N * Fintype.card X * failure ctx layout p v h z)
+
+theorem part_congr (h : H ctx layout k n) (p' : Plan r g k n m t q)
+    (v' : Labels Digest g k n → Fin r → K)
+    (hw : p.weight (spare ctx layout h) = p'.weight (spare ctx layout h))
+    (hv : v (spare ctx layout h) = v' (spare ctx layout h))
+    (hp : p.pick (spare ctx layout h) = p'.pick (spare ctx layout h))
+    (hs : p.see (spare ctx layout h) = p'.see (spare ctx layout h)) :
+    part ctx layout extra room w i p v zero out h =
+    part ctx layout extra room w i p' v' zero out h := by
+  simp only [part,ideal,failure,c,MaskedGroups.ideal,MaskedProbe.ideal,
+    MaskedGroups.translated,hw,hv,hp,hs]
+  rfl
+
+/-- The charge consists of the ideal test, probes against each tree,
+zero eta, and same-address leaf coincidences. -/
+def expense (zero : X → Address k n → Witness r k) (out : Bool) :=
+  (∑ h, part ctx layout extra room w i p v zero out h) +
+    Fintype.card (H ctx layout k n) * (Fintype.card (Fin m → K) *
+      (Fintype.card (Pair g k n) * Fintype.card X))
+
+def bound (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → Witness r k)
+    (out : Bool) :=
+  let N := Fintype.card (Block F k)
+  N * count ctx layout (fun h x => actual ctx layout extra room w p v h (inputs x)) out ≤
+    expense ctx layout extra room w i p v zero out
+
+include small law fixed in
+theorem simulate :
+    bound ctx layout extra room w i p v inputs zero out := by
+  exact (replace ctx layout extra room w p v small inputs zero law out).trans
+    (Nat.add_le_add_right (probes ctx layout extra room w i p v small inputs zero law fixed out) _)
+
+def singles : Layout 4 4 where
+  size _ := 1
+  first _ := 0
+  row i _ := i
+  disjoint _ _ ne _ _ := ne
+
+open AuxFour (Front Weights Stage Wire Tails Mask Heads base combine split heads total foldClaims)
+
+abbrev View (n : ℕ) := Labels Digest 4 15 n
+/-- The public weights may depend on the leaf labels. Beta is drawn
+after disclosing the twelve entries. -/
+structure Session (n t q : ℕ) where
+  weights : View n → Weights
+  beta : View n → Wire → K
+  eta : Wire → MaskedGroups.Pick Digest 4 4 15 n
+  see : Wire → MaskedGroups.Strategy Digest 4 4 15 n AuxFour.length t q
+
+variable (sess : Session n t q) (front : Front)
+
+def plan (c : View n → Wire) : Plan 4 4 15 n AuxFour.length t q where
+  weight h := combine (sess.weights h) (sess.beta h (c h))
+  pick h := sess.eta (c h) h
+  see h := sess.see (c h) h
+
+def sent (diag : View n → Stage → K) (c : View n → Wire) (h : View n) :=
+  foldClaims (WhirStageWeights.entry (diag h) (c h)) (sess.beta h (c h))
+
+def table (pads : AuxFour.Matrix) (y : Tails) :=
+  rows (m := AuxFour.length) rfl (heads front pads) y
+
+def diag (h : View n) : Stage → K := (split (base front (sess.weights h))).1
+def cross (pads : AuxFour.Matrix) (h : View n) : Wire := (split (total front (sess.weights h) pads 0)).2
+
+theorem consistent (pads : AuxFour.Matrix) (h : View n) (y : Tails) :
+    claims ((plan sess (cross sess front pads)).weight h) (table front pads y) =
+      sent sess (diag sess front) (cross sess front pads) h := by
+  unfold table plan sent
+  dsimp only
+  rw [AuxFour.fold_eq,← AuxFour.wire]
+  have eq : total front (sess.weights h) pads y =
+      split.symm (diag sess front h,cross sess front pads h) := by
+    apply split.eq_symm_apply.mpr
+    unfold diag cross
+    rw [AuxFour.packet,AuxFour.packet]
+  rw [eq]
+
+variable (aroom : fold 15 ≤ n)
+
+def real (pads : AuxFour.Matrix) :=
+  let cs := cross sess front pads
+  count ctx singles (fun h x => actual ctx singles extra aroom w (plan sess cs)
+    (sent sess (diag sess front) cs) h (table front pads x)) out
+
+def cost (v : View n → Stage → K) (cs : View n → Wire) :=
+  expense ctx singles extra aroom w 0 (plan sess cs) (sent sess v cs)
+    (fun y : Tails => blocks aroom w (rows (m := AuxFour.length) rfl (0 : Heads) y)) out
+
+variable {P T : Type} (enc : PlainHiding.Encoder F P T AuxFour.length n w)
+    (root : IsPrimitiveRoot w (2^n)) (cap : t ≤ 106) (fit : n-fold 15 ≤ 64)
+
+include enc root cap fit in
+theorem single (pads : AuxFour.Matrix) :
+    Fintype.card (Block F 15) * real ctx extra w out sess front aroom pads ≤
+    cost ctx extra w out sess aroom (diag sess front) (cross sess front pads) := by
+  let cs := cross sess front pads
+  have hu := MaskedBatch.row_law aroom w (m := AuxFour.length) (s := 488) rfl enc
+    AuxFour.size root (by omega : (t+1)*4 ≤ 488) (heads front pads)
+  have goal := Unblinded.simulate ctx singles extra aroom w 0 (plan sess cs)
+    (sent sess (diag sess front) cs) fit (table front pads) _ hu
+    (consistent sess front pads) out
+  exact goal
+
+def subtotal (v : View n → Stage → K) (cs : View n → Wire) :=
+  part ctx singles extra aroom w 0 (plan sess cs) (sent sess v cs)
+    (fun y : Tails => blocks aroom w (rows (m := AuxFour.length) rfl (0 : Heads) y)) out
+
+theorem localize (v : View n → Stage → K) (cs : View n → Wire) (h : H ctx singles 15 n) :
+    subtotal ctx extra w out sess aroom v cs h =
+    subtotal ctx extra w out sess aroom v (fun _ => cs (spare ctx singles h)) h := by
+  unfold subtotal
+  apply part_congr <;> rfl
+
+theorem permute (f : Wire → ℕ) (h : View n) :
+    (∑ pads, f (cross sess front pads h)) =
+      Fintype.card (Stage → K) * ∑ cs, f cs := by
+  have eq (pads : AuxFour.Matrix) :
+      cross sess front pads h = (AuxFour.shift (base front (sess.weights h)) pads).2 := by
+    rw [cross,AuxFour.packet]
+    rfl
+  simp_rw [eq]
+  rw [Equiv.sum_comp (AuxFour.shift (base front (sess.weights h))) (fun a => f a.2)]
+  simp only [Fintype.sum_prod_type,Finset.sum_const,Finset.card_univ,smul_eq_mul]
+
+/-- Reindex pads separately for each fixed table. Locality lets the
+simulator draw one independent wire vector even with label-dependent weights. -/
+theorem average :
+    (∑ pads, cost ctx extra w out sess aroom (diag sess front) (cross sess front pads)) =
+      Fintype.card (Stage → K) * ∑ cs, cost ctx extra w out sess aroom (diag sess front)
+        (fun _ => cs) := by
+  let v := diag sess front
+  let charge := Fintype.card (H ctx singles 15 n) * (Fintype.card AuxFour.Mask *
+      (Fintype.card (Pair 4 15 n) * Fintype.card Tails))
+  have eq (c : View n → Wire) : cost ctx extra w out sess aroom v c =
+      (∑ h, subtotal ctx extra w out sess aroom v c h) + charge := rfl
+  unfold v at eq
+  simp only [eq,Finset.sum_add_distrib,Nat.mul_add]
+  refine congrArg₂ Nat.add ?_ ?_
+  · rw [Finset.sum_comm, Finset.sum_comm (s := (Finset.univ : Finset Wire)), Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro h _
+    have step (pads : AuxFour.Matrix) := localize ctx extra w out sess aroom (diag sess front) (cross sess front pads) h
+    simp_rw [step]
+    exact permute sess front (fun c => subtotal ctx extra w out sess aroom v (fun _ => c) h)
+      (spare ctx singles h)
+  · exact permute sess front (fun _ => charge) 0
+
+include enc root cap fit in
+theorem joint :
+    Fintype.card (Block F 15) *
+      (∑ y, real ctx extra w out sess front aroom (AuxFour.raw.symm y)) ≤
+    Fintype.card (Stage → K) * ∑ cs, cost ctx extra w out sess aroom (diag sess front) (fun _ => cs) := by
+  rw [Equiv.sum_comp AuxFour.raw.symm (real ctx extra w out sess front aroom),Finset.mul_sum]
+  refine (Finset.sum_le_sum (fun pads _ =>
+    single ctx extra w out sess front aroom enc root cap fit pads)).trans ?_
+  exact le_of_eq (average ctx extra w out sess front aroom)
+
+/-- Finite shared-table experiment for the four singleton auxiliary
+commitments and the joint mask. The row prefixes are fixed before
+sampling the slots, tails, mask and leaf table. -/
+theorem gold (cached : ℕ → Bool) (bits : Usize) (x root : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (lengthOk : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : fold 15 ≤ bits.val, ∀ (sess : Session bits.val 106 q) (front : Front),
+      Fintype.card (Block F 15) *
+        (∑ y, real ctx extra (DomainRoot.value root) out sess front room (AuxFour.raw.symm y)) ≤
+      Fintype.card (Stage → K) * ∑ cs, cost ctx extra (DomainRoot.value root)
+        out sess room (diag sess front) (fun _ => cs) := by
+  have width := AuxOracle.address_width bits domain dim
+  rw [lengthOk,dim] at fits
+  have room : fold 15 ≤ bits.val := le_trans (by decide : fold 15 ≤ 15)
+    ((Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp fits)
+  refine ⟨room,?_⟩
+  intro sess front
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain lengthOk dim fits)
+    cached (DomainRoot.value root)
+  exact joint ctx extra _ out sess front room enc
+    (DomainRoot.gold_accepted x root bits pass).2.2 le_rfl width
+
+end
+end lift_budget.Unblinded
+
+#print axioms lift_budget.Unblinded.point
+#print axioms lift_budget.Unblinded.probes
+#print axioms lift_budget.Unblinded.agree
+#print axioms lift_budget.Unblinded.exchange
+#print axioms lift_budget.Unblinded.replace
+#print axioms lift_budget.Unblinded.part_congr
+#print axioms lift_budget.Unblinded.simulate
+#print axioms lift_budget.Unblinded.consistent
+#print axioms lift_budget.Unblinded.single
+#print axioms lift_budget.Unblinded.localize
+#print axioms lift_budget.Unblinded.permute
+#print axioms lift_budget.Unblinded.average
+#print axioms lift_budget.Unblinded.joint
+#print axioms lift_budget.Unblinded.gold
