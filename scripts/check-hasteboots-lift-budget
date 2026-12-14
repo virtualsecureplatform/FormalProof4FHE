@@ -164,6 +164,16 @@ def check_plain_claim_sources(source):
         bodies = re.findall(rf"^(?:pub )?fn {name}<.*?^}}", core, re.M | re.S)
         if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
             raise SystemExit(f"Review {name} against MaskedRounds.coupled")
+    # The inner prover and verifier above consume ranks in original draw order.
+    # Guard the packed-key loop and auxiliary entry points as well.
+    for name, digest in (
+        ("ranked_queries", "b6e6b9d8862d67e27893053bf2bf34baebeece033f9e4477eebb934032a4e811"),
+        ("prove_shared_multi_root_zk", "fd3dfa003cde5db877e868e875987f588f31a42622d869ac62433fb1d7f3eb38"),
+        ("verify_shared_multi_root_zk", "80826612896fb229a618125d41f1488f04dcd7662047ba3156d2f9f75d882779"),
+    ):
+        bodies = re.findall(rf"^(?:pub )?fn {name}[(<].*?^}}", core, re.M | re.S)
+        if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against Ranked.schedule_eq")
     # MaskedEta models the typed scalar request on the classical path.
     if core.count('let eta: E = transcript.get_challenge(b"WHIR shared multi-root eta v1");') != 2:
         raise SystemExit("Review the shared eta domain against MaskedEta.key_inj")
@@ -998,6 +1008,10 @@ def extract_aux(path):
     # The four-word pad comes from the already committed auxiliary table.
     # Check initialization, the returned slice and the plain prover callback.
     for name, pattern, digest in (
+        ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
+         "6d142d47201c9a5def969d1b0b7dfc3d8b4b4272cca9520a1d7500edef0bba5b"),
+        ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
+         "466cac868a02e634019ca725325c9e4655b744e982dad267da30dbdf8cc11413"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
          "0cc3a117c2cdaa35c0279bc35e2951e895f3249e8d5a5760f8fe4fd584985551"),
         ("AuxZkProver::new", r"^    pub fn new<R: Rng .*?^    }",
@@ -1309,6 +1323,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxLate.lean.in").read_text()
       + "\n" + proof.with_name("LiftLateWire.lean.in").read_text()
       + "\n" + proof.with_name("LiftLateSeparate.lean.in").read_text()
+      + "\n" + proof.with_name("LiftRanked.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1626,6 +1641,11 @@ def main():
         "LateWire.probability", "LateWire.measurable_fixed", "LateSeparate.correct",
         "LateSeparate.combine", "LateSeparate.gold", "LateSeparate.expand",
         "LateSeparate.probability", "LateSeparate.paths", "LateSeparate.measurable_fixed",
+        "Ranked.packed", "Ranked.unpack", "Ranked.native", "Ranked.order",
+        "Ranked.step", "Ranked.canonical", "Ranked.scan", "Ranked.correct",
+        "Ranked.ordered", "Ranked.budget", "Ranked.indices", "Ranked.transcript",
+        "Ranked.recover", "Ranked.resume_eq", "Ranked.collect_eq", "Ranked.exact_opening",
+        "Ranked.common_eq", "Ranked.schedule_eq",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

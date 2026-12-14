@@ -1,0 +1,337 @@
+namespace lift_budget.Ranked
+open FormalProof4FHE.HasteBoots
+open WhirJointQueries (Seed Nonce positions)
+open InputIndexedOracle (World)
+open AuxOracle (Addr)
+open AuxPad (Leaf)
+open LateWire (Game Word project)
+noncomputable section
+variable {n t k d r q b : ℕ}
+
+/-- The fast branch uses the low eight bits for the original draw number. -/
+def pack (x i : ℕ) := (x <<< 8) ||| i
+
+theorem packed (x i : ℕ) (hi : i < 256) :
+    pack x i = 256 * x + i := by
+  unfold pack
+  rw [Nat.shiftLeft_eq,Nat.mul_comm,← Nat.two_pow_add_eq_or_of_lt (i := 8) hi]
+
+theorem unpack (x i : ℕ) (hx : x < 2^24) (hi : i < 256) :
+    pack x i < 2^32 ∧ pack x i >>> 8 = x ∧ pack x i &&& 255 = i := by
+  rw [packed x i hi,Nat.shiftRight_eq_div_pow,
+    show 255 = 2^8-1 from rfl,Nat.and_two_pow_sub_one_eq_mod]
+  omega
+
+theorem native (x i : ℕ) (hx : x < 2^24) (hi : i < 256) :
+    let key := ((BitVec.ofNat 32 x) <<< 8) ||| BitVec.ofNat 32 i
+    key.toNat = pack x i ∧ (key >>> 8).toNat = x ∧ (key &&& 255).toNat = i := by
+  obtain ⟨fits,left,right⟩ := unpack x i hx hi
+  have eq : (((BitVec.ofNat 32 x) <<< 8) ||| BitVec.ofNat 32 i).toNat = pack x i := by
+    have small : x <<< 8 < 2^32 := by rw [Nat.shiftLeft_eq]; omega
+    simp only [BitVec.toNat_or,BitVec.toNat_shiftLeft,BitVec.toNat_ofNat,
+      Nat.mod_eq_of_lt (show x < 2^32 by omega),Nat.mod_eq_of_lt (show i < 2^32 by omega),
+      Nat.mod_eq_of_lt small,pack]
+  dsimp only
+  rw [BitVec.toNat_ushiftRight,BitVec.toNat_and,eq]
+  exact ⟨rfl,left,right⟩
+
+theorem order (x i y j : ℕ) (hi : i < 256) (hj : j < 256) :
+    pack x i ≤ pack y j ↔ x < y ∨ x = y ∧ i ≤ j := by
+  rw [packed x i hi,packed y j hj]
+  omega
+
+abbrev Key := ℕ × ℕ
+abbrev State := List ℕ × (ℕ → ℕ)
+
+def record (s : State) (e : Key) : State :=
+  let next := if s.1.getLast? = some e.1 then s.1 else s.1 ++ [e.1]
+  (next,Function.update s.2 e.2 (next.length-1))
+
+def rank (xs : List Key) := xs.foldl record ([], fun _ => 0)
+
+theorem step (ys : List ℕ) (x : ℕ) (sorted : ys.Pairwise (· < ·)) (le : ∀ y ∈ ys, y ≤ x) :
+    ys.getLast? = some x ↔ x ∈ ys := by
+  induction ys using List.reverseRecOn with
+  | nil => simp
+  | append_singleton ys y =>
+    simp only [List.getLast?_append,List.getLast?_singleton,Option.some_or,Option.some.injEq,List.mem_append,
+      List.mem_singleton]
+    constructor
+    · intro h; exact Or.inr h.symm
+    · rintro (hx|hx)
+      · have := (List.pairwise_append.mp sorted).2.2 x hx y (by simp)
+        have := le y (by simp)
+        omega
+      · exact hx.symm
+
+theorem canonical (xs : List ℕ) : xs.mergeSort.dedup.Pairwise (· < ·) := by
+  have h : xs.mergeSort.Pairwise (· ≤ ·) := by
+    simpa using List.pairwise_mergeSort (le := fun x y : ℕ => decide (x ≤ y))
+      (by simp; omega) (by simp; omega) xs
+  exact (h.sublist (List.dedup_sublist _)).imp₂ (fun _ _ a c => lt_of_le_of_ne a c)
+    (List.nodup_dedup _)
+
+/-- Invariant of the Rust record loop. Ranks of previously recorded
+draws remain valid when another block is appended or reused. -/
+theorem scan (xs : List Key) (sorted : xs.Pairwise fun a b => a.1 ≤ b.1)
+    (distinct : (xs.map Prod.snd).Nodup) :
+    (rank xs).1.Pairwise (· < ·) ∧
+    (∀ x, x ∈ (rank xs).1 ↔ x ∈ xs.map Prod.fst) ∧
+    ∀ e ∈ xs, (rank xs).1[(rank xs).2 e.2]? = some e.1 := by
+  induction xs using List.reverseRecOn with
+  | nil => simp [rank]
+  | append_singleton xs e ih =>
+    obtain ⟨left,_,bound⟩ := List.pairwise_append.mp sorted
+    rw [List.map_append,List.map_singleton,List.nodup_append] at distinct
+    obtain ⟨ord,mem,ok⟩ := ih left distinct.1
+    have before (y) (hy : y ∈ (rank xs).1) : y ≤ e.1 := by
+      obtain ⟨i,hi,rfl⟩ := List.mem_map.mp ((mem y).mp hy)
+      exact bound _ hi _ (by simp)
+    let ys := if (rank xs).1.getLast? = some e.1 then (rank xs).1 else (rank xs).1 ++ [e.1]
+    have eq : rank (xs ++ [e]) = (ys, Function.update (rank xs).2 e.2 (ys.length-1)) := by
+      unfold rank
+      rw [List.foldl_append]
+      rfl
+    rw [eq]
+    refine ⟨?_,?_,?_⟩
+    · change ys.Pairwise _
+      unfold ys
+      split
+      · exact ord
+      next h =>
+        refine List.pairwise_append.mpr ⟨ord,by simp,?_⟩
+        intro y hy z hz
+        obtain rfl := List.mem_singleton.mp hz
+        exact lt_of_le_of_ne (before _ hy) fun he => h ((step _ _ ord before).mpr (he ▸ hy))
+    · intro x
+      change x ∈ ys ↔ _
+      simp only [List.map_append,List.map_singleton,List.mem_append,List.mem_singleton]
+      unfold ys
+      split
+      next h =>
+        rw [mem]
+        exact ⟨Or.inl,fun h' => h'.elim id fun e' => e' ▸ (mem _).mp ((step _ _ ord before).mp h)⟩
+      · simp [mem]
+    · intro i hi
+      change ys[Function.update (rank xs).2 e.2 (ys.length-1) i.2]? = some i.1
+      rcases List.mem_append.mp hi with hi|hi
+      · have ne : i.2 ≠ e.2 := by
+          intro he
+          exact distinct.2.2 i.2 (List.mem_map_of_mem hi) e.2 (by simp) he
+        rw [Function.update_of_ne ne]
+        have prev := ok i hi
+        unfold ys
+        split
+        · exact prev
+        · rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp prev).choose]
+          exact prev
+      · obtain rfl := List.mem_singleton.mp hi
+        rw [Function.update_self,← List.getLast?_eq_getElem?]
+        unfold ys
+        split
+        · assumption
+        · simp
+
+def keys (xs : Fin t → ℕ) : List Key := List.ofFn fun i => (xs i,i.val)
+
+def fast (xs : Fin t → ℕ) := t ≤ 256 ∧ ∀ i, xs i < 2^24
+
+open scoped Classical
+def earlier (xs : Fin t → ℕ) (a b : Key) : Prop :=
+  if fast xs then pack a.1 a.2 ≤ pack b.1 b.2 else a.1 < b.1 ∨ a.1 = b.1 ∧ a.2 ≤ b.2
+
+theorem correct (xs : Fin t → ℕ) (sorted : List Key)
+    (perm : sorted.Perm (keys xs)) (ord : sorted.Pairwise (earlier xs)) :
+    (rank sorted).1 = (List.ofFn xs).mergeSort.dedup ∧
+    ∀ i : Fin t, (rank sorted).1[(rank sorted).2 i.val]? = some (xs i) := by
+  have index (a : Key) (ha : a ∈ sorted) : a.2 < t := by
+    obtain ⟨i,rfl⟩ := List.mem_ofFn.mp (perm.mem_iff.mp ha)
+    exact i.isLt
+  have le : sorted.Pairwise (fun a b => a.1 ≤ b.1) := by
+    refine ord.imp_of_mem ?_
+    intro a b ha hb he
+    unfold earlier at he
+    split at he
+    next h =>
+      rw [order _ _ _ _ (lt_of_lt_of_le (index a ha) h.1) (lt_of_lt_of_le (index b hb) h.1)] at he
+      omega
+    · omega
+  have right : (sorted.map Prod.snd).Nodup := by
+    rw [(perm.map Prod.snd).nodup_iff,keys,List.map_ofFn]
+    exact List.nodup_ofFn.mpr Fin.val_injective
+  obtain ⟨h,mem,ok⟩ := scan sorted le right
+  constructor
+  · apply h.eq_of_mem_iff (canonical _)
+    intro a
+    rw [mem,(perm.map Prod.fst).mem_iff,List.mem_dedup,List.mem_mergeSort,keys,List.map_ofFn]
+    rfl
+  · intro i
+    exact ok (xs i,i.val) (perm.mem_iff.mpr (List.mem_ofFn.mpr ⟨i,rfl⟩))
+
+
+/-- An executable representative of the sorted permutation.
+The preceding theorem applies to any sort satisfying the same contract. -/
+def sortedKeys (xs : Fin t → ℕ) :=
+  (keys xs).mergeSort fun a b => decide (earlier xs a b)
+
+theorem ordered (xs : Fin t → ℕ) : (sortedKeys xs).Pairwise (earlier xs) := by
+  have trans : ∀ a b c, earlier xs a b → earlier xs b c → earlier xs a c := by
+    intro a b c
+    unfold earlier
+    split <;> omega
+  have total : ∀ a b, earlier xs a b ∨ earlier xs b a := by
+    intro a b
+    unfold earlier
+    split <;> omega
+  simpa [sortedKeys] using List.pairwise_mergeSort (le := fun a b => decide (earlier xs a b))
+    (by simpa using trans) (by simpa using total) (keys xs)
+
+def unique (draws : Fin t → Fin n) := (List.ofFn draws).mergeSort.dedup
+
+theorem budget (draws : Fin t → Fin n) : (unique draws).length ≤ t := by
+  unfold unique
+  exact (List.dedup_sublist _).length_le.trans (by simp)
+
+theorem indices (draws : Fin t → Fin n) :
+    (unique draws).map Fin.val = (List.ofFn fun i => (draws i).val).mergeSort.dedup := by
+  unfold unique
+  rw [← List.dedup_map_of_injective Fin.val_injective,
+    List.map_mergeSort (s := fun a b : ℕ => decide (a ≤ b)) (by intros; rfl),List.map_ofFn]
+  rfl
+
+def sample (s : Seed) (nonce : Nonce) (k n t : ℕ) (w : World) : Fin t → AdaptiveBlocks.Address k n :=
+  NativeIndexRequest.typedDraws (n-PlainHiding.fold k) t
+    (WhirJointQueries.raw (WhirJointQueries.observe (WhirJointQueries.powInput s nonce)
+      (WhirJointQueries.queryInput s nonce t) t w))
+
+theorem transcript (s : Seed) (nonce : Nonce) (k n t : ℕ) (w : World) :
+    (unique (sample s nonce k n t w)).map Fin.val =
+      (positions s nonce (n-PlainHiding.fold k) t w).mergeSort.dedup := by
+  rw [indices,WhirJointQueries.positions_eq,List.map_ofFn]
+  rfl
+
+theorem recover (draws : Fin t → Fin n) {V : Type} (response : Fin n → V) (i : Fin t) :
+    let xs := fun j => (draws j).val
+    let s := rank (sortedKeys xs)
+    s.1 = (unique draws).map Fin.val ∧
+      ((unique draws).map response)[s.2 i.val]? = some (response (draws i)) := by
+  let xs := fun j => (draws j).val
+  obtain ⟨eq,all⟩ := correct xs (sortedKeys xs) (List.mergeSort_perm _ _) (ordered xs)
+  rw [← indices draws] at eq
+  refine ⟨eq,?_⟩
+  have hi := all i
+  rw [eq,List.getElem?_map] at hi
+  rw [List.getElem?_map]
+  cases h : (unique draws)[(rank (sortedKeys xs)).2 i.val]? with
+  | none => simp [h] at hi
+  | some v =>
+    rw [h,Option.map_some,Option.some.injEq] at hi
+    rw [show v = draws i from Fin.ext hi]
+    rfl
+
+open NativeRootMessage (Digest)
+
+def resume (n u : ℕ) : {b q : ℕ} → MaskedWire.Game Digest r k d b q → Game r k d n b u q
+  | _, _, .done out => .done out
+  | _, _, .read i next => .read i fun a => resume n u (next a)
+  | _, _, .query y next => .query y fun a => resume n u (next a)
+
+theorem resume_eq (code : Word n) (u : ℕ) (g : MaskedWire.Game Digest r k d b q) :
+    project code (resume n u g) = g := by
+  induction g with
+  | done => rfl
+  | read i next ih => simp only [resume,project,ih]
+  | query y next ih => simp only [resume,project,ih]
+
+def collect (next : List Leaf → MaskedWire.Game Digest r k d b q) :
+    (u : ℕ) → (ys : List (Addr n)) → ys.length ≤ u → Game r k d n b u q
+  | u, [], _ => resume n u (next [])
+  | u+1, j::ys, h => .aux j fun leaf =>
+      collect (fun rest => next (leaf::rest)) u ys (by simpa using h)
+
+theorem collect_eq (code : Word n) (next : List Leaf → MaskedWire.Game Digest r k d b q)
+    (u : ℕ) (ys : List (Addr n)) (h : ys.length ≤ u) :
+    project code (collect next u ys h) = next (ys.map code) := by
+  induction ys generalizing u next with
+  | nil => rw [collect,resume_eq]; rfl
+  | cons j ys ih =>
+    cases u with
+    | zero => simp at h
+    | succ u => rw [collect,project,ih]; rfl
+
+def opening (draws : Fin t → Addr n) (next : List Leaf → MaskedWire.Game Digest r k d b q) :=
+  collect next t (unique draws) (budget draws)
+
+theorem exact_opening (draws : Fin t → Addr n) (code : Word n)
+    (next : List Leaf → MaskedWire.Game Digest r k d b q) :
+    project code (opening draws next) = next ((unique draws).map code) ∧
+    ∀ i : Fin t, ((unique draws).map code)[(rank (sortedKeys fun j => (draws j).val)).2 i.val]? =
+      some (code (draws i)) := by
+  exact ⟨collect_eq _ _ _ _ _,fun i => (recover draws code i).2⟩
+
+open AdaptiveBlocks (Address)
+open MaskedBatch (Reply)
+open MaskedGroups (Witness Mask)
+open StagedFFT (F)
+open InputIndexedOracle (Input)
+
+def common (next : (spare : ℕ) → List (Reply F r 4 k) → Game r k d n spare b q) :
+    (u : ℕ) → (ys : List (Address k d)) → ys.length ≤ u → Game r k d n u b q
+  | u, [], _ => next u []
+  | u+1, j::ys, h => .read j fun leaf =>
+      common (fun v rest => next v (leaf::rest)) u ys (by simpa using h)
+
+variable (code : Word n) (hash : Input → Digest) (L : Address k d → Witness r k)
+    (M : Address k d → Mask k)
+
+theorem common_eq (next : (spare : ℕ) → List (Reply F r 4 k) → Game r k d n spare b q)
+    (u : ℕ) (ys : List (Address k d)) (h : ys.length ≤ u) :
+    MaskedWire.run hash L M (project code (common next u ys h)) =
+    MaskedWire.run hash L M
+      (project code (next (u-ys.length) (ys.map fun i => (L i,M i)))) := by
+  induction ys generalizing u next with
+  | nil => rw [common]; rfl
+  | cons j ys ih =>
+    cases u with
+    | zero => simp at h
+    | succ u => rw [common,project,MaskedWire.run,ih,List.length_cons,Nat.succ_sub_succ_eq_sub,List.map_cons]
+
+variable {u : ℕ} (draws : Fin t → Address k d)
+    (later : List (Reply F r 4 k) → Fin u → Addr n)
+    (next : (spare : ℕ) → List (Reply F r 4 k) → List Leaf → MaskedWire.Game Digest r k d spare q)
+
+/-- Later auxiliary addresses can depend on all opened witness and mask
+blocks. Each phase budgets raw draws and reads only the distinct addresses. -/
+def schedule : Game r k d n t u q :=
+  common (fun spare rows => opening (later rows) (next spare rows)) t (unique draws) (budget draws)
+
+theorem schedule_eq :
+    let rows := (unique draws).map fun i => (L i,M i)
+    MaskedWire.run hash L M (project code (schedule draws later next)) =
+    MaskedWire.run hash L M
+      (next (t-(unique draws).length) rows ((unique (later rows)).map code)) := by
+  dsimp only [schedule]
+  rw [common_eq]
+  exact congrArg (MaskedWire.run hash L M) (exact_opening _ _ _).1
+
+end
+end lift_budget.Ranked
+
+#print axioms lift_budget.Ranked.packed
+#print axioms lift_budget.Ranked.unpack
+#print axioms lift_budget.Ranked.native
+#print axioms lift_budget.Ranked.order
+#print axioms lift_budget.Ranked.step
+#print axioms lift_budget.Ranked.canonical
+#print axioms lift_budget.Ranked.scan
+#print axioms lift_budget.Ranked.correct
+#print axioms lift_budget.Ranked.ordered
+#print axioms lift_budget.Ranked.budget
+#print axioms lift_budget.Ranked.indices
+#print axioms lift_budget.Ranked.transcript
+#print axioms lift_budget.Ranked.recover
+#print axioms lift_budget.Ranked.resume_eq
+#print axioms lift_budget.Ranked.collect_eq
+#print axioms lift_budget.Ranked.exact_opening
+#print axioms lift_budget.Ranked.common_eq
+#print axioms lift_budget.Ranked.schedule_eq
