@@ -21,14 +21,18 @@ def extract_pinned_goldilocks_arithmetic(source):
     field_rs = subprocess.check_output(
         ["git", "-C", source, "show", f"{commit}:algebra/src/goldilocks/mod.rs"], text=True)
 
-    # Extract exact constants and functions from pinned HasteBoots source
+    return extract_scalar_arithmetic(mod_rs, ops_rs, field_rs)
+
+
+def extract_scalar_arithmetic(mod_rs, ops_rs, field_rs):
+    # Both callers use the portable carry correction.
     eps, = re.findall(r"^const EPSILON: u64 = .*?;$", mod_rs, re.M)
     prime, = re.findall(r"^pub const P: u64 = .*?;$", mod_rs, re.M)
     to_canon, = re.findall(r"^pub fn to_canonical_u64\(value: u64\) -> u64 \{.*?^\}", mod_rs, re.M | re.S)
     add_no_canon, = re.findall(
         r"^#\[cfg\(not\(target_arch = \"x86_64\"\)\)\]\n(const unsafe fn add_no_canonicalize_trashing_input\(x: u64, y: u64\) -> u64 \{.*?^\})",
         mod_rs, re.M | re.S)
-    reduce128, = re.findall(r"^fn reduce128\(x: u128\) -> u64 \{.*?^\}", mod_rs, re.M | re.S)
+    reduce128, = re.findall(r"^(?:pub\(crate\) )?(fn reduce128\(x: u128\) -> u64 \{.*?^\})", mod_rs, re.M | re.S)
     split_fn, = re.findall(r"^const fn split\(x: u128\) -> \(u64, u64\) \{.*?^\}", mod_rs, re.M | re.S)
 
     add_body, = re.findall(r"fn add_reduce\(self, rhs: Self, _: GoldilocksModulus\) -> Self::Output \{(.*?)\n    \}", ops_rs, re.S)

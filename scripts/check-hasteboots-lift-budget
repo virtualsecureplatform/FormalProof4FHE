@@ -1,0 +1,1403 @@
+#!/usr/bin/env python3
+"""Check LiftWHIR scheduling, virtual NTT, allocation and the extraction bound."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import tempfile
+
+
+def check_simd_sources(src):
+    """Guard the lane model against changes to the resolved native implementations."""
+    for name, digest in (
+        ("lib.rs", "9b5f3059c1340f5068f5427665a555700ac3aa48967c81d940376d9d4b199587"),
+        ("prime64.rs", "c68e3a56e71347ccc66bd3717addd24dbea1357eda63d1851fb99d1f2191ac0b"),
+        ("prime64/generic_solinas.rs", "0929b3b57ec46b32d5b9679994de780070ffb80ccee003e4f0d35029ba779bd5"),
+    ):
+        if hashlib.sha256((src / name).read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Review concrete-ntt {name} against NativeGoldSimd")
+
+
+def check_indexed_collect(source):
+    """Pin the indexed usize producer, map, bridge and Vec collector model."""
+    host, = re.findall(r"^host: (.+)$", subprocess.check_output(
+        ["rustc", "-vV"], cwd=source, text=True), re.M)
+    meta = json.loads(subprocess.check_output(
+        ["cargo", "metadata", "--format-version", "1", "--filter-platform", host,
+         "--locked", "--offline"], cwd=source))
+    ntt, = [p for p in meta["packages"] if p["name"] == "concrete-ntt"]
+    check_simd_sources(Path(ntt["manifest_path"]).parent / "src")
+    pcs, = [p for p in meta["packages"] if p["name"] == "pcs" and p["id"] in meta["workspace_members"]]
+    node, = [n for n in meta["resolve"]["nodes"] if n["id"] == pcs["id"]]
+    rayon_id, = [d["pkg"] for d in node["deps"] if d["name"] == "rayon"]
+    rayon, = [p for p in meta["packages"] if p["id"] == rayon_id]
+    src = Path(rayon["manifest_path"]).parent / "src"
+    for module, expected in (
+        ("slice/mod", "59a08f86184d01c276e921996943114d35eeacde68950e84ccadfd1957dae713"),
+        ("slice/chunks", "0f20d0afa6f6fe2b6a65cb67d6460ee89b5b3bfc69ebbc5d91388e101b11201f"),
+        ("iter/try_reduce", "12317a649f777e76e6ae610d205104d7946fbe45804fbf1caa0843118531baed"),
+    ):
+        if hashlib.sha256((src / (module + ".rs")).read_bytes()).hexdigest() != expected:
+            raise SystemExit(f"Review the resolved Rayon {module} against LiftWeightBlocks")
+    modules = ("range", "iter/mod", "iter/plumbing/mod", "iter/map", "iter/from_par_iter",
+               "iter/extend", "iter/collect/mod", "iter/collect/consumer")
+    digest = hashlib.sha256()
+    for name in modules:
+        digest.update((src / (name + ".rs")).read_bytes())
+    if (rayon["version"] != "1.12.0" or
+            digest.hexdigest() != "88367ec6f026500bde6b28c7e0d6a00b6943277fa7e4c792365471ea3dfbc6d3"):
+        raise SystemExit("Review the resolved Rayon source against LiftIndexedCollect")
+
+
+def check_inverse_sources(source):
+    """Detect drift in the hand-modelled bodies. This is not Rust extraction."""
+    whir = (source / "pcs/src/matrix_weighted/whir.rs").read_text()
+    concrete = (source / "algebra/src/transformation/concrete.rs").read_text()
+    gold = (source / "algebra/src/goldilocks/extension.rs").read_text()
+    if "pub type GoldilocksExtension4 = BinomialExtensionField<Goldilocks, 4>;" not in gold:
+        raise SystemExit("Review the four-coordinate field binding")
+    _, prime64 = concrete.split("pub mod prime64 {")
+    if ("use bytemuck::TransparentWrapper;" not in prime64 or
+            "field::canonicalize_chunk," not in prime64 or
+            "Field<Value = u64> + TransparentWrapper<u64>" not in prime64):
+        raise SystemExit("Review the 64-bit NTT slice representation and normalization")
+    expected = {
+        "build_batched_weights_for": "79455aad95e7eecddf38c646ad5f7b8626e5bd914d3130649697ac9c667f92b4",
+        "eval_batched_weights_on_final_cube_with_ntt": "0dcdcd14830f0de91e65f4c0627b7eddb3255b9b47cfa207caeb02e39eb05b14",
+        "build_base_query_lane_weights": "6bece6b3d83c888c0d46f49a8f683b5896ef82a4fc83042bf16ad478efc28e3a",
+        "ntt_coordinates": "a8207d7fbeb648435e98b8cd92995f49e599841da02be3d463ddc6f45a1d2ce5",
+        "ntt_forward_ext": "63dd3612c0ed446212985852e0b9f5482ea941fe5f4765cf2983211161dd428d",
+        "fold_ext_cells_with_pairs": "b54e614136e66cc82d0e39cfb000da764c7465d5b4f8fecacfbfc9810eb4c3c5",
+        "expand_extension_rows": "780ec53205a022a00470277d3cd267beefcbe9f9a8fda0b47de19ca2832eecd2",
+        "row_mul_base_matrix": "5ca0d14eb54d2f099a3b8661d8b21646eca9a4ba8a1030cac09f677e0e4e5184",
+        "combined_matrix_mul_col": "18dd2c5205ebc6859d391f8ad312f1c2a464d36ad6cdc8105ac17246721dd033",
+        "build_eq_vec": "1287a049175331a0c1edbed91d1dcb8141e748425959d364713e5ae8b35d19f6",
+        "ntt_transpose_ext": "ed1afbd96169ddbf4d415acfdd0d551af23dac9c93ee0b1639cc8b61767af251",
+        "apply_ntt_transpose_to_base_weights": "14d470a30a08b03bfab2f5e94b91d7bfc44450f1353a8c12a376c582ed6ad335",
+        "apply_ntt_transpose_to_weights": "a7e7202567e8e037022036f74f6e603db2be308f2c2ef85ab6cec751070a2e19",
+        "inverse_transform_slice": "6b0751dc7fd5196f97599c8295438a748eead9f50a6b22d7374d67939ffb5c3d",
+        "transform_slice": "20de7022ba1bdf1bb022948bd248c8defcda84d43b30386cbd61d8d3e04a6bdb",
+    }
+    for name, digest in expected.items():
+        wrapper = name in ("transform_slice", "inverse_transform_slice")
+        bodies = [m[0] for m in re.finditer(
+            rf"^(?P<indent> *)fn {name}[<(].*?^(?P=indent)}}",
+            prime64 if wrapper else whir, re.M | re.S
+        )]
+        if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against NativeGoldNttInverse, WhirNttBlocks and WhirFinalCube")
+    revisions = re.findall(
+        r'^name = "concrete-ntt"\nversion = "[^"]+"\nsource = "([^"]+)"',
+        (source / "Cargo.lock").read_text(), re.M
+    )
+    if revisions != ["git+https://github.com/pado-labs/concrete-ntt?branch=dev#cdeba793e46208320b30d78be19f7be78d49016a"]:
+        raise SystemExit("Review the concrete-ntt scalar inverse and plan against the new revision")
+
+
+def check_final_sources(source):
+    """Detect changes to the Rust code modeled in WhirLiftFinal."""
+    core = (source / "pcs/src/whir.rs").read_text()
+    matrix = (source / "pcs/src/matrix_weighted/whir.rs").read_text()
+
+    def unique(text, pattern):
+        matches = re.findall(pattern, text, re.M | re.S)
+        if len(matches) != 1:
+            raise SystemExit(f"Review WhirLiftFinal source match {pattern}")
+        return matches[0]
+
+    inner = unique(core, r"^fn lift_verify_multi_root_inner<.*?^}")
+    parts = {
+        "challenge recording": unique(inner, r"^        let mut points = Vec::with_capacity.*?"
+                                     r"^        all_alphas\.extend_from_slice\(&alphas_i\);"),
+        "final check": unique(inner, r"^    let mut w_final = eval_row_w0_on_final_cube.*?^}"),
+        "stage callback": unique(matrix, r"^                let row_challenges = "
+                                 r"whir::lift_verify_multi_root_blinded.*?^                \)\?;"),
+    }
+    for name in ("verify_sumcheck_rounds", "eq_term", "add_pow_eq_table"):
+        parts[name] = unique(core, rf"^(?:pub )?fn {name}<.*?^}}")
+    expected = {
+        "challenge recording": "2fab461ad323b49c1753b671481632c367f8584352b2d171e031d657f2fcd6e0",
+        "final check": "fd8470159f28352744e8b9610a85f8f61b865d29952cacc417b415e766337226",
+        "stage callback": "4280aaf1d2efdbb7fd404ffd078cc938e168c476fedaaaf485e57f019d2f7204",
+        "verify_sumcheck_rounds": "e8c539f4d69099a3c138e501927ab3c565216f059f4bf5357fe44a82696e58bd",
+        "eq_term": "952f48dd65254f54a5c0f918a31216e2e5969aa585e2ce1d73a6082a19ce01e1",
+        "add_pow_eq_table": "766211b5e82ab9c66b8dd2534161ca8b5b087d10080511cfbd42dded2608cdb1",
+    }
+    for label, body in parts.items():
+        if hashlib.sha256(body.encode()).hexdigest() != expected[label]:
+            raise SystemExit(f"Review {label} against WhirLiftFinal")
+
+
+def extract_gold(source):
+    matrix = (source / 'algebra/src/matrix_weighted.rs').read_text()
+    mod = (source / 'algebra/src/modulus/goldilocks/mod.rs').read_text()
+    field = (source / 'algebra/src/goldilocks/mod.rs').read_text()
+    def part(pattern, text):
+        item, = re.findall(pattern, text, re.M|re.S)
+        return item
+    trait = (source / 'algebra/src/field/mod.rs').read_text()
+    if '+ Copy' not in trait or 'fn canonicalized(self) -> Self' not in trait:
+        raise SystemExit("Review the extracted field interface")
+    aliases = (source / 'algebra/src/modulus/mod.rs').read_text()
+    if not re.search(r'pub use goldilocks::\{[^}]*P as GOLDILOCKS_P[,}]', aliases):
+        raise SystemExit("Review the Goldilocks modulus alias")
+    if '#[repr(transparent)]\n#[derive(Debug, Default, Clone, Copy, bytemuck::TransparentWrapper)]\npub struct Goldilocks(u64);' not in field:
+        raise SystemExit("Review the Goldilocks word layout")
+    sampling = (source / "algebra/src/random.rs").read_text()
+    baby = (source / "algebra/src/baby_bear/mod.rs").read_text()
+    baby_mod = (source / "algebra/src/modulus/baby_bear/mod.rs").read_text()
+    if not re.search(r'pub use baby_bear::\{[^}]*P as BABY_BEAR_P[,}]', aliases):
+        raise SystemExit("Review the BabyBear modulus alias")
+    if not re.search(r'pub use baby_bear::\{[^}]*\bto_monty[,}]', aliases):
+        raise SystemExit("Review the BabyBear Montgomery conversion alias")
+    if "const MODULUS_VALUE: Self::Value = modulus::BABY_BEAR_P;" not in baby:
+        raise SystemExit("Review BabyBear::MODULUS_VALUE")
+    for code, ty, name, word, constructor in (
+        (field, "Goldilocks", "gold", "u64", "Self(value)"),
+        (baby, "BabyBear", "baby", "u32", "Self(to_monty(value))"),
+    ):
+        impl = "".join(part(r"^impl Field for " + ty + r" \{.*?^}", code).split())
+        if ("fnrandom<R:rand::CryptoRng+rand::Rng>(rng:&mutR)->Self{"
+            "Self::new(crate::random::sample_word(&mut||rng.next_" + word +
+            "(),crate::random::" + name + "_candidate,))}" not in impl or
+            "fnnew(value:Self::Value)->Self{" + constructor + "}" not in impl):
+            raise SystemExit("Review field random and constructor bindings for " + ty)
+    chunk = part(r'^pub\(crate\) fn canonicalize_chunk<F: Field>.*?^}', trait)
+    zero = part(r'^impl Zero for Goldilocks \{.*?^}', field)
+    ops = (source / 'algebra/src/modulus/goldilocks/ops.rs').read_text()
+    ntt = (source / 'algebra/src/goldilocks/goldilocks_ntt.rs').read_text()
+    # Bind the serial cache model and the stored forward twiddles to their Rust wrappers.
+    prime64 = (source / 'algebra/src/transformation/concrete.rs').read_text().split('pub mod prime64 {', 1)[1]
+    cache = (part(r'^type Table = .*?^static NTT_TABLE: .*?;', ntt)
+             + part(r'^impl NTTField for Goldilocks .*?^}', ntt)
+             + part(r'^    pub struct ConcreteTable.*?^    }', prime64)
+             + part(r'^    impl<F> ConcreteTable.*?^    }', prime64)
+             + part(r'^    impl<F> AbstractNTT.*?^    }', prime64))
+    if hashlib.sha256(cache.encode()).hexdigest() != "929d9716132547260eea8f9110da4b2c147fbbebc21d11efee69971988220c8d":
+        raise SystemExit("Review Goldilocks cache and forward adapter against LiftCachedFFT")
+    scalar = runpy.run_path(str(Path(__file__).with_name("check-hasteboots-gold-arithmetic")))
+    arithmetic = scalar["extract_scalar_arithmetic"](mod, ops, field)
+    asm = part(r'^#\[cfg\(target_arch = "x86_64"\)\]\nunsafe fn add_no_canonicalize_trashing_input.*?^}', mod)
+    if re.sub(r'\s+', '', re.sub(r'//[^\n]*', '', asm)) != (
+        '#[cfg(target_arch="x86_64")]unsafefnadd_no_canonicalize_trashing_input(x:u64,y:u64)->u64{'
+        'letres_wrapped:u64;letadjustment:u64;unsafe{core::arch::asm!("add{0},{1}","sbb{1:e},{1:e}",'
+        'inlateout(reg)x=>res_wrapped,inlateout(reg)y=>adjustment,options(pure,nomem,nostack),);}'
+        'res_wrapped+adjustment}'
+    ):
+        raise SystemExit("Review the x86 carry correction against asmCarry")
+    for name, body in (
+        ("Mul<Self>", "typeOutput=Self;#[inline]fnmul(self,rhs:Self)->Self::Output{"
+                      "Self(self.0.mul_reduce(rhs.0,GoldilocksModulus))}"),
+        ("Neg", "typeOutput=Self;#[inline]fnneg(self)->Self::Output{"
+                "Self(self.0.neg_reduce(GoldilocksModulus))}"),
+    ):
+        impl = part(r'^impl ' + re.escape(name) + r' for Goldilocks \{.*?^}', field)
+        if re.sub(r'\s+', '', impl) != "impl" + name + "forGoldilocks{" + body + "}":
+            raise SystemExit("Review the Goldilocks " + name + " binding")
+    if "const MODULUS_VALUE: Self::Value = modulus::GOLDILOCKS_P;" not in field:
+        raise SystemExit("Review Goldilocks::MODULUS_VALUE")
+    cast = part(r'^    fn from\(value: usize\) -> Self \{.*?^    }',
+                part(r'^impl From<usize> for Goldilocks \{.*?^}', ntt))
+    cast = cast.replace('fn from(value: usize) -> Self', 'pub fn scale(value: usize) -> u64')
+    cast = cast.replace('Goldilocks::MODULUS_VALUE', 'P').replace('Self(', '(')
+    # Expose the two used Zero methods in the reduced Field interface.
+    return '\n'.join([
+        chunk, 'pub mod gold_arithmetic {', arithmetic, cast, '}',
+        part(r'^pub const P: u64 = .*?;', mod),
+        part(r'^pub fn to_canonical_u64\(.*?^}', mod),
+        'mod modulus { pub use super::P as GOLDILOCKS_P;',
+        part(r'^pub const P: u32 = .*?;', baby_mod),
+        part(r'^const MONTY_BITS: u32 = .*?;', baby_mod),
+        part(r'^pub const fn to_monty\(.*?^}', baby_mod),
+        'pub use self::P as BABY_BEAR_P; }',
+        part(r'^pub\(crate\) fn gold_candidate.*?^}', sampling),
+        part(r'^pub\(crate\) fn baby_candidate.*?^}', sampling),
+        part(r'^pub\(crate\) fn sample_word.*?^}', sampling),
+        'pub trait Field: Copy + PartialEq { fn canonicalized(self) -> Self; '
+        'fn is_zero(&self) -> bool; fn zero() -> Self; }',
+        '#[derive(Clone, Copy)]',
+        part(r'^pub struct Goldilocks\(u64\);', field),
+        'impl Goldilocks {',
+        part(r'^    fn as_canonical_u64\(&self\).*?^    }', field),
+        '}',
+        part(r'^impl PartialEq for Goldilocks \{.*?^}', field),
+        'impl Field for Goldilocks {',
+        part(r'^    fn is_zero\(&self\).*?^    }', zero),
+        part(r'^    fn zero\(\).*?^    }', zero),
+        part(r'^    fn canonicalized\(self\) -> Self \{.*?^    }', field),
+        '}',
+        part(r'^pub struct Matrix<F> \{.*?^}',matrix),
+        part(r'^pub struct MatrixPair<F> \{.*?^}',matrix),
+        part(r'^pub fn canonical_entries<F: Field>.*?^    pub fn canonical_pair\(.*?^}', matrix),
+    ])+'\n'
+
+
+def extract_domain_root(rows, algebra):
+    # Root generation is untrusted. Check how the candidate, accepted
+    # result and cumulative shift are wired to the extracted helpers.
+    def item(src, pattern):
+        body, = re.findall(pattern, src, re.M | re.S)
+        return body
+
+    gold = (algebra / "goldilocks/mod.rs").read_text()
+    bodies = {
+        "WHIR setup": item(rows, r"^    pub fn with_first_folding\(.*?^    }"),
+        "round generator": item(rows, r"^    pub fn domain_generator\(.*?^    }"),
+        "round size": item(rows, r"^    pub fn domain_len\(.*?^    }")
+            + item(rows, r"^    pub fn total_domain_shift\(.*?^    }"),
+        "Goldilocks one": item(gold, r"^impl One for Goldilocks .*?^}"),
+    }
+    expected = {
+        "WHIR setup": "1440bc4630ce4bb1ab2499a1e86e775ca7a022051ed1fdebec540b1d609e7232",
+        "round generator": "d4257e0830793b59ba5c41cb2ddf4cf9d27748d903f63ae8e08e98ecbf20a540",
+        "round size": "389192f142e84f1038970b38486e34f3c48c15e7e61c502ba4a6008a1aa1e5ae",
+        "Goldilocks one": "c23b94b01109742760d67d3519114eba16533c9784b93189b77e6f2520c3bf34",
+    }
+    for label, body in bodies.items():
+        if hashlib.sha256(body.encode()).hexdigest() != expected[label]:
+            raise SystemExit(f"Review {label} against LiftDomainRoot")
+    return "\n".join(item(rows, rf"^fn {name}<.*?^}}") for name in (
+        "whir_square_n", "whir_checked_root",
+    ))
+
+
+def extract_sparse_fft(rows, algebra):
+    # Translate the live sparse split, including its loop and slice writes.
+    # Guard the callers and the field wrappers used in the modeled recursion.
+    def item(src, pattern):
+        body, = re.findall(pattern, src, re.M | re.S)
+        return body
+
+    gold = (algebra / "goldilocks/mod.rs").read_text()
+    bodies = {
+        "FFT driver": item(rows, r"^fn fft_bit_reversed_ntt_serial_from_coeffs_into<.*?^}")
+            + item(rows, r"^fn fft_cached_plan<.*?^}")
+            + item(rows, r"^fn fft_bit_reversed_ntt_serial_inplace<.*?^}"),
+        "FFT allocation": item(rows, r"^fn fft_bit_reversed_ntt_serial_from_coeffs<.*?^}"),
+        "FFT fallback": item(rows, r"^pub fn fft_bit_reversed_base<.*?^}")
+            + item(rows, r"^fn precompute_dif_twiddles<.*?^}"),
+        "Goldilocks butterfly": item(gold, r"^impl Zero for Goldilocks .*?^}")
+            + item(gold, r"^impl Add<Self> for Goldilocks .*?^}")
+            + item(gold, r"^impl Sub<Self> for Goldilocks .*?^}")
+            + item(gold, r"^impl MulAssign<Self> for Goldilocks .*?^}"),
+    }
+    expected = {
+        "FFT driver": "388c94f591821f45472c6bd542e812bdf3189f2f3206ff47151a149719bcdc7c",
+        "FFT allocation": "5a307da944a645ab94bbbea6d7b7093ae484d015403effa1d1e31e9d41fc2e62",
+        "FFT fallback": "eff3ccc45060543f3834aa2cd0a43e15d69bef83f2eb6c9267dfd993618e6271",
+        "Goldilocks butterfly": "613cdc1905841a4067b0b92144d588a9d30cbc429565f2c69b16a920968871b2",
+    }
+    for label, body in bodies.items():
+        if hashlib.sha256(body.encode()).hexdigest() != expected[label]:
+            raise SystemExit(f"Review {label} against LiftSparseFFT")
+    return "\n".join(item(rows, rf"^fn {name}[<(].*?^}}") for name in (
+        "fft_split_active", "dif_powers", "dif_lanes", "visit_dif_stages",
+        "dif_partition", "dif_block_offset", "fft_matching_plan",
+    ))
+
+
+def extract_monomial(rows, algebra):
+    # Aeneas translates the common driver. Check the two client loops and
+    # Goldilocks lane implementations against the pair semantics on changes.
+    def item(src, pattern):
+        body, = re.findall(pattern, src, re.M | re.S)
+        return body
+
+    gold = (algebra / "goldilocks/mod.rs").read_text()
+    ops = (algebra / "modulus/goldilocks/ops.rs").read_text()
+    simd = (algebra / "goldilocks/simd_avx512.rs").read_text()
+    bodies = {
+        "parallel": item(rows, r"^pub fn evals_to_monomial_coeffs<.*?^}"),
+        "serial": item(rows, r"^fn evals_to_monomial_coeffs_serial<.*?^}"),
+        "dispatch": item(gold, r"^    fn sub_assign_slice\(.*?^    }"),
+        "assignment": item(gold, r"^    fn sub_assign\(&mut self, rhs: Self\).*?^    }")
+            + item(ops, r"^    fn sub_reduce_assign\(.*?^    }"),
+        "SIMD": item(simd, r"^const EPSILON: u64 = .*?;$")
+            + item(simd, r"^unsafe fn sub_8x\(.*?^}")
+            + item(simd, r"^pub unsafe fn sub_slice_inplace_avx512\(.*?^}"),
+    }
+    expected = {
+        "parallel": "5ddfdcfb617e04dc792a4298ee2eed2f9cd607d6206a66cc728e964b5a11dc8b",
+        "serial": "5f477578abddf32af8ec7c9b726a8bafdc96ef247bdb9c61a36ab59701c63e7e",
+        "dispatch": "a19c9be43506dc0e4cdd141d5454b454db1fd6d3f673cd8e4ac64e78b32522a9",
+        "assignment": "ed663d50a1e24e189b73878ae1a0ffde55f7f8763885dd5f72301afbc5a237a6",
+        "SIMD": "432f56c0dc68e630df62b2482f47887fb679d187b35be324606d5fba256b57db",
+    }
+    for label, body in bodies.items():
+        if hashlib.sha256(body.encode()).hexdigest() != expected[label]:
+            raise SystemExit(f"Review {label} against LiftMobius")
+    return item(rows, r"^fn visit_monomial_stages<.*?^}")
+
+
+def extract_leaf_bytes(rows, algebra):
+    # The three slice operations are extracted. Pin the surrounding dispatch,
+    # lane order and codecs separately so changes require a new review.
+    def item(src, pattern):
+        body, = re.findall(pattern, src, re.M | re.S)
+        return body
+
+    gold = (algebra / "goldilocks/mod.rs").read_text()
+    baby = (algebra / "baby_bear/mod.rs").read_text()
+    opt_in = r'^    #\[cfg\(target_endian = "little"\)\]\n    const FIXED_LE_BYTES: .*?;$'
+    bodies = {
+        "batched columns": item(rows, r"^fn hash_lift_column_leaves_8x<.*?^}"),
+        "scalar column": item(rows, r"^fn hash_lift_column_leaf<.*?^}"),
+        "streamed columns": rows.split("pub(crate) fn lift_commit_group_retaining", 1)[1]
+            .split("    let streamed_leaves: Option<Vec<H::Output>> =", 1)[1]
+            .split("    let leaves = if let Some(l)", 1)[0],
+        "Goldilocks": item(gold, r"^#\[repr\(transparent\)\]\n#\[derive[^\n]*\]\npub struct Goldilocks\(u64\);")
+            + item(gold, r"^impl Serialize for Goldilocks .*?^}") + item(gold, opt_in),
+        "BabyBear": item(baby, r"^#\[repr\(transparent\)\]\n#\[derive[^\n]*\]\npub struct BabyBear\(u32\);")
+            + item(baby, opt_in),
+        "field default": item((algebra / "field/mod.rs").read_text(), r"^    const FIXED_LE_BYTES: .*?;$"),
+    }
+    expected = {
+        "batched columns": "ebfe1bc96fc79a9c8e2061c8dcb32394fd1c63ce6743b8ec583b0e17b2f7aacb",
+        "scalar column": "bfe49c58dcf58b0af5eb74051c8c3efd867d6cdc92ad6aed06d48a94865f94a9",
+        "streamed columns": "6d455e9b223c16fe381cc08a13127cf585719e8da47d108aac69e6a1f8959614",
+        "Goldilocks": "950dcab5b4f94844a4c1b4d59a7533a605fab2385d5f047be1bb075b284f3514",
+        "BabyBear": "48d847494e21ac69e080babdbea69127df73c150550a8f1d2dafe225f5c3dc9e",
+        "field default": "2cae107b28958dd1b9b37b8173ecd541ba1d5c63a62a10dcafada8e2f776260b",
+    }
+    for label, body in bodies.items():
+        if hashlib.sha256(body.encode()).hexdigest() != expected[label]:
+            raise SystemExit(f"Review {label} against LiftLeafBytes")
+    return "\n".join(item(rows, rf"^fn {name}\(.*?^}}") for name in (
+        "lift_column_block", "write_lift_bytes", "set_lift_index",
+    ))
+
+
+def extract_root_binding(rows, hashes):
+    """Keep the tag literals, branch and tuples in the Aeneas input."""
+    for source, pattern, digest in (
+        (rows, r"^fn compute_lift_bound_root<.*?^}",
+         "2b22e5d4afda7c28d57b0a306dcc109d1d76c506e097c0f13a6fcb3fec557874"),
+        (rows, r"^fn compute_lift_bound_root_for<.*?^}",
+         "c7f15bbc7d4109a6f1fdc6b67461fb802e1321279d4ef37a2b4978ab5fccbaaa"),
+        (rows, r"^fn hash_value_fixed<.*?^}",
+         "6e75c657dcc9b01f61d07e40c867cc2881512a099a6d2fea703aac72ccfc7386"),
+        (hashes, r"^impl Serialize for Digest512 .*?^}",
+         "7e854cc5459bc9cacc58c6d61e122fe938a49df97fd92e553863299d29c37f8a"),
+    ):
+        body, = re.findall(pattern, source, re.M | re.S)
+        if hashlib.sha256(body.encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {pattern} against LiftRootBinding")
+    binding, = re.findall(r"^fn bind_lift_root<.*?^}", rows, re.M | re.S)
+    return binding
+
+
+def extract_merkle(utils):
+    """Extract the tagged builder, including sizing, initialization and root read."""
+    tree = (utils / "merkle_tree.rs").read_text()
+    hashes = (utils / "hash.rs").read_text()
+    interface, = re.findall(r"^trait MerkleLayer<.*?^}", tree, re.M | re.S)
+    traversal, = re.findall(r"^fn build_merkle_layers<.*?^}", tree, re.M | re.S)
+    writer, = re.findall(r"^impl<H: Hash \+ Send \+ Sync> MerkleLayer<.*?^}", tree, re.M | re.S)
+    generate, = re.findall(r"^    pub fn generate\(.*?^    }", tree, re.M | re.S)
+    scalar, = re.findall(r"^    fn hash_internal_node\(.*?^    }", hashes, re.M | re.S)
+    for name, code, digest in (
+        ("layer writer", writer, "1c4dd639efb46a8d5c3aada65b6586508fa293e285421d7dbb0a2b627cafdd9d"),
+        ("tree setup", generate, "f5371b791528b79c6228f878be59cad9d15c3d41807167f6b2f042cbdfc6f740"),
+        ("node frame", scalar, "8e18db638a52fab1390043d7389d7e51c677e7cc2753fe5ad5737a95874cbed1"),
+    ):
+        if hashlib.sha256(code.encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against LiftTaggedTree")
+    parts = [interface, traversal]
+    for name in ("merkle_depth", "merkle_tree_size", "merkle_root_slot",
+                 "initialize_merkle_tree", "generate_merkle_tree"):
+        item, = re.findall(rf"^fn {name}[<(].*?^}}", tree, re.M | re.S)
+        parts.append(item)
+    return "\n".join(parts)
+
+
+def merkle_accessors(proof):
+    # Recheck the existing arithmetic lemmas against the live extracted expressions.
+    text = proof.with_name("MerkleWindow.lean").read_text()
+    start = text.index("theorem merkle_tree_size_exact")
+    end = text.index("open ConstructedGoldPbsExternalSetup", start)
+    return ("\nnamespace lift_budget.TaggedTree\n"
+            + text[start:end].replace("statement.merkle_", "merkle_")
+            + "end lift_budget.TaggedTree\n")
+
+
+def extract(path):
+    source = path.read_text()
+    mismatch, = re.findall(r"^enum LiftRowMismatch \{.*?^}", source, re.M | re.S)
+    offset_error, = re.findall(r"^enum LiftOffsetError \{.*?^}", source, re.M | re.S)
+    otp = [mismatch, offset_error]
+    for name in ("otp_run", "otp_group", "lift_otp_offsets", "otp_table_blocks",
+                 "otp_row_blocks", "otp_cross_table", "otp_cross_blocks",
+                 "lift_cells_fit", "lift_table_mismatch", "lift_row_mismatch", "lift_cross_fit",
+                 "checked_lift_offsets"):
+        fn, = re.findall(rf"^fn {name}[<(].*?^}}", source, re.M | re.S)
+        otp.append(fn)
+    positions, = re.findall(r"^fn stage_positions\(.*?^}", source, re.M | re.S)
+    mapper, = re.findall(r"^fn map_queries<.*?^}", source, re.M | re.S)
+    outer, = re.findall(r"^    fn canonical_stage_queries\(.*?^    }", source, re.M | re.S)
+    inner, = re.findall(r"^    fn canonical_queries\(.*?^    }", source, re.M | re.S)
+    if "map_queries(stages, |stage| self.canonical_queries(&stage.queries))" not in outer:
+        raise SystemExit("Review the stage canonicalization callback")
+    if not re.search(r'if queries\.is_empty\(\) \{\s*return Err\(Error\("ordered query count"\)\);'
+                     r'\s*\}\s*map_queries\(queries, \|query\| \{', inner):
+        raise SystemExit("Review the query canonicalization callback")
+    values, = re.findall(r"^    fn canonical_values\(.*?^    }", source, re.M | re.S)
+    if not re.sub(r'\s+', '', inner).endswith(
+        'ifquery.len()!=self.logical_vars{returnErr(Error("orderedqueryshape"));}'
+        'map_queries(query,|pair|matchpair.canonical_pair(self.width){'
+        'Some(canonical)=>Ok(canonical),None=>Err(Error("orderedmatrixshape")),})})}'
+    ) or not re.sub(r'\s+', '', values).endswith(
+        'ifvalues.len()!=count{returnErr(Error("orderedquerycount"));}'
+        'map_queries(values,|value|{ifvalue.len()!=self.width{'
+        'returnErr(Error("orderedqueryshape"));}Ok(canonical_entries(value))})}'
+    ):
+        raise SystemExit("Review the query and response conversions")
+    helper, = re.findall(r"^fn lift_stage_fits\(.*?^}", source, re.M | re.S)
+    layout, = re.findall(r"^fn deferred_lift_layouts<.*?^}", source, re.M | re.S)
+    scan, = re.findall(r"^fn lift_stages_fit<.*?^}", source, re.M | re.S)
+    custom, = re.findall(r"^fn lift_row_total\(.*?^}", source, re.M | re.S)
+    dense, = re.findall(r"^fn dense_row_total\(.*?^}", source, re.M | re.S)
+    rows = (path.parent.parent / "whir.rs").read_text()
+    row_type, = re.findall(r"^pub struct LiftRowLayout \{.*?^}", rows, re.M | re.S)
+    issue, = re.findall(r"^pub\(crate\) enum LiftMapIssue \{.*?^}", rows, re.M | re.S)
+    maps = [issue, extract_merkle(path.parent.parent / "utils")]
+    for name in ("mark_lift_rows", "all_lift_rows_seen", "lift_map_issue", "lift_maps_issue"):
+        fn, = re.findall(rf"^(?:pub\(crate\) )?fn {name}\(.*?^}}", rows, re.M | re.S)
+        maps.append(fn)
+    extract_error, = re.findall(r"^pub\(crate\) enum LiftExtractError \{.*?^}", rows, re.M | re.S)
+    maps.append(extract_error)
+    for name in ("lift_read", "lift_write", "lift_expand", "lift_extract", "lift_zero_row", "lift_equal_rows"):
+        fn, = re.findall(rf"^(?:pub\(crate\) )?fn {name}<.*?^}}", rows, re.M | re.S)
+        maps.append(fn)
+    first, = re.findall(r"^fn first_lift_rows\(.*?^}", source, re.M | re.S)
+    row, = re.findall(r"^fn lift_source_row<.*?^}", source, re.M | re.S)
+    pad_write, = re.findall(r"^fn lift_pad_write<.*?^}", source, re.M | re.S)
+    pad, = re.findall(r"^fn lift_pad_cells<.*?^}", source, re.M | re.S)
+    maps.extend([first, row, pad_write, pad])
+    encode, = re.findall(r"^    fn encode_table_evals<.*?^    }", source, re.M | re.S)
+    if ('letraw_evals=ifself.width==padded_lanes&&num_cells.checked_mul(padded_lanes)==Some(canon_vals.len())'
+        '{canon_vals.to_vec()}else{lift_pad_cells(canon_vals,num_cells,self.width,padded_lanes,F::zero())'
+        '.ok_or(Error("WHIRtablepaddingdimensions"))?};') not in re.sub(r"\s+", "", encode):
+        raise SystemExit("Review source table padding")
+    packed = (path.parents[3] / "algebra/src/matrix_weighted.rs").read_text()
+    if "field::canonicalize_chunk" not in packed:
+        raise SystemExit("Review the packed table normalization binding")
+    table, = re.findall(r"^pub struct PackedTable<F> \{.*?^}", packed, re.M | re.S)
+    methods, = re.findall(r"^impl<F: Field> PackedTable<F> \{.*?^}", packed, re.M | re.S)
+    dispatch, = re.findall(r"^    pub fn canonicalize_in_place\(.*?^    }", methods, re.M | re.S)
+    if re.sub(r"\s+", "", dispatch) != (
+        "pubfncanonicalize_in_place(&mutself){ifself.values.len()>=16_384{"
+        "userayon::prelude::*;self.values.par_chunks_mut(4096).for_each(canonicalize_chunk);"
+        "}else{canonicalize_chunk(&mutself.values);}}"
+    ):
+        raise SystemExit("Review canonicalization chunk dispatch")
+    transpose, = re.findall(r"^fn transpose_lane<.*?^}", source, re.M | re.S)
+    maps.append(transpose)
+    weight_plan, = re.findall(r"^fn weight_block_plan\(.*?^}", source, re.M | re.S)
+    maps.append(weight_plan)
+    query_step, = re.findall(r"^trait QueryLaneStep<.*?^}", source, re.M | re.S)
+    query_adapter, = re.findall(r"^impl<F, P, T: Fn.*?QueryLaneStep<F, P> for T .*?^}", source, re.M | re.S)
+    if "".join(query_adapter.split()) != (
+        "impl<F,P,T:Fn(&P,&[F],&mut[F])>QueryLaneStep<F,P>forT{"
+        "#[inline]fnexpand(&self,pair:&P,src:&[F],dst:&mut[F]){self(pair,src,dst);}}"
+    ):
+        raise SystemExit("Review the base query lane expansion adapter")
+    query_builder, = re.findall(r"^fn build_query_lane<.*?^}", source, re.M | re.S)
+    dot_pair, = re.findall(r"^fn query_dot_pair<.*?^}", source, re.M | re.S)
+    query_rows, = re.findall(r"^fn expand_query_rows<.*?^}", source, re.M | re.S)
+    maps.extend([query_step, query_builder, dot_pair, query_rows])
+    kernel, = re.findall(r"^enum QueryKernel<.*?^}", source, re.M | re.S)
+    side, = re.findall(r"^enum ExtensionSide<.*?^}", source, re.M | re.S)
+    maps.extend([kernel, side])
+    for name in ("scalar_row", "scalar_diagonal", "query_kernel", "extension_work", "extension_side_into"):
+        selector, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
+        maps.append(selector)
+    copy_coordinate, = re.findall(r"^fn copy_coordinate<.*?^}", source, re.M | re.S)
+    maps.append(copy_coordinate)
+    lane_transform, = re.findall(r"^trait LaneTransform<F>.*?^}", source, re.M | re.S)
+    adapter, = re.findall(r"^impl<F, T: Fn.*?LaneTransform<F> for T .*?^}", source, re.M | re.S)
+    if re.sub(r"\s+", "", adapter) != (
+        "impl<F,T:Fn(&mut[F])>LaneTransform<F>forT{#[inline]fnapply(&self,lane:&mut[F]){self(lane);}}"
+    ):
+        raise SystemExit("Review the native lane transform adapter")
+    sweep, = re.findall(r"^fn sweep_coordinates<.*?^}", source, re.M | re.S)
+    maps.extend([lane_transform, sweep])
+    ext = (path.parents[3] / "algebra/src/extension/mod.rs").read_text()
+    # Keep the three operations used by the NTT driver. The adapter
+    # checked above supplies LaneTransform for its Fn argument.
+    interface = ["pub trait AbstractExtensionField<Base: Field>: Copy {"]
+    for sig in ("const D: usize;", "fn as_base_slice(&self) -> &[Base];",
+                "fn with_base_component(self, d: usize, value: Base) -> Self"):
+        if ext.count(sig) != 1:
+            raise SystemExit("Review extension field accessors")
+        interface.append(sig.rstrip(";") + ";")
+    maps.extend(interface + ["}"])
+    binomial = (path.parents[3] / "algebra/src/extension/binomial_extension.rs").read_text()
+    # ExtensionRows models the four coordinate operations. Pin their Rust bindings.
+    algebra = path.parents[3] / "algebra/src"
+    gold = (algebra / "goldilocks/mod.rs").read_text()
+    ops = (algebra / "modulus/goldilocks/ops.rs").read_text()
+    extension_helpers = (algebra / "extension/helper.rs").read_text()
+    bindings = []
+    for text, pattern in (
+        (binomial, r"^impl<F: Field [^\n]+const D: usize> (?:Add|Mul<F>|Zero)\s+for BinomialExtensionField<F, D>.*?^}"),
+        (gold, r"^impl (?:AddAssign<Self>|Mul<Self>) for Goldilocks .*?^}"),
+        (ops, r"^    fn add_reduce_assign\(&mut self, rhs: Self, _: GoldilocksModulus\).*?^    }"),
+        (extension_helpers, r"^pub fn field_to_array<.*?^}"),
+    ):
+        bindings.extend(re.findall(pattern, text, re.M | re.S))
+    if hashlib.sha256("".join(bindings).encode()).hexdigest() != "e9ff77c1b1a19a1941b316abcd90f275c4cbad70a7c430b0a53faac188989842":
+        raise SystemExit("Review Goldilocks and binomial operations against LiftExtensionRows")
+    storage, = re.findall(r"^#\[derive\(Copy, Clone,[^\n]+\n(#\[repr\(transparent\)\]\n"
+                          r"pub struct BinomialExtensionField<F, const D: usize>.*?^})",
+                          binomial, re.M | re.S)
+    impl, = re.findall(r"^impl<F: Field \+ BinomialExtensionParameters<D> \+ Packable, const D: usize> "
+                       r"AbstractExtensionField<F>\s+for BinomialExtensionField<F, D>.*?^}",
+                       binomial, re.M | re.S)
+    # The three retained methods only use Field and the fixed-size array.
+    maps.extend(["#[derive(Copy, Clone)]", storage,
+                 impl.split("{", 1)[0].replace(" + BinomialExtensionParameters<D> + Packable", "") + "{"])
+    degree, = re.findall(r"^    const D: usize = .*?;$", impl, re.M)
+    maps.append(degree)
+    for name in ("as_base_slice", "with_base_component"):
+        method, = re.findall(rf"^    fn {name}\(.*?^    }}", impl, re.M | re.S)
+        maps.append(method)
+    maps.append("}")
+    sampler, = re.findall(r"^fn draw_extension<.*?^}", binomial, re.M | re.S)
+    maps.append(sampler)
+    bindings = "".join(binomial.split())
+    for sig in ("fnrandom<R:CryptoRng+Rng>", "pubfnrandom<R:Rng+CryptoRng>"):
+        if bindings.count(sig + "(rng:&mutR)->Self{draw_extension(F::zero(),&mut||F::random(rng))}") != 1:
+            raise SystemExit("Review binomial extension random bindings")
+    if bindings.count("draw_extension(F::zero(),&mut||StandardUniform.sample(rng))") != 1:
+        raise SystemExit("Review binomial extension distribution binding")
+    driver, = re.findall(r"^fn ntt_coordinates<.*?^}", source, re.M | re.S)
+    maps.append(driver.replace("impl Fn(&mut [F])", "impl LaneTransform<F>"))
+    maps.extend([table, "impl<F: Field> PackedTable<F> {"])
+    for name in ("width", "values"):
+        method, = re.findall(rf"^    pub fn {name}\(.*?^    }}", methods, re.M | re.S)
+        maps.append(method)
+    maps.append("}")
+    prepare, = re.findall(r"^fn prepare_lift_input<.*?^}", source, re.M | re.S)
+    maps.append(prepare)
+    for suffix, iterator in (("", "par_iter"), ("_owned", "into_par_iter")):
+        caller = "commit_group_with_layouts" + suffix + "_rng"
+        commit, = re.findall(rf"^    pub fn {caller}<.*?^    }}", source, re.M | re.S)
+        compact = re.sub(r"\s+", "", commit)
+        canonical = ("table.canonicalize_in_place();" if suffix else
+                     'lettable=PackedTable::new(self.logical_vars,self.width,canonical_entries(table.values()),)'
+                     '.map_err(|_|Error("sourcetablecanonicalization"))?;')
+        if any(compact.count(fragment) != 1 for fragment in (
+            "letrow_len=1usize<<lp.inner.num_vars;",
+            "letpadded_lanes=1usize<<self.lane_vars;",
+            "letcells=1usize<<self.logical_vars;",
+            f"letprepared=tables.{iterator}().zip(layouts.par_iter())",
+            canonical + "prepare_lift_input(table,layout,cells,padded_lanes,row_len,"
+            "&lift_zero_row,&lift_equal_rows,).map_err(LiftExtractError::error)"
+            "}).collect::<Result<Vec<_>,_>>()?;self.commit_lift_inputs::<H,R>(lp,prepared,rng)",
+        )):
+            raise SystemExit(f"Review retained row construction in {caller}")
+    for pattern in (r"^fn draw_mask_values<.*?^}", r"^fn draw_lift_tail<.*?^}"):
+        item, = re.findall(pattern, rows, re.M | re.S)
+        maps.append(item)
+    hashes = (path.parent.parent / "utils/hash.rs").read_text()
+    maps.append(extract_root_binding(rows, hashes))
+    maps.append(extract_leaf_bytes(rows, path.parents[3] / "algebra/src"))
+    maps.append(extract_monomial(rows, path.parents[3] / "algebra/src"))
+    maps.append(extract_sparse_fft(rows, path.parents[3] / "algebra/src"))
+    maps.append(extract_domain_root(rows, path.parents[3] / "algebra/src"))
+    visit, = re.findall(r"^fn visit_hash_batches<.*?^}", hashes, re.M | re.S)
+    maps.append(visit)
+    shake, = re.findall(r"^impl Hash for Shake256Hash .*?^}", hashes, re.M | re.S)
+    if ("visit_hash_batches(num_batches,&mut|batch_idx|{letbatch=prepare_batch(batch_idx);"
+        "states.par_iter_mut().enumerate().for_each(|(g,st)|{"
+        "feed_batch(&batch,g,&mut|chunks|unsafe{st.update_8x(chunks)});});drop(batch);});"
+        not in "".join(shake.split())):
+        raise SystemExit("Review SHAKE batch driver")
+    for pattern in (r"^const LIFT_ROW_BATCH:.*?;$", r"^fn lift_batch_count\(.*?^}",
+                    r"^fn lift_batch_range\(.*?^}"):
+        item, = re.findall(pattern, rows, re.M | re.S)
+        maps.append(item)
+    append_rows, = re.findall(r"^fn append_lift_rows\(.*?^}", rows, re.M | re.S)
+    maps.append(append_rows)
+    for pattern in (r"^enum LiftGroupError .*?^}", r"^fn plan_lift_group<.*?^}",
+                    r"^fn place_lift_batch<.*?^}"):
+        item, = re.findall(pattern, rows, re.M | re.S)
+        maps.append(item)
+    masks, = re.findall(r"^fn take_lift_tails<.*?^}", rows, re.M | re.S)
+    maps.append(masks)
+    for pattern in (r"^enum LiftAssemblyError .*?^}", r"^fn assemble_lift_group<.*?^}"):
+        item, = re.findall(pattern, rows, re.M | re.S)
+        maps.append(item)
+    # Retain the production state constructors. Tree handles and plain
+    # WHIR states are opaque payloads, never inspected in this subset.
+    maps.append("""
+use std::marker::PhantomData;
+pub trait Hash { type Output: Copy; type Tree; type Plain; }
+pub struct Arc<T>(T);
+pub struct MerkleTree<H: Hash>(H::Tree);
+pub mod whir {
+    use super::*;
+    pub struct State<F, H: Hash>(H::Plain, PhantomData<F>);
+""")
+    for pattern in (r"^pub struct Commitment<O>.*?^}", r"^pub struct LiftState<.*?^}",
+                    r"^fn finish_lift_slot<.*?^}"):
+        item, = re.findall(pattern, rows, re.M | re.S)
+        maps.append(item)
+    maps.append("}")
+    for pattern in (r"^enum InnerState<.*?^}", r"^pub struct State<.*?^}",
+                    r"^fn wrap_lift_slot<.*?^}"):
+        item, = re.findall(pattern, source, re.M | re.S)
+        maps.append(item)
+    group, = re.findall(r"^pub\(crate\) fn lift_commit_group_retaining<.*?^}", rows, re.M | re.S)
+    single, = re.findall(r"^fn lift_commit_one_retaining<.*?^}", rows, re.M | re.S)
+    wrap, = re.findall(r"^    fn commit_lift_inputs<.*?^    }", source, re.M | re.S)
+    compact_rows = "".join(rows.split())
+    for piece in (
+        "draw_mask_values(count,&mut||{letmutseed=[0u8;32];rng.fill_bytes(&mutseed);seed})",
+        "mask_row_seeds(rng,ext_deg).into_par_iter().map(|s|{"
+        "letmutr=rand::rngs::StdRng::from_seed(s);"
+        "letev=draw_mask_values(expected_len,&mut||F::random(&mutr));",
+        "mask_row_seeds(&mutseed_rng,ext_deg).into_par_iter().map(|s|{"
+        "letmutr=rand::rngs::StdRng::from_seed(s);"
+        "letmsg=draw_mask_values(row_len,&mut||F::random(&mutr));"
+        "letmutcoeffs=Vec::with_capacity(row_len+q);coeffs.extend_from_slice(&msg);"
+        "evals_to_monomial_coeffs_serial(&mutcoeffs);"
+        "lettail=draw_lift_tail(&mutcoeffs,q,&mut||F::random(&mutr));",
+    ):
+        if compact_rows.count(piece) != 1:
+            raise SystemExit("Review mask RNG bindings")
+    for caller, count, index in ((single, "phys_rows", "row_idx"), (group, "total_rows", "idx")):
+        compact = "".join(caller.split())
+        for piece in (
+            "letrow_seeds=ifq>0{letrng=rng.ok_or(",
+            f"Some(mask_row_seeds(rng,{count}))" + "}else{None};",
+            "lettail=ifletSome(seeds)=&row_seeds{"
+            f"letmutrow_rng=rand::rngs::StdRng::from_seed(seeds[{index}]);"
+            "draw_lift_tail(&mutcoeffs,q,&mut||F::random(&mutrow_rng))}else{Vec::new()};"
+            "letcw=fft_bit_reversed_ntt_serial_from_coeffs(&coeffs,row_domain_len,row_root);(cw,tail)",
+        ):
+            if compact.count(piece) != 1:
+                raise SystemExit("Review LiftWHIR mask draws")
+    binder = "|index,size|compute_lift_bound_root_for::<H>(&context,&tree_root,index,size),)"
+    for func, pieces in (
+        (group, ("letinput=evals_list.into_iter().next().unwrap();"
+                 "let(c,retained)=lift_commit_one_retaining::<F,E,H,R,_>(params,input,rng)?;"
+                 "returnOk((vec![c],vec![retained]));",
+                 "coeffs.extend_from_slice(&evals_list[g].1[r*row_len..(r+1)*row_len]);",
+                 "let(table_phys_rows,row_map)=plan_lift_group(&evals_list,row_len,params.num_rows)",
+                 "lettotal_rows=row_map.len();letq=params.zk_tail_len;",
+                 "letencode_row=|idx:usize|->(Vec<F>,Vec<F>){let(g,r)=row_map[idx];",
+                 "letmutflat_tails:Vec<Vec<F>>=ifq>0{vec![Vec::new();total_rows]}else{Vec::new()};",
+                 "letnum_batches=lift_batch_count(total_rows);lettails_ref=&mutflat_tails;"
+                 "H::stream_hash_8x_batched(num_groups,num_batches,|batch_idx|{"
+                 "let(row_start,row_end)=lift_batch_range(total_rows,batch_idx);"
+                 "letenc:Vec<(Vec<F>,Vec<F>)>=(row_start..row_end).into_par_iter().map(&encode_row).collect();"
+                 "ifq>0{place_lift_batch(enc,tails_ref,row_start)}"
+                 "else{enc.into_iter().map(|(cw,_)|cw).collect()}",
+                 "letencoded:Vec<(Vec<F>,Vec<F>)>=(0..total_rows).into_par_iter().map(encode_row).collect();"
+                 "letflat_codewords:Vec<Vec<F>>=ifq>0{place_lift_batch(encoded,&mutflat_tails,0)}"
+                 "else{encoded.into_iter().map(|(cw,_)|cw).collect()};",
+                 "letmuttree=MerkleTree::<H>::new();tree.generate(&leaves);drop(leaves);"
+                 "lettree_root=tree.root;letshared_tree=Arc::new(tree);"
+                 "assemble_lift_group(evals_list,&table_phys_rows,flat_tails,q,|input,pr,g,size,tails|{"
+                 "finish_lift_slot::<F,E,H,_,_>(input,(pr,row_len),"
+                 "(g,size),Arc::clone(&shared_tree),context,tails," + binder + "}).map_err(")),
+        (single, ("let(owner,evals)=input;",
+                  "finish_lift_slot::<F,E,H,_,_>((owner,evals),(phys_rows,row_len),(0,1),"
+                  "Arc::new(tree),context,zk_tails," + binder)),
+        (wrap, ("let(whir_comms,retained)=whir::lift_commit_group_retaining::<F,E,H,R,_>(lp,prepared,rng)?;",
+                "letstates=retained.into_iter().map(|retained|wrap_lift_slot::<F,E,H>(retained,context))"
+                ".collect();Ok((comms,states))")),
+    ):
+        if any(re.sub(r"\s+", "", func).count(piece) != 1 for piece in pieces):
+            raise SystemExit("Review retained table and evaluation handoff")
+    # The generic copies are extracted. Audit the field callbacks at their boundary.
+    packing, = re.findall(r"^    pub fn extract_physical_rows<.*?^    }", rows, re.M | re.S)
+    unpacking, = re.findall(r"^    pub fn expand_row_evals<.*?^    }", rows, re.M | re.S)
+    if not re.fullmatch(
+        r"lift_extract\(self,full_evals,row_len,F::zero\(\),"
+        r"&lift_zero_row,&lift_equal_rows,\)\.map_err\(LiftExtractError::error\)\}",
+        re.sub(r"\s+", "", packing).split("{", 1)[1],
+    ) or not re.fullmatch(
+        r'lift_expand\(self,phys_flat,w,F::zero\(\)\)\.ok_or\(Error\("[^"]+"\)\)\}',
+        re.sub(r"\s+", "", unpacking).split("{", 1)[1],
+    ):
+        raise SystemExit("Review field zero and equality in layout conversions")
+    # Routes.layouts models the standard range, collect and replication operations.
+    constructor, = re.findall(r"^    pub fn dense\(num_rows: usize\) -> Self .*?^    }",
+                              rows, re.M | re.S)
+    if re.sub(r"\s+", "", constructor) != (
+        "pubfndense(num_rows:usize)->Self{Self{phys_rows:num_rows,"
+        "row_map:(0..num_rows).map(Some).collect(),}}"
+    ):
+        raise SystemExit("Review dense row construction against Routes.layouts")
+    admission, = re.findall(r"^fn admit_lift_layouts<.*?^}", source, re.M | re.S)
+    preflight, = re.findall(r"^fn check_lift_layouts<.*?^}", source, re.M | re.S)
+    logical, = re.findall(r"^fn logical_rows_fit\(.*?^}", source, re.M | re.S)
+    error, = re.findall(r"^enum LiftLayoutError .*?^}", source, re.M | re.S)
+    compact = re.sub(r"\s+", "", layout)
+    if not re.fullmatch(
+        r"admit_lift_layouts\(layouts,num_tables,num_rows,queries,width\)\.map_err\(\|e\|matche\{[^{}]+\}\)\?;"
+        r"matchlayouts\{Some\(ls\)=>Ok\(std::borrow::Cow::Borrowed\(ls\)\),"
+        r"None=>Ok\(std::borrow::Cow::Owned\(vec!\[LiftRowLayout::dense\(num_rows\);num_tables\]\)\),\}\}",
+        compact.split("{", 1)[1],
+    ):
+        raise SystemExit("Review layout admission and materialization")
+    for action in ("open", "verify"):
+        for suffix in ("", "_blinded"):
+            name = action + "_deferred_multi_root" + suffix + "_inner"
+            body, = re.findall(rf"^    (?:pub )?fn {name}<.*?^    }}", source, re.M | re.S)
+            stages = "stages" if not suffix else ("real_stages" if action == "open" else "masked_stages")
+            if f"let canon_stage_queries = self.canonical_stage_queries({stages})?;" not in body:
+                raise SystemExit(f"Review registered stages in {name}")
+            call = "leteff_layouts=deferred_lift_layouts(layouts_opt,num_tables,num_rows,&canon_stage_queries,w,)?;"
+            if re.sub(r"\s+", "", body).count(call) != 1:
+                raise SystemExit(f"Review stage budget placement in {name}")
+            if action == "open":
+                compact = re.sub(r"\s+", "", body)
+                reps = "letfirst_logical_rows:Vec<Vec<usize>>=eff_layouts.iter().map(first_lift_rows).collect();"
+                fetch = "lift_source_row(states[u].table.values(),&first_logical_rows[u],pr,row_cells,w,)"
+                if (compact.count(call + reps) != 1 or compact.count(fetch) != 3
+                        or compact.count("first_logical_rows") != 4):
+                    raise SystemExit(f"Review physical row representatives in {name}")
+            if action == "verify":
+                compact = re.sub(r"\s+", "", body)
+                if suffix:
+                    lifted = compact.split('MultiRootProof::DeferredLiftedBlinded(dl))=>{')[-1]
+                    frames = (
+                        'child.append_message(b"LiftWHIR deferred row evals v1", &canon_masked_row_evals);',
+                        'let gamma: E = child.get_challenge(b"WHIR deferred batch gamma v1");',
+                        'child.append_message(b"LiftWHIR deferred cross evals v1", &dl.masked_cross_evals);',
+                        'let beta: E = child.get_challenge(b"LiftWHIR deferred stage beta v1");',
+                    )
+                    branch = body.split('MultiRootProof::DeferredLiftedBlinded(dl))')[-1]
+                    if any(branch.count(s) != 1 for s in frames):
+                        raise SystemExit("Review blinded LiftWHIR transcript labels and payloads")
+                    row, draw, cross, mix = (re.sub(r"\s+", "", s) for s in frames)
+                    allocation = ("let(row_eval_otp_offs,cross_otp_offs,mask_otp_off)="
+                                  "checked_lift_offsets(masked_stages,|stage|&stage.table_indices,"
+                                  "&canon_stage_queries,&queried_pos,&eff_layouts,w,E::D,"
+                                  "&dl.masked_row_evals,&dl.masked_cross_evals,&mutalloc_otp_offset,)"
+                                  ".map_err(|err|{Error(matcherr{")
+                    steps = (allocation,
+                             "LiftOffsetError::Allocation=>\"auxdeferredLiftOTPoffsetfailed\",})})?;",
+                             "letraw_flat=&dl.masked_row_evals[s][pos][q_idx];"
+                             "letphys_masked:Vec<F>=raw_flat.iter().map(|x|x.canonicalized()).collect();"
+                             "letr_off=row_eval_otp_offs[s][pos][q_idx];",
+                             "per_q.push(phys_masked);}stage_rows.push(per_q);}canon_masked_row_evals.push(stage_rows);",
+                             row + draw,
+                             "letmutcross_cursor=0usize;foruin0..num_tables{",
+                             "forsin0..num_stages{ifletSome(pos)=queried_pos[s][u]{",
+                             "leto_off=row_eval_otp_offs[s][pos][q_idx];",
+                             "letcv=&dl.masked_cross_evals[cross_cursor];"
+                             "letoffsets=&cross_otp_offs[cross_cursor];"
+                             "cross_cursor+=1;forrin0..pr_count{letc_off=offsets[r];",
+                             cross + mix,
+                             "letstage_cube=self.eval_batched_weights_on_final_cube_with_ntt("
+                             "row_logical_vars,lp.inner.num_vars,lp.inner.final_vars,&low_q_refs,"
+                             "gamma,all_alphas,masked_stages[s].ntt_poly_size,)?;",
+                             "terms.push((mask_otp_off+d,E::monomial(d).as_base_slice().to_vec()));")
+                    if (lifted.count("alloc_otp_offset") != 1 or
+                            lifted.count("cross_cursor") != 4 or
+                            any(lifted.count(step) != 1 for step in steps) or
+                            [lifted.index(step) for step in steps] != sorted(lifted.index(step) for step in steps)):
+                        raise SystemExit("Review deferred OTP allocation order")
+                prefix = ("letlow_q_refs:Vec<&[MatrixPair<F>]>=canon_stage_queries[s]"
+                          ".iter().map(|q|&q[..row_logical_vars]).collect();")
+                cut = "letrow_logical_vars=self.logical_vars-lift_vars;"
+                if compact.count(prefix) != 1 or compact.count(cut) != 1 or not (
+                    compact.index(cut) < compact.index(call) < compact.index(prefix)
+                ):
+                    raise SystemExit(f"Review the low-variable query prefix in {name}")
+                cross = ("foruin0..num_tables{forsin0..num_stages{ifqueried_pos[s][u].is_none(){"
+                         "expected_cross_lens.push(eff_layouts[u].phys_rows);}}}")
+                table = f"letu={stages}[s].table_indices[pos];letpr_count=eff_layouts[u].phys_rows;"
+                shape = "ifraw_flat.len()!=pr_count*w{"
+                fragments = (table,) if suffix else (cross, table, shape)
+                lookup = (f"letqueried_pos=map_queries({stages},|stage|{{"
+                          "stage_positions(&stage.table_indices,num_tables).ok_or(")
+                if compact.count("queried_pos[s][u]") != (3 if suffix else 4) or "queried_pos[u][s]" in compact:
+                    raise SystemExit(f"Review deferred table lookup order in {name}")
+                if any(compact.count(fragment) != 1 for fragment in (
+                    *fragments,
+                    lookup,
+                )):
+                    raise SystemExit(f"Review deferred table scheduling in {name}")
+    return "\n".join([*otp, positions, mapper, helper, scan, row_type, custom, dense, error, logical, preflight, *maps, admission, ""])
+
+
+def extract_aux(path):
+    source = path.read_text()
+    helper, = re.findall(r"^fn aux_equations_fit\(.*?^}", source, re.M | re.S)
+    for action in ("finish", "verify"):
+        body, = re.findall(rf"^    pub fn {action}[(<].*?^    }}", source, re.M | re.S)
+        guard = "if !aux_equations_fit(self.linear_eqs.len() as u64)"
+        if guard not in body or body.index(guard) >= body.index("let gamma_lin:"):
+            raise SystemExit(f"Review equation count check in {action}")
+    alloc = re.findall(r"^    pub fn alloc_base\(.*?^    }", source, re.M | re.S)
+    if len(alloc) != 2 or any(
+        f.count("reserve_aux(&mut self.cursor, len, self.usable_limit)") != 1
+        or f.count("self.cursor") != count for f, count in zip(alloc, (2, 1))
+    ):
+        raise SystemExit("Review prover and verifier cursor handoff")
+    for stmt in ("let shamir_min = shamir_tail_len(initial_queries);",
+                 "let b0 = blind_slot_offset(full_len, shamir_min, EF::D, 0);"):
+        if source.count(stmt) != 2:
+            raise SystemExit("Review auxiliary limit initialization")
+    for caller in ("packed_pbs/canonical.rs", "packed_key_switch/canonical/protocol.rs"):
+        code = (path.parent / caller).read_text()
+        if not re.search(r"\.verify_deferred_multi_root_blinded\([^;]*?"
+                         r"&mut \|len\| aux\.alloc_base\(len\)\.map_err", code):
+            raise SystemExit(f"Review the auxiliary callback in {caller}")
+    error, = re.findall(r"^enum AuxCursorError \{.*?^}", source, re.M | re.S)
+    parts = [helper, error]
+    for name in ("reserve_aux", "shamir_tail_len", "blind_slot_offset"):
+        fn, = re.findall(rf"^fn {name}\(.*?^}}", source, re.M | re.S)
+        parts.append(fn)
+    return "\n".join(parts) + "\n"
+
+
+def stage_plans(source):
+    """Project tags and the GKR position from the canonical masked stage literals."""
+    out = ["namespace lift_budget", "open FormalProof4FHE.HasteBoots"]
+    for role, caller, count in (
+        (0, "packed_pbs/canonical.rs", 6),
+        (2, "packed_key_switch/canonical/protocol.rs", 7),
+    ):
+        code = (source / "snarks/src" / caller).read_text()
+        builder = f"build_role{role}_hvzk_stage_claims"
+        body, = re.findall(rf"^fn {builder}<.*?^}}", code, re.M | re.S)
+        compact = re.sub(r"\s+", "", body)
+        literals, = re.findall(r"letmasked_stages=vec!\[(.*?)\];letotp_offsets=", compact)
+        if (compact.count("masked_stages") != 2 or
+                not compact.endswith("Ok((real_stages,masked_stages,otp_offsets))}")):
+            raise SystemExit(f"Review returned stages in {builder}")
+        rows = re.findall(r"DeferredStageClaim\{([^{}]*)\},", literals)
+        if len(rows) != count or "".join("DeferredStageClaim{" + r + "}," for r in rows) != literals:
+            raise SystemExit(f"Review stage literals in {builder}")
+        raw_tags = []
+        for row in rows:
+            tag, = re.findall(r",ntt_poly_size:(None|Some\(poly_size\)),$", row)
+            raw_tags.append(tag)
+        tags = ["none" if tag == "None" else "some poly.val" for tag in raw_tags]
+        # Both vectors use the same stage order in the blinded prover.
+        real, = re.findall(r"Some\(vec!\[(.*?)\]\)", compact[compact.index("letreal_stages="):])
+        real_tags = re.findall(r"ntt_poly_size:(None|Some\(poly_size\)),", real)
+        if real_tags != raw_tags:
+            raise SystemExit(f"Review masked versus real stage tags in {builder}")
+        gkr, = [i for i, r in enumerate(rows) if
+                r.startswith("table_indices:gkr_idx.clone(),queries:gkr_q.clone(),values_per_table:gkr_mv,")]
+        if tags[gkr] != "none":
+            raise SystemExit(f"Expected a direct GKR stage in {builder}")
+        verify = re.sub(r"\s+", "", code).split(
+            f"let(_,masked_stages,stage_otp_offsets)={builder}(")
+        if len(verify) != 2 or not re.match(
+            r"(?:(?!masked_stages).)*\.verify_deferred_multi_root_blinded\("
+            r"(?:&mut)?trans,&all_roots,&masked_stages,&stage_otp_offsets,", verify[1]
+        ):
+            raise SystemExit(f"Review verifier stage arguments in {caller}")
+        name = f"role{role}Plan"
+        out.extend([
+            f"def {name} (poly : Usize) : WhirVirtualNTT.Plan {count} :=",
+            f"  ⟨[{','.join(tags)}],rfl,⟨{gkr},by change {gkr} < {count}; decide⟩,rfl⟩",
+            f"theorem {name}_plain (poly : Usize) : ({name} poly).apply ⟨{gkr},by decide⟩ = id :=",
+            f"  ({name} poly).plain",
+            f"#print axioms {name}_plain",
+        ])
+    return "\n".join([*out, "end lift_budget", ""])
+
+
+EXTRA = [
+    "NativeGoldSimd.widening_exact",
+    "NativeGoldSimd.add_exact",
+    "NativeGoldSimd.sub_exact",
+    "NativeGoldSimd.reduce_exact",
+    "NativeGoldSimd.mul_exact",
+    "NativeGoldSimd.butterfly_exact",
+    "NativeGoldSimd.packed_exact",
+    "NativeGoldSimd.route_exact",
+    "NativeGoldSimd.blocks_fit",
+    "NativeGoldSimd.stage_exact",
+    "NativeGoldSimd.breadth_exact",
+    "NativeGoldSimd.depth_exact",
+    "NativeGoldSimdInverse.difference_exact",
+    "NativeGoldSimdInverse.butterfly_exact",
+    "NativeGoldSimdInverse.stage_exact",
+    "NativeGoldSimdInverse.breadth_exact",
+    "NativeGoldSimdInverse.depth_exact",
+    "NativeGoldSimdInverse.plan_sizes",
+    "NativeGoldSimdInverse.stage_layout",
+    "NativeGoldSimdInverse.stored_words",
+    "NativeGoldSimdInverse.scale_word",
+    "NativeGoldSimdInverse.canonical_raw",
+    "NativeGoldSimdInverse.run_exact",
+    "NativeGoldSimdInverse.inverse_exact",
+    "WhirStageWire.read_concat", "WhirStageWire.parsePayload_iff",
+    "WhirStageWire.decode_frame", "WhirStageWire.parseFrame_iff",
+    "WhirStageReader.frameCuts", "WhirStageReader.parseStages_sampled",
+    "WhirStageReader.parsed", "WhirStageReader.checkedFrames", "WhirStageReader.checkedPacket",
+    "WhirStageSerde.vector_eq", "WhirStageSerde.row_bytes", "WhirStageSerde.cross_bytes",
+    "WhirStageSerde.row_frame", "WhirStageSerde.cross_frame", "WhirStageSerde.row_field",
+    "WhirStageSerde.present", "WhirStageSerde.row_at", "WhirStageSerde.cross_at",
+    "WhirStageSerde.zip_ok", "WhirStageSerde.row_checked", "WhirStageSerde.cross_checked",
+    "WhirStageSerde.parse_input", "WhirStageSerde.packet",
+    "WhirPlanRange.earlier", "WhirPlanRange.root18", "WhirPlanRange.root27", "WhirPlanRange.root_exists",
+    "WhirPlanRange.tables", "WhirPlanRange.supported",
+    "WhirLiftFinal.draws_len", "WhirLiftFinal.size", "WhirLiftFinal.deep",
+    "WhirLiftFinal.reconstructed", "WhirLiftFinal.finish_congr", "WhirLiftFinal.assoc",
+    "WhirLiftFinal.guarded", "WhirLiftFinal.shift_weights", "WhirLiftFinal.first_eq",
+    "WhirLiftFinal.middle_eq", "WhirLiftFinal.program_eq", "WhirLiftFinal.recorded_weights",
+    "WhirLiftFinal.adapt_exact", "WhirLiftFinal.checks_eq", "WhirLiftFinal.verifier_eq",
+    "WhirLiftFinal.resolve_ok", "WhirLiftFinal.cube_length",
+    "WhirFinalCube.accumulate_eq", "WhirFinalCube.common_take", "WhirFinalCube.shared_eq",
+    "WhirFinalCube.even", "WhirFinalCube.odd", "WhirFinalCube.at_index",
+    "WhirFinalCube.outside", "WhirFinalCube.lane_read", "WhirFinalCube.query_row",
+    "WhirFinalCube.compressed", "WhirFinalCube.pair_sum", "WhirFinalCube.dual",
+    "WhirFinalCube.contract", "WhirFinalCube.combine_eq", "WhirFinalCube.finish_eq",
+    "WhirFinalCube.fold_eq", "WhirFinalCube.folds_append", "WhirFinalCube.blocks_sum",
+    "WhirFinalCube.scalar_eq", "WhirFinalCube.forward_eq", "WhirFinalCube.adjoint_fold",
+    "WhirFinalCube.poly_fold", "WhirFinalCube.folds_sum", "WhirFinalCube.fast_eq",
+    "WhirFinalCube.plain_fold", "WhirFinalCube.scale_eq", "WhirFinalCube.output_eq",
+    "WhirFinalCube.plain_eq", "WhirFinalCube.virtual_eq", "WhirFinalCube.expand_sum",
+    "WhirFinalCube.expand_append", "WhirFinalCube.flat_eq", "WhirFinalCube.shrink_pack",
+    "WhirFinalCube.fallback", "WhirFinalCube.evaluate_eq",
+    "WhirNttBlocks.write_len", "WhirNttBlocks.write_block", "WhirNttBlocks.execute_len",
+    "WhirNttBlocks.execute_block", "WhirNttBlocks.schedule", "WhirNttBlocks.dispatch_eq",
+    "NativeGoldNttInverse.bit_reverse", "NativeGoldNttInverse.word_reverse",
+    "NativeGoldNttInverse.width_bound", "NativeGoldNttInverse.reciprocal",
+    "NativeGoldNttInverse.butterfly", "NativeGoldNttInverse.cancel_stage",
+    "NativeGoldNttInverse.cancel_breadth", "NativeGoldNttInverse.join_halves",
+    "NativeGoldNttInverse.cancel_depth", "NativeGoldNttInverse.preimage",
+    "NativeGoldNttInverse.inverse_exact", "NativeGoldNttInverse.canonical_input",
+    "NativeGoldNttInverse.lane_exact", "NativeGoldNttInverse.extension_exact",
+    "NativeGoldNttInverse.swaps_exact", "NativeGoldNttInverse.base_exact",
+    "NativeGoldNttInverse.base_lanes_exact",
+    "WhirVirtualNTT.forward_inverse", "WhirVirtualNTT.inverse_forward",
+    "WhirVirtualNTT.coords_eq", "WhirVirtualNTT.cached", "WhirVirtualNTT.native_dot",
+    "WhirVirtualNTT.Plan.transform", "WhirPointwiseAudit.accepts_iff",
+    "WhirPointwiseAudit.deterministic", "WhirPointwiseAudit.risk",
+    "WhirStreamLaw.measurable_expand", "WhirStreamLaw.cylinder", "WhirStreamLaw.single_zero",
+    "WhirExtractionReplay.recorded", "WhirExtractionReplay.at_copy",
+    "WhirExtractionReplay.timeline_copy", "WhirExtractionReplay.located_copy",
+    "WhirExtractionReplay.located_iff", "WhirExtractionReplay.old_eq",
+    "WhirExtractionReplay.report_eq", "WhirExtractionReplay.stable",
+    "WhirExtractionReplay.stream_only", "WhirExtractionReplay.cell_eq",
+    "WhirExtractionReplay.excess_zero", "WhirExtractionReplay.ideal_zero",
+    "WhirExtractionReplay.limited", "WhirExtractionReplay.footprint_stable",
+    "WhirExtractionReplay.restricted", "WhirExtractionReplay.accepted_transfer",
+    "WhirExtractionReplay.mass", "WhirExtractionReplay.compare",
+    "WhirExtractionReplay.same_failure", "WhirExtractionReplay.transfer",
+]
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=root.parent / "HasteBoots")
+    args = parser.parse_args()
+    tools = root / "build/aeneas-release"
+    out = Path(tempfile.mkdtemp(prefix="lift-budget-", dir=root / "build"))
+    print(f"LiftWHIR guard proof output: {out}", flush=True)
+    rs, ir = out / "lift_budget.rs", out / "lift_budget.llbc"
+    check_indexed_collect(args.source)
+    check_inverse_sources(args.source)
+    check_final_sources(args.source)
+    plans = stage_plans(args.source)
+    rs.write_text(extract(args.source / "pcs/src/matrix_weighted/whir.rs")
+                  + extract_aux(args.source / "snarks/src/zk_aux.rs")
+                  + extract_gold(args.source))
+    subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+                    "--", "--crate-name=lift_budget", "--crate-type=lib", rs], check=True)
+    subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error",
+                    "-dest", out, ir], check=True)
+    lean = out / "LiftBudget.lean"
+    generated = lean.read_text()
+    if re.search(r"\b(axiom|sorry|admit)\b", generated):
+        raise SystemExit("Incomplete translation")
+    # The Std-only import omits metadata attributes. These enums
+    # are matched by constructor only. No discriminant read is used.
+    for enum in ("AuxCursorError", "LiftRowMismatch", "LiftOffsetError", "LiftLayoutError", "LiftMapIssue", "LiftExtractError", "LiftGroupError", "LiftAssemblyError", "InnerState", "QueryKernel", "ExtensionSide"):
+        generated = generated.replace(f"@[discriminant isize]\ninductive {enum}",
+                                      f"inductive {enum}")
+    generated = generated.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
+    generated = generated.replace('@[reducible, rust_type "core::marker::PhantomData"]', '@[reducible]')
+    proof = root / "interop/aeneas/calibrated-statement/LiftBudgetProof.lean.in"
+    # The larger import set reserves Lean's 'over' token. Escape the
+    # carry variable in both the translation and its original proof.
+    generated = re.sub(r'\bover\b', '«over»', generated)
+    arithmetic = re.sub(r'\bover\b', '«over»', proof.with_name("GoldArithmeticProof.lean.in").read_text())
+    lean.write_text(generated.replace(
+        "import Aeneas\n",
+        "import Aeneas.Std\n"
+        "import FormalProof4FHE.HasteBoots.WhirLiftCache\n"
+        "import FormalProof4FHE.HasteBoots.NTTRootCheck\n"
+        "import FormalProof4FHE.HasteBoots.WhirStreamLaw\n"
+        "import FormalProof4FHE.HasteBoots.WhirStageOffsets\n"
+        "import FormalProof4FHE.HasteBoots.WhirStageSerde\n"
+        "import FormalProof4FHE.HasteBoots.WhirPlanBudget\n"
+        "import FormalProof4FHE.HasteBoots.NativeGoldCoefficientsQuery\n"
+        "import FormalProof4FHE.HasteBoots.RejectionSampling\n"
+        "import FormalProof4FHE.HasteBoots.NativeGoldSimdInverse\n"
+        "import FormalProof4FHE.HasteBoots.WhirPlanRange\n", 1
+    ) + "\n" + proof.read_text() + "\n" + proof.with_name("LiftCanonicalProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftCanonicalChunk.lean.in").read_text()
+      + "\n" + proof.with_name("LiftPositionsProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftCursorProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftOtpSequenceProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftBlockProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftShapeScan.lean.in").read_text()
+      + "\n" + plans + "\n" + proof.with_name("LiftRegistrationProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMapProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftCopyProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftTranspose.lean.in").read_text()
+      + "\nnamespace lift_budget\n" + arithmetic + "\nend lift_budget\n"
+      + proof.with_name("LiftLazyTranspose.lean.in").read_text()
+      + "\n" + proof.with_name("LiftInversePipeline.lean.in").read_text()
+      + "\n" + proof.with_name("LiftCoordinates.lean.in").read_text()
+      + "\n" + proof.with_name("LiftCoordinateDriver.lean.in").read_text()
+      + "\n" + proof.with_name("LiftGoldRows.lean.in").read_text()
+      + "\n" + proof.with_name("LiftRepresentatives.lean.in").read_text()
+      + "\n" + proof.with_name("LiftPadding.lean.in").read_text()
+      + "\n" + proof.with_name("LiftRetained.lean.in").read_text()
+      + "\n" + proof.with_name("LiftSlotState.lean.in").read_text()
+      + "\n" + proof.with_name("LiftTailPartition.lean.in").read_text()
+      + "\n" + proof.with_name("LiftGroupPlan.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAssembly.lean.in").read_text()
+      + "\n" + proof.with_name("LiftBatchPlacement.lean.in").read_text()
+      + "\n" + proof.with_name("LiftBatchDriver.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskDraws.lean.in").read_text()
+      + merkle_accessors(proof) + proof.with_name("LiftTaggedTree.lean.in").read_text()
+      + "\n" + proof.with_name("LittleEndianBytesProof.lean.in").read_text()
+      + "\n" + proof.with_name("LiftRootBinding.lean.in").read_text()
+      + "\n" + proof.with_name("LiftTreeInit.lean.in").read_text()
+      + "\n" + proof.with_name("LiftLeafBytes.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMobius.lean.in").read_text()
+      + "\n" + proof.with_name("LiftDIFModel.lean.in").read_text()
+      + "\n" + proof.with_name("LiftSparseFFT.lean.in").read_text()
+      + "\n" + proof.with_name("LiftDomainRoot.lean.in").read_text()
+      + "\n" + proof.with_name("LiftNativeFFT.lean.in").read_text()
+      + "\n" + proof.with_name("LiftPlanSelection.lean.in").read_text()
+      + "\n" + proof.with_name("LiftCachedFFT.lean.in").read_text()
+      + "\n" + proof.with_name("LiftSimdAdjoint.lean.in").read_text()
+      + "\n" + proof.with_name("LiftWeightBlocks.lean.in").read_text()
+      + "\n" + proof.with_name("LiftWeightPlan.lean.in").read_text()
+      + "\n" + proof.with_name("LiftQueryLane.lean.in").read_text()
+      + "\n" + proof.with_name("LiftQueryRows.lean.in").read_text()
+      + "\n" + proof.with_name("LiftQuerySelect.lean.in").read_text()
+      + "\n" + proof.with_name("LiftExtensionRows.lean.in").read_text()
+      + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
+      + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
+      + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
+      + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
+      + "\n" + proof.with_name("LiftExtensionDraw.lean.in").read_text()
+      + "\n" + proof.with_name("LiftCheckedOffsets.lean.in").read_text()
+      + "\n" + "".join(f"#print axioms FormalProof4FHE.HasteBoots.{name}\n" for name in EXTRA))
+    result = subprocess.run(
+        [root / "scripts/in-container", "bash", "-euc",
+         'lake build FormalProof4FHE.HasteBoots.WhirPlanBudget '
+         'FormalProof4FHE.HasteBoots.WhirStageOffsets '
+         'FormalProof4FHE.HasteBoots.WhirStageSerde '
+         'FormalProof4FHE.HasteBoots.WhirStreamLaw '
+         'FormalProof4FHE.HasteBoots.NativeGoldCoefficientsQuery '
+         'FormalProof4FHE.HasteBoots.NTTRootCheck '
+         'FormalProof4FHE.HasteBoots.RejectionSampling '
+         'FormalProof4FHE.HasteBoots.NativeGoldSimdInverse '
+         'FormalProof4FHE.HasteBoots.WhirPlanRange >&2; '
+         'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+         'backend=$(lake env printenv LEAN_PATH); '
+         'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
+         "bash", f"/workspace/{lean.relative_to(root)}"],
+        stdout=subprocess.PIPE, text=True,
+    )
+    print(result.stdout, end="")
+    result.check_returncode()
+    checked = (
+        "Accepted.chosen_direct", "role0Plan_plain", "role2Plan_plain",
+        "Instance.plan_valid", "Instance.canonical_ready", "Instance.calibrated_ready",
+        "Instance.row_plan", "Instance.checked_shapes", "Instance.scanned_shapes", "Instance.callback_scanned",
+        "GoldRows.canonical",
+        "GoldRows.zero_value",
+        "GoldRows.same",
+        "GoldRows.zero",
+        "GoldRows.zero_loop",
+        "GoldRows.equal_loop",
+        "GoldRows.zero_row",
+        "GoldRows.equal_rows",
+        "GoldRows.block_map",
+        "GoldRows.read_map",
+        "GoldRows.write_map",
+        "GoldRows.simulate",
+        "GoldRows.extraction",
+        "GoldRows.init_zero",
+        "GoldRows.success",
+        "GoldRows.exact_pack",
+        "GoldRows.expand_model",
+        "GoldRows.unpack_after_pack",
+        "GoldRows.pack_after_unpack",
+        "GoldRows.strict_loop",
+        "GoldRows.strict",
+        "GoldRows.raw_round_trip",
+        "LiftCall.gold_unpack",
+        "LiftCall.gold_pack",
+        "Representatives.keep",
+        "Representatives.set_first",
+        "Representatives.scan",
+        "Representatives.build",
+        "Representatives.unchanged",
+        "Representatives.written",
+        "Representatives.copied_loop",
+        "Representatives.copied",
+        "Representatives.source",
+        "Representatives.exact_source",
+        "LiftCall.source_bound",
+        "LiftCall.representative",
+        "LiftCall.gold_source",
+        "Padding.locate",
+        "Padding.write_lanes",
+        "Padding.scan",
+        "Padding.pad",
+        "Padding.checked",
+        "Padding.row",
+        "Padding.padded_source",
+        "LiftCall.gold_padded_source",
+        "Retained.prepared",
+        "Retained.pack_lengths",
+        "Retained.lengths",
+        "Retained.source",
+        "SlotState.limit", "SlotState.narrow", "SlotState.exact_slot",
+        "SlotState.handoff", "SlotState.opening_source",
+        "TailPartition.move_rows", "TailPartition.partition", "TailPartition.disabled",
+        "TailPartition.append_loop", "TailPartition.append_exact", "TailPartition.aligned",
+        "GroupPlan.loop_exact", "GroupPlan.plan_exact", "GroupPlan.at_table", "GroupPlan.table_masks",
+        "Assembly.empty_masks", "Assembly.next_masks", "Assembly.loop_exact",
+        "Assembly.ordered", "Assembly.valid_slots", "Assembly.group",
+        "Assembly.entries_length", "Assembly.split_slots", "Assembly.planned_group",
+        "TaggedTree.merkle_tree_size_exact", "TaggedTree.merkle_root_slot_exact", "TaggedTree.window",
+        "TaggedTree.wide_multiple", "TaggedTree.lengths", "TaggedTree.loop_exact",
+        "TaggedTree.final_slot", "TaggedTree.padded_row", "TaggedTree.generate",
+        "TaggedTree.verifier_parents", "TaggedTree.lane_order", "TaggedTree.tagged_root",
+        "TaggedTree.depth_exact", "TaggedTree.initialize_exact", "TaggedTree.builder",
+        "TaggedTree.digest_builder", "TaggedTree.bound_tree",
+        "DomainRoot.squares_exact", "DomainRoot.rounds_exact", "DomainRoot.checked",
+        "DomainRoot.shrink", "DomainRoot.round_exact", "DomainRoot.gold_squares",
+        "DomainRoot.gold_detects", "DomainRoot.gold_accepted", "DomainRoot.gold_round",
+        "DomainRoot.gold_fft", "DomainRoot.previous_checks", "DomainRoot.shifted_size",
+        "DomainRoot.generator", "DomainRoot.round_fft",
+        "SparseFFT.nativeOdd_exact", "SparseFFT.nativeRun_exact", "DomainRoot.native_round_fft",
+        "DomainRoot.selectPlan_exact", "DomainRoot.selectPlan_iff", "DomainRoot.selected_odd",
+        "DomainRoot.driver_exact", "DomainRoot.driver_round_fft",
+        "CachedFFT.get_exact", "CachedFFT.forward_exact", "CachedFFT.stored_exact", "CachedFFT.stored_odd",
+        "CachedFFT.selected", "CachedFFT.run_exact", "CachedFFT.round_fft",
+        "CachedFFT.snapshot_agrees", "CachedFFT.refresh_valid",
+        "Instance.plan_forward_exact", "Instance.virtual_simd",
+        "WeightBlocks.merge_perm", "WeightBlocks.jobs_perm", "WeightBlocks.chunk_len",
+        "WeightBlocks.chunk_read", "WeightBlocks.patch_len", "WeightBlocks.patch_read",
+        "WeightBlocks.run_exact", "WeightBlocks.order_perm", "WeightBlocks.dispatch_exact",
+        "WeightBlocks.packed_correct", "WeightBlocks.base_correct", "WeightBlocks.reject",
+        "WeightBlocks.simultaneous", "WeightBlocks.column_coords", "WeightBlocks.registered",
+        "WeightBlocks.raw_correct", "WeightBlocks.raw_equal", "WeightBlocks.independent",
+        "WeightBlocks.plan_exact", "WeightBlocks.reject_checked",
+        "WeightBlocks.dispatch_power", "WeightBlocks.stage_complete", "WeightBlocks.registered_checked",
+        "QueryLane.prefix_write", "QueryLane.tail_write", "QueryLane.loop_exact",
+        "QueryLane.build_exact", "QueryLane.registered_lane",
+        "QueryRows.mac_exact", "QueryRows.dot_step", "QueryRows.dot_loop",
+        "QueryRows.dense_exact", "QueryRows.inner", "QueryRows.written_take",
+        "QueryRows.outer", "QueryRows.formula_eq", "QueryRows.scalar_exact",
+        "QueryRows.run_exact", "QueryRows.implements", "QueryRows.registered_rows",
+        "QuerySelect.equal_exact", "QuerySelect.zero", "QuerySelect.cell_test",
+        "QuerySelect.row_exact", "QuerySelect.diagonal_loop", "QuerySelect.diagonal_exact",
+        "QuerySelect.select_exact", "QuerySelect.valid", "QuerySelect.diagonal_dot",
+        "QuerySelect.scalar_words", "QuerySelect.words_same", "QuerySelect.pair_same",
+        "QuerySelect.rows_zero", "QuerySelect.expand_rows", "QuerySelect.expand_same",
+        "QuerySelect.dot_congr", "QuerySelect.dense_pair_congr", "QuerySelect.dense_congr",
+        "QuerySelect.rows_aligned", "QuerySelect.fold_same",
+        "QuerySelect.plan_exact", "QuerySelect.registered_pairs",
+        "ExtensionRows.scale_value", "ExtensionRows.add_value", "ExtensionRows.arithmetic",
+        "ExtensionRows.read_column", "ExtensionRows.write_all", "ExtensionRows.advance",
+        "ExtensionRows.scaled", "ExtensionRows.accumulate", "ExtensionRows.dense_loop",
+        "ExtensionRows.fill_exact", "ExtensionRows.dense_exact", "ExtensionRows.factor_exact",
+        "ExtensionRows.schedule_exact", "ExtensionRows.plan_exact", "ExtensionRows.dispatch_exact",
+        "ExtensionRows.bulk_zero",
+        "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
+        "DIF.stages", "DIF.driver", "DIF.table_loop",
+        "DIF.table", "DIF.powers_value", "DIF.lane_loop",
+        "DIF.lanes_exact", "DIF.passes", "DIF.complete",
+        "DIF.gold_law", "DIF.gold_lane", "DIF.checked_round",
+        "DIF.Routing.member", "DIF.Routing.partition", "DIF.Routing.part_size",
+        "DIF.Routing.part_at", "DIF.Routing.work_ok", "DIF.Routing.collect_exact",
+        "DIF.Routing.halves", "DIF.Routing.dispatch", "DIF.Routing.prepare_exact",
+        "DIF.Routing.gold_exact", "DIF.Routing.checked",
+        "SparseFFT.advance", "SparseFFT.overlap_loop", "SparseFFT.patch",
+        "SparseFFT.copy_exact", "SparseFFT.fill_exact", "SparseFFT.split_exact",
+        "SparseFFT.read_at", "SparseFFT.read_eq", "SparseFFT.stage",
+        "SparseFFT.run_exact", "SparseFFT.evaluation", "SparseFFT.prepared",
+        "SparseFFT.gold_ops", "SparseFFT.gold_law",
+        "Mobius.stage_exact", "Mobius.applies_of_pairs", "Mobius.loop_exact",
+        "Mobius.driver", "Mobius.triangular", "Mobius.suffix_injective",
+        "Mobius.suffix_permutation", "Mobius.uniform", "Mobius.simd_exact",
+        "Mobius.simd_value", "Mobius.lane_value", "Mobius.gold_stage",
+        "LeafBytes.length", "LeafBytes.block", "LeafBytes.write",
+        "LeafBytes.index_word", "LeafBytes.index_exact", "LeafBytes.copy_exact",
+        "LeafBytes.header_length", "LeafBytes.word_length", "LeafBytes.blocks_length",
+        "LeafBytes.words_length", "LeafBytes.word_block", "LeafBytes.tile",
+        "LeafBytes.streamed", "LeafBytes.packed_column", "LeafBytes.column",
+        "RootBinding.raw_exact", "RootBinding.word_exact", "RootBinding.bind_exact",
+        "RootBinding.cached", "RootBinding.authenticated",
+        "IndexedCollect.consume_exact", "IndexedCollect.drive_exact", "IndexedCollect.collect_exact",
+        "IndexedCollect.batch_exact", "IndexedCollect.streams_exact", "IndexedCollect.placed",
+        "IndexedCollect.widths", "IndexedCollect.initial_length", "IndexedCollect.encoded_group",
+        "BatchPlacement.replace_at", "BatchPlacement.loop_exact", "BatchPlacement.place",
+        "BatchPlacement.consecutive", "BatchPlacement.same_as_full", "BatchPlacement.scheduled_table",
+        "BatchDriver.count_exact", "BatchDriver.range_exact", "BatchDriver.cover_from",
+        "BatchDriver.cover", "BatchDriver.visit_loop", "BatchDriver.visit_exact",
+        "BatchDriver.ordered_rows", "BatchDriver.stream_equivalent", "BatchDriver.callback_order",
+        "FieldDraw.high_lt", "FieldDraw.counts", "FieldDraw.uniform",
+        "FieldDraw.fiber_iff", "FieldDraw.gold_balanced", "FieldDraw.baby_balanced",
+        "FieldDraw.gold_exact", "FieldDraw.baby_exact", "FieldDraw.law_uniform",
+        "FieldDraw.gold_uniform", "FieldDraw.baby_uniform", "FieldDraw.first_exact",
+        "FieldDraw.prefix_run", "FieldDraw.gold_value", "FieldDraw.baby_value",
+        "ExtensionDraw.loop_exact", "ExtensionDraw.exact_draw", "ExtensionDraw.feed_exact",
+        "ExtensionDraw.from_words", "ExtensionDraw.uniform_product", "ExtensionDraw.output_uniform",
+        "ExtensionDraw.baby_injective", "ExtensionDraw.gold_extension", "ExtensionDraw.baby_extension",
+        "MaskDraws.length", "MaskDraws.values_loop", "MaskDraws.tail_loop", "MaskDraws.values_exact",
+        "MaskDraws.tail_exact", "MaskDraws.retained", "MaskDraws.consecutive", "MaskDraws.opening",
+        "LiftCall.retained_count",
+        "LiftCall.retained_source",
+        "RowCopy.updated",
+        "RowCopy.block_zero",
+        "RowCopy.bounds",
+        "RowCopy.read",
+        "RowCopy.write",
+        "RowCopy.expand_loop",
+        "RowCopy.mul_ok",
+        "RowCopy.expand",
+        "RowCopy.add",
+        "RowCopy.fresh",
+        "RowCopy.extract_loop",
+        "RowCopy.extract",
+        "RowCopy.flat_eq",
+        "RowCopy.unique",
+        "RowCopy.round_trip",
+        "Transpose.finish", "Transpose.apply_lane", "Transpose.gold_lane",
+        "gold_arithmetic.to_canonical_exact", "gold_arithmetic.goldilocks_eq_exact",
+        "gold_arithmetic.add_reduce_exact", "gold_arithmetic.sub_reduce_exact",
+        "gold_arithmetic.neg_reduce_exact", "gold_arithmetic.reduce128_exact",
+        "gold_arithmetic.mul_reduce_exact", "gold_arithmetic.carry_exact",
+        "Transpose.lazy_value", "Transpose.lazy_callback", "Transpose.scale_value",
+        "Transpose.finish64_exact", "Transpose.lazy_lane",
+        "Transpose.kernel_input", "Transpose.round_trip", "Transpose.scalar_output", "Transpose.simd_output",
+        "Transpose.pipeline_exact", "Transpose.scalar_pipeline", "Transpose.extension_pipeline",
+        "Coordinates.get", "Coordinates.copy_loop", "Coordinates.copied", "Coordinates.atIndex_ok",
+        "Coordinates.row_length", "Coordinates.assemble_read", "Coordinates.row_ext",
+        "Coordinates.assemble_components", "Coordinates.degree", "Coordinates.read_component",
+        "Coordinates.write_component",
+        "Coordinates.column_len", "Coordinates.column_words", "Coordinates.unique",
+        "Coordinates.sweep_prefix", "Coordinates.read_word", "Coordinates.packed_pipeline",
+        "Coordinates.scalar_coordinates",
+        "Coordinates.copy_binding", "Coordinates.iteration", "Coordinates.advance",
+        "Coordinates.complete", "Coordinates.prefix_run", "Coordinates.extracted_eq",
+        "Coordinates.allocated", "Coordinates.driver", "Coordinates.scalar_driver", "Coordinates.simd_driver",
+        "RowCopy.reconstruct_loop",
+        "RowCopy.reconstruct",
+        "RowCopy.extract_iff",
+        "RowCopy.expand_then_extract",
+        "LiftCall.unpack",
+        "LiftCall.pack",
+        "RowMap.tracked_set",
+        "RowMap.mark_loop",
+        "RowMap.mark",
+        "RowMap.scan",
+        "RowMap.coverage",
+        "RowMap.one", "RowMap.expand_eq", "LiftCall.expanded",
+        "RowMap.tables",
+        "RowMap.exact_check",
+        "LayoutCheck.dense",
+        "LayoutCheck.admission",
+        "LiftCall.maps",
+        "LayoutCheck.scan",
+        "LayoutCheck.logical_exact",
+        "LayoutCheck.exact_check",
+        "LiftCall.ready",
+        "LiftCall.shape",
+        "LiftCall.count",
+        "CheckedLift.peel",
+        "CheckedLift.classify",
+        "CheckedLift.allocation_error", "LiftCall.indexed",
+        "CheckedLift.allocated",
+        "CheckedLift.success",
+        "CheckedLift.rejected",
+        "LiftCall.evidence",
+        "LiftCall.scanned",
+        "LiftCall.shapes",
+        "LiftCall.reservations",
+        "LiftCall.mask",
+        "LiftCall.callback",
+        "ShapeScan.visit", "ShapeScan.first_ok",
+        "ShapeScan.different", "ShapeScan.checked_ok",
+        "ShapeScan.cells", "ShapeScan.tables",
+        "ShapeScan.rows", "ShapeScan.crosses",
+        "ShapeScan.rows_iff", "ShapeScan.cross_iff",
+        "Instance.cube_eq", "Instance.callback_exact", "Instance.callback_bytes", "Instance.callback_recorded",
+        "Instance.optimized_eq", "Instance.optimized_risk",
+        "Instance.virtual_dot", "Instance.virtual_inverse", "Instance.virtual_dispatch", "Instance.final_cube", "Instance.combined_cube", "Instance.deterministic", "Instance.guarantee_iff", "Instance.risk", "Instance.stream_risk", "Instance.accepted_risk",
+        "Otp.Calls.trace", "Otp.Calls.append", "Otp.run_loop", "Otp.run_ok", "Otp.Calls.length",
+        "Otp.group_loop", "Otp.group_ok", "Otp.stages_loop", "Otp.sequence", "Otp.word_val",
+        "Otp.plan", "Otp.executed", "Otp.Calls.offsets", "Otp.starts_append", "Otp.mask_returned",
+        "Otp.starts_length", "Otp.parts", "Otp.chunks",
+        "Otp.repeated", "Otp.groups", "Otp.returned_shape",
+        "Otp.returned_flat", "Otp.returned_groups", "Otp.indexed",
+        "Blocks.table_loop", "Blocks.tables", "Blocks.row_loop",
+        "Blocks.rows", "Blocks.cross_loop", "Blocks.outer_loop",
+        "Blocks.crosses", "Blocks.unique", "Routes.heights_eq",
+        "Routes.rows_eq", "Routes.cross_counts", "Routes.missing_plan",
+        "Routes.cross_eq", "Routes.Replay.allocated", "Routes.Replay.reserved",
+        "calibrated_limit", "reserve_exact", "reserved", "small_word", "trace_iff", "trace_shape",
+        "BlockAt.inner", "at_lengths", "at_repeat", "issue", "issued_row", "issued_cross", "issued_mask",
+        "Accepted.end_offset", "Routes.physical_limits", "Routes.pair_tables", "Routes.pair_mem",
+        "Routes.pair_length", "Routes.row_small", "Routes.vector_rows", "Routes.present_rows",
+        "Routes.lookup_pos", "Routes.pair_distinct", "Routes.pair_rank",
+        "Instance.offsets", "Routes.route_at", "Routes.flattened_offset",
+        "position_map_iff", "slots_iff", "slots_total",
+        "slots_init", "inverse_set", "slots_loop", "slots_success", "slots_forward",
+        "ValidRow.raw_indices", "ValidRow.nodup", "ValidRow.ne", "ValidRow.missing",
+        "table_count", "Routes.length", "Routes.indexed", "Routes.ordered", "Routes.inverse_at",
+        "Routes.absent_iff", "Routes.missing_order",
+        "Schedule.cross_limit", "Instance.limits", "Instance.row_le",
+        "Instance.cells_exact", "Instance.cross_exact", "Instance.exact_shape",
+        "Accepted.width", "Accepted.stage_at", "Accepted.query_at",
+        "Accepted.selected_valid", "Accepted.query_read", "Accepted.counts",
+        "Accepted.split_lengths", "Accepted.depth_eq", "Accepted.budget", "Instance.parsed_rows",
+        "Instance.budget_iff", "Instance.registered_input", "Instance.preflight", "Instance.audit",
+        "norm_value", "scalar_exact", "wire_scalar", "wire_row", "entries_loop", "entries_exact",
+        "chunk_loop", "chunk_exact", "chunks_exact", "owned_borrowed",
+        "matrix_exact", "valid_iff", "shape_exact", "pair_exact",
+        "pairs_traverse", "query_exact", "responses_ok", "stages_ok",
+        "read_normalized", "read_both", "query_meaning",
+        "map_loop_exact", "map_exact", "traverse_success", "map_success",
+        "ordered_counts", "input_registered", "input_budget_iff",
+        "all_stages_exact", "layout_complete",
+        "source_exact", "layout_total", "registered_of_layout",
+        "dense_exact", "total_loop", "total_exact",
+        "cast_exact", "loop_exact", "stages_exact", "dimensions_iff", "preflight_of_loops",
+        "guard_exact", "stage_exact", "cost_exact", "equations_exact",
+        "preflight_exact", "all_iff", "selected", "preflight_of_all",
+    )
+    names = [f"lift_budget.{name}" for name in checked]
+    names.extend(f"FormalProof4FHE.HasteBoots.{name}" for name in EXTRA)
+    for name in names:
+        reports = re.findall(
+            rf"^'{re.escape(name)}' (?:does not depend on any axioms|depends on axioms:\s*\[([^\]]*)\])$",
+            result.stdout, re.M,
+        )
+        if len(reports) != 1 or not {s.strip() for s in reports[0].split(",") if s.strip()} <= {
+            "propext", "Classical.choice", "Quot.sound"
+        }:
+            raise SystemExit(f"Missing or unexpected axioms for {name}")
+
+
+if __name__ == "__main__":
+    main()
