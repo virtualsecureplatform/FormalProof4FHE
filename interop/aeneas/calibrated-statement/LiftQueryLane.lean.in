@@ -1,0 +1,190 @@
+namespace lift_budget.QueryLane
+open alloc.vec
+variable {F P T : Type}
+
+-- The arithmetic kernel writes the doubled prefix and does not depend on old scratch words.
+def Implements (q : Slice P) (ops : QueryLaneStep T F P) (step : T) (w : ℕ)
+    (expand : P → List F → List F) : Prop :=
+  ∀ (p : P) (src dst : Slice F), p ∈ q.val → w ∣ src.val.length →
+    dst.val.length = src.val.length * 2 →
+    ∃ out, ops.expand step p src dst = ok out ∧ out.val.length = dst.val.length ∧
+      out.val = expand p src.val
+
+theorem prefix_write (xs ys : List F) (h : ys.length ≤ xs.length) :
+    (xs.setSlice! 0 ys).take ys.length = ys := by
+  simp [List.setSlice!,Nat.min_eq_left h]
+
+theorem tail_write (xs ys : List F) (n : ℕ) (h : ys.length ≤ n) :
+    (xs.setSlice! 0 ys).drop n = xs.drop n := by
+  apply List.ext_getElem?
+  intro j
+  rw [List.getElem?_drop,List.getElem?_drop,List.setSlice!_getElem?_same]
+  omega
+
+theorem loop_exact (ops : QueryLaneStep T F P) (step : T) (w : ℕ)
+    (expand : P → List F → List F) (q : Slice P) (impl : Implements q ops step w expand)
+    (k : ℕ) (a b : Vec F) (used i : Usize)
+    (idx : i.val = k) (small : k ≤ q.val.length) (same : b.val.length = a.val.length)
+    (align : w ∣ used.val) (fit : used.val * 2^k ≤ a.val.length)
+    (tail : b.val.drop (used.val * 2^k) = a.val.drop (used.val * 2^k)) :
+    ∃ out, build_query_lane_loop ops q step a b used i = ok out ∧
+      out.val.length = a.val.length ∧
+      out.val.drop (used.val * 2^k) = a.val.drop (used.val * 2^k) ∧
+      out.val.take (used.val * 2^k) = (q.val.take k).foldr expand (a.val.take used.val) := by
+  have zero : (0#usize).val = 0 := by decide
+  induction k generalizing a b used i with
+  | zero =>
+    have stop : ¬ i > 0#usize := by change ¬ (0#usize).val < i.val; omega
+    refine ⟨a,?_,rfl,rfl,by simp⟩
+    unfold build_query_lane_loop
+    rw [loop]
+    simp only [build_query_lane_loop.body,ite_eq_right stop]
+  | succ k ih =>
+    have more : i > 0#usize := by change (0#usize).val < i.val; omega
+    have one : (1#usize).val = 1 := by decide
+    have two : (2#usize).val = 2 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.sub_spec (x := i) (y := 1#usize) (by omega))
+    have jval : j.val = k := by have h := vj.1; omega
+    rw [pow_succ',← Nat.mul_assoc] at fit tail ⊢
+    have bound : used.val * 2 ≤ a.val.length :=
+      (Nat.le_mul_of_pos_right _ (by positivity : 0 < 2^k)).trans fit
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists (Usize.mul_spec (x := used) (y := 2#usize)
+      (by rw [two]; exact bound.trans a.property))
+    rw [two] at vn
+    obtain ⟨p,ep,hp⟩ := WP.spec_imp_exists (Slice.index_usize_spec q j (by
+      change j.val < q.val.length; omega))
+    obtain ⟨src,es,vs,_⟩ := WP.spec_imp_exists
+      (Vec.index_Range_spec a ⟨0#usize,used⟩ (by scalar_tac)
+        (by change used.val ≤ a.val.length; omega))
+    obtain ⟨⟨dst,back⟩,ed,_,ld,hback⟩ := WP.spec_imp_exists
+      (Vec.index_mut_Range_spec b ⟨0#usize,next⟩ (by scalar_tac)
+        (by change next.val ≤ b.val.length; omega))
+    change dst.val.length = next.val - (0#usize).val at ld
+    rw [zero,Nat.sub_zero] at ld
+    simp only [List.slice,zero,List.drop_zero,Nat.sub_zero] at vs
+    have ls : src.val.length = used.val := by
+      rw [vs,List.length_take,Nat.min_eq_left (by omega)]
+    obtain ⟨r,er,lr,vr⟩ := impl p src dst (by rw [hp]; exact List.getElem_mem _) (ls.symm ▸ align) (by omega)
+    have len : (back r).val.length = a.val.length := by
+      rw [hback]; exact (List.length_setSlice! _ _ _).trans same
+    have read : (back r).val.take next.val = expand p (a.val.take used.val) := by
+      rw [hback,← vs,← vr,← ld,← lr]
+      exact prefix_write b.val r.val (by omega)
+    have trail : (back r).val.drop (next.val * 2^k) = a.val.drop (next.val * 2^k) := by
+      rw [hback]
+      change (b.val.setSlice! 0 r.val).drop _ = _
+      rw [tail_write _ _ _ (by rw [lr,ld]; exact Nat.le_mul_of_pos_right _ (by positivity)),vn]
+      exact tail
+    obtain ⟨out,run,sz,suffix,vals⟩ := ih (back r) a next j jval (by omega) len.symm
+      (by rw [vn]; exact dvd_mul_of_dvd_left align _) (by rwa [vn,len]) trail.symm
+    refine ⟨out,?_,sz.trans len,by rw [← vn]; exact suffix.trans trail,?_⟩
+    · unfold build_query_lane_loop
+      rw [loop]
+      simp only [build_query_lane_loop.body,ite_eq_left more,ej,en,ep,es,ed,er,bind_tc_ok,core.mem.swap]
+      exact run
+    · rw [read,vn] at vals
+      rw [List.take_succ_eq_append_getElem small,List.foldr_append]
+      have eq : p = q.val[k]'small := by rw [hp]; simp [jval]
+      rw [eq] at vals
+      exact vals
+
+
+theorem build_exact (cp : core.marker.Copy F) (ops : QueryLaneStep T F P)
+    (step : T) (expand : P → List F → List F) (depth w lane : Usize)
+    (q : Slice P) (z e : F) (clone : cp.cloneInst.clone z = ok z)
+    (impl : Implements q ops step w.val expand) (inside : lane.val < w.val)
+    (count : q.val.length ≤ depth.val) (fit : 2^depth.val * w.val ≤ 2^18) :
+    ∃ out, build_query_lane cp ops depth w lane q z e step = ok out ∧
+      out.val.length = 2^depth.val * w.val ∧
+      out.val = q.val.foldr expand ((List.replicate w.val z).set lane.val e) ++
+        List.replicate (2^depth.val * w.val - w.val * 2^q.val.length) z := by
+  have small := (Nat.le_mul_of_pos_right (2^depth.val) (by omega : 0 < w.val)).trans fit
+  have dim := (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp small
+  have shift : depth.val < UScalarTy.Usize.numBits := by
+    rcases System.Platform.numBits_eq with h | h <;>
+      rw [UScalarTy.Usize_numBits_eq,h] <;> omega
+  obtain ⟨cells,ec,vc,_⟩ := WP.spec_imp_exists
+    (UScalar.ShiftLeft_spec (1#usize) depth (2^UScalarTy.Usize.numBits)
+      shift (by simp [Usize.size,Usize.numBits]))
+  change cells.val = (1 <<< depth.val) % _ at vc
+  rw [Nat.shiftLeft_eq,Nat.one_mul,Nat.mod_eq_of_lt
+    (Nat.pow_lt_pow_right (by decide : 1 < 2) shift)] at vc
+  obtain ⟨len,el,vl⟩ := WP.spec_imp_exists (Usize.mul_spec (x := cells) (y := w)
+    (by rw [vc]; exact fit.trans (by scalar_tac)))
+  rw [vc] at vl
+  obtain ⟨a,ea,va,la⟩ := WP.spec_imp_exists (from_elem_spec cp.cloneInst z len clone)
+  change a.val.length = len.val at la
+  have bound : w.val ≤ len.val := by
+    rw [vl]; exact Nat.le_mul_of_pos_left _ (by positivity)
+  obtain ⟨⟨_,back⟩,eb,_,hb⟩ := WP.spec_imp_exists
+    (Vec.index_mut_usize_spec a lane (by change lane.val < a.val.length; omega))
+  have seed : (back e).val = (List.replicate len.val z).set lane.val e := by
+    rw [hb]; change a.val.set lane.val e = _; rw [va]
+  have size : (back e).val.length = len.val := by simp [seed]
+  obtain ⟨out,run,sz,suffix,active⟩ := loop_exact ops step w.val expand q impl q.val.length
+    (back e) a w q.len rfl le_rfl (la.trans size.symm) dvd_rfl (by
+      rw [size,vl,Nat.mul_comm]
+      exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) count)) (by
+        have lt := inside.trans_le (Nat.le_mul_of_pos_right _ (by positivity : 0 < 2^q.val.length))
+        rw [seed,List.drop_set,ite_eq_left lt,va])
+  refine ⟨out,?_,sz.trans (size.trans vl),?_⟩
+  · simp only [build_query_lane,ec,el,ea,bind_tc_ok,Vec.index_mut_slice_index,eb,run]
+  · have lt := inside.trans_le (Nat.le_mul_of_pos_right _ (by positivity : 0 < 2^q.val.length))
+    rw [← List.take_append_drop (w.val * 2^q.val.length) out.val,active,suffix,seed,
+      List.drop_set,ite_eq_left lt,List.drop_replicate,List.take_set,List.take_replicate,
+      Nat.min_eq_left bound,List.take_length,vl]
+
+open FormalProof4FHE.HasteBoots
+open WeightBlocks
+open ConcreteNTTGoldCacheRCU (Machine Reachable)
+open ConcreteNTTGoldTable (Table)
+open NativeGoldSimd (Backend)
+open Transpose (stored)
+
+theorem registered_lane {S E : Type} (x : Instance S E) (ready : x.CubeReady)
+    (target : System.Platform.numBits = 64) (i : Fin (x.input.depth+1))
+    (v : Usize) (tag : x.stageTag i = some v.val) (before : Machine) (reachable : Reachable before)
+    (cpu : ℕ → Backend) (tree : Tree) (depth lane : Usize)
+    (row : depth.val = x.input.low) (inside : lane.val < x.input.w.val)
+    (q : Slice P) (count : q.val.length ≤ depth.val)
+    (kernel : QueryLaneStep T U64 P) (step : T) (expand : P → List U64 → List U64)
+    (impl : Implements q kernel step x.input.w.val expand) :
+    let n := v.val.log2
+    let width := x.input.w.val
+    ∃ (buf : Vec U64) (after : Machine) (t : Table) (out : Slice U64),
+      build_query_lane (RowCopy.plainCopy U64) kernel depth x.input.w lane q 0#u64 1#u64 step =
+        ok buf ∧
+      buf.val = q.val.foldr expand ((List.replicate width 0#u64).set lane.val 1#u64) ++
+        List.replicate (2^depth.val * width - width * 2^q.val.length) 0#u64 ∧
+      Reachable after ∧ ConcreteNTTCacheLookup.lookup after.current.tables n = some t ∧
+      checkedDispatch tree v (fun k => base cpu k t) buf.deref = ok (some out) ∧
+      out.val.length = 2^x.input.low * width ∧
+      ∀ b, b < out.val.length / v.val →
+        view stored n out b = WhirVirtualNTT.lane t (view stored n buf.deref b) := by
+  intro n width
+  obtain ⟨buf,call,len,values⟩ := build_exact (RowCopy.plainCopy U64) kernel step expand
+    depth x.input.w lane q 0#u64 1#u64 rfl impl inside count (by rw [row]; exact x.input.fit)
+  rw [row] at len
+  have full := stage_complete x ready i v tag _ len
+  have supported := WhirPlanRange.supported ready.1 x.input.fit (ready.2 i)
+  rw [tag,WhirLiftFinal.Supported] at supported
+  have power : v.val = 2^n := supported.1
+  obtain ⟨t,built⟩ := supported.2.2.2
+  obtain ⟨after,next,found,_⟩ :=
+    ConcreteNTTGoldCacheRCU.initialize_after_generation n before reachable t built
+  rw [power] at full
+  obtain ⟨out,run,sz,post⟩ := dispatch_exact tree stored n (base cpu n t)
+    (WhirVirtualNTT.lane t) (base_correct target built cpu) buf.deref full
+  refine ⟨buf,after,t,out,call,values,next,found,?_,sz.trans len,?_⟩
+  · rw [dispatch_power _ _ _ _ n power]
+    exact run
+  · rw [sz,power]
+    exact post
+
+end lift_budget.QueryLane
+
+#print axioms lift_budget.QueryLane.prefix_write
+#print axioms lift_budget.QueryLane.tail_write
+#print axioms lift_budget.QueryLane.loop_exact
+#print axioms lift_budget.QueryLane.build_exact
+#print axioms lift_budget.QueryLane.registered_lane

@@ -1,0 +1,163 @@
+namespace lift_budget.WeightBlocks
+
+open FormalProof4FHE.HasteBoots
+
+def plan (v len : Usize) : Result (Option (ℕ × Bool)) := do
+  let r ← weight_block_plan v len
+  ok (r.map fun q => (q.1.val,q.2))
+
+theorem plan_exact (v len : Usize) :
+    plan v len = ok (if 2^(Nat.log 2 v.val) = v.val ∧ len.val % v.val = 0
+      then some (Nat.log 2 v.val,decide (len.val ≥ 4096)) else none) := by
+  unfold plan weight_block_plan
+  by_cases zero : v = 0#usize
+  · subst v; simp
+  rw [ite_eq_right zero]
+  have positive : 0 < v.val := by scalar_tac
+  let width := UScalarTy.Usize.numBits
+  have bits : (core.num.Usize.BITS : U32).val = width := by
+    exact UScalar.ofNatCore_val_eq _
+  have widthBound : width ≤ 64 := by
+    rcases System.Platform.numBits_eq with target | target <;>
+      simp [width,UScalarTy.Usize_numBits_eq,target]
+  have logBound : Nat.log 2 v.val < width :=
+    Nat.log_lt_of_lt_pow (Nat.ne_of_gt positive) v.hmax
+  have nonzero : v.bv ≠ 0 := by
+    intro h
+    have zero := congrArg BitVec.toNat h
+    change v.val = 0 at zero
+    omega
+  have zeros : (core.num.Usize.leading_zeros v).val =
+      width - Nat.log 2 v.val - 1 := by
+    change (BitVec.ofNat 32 (BitVec.leadingZeros v.bv)).toNat = _
+    simp only [BitVec.leadingZeros,ite_eq_right nonzero,BitVec.toNat_ofNat]
+    apply Nat.mod_eq_of_lt
+    change width - Nat.log 2 v.val - 1 < 4294967296
+    omega
+  obtain ⟨last,first,atLast⟩ := WP.spec_imp_exists
+    (U32.sub_spec (x := core.num.Usize.BITS) (y := 1#u32) (by
+      change 1 ≤ (core.num.Usize.BITS : U32).val
+      rw [bits]
+      omega))
+  have one : (1#u32 : Std.U32).val = 1 := by decide
+  have lastValue : last.val = width-1 := by simpa only [bits,one] using atLast.1
+  obtain ⟨out,second,atOut⟩ := WP.spec_imp_exists
+    (U32.sub_spec (x := last) (y := core.num.Usize.leading_zeros v) (by omega))
+  have outVal : out.val = Nat.log 2 v.val := by have h := atOut.1; omega
+  obtain ⟨block,shift,value,_⟩ := WP.spec_imp_exists
+    (UScalar.ShiftLeft_spec (1#usize) out (2^UScalarTy.Usize.numBits)
+      (by omega) (by simp [Usize.size,Usize.numBits]))
+  change block.val = (1 <<< out.val) % _ at value
+  rw [Nat.shiftLeft_eq,Nat.one_mul,outVal,Nat.mod_eq_of_lt
+    (Nat.pow_lt_pow_right (by decide : 1 < 2) logBound)] at value
+  simp only [first,second,lift,bind_tc_ok,shift,bne_iff_ne]
+  by_cases bad : block ≠ v
+  · have ne : 2^Nat.log 2 v.val ≠ v.val := fun h =>
+      bad (UScalar.eq_of_val_eq (value.trans h))
+    simp [bad,ne]
+  have eq := not_ne_iff.mp bad
+  subst block
+  obtain ⟨r,rem,vr⟩ := WP.spec_imp_exists (Usize.rem_spec len (Nat.ne_of_gt positive))
+  have test : r = 0#usize ↔ len.val % v.val = 0 := by
+    rw [← vr]
+    exact ⟨fun h => by rw [h]; rfl, fun h => UScalar.eq_of_val_eq h⟩
+  rw [ite_eq_right (not_not.mpr rfl),rem,bind_tc_ok]
+  by_cases hit : len.val % v.val = 0
+  · rw [ite_eq_left (And.intro value.symm hit),ite_eq_right (not_not.mpr (test.mpr hit)),
+      bind_tc_ok,Option.map_some,outVal]
+    rfl
+  · rw [ite_eq_left (mt test.mp hit),bind_tc_ok,Option.map_none,ite_eq_right (fun h => hit h.2)]
+
+variable {A : Type} [Inhabited A]
+
+def checkedDispatch (tree : Tree) (v : Usize) (f : ℕ → Transform A) (s : Slice A) :
+    Result (Option (Slice A)) := do
+  let some (n,parallel) ← plan v s.len | ok none
+  let count := s.val.length / v.val
+  let order := if parallel then jobs tree 0 count else List.range count
+  let out ← run n (f n) order s
+  ok (some out)
+
+theorem reject_checked (tree : Tree) (v : Usize) (f : ℕ → Transform A) (s : Slice A)
+    (invalid : (¬ ∃ n : ℕ, v.val = 2^n) ∨ s.val.length % v.val ≠ 0) :
+    checkedDispatch tree v f s = ok none := by
+  have bad : ¬ (2^Nat.log 2 v.val = v.val ∧ s.len.val % v.val = 0) := by
+    rintro ⟨h,d⟩
+    exact invalid.elim (fun e => e ⟨_,h.symm⟩) (fun e => e d)
+  unfold checkedDispatch
+  rw [plan_exact,ite_eq_right bad,bind_tc_ok]
+
+theorem dispatch_power (tree : Tree) (v : Usize) (f : ℕ → Transform A) (s : Slice A)
+    (n : ℕ) (power : v.val = 2^n) :
+    checkedDispatch tree v f s = dispatch tree n (f n) s := by
+  have len : s.len.val = s.val.length := rfl
+  unfold checkedDispatch dispatch orderFor
+  rw [plan_exact,power,len,Nat.log_pow (by decide : 1 < 2)]
+  by_cases full : s.val.length % 2^n = 0 <;> simp [full]
+
+open WhirVirtualNTT (Slot)
+open Coordinates (atIndex)
+open Coordinates (Row decode)
+open ConcreteNTTGoldTable (Table)
+open NativeGoldSimd (Backend)
+open Transpose (stored)
+open Coordinates (column)
+open ConcreteNTTGoldCacheRCU (Machine Reachable)
+open WhirVirtualNTT (block embed)
+open NativeFieldRepresentation (GoldWord goldValue)
+
+-- A full logical row contains an integral number of virtual blocks.
+theorem stage_complete {S E : Type} (x : Instance S E) (ready : x.CubeReady)
+    (i : Fin (x.input.depth+1)) (v : Usize) (tag : x.stageTag i = some v.val)
+    (len : ℕ) (row : len = 2^x.input.low * x.input.w.val) :
+    len % v.val = 0 := by
+  have geo := ready.2 i
+  rw [tag,WhirPlanRange.Geometry] at geo
+  have upper := geo.2.2.2
+  rw [← ready.1,← pow_add] at row upper
+  have le := (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp (geo.1.symm.trans_le upper)
+  apply Nat.mod_eq_zero_of_dvd
+  rw [row,geo.1]
+  exact pow_dvd_pow 2 le
+
+theorem registered_checked {S E : Type} (x : Instance S E) (ready : x.CubeReady)
+    (target : System.Platform.numBits = 64) (i : Fin (x.input.depth+1))
+    (v : Usize) (tag : x.stageTag i = some v.val) (before : Machine) (reachable : Reachable before)
+    (cpu : ℕ → Backend) (trees : Fin 4 → Tree) (tree : Tree)
+    (s : Slice Row) (row : s.val.length = 2^x.input.low * x.input.w.val) :
+    let n := v.val.log2
+    let w := fun j => decode (atIndex s j)
+    ∃ (after : Machine) (t : Table) (out : Slice Row) (parts : Fin 4 → Slice U64),
+      Reachable after ∧ ConcreteNTTCacheLookup.lookup after.current.tables n = some t ∧
+      checkedDispatch tree v (fun k => packed cpu k t) s = ok (some out) ∧ out.val.length = s.val.length ∧
+      (∀ d, checkedDispatch (trees d) v (fun k => base cpu k t) (column s d) = ok (some (parts d)) ∧
+        (parts d).val.length = s.val.length) ∧
+      (∀ k, k < s.val.length →
+        decode (atIndex out k) = (x.spec.book.parts i).transpose w k ∧
+        (∑ d, stored (atIndex (parts d) k) • WhirGoldFour.basis d) = decode (atIndex out k)) ∧
+      ∀ b, b < s.val.length / 2^n → ∀ (forward : Backend) (xs : List GoldWord), xs.length = 2^n →
+        (∑ j : Slot n, embed (goldValue ((Instance.planForward forward n t xs)[j.val]?.getD 0)) *
+          block n w b j) =
+          ∑ j : Slot n, WhirVirtualNTT.input n xs j * view decode n out b j := by
+  intro n w
+  have geo := ready.2 i
+  rw [tag,WhirPlanRange.Geometry] at geo
+  have power : v.val = 2^n := geo.1
+  have full := stage_complete x ready i v tag _ row
+  rw [power] at full tag
+  obtain ⟨after,t,out,parts,next,found,call,sz,calls,post,dot⟩ :=
+    registered x ready target i tag before reachable cpu trees tree s full
+  refine ⟨after,t,out,parts,next,found,?_,sz,?_,post,dot⟩
+  · rw [dispatch_power _ _ _ _ n power]
+    exact call
+  · intro d
+    rw [dispatch_power _ _ _ _ n power]
+    exact calls d
+
+end lift_budget.WeightBlocks
+
+#print axioms lift_budget.WeightBlocks.plan_exact
+#print axioms lift_budget.WeightBlocks.reject_checked
+#print axioms lift_budget.WeightBlocks.dispatch_power
+#print axioms lift_budget.WeightBlocks.stage_complete
+#print axioms lift_budget.WeightBlocks.registered_checked

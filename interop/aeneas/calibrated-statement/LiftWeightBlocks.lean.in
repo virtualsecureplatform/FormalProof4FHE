@@ -1,0 +1,386 @@
+namespace lift_budget.WeightBlocks
+
+open FormalProof4FHE.HasteBoots
+open WhirVirtualNTT (Slot)
+open Coordinates (atIndex)
+
+-- A split records which child supplies the next completed chunk.
+-- Once the choices end, drain the left child and then the right.
+inductive Tree where
+  | leaf
+  | split (choices : List Bool) (left right : Tree)
+
+def merge : List Bool → List ℕ → List ℕ → List ℕ
+  | [], xs, ys => xs ++ ys
+  | _::_, [], ys => ys
+  | _::_, xs, [] => xs
+  | b::bs, x::xs, y::ys =>
+    if b then y :: merge bs (x::xs) ys else x :: merge bs xs (y::ys)
+
+theorem merge_perm (choices : List Bool) (xs ys : List ℕ) :
+    (merge choices xs ys).Perm (xs ++ ys) := by
+  induction choices generalizing xs ys with
+  | nil => exact List.Perm.refl _
+  | cons b bs ih =>
+    cases xs with
+    | nil => simp [merge]
+    | cons x xs =>
+      cases ys with
+      | nil => simp [merge]
+      | cons y ys =>
+        cases b
+        · exact (ih xs (y::ys)).cons x
+        · exact ((ih (x::xs) ys).cons y).trans List.perm_middle.symm
+
+def jobs : Tree → ℕ → ℕ → List ℕ
+  | .leaf, start, count => List.range' start count
+  | .split choices l r, start, count =>
+    let mid := count/2
+    merge choices (jobs l start mid) (jobs r (start+mid) (count-mid))
+
+theorem jobs_perm (tree : Tree) (start count : ℕ) :
+    (jobs tree start count).Perm (List.range' start count) := by
+  induction tree generalizing start count with
+  | leaf => exact List.Perm.refl _
+  | split choices l r left right =>
+    rw [jobs]
+    refine (merge_perm _ _ _).trans (((left _ _).append (right _ _)).trans ?_)
+    rw [List.range'_append_1,show count/2+(count-count/2) = count by omega]
+
+variable {A F : Type} [Inhabited A]
+
+def chunk (n b : ℕ) (s : Slice A) : Slice A :=
+  ⟨(s.val.drop (2^n*b)).take (2^n),by
+    rw [List.length_take,List.length_drop]
+    exact (min_le_right _ _).trans ((Nat.sub_le _ _).trans s.property)⟩
+
+def patch (n b : ℕ) (s part : Slice A) : Slice A :=
+  ⟨List.ofFn (fun i : Fin s.val.length =>
+    if i.val / 2^n = b then atIndex part (i.val % 2^n) else s.val[i.val]),by
+      rw [List.length_ofFn]; exact s.property⟩
+
+def view (decode : A → F) (n : ℕ) (s : Slice A) (b : ℕ) (j : Slot n) :=
+  decode (atIndex s (2^n*b + j.val))
+
+omit [Inhabited A] in
+theorem chunk_len (n b : ℕ) (s : Slice A) (fit : 2^n*(b+1) ≤ s.val.length) :
+    (chunk n b s).val.length = 2^n := by
+  rw [Nat.mul_add,mul_one] at fit
+  simp only [chunk,List.length_take,List.length_drop]
+  omega
+
+theorem chunk_read (n b : ℕ) (s : Slice A) (j : Slot n) :
+    atIndex (chunk n b s) j.val = atIndex s (2^n*b+j.val) := by
+  simp only [chunk,atIndex,List.getElem?_take,j.isLt,ite_true,List.getElem?_drop]
+
+theorem patch_len (n b : ℕ) (s part : Slice A) :
+    (patch n b s part).val.length = s.val.length := List.length_ofFn
+
+theorem patch_read (decode : A → F) (n a b : ℕ) (s part : Slice A)
+    (fit : 2^n*(a+1) ≤ s.val.length) :
+    view decode n (patch n b s part) a =
+      if a = b then fun j : Slot n => decode (atIndex part j.val) else view decode n s a := by
+  funext j
+  have pos : 0 < 2^n := by positivity
+  have inside : 2^n*a+j.val < s.val.length := by rw [Nat.mul_add,mul_one] at fit; omega
+  have limit : 2^n*a+j.val < (patch n b s part).val.length := by rw [patch_len]; exact inside
+  rw [view,atIndex,List.getElem?_eq_getElem limit,Option.getD_some]
+  simp only [patch,List.getElem_ofFn,Nat.mul_add_div pos,Nat.div_eq_of_lt j.isLt,
+    add_zero,Nat.mul_add_mod,Nat.mod_eq_of_lt j.isLt]
+  split <;> simp_all only [view,atIndex,List.getElem?_eq_getElem inside,Option.getD_some]
+
+abbrev Transform (A : Type) := ℕ → Slice A → Result (Slice A)
+
+def run (n : ℕ) (f : Transform A) : List ℕ → Slice A → Result (Slice A)
+  | [], s => ok s
+  | b::bs, s => do
+    let part ← f b (chunk n b s)
+    run n f bs (patch n b s part)
+
+def Correct (decode : A → F) (n : ℕ) (f : Transform A) (op : (Slot n → F) → Slot n → F) :=
+  ∀ b (s : Slice A), s.val.length = 2^n →
+    ∃ out, f b s = ok out ∧ out.val.length = s.val.length ∧
+      ∀ j : Slot n, decode (atIndex out j.val) = op (fun i => decode (atIndex s i.val)) j
+
+theorem run_exact (decode : A → F) (n : ℕ) (f : Transform A) (op : (Slot n → F) → Slot n → F)
+    (correct : Correct decode n f op) (order : List ℕ) (s : Slice A)
+    (unique : order.Nodup) (fits : ∀ b ∈ order, 2^n*(b+1) ≤ s.val.length) :
+    ∃ out, run n f order s = ok out ∧ out.val.length = s.val.length ∧
+      ∀ a, 2^n*(a+1) ≤ s.val.length → view decode n out a =
+        if a ∈ order then op (view decode n s a) else view decode n s a := by
+  induction order generalizing s with
+  | nil => exact ⟨s,rfl,rfl,fun a _ => by simp⟩
+  | cons b bs ih =>
+    obtain ⟨fresh,nd⟩ := List.nodup_cons.mp unique
+    obtain ⟨part,call,_,res⟩ := correct b (chunk n b s)
+      (chunk_len _ _ _ (fits b (by simp)))
+    have read : (fun j : Slot n => decode (atIndex part j.val)) = op (view decode n s b) := by
+      funext j
+      rw [res]
+      simp only [chunk_read]
+      rfl
+    have len := patch_len n b s part
+    obtain ⟨out,more,sz,post⟩ := ih (patch n b s part) nd (by
+      intro a ha
+      rw [len]
+      exact fits a (List.mem_cons_of_mem _ ha))
+    refine ⟨out,by rw [run,call,bind_tc_ok,more],sz.trans len,?_⟩
+    intro a ha
+    rw [post a (by rwa [len]),patch_read decode n a b s part ha,read]
+    by_cases eq : a = b
+    · subst b; simp [fresh]
+    · simp [eq]
+
+def orderFor (tree : Tree) (n len : ℕ) :=
+  if len ≥ 4096 then jobs tree 0 (len / 2^n) else List.range (len / 2^n)
+
+theorem order_perm (tree : Tree) (n len : ℕ) :
+    (orderFor tree n len).Perm (List.range (len / 2^n)) := by
+  unfold orderFor
+  split
+  · rw [List.range_eq_range']
+    exact jobs_perm _ _ _
+  · exact List.Perm.refl _
+
+def dispatch (tree : Tree) (n : ℕ) (f : Transform A) (s : Slice A) : Result (Option (Slice A)) :=
+  if s.val.length % 2^n ≠ 0 then ok none
+  else do
+    let out ← run n f (orderFor tree n s.val.length) s
+    ok (some out)
+
+theorem dispatch_exact (tree : Tree) (decode : A → F) (n : ℕ)
+    (f : Transform A) (op : (Slot n → F) → Slot n → F)
+    (correct : Correct decode n f op) (s : Slice A) (full : s.val.length % 2^n = 0) :
+    ∃ out, dispatch tree n f s = ok (some out) ∧ out.val.length = s.val.length ∧
+      ∀ a, a < s.val.length / 2^n → view decode n out a = op (view decode n s a) := by
+  have perm := order_perm tree n s.val.length
+  have fit (a : ℕ) (ha : a < s.val.length / 2^n) : 2^n*(a+1) ≤ s.val.length :=
+    (Nat.mul_le_mul_left _ ha).trans (Nat.mul_div_le _ _)
+  obtain ⟨out,call,len,res⟩ := run_exact decode n f op correct _ s
+    (perm.nodup_iff.mpr List.nodup_range) (fun b hb => fit b (List.mem_range.mp (perm.mem_iff.mp hb)))
+  refine ⟨out,by simp only [dispatch,full,ne_eq,not_true_eq_false,ite_false,call,bind_tc_ok],len,?_⟩
+  intro a ha
+  rw [res a (fit a ha),ite_eq_left (perm.mem_iff.mpr (List.mem_range.mpr ha))]
+
+open Coordinates (Row decode ext4 adapter)
+open ConcreteNTTGoldTable (Table newTable)
+open NativeGoldSimd (Backend)
+open Transpose (pipeline simdInverse stored)
+
+def packed (cpu : ℕ → Backend) (n : ℕ) (t : Table) : Transform Row :=
+  fun b s => ntt_coordinates ops ext4 adapter s (pipeline (simdInverse (cpu b) n t) s.len)
+
+def base (cpu : ℕ → Backend) (n : ℕ) (t : Table) : Transform U64 :=
+  fun b s => pipeline (simdInverse (cpu b) n t) s.len s
+
+variable {n : ℕ} {t : Table}
+
+theorem packed_correct (target : System.Platform.numBits = 64) (built : newTable n = .created t)
+    (cpu : ℕ → Backend) :
+    Correct decode n (packed cpu n t) (WhirVirtualNTT.transpose t) := by
+  intro b s size
+  exact Coordinates.simd_driver (cpu b) target built s.len size s rfl
+
+theorem base_correct (target : System.Platform.numBits = 64) (built : newTable n = .created t)
+    (cpu : ℕ → Backend) :
+    Correct stored n (base cpu n t) (WhirVirtualNTT.lane t) := by
+  intro b s size
+  obtain ⟨out,call,sz,res⟩ := Transpose.pipeline_exact target built
+    (Transpose.simd_output built (cpu b)) s.len size s rfl
+  refine ⟨out,call,sz.trans size.symm,?_⟩
+  have eq : Transpose.laneInput n s = fun j : Slot n => stored (atIndex s j.val) :=
+    funext (fun j => Coordinates.read_word s j.val (by rw [size]; exact j.isLt))
+  intro j
+  rw [← Coordinates.read_word out _ (by rw [sz]; exact j.isLt),res,eq]
+
+theorem reject (tree : Tree) (f : Transform A) (s : Slice A)
+    (short : s.val.length % 2^n ≠ 0) :
+    dispatch tree n f s = ok none := by rw [dispatch,ite_eq_left short]
+
+theorem simultaneous (target : System.Platform.numBits = 64) (built : newTable n = .created t)
+    (cpu : ℕ → Backend) (trees : Fin 4 → Tree) (tree : Tree)
+    (s : Slice Row) (lanes : Fin 4 → Slice U64)
+    (full : s.val.length % 2^n = 0) (lengths : ∀ d, (lanes d).val.length = s.val.length)
+    (coords : ∀ d i, i < s.val.length →
+      stored (atIndex (lanes d) i) = WhirGoldFour.basis.repr (decode (atIndex s i)) d) :
+    ∃ (out : Slice Row) (parts : Fin 4 → Slice U64), dispatch tree n (packed cpu n t) s = ok (some out) ∧
+      out.val.length = s.val.length ∧
+      (∀ d, dispatch (trees d) n (base cpu n t) (lanes d) = ok (some (parts d)) ∧
+        (parts d).val.length = s.val.length) ∧
+      (∀ a, a < s.val.length / 2^n → view decode n out a =
+        WhirVirtualNTT.transpose t (view decode n s a)) ∧
+      ∀ a, a < s.val.length / 2^n → ∀ j : Slot n,
+        (∑ d, view stored n (parts d) a j • WhirGoldFour.basis d) =
+          view decode n out a j := by
+  obtain ⟨out,call,len,post⟩ :=
+    dispatch_exact tree _ _ _ _ (packed_correct target built cpu) s full
+  choose parts runs sizes reads using (fun d =>
+    dispatch_exact (trees d) _ _ _ _ (base_correct target built cpu) (lanes d)
+      (by rw [lengths,full]))
+  refine ⟨out,parts,call,len,fun d => ⟨runs d,(sizes d).trans (lengths d)⟩,post,?_⟩
+  intro a ha j
+  rw [post a ha,← WhirVirtualNTT.coords_eq built,WhirVirtualNTT.coords]
+  apply Finset.sum_congr rfl
+  intro d _
+  have fit : 2^n*(a+1) ≤ s.val.length :=
+    (Nat.mul_le_mul_left _ ha).trans (Nat.mul_div_le _ _)
+  have input : view stored n (lanes d) a =
+      fun i : Slot n => WhirGoldFour.basis.repr (view decode n s a i) d := by
+    funext i
+    exact coords d _ (by rw [Nat.mul_add,mul_one] at fit; omega)
+  rw [reads d a (by rwa [lengths]),input]
+
+open Coordinates (column column_len column_words atIndex_ok)
+open ConcreteNTTGoldCacheRCU (Machine Reachable)
+open WhirVirtualNTT (block embed)
+open NativeFieldRepresentation (GoldWord goldValue)
+
+theorem column_coords (s : Slice Row) (d : Fin 4) (i : ℕ) (hi : i < s.val.length) :
+    stored (atIndex (column s d) i) = WhirGoldFour.basis.repr (decode (atIndex s i)) d := by
+  have bound : i < (column s d).val.length := by rwa [column_len]
+  have eq := (atIndex_ok (column s d) _ bound).symm.trans (column_words s d _ bound)
+  rw [Option.some.inj eq]
+  change _ = WhirGoldFour.basis.equivFun (WhirGoldFour.basis.equivFun.symm
+    (fun e => stored (atIndex s i e))) d
+  rw [LinearEquiv.apply_symm_apply]
+
+-- A registered virtual stage supplies the plan even from an empty cache.
+-- The caller chooses the CPU and each split tree independently of the data.
+theorem registered {S E : Type} (x : Instance S E) (ready : x.CubeReady)
+    (target : System.Platform.numBits = 64) (i : Fin (x.input.depth+1))
+    (tag : x.stageTag i = some (2^n)) (before : Machine) (reachable : Reachable before)
+    (cpu : ℕ → Backend) (trees : Fin 4 → Tree) (tree : Tree)
+    (s : Slice Row) (full : s.val.length % 2^n = 0) :
+    let w := fun j => decode (atIndex s j)
+    ∃ (after : Machine) (t : Table) (out : Slice Row) (parts : Fin 4 → Slice U64),
+      Reachable after ∧ ConcreteNTTCacheLookup.lookup after.current.tables n = some t ∧
+      dispatch tree n (packed cpu n t) s = ok (some out) ∧ out.val.length = s.val.length ∧
+      (∀ d, dispatch (trees d) n (base cpu n t) (column s d) = ok (some (parts d)) ∧
+        (parts d).val.length = s.val.length) ∧
+      (∀ k, k < s.val.length →
+        decode (atIndex out k) = (x.spec.book.parts i).transpose w k ∧
+        (∑ d, stored (atIndex (parts d) k) • WhirGoldFour.basis d) = decode (atIndex out k)) ∧
+      ∀ b, b < s.val.length / 2^n → ∀ (forward : Backend) (xs : List GoldWord), xs.length = 2^n →
+        (∑ j : Slot n, embed (goldValue ((Instance.planForward forward n t xs)[j.val]?.getD 0)) *
+          block n w b j) =
+          ∑ j : Slot n, WhirVirtualNTT.input n xs j * view decode n out b j := by
+  intro w
+  have supported := WhirPlanRange.supported ready.1 x.input.fit (ready.2 i)
+  rw [tag,WhirLiftFinal.Supported,Nat.log2_two_pow] at supported
+  obtain ⟨t,built⟩ := supported.2.2.2
+  obtain ⟨after,next,found,_⟩ :=
+    ConcreteNTTGoldCacheRCU.initialize_after_generation n before reachable t built
+  obtain ⟨out,parts,call,sz,calls,post,same⟩ :=
+    simultaneous target built cpu trees tree s (column s) full (column_len s) (column_coords s)
+  have installed (b : ℕ) (inside : b < s.val.length / 2^n) :
+      view decode n out b = block n ((x.spec.book.parts i).transpose w) b := by
+    rw [post b inside]
+    have eq := WhirVirtualNTT.at_block built w b
+    rw [← tag] at eq
+    exact eq.symm
+  refine ⟨after,t,out,parts,next,found,call,sz,calls,?_,?_⟩
+  · intro k hk
+    have pos : 0 < 2^n := by positivity
+    have split := Nat.mod_add_div s.val.length (2^n)
+    rw [full,zero_add] at split
+    have inside : k / 2^n < s.val.length / 2^n := by
+      apply (Nat.div_lt_iff_lt_mul pos).mpr
+      rw [Nat.mul_comm,split]
+      exact hk
+    let j : Slot n := ⟨k%2^n,Nat.mod_lt _ pos⟩
+    have h := congrFun (installed _ inside) j
+    have g := same _ inside j
+    simp only [j,view,block,Nat.div_add_mod] at h g
+    exact ⟨h,g⟩
+  · intro b inside forward xs size
+    have dot := x.virtual_dot i tag after next t found xs size w b
+    rw [Instance.plan_forward_exact forward n t built,installed b inside]
+    exact dot
+
+-- Recover the raw output words by reading each element of
+-- the actual successful chunk result, before any field decoding.
+def rawBlock (n : ℕ) (f : Transform A) (xs : Slot n → A) (j : Slot n) : A :=
+  if h : (List.ofFn xs).length ≤ Usize.max then
+    match f 0 ⟨List.ofFn xs,h⟩ with
+    | .ok out => atIndex out j.val
+    | _ => default
+  else default
+
+theorem raw_correct (decode : A → F) (f g : Transform A) (op : (Slot n → F) → Slot n → F)
+    (correct : Correct decode n f op) (same : ∀ b s, g b s = f 0 s) :
+    Correct id n g (rawBlock n f) := by
+  intro b s size
+  obtain ⟨out,call,len,_⟩ := correct 0 s size
+  refine ⟨out,by rw [same,call],len,?_⟩
+  intro j
+  have eq : List.ofFn (fun i : Slot n => id (atIndex s i.val)) = s.val := by
+    apply List.ext_getElem (by rw [List.length_ofFn,size])
+    intro i hi hj
+    simp only [List.getElem_ofFn,id_eq,atIndex,List.getElem?_eq_getElem hj,Option.getD_some]
+  unfold rawBlock
+  have h : (List.ofFn (fun i : Slot n => id (atIndex s i.val))).length ≤ Usize.max := by
+    rw [eq]; exact s.property
+  have restore : (⟨_,h⟩ : Slice A) = s := Subtype.ext eq
+  rw [dite_eq_left h,restore,call]
+  rfl
+
+theorem raw_equal (decode : A → F) (f g : Transform A) (op : (Slot n → F) → Slot n → F)
+    (correct : Correct decode n f op)
+    (left : ∀ b s, f b s = f 0 s) (right : ∀ b s, g b s = f 0 s)
+    (u v : Tree) (s : Slice A) :
+    dispatch u n f s = dispatch v n g s := by
+  by_cases full : s.val.length % 2^n = 0
+  · obtain ⟨x,hx,lx,px⟩ := dispatch_exact u _ _ _ _ (raw_correct decode f f op correct left) s full
+    obtain ⟨y,hy,ly,py⟩ := dispatch_exact v _ _ _ _ (raw_correct decode f g op correct right) s full
+    have eq : x = y := by
+      apply Subtype.ext
+      apply List.ext_getElem (lx.trans ly.symm)
+      intro k hk ht
+      have pos : 0 < 2^n := by positivity
+      have split := Nat.mod_add_div s.val.length (2^n)
+      rw [full,zero_add] at split
+      have inside : k/2^n < s.val.length/2^n := by
+        apply (Nat.div_lt_iff_lt_mul pos).mpr
+        rw [Nat.mul_comm,split,← lx]
+        exact hk
+      have h := congrFun ((px _ inside).trans (py _ inside).symm) ⟨k%2^n,Nat.mod_lt _ pos⟩
+      simpa only [view,id_eq,atIndex,Nat.div_add_mod,List.getElem?_eq_getElem hk,
+        List.getElem?_eq_getElem ht,Option.getD_some] using h
+    rw [hx,hy,eq]
+  · rw [reject u f s full,reject v g s full]
+
+theorem independent (target : System.Platform.numBits = 64) (built : newTable n = .created t)
+    (first second : ℕ → Backend) (u v : Tree) (s : Slice Row) (lane : Slice U64) :
+    dispatch u n (packed first n t) s = dispatch v n (packed second n t) s ∧
+    dispatch u n (base first n t) lane = dispatch v n (base second n t) lane := by
+  have kernel (c d : Backend) : simdInverse c n t = simdInverse d n t := by
+    funext x
+    simp only [simdInverse,NativeGoldSimdInverse.run_exact built]
+  constructor
+  · apply raw_equal _ _ _ _ (packed_correct target built first)
+    · intro b a; rw [packed,packed,kernel (first b) (first 0)]
+    · intro b a; rw [packed,packed,kernel (second b) (first 0)]
+  · apply raw_equal _ _ _ _ (base_correct target built first)
+    · intro b a; rw [base,base,kernel (first b) (first 0)]
+    · intro b a; rw [base,base,kernel (second b) (first 0)]
+
+end lift_budget.WeightBlocks
+
+#print axioms lift_budget.WeightBlocks.merge_perm
+#print axioms lift_budget.WeightBlocks.jobs_perm
+#print axioms lift_budget.WeightBlocks.chunk_len
+#print axioms lift_budget.WeightBlocks.chunk_read
+#print axioms lift_budget.WeightBlocks.patch_len
+#print axioms lift_budget.WeightBlocks.patch_read
+#print axioms lift_budget.WeightBlocks.run_exact
+#print axioms lift_budget.WeightBlocks.order_perm
+#print axioms lift_budget.WeightBlocks.dispatch_exact
+#print axioms lift_budget.WeightBlocks.packed_correct
+#print axioms lift_budget.WeightBlocks.base_correct
+#print axioms lift_budget.WeightBlocks.reject
+#print axioms lift_budget.WeightBlocks.simultaneous
+#print axioms lift_budget.WeightBlocks.column_coords
+#print axioms lift_budget.WeightBlocks.registered
+#print axioms lift_budget.WeightBlocks.raw_correct
+#print axioms lift_budget.WeightBlocks.raw_equal
+#print axioms lift_budget.WeightBlocks.independent

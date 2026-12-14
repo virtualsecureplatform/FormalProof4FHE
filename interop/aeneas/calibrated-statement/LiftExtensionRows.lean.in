@@ -1,0 +1,354 @@
+namespace lift_budget.ExtensionRows
+
+open FormalProof4FHE.HasteBoots
+open Coordinates (Row assemble assemble_read column column_len column_words atIndex atIndex_ok)
+open Transpose (stored At lazyMul lazy_value read64)
+open RowCopy (plainCopy)
+open QuerySelect (equal equal_exact zero)
+open QueryRows (dot)
+
+def plus (a b : U64) : U64 :=
+  ⟨BitVec.ofFin (NativeGoldArithmetic.add a.bv.toFin b.bv.toFin)⟩
+
+def scale (a : Row) (b : U64) := assemble (fun d => lazyMul (a d) b)
+def add (a b : Row) := assemble (fun d => plus (a d) (b d))
+def blank := assemble (fun _ => 0#u64)
+def mulCall (p : Row × U64) := ok (scale p.1 p.2)
+def addCall (p : Row × Row) := ok (add p.1 p.2)
+
+theorem scale_value (a : Row) (b : U64) (d : Fin 4) :
+    stored (scale a b d) = stored (a d) * stored b := by
+  rw [scale,assemble_read,lazy_value]
+
+theorem add_value (a b : Row) (d : Fin 4) :
+    stored (add a b d) = stored (a d) + stored (b d) := by
+  rw [add,assemble_read]
+  exact NativeGoldArithmetic.add_value _ _
+
+theorem arithmetic (x y : Row) (c : U64) (d : Fin 4) :
+    gold_arithmetic.mul_reduce (x d) c = ok (scale x c d) ∧
+    gold_arithmetic.add_reduce (x d) (y d) = ok (add x y d) := by
+  obtain ⟨u,eu,hu⟩ := gold_arithmetic.mul_reduce_exact (x d) c
+  obtain ⟨v,ev,hv⟩ := gold_arithmetic.add_reduce_exact (x d) (y d)
+  rw [eu,ev,scale,assemble_read,add,assemble_read]
+  exact ⟨congrArg Result.ok (UScalar.eq_of_val_eq (congrArg Fin.val hu)),
+    congrArg Result.ok (UScalar.eq_of_val_eq (congrArg Fin.val hv))⟩
+
+theorem read_column (s : Slice Row) (d : Fin 4) (j : ℕ) (bound : j < s.val.length) :
+    read64 (column s d) j = stored (atIndex s j d) := by
+  rw [read64,column_words s d j (by rwa [column_len])]
+  rfl
+
+abbrev Body := Slice Row → Usize → Result (ControlFlow (Slice Row × Usize) (Slice Row))
+
+-- The scale loop overwrites a word. The dense inner loop reads it before updating.
+theorem write_all (w : ℕ) (body : Body) (f : ℕ → Row → Row)
+    (stop : ∀ (s : Slice Row) (i : Usize), s.val.length = w → i.val = w → body s i = ok (done s))
+    (step : ∀ (s : Slice Row) (i : Usize), s.val.length = w → i.val < w →
+      ∃ next : Usize, next.val = i.val+1 ∧
+        body s i = ok (cont (s.set i (f i.val (atIndex s i.val)),next)))
+    (k : ℕ) (s : Slice Row) (size : s.val.length = w) (i : Usize) (left : i.val+k = w) :
+    ∃ out, loop (fun (s,j) => body s j) (s,i) = ok out ∧ out.val.length = w ∧
+      At out (fun j => if j < i.val then atIndex s j else f j (atIndex s j)) := by
+  induction k generalizing s i with
+  | zero =>
+    refine ⟨s,?_,size,?_⟩
+    · rw [loop]
+      simp only [stop s i size (by omega)]
+    · intro j hj
+      dsimp only
+      rw [ite_eq_left (by omega : j < i.val)]
+      exact atIndex_ok s j hj
+  | succ k ih =>
+    obtain ⟨next,vn,call⟩ := step s i size (by omega)
+    let t := s.set i (f i.val (atIndex s i.val))
+    have len : t.val.length = w := by rw [Slice.set_val_eq,List.length_set,size]
+    obtain ⟨out,run,sz,post⟩ := ih t len next (by omega)
+    refine ⟨out,?_,sz,?_⟩
+    · rw [loop]
+      simp only [call]
+      exact run
+    · intro j hj
+      rw [post j hj]
+      dsimp only
+      by_cases eq : i.val = j
+      · subst j
+        rw [ite_eq_left (by omega : i.val < next.val),ite_eq_right (lt_irrefl _)]
+        simp only [t,atIndex,Slice.set_val_eq,List.getElem?_set,↓reduceIte,
+          ite_eq_left (by omega : i.val < s.val.length),Option.getD_some]
+      · have old : atIndex t j = atIndex s j := by
+          simp only [t,atIndex,Slice.set_val_eq,List.getElem?_set,ite_eq_right eq]
+        rw [old]
+        split_ifs <;> first | rfl | omega
+
+theorem advance (s : Slice Row) (i : Usize) (lt : i.val < s.val.length) :
+    ∃ next, i + 1#usize = ok next ∧ next.val = i.val+1 := by
+  have one : (1#usize).val = 1 := by decide
+  have cap := Slice.length_ineq s
+  obtain ⟨next,call,value⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+  exact ⟨next,call,by rwa [one] at value⟩
+
+theorem scaled (row dst : Slice Row) (c : U64) (len : dst.val.length = row.val.length) :
+    ∃ out, extension_side_into_loop0 (BuiltinFn _ _) row c dst mulCall 0#usize = ok out ∧
+      out.val.length = row.val.length ∧ At out (fun j => scale (atIndex row j) c) := by
+  let body := extension_side_into_loop0.body (BuiltinFn _ _) row c mulCall
+  suffices ∃ out, loop (fun (s,j) => body s j) (dst,0#usize) = ok out ∧
+      out.val.length = row.val.length ∧ At out (fun j => if j < (0#usize).val then
+        atIndex dst j else scale (atIndex row j) c) by
+    simp only [show (0#usize).val = 0 by decide,Nat.not_lt_zero,ite_false] at this
+    exact this
+  apply write_all row.val.length body (fun j _ => scale (atIndex row j) c) _ _ row.val.length dst len _ (by simp)
+  · intro s i _ hi
+    have stop : ¬ i < row.len := by change ¬ i.val < row.val.length; omega
+    simp only [body,extension_side_into_loop0.body,ite_eq_right stop]
+  · intro s i size lt
+    have more : i < row.len := lt
+    have read := Coordinates.get row _ (atIndex_ok row) i lt
+    have bound : i.val < s.val.length := by omega
+    obtain ⟨next,en,vn⟩ := advance s i bound
+    obtain ⟨_,eu,rfl⟩ := WP.spec_imp_exists (Slice.update_spec s i (scale (atIndex row i.val) c) bound)
+    exact ⟨next,vn,by simp only [body,extension_side_into_loop0.body,ite_eq_left more,read,
+      BuiltinFn,mulCall,bind_tc_ok,eu,en]⟩
+
+theorem accumulate (w : Usize) (r : Row) (m : Slice U64) (dst : Slice Row)
+    (size : m.val.length = w.val) (len : dst.val.length = w.val) :
+    ∃ out, extension_side_into_loop1_loop0 (BuiltinFn _ _) (BuiltinFn _ _)
+      dst mulCall addCall w r m 0#usize = ok out ∧
+      out.val.length = w.val ∧ At out (fun j => add (atIndex dst j) (scale r (atIndex m j))) := by
+  let body := extension_side_into_loop1_loop0.body (BuiltinFn _ _) (BuiltinFn _ _) mulCall addCall w r m
+  let f := fun j x => add x (scale r (atIndex m j))
+  suffices ∃ out, loop (fun (s,j) => body s j) (dst,0#usize) = ok out ∧
+      out.val.length = w.val ∧ At out (fun j => if j < (0#usize).val then
+        atIndex dst j else f j (atIndex dst j)) by
+    simp only [show (0#usize).val = 0 by decide,Nat.not_lt_zero,ite_false,f] at this
+    exact this
+  apply write_all w.val body f _ _ w.val dst len _ (by simp)
+  · intro s i _ hi
+    have stop : ¬ i < w := by change ¬ i.val < w.val; omega
+    simp only [body,extension_side_into_loop1_loop0.body,ite_eq_right stop]
+  · intro s i sz lt
+    have more : i < w := lt
+    have bound : i.val < s.val.length := by omega
+    have read := Coordinates.get m _ (atIndex_ok m) i (by omega)
+    have old := Coordinates.get s _ (atIndex_ok s) i bound
+    obtain ⟨next,en,vn⟩ := advance s i bound
+    obtain ⟨_,eu,rfl⟩ := WP.spec_imp_exists (Slice.update_spec s i (f i.val (atIndex s i.val)) bound)
+    dsimp only [f] at eu
+    exact ⟨next,vn,by simp only [body,extension_side_into_loop1_loop0.body,ite_eq_left more,
+      old,read,BuiltinFn,mulCall,addCall,bind_tc_ok,eu,en,f]⟩
+
+def Partial (row : Slice Row) (m : Slice U64) (dst : Slice Row) (n : ℕ) :=
+  ∀ (j : ℕ), j < row.val.length → ∀ d : Fin 4,
+    stored (atIndex dst j d) = dot (column row d) m j n
+
+theorem dense_loop (row : Slice Row) (m : Slice U64) (w : Usize)
+    (width : row.val.length = w.val) (size : m.val.length = w.val*w.val)
+    (k : ℕ) (dst : Slice Row) (i : Usize) (len : dst.val.length = w.val)
+    (inv : Partial row m dst i.val) (left : i.val+k = w.val) :
+    ∃ out, extension_side_into_loop1 (BuiltinFn _ _) (BuiltinFn _ _) row m dst
+      mulCall addCall w i = ok out ∧ out.val.length = w.val ∧ Partial row m out w.val := by
+  induction k generalizing i dst with
+  | zero =>
+    have stop : ¬ i < w := by change ¬ i.val < w.val; omega
+    rw [Nat.add_zero] at left
+    rw [left] at inv
+    refine ⟨dst,?_,len,inv⟩
+    unfold extension_side_into_loop1
+    rw [loop]
+    simp only [extension_side_into_loop1.body,ite_eq_right stop]
+  | succ k ih =>
+    have lt : i.val < row.val.length := by omega
+    have more : i < w := by change i.val < w.val; omega
+    have cap := Slice.length_ineq row
+    have small : i.val < Usize.max := by omega
+    have fit : (i.val+1)*w.val ≤ m.val.length := by
+      rw [size]; exact Nat.mul_le_mul_right _ (by omega)
+    obtain ⟨a,b,c,ea,eb,ec,va,vc⟩ :=
+      RowCopy.bounds i w small (fit.trans (Slice.length_ineq m))
+    obtain ⟨next,en,vn⟩ := advance row i lt
+    rw [eb] at en
+    cases en
+    obtain ⟨part,read,words,sz⟩ := RowCopy.read m i w small fit
+    simp only [lift_read,ea,eb,ec,bind_tc_ok] at read
+    have get := Coordinates.get row _ (atIndex_ok row) i lt
+    obtain ⟨buf,write,lb,post⟩ := accumulate w (atIndex row i.val) part dst sz len
+    have updated : Partial row m buf b.val := by
+      intro j hj d
+      have bound : j < w.val := by omega
+      have eq := Option.some.inj ((atIndex_ok buf j (by omega)).symm.trans (post j (by omega)))
+      have scalar : stored (atIndex part j) = read64 m (i.val*w.val+j) := by
+        have word := atIndex_ok part j (by omega)
+        rw [words,RowCopy.block,List.getElem?_take,ite_eq_left bound,List.getElem?_drop] at word
+        rw [read64,word]; rfl
+      rw [eq,add_value,scale_value,scalar,inv j hj d,vn]
+      unfold dot
+      rw [Finset.sum_range_succ,read_column row d _ lt,column_len,width]
+    obtain ⟨out,run,lo,result⟩ := ih buf b lb updated (by omega)
+    refine ⟨out,?_,lo,result⟩
+    have body : extension_side_into_loop1.body (BuiltinFn _ _) (BuiltinFn _ _)
+        row m mulCall addCall w dst i = ok (cont (buf,b)) := by
+      simp only [extension_side_into_loop1.body,ite_eq_left more,get,ea,eb,ec,read,write,bind_tc_ok]
+    unfold extension_side_into_loop1
+    rw [loop]
+    simp only [body]
+    exact run
+
+def evaluate (row dst : Slice Row) (side : ExtensionSide U64) :=
+  extension_side_into (plainCopy U64) (plainCopy Row) (BuiltinFn _ _) (BuiltinFn _ _)
+    row side dst blank mulCall addCall
+
+def Correct (row : Slice Row) (m : Slice U64) (dst : Slice Row) (side : ExtensionSide U64) :=
+  ∃ out, evaluate row dst side = ok out ∧ out.val.length = row.val.length ∧
+    Partial row m out row.val.length
+
+theorem fill_exact (dst : Slice Row) :
+    ∃ out, core.slice.Slice.fill (plainCopy Row).cloneInst dst blank = ok out ∧
+      out.val.length = dst.val.length ∧
+      ∀ j, j < dst.val.length → ∀ d : Fin 4, stored (atIndex out j d) = 0 := by
+  obtain ⟨out,call,len,vals⟩ := WP.spec_imp_exists
+    (core.slice.Slice.fill.spec (plainCopy Row).cloneInst dst blank rfl)
+  refine ⟨out,call,len,?_⟩
+  intro j hj d
+  change out.val = List.replicate dst.val.length blank at vals
+  have word := atIndex_ok out j (hj.trans_eq (show out.val.length = dst.val.length from len).symm)
+  rw [vals,List.getElem?_replicate,ite_eq_left hj] at word
+  rw [← Option.some.inj word,blank,assemble_read,zero]
+
+theorem dense_exact (row dst : Slice Row) (m : Slice U64)
+    (len : dst.val.length = row.val.length)
+    (size : m.val.length = row.val.length * row.val.length) :
+    Correct row m dst (.Matrix m) := by
+  obtain ⟨buf,fill,lb,zeros⟩ := fill_exact dst
+  have start : Partial row m buf (0#usize).val := by
+    intro j hj d
+    rw [zeros j (by omega) d]
+    simp [dot]
+  obtain ⟨out,run,lo,post⟩ :=
+    dense_loop row m row.len rfl size row.val.length buf 0#usize (lb.trans len) start (by simp)
+  exact ⟨out,by simp only [evaluate,extension_side_into,fill,bind_tc_ok,run],lo,post⟩
+
+open QuerySelect (matrixHead Diagonal diagonal_dot classify encode select_exact)
+
+noncomputable def factor (a : U64) : ExtensionSide U64 :=
+  if stored a = 0 then .Fill else .Scale a
+
+theorem factor_exact (row dst : Slice Row) (m : Slice U64) (a : U64)
+    (len : dst.val.length = row.val.length) (diagonal : Diagonal m row.val.length a) :
+    Correct row m dst (factor a) := by
+  unfold factor
+  split
+  · next h =>
+    obtain ⟨out,fill,lo,zeros⟩ := fill_exact dst
+    refine ⟨out,fill,lo.trans len,?_⟩
+    intro j hj d
+    have width := column_len row d
+    rw [zeros j (by omega) d,← width,diagonal_dot _ _ a (by rwa [width]) j (by omega),h,mul_zero]
+  · obtain ⟨out,run,lo,post⟩ := scaled row dst a len
+    refine ⟨out,run,lo,?_⟩
+    intro j hj d
+    have width := column_len row d
+    have eq := Option.some.inj ((atIndex_ok out j (by omega)).symm.trans (post j (by omega)))
+    rw [eq,scale_value,← width,diagonal_dot _ _ a (by rwa [width]) j (by omega),read_column row d j hj]
+
+abbrev Work := Option (Bool × ExtensionSide U64 × ExtensionSide U64)
+
+noncomputable def schedule (cells : ℕ) : QueryRows.Kernel → Work
+  | .dense a b => some (decide (cells ≥ 1024),.Matrix a,.Matrix b)
+  | .scalar a b => some (decide (cells ≥ 2048),factor a,factor b)
+  | .zero => none
+
+theorem schedule_exact (cells : Usize) (k : QueryRows.Kernel) :
+    extension_work (plainCopy U64) (BuiltinFn _ _) (encode k) cells 0#u64 equal =
+      ok (schedule cells.val k) := by
+  cases k with
+  | zero => rfl
+  | dense a b => rfl
+  | scalar a b =>
+    by_cases x : stored a = 0 <;> by_cases y : stored b = 0 <;>
+      simp only [extension_work,encode,schedule,BuiltinFn,equal_exact,zero,bind_tc_ok,
+        decide_eq_true_eq,factor,x,y,↓reduceIte] <;> rfl
+
+def plan (w cells : Usize) (a b : Slice U64) : Result Work := do
+  let k ← query_kernel (plainCopy U64) (BuiltinFn _ _) a b w 0#u64 equal
+  extension_work (plainCopy U64) (BuiltinFn _ _) k cells 0#u64 equal
+
+def sides : Work → ExtensionSide U64 × ExtensionSide U64
+  | none => (.Fill,.Fill)
+  | some (_,a,b) => (a,b)
+
+theorem plan_exact (w cells : Usize) (a b : Slice U64) (pos : 0 < w.val)
+    (sa : a.val.length = w.val*w.val) (sb : b.val.length = w.val*w.val) :
+    plan w cells a b = ok (schedule cells.val (classify w.val a b)) := by
+  rw [plan,select_exact _ _ w pos sa sb,bind_tc_ok,schedule_exact]
+
+-- Neither the old scratch words nor the chosen schedule affect either dot product.
+theorem dispatch_exact (w cells : Usize) (a b : Slice U64) (pos : 0 < w.val)
+    (sa : a.val.length = w.val*w.val) (sb : b.val.length = w.val*w.val)
+    (row left right : Slice Row) (width : row.val.length = w.val)
+    (ll : left.val.length = w.val) (lr : right.val.length = w.val) :
+    ∃ work, plan w cells a b = ok work ∧ work = schedule cells.val (classify w.val a b) ∧
+      Correct row a left (sides work).1 ∧ Correct row b right (sides work).2 := by
+  refine ⟨_,plan_exact w cells a b pos sa sb,rfl,?_⟩
+  unfold classify
+  split
+  · next diag =>
+    have l := factor_exact row left a (matrixHead a) (ll.trans width.symm) (by rw [width]; exact diag.1)
+    have r := factor_exact row right b (matrixHead b) (lr.trans width.symm) (by rw [width]; exact diag.2)
+    split
+    · next z =>
+      rw [factor,ite_eq_left z.1] at l
+      rw [factor,ite_eq_left z.2] at r
+      exact ⟨l,r⟩
+    · exact ⟨l,r⟩
+  · exact ⟨dense_exact row left a (ll.trans width.symm) (by rwa [width]),
+      dense_exact row right b (lr.trans width.symm) (by rwa [width])⟩
+
+-- The all-zero shortcut fills the whole destination in one call, bypassing chunking.
+theorem bulk_zero (w cells : Usize) (a b : Slice U64) (pos : 0 < w.val)
+    (sa : a.val.length = w.val*w.val) (sb : b.val.length = w.val*w.val)
+    (empty : plan w cells a b = ok none) (dst : Slice Row)
+    (size : dst.val.length = cells.val * (2*w.val)) :
+    ∃ out, core.slice.Slice.fill (plainCopy Row).cloneInst dst blank = ok out ∧
+      out.val.length = dst.val.length ∧
+      ∀ (row : Slice Row), row.val.length = w.val → ∀ i, i < cells.val → ∀ j, j < w.val →
+        ∀ d : Fin 4,
+          stored (atIndex out (i*(2*w.val)+j) d) = dot (column row d) a j w.val ∧
+          stored (atIndex out (i*(2*w.val)+w.val+j) d) = dot (column row d) b j w.val := by
+  rw [plan_exact w cells a b pos sa sb,classify] at empty
+  split at empty
+  · next diag =>
+    split at empty
+    · next zs =>
+      obtain ⟨out,run,len,post⟩ := fill_exact dst
+      refine ⟨out,run,len,?_⟩
+      intro row width i hi j hj d
+      have bound := Nat.mul_le_mul_right (2*w.val) (show i+1 ≤ cells.val from hi)
+      rw [Nat.succ_mul] at bound
+      have sz : (column row d).val.length = w.val := (column_len row d).trans width
+      have da := diagonal_dot (column row d) a (matrixHead a) (by rw [sz]; exact diag.1) j (by omega)
+      have db := diagonal_dot (column row d) b (matrixHead b) (by rw [sz]; exact diag.2) j (by omega)
+      rw [sz,zs.1,mul_zero] at da
+      rw [sz,zs.2,mul_zero] at db
+      exact ⟨(post _ (by omega) d).trans da.symm,(post _ (by omega) d).trans db.symm⟩
+    · simp [schedule] at empty
+  · simp [schedule] at empty
+
+end lift_budget.ExtensionRows
+
+#print axioms lift_budget.ExtensionRows.scale_value
+#print axioms lift_budget.ExtensionRows.add_value
+#print axioms lift_budget.ExtensionRows.arithmetic
+#print axioms lift_budget.ExtensionRows.read_column
+#print axioms lift_budget.ExtensionRows.write_all
+#print axioms lift_budget.ExtensionRows.advance
+#print axioms lift_budget.ExtensionRows.scaled
+#print axioms lift_budget.ExtensionRows.accumulate
+#print axioms lift_budget.ExtensionRows.dense_loop
+#print axioms lift_budget.ExtensionRows.fill_exact
+#print axioms lift_budget.ExtensionRows.dense_exact
+#print axioms lift_budget.ExtensionRows.factor_exact
+#print axioms lift_budget.ExtensionRows.schedule_exact
+#print axioms lift_budget.ExtensionRows.plan_exact
+#print axioms lift_budget.ExtensionRows.dispatch_exact
+#print axioms lift_budget.ExtensionRows.bulk_zero
