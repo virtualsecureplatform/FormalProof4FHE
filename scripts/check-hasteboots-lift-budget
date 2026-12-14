@@ -1305,6 +1305,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxResume.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxQuery.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxPrior.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxJoint.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1609,6 +1610,12 @@ def main():
         "AuxPrior.conflict", "AuxPrior.unchanged", "AuxPrior.involutive", "AuxPrior.bad",
         "AuxPrior.exchange", "AuxPrior.hide", "AuxPrior.padded", "AuxPrior.covered",
         "AuxPrior.shared", "AuxPrior.prefix_result",
+        "AuxJoint.covered", "AuxJoint.selected", "AuxJoint.restored", "AuxJoint.twice",
+        "AuxJoint.partition", "AuxJoint.result", "AuxJoint.lookup", "AuxJoint.programmed",
+        "AuxJoint.exact_run", "AuxJoint.correct", "AuxJoint.terminal", "AuxJoint.simulate",
+        "AuxJoint.order_sum", "AuxJoint.bridge", "AuxJoint.initial", "AuxJoint.chain",
+        "AuxJoint.joint", "AuxJoint.gold", "AuxJoint.reset", "AuxJoint.expand",
+        "AuxJoint.probability", "AuxJoint.digest", "AuxJoint.fixed",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
