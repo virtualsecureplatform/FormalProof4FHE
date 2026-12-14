@@ -444,15 +444,21 @@ def extract(path):
     inner, = re.findall(r"^    fn canonical_queries\(.*?^    }", source, re.M | re.S)
     if "map_queries(stages, |stage| self.canonical_queries(&stage.queries))" not in outer:
         raise SystemExit("Review the stage canonicalization callback")
-    if not re.search(r'if queries\.is_empty\(\) \{\s*return Err\(Error\("ordered query count"\)\);'
-                     r'\s*\}\s*map_queries\(queries, \|query\| \{', inner):
-        raise SystemExit("Review the query canonicalization callback")
     values, = re.findall(r"^    fn canonical_values\(.*?^    }", source, re.M | re.S)
-    if not re.sub(r'\s+', '', inner).endswith(
+    claims, = re.findall(r"^    fn canonical_claims\(.*?^    }", source, re.M | re.S)
+    if re.sub(r'\s+', '', claims.split('{', 1)[1]) != (
+        'letqueries=self.canonical_queries(queries)?;'
+        'letvalues=self.canonical_values(queries.len(),values)?;'
+        'Ok((queries,values))}'
+    ):
+        raise SystemExit("Review the validated query count passed to canonical_values")
+    if re.sub(r'\s+', '', inner.split('{', 1)[1]) != (
+        'ifqueries.is_empty(){returnErr(Error("orderedquerycount"));}'
+        'map_queries(queries,|query|{'
         'ifquery.len()!=self.logical_vars{returnErr(Error("orderedqueryshape"));}'
         'map_queries(query,|pair|matchpair.canonical_pair(self.width){'
         'Some(canonical)=>Ok(canonical),None=>Err(Error("orderedmatrixshape")),})})}'
-    ) or not re.sub(r'\s+', '', values).endswith(
+    ) or re.sub(r'\s+', '', values.split('{', 1)[1]) != (
         'ifvalues.len()!=count{returnErr(Error("orderedquerycount"));}'
         'map_queries(values,|value|{ifvalue.len()!=self.width{'
         'returnErr(Error("orderedqueryshape"));}Ok(canonical_entries(value))})}'
@@ -1116,6 +1122,7 @@ def main():
       + "\n" + proof.with_name("LiftQueryBatch.lean.in").read_text()
       + "\n" + proof.with_name("LiftQuerySeed.lean.in").read_text()
       + "\n" + proof.with_name("LiftWeightLayout.lean.in").read_text()
+      + "\n" + proof.with_name("LiftCanonicalBatch.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
@@ -1274,6 +1281,9 @@ def main():
         "WeightLayout.unique", "WeightLayout.active", "WeightLayout.capacity",
         "WeightLayout.physical", "WeightLayout.build_exact", "WeightLayout.shift",
         "WeightLayout.dimensions", "WeightLayout.paired_exact",
+        "CanonicalBatch.read_norm", "CanonicalBatch.pair_norm", "CanonicalBatch.weighted_norm",
+        "CanonicalBatch.rows_exact", "CanonicalBatch.query_rows", "CanonicalBatch.checked",
+        "CanonicalBatch.build_exact",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

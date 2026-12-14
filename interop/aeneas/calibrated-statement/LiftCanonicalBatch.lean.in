@@ -1,0 +1,162 @@
+namespace lift_budget.CanonicalBatch
+
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open QueryBatch (Frame Fits)
+open QuerySeed (queryJobs weighted pairRows)
+open Coordinates (Row decode)
+open Transpose (stored)
+open WeightBlocks (Tree)
+
+def frame (schedule : MatrixPair U64 → Tree) (p : MatrixPair U64) : Frame :=
+  ⟨schedule p,p.zero.values.deref,p.one.values.deref⟩
+
+def frames (schedule : MatrixPair U64 → Tree) (qs : List PairVec) :=
+  qs.map fun q => q.val.map (frame schedule)
+
+theorem read_norm (xs : List U64) (j : ℕ) :
+    stored ((xs.map norm)[j]?.getD 0#u64) = stored (xs[j]?.getD 0#u64) := by
+  rw [List.getElem?_map]
+  cases xs[j]? with
+  | none => rfl
+  | some x => exact (norm_value x).2
+
+theorem pair_norm (schedule : MatrixPair U64 → Tree) (w : ℕ) (p : MatrixPair U64) :
+    (frame schedule (both p)).pair w = (frame schedule p).pair w := by
+  funext bit i j
+  cases bit
+  · exact read_norm p.zero.values.val _
+  · exact read_norm p.one.values.val _
+
+theorem weighted_norm (g : K) (xs : List U64) :
+    weighted g 0 (xs.map norm) = weighted g 0 xs := by
+  simp only [weighted,List.length_map,read_norm]
+
+theorem rows_exact (w : Usize) (xs ys : List RowVec)
+    (rel : List.Forall₂ (fun r s => r.val.length = w.val ∧ s.val = r.val.map norm) xs ys) :
+    (∀ v ∈ ys.map (fun y => y.deref), v.val.length = w.val) ∧
+    ys.flatMap (fun y => y.val) = (xs.flatMap fun x => x.val).map norm := by
+  induction rel with
+  | nil => simp
+  | @cons x y xs ys h _ ih =>
+    refine ⟨List.forall_mem_cons.mpr ⟨?_,ih.1⟩,?_⟩
+    · change y.val.length = _
+      rw [h.2,List.length_map,h.1]
+    · rw [List.flatMap_cons,List.flatMap_cons,List.map_append,h.2,ih.2]
+
+variable {E : Type} (matrixError shapeError countError : E) (w vars : Usize)
+
+theorem query_rows (schedule : MatrixPair U64 → Tree) (g : K) (xs ys : List PairVec)
+    (rel : List.Forall₂ (fun q r => queryCall matrixError shapeError w vars q = ok (.Ok r)) xs ys)
+    (offset : ℕ) :
+    (∀ q ∈ frames schedule ys, q.length = vars.val ∧ Fits w.val q) ∧
+    queryJobs w.val g (frames schedule ys) offset =
+      queryJobs w.val g (frames schedule xs) offset := by
+  induction rel generalizing offset with
+  | nil => simp [frames]
+  | @cons x y xs ys h _ ih =>
+    have he := query_exact matrixError shapeError w vars x
+    rw [h] at he
+    simp only [unpack] at he
+    split at he
+    · cases he
+    rename_i len
+    split at he
+    case isFalse => cases he
+    rename_i valid
+    have eq : y.val = x.val.map both := by injection he with e; injection e
+    obtain ⟨rest,jobs⟩ := ih (offset+w.val)
+    simp only [frames,List.map_cons,eq,queryJobs] at *
+    refine ⟨List.forall_mem_cons.mpr ⟨⟨by simpa using of_not_not len,?_⟩,rest⟩,?_⟩
+    · intro f hf
+      obtain ⟨normalizedPair,hm,rfl⟩ := List.mem_map.mp hf
+      obtain ⟨p,hp,rfl⟩ := List.mem_map.mp hm
+      have pair := List.all_eq_true.mp valid p hp
+      obtain ⟨l,r⟩ := Bool.and_eq_true _ _ |>.mp pair
+      change (p.zero.values.val.map norm).length = _ ∧ (p.one.values.val.map norm).length = _
+      simpa only [List.length_map] using
+        And.intro ((valid_iff _ _).mp l).2.2 ((valid_iff _ _).mp r).2.2
+    · rw [jobs]
+      simp only [List.map_map,Function.comp_def,pair_norm]
+
+abbrev Queries := alloc.vec.Vec PairVec
+abbrev Values := alloc.vec.Vec RowVec
+
+def count (qs : Queries) := Usize.ofNatCore qs.val.length (by have := qs.property; scalar_tac)
+
+/-- Mirror canonical_claims using the checked query and response traversals. -/
+def claims (qs : Slice PairVec) (vs : Slice RowVec) :
+    Result (core.result.Result (Queries × Values) E) := do
+  match ← stageCall (BuiltinFn _ _) (queryCall matrixError shapeError w vars) id countError qs with
+  | .Err e => return .Err e
+  | .Ok queries =>
+    match ← responses countError shapeError w (count queries) vs with
+    | .Err e => return .Err e
+    | .Ok values => return .Ok (queries,values)
+
+theorem checked (qs : Slice PairVec) (vs : Slice RowVec) (queries : Queries) (values : Values)
+    (h : claims matrixError shapeError countError w vars qs vs = ok (.Ok (queries,values))) :
+    List.Forall₂ (fun q r => queryCall matrixError shapeError w vars q = ok (.Ok r)) qs.val queries.val ∧
+    values.val.length = queries.val.length ∧
+    List.Forall₂ (fun r s => r.val.length = w.val ∧ s.val = r.val.map norm) vs.val values.val := by
+  unfold claims stageCall at h
+  simp only [id_eq] at h
+  split at h
+  · cases h
+  cases eq : map_queries (BuiltinFn _ _) qs (queryCall matrixError shapeError w vars) with
+  | fail | div => rw [eq] at h; cases h
+  | ok result =>
+    rw [eq] at h
+    cases result with
+    | Err => cases h
+    | Ok q =>
+      simp only [bind_tc_ok] at h
+      cases ev : responses countError shapeError w (count q) vs with
+      | fail | div => rw [ev] at h; cases h
+      | ok result =>
+        rw [ev] at h
+        cases result with
+        | Err => cases h
+        | Ok v =>
+          simp only [bind_tc_ok] at h
+          cases h
+          obtain ⟨len,rel⟩ := responses_ok countError shapeError w _ _ _ ev
+          rw [show (count queries).val = queries.val.length from Usize.ofNatCore_val_eq _] at len
+          exact ⟨map_success (BuiltinFn _ _) (queryCall matrixError shapeError w vars) qs queries eq,
+            rel.length_eq.symm.trans len,rel⟩
+
+/-- Compute on the canonical rows and specify both results on the original words. -/
+theorem build_exact (schedule : MatrixPair U64 → Tree) (tree : Tree)
+    (pos : 0 < w.val) (laneVars totalVars : ℕ)
+    (width : w.val ≤ 2^laneVars) (space : vars.val+laneVars ≤ totalVars)
+    (cap : 2^totalVars ≤ Usize.max) (qs : Slice PairVec) (vs : Slice RowVec)
+    (queries : Queries) (values : Values) (gamma : Row)
+    (h : claims matrixError shapeError countError w vars qs vs = ok (.Ok (queries,values))) :
+    ∃ out claim, WeightLayout.build tree w vars.val laneVars totalVars width space cap
+      (pairRows (frames schedule queries.val) (values.val.map fun v => v.deref)) gamma = ok (out,claim) ∧
+      out.val.length = 2^totalVars ∧
+      QueryBatch.Holds (2^laneVars) (2^(totalVars-laneVars)) out
+        (WeightLayout.padded w.val (2^vars.val)
+          (QueryBatch.accumulate w.val 0 (queryJobs w.val (decode gamma) (frames schedule qs.val) 0) 0)) ∧
+      decode claim = weighted (decode gamma) 0 (vs.val.flatMap fun v => v.val) := by
+  obtain ⟨qrel,len,vrel⟩ := checked matrixError shapeError countError w vars qs vs queries values h
+  obtain ⟨qfit,jobs⟩ := query_rows matrixError shapeError w vars schedule (decode gamma) _ _ qrel 0
+  obtain ⟨vfit,flat⟩ := rows_exact w _ _ vrel
+  obtain ⟨out,claim,run,size,grid,eq⟩ :=
+    WeightLayout.paired_exact tree w pos vars.val laneVars totalVars width space cap
+      _ _ gamma (by simpa [frames] using len) qfit vfit
+  rw [jobs] at grid
+  refine ⟨out,claim,run,size,grid,eq.trans ?_⟩
+  rw [List.flatMap_map]
+  change weighted _ 0 (values.val.flatMap fun v => v.val) = _
+  rw [flat,weighted_norm]
+
+end lift_budget.CanonicalBatch
+
+#print axioms lift_budget.CanonicalBatch.read_norm
+#print axioms lift_budget.CanonicalBatch.pair_norm
+#print axioms lift_budget.CanonicalBatch.weighted_norm
+#print axioms lift_budget.CanonicalBatch.rows_exact
+#print axioms lift_budget.CanonicalBatch.query_rows
+#print axioms lift_budget.CanonicalBatch.checked
+#print axioms lift_budget.CanonicalBatch.build_exact
