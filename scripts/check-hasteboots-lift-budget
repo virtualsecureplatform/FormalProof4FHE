@@ -1005,8 +1005,6 @@ def extract_aux(path):
     # Keep source drift visible even when the caller itself stays unchanged.
     gkr = (path.parent / "packed_extension_lookup/canonical/gkr.rs").read_text()
     for text, name, indent, digest in (
-        (source, "build_eq_table", 0,
-         "e5938e3cfeda23b9a61f36065374ce0368a56a7496892fb8f4119d6bfff36a1b"),
         (gkr, "round_poly", 8,
          "d067eafd3712a41d8446dfb97dc48b97d318a848f2ba983bc6baa9ac672e40ca"),
         (gkr, "pow2_ef", 4,
@@ -1030,9 +1028,9 @@ def extract_aux(path):
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
-         "59ed1035020d8215ec0aa647568341f7d8613f6add21e8fc49b31177c51a0c71"),
+         "88e59b4f6600bda8c0bf7a5f6bd18e6a6af0d32e9e2a0da02963662dc76e92c2"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
-         "466cac868a02e634019ca725325c9e4655b744e982dad267da30dbdf8cc11413"),
+         "b750c12e918195ad15fe9e05cc9ffd6d2e5e8e6914ef307e00eb3eea6a183892"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
          "0cc3a117c2cdaa35c0279bc35e2951e895f3249e8d5a5760f8fe4fd584985551"),
         ("AuxZkProver::new", r"^    pub fn new<R: Rng .*?^    }",
@@ -1081,7 +1079,7 @@ def extract_aux(path):
         parts.append(fn)
     mask, = re.findall(r"^    fn mask_round<T>\(.*?^    }", gkr, re.M | re.S)
     parts.append(mask)
-    for name in ("fold_gate_pair", "fold_gate_tables", "gate_samples", "gate_cubic",
+    for name in ("build_eq_table", "fold_gate_pair", "fold_gate_tables", "gate_samples", "gate_cubic",
                  "gate_suffix", "gate_remove", "gate_advance"):
         fn, = re.findall(rf"^fn {name}<T>\(.*?^}}", source, re.M | re.S)
         parts.append(fn)
@@ -1382,6 +1380,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskRead.lean.in").read_text()
       + "\n" + proof.with_name("LiftBorrowMask.lean.in").read_text()
       + "\n" + proof.with_name("LiftOwnedAux.lean.in").read_text()
+      + "\n" + proof.with_name("LiftGateEquality.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1752,6 +1751,8 @@ def main():
         "BorrowMask.length", "BorrowMask.loop_exact", "BorrowMask.decoded", "BorrowMask.allocated",
         "BorrowMask.too_large",
         "OwnedAux.copied", "OwnedAux.failure", "OwnedAux.issued", "OwnedAux.schedule",
+        "GateEquality.split", "GateEquality.inner", "GateEquality.complete", "GateEquality.outer",
+        "GateEquality.built", "GateEquality.exact_table", "GateEquality.online",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

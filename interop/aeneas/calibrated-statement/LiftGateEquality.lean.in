@@ -1,0 +1,232 @@
+namespace lift_budget.GateEquality
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirGateLayout (eqTable)
+open GateUpdate (minus times)
+open alloc.vec (Vec)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+def weights (point : Slice K) (j b : ℕ) :=
+  eqTable (fun i : Fin j => GateUpdate.value point i.val) b
+
+variable (point : Slice K)
+
+theorem split (j b : ℕ) (lt : b < 2^j) :
+    let w := weights point j b
+    let high := w * GateUpdate.value point j
+    weights point (j+1) b = w - high ∧
+      weights point (j+1) (2^j+b) = high := by
+  have low (i : Fin j) : (2^j+b).testBit i.val = b.testBit i.val :=
+    Nat.testBit_two_pow_add_gt i.isLt b
+  have hi := Nat.testBit_two_pow_add_eq b j
+  rw [Nat.testBit_lt_two_pow lt] at hi
+  simp only [weights,eqTable,Fin.prod_univ_castSucc,Fin.val_castSucc,Fin.val_last,
+    low,hi,Nat.testBit_lt_two_pow lt,Bool.not_false,ite_true,Bool.false_eq_true,ite_false]
+  simp only [mul_sub,mul_one,and_true]
+
+structure Progress (j i : ℕ) (tbl : Vec K) : Prop where
+  size : tbl.val.length = 2^j + i
+  lower : ∀ b < 2^j, tbl.val[b]? =
+    some (if b < i then weights point (j+1) b else weights point j b)
+  upper : ∀ b < i, tbl.val[2^j+b]? = some (weights point (j+1) (2^j+b))
+
+theorem inner (j : ℕ) (sz : Usize) (v : sz.val = 2^j) (cap : 2^(j+1) ≤ Usize.max)
+    (tbl : Vec K) (i : Usize) (le : i.val ≤ sz.val) (h : Progress point j i.val tbl) :
+    ∃ out, build_eq_table_loop0_loop0 minus times tbl (GateUpdate.value point j) sz i = ok out ∧
+      Progress point j sz.val out := by
+  induction rem : sz.val-i.val generalizing tbl i with
+  | zero =>
+    refine ⟨tbl,?_,by rwa [show sz.val = i.val by omega]⟩
+    have stop : ¬ i < sz := by change ¬ i.val < sz.val;omega
+    unfold build_eq_table_loop0_loop0
+    rw [loop]
+    unfold build_eq_table_loop0_loop0.body
+    simp only [ite_eq_right stop]
+  | succ n ih =>
+    rw [pow_succ] at cap
+    have go : i < sz := by change i.val < sz.val;omega
+    have len := h.size
+    have lt : i.val < tbl.val.length := by omega
+    obtain ⟨x,ex,hx⟩ := WP.spec_imp_exists (Vec.index_usize_spec tbl i lt)
+    have old := h.lower i.val (by omega)
+    rw [List.getElem?_eq_getElem lt,ite_eq_right (lt_irrefl _)] at old
+    rw [hx,Option.some.inj old] at ex
+    obtain ⟨lo,hi⟩ := split point j i.val (by omega)
+    let low := weights point (j+1) i.val
+    let high := weights point (j+1) (2^j+i.val)
+    have size : (tbl.set i low).val.length = 2^j+i.val := by
+      rw [Vec.set_val_eq,List.length_set,len]
+    obtain ⟨ys,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec (tbl.set i low) high (by omega))
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vk
+    have progress : Progress point j k.val ys := by
+      constructor
+      · rw [eq,List.length_append,size,List.length_singleton];omega
+      · intro b hb
+        rw [eq,List.getElem?_append_left (by omega),Vec.set_val_eq,List.getElem?_set]
+        by_cases same : i.val = b
+        · subst b
+          rw [ite_eq_left rfl,ite_eq_left lt,ite_eq_left (by omega)]
+        · simp only [ite_eq_right same,h.lower b hb,show (b < i.val) = (b < k.val) by apply propext;omega]
+      · intro b hb
+        rw [eq]
+        by_cases same : i.val = b
+        · subst b
+          rw [List.getElem?_append_right (by omega),size,Nat.sub_self]
+          rfl
+        · rw [List.getElem?_append_left (by omega),Vec.set_val_eq,List.getElem?_set,
+            ite_eq_right (by omega),h.upper b (by omega)]
+    obtain ⟨out,tail,post⟩ := ih ys k (by omega) progress (by omega)
+    refine ⟨out,?_,post⟩
+    unfold low high at push
+    rw [lo,hi] at push
+    unfold build_eq_table_loop0_loop0
+    rw [loop]
+    unfold build_eq_table_loop0_loop0.body
+    simpa only [build_eq_table_loop0_loop0,build_eq_table_loop0_loop0.body,ite_eq_left go,
+      Vec.index_slice_index,Vec.index_mut_slice_index,Vec.index_mut_usize,ex,minus,times,
+      push,ek,bind_tc_ok] using tail
+
+def Ready (j : ℕ) (tbl : Vec K) :=
+  tbl.val.length = 2^j ∧ ∀ b < 2^j, tbl.val[b]? = some (weights point j b)
+
+theorem complete (j : ℕ) (tbl : Vec K) (h : Progress point j (2^j) tbl) :
+    Ready point (j+1) tbl := by
+  rw [Ready,pow_succ]
+  constructor
+  · rw [h.size];omega
+  · intro b hb
+    by_cases lo : b < 2^j
+    · rw [h.lower b lo,ite_eq_left lo]
+    · simpa only [Nat.add_sub_of_le (by omega : 2^j ≤ b)] using h.upper (b-2^j) (by omega)
+
+theorem outer (cap : 2^point.val.length ≤ Usize.max) (tbl : Vec K)
+    (j : Usize) (le : j.val ≤ point.val.length) (h : Ready point j.val tbl) :
+    ∃ out, build_eq_table_loop0 minus times point tbl j = ok out ∧
+      Ready point point.val.length out := by
+  induction rem : point.val.length-j.val generalizing tbl j with
+  | zero =>
+    have stop : ¬ j < point.len := by change ¬ j.val < point.val.length;omega
+    refine ⟨tbl,?_,by rwa [show point.val.length = j.val by omega]⟩
+    unfold build_eq_table_loop0
+    rw [loop]
+    unfold build_eq_table_loop0.body
+    simp only [ite_eq_right stop]
+  | succ n ih =>
+    have go : j < point.len := by change j.val < point.val.length;omega
+    have limit := (Nat.pow_le_pow_right (by decide : 0 < 2)
+      (show j.val+1 ≤ point.val.length by omega)).trans cap
+    have read := GateSamples.index point j (by omega)
+    have zero : (0#usize).val = 0 := by decide
+    have init : Progress point j.val (0#usize).val tbl := by
+      rw [zero]
+      exact ⟨h.1,by simpa using h.2,fun b hb => (Nat.not_lt_zero b hb).elim⟩
+    obtain ⟨next,run,post⟩ := inner point j.val tbl.len h.1 limit tbl 0#usize
+      (by rw [zero];omega) init
+    have len : tbl.len.val = 2^j.val := h.1
+    rw [len] at post
+    have lim := Slice.length_ineq point
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := 1#usize) (by omega))
+    rw [one] at vk
+    obtain ⟨out,tail,done⟩ := ih next k (by omega)
+      (by rw [vk];exact complete point _ next post) (by omega)
+    refine ⟨out,?_,done⟩
+    unfold build_eq_table_loop0
+    rw [loop]
+    unfold build_eq_table_loop0.body
+    simpa only [build_eq_table_loop0,build_eq_table_loop0.body,ite_eq_left go,read,run,
+      ek,bind_tc_ok] using tail
+
+variable (cp : core.marker.Copy K)
+
+theorem built (cap : 2^point.val.length ≤ Usize.max) :
+    ∃ out, build_eq_table cp minus times point 1 = ok out ∧ Ready point point.val.length out := by
+  have width : point.len.val < UScalarTy.Usize.numBits := by
+    have bound : Usize.max < 2^UScalarTy.Usize.numBits := by scalar_tac
+    exact (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp (cap.trans_lt bound)
+  obtain ⟨size,shift⟩ : ∃ w, (1#usize <<< point.len) = ok w := by
+    change ∃ w, UScalar.shiftLeft 1#usize point.len.val = ok w
+    simp only [UScalar.shiftLeft,ite_eq_left width]
+    exact ⟨_,rfl⟩
+  obtain ⟨tbl,init,v⟩ := WP.spec_imp_exists
+    (Vec.push_spec (Vec.with_capacity K size) 1 (by change 0 < Usize.max;scalar_tac))
+  have zero : (0#usize).val = 0 := by decide
+  have base : Ready point (0#usize).val tbl := by
+    rw [zero,Ready,v]
+    constructor
+    · rfl
+    · intro b hb
+      rw [pow_zero] at hb
+      rw [show b = 0 by omega]
+      simp [Vec.with_capacity,weights,eqTable]
+  obtain ⟨out,run,h⟩ := outer point cap tbl 0#usize (by rw [zero];omega) base
+  exact ⟨out,by simp only [build_eq_table,shift,init,bind_tc_ok,run],h⟩
+
+variable {k : ℕ}
+
+def args (p : Fin k → K) (cap : 2^k ≤ Usize.max) : Slice K :=
+  ⟨List.ofFn p,by rw [List.length_ofFn];exact Nat.lt_two_pow_self.le.trans cap⟩
+
+theorem exact_table (p : Fin k → K) (cap : 2^k ≤ Usize.max) :
+    ∃ out, build_eq_table cp minus times (args p cap) 1 = ok out ∧
+      out.val = (GateUpdate.input (2^k) cap (GateFold.build p)).val ∧
+      ∀ b < 2^k, out.val[b]? = some (eqTable p b) := by
+  have len : (args p cap).val.length = k := List.length_ofFn
+  obtain ⟨out,run,ready⟩ := built (args p cap) cp (by rw [len];exact cap)
+  rw [len] at ready
+  have read : (fun i : Fin k => GateUpdate.value (args p cap) i.val) = p := by
+    funext i
+    simp [GateUpdate.value,args,i.isLt]
+  have same (b : ℕ) (lt : b < 2^k) : out.val[b]? = some (eqTable p b) := by
+    rw [ready.2 b lt,weights,read]
+  refine ⟨out,run,?_,same⟩
+  apply List.ext_getElem
+  · rw [ready.1]
+    exact List.length_ofFn.symm
+  · intro b hb _
+    have h := same b (hb.trans_eq ready.1)
+    rw [List.getElem?_eq_getElem hb] at h
+    simp only [GateUpdate.input,List.getElem_ofFn,GateFold.built,Option.some.inj h]
+
+open AuxFour (Front)
+open Diagonal (StageData memory)
+open InputIndexedOracle (Input)
+open WhirGateLoop (Checks Run)
+
+theorem online {n m : ℕ} [NeZero k] (xs : Slice U64) (front : Front)
+    (src : GateFold.Source n m k) {res : Input × StageData n m k}
+    (pass : (GateFold.execute front src).1 = some res)
+    (data : MaskRead.represents xs (memory front 0)) :
+    ∃ r z, ∃ buf : Fin k → GateUpdate.Rows, ∃ ys accs fit,
+      build_eq_table cp minus times (args res.2.r (GateUpdate.capacity res.2.circuit)) 1 = ok r ∧
+      r.val = (buf 0 : GateUpdate.Rows).1.val ∧
+      build_eq_table cp minus times (args res.2.x (GateUpdate.capacity res.2.circuit)) 1 = ok z ∧
+      (∀ b < 2^k, z.val[b]? = some (eqTable res.2.x b)) ∧
+      GateUpdate.history cp front res.2 buf ys ∧
+      (∀ i, GateSamples.execute (buf i) cp = ok (accs i)) ∧
+      MaskRead.allocated xs (memory front 0) res.2.circuit.gm k fit ∧
+      let b := GateSamples.recorded front res.2 src.flags accs ys
+      GateMaskRun.trace cp res.2.x (memory front 0) res.2.circuit.gm fit accs res.2.rho b ∧
+      Checks b ∧ Nonempty (Run b src.digest src.world (GateFold.execute front src).2 src.start res.1) := by
+  obtain ⟨buf,ys,accs,fit,h,exec,alloc,rest⟩ := MaskRead.online xs cp front src pass data
+  obtain ⟨r,er,hr,_⟩ := exact_table cp res.2.r (GateUpdate.capacity res.2.circuit)
+  obtain ⟨z,ez,_,hz⟩ := exact_table cp res.2.x (GateUpdate.capacity res.2.circuit)
+  refine ⟨r,z,buf,ys,accs,fit,er,?_,ez,hz,h,exec,alloc,rest⟩
+  have start : GateUpdate.initial res.2.circuit (memory front 0) (memory front 3) res.2.r =
+      buf 0 := Result.ok.inj (h.1 0)
+  rw [← start]
+  exact hr
+
+end
+end lift_budget.GateEquality
+
+#print axioms lift_budget.GateEquality.split
+#print axioms lift_budget.GateEquality.inner
+#print axioms lift_budget.GateEquality.complete
+#print axioms lift_budget.GateEquality.outer
+#print axioms lift_budget.GateEquality.built
+#print axioms lift_budget.GateEquality.exact_table
+#print axioms lift_budget.GateEquality.online

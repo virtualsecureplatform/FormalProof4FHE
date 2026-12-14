@@ -148,8 +148,8 @@ theorem column (v : Vec d) (le : d ≤ 2^k) :
     exact (Diagonal.padded v le ⟨b,hb⟩ (Nat.le_of_not_gt h)).symm
 
 
-/-- build_eq_table visits the last coordinate first, expanding each
-old entry into an even and an odd child. -/
+/-- Specification by even and odd children. GateEquality.exact_table proves
+the forward Rust expansion has the same little-endian weights. -/
 def build : {d : ℕ} → Vec d → ℕ → K
   | 0, _, _ => 1
   | d+1, v, b => build (fun j : Fin d => v j.succ) (b/2) *
