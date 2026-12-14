@@ -1191,6 +1191,7 @@ def main():
       + "\n" + proof.with_name("LiftAuthPath.lean.in").read_text()
       + "\n" + proof.with_name("LiftLeafROM.lean.in").read_text()
       + "\n" + proof.with_name("LiftBlockGuess.lean.in").read_text()
+      + "\n" + proof.with_name("LiftPublicLeaf.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1375,6 +1376,10 @@ def main():
         "LeafROM.frame_inj", "LeafROM.frame_node",
         "BlockGuess.equal_guesses", "BlockGuess.conditional", "BlockGuess.single",
         "BlockGuess.many", "BlockGuess.gold", "BlockGuess.seeded",
+        "PublicLeaf.fixed_path", "PublicLeaf.extend", "PublicLeaf.history",
+        "PublicLeaf.split_count", "PublicLeaf.seen_cons", "PublicLeaf.compare",
+        "PublicLeaf.swap_read", "PublicLeaf.simulator", "PublicLeaf.ratio",
+        "PublicLeaf.seeded", "PublicLeaf.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

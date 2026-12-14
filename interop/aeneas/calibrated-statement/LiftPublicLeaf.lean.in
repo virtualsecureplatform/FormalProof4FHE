@@ -1,0 +1,330 @@
+namespace lift_budget.PublicLeaf
+open AdaptiveBlocks PlainHiding
+open scoped Classical
+noncomputable section
+
+variable {A B D : Type} {d t q : ℕ}
+
+/-- Either kind of request may depend on all earlier replies. -/
+inductive Game (A B D : Type) : ℕ → ℕ → Type
+  | done {t q : ℕ} (out : Bool) : Game A B D t q
+  | read {t q : ℕ} (a : A) (next : B → Game A B D t q) : Game A B D (t+1) q
+  | probe {t q : ℕ} (a : A) (g : B) (next : D → Game A B D t q) : Game A B D t (q+1)
+
+def run (code : A → B) (oracle : A → B → D) : {t q : ℕ} → Game A B D t q → Bool
+  | _, _, .done out => out
+  | _, _, .read a next => run code oracle (next (code a))
+  | _, _, .probe a g next => run code oracle (next (oracle a g))
+
+/-- The private spare column supplies the independently random leaf labels. -/
+abbrev Table (A B D : Type) := A → Option B → D
+
+def programmed (h : Table A B D) (code : A → B) (a : A) (g : B) :=
+  if code a = g then h a none else h a (some g)
+
+def sim (h : Table A B D) (code : A → B) (seen : Set A) :
+    {t q : ℕ} → Game A B D t q → Bool
+  | _, _, .done out => out
+  | _, _, .read a next => sim h code (insert a seen) (next (code a))
+  | _, _, .probe a g next =>
+      sim h code seen (next (if a ∈ seen then programmed h code a g else h a (some g)))
+
+def fixed : {d : ℕ} → (Fin d → A) → Plan A B d
+  | 0, _ => .done
+  | _+1, draw => .ask (draw 0) (fun _ => fixed (Fin.tail draw))
+
+theorem fixed_path (draw : Fin d → A) (y : Fin d → B) :
+    path (fixed draw) y = draw := by
+  induction d with
+  | zero => exact funext fun i => Fin.elim0 i
+  | succ d ih =>
+    rw [fixed,path,ih,Fin.cons_self_tail]
+
+def hist {R : Type} [Fintype R] (code : R → A → B) (draw : Fin d → A) (y : Fin d → B) :=
+  Finset.univ.filter fun r => ∀ i, code r (draw i) = y i
+
+theorem extend {R : Type} [Fintype R] (code : R → A → B) (draw : Fin d → A) (y : Fin d → B)
+    (a : A) (g : B) :
+    hist code (Fin.cons a draw) (Fin.cons g y) =
+      (hist code draw y).filter fun r => code r a = g := by
+  ext r
+  simp [hist,Fin.forall_fin_succ,and_comm]
+
+variable {K P T : Type} [_root_.Field K] [Fintype K] {w : K} {p s m n k : ℕ}
+  (room : fold k ≤ n) (enc : Encoder K P T m n w)
+  (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n))
+
+def word (w : K) (head : Fin p → K) (r : Fin s → K) :=
+  reader room w (load size head r)
+
+theorem history (w : K) (head : Fin p → K) (draw : Draws d k n) (y : Fin d → Block K k) :
+    hist (word room size w head) draw y =
+      Finset.univ.filter fun tape => answers room w size (fixed draw) head tape = y := by
+  ext
+  simp only [hist,Finset.mem_filter,answers,play_iff,fixed_path]
+  rfl
+
+theorem split_count {R : Type} [Fintype R] [Fintype B] (code : R → A → B)
+    (draw : Fin d → A) (y : Fin d → B) (a : A) (test : R → B → Bool) (out : Bool) :
+    ((hist code draw y).filter fun r => test r (code r a) = out).card =
+      ∑ g, ((hist code (Fin.cons a draw) (Fin.cons g y)).filter fun r => test r g = out).card := by
+  let u := (hist code draw y).filter fun r => test r (code r a) = out
+  have eq := Finset.sum_card_fiberwise_eq_card_filter u Finset.univ (fun r => code r a)
+  simp only [Finset.mem_univ,Finset.filter_true] at eq
+  refine eq.symm.trans (Finset.sum_congr rfl ?_)
+  intro g _
+  rw [extend]
+  congr 1
+  ext r
+  simp only [u,Finset.mem_filter]
+  grind
+
+theorem seen_cons (draw : Fin d → A) (a : A) :
+    Set.range (Fin.cons a draw) = insert a (Set.range draw) := by
+  ext x
+  simp [Set.mem_range,eq_comm]
+
+include enc fit root in
+/-- At any prefix the next hash probe costs at most one fresh block guess. -/
+theorem compare (h : Table (Address k n) (Block K k) D) (left right : Fin p → K)
+    (out : Bool) (game : Game (Address k n) (Block K k) D t q)
+    (draw : Draws d k n) (y : Fin d → Block K k) (budget : (d+t+1)*4 ≤ s) :
+    let L := word room size w left
+    let R := word room size w right
+    let N := Fintype.card (Block K k)
+    N * ((hist L draw y).filter fun r => run (L r) (programmed h (L r)) game = out).card ≤
+      N * ((hist R draw y).filter fun r => sim h (R r) (Set.range draw) game = out).card +
+        q * (hist L draw y).card := by
+  let L := word room size w left
+  let R := word room size w right
+  let N := Fintype.card (Block K k)
+  induction game generalizing d with
+  | done b =>
+    have eq : (hist L draw y).card = (hist R draw y).card := by
+      unfold L R
+      rw [history,history]
+      exact fiber_count room enc size fit root (by omega) (fixed draw) left right y
+    by_cases hb : b = out
+    · simp only [run,sim,hb,Finset.filter_true]
+      rw [eq]
+      exact Nat.le_add_right _ _
+    · simp [run,sim,hb]
+  | @read t q a next ih =>
+    let l := fun r g => run (L r) (programmed h (L r)) (next g)
+    let u := fun r g => sim h (R r) (insert a (Set.range draw)) (next g)
+    have mass := split_count L draw y a (fun _ _ => true) true
+    simp only [Finset.filter_true] at mass
+    have sums := Finset.sum_le_sum (s := Finset.univ) (fun g _ =>
+      ih g (Fin.cons a draw) (Fin.cons g y) (by omega))
+    simp only [seen_cons,Finset.sum_add_distrib,← Finset.mul_sum] at sums
+    simp only [run,sim]
+    rw [mass]
+    refine le_trans (le_of_eq ?_) (le_trans sums (le_of_eq ?_))
+    · congr 1
+      exact split_count L draw y a l out
+    · congr 2
+      exact (split_count R draw y a u out).symm
+  | @probe t q a g next ih =>
+    simp only [run,sim]
+    by_cases seen : a ∈ Set.range draw
+    · obtain ⟨i,rfl⟩ := seen
+      let reply := if y i = g then h (draw i) none else h (draw i) (some g)
+      have same (head : Fin p → K) (r) (hr : r ∈ hist (word room size w head) draw y) :
+          programmed h (word room size w head r) (draw i) g = reply := by
+        simp only [hist,Finset.mem_filter] at hr
+        rw [programmed,hr.2 i]
+        unfold reply
+        congr 1
+      simp only [Set.mem_range_self,ite_true]
+      refine le_trans (le_of_eq ?_) (le_trans (ih reply draw y budget) ?_)
+      · congr 2
+        apply Finset.filter_congr
+        intro r hr
+        rw [same left r hr]
+      · apply Nat.add_le_add
+        · apply le_of_eq
+          congr 2
+          apply Finset.filter_congr
+          intro r hr
+          rw [same right r hr]
+        · exact Nat.mul_le_mul_right _ (Nat.le_succ _)
+    · simp only [seen,ite_false]
+      let good := (hist L draw y).filter fun r =>
+        run (L r) (programmed h (L r)) (next (h a (some g))) = out
+      let bad := (hist L draw y).filter fun r => L r a = g
+      have cost : N * bad.card = (hist L draw y).card := by
+        unfold bad L
+        rw [history]
+        exact BlockGuess.conditional room enc size fit root (by omega) (fixed draw) left y a
+          (by rw [fixed_path]; exact fun i e => seen ⟨i,e⟩) g
+      rw [Nat.succ_mul,← Nat.add_assoc]
+      refine le_trans (Nat.mul_le_mul_left _ (le_trans (Finset.card_le_card ?_)
+        (Finset.card_union_le good bad))) ?_
+      · intro r hr
+        obtain ⟨mem,win⟩ := Finset.mem_filter.mp hr
+        by_cases hit : L r a = g
+        · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨mem,hit⟩)
+        · apply Finset.mem_union_left
+          apply Finset.mem_filter.mpr
+          exact ⟨mem,by simpa only [programmed,show word room size w left r a ≠ g from hit,
+            ite_false] using win⟩
+      · rw [Nat.mul_add,cost]
+        exact Nat.add_le_add_right (ih (h a (some g)) draw y budget) _
+
+def swapTable {R : Type} (code : R → A → B) : Equiv.Perm (Table A B D × R) where
+  toFun z := (fun a b => z.1 a (Equiv.swap none (some (code z.2 a)) b),z.2)
+  invFun z := (fun a b => z.1 a (Equiv.swap none (some (code z.2 a)) b),z.2)
+  left_inv z := by simp
+  right_inv z := by simp
+
+theorem swap_read {R : Type} (code : R → A → B) (z : Table A B D × R) :
+    (fun a g => (swapTable code z).1 a (some g)) = programmed z.1 (code z.2) := by
+  funext a g
+  by_cases eq : code z.2 a = g
+  · subst g
+    simp [swapTable,programmed]
+  · simp [swapTable,programmed,Equiv.swap_apply_def,eq,Ne.symm eq]
+
+variable [Fintype D]
+
+/-- The observer may see all labels, hence also the root and all authentication paths
+    derived from them. The public oracle accepts only actual blocks. -/
+def actual {R : Type} [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B] [Fintype R]
+    (code : R → A → B) (strategy : (A → D) → Game A B D t q) (out : Bool) :=
+  (Finset.univ.filter fun z : Table A B D × R =>
+    run (code z.2) (fun a g => z.1 a (some g))
+      (strategy (fun a => z.1 a (some (code z.2 a)))) = out).card
+
+def ideal {R : Type} [Fintype A] [Fintype B] [DecidableEq A] [DecidableEq B] [Fintype R]
+    (code : R → A → B) (strategy : (A → D) → Game A B D t q) (out : Bool) :=
+  (Finset.univ.filter fun z : Table A B D × R =>
+    sim z.1 (code z.2) ∅ (strategy (fun a => z.1 a none)) = out).card
+
+include enc fit root in
+theorem simulator (budget : (t+1)*4 ≤ s) (head : Fin p → K)
+    (strategy : (Address k n → D) → Game (Address k n) (Block K k) D t q) (out : Bool) :
+    Fintype.card (Block K k) * actual (word room size w head) strategy out ≤
+    Fintype.card (Block K k) * ideal (word room size w 0) strategy out +
+      q * Fintype.card (Table (Address k n) (Block K k) D × (Fin s → K)) := by
+  let L := word room size w head
+  let R := word room size w (0 : Fin p → K)
+  let sw := swapTable (D := D) L
+  unfold actual ideal
+  rw [Finset.card_filter,Finset.card_filter,← Equiv.sum_comp sw,
+    Fintype.sum_prod_type,Fintype.sum_prod_type,Finset.mul_sum,Finset.mul_sum]
+  have total : q * Fintype.card (Table (Address k n) (Block K k) D × (Fin s → K)) =
+      ∑ _ : Table (Address k n) (Block K k) D, q * Fintype.card (Fin s → K) := by
+    simp [mul_left_comm]
+  rw [total,← Finset.sum_add_distrib]
+  apply Finset.sum_le_sum
+  intro h _
+  have bound := compare room enc size fit root h head 0 out (strategy (fun a => h a none))
+    (d := 0) Fin.elim0 Fin.elim0 (by omega)
+  have empty (f : (Fin s → K) → Address k n → Block K k) :
+      hist f (d := 0) Fin.elim0 Fin.elim0 = Finset.univ := by
+    ext
+    simp [hist]
+  simp only [empty,Set.range_eq_empty,Finset.card_univ,Finset.card_filter] at bound
+  refine le_trans (le_of_eq ?_) bound
+  congr 1
+  apply Finset.sum_congr rfl
+  intro r _
+  have read := swap_read L (h,r)
+  have label : (fun a => (sw (h,r)).1 a (some (L r a))) = fun a => h a none := by
+    funext a
+    simp [sw,swapTable]
+  change (if run (L r) (fun a g => (sw (h,r)).1 a (some g))
+    (strategy (fun a => (sw (h,r)).1 a (some (L r a)))) = out then 1 else 0) = _
+  rw [label]
+  unfold sw
+  rw [read]
+
+theorem ratio (a b u v q : ℕ) (hu : 0 < u) (hv : 0 < v)
+    (h : u * a ≤ u * b + q * v) :
+    (a : ℚ) / v ≤ (b : ℚ) / v + (q : ℚ) / u := by
+  rw [div_add_div _ _ (by positivity) (by positivity),
+    ← mul_div_mul_right (a : ℚ) v (show (u : ℚ) ≠ 0 by positivity)]
+  apply div_le_div_of_nonneg_right _ (by positivity)
+  rw [mul_comm (a : ℚ),mul_comm (b : ℚ),mul_comm (v : ℚ) (q : ℚ)]
+  exact_mod_cast h
+
+variable [Nonempty D]
+
+def test (code : (Fin s → K) → Address k n → Block K k)
+    (strategy : (Address k n → D) → Game (Address k n) (Block K k) D t q)
+    (out : Bool) (h : Table (Address k n) (Block K k) D) (r : Fin s → K) :=
+  run (code r) (fun a g => h a (some g)) (strategy (fun a => h a (some (code r a)))) = out
+
+def guarantee (w : K) (head : Fin p → K)
+    (strategy : (Address k n → D) → Game (Address k n) (Block K k) D t q)
+    (out : Bool) (expand : Seed → Fin s → K) :=
+    let accept := test (word room size w head) strategy out
+    rate expand accept ≤
+      (ideal (word room size w 0) strategy out : ℚ) /
+        Fintype.card (Table (Address k n) (Block K k) D × (Fin s → K)) +
+      (q : ℚ) / Fintype.card (Block K k) + gap expand accept
+
+include enc fit root in
+theorem seeded (budget : (t+1)*4 ≤ s) (head : Fin p → K)
+    (strategy : (Address k n → D) → Game (Address k n) (Block K k) D t q)
+    (out : Bool) (expand : Seed → Fin s → K) :
+    guarantee room size w head strategy out expand := by
+  unfold guarantee
+  intro accept
+  have eq : rate id accept = (actual (word room size w head) strategy out : ℚ) /
+      Fintype.card (Table (Address k n) (Block K k) D × (Fin s → K)) := by
+    unfold rate actual
+    congr 3
+    ext z
+    simp [accept,test]
+  have h := simulator room enc size fit root budget head strategy out
+  have le : rate id accept ≤
+      (ideal (word room size w 0) strategy out : ℚ) /
+        Fintype.card (Table (Address k n) (Block K k) D × (Fin s → K)) +
+      (q : ℚ) / Fintype.card (Block K k) := by
+    rw [eq]
+    exact ratio _ _ _ _ _ Fintype.card_pos Fintype.card_pos h
+  unfold gap
+  exact le_trans (sub_le_iff_le_add'.mp (le_abs_self (rate expand accept - rate id accept)))
+    (add_le_add le le_rfl)
+
+open StagedFFT (F)
+
+theorem gold (hash : TaggedTree.Node D) (pad : D) (lookup : ℕ → Option T) (getRoot : T → U64)
+    (width vars initial bits : Usize) (x r : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (head : Fin (2^(vars.val + PlainLayout.lanes width)) → F) (q : ℕ)
+        (strategy : AuthPath.View D (bits.val-fold k) →
+          Game (Address k bits.val) (Block F k) D initial.val q)
+        (out : Bool) (expand : Seed → Fin suffix → F),
+        guarantee room size (DomainRoot.value r) head
+          (fun labels => strategy (AuthPath.view hash pad labels)) out expand := by
+  rw [length,count] at fits
+  let encoder := StagedFFT.encode (StagedFFT.inputs len domain length count fits) lookup getRoot r
+  obtain ⟨room,suffix,size,bound,_⟩ :=
+    AdaptiveBlocks.gold_simulator (C := Unit) width vars initial bits x r setup pass encoder
+  refine ⟨room,suffix,size,bound,?_⟩
+  intro table q strategy out expand
+  exact seeded room encoder size rfl (DomainRoot.gold_accepted x r bits pass).2.2
+    (by omega) table (fun labels => strategy (AuthPath.view hash pad labels)) out expand
+
+end
+end lift_budget.PublicLeaf
+
+#print axioms lift_budget.PublicLeaf.fixed_path
+#print axioms lift_budget.PublicLeaf.extend
+#print axioms lift_budget.PublicLeaf.history
+#print axioms lift_budget.PublicLeaf.split_count
+#print axioms lift_budget.PublicLeaf.seen_cons
+#print axioms lift_budget.PublicLeaf.compare
+#print axioms lift_budget.PublicLeaf.swap_read
+#print axioms lift_budget.PublicLeaf.simulator
+#print axioms lift_budget.PublicLeaf.ratio
+#print axioms lift_budget.PublicLeaf.seeded
+#print axioms lift_budget.PublicLeaf.gold
