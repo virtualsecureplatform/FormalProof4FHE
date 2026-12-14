@@ -10,6 +10,73 @@ import subprocess
 import tempfile
 
 
+def extract_quartic(source: Path) -> str:
+    """Share the exact same wide operations with the WHIR seed proof."""
+    gold_ext_rs = (source / "algebra/src/goldilocks/extension.rs").read_text()
+    gold_mod_rs = (source / "algebra/src/modulus/goldilocks/mod.rs").read_text()
+    # The helper models below lower carry conversion, disjoint bit packing
+    # and modular subtraction. Require review if those implementations change.
+    binomial = (source / "algebra/src/extension/binomial_extension.rs").read_text()
+    helpers = []
+    for text, pattern in (
+        (gold_ext_rs, r"^fn add160\(.*?^}"),
+        (gold_ext_rs, r"^fn mul7_160\(.*?^}"),
+        (gold_mod_rs, r"^pub\(crate\) fn reduce160\(.*?^}"),
+        (gold_ext_rs, r"^impl crate::BinomialExtensionParameters<4> for Goldilocks .*?^    fn specialized_mul\(.*?^    }"),
+        (binomial, r"^impl<F: Field [^\n]+const D: usize> Mul\s+for BinomialExtensionField<F, D>.*?^}"),
+    ):
+        helper, = re.findall(pattern, text, re.M | re.S)
+        helpers.append(helper)
+    digest = hashlib.sha256("\n".join(helpers).encode()).hexdigest()
+    if digest != "68a44fa67f5c0f4715e1e5d056ef33264b3536be3d481a07a456d64c2f35399c":
+        raise SystemExit("Review the quartic multiplication bindings and wide arithmetic helpers")
+
+    # Split the actual quartic kernel at its four reductions. Keep the order
+    # and operands of every wide operation, lowering only the input casts
+    # and the transparent Goldilocks constructor.
+    kernel, = re.findall(r"^fn goldilocks_ext4_mul\(.*?^}", gold_ext_rs, re.M | re.S)
+    args = [f"{side}{i}" for side in "ab" for i in range(4)]
+    header = "".join(f"let {x} = {x[0]}[{x[1]}].0 as u128;" for x in args)
+    body = re.sub(r"//[^\n]*", "", kernel.split("use crate::modulus::reduce160;", 1)[1])
+    body = "".join(body.split())
+    if not body.startswith("".join(header.split())):
+        raise SystemExit("Review quartic multiplication input order")
+    body = body[len("".join(header.split())):]
+    quartic = []
+    params = ", ".join(f"{x}: u64" for x in args)
+    for i in range(4):
+        ops, body = body.split(f"letc{i}=Goldilocks::new(reduce160(lo,hi));", 1)
+        ops = ops.replace("let(lo,hi)=", "\n    let (lo, hi) = ")
+        ops = re.sub(r"\b([ab][0-3])\b", r"(\1 as u128)", ops)
+        quartic.append(f"pub fn ext4_mul_c{i}({params}) -> u64 {{{ops}\n    reduce160(lo, hi)\n}}")
+    if body != "[c0,c1,c2,c3]}":
+        raise SystemExit("Review quartic multiplication output order")
+    quartic_rust = "\n\n".join(quartic)
+
+    return f"""pub fn reduce160(lo: u128, hi: u64) -> u64 {{
+    let lo_r = reduce128(lo);
+    sub_reduce(lo_r, hi << 32)
+}}
+
+pub fn add160(lo: u128, hi: u64, prod: u128) -> (u128, u64) {{
+    let (lo2, carry) = lo.overflowing_add(prod);
+    (lo2, hi + if carry {{ 1u64 }} else {{ 0u64 }})
+}}
+
+pub fn mul7_160(lo: u128, hi: u64) -> (u128, u64) {{
+    let lo_lo = (lo as u64) as u128;
+    let lo_hi = (lo >> 64) as u128;
+    let t0 = lo_lo * 7u128;
+    let t1 = lo_hi * 7u128 + (t0 >> 64);
+    let new_lo = (t0 as u64 as u128) + ((t1 as u64 as u128) << 64);
+    let new_hi = hi * 7u64 + (t1 >> 64) as u64;
+    (new_lo, new_hi)
+}}
+
+{quartic_rust}
+"""
+
+
 def extract_whir_checks(source: Path) -> str:
     root = Path(__file__).resolve().parents[1]
     whir_rs = (source / "pcs/src/whir.rs").read_text()
@@ -209,45 +276,6 @@ def extract_whir_checks(source: Path) -> str:
         if snippet not in gold_ext_rs:
             raise SystemExit(f"Expected ext4/ext6 snippet not found in goldilocks/extension.rs: {snippet}")
 
-    # The helper models below lower carry conversion, disjoint bit packing
-    # and modular subtraction. Require review if those implementations change.
-    binomial = (source / "algebra/src/extension/binomial_extension.rs").read_text()
-    helpers = []
-    for text, pattern in (
-        (gold_ext_rs, r"^fn add160\(.*?^}"),
-        (gold_ext_rs, r"^fn mul7_160\(.*?^}"),
-        (gold_mod_rs, r"^pub\(crate\) fn reduce160\(.*?^}"),
-        (gold_ext_rs, r"^impl crate::BinomialExtensionParameters<4> for Goldilocks .*?^    fn specialized_mul\(.*?^    }"),
-        (binomial, r"^impl<F: Field [^\n]+const D: usize> Mul\s+for BinomialExtensionField<F, D>.*?^}"),
-    ):
-        helper, = re.findall(pattern, text, re.M | re.S)
-        helpers.append(helper)
-    digest = hashlib.sha256("\n".join(helpers).encode()).hexdigest()
-    if digest != "68a44fa67f5c0f4715e1e5d056ef33264b3536be3d481a07a456d64c2f35399c":
-        raise SystemExit("Review the quartic multiplication bindings and wide arithmetic helpers")
-
-    # Split the actual quartic kernel at its four reductions. Keep the order
-    # and operands of every wide operation, lowering only the input casts
-    # and the transparent Goldilocks constructor.
-    kernel, = re.findall(r"^fn goldilocks_ext4_mul\(.*?^}", gold_ext_rs, re.M | re.S)
-    args = [f"{side}{i}" for side in "ab" for i in range(4)]
-    header = "".join(f"let {x} = {x[0]}[{x[1]}].0 as u128;" for x in args)
-    body = re.sub(r"//[^\n]*", "", kernel.split("use crate::modulus::reduce160;", 1)[1])
-    body = "".join(body.split())
-    if not body.startswith("".join(header.split())):
-        raise SystemExit("Review quartic multiplication input order")
-    body = body[len("".join(header.split())):]
-    quartic = []
-    params = ", ".join(f"{x}: u64" for x in args)
-    for i in range(4):
-        ops, body = body.split(f"letc{i}=Goldilocks::new(reduce160(lo,hi));", 1)
-        ops = ops.replace("let(lo,hi)=", "\n    let (lo, hi) = ")
-        ops = re.sub(r"\b([ab][0-3])\b", r"(\1 as u128)", ops)
-        quartic.append(f"pub fn ext4_mul_c{i}({params}) -> u64 {{{ops}\n    reduce160(lo, hi)\n}}")
-    if body != "[c0,c1,c2,c3]}":
-        raise SystemExit("Review quartic multiplication output order")
-    quartic_rust = "\n\n".join(quartic)
-
     gold_helper = runpy.run_path(str(root / "scripts/check-hasteboots-gold-arithmetic"))
     gold_rust = gold_helper["extract_pinned_goldilocks_arithmetic"](source)
 
@@ -349,11 +377,6 @@ pub fn gkr_fraction_numer_gold(
     p0 * q1 + p1 * q0
 }}
 
-pub fn reduce160(lo: u128, hi: u64) -> u64 {{
-    let lo_r = reduce128(lo);
-    sub_reduce(lo_r, hi << 32)
-}}
-
 pub fn check_pow_word(word: u64, pow_bits: u32) -> bool {{
     if pow_bits == 0 {{
         true
@@ -364,22 +387,7 @@ pub fn check_pow_word(word: u64, pow_bits: u32) -> bool {{
     }}
 }}
 
-pub fn add160(lo: u128, hi: u64, prod: u128) -> (u128, u64) {{
-    let (lo2, carry) = lo.overflowing_add(prod);
-    (lo2, hi + if carry {{ 1u64 }} else {{ 0u64 }})
-}}
-
-pub fn mul7_160(lo: u128, hi: u64) -> (u128, u64) {{
-    let lo_lo = (lo as u64) as u128;
-    let lo_hi = (lo >> 64) as u128;
-    let t0 = lo_lo * 7u128;
-    let t1 = lo_hi * 7u128 + (t0 >> 64);
-    let new_lo = (t0 as u64 as u128) + ((t1 as u64 as u128) << 64);
-    let new_hi = hi * 7u64 + (t1 >> 64) as u64;
-    (new_lo, new_hi)
-}}
-
-{quartic_rust}
+{extract_quartic(source)}
 
 pub fn ext6_mul_c0(
     a0: u64, a1: u64, a2: u64, a3: u64, a4: u64, a5: u64,
@@ -480,7 +488,8 @@ def main() -> None:
     gold_proof = gold_proof.replace("namespace gold_arithmetic", "namespace whir_check")
     gold_proof = gold_proof.replace("end gold_arithmetic", "end whir_check")
     gold_proof = re.sub(r"^#print axioms .*$", "", gold_proof, flags=re.M)
-    whir_proof = (proof_dir / "WhirCheckProof.lean.in").read_text()
+    quartic = (proof_dir / "GoldQuarticProof.lean.in").read_text()
+    whir_proof = quartic.replace("gold_arithmetic", "whir_check") + (proof_dir / "WhirCheckProof.lean.in").read_text()
 
     tools = root / "build/aeneas-release"
     out = Path(tempfile.mkdtemp(prefix="whir-check-", dir=root / "build"))
