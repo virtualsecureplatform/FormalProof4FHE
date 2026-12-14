@@ -1,0 +1,383 @@
+namespace lift_budget.MaskedEta
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World law)
+open NativeTranscript (Observation Execution)
+open NativeRootMessage (Digest)
+open WhirGoldFour (K values)
+open WhirSharedSumcheck (etaTag)
+open WhirRowSearch (sampled streamKey source)
+open WhirSharedMachine (shared)
+open MeasureTheory ProbabilityTheory
+open scoped Classical
+noncomputable section
+
+/-- Bytes preceding the mask frame can include the full public instance.
+    Allow both representatives of a field coefficient when the word fits. -/
+structure Request where
+  profile : Digest
+  before : Input
+  root : Digest
+  flags : K → Fin 4 → Bool
+
+variable (req : Request)
+
+def preEta (c : K) :=
+  req.before ++ WhirAuxMask.frame req.root (WhirClaimWords.encode c (req.flags c))
+
+def key (c : K) := streamKey req.profile etaTag (preEta req c)
+
+theorem key_inj : Function.Injective (key req) := by
+  intro x y eq
+  have same := WhirRowSearch.injective req.profile etaTag eq
+  have claims := congrArg WhirAuxMask.readClaim same
+  simpa only [preEta,WhirAuxMask.read_claim,WhirClaimWords.decoded] using claims
+
+/-- No sampler timeout is introduced. One is a dummy nonzero result on
+    worlds in which no finite prefix of the native sampler finishes. -/
+def draw (u : World) (c : K) :=
+  if h : ∃ z, sampled req.profile etaTag (preEta req c) (shared u) z then h.choose else 1
+
+theorem unique (u : World) (c : K) {x y : K}
+    (hx : sampled req.profile etaTag (preEta req c) (shared u) x)
+    (hy : sampled req.profile etaTag (preEta req c) (shared u) y) : x = y := by
+  obtain ⟨n,hn⟩ := WhirRowSearch.sampled_values hx
+  obtain ⟨m,hm⟩ := WhirRowSearch.sampled_values hy
+  let phase := source req.profile etaTag (preEta req c)
+  have grow (a b : ℕ) (le : a ≤ b) (z : K)
+      (hz : values a 1 phase u = some (fun _ => z)) :
+      (values b 1 phase u).elim False (fun v => v 0 = z) := by
+    have start : (values a 1 phase u).elim False (fun v => v 0 = z) := by rw [hz]; rfl
+    simp only [values,Option.elim_map,Function.comp_def] at start ⊢
+    exact NativeFieldVectorLaw.event_monotone NativeFields.goldilocksModulus 4 phase
+      (fun cs => CanonicalExtensionSampler.assemble (count := 1) WhirGoldFour.basis cs 0 = z)
+      le start
+  rcases le_total n m with h|h
+  · have e := grow n m h x hn
+    rw [hm] at e
+    exact Eq.symm e
+  · have e := grow m n h y hm
+    rw [hn] at e
+    exact e
+
+theorem finished (u : World) (c z : K)
+    (ok : sampled req.profile etaTag (preEta req c) (shared u) z) :
+    draw req u c = z := by
+  unfold draw
+  split
+  · rename_i h
+    exact unique req u c h.choose_spec ok
+  · rename_i h
+    exact (h ⟨z,ok⟩).elim
+
+theorem zero (u : World) (c : K) :
+    draw req u c = 0 ↔ sampled req.profile etaTag (preEta req c) (shared u) 0 := by
+  refine ⟨?_,finished req u c 0⟩
+  unfold draw
+  split
+  · rename_i h
+    intro eq
+    rw [← eq]
+    exact h.choose_spec
+  · simp
+
+variable {P : Type} (past : World → Execution P) (world : World)
+
+def posterior := law[|{other | (past other).run = (past world).run}]
+
+def retain (u : World) : Execution (P ⊕ Unit) :=
+  WriterT.mk (.inl (past u).run.1,(past u).run.2)
+
+variable (replay : ObservationReplay.Replayable past)
+
+include replay in
+theorem retained : ObservationReplay.Replayable (retain past) where
+  truthful := replay.truthful
+  replay u v same := by simp only [retain,WriterT.run_mk,replay.replay u v same]
+
+theorem singleton {A : Type} [Fintype A] (x : A) [DecidablePred fun y => y = x] :
+    (Finset.univ.filter fun y => y = x).card ≤ 1 := by
+  refine (Finset.card_le_card (t := {x}) ?_).trans (by simp)
+  intro y hy
+  simp only [Finset.mem_filter] at hy
+  exact Finset.mem_singleton.mpr hy.2
+
+include replay in
+theorem untouched (c : K) (fresh : CausalStreamExposure.seen (past world).run.2 (key req c) = false) :
+    posterior past world {u | draw req u c = 0} ≤ 1 / (Fintype.card K : ENNReal) := by
+  let step : P → OracleMachine.Command P Unit := fun p => .read (key req c) 0 8 (fun _ => p)
+  let phase := source req.profile etaTag (preEta req c)
+  have first : CausalStreamExposure.firstRead step (retain past world).run = some phase.pending.input := by
+    change (if 0 < (8:ℕ) ∧ CausalStreamExposure.seen (past world).run.2 (key req c) = false
+      then some (key req c) else none) = some (key req c)
+    rw [ite_eq_left (by exact ⟨by decide,fresh⟩)]
+  have h := WhirGoldFour.scalar step (retained past replay) world phase first
+    (fun x => x = 0) 1 (singleton 0)
+  have fiber : {u | (retain past u).run = (retain past world).run} =
+      {u | (past u).run = (past world).run} := by
+    ext u
+    change ((Sum.inl (past u).run.1 : P ⊕ Unit),(past u).run.2) =
+      (Sum.inl (past world).run.1,(past world).run.2) ↔ (past u).run = (past world).run
+    constructor
+    · intro eq
+      have e := Prod.mk.inj eq
+      exact Prod.ext (Sum.inl.inj e.1) e.2
+    · intro eq
+      rw [eq]
+  rw [fiber,Nat.cast_one,← WhirGoldFour.card] at h
+  refine le_trans (measure_mono ?_) h
+  intro u hu
+  obtain ⟨fuel,hf⟩ := WhirRowSearch.sampled_values ((zero req u c).mp hu)
+  exact ⟨fuel,by rw [hf]; rfl⟩
+
+def touched (log : List Observation) :=
+  Finset.univ.filter fun c => CausalStreamExposure.seen log (key req c) = true
+
+def inputs (log : List Observation) : Finset Input :=
+  (log.filterMap fun
+    | .output x _ (_::_) => some x
+    | _ => none).toFinset
+
+theorem preimage_le {A : Type} [Fintype A] (f : A → Input) (inj : Function.Injective f)
+    (log : List Observation) (s : Finset Input)
+    (contains : ∀ c, f c ∈ inputs log → f c ∈ s) :
+    (Finset.univ.filter fun c => CausalStreamExposure.seen log (f c) = true).card ≤
+      s.card := by
+  apply Finset.card_le_card_of_injOn f _ inj.injOn
+  intro c hc
+  have hit : CausalStreamExposure.seen log (f c) = true :=
+    (Finset.mem_filter.mp hc).2
+  obtain ⟨o,mem,yes⟩ := List.any_eq_true.mp hit
+  apply contains c
+  simp only [inputs,List.mem_toFinset,List.mem_filterMap]
+  refine ⟨o,mem,?_⟩
+  cases o with
+  | output x start bytes =>
+    cases bytes <;> simp [CausalStreamExposure.touches] at yes ⊢
+    exact yes
+  | _ => contradiction
+
+theorem average {A : Type} [Fintype A] [Nonempty A] (S : Finset A) (f : A → ENNReal)
+    (hit : ∀ c ∈ S, f c ≤ 1) (fresh : ∀ c ∉ S, f c ≤ 1 / (Fintype.card A : ENNReal)) :
+    ∑ c, f c ≤ (S.card : ENNReal) + 1 := by
+  let N := (Fintype.card A : ENNReal)
+  have pos : N ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  have fin : N ≠ ⊤ := ENNReal.natCast_ne_top _
+  have point (c : A) : f c ≤ (if c ∈ S then 1 else 0) + 1/N := by
+    by_cases h : c ∈ S
+    · rw [ite_eq_left h]
+      exact le_trans (hit c h) le_self_add
+    · rw [ite_eq_right h,zero_add]
+      exact fresh c h
+  refine le_trans (Finset.sum_le_sum (fun c _ => point c)) (le_of_eq ?_)
+  rw [Finset.sum_add_distrib,← Finset.sum_filter,Finset.filter_mem_eq_inter,
+    Finset.univ_inter,Finset.sum_const,Finset.sum_const,Finset.card_univ,
+    nsmul_eq_mul,nsmul_eq_mul,mul_one,one_div]
+  exact congrArg (_ + ·) (ENNReal.mul_inv_cancel pos fin)
+
+include replay in
+theorem charge :
+    (∑ c : K, posterior past world {u | draw req u c = 0}) ≤
+      ((touched req (past world).run.2).card : ENNReal) + 1 := by
+  apply average
+  · intro c _
+    rw [posterior,cond_apply (ObservationReplay.fiber_measurable replay world)]
+    exact (mul_le_mul_of_nonneg_left (measure_mono Set.inter_subset_left) bot_le).trans (ENNReal.inv_mul_le_one _)
+  · intro c hit
+    apply untouched req past world replay
+    simpa [touched] using hit
+
+variable {W C : Type} [MeasurableSpace W] [Fintype C]
+
+/-- A measurable upper bound suffices even when the observer is specified
+    pointwise and the native sampler has no fixed fuel limit. -/
+def cover (μ : Measure W) (bad : C → Set W) (u : W) :=
+  ∑ c, (toMeasurable μ (bad c)).indicator (fun _ => (1 : ENNReal)) u
+
+theorem cover_mono (μ : Measure W) (bad : C → Set W) (u : W) :
+    ((Finset.univ.filter fun c => u ∈ bad c).card : ENNReal) ≤ cover μ bad u := by
+  rw [Finset.card_filter,Nat.cast_sum]
+  apply Finset.sum_le_sum
+  intro c _
+  by_cases hit : u ∈ bad c
+  · rw [ite_eq_left hit,Nat.cast_one,Set.indicator_of_mem (subset_toMeasurable μ _ hit)]
+  · rw [ite_eq_right hit,Nat.cast_zero]
+    exact bot_le
+
+theorem cover_measurable (μ : Measure W) (bad : C → Set W) : Measurable (cover μ bad) :=
+  Finset.measurable_fun_sum _ fun _ _ => measurable_const.indicator (measurableSet_toMeasurable _ _)
+
+theorem cover_mass (μ : Measure W) (bad : C → Set W) :
+    (∫⁻ u, cover μ bad u ∂μ) = ∑ c, μ (bad c) := by
+  unfold cover
+  rw [lintegral_finsetSum]
+  · exact Finset.sum_congr rfl fun c _ => by
+      rw [lintegral_indicator_const (measurableSet_toMeasurable _ _),one_mul,measure_toMeasurable]
+  · exact fun c _ => measurable_const.indicator (measurableSet_toMeasurable _ _)
+
+variable {H Z : Type} [Fintype H] [Fintype Z]
+
+theorem product_cover (μ : Measure W) (bad : H → C → Set W) (rate : ENNReal)
+    (cost : ∀ h, (∑ c, μ (bad h c)) ≤ rate) (fail : W → H → C → Prop)
+    (sub : ∀ u h c, fail u h c → u ∈ bad h c) :
+    ∃ bound : W → ENNReal, Measurable bound ∧
+      (∀ u, ((∑ h, (Finset.univ.filter fun z : C × Z => fail u h z.1).card : ℕ) : ENNReal) ≤ bound u) ∧
+      (∫⁻ u, bound u ∂μ) ≤ Fintype.card H * (Fintype.card Z * rate) := by
+  let events := fun h (z : C × Z) => bad h z.1
+  refine ⟨fun u => ∑ h, cover μ (events h) u,
+    Finset.measurable_fun_sum _ (fun h _ => cover_measurable μ (events h)),?_,?_⟩
+  · intro u
+    rw [Nat.cast_sum]
+    apply Finset.sum_le_sum
+    intro h _
+    refine le_trans ?_ (cover_mono μ (events h) u)
+    apply Nat.cast_le.mpr
+    apply Finset.card_le_card
+    intro z hz
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, sub u h z.1 (Finset.mem_filter.mp hz).2⟩
+  · rw [lintegral_finsetSum _ (fun h _ => cover_measurable μ (events h))]
+    have one (h : H) : (∫⁻ u, cover μ (events h) u ∂μ) ≤ Fintype.card Z * rate := by
+      rw [cover_mass,Fintype.sum_prod_type_right]
+      simp only [events,Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
+      exact mul_le_mul_of_nonneg_left (cost h) bot_le
+    refine (Finset.sum_le_sum (s := Finset.univ) fun h _ => one h).trans ?_
+    rw [Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
+
+variable {r k n m : ℕ}
+open WhirTableSlots (Tables order)
+open MaskedRoots (Views acceptedRoots choose)
+open MaskedGroups (Pick)
+
+variable (a : Tables r) (hash : TaggedTree.Node Digest) (pad : Digest)
+    (profile : Digest) (before : Views a k n → (Fin r → K) → Input)
+    (flags : Views a k n → (Fin r → K) → K → Fin 4 → Bool)
+
+def request (h : Views a k n) (v : Fin r → K) : Request :=
+  ⟨profile,before h v,(AuthPath.view hash pad (fun j => h (none,j))).digest,flags h v⟩
+
+def challenge (u : World) : Pick Digest r (order a).length k n :=
+  choose a hash pad fun h v => draw (request a hash pad profile before flags h v) u
+
+include replay in
+theorem mean (views : H → Views a k n) (v : Fin r → K) (m limit : ℕ)
+    (budget : ∀ h, (touched (request a hash pad profile before flags (views h) v)
+      (past world).run.2).card ≤ limit) :
+    ∃ bound : World → ENNReal, Measurable bound ∧
+      (∀ u, ((∑ h, MaskedBatch.failures
+        (challenge a hash pad profile before flags u (views h)) v m : ℕ) : ENNReal) ≤ bound u) ∧
+      (∫⁻ u, bound u ∂posterior past world) ≤
+        Fintype.card H * (Fintype.card (Fin m → K) * ((limit : ENNReal) + 1)) := by
+  let R := fun h => request a hash pad profile before flags (views h) v
+  refine product_cover (Z := Fin m → K) (posterior past world)
+    (fun h c => {u | draw (R h) u c = 0}) _ ?_
+    (fun u h c => challenge a hash pad profile before flags u (views h) v c = 0) ?_
+  · intro h
+    exact (charge (R h) past world replay).trans
+      (add_le_add_left (Nat.cast_le.mpr (budget h)) _)
+  · intro u h c hc
+    unfold challenge choose at hc
+    split at hc
+    · exact hc
+    · exact (one_ne_zero hc).elim
+
+/-- Shared hash requests are included as positive reads, even if a hash
+    and transcript request happen to use identical bytes. -/
+def exposure {S A : Type} (step : S → OracleMachine.Command S A) (start : S) (q : ℕ) :=
+  OracleProgram.run (OracleMachine.take (WhirSharedMachine.compile step) q (start,[]))
+
+theorem exposure_log {S A : Type} (step : S → OracleMachine.Command S A) (start : S)
+    (q : ℕ) (u : World) :
+    (exposure step start q u).run.2 =
+      (WhirSharedMachine.history step q start u).2.map WhirSharedMachine.view := by
+  rw [exposure,WhirSharedMachine.simulation]
+  rfl
+
+theorem earlier (c : K) :
+    req.before.length < (key req c).length ∧ req.before <+: key req c := by
+  constructor
+  · rw [key,WhirRowReplay.key_length,preEta,List.length_append,WhirAuxMask.frame,
+      TranscriptFrame.encode_length]
+    omega
+  · unfold key streamKey source preEta TypedFieldRequest.scalarPhase NativeTranscript.beginField
+      NativeExtensionRequest.prepare TypedFieldRequest.prepare NativeTranscript.appendBytes
+      NativeTranscript.absorb
+    simp only [WriterT.run_mk,List.append_assoc]
+    exact List.prefix_append _ _
+
+theorem clean (log : List Observation)
+    (safe : ∀ x ∈ inputs log, x.length ≤ req.before.length ∨ ¬req.before <+: x) :
+    (touched req log).card = 0 := by
+  refine Nat.eq_zero_of_le_zero (preimage_le _ (key_inj req) log ∅ ?_)
+  intro c mem
+  exact ((safe _ mem).elim (not_le.mpr (earlier req c).1) (fun h => h (earlier req c).2)).elim
+
+set_option synthInstance.maxSize 1024
+open PlainHiding (fold)
+open StagedFFT (F)
+open MaskedBatch (rows blocks)
+open MaskedGroups (Layout Strategy)
+open MaskedRoots (watch)
+
+include replay in
+theorem gold (extra : Input → Digest) (cached : ℕ → Bool)
+    (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) (small : bits.val-fold k ≤ 64)
+    (parse : (WhirTableWire.parse a 1 r).isSome = true) :
+    ∃ (layout : Layout r (order a).length) (i : Fin r)
+      (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (v : Fin r → K) (pre : Views a k bits.val → (Fin r → K) → Input)
+        (upper : Views a k bits.val → (Fin r → K) → K → Fin 4 → Bool),
+        let H := MaskedGroups.Table a.ctx layout Digest k bits.val
+        let pick := challenge a hash pad profile pre upper
+        ∃ bound : World → ENNReal, Measurable bound ∧
+          (∫⁻ u, bound u ∂posterior past world) ≤
+            Fintype.card H * (Fintype.card (Fin (2^k) → K) *
+              (((inputs (past world).run.2).card : ENNReal) + 1)) ∧
+          ∀ u, ((∑ h : H, MaskedBatch.failures (pick u (MaskedGroups.spare a.ctx layout h))
+            v (2^k) : ℕ) : ENNReal) ≤ bound u ∧
+          ∀ (heads : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+            (weights : Fin (2^k) → K) (q : ℕ)
+            (see : Strategy Digest r (order a).length k bits.val (2^k) initial.val q)
+            (reject : Views a k bits.val → Bool) (out : Bool),
+            MaskedGroups.bound a.ctx layout extra room (DomainRoot.value root) i weights v
+              (pick u) (watch a hash pad reject see) (rows size heads)
+              (fun tapes => blocks room (DomainRoot.value root) (rows size 0 tapes)) out := by
+  obtain ⟨layout,i,_,_,_,room,suffix,size,space,law⟩ :=
+    MaskedRoots.gold a hash pad extra cached width vars initial bits x root setup pass
+      len domain length count fits small parse
+  refine ⟨layout,i,room,suffix,size,space,?_⟩
+  intro v pre upper
+  obtain ⟨b,meas,le,mass⟩ := mean past world replay a hash pad profile pre upper
+    (MaskedGroups.spare a.ctx layout) v (2^k) (inputs (past world).run.2).card
+    (fun h => preimage_le _ (key_inj _) _ _ (fun _ h => h))
+  refine ⟨b,meas,mass,fun u => ⟨le u,?_⟩⟩
+  intro heads weights q see reject out
+  exact law heads weights v (fun h v => draw (request a hash pad profile pre upper h v) u)
+    q see reject out
+
+end
+end lift_budget.MaskedEta
+
+#print axioms lift_budget.MaskedEta.key_inj
+#print axioms lift_budget.MaskedEta.unique
+#print axioms lift_budget.MaskedEta.finished
+#print axioms lift_budget.MaskedEta.zero
+#print axioms lift_budget.MaskedEta.retained
+#print axioms lift_budget.MaskedEta.singleton
+#print axioms lift_budget.MaskedEta.untouched
+#print axioms lift_budget.MaskedEta.preimage_le
+#print axioms lift_budget.MaskedEta.average
+#print axioms lift_budget.MaskedEta.charge
+#print axioms lift_budget.MaskedEta.cover_mono
+#print axioms lift_budget.MaskedEta.cover_measurable
+#print axioms lift_budget.MaskedEta.cover_mass
+#print axioms lift_budget.MaskedEta.product_cover
+#print axioms lift_budget.MaskedEta.mean
+#print axioms lift_budget.MaskedEta.exposure_log
+#print axioms lift_budget.MaskedEta.earlier
+#print axioms lift_budget.MaskedEta.clean
+#print axioms lift_budget.MaskedEta.gold

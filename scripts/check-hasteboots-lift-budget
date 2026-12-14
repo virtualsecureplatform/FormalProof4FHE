@@ -148,6 +148,27 @@ def check_plain_claim_sources(source):
         bodies = re.findall(rf"^fn {name}\b.*?^}}", core, re.M | re.S)
         if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
             raise SystemExit(f"Review {name} against MaskedRoots.gold")
+    # MaskedEta models the typed scalar request on the classical path.
+    if core.count('let eta: E = transcript.get_challenge(b"WHIR shared multi-root eta v1");') != 2:
+        raise SystemExit("Review the shared eta domain against MaskedEta.key_inj")
+    typed = (source / "helper/src/transcript.rs").read_text()
+    classical = (source / "helper/src/classical_transcript.rs").read_text()
+    sampler = re.findall(r"^impl CanonicalSampler \{.*?^}", typed, re.M | re.S)
+    if len(sampler) != 1 or hashlib.sha256(sampler[0].encode()).hexdigest() != "37739853d7795bc80604faad77db1c0157cc85b8ec1a1949f4c9fe63b5fe01a5":
+        raise SystemExit("Review CanonicalSampler against MaskedEta.untouched")
+    for src, name, digest in (
+        (typed, "get_challenge", "b1ee29a38c898dd0f2b1d1c44b0dccac0982b0366dc3c3979772c11e407123ab"),
+        (typed, "classical_extension", "a699c5269d2e44ccdc8f5fb0daf6df9612cf0777a00e4bbadac0a900f29fd9bd"),
+        (typed, "new_classical_extension", "12b1c78831994f2f8ee4fd9702c5b78db07d62a12574eea0001e45898904851f"),
+        (classical, "field_build", "40893a4551848152463449f0594c806ddfa2bc9da096ad9aab64c18f5c4a4dc1"),
+        (classical, "challenge_extension", "715db90b062e785b6660741e9ad630d978cdd2c858c607a387d3303415811fa9"),
+        (classical, "extension_basis", "18c3dd1da98c19471d52190af8401feb72e40dcd6cea942d01af68e841378f0f"),
+        (classical, "frame", "ee6c30ec80ea6da5261a427f27f3f1c57c1f39560eaba369cb4e37077d7fb1d1"),
+    ):
+        pattern = rf"^(?P<i> *)(?:pub(?:\(crate\))? )?fn {name}\b.*?^(?P=i)}}"
+        bodies = list(re.finditer(pattern, src, re.M | re.S))
+        if len(bodies) != 1 or hashlib.sha256(bodies[0][0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against MaskedEta.gold")
     # The witness trees and the mask tree share the leaf domain through the
     # mask commitment. Later combinations are outside SharedLeaf.gold.
     shared, = re.findall(r"^fn prove_shared_multi_root_inner<.*?^}", core, re.M | re.S)
@@ -1159,6 +1180,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.NativeGoldSimdInverse\n"
         "import FormalProof4FHE.HasteBoots.WhirPlanRange\n"
         "import FormalProof4FHE.HasteBoots.WhirTableWire\n"
+        "import FormalProof4FHE.HasteBoots.WhirClaimWords\n"
         "import FormalProof4FHE.HasteBoots.LiftWhirAndGkr\n", 1
     ) + "\n" + proof.read_text() + "\n" + proof.with_name("LiftCanonicalProof.lean.in").read_text()
       + "\n" + proof.with_name("LiftCanonicalChunk.lean.in").read_text()
@@ -1230,6 +1252,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskedGroups.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedLayout.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedRoots.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskedEta.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1248,6 +1271,7 @@ def main():
          'FormalProof4FHE.HasteBoots.NativeGoldSimdInverse '
          'FormalProof4FHE.HasteBoots.WhirPlanRange '
          'FormalProof4FHE.HasteBoots.WhirTableWire '
+         'FormalProof4FHE.HasteBoots.WhirClaimWords '
          'FormalProof4FHE.HasteBoots.LiftWhirAndGkr >&2; '
          'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
          'backend=$(lake env printenv LEAN_PATH); '
@@ -1467,6 +1491,12 @@ def main():
         "MaskedRoots.position", "MaskedRoots.ordering", "MaskedRoots.slots",
         "MaskedRoots.roots_exact", "MaskedRoots.resolved_slots", "MaskedRoots.branch",
         "MaskedRoots.rejected", "MaskedRoots.shifted", "MaskedRoots.gold",
+        "MaskedEta.key_inj", "MaskedEta.unique", "MaskedEta.finished", "MaskedEta.zero",
+        "MaskedEta.retained", "MaskedEta.singleton", "MaskedEta.untouched",
+        "MaskedEta.preimage_le", "MaskedEta.average", "MaskedEta.charge",
+        "MaskedEta.cover_mono", "MaskedEta.cover_measurable", "MaskedEta.cover_mass",
+        "MaskedEta.product_cover", "MaskedEta.mean", "MaskedEta.exposure_log",
+        "MaskedEta.earlier", "MaskedEta.clean", "MaskedEta.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
