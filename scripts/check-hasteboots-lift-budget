@@ -1217,6 +1217,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskedProbe.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedWire.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedShared.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskedGroups.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1439,6 +1440,13 @@ def main():
         "MaskedShared.couple", "MaskedShared.agree", "MaskedShared.collisions",
         "MaskedShared.charge", "MaskedShared.exchange", "MaskedShared.replace_labels",
         "MaskedShared.simulate", "MaskedShared.gold",
+        "MaskedGroups.frame_inj", "MaskedGroups.address", "MaskedGroups.code_address",
+        "MaskedGroups.thin", "MaskedGroups.witness", "MaskedGroups.collisions",
+        "MaskedGroups.locate_code", "MaskedGroups.flip_twice", "MaskedGroups.shuffle_label",
+        "MaskedGroups.shuffle_query", "MaskedGroups.probe_exact", "MaskedGroups.poll_exact",
+        "MaskedGroups.compile_eq", "MaskedGroups.couple", "MaskedGroups.agree",
+        "MaskedGroups.charge", "MaskedGroups.exchange", "MaskedGroups.replace_labels",
+        "MaskedGroups.simulate", "MaskedGroups.shifted", "MaskedGroups.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

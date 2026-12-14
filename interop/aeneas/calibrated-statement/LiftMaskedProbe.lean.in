@@ -143,15 +143,15 @@ theorem pivot (test : Rows K r k → Prop) (i : Fin r)
       (Finset.mem_filter.mp (Finset.mem_product.mp hy).2).2 rest
 
 
-/-- A probe targets one witness row, the whole group or the reconstructed mask. -/
-abbrev Guess (K : Type) (r d k : ℕ) := ((Fin r × Block K k) ⊕ Rows K r k) ⊕ Rows K d k
+/-- A probe targets a witness group containing row i, all rows or the mask. -/
+abbrev Guess (K : Type) (r d k : ℕ) := ((Fin r × Block K k × (Rows K r k → Prop)) ⊕ Rows K r k) ⊕ Rows K d k
 
 variable (room : fold k ≤ n) (w : K) (coords : Fin d → E →ₗ[K] K)
     (z : Fin m → E) (η : E)
 
 def matchesBlock (a : Address k n) (g : Guess K r d k) (y : Rows K r k) : Prop :=
   match g with
-  | .inl (.inl (i,b)) => y i = b
+  | .inl (.inl (i,b,test)) => y i = b ∧ test y
   | .inl (.inr b) => y = b
   | .inr b => rebuild room w coords z η a y = b
 
@@ -163,8 +163,8 @@ theorem thin (i : Fin r) (u : Fin d) (nz : coords u (coeff r η i) ≠ 0)
   | inl g =>
     cases g with
     | inl g =>
-      obtain ⟨j,b⟩ := g
-      exact pivot _ j (fun _ _ hx hy _ => Eq.trans (show _ = b from hx) (Eq.symm hy))
+      obtain ⟨j,b,test⟩ := g
+      exact pivot _ j (fun _ _ hx hy _ => hx.1.trans hy.1.symm)
     | inr b =>
       exact pivot _ i (fun _ _ hx hy _ => congrFun (Eq.trans (show _ = b from hx) (Eq.symm hy)) i)
   | inr b =>
