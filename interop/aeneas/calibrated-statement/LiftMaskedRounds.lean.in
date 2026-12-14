@@ -1,0 +1,167 @@
+namespace lift_budget.MaskedRounds
+open FormalProof4FHE.HasteBoots
+open WhirSharedSumcheck (State honest boolean endpoints eval_fold)
+open MaskedBatch (offset combined claims recover recover_exact)
+noncomputable section
+variable {E B : Type} [_root_.Field E] {r m : ℕ}
+
+def project (s : WhirSharedSumcheck.State E) : Fin 3 → E :=
+  let h := honest (s.size / 2) s.row s.weight
+  ![h 0, s.sigma - h 0 - h 0 - h 2, h 2]
+
+theorem exact_poly (s : WhirSharedSumcheck.State E) (ok : s.Correct) (even : 2*(s.size/2) = s.size) :
+    project s = honest (s.size / 2) s.row s.weight := by
+  have eq := endpoints (s.size/2) s.row s.weight
+  rw [even,show WhirSharedSumcheck.dot s.size s.row s.weight = s.sigma from ok] at eq
+  unfold boolean at eq
+  funext i
+  fin_cases i
+  · rfl
+  · let h := honest (s.size/2) s.row s.weight
+    change s.sigma - h 0 - h 0 - h 2 = h 1
+    unfold h
+    rw [← eq]
+    ring
+  · rfl
+
+theorem next (s : WhirSharedSumcheck.State E) (ok : s.Correct) (even : 2*(s.size/2) = s.size) (x : E) :
+    (s.next (project s) x).Correct := by
+  rw [exact_poly s ok even]
+  exact (eval_fold _ _ _ x).symm
+
+def extend (v : Fin m → E) (i : ℕ) := if h : i < m then v ⟨i,h⟩ else 0
+
+def start (weights table : Fin m → E) (sigma : E) : WhirSharedSumcheck.State E :=
+  ⟨m,extend table,extend weights,sigma⟩
+
+theorem start_ok (weights table : Fin m → E) :
+    (start weights table (MaskedBatch.dot weights table)).Correct := by
+  simp only [WhirSharedSumcheck.State.Correct,start,WhirSharedSumcheck.dot,MaskedBatch.dot,
+    LinearMap.sum_apply,LinearMap.smul_apply,LinearMap.proj_apply,smul_eq_mul]
+  rw [← Fin.sum_univ_eq_sum_range]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp [extend,mul_comm]
+
+/- The challenge callback receives the accumulated transcript state and
+    the three canonical coefficients. It can use a fixed shared oracle. -/
+variable {T : Type} (encode : E → B) (draw : T → (Fin 3 → B) → E × T)
+
+def run : ℕ → T → WhirSharedSumcheck.State E →
+    List ((Fin 3 → B) × E) × T × WhirSharedSumcheck.State E
+  | 0, tr, s => ([],tr,s)
+  | n+1, tr, s =>
+    let p := project s
+    let msg := encode ∘ p
+    let q := draw tr msg
+    let tail := run n q.2 (s.next p q.1)
+    ((msg,q.1)::tail.1,tail.2)
+
+theorem correct (n : ℕ) (tr : T) (s : WhirSharedSumcheck.State E)
+    (ok : s.Correct) (size : 2^n ∣ s.size) :
+    (run encode draw n tr s).2.2.Correct := by
+  induction n generalizing tr s with
+  | zero => exact ok
+  | succ n ih =>
+    obtain ⟨k,hk⟩ := size
+    rw [pow_succ,mul_comm _ 2,mul_assoc] at hk
+    have even : 2 * (s.size / 2) = s.size := by omega
+    simp only [run]
+    apply ih _ _ (next s ok even _)
+    change 2^n ∣ s.size / 2
+    exact ⟨k,by omega⟩
+
+variable {F : Type} [_root_.Field F] [Algebra F E]
+
+theorem cancel (weights : Fin m → E) (x : Fin r → Fin m → F)
+    (mask : Fin m → E) (η : E) (pads : Fin r → E) (pad : E) :
+    offset η (pads + claims weights x) (pad + MaskedBatch.dot weights mask) -
+      offset η pads pad = MaskedBatch.dot weights (combined η x mask) := by
+  have h := MaskedBatch.offset_exact weights x mask η
+    (pads + claims weights x) (pad + MaskedBatch.dot weights mask)
+  rw [add_sub_cancel_right,add_sub_cancel_right] at h
+  rw [h]
+  abel
+
+variable (init : E → B → B → T) (pick : E → E) (weights : Fin m → E)
+  (v : Fin r → E) (n : ℕ)
+
+/-- Fix the masked witness claims and the public prefix. The sender
+    accumulates the real claims before appending the combined pad. -/
+def sender (x : Fin r → Fin m → F) (z : MaskedBatch.MaskCoins E m) :=
+  let c := z.1 + MaskedBatch.dot weights z.2
+  let η := pick c
+  let otp := offset η (v - claims weights x) z.1
+  let sigma := offset η (claims weights x) (MaskedBatch.dot weights z.2)
+  (encode c, η, encode otp, run encode draw n (init η (encode c) (encode otp))
+    (start weights (combined η x z.2) sigma))
+
+/-- Only public masked claims, a fresh masked scalar and an independent
+    extension table are needed for the initial sumcheck. -/
+def simulator (z : MaskedBatch.MaskCoins E m) :=
+  let η := pick z.1
+  let table := η^r • z.2
+  let otp := offset η v z.1 - MaskedBatch.dot weights table
+  (encode z.1, η, encode otp, run encode draw n (init η (encode z.1) (encode otp))
+    (start weights table (offset η v z.1 - otp)))
+
+theorem coupled (x : Fin r → Fin m → F) (z : MaskedBatch.MaskCoins E m)
+    (ne : pick z.1 ≠ 0) :
+    sender encode draw init pick weights v n x
+      (MaskedBatch.rerandomize weights x (fun _ => pick) v z) =
+      simulator encode draw init pick weights v n z := by
+  unfold sender simulator
+  simp only [MaskedBatch.rerandomize,Equiv.coe_fn_mk,sub_add_cancel,
+    MaskedBatch.offset_exact,sub_sub_cancel]
+  rw [show offset (pick z.1) (claims weights x)
+      (MaskedBatch.dot weights (recover (pick z.1) x z.2)) =
+      MaskedBatch.dot weights (combined (pick z.1) x (recover (pick z.1) x z.2)) from
+        (MaskedBatch.sigma _ _ _ _).symm, recover_exact _ ne]
+
+open WhirGoldFour (K)
+open WhirMultiProof (Quartic extValue)
+open scoped Classical
+
+def wire (x : K) := WhirClaimWords.encode x (fun _ => false)
+
+theorem canonical (a : Quartic) (i : Fin 4) :
+    (wire (extValue a) i).val = NativeFieldRepresentation.goldCanonical (a i) := by
+  simp only [wire,WhirClaimWords.encode,WhirClaimWords.word,extValue,
+    LinearEquiv.apply_symm_apply,WhirMultiProof.baseValue]
+  simp
+  exact NativeFieldRepresentation.goldValue_val _
+
+/-- Equality of counts for every test on successful nonzero challenges,
+    including all coefficients, the challenge history and the final state.
+    The prefix and masked claims are fixed throughout the permutation. -/
+theorem gold (drawK : T → (Fin 3 → Quartic) → K × T)
+    (initK : K → Quartic → Quartic → T) (pickK : K → K)
+    (ws : Fin m → K) (vs : Fin r → K) (x : Fin r → Fin m → StagedFFT.F)
+    (test : Quartic × K × Quartic × List ((Fin 3 → Quartic) × K) × T ×
+      WhirSharedSumcheck.State K → Prop) :
+    (Finset.univ.filter fun z =>
+      let res := sender wire drawK initK pickK ws vs n x z
+      res.2.1 ≠ 0 ∧ test res).card =
+    (Finset.univ.filter fun z =>
+      let res := simulator wire drawK initK pickK ws vs n z
+      res.2.1 ≠ 0 ∧ test res).card := by
+  rw [Finset.card_filter,Finset.card_filter,
+    ← Equiv.sum_comp (MaskedBatch.rerandomize ws x (fun _ => pickK) vs)]
+  apply Finset.sum_congr rfl
+  intro z _
+  by_cases ne : pickK z.1 = 0
+  · simp only [sender,simulator,MaskedBatch.rerandomize,Equiv.coe_fn_mk,sub_add_cancel,ne,
+      ne_eq,not_true_eq_false,false_and,ite_false]
+  · rw [coupled wire drawK initK pickK ws vs n x z ne]
+
+end
+end lift_budget.MaskedRounds
+
+#print axioms lift_budget.MaskedRounds.exact_poly
+#print axioms lift_budget.MaskedRounds.next
+#print axioms lift_budget.MaskedRounds.start_ok
+#print axioms lift_budget.MaskedRounds.correct
+#print axioms lift_budget.MaskedRounds.cancel
+#print axioms lift_budget.MaskedRounds.coupled
+#print axioms lift_budget.MaskedRounds.canonical
+#print axioms lift_budget.MaskedRounds.gold

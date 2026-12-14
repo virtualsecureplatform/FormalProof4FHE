@@ -151,8 +151,19 @@ def check_plain_claim_sources(source):
     opening, = re.findall(r"^    pub fn open_deferred_multi_root_blinded_inner<.*?^    }",
                           whir, re.M | re.S)
     plain, marker, _ = opening.partition("                let mut terms: Vec<(usize, Vec<F>)>")
-    if not marker or hashlib.sha256(plain.encode()).hexdigest() != "4875b98e6b5f7c3a1ab62b0de8b296e6423d5872e803b39d7785401613908dde":
+    if not marker or hashlib.sha256(plain.encode()).hexdigest() != "a8a852270a3787fd5a4e39b1c03e971e21ab6c336c64dd5fc1f2b42371b69ee0":
         raise SystemExit("Review the plain mask pad allocation against AuxPad.gold")
+    # The calibrated hiding argument serializes each scalar as a function
+    # of its field value. Include both paths returning the mask claim.
+    for name, digest in (
+        ("projective_sumcheck_poly", "9f08e1b4fd12b67027a9f038f9243b9ee026f0db98a7c56333255f4b52ad6291"),
+        ("prove_sumcheck_rounds_with_offset", "1377824a7a370b71c2394f2fac174a6f2c9b8b195d567bc208df9768abd8e118"),
+        ("prove_shared_multi_root_inner", "3c97605cc2b53d1539368ebde0c16089a534ae34ae438075a375eee794255656"),
+        ("verify_shared_multi_root_inner", "a3fc1cdc511167a2118db4df8a141b0fff772f23ab30c8178c48949ab7c75226"),
+    ):
+        bodies = re.findall(rf"^(?:pub )?fn {name}<.*?^}}", core, re.M | re.S)
+        if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against MaskedRounds.coupled")
     # MaskedEta models the typed scalar request on the classical path.
     if core.count('let eta: E = transcript.get_challenge(b"WHIR shared multi-root eta v1");') != 2:
         raise SystemExit("Review the shared eta domain against MaskedEta.key_inj")
@@ -178,10 +189,10 @@ def check_plain_claim_sources(source):
     # mask commitment. Later combinations are outside SharedLeaf.gold.
     shared, = re.findall(r"^fn prove_shared_multi_root_inner<.*?^}", core, re.M | re.S)
     prefix, marker, _ = shared.partition('    let eta: E = transcript.get_challenge(')
-    if not marker or hashlib.sha256(prefix.encode()).hexdigest() != "4bc833e973a5b83f99530a2063dea0d6b6852fa6ef60b989f2203b4e1d4cdd67":
+    if not marker or hashlib.sha256(prefix.encode()).hexdigest() != "a1832c1bef98426344434d52bcc567992f19b51ebcaeff23495dbfdf9c96315a":
         raise SystemExit("Review the shared mask tree against SharedLeaf.gold")
     combined, marker, _ = shared.partition('    let num_rounds = params.num_rounds();')
-    if not marker or hashlib.sha256(combined.encode()).hexdigest() != "163a1b46521a9343524f8b16dc9553a67f71809bd3e56ceb2ce2c80c74298dfd":
+    if not marker or hashlib.sha256(combined.encode()).hexdigest() != "52168a2879aaacf2c5ae422fa4a294a5b83d8d3a781496b45fa19aed9df8f5dc":
         raise SystemExit("Review the combined table and sumcheck inputs against MaskedBatch.gold")
     for name, stop, digest in (
         ("open_many", "use rayon::prelude::*;",
@@ -195,6 +206,8 @@ def check_plain_claim_sources(source):
             raise SystemExit(f"Review the plain {name} claim against CanonicalBatch.agree")
     extension = source / "algebra/src/extension"
     embedding = (extension / "binomial_extension.rs").read_text()
+    if "fncanonicalized(self)->Self{Self{value:self.value.map(Field::canonicalized),}}" not in re.sub(r"\s+", "", embedding):
+        raise SystemExit("Review extension normalization against MaskedRounds.canonical")
     helper = (extension / "helper.rs").read_text()
     if ("fnfrom_base(b:F)->Self{Self{value:field_to_array(b),}}" not in re.sub(r"\s+", "", embedding)
             or "fnfield_to_array<F:Field,constD:usize>(x:F)->[F;D]{"
@@ -1283,6 +1296,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxCursor.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxSession.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxOracle.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskedRounds.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1552,6 +1566,8 @@ def main():
         "AuxOracle.Route.read", "AuxOracle.Route.probe", "AuxOracle.finish_same",
         "AuxOracle.Route.finish", "AuxOracle.combined", "AuxOracle.address_width",
         "AuxOracle.gold",
+        "MaskedRounds.exact_poly", "MaskedRounds.next", "MaskedRounds.start_ok", "MaskedRounds.correct",
+        "MaskedRounds.cancel", "MaskedRounds.coupled", "MaskedRounds.canonical", "MaskedRounds.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
