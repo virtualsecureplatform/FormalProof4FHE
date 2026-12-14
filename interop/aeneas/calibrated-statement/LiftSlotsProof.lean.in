@@ -1,0 +1,41 @@
+namespace lift_slots
+open FormalProof4FHE.HasteBoots
+open WhirTableSlots (Tables Valid key count)
+open WhirSlotScan (spent)
+
+theorem reserve_exact (x y : Usize) :
+    if y.val ≤ x.val then
+      ∃ z : Usize, reserve_lift_slots x y = ok (some z) ∧ z.val = x.val - y.val
+    else
+      reserve_lift_slots x y = ok none := by
+  have h := Usize.checked_sub_bv_spec x y
+  unfold reserve_lift_slots
+  cases e : Usize.checked_sub x y with
+  | none =>
+    rw [e] at h
+    rw [ite_eq_right (Nat.not_le.mpr h)]
+  | some z =>
+    rw [e] at h
+    rw [ite_eq_left h.1]
+    exact ⟨z, rfl, h.2.1⟩
+
+theorem reserve_valid {n cap : ℕ} (a : Tables n) (valid : Valid a cap)
+    (seen : Finset (Fin n)) (unique : Set.InjOn (key a) seen)
+    (i : Fin n) (fresh : ∀ j ∈ seen, key a i ≠ key a j)
+    (x y : Usize) (budget : x.val = n - spent a seen) (size : y.val = count a i) :
+    ∃ z : Usize, reserve_lift_slots x y = ok (some z) ∧
+      z.val = n - spent a (insert i seen) := by
+  have h := reserve_exact x y
+  have fits : y.val ≤ x.val := by
+    rw [budget, size]
+    exact WhirTableSlots.reserve a valid seen unique i fresh
+  rw [ite_eq_left fits] at h
+  obtain ⟨z, okz, hz⟩ := h
+  refine ⟨z, okz, ?_⟩
+  have miss : i ∉ seen := fun hi => fresh i hi rfl
+  rw [hz, budget, size, spent, spent, Finset.sum_insert miss]
+  omega
+
+#print axioms reserve_exact
+#print axioms reserve_valid
+end lift_slots

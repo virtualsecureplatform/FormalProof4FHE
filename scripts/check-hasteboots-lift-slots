@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Translate the actual LiftWHIR allocation guard and check its Lean refinement."""
+
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def extract(path):
+    source = path.read_text()
+    helper, = re.findall(r"^fn reserve_lift_slots\(.*?^}", source, re.M | re.S)
+    resolver, = re.findall(r"^fn resolve_lift_groups<.*?^}", source, re.M | re.S)
+    if "let mut remaining_slots = n;" not in resolver or not re.search(
+        r"remaining_slots = reserve_lift_slots\(remaining_slots, gsize\)\s*"
+        r"\.ok_or\(Error\(\"LiftWHIR group slots exceed table count\"\)\)\?;\s*"
+        r"let mut slots = vec!\[None; gsize\];", resolver
+    ):
+        raise SystemExit("Review budget initialization and guard placement")
+    return helper + "\n"
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=root.parent / "HasteBoots")
+    args = parser.parse_args()
+    tools = root / "build/aeneas-release"
+    out = Path(tempfile.mkdtemp(prefix="lift-slots-", dir=root / "build"))
+    print(f"LiftWHIR guard proof output: {out}", flush=True)
+    rs, ir = out / "lift_slots.rs", out / "lift_slots.llbc"
+    rs.write_text(extract(args.source / "pcs/src/whir.rs"))
+    subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+                    "--", "--crate-name=lift_slots", "--crate-type=lib", rs], check=True)
+    subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error",
+                    "-dest", out, ir], check=True)
+    lean = out / "LiftSlots.lean"
+    generated = lean.read_text()
+    if re.search(r"\b(axiom|sorry|admit)\b", generated):
+        raise SystemExit("Incomplete translation")
+    proof = root / "interop/aeneas/calibrated-statement/LiftSlotsProof.lean.in"
+    lean.write_text(generated.replace(
+        "import Aeneas\n",
+        "import Aeneas.Std\nimport FormalProof4FHE.HasteBoots.WhirSlotScan\n", 1
+    ) + "\n" + proof.read_text())
+    result = subprocess.run(
+        [root / "scripts/in-container", "bash", "-euc",
+         'lake build FormalProof4FHE.HasteBoots.WhirSlotScan >&2; '
+         'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+         'backend=$(lake env printenv LEAN_PATH); '
+         'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
+         "bash", f"/workspace/{lean.relative_to(root)}"],
+        stdout=subprocess.PIPE, text=True,
+    )
+    print(result.stdout, end="")
+    result.check_returncode()
+    for name in ("reserve_exact", "reserve_valid"):
+        match = re.search(rf"'lift_slots\.{name}' depends on axioms:\s*\[([^\]]*)\]", result.stdout)
+        if not match or not {s.strip() for s in match[1].split(",")} <= {
+            "propext", "Classical.choice", "Quot.sound"
+        }:
+            raise SystemExit(f"Missing or unexpected axioms for {name}")
+
+
+if __name__ == "__main__":
+    main()
