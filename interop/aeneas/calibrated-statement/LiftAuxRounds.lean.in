@@ -1,0 +1,384 @@
+namespace lift_budget.AuxRounds
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirMultiProof (Quartic)
+open AuxCursor (Tape Slot Trial End Plan Strategy Coins pad)
+open PublicLeaf (Table Game Uniform)
+open scoped Classical
+noncomputable section
+
+variable {P A B D M X : Type} {limit j t q : ℕ}
+
+abbrev Event (P M : Type) (limit : ℕ) := Slot → Trial P limit → K → M → Bool
+
+def observe (e : Event P M limit) (x : Tape) (m : M) : End P limit → Bool
+  | none => false
+  | some (s,a) => e s a (pad s x) m
+
+/-- Fix a mask and a tape during the leaf game. Only the terminal
+    branch gets to inspect the reserved four words. -/
+def compile (e : Event P M limit) (x : Tape) (m : M) :
+    {j t q : ℕ} → Plan P A B D limit j t q → Game A B D t q
+  | _, _, _, .abort => .done false
+  | _, _, _, .stop space a => .done (e ⟨_,space⟩ a (pad ⟨_,space⟩ x) m)
+  | _, _, _, .take _ space next => compile e x m (next (AuxCursor.chunk space x))
+  | _, _, _, .read a next => .read a (fun b => compile e x m (next b))
+  | _, _, _, .probe a g next => .probe a g (fun d => compile e x m (next d))
+
+variable (e : Event P M limit)
+
+theorem run (x : Tape) (m : M) (code : A → B) (h : A → B → D)
+    (game : Plan P A B D limit j t q) (opened : Set A) :
+    PublicLeaf.run code h (compile e x m game) =
+      observe e x m (AuxCursor.play x code (fun _ => h) opened game) := by
+  induction game generalizing opened with
+  | abort | stop => rfl
+  | take n space next ih => exact ih (AuxCursor.chunk space x) opened
+  | read a next ih => exact ih (code a) (insert a opened)
+  | probe a g next ih => exact ih (h a g) opened
+
+theorem sim (x : Tape) (m : M) (code : A → B) (h : Table A B D)
+    (game : Plan P A B D limit j t q) (opened : Set A) :
+    PublicLeaf.sim h code opened (compile e x m game) =
+      observe e x m (AuxCursor.play x code (AuxCursor.simulated code h) opened game) := by
+  induction game generalizing opened <;>
+    simp only [compile,AuxCursor.play,PublicLeaf.sim,observe,AuxCursor.simulated, *]
+
+variable [Fintype M]
+
+def fresh (out : End P limit) (b : Bool) :=
+  ∑ c : K, ∑ m : M, if (match out with
+    | none => false
+    | some (s,a) => e s a c m) = b then 1 else (0 : ℕ)
+
+/-- The decision to stop may depend on every earlier allocation.
+    Translate the unused slot while keeping the decision fixed. -/
+theorem rotate {f : Tape → End P limit} (stable : AuxCursor.Stable f) (b : Bool) (x : Tape) :
+    (∑ c : K, ∑ m : M, if observe e (AuxCursor.move f c x) m (f (AuxCursor.move f c x)) = b
+      then 1 else (0 : ℕ)) = fresh e (f x) b := by
+  simp only [AuxCursor.same stable]
+  unfold AuxCursor.move fresh
+  cases f x with
+  | none => rfl
+  | some z =>
+    rcases z with ⟨s,a⟩
+    simp only [observe,AuxCursor.adjusted]
+    exact Equiv.sum_comp (Equiv.addLeft (pad s x))
+      (fun c => ∑ m : M, if e s a c m = b then 1 else (0 : ℕ))
+
+theorem average {f : Tape → End P limit} (stable : AuxCursor.Stable f) (b : Bool) :
+    Fintype.card K * (∑ x : Tape, ∑ m : M,
+      if observe e x m (f x) = b then 1 else (0 : ℕ)) =
+      ∑ x : Tape, fresh e (f x) b := by
+  let h := fun x => ∑ m : M, if observe e x m (f x) = b then 1 else (0 : ℕ)
+  calc
+    _ = ∑ c : K, ∑ x, h (AuxCursor.perm stable c x) := by
+      have eq (c : K) := Equiv.sum_comp (AuxCursor.perm stable c) h
+      simp only [eq,Finset.sum_const,Finset.card_univ,smul_eq_mul]
+      rfl
+    _ = _ := by
+      rw [Finset.sum_comm]
+      exact Finset.sum_congr rfl fun x _ => rotate e stable b x
+
+variable [Fintype X] [Fintype A] [Fintype B] [Fintype D] [DecidableEq A] [DecidableEq B]
+  (policy : Strategy P A B D limit j t q)
+
+def prefixRun (zero : X → A → B) (z : Coins A B D X) (x : Tape) :=
+  AuxCursor.play x (zero z.2) (AuxCursor.simulated (zero z.2) z.1) ∅
+    (policy (fun a => z.1 a none))
+
+def real (codes : Tape → X → A → B) (b : Bool) :=
+  ∑ x : Tape, ∑ m : M, ∑ z : Coins A B D X,
+    if observe e x m (AuxCursor.result policy codes x z) = b then 1 else (0 : ℕ)
+
+def ideal (zero : X → A → B) (b : Bool) :=
+  ∑ z : Coins A B D X, ∑ x : Tape, fresh e (prefixRun policy zero z x) b
+
+theorem result (codes : Tape → X → A → B) (b : Bool) :
+    (∑ x : Tape, ∑ m : M, PublicLeaf.actual (codes x)
+      (fun labels => compile e x m (policy labels)) b) = real e policy codes b := by
+  simp only [PublicLeaf.actual,Finset.card_filter,real,AuxCursor.result,run _ _ _ _ _ _ ∅]
+  rfl
+
+theorem independent (zero : X → A → B) (b : Bool) :
+    Fintype.card K * (∑ x : Tape, ∑ m : M, PublicLeaf.ideal zero
+      (fun labels => compile e x m (policy labels)) b) = ideal e policy zero b := by
+  simp only [PublicLeaf.ideal,Finset.card_filter,sim,ideal]
+  conv_lhs =>
+    arg 2
+    enter [2,x]
+    rw [Finset.sum_comm]
+  rw [Finset.sum_comm,Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro z _
+  apply average e (f := prefixRun policy zero z)
+  intro x s a ok
+  exact (AuxCursor.causal _ _ _ _ x s a ok).2
+
+theorem transfer (codes : Tape → X → A → B) (zero : X → A → B)
+    (law : ∀ x, Uniform (codes x) zero t) (width : Fintype.card B = Fintype.card K) (b : Bool) :
+    Fintype.card K * real e policy codes b ≤ ideal e policy zero b +
+      Fintype.card Tape * Fintype.card M * q * Fintype.card (Coins A B D X) := by
+  have h := Finset.sum_le_sum (s := Finset.univ) fun x _ =>
+    Finset.sum_le_sum (s := Finset.univ) fun m _ =>
+      PublicLeaf.simulate (law x) (fun labels => compile e x m (policy labels)) b
+  simp only [width,Finset.sum_add_distrib,← Finset.mul_sum,
+    Finset.sum_const,Finset.card_univ,smul_eq_mul,result,independent] at h
+  exact h.trans (le_of_eq (by unfold Coins; ring))
+
+open StagedFFT (F)
+open MaskedRounds (wire sender simulator)
+
+abbrev View (T : Type) := Quartic × K × Quartic × List ((Fin 3 → Quartic) × K) × T ×
+  WhirSharedSumcheck.State K
+
+/-- Data and continuations chosen at the end of the adaptive prefix. -/
+structure Batch (T : Type) (r m : ℕ) where
+  weights : Fin m → K
+  masked : Fin r → K
+  draw : T → (Fin 3 → Quartic) → K × T
+  init : K → Quartic → Quartic → T
+  test : View T → Bool
+
+variable {T : Type} {r m : ℕ} (n : ℕ)
+  (context : Slot → Trial P limit → Batch T r m)
+  (rows : Slot → Trial P limit → Fin r → Fin m → F)
+
+def drawEta (a : Trial P limit) (u : InputIndexedOracle.World) :=
+  MaskedEta.draw { a.req with flags := fun _ _ => false } u
+
+def pick (a : Trial P limit) := drawEta a a.world
+
+def atWorld (a : Trial P limit) (u : InputIndexedOracle.World) (c : Quartic) (η : K) :=
+  WhirRowSearch.sampled a.req.profile WhirSharedSumcheck.etaTag
+    (a.req.before ++ WhirAuxMask.frame a.req.root c) (WhirSharedMachine.shared u) η
+
+def sampled (a : Trial P limit) := atWorld a a.world
+
+theorem finished (a : Trial P limit) (c η : K) (done : sampled a (wire c) η) :
+    pick a c = η :=
+  MaskedEta.finished { a.req with flags := fun _ _ => false } a.world c η done
+
+def accept (a : Trial P limit) (test : View T → Bool) (v : View T) :=
+  if v.2.1 = 0 then false else if sampled a v.1 v.2.1 then test v else false
+
+def honest : Event P (Fin m → K) limit := fun s a c mask =>
+  let p := context s a
+  accept a p.test (sender wire p.draw p.init (pick a) p.weights p.masked n (rows s a) (c,mask))
+
+theorem reserved (s : Slot) (a : Trial P limit) (x : Tape) (mask : Fin m → K) :
+    observe (honest n context rows) x mask (some (s,a)) =
+      honest n context rows s a (pad s (AuxPad.clear x)) mask := by
+  rw [AuxCursor.cleared]
+  rfl
+
+def simulated : Event P (Fin m → K) limit := fun s a c mask =>
+  let p := context s a
+  accept a p.test (simulator wire p.draw p.init (pick a) p.weights p.masked n (c,mask))
+
+theorem pair {C D : Type} [Fintype C] [Fintype D]
+    (p : Equiv.Perm (C × D)) (f g : C → D → Bool)
+    (same : ∀ z, f (p z).1 (p z).2 = g z.1 z.2) (b : Bool) :
+    (∑ c : C, ∑ d : D, if f c d = b then 1 else (0 : ℕ)) =
+    (∑ c : C, ∑ d : D, if g c d = b then 1 else (0 : ℕ)) := by
+  have h := Equiv.sum_comp p (fun z => if f z.1 z.2 = b then 1 else (0 : ℕ))
+  simp only [same,Fintype.sum_prod_type] at h
+  exact h.symm
+
+theorem equal (out : End P limit) (b : Bool) :
+    fresh (honest n context rows) out b = fresh (simulated n context) out b := by
+  cases out with
+  | none => simp only [fresh]
+  | some z =>
+    rcases z with ⟨s,a⟩
+    let p := context s a
+    let x := rows s a
+    let perm := MaskedBatch.rerandomize p.weights x (fun _ => pick a) p.masked
+    simp only [fresh]
+    refine pair perm (honest n context rows s a) (simulated n context s a) ?_ b
+    intro z
+    change accept a p.test (sender wire p.draw p.init (pick a) p.weights p.masked n x (perm z)) =
+      accept a p.test (simulator wire p.draw p.init (pick a) p.weights p.masked n z)
+    by_cases ne : pick a z.1 = 0
+    · simp only [accept,sender,simulator,perm,MaskedBatch.rerandomize,Equiv.coe_fn_mk,
+        sub_add_cancel,ne,ite_true]
+    · exact congrArg (accept a p.test)
+        (MaskedRounds.coupled wire p.draw p.init (pick a) p.weights p.masked n x z ne)
+
+theorem bridge (codes : Tape → X → A → B) (zero : X → A → B)
+    (law : ∀ x, Uniform (codes x) zero t) (width : Fintype.card B = Fintype.card K) (b : Bool) :
+    Fintype.card K * real (honest n context rows) policy codes b ≤
+      ideal (simulated n context) policy zero b +
+      Fintype.card Tape * Fintype.card (Fin m → K) * q * Fintype.card (Coins A B D X) := by
+  refine (transfer (honest n context rows) policy codes zero law width b).trans ?_
+  simp only [ideal,equal,le_refl]
+
+open PlainHiding (fold)
+open AdaptiveBlocks (Address)
+open AuxPad (Leaf Pool)
+
+theorem gold (cached : ℕ → Bool) (bits : Usize) (x root : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (size : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : fold 15 ≤ bits.val, ∀ (budget : ℕ)
+      (strategy : Strategy P (Address 15 bits.val) Leaf D limit 0 106 budget) (b : Bool),
+      Fintype.card K * real (honest n context rows) strategy
+        (fun y => PublicLeaf.word room (by decide : 2^15 = 32280+488)
+          (DomainRoot.value root) (AuxPad.clear y)) b ≤
+      ideal (simulated n context) strategy
+        (PublicLeaf.word room (by decide : 2^15 = 32280+488) (DomainRoot.value root) 0) b +
+      Fintype.card Tape * Fintype.card (Fin m → K) * budget * Fintype.card (Pool D bits.val) := by
+  rw [length,size] at fits
+  have room : fold 15 ≤ bits.val := by
+    have h := (Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp fits
+    exact le_trans (by decide : fold 15 ≤ 15) h
+  refine ⟨room,?_⟩
+  intro budget strategy b
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length size fits)
+    cached (DomainRoot.value root)
+  let fit : 2^15 = 32280+488 := by decide
+  exact bridge strategy n context rows
+    (fun y => PublicLeaf.word room fit (DomainRoot.value root) (AuxPad.clear y))
+    (PublicLeaf.word room fit (DomainRoot.value root) 0)
+    (fun y => PublicLeaf.uniform room enc fit rfl
+      (DomainRoot.gold_accepted x root bits pass).2.2 (by decide : (106+1)*4 ≤ 488)
+      (AuxPad.clear y) 0) AuxCursor.width b
+
+open InputIndexedOracle (World Input)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open NativeFields (goldilocksModulus)
+open NativeTranscript (finishField)
+open WhirRowSearch (source streamKey)
+open AuxOracle (patch H Addr)
+
+/-- Replaying the scalar draw only needs its own stream. The completion
+    receipt may change, so reconstruct it in the destination world. -/
+theorem replay {pr : Digest} {tag xs : Input} {u v : World} {z : K}
+    (same : ∀ j, v (.inl (streamKey pr tag xs,j)) = u (.inl (streamKey pr tag xs,j)))
+    (hit : WhirRowSearch.sampled pr tag xs (shared u) z) :
+    WhirRowSearch.sampled pr tag xs (shared v) z := by
+  obtain ⟨f,st,tr,done,rfl⟩ := hit
+  let prog := NativeFieldVector.collect goldilocksModulus f
+    (NativeFieldVector.initial (source pr tag xs) 4)
+  have replay := ObservationReplay.replay_of_same (OracleProgram.run_replay prog) u v
+    (by
+      intro c hc
+      obtain ⟨o,ho,mem⟩ := Finset.mem_biUnion.mp hc
+      have obs := List.mem_toFinset.mp ho
+      unfold prog at obs
+      rw [NativeFieldVector.run_collect] at obs
+      obtain ⟨off,ys,rfl⟩ := NativeFieldObservationScope.execute_only _ _ _ _ _ obs
+      obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp mem
+      exact same (off+j))
+  have status := NativeFieldVector.request_status goldilocksModulus f
+    (NativeExtensionRequest.prepare (TypedFieldRequest.prepare ⟨xs,pr⟩ .scalar) 4 7) tag 4 (shared u)
+  change NativeFieldVector.StatusValid (WhirRowSearch.draw pr tag xs f (shared u)).1 at status
+  change (WhirRowSearch.draw pr tag xs f (shared u)).1 = _ at done
+  rw [done] at status
+  change st.remaining = 0 at status
+  have eq := (congrArg Prod.fst replay).trans
+    (WhirRowReplay.collect_done pr tag f (pre := xs) (u := u) (tr := tr) le_rfl done)
+  unfold prog at eq
+  rw [NativeFieldVector.run_collect] at eq
+  refine ⟨f,st,(finishField (shared v) st.phase).run.1,?_,rfl⟩
+  unfold TypedFieldRequest.extension NativeExtensionRequest.request
+  simp only [one_mul,NativeFieldVector.run_request,NativeFieldVector.driveExecute,
+    WhirSharedMachine.collect_shared]
+  change (NativeFieldVector.finishExecute (shared v)
+    (NativeFieldVector.execute goldilocksModulus f (NativeFieldVector.initial (source pr tag xs) 4) v).1).1 = _
+  rw [eq,NativeFieldVector.finishExecute,ite_eq_left status]
+
+variable {d : ℕ} (ctx : Digest) (h : H d)
+
+theorem unchanged (a : Trial P limit) (c : Quartic) (η : K) :
+    atWorld a (patch ctx h a.world) c η ↔ sampled a c η := by
+  let pre := a.req.before ++ WhirAuxMask.frame a.req.root c
+  let key := streamKey a.req.profile WhirSharedSumcheck.etaTag pre
+  have same (j : ℕ) : patch ctx h a.world (.inl (key,j)) = a.world (.inl (key,j)) := by
+    apply OraclePosterior.override_unseen
+    intro mem
+    obtain ⟨⟨i,_|b,k⟩,_,e⟩ := Finset.mem_image.mp mem
+    · contradiction
+    · simp only [AuxOracle.coord,Sum.inl.injEq,Prod.mk.injEq] at e
+      have l := congrArg List.length e.1
+      have label : WhirAuxMask.label.length = 22 := by decide
+      have width : 2^PlainHiding.fold 15 = 4 := by decide
+      unfold key pre at l
+      rw [WhirRowReplay.key_length] at l
+      simp only [AuxOracle.frame,LeafROM.frame,WhirAuxMask.frame,TranscriptFrame.encode_length,
+        WhirGateWire.scalar_size,List.length_append,List.length_ofFn,
+        TranscriptFrame.littleEndian_length,List.length_cons,List.length_nil,label,width] at l
+      omega
+  exact ⟨replay (fun j => (same j).symm),replay same⟩
+
+theorem pick_same (a : Trial P limit) (c : K) :
+    drawEta a (patch ctx h a.world) c = pick a c := by
+  by_cases hit : ∃ η, sampled a (wire c) η
+  · obtain ⟨η,done⟩ := hit
+    rw [finished a c η done]
+    exact MaskedEta.finished { a.req with flags := fun _ _ => false } _ _ _
+      ((unchanged ctx h a (wire c) η).mpr done)
+  · have no : ¬ ∃ η, atWorld a (patch ctx h a.world) (wire c) η :=
+      fun ⟨η,hη⟩ => hit ⟨η,(unchanged ctx h a _ _).mp hη⟩
+    unfold pick drawEta MaskedEta.draw
+    split
+    · next hm => exact (no hm).elim
+    · split
+      · next hm => exact (hit hm).elim
+      · rfl
+
+def sharedSender : Event P (Fin m → K) limit := fun s a c mask =>
+  let p := context s a
+  let u := patch ctx h a.world
+  let v := sender wire p.draw p.init (drawEta a u) p.weights p.masked n (rows s a) (c,mask)
+  if v.2.1 = 0 then false else if atWorld a u v.1 v.2.1 then p.test v else false
+
+theorem shared_same :
+    sharedSender n context rows ctx h = honest n context rows := by
+  funext s a c mask
+  simp only [sharedSender,honest,accept,funext (pick_same ctx h a),unchanged]
+
+def sharedReal (strategy : Strategy P (Addr d) Leaf Digest limit 0 106 q)
+    (codes : Tape → X → Addr d → Leaf) (b : Bool) :=
+  ∑ x : Tape, ∑ mask : Fin m → K, ∑ z : Coins (Addr d) Leaf Digest X,
+    if observe (sharedSender n context rows ctx z.1) x mask
+      (AuxCursor.result strategy codes x z) = b then 1 else (0 : ℕ)
+
+theorem shared_gold (cached : ℕ → Bool) (bits : Usize) (x root : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (size : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : fold 15 ≤ bits.val, ∀ (budget : ℕ)
+      (strategy : Strategy P (Address 15 bits.val) Leaf Digest limit 0 106 budget) (b : Bool),
+      Fintype.card K * sharedReal n context rows ctx strategy
+        (fun y => PublicLeaf.word room (by decide : 2^15 = 32280+488)
+          (DomainRoot.value root) (AuxPad.clear y)) b ≤
+      ideal (simulated n context) strategy
+        (PublicLeaf.word room (by decide : 2^15 = 32280+488) (DomainRoot.value root) 0) b +
+      Fintype.card Tape * Fintype.card (Fin m → K) * budget * Fintype.card (Pool Digest bits.val) := by
+  simp only [sharedReal,shared_same]
+  exact gold (D := Digest) n context rows cached bits x root pass len domain length size fits
+
+end
+end lift_budget.AuxRounds
+
+#print axioms lift_budget.AuxRounds.run
+#print axioms lift_budget.AuxRounds.sim
+#print axioms lift_budget.AuxRounds.rotate
+#print axioms lift_budget.AuxRounds.average
+#print axioms lift_budget.AuxRounds.result
+#print axioms lift_budget.AuxRounds.independent
+#print axioms lift_budget.AuxRounds.transfer
+#print axioms lift_budget.AuxRounds.finished
+#print axioms lift_budget.AuxRounds.reserved
+#print axioms lift_budget.AuxRounds.pair
+#print axioms lift_budget.AuxRounds.equal
+#print axioms lift_budget.AuxRounds.bridge
+#print axioms lift_budget.AuxRounds.gold
+#print axioms lift_budget.AuxRounds.replay
+#print axioms lift_budget.AuxRounds.unchanged
+#print axioms lift_budget.AuxRounds.pick_same
+#print axioms lift_budget.AuxRounds.shared_same
+#print axioms lift_budget.AuxRounds.shared_gold

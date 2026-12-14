@@ -1297,6 +1297,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxSession.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxOracle.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedRounds.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxRounds.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1568,6 +1569,11 @@ def main():
         "AuxOracle.gold",
         "MaskedRounds.exact_poly", "MaskedRounds.next", "MaskedRounds.start_ok", "MaskedRounds.correct",
         "MaskedRounds.cancel", "MaskedRounds.coupled", "MaskedRounds.canonical", "MaskedRounds.gold",
+        "AuxRounds.run", "AuxRounds.sim", "AuxRounds.rotate", "AuxRounds.average",
+        "AuxRounds.result", "AuxRounds.independent", "AuxRounds.transfer", "AuxRounds.finished",
+        "AuxRounds.reserved", "AuxRounds.pair", "AuxRounds.equal", "AuxRounds.bridge",
+        "AuxRounds.gold", "AuxRounds.replay", "AuxRounds.unchanged", "AuxRounds.pick_same",
+        "AuxRounds.shared_same", "AuxRounds.shared_gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
