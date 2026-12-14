@@ -1,0 +1,125 @@
+namespace lift_budget.SlotState
+open alloc.vec
+
+variable {F E H T O Tree Plain : Type}
+
+theorem limit : (UScalar.cast .Usize core.num.U32.MAX).val = 2^32-1 := by
+  rw [UScalar.cast_val_eq]
+  rw [UScalarTy.Usize_numBits_eq]
+  rcases System.Platform.numBits_eq with eq | eq <;> rw [eq] <;> decide
+
+theorem narrow (i : Usize) (bound : i.val < 2^32) :
+    (UScalar.cast .U32 i).val = i.val := by
+  rw [UScalar.cast_val_eq]
+  exact Nat.mod_eq_of_lt bound
+
+def finish (E : Type) (hash : Hash H O Tree Plain) (owner : T) (evals : Vec F)
+    (r w i n : Usize) (tree : Tree) (ctx : O) (tails : Vec (Vec F)) (root : U32 × U32 → O) :=
+  whir.finish_lift_slot E hash (BuiltinFn _ _) (owner,evals) (r,w) (i,n) tree ctx tails
+    (fun p => ok (root p))
+
+def expected (E H Plain : Type) (owner : T) (evals : Vec F) (r i n : Usize)
+    (tree : Tree) (ctx : O) (tails : Vec (Vec F)) (root : U32 × U32 → O) :
+    whir.Commitment O × T × whir.LiftState F E H O Tree Plain :=
+  let index := UScalar.cast .U32 i
+  let count := UScalar.cast .U32 n
+  let digest := root (index,count)
+  (⟨digest⟩,owner,⟨r,evals,Vec.new _,tree,index,count,digest,ctx,tails,()⟩)
+
+theorem exact_slot (E : Type) (hash : Hash H O Tree Plain) (owner : T) (evals : Vec F)
+    (r w i n : Usize) (tree : Tree) (ctx : O) (tails : Vec (Vec F)) (root : U32 × U32 → O) :
+    finish E hash owner evals r w i n tree ctx tails root =
+      ok (if i.val < n.val ∧ n.val < 2^32 ∧ 0 < r.val ∧ 0 < w.val ∧ r.val*w.val = evals.val.length
+        then some (expected E H Plain owner evals r i n tree ctx tails root) else none) := by
+  unfold finish whir.finish_lift_slot
+  simp only [lift,bind_tc_ok,BuiltinFn,bne_iff_ne]
+  have hi : (i >= n) ↔ n.val ≤ i.val := Iff.rfl
+  have cap : (n > UScalar.cast .Usize core.num.U32.MAX) ↔ 2^32-1 < n.val := by
+    change (UScalar.cast .Usize core.num.U32.MAX).val < n.val ↔ _
+    rw [limit]
+  have hz (v : Usize) : v = 0#usize ↔ v.val = 0 := by
+    constructor
+    · rintro rfl; rfl
+    · exact fun h => UScalar.eq_of_val_eq h
+  simp only [hi,cap,hz]
+  by_cases h : i.val < n.val ∧ n.val < 2^32 ∧ 0 < r.val ∧ 0 < w.val
+  · simp only [ite_eq_right (by omega : ¬ n.val ≤ i.val),
+      ite_eq_right (by omega : ¬ 2^32-1 < n.val),ite_eq_right (by omega : ¬ r.val = 0),
+      ite_eq_right (by omega : ¬ w.val = 0),h.1,h.2.1,h.2.2.1,h.2.2.2,true_and]
+    have spec := Usize.checked_mul_bv_spec r w
+    cases em : r.checked_mul w with
+    | none =>
+      rw [em] at spec
+      have bound : evals.val.length ≤ Usize.max := evals.property
+      rw [ite_eq_right (by omega : ¬ r.val*w.val = evals.val.length)]
+    | some words =>
+      rw [em] at spec
+      have eq : words = evals.len ↔ r.val*w.val = evals.val.length := by
+        rw [← spec.2.1]
+        exact ⟨fun e => congrArg UScalar.val e,fun e => UScalar.eq_of_val_eq e⟩
+      simp only [ne_eq,eq,ite_not]
+      split <;> rfl
+  · split_ifs <;> first | rfl | omega
+
+/-- Arbitrary digest and tree types keep hash security separate from state transfer. -/
+theorem handoff (hash : Hash H O Tree Plain) (table kept : PackedTable U64)
+    (l : LiftRowLayout) (n lanes width r i count : Usize) (phys : Vec U64)
+    (tree : Tree) (ctx outer : O) (tails : Vec (Vec U64)) (root : U32 × U32 → O)
+    (c : whir.Commitment O) (owner : PackedTable U64)
+    (state : whir.LiftState U64 E H O Tree Plain) (wrapped : State U64 E H O Tree Plain)
+    (prepare : Retained.create table l n lanes width = ok (.Ok (kept,phys)))
+    (slot : finish E hash kept phys r width i count tree ctx tails root =
+      ok (some (c,owner,state)))
+    (wrap : wrap_lift_slot hash (owner,state) outer = ok wrapped) :
+    wrapped.table = table ∧ wrapped.inner = .Lifted state ∧ wrapped.context = outer ∧
+    state.evals = phys ∧ state.phys_rows = l.phys_rows ∧ state.row_codewords.val = [] ∧
+    state.tree = tree ∧ state.zk_tails = tails ∧ state.context = ctx ∧
+    state.group_index.val = i.val ∧ state.group_size.val = count.val ∧
+    i.val < count.val ∧ count.val < 2^32 ∧ c.root = state.bound_root ∧
+    state.bound_root = root (state.group_index,state.group_size) := by
+  rw [exact_slot] at slot
+  split at slot
+  · rename_i h
+    obtain ⟨index,cap,_,positive,words⟩ := h
+    obtain ⟨same,_,_,size,_⟩ := Retained.lengths prepare
+    have rows : r = l.phys_rows :=
+      UScalar.eq_of_val_eq (Nat.eq_of_mul_eq_mul_right positive (words.trans size))
+    unfold expected at slot
+    cases slot
+    unfold wrap_lift_slot at wrap
+    cases wrap
+    exact ⟨same,rfl,rfl,rfl,rows,rfl,rfl,rfl,rfl,narrow i (by omega),narrow count cap,
+      index,cap,rfl,rfl⟩
+  · cases slot
+
+theorem opening_source (hash : Hash H O Tree Plain) (table kept : PackedTable U64)
+    (l : LiftRowLayout) (n lanes width r i count : Usize) (phys : Vec U64)
+    (tree : Tree) (ctx outer : O) (tails : Vec (Vec U64)) (root : U32 × U32 → O)
+    (c : whir.Commitment O) (owner : PackedTable U64)
+    (state : whir.LiftState U64 E H O Tree Plain) (wrapped : State U64 E H O Tree Plain)
+    (prepare : Retained.create table l n lanes width = ok (.Ok (kept,phys)))
+    (slot : finish E hash kept phys r width i count tree ctx tails root =
+      ok (some (c,owner,state)))
+    (wrap : wrap_lift_slot hash (owner,state) outer = ok wrapped)
+    (valid : RowMap.Valid l) (p cells : Usize) (hp : p < state.phys_rows)
+    (geometry : n.val = l.row_map.val.length*cells.val) :
+    wrapped.inner = .Lifted state ∧
+    ∃ xs src, first_lift_rows l = ok xs ∧
+      lift_source_row wrapped.table.values.deref xs.deref p cells wrapped.table.width = ok src ∧
+      src.val.length = cells.val*wrapped.table.width.val ∧
+      Padding.Lanes src.val (RowCopy.block state.evals.val width.val p.val)
+        cells.val wrapped.table.width.val lanes.val 0#u64 := by
+  obtain ⟨same,inner,_,evals,rows,_⟩ := handoff hash table kept l n lanes width r i count phys
+    tree ctx outer tails root c owner state wrapped prepare slot wrap
+  rw [rows] at hp
+  refine ⟨inner,?_⟩
+  rw [evals,same,← (Retained.lengths prepare).1]
+  exact Retained.source valid p cells hp geometry prepare
+
+end lift_budget.SlotState
+
+#print axioms lift_budget.SlotState.limit
+#print axioms lift_budget.SlotState.narrow
+#print axioms lift_budget.SlotState.exact_slot
+#print axioms lift_budget.SlotState.handoff
+#print axioms lift_budget.SlotState.opening_source

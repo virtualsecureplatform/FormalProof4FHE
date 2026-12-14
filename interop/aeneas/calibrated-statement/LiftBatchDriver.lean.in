@@ -1,0 +1,183 @@
+namespace lift_budget.BatchDriver
+
+theorem count_exact (total : Usize) :
+    ∃ count, lift_batch_count total = ok count ∧ count.val = (total.val + 15) / 16 := by
+  have b : LIFT_ROW_BATCH.val = 16 := by unfold LIFT_ROW_BATCH; rfl
+  have zero : (0#usize).val = 0 := by decide
+  have one : (1#usize).val = 1 := by decide
+  unfold lift_batch_count
+  by_cases h : total = 0#usize
+  · rw [ite_eq_left h,h]
+    exact ⟨_,rfl,by rw [zero]⟩
+  have nz : total.val ≠ 0 := fun e => h (UScalar.eq_of_val_eq (e.trans zero.symm))
+  have bound : total.val ≤ Usize.max := by scalar_tac
+  obtain ⟨a,ea,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := total) (y := 1#usize) (by omega))
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.div_spec a (y := LIFT_ROW_BATCH) (by omega))
+  rw [b] at vd
+  obtain ⟨c,ec,vc⟩ := WP.spec_imp_exists (Usize.add_spec (x := d) (y := 1#usize) (by omega))
+  exact ⟨c,by simp only [ite_eq_right h,ea,ed,ec,bind_tc_ok],by omega⟩
+
+def window (total index : ℕ) := List.range' (index * 16) (min 16 (total - index * 16))
+
+theorem range_exact (total i : Usize) (lt : i.val < (total.val + 15) / 16) :
+    ∃ a b, lift_batch_range total i = ok (a,b) ∧
+      a.val = i.val * 16 ∧ a.val < b.val ∧ b.val ≤ total.val ∧
+      List.range' a.val (b.val - a.val) = window total.val i.val := by
+  have batch : LIFT_ROW_BATCH.val = 16 := by unfold LIFT_ROW_BATCH; rfl
+  have bound : total.val ≤ Usize.max := by scalar_tac
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := i) (y := LIFT_ROW_BATCH) (by rw [batch]; omega))
+  rw [batch] at va
+  obtain ⟨r,er,vr,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := total) (y := a) (by omega))
+  simp only [lift_batch_range,ea,er,bind_tc_ok]
+  by_cases small : r < LIFT_ROW_BATCH
+  · rw [ite_eq_left small]
+    have s : r.val < LIFT_ROW_BATCH.val := small
+    exact ⟨a,total,rfl,va,by omega,le_rfl,by unfold window; rw [va]; congr 1; omega⟩
+  have s : LIFT_ROW_BATCH.val ≤ r.val := Nat.le_of_not_gt small
+  obtain ⟨e,ee,ve⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := a) (y := LIFT_ROW_BATCH) (by omega))
+  rw [ite_eq_right small,ee]
+  exact ⟨a,e,rfl,va,by omega,by omega,by unfold window; rw [va]; congr 1; omega⟩
+
+def windows (total : ℕ) := (List.range ((total+15)/16)).map (window total)
+
+theorem cover_from (total i k : ℕ) (count : i+k = (total+15)/16) :
+    ((List.range' i k).map (window total)).flatten =
+      List.range' (i * 16) (total - i*16) := by
+  induction k generalizing i with
+  | zero =>
+    rw [Nat.sub_eq_zero_of_le (by omega : total ≤ i * 16)]
+    rfl
+  | succ k ih =>
+    rw [List.range'_succ,List.map_cons,List.flatten_cons,ih (i+1) (by omega)]
+    unfold window
+    by_cases short : total - i*16 ≤ 16
+    · rw [Nat.min_eq_right short,Nat.sub_eq_zero_of_le (by omega : total ≤ (i+1)*16),
+        List.range'_zero,List.append_nil]
+    rw [Nat.min_eq_left (by omega),Nat.add_mul,Nat.one_mul,List.range'_append_1]
+    congr 1
+    omega
+
+theorem cover (total : ℕ) : (windows total).flatten = List.range total := by
+  unfold windows
+  rw [List.range_eq_range',cover_from _ 0 _ (by omega),List.range_eq_range']
+  simp
+
+variable {P : Type}
+abbrev Visitor (P : Type) := core.ops.function.FnMut P Usize Unit
+
+def run (step : P → List ℕ → Result (Unit × P)) (s : P) :
+    List (List ℕ) → Result P
+  | [] => ok s
+  | w :: ws => do
+    let (_,s') ← step s w
+    run step s' ws
+
+-- The client prepares and feeds one batch for the requested interval.
+def UsesRanges (visit : Visitor P) (total : Usize)
+    (step : P → List ℕ → Result (Unit × P)) :=
+  ∀ s i a b, lift_batch_range total i = ok (a,b) → a.val = i.val * 16 → a.val < b.val → b.val ≤ total.val →
+    visit.call_mut s i = step s (List.range' a.val (b.val - a.val))
+
+theorem visit_loop (visit : Visitor P) (step : P → List ℕ → Result (Unit × P))
+    (total count : Usize) (s : P) (i : Usize) (k : ℕ)
+    (uses : UsesRanges visit total step) (number : count.val = (total.val + 15) / 16)
+    (gap : i.val + k = count.val) :
+    visit_hash_batches_loop visit count s i =
+      run step s ((List.range' i.val k).map (window total.val)) := by
+  induction k generalizing i s with
+  | zero =>
+    have stop : ¬ i < count := by change ¬ i.val < count.val; omega
+    unfold visit_hash_batches_loop
+    rw [loop]
+    unfold visit_hash_batches_loop.body
+    simp only [ite_eq_right stop]
+    rfl
+  | succ k ih =>
+    have go : i < count := by change i.val < count.val; omega
+    obtain ⟨a,b,range,start,lt,le,eq⟩ := range_exact total i (by omega)
+    have call := uses s i a b range start lt le
+    rw [eq] at call
+    have bound : count.val ≤ Usize.max := by scalar_tac
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    unfold visit_hash_batches_loop
+    rw [loop]
+    unfold visit_hash_batches_loop.body
+    simp only [ite_eq_left go,call,List.range'_succ,List.map_cons,run]
+    cases h : step s (window total.val i.val) with
+    | fail _ => rfl
+    | div => rfl
+    | ok p =>
+      simp only [ej,bind_tc_ok]
+      rw [← vj]
+      exact ih p.2 j (by omega)
+
+theorem visit_exact (visit : Visitor P) (step : P → List ℕ → Result (Unit × P))
+    (total : Usize) (s : P) (uses : UsesRanges visit total step) :
+    (do let count ← lift_batch_count total
+        visit_hash_batches visit count s) = run step s (windows total.val) := by
+  obtain ⟨c,ec,vc⟩ := count_exact total
+  simp only [ec,bind_tc_ok,windows,List.range_eq_range']
+  exact visit_loop visit step total c s 0#usize _ uses vc (by simp [vc])
+
+
+-- Replay an arbitrary stateful callback using the first row of each
+-- nonempty window. The bound is automatic for all scheduled windows.
+def replay (visit : Visitor P) (s : P) (rows : List ℕ) : Result (Unit × P) :=
+  let i := rows.headD 0 / 16
+  if h : i ≤ Usize.max then visit.call_mut s (Usize.ofNatCore i (by scalar_tac)) else .fail .panic
+
+theorem callback_order (visit : Visitor P) (total : Usize) (s : P) :
+    (do let count ← lift_batch_count total
+        visit_hash_batches visit count s) = run (replay visit) s (windows total.val) := by
+  apply visit_exact
+  intro state i a b _ start lt _
+  have head : (List.range' a.val (b.val-a.val)).headD 0 = a.val := by
+    rw [show b.val - a.val = b.val - a.val - 1 + 1 by omega,List.range'_succ]
+    rfl
+  have bound : i.val ≤ Usize.max := by scalar_tac
+  unfold replay
+  simp only [head]
+  simp only [start,Nat.mul_div_cancel _ (by decide : 0 < 16),dite_eq_left bound]
+  rfl
+
+open BatchPlacement
+
+theorem ordered_rows {F : Type} (total : ℕ) (bs : List (Batch F))
+    (encode : ℕ → alloc.vec.Vec F × alloc.vec.Vec F)
+    (ordered : bs.map (fun b => b.val) = (windows total).map (List.map encode)) :
+    encodedRows bs = (List.range total).map encode := by
+  have aux : ∀ ws : List (List ℕ),
+      (ws.map (List.map encode)).flatten = ws.flatten.map encode := by
+    intro ws
+    induction ws with
+    | nil => rfl
+    | cons w ws ih => simp only [List.map_cons,List.flatten_cons,List.map_append,ih]
+  change (bs.map (fun b => b.val)).flatten = _
+  rw [ordered,aux,cover]
+
+theorem stream_equivalent {F : Type} (total : Usize) (bs : List (Batch F))
+    (whole : Batch F) (initial : Buffer F)
+    (encode : ℕ → alloc.vec.Vec F × alloc.vec.Vec F)
+    (ordered : bs.map (fun b => b.val) = (windows total.val).map (List.map encode))
+    (full : whole.val = (List.range total.val).map encode)
+    (capacity : initial.val.length = total.val) :
+    ∃ codes out, place_lift_batch whole initial 0#usize = ok (codes,out) ∧
+      schedule initial 0#usize bs = ok (codes.val,out) := by
+  exact same_as_full bs whole initial (by rw [ordered_rows total.val bs encode ordered,full])
+    (by rw [full,List.length_map,List.length_range,capacity])
+
+end lift_budget.BatchDriver
+
+#print axioms lift_budget.BatchDriver.count_exact
+#print axioms lift_budget.BatchDriver.range_exact
+#print axioms lift_budget.BatchDriver.cover_from
+#print axioms lift_budget.BatchDriver.cover
+#print axioms lift_budget.BatchDriver.visit_loop
+#print axioms lift_budget.BatchDriver.visit_exact
+#print axioms lift_budget.BatchDriver.ordered_rows
+#print axioms lift_budget.BatchDriver.stream_equivalent
+#print axioms lift_budget.BatchDriver.callback_order

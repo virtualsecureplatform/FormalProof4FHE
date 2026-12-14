@@ -1,0 +1,144 @@
+namespace lift_budget.Retained
+open alloc.vec RowCopy
+
+abbrev create (table : PackedTable U64) (l : LiftRowLayout) (n lanes width : Usize) :=
+  prepare_lift_input ops (BuiltinFn _ _) (BuiltinFn _ _) table l n lanes width
+    (lift_zero_row ops) GoldRows.eqPair
+
+def Buffers (table : PackedTable U64) (l : LiftRowLayout) (n lanes width : Usize)
+    (phys : Vec U64) :=
+  (table.width = lanes ∧ table.values.val.length = n.val*lanes.val ∧
+    GoldRows.pack l table.values.deref width = ok (.Ok phys)) ∨
+  (table.width ≠ lanes ∧ ∃ padded,
+    lift_pad_cells GoldRows.cp table.values.deref n table.width lanes 0#u64 = ok (some padded) ∧
+    GoldRows.pack l padded.deref width = ok (.Ok phys))
+
+theorem prepared (table kept : PackedTable U64) (l : LiftRowLayout) (n lanes width : Usize)
+    (phys : Vec U64) :
+    create table l n lanes width = ok (.Ok (kept,phys)) ↔
+      kept = table ∧ Buffers kept l n lanes width phys := by
+  have pack_eq (s : Slice U64) :
+      lift_extract Goldilocks.Insts.CoreMarkerCopy (BuiltinFn _ _) (BuiltinFn _ _) l s width 0#u64
+        (lift_zero_row ops) GoldRows.eqPair = GoldRows.pack l s width := rfl
+  unfold create prepare_lift_input
+  simp only [PackedTable.impl.width,PackedTable.impl.values,bind_tc_ok,lift,bne_iff_ne]
+  constructor
+  · intro h
+    split at h
+    · rename_i direct
+      cases mul : n.checked_mul lanes with
+      | none => rw [mul] at h; cases h
+      | some size =>
+        have prod := Usize.checked_mul_bv_spec n lanes
+        rw [mul] at prod h
+        simp only at h
+        split at h
+        · cases h
+        · rename_i ne
+          have len : table.values.val.length = n.val*lanes.val :=
+            (congrArg (fun x : Usize => x.val) (of_not_not ne)).trans prod.2.1
+          simp only [Goldilocks.Insts.Lift_budgetField.zero,bind_tc_ok] at h
+          rw [pack_eq] at h
+          cases run : GoldRows.pack l table.values.deref width with
+          | fail _ | div => rw [run] at h; cases h
+          | ok r =>
+            rw [run] at h
+            cases r with
+            | Err => cases h
+            | Ok xs =>
+              cases h
+              exact ⟨rfl,.inl ⟨direct,len,run⟩⟩
+    · rename_i padded
+      simp only [Goldilocks.Insts.Lift_budgetField.zero,bind_tc_ok] at h
+      simp only [pack_eq] at h
+      cases pad : lift_pad_cells Goldilocks.Insts.CoreMarkerCopy table.values.deref n table.width lanes 0#u64 with
+      | fail _ | div => rw [pad] at h; cases h
+      | ok o =>
+        rw [pad,bind_tc_ok] at h
+        cases o with
+        | none => cases h
+        | some buf =>
+          simp only at h
+          cases run : GoldRows.pack l buf.deref width with
+          | fail _ | div => rw [run] at h; cases h
+          | ok r =>
+            rw [run] at h
+            cases r with
+            | Err => cases h
+            | Ok xs =>
+              cases h
+              exact ⟨rfl,.inr ⟨padded,buf,pad,run⟩⟩
+  · rintro ⟨rfl,raw | pad⟩
+    · obtain ⟨direct,len,run⟩ := raw
+      have bound : n.val*lanes.val ≤ Usize.max := by rw [← len]; exact kept.values.property
+      obtain ⟨size,mul,eq⟩ := mul_ok n lanes bound
+      have same : kept.values.deref.len = size := UScalar.eq_of_val_eq (len.trans eq.symm)
+      simp only [ite_eq_left direct,mul,same,ne_eq,not_true_eq_false,↓reduceIte]
+      unfold GoldRows.pack GoldRows.cp at run
+      simp only [ops,Goldilocks.Insts.Lift_budgetField,Goldilocks.Insts.Lift_budgetField.zero,
+        bind_tc_ok] at run ⊢
+      rw [run]
+      rfl
+    · obtain ⟨diff,buf,enc,run⟩ := pad
+      unfold GoldRows.pack at run
+      simp only [ite_eq_right diff,GoldRows.cp,ops,Goldilocks.Insts.Lift_budgetField,
+        Goldilocks.Insts.Lift_budgetField.zero,bind_tc_ok] at enc run ⊢
+      rw [enc]
+      simp only [bind_tc_ok,run]
+
+variable {table kept : PackedTable U64} {l : LiftRowLayout} {n lanes width : Usize}
+  {phys : Vec U64}
+
+theorem pack_lengths (full : Slice U64)
+    (run : GoldRows.pack l full width = ok (.Ok phys)) :
+    phys.val.length = l.phys_rows.val * width.val ∧
+    full.val.length = l.row_map.val.length * width.val := by
+  have field := (GoldRows.extraction l full width).symm
+  rw [run] at field
+  have concrete : lift_extract (plainCopy GoldRows.K) (BuiltinFn _ _) (BuiltinFn _ _) l
+      (GoldRows.view full) width 0 (zeroRow 0) equalRows = ok (.Ok (GoldRows.image phys)) := field
+  obtain ⟨size,model⟩ := extract _ _ _ _ _ rfl _ concrete
+  simpa only [GoldRows.image,GoldRows.view,List.length_map] using And.intro size model.1
+
+theorem lengths (run : create table l n lanes width = ok (.Ok (kept,phys))) :
+    kept = table ∧ kept.values.val.length = n.val*kept.width.val ∧
+    kept.width.val ≤ lanes.val ∧ phys.val.length = l.phys_rows.val*width.val ∧
+    n.val*lanes.val = l.row_map.val.length*width.val := by
+  obtain ⟨same,buf⟩ := (prepared _ _ _ _ _ _ _).mp run
+  refine ⟨same,?_⟩
+  rcases buf with ⟨direct,len,pack⟩ | ⟨_,padded,encode,pack⟩
+  · obtain ⟨size,eq⟩ := pack_lengths _ pack
+    rw [direct]
+    exact ⟨len,le_rfl,size,len.symm.trans eq⟩
+  · obtain ⟨size,eq⟩ := pack_lengths _ pack
+    obtain ⟨len,narrow,model⟩ := Padding.checked _ _ _ _ _ _ rfl _ encode
+    exact ⟨len,narrow,size,model.1.symm.trans eq⟩
+
+theorem source (valid : RowMap.Valid l) (p cells : Usize) (hp : p < l.phys_rows)
+    (count : n.val = l.row_map.val.length*cells.val)
+    (run : create table l n lanes width = ok (.Ok (kept,phys))) :
+    ∃ xs src, first_lift_rows l = ok xs ∧
+      lift_source_row kept.values.deref xs.deref p cells kept.width = ok src ∧
+      src.val.length = cells.val*kept.width.val ∧
+      Padding.Lanes src.val (block phys.val width.val p.val) cells.val kept.width.val lanes.val 0#u64 := by
+  obtain ⟨_,buf⟩ := (prepared _ _ _ _ _ _ _).mp run
+  rcases buf with ⟨direct,_,pack⟩ | ⟨_,padded,encode,pack⟩
+  · have size : width.val = cells.val*kept.width.val := by
+      apply Nat.eq_of_mul_eq_mul_left (lt_of_lt_of_le valid.1 valid.2.1)
+      rw [← (lengths run).2.2.2.2,count,Nat.mul_assoc,direct]
+    obtain ⟨xs,s,build,fetch,eq,len⟩ := Representatives.exact_source l valid kept.values.deref
+      p cells kept.width width hp size GoldRows.cp 0#u64 rfl (lift_zero_row ops) GoldRows.eqPair phys pack
+    refine ⟨xs,s,build,fetch,len.trans size,?_⟩
+    rw [← eq,← direct]
+    refine ⟨len.trans size,?_⟩
+    intro j a _ ha
+    rw [ite_eq_left ha]
+  · exact Padding.padded_source l valid kept.values.deref p n cells kept.width lanes width hp count
+      GoldRows.cp 0#u64 rfl (lift_zero_row ops) GoldRows.eqPair padded phys encode pack
+
+end lift_budget.Retained
+
+#print axioms lift_budget.Retained.prepared
+#print axioms lift_budget.Retained.pack_lengths
+#print axioms lift_budget.Retained.lengths
+#print axioms lift_budget.Retained.source

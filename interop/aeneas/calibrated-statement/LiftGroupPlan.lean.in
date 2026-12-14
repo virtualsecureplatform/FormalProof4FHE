@@ -1,0 +1,190 @@
+namespace lift_budget.GroupPlan
+open alloc.vec TailPartition
+abbrev Pairs := List (ℕ × ℕ)
+abbrev Output := Result (core.result.Result (RowMap × RowMap) LiftGroupError)
+
+def values (xs : List (Usize × Usize)) : Pairs :=
+  xs.map (fun p => (p.1.val,p.2.val))
+
+def blocks (base : ℕ) : List ℕ → Pairs
+  | [] => []
+  | n :: ns => (base,n) :: blocks (base+n) ns
+
+def entries (g : ℕ) : List ℕ → Pairs
+  | [] => []
+  | n :: ns => (List.range n).map (fun r => (g,r)) ++ entries (g+1) ns
+
+def valid (width limit base : ℕ) (words : List ℕ) :=
+  (∀ n ∈ words, 0 < n ∧ n % width = 0 ∧ n / width ≤ limit) ∧
+  base + (words.map (· / width)).sum ≤ Usize.max
+
+def Exact (run : Output) (width limit : ℕ) (words : List ℕ) (rs rm : Pairs) : Prop :=
+  (∃ err, run = ok (.Err err) ∧ ¬ valid width limit rm.length words) ∨
+  ∃ ranges rows, run = ok (.Ok (ranges,rows)) ∧ valid width limit rm.length words ∧
+    values ranges.val = rs ++ blocks rm.length (words.map (· / width)) ∧
+    values rows.val = rm ++ entries rs.length (words.map (· / width))
+
+theorem loop_exact {T F : Type} (xs : Slice (T × Vec F)) (w l : Usize)
+    (pos : w.val ≠ 0) (rs rm : RowMap) (g : Usize) (k : ℕ)
+    (gap : g.val + k = xs.val.length) (size : rs.val.length = g.val) :
+    Exact (plan_lift_group_loop xs w l rs rm g) w.val l.val
+      ((xs.val.drop g.val).map (fun p => p.2.val.length)) (values rs.val) (values rm.val) := by
+  have lm : (values rm.val).length = rm.val.length := by simp [values]
+  have lr : (values rs.val).length = g.val := by simp [values,size]
+  have bound : rm.val.length ≤ Usize.max := rm.property
+  induction k generalizing rs rm g with
+  | zero =>
+    have stop : ¬ g < xs.len := by change ¬ g.val < xs.val.length; omega
+    rw [List.drop_eq_nil_of_le (by omega)]
+    refine .inr ⟨rs,rm,?_,by simp [valid,lm,bound],by simp [blocks],by simp [entries]⟩
+    unfold plan_lift_group_loop
+    rw [loop]
+    unfold plan_lift_group_loop.body
+    simp only [ite_eq_right stop]
+  | succ k ih =>
+    have lt : g.val < xs.val.length := by omega
+    have go : g < xs.len := lt
+    obtain ⟨⟨owner,v⟩,ev,hv⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs g lt)
+    rw [List.drop_eq_getElem_cons lt,← hv,List.map_cons]
+    have words : v.len.val = v.val.length := rfl
+    have zero : (0#usize).val = 0 := by decide
+    unfold plan_lift_group_loop
+    rw [loop]
+    unfold plan_lift_group_loop.body
+    simp only [ite_eq_left go,ev,bind_tc_ok]
+    by_cases empty : v.len = 0#usize
+    · rw [ite_eq_left empty]
+      refine .inl ⟨.Length,rfl,fun h => ?_⟩
+      have h0 := (h.1 _ List.mem_cons_self).1
+      rw [← words,empty,zero] at h0
+      omega
+    obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (Usize.rem_spec v.len pos)
+    rw [words] at vr
+    simp only [ite_eq_right empty,er,bind_tc_ok,bne_iff_ne]
+    by_cases bad : r ≠ 0#usize
+    · rw [ite_eq_left bad]
+      exact .inl ⟨.Length,rfl,fun h => bad (UScalar.eq_of_val_eq
+        (vr.trans ((h.1 _ List.mem_cons_self).2.1.trans zero.symm)))⟩
+    have rem : v.val.length % w.val = 0 := by rw [← vr,not_ne_iff.mp bad,zero]
+    obtain ⟨n,en,vn⟩ := WP.spec_imp_exists (Usize.div_spec v.len pos)
+    rw [words] at vn
+    simp only [ite_eq_right bad,en,bind_tc_ok]
+    by_cases big : n > l
+    · rw [ite_eq_left big]
+      exact .inl ⟨.Count,rfl,fun h => (Nat.not_lt_of_ge
+        (vn.symm ▸ (h.1 _ List.mem_cons_self).2.2 : n.val ≤ l.val)) big⟩
+    have mx : core.num.Usize.MAX.val = Usize.max := rfl
+    have len : rm.len.val = rm.val.length := rfl
+    obtain ⟨left,el,vl,_⟩ := WP.spec_imp_exists
+      (Usize.sub_spec (x := core.num.Usize.MAX) (y := rm.len) (by omega))
+    simp only [ite_eq_right big,el,bind_tc_ok]
+    by_cases overflowed : n > left
+    · rw [ite_eq_left overflowed]
+      refine .inl ⟨.Count,rfl,fun h => ?_⟩
+      have cap := h.2
+      rw [lm,List.map_cons,List.sum_cons,← vn] at cap
+      have lt' : left.val < n.val := overflowed
+      omega
+    have small : n.val ≤ left.val := Nat.le_of_not_gt overflowed
+    obtain ⟨m,extra,em,vm,ne,ve⟩ := append_exact rm g n (by omega)
+    have lim := Slice.length_ineq xs
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Vec.push_spec rs (rm.len,n) (by omega))
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := g) (y := 1#usize) (by omega))
+    rw [one] at vj
+    simp only [ite_eq_right overflowed,em,bind_tc_ok,ea,ej]
+    have tail := ih a m j (by omega) (by simp [va,size,vj])
+      (by simp [values]) (by simp [values,va,size,vj]) m.property
+    have nonzero : 0 < v.val.length := Nat.pos_of_ne_zero (fun h =>
+      empty (UScalar.eq_of_val_eq (words.trans (h.trans zero.symm))))
+    have hn : n.val ≤ l.val := Nat.le_of_not_gt big
+    have more : values m.val = values rm.val ++ (List.range n.val).map (fun i => (g.val,i)) := by
+      rw [vm]
+      have e := congrArg (List.map (fun p : Usize × ℕ => (p.1.val,p.2))) ve
+      simp only [coordinates,List.map_map,Function.comp_def] at e
+      simp only [values,List.map_append,e]
+    have sizeM : (values m.val).length = rm.val.length + n.val := by
+      rw [more,List.length_append,lm,List.length_map,List.length_range]
+    have moreA : values a.val = values rs.val ++ [(rm.val.length,n.val)] := by
+      rw [va]; simp only [values,List.map_append,List.map_singleton,len]
+    have sizeA : (values a.val).length = g.val + 1 := by
+      rw [moreA,List.length_append,lr,List.length_singleton]
+    simp only [plan_lift_group_loop,plan_lift_group_loop.body,bne_iff_ne,vj,
+      Exact,sizeM,sizeA,valid,Nat.add_assoc] at tail
+    simp only [more,moreA,List.append_assoc,List.singleton_append] at tail
+    simpa only [Exact,valid,List.forall_mem_cons,nonzero,rem,← vn,hn,true_and,
+      List.map_cons,List.sum_cons,lm,lr,blocks,entries,Nat.add_assoc] using tail
+
+theorem plan_exact {T F : Type} (xs : Slice (T × Vec F)) (w l : Usize) :
+    (w = 0#usize ∧ plan_lift_group xs w l = ok (.Err .Length)) ∨
+    (w.val ≠ 0 ∧ Exact (plan_lift_group xs w l) w.val l.val
+      (xs.val.map (fun p => p.2.val.length)) [] []) := by
+  unfold plan_lift_group
+  by_cases h : w = 0#usize
+  · exact .inl ⟨h,by rw [ite_eq_left h]⟩
+  have nz : w.val ≠ 0 := fun e => h (UScalar.eq_of_val_eq e)
+  rw [ite_eq_right h]
+  refine .inr ⟨nz,?_⟩
+  have run := loop_exact xs w l nz (Vec.with_capacity _ xs.len) (Vec.new _) 0#usize xs.val.length
+    (by simp) rfl
+  rw [show (0#usize).val = 0 from rfl,List.drop_zero] at run
+  exact run
+
+theorem at_table (pre post : List ℕ) (n base g : ℕ) :
+    (blocks base (pre ++ n :: post))[pre.length]? = some (base + pre.sum,n) ∧
+    (entries g (pre ++ n :: post)).drop pre.sum =
+      (List.range n).map (fun r => (g + pre.length,r)) ++ entries (g + pre.length + 1) post := by
+  induction pre generalizing base g with
+  | nil => simp [blocks,entries]
+  | cons h t ih =>
+    obtain ⟨a,b⟩ := ih (base+h) (g+1)
+    simp only [List.cons_append,List.length_cons,List.sum_cons,blocks,
+      List.getElem?_cons_succ,entries,a,Nat.add_assoc]
+    rw [← List.drop_drop]
+    have eq : ((List.range h).map (fun r => (g,r))).length = h := by simp
+    rw [List.drop_left' eq,b]
+    simp [Nat.add_comm,Nat.add_left_comm]
+
+theorem table_masks {T F : Type} (xs : Slice (T × Vec F)) (w l q : Usize)
+    (ranges rows : RowMap) (flat : Vec (Vec F))
+    (pre post : List ℕ) (n : ℕ) (before chunk after : List (Vec F))
+    (plan : plan_lift_group xs w l = ok (.Ok (ranges,rows)))
+    (split : (xs.val.map (fun p => p.2.val.length / w.val)) = pre ++ n :: post)
+    (enabled : q ≠ 0#usize) (shape : flat.val = before ++ (chunk ++ after))
+    (off : before.length = pre.sum) (count : chunk.length = n)
+    (width : ∀ t ∈ chunk, t.len = q) :
+    ∃ start size tails rest,
+      ranges.val[pre.length]? = some (start,size) ∧ start.val = pre.sum ∧ size.val = n ∧
+      ((values rows.val).drop start.val).take size.val =
+        (List.range n).map (fun r => (pre.length,r)) ∧
+      take_lift_tails flat start size q = ok (some tails,rest) ∧
+      tails.val = chunk ∧
+      rest.val = before ++ (List.replicate n (Vec.new F) ++ after) := by
+  rcases plan_exact xs w l with ⟨_,err⟩ | ⟨_,⟨_,err,_⟩ | ⟨a,b,run,_,ra,rb⟩⟩
+  · rw [plan] at err; cases err
+  · rw [plan] at err; cases err
+  rw [plan] at run
+  cases run
+  simp only [List.map_map,Function.comp_def,split,List.nil_append,List.length_nil] at ra rb
+  obtain ⟨ha,hb⟩ := at_table pre post n 0 0
+  rw [← ra,values,List.getElem?_map,Nat.zero_add] at ha
+  rw [← rb,Nat.zero_add] at hb
+  cases h : ranges.val[pre.length]? with
+  | none => rw [h] at ha; contradiction
+  | some p =>
+    obtain ⟨start,size⟩ := p
+    rw [h,Option.map_some,Option.some.injEq,Prod.mk.injEq] at ha
+    rcases partition flat start size q before chunk after enabled shape
+      (off.trans ha.1.symm) (count.trans ha.2.symm) with
+      ⟨_,_,t,ht,ne⟩ | ⟨tails,rest,take,vt,vr,_⟩
+    · exact (ne (width t ht)).elim
+    refine ⟨start,size,tails,rest,rfl,ha.1,ha.2,?_,take,vt,by rw [vr,count]⟩
+    rw [ha.1,ha.2,hb]
+    exact List.take_left' (by simp)
+
+end lift_budget.GroupPlan
+
+#print axioms lift_budget.GroupPlan.loop_exact
+#print axioms lift_budget.GroupPlan.plan_exact
+#print axioms lift_budget.GroupPlan.at_table
+#print axioms lift_budget.GroupPlan.table_masks

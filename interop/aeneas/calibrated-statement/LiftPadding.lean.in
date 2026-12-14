@@ -1,0 +1,202 @@
+namespace lift_budget.Padding
+open alloc.vec RowCopy
+variable {A : Type}
+
+theorem locate (i a n lanes : ℕ) (hi : i < n) (ha : a < lanes) :
+    i*lanes+a < n*lanes := by
+  have h := Nat.mul_le_mul_right lanes (show i+1 ≤ n from hi)
+  rw [Nat.succ_mul] at h
+  omega
+
+theorem write_lanes (cp : core.marker.Copy A) (xs : Vec A) (i lanes : Usize) (s : Slice A)
+    (fit : (i.val+1)*lanes.val ≤ xs.val.length) (narrow : s.val.length ≤ lanes.val) :
+    ∃ out, lift_pad_write cp xs i lanes s = ok out ∧ out.val.length = xs.val.length ∧
+      ∀ j a : ℕ, a < lanes.val →
+        out.val[j*lanes.val+a]? =
+          if j = i.val ∧ a < s.val.length then s.val[a]? else xs.val[j*lanes.val+a]? := by
+  have lim : xs.val.length ≤ Usize.max := xs.property
+  rw [Nat.succ_mul] at fit
+  obtain ⟨start,es,vs⟩ := WP.spec_imp_exists (Usize.mul_spec (x := i) (y := lanes) (by omega))
+  have size : s.len.val = s.val.length := rfl
+  obtain ⟨stop,et,vt⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := start) (y := s.len) (by omega))
+  have le : start ≤ stop := by change start.val ≤ stop.val; omega
+  have last : stop.val ≤ xs.length := by change stop.val ≤ xs.val.length; omega
+  obtain ⟨⟨dst,back⟩,run,_,ld,hback⟩ := WP.spec_imp_exists
+    (Vec.index_mut_Range_spec xs ⟨start,stop⟩ le last)
+  have same : dst.len = s.len := by
+    apply UScalar.eq_of_val_eq
+    change dst.val.length = s.val.length
+    change dst.val.length = stop.val - start.val at ld
+    omega
+  refine ⟨back s,?_,?_,?_⟩
+  · simp only [lift_pad_write,es,et,bind_tc_ok,run,core.slice.Slice.copy_from_slice,same,↓reduceIte]
+  · rw [hback]
+    exact List.length_setSlice! _ _ _
+  · intro j a ha
+    rw [hback,vs]
+    change (xs.val.setSlice! (i.val*lanes.val) s.val)[j*lanes.val+a]? = _
+    split
+    · rename_i hit
+      obtain ⟨rfl,small⟩ := hit
+      rw [List.setSlice!_getElem?_middle _ _ _ _ (by omega),Nat.add_sub_cancel_left]
+    · rename_i miss
+      apply List.setSlice!_getElem?_same
+      rcases lt_trichotomy j i.val with before | eq | after
+      · exact .inl (locate _ _ _ _ before ha)
+      · subst j; omega
+      · have h := Nat.mul_le_mul_right lanes.val (show i.val+1 ≤ j from after)
+        rw [Nat.succ_mul] at h
+        omega
+
+def Lanes (xs ys : List A) (n w lanes : ℕ) (z : A) :=
+  ys.length = n*lanes ∧ ∀ j a : ℕ, j < n → a < lanes →
+    ys[j*lanes+a]? = if a < w then xs[j*w+a]? else some z
+
+theorem scan (cp : core.marker.Copy A) (xs : Slice A) (n w lanes : Usize) (z : A)
+    (len : xs.val.length = n.val*w.val) (narrow : w.val ≤ lanes.val)
+    (k : ℕ) (i : Usize) (out : Vec A) (rem : n.val - i.val = k)
+    (size : out.val.length = n.val*lanes.val)
+    (inv : ∀ j a : ℕ, j < n.val → a < lanes.val →
+      out.val[j*lanes.val+a]? = if j < i.val ∧ a < w.val then xs.val[j*w.val+a]? else some z) :
+    ∃ result, lift_pad_cells_loop cp xs n w lanes out i = ok result ∧
+      Lanes xs.val result.val n.val w.val lanes.val z := by
+  induction k generalizing i out with
+  | zero =>
+    have stop : ¬ i < n := by change ¬ i.val < n.val; omega
+    unfold lift_pad_cells_loop
+    rw [loop]
+    unfold lift_pad_cells_loop.body
+    simp only [ite_eq_right stop]
+    refine ⟨out,rfl,size,?_⟩
+    intro j a hj ha
+    simp only [inv j a hj ha,show j < i.val by omega,true_and]
+  | succ k ih =>
+    have lt : i.val < n.val := by omega
+    have next : i < n := lt
+    have lim : n.val ≤ Usize.max := by scalar_tac
+    have unit : (1#usize).val = 1 := by decide
+    obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [unit] at vb
+    obtain ⟨s,es,vs,sl⟩ := read xs i w (by omega)
+      (by rw [len]; exact Nat.mul_le_mul_right _ lt)
+    obtain ⟨ys,ey,yl,words⟩ := write_lanes cp out i lanes s
+      (by rw [size]; exact Nat.mul_le_mul_right _ lt) (sl.trans_le narrow)
+    unfold lift_pad_cells_loop
+    rw [loop]
+    unfold lift_pad_cells_loop.body
+    simp only [ite_eq_left next,es,ey,eb,bind_tc_ok]
+    apply ih b ys (by omega) (yl.trans size)
+    intro j a hj ha
+    rw [words j a ha,sl,inv j a hj ha,vb]
+    by_cases hit : j = i.val ∧ a < w.val
+    · rw [ite_eq_left hit,ite_eq_left (by omega),vs,block,List.getElem?_take,
+        ite_eq_left hit.2,List.getElem?_drop,hit.1]
+    · rw [ite_eq_right hit]
+      split_ifs <;> first | rfl | omega
+
+theorem pad (cp : core.marker.Copy A) (xs : Slice A) (n w lanes : Usize) (z : A)
+    (clone : cp.cloneInst.clone z = ok z)
+    (len : xs.val.length = n.val*w.val) (narrow : w.val ≤ lanes.val)
+    (fit : n.val*lanes.val ≤ Usize.max) :
+    ∃ result, lift_pad_cells cp xs n w lanes z = ok (some result) ∧
+      Lanes xs.val result.val n.val w.val lanes.val z := by
+  obtain ⟨size,es,vs⟩ := mul_ok n lanes fit
+  obtain ⟨raw,er,vr⟩ := WP.spec_imp_exists (Usize.mul_spec (x := n) (y := w)
+    (by rw [← len]; exact Slice.length_ineq xs))
+  have same : xs.len = raw := UScalar.eq_of_val_eq (len.trans vr.symm)
+  obtain ⟨out,eo,vo,lo⟩ := WP.spec_imp_exists (alloc.vec.from_elem_spec cp.cloneInst z size clone)
+  obtain ⟨result,run,model⟩ := scan cp xs n w lanes z len narrow n.val 0#usize out
+    (by simp) (lo.trans vs) (by
+      intro j a hj ha
+      have index := locate _ _ _ _ hj ha
+      simp [vo,vs,index])
+  have le : ¬ w > lanes := not_lt_of_ge narrow
+  exact ⟨result,by simp only [lift_pad_cells,ite_eq_right le,es,lift,bind_tc_ok,er,same,
+    bne_self_eq_false,Bool.false_eq_true,↓reduceIte,eo,run],model⟩
+
+theorem checked (cp : core.marker.Copy A) (xs : Slice A) (n w lanes : Usize) (z : A)
+    (clone : cp.cloneInst.clone z = ok z) (result : Vec A)
+    (run : lift_pad_cells cp xs n w lanes z = ok (some result)) :
+    xs.val.length = n.val*w.val ∧ w.val ≤ lanes.val ∧
+      Lanes xs.val result.val n.val w.val lanes.val z := by
+  have original := run
+  unfold lift_pad_cells at run
+  by_cases wide : w > lanes
+  · rw [ite_eq_left wide] at run; cases run
+  have narrow : w.val ≤ lanes.val := le_of_not_gt wide
+  rw [ite_eq_right wide] at run
+  cases h : n.checked_mul lanes with
+  | none => simp only [h,lift,bind_tc_ok] at run; cases run
+  | some len =>
+    have prod := Usize.checked_mul_bv_spec n lanes
+    rw [h] at prod
+    have fit : n.val*lanes.val ≤ Usize.max := prod.1
+    obtain ⟨size,es,vs⟩ := WP.spec_imp_exists (Usize.mul_spec (x := n) (y := w)
+      ((Nat.mul_le_mul_left n.val narrow).trans fit))
+    simp only [h,lift,bind_tc_ok,es,bne_iff_ne] at run
+    split at run
+    · cases run
+    · rename_i ne
+      have eq : xs.val.length = n.val*w.val :=
+        (congrArg (fun x : Usize => x.val) (of_not_not ne)).trans vs
+      obtain ⟨out,pass,model⟩ := pad cp xs n w lanes z clone eq narrow fit
+      rw [original] at pass
+      cases pass
+      exact ⟨eq,narrow,model⟩
+
+theorem row (xs ys : List A) (rows cells w lanes j : ℕ) (z : A)
+    (model : Lanes xs ys (rows*cells) w lanes z) (lt : j < rows) :
+    Lanes (block xs (cells*w) j) (block ys (cells*lanes) j) cells w lanes z := by
+  constructor
+  · have fit := Nat.mul_le_mul_right (cells*lanes) (show j+1 ≤ rows from lt)
+    rw [Nat.succ_mul] at fit
+    rw [block,List.length_take,List.length_drop,model.1,Nat.mul_assoc,Nat.min_eq_left (by omega)]
+  · intro i a hi ha
+    rw [block,List.getElem?_take,ite_eq_left (locate _ _ _ _ hi ha),List.getElem?_drop]
+    rw [show j*(cells*lanes)+(i*lanes+a) = (j*cells+i)*lanes+a by
+      rw [Nat.add_mul,Nat.mul_assoc,Nat.add_assoc]]
+    rw [model.2 _ a (locate _ _ _ _ lt hi) ha]
+    split
+    · rename_i small
+      rw [block,List.getElem?_take,ite_eq_left (locate _ _ _ _ hi small),List.getElem?_drop,
+        Nat.add_mul,Nat.mul_assoc,Nat.add_assoc]
+    · rfl
+
+theorem padded_source (l : LiftRowLayout) (valid : RowMap.Valid l)
+    (full : Slice A) (p n cells w lanes width : Usize) (hp : p < l.phys_rows)
+    (count : n.val = l.row_map.val.length*cells.val)
+    (cp : core.marker.Copy A) (z : A) (clone : cp.cloneInst.clone z = ok z)
+    (zeroTest : Slice A → Result Bool) (sameTest : Slice A × Slice A → Result Bool)
+    (padded phys : Vec A) (encoded : lift_pad_cells cp full n w lanes z = ok (some padded))
+    (run : lift_extract cp (BuiltinFn _ _) (BuiltinFn _ _) l padded.deref width z zeroTest sameTest =
+      ok (.Ok phys)) :
+    ∃ xs src, first_lift_rows l = ok xs ∧ lift_source_row full xs.deref p cells w = ok src ∧
+      src.val.length = cells.val*w.val ∧
+      Lanes src.val (block phys.val width.val p.val) cells.val w.val lanes.val z := by
+  obtain ⟨len,_,model⟩ := checked cp full n w lanes z clone padded encoded
+  rw [count,Nat.mul_assoc] at len
+  rw [count] at model
+  obtain ⟨xs,build,reps⟩ := Representatives.build l valid
+  obtain ⟨j,s,_,first,_,fetch,vs,sl⟩ := Representatives.source l xs reps full p cells w hp len
+  obtain ⟨packedLen,same⟩ := Representatives.copied cp l padded.deref width z clone phys zeroTest sameTest
+    p j hp first run
+  have size : width.val = cells.val*lanes.val := by
+    apply Nat.eq_of_mul_eq_mul_left (show 0 < l.row_map.val.length from
+      lt_of_lt_of_le valid.1 valid.2.1)
+    rw [← Nat.mul_assoc,← model.1]
+    exact packedLen.symm
+  refine ⟨xs,s,build,fetch,sl,?_⟩
+  rw [same,vs,size]
+  exact row _ _ _ _ _ _ _ _ model first.1
+
+end lift_budget.Padding
+
+#print axioms lift_budget.Padding.locate
+#print axioms lift_budget.Padding.write_lanes
+#print axioms lift_budget.Padding.scan
+#print axioms lift_budget.Padding.pad
+#print axioms lift_budget.Padding.checked
+#print axioms lift_budget.Padding.row
+#print axioms lift_budget.Padding.padded_source

@@ -1,0 +1,171 @@
+namespace lift_budget.BatchPlacement
+open alloc.vec
+
+abbrev Batch (F : Type) := Vec (Vec F × Vec F)
+abbrev Buffer (F : Type) := Vec (Vec F)
+
+theorem replace_at {A : Type} (xs : Vec A) (i : Usize)
+    (pre post : List A) (old new : A)
+    (shape : xs.val = pre ++ (old :: post)) (off : i.val = pre.length) :
+    Vec.index_usize xs i = ok old ∧
+    (xs.set i new).val = (pre ++ [new]) ++ post := by
+  have idx : i.val < xs.val.length := by rw [shape,off]; simp
+  obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Vec.index_usize_spec xs i idx)
+  constructor
+  · rw [ev,hv]
+    simp only [shape,off,List.getElem_append_right (Nat.le_refl _),Nat.sub_self,
+      List.getElem_cons_zero]
+  · rw [Vec.set_val_eq,shape,off,List.set_append_right _ _ (Nat.le_refl _),Nat.sub_self,
+      List.append_assoc]
+    rfl
+
+theorem loop_exact {F : Type} (start : Usize) (enc : Batch F) (flat acc : Buffer F)
+    (i : Usize) (used todo : List (Vec F × Vec F)) (pre old post : List (Vec F))
+    (shape : enc.val = used ++ todo) (idx : used.length = i.val)
+    (space : flat.val = pre ++ (old ++ post)) (off : pre.length = start.val + i.val)
+    (size : old.length = todo.length) (len : acc.val.length = i.val) :
+    ∃ cw out, place_lift_batch_loop enc flat start acc i = ok (cw,out) ∧
+      cw.val = acc.val ++ todo.map Prod.fst ∧
+      out.val = pre ++ (todo.map Prod.snd ++ post) := by
+  induction todo generalizing enc flat acc i used pre old with
+  | nil =>
+    have stop : ¬ i < enc.len := by
+      change ¬ i.val < enc.val.length
+      rw [shape,List.append_nil,idx]
+      exact Nat.lt_irrefl _
+    have empty : old = [] := List.eq_nil_of_length_eq_zero size
+    refine ⟨acc,flat,?_,by simp,by simpa [empty] using space⟩
+    unfold place_lift_batch_loop
+    rw [loop]
+    unfold place_lift_batch_loop.body
+    simp only [ite_eq_right stop]
+  | cons p ps ih =>
+    obtain ⟨cw,tail⟩ := p
+    cases old with
+    | nil => simp at size
+    | cons t ts =>
+      have go : i.val < enc.val.length := by
+        rw [shape,List.length_append,List.length_cons,idx]; omega
+      have lt : i < enc.len := go
+      have bound : enc.val.length ≤ Usize.max := enc.property
+      have lim : flat.val.length ≤ Usize.max := flat.property
+      rw [space,List.length_append,List.length_append,List.length_cons] at lim
+      obtain ⟨ei,vi⟩ := replace_at enc i used ps (cw,tail) (Vec.new F,Vec.new F) shape idx.symm
+      obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Vec.push_spec acc cw (by omega))
+      obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := start) (y := i) (by omega))
+      obtain ⟨ef,vf⟩ := replace_at flat j pre (ts ++ post) t tail space (by omega)
+      have one : (1#usize).val = 1 := by decide
+      obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+      rw [one] at vk
+      obtain ⟨codes,out,run,vc,vo⟩ := ih _ _ a k _ _ ts vi
+        (by simp [vk,idx]) vf (by simp; omega) (by simpa using size) (by simp [va,vk,len])
+      refine ⟨codes,out,?_,by simp [vc,va],by simp [vo]⟩
+      unfold place_lift_batch_loop
+      rw [loop]
+      unfold place_lift_batch_loop.body
+      simpa only [place_lift_batch_loop,place_lift_batch_loop.body,ite_eq_left lt,ei,
+        Vec.index_mut_slice_index,Vec.index_mut_usize,core.mem.replace,bind_tc_ok,
+        ea,ej,ef,ek] using run
+
+theorem place {F : Type} (enc : Batch F) (flat : Buffer F) (start : Usize)
+    (pre old post : List (Vec F)) (space : flat.val = pre ++ (old ++ post))
+    (off : pre.length = start.val) (size : old.length = enc.val.length) :
+    ∃ cw out, place_lift_batch enc flat start = ok (cw,out) ∧
+      cw.val = enc.val.map Prod.fst ∧
+      out.val = pre ++ (enc.val.map Prod.snd ++ post) := by
+  exact loop_exact start enc flat (Vec.with_capacity _ enc.len) 0#usize [] enc.val
+    pre old post rfl rfl space (by simpa using off) size rfl
+
+
+-- The scheduler supplies consecutive ordered batches. Each step executes the
+-- extracted move and advances the offset by the actual batch length.
+def schedule {F : Type} (flat : Buffer F) (start : Usize) :
+    List (Batch F) → Result (List (Vec F) × Buffer F)
+  | [] => ok ([],flat)
+  | b :: bs => do
+    let (codes,next) ← place_lift_batch b flat start
+    let j ← start + b.len
+    let (cs,out) ← schedule next j bs
+    ok (codes.val ++ cs,out)
+
+def encodedRows {F : Type} (bs : List (Batch F)) := bs.flatMap (fun b => b.val)
+
+theorem consecutive {F : Type} (bs : List (Batch F)) (flat : Buffer F)
+    (start : Usize) (pre old : List (Vec F))
+    (space : flat.val = pre ++ old) (off : pre.length = start.val)
+    (size : old.length = (encodedRows bs).length) :
+    ∃ out, schedule flat start bs = ok ((encodedRows bs).map Prod.fst,out) ∧
+      out.val = pre ++ (encodedRows bs).map Prod.snd := by
+  induction bs generalizing flat start pre old with
+  | nil =>
+    have empty : old = [] := List.eq_nil_of_length_eq_zero size
+    exact ⟨flat,rfl,by simpa [empty,encodedRows] using space⟩
+  | cons b bs ih =>
+    have eq : encodedRows (b :: bs) = b.val ++ encodedRows bs := rfl
+    rw [eq,List.length_append] at size
+    have cap : flat.val.length ≤ Usize.max := flat.property
+    rw [space,List.length_append,off,size] at cap
+    have bl : b.len.val = b.val.length := rfl
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := start) (y := b.len) (by omega))
+    obtain ⟨codes,next,run,vc,vn⟩ := place b flat start pre
+      (old.take b.val.length) (old.drop b.val.length)
+      (by rw [List.take_append_drop,space]) off (by rw [List.length_take]; omega)
+    rw [← List.append_assoc] at vn
+    obtain ⟨out,tail,vo⟩ := ih next j _ _ vn
+      (by rw [List.length_append,List.length_map,off,vj,bl])
+      (by rw [List.length_drop]; omega)
+    refine ⟨out,?_,by rw [vo,eq,List.map_append,List.append_assoc]⟩
+    simp only [schedule,run,bind_tc_ok,ej,tail,vc,eq,List.map_append]
+
+
+theorem same_as_full {F : Type} (bs : List (Batch F)) (whole : Batch F)
+    (initial : Buffer F) (same : whole.val = encodedRows bs)
+    (capacity : initial.val.length = whole.val.length) :
+    ∃ codes out, place_lift_batch whole initial 0#usize = ok (codes,out) ∧
+      schedule initial 0#usize bs = ok (codes.val,out) := by
+  obtain ⟨codes,out,run,vc,vo⟩ := place whole initial 0#usize [] initial.val []
+    (by simp) rfl capacity
+  obtain ⟨flat,scheduled,vf⟩ := consecutive bs initial 0#usize [] initial.val rfl rfl
+    (by rw [capacity,same])
+  have equal : out = flat := by
+    apply Subtype.ext
+    rw [vo,vf,same,List.append_nil]
+  exact ⟨codes,out,run,by rw [vc,same,equal,scheduled]⟩
+
+theorem scheduled_table {T F : Type} (xs : Slice (T × Vec F)) (w l q : Usize)
+    (ranges rows : TailPartition.RowMap) (initial : Buffer F) (bs : List (Batch F))
+    (pre post : List ℕ) (n : ℕ) (before chunk after : List (Vec F × Vec F))
+    (plan : plan_lift_group xs w l = ok (.Ok (ranges,rows)))
+    (split : (xs.val.map (fun p => p.2.val.length / w.val)) = pre ++ n :: post)
+    (enabled : q ≠ 0#usize) (capacity : initial.val.length = (encodedRows bs).length)
+    (encoded : encodedRows bs = before ++ (chunk ++ after))
+    (off : before.length = pre.sum) (count : chunk.length = n)
+    (width : ∀ p ∈ chunk, p.2.len = q) :
+    ∃ flat start size tails rest,
+      schedule initial 0#usize bs = ok ((encodedRows bs).map Prod.fst,flat) ∧
+      ranges.val[pre.length]? = some (start,size) ∧ start.val = pre.sum ∧ size.val = n ∧
+      ((GroupPlan.values rows.val).drop start.val).take size.val =
+        (List.range n).map (fun r => (pre.length,r)) ∧
+      take_lift_tails flat start size q = ok (some tails,rest) ∧
+      tails.val = chunk.map Prod.snd ∧
+      rest.val = before.map Prod.snd ++ (List.replicate n (Vec.new F) ++ after.map Prod.snd) := by
+  obtain ⟨flat,run,vo⟩ := consecutive bs initial 0#usize [] initial.val rfl rfl capacity
+  rw [List.nil_append,encoded,List.map_append,List.map_append] at vo
+  obtain ⟨start,size,tails,rest,h⟩ := GroupPlan.table_masks xs w l q ranges rows flat
+    pre post n _ _ _ plan split enabled vo (by rw [List.length_map,off])
+    (by rw [List.length_map,count]) (by
+      intro t ht
+      obtain ⟨p,hp,rfl⟩ := List.mem_map.mp ht
+      exact width p hp)
+  exact ⟨flat,start,size,tails,rest,run,h⟩
+
+end lift_budget.BatchPlacement
+
+#print axioms lift_budget.BatchPlacement.replace_at
+#print axioms lift_budget.BatchPlacement.loop_exact
+#print axioms lift_budget.BatchPlacement.place
+#print axioms lift_budget.BatchPlacement.consecutive
+#print axioms lift_budget.BatchPlacement.same_as_full
+#print axioms lift_budget.BatchPlacement.scheduled_table

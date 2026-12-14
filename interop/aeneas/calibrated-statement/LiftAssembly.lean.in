@@ -1,0 +1,312 @@
+namespace lift_budget.Assembly
+open alloc.vec
+
+variable {I F C S : Type}
+abbrev Buffer (F : Type) := Vec (Vec F)
+abbrev Finish (I F C S : Type) :=
+  I × Usize × Usize × Usize × Buffer F → Result (Option (C × S))
+
+structure Item (I F C S : Type) where
+  input : I
+  start : Usize
+  rows : Usize
+  idx : Usize
+  tails : Buffer F
+  commitment : C
+  state : S
+
+abbrev Items (I F C S : Type) := List (Item I F C S)
+
+def ranges (xs : Items I F C S) := xs.map (fun x => (x.start,x.rows))
+def masks (xs : Items I F C S) := xs.flatMap (fun x => x.tails.val)
+
+def Valid (finish : Finish I F C S) (size q : Usize) :
+    ℕ → ℕ → Items I F C S → Prop
+  | _, _, [] => True
+  | i, off, x :: xs =>
+    x.idx.val = i ∧ x.start.val = off ∧
+    x.tails.val.length = (if q = 0#usize then 0 else x.rows.val) ∧
+    (∀ t ∈ x.tails.val, t.len = q) ∧
+    finish (x.input,x.rows,x.idx,size,x.tails) = ok (some (x.commitment,x.state)) ∧
+    Valid finish size q (i+1) (off+x.rows.val) xs
+
+variable {finish : Finish I F C S} {size q : Usize}
+
+theorem empty_masks {xs : Items I F C S} {i off : ℕ}
+    (v : Valid finish size 0#usize i off xs) : masks xs = [] := by
+  induction xs generalizing i off with
+  | nil => rfl
+  | cons x xs ih =>
+    obtain ⟨_,_,len,_,_,rest⟩ := v
+    have e : x.tails.val = [] := List.eq_nil_of_length_eq_zero (by simpa using len)
+    exact (show x.tails.val ++ masks xs = [] by rw [e,ih rest]; rfl)
+
+def cleared (F : Type) (q : Usize) (off : ℕ) : List (Vec F) :=
+  if q = 0#usize then [] else List.replicate off (Vec.new F)
+
+theorem next_masks (x : Item I F C S) (xs : Items I F C S) (flat : Buffer F)
+    (i off : ℕ) (v : Valid finish size q i off (x :: xs))
+    (shape : flat.val = cleared F q off ++ masks (x :: xs)) :
+    ∃ rest, take_lift_tails flat x.start x.rows q = ok (some x.tails,rest) ∧
+      rest.val = cleared F q (off+x.rows.val) ++ masks xs := by
+  by_cases h : q = 0#usize
+  · subst q
+    rw [empty_masks v] at shape
+    obtain ⟨_,_,len,_,_,tail⟩ := v
+    have e : x.tails = Vec.new _ := Subtype.ext (List.eq_nil_of_length_eq_zero (by simpa using len))
+    have z : flat.len = 0#usize := UScalar.eq_of_val_eq (by
+      change flat.val.length = 0
+      simp [shape,cleared])
+    refine ⟨flat,?_,?_⟩
+    · rw [TailPartition.disabled,z,ite_eq_left rfl,e]
+    · simp [shape,cleared,empty_masks tail]
+  obtain ⟨_,start,len,width,_,_⟩ := v
+  rw [ite_eq_right h] at len
+  have step := TailPartition.partition flat x.start x.rows q (cleared F q off)
+    x.tails.val (masks xs) h shape (by simp [cleared,h,start]) len
+  rcases step with ⟨_,_,t,ht,bad⟩ | ⟨out,rest,run,eq,shape',_⟩
+  · exact (bad (width t ht)).elim
+  · have same : out = x.tails := Subtype.ext eq
+    refine ⟨rest,same ▸ run,?_⟩
+    simp only [shape',cleared,ite_eq_right h,len,List.replicate_add,List.append_assoc]
+
+theorem loop_exact (xs : Items I F C S) (plan : Slice (Usize × Usize))
+    (flat : Buffer F) (cs : Vec C) (ss : Vec S) (i : Usize) (off : ℕ)
+    (pre : List (Usize × Usize)) (iter : Vec I)
+    (v : Valid finish size q i.val off xs)
+    (shape : flat.val = cleared F q off ++ masks xs)
+    (inputs : iter.val = xs.map Item.input)
+    (layout : plan.val = pre ++ ranges xs) (idx : pre.length = i.val)
+    (lc : cs.val.length = i.val) (ls : ss.val.length = i.val) :
+    ∃ c s, assemble_lift_group_loop (BuiltinFn _ _) iter plan flat q finish size cs ss i =
+      ok (.Ok (c,s)) ∧ c.val = cs.val ++ xs.map Item.commitment ∧
+      s.val = ss.val ++ xs.map Item.state := by
+  induction xs generalizing flat cs ss i off pre iter with
+  | nil =>
+    obtain ⟨data,b⟩ := iter
+    change data = [] at inputs
+    subst data
+    refine ⟨cs,ss,?_,by simp,by simp⟩
+    unfold assemble_lift_group_loop
+    rw [loop]
+    rfl
+  | cons x xs ih =>
+    obtain ⟨rest,move,shape'⟩ := next_masks x xs flat i.val off v shape
+    obtain ⟨index,_,_,_,call,tail⟩ := v
+    have same : x.idx = i := UScalar.eq_of_val_eq index
+    rw [same] at call
+    have bound : plan.val.length ≤ Usize.max := plan.property
+    have lt : i.val < plan.val.length := by simp [layout,ranges,idx]
+    obtain ⟨p,ep,hp⟩ := WP.spec_imp_exists (Slice.index_usize_spec plan i lt)
+    have eq : p = (x.start,x.rows) := by
+      have ep' : plan.val[i.val]? = some p := by rw [List.getElem?_eq_getElem lt,hp]
+      rw [layout,← idx,List.getElem?_append_right (Nat.le_refl _),Nat.sub_self] at ep'
+      exact (Option.some.inj ep').symm
+    rw [eq] at ep
+    obtain ⟨c,ec,vc⟩ := WP.spec_imp_exists (Vec.push_spec cs x.commitment (by omega))
+    obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Vec.push_spec ss x.state (by omega))
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    obtain ⟨data,b⟩ := iter
+    change data = x.input :: xs.map Item.input at inputs
+    subst data
+    let rem : Vec I := ⟨xs.map Item.input,by simp at b ⊢; omega⟩
+    obtain ⟨a,d,run,va,vd⟩ := ih rest c s j (off+x.rows.val) (pre ++ [(x.start,x.rows)])
+      rem (vj.symm ▸ tail) shape' rfl (by simp [layout,ranges]) (by simp [idx,vj])
+      (by simp [vc,lc,vj]) (by simp [vs,ls,vj])
+    refine ⟨a,d,?_,by simp [va,vc],by simp [vd,vs]⟩
+    unfold assemble_lift_group_loop
+    rw [loop]
+    unfold assemble_lift_group_loop.body
+    simpa only [assemble_lift_group_loop,assemble_lift_group_loop.body,
+      into_iter.IteratorIntoIter.next,bind_tc_ok,ep,move,BuiltinFn,call,ec,es,ej,rem] using run
+
+theorem ordered (xs : Items I F C S) (inputs : Vec I) (plan : Slice (Usize × Usize))
+    (flat : Buffer F) (v : Valid finish inputs.len q 0 0 xs)
+    (data : inputs.val = xs.map Item.input)
+    (layout : plan.val = ranges xs) (shape : flat.val = masks xs) :
+    ∃ c s, assemble_lift_group (BuiltinFn _ _) inputs plan flat q finish = ok (.Ok (c,s)) ∧
+      c.val = xs.map Item.commitment ∧ s.val = xs.map Item.state := by
+  have len : plan.len = inputs.len := UScalar.eq_of_val_eq (by
+    change plan.val.length = inputs.val.length
+    simp [data,layout,ranges])
+  unfold assemble_lift_group
+  simp only [bne_iff_ne,len,ne_eq,not_true_eq_false,ite_false,IntoIteratorVec.into_iter]
+  exact loop_exact xs plan flat (Vec.with_capacity _ inputs.len) (Vec.with_capacity _ inputs.len)
+    0#usize 0 [] inputs v (by simp [cleared,shape]) data layout rfl rfl rfl
+
+variable {T E H O Tree Plain : Type}
+
+structure Slot (T F : Type) where
+  owner : T
+  evals : Vec F
+  start : Usize
+  rows : Usize
+  idx : Usize
+  tails : Buffer F
+
+def Ready (w q : Usize) : ℕ → ℕ → List (Slot T F) → Prop
+  | _, _, [] => True
+  | i, off, x :: xs =>
+    x.idx.val = i ∧ x.start.val = off ∧ 0 < x.rows.val ∧
+    x.rows.val * w.val = x.evals.val.length ∧
+    x.tails.val.length = (if q = 0#usize then 0 else x.rows.val) ∧
+    (∀ t ∈ x.tails.val, t.len = q) ∧ Ready w q (i+1) (off+x.rows.val) xs
+
+variable (E : Type) (hash : Hash H O Tree Plain) (tree : Tree) (ctx : O)
+    (root : U32 × U32 → O)
+
+def build (w : Usize) : Finish (T × Vec F) F (whir.Commitment O)
+    (T × whir.LiftState F E H O Tree Plain) :=
+  fun (input,r,i,n,tails) =>
+    SlotState.finish E hash input.1 input.2 r w i n tree ctx tails root
+
+def result (H Plain : Type) (n : Usize) (x : Slot T F) :=
+  SlotState.expected E H Plain x.owner x.evals x.rows x.idx n tree ctx x.tails root
+
+def entry (H Plain : Type) (n : Usize) (x : Slot T F) :
+    Item (T × Vec F) F (whir.Commitment O) (T × whir.LiftState F E H O Tree Plain) :=
+  let pair := result E tree ctx root H Plain n x
+  ⟨(x.owner,x.evals),x.start,x.rows,x.idx,x.tails,pair.1,pair.2⟩
+
+theorem valid_slots (xs : List (Slot T F)) (w n : Usize) (i off : ℕ)
+    (pos : 0 < w.val) (cap : n.val < 2^32) (count : i + xs.length = n.val)
+    (ready : Ready w q i off xs) :
+    Valid (build E hash tree ctx root w) n q i off
+      (xs.map (entry E tree ctx root H Plain n)) := by
+  induction xs generalizing i off with
+  | nil => trivial
+  | cons x xs ih =>
+    obtain ⟨idx,start,rows,words,len,width,tail⟩ := ready
+    rw [List.length_cons] at count
+    refine ⟨idx,start,len,width,?_,ih _ _ (by omega) tail⟩
+    change SlotState.finish E hash x.owner x.evals x.rows w x.idx n tree ctx x.tails root = _
+    rw [SlotState.exact_slot,ite_eq_left (And.intro (by omega : x.idx.val < n.val)
+      ⟨cap,rows,pos,words⟩)]
+    rfl
+
+theorem group (xs : List (Slot T F)) (inputs : Vec (T × Vec F))
+    (plan : Slice (Usize × Usize)) (flat : Buffer F) (w q : Usize)
+    (pos : 0 < w.val) (cap : inputs.len.val < 2^32) (ready : Ready w q 0 0 xs)
+    (data : inputs.val = xs.map (fun x => (x.owner,x.evals)))
+    (layout : plan.val = xs.map (fun x => (x.start,x.rows)))
+    (shape : flat.val = xs.flatMap (fun x => x.tails.val)) :
+    ∃ c s, assemble_lift_group (BuiltinFn _ _) inputs plan flat q
+      (build E hash tree ctx root w) = ok (.Ok (c,s)) ∧
+      c.val = xs.map (fun x => (result E tree ctx root H Plain inputs.len x).1) ∧
+      s.val = xs.map (fun x => (result E tree ctx root H Plain inputs.len x).2) := by
+  have count : 0 + xs.length = inputs.len.val := by
+    change _ = inputs.val.length
+    simp [data]
+  have v := valid_slots E hash tree ctx root xs w inputs.len 0 0 pos cap count ready
+  obtain ⟨c,s,run,vc,vs⟩ := ordered _ inputs plan flat v
+    (by simp [data,entry,Function.comp_def]) (by simp [layout,ranges,entry,Function.comp_def])
+    (by rw [masks,List.flatMap_map]; exact shape)
+  exact ⟨c,s,run,by simpa [entry,Function.comp_def] using vc,
+    by simpa [entry,Function.comp_def] using vs⟩
+
+end lift_budget.Assembly
+
+#print axioms lift_budget.Assembly.empty_masks
+#print axioms lift_budget.Assembly.next_masks
+#print axioms lift_budget.Assembly.loop_exact
+#print axioms lift_budget.Assembly.ordered
+#print axioms lift_budget.Assembly.valid_slots
+#print axioms lift_budget.Assembly.group
+
+namespace lift_budget.Assembly
+open alloc.vec GroupPlan TailPartition
+variable {T F H O Tree Plain : Type}
+
+theorem entries_length (ns : List ℕ) (i : ℕ) : (entries i ns).length = ns.sum := by
+  induction ns generalizing i with
+  | nil => rfl
+  | cons n ns ih => simp [entries,ih]
+
+theorem split_slots (inputs : List (T × Vec F)) (plan : List (Usize × Usize))
+    (flat : List (Vec F)) (w q : Usize) (i off : ℕ)
+    (bound : i + inputs.length ≤ Usize.max) (space : flat.length ≤ Usize.max)
+    (words : ∀ n ∈ inputs.map (fun p => p.2.val.length), 0 < n ∧ n % w.val = 0)
+    (layout : values plan = blocks off (inputs.map (fun p => p.2.val.length / w.val)))
+    (count : flat.length = if q = 0#usize then 0 else
+      (inputs.map (fun p => p.2.val.length / w.val)).sum)
+    (width : ∀ t ∈ flat, t.len = q) :
+    ∃ xs : List (Slot T F), Ready w q i off xs ∧
+      inputs = xs.map (fun x => (x.owner,x.evals)) ∧
+      plan = xs.map (fun x => (x.start,x.rows)) ∧
+      flat = xs.flatMap (fun x => x.tails.val) := by
+  induction inputs generalizing plan flat i off with
+  | nil =>
+    simp [values,blocks] at layout
+    simp at count
+    exact ⟨[],trivial,rfl,layout,count⟩
+  | cons a inputs ih =>
+    cases plan with
+    | nil => simp [values,blocks] at layout
+    | cons p plan =>
+      simp only [values,List.map_cons,blocks,List.cons.injEq,Prod.mk.injEq] at layout
+      obtain ⟨⟨start,rows⟩,rest⟩ := layout
+      rw [List.length_cons] at bound
+      let idx := Usize.ofNatCore i (by scalar_tac)
+      let n := if q = 0#usize then 0 else p.2.val
+      simp only [List.map_cons,List.sum_cons,← rows] at count
+      have len : n ≤ flat.length := by rw [count]; unfold n; split <;> omega
+      let tails : Buffer F := ⟨flat.take n,by
+        have small : (flat.take n).length ≤ Usize.max := (List.length_take_le _ _).trans (len.trans space)
+        scalar_tac⟩
+      let x : Slot T F := ⟨a.1,a.2,p.1,p.2,idx,tails⟩
+      obtain ⟨pos,div⟩ := words a.2.val.length (by simp)
+      have mul : p.2.val * w.val = a.2.val.length := by
+        rw [rows,Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero div)]
+      have nz : 0 < p.2.val := by
+        by_contra! hz
+        rw [Nat.eq_zero_of_le_zero hz,Nat.zero_mul] at mul
+        omega
+      obtain ⟨xs,ready,data,pl,flat'⟩ := ih plan (flat.drop n) (i+1) (off+p.2.val)
+        (by omega) (by rw [List.length_drop]; omega)
+        (fun m hm => words m (List.mem_cons_of_mem _ hm)) (by rw [rows]; exact rest)
+        (by rw [List.length_drop,count]; unfold n; split <;> omega)
+        (fun t ht => width t (List.mem_of_mem_drop ht))
+      refine ⟨x :: xs,⟨rfl,start,nz,mul,?_,?_,ready⟩,?_,?_,?_⟩
+      · exact (List.length_take_of_le len)
+      · exact fun t ht => width t (List.mem_of_mem_take ht)
+      · rw [List.map_cons,← data]
+      · rw [List.map_cons,← pl]
+      · rw [List.flatMap_cons,← flat']; exact (List.take_append_drop n flat).symm
+
+theorem planned_group (E : Type) (hash : Hash H O Tree Plain) (tree : Tree) (ctx : O)
+    (root : U32 × U32 → O) (inputs : Vec (T × Vec F)) (plan rows : RowMap)
+    (flat : Buffer F) (w l q : Usize) (cap : inputs.len.val < 2^32)
+    (planned : plan_lift_group inputs.deref w l = ok (.Ok (plan,rows)))
+    (count : flat.val.length = if q = 0#usize then 0 else rows.val.length)
+    (width : ∀ t ∈ flat.val, t.len = q) :
+    ∃ xs : List (Slot T F), ∃ c s, Ready w q 0 0 xs ∧
+      inputs.val = xs.map (fun x => (x.owner,x.evals)) ∧
+      plan.val = xs.map (fun x => (x.start,x.rows)) ∧
+      flat.val = xs.flatMap (fun x => x.tails.val) ∧
+      assemble_lift_group (BuiltinFn _ _) inputs plan.deref flat q
+        (build E hash tree ctx root w) = ok (.Ok (c,s)) ∧
+      c.val = xs.map (fun x => (result E tree ctx root H Plain inputs.len x).1) ∧
+      s.val = xs.map (fun x => (result E tree ctx root H Plain inputs.len x).2) := by
+  rcases plan_exact inputs.deref w l with ⟨_,err⟩ | ⟨pos,⟨_,err,_⟩ | ⟨a,b,run,validity,ra,rb⟩⟩
+  · rw [planned] at err; cases err
+  · rw [planned] at err; cases err
+  rw [planned] at run
+  cases run
+  simp only [List.map_map,Function.comp_def,List.nil_append,List.length_nil] at ra rb
+  have length := congrArg List.length rb
+  rw [values,List.length_map,entries_length] at length
+  rw [length] at count
+  obtain ⟨xs,ready,data,layout,shape⟩ := split_slots inputs.val plan.val flat.val w q 0 0
+    (by rw [Nat.zero_add]; exact inputs.property) flat.property
+    (fun n hn => ⟨(validity.1 n hn).1,(validity.1 n hn).2.1⟩) ra count width
+  obtain ⟨c,s,run,vc,vs⟩ := group E hash tree ctx root xs inputs plan.deref flat w q
+    (Nat.pos_of_ne_zero pos) cap ready data layout shape
+  exact ⟨xs,c,s,ready,data,layout,shape,run,vc,vs⟩
+
+end lift_budget.Assembly
+
+#print axioms lift_budget.Assembly.entries_length
+#print axioms lift_budget.Assembly.split_slots
+#print axioms lift_budget.Assembly.planned_group

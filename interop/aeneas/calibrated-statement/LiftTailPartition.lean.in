@@ -1,0 +1,177 @@
+namespace lift_budget.TailPartition
+open alloc.vec
+
+theorem move_rows {F : Type} (start rows q : Usize)
+    (flat acc : Vec (Vec F)) (i : Usize) (pre chunk post : List (Vec F))
+    (shape : flat.val = pre ++ (chunk ++ post))
+    (off : pre.length = start.val + i.val)
+    (count : i.val + chunk.length = rows.val)
+    (len : acc.val.length = i.val) :
+    (∃ rest, take_lift_tails_loop flat start rows q acc i = ok (none,rest) ∧
+      ∃ t ∈ chunk, t.len ≠ q) ∨
+    ∃ out rest, take_lift_tails_loop flat start rows q acc i = ok (some out,rest) ∧
+      out.val = acc.val ++ chunk ∧
+      rest.val = pre ++ (List.replicate chunk.length (Vec.new F) ++ post) ∧
+      ∀ t ∈ chunk, t.len = q := by
+  induction chunk generalizing flat acc i pre with
+  | nil =>
+    have stop : ¬ i < rows := by change ¬ i.val < rows.val; simp at count; omega
+    refine .inr ⟨acc,flat,?_,by simp,by simpa using shape,by simp⟩
+    unfold take_lift_tails_loop
+    rw [loop]
+    unfold take_lift_tails_loop.body
+    simp only [ite_eq_right stop]
+  | cons t ts ih =>
+    rw [List.length_cons] at count
+    have go : i < rows := by change i.val < rows.val; omega
+    have bound : rows.val ≤ Usize.max := by scalar_tac
+    have lim : flat.val.length ≤ Usize.max := flat.property
+    have idx : start.val + i.val < flat.val.length := by
+      rw [shape,List.length_append,List.length_append,List.length_cons]; omega
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := start) (y := i) (by omega))
+    have hj : j.val = pre.length := by omega
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Vec.index_usize_spec flat j (by change j.val < flat.val.length; omega))
+    have vt : v = t := by
+      rw [hv]
+      simp only [shape,hj,List.getElem_append_right (Nat.le_refl _),Nat.sub_self,
+        List.cons_append,List.getElem_cons_zero]
+    rw [vt] at ev
+    unfold take_lift_tails_loop
+    rw [loop]
+    unfold take_lift_tails_loop.body
+    simp only [ite_eq_left go,ej,bind_tc_ok,Vec.index_mut_slice_index,
+      Vec.index_mut_usize,ev,core.mem.replace,bne_iff_ne]
+    by_cases bad : t.len ≠ q
+    · simp only [ite_eq_left bad]
+      exact .inl ⟨_,rfl,t,by simp,bad⟩
+    have good := not_ne_iff.mp bad
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Vec.push_spec acc t (by omega))
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vk
+    simp only [ite_eq_right bad,ea,bind_tc_ok,ek]
+    have next : (flat.set j (Vec.new F)).val = (pre ++ [Vec.new F]) ++ (ts ++ post) := by
+      rw [Vec.set_val_eq,shape,hj,List.set_append_right _ _ (Nat.le_refl _),Nat.sub_self,
+        List.append_assoc]
+      rfl
+    rcases ih _ a k _ next (by simp; omega) (by omega) (by simp [va,vk,len]) with
+      ⟨rest,run,u,hu,ne⟩ | ⟨out,rest,run,vo,vr,all⟩
+    · simp only [take_lift_tails_loop,take_lift_tails_loop.body,Vec.index_mut_slice_index,
+        Vec.index_mut_usize,core.mem.replace,bne_iff_ne] at run
+      exact .inl ⟨rest,run,u,List.mem_cons_of_mem t hu,ne⟩
+    simp only [take_lift_tails_loop,take_lift_tails_loop.body,Vec.index_mut_slice_index,
+      Vec.index_mut_usize,core.mem.replace,bne_iff_ne] at run
+    exact .inr ⟨out,rest,run,by simp [vo,va],by simp [vr,List.replicate_succ],
+      by rw [List.forall_mem_cons]; exact ⟨good,all⟩⟩
+
+theorem partition {F : Type} (flat : Vec (Vec F)) (start rows q : Usize)
+    (pre chunk post : List (Vec F)) (enabled : q ≠ 0#usize)
+    (shape : flat.val = pre ++ (chunk ++ post))
+    (off : pre.length = start.val) (count : chunk.length = rows.val) :
+    (∃ rest, take_lift_tails flat start rows q = ok (none,rest) ∧
+      ∃ t ∈ chunk, t.len ≠ q) ∨
+    ∃ out rest, take_lift_tails flat start rows q = ok (some out,rest) ∧
+      out.val = chunk ∧
+      rest.val = pre ++ (List.replicate chunk.length (Vec.new F) ++ post) ∧
+      ∀ t ∈ chunk, t.len = q := by
+  have size : flat.len.val = start.val + (rows.val + post.length) := by
+    change flat.val.length = _
+    rw [shape,List.length_append,List.length_append,off,count]
+  have le : start.val ≤ flat.len.val := by omega
+  have h : ¬ start > flat.len := Nat.not_lt.mpr le
+  obtain ⟨n,en,vn,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := flat.len) (y := start) le)
+  have fit : ¬ rows > n := by change ¬ n.val < rows.val; omega
+  simp only [take_lift_tails,ite_eq_right enabled,ite_eq_right h,en,bind_tc_ok,ite_eq_right fit]
+  exact move_rows start rows q flat (Vec.with_capacity _ rows) 0#usize pre chunk post shape
+    (by simpa using off) (by simpa using count) rfl
+
+theorem disabled {F : Type} (flat : Vec (Vec F)) (start rows : Usize) :
+    take_lift_tails flat start rows 0#usize =
+      ok (if flat.len = 0#usize then some (Vec.new _) else none, flat) := by
+  unfold take_lift_tails
+  by_cases h : flat.len = 0#usize <;> simp only [h,↓reduceIte]
+
+end lift_budget.TailPartition
+
+#print axioms lift_budget.TailPartition.move_rows
+#print axioms lift_budget.TailPartition.partition
+#print axioms lift_budget.TailPartition.disabled
+namespace lift_budget.TailPartition
+open alloc.vec
+abbrev RowMap := Vec (Usize × Usize)
+def coordinates (entries : List (Usize × Usize)) :=
+  entries.map (fun p => (p.1,p.2.val))
+
+theorem append_loop (input : RowMap) (group rows i : Usize) (n : ℕ)
+    (count : i.val + n = rows.val) (fit : input.val.length + n ≤ Usize.max) :
+    ∃ out extra, append_lift_rows_loop input group rows i = ok out ∧
+      out.val = input.val ++ extra ∧
+      coordinates extra = (List.range' i.val n).map (fun r => (group,r)) := by
+  induction n generalizing input i with
+  | zero =>
+    have stop : ¬ i < rows := by change ¬ i.val < rows.val; omega
+    refine ⟨input,[],?_,by simp,rfl⟩
+    unfold append_lift_rows_loop
+    rw [loop]
+    unfold append_lift_rows_loop.body
+    simp only [ite_eq_right stop]
+  | succ n ih =>
+    have go : i < rows := by change i.val < rows.val; omega
+    have one : (1#usize).val = 1 := by decide
+    have bound : rows.val ≤ Usize.max := by scalar_tac
+    obtain ⟨a,ea,va⟩ := WP.spec_imp_exists (Vec.push_spec input (group,i) (by omega))
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vk
+    obtain ⟨out,extra,run,vo,ve⟩ := ih a k (by omega)
+      (by rw [va,List.length_append,List.length_singleton]; omega)
+    refine ⟨out,(group,i)::extra,?_,by simp [vo,va],?_⟩
+    · unfold append_lift_rows_loop
+      rw [loop]
+      unfold append_lift_rows_loop.body
+      simp only [ite_eq_left go,ea,bind_tc_ok,ek]
+      exact run
+    · rw [vk] at ve
+      simp only [coordinates,List.map_cons,List.range'_succ] at ve ⊢
+      rw [ve]
+
+theorem append_exact (input : RowMap) (group rows : Usize)
+    (fit : input.val.length + rows.val ≤ Usize.max) :
+    ∃ out extra, append_lift_rows input group rows = ok ((input.len,rows),out) ∧
+      out.val = input.val ++ extra ∧ extra.length = rows.val ∧
+      coordinates extra = (List.range rows.val).map (fun r => (group,r)) := by
+  obtain ⟨out,extra,run,vo,ve⟩ := append_loop input group rows 0#usize rows.val
+    (by simp) fit
+  refine ⟨out,extra,?_,vo,?_,?_⟩
+  · simp only [append_lift_rows,run,bind_tc_ok]
+  · simpa [coordinates] using congrArg List.length ve
+  · simpa [List.range_eq_range'] using ve
+
+
+theorem aligned {F : Type} (input : RowMap) (group rows q : Usize)
+    (flat : Vec (Vec F)) (pre chunk post : List (Vec F))
+    (enabled : q ≠ 0#usize) (shape : flat.val = pre ++ (chunk ++ post))
+    (off : pre.length = input.val.length) (count : chunk.length = rows.val)
+    (width : ∀ t ∈ chunk, t.len = q) :
+    ∃ table start size tails rest,
+      append_lift_rows input group rows = ok ((start,size),table) ∧
+      coordinates table.val = coordinates input.val ++
+        (List.range rows.val).map (fun r => (group,r)) ∧
+      take_lift_tails flat start size q = ok (some tails,rest) ∧
+      tails.val = chunk ∧
+      rest.val = pre ++ (List.replicate rows.val (Vec.new F) ++ post) := by
+  have bound : flat.val.length ≤ Usize.max := flat.property
+  rw [shape,List.length_append,List.length_append,off,count] at bound
+  obtain ⟨table,extra,run,vo,_,ve⟩ := append_exact input group rows (by omega)
+  rcases partition flat input.len rows q pre chunk post enabled shape off count with
+    ⟨_,_,t,ht,ne⟩ | ⟨tails,rest,take,vt,vr,_⟩
+  · exact (ne (width t ht)).elim
+  refine ⟨table,input.len,rows,tails,rest,run,?_,take,vt,by rw [vr,count]⟩
+  rw [vo,← ve]
+  simp only [coordinates,List.map_append]
+
+end lift_budget.TailPartition
+#print axioms lift_budget.TailPartition.append_loop
+#print axioms lift_budget.TailPartition.append_exact
+#print axioms lift_budget.TailPartition.aligned
