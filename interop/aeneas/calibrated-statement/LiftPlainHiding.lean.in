@@ -1,0 +1,264 @@
+namespace lift_budget.PlainHiding
+open FormalProof4FHE.HasteBoots NTTButterfly LiftWhirAndGkr
+variable {K : Type} [_root_.Field K] {p q n : ℕ}
+
+def eval (a : Fin n → K) (x : K) := ∑ i, a i * x^i.val
+
+theorem fixed_head (k : ℕ) (head : Fin p → K) (tail : Fin q → K) (i : Fin p) :
+    Mobius.transform k 1 (Fin.append head tail) (Fin.castAdd q i) =
+      Mobius.transform k 1 (Fin.append head (0 : Fin q → K)) (Fin.castAdd q i) := by
+  apply sub_eq_zero.mp
+  rw [Mobius.triangular _ _ (by decide),Fin.append_left,Fin.append_left,sub_self]
+  intro j
+  induction j using Fin.addCases with
+  | left => simp
+  | right j => simp only [Fin.val_natAdd,Fin.val_castAdd]; omega
+
+theorem split_eval (k : ℕ) (head : Fin p → K) (tail : Fin q → K) (x : Fin q → K) :
+    (fun i => eval (Mobius.transform k 1 (Fin.append head tail)) (x i)) =
+      shamirEvalMap p x
+        (eval (fun j : Fin p =>
+          Mobius.transform k 1 (Fin.append head (0 : Fin q → K)) (Fin.castAdd q j)))
+        (Mobius.suffix k head tail) := by
+  funext i
+  unfold eval shamirEvalMap
+  rw [Fin.sum_univ_add]
+  simp only [fixed_head k head tail,Fin.val_castAdd,Fin.val_natAdd,Matrix.mulVec,dotProduct,
+    shamirVandermondeMatrix,Matrix.of_apply,Mobius.suffix,mul_comm]
+
+def point (w : K) (atIndex : Fin q → Fin (2^n)) (i : Fin q) :=
+  w ^ (reverseIndex n (atIndex i)).val
+
+theorem perm [Finite K] (k : ℕ) (head : Fin p → K)
+    (w : K) (root : IsPrimitiveRoot w (2^n))
+    (atIndex : Fin q → Fin (2^n)) (distinct : Function.Injective atIndex) :
+    Function.Bijective (fun tail : Fin q → K => fun i =>
+      eval (Mobius.transform k 1 (Fin.append head tail)) (point w atIndex i)) := by
+  have inj : Function.Injective (point w atIndex) := by
+    intro i j eq
+    exact distinct ((reverseIndex n).injective (Fin.ext (root.pow_inj
+      (reverseIndex n (atIndex i)).isLt (reverseIndex n (atIndex j)).isLt eq)))
+  have nz : ∀ i, point w atIndex i ≠ 0 :=
+    fun _ => pow_ne_zero _ (root.ne_zero (by positivity))
+  let f := eval (fun j : Fin p =>
+    Mobius.transform k 1 (Fin.append head (0 : Fin q → K)) (Fin.castAdd q j))
+  have he : (fun tail : Fin q → K => fun i =>
+      eval (Mobius.transform k 1 (Fin.append head tail)) (point w atIndex i)) =
+      shamirEvalMap p (point w atIndex) f ∘ Mobius.suffix k head := by
+    funext tail
+    exact split_eval k head tail (point w atIndex)
+  rw [he]
+  exact (shamir_vandermonde_rs_hiding_bijective p _ _ inj nz).comp
+    (Mobius.suffix_permutation k head)
+
+def pad (a : Fin p → K) (i : ℕ) := if h : i < p then a ⟨i,h⟩ else 0
+
+theorem zero_pad (a : Fin p → K) (x : K) (fits : p ≤ 2^n) :
+    evaluate (DIF.window n 0 (pad a)) x = eval a x := by
+  unfold evaluate eval
+  symm
+  apply Fintype.sum_of_injective (Fin.castLE fits) (Fin.castLE_injective fits)
+  · intro i hi
+    have large : ¬ i.val < p := fun h => hi ⟨⟨i.val,h⟩,Fin.ext rfl⟩
+    simp [DIF.window,pad,large]
+  · intro i
+    simp [DIF.window,pad]
+
+/-- Fixed input and output layouts for the extracted transform drivers. -/
+structure Encoder (K P T : Type) [_root_.Field K] (m n : ℕ) (w : K) where
+  len : Usize
+  size : len.val = m
+  domain : Usize
+  count : domain.val = 2^n
+  fits : m ≤ 2^n
+  init : (Fin m → K) → P
+  read : P → Fin m → K
+  loaded : ∀ a, read (init a) = a
+  visit : Mobius.Visitor P
+  applies : Mobius.Applies visit read
+  extend : P → T
+  view : T → ℕ → K
+  padded : ∀ b, view (extend b) = pad (read b)
+  fft : DIF.Visitor T
+  passes : DIF.Pass fft view (2^n) w
+
+variable {P T : Type} {w : K}
+
+def observe (enc : Encoder K P T p n w) (idx : Fin q → Fin (2^n))
+    (a : Fin p → K) : Result (Fin q → K) := do
+  let b ← visit_monomial_stages enc.visit enc.len (enc.init a)
+  let c ← visit_dif_stages enc.fft enc.domain (enc.extend b)
+  ok (fun i => enc.view c (idx i).val)
+
+theorem observe_exact (enc : Encoder K P T p n w) (k : ℕ) (fit : 2^k = p)
+    (root : IsPrimitiveRoot w (2^n)) (idx : Fin q → Fin (2^n)) (a : Fin p → K) :
+    observe enc idx a =
+      ok (fun i => eval (Mobius.transform k 1 a) (point w idx i)) := by
+  obtain ⟨b,hb,vb⟩ := Mobius.driver enc.visit enc.read enc.applies enc.len enc.size
+    (enc.init a) k fit
+  obtain ⟨c,hc,vc⟩ := DIF.driver enc.fft enc.view n w enc.passes (enc.extend b)
+    enc.domain enc.count root
+  simp only [observe,hb,hc,bind_tc_ok]
+  apply congrArg Result.ok
+  funext i
+  rw [vc,enc.padded,vb,enc.loaded,zero_pad _ _ enc.fits]
+  rfl
+
+open scoped Classical in
+theorem event_count [Fintype K] (enc : Encoder K P T (p+q) n w) (k : ℕ)
+    (fit : 2^k = p+q) (root : IsPrimitiveRoot w (2^n))
+    (idx : Fin q → Fin (2^n)) (distinct : Function.Injective idx)
+    (head : Fin p → K) (event : Finset (Fin q → K)) :
+    (Finset.univ.filter fun tail : Fin q → K =>
+      ∃ y ∈ event, observe enc idx (Fin.append head tail) = ok y).card = event.card := by
+  simp only [observe_exact enc k fit root,Result.ok.injEq]
+  have bij := perm k head w root idx distinct
+  refine Finset.card_bij (fun tail _ i =>
+    eval (Mobius.transform k 1 (Fin.append head tail)) (point w idx i)) ?_ ?_ ?_
+  · intro x h
+    obtain ⟨_,hy,rfl⟩ := (Finset.mem_filter.mp h).2
+    exact hy
+  · exact fun _ _ _ _ e => bij.injective e
+  · intro y hy
+    obtain ⟨tail,rfl⟩ := bij.surjective y
+    exact ⟨tail,Finset.mem_filter.mpr ⟨Finset.mem_univ _,_,hy,rfl⟩,rfl⟩
+
+/-- The first folding factor of new_zk, including the short final round. -/
+def fold (k : ℕ) := if k > 6 then max (min 2 (k-6)) 1 else min 2 k
+
+theorem block_bound (k : ℕ) : 2^fold k ≤ 4 := by
+  have h : fold k ≤ 2 := by unfold fold; split <;> omega
+  exact Nat.pow_le_pow_right (n := 2) (by decide) h
+
+variable {k t : ℕ}
+abbrev Draws (t k n : ℕ) := Fin t → Fin (2^(n-fold k))
+
+def addr (draw : Draws t k n) (room : fold k ≤ n)
+    (j : Fin t × Fin (2^fold k)) : Fin (2^n) :=
+  ⟨(draw j.1).val * 2^fold k + j.2.val,by
+    calc
+      _ < ((draw j.1).val+1)*2^fold k := by rw [Nat.succ_mul]; exact Nat.add_lt_add_left j.2.isLt _
+      _ ≤ 2^(n-fold k)*2^fold k := Nat.mul_le_mul_right _ (draw j.1).isLt
+      _ = _ := by rw [← pow_add,Nat.sub_add_cancel room]⟩
+
+open scoped Classical
+noncomputable section
+
+variable (draw : Draws t k n) (room : fold k ≤ n)
+
+def distinctCount := Fintype.card (Set.range (addr draw room))
+
+def indices (i : Fin (distinctCount draw room)) : Fin (2^n) :=
+  ((Fintype.equivFin (Set.range (addr draw room))).symm i).val
+
+def rank (j : Fin t × Fin (2^fold k)) : Fin (distinctCount draw room) :=
+  Fintype.equivFin (Set.range (addr draw room)) ⟨addr draw room j,j,rfl⟩
+
+theorem indices_inj : Function.Injective (indices draw room) := by
+  intro i j h
+  exact (Fintype.equivFin (Set.range (addr draw room))).symm.injective (Subtype.ext h)
+
+theorem replay (j : Fin t × Fin (2^fold k)) :
+    indices draw room (rank draw room j) = addr draw room j := by
+  simp [indices,rank]
+
+theorem count_le : distinctCount draw room ≤ t*4 := by
+  apply (Fintype.card_range_le (addr draw room)).trans
+  rw [Fintype.card_prod,Fintype.card_fin,Fintype.card_fin]
+  exact Nat.mul_le_mul_left _ (block_bound k)
+
+/-- Split the random suffix into the earlier draws and the last distinctCount draws. -/
+theorem budget (width vars initial : Usize) (run : PlainLayout.setup width vars initial true = some k)
+    (draw : Draws initial.val k n) (room : fold k ≤ n) :
+    ∃ extra : ℕ, 64 ≤ extra ∧
+      2^k = (2^(vars.val + PlainLayout.lanes width) + extra) + distinctCount draw room := by
+  have h := (PlainLayout.setup_exact _ _ _ _ _ run).suffix rfl
+  have low : 2^(vars.val + PlainLayout.lanes width) ≤ 2^PlainLayout.base width vars :=
+    Nat.pow_le_pow_right (by decide) (le_max_left _ _)
+  have bound := count_le draw room
+  exact ⟨2^k - 2^(vars.val + PlainLayout.lanes width) - distinctCount draw room,by omega,by omega⟩
+
+variable {d : ℕ}
+
+def blocks (enc : Encoder K P T p n w) (a : Fin p → K) :
+    Result (Fin t × Fin (2^fold k) → K) := do
+  let v ← observe enc (indices draw room) a
+  ok (fun j => v (rank draw room j))
+
+theorem blocks_exact (enc : Encoder K P T p n w) (fit : 2^k = p)
+    (root : IsPrimitiveRoot w (2^n)) (a : Fin p → K) :
+    blocks draw room enc a = ok (fun j => eval (Mobius.transform k 1 a)
+      (w ^ (reverseIndex n (addr draw room j)).val)) := by
+  simp only [blocks,observe_exact enc k fit root,bind_tc_ok,point,replay]
+
+theorem all_count [Fintype K]
+    (enc : Encoder K P T (p+d+distinctCount draw room) n w)
+    (fit : 2^k = p+d+distinctCount draw room) (root : IsPrimitiveRoot w (2^n))
+    (head : Fin p → K) (event : Finset (Fin t × Fin (2^fold k) → K)) :
+    (Finset.univ.filter fun r : (Fin d → K) × (Fin (distinctCount draw room) → K) =>
+      ∃ y ∈ event, blocks draw room enc (Fin.append (Fin.append head r.1) r.2) = ok y).card =
+    Fintype.card (Fin d → K) *
+      (Finset.univ.filter fun y : Fin (distinctCount draw room) → K =>
+        (fun j => y (rank draw room j)) ∈ event).card := by
+  let targets := Finset.univ.filter fun y : Fin (distinctCount draw room) → K =>
+    (fun j => y (rank draw room j)) ∈ event
+  have row (extra : Fin d → K) :
+      (Finset.univ.filter fun tail : Fin (distinctCount draw room) → K =>
+        ∃ y ∈ event, blocks draw room enc (Fin.append (Fin.append head extra) tail) = ok y).card =
+        targets.card := by
+    rw [← event_count enc k fit root _ (indices_inj draw room) (Fin.append head extra) targets]
+    congr 1
+    apply Finset.filter_congr
+    intro tail _
+    simp [blocks,observe_exact enc k fit root,targets]
+  rw [Finset.card_filter,Fintype.sum_prod_type]
+  simp_rw [← Finset.card_filter,row]
+  simp [targets]
+
+def countEvent [Fintype K] (draw : Draws t k n) (room : fold k ≤ n)
+    (enc : Encoder K P T (p+d+distinctCount draw room) n w)
+    (head : Fin p → K) (event : Finset (Fin t × Fin (2^fold k) → K)) :=
+  (Finset.univ.filter fun r : (Fin d → K) × (Fin (distinctCount draw room) → K) =>
+    ∃ y ∈ event, blocks draw room enc (Fin.append (Fin.append head r.1) r.2) = ok y).card
+
+/-- For each fixed list of first-round draws, the number of random suffixes
+    producing an event is independent of the table. Repeated blocks are allowed. -/
+theorem gold_hiding (width vars initial bits : Usize) (x r : U64)
+    (run : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (domain : 2^k ≤ (2:ℕ)^bits.val) (draw : Draws initial.val k bits.val) :
+    ∃ (room : fold k ≤ bits.val) (extra : ℕ), 64 ≤ extra ∧
+      2^k = 2^(vars.val + PlainLayout.lanes width) + extra + distinctCount draw room ∧
+      ∀ (enc : Encoder NativeFields.Goldilocks P T
+          (2^(vars.val + PlainLayout.lanes width) + extra + distinctCount draw room)
+          bits.val (DomainRoot.value r))
+        (a b : Fin (2^(vars.val + PlainLayout.lanes width)) → NativeFields.Goldilocks)
+        (event : Finset (Fin initial.val × Fin (2^fold k) → NativeFields.Goldilocks)),
+        countEvent draw room enc a event = countEvent draw room enc b event := by
+  have room : fold k ≤ bits.val := by
+    have h : k ≤ bits.val := (Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp domain
+    unfold fold
+    split <;> omega
+  obtain ⟨extra,bound,fit⟩ := budget width vars initial run draw room
+  have root := (DomainRoot.gold_accepted x r bits pass).2.2
+  refine ⟨room,extra,bound,fit,?_⟩
+  intro enc a b event
+  exact (all_count draw room enc fit root a event).trans (all_count draw room enc fit root b event).symm
+
+end
+end lift_budget.PlainHiding
+
+#print axioms lift_budget.PlainHiding.fixed_head
+#print axioms lift_budget.PlainHiding.split_eval
+#print axioms lift_budget.PlainHiding.perm
+#print axioms lift_budget.PlainHiding.zero_pad
+#print axioms lift_budget.PlainHiding.observe_exact
+#print axioms lift_budget.PlainHiding.event_count
+#print axioms lift_budget.PlainHiding.block_bound
+#print axioms lift_budget.PlainHiding.indices_inj
+#print axioms lift_budget.PlainHiding.replay
+#print axioms lift_budget.PlainHiding.count_le
+#print axioms lift_budget.PlainHiding.budget
+#print axioms lift_budget.PlainHiding.blocks_exact
+#print axioms lift_budget.PlainHiding.all_count
+#print axioms lift_budget.PlainHiding.gold_hiding

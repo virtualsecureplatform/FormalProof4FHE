@@ -116,6 +116,18 @@ def check_plain_claim_sources(source):
         body = re.search(rf"^    pub fn {name}\(.*?^    }}", src, re.M | re.S)
         if body is None or hashlib.sha256(body[0].encode()).hexdigest() != digest:
             raise SystemExit(f"Review {name} against PlainLayout.setup")
+    for src, name, digest in (
+        (whir, "encode_table_evals", "5284e49f97199ecc61177f33d015c13b22169daab2c7ad5ac9c00f2fc954cef1"),
+        (whir, "commit_with_rng", "b9743945bc4c1fb35fc67de17477d9349bebda16afbf95035b2dad74117d5ec9"),
+        (core, "commit", "5b18f97f9c8aa701e43801c8930e29b1b2902da736d38d34fde8f286aa71c853"),
+        (core, "fft_bit_reversed_ntt", "bed530809f22c48652cb7f7773303a8757817e5f790e8ba6b54396a607c80eb0"),
+        (core, "fft_bit_reversed_ntt_staged", "7fc4ad5ca22cbcc589c23665a9f43f42d5d32b6ef56ffc0b2e37f6b592875e1d"),
+        (core, "sample_indices", "9bbe7904c5cd401dfc8bfcb0ecd07b00e63df264f4195b1a68d942ba7187a1e9"),
+        (core, "prove", "feac99d02afcbe0d00a4f8319ae5b5eedcf8c9b47fa452910906000d04aaa446"),
+    ):
+        bodies = list(re.finditer(rf"^(?P<i> *)(?:pub )?fn {name}<.*?^(?P=i)}}", src, re.M | re.S))
+        if len(bodies) != 1 or hashlib.sha256(bodies[0][0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against PlainHiding.gold_hiding")
     for name, stop, digest in (
         ("open_many", "use rayon::prelude::*;",
          "540a1efc0e9da33de8c8000b3cbd61401e2cadbbfa810ba3b765ec3cc661db1f"),
@@ -1108,7 +1120,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.NativeGoldCoefficientsQuery\n"
         "import FormalProof4FHE.HasteBoots.RejectionSampling\n"
         "import FormalProof4FHE.HasteBoots.NativeGoldSimdInverse\n"
-        "import FormalProof4FHE.HasteBoots.WhirPlanRange\n", 1
+        "import FormalProof4FHE.HasteBoots.WhirPlanRange\n"
+        "import FormalProof4FHE.HasteBoots.LiftWhirAndGkr\n", 1
     ) + "\n" + proof.read_text() + "\n" + proof.with_name("LiftCanonicalProof.lean.in").read_text()
       + "\n" + proof.with_name("LiftCanonicalChunk.lean.in").read_text()
       + "\n" + proof.with_name("LiftPositionsProof.lean.in").read_text()
@@ -1162,6 +1175,7 @@ def main():
       + "\n" + proof.with_name("LiftCanonicalBatch.lean.in").read_text()
       + "\n" + proof.with_name("LiftPlainLayout.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
+      + "\n" + proof.with_name("LiftPlainHiding.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1178,7 +1192,8 @@ def main():
          'FormalProof4FHE.HasteBoots.NTTRootCheck '
          'FormalProof4FHE.HasteBoots.RejectionSampling '
          'FormalProof4FHE.HasteBoots.NativeGoldSimdInverse '
-         'FormalProof4FHE.HasteBoots.WhirPlanRange >&2; '
+         'FormalProof4FHE.HasteBoots.WhirPlanRange '
+         'FormalProof4FHE.HasteBoots.LiftWhirAndGkr >&2; '
          'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
          'backend=$(lake env printenv LEAN_PATH); '
          'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
@@ -1326,6 +1341,11 @@ def main():
         "CanonicalBatch.verifyRows_exact", "CanonicalBatch.agree",
         "PlainLayout.round_spec", "PlainLayout.lane_fit", "PlainLayout.setup_exact",
         "PlainLayout.as_word", "PlainLayout.dimensions_exact", "PlainLayout.agree",
+        "PlainHiding.fixed_head", "PlainHiding.split_eval", "PlainHiding.perm",
+        "PlainHiding.zero_pad", "PlainHiding.observe_exact", "PlainHiding.event_count",
+        "PlainHiding.block_bound", "PlainHiding.indices_inj", "PlainHiding.replay",
+        "PlainHiding.count_le", "PlainHiding.budget", "PlainHiding.blocks_exact",
+        "PlainHiding.all_count", "PlainHiding.gold_hiding",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
