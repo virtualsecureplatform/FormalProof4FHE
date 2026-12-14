@@ -1,0 +1,128 @@
+namespace lift_budget.PlainLayout
+
+/-- The least power of two covering n, before the machine range check. -/
+def rounded (n : ℕ) := 2 ^ Nat.clog 2 n
+def lanes (w : Usize) := (rounded w.val).log2
+def base (w vars : Usize) := max (vars.val + lanes w) 1
+
+theorem round_spec (n : ℕ) :
+    n ≤ rounded n ∧ (∀ k : ℕ, n ≤ 2^k → rounded n ≤ 2^k) ∧
+    2^(rounded n).log2 = rounded n := by
+  refine ⟨Nat.le_pow_clog (by decide) _,fun k h => ?_,?_⟩
+  · exact Nat.pow_le_pow_right (by decide) (Nat.clog_le_of_le_pow h)
+  · rw [rounded,Nat.log2_two_pow]
+
+theorem lane_fit (w : Usize) (square : w.val*w.val ≤ Usize.max) :
+    w.val ≤ 2^lanes w ∧ 2^lanes w ≤ Usize.max := by
+  obtain ⟨lo,minimal,eq⟩ := round_spec w.val
+  rw [lanes,eq]
+  refine ⟨lo,?_⟩
+  rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq] at square ⊢
+  rcases System.Platform.numBits_eq with bits | bits <;> rw [bits] at square ⊢
+  · exact (minimal 16 (by by_contra! h; have := Nat.mul_le_mul h.le h.le; omega)).trans (by decide)
+  · exact (minimal 32 (by by_contra! h; have := Nat.mul_le_mul h.le h.le; omega)).trans (by decide)
+
+/-- Projection of the plain constructor guards affecting the table size.
+    The ZK branch uses the query count supplied to new_zk. -/
+def setup (w vars queries : Usize) (zk : Bool) : Option ℕ :=
+  let b := base w vars
+  let required := queries.val*4 + 64
+  let full := 2^b + required
+  let total := if zk then max (rounded full).log2 (b+1) else b
+  if vars.val < 12 ∧ w.val ≠ 0 ∧ w.val*w.val ≤ Usize.max ∧
+      vars.val + lanes w ≤ Usize.max ∧ b < System.Platform.numBits ∧
+      (zk = true → required ≤ Usize.max ∧ full ≤ Usize.max ∧ rounded full ≤ Usize.max) ∧
+      total < System.Platform.numBits then some total else none
+
+structure Valid (w vars queries : Usize) (zk : Bool) (total : ℕ) : Prop where
+  pos : 0 < w.val
+  width : w.val ≤ 2^lanes w
+  space : vars.val + lanes w ≤ total
+  small : total < System.Platform.numBits
+  cap : 2^total ≤ Usize.max
+  suffix : zk = true → 2^(base w vars) + (queries.val*4 + 64) ≤ 2^total
+
+theorem setup_exact (w vars queries : Usize) (zk : Bool) (total : ℕ)
+    (run : setup w vars queries zk = some total) : Valid w vars queries zk total := by
+  have capacity (n : ℕ) (h : n < System.Platform.numBits) : 2^n ≤ Usize.max := by
+    rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    have lt : 2^n < (2:ℕ)^System.Platform.numBits := Nat.pow_lt_pow_right (by decide) h
+    omega
+  have space : vars.val + lanes w ≤ base w vars := le_max_left _ _
+  unfold setup at run
+  dsimp only at run
+  have guard_ok (p : Prop) [Decidable p] (x : ℕ)
+      (h : (if p then some x else none) = some total) : p ∧ x = total := by
+    split at h
+    · exact ⟨by assumption,Option.some.inj h⟩
+    · cases h
+  obtain ⟨valid,e⟩ := guard_ok _ _ run
+  · obtain ⟨_,pos,square,_,_,_,small⟩ := valid
+    subst total
+    refine ⟨Nat.pos_of_ne_zero pos,(lane_fit _ square).1,?_,small,capacity _ small,?_⟩
+    · split
+      · exact space.trans ((Nat.le_succ _).trans (le_max_right _ _))
+      · exact space
+    · intro h
+      rw [ite_eq_left h]
+      obtain ⟨lo,_,eq⟩ := round_spec (2^(base w vars) + (queries.val*4 + 64))
+      exact lo.trans (eq.symm.le.trans (Nat.pow_le_pow_right (by decide) (le_max_left _ _)))
+
+theorem as_word (n : ℕ) (small : n < System.Platform.numBits) :
+    ∃ u : Usize, u.val = n := by
+  have fit : n < 2^UScalarTy.Usize.numBits := by
+    rw [UScalarTy.Usize_numBits_eq]
+    exact small.trans (Nat.lt_two_pow_self)
+  exact ⟨Usize.ofNatCore n fit,Usize.ofNatCore_val_eq fit⟩
+
+theorem dimensions_exact (w vars queries : Usize) (zk : Bool) (n : ℕ)
+    (run : setup w vars queries zk = some n) :
+    ∃ t l total padded cells dense activeLen : Usize,
+      t.val = n ∧ l.val = lanes w ∧
+      1#usize <<< t = ok total ∧ total.val = 2^t.val ∧
+      1#usize <<< l = ok padded ∧ padded.val = 2^l.val ∧
+      1#usize <<< vars = ok cells ∧ cells.val = 2^vars.val ∧
+      cells*w = ok dense ∧ dense.val = cells.val*w.val ∧
+      cells*padded = ok activeLen ∧ activeLen.val = cells.val*padded.val ∧
+      activeLen.val ≤ total.val := by
+  have v := setup_exact w vars queries zk n run
+  obtain ⟨t,ht⟩ := as_word n v.small
+  obtain ⟨l,hl⟩ := as_word (lanes w) ((Nat.le_add_left _ _).trans v.space |>.trans_lt v.small)
+  obtain ⟨a,b,c,d,e,h⟩ := WeightLayout.dimensions w vars l t (by rw [hl]; exact v.width)
+      (by rw [hl,ht]; exact v.space) (by rw [ht]; exact v.small)
+  exact ⟨t,l,a,b,c,d,e,ht,hl,h⟩
+
+open CanonicalBatch
+open Coordinates (Row decode)
+open QuerySeed (weighted encode)
+variable {E : Type} (matrixError shapeError countError : E) (w vars : Usize)
+
+theorem agree (schedule : MatrixPair U64 → WeightBlocks.Tree) (tree : WeightBlocks.Tree)
+    (initial : Usize) (zk : Bool) (totalVars : ℕ)
+    (run : setup w vars initial zk = some totalVars)
+     (qs : Slice PairVec) (vs : Slice RowVec)
+    (queries : Queries) (values : Values) (gamma : Row)
+    (h : claims matrixError shapeError countError w vars qs vs = ok (.Ok (queries,values))) :
+    ∃ (width : w.val ≤ 2^(lanes w)) (space : vars.val + lanes w ≤ totalVars)
+      (cap : 2^totalVars ≤ Usize.max) (out : Slice Row) (claim : Row),
+      WeightLayout.build tree w vars.val (lanes w) totalVars width space cap
+      (QuerySeed.pairRows (frames schedule queries.val) (values.val.map fun v => v.deref)) gamma = ok (out,claim) ∧
+      out.val.length = 2^totalVars ∧
+      QueryBatch.Holds (2^(lanes w)) (2^(totalVars-(lanes w))) out
+        (WeightLayout.padded w.val (2^vars.val)
+          (QueryBatch.accumulate w.val 0 (QuerySeed.queryJobs w.val (decode gamma) (frames schedule qs.val) 0) 0)) ∧
+      decode claim = weighted (decode gamma) 0 (vs.val.flatMap fun v => v.val) ∧
+      ∃ power result, verifyRows gamma values.val (encode 1) (encode 0) = ok (power,result) ∧
+        decode result = decode claim := by
+  have v := setup_exact w vars initial zk totalVars run
+  exact ⟨v.width,v.space,v.cap,CanonicalBatch.agree matrixError shapeError countError w vars
+    schedule tree v.pos (lanes w) totalVars v.width v.space v.cap qs vs queries values gamma h⟩
+
+end lift_budget.PlainLayout
+
+#print axioms lift_budget.PlainLayout.round_spec
+#print axioms lift_budget.PlainLayout.lane_fit
+#print axioms lift_budget.PlainLayout.setup_exact
+#print axioms lift_budget.PlainLayout.as_word
+#print axioms lift_budget.PlainLayout.dimensions_exact
+#print axioms lift_budget.PlainLayout.agree

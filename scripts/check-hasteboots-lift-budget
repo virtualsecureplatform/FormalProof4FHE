@@ -102,6 +102,20 @@ def check_inverse_sources(source):
 def check_plain_claim_sources(source):
     """Pin the plain branches through claim construction and the base-field embedding."""
     whir = (source / "pcs/src/matrix_weighted/whir.rs").read_text()
+    core = (source / "pcs/src/whir.rs").read_text()
+    if "pub const LIFT_MIN_LOGICAL_VARS: usize = 12;" not in whir:
+        raise SystemExit("Review the plain layout cutoff")
+    for src, name, digest in (
+        (whir, "new", "9a689ba283a185b008552b14653a780d5f088cc4329d4f16ab7fdd6375e0a0d0"),
+        (whir, "with_zk_blinding", "1759b39687a09816ec80cf8277420be88f3f68095b5e6437ec5b7283b98fac03"),
+        (core, "with_first_folding", "1440bc4630ce4bb1ab2499a1e86e775ca7a022051ed1fdebec540b1d609e7232"),
+        (core, "new_zk", "ff31de2c73e72d992b8a9b705f450cbba94d7f155ac4f560064ebda08bb75cbf"),
+        (core, "with_pow_bits", "32fddc30079fbf3eb0abe0010006b71863e02f67ef9cc03d316b5ecac1ab5ca5"),
+    ):
+        # The first with_pow_bits belongs to Parameters, the second to LiftParameters.
+        body = re.search(rf"^    pub fn {name}\(.*?^    }}", src, re.M | re.S)
+        if body is None or hashlib.sha256(body[0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against PlainLayout.setup")
     for name, stop, digest in (
         ("open_many", "use rayon::prelude::*;",
          "540a1efc0e9da33de8c8000b3cbd61401e2cadbbfa810ba3b765ec3cc661db1f"),
@@ -1146,6 +1160,7 @@ def main():
       + "\n" + proof.with_name("LiftQuerySeed.lean.in").read_text()
       + "\n" + proof.with_name("LiftWeightLayout.lean.in").read_text()
       + "\n" + proof.with_name("LiftCanonicalBatch.lean.in").read_text()
+      + "\n" + proof.with_name("LiftPlainLayout.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
@@ -1309,6 +1324,8 @@ def main():
         "CanonicalBatch.build_exact",
         "CanonicalBatch.fromBase_exact", "CanonicalBatch.verifyRow_exact",
         "CanonicalBatch.verifyRows_exact", "CanonicalBatch.agree",
+        "PlainLayout.round_spec", "PlainLayout.lane_fit", "PlainLayout.setup_exact",
+        "PlainLayout.as_word", "PlainLayout.dimensions_exact", "PlainLayout.agree",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
