@@ -1,3 +1,32 @@
+namespace lift_budget.WeightLayout
+
+open Coordinates (Row atIndex)
+
+def copy (dst row : Slice Row) := copy_weight_lane (RowCopy.plainCopy Row) dst row
+
+theorem copy_exact (dst row : Slice Row) (fit : row.val.length ≤ dst.val.length) :
+    ∃ out, copy dst row = ok out ∧ out.val.length = dst.val.length ∧
+      ∀ j, atIndex out j = if j < row.val.length then atIndex row j else atIndex dst j := by
+  have le : row.len ≤ dst.length := fit
+  obtain ⟨⟨s,back⟩,run,_,len,restore⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeToUsizeSlice.index_mut.step_spec ⟨row.len⟩ dst le)
+  have same : s.len = row.len := by
+    apply UScalar.eq_of_val_eq
+    exact len
+  refine ⟨back row,?_,?_,?_⟩
+  · simp only [copy,copy_weight_lane,Slice.index_mut_SliceIndexRangeToUsizeSliceInst,run,
+      bind_tc_ok,core.slice.Slice.copy_from_slice,same,↓reduceIte]
+  · rw [restore,List.length_setSlice!]
+  intro j
+  unfold atIndex
+  rw [restore]
+  split
+  · rw [List.setSlice!_getElem?_middle _ _ _ _ (by omega),Nat.sub_zero]
+  · rw [List.setSlice!_getElem?_same _ _ _ _ (by omega)]
+
+
+end lift_budget.WeightLayout
+
 namespace lift_budget.QueryBatch
 
 open FormalProof4FHE.HasteBoots
@@ -154,42 +183,151 @@ theorem batched_exact (w target : ℕ) (jobs : List Job) :
     exact (distribute w n j.1 _ shared 0).trans (by rw [expand_zero])
 
 
--- Scratch slices are the active destination prefixes, in query order.
+-- The scratch prefixes and cell counts are computed by the Rust loop.
 structure Frame where
   tree : WeightBlocks.Tree
-  cells : Usize
   left : Slice U64
   right : Slice U64
-  dst : Slice Row
 
 def Frame.pair (w : ℕ) (f : Frame) := matrices w f.left f.right
 
-def Fits (w n : ℕ) : List Frame → Prop
-  | [] => True
-  | f::fs => f.left.val.length = w*w ∧ f.right.val.length = w*w ∧
-    f.cells.val = n*2^fs.length ∧ f.dst.val.length = f.cells.val*(2*w) ∧ Fits w n fs
+def Fits (w : ℕ) (fs : List Frame) :=
+  ∀ f ∈ fs, f.left.val.length = w*w ∧ f.right.val.length = w*w
 
-def execute (w : Usize) (src : Slice Row) : List Frame → Result (Slice Row)
-  | [] => ok src
-  | f::fs => do
-    let active ← execute w src fs
-    ExtensionBuffer.dispatch f.tree w f.cells f.left f.right active f.dst
+open alloc.vec
 
-theorem execute_exact (w : Usize) (pos : 0 < w.val) (n : ℕ) (src : Slice Row)
-    (x : Grid) (hx : Holds w.val n src x) (fs : List Frame) (fit : Fits w.val n fs) :
-    ∃ out, execute w src fs = ok out ∧ Holds w.val (n*2^fs.length) out
-      (expand w.val (fs.map (Frame.pair w.val)) x) := by
-  induction fs with
-  | nil => exact ⟨src,rfl,by simpa [expand] using hx⟩
-  | cons f fs ih =>
-    obtain ⟨sa,sb,cells,len,tail⟩ := fit
-    obtain ⟨active,call,ha⟩ := ih tail
-    rw [← cells] at ha
-    obtain ⟨out,run,hout⟩ := step_exact f.tree w f.cells f.left f.right pos sa sb
-      active f.dst _ ha len
-    refine ⟨out,by rw [execute,call,bind_tc_ok,run],?_⟩
-    rw [cells,Nat.mul_assoc,← pow_succ] at hout
-    simpa [Frame.pair,expand] using hout
+def ops : WeightExpansion Usize Frame Row :=
+  ⟨fun w f cells => ExtensionBuffer.dispatch f.tree w cells f.left f.right⟩
+
+def active (a : Vec Row) (size : ℕ) : Slice Row :=
+  ⟨a.val.take size,by rw [List.length_take]; exact (min_le_right _ _).trans a.property⟩
+
+theorem loop_exact (w : Usize) (pos : 0 < w.val) (q : Slice Frame) (fit : Fits w.val q.val)
+    (k : ℕ) (i cells : Usize) (a b : Vec Row) (x : Grid)
+    (idx : i.val = k) (small : k ≤ q.val.length) (same : b.val.length = a.val.length)
+    (room : cells.val*2^k*w.val ≤ a.val.length)
+    (hx : Holds w.val cells.val (active a (cells.val*w.val)) x) :
+    ∃ last out spare, expand_weight_query_loop ops q w cells a b w i = ok (last,out,spare) ∧
+      last.val = cells.val*2^k ∧ out.val.length = a.val.length ∧ spare.val.length = a.val.length ∧
+      Holds w.val last.val (active out (last.val*w.val))
+        (expand w.val ((q.val.take k).map (Frame.pair w.val)) x) := by
+  have zero : (0#usize).val = 0 := by decide
+  induction k generalizing i cells a b x with
+  | zero =>
+    have stop : ¬ i > 0#usize := by change ¬ (0#usize).val < i.val; omega
+    refine ⟨cells,a,b,?_,by simp,rfl,same,by simpa [expand] using hx⟩
+    unfold expand_weight_query_loop
+    rw [loop]
+    simp only [expand_weight_query_loop.body,ite_eq_right stop]
+  | succ k ih =>
+    have more : i > 0#usize := by change (0#usize).val < i.val; omega
+    have one : (1#usize).val = 1 := by decide
+    have two : (2#usize).val = 2 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.sub_spec (x := i) (y := 1#usize) (by omega))
+    have jval : j.val = k := by have h := vj.1; omega
+    rw [pow_succ',← Nat.mul_assoc] at room ⊢
+    have bound : cells.val*2*w.val ≤ a.val.length :=
+      (Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right _ (by positivity : 0 < 2^k))).trans room
+    have lim := a.property
+    have lc := Nat.le_mul_of_pos_right (cells.val*2) pos
+    have lw := Nat.mul_le_mul_right w.val (show cells.val ≤ cells.val*2 by omega)
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists (Usize.mul_spec (x := cells) (y := 2#usize) (by rw [two]; omega))
+    rw [two] at vn
+    obtain ⟨p,ep,hp⟩ := WP.spec_imp_exists (Slice.index_usize_spec q j (by
+      change j.val < q.val.length; omega))
+    obtain ⟨start,es,vs⟩ := WP.spec_imp_exists (Usize.mul_spec (x := cells) (y := w) (by omega))
+    obtain ⟨stop,et,vt⟩ := WP.spec_imp_exists (Usize.mul_spec (x := next) (y := w) (by rw [vn]; exact bound.trans lim))
+    have input : start ≤ a.length := by change start.val ≤ a.val.length; omega
+    have output : stop ≤ b.length := by change stop.val ≤ b.val.length; rw [vt,vn,same]; exact bound
+    obtain ⟨src,er,read,_⟩ := WP.spec_imp_exists (Vec.index_RangeTo_spec a ⟨start⟩ input)
+    obtain ⟨⟨dst,back⟩,ed,_,ld,hback⟩ := WP.spec_imp_exists (Vec.index_mut_RangeTo_spec b ⟨stop⟩ output)
+    have srcEq : src = active a (cells.val*w.val) := by
+      apply Subtype.ext
+      simpa only [active,List.slice,List.drop_zero,Nat.sub_zero,vs] using read
+    have size : dst.val.length = cells.val*(2*w.val) := by
+      change dst.val.length = stop.val at ld
+      rw [ld,vt,vn,Nat.mul_assoc]
+    obtain ⟨sa,sb⟩ := fit p (by rw [hp]; exact List.getElem_mem _)
+    obtain ⟨part,call,hpart⟩ := step_exact p.tree w cells p.left p.right pos sa sb
+      src dst x (by rwa [srcEq]) size
+    have len : (back part).val.length = a.val.length := by
+      rw [hback]; exact (List.length_setSlice! _ _ _).trans same
+    have copied : active (back part) (next.val*w.val) = part := by
+      apply Subtype.ext
+      change ((back part).val.take _) = _
+      rw [hback,vn,← hpart.1]
+      exact QueryLane.prefix_write b.val part.val (by rw [hpart.1,same]; exact bound)
+    obtain ⟨last,out,spare,run,vl,lo,ls,post⟩ := ih j next (back part) a _
+      jval (by omega) len.symm (by rwa [vn,len]) (by rw [copied,vn]; exact hpart)
+    refine ⟨last,out,spare,?_,by rwa [vn] at vl,lo.trans len,ls.trans len,?_⟩
+    · unfold expand_weight_query_loop
+      rw [loop]
+      simp only [expand_weight_query_loop.body,ite_eq_left more,ej,en,ep,es,er,et,ed,
+        ops,call,bind_tc_ok,core.mem.swap]
+      exact run
+    · have eq : p = q.val[k]'small := by rw [hp]; simp [jval]
+      rw [List.take_succ_eq_append_getElem small,List.map_append,expand_append]
+      rw [eq] at post
+      simpa [expand,Frame.pair] using post
+
+def execute (w : Usize) (n : ℕ) (src : Slice Row) (fs : List Frame)
+    (a b : Vec Row) : Result (Vec Row × Vec Row) := do
+  if h : fs.length ≤ Usize.max ∧ n < 2^UScalarTy.Usize.numBits then
+    let seeded ← WeightLayout.copy ⟨a.val,a.property⟩ src
+    let (_,out,spare) ← expand_weight_query ops ⟨fs,h.1⟩ w
+      (UScalar.ofNatCore n h.2) ⟨seeded.val,seeded.property⟩ b w
+    ok (out,spare)
+  else fail .panic
+
+theorem execute_exact (w : Usize) (pos : 0 < w.val) (n : ℕ) (nz : 0 < n)
+    (src : Slice Row) (x : Grid) (hx : Holds w.val n src x) (fs : List Frame)
+    (fit : Fits w.val fs) (a b : Vec Row) (same : b.val.length = a.val.length)
+    (room : n*2^fs.length*w.val ≤ a.val.length) :
+    ∃ out spare, execute w n src fs a b = ok (out,spare) ∧
+      out.val.length = a.val.length ∧ spare.val.length = a.val.length ∧
+      Holds w.val (n*2^fs.length) (active out (n*2^fs.length*w.val))
+        (expand w.val (fs.map (Frame.pair w.val)) x) := by
+  have cap := room.trans a.property
+  have bound := (Nat.le_mul_of_pos_right (n*2^fs.length) pos).trans cap
+  have nf := (Nat.le_mul_of_pos_left (2^fs.length) nz).trans bound
+  have nlim := (Nat.le_mul_of_pos_right n (by positivity : 0 < 2^fs.length)).trans bound
+  have bits : n < 2^UScalarTy.Usize.numBits := by
+    rw [Usize.max,Usize.numBits] at nlim
+    have : 0 < (2:ℕ)^UScalarTy.Usize.numBits := by positivity
+    omega
+  have check : fs.length ≤ Usize.max ∧ n < 2^UScalarTy.Usize.numBits :=
+    ⟨(Nat.lt_two_pow_self).le.trans nf,bits⟩
+  have size : src.val.length ≤ a.val.length := by
+    rw [hx.1]
+    exact (Nat.mul_le_mul_right _ (Nat.le_mul_of_pos_right _ (by positivity : 0 < 2^fs.length))).trans room
+  obtain ⟨seeded,copy,len,h⟩ :=
+    WeightLayout.copy_exact ⟨a.val,a.property⟩ src size
+  let start : Vec Row := ⟨seeded.val,seeded.property⟩
+  have ls : start.val.length = a.val.length := len
+  have hit : active start (n*w.val) = src := by
+    apply Subtype.ext
+    have sz : (active start (n*w.val)).val.length = src.val.length := by
+      rw [← hx.1]
+      simp only [active,List.length_take,ls,min_eq_left size]
+    apply List.ext_getElem sz
+    intro j hj lt
+    have e := h j
+    rw [ite_eq_left lt] at e
+    have js : j < seeded.val.length := lt.trans_le (size.trans_eq ls.symm)
+    rw [atIndex,List.getElem?_eq_getElem js,atIndex,List.getElem?_eq_getElem lt] at e
+    exact (List.getElem_take ..).trans e
+  let q : Slice Frame := ⟨fs,check.1⟩
+  let cells := UScalar.ofNatCore (ty := .Usize) n bits
+  have val : cells.val = n := UScalar.ofNatCore_val_eq _
+  obtain ⟨last,out,spare,call,vl,lo,lb,post⟩ := loop_exact w pos q fit fs.length q.len cells start b x
+    rfl (le_refl _) (same.trans ls.symm) (by rwa [val,ls]) (by rwa [val,hit])
+  rw [val] at vl
+  rw [vl,List.take_of_length_le (le_refl q.val.length)] at post
+  refine ⟨out,spare,?_,lo.trans ls,lb.trans ls,post⟩
+  unfold execute
+  simp only [dite_eq_left check,copy,bind_tc_ok,expand_weight_query]
+  change (expand_weight_query_loop ops q w cells start b w q.len >>= fun t => ok (t.2.1,t.2.2)) = _
+  rw [call,bind_tc_ok]
 
 def addRows (a b : Slice Row) : Slice Row :=
   ⟨List.zipWith ExtensionRows.add a.val b.val,by
@@ -215,20 +353,9 @@ theorem add_exact (w n : ℕ) (a b : Slice Row) (x y : Grid)
   rw [read,ExtensionRows.add_value,ha.2 i hi j hj,hb.2 i hi j hj]
   rfl
 
-theorem split_fit (w n : ℕ) (fs : List Frame) (h : Fits w n fs) (k : ℕ) :
-    Fits w n (fs.drop k) ∧ Fits w (n*2^(fs.length-k)) (fs.take k) := by
-  induction k generalizing fs with
-  | zero => exact ⟨h,by simp [Fits]⟩
-  | succ k ih =>
-    cases fs with
-    | nil => simp [Fits]
-    | cons f fs =>
-      obtain ⟨a,b,c,d,t⟩ := h
-      obtain ⟨l,r⟩ := ih fs t
-      rw [List.drop_succ_cons,List.take_succ_cons,List.length_cons,Nat.succ_sub_succ_eq_sub]
-      refine ⟨l,a,b,?_,d,r⟩
-      rw [c,List.length_take,Nat.mul_assoc,← pow_add,
-        show fs.length-k+min k fs.length = fs.length by omega]
+theorem split_fit (w : ℕ) (fs : List Frame) (h : Fits w fs) (k : ℕ) :
+    Fits w (fs.drop k) ∧ Fits w (fs.take k) :=
+  ⟨fun f hf => h f (List.mem_of_mem_drop hf),fun f hf => h f (List.mem_of_mem_take hf)⟩
 
 structure Input where
   frames : List Frame
@@ -238,29 +365,35 @@ structure Input where
 def Input.job (w : ℕ) (j : Input) : Job := (j.frames.map (Frame.pair w),j.x)
 
 def Ready (w target : ℕ) (j : Input) :=
-  j.frames.length = target ∧ Fits w 1 j.frames ∧ Holds w 1 j.seed j.x
+  j.frames.length = target ∧ Fits w j.frames ∧ Holds w 1 j.seed j.x
 
-def suffixes (w : Usize) (k : ℕ) : List Input → Slice Row → Result (Slice Row)
-  | [], acc => ok acc
-  | j::js, acc => do
-    let part ← execute w j.seed (j.frames.drop k)
-    suffixes w k js (addRows acc part)
+def suffixes (w : Usize) (k : ℕ) : List Input → Slice Row → Vec Row → Vec Row →
+    Result (Slice Row × Vec Row × Vec Row)
+  | [], acc, a, b => ok (acc,a,b)
+  | j::js, acc, a, b => do
+    let (out,spare) ← execute w 1 j.seed (j.frames.drop k) a b
+    let part := active out acc.val.length
+    suffixes w k js (addRows acc part) out spare
 
 theorem suffixes_exact (w : Usize) (pos : 0 < w.val) (target k : ℕ) (js : List Input)
     (ready : ∀ j ∈ js, Ready w.val target j) (acc : Slice Row) (x : Grid)
-    (hx : Holds w.val (2^(target-k)) acc x) :
-    ∃ out, suffixes w k js acc = ok out ∧ Holds w.val (2^(target-k)) out
-      (accumulate w.val k (js.map (Input.job w.val)) x) := by
-  induction js generalizing acc x with
-  | nil => exact ⟨acc,rfl,hx⟩
+    (hx : Holds w.val (2^(target-k)) acc x) (a b : Vec Row)
+    (la : a.val.length = 2^target*w.val) (lb : b.val.length = a.val.length) :
+    ∃ sum out spare, suffixes w k js acc a b = ok (sum,out,spare) ∧
+      out.val.length = a.val.length ∧ spare.val.length = a.val.length ∧
+      Holds w.val (2^(target-k)) sum (accumulate w.val k (js.map (Input.job w.val)) x) := by
+  induction js generalizing acc x a b with
+  | nil => exact ⟨acc,a,b,rfl,rfl,lb,hx⟩
   | cons j js ih =>
     obtain ⟨len,fit,seed⟩ := ready j (by simp)
-    obtain ⟨part,run,hp⟩ := execute_exact w pos 1 j.seed j.x seed _
-      (split_fit _ _ _ fit k).1
-    rw [List.length_drop,len,one_mul,List.map_drop] at hp
-    obtain ⟨out,call,hout⟩ := ih (fun t ht => ready t (List.mem_cons_of_mem _ ht))
-      _ _ (add_exact _ _ _ _ _ _ hx hp)
-    exact ⟨out,by rw [suffixes,run,bind_tc_ok,call],hout⟩
+    obtain ⟨part,other,run,lp,lo,hp⟩ := execute_exact w pos 1 (by decide) j.seed j.x seed _
+      (split_fit _ _ fit k).1 a b lb (by
+        rw [List.length_drop,len,one_mul,la]
+        exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) (Nat.sub_le _ _)))
+    rw [List.length_drop,len,one_mul,List.map_drop,← hx.1] at hp
+    obtain ⟨sum,out,spare,call,ls,lt,hout⟩ := ih (fun t ht => ready t (List.mem_cons_of_mem _ ht))
+      _ _ (add_exact _ _ _ _ _ _ hx hp) part other (lp.trans la) (lo.trans lp.symm)
+    exact ⟨sum,out,spare,by simp only [suffixes,run,bind_tc_ok,call],ls.trans lp,lt.trans lp,hout⟩
 
 def zeros (size : ℕ) (cap : size ≤ Usize.max) : Slice Row :=
   ⟨List.replicate size ExtensionRows.blank,by rwa [List.length_replicate]⟩
@@ -346,7 +479,7 @@ def matchFrames : List Frame → List Frame → Result ℕ
     else ok 0
   | _, _ => ok 0
 
-theorem match_exact (w : ℕ) (xs ys : List Frame) (hx : Fits w 1 xs) (hy : Fits w 1 ys) :
+theorem match_exact (w : ℕ) (xs ys : List Frame) (hx : Fits w xs) (hy : Fits w ys) :
     matchFrames xs ys = ok (matching (xs.map (Frame.pair w)) (ys.map (Frame.pair w))) := by
   induction xs generalizing ys with
   | nil => cases ys <;> simp [matchFrames,matching]
@@ -354,8 +487,10 @@ theorem match_exact (w : ℕ) (xs ys : List Frame) (hx : Fits w 1 xs) (hy : Fits
     cases ys with
     | nil => simp [matchFrames,matching]
     | cons b ys =>
-      obtain ⟨la,ra,_,_,ta⟩ := hx
-      obtain ⟨lb,rb,_,_,tb⟩ := hy
+      obtain ⟨la,ra⟩ := hx a (by simp)
+      have ta : Fits w xs := fun f hf => hx f (List.mem_cons_of_mem _ hf)
+      obtain ⟨lb,rb⟩ := hy b (by simp)
+      have tb : Fits w ys := fun f hf => hy f (List.mem_cons_of_mem _ hf)
       have call := matrices_exact w a b (la.trans lb.symm) (ra.trans rb.symm)
       by_cases h : a.pair w = b.pair w <;>
         simp [matchFrames,call,bind_tc_ok,matching,h,ih ys ta tb]
@@ -377,14 +512,29 @@ theorem shared_exact (w target : ℕ) (j : Input) (hj : Ready w target j)
     rw [sharedFrames,match_exact w _ _ hj.2.1 ht.2.1,bind_tc_ok]
     exact ih _ (fun s hs => ready s (List.mem_cons_of_mem _ hs))
 
-def build (w : Usize) (target : ℕ) (cap : 2^target*w.val ≤ Usize.max) :
-    List Input → Result (Slice Row)
+
+def buffers (size : ℕ) (cap : size ≤ Usize.max) : Vec Row :=
+  ⟨List.replicate size ExtensionRows.blank,by rwa [List.length_replicate]⟩
+
+def build (w : Usize) (target : ℕ) (cap : 2^target*w.val ≤ Usize.max)
+    (js : List Input) : Result (Slice Row) := do
+  let a := buffers _ cap
+  let b := buffers _ cap
+  match js with
   | [] => ok (zeros _ cap)
-  | [j] => execute w j.seed j.frames
-  | j::k::js => do
-    let n ← sharedFrames j.frames target (k::js)
-    let acc ← suffixes w n (j::k::js) (zeros _ (capacity _ _ n cap))
-    execute w acc (j.frames.take n)
+  | [j] =>
+    let (out,_) ← execute w 1 j.seed j.frames a b
+    ok ⟨out.val,out.property⟩
+  | j::k::rest =>
+    let n ← sharedFrames j.frames target (k::rest)
+    let (acc,src,dst) ← suffixes w n js (zeros _ (capacity _ _ n cap)) a b
+    let (out,_) ← execute w (2^(target-n)) acc (j.frames.take n) src dst
+    ok ⟨out.val,out.property⟩
+
+theorem full (v : Vec Row) (size : ℕ) (len : v.val.length = size) :
+    active v size = ⟨v.val,v.property⟩ := by
+  apply Subtype.ext
+  exact List.take_of_length_le len.le
 
 theorem build_exact (w : Usize) (pos : 0 < w.val) (target : ℕ)
     (cap : 2^target*w.val ≤ Usize.max) (js : List Input)
@@ -392,30 +542,32 @@ theorem build_exact (w : Usize) (pos : 0 < w.val) (target : ℕ)
     ∃ out, build w target cap js = ok out ∧ Holds w.val (2^target) out
       (accumulate w.val 0 (js.map (Input.job w.val)) 0) := by
   rw [← batched_exact w.val target]
+  have size : (buffers _ cap).val.length = 2^target*w.val := List.length_replicate
   match js with
   | [] => exact ⟨_,rfl,zeros_exact _ _ cap⟩
   | [j] =>
     obtain ⟨len,fit,seed⟩ := ready j (by simp)
-    obtain ⟨out,run,h⟩ := execute_exact w pos 1 j.seed j.x seed _ fit
-    rw [len,one_mul] at h
-    exact ⟨out,run,h⟩
+    obtain ⟨out,spare,run,lo,_,h⟩ := execute_exact w pos 1 (by decide) j.seed j.x seed _ fit
+      (buffers _ cap) (buffers _ cap) rfl (by rw [len,one_mul,size])
+    rw [len,one_mul,full _ _ (lo.trans size)] at h
+    exact ⟨_,by simp only [build,run,bind_tc_ok],h⟩
   | j::k::rest =>
     let n := common (j.job w.val).1 target ((k::rest).map (Input.job w.val))
     have le : n ≤ target := (common_bound _ _ _).1
     obtain ⟨len,fit,_⟩ := ready j (by simp)
-    have pre := (split_fit _ _ _ fit n).2
-    rw [len,one_mul] at pre
-    obtain ⟨acc,call,h⟩ := suffixes_exact w pos target n _ ready _ _
-      (zeros_exact _ _ (capacity _ _ n cap))
-    obtain ⟨out,run,post⟩ := execute_exact w pos _ acc _ h _ pre
-    rw [List.length_take,len,min_eq_left le,← pow_add,Nat.sub_add_cancel le,List.map_take] at post
-    refine ⟨out,?_,post⟩
+    have pre := (split_fit _ _ fit n).2
+    have bt : 2^(target-n)*2^(j.frames.take n).length = (2:ℕ)^target := by
+      rw [List.length_take,len,min_eq_left le,← pow_add,Nat.sub_add_cancel le]
+    obtain ⟨acc,src,dst,call,ls,ld,h⟩ := suffixes_exact w pos target n _ ready _ _
+      (zeros_exact _ _ (capacity _ _ n cap)) _ _ size rfl
+    obtain ⟨out,spare,run,lo,_,post⟩ := execute_exact w pos _ (by positivity) acc _ h _ pre
+      src dst (ld.trans ls.symm) (by rw [bt,ls,size])
+    rw [bt,full _ _ (lo.trans (ls.trans size)),List.map_take] at post
     have same := shared_exact w.val target j (ready j (by simp)) target (k::rest)
       (fun t ht => ready t (List.mem_cons_of_mem _ ht))
-    rw [build,same,bind_tc_ok]
-    change (suffixes w n (j::k::rest) (zeros _ (capacity _ _ n cap)) >>= fun v =>
-      execute w v (j.frames.take n)) = ok out
-    rw [call,bind_tc_ok,run]
+    refine ⟨_,?_,post⟩
+    simp only [build,same,bind_tc_ok,show common (j.job w.val).1 target
+      ((k::rest).map (Input.job w.val)) = n from rfl,call,run]
 
 end lift_budget.QueryBatch
 
@@ -440,3 +592,5 @@ end lift_budget.QueryBatch
 #print axioms lift_budget.QueryBatch.matrices_exact
 #print axioms lift_budget.QueryBatch.match_exact
 #print axioms lift_budget.QueryBatch.shared_exact
+#print axioms lift_budget.QueryBatch.loop_exact
+#print axioms lift_budget.QueryBatch.full

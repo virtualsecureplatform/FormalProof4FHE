@@ -157,7 +157,7 @@ structure Request where
   scratch : Slice Row
 
 def Valid (w target : ℕ) (r : Request) :=
-  r.frames.length = target ∧ Fits w 1 r.frames ∧
+  r.frames.length = target ∧ Fits w r.frames ∧
     r.values.val.length = w ∧ r.scratch.val.length = w
 
 def jobs (w : ℕ) (g : K) : List Request → ℕ → List Job

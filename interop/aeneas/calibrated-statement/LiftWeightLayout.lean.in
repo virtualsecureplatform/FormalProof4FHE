@@ -7,28 +7,6 @@ open QueryBatch (Grid Holds zeros)
 open ExtensionRows (blank)
 open Transpose (stored)
 
-def copy (dst row : Slice Row) := copy_weight_lane (RowCopy.plainCopy Row) dst row
-
-theorem copy_exact (dst row : Slice Row) (fit : row.val.length ≤ dst.val.length) :
-    ∃ out, copy dst row = ok out ∧ out.val.length = dst.val.length ∧
-      ∀ j, atIndex out j = if j < row.val.length then atIndex row j else atIndex dst j := by
-  have le : row.len ≤ dst.length := fit
-  obtain ⟨⟨s,back⟩,run,_,len,restore⟩ := WP.spec_imp_exists
-    (core.slice.index.SliceIndexRangeToUsizeSlice.index_mut.step_spec ⟨row.len⟩ dst le)
-  have same : s.len = row.len := by
-    apply UScalar.eq_of_val_eq
-    exact len
-  refine ⟨back row,?_,?_,?_⟩
-  · simp only [copy,copy_weight_lane,Slice.index_mut_SliceIndexRangeToUsizeSliceInst,run,
-      bind_tc_ok,core.slice.Slice.copy_from_slice,same,↓reduceIte]
-  · rw [restore,List.length_setSlice!]
-  intro j
-  unfold atIndex
-  rw [restore]
-  split
-  · rw [List.setSlice!_getElem?_middle _ _ _ _ (by omega),Nat.sub_zero]
-  · rw [List.setSlice!_getElem?_same _ _ _ _ (by omega)]
-
 def run (w lanes : ℕ) (src : Slice Row) : List ℕ → Slice Row → Result (Slice Row)
   | [], dst => ok dst
   | i::rest, dst => do

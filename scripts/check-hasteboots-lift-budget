@@ -67,7 +67,7 @@ def check_inverse_sources(source):
             "Field<Value = u64> + TransparentWrapper<u64>" not in prime64):
         raise SystemExit("Review the 64-bit NTT slice representation and normalization")
     expected = {
-        "build_batched_weights_for": "9d8d988095a13191a176ac3ec070e982d7acaa6c0b5f557cf3c83ab301bcfb19",
+        "build_batched_weights_for": "fdb3432010e4fea9a590e4cd536d7780c360cab19b1295f055dfbc6aefa9412e",
         "eval_batched_weights_on_final_cube_with_ntt": "0dcdcd14830f0de91e65f4c0627b7eddb3255b9b47cfa207caeb02e39eb05b14",
         "build_base_query_lane_weights": "6bece6b3d83c888c0d46f49a8f683b5896ef82a4fc83042bf16ad478efc28e3a",
         "ntt_coordinates": "a8207d7fbeb648435e98b8cd92995f49e599841da02be3d463ddc6f45a1d2ce5",
@@ -527,10 +527,14 @@ def extract(path):
     maps.extend([query_step, query_builder, dot_pair, query_rows])
     kernel, = re.findall(r"^enum QueryKernel<.*?^}", source, re.M | re.S)
     side, = re.findall(r"^enum ExtensionSide<.*?^}", source, re.M | re.S)
-    maps.extend([kernel, side])
+    expansion, = re.findall(r"^trait WeightExpansion<.*?^}", source, re.M | re.S)
+    adapter, = re.findall(r"^impl<[^\n]+ WeightExpansion<.*?^}", source, re.M | re.S)
+    if hashlib.sha256(adapter.encode()).hexdigest() != "1f938159d73efec8f407ab6422463e85ef841df958e0c267f32207b738f57915":
+        raise SystemExit("Review WeightExpansion callback forwarding against QueryBatch")
+    maps.extend([kernel, side, expansion])
     for name in ("scalar_row", "scalar_diagonal", "query_kernel",
                  "extension_work", "extension_side_into", "extension_pair_into", "batch_seed_into",
-                 "copy_weight_lane"):
+                 "copy_weight_lane", "expand_weight_query"):
         selector, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
         maps.append(selector)
     copy_coordinate, = re.findall(r"^fn copy_coordinate<.*?^}", source, re.M | re.S)
@@ -1253,7 +1257,8 @@ def main():
         "QueryBatch.product", "QueryBatch.step_exact", "QueryBatch.take_matching",
         "QueryBatch.common_bound", "QueryBatch.expand_append", "QueryBatch.expand_add",
         "QueryBatch.expand_zero", "QueryBatch.distribute", "QueryBatch.batched_exact",
-        "QueryBatch.execute_exact", "QueryBatch.add_exact", "QueryBatch.split_fit",
+        "QueryBatch.loop_exact", "QueryBatch.execute_exact", "QueryBatch.full",
+        "QueryBatch.add_exact", "QueryBatch.split_fit",
         "QueryBatch.suffixes_exact", "QueryBatch.zeros_exact", "QueryBatch.capacity",
         "QueryBatch.words_exact", "QueryBatch.reads_iff", "QueryBatch.matrices_exact",
         "QueryBatch.match_exact", "QueryBatch.shared_exact", "QueryBatch.build_exact",
