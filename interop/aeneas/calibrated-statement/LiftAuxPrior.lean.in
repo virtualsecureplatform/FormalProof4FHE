@@ -313,7 +313,7 @@ include small uniform in
 /-- For a fixed auxiliary tape and tail, switch the real mixed
     commitments to programmed labels on the very same byte table.
     Rows and the pad come from the actual prefix result. -/
-theorem hide (policy : Strategy P (Addr n) Leaf Digest l 0 106 p)
+theorem hide {budget : ℕ} (policy : Strategy P (Addr n) Leaf Digest l 0 budget p)
     (fallback : Y → Address k d → Witness r k) (valid : PublicLeaf.Uniform fallback zero t)
     (mask : Fin m → K) (b : Bool) :
     let history := prior aux x word policy
@@ -382,8 +382,8 @@ theorem shared (j : Fin (order a).length) (one : groups.size j = 1) (u : InputIn
   rw [MaskedGroups.oracle,dite_eq_left (covered a.ctx groups j one i b)]
   rfl
 
-theorem prefix_result {X : Type} (j : Fin (order a).length) (one : groups.size j = 1)
-    (u : InputIndexedOracle.World) (policy : Strategy P (Addr n) Leaf Digest l 0 106 p)
+theorem prefix_result {X : Type} {budget : ℕ} (j : Fin (order a).length) (one : groups.size j = 1)
+    (u : InputIndexedOracle.World) (policy : Strategy P (Addr n) Leaf Digest l 0 budget p)
     (codes : Tape → X → Addr n → Leaf) (z : X) :
     val a.ctx groups (prior a.ctx x (codes x z) policy) extra (AuxWorld.read a groups 15 n u) =
       AuxCursor.result policy codes x (AuxOracle.read a.ctx n u,z) := by

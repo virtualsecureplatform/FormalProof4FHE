@@ -90,11 +90,10 @@ theorem partition (f : Mixed a layout n → ℕ) :
   exact eq.symm
 
 variable (x : Tape) (extra : Input → Digest)
-    (policy : Strategy P (Addr n) Leaf Digest l 0 106 p)
-    (codes : Tape → X → Addr n → Leaf)
 
 include small single in
-theorem result (z : X) (h : Mixed a layout n) (ah : AuxOracle.H n) :
+theorem result {budget : ℕ} (policy : Strategy P (Addr n) Leaf Digest l 0 budget p)
+    (codes : Tape → X → Addr n → Leaf) (z : X) (h : Mixed a layout n) (ah : AuxOracle.H n) :
     AuxPrior.val a.ctx layout (AuxPrior.prior a.ctx x (codes x z) policy) extra
       (merge a layout (fun i b => ah i (some b)) h) =
       AuxCursor.result policy codes x (ah,z) := by
@@ -105,7 +104,9 @@ theorem result (z : X) (h : Mixed a layout n) (ah : AuxOracle.H n) :
     exact selected a layout small single _ h extra i b
   simp only [AuxPrior.val,AuxPrior.prior,eq,selected a layout small single,AuxCursor.result]
 
-variable (room : PlainHiding.fold 15 ≤ n) (w : F) (i : Fin r)
+variable (policy : Strategy P (Addr n) Leaf Digest l 0 106 p)
+    (codes : Tape → X → Addr n → Leaf)
+    (room : PlainHiding.fold 15 ≤ n) (w : F) (i : Fin r)
     (stage : Slot → Trial P l → Stage T a 15 n m t q)
     (rows : Slot → Trial P l → Y → Rows r m)
     (zero : Y → Address 15 n → Witness r 15)
