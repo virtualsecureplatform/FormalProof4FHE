@@ -1,0 +1,537 @@
+namespace lift_budget.GateFold
+open FormalProof4FHE.HasteBoots
+open StagedFFT (F)
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open WhirGateCubic (Vec bits cut Low equality gap masked)
+open WhirGateLayout (Circuit atPoint eqTable affine maskValue ew)
+open WhirGateSteps (Msg horner partialPoint line)
+open WhirGateMask (Cube point)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {k n m d : ℕ} (z : Vec k) (i : Fin k)
+
+def mix (u v x : K) := u + x * (v-u)
+
+theorem affine_line {f : K → K} (low : Low 1 f) (x : K) :
+    mix (f 0) (f 1) x = f x := by
+  obtain ⟨p,deg,ev⟩ := low
+  have formula (y : K) : f y = p.coeff 0 + p.coeff 1 * y := by
+    rw [← ev,p.eval_eq_sum_range' (Nat.lt_succ_of_le deg)]
+    simp [Finset.sum_range_succ]
+  rw [formula,formula,formula,mix]
+  ring
+
+/-- The low bits have been folded. The current row number contains
+the remaining bits in increasing coordinate order. -/
+def row (l b : ℕ) : Vec k := fun j =>
+  if j.val < l then z j else if b.testBit (j.val-l) then 1 else 0
+
+def tailBits (i : Fin k) (b : ℕ) : Cube k :=
+  fun j => b.testBit (j.val-(i.val+1))
+
+theorem adjacent (b : ℕ) (v : Bool) :
+    row z i.val (Nat.bit v b) = cut z i (tailBits i b) (if v then 1 else 0) := by
+  funext j
+  rcases lt_trichotomy j i with lt|eq|gt
+  · simp [row,cut,lt,show j.val < i.val from lt]
+  · subst j
+    simp [row,cut]
+  · have h : j.val-i.val = (j.val-(i.val+1)).succ := by omega
+    simp [row,cut,not_lt.mpr gt.le,show ¬ j.val < i.val by omega,gt.ne',
+      h,Nat.testBit_bit_succ,point,tailBits]
+    rfl
+
+theorem update (b : ℕ) :
+    row z (i.val+1) b = cut z i (tailBits i b) (z i) := by
+  rw [← WhirGateSteps.next]
+  rfl
+
+def state (table : ℕ → K) : ℕ → ℕ → K
+  | 0 => table
+  | l+1 => fun b => if h : l < k then
+      mix (state table l (2*b)) (state table l (2*b+1)) (z ⟨l,h⟩)
+    else 0
+
+def pair (table : ℕ → K) (b : ℕ) (x : K) :=
+  mix (state z table i.val (2*b)) (state z table i.val (2*b+1)) x
+
+def Represents (table : ℕ → K) (f : Vec k → K) :=
+  (∀ b < 2^k, table b = f (point (bits k b))) ∧
+  ∀ (j : Fin k) (v : Cube k), Low 1 (fun x => f (cut z j v x))
+
+variable {table : ℕ → K} {f : Vec k → K}
+
+theorem bound (b : ℕ) (hb : b < 2^(k-(i.val+1))) :
+    2*b < 2^(k-i.val) ∧ 2*b+1 < 2^(k-i.val) := by
+  rw [show k-i.val = k-(i.val+1)+1 by omega,pow_succ]
+  omega
+
+theorem step (rep : Represents z table f) (b : ℕ)
+    (lo : state z table i.val (2*b) = f (row z i.val (2*b)))
+    (hi : state z table i.val (2*b+1) = f (row z i.val (2*b+1))) (x : K) :
+    pair z i table b x = f (cut z i (tailBits i b) x) := by
+  have e := adjacent z i b false
+  have o := adjacent z i b true
+  simp [Nat.bit] at e o
+  rw [pair,lo,hi,e,o]
+  exact affine_line (rep.2 i _) x
+
+theorem folded (rep : Represents z table f) (l : ℕ) (hl : l ≤ k)
+    (b : ℕ) (hb : b < 2^(k-l)) :
+    state z table l b = f (row z l b) := by
+  induction l generalizing b with
+  | zero =>
+    rw [state,rep.1 b (by simpa using hb)]
+    congr 1
+  | succ l ih =>
+    let j : Fin k := ⟨l,hl⟩
+    have h := bound j b hb
+    simp only [state,dite_eq_left (show l < k from hl)]
+    exact (step z j rep b (ih (by omega) _ h.1) (ih (by omega) _ h.2) (z j)).trans
+      (congrArg f (update z j b).symm)
+
+theorem paired (rep : Represents z table f) (b : ℕ) (hb : b < 2^(k-(i.val+1))) (x : K) :
+    pair z i table b x = f (cut z i (tailBits i b) x) :=
+  step z i rep b (folded z rep _ i.isLt.le _ (bound i b hb).1)
+    (folded z rep _ i.isLt.le _ (bound i b hb).2) x
+
+theorem terminal (rep : Represents z table f) : state z table k 0 = f z := by
+  rw [folded z rep k le_rfl _ (by simp)]
+  congr 1
+  funext j
+  exact ite_eq_left j.isLt
+
+theorem compressed (F : Vec k → K) (x : K) :
+    line F z i x = 2^(i.val+1) *
+      ∑ b : Fin (2^(k-(i.val+1))), F (cut z i (tailBits i b.val) x) := by
+  let s := i.val+1
+  have size : 2^(k-s)*2^s = 2^k := by rw [← pow_add,Nat.sub_add_cancel i.isLt]
+  have bij : Function.Bijective (fun j : Fin (2^k) => bits k j.val) := by
+    refine (Fintype.bijective_iff_injective_and_card _).mpr ⟨?_,by simp [Cube]⟩
+    exact fun a b eq => Fin.ext (WhirGateCubic.inject _ _ a.isLt b.isLt eq)
+  let e := (finProdFinEquiv.trans (finCongr size)).trans (Equiv.ofBijective _ bij)
+  have same (b : Fin (2^(k-s))) (l : Fin (2^s)) :
+      cut z i (e (b,l)) x = cut z i (tailBits i b.val) x := by
+    funext j
+    rcases lt_trichotomy j i with lt|eq|gt
+    · simp [cut,lt]
+    · simp [cut,eq]
+    · have div : (l.val + 2^s*b.val) / 2^s = b.val := by
+        rw [Nat.add_mul_div_left _ _ (by positivity),Nat.div_eq_of_lt l.isLt,zero_add]
+      have ht := Nat.testBit_div_two_pow (n := s) (l.val+2^s*b.val) (j.val-s)
+      rw [div,Nat.sub_add_cancel (show s ≤ j.val from gt)] at ht
+      have he : e (b,l) j = tailBits i b.val j := by
+        change (finProdFinEquiv (b,l)).val.testBit j.val = b.val.testBit (j.val-s)
+        rw [finProdFinEquiv_apply_val]
+        exact ht.symm
+      simp [cut,not_lt.mpr gt.le,gt.ne',point,he]
+  rw [line,← Equiv.sum_comp e,Fintype.sum_prod_type,Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro b _
+  simp [same,s]
+
+/-- The three shorter arrays are zero extended to the gate cube.
+The masked output array is read from the padded commitment. -/
+def extend (v : Vec d) (b : ℕ) := if h : b < d then v ⟨b,h⟩ else 0
+
+theorem column (v : Vec d) (le : d ≤ 2^k) :
+    Represents z (extend v) (fun x => atPoint x v) := by
+  refine ⟨?_,fun j u => WhirGateCubic.linear z j u v⟩
+  intro b hb
+  by_cases h : b < d
+  · rw [extend,dite_eq_left h]
+    exact (WhirGateCubic.at_bits v le ⟨b,h⟩).symm
+  · rw [extend,dite_eq_right h]
+    exact (Diagonal.padded v le ⟨b,hb⟩ (Nat.le_of_not_gt h)).symm
+
+
+/-- build_eq_table visits the last coordinate first, expanding each
+old entry into an even and an odd child. -/
+def build : {d : ℕ} → Vec d → ℕ → K
+  | 0, _, _ => 1
+  | d+1, v, b => build (fun j : Fin d => v j.succ) (b/2) *
+      (if b.testBit 0 then v 0 else 1 - v 0)
+
+theorem built (v : Vec k) (b : ℕ) : build v b = eqTable v b := by
+  induction k generalizing b with
+  | zero => simp [build,eqTable]
+  | succ k ih =>
+    rw [build,ih,mul_comm]
+    unfold eqTable
+    rw [Fin.prod_univ_succ]
+    simp only [Fin.val_zero,Fin.val_succ,Nat.testBit_succ]
+    rfl
+
+theorem children (v : Vec (k+1)) (b : ℕ) :
+    let w := build (fun j : Fin k => v j.succ) b
+    build v (2*b) = w * (1 - v 0) ∧ build v (2*b+1) = w * v 0 := by
+  simp [build,Nat.testBit_zero,show (2*b+1)/2 = b by omega,
+    show (2*b+1)%2 = 1 by omega]
+
+theorem equality_table (r : Vec k) : Represents z (build r) (equality r) := by
+  simp only [show build r = eqTable r from funext (built r)]
+  refine ⟨?_,fun j u => WhirGateCubic.eq_low z j u r⟩
+  intro b _
+  unfold eqTable equality
+  apply Finset.prod_congr rfl
+  intro j _
+  by_cases h : b.testBit j.val = true <;> simp [bits,point,h]
+
+variable (c : Circuit n m k) (a g : Memory) (r : Vec k)
+
+def left := fun j => affine a (c.gates j).a
+def right := fun j => affine a (c.gates j).b
+def output {k : ℕ} (g : Memory) := fun j : Fin (2^k) => pad g (0+j.val*4)
+def pads := fun j => pad a (c.gates j).offset
+
+def finish : Msg :=
+  ![state z (extend (left c a)) k 0, state z (extend (right c a)) k 0,
+    state z (extend (output (k := k) g)) k 0, state z (extend (pads c a)) k 0]
+
+theorem finished : finish z c a g = Diagonal.observe c a g z := by
+  rw [finish,terminal z (column z (left c a) c.padded),
+    terminal z (column z (right c a) c.padded),terminal z (column z (output (k := k) g) le_rfl),
+    terminal z (column z (pads c a) c.padded)]
+  rfl
+
+def raw (x : K) :=
+  ∑ b : Fin (2^(k-(i.val+1))),
+    pair z i (build r) b.val x *
+      (pair z i (extend (left c a)) b.val x * pair z i (extend (right c a)) b.val x -
+        (pair z i (extend (output (k := k) g)) b.val x - pair z i (extend (pads c a)) b.val x))
+
+theorem raw_line (x : K) : line (fun u => equality r u * gap c a g u) z i x =
+    2^(i.val+1)*raw z i c a g r x := by
+  rw [compressed,raw]
+  congr 1
+  apply Finset.sum_congr rfl
+  intro b _
+  rw [paired z i (equality_table z r) _ b.isLt,
+    paired z i (column z (left c a) c.padded) _ b.isLt,
+    paired z i (column z (right c a) c.padded) _ b.isLt,
+    paired z i (column z (output (k := k) g) le_rfl) _ b.isLt,
+    paired z i (column z (pads c a) c.padded) _ b.isLt]
+  rfl
+
+variable (off : ℕ)
+
+def coeff (j : ℕ) (l : ℕ) := pad a (off+(1+3*j+l)*4)
+def term (j : ℕ) (x : K) :=
+  x * (coeff a off j 0 + x * (coeff a off j 1 + x * coeff a off j 2))
+
+theorem triples :
+    maskValue a off (ew z) = pad a off + ∑ j : Fin k, term a off j.val (z j) := by
+  rw [maskValue,Fin.sum_univ_add,Fin.sum_univ_one]
+  have head : ew z (Fin.castAdd (3*k) (0 : Fin 1)) = 1 := by simp [ew]
+  rw [head,one_mul]
+  simp only [Fin.val_castAdd,Fin.val_zero,zero_mul,add_zero]
+  congr 1
+  let e : Fin k × Fin 3 ≃ Fin (3*k) := finProdFinEquiv.trans (finCongr (Nat.mul_comm k 3))
+  rw [← Equiv.sum_comp e,Fintype.sum_prod_type]
+  apply Finset.sum_congr rfl
+  intro j _
+  have index (l : Fin 3) : (Fin.natAdd 1 (e (j,l))).val = 1+3*j.val+l.val := by
+    simp only [Fin.val_natAdd,e,Equiv.trans_apply,finCongr_apply,Fin.val_cast,
+      finProdFinEquiv_apply_val]
+    omega
+  have val (l : Fin 3) : ew z (Fin.natAdd 1 (e (j,l))) = z j ^ (l.val+1) := by
+    unfold ew
+    rw [dite_eq_right (by rw [index];omega)]
+    congr 1
+    · congr 1
+      apply Fin.ext
+      dsimp only
+      rw [index]
+      omega
+    · rw [index];omega
+  simp only [Fin.sum_univ_three,val,index,term,coeff]
+  norm_num
+  ring
+
+def pre (l : ℕ) :=
+  pad a off + ∑ j : Fin k, if j.val < l then term a off j.val (z j) else 0
+
+def post (k l : ℕ) :=
+  ∑ j : Fin k, if l ≤ j.val then term a off j.val 1 else 0
+
+theorem prefix_step :
+    pre z a off (i.val+1) = pre z a off i.val + term a off i.val (z i) := by
+  have step (j : Fin k) : (if j.val < i.val+1 then term a off j.val (z j) else 0) =
+      (if j.val < i.val then term a off j.val (z j) else 0) +
+        if j = i then term a off i.val (z i) else 0 := by
+    by_cases h : j = i
+    · simp [h]
+    · simp [h,show (j.val < i.val+1) = (j.val < i.val) by apply propext;omega]
+  simp only [pre,step,Finset.sum_add_distrib]
+  simp [add_assoc]
+
+theorem suffix_step :
+    post a off k (i.val+1) = post a off k i.val - term a off i.val 1 := by
+  have step (j : Fin k) : (if i.val ≤ j.val then term a off j.val 1 else 0) =
+      (if i.val+1 ≤ j.val then term a off j.val 1 else 0) +
+        if j = i then term a off i.val 1 else 0 := by
+    by_cases h : j = i
+    · simp [h]
+    · simp [h,show (i.val ≤ j.val) = (i.val+1 ≤ j.val) by apply propext;omega]
+  simp only [post,step,Finset.sum_add_distrib]
+  simp
+
+/-- Sum each univariate mask term separately. Later coordinates contribute
+exactly half the cube, including when the evaluated point is not Boolean. -/
+theorem mask_total (x : K) :
+    line (fun y => maskValue a off (ew y)) z i x =
+      2^k * (pre z a off i.val + term a off i.val x) +
+      2^(k-1) * post a off k (i.val+1) := by
+  have part (j : Fin k) :
+      (∑ b : Cube k, term a off j.val (cut z i b x j)) =
+        2^k * (if j.val < i.val then term a off j.val (z j) else 0) +
+        (if j = i then 2^k * term a off i.val x else 0) +
+        2^(k-1) * (if i.val+1 ≤ j.val then term a off j.val 1 else 0) := by
+    rcases lt_trichotomy j i with lt|eq|gt
+    · simp [cut,lt,lt.ne,show j.val < i.val from lt,show ¬i.val+1 ≤ j.val by omega,Cube]
+    · subst j
+      simp [cut,Cube]
+    · have on (b : Cube k) :
+          term a off j.val (cut z i b x j) = point b j ^ (0+1) * term a off j.val 1 := by
+        cases h : b j <;> simp [cut,not_lt.mpr gt.le,gt.ne',point,h,term]
+      simp only [on,← Finset.sum_mul,WhirGateMask.moment]
+      simp [gt.ne',show ¬j.val < i.val by omega,show i.val+1 ≤ j.val from gt]
+  simp only [line,triples,Finset.sum_add_distrib]
+  rw [Finset.sum_comm (s := Finset.univ) (t := Finset.univ)
+    (f := fun b j => term a off j.val (cut z i b x j))]
+  simp only [part,Finset.sum_add_distrib,← Finset.mul_sum,pre,post]
+  simp [Cube]
+  ring
+
+def maskPoly : Msg :=
+  let rem := k-(i.val+1)
+  let full : K := 2^rem
+  let half : K := if rem = 0 then 0 else 2^(rem-1)
+  ![full * pre z a off i.val + half * post a off k (i.val+1),
+    full * coeff a off i.val 0,full * coeff a off i.val 1,full * coeff a off i.val 2]
+
+theorem mask_line (x : K) :
+    line (fun y => maskValue a off (ew y)) z i x = 2^(i.val+1) * horner (maskPoly z i a off) x := by
+  rw [mask_total]
+  have e : (2 : K)^(i.val+1)*2^(k-(i.val+1)) = 2^k := by
+    rw [← pow_add,Nat.add_sub_of_le i.isLt]
+  by_cases last : k-(i.val+1) = 0
+  · have empty : post a off k (i.val+1) = 0 := by
+      apply Finset.sum_eq_zero
+      intro j _
+      exact ite_eq_right (by omega)
+    simp only [horner,maskPoly,empty,last,term]
+    simp [show i.val+1 = k by omega]
+  · have e' : (2 : K)^(i.val+1)*2^(k-(i.val+1)-1) = 2^(k-1) := by
+      rw [← pow_add,show i.val+1+(k-(i.val+1)-1) = k-1 by omega]
+    simp [horner,maskPoly,last,term]
+    rw [← e,← e']
+    ring
+
+/-- Forward differences used by interpolate_cubic_0123. -/
+def newton (y : Msg) : Msg :=
+  let d1 := y 1 - y 0
+  let d2 := (y 2 - y 1) - d1
+  let d3 := ((y 3 - y 2) - (y 2 - y 1)) - d2
+  let half := d2 * (2 : K)⁻¹
+  ![y 0, d1 - half + d3 * (3 : K)⁻¹, half - d3 * (2 : K)⁻¹, d3 * (6 : K)⁻¹]
+
+theorem forward (y : Msg) (j : Fin 4) : horner (newton y) j.val = y j := by
+  have three : (3 : K) ≠ 0 := by
+    have h : (3 : NativeFields.Goldilocks) ≠ 0 := by
+      unfold NativeFields.Goldilocks NativeFields.goldilocksModulus
+      reduce_mod_char
+      decide
+    intro e
+    apply h
+    apply (algebraMap NativeFields.Goldilocks K).injective
+    rw [map_ofNat,map_zero,e]
+  have two := WhirGoldFour.two
+  have six : (6 : K) ≠ 0 := by rw [show (6 : K) = 2*3 by norm_num];exact mul_ne_zero two three
+  fin_cases j <;> norm_num [newton,horner] <;> field_simp <;> ring
+
+variable (rho : K)
+
+def emitted : Msg :=
+  fun j => newton (fun l => raw z i c a g r l.val) j + rho * maskPoly z i a c.gm j
+
+theorem evaluation (j : Fin 4) :
+    line (masked c a g r rho) z i j.val =
+      2^(i.val+1) * horner (emitted z i c a g r rho) j.val := by
+  let y : Msg := fun l => raw z i c a g r l.val
+  have h : horner (emitted z i c a g r rho) j.val =
+      horner (newton y) j.val + rho * horner (maskPoly z i a c.gm) j.val := by
+    unfold horner emitted y
+    ring
+  rw [h,forward]
+  have add : line (masked c a g r rho) z i j.val =
+      line (fun u => equality r u * gap c a g u) z i j.val +
+      rho * line (fun u => maskValue a c.gm (ew u)) z i j.val := by
+    simp only [line,masked,Finset.sum_add_distrib,Finset.mul_sum]
+  rw [add,raw_line,mask_line]
+  unfold y
+  ring
+
+
+/-- Only earlier z challenges can influence this message. -/
+theorem causal (other : Vec k) (same : ∀ j < i, z j = other j) :
+    emitted z i c a g r rho = emitted other i c a g r rho := by
+  have slices (x : K) : raw z i c a g r x = raw other i c a g r x := by
+    apply mul_left_cancel₀ (pow_ne_zero (i.val+1) WhirGoldFour.two)
+    rw [← raw_line,← raw_line]
+    unfold line
+    apply Finset.sum_congr rfl
+    intro b _
+    have e : cut z i b x = cut other i b x := by
+      funext j
+      by_cases h : j < i
+      · simp [cut,h,same j h]
+      · simp [cut,h]
+    rw [e]
+  have earlier : pre z a c.gm i.val = pre other a c.gm i.val := by
+    unfold pre
+    congr 1
+    apply Finset.sum_congr rfl
+    intro j _
+    by_cases h : j < i
+    · rw [same j h]
+    · simp [h]
+  funext j
+  simp only [emitted,slices,maskPoly,earlier]
+
+open WhirStageWeights (dense usable Fits fits_append fits_scaled fits_block fits_joined
+  dense_eval eval_append)
+open WhirGateLayout (book)
+open AuxFour (Front Stage)
+open Diagonal (memory ledger StageData Public Honesty guarded recover)
+open WhirClaimWords (encode decoded Flags)
+open WhirGateWire (Four values)
+open WhirGateLoop (Batch poly)
+open Unblinded (View Session)
+
+variable (front : Front) (u : K)
+
+def linTerms :=
+  WhirOtp.block (book c).j4Gate ++ ((book c).bind 0 0).gateTerms u
+
+def linear :=
+  ∑ j ∈ Finset.range (2^15), memory front 3 j • dense (linTerms c u) j
+
+theorem linear_dot :
+    linear c front u = (ledger front (book c)).gateValue u := by
+  have fit := WhirGateLayout.valid c (Diagonal.derived front u c 0 0 0)
+  have h : Fits usable (linTerms c u) :=
+    fits_append (fits_block fit.j4g) (fits_joined (fun j => fits_scaled _ (fit.gate j)))
+  rw [linear,dense_eval _ (WhirStageWeights.fits_le (show usable ≤ 2^15 by decide) h),
+    linTerms,eval_append,WhirOtp.eval_block,WhirAuxLinear.Ledger.gateValue]
+  simp only [ledger,WhirStageWeights.Book.bind,Diagonal.clear,zero_add]
+  rfl
+
+/-- A raw Goldilocks word can have either of two representatives. The
+decoded result below is independent of the representative choices. -/
+structure Choices (k : ℕ) where
+  linear : Fin 4 → Bool
+  coeffs : Fin k → Flags
+  terminal : Flags
+
+def pack (p : Msg) (fl : Flags) : Four := fun j => encode (p j) (fl j)
+
+theorem unpack (p : Msg) (fl : Flags) : values (pack p fl) = p := by
+  funext j
+  exact decoded _ _
+
+variable (s : StageData n m k) (fl : Choices k)
+
+def batch : Batch k where
+  y := encode (linear s.circuit front s.linear) fl.linear
+  polys j := pack (emitted s.x j s.circuit (memory front 0) (memory front 3) s.r s.rho) (fl.coeffs j)
+  sent := pack (finish s.x s.circuit (memory front 0) (memory front 3)) fl.terminal
+  rs := s.r
+  rho := s.rho
+  zs := s.x
+
+theorem samples : Diagonal.sampled front s.circuit (batch front s fl) := by
+  intro j l
+  simp only [poly,batch,unpack]
+  exact evaluation _ _ _ _ _ _ _ _
+
+variable [NeZero k]
+
+theorem replay :
+    WhirGateLoop.result (batch front s fl) =
+      Diagonal.derived front s.linear s.circuit s.r s.x s.rho := by
+  apply Diagonal.replay_round front s.linear s.circuit (batch front s fl)
+  · exact (decoded _ _).trans (linear_dot s.circuit front s.linear)
+  · exact (unpack _ _).trans (finished s.x s.circuit _ _)
+  · exact samples front s fl
+
+def publish : Public k :=
+  ⟨WhirGateLoop.result (batch front s fl), s.br.claim (front 1), s.ks.claim (front 2)⟩
+
+variable {q : ℕ}
+def checked (stage : View d → StageData n m k) (flags : View d → Choices k) (h : View d) :=
+  if (stage h).rho = 0 then none else some (publish front (stage h) (flags h))
+
+theorem equal (stage : View d → StageData n m k) (flags : View d → Choices k) :
+    checked front stage flags = Diagonal.checked front stage := by
+  funext h
+  simp only [checked,Diagonal.checked,Diagonal.messages,publish,Diagonal.publish,replay]
+
+theorem gold (ctx : NativeRootMessage.Digest) (extra : InputIndexedOracle.Input → NativeRootMessage.Digest)
+    (out : Bool) (cached : ℕ → Bool) (bits : Usize) (x root : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (lengthOk : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : PlainHiding.fold 15 ≤ bits.val,
+      ∀ (session : Public k → Session bits.val 106 q) (stage : View bits.val → StageData n m k)
+        (flags : View bits.val → Choices k) (abort : View bits.val → Bool) (front : Front),
+        (∀ h, (stage h).rho ≠ 0 → Honesty front (stage h).circuit) →
+      let wire := checked front stage flags
+      let sess := guarded session stage abort wire
+      Fintype.card (AdaptiveBlocks.Block F 15) *
+        (∑ y, Unblinded.real ctx extra (DomainRoot.value root) out sess front room
+          (AuxFour.raw.symm y)) ≤
+      Fintype.card (Stage → K) * ∑ cs, Unblinded.cost ctx extra (DomainRoot.value root)
+        out sess room (recover stage wire) (fun _ => cs) := by
+  obtain ⟨room,main⟩ := Diagonal.checked_gold (q := q) (k := k) (n := n) (m := m)
+    ctx extra out cached bits x root pass len domain lengthOk dim fits
+  refine ⟨room,?_⟩
+  intro session stage flags abort front ok
+  rw [equal]
+  exact main session stage abort front ok
+
+end
+end lift_budget.GateFold
+
+#print axioms lift_budget.GateFold.affine_line
+#print axioms lift_budget.GateFold.adjacent
+#print axioms lift_budget.GateFold.update
+#print axioms lift_budget.GateFold.bound
+#print axioms lift_budget.GateFold.step
+#print axioms lift_budget.GateFold.folded
+#print axioms lift_budget.GateFold.paired
+#print axioms lift_budget.GateFold.terminal
+#print axioms lift_budget.GateFold.compressed
+#print axioms lift_budget.GateFold.column
+#print axioms lift_budget.GateFold.built
+#print axioms lift_budget.GateFold.children
+#print axioms lift_budget.GateFold.equality_table
+#print axioms lift_budget.GateFold.finished
+#print axioms lift_budget.GateFold.raw_line
+#print axioms lift_budget.GateFold.triples
+#print axioms lift_budget.GateFold.prefix_step
+#print axioms lift_budget.GateFold.suffix_step
+#print axioms lift_budget.GateFold.mask_total
+#print axioms lift_budget.GateFold.mask_line
+#print axioms lift_budget.GateFold.forward
+#print axioms lift_budget.GateFold.evaluation
+#print axioms lift_budget.GateFold.causal
+#print axioms lift_budget.GateFold.linear_dot
+#print axioms lift_budget.GateFold.unpack
+#print axioms lift_budget.GateFold.samples
+#print axioms lift_budget.GateFold.replay
+#print axioms lift_budget.GateFold.equal
+#print axioms lift_budget.GateFold.gold

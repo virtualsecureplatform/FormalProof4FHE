@@ -999,6 +999,23 @@ pub mod whir {
 
 def extract_aux(path):
     source = path.read_text()
+    # The gate folding proof models these helpers, which live outside finish.
+    # Keep source drift visible even when the caller itself stays unchanged.
+    gkr = (path.parent / "packed_extension_lookup/canonical/gkr.rs").read_text()
+    for text, name, indent, digest in (
+        (source, "build_eq_table", 0,
+         "e5938e3cfeda23b9a61f36065374ce0368a56a7496892fb8f4119d6bfff36a1b"),
+        (source, "interpolate_cubic_0123", 0,
+         "e1e7295b4e9dc0f1a755b990c3ffe43e1d097905c204f08a6f6da1051c02682e"),
+        (gkr, "round_poly", 8,
+         "8e50e2855828f6d028aa6cba02e8945b8d7a20f9ddfb9088f439aa2c45c19f90"),
+        (gkr, "pow2_ef", 4,
+         "b20ba55598257f0aa3846bd7970c41a80bc790c36d4b60c009fdaecf2885ac13"),
+    ):
+        pad = " " * indent
+        bodies = re.findall(rf"^{pad}(?:pub )?fn {name}[(<].*?^{pad}}}", text, re.M | re.S)
+        if len(bodies) != 1 or hashlib.sha256(bodies[0].encode()).hexdigest() != digest:
+            raise SystemExit(f"Review {name} against GateFold.gold")
     helper, = re.findall(r"^fn aux_equations_fit\(.*?^}", source, re.M | re.S)
     for action in ("finish", "verify"):
         body, = re.findall(rf"^    pub fn {action}[(<].*?^    }}", source, re.M | re.S)
@@ -1331,6 +1348,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxFour.lean.in").read_text()
       + "\n" + proof.with_name("LiftUnblinded.lean.in").read_text()
       + "\n" + proof.with_name("LiftDiagonal.lean.in").read_text()
+      + "\n" + proof.with_name("LiftGateFold.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1673,6 +1691,14 @@ def main():
         "Diagonal.guarded_diag", "Diagonal.actual_done", "Diagonal.actual_abort", "Diagonal.ideal_abort",
         "Diagonal.checked_gold", "Diagonal.samples", "Diagonal.interpolate", "Diagonal.replay_round",
         "Diagonal.replay_diagonal",
+        "GateFold.affine_line", "GateFold.adjacent", "GateFold.update", "GateFold.bound",
+        "GateFold.step", "GateFold.folded", "GateFold.paired", "GateFold.terminal",
+        "GateFold.compressed", "GateFold.column", "GateFold.built", "GateFold.children",
+        "GateFold.equality_table", "GateFold.finished", "GateFold.raw_line", "GateFold.triples",
+        "GateFold.prefix_step", "GateFold.suffix_step", "GateFold.mask_total", "GateFold.mask_line",
+        "GateFold.forward", "GateFold.evaluation", "GateFold.causal", "GateFold.linear_dot",
+        "GateFold.unpack", "GateFold.samples", "GateFold.replay", "GateFold.equal",
+        "GateFold.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
