@@ -1,0 +1,102 @@
+namespace lift_budget.SparseFFT
+open FormalProof4FHE.HasteBoots
+open NTTButterfly
+open NativeFieldRepresentation (goldValue GoldWord)
+open NativeGoldSolinas (Word value)
+
+-- Rust enters the loop at length 64 and breaks above log_n = 28.
+-- cached records a successful table lookup with the matching root.
+def enabled (cached : ℕ → Bool) (log : ℕ) : Bool :=
+  decide (6 ≤ log ∧ log ≤ 28) && cached log
+
+def nativeOdd (n : ℕ) (w : Word) (v : Slice GoldWord) (i : Fin (2^n)) :=
+  (((NativeGoldNtt.forward n w v.val).getD []).map goldValue)[i.val]?.getD 0
+
+theorem nativeOdd_exact (n : ℕ) (w : Word) (v : Slice GoldWord)
+    (root : IsPrimitiveRoot (value w) (2^(n+1))) (size : v.val.length = 2^n)
+    (range : 6 ≤ n+1 ∧ n+1 ≤ 28) :
+    nativeOdd n w v = NTTRowCheck.evaluation (nodes n (value w)) (pad goldValue 0 n (2^n) v) := by
+  have eq : pad goldValue 0 n (2^n) v =
+      fun i : Fin (2^n) => goldValue (v.val[i.val]?.getD 0) := by
+    funext i
+    simp only [pad,i.isLt,ite_true,read]
+  funext i
+  have call : NativeGoldNtt.forward n w v.val = some (NativeGoldNtt.forwardData n w v.val) := by
+    simp [NativeGoldNtt.forward,size,show 4 ≤ n ∧ n ≤ 31 by omega]
+  rw [nativeOdd,call,Option.getD_some,NativeGoldNttMeaning.forwardData_evaluation n w v.val size root,eq]
+  simp [i.isLt]
+
+noncomputable def nativeRun (cached : ℕ → Bool) :
+    (n : ℕ) → Word → Slice GoldWord → Usize → Result (MatrixFold.Cube n → NativeFields.Goldilocks)
+  | 0, _, s, m => ok (fun _ => pad goldValue 0 0 m.val s 0)
+  | n+1, w, s, m =>
+    if enabled cached (n+1) then do
+      let (live,u,v) ← execute (low s (2^n)) (high s (2^n)) m 0 goldPair
+      let even ← nativeRun cached n (NativeGoldSolinas.mul w w) u live
+      let odd := nativeOdd n w v
+      ok (fun cell => if cell.1 then odd (outputIndex n cell.2) else even cell.2)
+    else
+      ok (DIF.fallback (n+1) (value w) (pad goldValue 0 (n+1) m.val s))
+
+theorem nativeRun_exact (cached : ℕ → Bool) (n : ℕ) (w : Word)
+    (root : IsPrimitiveRoot (value w) (2^n)) (s : Slice GoldWord) (m : Usize)
+    (size : s.val.length = 2^n) (fit : m.val ≤ s.val.length) :
+    nativeRun cached n w s m = run goldValue 0 goldPair (enabled cached) n (value w) s m := by
+  induction n generalizing w s m with
+  | zero => rw [nativeRun,run]
+  | succ n ih =>
+    rw [nativeRun,run]
+    split
+    · rename_i onPlan
+      have range : 6 ≤ n+1 ∧ n+1 ≤ 28 := by
+        simp only [enabled,Bool.and_eq_true,decide_eq_true_eq] at onPlan
+        exact onPlan.1
+      obtain ⟨live,u,v,exec,vm,lu,lv,_,_⟩ := stage goldValue 0 goldPair gold_law n s m size fit
+      have child := ih (NativeGoldSolinas.mul w w)
+        (by rw [NativeGoldSolinas.mul_value,← pow_two]; exact square_primitive root)
+        u live lu (by omega)
+      rw [NativeGoldSolinas.mul_value] at child
+      simp only [exec,bind_tc_ok,child,nativeOdd_exact n w v root lv range]
+    · rfl
+
+end lift_budget.SparseFFT
+
+namespace lift_budget.DomainRoot
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (goldValue GoldWord)
+
+theorem native_round_fft (x r : U64) (bits shift : Usize)
+    (pass : check x bits square minusOne = ok (some r)) (bound : shift.val ≤ bits.val)
+    (cached : ℕ → Bool) (coeffs buf : Slice GoldWord)
+    (size : buf.val.length = (2^bits.val : ℕ) >>> shift.val)
+    (fit : coeffs.val.length ≤ buf.val.length) :
+    ∃ w s out, whir_square_n (BuiltinFn _ _) r shift square = ok w ∧
+      SparseFFT.copy coeffs buf 0#usize coeffs.len = ok s ∧
+      SparseFFT.nativeRun cached (bits.val-shift.val) (NativeGoldSolinas.canonical w.bv.toFin) s coeffs.len =
+        ok out ∧
+      ∀ i : Fin (2^(bits.val-shift.val)),
+        out ((NTTButterfly.outputIndex (bits.val-shift.val)).symm i) =
+          NTTButterfly.evaluate (SparseFFT.pad goldValue 0 (bits.val-shift.val) coeffs.val.length coeffs)
+            (value w ^ (NTTButterfly.reverseIndex (bits.val-shift.val) i).val) := by
+  obtain ⟨w,ew,root⟩ := gold_round x r bits shift pass bound
+  rw [shifted_size _ _ bound] at size
+  obtain ⟨s,out,es,eo,vo⟩ := SparseFFT.prepared goldValue 0 SparseFFT.goldPair SparseFFT.gold_law
+    (SparseFFT.enabled cached) _ _ root coeffs buf size fit
+  have len : coeffs.len.val = coeffs.val.length := rfl
+  have zero : (0#usize).val = 0 := by decide
+  obtain ⟨t,et,lt,_⟩ := SparseFFT.copy_exact coeffs buf 0#usize coeffs.len _ _
+    (SparseFFT.read_at coeffs 0) (SparseFFT.read_at buf 0) (by omega) fit (by omega)
+  rw [es] at et
+  cases et
+  refine ⟨w,s,out,ew,es,?_,vo⟩
+  rw [SparseFFT.nativeRun_exact _ _ _ _ _ _ (lt.trans size) (by omega),
+    NativeGoldSolinas.canonical_value]
+  · exact eo
+  · rw [NativeGoldSolinas.canonical_value]
+    exact root
+
+end lift_budget.DomainRoot
+
+#print axioms lift_budget.SparseFFT.nativeOdd_exact
+#print axioms lift_budget.SparseFFT.nativeRun_exact
+#print axioms lift_budget.DomainRoot.native_round_fft

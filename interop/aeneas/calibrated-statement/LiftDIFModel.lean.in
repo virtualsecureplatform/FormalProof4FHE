@@ -1,0 +1,40 @@
+namespace lift_budget.DIF
+open FormalProof4FHE.HasteBoots
+open NTTButterfly
+variable {F : Type} [_root_.Field F]
+
+def branch {n : ℕ} (w : F) (x : Fin (2^(n+1)) → F) (odd : Bool) (j : Fin (2^n)) :=
+  let a := x (halves n (.inl j))
+  let b := x (halves n (.inr j))
+  if odd then (a-b) * w^j.val else a+b
+
+def fallback : (n : ℕ) → F → (Fin (2^n) → F) → MatrixFold.Cube n → F
+  | 0, _, x, _ => x 0
+  | n+1, w, x, (odd,tail) => fallback n (w^2) (branch w x odd) tail
+
+-- DIF twists the differences immediately. The reference butterfly
+-- carries the same factor as the base of the recursive transform.
+theorem twist_branch {n : ℕ} (b w : F) (x : Fin (2^(n+1)) → F) (odd : Bool) :
+    branch w (fun i => x i * b^i.val) odd =
+      fun j => reduced b x odd j * (b * if odd then w else 1)^j.val := by
+  funext j
+  cases odd <;> simp [branch,reduced,halves_left_val,halves_right_val,pow_add,mul_pow] <;> ring
+
+theorem twist (n : ℕ) (b w : F) (x : Fin (2^n) → F) (cell : MatrixFold.Cube n) :
+    fallback n w (fun i => x i * b^i.val) cell = transform n b w x cell := by
+  induction n generalizing b w with
+  | zero => simp [fallback,transform]
+  | succ n ih =>
+    rcases cell with ⟨bit,tail⟩
+    rw [fallback,twist_branch,ih,transform]
+
+theorem fallback_exact (n : ℕ) (w : F) (x : Fin (2^n) → F) :
+    fallback n w x = transform n 1 w x := by
+  funext cell
+  simpa only [one_pow,mul_one] using twist n 1 w x cell
+
+end lift_budget.DIF
+
+#print axioms lift_budget.DIF.twist_branch
+#print axioms lift_budget.DIF.twist
+#print axioms lift_budget.DIF.fallback_exact

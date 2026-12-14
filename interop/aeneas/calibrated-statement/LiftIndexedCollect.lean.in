@@ -1,0 +1,237 @@
+namespace lift_budget.IndexedCollect
+open alloc.vec BatchPlacement BatchDriver
+
+-- Functional model of Rayon's indexed range, map folder and Vec consumer.
+-- Addresses are element offsets into the reserved output slice.
+inductive Tree where
+  | leaf
+  | split (left right : Tree)
+
+variable {A : Type}
+
+structure Chunk (A : Type) where
+  start : ℕ
+  writes : List (ℕ × A)
+
+def consume (f : ℕ → A) (base cap : ℕ) : ℕ → List ℕ → Option (List (ℕ × A))
+  | _, [] => some []
+  | i, j :: js => do
+    if i < cap then
+      let more ← consume f base cap (i+1) js
+      some ((base+i,f j) :: more)
+    else none
+
+def reduce (left right : Chunk A) : Chunk A :=
+  if left.start + left.writes.length = right.start then
+    ⟨left.start,left.writes ++ right.writes⟩
+  else left
+
+def drive (f : ℕ → A) : Tree → ℕ → ℕ → ℕ → Option (Chunk A)
+  | .leaf, start, base, len => do
+    let writes ← consume f base len 0 (List.range' start len)
+    some ⟨base,writes⟩
+  | .split l r, start, base, len => do
+    let mid := len / 2
+    let left ← drive f l start base mid
+    let right ← drive f r (start+mid) (base+mid) (len-mid)
+    some (reduce left right)
+
+def collect (f : ℕ → A) (tree : Tree) (start len : ℕ) : Option (List A) := do
+  let c ← drive f tree start 0 len
+  if c.writes.length = len then some (c.writes.map Prod.snd) else none
+
+theorem consume_exact (f : ℕ → A) (base cap i : ℕ) (js : List ℕ)
+    (fit : i + js.length = cap) :
+    ∃ ws, consume f base cap i js = some ws ∧
+      ws.map Prod.fst = List.range' (base+i) js.length ∧ ws.map Prod.snd = js.map f := by
+  induction js generalizing i with
+  | nil => exact ⟨[],rfl,rfl,rfl⟩
+  | cons j js ih =>
+    rw [List.length_cons] at fit
+    obtain ⟨ws,run,addr,vals⟩ := ih (i+1) (by omega)
+    refine ⟨(base+i,f j) :: ws,?_,?_,by rw [List.map_cons,vals]; rfl⟩
+    · simp [consume,show i < cap by omega,run]
+    · rw [List.map_cons,addr,List.length_cons,List.range'_succ,Nat.add_assoc]
+
+theorem drive_exact (f : ℕ → A) (tree : Tree) (start base len : ℕ) :
+    ∃ ws, drive f tree start base len = some ⟨base,ws⟩ ∧
+      ws.map Prod.fst = List.range' base len ∧
+      ws.map Prod.snd = (List.range' start len).map f := by
+  induction tree generalizing start base len with
+  | leaf =>
+    obtain ⟨ws,run,addr,vals⟩ := consume_exact f base len 0 (List.range' start len) (by simp)
+    exact ⟨ws,by simp [drive,run],by simpa using addr,vals⟩
+  | split l r il ir =>
+    let m := len/2
+    obtain ⟨a,ra,ia,va⟩ := il start base m
+    obtain ⟨b,rb,ib,vb⟩ := ir (start+m) (base+m) (len-m)
+    have size : a.length = m := by simpa using congrArg List.length ia
+    have whole : m + (len-m) = len := by unfold m; omega
+    refine ⟨a ++ b,?_,?_,?_⟩
+    · simp [drive,← show m = len / 2 from rfl,ra,rb,reduce,size]
+    · rw [List.map_append,ia,ib,List.range'_append_1,whole]
+    · rw [List.map_append,va,vb,← List.map_append,List.range'_append_1,whole]
+
+theorem collect_exact (f : ℕ → A) (tree : Tree) (start len : ℕ) :
+    collect f tree start len = some ((List.range' start len).map f) := by
+  obtain ⟨ws,run,addr,vals⟩ := drive_exact f tree start 0 len
+  have size : ws.length = len := by simpa using congrArg List.length addr
+  simp [collect,run,size,vals]
+
+variable {F : Type}
+abbrev Encoder (F : Type) := ℕ → Vec F × Vec F
+
+-- Vec ownership is transferred only after all writes have been counted.
+def batch (encode : Encoder F) (tree : Tree) (start len : ℕ) : Option (Batch F) :=
+  match collect encode tree start len with
+  | none => none
+  | some pairs => if h : pairs.length ≤ Usize.max then some ⟨pairs,h⟩ else none
+
+theorem batch_exact (encode : Encoder F) (tree : Tree) (start len : ℕ)
+    (fit : len ≤ Usize.max) :
+    ∃ b, batch encode tree start len = some b ∧ b.val = (List.range' start len).map encode := by
+  have h : ((List.range' start len).map encode).length ≤ Usize.max := by simpa using fit
+  unfold batch
+  rw [collect_exact]
+  simp only [dite_eq_left h]
+  exact ⟨_,rfl,rfl⟩
+
+def streamed (total : ℕ) (encode : Encoder F) (trees : ℕ → Tree) :=
+  (List.range ((total+15)/16)).mapM (fun i =>
+    batch encode (trees i) (i*16) (min 16 (total-i*16)))
+
+theorem streams_exact (total : ℕ) (encode : Encoder F) (trees : ℕ → Tree) :
+    ∃ bs, streamed total encode trees = some bs ∧
+      bs.map (fun b => b.val) = (windows total).map (List.map encode) := by
+  unfold streamed windows
+  generalize List.range ((total+15)/16) = indices
+  induction indices with
+  | nil => exact ⟨[],rfl,rfl⟩
+  | cons i is ih =>
+    obtain ⟨b,run,eq⟩ := batch_exact encode (trees i) (i*16) (min 16 (total-i*16))
+      (by have h : 16 ≤ Usize.max := by scalar_tac
+          omega)
+    obtain ⟨bs,rest,order⟩ := ih
+    exact ⟨b :: bs,by simp [List.mapM_cons,run,rest],by rw [List.map_cons,eq,order]; rfl⟩
+
+def flattenCodes (bs : List (Batch F)) := (encodedRows bs).map Prod.fst
+
+-- Both branches include q = 0, where masks are never placed.
+def streamPlace (q : Usize) (initial : Buffer F) (bs : List (Batch F)) :=
+  if q = 0#usize then ok (flattenCodes bs,initial) else schedule initial 0#usize bs
+
+def fullPlace (q : Usize) (initial : Buffer F) (b : Batch F) : Result (List (Vec F) × Buffer F) :=
+  if q = 0#usize then ok (b.val.map Prod.fst,initial) else do
+    let (codes,out) ← place_lift_batch b initial 0#usize
+    ok (codes.val,out)
+
+theorem placed (total q : Usize) (encode : Encoder F) (trees : ℕ → Tree) (tree : Tree)
+    (initial : Buffer F)
+    (capacity : initial.val.length = if q = 0#usize then 0 else total.val) :
+    ∃ bs b out, streamed total.val encode trees = some bs ∧
+      batch encode tree 0 total.val = some b ∧
+      streamPlace q initial bs = ok (((List.range total.val).map encode).map Prod.fst,out) ∧
+      fullPlace q initial b = ok (((List.range total.val).map encode).map Prod.fst,out) ∧
+      out.val = if q = 0#usize then [] else ((List.range total.val).map encode).map Prod.snd := by
+  obtain ⟨bs,srun,ordered⟩ := streams_exact total.val encode trees
+  obtain ⟨b,brun,full⟩ := batch_exact encode tree 0 total.val (by scalar_tac)
+  rw [← List.range_eq_range'] at full
+  have order := ordered_rows total.val bs encode ordered
+  by_cases disabled : q = 0#usize
+  · rw [ite_eq_left disabled] at capacity
+    refine ⟨bs,b,initial,srun,brun,?_,?_,?_⟩
+    · rw [streamPlace,ite_eq_left disabled,flattenCodes,order]
+    · rw [fullPlace,ite_eq_left disabled,full]
+    · rw [ite_eq_left disabled]; exact List.eq_nil_of_length_eq_zero capacity
+  rw [ite_eq_right disabled] at capacity
+  obtain ⟨codes,out,single,vc,vo⟩ := place b initial 0#usize [] initial.val []
+    (by simp) rfl (by simp [full,capacity])
+  obtain ⟨other,whole,fused,both⟩ :=
+    stream_equivalent total bs b initial encode ordered full capacity
+  rw [single] at fused
+  cases fused
+  refine ⟨bs,b,out,srun,brun,?_,?_,?_⟩
+  · simpa only [streamPlace,ite_eq_right disabled,vc,List.nil_append,full] using both
+  · simp only [fullPlace,ite_eq_right disabled,single,bind_tc_ok,vc,full]
+  · simp [vo,disabled,full]
+
+open TailPartition Assembly
+variable {T H O Merkle Plain D : Type}
+
+-- A successful masked row uses the same draw for the coefficient suffix
+-- and the retained vector. No distribution on row seeds is needed.
+def Draws (copy : core.marker.Copy F) (source : MaskDraws.Source D F)
+    (coeffs : ℕ → Vec F) (seed : ℕ → D) (encode : Encoder F) (total q : Usize) :=
+  ∀ i < total.val, (coeffs i).val.length + q.val ≤ Usize.max ∧
+    ∃ out last, draw_lift_tail copy source (coeffs i) q (seed i) =
+      ok ((encode i).2,out,last)
+
+theorem widths (copy : core.marker.Copy F) (source : MaskDraws.Source D F)
+    (coeffs : ℕ → Vec F) (seed : ℕ → D) (encode : Encoder F) (total q : Usize)
+    (draws : q ≠ 0#usize → Draws copy source coeffs seed encode total q)
+    (out : BatchPlacement.Buffer F)
+    (masks : out.val = if q = 0#usize then [] else ((List.range total.val).map encode).map Prod.snd) :
+    out.val.length = (if q = 0#usize then 0 else total.val) ∧
+    ∀ t ∈ out.val, t.len = q := by
+  rw [masks]
+  split
+  · simp
+  · rename_i enabled
+    refine ⟨by simp,?_⟩
+    intro t ht
+    obtain ⟨p,hp,rfl⟩ := List.mem_map.mp ht
+    obtain ⟨i,hi,rfl⟩ := List.mem_map.mp hp
+    obtain ⟨fit,_,_,run⟩ := draws enabled i (List.mem_range.mp hi)
+    exact UScalar.eq_of_val_eq (MaskDraws.retained fit run).2.2
+
+def initialMasks (F : Type) (total q : Usize) : BatchPlacement.Buffer F :=
+  ⟨List.replicate (if q = 0#usize then 0 else total.val) (Vec.new F),by
+    rw [List.length_replicate]
+    split <;> scalar_tac⟩
+
+theorem initial_length (total q : Usize) :
+    (initialMasks F total q).val.length = if q = 0#usize then 0 else total.val := by
+  exact List.length_replicate
+
+theorem encoded_group (E : Type) (hash : Hash H O Merkle Plain) (tree : Merkle) (ctx : O)
+    (root : U32 × U32 → O) (inputs : Vec (T × Vec F)) (plan rows : RowMap)
+    (w l q : Usize) (cap : inputs.len.val < 2^32)
+    (planned : plan_lift_group inputs.deref w l = ok (.Ok (plan,rows)))
+    (copy : core.marker.Copy F) (source : MaskDraws.Source D F)
+    (coeffs : ℕ → Vec F) (seed : ℕ → D) (encode : Encoder F)
+    (draws : q ≠ 0#usize → Draws copy source coeffs seed encode rows.len q)
+    (trees : ℕ → Tree) (whole : Tree) :
+    let initial := initialMasks F rows.len q
+    ∃ bs b out, ∃ xs : List (Slot T F), ∃ c s,
+      streamed rows.len.val encode trees = some bs ∧
+      batch encode whole 0 rows.len.val = some b ∧
+      streamPlace q initial bs = ok (((List.range rows.len.val).map encode).map Prod.fst,out) ∧
+      fullPlace q initial b = ok (((List.range rows.len.val).map encode).map Prod.fst,out) ∧
+      Ready w q 0 0 xs ∧
+      inputs.val = xs.map (fun x => (x.owner,x.evals)) ∧
+      plan.val = xs.map (fun x => (x.start,x.rows)) ∧
+      out.val = xs.flatMap (fun x => x.tails.val) ∧
+      out.val = (if q = 0#usize then [] else ((List.range rows.len.val).map encode).map Prod.snd) ∧
+      assemble_lift_group (BuiltinFn _ _) inputs plan.deref out q
+        (build E hash tree ctx root w) = ok (.Ok (c,s)) ∧
+      c.val = xs.map (fun x => (result E tree ctx root H Plain inputs.len x).1) ∧
+      s.val = xs.map (fun x => (result E tree ctx root H Plain inputs.len x).2) := by
+  intro initial
+  obtain ⟨bs,b,out,stream,full,sp,fp,masks⟩ :=
+    placed rows.len q encode trees whole initial (initial_length rows.len q)
+  obtain ⟨count,width⟩ := widths copy source coeffs seed encode rows.len q draws out masks
+  obtain ⟨xs,c,s,ready,data,layout,shape,run,vc,vs⟩ :=
+    planned_group E hash tree ctx root inputs plan rows out w l q cap planned count width
+  exact ⟨bs,b,out,xs,c,s,stream,full,sp,fp,ready,data,layout,shape,masks,run,vc,vs⟩
+
+end lift_budget.IndexedCollect
+
+#print axioms lift_budget.IndexedCollect.consume_exact
+#print axioms lift_budget.IndexedCollect.drive_exact
+#print axioms lift_budget.IndexedCollect.collect_exact
+#print axioms lift_budget.IndexedCollect.batch_exact
+#print axioms lift_budget.IndexedCollect.streams_exact
+#print axioms lift_budget.IndexedCollect.placed
+#print axioms lift_budget.IndexedCollect.widths
+#print axioms lift_budget.IndexedCollect.initial_length
+#print axioms lift_budget.IndexedCollect.encoded_group

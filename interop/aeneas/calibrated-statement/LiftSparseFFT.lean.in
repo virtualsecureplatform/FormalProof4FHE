@@ -1,0 +1,355 @@
+namespace lift_budget.SparseFFT
+open Transpose
+open FormalProof4FHE.HasteBoots
+open NTTButterfly
+
+variable {A : Type}
+
+def front (k : ℕ) (x y : ℕ → A) (j : ℕ) := if j < k then x j else y j
+
+theorem advance (s : Slice A) (i : Usize) (j : Usize) (x y : ℕ → A)
+    (inv : At s (front i.val x y)) (lt : i.val < s.val.length) (next : j.val = i.val + 1) :
+    At (s.set i (x i.val)) (front j.val x y) := by
+  intro z hz
+  simp only [Slice.set_val_eq,List.length_set] at hz
+  simp only [Slice.set_val_eq,List.getElem?_set,ite_eq_left lt]
+  split
+  · next e => subst z; simp [front,next]
+  · rw [inv z hz]
+    unfold front
+    split <;> split <;> first | rfl | omega
+
+def pair (f : A → A → A × A) (p : A × A) := ok (f p.1 p.2)
+
+theorem overlap_loop (f : A → A → A × A) (l r : Slice A) (a b : ℕ → A)
+    (limit i : Usize) (k : ℕ) (gap : i.val + k = limit.val)
+    (bound : limit.val ≤ l.val.length) (same : l.val.length = r.val.length)
+    (hl : At l (front i.val (fun j => (f (a j) (b j)).1) a))
+    (hr : At r (front i.val (fun j => (f (a j) (b j)).2) b)) :
+    ∃ u v, fft_split_active_loop (BuiltinFn _ _) l r (pair f) limit i = ok (u,v) ∧
+      u.val.length = l.val.length ∧ v.val.length = r.val.length ∧
+      At u (front limit.val (fun j => (f (a j) (b j)).1) a) ∧
+      At v (front limit.val (fun j => (f (a j) (b j)).2) b) := by
+  induction k generalizing l r i with
+  | zero =>
+    have stop : ¬ i < limit := by change ¬ i.val < limit.val; omega
+    refine ⟨l,r,?_,rfl,rfl,by simpa [← gap] using hl,by simpa [← gap] using hr⟩
+    unfold fft_split_active_loop
+    rw [loop]
+    unfold fft_split_active_loop.body
+    simp only [ite_eq_right stop]
+  | succ k ih =>
+    have go : i < limit := by change i.val < limit.val; omega
+    have el := Coordinates.get l _ hl i (by omega)
+    have er := Coordinates.get r _ hr i (by omega)
+    simp only [front,lt_self_iff_false,ite_false] at el er
+    obtain ⟨_,eu,rfl⟩ := WP.spec_imp_exists
+      (Slice.update_spec l i (f (a i.val) (b i.val)).1 (by change i.val < l.val.length; omega))
+    obtain ⟨_,ev,rfl⟩ := WP.spec_imp_exists
+      (Slice.update_spec r i (f (a i.val) (b i.val)).2 (by change i.val < r.val.length; omega))
+    have mx : limit.val ≤ Usize.max := by scalar_tac
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    obtain ⟨u,v,tail,lu,lv,hu,hv⟩ := ih _ _ j (by omega)
+      (by simpa only [Slice.set_val_eq,List.length_set] using bound)
+      (by simpa only [Slice.set_val_eq,List.length_set] using same)
+      (advance _ i j _ _ hl (by omega) vj) (advance _ i j _ _ hr (by omega) vj)
+    simp only [Slice.set_val_eq,List.length_set] at lu lv
+    refine ⟨u,v,?_,lu,lv,hu,hv⟩
+    unfold fft_split_active_loop
+    rw [loop]
+    unfold fft_split_active_loop.body
+    simp only [ite_eq_left go,el,er,BuiltinFn,pair,bind_tc_ok,eu,ev,ej]
+    unfold fft_split_active_loop fft_split_active_loop.body at tail
+    simp only [BuiltinFn,pair,bind_tc_ok] at tail
+    exact tail
+
+theorem patch (dst : Slice A) (src : List A) (x y : ℕ → A) (lo hi : ℕ)
+    (old : At dst x) (data : ∀ j, j < src.length → src[j]? = some (y (lo+j)))
+    (size : src.length = hi-lo) (order : lo ≤ hi) (fit : hi ≤ dst.val.length) :
+    At (dst.setSlice! lo src) (front lo x (front hi y x)) := by
+  intro j hj
+  rw [Slice.setSlice!_val,List.length_setSlice!] at hj
+  rw [Slice.setSlice!_val,List.setSlice!,show min src.length (dst.val.length-lo) =
+      src.length by omega,List.take_length,List.append_assoc]
+  have left : (dst.val.take lo).length = lo := by rw [List.length_take]; omega
+  unfold front
+  split
+  · next lt => rw [List.getElem?_append_left (by omega),List.getElem?_take_of_lt lt,old j hj]
+  · rw [List.getElem?_append_right (by omega),left]
+    split
+    · rw [List.getElem?_append_left (by omega),data _ (by omega),show lo+(j-lo)=j by omega]
+    · rw [List.getElem?_append_right (by omega),List.getElem?_drop,
+          show lo+src.length+(j-lo-src.length)=j by omega,old j hj]
+
+def copy (l r : Slice A) (lo hi : Usize) : Result (Slice A) := do
+  let (s,back) ← core.slice.index.Slice.index_mut
+    (core.slice.index.SliceIndexRangeUsizeSlice A) r ⟨lo,hi⟩
+  let t ← core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice A) l ⟨lo,hi⟩
+  let u ← core.slice.Slice.copy_from_slice (RowCopy.plainCopy A) s t
+  ok (back u)
+
+def fill (r : Slice A) (lo hi : Usize) (z : A) : Result (Slice A) := do
+  let (s,back) ← core.slice.index.Slice.index_mut
+    (core.slice.index.SliceIndexRangeUsizeSlice A) r ⟨lo,hi⟩
+  let t ← core.slice.Slice.fill (RowCopy.plainCopy A).cloneInst s z
+  ok (back t)
+
+theorem copy_exact (l r : Slice A) (lo hi : Usize) (x y : ℕ → A)
+    (hl : At l x) (hr : At r y) (order : lo.val ≤ hi.val)
+    (fit : hi.val ≤ r.val.length) (source : hi.val ≤ l.val.length) :
+    ∃ v, copy l r lo hi = ok v ∧ v.val.length = r.val.length ∧
+      At v (front lo.val y (front hi.val x y)) := by
+  obtain ⟨⟨s,back⟩,es,_,ls,put⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index_mut.step_spec ⟨lo,hi⟩ r order fit)
+  obtain ⟨t,et,vt,lt⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index.step_spec ⟨lo,hi⟩ l order (by change hi.val ≤ l.val.length; omega))
+  change s.length = hi.val - lo.val at ls
+  change t.length = hi.val - lo.val at lt
+  obtain ⟨u,eu,vu⟩ := WP.spec_imp_exists
+    (core.slice.Slice.copy_from_slice.step_spec (RowCopy.plainCopy A) s t (ls.trans lt.symm))
+  subst u
+  refine ⟨back t,?_,?_,?_⟩
+  · simp only [copy,Slice.index_mut_SliceIndexRangeUsizeSliceInst,
+      Slice.index_SliceIndexRangeUsizeSliceInst,es,et,eu,bind_tc_ok]
+  · rw [put,Slice.setSlice!_val,List.length_setSlice!]
+  · rw [put]
+    apply patch _ _ y x _ _ hr _ lt order fit
+    intro j hj
+    change t.val.length = hi.val - lo.val at lt
+    change t.val = l.val.slice lo.val hi.val at vt
+    rw [vt,List.slice,List.getElem?_take_of_lt (by omega),List.getElem?_drop,hl _ (by omega)]
+
+theorem fill_exact (r : Slice A) (lo hi : Usize) (y : ℕ → A) (z : A)
+    (hr : At r y) (order : lo.val ≤ hi.val) (fit : hi.val ≤ r.val.length) :
+    ∃ v, fill r lo hi z = ok v ∧ v.val.length = r.val.length ∧
+      At v (front lo.val y (front hi.val (fun _ => z) y)) := by
+  obtain ⟨⟨s,back⟩,es,_,ls,put⟩ := WP.spec_imp_exists
+    (core.slice.index.SliceIndexRangeUsizeSlice.index_mut.step_spec ⟨lo,hi⟩ r order fit)
+  change s.length = hi.val - lo.val at ls
+  obtain ⟨t,et,lt,vt⟩ := WP.spec_imp_exists
+    (core.slice.Slice.fill.spec (RowCopy.plainCopy A).cloneInst s z (by rfl))
+  refine ⟨back t,?_,?_,?_⟩
+  · simp only [fill,Slice.index_mut_SliceIndexRangeUsizeSliceInst,es,et,bind_tc_ok]
+  · rw [put,Slice.setSlice!_val,List.length_setSlice!]
+  · rw [put]
+    apply patch _ _ y (fun _ => z) _ _ hr _ (lt.trans ls) order fit
+    intro j hj
+    rw [vt,List.length_replicate] at hj
+    rw [vt,List.getElem?_replicate,ite_eq_left hj]
+
+def execute (l r : Slice A) (active : Usize) (z : A) (f : A → A → A × A) :=
+  fft_split_active (RowCopy.plainCopy A) (BuiltinFn _ _) l r active z (pair f)
+
+theorem split_exact (l r : Slice A) (active : Usize) (z : A) (f : A → A → A × A)
+    (a b : ℕ → A) (hl : At l a) (hr : At r b)
+    (same : l.val.length = r.val.length) (fit : active.val ≤ l.val.length + l.val.length) :
+    ∃ m u v, execute l r active z f = ok (m,u,v) ∧
+      m.val = min active.val l.val.length ∧ u.val.length = l.val.length ∧
+      v.val.length = l.val.length ∧
+      At u (front (active.val-l.val.length) (fun j => (f (a j) (b j)).1) a) ∧
+      At v (front (active.val-l.val.length) (fun j => (f (a j) (b j)).2)
+        (front active.val a (fun _ => z))) := by
+  have len : l.len.val = l.val.length := rfl
+  have zero : (0#usize).val = 0 := by decide
+  by_cases h : active ≤ l.len
+  · have small : active.val ≤ l.val.length := h
+    obtain ⟨t,et,lt,ht⟩ := copy_exact l r 0#usize active a b hl hr (by omega) (by omega) small
+    obtain ⟨v,ev,lv,hv⟩ := fill_exact t active l.len _ z ht h (by omega)
+    refine ⟨active,l,v,?_,(min_eq_left small).symm,rfl,by omega,?_,?_⟩
+    · have run : (do let t ← copy l r 0#usize active
+                     let v ← fill t active l.len z
+                     ok (active,l,v)) = ok (active,l,v) := by rw [et,bind_tc_ok,ev]; rfl
+      simpa only [execute,fft_split_active,ite_eq_left h,copy,fill,bind_assoc_eq,bind_tc_ok] using run
+    · simpa [At,front,Nat.sub_eq_zero_of_le small] using hl
+    · intro j hj
+      have eq := hv j hj
+      simp only [front,zero,len,Nat.sub_eq_zero_of_le small,ite_eq_left (by omega : j < l.val.length),
+        Nat.not_lt_zero,ite_false] at eq ⊢
+      by_cases lt : j < active.val <;> simpa only [lt,ite_true,ite_false] using eq
+  · have big : l.len.val < active.val := by change ¬ active.val ≤ l.len.val at h; omega
+    obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.sub_spec (x := active) (y := l.len) big.le)
+    have overlap : d.val = active.val - l.val.length := by omega
+    obtain ⟨u,t,run,lu,lt,hu,ht⟩ := overlap_loop f l r a b d 0#usize d.val
+      (by omega) (by omega) same (by simpa [At,front,zero] using hl) (by simpa [At,front,zero] using hr)
+    obtain ⟨v,ev,lv,hv⟩ := copy_exact u t d l.len _ _ hu ht (by omega) (by omega) (by omega)
+    refine ⟨l.len,u,v,?_,by omega,lu,by omega,by rw [← overlap]; exact hu,?_⟩
+    · have out : (do let v ← copy u t d l.len
+                     ok (l.len,u,v)) = ok (l.len,u,v) := by rw [ev]; rfl
+      simpa only [execute,fft_split_active,ite_eq_right h,ed,run,bind_tc_ok,
+        copy,bind_assoc_eq] using out
+    · intro j hj
+      have eq := hv j hj
+      rw [← overlap]
+      simp only [front,ite_eq_left (by omega : j < l.len.val),
+        ite_eq_left (by omega : j < active.val)] at eq ⊢
+      by_cases lt : j < d.val <;> simpa only [lt,ite_true,ite_false] using eq
+
+variable {F : Type} [_root_.Field F]
+
+def read (s : Slice A) (z : A) (j : ℕ) := s.val[j]?.getD z
+
+theorem read_at (s : Slice A) (z : A) : At s (read s z) := by
+  intro j hj
+  simp [read,List.getElem?_eq_getElem hj]
+
+theorem read_eq (s : Slice A) (z : A) (a : ℕ → A) (h : At s a) (j : ℕ)
+    (lt : j < s.val.length) : read s z j = a j := by simp [read,h _ lt]
+
+def pad (val : A → F) (z : A) (n m : ℕ) (s : Slice A) (i : Fin (2^n)) :=
+  if i.val < m then val (read s z i.val) else 0
+
+def low (s : Slice A) (k : ℕ) : Slice A :=
+  ⟨s.val.take k, by rw [List.length_take]; exact (min_le_right _ _).trans s.property⟩
+
+def high (s : Slice A) (k : ℕ) : Slice A :=
+  ⟨s.val.drop k, by rw [List.length_drop]; exact (Nat.sub_le _ _).trans s.property⟩
+
+def Law (val : A → F) (z : A) (f : A → A → A × A) :=
+  val z = 0 ∧ ∀ a b, val (f a b).1 = val a + val b ∧ val (f a b).2 = val a - val b
+
+theorem stage (val : A → F) (z : A) (f : A → A → A × A) (law : Law val z f)
+    (n : ℕ) (s : Slice A) (active : Usize) (size : s.val.length = 2^(n+1))
+    (fit : active.val ≤ s.val.length) :
+    ∃ m u v, execute (low s (2^n)) (high s (2^n)) active z f = ok (m,u,v) ∧
+      m.val = min active.val (2^n) ∧ u.val.length = 2^n ∧ v.val.length = 2^n ∧
+      pad val z n m.val u = reduced 1 (pad val z (n+1) active.val s) false ∧
+      pad val z n (2^n) v = reduced 1 (pad val z (n+1) active.val s) true := by
+  have ll : (low s (2^n)).val.length = 2^n := by
+    simp only [low,List.length_take,size,pow_succ]; omega
+  have rr : (high s (2^n)).val.length = 2^n := by
+    simp only [high,List.length_drop,size,pow_succ]; omega
+  rw [pow_succ] at size
+  obtain ⟨m,u,v,run,vm,lu,lv,hu,hv⟩ := split_exact _ _ active z f _ _
+    (read_at (low s (2^n)) z) (read_at (high s (2^n)) z) (ll.trans rr.symm) (by omega)
+  rw [ll] at vm lu lv hu hv
+  have left (j : Fin (2^n)) : read (low s (2^n)) z j.val = read s z j.val := by
+    simp only [read,low,List.getElem?_take_of_lt j.isLt]
+  have right (j : Fin (2^n)) : read (high s (2^n)) z j.val = read s z (2^n+j.val) := by
+    simp only [read,high,List.getElem?_drop]
+  have pa (j : Fin (2^n)) : pad val z (n+1) active.val s (halves n (.inl j)) =
+      if j.val < active.val then val (read s z j.val) else 0 := rfl
+  have pb (j : Fin (2^n)) : pad val z (n+1) active.val s (halves n (.inr j)) =
+      if 2^n+j.val < active.val then val (read s z (2^n+j.val)) else 0 := rfl
+  refine ⟨m,u,v,run,vm,lu,lv,?_,?_⟩
+  · funext j
+    rw [pad,read_eq u z _ hu _ (by omega),reduced]
+    simp only [front,left j,right j,pa j,pb j,one_pow,
+      Bool.false_eq_true,ite_false,one_mul]
+    split_ifs <;> first | omega | simp [(fun a b => (law.2 a b).1)]
+  · funext j
+    rw [pad,ite_eq_left j.isLt,read_eq v z _ hv _ (by omega),reduced]
+    simp only [front,left j,right j,pa j,pb j,one_pow,
+      ite_true,neg_mul,one_mul]
+    split_ifs <;> first | omega | simp [law.1,(fun a b => (law.2 a b).2),sub_eq_add_neg]
+
+-- cached (n+1) tells whether the matching length-2^n negacyclic plan was used.
+-- A missing plan, a different root, or a small remaining size stops recursion.
+noncomputable def run (val : A → F) (z : A) (f : A → A → A × A) (cached : ℕ → Bool) :
+    (n : ℕ) → F → Slice A → Usize → Result (MatrixFold.Cube n → F)
+  | 0, _, s, m => ok (fun _ => pad val z 0 m.val s 0)
+  | n+1, w, s, m =>
+    if cached (n+1) then do
+      let (live,u,v) ← execute (low s (2^n)) (high s (2^n)) m z f
+      let even ← run val z f cached n (w*w) u live
+      let odd := NTTRowCheck.evaluation (nodes n w) (pad val z n (2^n) v)
+      ok (fun cell => if cell.1 then odd (outputIndex n cell.2) else even cell.2)
+    else
+      ok (DIF.fallback (n+1) w (pad val z (n+1) m.val s))
+
+theorem run_exact (val : A → F) (z : A) (f : A → A → A × A) (law : Law val z f)
+    (cached : ℕ → Bool) (n : ℕ) (w : F) (root : IsPrimitiveRoot w (2^n))
+    (s : Slice A) (m : Usize) (size : s.val.length = 2^n) (fit : m.val ≤ s.val.length) :
+    run val z f cached n w s m = ok (transform n 1 w (pad val z n m.val s)) := by
+  induction n generalizing w s m with
+  | zero =>
+    rw [run]
+    congr 1
+  | succ n ih =>
+    rw [run]
+    split
+    · obtain ⟨live,u,v,exec,vm,lu,lv,even,odd⟩ := stage val z f law n s m size fit
+      simp only [exec,bind_tc_ok,← pow_two,ih _ (square_primitive root) u live lu (by omega),
+        even,odd,← negacyclic_evaluation n w root]
+      congr 1
+      funext cell
+      rcases cell with ⟨bit,tail⟩
+      cases bit <;> simp [transform,flatTransform]
+    · rw [DIF.fallback_exact]
+
+theorem evaluation (val : A → F) (z : A) (f : A → A → A × A) (law : Law val z f)
+    (cached : ℕ → Bool) (n : ℕ) (w : F) (root : IsPrimitiveRoot w (2^n))
+    (s : Slice A) (m : Usize) (size : s.val.length = 2^n) (fit : m.val ≤ s.val.length) :
+    ∃ out, run val z f cached n w s m = ok out ∧ ∀ i : Fin (2^n),
+      out ((outputIndex n).symm i) =
+        evaluate (pad val z n m.val s) (w ^ (reverseIndex n i).val) := by
+  refine ⟨_,run_exact val z f law cached n w root s m size fit,?_⟩
+  intro i
+  rw [transform_evaluate n 1 w root,point,one_mul]
+  rfl
+
+-- The source can be shorter than the buffer, including the empty polynomial.
+theorem prepared (val : A → F) (z : A) (f : A → A → A × A) (law : Law val z f)
+    (cached : ℕ → Bool) (n : ℕ) (w : F) (root : IsPrimitiveRoot w (2^n))
+    (coeffs buf : Slice A) (size : buf.val.length = 2^n)
+    (fit : coeffs.val.length ≤ buf.val.length) :
+    ∃ s out, copy coeffs buf 0#usize coeffs.len = ok s ∧
+      run val z f cached n w s coeffs.len = ok out ∧ ∀ i : Fin (2^n),
+      out ((outputIndex n).symm i) =
+        evaluate (pad val z n coeffs.val.length coeffs) (w ^ (reverseIndex n i).val) := by
+  have len : coeffs.len.val = coeffs.val.length := rfl
+  have zero : (0#usize).val = 0 := by decide
+  obtain ⟨s,es,ls,hs⟩ := copy_exact coeffs buf 0#usize coeffs.len _ _
+    (read_at coeffs z) (read_at buf z) (by omega) fit (by omega)
+  obtain ⟨out,eo,vo⟩ := evaluation val z f law cached n w root s coeffs.len
+    (ls.trans size) (by omega)
+  have eq : pad val z n coeffs.len.val s = pad val z n coeffs.val.length coeffs := by
+    funext i
+    simp only [pad,len]
+    split
+    · rw [read_eq s z _ hs _ (by omega)]
+      simp only [front,zero,len,Nat.not_lt_zero,ite_false,ite_eq_left (by omega : i.val < coeffs.val.length)]
+    · rfl
+  rw [eq] at vo
+  exact ⟨s,out,es,eo,vo⟩
+
+open NativeFieldRepresentation (goldValue)
+
+open NativeFieldRepresentation (GoldWord)
+
+def goldPair (a b : GoldWord) : GoldWord × GoldWord :=
+  (NativeGoldArithmetic.add a b, NativeGoldArithmetic.sub a b)
+
+theorem gold_ops (a b : U64) :
+    ∃ x y, gold_arithmetic.add_reduce a b = ok x ∧ gold_arithmetic.sub_reduce a b = ok y ∧
+      (x.bv.toFin,y.bv.toFin) = goldPair a.bv.toFin b.bv.toFin := by
+  obtain ⟨x,ex,vx⟩ := gold_arithmetic.add_reduce_exact a b
+  obtain ⟨y,ey,vy⟩ := gold_arithmetic.sub_reduce_exact a b
+  exact ⟨x,y,ex,ey,Prod.ext vx vy⟩
+
+theorem gold_law : Law goldValue 0 goldPair := by
+  unfold Law
+  constructor
+  · change ((0 : ℕ) : NativeFields.Goldilocks) = 0
+    simp
+  · intro a b
+    exact ⟨NativeGoldArithmetic.add_value a b,NativeGoldArithmetic.sub_value a b⟩
+
+end lift_budget.SparseFFT
+
+#print axioms lift_budget.SparseFFT.advance
+#print axioms lift_budget.SparseFFT.overlap_loop
+#print axioms lift_budget.SparseFFT.patch
+#print axioms lift_budget.SparseFFT.copy_exact
+#print axioms lift_budget.SparseFFT.fill_exact
+#print axioms lift_budget.SparseFFT.split_exact
+#print axioms lift_budget.SparseFFT.read_at
+#print axioms lift_budget.SparseFFT.read_eq
+#print axioms lift_budget.SparseFFT.stage
+#print axioms lift_budget.SparseFFT.run_exact
+#print axioms lift_budget.SparseFFT.evaluation
+#print axioms lift_budget.SparseFFT.prepared
+#print axioms lift_budget.SparseFFT.gold_ops
+#print axioms lift_budget.SparseFFT.gold_law

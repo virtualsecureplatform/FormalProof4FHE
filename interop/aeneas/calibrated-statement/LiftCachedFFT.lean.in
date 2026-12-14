@@ -1,0 +1,237 @@
+namespace lift_budget.CachedFFT
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldValue)
+open NativeGoldSolinas (Word canonical raw)
+open NativeGoldNtt (reverse reverse_bound twiddles)
+open ConcreteNTTGoldTable (Table newTable)
+open ConcreteNTTGoldCache (Valid getTable)
+open ConcreteNTTCacheLookup (lookup)
+open NativeFields (goldilocksModulus)
+
+theorem get_exact (n : ℕ) (lo : 5 ≤ n) (hi : n ≤ 27) (before : ConcreteNTTGoldCache.State) (valid : Valid before) :
+    ∃ t after, getTable n before = .success t after ∧ Valid after ∧ newTable n = .created t := by
+  have success : ∃ t after, getTable n before = .success t after := by
+    cases h : lookup before.tables n with
+    | some t => exact ⟨t,before,ConcreteNTTGoldCache.getTable_hit _ _ _ h⟩
+    | none =>
+      obtain ⟨t,built⟩ := WhirPlanRange.tables n (by omega) hi
+      refine ⟨t,{before with tables := before.tables ++ [(n,t)]},?_⟩
+      simp only [getTable,h,ConcreteNTTGoldCache.initTable,ConcreteNTTGoldCache.publish,
+        built,ConcreteNTTCacheLookup.append_new _ _ t h]
+  obtain ⟨t,after,run⟩ := success
+  exact ⟨t,after,run,ConcreteNTTGoldCache.getTable_post _ _ _ valid _ run⟩
+
+theorem stored_exact (n : ℕ) (t : Table) (built : newTable n = .created t) :
+    t.plan.twiddle.toList = (twiddles n (canonical t.root)).map raw := by
+  have cert := ConcreteNTTGoldTable.plan_certified _ _ built
+  apply List.ext_getElem?
+  intro i
+  by_cases hi : i < 2^n
+  · have read := (cert.twiddleValues (reverse n i) (reverse_bound _ _)).1
+    rw [ConcreteNTTTwiddleIndices.forward,NativeGoldNttInverse.word_reverse _ _
+      (NativeGoldNttInverse.width_bound built),NativeGoldNttTwiddles.reverse_involution _ _ hi] at read
+    have hm : t.plan.divisor.divisor.val = goldilocksModulus := by
+      rw [cert.retainedDivisor,cert.modulus]; rfl
+    have cast := ConcreteNTTTwiddleArray.powerWord_cast _ cert.initialized t.plan.root (reverse n i)
+    have bound := ConcreteNTTTwiddleArray.powerWord_canonical _ cert.initialized t.plan.root (reverse n i)
+    rw [hm] at cast bound
+    have eq := NativeGoldNttTwiddles.twiddles_value n (canonical t.root) ⟨i,hi⟩
+    rw [NativeGoldSolinas.canonical_value,goldValue,(ConcreteNTTGoldTable.origin _ _ built).2] at eq
+    have same := congrArg (fun x : NativeFields.Goldilocks => x.val) (cast.trans eq.symm)
+    simp only [NativeGoldSolinas.value,ZMod.val_natCast_of_lt bound,ZMod.val_natCast_of_lt (Fin.isLt _)] at same
+    rw [Array.getElem?_toList,read,List.getElem?_map,List.getElem?_eq_getElem
+      (show i < (twiddles n (canonical t.root)).length by rw [NativeGoldNtt.twiddles_length]; exact hi)]
+    rw [(ConcreteNTTGoldTable.origin _ _ built).2]
+    exact congrArg some (Fin.ext same)
+  · rw [List.getElem?_eq_none (by rw [Array.length_toList,cert.forwardLength]; omega),
+      List.getElem?_eq_none (by rw [List.length_map,NativeGoldNtt.twiddles_length]; omega)]
+
+open NTTButterfly
+open SparseFFT (pad low high goldPair)
+open DomainRoot (value square)
+
+def tableRoot (t : Table) : U64 := U64.ofNatCore t.root.val t.root.isLt
+
+-- The dispatcher may choose the scalar path or either vector backend.
+abbrev Kernel := Option NativeGoldSimd.Backend
+
+def forward (kernel : Kernel) (n : ℕ) (twid data : List Word) :=
+  match kernel with
+  | none => NativeGoldNtt.depthFirst n 0 0 twid data
+  | some cpu => NativeGoldSimd.depthFirst cpu n 0 0 twid data
+
+theorem forward_exact (kernel : Kernel) (n : ℕ) (twid data : List Word) :
+    forward kernel n twid data = NativeGoldNtt.depthFirst n 0 0 twid data := by
+  cases kernel with
+  | none => rfl
+  | some cpu => exact NativeGoldSimd.depth_exact cpu n 0 0 twid data
+
+def storedOdd (kernel : Kernel) (n : ℕ) (t : Table) (v : Slice GoldWord) (i : Fin (2^n)) :=
+  let words := forward kernel n (t.plan.twiddle.toList.map canonical)
+    (v.val.map canonical)
+  ((words.map raw).map goldValue)[i.val]?.getD 0
+
+theorem stored_odd (kernel : Kernel) (n : ℕ) (t : Table) (built : newTable n = .created t)
+    (w : U64) (same : value (tableRoot t) = value w)
+    (root : IsPrimitiveRoot (value w) (2^(n+1)))
+    (v : Slice GoldWord) (size : v.val.length = 2^n) :
+    storedOdd kernel n t v = NTTRowCheck.evaluation (nodes n (value w)) (pad goldValue 0 n (2^n) v) := by
+  have canonical_raw : canonical ∘ raw = id := by
+    funext x
+    apply Fin.ext
+    change NativeFieldRepresentation.goldCanonical (raw x) = x.val
+    exact ite_eq_right (Nat.not_le.mpr x.isLt)
+  have eq : NativeGoldSolinas.value (canonical t.root) = value w :=
+    (NativeGoldSolinas.canonical_value _).trans same
+  have run := NativeGoldNttMeaning.forwardData_evaluation n (canonical t.root) v.val size
+    (by rw [eq]; exact root)
+  rw [eq] at run
+  have padEq : pad goldValue 0 n (2^n) v =
+      fun i : Fin (2^n) => goldValue (v.val[i.val]?.getD 0) := by
+    funext i
+    simp only [pad,i.isLt,ite_true,SparseFFT.read]
+  funext i
+  unfold storedOdd
+  rw [forward_exact,stored_exact _ _ built,show ((twiddles n (canonical t.root)).map raw).map canonical = _ from List.map_map,canonical_raw,List.map_id]
+  change ((NativeGoldNtt.forwardData n (canonical t.root) v.val).map goldValue)[i.val]?.getD 0 = _
+  rw [run,padEq]
+  simp [i.isLt]
+
+-- Pass the post-lookup cache to the next level. A mismatched root
+-- ends recursion, so there is no later lookup in that case.
+def readPlan (before : ConcreteNTTGoldCache.State) (k : ℕ) : Option ((Table × ConcreteNTTGoldCache.State) × U64) :=
+  match getTable k before with
+  | .success t after => some ((t,after),tableRoot t)
+  | _ => none
+
+theorem selected (before : ConcreteNTTGoldCache.State) (valid : Valid before) (n : ℕ) (len : Usize)
+    (size : len.val = 2^(n+1)) (w : U64) (t : Table) (after : ConcreteNTTGoldCache.State)
+    (call : DomainRoot.selectPlan (readPlan before) len w = ok (some (t,after))) :
+    Valid after ∧ newTable n = .created t ∧ value (tableRoot t) = value w := by
+  obtain ⟨range,r,h,eq⟩ := (DomainRoot.selectPlan_iff _ _ _ size w _).mp call
+  obtain ⟨table,next,run,post,built⟩ := get_exact n (by omega) (by omega) before valid
+  change readPlan before n = some ((t,after),r) at h
+  rw [readPlan,run] at h
+  cases h
+  exact ⟨post,built,eq⟩
+
+open ConcreteNTTGoldCacheRCU (Machine Reachable reachable_valid)
+
+-- Any hit on a retained snapshot yields the same table as a successful
+-- serial lookup, even if the latter had to initialize a missing entry.
+theorem snapshot_agrees (n : ℕ) (lo : 5 ≤ n) (hi : n ≤ 27)
+    (machine : Machine) (reachable : Reachable machine) (ticket : Fin machine.snapshots.size)
+    (t : Table) (hit : lookup machine.snapshots[ticket.val].tables n = some t)
+    (before : ConcreteNTTGoldCache.State) (valid : Valid before) :
+    ∃ after, readPlan before n = some ((t,after),tableRoot t) ∧ Valid after := by
+  obtain ⟨u,after,call,post,built⟩ := get_exact n lo hi before valid
+  have recorded := (ConcreteNTTGoldCacheRCU.snapshot_table_read machine reachable ticket n t hit).2
+  have eq := ConcreteNTTGoldTable.Outcome.created.inj (built.symm.trans recorded)
+  subst u
+  exact ⟨after,by rw [readPlan,call],post⟩
+
+-- A serial call keeps its own updated state. At any subsequent lookup,
+-- allow a fresh view from any reachable publication history.
+abbrev Schedule := ℕ → Option {m : Machine // Reachable m}
+
+def refresh (schedule : Schedule) (n : ℕ) (after : ConcreteNTTGoldCache.State) : ConcreteNTTGoldCache.State :=
+  match schedule n with
+  | none => after
+  | some m => m.val.current
+
+theorem refresh_valid (schedule : Schedule) (n : ℕ) (after : ConcreteNTTGoldCache.State) (post : Valid after) :
+    Valid (refresh schedule n after) := by
+  unfold refresh
+  split
+  · exact post
+  · rename_i m _
+    exact (reachable_valid _ m.property).cache
+
+noncomputable def run (choose : ℕ → Kernel) (schedule : Schedule) :
+    (n : ℕ) → ConcreteNTTGoldCache.State → U64 → Slice GoldWord → Usize → Result (MatrixFold.Cube n → NativeFields.Goldilocks)
+  | 0, _, _, s, m => ok (fun _ => pad goldValue 0 0 m.val s 0)
+  | n+1, before, w, s, m => do
+    let plan ← DomainRoot.selectPlan (readPlan before) s.len w
+    match plan with
+    | none => ok (DIF.fallback (n+1) (value w) (pad goldValue 0 (n+1) m.val s))
+    | some (t,after) =>
+      let (live,u,v) ← SparseFFT.execute (low s (2^n)) (high s (2^n)) m 0 goldPair
+      let odd := storedOdd (choose n) n t v
+      let next ← square w
+      let even ← run choose schedule n (refresh schedule n after) next u live
+      ok (fun cell => if cell.1 then odd (outputIndex n cell.2) else even cell.2)
+
+theorem run_exact (choose : ℕ → Kernel) (schedule : Schedule) (n : ℕ) (before : ConcreteNTTGoldCache.State) (valid : Valid before)
+    (w : U64) (root : IsPrimitiveRoot (value w) (2^n))
+    (s : Slice GoldWord) (m : Usize) (size : s.val.length = 2^n) (fit : m.val ≤ s.val.length) :
+    run choose schedule n before w s m = ok (transform n 1 (value w) (pad goldValue 0 n m.val s)) := by
+  induction n generalizing before w s m with
+  | zero =>
+    rw [run]
+    congr 1
+  | succ n ih =>
+    have call := DomainRoot.selectPlan_exact (readPlan before) s.len (n+1) size w
+    rw [run]
+    cases h : DomainRoot.selected (readPlan before) (n+1) w with
+    | none =>
+      rw [h] at call
+      simp only [call,bind_tc_ok,DIF.fallback_exact]
+    | some p =>
+      rcases p with ⟨t,after⟩
+      rw [h] at call
+      obtain ⟨post,built,same⟩ := selected before valid n s.len size w t after call
+      obtain ⟨live,u,v,exec,vm,lu,lv,even,odd⟩ :=
+        SparseFFT.stage goldValue 0 goldPair SparseFFT.gold_law n s m size fit
+      have meaning := stored_odd (choose n) n t built w same root v lv
+      obtain ⟨next,es,vs⟩ := DomainRoot.gold_squares w
+      have child := ih _ (refresh_valid schedule n after post) next (by rw [vs]; exact square_primitive root) u live lu (by omega)
+      simp only [call,bind_tc_ok,exec,es,child,vs,meaning,even,odd,← negacyclic_evaluation n _ root]
+      congr 1
+      funext cell
+      rcases cell with ⟨bit,tail⟩
+      cases bit <;> simp [transform,flatTransform]
+
+open DomainRoot (check minusOne gold_round shifted_size)
+
+theorem round_fft (choose : ℕ → Kernel) (schedule : Schedule) (x r : U64) (bits shift : Usize)
+    (pass : check x bits square minusOne = ok (some r)) (bound : shift.val ≤ bits.val)
+    (machine : Machine) (reachable : Reachable machine) (coeffs buf : Slice GoldWord)
+    (size : buf.val.length = (2^bits.val : ℕ) >>> shift.val)
+    (fit : coeffs.val.length ≤ buf.val.length) :
+    ∃ w s out, whir_square_n (BuiltinFn _ _) r shift square = ok w ∧
+      SparseFFT.copy coeffs buf 0#usize coeffs.len = ok s ∧
+      run choose schedule (bits.val-shift.val) machine.current w s coeffs.len =
+        ok out ∧
+      ∀ i : Fin (2^(bits.val-shift.val)),
+        out ((NTTButterfly.outputIndex (bits.val-shift.val)).symm i) =
+          NTTButterfly.evaluate (SparseFFT.pad goldValue 0 (bits.val-shift.val) coeffs.val.length coeffs)
+            (value w ^ (NTTButterfly.reverseIndex (bits.val-shift.val) i).val) := by
+  obtain ⟨w,ew,root⟩ := gold_round x r bits shift pass bound
+  rw [shifted_size _ _ bound] at size
+  obtain ⟨s,out,es,eo,vo⟩ := SparseFFT.prepared goldValue 0 SparseFFT.goldPair SparseFFT.gold_law
+    (fun _ => false) _ _ root coeffs buf size fit
+  have len : coeffs.len.val = coeffs.val.length := rfl
+  have zero : (0#usize).val = 0 := by decide
+  obtain ⟨t,et,lt,_⟩ := SparseFFT.copy_exact coeffs buf 0#usize coeffs.len _ _
+    (SparseFFT.read_at coeffs 0) (SparseFFT.read_at buf 0) (by omega) fit (by omega)
+  rw [es] at et
+  cases et
+  refine ⟨w,s,out,ew,es,?_,vo⟩
+  rw [run_exact choose schedule _ _ (reachable_valid machine reachable).cache _ root s coeffs.len (lt.trans size) (by omega)]
+  rw [SparseFFT.run_exact _ _ _ SparseFFT.gold_law _ _ _ root s coeffs.len
+    (lt.trans size) (by omega)] at eo
+  exact eo
+
+
+end lift_budget.CachedFFT
+
+#print axioms lift_budget.CachedFFT.get_exact
+#print axioms lift_budget.CachedFFT.stored_exact
+#print axioms lift_budget.CachedFFT.stored_odd
+#print axioms lift_budget.CachedFFT.selected
+#print axioms lift_budget.CachedFFT.run_exact
+#print axioms lift_budget.CachedFFT.round_fft
+#print axioms lift_budget.CachedFFT.snapshot_agrees
+#print axioms lift_budget.CachedFFT.refresh_valid
+
+#print axioms lift_budget.CachedFFT.forward_exact

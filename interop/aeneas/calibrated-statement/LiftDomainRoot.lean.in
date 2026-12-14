@@ -1,0 +1,230 @@
+namespace lift_budget.DomainRoot
+
+open FormalProof4FHE.HasteBoots
+open scoped Classical
+
+variable {A F : Type} [_root_.Field F]
+
+def Squares (val : A → F) (sq : A → Result A) :=
+  ∀ x, ∃ y, sq x = ok y ∧ val y = val x ^ 2
+
+def Detects (val : A → F) (test : A → Result Bool) :=
+  ∀ x, ∃ b, test x = ok b ∧ (b = true ↔ val x = -1)
+
+def check (x : A) (bits : Usize) (sq : A → Result A) (test : A → Result Bool) :=
+  whir_checked_root (RowCopy.plainCopy A) (BuiltinFn _ _) (BuiltinFn _ _) x bits sq test
+
+theorem squares_exact (val : A → F) (sq : A → Result A) (law : Squares val sq)
+    (x : A) (n : Usize) (k : ℕ) (count : n.val = k) :
+    ∃ y, whir_square_n_loop (BuiltinFn _ _) x n sq = ok y ∧ val y = val x ^ (2^k) := by
+  have zero : (0#usize).val = 0 := by decide
+  have one : (1#usize).val = 1 := by decide
+  induction k generalizing x n with
+  | zero =>
+    have stop : ¬ n > 0#usize := by change ¬ n.val > (0#usize).val; omega
+    refine ⟨x,?_,by simp⟩
+    unfold whir_square_n_loop
+    rw [loop]
+    unfold whir_square_n_loop.body
+    simp only [ite_eq_right stop]
+  | succ k ih =>
+    have go : n > 0#usize := by change n.val > (0#usize).val; omega
+    obtain ⟨y,ey,vy⟩ := law x
+    obtain ⟨m,em,vm⟩ := WP.spec_imp_exists (Usize.sub_spec (x := n) (y := 1#usize) (by omega))
+    obtain ⟨z,ez,vz⟩ := ih y m (by omega)
+    refine ⟨z,?_,by rw [vz,vy,← pow_mul,pow_succ']⟩
+    unfold whir_square_n_loop
+    rw [loop]
+    unfold whir_square_n_loop.body
+    simp only [ite_eq_left go,BuiltinFn,ey,em,bind_tc_ok]
+    exact ez
+
+theorem rounds_exact (bits : Usize) :
+    ∃ d, (if bits < 5#usize then 6#usize - bits else ok 1#usize) = ok d ∧
+      d.val = max bits.val 5 + 1 - bits.val := by
+  have one : (1#usize).val = 1 := by decide
+  have five : (5#usize).val = 5 := by decide
+  have six : (6#usize).val = 6 := by decide
+  split
+  · next h =>
+    change bits.val < (5#usize).val at h
+    obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.sub_spec (x := 6#usize) (y := bits) (by omega))
+    exact ⟨d,ed,by omega⟩
+  · next h =>
+    change ¬ bits.val < (5#usize).val at h
+    exact ⟨_,rfl,by omega⟩
+
+theorem checked (val : A → F) (sq : A → Result A) (test : A → Result Bool)
+    (law : Squares val sq) (detect : Detects val test) (odd : (-1 : F) ≠ 1)
+    (x : A) (bits : Usize) (pos : 0 < bits.val) :
+    ∃ r, val r = val x ^ (2^(max bits.val 5 + 1 - bits.val)) ∧
+      check x bits sq test =
+        ok (if IsPrimitiveRoot (val r) (2^bits.val) then some r else none) := by
+  have one : (1#usize).val = 1 := by decide
+  have nz : bits ≠ 0#usize := by intro h; rw [h] at pos; contradiction
+  obtain ⟨d,ed,vd⟩ := rounds_exact bits
+  obtain ⟨r,er,vr⟩ := squares_exact val sq law x d _ vd
+  obtain ⟨m,em,vm⟩ := WP.spec_imp_exists (Usize.sub_spec (x := bits) (y := 1#usize) (by omega))
+  obtain ⟨h,eh,vh⟩ := squares_exact val sq law r m m.val rfl
+  obtain ⟨b,eb,vb⟩ := detect h
+  rw [vh,NTTRootCheck.half_power_iff _ _ odd,show m.val + 1 = bits.val by omega] at vb
+  refine ⟨r,vr,?_⟩
+  unfold check whir_checked_root
+  rw [ite_eq_right nz]
+  have cont : (do let root ← whir_square_n (BuiltinFn _ _) x d sq
+                  let i ← bits - 1#usize
+                  let half ← whir_square_n (BuiltinFn _ _) root i sq
+                  let c ← test half
+                  if c then ok (some root) else ok none) =
+      ok (if IsPrimitiveRoot (val r) (2^bits.val) then some r else none) := by
+    unfold whir_square_n
+    rw [er,bind_tc_ok,em,bind_tc_ok,eh,bind_tc_ok,eb,bind_tc_ok]
+    by_cases hb : b = true
+    · rw [ite_eq_left hb,ite_eq_left (vb.mp hb)]
+    · rw [ite_eq_right hb,ite_eq_right (mt vb.mpr hb)]
+  by_cases small : bits < 5#usize
+  · rw [ite_eq_left small] at ed
+    simp only [ite_eq_left small,ed,bind_tc_ok]
+    exact cont
+  · rw [ite_eq_right small] at ed
+    simp only [ite_eq_right small,ed,bind_tc_ok]
+    exact cont
+
+theorem shrink {w : F} (n d : ℕ) (root : IsPrimitiveRoot w (2^n)) (bound : d ≤ n) :
+    IsPrimitiveRoot (w ^ (2^d)) (2^(n-d)) := by
+  induction d generalizing n w with
+  | zero => simpa using root
+  | succ d ih =>
+    cases n with
+    | zero => omega
+    | succ n =>
+      rw [Nat.pow_succ',pow_mul,Nat.succ_sub_succ_eq_sub]
+      exact ih n (NTTButterfly.square_primitive root) (by omega)
+
+theorem round_exact (val : A → F) (sq : A → Result A) (law : Squares val sq)
+    (n : ℕ) (w : A) (root : IsPrimitiveRoot (val w) (2^n))
+    (shift : Usize) (bound : shift.val ≤ n) :
+    ∃ r, whir_square_n (BuiltinFn _ _) w shift sq = ok r ∧
+      IsPrimitiveRoot (val r) (2^(n-shift.val)) := by
+  obtain ⟨r,er,vr⟩ := squares_exact val sq law w shift shift.val rfl
+  exact ⟨r,er,by rw [vr]; exact shrink n shift.val root bound⟩
+
+open NativeFieldRepresentation (goldValue GoldWord goldValue_eq_iff)
+
+def value (x : U64) := goldValue x.bv.toFin
+def square (x : U64) := gold_arithmetic.mul_reduce x x
+def minusOne (x : U64) : Result Bool := do
+  let y ← gold_arithmetic.neg_reduce 1#u64
+  gold_arithmetic.goldilocks_eq x y
+
+theorem gold_squares : Squares value square := by
+  intro x
+  obtain ⟨y,ey,vy⟩ := gold_arithmetic.mul_reduce_exact x x
+  refine ⟨y,ey,?_⟩
+  unfold value
+  rw [vy,NativeGoldArithmetic.mul_value,pow_two]
+
+theorem gold_detects : Detects value minusOne := by
+  intro x
+  obtain ⟨y,ey,vy⟩ := gold_arithmetic.neg_reduce_exact 1#u64
+  have eq : value y = -1 := by
+    unfold value
+    rw [vy,NativeGoldArithmetic.neg_value]
+    change -((1 : ℕ) : NativeFields.Goldilocks) = -1
+    rw [Nat.cast_one]
+  unfold minusOne
+  rw [ey,bind_tc_ok,gold_arithmetic.goldilocks_eq_exact]
+  refine ⟨_,rfl,?_⟩
+  rw [decide_eq_true_eq,← eq]
+  exact (goldValue_eq_iff _ _).symm
+
+theorem gold_accepted (x r : U64) (bits : Usize)
+    (pass : check x bits square minusOne = ok (some r)) :
+    0 < bits.val ∧ value r = value x ^ (2^(max bits.val 5 + 1 - bits.val)) ∧
+    IsPrimitiveRoot (value r) (2^bits.val) := by
+  have pos : 0 < bits.val := by
+    by_contra h
+    have z : bits = 0#usize := UScalar.eq_of_val_eq (by change bits.val = 0; omega)
+    rw [z] at pass
+    simp only [check,whir_checked_root,ite_true] at pass
+    cases Result.ok.inj pass
+  obtain ⟨w,vw,ew⟩ := checked value square minusOne gold_squares gold_detects
+    NativeFields.goldilocks_odd x bits pos
+  rw [pass] at ew
+  split at ew
+  · next root =>
+    have eq := Option.some.inj (Result.ok.inj ew)
+    exact ⟨pos,eq.symm ▸ vw,eq.symm ▸ root⟩
+  · cases Result.ok.inj ew
+
+theorem gold_round (x r : U64) (bits shift : Usize)
+    (pass : check x bits square minusOne = ok (some r)) (bound : shift.val ≤ bits.val) :
+    ∃ w, whir_square_n (BuiltinFn _ _) r shift square = ok w ∧
+      IsPrimitiveRoot (value w) (2^(bits.val-shift.val)) :=
+  round_exact value square gold_squares _ r (gold_accepted x r bits pass).2.2 shift bound
+
+theorem gold_fft (x r : U64) (bits : Usize)
+    (pass : check x bits square minusOne = ok (some r))
+    (cached : ℕ → Bool) (coeffs buf : Slice GoldWord)
+    (size : buf.val.length = 2^bits.val) (fit : coeffs.val.length ≤ buf.val.length) :
+    ∃ s out, SparseFFT.copy coeffs buf 0#usize coeffs.len = ok s ∧
+      SparseFFT.run goldValue 0 SparseFFT.goldPair cached bits.val (value r) s coeffs.len = ok out ∧
+      ∀ i : Fin (2^bits.val), out ((NTTButterfly.outputIndex bits.val).symm i) =
+        NTTButterfly.evaluate (SparseFFT.pad goldValue 0 bits.val coeffs.val.length coeffs)
+          (value r ^ (NTTButterfly.reverseIndex bits.val i).val) :=
+  SparseFFT.prepared goldValue 0 SparseFFT.goldPair SparseFFT.gold_law cached _ _
+    (gold_accepted x r bits pass).2.2 coeffs buf size fit
+
+theorem previous_checks (w : F) (odd : (-1 : F) ≠ 1) (k : ℕ) :
+    (w ^ (2^k) = -1 ∧ w ^ (2^(k+1)) = 1) ↔ IsPrimitiveRoot w (2^(k+1)) := by
+  rw [NTTRootCheck.half_power_iff k w odd]
+  exact ⟨And.left,fun root => ⟨root,root.pow_eq_one⟩⟩
+
+theorem shifted_size (n d : ℕ) (bound : d ≤ n) :
+    (2^n : ℕ) >>> d = 2^(n-d) := by
+  rw [Nat.shiftRight_eq_div_pow]
+  have eq : 2^n = 2^(n-d) * (2^d : ℕ) := by rw [← pow_add,Nat.sub_add_cancel bound]
+  rw [eq,Nat.mul_div_cancel _ (by positivity)]
+
+theorem generator (x r : U64) (bits shift : Usize)
+    (pass : check x bits square minusOne = ok (some r)) (bound : shift.val ≤ bits.val) :
+    ∃ w, whir_square_n (BuiltinFn _ _) r shift square = ok w ∧
+      IsPrimitiveRoot (value w) ((2^bits.val : ℕ) >>> shift.val) := by
+  rw [shifted_size _ _ bound]
+  exact gold_round x r bits shift pass bound
+
+theorem round_fft (x r : U64) (bits shift : Usize)
+    (pass : check x bits square minusOne = ok (some r)) (bound : shift.val ≤ bits.val)
+    (cached : ℕ → Bool) (coeffs buf : Slice GoldWord)
+    (size : buf.val.length = (2^bits.val : ℕ) >>> shift.val)
+    (fit : coeffs.val.length ≤ buf.val.length) :
+    ∃ w s out, whir_square_n (BuiltinFn _ _) r shift square = ok w ∧
+      SparseFFT.copy coeffs buf 0#usize coeffs.len = ok s ∧
+      SparseFFT.run goldValue 0 SparseFFT.goldPair cached (bits.val-shift.val) (value w) s coeffs.len =
+        ok out ∧
+      ∀ i : Fin (2^(bits.val-shift.val)),
+        out ((NTTButterfly.outputIndex (bits.val-shift.val)).symm i) =
+          NTTButterfly.evaluate (SparseFFT.pad goldValue 0 (bits.val-shift.val) coeffs.val.length coeffs)
+            (value w ^ (NTTButterfly.reverseIndex (bits.val-shift.val) i).val) := by
+  obtain ⟨w,ew,root⟩ := gold_round x r bits shift pass bound
+  rw [shifted_size _ _ bound] at size
+  obtain ⟨s,out,es,eo,vo⟩ := SparseFFT.prepared goldValue 0 SparseFFT.goldPair SparseFFT.gold_law
+    cached _ _ root coeffs buf size fit
+  exact ⟨w,s,out,ew,es,eo,vo⟩
+
+end lift_budget.DomainRoot
+
+#print axioms lift_budget.DomainRoot.squares_exact
+#print axioms lift_budget.DomainRoot.rounds_exact
+#print axioms lift_budget.DomainRoot.checked
+#print axioms lift_budget.DomainRoot.shrink
+#print axioms lift_budget.DomainRoot.round_exact
+#print axioms lift_budget.DomainRoot.gold_squares
+#print axioms lift_budget.DomainRoot.gold_detects
+#print axioms lift_budget.DomainRoot.gold_accepted
+#print axioms lift_budget.DomainRoot.gold_round
+#print axioms lift_budget.DomainRoot.gold_fft
+#print axioms lift_budget.DomainRoot.previous_checks
+#print axioms lift_budget.DomainRoot.shifted_size
+#print axioms lift_budget.DomainRoot.generator
+#print axioms lift_budget.DomainRoot.round_fft

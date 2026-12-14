@@ -1,0 +1,329 @@
+namespace lift_budget.DIF.Routing
+open FormalProof4FHE.HasteBoots Transpose
+variable {A F : Type}
+
+abbrev Job := ℕ × ℕ
+abbrev Pair (A : Type) := Slice A × Slice A
+abbrev Memory (A : Type) := ℕ → A
+
+def jobs (stride half width : ℕ) :=
+  (List.range stride).flatMap fun c =>
+    (List.range ((half-1)/width + 1)).map fun b => (c,b)
+
+theorem member (stride half width c b : ℕ) :
+    (c,b) ∈ jobs stride half width ↔ c < stride ∧ b ≤ (half-1)/width := by
+  simp [jobs]
+
+theorem partition (size len half stride : Usize) (pos : 0 < half.val)
+    (twice : len.val = half.val * 2) (span : stride.val * len.val = size.val) :
+    ∃ outer width, dif_partition size half stride = ok (outer,width) ∧
+      0 < width.val ∧ width.val ≤ half.val ∧
+      (outer = true ↔ size.val ≥ 4096 ∧ size.val / len.val ≥ 4) ∧
+      (width = half ∨ width.val = 2048 ∧ half.val ≥ 4096 ∧ outer = false) := by
+  have div : size.val / len.val = stride.val := by
+    rw [← span,Nat.mul_div_cancel _ (by omega)]
+  have four : (4#usize).val = 4 := by decide
+  have big : (4096#usize).val = 4096 := by decide
+  have block : (2048#usize).val = 2048 := by decide
+  rw [div]
+  unfold dif_partition
+  simp only [show size ≥ 4096#usize ↔ size.val ≥ 4096 from by
+      change size.val ≥ (4096#usize).val ↔ _; rw [big],
+    show stride ≥ 4#usize ↔ stride.val ≥ 4 from by
+      change stride.val ≥ (4#usize).val ↔ _; rw [four],
+    show half ≥ 4096#usize ↔ half.val ≥ 4096 from by
+      change half.val ≥ (4096#usize).val ↔ _; rw [big]]
+  split_ifs <;> refine ⟨_,_,rfl,?_⟩ <;> simp [block] <;> omega
+
+-- Evaluate a job against the input to the pass, before collecting any writes.
+def part (src : Memory A) (start : ℕ) (half width base : Usize) : Slice A :=
+  ⟨List.ofFn (fun j : Fin (min width.val (half.val-base.val)) => src (start+(base.val+j.val))),
+    by rw [List.length_ofFn]; have mx : width.val ≤ Usize.max := by scalar_tac
+       omega⟩
+
+theorem part_size (src : Memory A) (start : ℕ) (half width base : Usize) :
+    (part src start half width base).val.length = min width.val (half.val-base.val) :=
+  List.length_ofFn
+
+theorem part_at (src : Memory A) (start : ℕ) (half width base : Usize) :
+    At (part src start half width base) (fun i => src (start+(base.val+i))) := by
+  intro i hi
+  rw [part_size] at hi
+  simp only [part,List.getElem?_ofFn,dite_eq_left hi]
+
+def work (f : A → A → A → A × A) (tw : Slice A) (src : Memory A)
+    (len half stride width : Usize) (job : Job) : Result (Pair A) := do
+  if h : job.2 ≤ Usize.max then
+    let block := Usize.ofNatCore job.2 (by scalar_tac)
+    let base ← dif_block_offset block width
+    let start := len.val * job.1
+    lanes (part src start half width base) (part src (start+half.val) half width base)
+      tw base stride f
+  else .fail .panic
+
+theorem work_ok (f : A → A → A → A × A) (tw : Slice A) (z : A) (src : Memory A)
+    (len half stride width : Usize) (pos : 0 < stride.val) (hp : 0 < half.val)
+    (wp : 0 < width.val) (size : half.val * stride.val = tw.val.length)
+    (job : Job) (mem : job ∈ jobs stride.val half.val width.val) :
+    ∃ p, work f tw src len half stride width job = ok p := by
+  rcases job with ⟨c,b⟩
+  have le := (member _ _ _ _ _).mp mem
+  have bound := (Nat.le_div_iff_mul_le wp).mp le.2
+  have mx : half.val ≤ Usize.max := by scalar_tac
+  have small := Nat.le_mul_of_pos_right b wp
+  have h : b ≤ Usize.max := by omega
+  let block := Usize.ofNatCore b (by scalar_tac)
+  have eq : block.val = b := Usize.ofNatCore_val_eq _
+  obtain ⟨base,eb,vb⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := block) (y := width) (by rw [eq]; omega))
+  rw [eq] at vb
+  obtain ⟨u,v,run,_⟩ := lanes_exact f _ _ tw _ _ _ base stride pos
+    (by rw [part_size,← size]; exact Nat.mul_le_mul_right _ (by omega))
+    (by rw [part_size,part_size]) (SparseFFT.read_at tw z)
+    (part_at src (len.val*c) half width base) (part_at src (len.val*c+half.val) half width base)
+  refine ⟨(u,v),?_⟩
+  simp only [work,dite_eq_left h,dif_block_offset,block] at *
+  rw [eb,bind_tc_ok,run]
+
+def collect (run : Job → Result (Pair A)) : List Job → Result (Job → Pair A)
+  | [] => ok (fun _ => (⟨[],by simp⟩,⟨[],by simp⟩))
+  | j :: js => do
+    let p ← run j
+    let outputs ← collect run js
+    ok (fun k => if k = j then p else outputs k)
+
+theorem collect_exact (run : Job → Result (Pair A)) (js : List Job)
+    (total : ∀ j ∈ js, ∃ p, run j = ok p) :
+    ∃ out, collect run js = ok out ∧ ∀ j ∈ js, run j = ok (out j) := by
+  induction js with
+  | nil => exact ⟨_,rfl,by simp⟩
+  | cons j js ih =>
+    obtain ⟨p,ep⟩ := total j (by simp)
+    obtain ⟨out,eo,vo⟩ := ih (fun k hk => total k (List.mem_cons_of_mem _ hk))
+    refine ⟨fun k => if k = j then p else out k,by rw [collect,ep,bind_tc_ok,eo]; rfl,?_⟩
+    intro k hk
+    dsimp only
+    split
+    · next eq => rw [eq,ep]
+    · next ne => exact vo k ((List.mem_cons.mp hk).resolve_left ne)
+
+def gather (z : A) (len half width : ℕ) (out : Job → Pair A) (k : ℕ) :=
+  let offset := k % len
+  let j := offset % half
+  let p := out (k / len,j / width)
+  SparseFFT.read (if offset < half then p.1 else p.2) z (j % width)
+
+theorem halves (z : A) (len half width c j : ℕ) (out : Job → Pair A)
+    (twice : len = half*2) (lt : j < half) :
+    gather z len half width out (len*c+j) =
+      SparseFFT.read (out (c,j/width)).1 z (j%width) ∧
+    gather z len half width out (len*c+(half+j)) =
+      SparseFFT.read (out (c,j/width)).2 z (j%width) := by
+  have off (i : ℕ) (small : i < len) :
+      (len*c+i)%len = i ∧ (len*c+i)/len = c := by
+    rw [Nat.add_comm,Nat.add_mul_mod_self_left,Nat.mod_eq_of_lt small,
+      Nat.add_mul_div_left _ _ (by omega),Nat.div_eq_of_lt small,Nat.zero_add]
+    exact ⟨rfl,rfl⟩
+  obtain ⟨le,ld⟩ := off j (by omega)
+  obtain ⟨re,rd⟩ := off (half+j) (by omega)
+  simp only [gather,le,ld,re,rd,Nat.add_mod_left,Nat.mod_eq_of_lt lt,
+    ite_eq_left lt,ite_eq_right (by omega : ¬ half+j < half),and_self]
+
+def plan (size : Usize) (z : A) (f : A → A → A → A × A) (tw : Slice A)
+    (order : List Job → List Job) (src : Memory A) (len half stride : Usize) :
+    Result (Unit × Memory A) := do
+  let (_,width) ← dif_partition size half stride
+  let out ← collect (work f tw src len half stride width)
+    (order (jobs stride.val half.val width.val))
+  ok ((),gather z len.val half.val width.val out)
+
+def visitor (size : Usize) (z : A) (f : A → A → A → A × A) (tw : Slice A)
+    (order : List Job → List Job) : Visitor (Memory A) where
+  FnOnceInst := ⟨fun src p => do
+    let _ ← plan size z f tw order src p.1 p.2.1 p.2.2
+    ok ()⟩
+  call_mut src p := plan size z f tw order src p.1 p.2.1 p.2.2
+
+theorem dispatch (size : Usize) (z : A) (val : A → F) (f : A → A → A → A × A)
+    (tw : Slice A) (tableSize : tw.val.length = size.val / 2)
+    (order : List Job → List Job) (perm : ∀ js, (order js).Perm js) :
+    Dispatch (visitor size z f tw order) (fun src i => val (src i)) size.val val f tw := by
+  intro src len half stride twice span pos hp
+  obtain ⟨outer,width,ep,wp,_,_,_⟩ := partition size len half stride hp twice span
+  have total : half.val * stride.val = tw.val.length := by
+    rw [tableSize,← span,twice,← Nat.mul_assoc,Nat.mul_div_cancel _ (by decide),Nat.mul_comm]
+  let js := jobs stride.val half.val width.val
+  obtain ⟨out,eo,vo⟩ := collect_exact (work f tw src len half stride width) (order js)
+    (fun j hj => work_ok f tw z src len half stride width pos hp wp total j
+      ((perm js).mem_iff.mp hj))
+  refine ⟨gather z len.val half.val width.val out,?_,?_⟩
+  · change plan size z f tw order src len half stride = _
+    rw [plan,ep,bind_tc_ok]; dsimp only; rw [eo]; rfl
+  intro start align fit j lt
+  obtain ⟨c,rfl⟩ := align
+  have chunk : c < stride.val := by
+    suffices h : len.val*c < len.val*stride.val from Nat.lt_of_mul_lt_mul_left h
+    rw [Nat.mul_comm len.val stride.val,span]
+    omega
+  let b := j / width.val
+  have inJob : (c,b) ∈ js :=
+    (member _ _ _ _ _).mpr ⟨chunk,Nat.div_le_div_right (by omega : j ≤ half.val - 1)⟩
+  have run := vo (c,b) ((perm js).mem_iff.mpr inJob)
+  have mx : half.val ≤ Usize.max := by scalar_tac
+  have small : b ≤ Usize.max := (Nat.div_le_self j _).trans (lt.le.trans mx)
+  let block := Usize.ofNatCore b (by scalar_tac)
+  have blockVal : block.val = b := Usize.ofNatCore_val_eq _
+  have decomp : b*width.val + j%width.val = j := by
+    rw [Nat.mul_comm]; exact Nat.div_add_mod _ _
+  obtain ⟨base,eb,vb⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := block) (y := width) (by rw [blockVal]; omega))
+  rw [blockVal] at vb
+  have offset : base.val + j%width.val = j := by omega
+  have less := Nat.mod_lt j wp
+  let start := len.val*c
+  let l := part src start half width base
+  let r := part src (start+half.val) half width base
+  let p := out (c,b)
+  have execute : lanes l r tw base stride f = ok p := by
+    unfold work at run
+    simp only [dite_eq_left small,dif_block_offset] at run
+    unfold block at eb
+    rw [eb,bind_tc_ok] at run
+    exact run
+  obtain ⟨low,high⟩ := halves z len.val half.val width.val c j out twice lt
+  refine ⟨base,j%width.val,l,r,p.1,p.2,_,_,offset,?_,?_,?_,part_at _ _ _ _ _,
+    part_at _ _ _ _ _,?_,?_,execute,?_,?_⟩
+  · unfold l
+    rw [part_size]; omega
+  · unfold l
+    rw [part_size]; omega
+  · unfold l r
+    rw [part_size,part_size]
+  · simp only [offset,start]
+  · simp only [offset,start,Nat.add_assoc]
+  · intro x hx
+    dsimp only
+    rw [low]
+    change val (SparseFFT.read p.1 z (j%width.val)) = _
+    rw [SparseFFT.read,hx]; rfl
+  · intro y hy
+    dsimp only
+    rw [high]
+    change val (SparseFFT.read p.2 z (j%width.val)) = _
+    rw [SparseFFT.read,hy]; rfl
+
+open NativeFieldRepresentation (GoldWord goldValue)
+open NTTButterfly
+
+def prepare (len : Usize) (coeffs : Slice GoldWord) : Result (Memory GoldWord) := do
+  let v ← alloc.vec.from_elem (RowCopy.plainCopy GoldWord).cloneInst 0 len
+  let s ← SparseFFT.copy coeffs (slice v) 0#usize coeffs.len
+  ok (SparseFFT.read s 0)
+
+theorem prepare_exact (len : Usize) (coeffs : Slice GoldWord) (n : ℕ)
+    (length : len.val = 2^n) (fit : coeffs.val.length ≤ len.val) :
+    ∃ a, prepare len coeffs = ok a ∧ window n 0 (fun i => goldValue (a i)) =
+      SparseFFT.pad goldValue 0 n coeffs.val.length coeffs := by
+  obtain ⟨v,ev,vv,lv⟩ := WP.spec_imp_exists
+    (alloc.vec.from_elem_spec (RowCopy.plainCopy GoldWord).cloneInst 0 len rfl)
+  have zero : (0#usize).val = 0 := by decide
+  have sz : (slice v).val.length = len.val := lv
+  have count : coeffs.len.val = coeffs.val.length := rfl
+  have zeros : At (slice v) (fun _ => 0) := by
+    intro j hj
+    rw [sz] at hj
+    change v.val[j]? = _
+    rw [vv,List.getElem?_replicate,ite_eq_left hj]
+  obtain ⟨s,es,ls,hs⟩ := SparseFFT.copy_exact coeffs (slice v) 0#usize coeffs.len _ _
+    (SparseFFT.read_at coeffs 0) zeros (by omega) (by omega) (by omega)
+  refine ⟨SparseFFT.read s 0,by rw [prepare,ev,bind_tc_ok,es]; rfl,?_⟩
+  funext i
+  simp only [window,Nat.zero_add,SparseFFT.pad]
+  rw [SparseFFT.read_eq s 0 _ hs _ (by omega)]
+  simp only [SparseFFT.front,zero,count,Nat.not_lt_zero,ite_false]
+  split
+  · rfl
+  · change ((0 : ℕ) : NativeFields.Goldilocks) = 0
+    simp
+
+def execute (w : GoldWord) (len : Usize) (coeffs : Slice GoldWord)
+    (order : List Job → List Job) : Result (Memory GoldWord) := do
+  let src ← prepare len coeffs
+  if len ≤ 1#usize then ok src else
+    let count ← len / 2#usize
+    let tw ← dif_powers (RowCopy.plainCopy GoldWord) (BuiltinFn _ _) count w 1
+      (multiply NativeGoldArithmetic.mul)
+    visit_dif_stages (visitor len 0 goldLane (slice tw) order) len src
+
+theorem gold_exact (w : GoldWord) (len : Usize) (coeffs : Slice GoldWord)
+    (order : List Job → List Job) (perm : ∀ js, (order js).Perm js)
+    (n : ℕ) (length : len.val = 2^n) (fit : coeffs.val.length ≤ len.val)
+    (root : IsPrimitiveRoot (goldValue w) (2^n)) :
+    ∃ out, execute w len coeffs order = ok out ∧ ∀ i : Fin (2^n),
+      goldValue (out i.val) = evaluate (SparseFFT.pad goldValue 0 n coeffs.val.length coeffs)
+        (goldValue w ^ (reverseIndex n i).val) := by
+  obtain ⟨a,ea,va⟩ := prepare_exact len coeffs n length fit
+  have one : (1#usize).val = 1 := by decide
+  rw [execute,ea,bind_tc_ok]
+  split
+  · next small =>
+    change len.val ≤ (1#usize).val at small
+    have eq : n = 0 := by
+      cases n with
+      | zero => rfl
+      | succ n =>
+        rw [pow_succ] at length
+        have : 0 < 2^n := by positivity
+        omega
+    subst n
+    refine ⟨a,rfl,?_⟩
+    intro i
+    rw [← va]
+    simp [evaluate,window]
+  · have two : (2#usize).val = 2 := by decide
+    obtain ⟨count,ec,vc⟩ := WP.spec_imp_exists (Usize.div_spec len (y := 2#usize) (by omega))
+    rw [two] at vc
+    have unit : goldValue 1 = 1 := by
+      change ((1 : ℕ) : NativeFields.Goldilocks) = 1
+      rw [Nat.cast_one]
+    obtain ⟨tw,et,valid⟩ := complete (P := Memory GoldWord) goldValue 1 w
+      NativeGoldArithmetic.mul goldLane unit NativeGoldArithmetic.mul_value gold_law
+      n len count length vc root
+    obtain ⟨other,e,lt,_⟩ := table NativeGoldArithmetic.mul w 1 count
+    rw [et] at e
+    have sz : (slice tw).val.length = len.val / 2 := by
+      rw [Result.ok.inj e]
+      exact lt.trans vc
+    obtain ⟨out,run,correct⟩ := valid _ _ a (dispatch len 0 goldValue goldLane (slice tw) sz order perm)
+    refine ⟨out,?_,?_⟩
+    · rw [ec,bind_tc_ok,et,bind_tc_ok,run]
+    · rw [← va]
+      exact correct
+
+theorem checked (x r : U64) (bits shift len : Usize) (coeffs : Slice GoldWord)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (bound : shift.val ≤ bits.val) (size : len.val = (2^bits.val : ℕ) >>> shift.val)
+    (fit : coeffs.val.length ≤ len.val) :
+    ∃ w, whir_square_n (BuiltinFn _ _) r shift DomainRoot.square = ok w ∧
+      ∀ order : List Job → List Job, (∀ js, (order js).Perm js) →
+      ∃ out, execute w.bv.toFin len coeffs order = ok out ∧
+        ∀ i : Fin (2^(bits.val-shift.val)), goldValue (out i.val) =
+          evaluate (SparseFFT.pad goldValue 0 (bits.val-shift.val) coeffs.val.length coeffs)
+            (DomainRoot.value w ^ (reverseIndex (bits.val-shift.val) i).val) := by
+  obtain ⟨w,ew,root⟩ := DomainRoot.gold_round x r bits shift pass bound
+  rw [DomainRoot.shifted_size _ _ bound] at size
+  exact ⟨w,ew,fun order perm => gold_exact w.bv.toFin len coeffs order perm _ size fit root⟩
+
+end lift_budget.DIF.Routing
+
+#print axioms lift_budget.DIF.Routing.member
+#print axioms lift_budget.DIF.Routing.partition
+#print axioms lift_budget.DIF.Routing.part_size
+#print axioms lift_budget.DIF.Routing.part_at
+#print axioms lift_budget.DIF.Routing.work_ok
+#print axioms lift_budget.DIF.Routing.collect_exact
+#print axioms lift_budget.DIF.Routing.halves
+#print axioms lift_budget.DIF.Routing.dispatch
+#print axioms lift_budget.DIF.Routing.prepare_exact
+#print axioms lift_budget.DIF.Routing.gold_exact
+#print axioms lift_budget.DIF.Routing.checked

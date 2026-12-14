@@ -1,0 +1,76 @@
+namespace lift_budget.Instance
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord goldValue)
+open NativeGoldSolinas (raw canonical)
+open WhirVirtualNTT (Slot block rootWord embed)
+open Coordinates (Row atIndex decode ext4 adapter)
+
+-- Use the actual stored array in the forward computation paired
+-- with the inverse coordinate driver.
+def planForward (cpu : NativeGoldSimd.Backend) (log : ℕ) (t : ConcreteNTTGoldTable.Table)
+    (xs : List GoldWord) :=
+  (NativeGoldSimd.depthFirst cpu log 0 0 (t.plan.twiddle.toList.map canonical)
+    (xs.map canonical)).map raw
+
+theorem plan_forward_exact (cpu : NativeGoldSimd.Backend) (log : ℕ)
+    (t : ConcreteNTTGoldTable.Table) (built : ConcreteNTTGoldTable.newTable log = .created t)
+    (xs : List GoldWord) :
+    planForward cpu log t xs = NativeGoldNtt.forwardData log (rootWord t built) xs := by
+  have eq : canonical t.root = rootWord t built := by
+    apply Fin.ext
+    change NativeFieldRepresentation.goldCanonical t.root = t.root.val
+    exact ite_eq_right (Nat.not_le.mpr (ConcreteNTTGoldTable.root_canonical _ _ built))
+  have back : canonical ∘ raw = id := NativeGoldSimdInverse.canonical_raw
+  rw [planForward,NativeGoldSimd.depth_exact,CachedFFT.stored_exact _ _ built,eq,
+    show ((NativeGoldNtt.twiddles log (rootWord t built)).map raw).map canonical = _ from List.map_map,
+    back,List.map_id]
+  rfl
+
+/-- The decoded output of the extracted coordinate driver equals the
+installed virtual transpose on one full block. Its inner product with
+any coefficient row agrees with the forward SIMD computation. -/
+theorem virtual_simd {S E : Type} (x : Instance S E)
+    (target : System.Platform.numBits = 64) (forward inverse : NativeGoldSimd.Backend)
+    (i : Fin (x.input.depth+1)) {log : ℕ}
+    (tag : x.replay.plan.kind (finCongr (x.input.depth_eq x.wire) i) = some (2^log))
+    (m : ConcreteNTTGoldCacheRCU.Machine) (reachable : ConcreteNTTGoldCacheRCU.Reachable m)
+    (t : ConcreteNTTGoldTable.Table)
+    (found : ConcreteNTTCacheLookup.lookup m.current.tables log = some t)
+    (s : Slice Row) (len : s.val.length = 2^log) :
+    let w := fun j => decode (atIndex s j)
+    ∃ rows, ntt_coordinates ops ext4 adapter s
+        (Transpose.pipeline (Transpose.simdInverse inverse log t) s.len) = ok rows ∧
+      rows.val.length = 2^log ∧
+      (∀ j : Slot log, decode (atIndex rows j.val) = (x.spec.book.parts i).transpose w j.val) ∧
+      ∀ xs : List GoldWord, xs.length = 2^log →
+        (∑ j : Slot log, embed (goldValue ((planForward forward log t xs)[j.val]?.getD 0)) * w j.val) =
+          ∑ j : Slot log, WhirVirtualNTT.input log xs j * decode (atIndex rows j.val) := by
+  intro w
+  have built := ConcreteNTTGoldCacheRCU.retained_table_origin m reachable log t found
+  obtain ⟨rows,run,sz,res⟩ := Coordinates.simd_driver inverse target built s.len len s rfl
+  have atZero := WhirVirtualNTT.at_block built w 0
+  rw [← tag] at atZero
+  have first (f : ℕ → WhirGoldFour.K) : block log f 0 = fun j => f j.val := by
+    funext j
+    rw [block,Nat.mul_zero,Nat.zero_add]
+  rw [first,first] at atZero
+  have output (j : Slot log) :
+      decode (atIndex rows j.val) = (x.spec.book.parts i).transpose w j.val :=
+    (res j).trans (congrFun atZero j).symm
+  refine ⟨rows,run,sz.trans len,output,?_⟩
+  intro xs size
+  have dot := x.virtual_dot i tag m reachable t found xs size w 0
+  rw [plan_forward_exact forward log t built]
+  refine Eq.trans ?_ (dot.trans ?_)
+  · apply Finset.sum_congr rfl
+    intro j _
+    rw [first]
+  · apply Finset.sum_congr rfl
+    intro j _
+    rw [first,output]
+
+end lift_budget.Instance
+
+#print axioms lift_budget.Instance.plan_forward_exact
+#print axioms lift_budget.Instance.virtual_simd

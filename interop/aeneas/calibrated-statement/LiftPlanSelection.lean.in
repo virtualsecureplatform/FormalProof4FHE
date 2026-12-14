@@ -1,0 +1,207 @@
+namespace lift_budget.DomainRoot
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (goldValue_eq_iff)
+variable {T : Type}
+
+-- A missing entry models any table construction or lookup error.
+def selectPlan (tables : ℕ → Option (T × U64)) (len : Usize) (w : U64) :=
+  fft_matching_plan (BuiltinFn _ _) (BuiltinFn _ _) len w
+    (fun k : U32 => ok (tables k.val)) (fun p => gold_arithmetic.goldilocks_eq p.1 p.2)
+
+def selected (tables : ℕ → Option (T × U64)) (n : ℕ) (w : U64) : Option T :=
+  if 6 ≤ n ∧ n ≤ 28 then
+    match tables (n-1) with
+    | none => none
+    | some (table,r) => if value r = value w then some table else none
+  else none
+
+theorem selectPlan_exact (tables : ℕ → Option (T × U64)) (v : Usize) (n : ℕ)
+    (size : v.val = 2^n) (w : U64) :
+    selectPlan tables v w = ok (selected tables n w) := by
+  have limit : (64#usize).val = 64 := by decide
+  have small : v < 64#usize ↔ n < 6 := by
+    change v.val < (64#usize).val ↔ _
+    rw [size,limit]
+    exact Nat.pow_lt_pow_iff_right (by decide : 1 < 2) (m := 6) (n := n)
+  unfold selectPlan fft_matching_plan selected
+  by_cases short : n < 6
+  · rw [ite_eq_left (small.mpr short),ite_eq_right (by omega : ¬ (6 ≤ n ∧ n ≤ 28))]
+  rw [ite_eq_right (mt small.mp short)]
+  have positive : 0 < v.val := by rw [size]; positivity
+  let width := UScalarTy.Usize.numBits
+  have bits : (core.num.Usize.BITS : U32).val = width := by
+    exact UScalar.ofNatCore_val_eq _
+  have widthBound : width ≤ 64 := by
+    rcases System.Platform.numBits_eq with target | target <;>
+      simp [width,UScalarTy.Usize_numBits_eq,target]
+  have logBound : Nat.log 2 v.val < width :=
+    Nat.log_lt_of_lt_pow (Nat.ne_of_gt positive) v.hmax
+  have nonzero : v.bv ≠ 0 := by
+    intro h
+    have zero := congrArg BitVec.toNat h
+    change v.val = 0 at zero
+    omega
+  have zeros : (core.num.Usize.leading_zeros v).val =
+      width - Nat.log 2 v.val - 1 := by
+    change (BitVec.ofNat 32 (BitVec.leadingZeros v.bv)).toNat = _
+    simp only [BitVec.leadingZeros,ite_eq_right nonzero,BitVec.toNat_ofNat]
+    apply Nat.mod_eq_of_lt
+    change width - Nat.log 2 v.val - 1 < 4294967296
+    omega
+  obtain ⟨last,first,atLast⟩ := WP.spec_imp_exists
+    (U32.sub_spec (x := core.num.Usize.BITS) (y := 1#u32) (by
+      change 1 ≤ (core.num.Usize.BITS : U32).val
+      rw [bits]
+      omega))
+  have one : (1#u32 : Std.U32).val = 1 := by decide
+  have lastValue : last.val = width-1 := by simpa only [bits,one] using atLast.1
+  obtain ⟨out,second,atOut⟩ := WP.spec_imp_exists
+    (U32.sub_spec (x := last) (y := core.num.Usize.leading_zeros v) (by omega))
+  have logEq : Nat.log 2 v.val = n := by
+    rw [size]
+    exact Nat.log_pow (by decide : 1 < 2) _
+  have outVal : out.val = n := by have h := atOut.1; omega
+  have big : out > 28#u32 ↔ 28 < n := by
+    change (28#u32).val < out.val ↔ _
+    rw [outVal]
+    rfl
+  simp only [first,second,lift,bind_tc_ok]
+  by_cases large : 28 < n
+  · rw [ite_eq_left (big.mpr large),ite_eq_right (by omega : ¬ (6 ≤ n ∧ n ≤ 28))]
+  rw [ite_eq_right (mt big.mp large),ite_eq_left (by omega : 6 ≤ n ∧ n ≤ 28)]
+  obtain ⟨key,ek,vk,_⟩ := WP.spec_imp_exists
+    (U32.sub_spec (x := out) (y := 1#u32) (by omega))
+  have idx : key.val = n-1 := by omega
+  simp only [ek,bind_tc_ok,BuiltinFn,idx]
+  cases tables (n-1) with
+  | none => rfl
+  | some pair =>
+    rcases pair with ⟨t,r⟩
+    simp only [gold_arithmetic.goldilocks_eq_exact,bind_tc_ok,decide_eq_true_eq,value,
+      goldValue_eq_iff]
+    split <;> rfl
+
+theorem selectPlan_iff (tables : ℕ → Option (T × U64)) (v : Usize) (n : ℕ)
+    (size : v.val = 2^n) (w : U64) (t : T) :
+    selectPlan tables v w = ok (some t) ↔
+      (6 ≤ n ∧ n ≤ 28) ∧ ∃ r, tables (n-1) = some (t,r) ∧ value r = value w := by
+  rw [selectPlan_exact tables v n size w]
+  unfold selected
+  split
+  · rename_i inRange
+    cases tables (n-1) with
+    | none => simp
+    | some pair =>
+      rcases pair with ⟨u,r⟩
+      by_cases same : value r = value w <;> simp [inRange,same]
+  · rename_i outside
+    simp [outside]
+
+open NativeFieldRepresentation (goldValue GoldWord)
+open NTTButterfly
+
+theorem selected_odd (tables : ℕ → Option (T × U64)) (v : Usize) (n : ℕ)
+    (size : v.val = 2^(n+1)) (w : U64) (root : IsPrimitiveRoot (value w) (2^(n+1)))
+    (t : T) (found : selectPlan tables v w = ok (some t))
+    (right : Slice GoldWord) (half : right.val.length = 2^n) :
+    ∃ r, tables n = some (t,r) ∧
+      SparseFFT.nativeOdd n (NativeGoldSolinas.canonical r.bv.toFin) right =
+        NTTRowCheck.evaluation (nodes n (value w)) (SparseFFT.pad goldValue 0 n (2^n) right) := by
+  obtain ⟨range,r,entry,same⟩ := (selectPlan_iff tables v (n+1) size w t).mp found
+  have eq : NativeGoldSolinas.value (NativeGoldSolinas.canonical r.bv.toFin) = value w :=
+    (NativeGoldSolinas.canonical_value _).trans same
+  refine ⟨r,entry,?_⟩
+  rw [SparseFFT.nativeOdd_exact n _ right (by rw [eq]; exact root) half range,eq]
+
+open SparseFFT (pad low high goldPair)
+
+def withRoots (lookup : ℕ → Option T) (getRoot : T → U64) (k : ℕ) :=
+  (lookup k).map fun t => (t,getRoot t)
+
+-- The plan's advertised root supplies the scalar twiddles. The optimized
+-- backend still has to implement this forward transform for that plan.
+noncomputable def driver (lookup : ℕ → Option T) (getRoot : T → U64) :
+    (n : ℕ) → U64 → Slice GoldWord → Usize → Result (MatrixFold.Cube n → NativeFields.Goldilocks)
+  | 0, _, s, m => ok (fun _ => pad goldValue 0 0 m.val s 0)
+  | n+1, w, s, m => do
+    let plan ← selectPlan (withRoots lookup getRoot) s.len w
+    match plan with
+    | none => ok (DIF.fallback (n+1) (value w) (pad goldValue 0 (n+1) m.val s))
+    | some t =>
+      let (live,u,v) ← SparseFFT.execute (low s (2^n)) (high s (2^n)) m 0 goldPair
+      let odd := SparseFFT.nativeOdd n (NativeGoldSolinas.canonical (getRoot t).bv.toFin) v
+      let next ← square w
+      let even ← driver lookup getRoot n next u live
+      ok (fun cell => if cell.1 then odd (outputIndex n cell.2) else even cell.2)
+
+theorem driver_exact (lookup : ℕ → Option T) (getRoot : T → U64)
+    (n : ℕ) (w : U64) (root : IsPrimitiveRoot (value w) (2^n))
+    (s : Slice GoldWord) (m : Usize) (size : s.val.length = 2^n) (fit : m.val ≤ s.val.length) :
+    driver lookup getRoot n w s m = ok (transform n 1 (value w) (pad goldValue 0 n m.val s)) := by
+  induction n generalizing w s m with
+  | zero =>
+    rw [driver]
+    congr 1
+  | succ n ih =>
+    have call := selectPlan_exact (withRoots lookup getRoot) s.len (n+1) size w
+    rw [driver]
+    cases h : selected (withRoots lookup getRoot) (n+1) w with
+    | none =>
+      rw [h] at call
+      simp only [call,bind_tc_ok,DIF.fallback_exact]
+    | some t =>
+      rw [h] at call
+      obtain ⟨live,u,v,exec,vm,lu,lv,even,odd⟩ :=
+        SparseFFT.stage goldValue 0 goldPair SparseFFT.gold_law n s m size fit
+      obtain ⟨r,entry,meaning⟩ := selected_odd _ s.len n size w root t call v lv
+      unfold withRoots at entry
+      cases l : lookup n with
+      | none => simp [l] at entry
+      | some table =>
+        simp only [l,Option.map_some,Option.some.injEq,Prod.mk.injEq] at entry
+        obtain ⟨rfl,rfl⟩ := entry
+        obtain ⟨next,es,vs⟩ := gold_squares w
+        have child := ih next (by rw [vs]; exact square_primitive root) u live lu (by omega)
+        simp only [call,bind_tc_ok,exec,es,child,vs,meaning,even,odd,← negacyclic_evaluation n _ root]
+        congr 1
+        funext cell
+        rcases cell with ⟨bit,tail⟩
+        cases bit <;> simp [transform,flatTransform]
+
+theorem driver_round_fft (x r : U64) (bits shift : Usize)
+    (pass : check x bits square minusOne = ok (some r)) (bound : shift.val ≤ bits.val)
+    (lookup : ℕ → Option T) (getRoot : T → U64) (coeffs buf : Slice GoldWord)
+    (size : buf.val.length = (2^bits.val : ℕ) >>> shift.val)
+    (fit : coeffs.val.length ≤ buf.val.length) :
+    ∃ w s out, whir_square_n (BuiltinFn _ _) r shift square = ok w ∧
+      SparseFFT.copy coeffs buf 0#usize coeffs.len = ok s ∧
+      driver lookup getRoot (bits.val-shift.val) w s coeffs.len =
+        ok out ∧
+      ∀ i : Fin (2^(bits.val-shift.val)),
+        out ((NTTButterfly.outputIndex (bits.val-shift.val)).symm i) =
+          NTTButterfly.evaluate (SparseFFT.pad goldValue 0 (bits.val-shift.val) coeffs.val.length coeffs)
+            (value w ^ (NTTButterfly.reverseIndex (bits.val-shift.val) i).val) := by
+  obtain ⟨w,ew,root⟩ := gold_round x r bits shift pass bound
+  rw [shifted_size _ _ bound] at size
+  obtain ⟨s,out,es,eo,vo⟩ := SparseFFT.prepared goldValue 0 SparseFFT.goldPair SparseFFT.gold_law
+    (fun _ => false) _ _ root coeffs buf size fit
+  have len : coeffs.len.val = coeffs.val.length := rfl
+  have zero : (0#usize).val = 0 := by decide
+  obtain ⟨t,et,lt,_⟩ := SparseFFT.copy_exact coeffs buf 0#usize coeffs.len _ _
+    (SparseFFT.read_at coeffs 0) (SparseFFT.read_at buf 0) (by omega) fit (by omega)
+  rw [es] at et
+  cases et
+  refine ⟨w,s,out,ew,es,?_,vo⟩
+  rw [driver_exact _ _ _ _ root s coeffs.len (lt.trans size) (by omega)]
+  rw [SparseFFT.run_exact _ _ _ SparseFFT.gold_law _ _ _ root s coeffs.len
+    (lt.trans size) (by omega)] at eo
+  exact eo
+
+end lift_budget.DomainRoot
+
+#print axioms lift_budget.DomainRoot.selectPlan_exact
+#print axioms lift_budget.DomainRoot.selectPlan_iff
+#print axioms lift_budget.DomainRoot.selected_odd
+#print axioms lift_budget.DomainRoot.driver_exact
+#print axioms lift_budget.DomainRoot.driver_round_fft

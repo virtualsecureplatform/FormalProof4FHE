@@ -1,0 +1,364 @@
+namespace lift_budget.DIF
+open FormalProof4FHE.HasteBoots NTTButterfly
+variable {P F : Type} [_root_.Field F]
+
+abbrev Visitor (P : Type) := core.ops.function.FnMut P (Usize × Usize × Usize) Unit
+
+def window (n start : ℕ) (x : ℕ → F) (j : Fin (2^n)) := x (start + j.val)
+
+-- All disjoint chunks in one parallel pass receive their two output halves.
+def Pass (visit : Visitor P) (view : P → ℕ → F) (size : ℕ) (w : F) :=
+  ∀ a (len half stride : Usize) (n : ℕ), len.val = 2^(n+1) → half.val = 2^n →
+    stride.val * len.val = size → 0 < stride.val →
+    ∃ b, visit.call_mut a (len,half,stride) = ok ((),b) ∧
+      ∀ base, 2^(n+1) ∣ base → base+2^(n+1) ≤ size → ∀ bit : Bool,
+        window n (base + if bit then 2^n else 0) (view b) =
+          branch (w^stride.val) (window (n+1) base (view a)) bit
+
+theorem stages (visit : Visitor P) (view : P → ℕ → F) (size : ℕ) (w : F)
+    (passes : Pass visit view size w) (bound : size ≤ Usize.max)
+    (a : P) (len stride : Usize) (n : ℕ) (length : len.val = 2^n)
+    (span : stride.val * len.val = size) (pos : 0 < stride.val) :
+    ∃ out, visit_dif_stages_loop visit len a stride = ok out ∧
+      ∀ base, 2^n ∣ base → base+2^n ≤ size → ∀ cell : MatrixFold.Cube n,
+        view out (base + (outputIndex n cell).val) =
+          fallback n (w^stride.val) (window n base (view a)) cell := by
+  have two : (2#usize).val = 2 := by decide
+  induction n generalizing len stride a with
+  | zero =>
+    have stop : ¬ len ≥ 2#usize := by change ¬ len.val ≥ (2#usize).val; omega
+    refine ⟨a,?_,?_⟩
+    · unfold visit_dif_stages_loop
+      rw [loop]
+      unfold visit_dif_stages_loop.body
+      simp only [ite_eq_right stop]
+    · intro base _ _ cell
+      have zero : (outputIndex 0 cell).val = 0 := by have := (outputIndex 0 cell).isLt; omega
+      rw [zero,fallback]; rfl
+  | succ n ih =>
+    have h : len.val = 2^n * 2 := length.trans (pow_succ _ _)
+    have hn : 0 < 2^n := by positivity
+    have go : len ≥ 2#usize := by change len.val ≥ (2#usize).val; omega
+    obtain ⟨half,eh,vh⟩ := WP.spec_imp_exists (Usize.div_spec len (y := 2#usize) (by omega))
+    rw [two] at vh
+    have halfval : half.val = 2^n := by omega
+    obtain ⟨b,eb,step⟩ := passes a len half stride n length halfval span pos
+    have product : (stride.val + stride.val) * half.val = size := by
+      rw [halfval,← span,h]; ring
+    have le := Nat.le_mul_of_pos_right (stride.val + stride.val) (show 0 < half.val by omega)
+    obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.add_spec (x := stride) (y := stride) (by omega))
+    obtain ⟨out,run,value⟩ := ih b half d halfval (by rw [vd,product]) (by omega)
+    refine ⟨out,?_,?_⟩
+    · unfold visit_dif_stages_loop
+      rw [loop]
+      unfold visit_dif_stages_loop.body
+      simp only [ite_eq_left go,eh,eb,ed,bind_tc_ok]
+      exact run
+    · intro base aligned inside cell
+      rcases cell with ⟨bit,tail⟩
+      have dv : 2^n ∣ base := dvd_trans (by rw [pow_succ]; exact dvd_mul_right _ _) aligned
+      have aligned' : 2^n ∣ base + (if bit then 2^n else 0) :=
+        dvd_add dv (by cases bit <;> simp)
+      have fits : base + (if bit then 2^n else 0) + 2^n ≤ size := by
+        rw [pow_succ] at inside; split <;> omega
+      rw [outputIndex_succ_val,← Nat.add_assoc,value _ aligned' fits,step _ aligned inside,
+        fallback,vd,pow_add,pow_two]
+
+theorem driver (visit : Visitor P) (view : P → ℕ → F) (n : ℕ) (w : F)
+    (passes : Pass visit view (2^n) w) (a : P) (len : Usize) (length : len.val = 2^n)
+    (root : IsPrimitiveRoot w (2^n)) :
+    ∃ out, visit_dif_stages visit len a = ok out ∧ ∀ i : Fin (2^n),
+      view out i.val = evaluate (window n 0 (view a)) (w ^ (reverseIndex n i).val) := by
+  have one : (1#usize).val = 1 := by decide
+  obtain ⟨out,run,v⟩ := stages visit view _ w passes (by rw [← length]; scalar_tac)
+    a len 1#usize n length (by rw [one,one_mul,length]) (by omega)
+  refine ⟨out,run,?_⟩
+  intro i
+  have e := v 0 (dvd_zero _) (by omega) ((outputIndex n).symm i)
+  rw [Equiv.apply_symm_apply,Nat.zero_add,one,pow_one,fallback_exact,
+    transform_evaluate n 1 w root,point,one_mul] at e
+  exact e
+
+end lift_budget.DIF
+
+namespace lift_budget.DIF
+open FormalProof4FHE.HasteBoots Transpose SparseFFT alloc.vec
+variable {A F : Type} [_root_.Field F]
+
+def powers (mul : A → A → A) (w one : A) : ℕ → A
+  | 0 => one
+  | j+1 => mul (powers mul w one j) w
+
+def multiply (mul : A → A → A) (p : A × A) := ok (mul p.1 p.2)
+def slice (v : Vec A) : Slice A := ⟨v.val,v.property⟩
+
+theorem table_loop (mul : A → A → A) (w one : A) (count : Usize)
+    (tw : Vec A) (k : ℕ) (gap : tw.val.length+k=count.val)
+    (inv : At (slice tw) (powers mul w one)) :
+    ∃ out, dif_powers_loop (BuiltinFn _ _) count w (multiply mul) tw
+      (powers mul w one tw.val.length) = ok out ∧ out.val.length = count.val ∧
+      At (slice out) (powers mul w one) := by
+  induction k generalizing tw with
+  | zero =>
+    have stop : ¬ tw.len < count := by change ¬ tw.val.length < count.val; omega
+    refine ⟨tw,?_,by omega,inv⟩
+    unfold dif_powers_loop
+    rw [loop]
+    unfold dif_powers_loop.body
+    simp only [ite_eq_right stop]
+  | succ k ih =>
+    have go : tw.len < count := by change tw.val.length < count.val; omega
+    have mx : count.val ≤ Usize.max := by scalar_tac
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Vec.push_spec tw (powers mul w one tw.val.length) (by omega))
+    have len : next.val.length = tw.val.length+1 := by simp [vn]
+    have valid : At (slice next) (powers mul w one) := by
+      intro j hj
+      change j < next.val.length at hj
+      change next.val[j]? = _
+      rw [vn]
+      by_cases lt : j < tw.val.length
+      · rw [List.getElem?_append_left lt]; exact inv j lt
+      · rw [show j = tw.val.length by omega,List.getElem?_append_right (by omega),Nat.sub_self]
+        rfl
+    obtain ⟨out,run,size,atOut⟩ := ih next (by omega) valid
+    refine ⟨out,?_,size,atOut⟩
+    unfold dif_powers_loop
+    rw [loop]
+    unfold dif_powers_loop.body
+    simp only [ite_eq_left go,en,BuiltinFn,multiply,bind_tc_ok]
+    rw [len,powers] at run
+    exact run
+
+theorem table (mul : A → A → A) (w one : A) (count : Usize) :
+    ∃ out, dif_powers (RowCopy.plainCopy A) (BuiltinFn _ _) count w one (multiply mul) =
+      ok out ∧ out.val.length = count.val ∧ At (slice out) (powers mul w one) := by
+  exact table_loop mul w one count (Vec.with_capacity _ count) count.val
+    (by change 0 + count.val = _; omega) (by intro j hj; change j < 0 at hj; omega)
+
+theorem powers_value (val : A → F) (mul : A → A → A) (w one : A)
+    (unit : val one = 1) (law : ∀ x y, val (mul x y) = val x * val y) (i : ℕ) :
+    val (powers mul w one i) = val w ^ i := by
+  induction i with
+  | zero => rw [powers,unit,pow_zero]
+  | succ i ih => rw [powers,law,ih,pow_succ]
+
+end lift_budget.DIF
+
+namespace lift_budget.DIF
+open FormalProof4FHE.HasteBoots Transpose SparseFFT
+variable {A F : Type} [_root_.Field F]
+
+def callback (f : A → A → A → A × A) (p : A × A × A) := ok (f p.1 p.2.1 p.2.2)
+
+def lanes (l r tw : Slice A) (base stride : Usize) (f : A → A → A → A × A) :=
+  dif_lanes (RowCopy.plainCopy A) (BuiltinFn _ _) l r tw base stride (callback f)
+
+def outputs (f : A → A → A → A × A) (a b t : ℕ → A) (base stride : Usize) (j : ℕ) :=
+  f (a j) (b j) (t ((base.val + j) * stride.val))
+
+theorem lane_loop (f : A → A → A → A × A) (l r tw : Slice A) (a b t : ℕ → A)
+    (base stride i : Usize) (k : ℕ) (gap : i.val+k=l.val.length)
+    (pos : 0 < stride.val) (bound : (base.val+l.val.length)*stride.val ≤ tw.val.length)
+    (same : l.val.length = r.val.length) (tableOk : At tw t)
+    (hl : At l (front i.val (fun j => (outputs f a b t base stride j).1) a))
+    (hr : At r (front i.val (fun j => (outputs f a b t base stride j).2) b)) :
+    ∃ u v, dif_lanes_loop (BuiltinFn _ _) l r tw base stride (callback f) i = ok (u,v) ∧
+      u.val.length = l.val.length ∧ v.val.length = r.val.length ∧
+      At u (fun j => (outputs f a b t base stride j).1) ∧
+      At v (fun j => (outputs f a b t base stride j).2) := by
+  induction k generalizing l r i with
+  | zero =>
+    have stop : ¬ i < l.len := by change ¬ i.val < l.val.length; omega
+    refine ⟨l,r,?_,rfl,rfl,?_,?_⟩
+    · unfold dif_lanes_loop
+      rw [loop]
+      unfold dif_lanes_loop.body
+      simp only [ite_eq_right stop]
+    · intro j hj
+      simpa only [front,ite_eq_left (show j < i.val by omega)] using hl j hj
+    · intro j hj
+      simpa only [front,ite_eq_left (show j < i.val by omega)] using hr j hj
+  | succ k ih =>
+    have go : i < l.len := by change i.val < l.val.length; omega
+    have lt := Nat.mul_lt_mul_of_pos_right
+      (show base.val+i.val < base.val+l.val.length by omega) pos
+    have le := Nat.le_mul_of_pos_right (base.val+i.val) pos
+    have mx : tw.val.length ≤ Usize.max := tw.property
+    obtain ⟨idx,ei,vi⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := base) (y := i) (by omega))
+    obtain ⟨off,eo,vo⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := idx) (y := stride) (by rw [vi]; omega))
+    rw [vi] at vo
+    have et := Coordinates.get tw _ tableOk off (by omega)
+    rw [vo] at et
+    have el := Coordinates.get l _ hl i (by omega)
+    have er := Coordinates.get r _ hr i (by omega)
+    simp only [front,lt_self_iff_false,ite_false] at el er
+    obtain ⟨_,eu,rfl⟩ := WP.spec_imp_exists (Slice.update_spec l i
+      (outputs f a b t base stride i.val).1 (by change i.val < l.val.length; omega))
+    obtain ⟨_,ev,rfl⟩ := WP.spec_imp_exists (Slice.update_spec r i
+      (outputs f a b t base stride i.val).2 (by change i.val < r.val.length; omega))
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    obtain ⟨u,v,tail,lu,lv,hu,hv⟩ := ih _ _ j
+      (by simp only [Slice.set_val_eq,List.length_set]; omega)
+      (by simpa only [Slice.set_val_eq,List.length_set] using bound)
+      (by simpa only [Slice.set_val_eq,List.length_set] using same)
+      (advance _ i j _ _ hl (by omega) vj) (advance _ i j _ _ hr (by omega) vj)
+    simp only [Slice.set_val_eq,List.length_set] at lu lv
+    refine ⟨u,v,?_,lu,lv,hu,hv⟩
+    unfold dif_lanes_loop
+    rw [loop]
+    unfold dif_lanes_loop.body
+    unfold outputs at eu ev tail
+    simp only [ite_eq_left go,ei,eo,et,el,er,BuiltinFn,callback,bind_tc_ok,eu,ev,ej]
+    exact tail
+
+theorem lanes_exact (f : A → A → A → A × A) (l r tw : Slice A) (a b t : ℕ → A)
+    (base stride : Usize) (pos : 0 < stride.val)
+    (bound : (base.val+l.val.length)*stride.val ≤ tw.val.length)
+    (same : l.val.length = r.val.length) (tableOk : At tw t) (hl : At l a) (hr : At r b) :
+    ∃ u v, lanes l r tw base stride f = ok (u,v) ∧
+      u.val.length = l.val.length ∧ v.val.length = r.val.length ∧
+      At u (fun j => (outputs f a b t base stride j).1) ∧
+      At v (fun j => (outputs f a b t base stride j).2) := by
+  have zero : (0#usize).val = 0 := by decide
+  exact lane_loop f l r tw a b t base stride 0#usize l.val.length (by omega)
+    pos bound same tableOk (by simpa [At,front,zero] using hl) (by simpa [At,front,zero] using hr)
+
+end lift_budget.DIF
+
+namespace lift_budget.DIF
+open FormalProof4FHE.HasteBoots NTTButterfly Transpose
+variable {A P F : Type} [_root_.Field F]
+
+-- The scheduler routes each coordinate through a local slice. This allows
+-- both a whole half and the 2048-element subchunks used for wide passes.
+def Routed (val : A → F) (f : A → A → A → A × A) (tw : Slice A) (stride : Usize)
+    (src dst : ℕ → F) (start half j : ℕ) :=
+  ∃ (base : Usize) (i : ℕ) (l r u v : Slice A) (a b : ℕ → A),
+    base.val+i = j ∧ i < l.val.length ∧ base.val+l.val.length ≤ half ∧
+    l.val.length = r.val.length ∧ At l a ∧ At r b ∧
+    val (a i) = src (start+j) ∧ val (b i) = src (start+(half+j)) ∧
+    lanes l r tw base stride f = ok (u,v) ∧
+    (∀ x, u.val[i]? = some x → dst (start+j) = val x) ∧
+    (∀ y, v.val[i]? = some y → dst (start+(half+j)) = val y)
+
+def Dispatch (visit : Visitor P) (view : P → ℕ → F) (size : ℕ)
+    (val : A → F) (f : A → A → A → A × A) (tw : Slice A) :=
+  ∀ a (len half stride : Usize), len.val = half.val * 2 → stride.val * len.val = size →
+    0 < stride.val → 0 < half.val →
+    ∃ b, visit.call_mut a (len,half,stride) = ok ((),b) ∧
+      ∀ start, len.val ∣ start → start + len.val ≤ size → ∀ j, j < half.val →
+        Routed val f tw stride (view a) (view b) start half.val j
+
+def Butterfly (val : A → F) (f : A → A → A → A × A) :=
+  ∀ a b t, val (f a b t).1 = val a + val b ∧ val (f a b t).2 = (val a - val b) * val t
+
+theorem passes (visit : Visitor P) (view : P → ℕ → F) (size : ℕ)
+    (val : A → F) (w : F) (f : A → A → A → A × A) (tw : Slice A) (t : ℕ → A)
+    (tableSize : tw.val.length = size / 2) (tableOk : At tw t)
+    (values : ∀ i, val (t i) = w^i) (law : Butterfly val f)
+    (route : Dispatch visit view size val f tw) : Pass visit view size w := by
+  intro a len half stride n length width span pos
+  have twice : len.val = half.val * 2 := by rw [length,width,pow_succ]
+  have total : half.val * stride.val = tw.val.length := by
+    rw [tableSize,← span,twice,← Nat.mul_assoc,Nat.mul_div_cancel _ (by decide),Nat.mul_comm]
+  obtain ⟨b,eb,placed⟩ := route a len half stride twice span pos (by rw [width]; positivity)
+  refine ⟨b,eb,?_⟩
+  intro start align fit bit
+  funext j
+  rw [length,width] at placed
+  obtain ⟨base,i,l,r,u,v,x,y,offset,inside,limit,same,hx,hy,left,right,run,eu,ev⟩ :=
+    placed start align fit j.val j.isLt
+  have bound := Nat.mul_le_mul_right stride.val limit
+  rw [← width,total] at bound
+  obtain ⟨u',v',run',lu,lv,hu,hv⟩ := lanes_exact f l r tw x y t base stride pos bound same tableOk hx hy
+  rw [run] at run'
+  obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj run')
+  have lo := eu _ (hu i (by omega))
+  have hi := ev _ (hv i (by omega))
+  unfold outputs at lo hi
+  rw [(law _ _ _).1,left,right] at lo
+  rw [(law _ _ _).2,left,right,values,offset,Nat.mul_comm, pow_mul] at hi
+  cases bit
+  · simpa only [window,branch,halves_left_val,halves_right_val,Bool.false_eq_true,
+      ite_false,Nat.add_zero] using lo
+  · simpa only [window,branch,halves_left_val,halves_right_val,ite_true,Nat.add_assoc] using hi
+
+theorem complete (val : A → F) (one w : A) (mul : A → A → A) (f : A → A → A → A × A)
+    (unit : val one = 1) (mult : ∀ x y, val (mul x y) = val x * val y)
+    (law : Butterfly val f) (n : ℕ) (len count : Usize)
+    (length : len.val = 2^n) (half : count.val = len.val / 2)
+    (root : IsPrimitiveRoot (val w) (2^n)) :
+    ∃ tw, dif_powers (RowCopy.plainCopy A) (BuiltinFn _ _) count w one (multiply mul) = ok tw ∧
+      ∀ (visit : Visitor P) (view : P → ℕ → F) (a : P),
+        Dispatch visit view len.val val f (slice tw) →
+        ∃ out, visit_dif_stages visit len a = ok out ∧ ∀ i : Fin (2^n),
+          view out i.val = evaluate (window n 0 (view a)) (val w ^ (reverseIndex n i).val) := by
+  obtain ⟨tw,et,lt,ht⟩ := table mul w one count
+  refine ⟨tw,et,?_⟩
+  intro visit view a route
+  have pass := passes visit view len.val val (val w) f (slice tw) _ (lt.trans half) ht
+    (powers_value val mul w one unit mult) law route
+  rw [length] at pass
+  exact driver visit view n (val w) pass a len length root
+
+open NativeFieldRepresentation (GoldWord goldValue)
+
+def goldLane (a b t : GoldWord) :=
+  (NativeGoldArithmetic.add a b, NativeGoldArithmetic.mul (NativeGoldArithmetic.sub a b) t)
+
+theorem gold_law : Butterfly goldValue goldLane := by
+  intro a b t
+  refine ⟨NativeGoldArithmetic.add_value _ _,?_⟩
+  exact (NativeGoldArithmetic.mul_value _ _).trans
+    (congrArg (fun x => x * goldValue t) (NativeGoldArithmetic.sub_value a b))
+
+theorem gold_lane (a b t : U64) :
+    ∃ x y z, gold_arithmetic.add_reduce a b = ok x ∧ gold_arithmetic.sub_reduce a b = ok y ∧
+      gold_arithmetic.mul_reduce y t = ok z ∧
+      (x.bv.toFin,z.bv.toFin) = goldLane a.bv.toFin b.bv.toFin t.bv.toFin := by
+  obtain ⟨x,y,ex,ey,eq⟩ := SparseFFT.gold_ops a b
+  obtain ⟨z,ez,vz⟩ := gold_arithmetic.mul_reduce_exact y t
+  obtain ⟨vx,vy⟩ := Prod.mk.inj eq
+  exact ⟨x,y,z,ex,ey,ez,Prod.ext vx (by rw [vz,vy]; rfl)⟩
+
+theorem checked_round (x r : U64) (bits shift len count : Usize)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (bound : shift.val ≤ bits.val) (size : len.val = (2^bits.val : ℕ) >>> shift.val)
+    (half : count.val = len.val / 2) :
+    ∃ w tw, whir_square_n (BuiltinFn _ _) r shift DomainRoot.square = ok w ∧
+      dif_powers (RowCopy.plainCopy GoldWord) (BuiltinFn _ _) count w.bv.toFin 1
+        (multiply NativeGoldArithmetic.mul) = ok tw ∧
+      ∀ (visit : Visitor P) (view : P → ℕ → NativeFields.Goldilocks) (a : P),
+        Dispatch visit view len.val goldValue goldLane (slice tw) →
+        ∃ out, visit_dif_stages visit len a = ok out ∧ ∀ i : Fin (2^(bits.val-shift.val)),
+          view out i.val = evaluate (window (bits.val-shift.val) 0 (view a))
+            (DomainRoot.value w ^ (reverseIndex (bits.val-shift.val) i).val) := by
+  obtain ⟨w,ew,root⟩ := DomainRoot.gold_round x r bits shift pass bound
+  rw [DomainRoot.shifted_size _ _ bound] at size
+  have unit : goldValue 1 = 1 := by
+    change ((1 : ℕ) : NativeFields.Goldilocks) = 1
+    rw [Nat.cast_one]
+  obtain ⟨tw,et,valid⟩ := complete (P := P) goldValue 1 w.bv.toFin NativeGoldArithmetic.mul
+    goldLane unit NativeGoldArithmetic.mul_value gold_law _ len count size half root
+  exact ⟨w,tw,ew,et,valid⟩
+
+end lift_budget.DIF
+
+#print axioms lift_budget.DIF.stages
+#print axioms lift_budget.DIF.driver
+#print axioms lift_budget.DIF.table_loop
+#print axioms lift_budget.DIF.table
+#print axioms lift_budget.DIF.powers_value
+#print axioms lift_budget.DIF.lane_loop
+#print axioms lift_budget.DIF.lanes_exact
+#print axioms lift_budget.DIF.passes
+#print axioms lift_budget.DIF.complete
+#print axioms lift_budget.DIF.gold_law
+#print axioms lift_budget.DIF.gold_lane
+#print axioms lift_budget.DIF.checked_round

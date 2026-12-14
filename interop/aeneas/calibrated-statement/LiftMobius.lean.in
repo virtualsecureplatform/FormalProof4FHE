@@ -1,0 +1,249 @@
+namespace lift_budget.Mobius
+
+variable {K : Type} [AddCommGroup K] {n p r : ℕ}
+
+-- A high lane reads its partner in the lower half of the same chunk.
+def stage (s : ℕ) (x : Fin n → K) (i : Fin n) :=
+  if h : s ≤ i.val % (s+s) then
+    x i - x ⟨i.val - s, by omega⟩
+  else x i
+
+def transform : ℕ → ℕ → (Fin n → K) → Fin n → K
+  | 0, _, x => x
+  | k+1, s, x => transform k (s+s) (stage s x)
+
+abbrev Visitor (P : Type) := core.ops.function.FnMut P (Usize × Usize) Unit
+
+variable {P : Type}
+
+def Applies (visit : Visitor P) (read : P → Fin n → K) :=
+  ∀ a (s d : Usize), 0 < s.val → d.val = s.val + s.val → d.val ∣ n →
+    ∃ b, visit.call_mut a (s,d) = ok ((),b) ∧ read b = stage s.val (read a)
+
+-- Each pair of lanes belongs to a full chunk, even in the last chunk.
+def Pairs (s : ℕ) (x y : Fin n → K) :=
+  ∀ (base j : ℕ), base % (s+s) = 0 → base+(s+s) ≤ n → j < s →
+    ∀ lo hi : Fin n, lo.val = base+j → hi.val = base+s+j →
+      y lo = x lo ∧ y hi = x hi - x lo
+
+theorem stage_exact (s : ℕ) (pos : 0 < s) (full : (s+s) ∣ n)
+    (x y : Fin n → K) (pairs : Pairs s x y) : y = stage s x := by
+  funext i
+  let d := s+s
+  let base := d * (i.val / d)
+  have span : i.val % d + base = i.val := Nat.mod_add_div _ _
+  have rem : i.val % d < d := Nat.mod_lt _ (by unfold d; omega)
+  have aligned : base % d = 0 := Nat.mul_mod_right _ _
+  have bound : base + d ≤ n := by
+    obtain ⟨m,hm⟩ := full
+    have lt : d * (i.val / d) < d * m := by
+      change base < (s+s) * m
+      omega
+    have le := Nat.lt_of_mul_lt_mul_left lt
+    have step := Nat.mul_le_mul_left d (Nat.succ_le_of_lt le)
+    rw [Nat.mul_succ] at step
+    exact step.trans_eq hm.symm
+  change i.val % (s+s) + base = i.val at span
+  change i.val % (s+s) < s+s at rem
+  change base + (s+s) ≤ n at bound
+  unfold stage
+  split
+  · exact (pairs base (i.val % (s+s) - s) aligned bound (by omega)
+      ⟨i.val - s, by omega⟩ i (by simp; omega) (by omega)).2
+  · exact (pairs base (i.val % (s+s)) aligned bound (by omega)
+      i ⟨i.val + s, by omega⟩ (by omega) (by simp; omega)).1
+
+theorem applies_of_pairs (visit : Visitor P) (read : P → Fin n → K)
+    (uses : ∀ a (s d : Usize), 0 < s.val → d.val = s.val + s.val → d.val ∣ n →
+      ∃ b, visit.call_mut a (s,d) = ok ((),b) ∧ Pairs s.val (read a) (read b)) :
+    Applies visit read := by
+  intro a s d pos size full
+  obtain ⟨b,eb,pairs⟩ := uses a s d pos size full
+  exact ⟨b,eb,stage_exact _ pos (size ▸ full) _ _ pairs⟩
+
+theorem loop_exact (visit : Visitor P) (read : P → Fin n → K) (uses : Applies visit read)
+    (len : Usize) (size : len.val = n) (a : P) (s : Usize) (k : ℕ)
+    (pos : 0 < s.val) (fit : s.val * 2^k = n) :
+    ∃ b, visit_monomial_stages_loop visit len a s = ok b ∧
+      read b = transform k s.val (read a) := by
+  induction k generalizing a s with
+  | zero =>
+    simp only [pow_zero,mul_one] at fit
+    have stop : ¬ s < len := by change ¬ s.val < len.val; omega
+    refine ⟨a,?_,rfl⟩
+    unfold visit_monomial_stages_loop
+    rw [loop]
+    unfold visit_monomial_stages_loop.body
+    simp only [ite_eq_right stop]
+  | succ k ih =>
+    rw [pow_succ',← Nat.mul_assoc,Nat.mul_two] at fit
+    have bound : s.val + s.val ≤ n := by
+      rw [← fit]
+      exact Nat.le_mul_of_pos_right _ (by positivity)
+    have go : s < len := by change s.val < len.val; omega
+    have mx : len.val ≤ Usize.max := by scalar_tac
+    obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.add_spec (x := s) (y := s) (by omega))
+    have next : d.val * 2^k = n := by rw [vd,fit]
+    obtain ⟨b,eb,vb⟩ := uses a s d pos vd ⟨_,next.symm⟩
+    obtain ⟨c,ec,vc⟩ := ih b d (by omega) next
+    refine ⟨c,?_,by rw [vc,vb,vd,transform]⟩
+    unfold visit_monomial_stages_loop
+    rw [loop]
+    unfold visit_monomial_stages_loop.body
+    simp only [ite_eq_left go,ed,bind_tc_ok,eb]
+    exact ec
+
+theorem driver (visit : Visitor P) (read : P → Fin n → K) (uses : Applies visit read)
+    (len : Usize) (size : len.val = n) (a : P) (k : ℕ) (fit : 2^k = n) :
+    ∃ b, visit_monomial_stages visit len a = ok b ∧ read b = transform k 1 (read a) := by
+  exact loop_exact visit read uses len size a 1#usize k (by decide)
+    (by change 1 * 2^k = n; rw [one_mul,fit])
+
+theorem triangular (k s : ℕ) (pos : 0 < s) (x y : Fin n → K) (i : Fin n)
+    (prior : ∀ j : Fin n, j.val < i.val → x j = y j) :
+    transform k s x i - transform k s y i = x i - y i := by
+  induction k generalizing s x y with
+  | zero => rfl
+  | succ k ih =>
+    rw [transform,transform,ih _ (by omega)]
+    · unfold stage
+      split
+      · rw [prior ⟨i.val - s, by omega⟩ (by
+          change i.val - s < i.val
+          have := Nat.mod_le i.val (s+s)
+          omega)]
+        abel
+      · rfl
+    · intro j hj
+      unfold stage
+      rw [prior j hj]
+      split
+      · rw [prior ⟨j.val - s, by omega⟩ (by change j.val - s < i.val; omega)]
+      · rfl
+
+def suffix (k : ℕ) (head : Fin p → K) (tail : Fin r → K) (i : Fin r) :=
+  transform k 1 (Fin.append head tail) (Fin.natAdd p i)
+
+theorem suffix_injective (k : ℕ) (head : Fin p → K) :
+    Function.Injective (suffix (r := r) k head) := by
+  intro x y eq
+  have coord : ∀ m, ∀ i : Fin r, i.val = m → x i = y i := by
+    intro m
+    induction m using Nat.strong_induction_on with
+    | h m ih =>
+      intro i im
+      have e := congrFun eq i
+      unfold suffix at e
+      have t := triangular k 1 (by decide) (Fin.append head x) (Fin.append head y)
+        (Fin.natAdd p i) (by
+          intro j
+          induction j using Fin.addCases with
+          | left j => simp
+          | right j =>
+            simp only [Fin.val_natAdd,Fin.append_right]
+            intro lt
+            exact ih j.val (by omega) j rfl)
+      rw [e,sub_self,Fin.append_right,Fin.append_right] at t
+      exact sub_eq_zero.mp t.symm
+  funext i
+  exact coord i.val i rfl
+
+theorem suffix_permutation [Finite K] (k : ℕ) (head : Fin p → K) :
+    Function.Bijective (suffix (r := r) k head) :=
+  Finite.injective_iff_bijective.mp (suffix_injective k head)
+
+open scoped Classical in
+theorem uniform [Fintype K] (visit : Visitor P) (read : P → Fin (p+r) → K)
+    (uses : Applies visit read) (len : Usize) (size : len.val = p+r) (k : ℕ)
+    (fit : 2^k = p+r) (head : Fin p → K) (init : (Fin r → K) → P)
+    (layout : ∀ x, read (init x) = Fin.append head x) (event : Finset (Fin r → K)) :
+    (Finset.univ.filter fun x => ∃ b, visit_monomial_stages visit len (init x) = ok b ∧
+      (fun i : Fin r => read b (Fin.natAdd p i)) ∈ event).card = event.card := by
+  have iff_event (x : Fin r → K) :
+      (∃ b, visit_monomial_stages visit len (init x) = ok b ∧
+        (fun i : Fin r => read b (Fin.natAdd p i)) ∈ event) ↔ suffix k head x ∈ event := by
+    obtain ⟨b,eb,vb⟩ := driver visit read uses len size (init x) k fit
+    rw [layout] at vb
+    simp only [eb,Result.ok.injEq,exists_eq_left',vb]
+    rfl
+  refine Finset.card_bij (fun x _ => suffix k head x) ?_ ?_ ?_
+  · intro x hx
+    exact (iff_event x).mp (Finset.mem_filter.mp hx).2
+  · exact fun _ _ _ _ e => suffix_injective k head e
+  · intro y hy
+    obtain ⟨x,rfl⟩ := (suffix_permutation k head).surjective y
+    exact ⟨x,Finset.mem_filter.mpr ⟨Finset.mem_univ _,(iff_event x).mpr hy⟩,rfl⟩
+
+open FormalProof4FHE.HasteBoots
+open NativeFieldRepresentation (GoldWord wordModulus goldValue)
+open NativeGoldArithmetic (epsilon)
+
+-- Unsigned lane semantics of sub_8x, including the second masked borrow.
+def simdSub (a b : GoldWord) :=
+  let d1 := (a.val + wordModulus - b.val) % wordModulus
+  let d2 := if b.val > a.val then (d1 + wordModulus - epsilon) % wordModulus else d1
+  if d2 > d1 then (d2 + wordModulus - epsilon) % wordModulus else d2
+
+theorem simd_exact (a b : GoldWord) : simdSub a b = (NativeGoldArithmetic.sub a b).val := by
+  have ha := a.isLt
+  have hb := b.isLt
+  unfold simdSub NativeGoldArithmetic.sub NativeGoldArithmetic.subRaw
+    NativeGoldArithmetic.subLow NativeGoldArithmetic.subCorrection
+  unfold wordModulus NativeGoldArithmetic.epsilon
+  norm_num only [Nat.reducePow] at ha hb ⊢
+  split_ifs <;> omega
+
+theorem simd_value (a b : GoldWord) :
+    goldValue (⟨simdSub a b, by rw [simd_exact]; exact (NativeGoldArithmetic.sub a b).isLt⟩) =
+      goldValue a - goldValue b := by
+  convert NativeGoldArithmetic.sub_value a b using 2
+  exact Fin.ext (simd_exact a b)
+
+-- The two execution routes agree even for noncanonical input words.
+def SubLane (a b c : U64) :=
+  gold_arithmetic.sub_reduce a b = ok c ∨ c.val = simdSub a.bv.toFin b.bv.toFin
+
+theorem lane_value (a b c : U64) (run : SubLane a b c) :
+    goldValue c.bv.toFin = goldValue a.bv.toFin - goldValue b.bv.toFin := by
+  rw [← NativeGoldArithmetic.sub_value]
+  apply congrArg goldValue
+  rcases run with run | run
+  · obtain ⟨z,ez,vz⟩ := gold_arithmetic.sub_reduce_exact a b
+    rw [run] at ez
+    rw [Result.ok.inj ez]
+    exact vz
+  · exact Fin.ext (run.trans (simd_exact _ _))
+
+def GoldPairs (s : ℕ) (x y : Fin n → U64) :=
+  ∀ (base j : ℕ), base % (s+s) = 0 → base+(s+s) ≤ n → j < s →
+    ∀ lo hi : Fin n, lo.val = base+j → hi.val = base+s+j →
+      y lo = x lo ∧ SubLane (x hi) (x lo) (y hi)
+
+def decode (x : Fin n → U64) (i : Fin n) := goldValue (x i).bv.toFin
+
+theorem gold_stage (visit : Visitor P) (read : P → Fin n → U64)
+    (uses : ∀ a (s d : Usize), 0 < s.val → d.val = s.val + s.val → d.val ∣ n →
+      ∃ b, visit.call_mut a (s,d) = ok ((),b) ∧ GoldPairs s.val (read a) (read b)) :
+    Applies visit (fun a => decode (read a)) := by
+  apply applies_of_pairs
+  intro a s d pos size full
+  obtain ⟨b,eb,pairs⟩ := uses a s d pos size full
+  refine ⟨b,eb,?_⟩
+  intro base j aligned bound lt lo hi low high
+  obtain ⟨l,h⟩ := pairs base j aligned bound lt lo hi low high
+  exact ⟨by simp only [decode,l],lane_value _ _ _ h⟩
+
+end lift_budget.Mobius
+
+#print axioms lift_budget.Mobius.stage_exact
+#print axioms lift_budget.Mobius.applies_of_pairs
+#print axioms lift_budget.Mobius.loop_exact
+#print axioms lift_budget.Mobius.driver
+#print axioms lift_budget.Mobius.triangular
+#print axioms lift_budget.Mobius.suffix_injective
+#print axioms lift_budget.Mobius.suffix_permutation
+#print axioms lift_budget.Mobius.uniform
+#print axioms lift_budget.Mobius.simd_exact
+#print axioms lift_budget.Mobius.simd_value
+#print axioms lift_budget.Mobius.lane_value
+#print axioms lift_budget.Mobius.gold_stage
