@@ -1,0 +1,265 @@
+namespace lift_budget.AuxCommit
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open WhirGoldFour (K)
+open StagedFFT (F)
+open AdaptiveBlocks (Address)
+open PlainHiding (fold)
+open AuxCursor (Tape Slot Trial End Strategy Coins)
+open AuxRounds (Batch Event)
+open MaskedBatch (blocks maskBlocks coordinates)
+open MaskedShared (Code Payload)
+open MaskedWire (Labels Hashes spare)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 512
+
+variable {P T Y : Type} {k d m n limit t q : ℕ}
+
+abbrev Tables (k d : ℕ) := Hashes Digest 4 k d
+abbrev Random (Y : Type) (k d m : ℕ) := (Fin m → K) × Tables k d × Y
+abbrev Rows (m : ℕ) := Fin 4 → Fin m → F
+
+/-- The prefix determines the witness heads. The two sets of leaf
+    labels can determine all public inputs to the sumcheck. -/
+structure Instance (P T Y : Type) (limit k d m : ℕ) where
+  witness : Slot → Trial P limit → Y → Rows m
+  request : Slot → Trial P limit → Labels Digest k d → MaskedEta.Request
+  batch : Slot → Trial P limit → Labels Digest k d → Batch T 4 m
+
+variable (room : fold k ≤ d) (w : F) (rounds : ℕ) (p : Instance P T Y limit k d m)
+
+def roots (s : Slot) (a : Trial P limit) (z : Random Y k d m) :=
+  MaskedShared.labels z.2.1 (blocks room w (p.witness s a z.2.2))
+    (maskBlocks room w coordinates z.1)
+
+def send (s : Slot) (a : Trial P limit) (y : Y) (v : Labels Digest k d)
+    (c : K) (mask : Fin m → K) :=
+  AuxRounds.honest rounds (fun _ _ => p.batch s a v) (fun _ _ => p.witness s a y)
+    s { a with req := p.request s a v } c mask
+
+def actual : Event P (Random Y k d m) limit := fun s a c z =>
+  send rounds p s a z.2.2 (roots room w p s a z) c z.1
+
+def interim : Event P (Random Y k d m) limit := fun s a c z =>
+  send rounds p s a z.2.2 (spare z.2.1) c z.1
+
+def simulate : Event P (Random Y k d m) limit := fun s a c z =>
+  AuxRounds.simulated rounds (fun _ _ => p.batch s a (spare z.2.1))
+    s { a with req := p.request s a (spare z.2.1) } c z.1
+
+variable [Fintype Y]
+
+/-- Hide one pair of commitments that use the same four-row domain.
+    The two labels at an address coincide by construction if the
+    witness and mask payloads agree. Charge that event before swapping. -/
+theorem hide (s : Slot) (a : Trial P limit) (c : K) (mask : Fin m → K)
+    (zero : Y → Code k d)
+    (law : PublicLeaf.Uniform (fun y => blocks room w (p.witness s a y)) zero t) (b : Bool) :
+    Fintype.card (Payload k) * (∑ h : Tables k d, ∑ y,
+      if actual room w rounds p s a c (mask,h,y) = b then 1 else (0 : ℕ)) ≤
+    Fintype.card (Payload k) * (∑ h : Tables k d, ∑ y,
+      if interim rounds p s a c (mask,h,y) = b then 1 else (0 : ℕ)) +
+    Fintype.card (Tables k d) * (Fintype.card (Address k d) * Fintype.card Y) := by
+  let L := fun y => blocks room w (p.witness s a y)
+  let M := maskBlocks room w coordinates mask
+  let f := fun h y => actual room w rounds p s a c (mask,h,y)
+  let g := fun h y => f (MaskedShared.shuffle (L y) M h) y
+  let i := fun h y => interim rounds p s a c (mask,h,y)
+  have swap : (∑ h : Tables k d, ∑ y, if f h y = b then 1 else (0 : ℕ)) =
+      ∑ h : Tables k d, ∑ y, if g h y = b then 1 else (0 : ℕ) := by
+    rw [Finset.sum_comm,Finset.sum_comm (s := (Finset.univ : Finset (Tables k d)))]
+    apply Finset.sum_congr rfl
+    intro y _
+    exact (Equiv.sum_comp (MaskedShared.shuffle (L y) M)
+      (fun h => if f h y = b then 1 else (0 : ℕ))).symm
+  have agree (h : Tables k d) (y : Y) (apart : ∀ j, L y j ≠ M j) : g h y = i h y := by
+    exact congrArg (fun v => send rounds p s a y v c mask)
+      (MaskedShared.shuffle_labels h (L y) M apart)
+  have total := Finset.sum_le_sum (s := Finset.univ) fun h _ =>
+    MaskedShared.charge law M (g h) (i h) (agree h) b
+  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,
+    smul_eq_mul] at total
+  simp only [← Finset.mul_sum,← swap] at total
+  exact total
+
+theorem separate {M N : Type} [Fintype M] [Fintype N] (e : Event P (M × N) limit)
+    (out : End P limit) (b : Bool) :
+    AuxRounds.fresh e out b =
+      ∑ z : N, AuxRounds.fresh (fun s a c m => e s a c (m,z)) out b := by
+  cases out <;> simp only [AuxRounds.fresh,Fintype.sum_prod_type]
+  all_goals
+    rw [Finset.sum_comm (s := (Finset.univ : Finset N))]
+    apply Finset.sum_congr rfl
+    intro c _
+    rw [Finset.sum_comm]
+
+theorem coupled (out : End P limit) (b : Bool) :
+    AuxRounds.fresh (interim rounds p) out b =
+    AuxRounds.fresh (simulate rounds p) out b := by
+  rw [separate,separate (simulate rounds p)]
+  apply Finset.sum_congr rfl
+  intro z _
+  cases out with
+  | none => simp only [AuxRounds.fresh]
+  | some pair =>
+    rcases pair with ⟨s,a⟩
+    let v := spare z.1
+    have h := AuxRounds.equal rounds (fun _ _ => p.batch s a v)
+      (fun _ _ => p.witness s a z.2) (some (s,{ a with req := p.request s a v })) b
+    simp only [AuxRounds.fresh] at h ⊢
+    exact h
+
+def loss (Y : Type) [Fintype Y] (k d m : ℕ) :=
+  Fintype.card K * (Fintype.card (Fin m → K) *
+    (Fintype.card (Tables k d) * (Fintype.card (Address k d) * Fintype.card Y)))
+
+theorem prefix_bound (out : End P limit) (zero : Y → Code k d)
+    (law : ∀ s a, PublicLeaf.Uniform (fun y => blocks room w (p.witness s a y)) zero t)
+    (b : Bool) :
+    Fintype.card (Payload k) * AuxRounds.fresh (actual room w rounds p) out b ≤
+    Fintype.card (Payload k) * AuxRounds.fresh (simulate rounds p) out b + loss Y k d m := by
+  rw [← coupled]
+  cases out with
+  | none => simp only [AuxRounds.fresh]; exact Nat.le_add_right _ _
+  | some pair =>
+    rcases pair with ⟨s,a⟩
+    have total := Finset.sum_le_sum (s := Finset.univ) fun c _ =>
+      Finset.sum_le_sum (s := Finset.univ) fun mask _ =>
+        hide room w rounds p s a c mask zero (law s a) b
+    simp only [Finset.sum_add_distrib,Finset.sum_const,
+      Finset.card_univ,smul_eq_mul] at total
+    simp only [← Finset.mul_sum] at total
+    simp only [AuxRounds.fresh,Fintype.sum_prod_type] at total ⊢
+    exact total
+
+variable {A B D X : Type} [Fintype A] [Fintype B] [Fintype D] [Fintype X]
+    [DecidableEq A] [DecidableEq B]
+
+/-- The auxiliary table is independent of the four-row domain.
+    Account separately for its probes and within-domain collisions. -/
+def guarantee (policy : Strategy P A B D limit 0 106 q) (codes : Tape → X → A → B)
+    (base : X → A → B) (b : Bool) :=
+  Fintype.card (Payload k) *
+    (Fintype.card K * AuxRounds.real (actual room w rounds p) policy codes b) ≤
+  Fintype.card (Payload k) * AuxRounds.ideal (simulate rounds p) policy base b +
+    Fintype.card (Coins A B D X) * (Fintype.card Tape * loss Y k d m) +
+    Fintype.card (Payload k) * (Fintype.card Tape * Fintype.card (Random Y k d m) * q *
+      Fintype.card (Coins A B D X))
+
+theorem combine (zero : Y → Code k d)
+    (law : ∀ s a, PublicLeaf.Uniform (fun y => blocks room w (p.witness s a y)) zero t)
+    (policy : Strategy P A B D limit 0 106 q) (codes : Tape → X → A → B)
+    (base : X → A → B) (uniform : ∀ x, PublicLeaf.Uniform (codes x) base 106)
+    (width : Fintype.card B = Fintype.card K) (b : Bool) :
+    guarantee room w rounds p policy codes base b := by
+  have joint := Finset.sum_le_sum (s := Finset.univ) fun z _ =>
+    Finset.sum_le_sum (s := Finset.univ) fun x _ =>
+      prefix_bound room w rounds p (AuxRounds.prefixRun policy base z x) zero law b
+  simp only [Finset.sum_add_distrib,Finset.sum_const,
+    Finset.card_univ,smul_eq_mul] at joint
+  simp only [← Finset.mul_sum] at joint
+  have aux := AuxRounds.transfer (actual room w rounds p) policy codes base uniform width b
+  refine (Nat.mul_le_mul_left (Fintype.card (Payload k)) aux).trans ?_
+  rw [Nat.mul_add]
+  exact Nat.add_le_add_right joint _
+
+abbrev Tails (s : ℕ) := Fin 4 → Fin s → F
+
+/-- The four independently padded rows may have arbitrary heads,
+    selected from the preceding execution. -/
+def padded {l s : ℕ} (size : 2^k = l+s)
+    (heads : Slot → Trial P limit → Fin 4 → Fin l → F)
+    (request : Slot → Trial P limit → Labels Digest k d → MaskedEta.Request)
+    (batch : Slot → Trial P limit → Labels Digest k d → Batch T 4 (2^k)) :
+    Instance P T (Tails s) limit k d (2^k) :=
+  ⟨fun i a => MaskedBatch.rows size (heads i a),request,batch⟩
+
+theorem gold (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val)
+    (acached : ℕ → Bool) (abits : Usize) (ax ar : U64)
+    (apass : DomainRoot.check ax abits DomainRoot.square DomainRoot.minusOne = ok (some ar))
+    (alen adomain : Usize) (alength : alen.val = 2^15) (acount : adomain.val = 2^abits.val)
+    (afits : alen.val ≤ adomain.val) :
+    ∃ (room : fold k ≤ bits.val) (aroom : fold 15 ≤ abits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (policy : Strategy P (Address 15 abits.val) AuxPad.Leaf Digest limit 0 106 q)
+        (heads : Slot → Trial P limit → Fin 4 → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (request : Slot → Trial P limit → Labels Digest k bits.val → MaskedEta.Request)
+        (batch : Slot → Trial P limit → Labels Digest k bits.val → Batch T 4 (2^k)) (b : Bool),
+        guarantee room (DomainRoot.value root) (fold k) (padded size heads request batch) policy
+          (AuxOracle.codes aroom (DomainRoot.value ar))
+          (PublicLeaf.word aroom (by decide : 2^15 = 32280+488) (DomainRoot.value ar) 0) b := by
+  rw [length,count] at fits
+  rw [alength,acount] at afits
+  have aroom : fold 15 ≤ abits.val := by
+    have h := (Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp afits
+    exact le_trans (by decide : fold 15 ≤ 15) h
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length count fits)
+    cached (DomainRoot.value root)
+  let aenc := GroupLeaf.serial (StagedFFT.inputs alen adomain alength acount afits)
+    acached (DomainRoot.value ar)
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars initial bits x root setup pass enc
+  refine ⟨room,aroom,suffix,size,space,?_⟩
+  intro policy heads request batch b
+  let fit : 2^15 = 32280+488 := by decide
+  exact combine room _ _ (padded size heads request batch)
+    (fun y => blocks room (DomainRoot.value root) (MaskedBatch.rows size 0 y))
+    (fun i a => MaskedBatch.row_law room _ size enc rfl
+      (DomainRoot.gold_accepted x root bits pass).2.2
+      (by omega : (initial.val+1)*4 ≤ suffix) (heads i a))
+    policy _ _
+    (fun y => PublicLeaf.uniform aroom aenc fit rfl (DomainRoot.gold_accepted ax ar abits apass).2.2
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0) AuxCursor.width b
+
+omit [Fintype Y] in
+/-- The ideal event never consults the witness rows, including on
+    executions whose stopping point is selected adaptively. -/
+theorem independent (other : Slot → Trial P limit → Y → Rows m) :
+    simulate rounds { p with witness := other } = simulate rounds p := by
+  funext s a c z
+  rfl
+
+open InputIndexedOracle (World Input block)
+
+/-- One byte-indexed lookup serves both group commitments and the
+    earlier auxiliary commitment, even with unequal context digests. -/
+def lookup {l : ℕ} (group aux : Digest) (u : World) (g : Tables k d) (h : AuxOracle.H l) :=
+  MaskedShared.oracle group (fun x => block (AuxOracle.patch aux h u) x 0 64) g
+
+theorem domains {l : ℕ} (group aux : Digest) (u : World) (g : Tables k d) (h : AuxOracle.H l)
+    (small : d - fold k ≤ 64) (fit : l - fold 15 ≤ 64) :
+    (∀ i : Address k d, ∀ z : Payload k,
+      lookup group aux u g h (GroupLeaf.frame group i.val z) = g.1 i (some z)) ∧
+    (∀ j : AuxOracle.Addr l, ∀ b : AuxPad.Leaf,
+      lookup group aux u g h (AuxOracle.frame aux j b) = h j (some b)) := by
+  refine ⟨MaskedShared.canonical group _ small g,?_⟩
+  intro j b
+  have miss : MaskedShared.decode group k d (AuxOracle.frame aux j b) = none := by
+    unfold MaskedShared.decode
+    split
+    · rename_i hit
+      obtain ⟨z,eq⟩ := hit
+      have bad : (71 : InputIndexedOracle.Byte) = 66 :=
+        congrArg (fun xs : Input => (xs.drop 2).headD 0) eq
+      exact (by decide : (71 : InputIndexedOracle.Byte) ≠ 66) bad |>.elim
+    · rfl
+  rw [lookup,MaskedShared.oracle,miss]
+  exact congrFun (congrFun (AuxOracle.patch_live aux fit h u) j) b
+
+end
+end lift_budget.AuxCommit
+
+#print axioms lift_budget.AuxCommit.hide
+#print axioms lift_budget.AuxCommit.separate
+#print axioms lift_budget.AuxCommit.coupled
+#print axioms lift_budget.AuxCommit.prefix_bound
+#print axioms lift_budget.AuxCommit.combine
+#print axioms lift_budget.AuxCommit.gold
+#print axioms lift_budget.AuxCommit.independent
+#print axioms lift_budget.AuxCommit.domains

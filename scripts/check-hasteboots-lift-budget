@@ -1298,6 +1298,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxOracle.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedRounds.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxRounds.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxCommit.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1574,6 +1575,8 @@ def main():
         "AuxRounds.reserved", "AuxRounds.pair", "AuxRounds.equal", "AuxRounds.bridge",
         "AuxRounds.gold", "AuxRounds.replay", "AuxRounds.unchanged", "AuxRounds.pick_same",
         "AuxRounds.shared_same", "AuxRounds.shared_gold",
+        "AuxCommit.hide", "AuxCommit.separate", "AuxCommit.coupled", "AuxCommit.prefix_bound",
+        "AuxCommit.combine", "AuxCommit.gold", "AuxCommit.independent", "AuxCommit.domains",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
