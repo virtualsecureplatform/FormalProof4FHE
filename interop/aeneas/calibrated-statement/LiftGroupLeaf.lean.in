@@ -1,0 +1,253 @@
+namespace lift_budget.GroupLeaf
+open PublicLeaf
+open AdaptiveBlocks (Seed rate Address Block)
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open StagedFFT (F)
+open scoped Classical
+noncomputable section
+
+variable {A B D X W : Type} {t q d rows k n p s m : ℕ}
+
+def pack (codes : Fin rows → X → A → B) (tapes : Fin rows → X) (a : A) :=
+  fun i => codes i (tapes i) a
+
+variable [Fintype X] [Fintype B]
+
+omit [Fintype B] in
+theorem count (codes : Fin rows → X → A → B) (draw : Fin d → A)
+    (y : Fin d → Fin rows → B) :
+    (hist (pack codes) draw y).card =
+      ∏ i, (hist (codes i) draw (fun j => y j i)).card := by
+  rw [← Fintype.card_piFinset (fun i => hist (codes i) draw (fun j => y j i))]
+  congr 1
+  ext tapes
+  simp only [hist,Finset.mem_filter,Finset.mem_univ,true_and,Fintype.mem_piFinset,
+    pack,funext_iff]
+  exact forall_comm
+
+theorem joint {L R : Fin rows → X → A → B} (law : ∀ i, Uniform (L i) (R i) t) :
+    Uniform (pack L) (pack R) t where
+  equal := by
+    intro d le draw y
+    rw [count,count]
+    exact Finset.prod_congr rfl fun i _ => (law i).equal le draw _
+  fresh := by
+    intro d le draw y a g unseen
+    rw [count,count,Fintype.card_pi,← Finset.prod_mul_distrib]
+    apply Finset.prod_congr rfl
+    intro i _
+    have e : (fun j => (Fin.cons g y : Fin (d+1) → Fin rows → B) j i) = Fin.cons (g i) (fun j => y j i) := by
+      funext j
+      cases j using Fin.cases <;> simp
+    rw [e]
+    exact (law i).fresh le draw _ a _ unseen
+
+/-- The real sampler expands one seed per row. Its distinguishing test
+    sees the entire group, so the concrete assumption includes joint security. -/
+def guarantee [Nonempty B] [Fintype A] [DecidableEq A] [DecidableEq B] [Fintype D]
+    (enc : B → W) (extra : A → W → D) (L R : X → A → B)
+    (strategy : (A → D) → Game A W D t q) (out : Bool)
+    (expand : (Fin rows → Seed) → X) :=
+  let test := WireLeaf.byteTest enc extra L strategy out
+  rate expand test ≤
+    (WireLeaf.byteIdeal enc extra R strategy out : ℚ) / Fintype.card (Table A B D × X) +
+      (q : ℚ) / Fintype.card B + |rate expand test - rate id test|
+
+theorem seeded [Nonempty B] [Nonempty X] [Fintype A] [DecidableEq A] [DecidableEq B]
+    [Fintype D] [Nonempty D] (enc : B → W) (inj : Function.Injective enc)
+    (extra : A → W → D) (L R : X → A → B) (law : Uniform L R t)
+    (strategy : (A → D) → Game A W D t q) (out : Bool)
+    (expand : (Fin rows → Seed) → X) :
+    guarantee enc extra L R strategy out expand := by
+  let game := fun labels => WireLeaf.compile enc extra (strategy labels)
+  let test := WireLeaf.byteTest enc extra L strategy out
+  have eq : rate id test = (actual L game out : ℚ) / Fintype.card (Table A B D × X) := by
+    unfold rate actual
+    congr 3
+    ext z
+    simp only [Finset.mem_filter,test,WireLeaf.byteTest,id_eq,WireLeaf.canonical enc inj,
+      WireLeaf.run_eq,game]
+  have simEq : WireLeaf.byteIdeal enc extra R strategy out = ideal R game out := by
+    unfold WireLeaf.byteIdeal ideal
+    simp only [WireLeaf.sim_eq enc inj,game]
+  have le : rate id test ≤
+      (WireLeaf.byteIdeal enc extra R strategy out : ℚ) / Fintype.card (Table A B D × X) +
+        (q : ℚ) / Fintype.card B := by
+    rw [eq,simEq]
+    exact ratio _ _ _ _ _ Fintype.card_pos Fintype.card_pos (simulate law game out)
+  exact le_trans (sub_le_iff_le_add'.mp (le_abs_self (rate expand test - rate id test)))
+    (add_le_add le le_rfl)
+
+open PlainHiding (fold)
+open TranscriptFrame (littleEndian littleEndian_length fromLittleEndian fromLittleEndian_littleEndian)
+
+/-- The group leaf concatenates the rows without per-row length prefixes. -/
+def payload (g : Fin rows → Block F k) : Input :=
+  (List.ofFn g).flatMap WireLeaf.payload
+
+theorem serialized (chunks outs : Fin rows → List (Slice U64))
+    (runs : ∀ i, List.Forall₂ (fun x y => canonicalize_chunk ops x = ok y) (chunks i) (outs i))
+    (start : ℕ) (g : Fin rows → Block F k)
+    (values : ∀ i, (((chunkWords (chunks i)).drop start).take (2^fold k)).map
+      (fun x => NativeFieldRepresentation.goldValue (lift_budget.word x)) = List.ofFn (g i)) :
+    (List.ofFn fun i => (((chunkWords (outs i)).drop start).take (2^fold k)).flatMap
+      (fun x => WhirMultiProof.raw (lift_budget.word x))).flatten = payload g := by
+  have eq (i : Fin rows) := WireLeaf.serialized (runs i) start (g i) (values i)
+  simp only [eq,payload,List.flatMap_def,List.map_ofFn]
+  rfl
+
+theorem payload_inj : Function.Injective (payload (rows := rows) (k := k)) := by
+  induction rows with
+  | zero => exact fun _ _ _ => funext fun i => Fin.elim0 i
+  | succ r ih =>
+    intro a b eq
+    simp only [payload,List.ofFn_succ,List.flatMap_cons] at eq
+    obtain ⟨first,rest⟩ := List.append_inj eq (by simp only [WireLeaf.payload_length])
+    have tail : (fun i : Fin r => a i.succ) = fun i : Fin r => b i.succ := ih rest
+    funext i
+    cases i using Fin.cases with
+    | zero => exact WireLeaf.payload_inj first
+    | succ i => exact congrFun tail i
+
+def frame (ctx : NativeRootMessage.Digest) (i : ℕ) (g : Fin rows → Block F k) : Input :=
+  ([87,72,71,49] ++ List.ofFn ctx) ++
+    (littleEndian 8 i ++ (littleEndian 8 (rows * 2^fold k) ++ payload g))
+
+theorem frame_inj (ctx : NativeRootMessage.Digest) (small : n-fold k ≤ 64)
+    (i j : Address k n) (a b : Fin rows → Block F k)
+    (eq : frame ctx i.val a = frame ctx j.val b) : i = j ∧ a = b := by
+  unfold frame at eq
+  obtain ⟨idx,data⟩ := List.append_inj (List.append_cancel_left eq)
+    (by simp only [littleEndian_length])
+  have fit (z : Address k n) : z.val < 256^8 :=
+    z.isLt.trans_le ((Nat.pow_le_pow_right (by decide : 0 < (2:ℕ)) small).trans (by decide))
+  have h := congrArg fromLittleEndian idx
+  rw [fromLittleEndian_littleEndian _ _ (fit i),fromLittleEndian_littleEndian _ _ (fit j)] at h
+  exact ⟨Fin.ext h,payload_inj (List.append_cancel_left data)⟩
+
+theorem frame_base (ctx : NativeRootMessage.Digest) (i j : ℕ) (g : Fin rows → Block F k)
+    (b : Fin (8 * 2^fold k) → InputIndexedOracle.Byte) :
+    frame ctx i g ≠ LeafROM.frame ctx k j b := by
+  intro eq
+  have bad : (71 : InputIndexedOracle.Byte) = 66 :=
+    congrArg (fun xs : Input => (xs.drop 2).headD 0) eq
+  exact (by decide : (71 : InputIndexedOracle.Byte) ≠ 66) bad
+
+theorem frame_node (ctx : NativeRootMessage.Digest) (i : ℕ) (g : Fin rows → Block F k)
+    (level pos : ℕ) (pair : WhirMultiProof.Pair) :
+    frame ctx i g ≠ WhirMultiProof.node level pos pair := by
+  intro eq
+  have bad : (87 : InputIndexedOracle.Byte) = 1 := congrArg (fun xs : Input => xs.headD 0) eq
+  exact (by decide : (87 : InputIndexedOracle.Byte) ≠ 1) bad
+
+variable {K : Type} [_root_.Field K] [Fintype K]
+
+theorem block_card (K : Type) [Fintype K] (rows k : ℕ) :
+    Fintype.card (Fin rows → Block K k) = Fintype.card K ^ (rows * 2^fold k) := by
+  rw [Nat.mul_comm rows, pow_mul]
+  simp [Block]
+
+def claim [Fintype D] (enc : (Fin rows → Block K k) → W)
+    (room : fold k ≤ n) (size : m = p+s) (w : K) (heads : Fin rows → Fin p → K)
+    (extra : Address k n → W → D) (strategy : (Address k n → D) → Game (Address k n) W D t q)
+    (out : Bool) (expand : Seed → Fin s → K) :=
+  guarantee enc extra (pack (fun i => PublicLeaf.word room size w (heads i)))
+    (pack (fun _ => PublicLeaf.word room size w 0)) strategy out
+    (fun seeds : Fin rows → Seed => fun i => expand (seeds i))
+
+theorem grouped {P T : Type} [Fintype D] [Nonempty D] (enc : (Fin rows → Block K k) → W)
+    (inj : Function.Injective enc) (room : fold k ≤ n) (size : m = p+s) (w : K)
+    (encoder : PlainHiding.Encoder K P T m n w) (fit : 2^k = m)
+    (root : IsPrimitiveRoot w (2^n)) (budget : (t+1)*4 ≤ s) (heads : Fin rows → Fin p → K)
+    (extra : Address k n → W → D) (strategy : (Address k n → D) → Game (Address k n) W D t q)
+    (out : Bool) (expand : Seed → Fin s → K) :
+    claim enc room size w heads extra strategy out expand := by
+  unfold claim
+  apply seeded enc inj
+  apply joint
+  intro i
+  exact uniform room encoder size fit root budget (heads i) 0
+
+open NativeFieldRepresentation (GoldWord goldValue)
+open NTTButterfly
+
+def buffer (domain : Usize) (count : domain.val = 2^n) (x : Fin m → F) : Slice GoldWord :=
+  ⟨List.ofFn (fun i : Fin (2^n) => (QuerySeed.word (PlainHiding.pad x i.val)).bv.toFin),
+    by rw [List.length_ofFn,← count]; scalar_tac⟩
+
+theorem buffer_exact (domain : Usize) (count : domain.val = 2^n) (x : Fin m → F) :
+    SparseFFT.pad goldValue 0 n m (buffer domain count x) =
+      DIF.window n 0 (PlainHiding.pad x) := by
+  funext i
+  have lt : i.val < (buffer domain count x).val.length := by
+    simp [buffer]
+  simp only [SparseFFT.pad,SparseFFT.read,List.getElem?_eq_getElem lt,Option.getD_some,
+    DIF.window,Nat.zero_add]
+  split
+  · simp only [buffer,List.getElem_ofFn]
+    exact QuerySeed.word_exact _
+  · simp [PlainHiding.pad, *]
+
+/-- The grouped path uses the zero-skipping serial FFT for each row. -/
+def serial {P : Type} (src : PlainHiding.Inputs F P m n) (cached : ℕ → Bool) (w : F) :
+    PlainHiding.Encoder F P (MatrixFold.Cube n → F) m n w where
+  toInputs := src
+  run b := SparseFFT.run goldValue 0 SparseFFT.goldPair cached n w
+    (buffer src.domain src.count (src.read b)) src.len
+  view := StagedFFT.output n
+  exact_fft := by
+    intro root b
+    let buf := buffer src.domain src.count (src.read b)
+    have len : buf.val.length = 2^n := by simp [buf,buffer]
+    obtain ⟨out,exec,eq⟩ := SparseFFT.evaluation goldValue 0 SparseFFT.goldPair SparseFFT.gold_law
+      cached n w root buf src.len len (by rw [len,src.size]; exact src.fits)
+    refine ⟨out,exec,?_⟩
+    intro i
+    rw [StagedFFT.output,dite_eq_left i.isLt]
+    have h := eq i
+    rw [src.size,buffer_exact] at h
+    exact h
+
+theorem gold [Fintype D] [Nonempty D] (hash : TaggedTree.Node D) (pad : D)
+    (cached : ℕ → Bool) (width vars initial bits : Usize) (x r : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (rows : ℕ) (heads : Fin rows → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (q : ℕ) (extra : Address k bits.val → Input → D)
+        (strategy : AuthPath.View D (bits.val-fold k) →
+          Game (Address k bits.val) Input D initial.val q)
+        (out : Bool) (expand : Seed → Fin suffix → F),
+        claim payload room size (DomainRoot.value r) heads extra
+          (fun labels => strategy (AuthPath.view hash pad labels)) out expand := by
+  rw [length,count] at fits
+  let encoder := serial (StagedFFT.inputs len domain length count fits) cached (DomainRoot.value r)
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars initial bits x r setup pass encoder
+  refine ⟨room,suffix,size,space,?_⟩
+  intro rows heads q extra strategy out expand
+  exact grouped payload payload_inj room size (DomainRoot.value r) encoder rfl
+    (DomainRoot.gold_accepted x r bits pass).2.2 (by omega) heads extra
+    (fun labels => strategy (AuthPath.view hash pad labels)) out expand
+
+end
+end lift_budget.GroupLeaf
+
+#print axioms lift_budget.GroupLeaf.count
+#print axioms lift_budget.GroupLeaf.joint
+#print axioms lift_budget.GroupLeaf.seeded
+#print axioms lift_budget.GroupLeaf.serialized
+#print axioms lift_budget.GroupLeaf.payload_inj
+#print axioms lift_budget.GroupLeaf.frame_inj
+#print axioms lift_budget.GroupLeaf.frame_base
+#print axioms lift_budget.GroupLeaf.frame_node
+#print axioms lift_budget.GroupLeaf.block_card
+#print axioms lift_budget.GroupLeaf.grouped
+#print axioms lift_budget.GroupLeaf.buffer_exact
+#print axioms lift_budget.GroupLeaf.serial
+#print axioms lift_budget.GroupLeaf.gold

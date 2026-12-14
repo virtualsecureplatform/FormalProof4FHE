@@ -123,6 +123,11 @@ def check_plain_claim_sources(source):
         (whir, "encode_table_evals", "5284e49f97199ecc61177f33d015c13b22169daab2c7ad5ac9c00f2fc954cef1"),
         (whir, "commit_with_rng", "b9743945bc4c1fb35fc67de17477d9349bebda16afbf95035b2dad74117d5ec9"),
         (core, "commit", "acbb47609e9e99cd47612006fefd3c0aa1b7230a502354d43d6a0a1e3f186369"),
+        (whir, "commit_group_with_rng", "e8d80ba9bb527ab758fe14adef0c4a39adda7004fa63cd9906e94ae06cdb19dc"),
+        (core, "commit_group", "10acdf2cdce1ef039430b36b03eda378c1415c4e9730a1fd34b4fde2960cf2f2"),
+        (core, "hash_plain_group_leaf", "92680b3d645f68b56b328972929c77d8490a84c942d06977c7b852cb85f71d36"),
+        (core, "hash_plain_group_leaves_8x", "c5c3a36c6084d6138b7ed5938c9c1877c4b78ee1f2482def49cd232526bfa43b"),
+        (core, "compute_plain_bound_root_for", "d4c6da9cd61acdfa8dcfd9637c266a7ae28dc522b661ab53f5b80f3ae3607237"),
         (core, "canonical_codeword", "827e34a282c3a97bd213b9a722f7a6af27aeab37fd726b734d2bd008461d2f6f"),
         (core, "hash_base_block", "40c69f5841e4254dfc5d2ba80bc5e25edcd4940f2c671f7d860f5444ab60ae66"),
         (core, "hash_base_blocks_8x", "5adc93315f0e7e9dc2c54c6829bd1c3ef05a46c13d4f3fe5f6c2de4b5abaadc5"),
@@ -1197,6 +1202,7 @@ def main():
       + "\n" + proof.with_name("LiftBlockGuess.lean.in").read_text()
       + "\n" + proof.with_name("LiftPublicLeaf.lean.in").read_text()
       + "\n" + proof.with_name("LiftWireLeaf.lean.in").read_text()
+      + "\n" + proof.with_name("LiftGroupLeaf.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1390,6 +1396,10 @@ def main():
         "WireLeaf.payload_length", "WireLeaf.bytes_exact", "WireLeaf.frame_inj",
         "WireLeaf.run_eq", "WireLeaf.sim_eq", "WireLeaf.canonical", "WireLeaf.transfer",
         "WireLeaf.gold",
+        "GroupLeaf.count", "GroupLeaf.joint", "GroupLeaf.seeded", "GroupLeaf.serialized",
+        "GroupLeaf.payload_inj", "GroupLeaf.frame_inj", "GroupLeaf.frame_base", "GroupLeaf.frame_node",
+        "GroupLeaf.block_card", "GroupLeaf.grouped", "GroupLeaf.buffer_exact", "GroupLeaf.serial",
+        "GroupLeaf.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
