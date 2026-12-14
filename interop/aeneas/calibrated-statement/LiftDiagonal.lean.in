@@ -1,0 +1,489 @@
+namespace lift_budget.Diagonal
+open FormalProof4FHE.HasteBoots
+open StagedFFT (F)
+open WhirGoldFour (K basis)
+open WhirAuxLinear (Ledger Terminal combine)
+open WhirStageWeights (Book End Valid blind install auxCols gateCols packed)
+open WhirOtp (Memory pad)
+open AuxFour (Front Weights Stage inner)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {n m l : ℕ}
+
+/-- Restrict the diagonal calculation to the active prefix by extending
+it with zeros. Each row's own quartic blind slot is cleared. -/
+def extend {A : Type} [Zero A] (x : Fin m → A) (i : ℕ) :=
+  if h : i < m then x ⟨i,h⟩ else 0
+
+theorem truncate (x : Fin m → F) (w : ℕ → K) (fit : m ≤ l) :
+    inner (fun i => w i.val) x = ∑ j ∈ Finset.range l, extend x j • w j := by
+  calc
+    _ = ∑ i : Fin m, extend x i.val • w i.val := by
+      simp only [AuxFour.inner,MaskedBatch.dot,LinearMap.sum_apply,LinearMap.smul_apply,
+        LinearMap.proj_apply,Function.comp_apply,smul_eq_mul]
+      apply Finset.sum_congr rfl
+      intro i _
+      simp [extend,Algebra.smul_def,mul_comm]
+    _ = ∑ j ∈ Finset.range m, extend x j • w j :=
+      Fin.sum_univ_eq_sum_range (fun j => extend x j • w j) m
+    _ = _ := by
+      refine Finset.sum_subset (Finset.range_mono fit) ?_
+      intro j _ hj
+      simp only [Finset.mem_range] at hj
+      simp [extend,hj]
+
+def memory (front : Front) (u : Stage) : Memory := extend (front u)
+
+theorem clear (front : Front) (u : Stage) : pad (memory front u) (blind u) = 0 := by
+  have h : 32264 ≤ blind u := by
+    rw [(WhirStageWeights.layout u).2.1,(WhirStageWeights.layout u).1]
+    omega
+  have eq : (fun i : Fin 4 => memory front u (blind u+i.val)) = 0 := by
+    funext i
+    simp [memory,extend,show ¬ blind u+i.val < 32264 by omega]
+  rw [pad,eq,map_zero]
+
+variable (front : Front) (b : Book n) (t : End) (z g : K)
+
+def ledger := b.bind (memory front 0) (memory front 3)
+def terminal := t.bind (memory front 0) (memory front 3)
+
+/-- The last dummy gate multiplies zero by zero. Its masked output
+and the corresponding auxiliary pad therefore cancel. -/
+structure Honest : Prop where
+  anchor : pad (memory front 0) b.j4Mask = pad (memory front 3) b.j4Gate
+  equations : ∀ i, (b.equations i).value (memory front 0) (memory front 3) = 0
+
+theorem balanced (honest : Honest front b) :
+    (ledger front b).auxValue z = -((ledger front b).constant z + (ledger front b).gateValue z) := by
+  have zero : (ledger front b).coefficients = 0 := by
+    funext i
+    refine Fin.cases ?_ (fun j => ?_) i
+    · simp only [Ledger.coefficients,Fin.cons_zero,ledger,Book.bind,clear,honest.anchor,
+        Pi.zero_apply]
+      ring
+    · rw [Ledger.coefficients,Fin.cons_succ]; exact honest.equations j
+  have eq := (ledger front b).ledger z ((ledger front b).gateValue z)
+  rw [zero,sub_self,add_zero] at eq
+  exact sub_eq_zero.mp (eq.symm.trans (by simp [combine]))
+
+theorem columns (honest : Honest front b)
+    (y : t.y = (ledger front b).gateValue z)
+    (valid : (terminal front t).Consistent) (nz : t.rho ≠ 0) :
+    (terminal front t).actual0 (ledger front b) z = (t.bind 0 0).claim0 (b.bind 0 0) z ∧
+    (terminal front t).actual3 (ledger front b) z = (t.bind 0 0).claim3 := by
+  obtain ⟨a,b',c,d,s,e⟩ := valid
+  have mask : (terminal front t).sentMask = (terminal front t).maskEval := by
+    unfold Terminal.sentMask
+    rw [e,a,b',c,d,add_sub_cancel_left,mul_comm]
+    exact inv_mul_cancel_left₀ nz _
+  have sum : (terminal front t).initial * (terminal front t).rho⁻¹ =
+      (terminal front t).maskSum := by
+    rw [s,mul_comm]
+    exact inv_mul_cancel_left₀ nz _
+  have lin := balanced front b z honest
+  rw [← y] at lin
+  have av := add_sub_cancel_left (terminal front t).publicA (terminal front t).auxA
+  have bv := add_sub_cancel_left (terminal front t).publicB (terminal front t).auxB
+  rw [← a] at av
+  rw [← b'] at bv
+  constructor
+  · funext i
+    fin_cases i
+    · exact lin
+    · exact av.symm
+    · exact bv.symm
+    · exact d.symm
+    · exact mask.symm
+    · exact sum.symm
+  · funext i
+    fin_cases i
+    · exact y.symm
+    · exact c.symm
+
+def aux := install (packed (auxCols b t z) g) (blind 0)
+def gate := install (packed (gateCols b t z) g) (blind 3)
+
+theorem ends (fit : Valid b t) (honest : Honest front b)
+    (y : t.y = (ledger front b).gateValue z)
+    (valid : (terminal front t).Consistent) (nz : t.rho ≠ 0) :
+    AuxFour.inner (fun i => aux b t z g i.val) (front 0) =
+        combine ((t.bind 0 0).claim0 (b.bind 0 0) z) g ∧
+    AuxFour.inner (fun i => gate b t z g i.val) (front 3) =
+        combine (t.bind 0 0).claim3 g := by
+  obtain ⟨a,c⟩ := columns front b t z honest y valid nz
+  rw [truncate _ (aux b t z g) (by decide : 32264 ≤ 2^15),
+    truncate _ (gate b t z g) (by decide : 32264 ≤ 2^15),← a,← c]
+  exact ⟨WhirStageWeights.aux_eval b t z g fit (memory front 0) (memory front 3),
+    WhirStageWeights.gate_eval b t z g fit (memory front 0) (memory front 3)⟩
+
+theorem prefix_sum (x : Fin l → F) (w : Fin m → K) (fit : m ≤ l) :
+    AuxFour.inner (fun i => extend w i.val) x =
+      AuxFour.inner w (fun j => x (Fin.castLE fit j)) := by
+  rw [truncate x (extend w) le_rfl]
+  have eq : (∑ i ∈ Finset.range m, extend x i • extend w i) =
+      ∑ i ∈ Finset.range l, extend x i • extend w i := by
+    refine Finset.sum_subset (Finset.range_mono fit) ?_
+    intro j _ hj
+    simp only [Finset.mem_range] at hj
+    simp [extend,hj]
+  rw [← eq,← Fin.sum_univ_eq_sum_range (fun i => extend x i • extend w i) m]
+  simp only [AuxFour.inner,MaskedBatch.dot,LinearMap.sum_apply,LinearMap.smul_apply,
+    LinearMap.proj_apply,Function.comp_apply,smul_eq_mul]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp [extend,lt_of_lt_of_le i.isLt fit,Algebra.smul_def,mul_comm,Fin.castLE]
+
+/-- The registered value count excludes the four extra mask words.
+Rust appends one basis element per lane before taking the dot product. -/
+structure Mult where
+  count : ℕ
+  weights : Fin count → K
+  fit : count+4 ≤ 32264
+
+def Mult.full (a : Mult) := Fin.append a.weights (fun i : Fin 4 => basis i)
+def Mult.input (a : Mult) (x : Fin 32264 → F) (i : Fin a.count) :=
+  x (Fin.castLE a.fit (Fin.castAdd 4 i))
+def Mult.slot (a : Mult) (x : Fin 32264 → F) :=
+  basis.equivFun.symm fun i => x (Fin.castLE a.fit (Fin.natAdd a.count i))
+def Mult.claim (a : Mult) (x : Fin 32264 → F) :=
+  AuxFour.inner a.weights (a.input x) + a.slot x
+
+theorem mult (a : Mult) (x : Fin 32264 → F) :
+    AuxFour.inner (fun i => extend a.full i.val) x = a.claim x := by
+  rw [prefix_sum _ _ a.fit]
+  let tail := fun i : Fin 4 => x (Fin.castLE a.fit (Fin.natAdd a.count i))
+  have eq : (fun j => x (Fin.castLE a.fit j)) = Fin.append (a.input x) tail := by
+    funext i
+    refine Fin.addCases (fun j => ?_) (fun j => ?_) i
+    · rw [Fin.append_left]; rfl
+    · rw [Fin.append_right]
+  rw [eq,Mult.full,AuxFour.append,Mult.claim]
+  congr 1
+  rw [Mult.slot,basis.equivFun_symm_apply]
+  simp only [AuxFour.inner,MaskedBatch.dot,LinearMap.sum_apply,LinearMap.smul_apply,
+    LinearMap.proj_apply,Function.comp_apply,smul_eq_mul]
+  apply Finset.sum_congr rfl
+  intro j _
+  simp [tail,Algebra.smul_def,mul_comm]
+
+
+variable (br ks : Mult)
+
+def weights : Weights :=
+  ![fun i => aux b t z g i.val,fun i => extend br.full i.val,
+    fun i => extend ks.full i.val,fun i => gate b t z g i.val]
+
+def announced (c₁ c₂ : K) : Stage → K :=
+  ![combine ((t.bind 0 0).claim0 (b.bind 0 0) z) g,c₁,c₂,combine (t.bind 0 0).claim3 g]
+
+theorem four (x : Stage → Fin l → F) (a b c d : Fin l → K) (u v w y : K)
+    (ha : AuxFour.inner a (x 0) = u) (hb : AuxFour.inner b (x 1) = v)
+    (hc : AuxFour.inner c (x 2) = w) (hd : AuxFour.inner d (x 3) = y) :
+    (fun i : Fin 4 => AuxFour.inner (![a,b,c,d] i) (x i)) = ![u,v,w,y] := by
+  funext i
+  fin_cases i
+  · exact ha
+  · exact hb
+  · exact hc
+  · exact hd
+
+theorem diagonal (fit : Valid b t) (honest : Honest front b)
+    (y : t.y = (ledger front b).gateValue z)
+    (valid : (terminal front t).Consistent) (nz : t.rho ≠ 0) :
+    (AuxFour.split (AuxFour.base front (weights b t z g br ks))).1 =
+      announced b t z g (br.claim (front 1)) (ks.claim (front 2)) := by
+  obtain ⟨a,c⟩ := ends front b t z g fit honest y valid nz
+  have f := four front _ _ _ _ _ _ _ _ a (mult br (front 1)) (mult ks (front 2)) c
+  unfold announced weights
+  simp only [AuxFour.split,AuxFour.base,Equiv.coe_fn_mk]
+  exact f
+
+open WhirGateLayout (Circuit Round affine atPoint maskValue sw ew eqTable book)
+open WhirGateCubic (bits gap masked Correct Vec equality)
+open WhirGateMask (Cube point)
+open WhirGateSteps (total line horner boolean Recurrence Msg)
+variable {k d : ℕ} (c : Circuit n m k) (a h : Memory)
+
+theorem padded (v : Vec d) (le : d ≤ 2^k) (j : Fin (2^k)) (hj : d ≤ j.val) :
+    atPoint (point (bits k j.val)) v = 0 := by
+  apply Finset.sum_eq_zero
+  intro i _
+  have diff : bits k i.val ≠ bits k j.val := by
+    intro eq
+    have := WhirGateCubic.inject _ _ (i.isLt.trans_le le) j.isLt eq
+    omega
+  obtain ⟨p,hp⟩ := Function.ne_iff.mp diff
+  have zero : eqTable (point (bits k j.val)) i.val = 0 := by
+    apply Finset.prod_eq_zero (Finset.mem_univ p)
+    simp only [point,bits] at hp ⊢
+    by_cases hi : i.val.testBit p.val = true <;> by_cases hj : j.val.testBit p.val = true <;> simp_all
+  rw [zero,zero_mul]
+
+def Padding := ∀ j : Fin (2^k), m+1 ≤ j.val → pad h (j.val*4) = 0
+
+theorem zero_gap (gates : Correct c a h) (zeros : Padding (m := m) (k := k) h)
+    (u : Cube k) : gap c a h (point u) = 0 := by
+  have onto : Function.Bijective (fun j : Fin (2^k) => bits k j.val) := by
+    refine (Fintype.bijective_iff_injective_and_card _).mpr ⟨?_,by simp [Cube]⟩
+    exact fun i j eq => Fin.ext (WhirGateCubic.inject _ _ i.isLt j.isLt eq)
+  obtain ⟨j,rfl⟩ := onto.2 u
+  rw [gap,WhirGateCubic.at_bits _ (le_refl (2^k)) j,zero_add]
+  by_cases hj : j.val < m+1
+  · let i : Fin (m+1) := ⟨j.val,hj⟩
+    rw [WhirGateCubic.at_bits _ c.padded i,WhirGateCubic.at_bits _ c.padded i,
+      WhirGateCubic.at_bits _ c.padded i,gates]
+    exact sub_self _
+  · have le := Nat.le_of_not_gt hj
+    rw [padded _ c.padded j le,padded _ c.padded j le,padded _ c.padded j le,zeros j le]
+    ring
+
+
+variable (r x : Vec k) (rho : K)
+
+def observe : Fin 4 → K :=
+  ![atPoint x (fun j => affine a (c.gates j).a),
+    atPoint x (fun j => affine a (c.gates j).b),
+    atPoint x (fun j : Fin (2^k) => pad h (0+j.val*4)),
+    atPoint x (fun j => pad a (c.gates j).offset)]
+
+def result (y : K) : Round k where
+  y := y
+  r := r
+  z := x
+  rho := rho
+  sent := observe c a h x
+  initial := ∑ u : Cube k, masked c a h r rho (point u)
+  current := masked c a h r rho x
+
+theorem initial (gates : Correct c a h) (zeros : Padding (m := m) (k := k) h) :
+    (∑ u : Cube k, masked c a h r rho (point u)) = rho * maskValue a c.gm (sw (k := k)) := by
+  simp only [masked,zero_gap c a h gates zeros,mul_zero,zero_add,
+    ← Finset.mul_sum,WhirGateMask.boolean_sum]
+
+theorem correct (y : K) (gates : Correct c a h) (zeros : Padding (m := m) (k := k) h) :
+    ((WhirGateLayout.terminal c (result c a h r x rho y)).bind a h).Consistent := by
+  simp only [Terminal.Consistent,End.bind,WhirGateLayout.terminal,Matrix.cons_val_zero,
+    Matrix.cons_val_one,
+    show ∀ a b c d e : WhirOtp.Terms, ![a,b,c,d,e] 2 = c from fun _ _ _ _ _ => rfl,
+    show ∀ a b c d e : WhirOtp.Terms, ![a,b,c,d,e] 3 = d from fun _ _ _ _ _ => rfl,
+    show ∀ a b c d e : WhirOtp.Terms, ![a,b,c,d,e] 4 = e from fun _ _ _ _ _ => rfl,
+    WhirGateLayout.value,WhirGateLayout.coeffs,WhirOtp.eval_block,result,observe,
+    initial c a h r rho gates zeros]
+  simp only [masked,gap,equality,atPoint,affine,mul_add,Finset.sum_add_distrib,maskValue]
+  exact ⟨trivial,trivial,rfl,rfl,trivial,trivial⟩
+
+theorem cubic (i : Fin k) :
+    ∃ p : Msg, ∀ y, line (masked c a h r rho) x i y = 2^(i.val+1)*horner p y := by
+  obtain ⟨p,deg,eq⟩ := WhirGateCubic.sums
+    (fun u y => masked c a h r rho (WhirGateCubic.cut x i u y))
+    (fun u => WhirGateCubic.cubic x i u c a h r rho)
+  let d : K := 2^(i.val+1)
+  have ne : d ≠ 0 := pow_ne_zero _ WhirGoldFour.two
+  refine ⟨fun j => p.coeff j.val / d,?_⟩
+  intro y
+  unfold line
+  have hy := eq y
+  dsimp only at hy
+  rw [← hy,p.eval_eq_sum_range' (Nat.lt_succ_of_le deg)]
+  change _ = d * _
+  simp [Finset.sum_range_succ,horner]
+  field_simp
+  ring
+
+/-- All repeated Boolean prefixes in the line sum have the same value.
+Dividing by their multiplicity gives the prover's running claim. -/
+def running (f : Vec k → K) (x : Vec k) (j : ℕ) := total f x j / 2^j
+
+theorem scaled (f : Vec k → K) (x : Vec k) (j : ℕ) :
+    total f x j = 2^j * running f x j :=
+  (mul_div_cancel₀ _ (pow_ne_zero _ WhirGoldFour.two)).symm
+
+theorem trace (y : K) :
+    ∃ p : Fin k → Msg, Recurrence (result c a h r x rho y) p
+      (running (masked c a h r rho) x) := by
+  choose p hp using cubic c a h r x rho
+  refine ⟨p,⟨?_,?_,?_,?_⟩⟩
+  · simp [running,total,WhirGateSteps.empty_point,result]
+  · intro i
+    apply mul_left_cancel₀ (pow_ne_zero (i.val+1) WhirGoldFour.two)
+    rw [pow_succ,mul_comm _ (2:K),mul_assoc,← scaled,← WhirGateSteps.split_sum,
+      hp i 0,hp i 1,← mul_add,WhirGateSteps.endpoints,pow_succ,mul_comm _ (2:K)]
+  · intro i
+    apply mul_left_cancel₀ (pow_ne_zero (i.val+1) WhirGoldFour.two)
+    rw [← scaled]
+    simpa only [total,WhirGateSteps.next,line,result] using hp i (x i)
+  · simp [running,total,WhirGateSteps.full,result,Cube,nsmul_eq_mul,
+      mul_div_cancel_left₀ _ (pow_ne_zero _ WhirGoldFour.two)]
+
+/-- The padded gate table stores the four coefficients of each
+masked product, then zeros up to the next power of two. -/
+def product (j : ℕ) : K :=
+  if hj : j < m+1 then
+    let q := c.gates ⟨j,hj⟩
+    affine a q.a * affine a q.b + pad a q.offset
+  else 0
+
+def gateRow (rest : Fin 32264 → F) (i : Fin 32264) : F :=
+  if i.val < 2^k * 4 then
+    basis.equivFun (product c a (i.val/4)) ⟨i.val%4,by omega⟩
+  else rest i
+
+variable (rest : Fin 32264 → F)
+
+theorem read_gate (j : ℕ) (hj : j < 2^k) :
+    pad (extend (gateRow c a rest)) (j*4) = product c a j := by
+  have cap : 2^k*4 ≤ 32264 := c.capacity.trans_eq (WhirStageWeights.layout 0).1
+  rw [pad,LinearEquiv.symm_apply_eq]
+  funext i
+  have lt : j*4+i.val < 2^k*4 := by omega
+  simp only [extend,dite_eq_left (lt.trans_le cap),gateRow,ite_eq_left lt,
+    show (j*4+i.val)/4 = j by omega]
+  apply congrArg (basis.equivFun (product c a j))
+  exact Fin.ext (by dsimp; omega)
+
+theorem computed :
+    Correct c a (extend (gateRow c a rest)) ∧
+    Padding (m := m) (k := k) (extend (gateRow c a rest)) := by
+  constructor
+  · intro j
+    rw [read_gate c a rest j.val (j.isLt.trans_le c.padded)]
+    simp [product,j.isLt]
+  · intro j hj
+    rw [read_gate c a rest j.val j.isLt]
+    simp [product,Nat.not_lt.mpr hj]
+
+/-- Witness conditions before batching. The gate table must contain
+the masked products, including zero padding up to the next power of two. -/
+def Honesty (front : Front) (c : Circuit n m k) :=
+  (∀ i, (c.equations i).value (memory front 0) (memory front 3) = 0) ∧
+  affine (memory front 0) (c.gates (Fin.last m)).a = 0 ∧
+  ∃ rest, front 3 = gateRow c (memory front 0) rest
+
+theorem ready (ok : Honesty front c) :
+    Honest front (book c) ∧ Correct c (memory front 0) (memory front 3) ∧
+      Padding (m := m) (k := k) (memory front 3) := by
+  obtain ⟨eqs,last,rest,stored⟩ := ok
+  have same : memory front 3 = extend (gateRow c (memory front 0) rest) := congrArg extend stored
+  have both := computed c (memory front 0) rest
+  rw [← same] at both
+  refine ⟨⟨?_,eqs⟩,both⟩
+  have h := both.1 (Fin.last m)
+  rw [last,zero_mul] at h
+  exact (sub_eq_zero.mp h.symm).symm
+
+def derived :=
+  result c (memory front 0) (memory front 3) r x rho ((ledger front (book c)).gateValue z)
+
+theorem generated (ok : Honesty front c) (nz : rho ≠ 0) :
+    let msg := WhirGateLayout.terminal c (derived front z c r x rho)
+    (AuxFour.split (AuxFour.base front (weights (book c) msg z g br ks))).1 =
+      announced (book c) msg z g (br.claim (front 1)) (ks.claim (front 2)) := by
+  obtain ⟨honest,gates,zeros⟩ := ready front c ok
+  exact diagonal front (book c) _ z g br ks (WhirGateLayout.valid c _) honest rfl
+    (correct c _ _ r x rho _ gates zeros) nz
+
+structure StageData (n m k : ℕ) where
+  circuit : Circuit n m k
+  linear : K
+  fold : K
+  br : Mult
+  ks : Mult
+  r : Vec k
+  x : Vec k
+  rho : K
+
+structure Public (k : ℕ) where
+  gate : Round k
+  br : K
+  ks : K
+
+variable (s : StageData n m k)
+
+def publish : Public k :=
+  ⟨derived front s.linear s.circuit s.r s.x s.rho,
+   s.br.claim (front 1),s.ks.claim (front 2)⟩
+
+def exposed (pub : Public k) :=
+  announced (book s.circuit) (WhirGateLayout.terminal s.circuit pub.gate)
+    s.linear s.fold pub.br pub.ks
+
+def rowWeights (pub : Public k) :=
+  weights (book s.circuit) (WhirGateLayout.terminal s.circuit pub.gate)
+    s.linear s.fold s.br s.ks
+
+open Unblinded (Session View)
+
+variable {q : ℕ} (session : Public k → Session d 106 q) (stage : View d → StageData n m k)
+
+/-- Specialize the continuation to the current public messages.
+The four stage weight vectors are built from the ledger and gate round. -/
+def adapt (wire : View d → Public k) : Session d 106 q where
+  weights h := rowWeights (stage h) (wire h)
+  beta h := (session (wire h)).beta h
+  eta cs h := (session (wire h)).eta cs h
+  see cs h := (session (wire h)).see cs h
+
+def messages (h : View d) := publish front (stage h)
+
+theorem public_diag (ok : ∀ h, Honesty front (stage h).circuit)
+    (nz : ∀ h, (stage h).rho ≠ 0) :
+    Unblinded.diag (adapt session stage (messages front stage)) front =
+      fun h => exposed (stage h) (messages front stage h) := by
+  funext h
+  exact generated front (stage h).linear (stage h).fold (stage h).br (stage h).ks
+    (stage h).circuit (stage h).r (stage h).x (stage h).rho (ok h) (nz h)
+
+/-- Use the four announced claims in the shared leaf bound.
+The wire is a function of the labels, fixed before pad reindexing. -/
+theorem gold (ctx : NativeRootMessage.Digest) (extra : InputIndexedOracle.Input → NativeRootMessage.Digest)
+    (out : Bool) (cached : ℕ → Bool) (bits : Usize) (x root : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (lengthOk : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : PlainHiding.fold 15 ≤ bits.val,
+      ∀ (session : Public k → Session bits.val 106 q) (stage : View bits.val → StageData n m k)
+        (front : Front), (∀ h, Honesty front (stage h).circuit) →
+        (∀ h, (stage h).rho ≠ 0) →
+      let wire := messages front stage
+      let sess := adapt session stage wire
+      Fintype.card (AdaptiveBlocks.Block F 15) *
+        (∑ y, Unblinded.real ctx extra (DomainRoot.value root) out sess front room
+          (AuxFour.raw.symm y)) ≤
+      Fintype.card (Stage → K) * ∑ cs, Unblinded.cost ctx extra (DomainRoot.value root)
+        out sess room (fun h => exposed (stage h) (wire h)) (fun _ => cs) := by
+  obtain ⟨room,main⟩ := Unblinded.gold (q := q) ctx extra out cached bits x root pass
+    len domain lengthOk dim fits
+  refine ⟨room,?_⟩
+  intro session stage front ok nz
+  have h := main (adapt session stage (messages front stage)) front
+  rw [public_diag front session stage ok nz] at h
+  exact h
+
+end
+end lift_budget.Diagonal
+
+#print axioms lift_budget.Diagonal.truncate
+#print axioms lift_budget.Diagonal.clear
+#print axioms lift_budget.Diagonal.balanced
+#print axioms lift_budget.Diagonal.columns
+#print axioms lift_budget.Diagonal.ends
+#print axioms lift_budget.Diagonal.prefix_sum
+#print axioms lift_budget.Diagonal.mult
+#print axioms lift_budget.Diagonal.four
+#print axioms lift_budget.Diagonal.diagonal
+#print axioms lift_budget.Diagonal.padded
+#print axioms lift_budget.Diagonal.zero_gap
+#print axioms lift_budget.Diagonal.initial
+#print axioms lift_budget.Diagonal.correct
+#print axioms lift_budget.Diagonal.cubic
+#print axioms lift_budget.Diagonal.scaled
+#print axioms lift_budget.Diagonal.trace
+#print axioms lift_budget.Diagonal.read_gate
+#print axioms lift_budget.Diagonal.computed
+#print axioms lift_budget.Diagonal.ready
+#print axioms lift_budget.Diagonal.generated
+#print axioms lift_budget.Diagonal.public_diag
+#print axioms lift_budget.Diagonal.gold
