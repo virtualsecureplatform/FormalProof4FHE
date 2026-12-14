@@ -1,0 +1,207 @@
+namespace lift_budget.GateWords
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open Coordinates (Row decode ext4 atIndex)
+open Transpose (stored)
+open alloc.vec (Vec)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable (rows : Slice Row)
+
+def coord (j : ℕ) := norm ((atIndex rows (j/4)) ⟨j%4,by omega⟩)
+
+theorem fill (stop j : Usize) (size : stop.val = rows.val.length*4)
+    (le : j.val ≤ stop.val) (v : Vec U64)
+    (h : v.val = (List.range j.val).map (coord rows)) :
+    ∃ out, gate_words_loop ops ext4 4#usize rows v stop j = ok out ∧
+      out.val = (List.range stop.val).map (coord rows) := by
+  induction rem : stop.val-j.val generalizing v j with
+  | zero =>
+    have done : ¬ j < stop := by change ¬ j.val < stop.val;omega
+    refine ⟨v,?_,by rwa [show stop.val = j.val by omega]⟩
+    unfold gate_words_loop
+    rw [loop]
+    unfold gate_words_loop.body
+    simp only [ite_eq_right done]
+  | succ n ih =>
+    have go : j < stop := by change j.val < stop.val;omega
+    have lim : stop.val ≤ Usize.max := by scalar_tac
+    have four : (4#usize).val = 4 := by decide
+    obtain ⟨q,eq,vq⟩ := WP.spec_imp_exists (Usize.div_spec j (y := 4#usize) (by decide))
+    obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.rem_spec j (y := 4#usize) (by decide))
+    rw [four] at vq vd
+    have lt : q.val < rows.val.length := by omega
+    obtain ⟨r,er,hr⟩ := WP.spec_imp_exists (Slice.index_usize_spec rows q lt)
+    have ar : BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.as_base_slice (D := 4#usize) ops r = ok (Array.to_slice r.value) := rfl
+    obtain ⟨x,ex,hx⟩ := WP.spec_imp_exists (Slice.index_usize_spec (Array.to_slice r.value) d
+      (by change d.val < r.value.val.length;rw [Coordinates.row_length];omega))
+    have same : norm x = coord rows j.val := by
+      unfold coord atIndex
+      rw [← vq,List.getElem?_eq_getElem lt,Option.getD_some,← hr,hx]
+      change norm (r ⟨d.val,by omega⟩) = _
+      simp only [vd]
+    obtain ⟨w,ew,hw⟩ := WP.spec_imp_exists (Vec.push_spec v (norm x)
+      (by rw [h,List.length_map,List.length_range];omega))
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by omega))
+    rw [one] at vn
+    obtain ⟨out,tail,post⟩ := ih next (by omega) w
+      (by rw [hw,h,same,vn,List.range_succ,List.map_append];rfl) (by omega)
+    refine ⟨out,?_,post⟩
+    unfold gate_words_loop
+    rw [loop]
+    unfold gate_words_loop.body
+    have canon : Goldilocks.Insts.Lift_budgetField.canonicalized x = ok (norm x) := scalar_exact x
+    simpa only [gate_words_loop,gate_words_loop.body,ite_eq_left go,eq,er,ar,ed,ex,
+      canon,ew,en,bind_tc_ok] using tail
+
+theorem words (full : Usize) (cap : rows.val.length*4 ≤ Usize.max) :
+    ∃ out, gate_words ops ext4 rows full = ok out ∧
+      out.val = (List.range (rows.val.length*4)).map (coord rows) := by
+  have four : (4#usize).val = 4 := by decide
+  have len : rows.len.val = rows.val.length := rfl
+  obtain ⟨stop,es,vs⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := rows.len) (y := 4#usize) (by rwa [len,four]))
+  rw [len,four] at vs
+  have deg : ext4.D = ok 4#usize := Coordinates.degree
+  unfold gate_words
+  rw [deg,bind_tc_ok,es,bind_tc_ok,← vs]
+  exact fill rows stop 0#usize vs (by change 0 ≤ _;omega) _ rfl
+
+open StagedFFT (F)
+open WhirGateLayout (Circuit)
+open GateColumns (column holds Four)
+open Diagonal (memory product gateRow)
+open AuxFour (Front)
+
+variable {n m k : ℕ} (c : Circuit n m k) (a : WhirOtp.Memory)
+
+def packed (v : Vec U64) (rest : Fin 32264 → F) (i : Fin 32264) :=
+  if i.val < v.val.length then stored (v.val[i.val]?.getD 0#u64) else rest i
+
+theorem serialize (full : Usize) (cap : 2^k*4 ≤ Usize.max)
+    (h : rows.val.map decode = (List.range (2^k)).map (product c a)) :
+    ∃ v, gate_words ops ext4 rows full = ok v ∧ v.val.length = 2^k*4 ∧
+      (∀ x ∈ v.val, x.val < NativeFields.goldilocksModulus) ∧
+      ∀ rest, packed v rest = gateRow c a rest := by
+  have sz := congrArg List.length h
+  simp only [List.length_map,List.length_range] at sz
+  obtain ⟨v,run,hv⟩ := words rows full (by rwa [sz])
+  rw [sz] at hv
+  refine ⟨v,run,by rw [hv,List.length_map,List.length_range],?_,?_⟩
+  · intro x hx
+    rw [hv,List.mem_map] at hx
+    obtain ⟨j,_,rfl⟩ := hx
+    exact (norm_value _).1
+  intro rest
+  funext i
+  rw [packed,gateRow,hv,List.length_map,List.length_range]
+  split
+  next lt =>
+    have bound : i.val/4 < 2^k := by omega
+    have idx : decode (atIndex rows (i.val/4)) = product c a (i.val/4) := by
+      have eq := congrArg (fun l : List K => l[i.val/4]?) h
+      simp only [List.getElem?_map,List.getElem?_range,bound,Option.map_some] at eq
+      have hr : i.val/4 < rows.val.length := by omega
+      rw [List.getElem?_eq_getElem hr,Option.map_some] at eq
+      rw [atIndex,List.getElem?_eq_getElem hr,Option.getD_some]
+      exact Option.some.inj eq
+    rw [List.getElem?_eq_getElem (by simp [lt]),Option.getD_some,List.getElem_map,
+      List.getElem_range,coord]
+    have keep (x : U64) : stored (norm x) = stored x := (norm_value x).2
+    rw [keep,QuerySeed.coordinate,idx]
+  next => rfl
+
+
+def install (front : Front) (c : Circuit n m k) : Front :=
+  Function.update front 3 (gateRow c (memory front 0) (front 3))
+
+theorem unchanged (front : Front) : memory (install front c) 0 = memory front 0 := by
+  simp [memory,install,show (0 : AuxFour.Stage) ≠ 3 by decide]
+
+theorem as_input {f : ℕ → K} {w : ℕ} (cap : w ≤ Usize.max) {v : Vec Row}
+    (h : column f w v) : v.val.map decode = (GateUpdate.input w cap f).val := by
+  rw [h]
+  apply List.ext_getElem
+  · simp [GateUpdate.input]
+  · intro i hi _
+    simp [GateUpdate.input]
+
+def matchesRows (t : Four) (b : GateUpdate.Rows) :=
+  t.1.val.map decode = b.2.1.val ∧ t.2.1.val.map decode = b.2.2.1.val ∧
+  t.2.2.1.val.map decode = b.2.2.2.1.val ∧ t.2.2.2.val.map decode = b.2.2.2.2.val
+
+theorem initial (front : Front) (t : Four) (h : holds (memory front 0) c (2^k) t) (r : Fin k → K) :
+    matchesRows t (GateUpdate.initial c (memory (install front c) 0)
+      (memory (install front c) 3) r) := by
+  rw [unchanged]
+  have hp : column (GateFold.extend (GateFold.output (k := k) (memory (install front c) 3)))
+      (2^k) t.2.2.1 := by
+    rw [column,h.2.2.1]
+    apply List.map_congr_left
+    intro i hi
+    rw [List.mem_range] at hi
+    simp only [GateFold.extend,dite_eq_left hi,GateFold.output,Nat.zero_add,memory,
+      install,Function.update_self]
+    exact (Diagonal.read_gate c (memory front 0) (front 3) i hi).symm
+  exact ⟨as_input (GateUpdate.capacity c) h.1,as_input (GateUpdate.capacity c) h.2.1,as_input (GateUpdate.capacity c) hp,as_input (GateUpdate.capacity c) h.2.2.2⟩
+
+open GateColumns (Records assign scale mul plus zero)
+open Diagonal (StageData)
+open InputIndexedOracle (Input)
+open WhirGateLoop (Checks Run)
+open GateUpdate (minus times)
+open GateEquality (args)
+
+/-- Install the computed masked products in stage three. The suffix is arbitrary.
+All five initial fold columns refer to the same successful execution. -/
+theorem online [NeZero k] (cp : core.marker.Copy K) (xs : Slice U64)
+    (gs : Slice (RecordedGate Row)) (full : Usize) (front : Front)
+    (src : GateFold.Source n m k) {res : Input × StageData n m k}
+    (pass : (GateFold.execute (install front src.params.circuit) src).1 = some res)
+    (data : MaskRead.represents xs (memory front 0)) (records : Records src.params.circuit gs) :
+    let f := install front src.params.circuit
+    ∃ (w : Usize) (t : Four), ∃ v r z, ∃ buf : Fin k → GateUpdate.Rows, ∃ ys accs fit,
+      w.val = 2^k ∧ gate_columns ops ext4 assign scale mul plus xs gs w zero = ok t ∧
+      gate_words ops ext4 (Vec.deref t.2.2.1) full = ok v ∧ v.val.length = 2^k*4 ∧
+      (∀ x ∈ v.val, x.val < NativeFields.goldilocksModulus) ∧ packed v (front 3) = f 3 ∧
+      matchesRows t (buf 0) ∧
+      build_eq_table cp minus times (args res.2.r (GateUpdate.capacity res.2.circuit)) 1 = ok r ∧
+      r.val = (buf 0 : GateUpdate.Rows).1.val ∧
+      build_eq_table cp minus times (args res.2.x (GateUpdate.capacity res.2.circuit)) 1 = ok z ∧
+      (∀ b < 2^k, z.val[b]? = some (WhirGateLayout.eqTable res.2.x b)) ∧
+      GateUpdate.history cp f res.2 buf ys ∧
+      (∀ i, GateSamples.execute (buf i) cp = ok (accs i)) ∧
+      MaskRead.allocated xs (memory f 0) res.2.circuit.gm k fit ∧
+      let b := GateSamples.recorded f res.2 src.flags accs ys
+      GateMaskRun.trace cp res.2.x (memory f 0) res.2.circuit.gm fit accs res.2.rho b ∧
+      Checks b ∧ Nonempty (Run b src.digest src.world (GateFold.execute f src).2 src.start res.1) := by
+  let f := install front src.params.circuit
+  have same := (GateFold.receipt f src pass).1
+  have cap := src.params.circuit.capacity
+  obtain ⟨w,vw⟩ := small_word (2^k) (by omega)
+  obtain ⟨t,et,ht⟩ := GateColumns.columns xs _ _ gs data records w
+  rw [vw] at ht
+  obtain ⟨v,ev,len,canon,eq⟩ := serialize (Vec.deref t.2.2.1) src.params.circuit
+    (memory front 0) full (cap.trans (data.1.trans (Slice.length_ineq xs))) ht.2.2.1
+  obtain ⟨r,z,buf,ys,accs,fit,er,hr,ez,hz,h,exec,alloc,rest⟩ :=
+    GateEquality.online cp xs f src pass (by rw [show memory f 0 = _ from unchanged _ front];exact data)
+  refine ⟨w,t,v,r,z,buf,ys,accs,fit,vw,et,ev,len,canon,?_,?_,er,hr,ez,hz,h,exec,alloc,rest⟩
+  · simp only [eq,install,Function.update_self]
+  · have start : GateUpdate.initial res.2.circuit (memory f 0) (memory f 3) res.2.r =
+        buf 0 := Result.ok.inj (h.1 0)
+    rw [← start,same]
+    exact initial _ front t ht _
+
+end
+end lift_budget.GateWords
+
+#print axioms lift_budget.GateWords.fill
+#print axioms lift_budget.GateWords.words
+#print axioms lift_budget.GateWords.serialize
+#print axioms lift_budget.GateWords.unchanged
+#print axioms lift_budget.GateWords.as_input
+#print axioms lift_budget.GateWords.initial
+#print axioms lift_budget.GateWords.online

@@ -1,0 +1,200 @@
+namespace lift_budget.GateColumns
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirStageWeights (usable Fits)
+open WhirOtp (Memory Term eval pad)
+open WhirGateLayout (Expr Gate Circuit affine)
+open Coordinates (Row decode ext4)
+open Transpose (stored read64)
+open MaskRead (represents)
+open alloc.vec (Vec)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+abbrev Entry := Usize × Row
+def term (e : Entry) : Term := (e.1.val,decode e.2)
+def expr (e : AuxExpr Row) : Expr := ⟨decode e.constant,e.aux_terms.val.map term⟩
+def gate (g : RecordedGate Row) : Gate := ⟨expr g.a,expr g.b,g.r_c_offset.val⟩
+
+def assign : core.ops.arith.AddAssign Row Row := ⟨fun x y => ok (ExtensionRows.add x y)⟩
+def scale : core.ops.arith.Mul Row U64 Row := ⟨fun x y => ok (ExtensionRows.scale x y)⟩
+def mul : core.ops.arith.Mul Row Row Row := ⟨fun x y => QuerySeed.multiply (x,y)⟩
+def plus : core.ops.arith.Add Row Row Row := ⟨fun x y => ok (ExtensionRows.add x y)⟩
+
+variable (xs : Slice U64) (a : Memory)
+
+theorem sparse (data : represents xs a) (ts : Slice Entry)
+    (fit : Fits usable (ts.val.map term)) (acc : Row) (i : Usize) :
+    ∃ out, eval_terms_loop assign scale xs ts acc i = ok out ∧
+      decode out = decode acc + eval a ((ts.val.drop i.val).map term) := by
+  induction rem : ts.val.length-i.val generalizing i acc with
+  | zero =>
+    have stop : ¬ i < ts.len := by change ¬ i.val < ts.val.length;omega
+    refine ⟨acc,?_,by simp [List.drop_eq_nil_of_le (by omega : ts.val.length ≤ i.val),eval]⟩
+    unfold eval_terms_loop
+    rw [loop]
+    unfold eval_terms_loop.body
+    simp only [ite_eq_right stop]
+  | succ n ih =>
+    have go : i < ts.len := by change i.val < ts.val.length;omega
+    have lt : i.val < ts.val.length := by omega
+    obtain ⟨e,ee,he⟩ := WP.spec_imp_exists (Slice.index_usize_spec ts i lt)
+    have bound : e.1.val < usable :=
+      fit (term e) (List.mem_map_of_mem (by rw [he];exact List.getElem_mem lt))
+    have index := bound.trans_le data.1
+    obtain ⟨x,ex,hx⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs e.1 index)
+    have value : stored x = a e.1.val := by rw [hx];exact data.2 _ index bound
+    have one : (1#usize).val = 1 := by decide
+    have lim := Slice.length_ineq ts
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vj
+    obtain ⟨out,run,post⟩ := ih (ExtensionRows.add acc (ExtensionRows.scale e.2 x)) j (by omega)
+    refine ⟨out,?_,?_⟩
+    · unfold eval_terms_loop
+      rw [loop]
+      unfold eval_terms_loop.body
+      simpa only [eval_terms_loop,eval_terms_loop.body,ite_eq_left go,ee,ex,assign,scale,
+        ej,bind_tc_ok] using run
+    · rw [post,QuerySeed.add_exact,QuerySeed.scale_exact,value,vj,List.drop_eq_getElem_cons lt,← he]
+      simp only [eval,List.map_cons,List.sum_cons,term,Algebra.smul_def,add_assoc]
+      rw [mul_comm (decode e.2)]
+
+theorem expression (data : represents xs a) (e : AuxExpr Row) (fit : Fits usable (expr e).terms) :
+    ∃ out, eval_terms ops.coremarkerCopyInst ext4.coremarkerCopyInst assign scale xs
+        (Vec.deref e.aux_terms) e.constant = ok out ∧ decode out = affine a (expr e) := by
+  obtain ⟨out,run,h⟩ := sparse xs a data (Vec.deref e.aux_terms) fit e.constant 0#usize
+  refine ⟨out,run,?_⟩
+  rw [show (0#usize).val = 0 by decide,List.drop_zero] at h
+  exact h
+
+theorem mask (data : represents xs a) (p : Usize) (fit : p.val+4 ≤ usable) :
+    ∃ w q, mask_word ops ext4 xs p = ok (w,q) ∧ decode w = pad a p.val := by
+  have input : MaskRead.matchesAt xs (read64 xs) 0 := by
+    intro j h
+    simp [read64,List.getElem?_eq_getElem h]
+  obtain ⟨w,q,run,_,hw⟩ := MaskRead.word xs _ 0 input p (fit.trans data.1)
+  refine ⟨w,q,run,?_⟩
+  rw [hw,Nat.zero_add,pad,pad]
+  congr 1
+  funext i
+  have lt : p.val+i.val < usable := by omega
+  simp only [read64,List.getElem?_eq_getElem (lt.trans_le data.1),Option.getD_some]
+  exact data.2 _ _ lt
+
+variable {n m k : ℕ} (c : Circuit n m k) (gs : Slice (RecordedGate Row))
+
+structure Records : Prop where
+  size : gs.val.length = m+1
+  entry : ∀ i : Fin (m+1), ∃ g, gs.val[i.val]? = some g ∧ gate g = c.gates i ∧
+    g.a.gate_terms.val = [] ∧ g.b.gate_terms.val = []
+
+open GateFold (extend left right pads)
+open Diagonal (product)
+def zero := QuerySeed.encode 0
+
+theorem row (data : represents xs a) (records : Records c gs) (j : Usize) :
+    ∃ l r t p, gate_values ops ext4 assign scale mul plus xs gs j zero = ok (l,r,t,p) ∧
+      decode l = extend (left c a) j.val ∧ decode r = extend (right c a) j.val ∧
+      decode t = product c a j.val ∧ decode p = extend (pads c a) j.val := by
+  have len : gs.len.val = m+1 := records.size
+  by_cases lt : j.val < m+1
+  · let i : Fin (m+1) := ⟨j.val,lt⟩
+    obtain ⟨g,atG,agree,_,_⟩ := records.entry i
+    have lives : ¬ j ≥ gs.len := by change ¬ j.val ≥ gs.len.val;omega
+    have idx : j.val < gs.val.length := by rw [records.size];exact lt
+    obtain ⟨entry,ee,he⟩ := WP.spec_imp_exists (Slice.index_usize_spec gs j idx)
+    change gs.val[j.val]? = some g at atG
+    rw [List.getElem?_eq_getElem idx] at atG
+    rw [he,Option.some.inj atG] at ee
+    have fa := c.a i
+    have fb := c.b i
+    have fm := c.mask i
+    rw [← agree] at fa fb fm
+    obtain ⟨l,el,hl⟩ := expression xs a data g.a fa
+    obtain ⟨r,er,hr⟩ := expression xs a data g.b fb
+    obtain ⟨p,q,ep,hp⟩ := mask xs a data g.r_c_offset fm
+    obtain ⟨v,ev,hv⟩ := QuerySeed.multiply_exact l r
+    refine ⟨l,r,ExtensionRows.add v p,p,?_,?_,?_,?_,?_⟩
+    · unfold gate_values
+      simp only [ite_eq_right lives,ee,bind_tc_ok,el,er,ep,mul,ev,plus]
+    all_goals
+      simp [extend,left,right,pads,product,lt,show c.gates ⟨j.val,lt⟩ = gate g from
+        agree.symm,QuerySeed.add_exact,hv,hl,hr,hp,gate]
+  · have stop : j ≥ gs.len := by change j.val ≥ gs.len.val;omega
+    refine ⟨zero,zero,zero,zero,?_,?_,?_,?_,?_⟩
+    · simp only [gate_values,ite_eq_left stop]
+    all_goals simp only [extend,product,dite_eq_right lt,zero,QuerySeed.encode_exact]
+
+def column (f : ℕ → K) (j : ℕ) (v : Vec Row) :=
+  v.val.map decode = (List.range j).map f
+
+theorem append {f : ℕ → K} {j : ℕ} {v : Vec Row} {x : Row}
+    (h : column f j v) (ex : decode x = f j) (lt : j < Usize.max) :
+    ∃ out, Vec.push v x = ok out ∧ column f (j+1) out := by
+  have size := congrArg List.length h
+  simp only [List.length_map,List.length_range] at size
+  obtain ⟨out,run,eq⟩ := WP.spec_imp_exists (Vec.push_spec v x (by omega))
+  refine ⟨out,run,?_⟩
+  rw [column,eq,List.map_append,h,List.range_succ,List.map_append]
+  simp only [List.map_cons,List.map_nil,ex]
+
+abbrev Four := Vec Row × Vec Row × Vec Row × Vec Row
+
+def holds (j : ℕ) (t : Four) :=
+  column (extend (left c a)) j t.1 ∧ column (extend (right c a)) j t.2.1 ∧
+  column (product c a) j t.2.2.1 ∧ column (extend (pads c a)) j t.2.2.2
+
+def run (w : Usize) (t : Four) (j : Usize) :=
+  gate_columns_loop ops ext4 assign scale mul plus xs gs w zero t.1 t.2.1 t.2.2.1 t.2.2.2 j
+
+theorem fill (data : represents xs a) (records : Records c gs) (w : Usize)
+    (t : Four) (j : Usize) (le : j.val ≤ w.val) (h : holds a c j.val t) :
+    ∃ out, run xs gs w t j = ok out ∧ holds a c w.val out := by
+  induction rem : w.val-j.val generalizing t j with
+  | zero =>
+    have stop : ¬ j < w := by change ¬ j.val < w.val;omega
+    refine ⟨t,?_,by rwa [show w.val = j.val by omega]⟩
+    unfold run gate_columns_loop
+    rw [loop]
+    unfold gate_columns_loop.body
+    simp only [ite_eq_right stop]
+  | succ n ih =>
+    have go : j < w := by change j.val < w.val;omega
+    have lim : w.val ≤ Usize.max := by scalar_tac
+    have lt : j.val < Usize.max := by omega
+    obtain ⟨x,y,z,p,ev,hx,hy,hz,hp⟩ := row xs a c gs data records j
+    obtain ⟨l,el,hl⟩ := append h.1 hx lt
+    obtain ⟨r,er,hr⟩ := append h.2.1 hy lt
+    obtain ⟨u,eu,hu⟩ := append h.2.2.1 hz lt
+    obtain ⟨v,ew,hw⟩ := append h.2.2.2 hp lt
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by omega))
+    rw [one] at vn
+    obtain ⟨out,tail,post⟩ := ih (l,r,u,v) next (by omega)
+      (by rw [vn];exact ⟨hl,hr,hu,hw⟩) (by omega)
+    refine ⟨out,?_,post⟩
+    unfold run gate_columns_loop
+    rw [loop]
+    unfold gate_columns_loop.body
+    simpa only [run,gate_columns_loop,gate_columns_loop.body,ite_eq_left go,ev,el,er,eu,ew,
+      en,bind_tc_ok] using tail
+
+theorem columns (data : represents xs a) (records : Records c gs) (w : Usize) :
+    ∃ out, gate_columns ops ext4 assign scale mul plus xs gs w zero = ok out ∧
+      holds a c w.val out := by
+  let empty := Vec.with_capacity Row w
+  have z : (0#usize).val = 0 := by decide
+  exact fill xs a c gs data records w (empty,empty,empty,empty) 0#usize
+    (by rw [z];omega) (by rw [z];exact ⟨rfl,rfl,rfl,rfl⟩)
+
+end
+end lift_budget.GateColumns
+
+#print axioms lift_budget.GateColumns.sparse
+#print axioms lift_budget.GateColumns.expression
+#print axioms lift_budget.GateColumns.mask
+#print axioms lift_budget.GateColumns.row
+#print axioms lift_budget.GateColumns.append
+#print axioms lift_budget.GateColumns.fill
+#print axioms lift_budget.GateColumns.columns
