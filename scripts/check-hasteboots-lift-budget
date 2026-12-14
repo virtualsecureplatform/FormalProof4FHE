@@ -182,6 +182,8 @@ def extract_gold(source):
         raise SystemExit("Review Goldilocks cache and forward adapter against LiftCachedFFT")
     scalar = runpy.run_path(str(Path(__file__).with_name("check-hasteboots-gold-arithmetic")))
     arithmetic = scalar["extract_scalar_arithmetic"](mod, ops, field)
+    whir = runpy.run_path(str(Path(__file__).with_name("check-hasteboots-whir-check")))
+    quartic = whir["extract_quartic"](source)
     asm = part(r'^#\[cfg\(target_arch = "x86_64"\)\]\nunsafe fn add_no_canonicalize_trashing_input.*?^}', mod)
     if re.sub(r'\s+', '', re.sub(r'//[^\n]*', '', asm)) != (
         '#[cfg(target_arch="x86_64")]unsafefnadd_no_canonicalize_trashing_input(x:u64,y:u64)->u64{'
@@ -207,7 +209,7 @@ def extract_gold(source):
     cast = cast.replace('Goldilocks::MODULUS_VALUE', 'P').replace('Self(', '(')
     # Expose the two used Zero methods in the reduced Field interface.
     return '\n'.join([
-        chunk, 'pub mod gold_arithmetic {', arithmetic, cast, '}',
+        chunk, 'pub mod gold_arithmetic {', arithmetic, quartic, cast, '}',
         part(r'^pub const P: u64 = .*?;', mod),
         part(r'^pub fn to_canonical_u64\(.*?^}', mod),
         'mod modulus { pub use super::P as GOLDILOCKS_P;',
@@ -1032,9 +1034,10 @@ def main():
     # carry variable in both the translation and its original proof.
     generated = re.sub(r'\bover\b', '«over»', generated)
     arithmetic = re.sub(r'\bover\b', '«over»', proof.with_name("GoldArithmeticProof.lean.in").read_text())
+    arithmetic += "\n" + proof.with_name("GoldQuarticProof.lean.in").read_text()
     lean.write_text(generated.replace(
         "import Aeneas\n",
-        "import Aeneas.Std\n"
+        "import Aeneas.Std\nimport Mathlib.Tactic.LinearCombination\n"
         "import FormalProof4FHE.HasteBoots.WhirLiftCache\n"
         "import FormalProof4FHE.HasteBoots.NTTRootCheck\n"
         "import FormalProof4FHE.HasteBoots.WhirStreamLaw\n"
@@ -1239,6 +1242,7 @@ def main():
         "QueryBatch.suffixes_exact", "QueryBatch.zeros_exact", "QueryBatch.capacity",
         "QueryBatch.build_exact",
         "QuerySeed.word_exact", "QuerySeed.encode_exact", "QuerySeed.coordinate",
+        "QuerySeed.root_four", "QuerySeed.decode_quartic", "QuerySeed.multiply_exact",
         "QuerySeed.add_exact", "QuerySeed.scale_exact", "QuerySeed.seed_loop",
         "QuerySeed.run_exact", "QuerySeed.prepare_exact", "QuerySeed.weighted_append",
         "QuerySeed.flattened", "QuerySeed.build_exact",
@@ -1303,6 +1307,14 @@ def main():
         "RowCopy.unique",
         "RowCopy.round_trip",
         "Transpose.finish", "Transpose.apply_lane", "Transpose.gold_lane",
+        "gold_arithmetic.reduce160_value_exact",
+        "gold_arithmetic.add160_exact",
+        "gold_arithmetic.mul7_160_exact",
+        "gold_arithmetic.ext4_mul_c0_exact",
+        "gold_arithmetic.ext4_mul_c1_exact",
+        "gold_arithmetic.ext4_mul_c2_exact",
+        "gold_arithmetic.ext4_mul_c3_exact",
+        "gold_arithmetic.ext4_mul_exact",
         "gold_arithmetic.to_canonical_exact", "gold_arithmetic.goldilocks_eq_exact",
         "gold_arithmetic.add_reduce_exact", "gold_arithmetic.sub_reduce_exact",
         "gold_arithmetic.neg_reduce_exact", "gold_arithmetic.reduce128_exact",

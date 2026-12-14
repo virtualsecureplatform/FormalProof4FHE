@@ -36,7 +36,41 @@ theorem scale_exact (x : Row) (v : U64) :
   funext d
   rw [Pi.smul_apply,smul_eq_mul,← coordinate,← coordinate,ExtensionRows.scale_value,mul_comm]
 
-def multiply (p : Row × Row) := ok (encode (decode p.1 * decode p.2))
+open WhirGoldFour (quartic)
+
+theorem root_four : AdjoinRoot.root quartic ^ 4 = (7 : K) := by
+  have h := AdjoinRoot.eval₂_root quartic
+  rw [quartic,Polynomial.eval₂_sub,Polynomial.eval₂_pow,Polynomial.eval₂_X,
+    Polynomial.eval₂_C] at h
+  change AdjoinRoot.root quartic ^ 4 - AdjoinRoot.of quartic 7 = (0 : K) at h
+  exact (sub_eq_zero.mp h).trans (map_ofNat (AdjoinRoot.of quartic) 7)
+
+theorem decode_quartic (a : Row) :
+    decode a = gold_arithmetic.quarticValue (AdjoinRoot.root quartic)
+      (algebraMap NativeFields.Goldilocks K) (a 0) (a 1) (a 2) (a 3) := by
+  rw [decode,basis.equivFun_symm_apply,Fin.sum_univ_four]
+  simp only [WhirGoldFour.basis_power,Algebra.smul_def,Fin.val_zero,Fin.val_one,
+    pow_zero,mul_one,pow_one]
+  rfl
+
+def multiply (p : Row × Row) : Result Row := do
+  let (a,b) := p
+  let c0 ← gold_arithmetic.ext4_mul_c0 (a 0) (a 1) (a 2) (a 3) (b 0) (b 1) (b 2) (b 3)
+  let c1 ← gold_arithmetic.ext4_mul_c1 (a 0) (a 1) (a 2) (a 3) (b 0) (b 1) (b 2) (b 3)
+  let c2 ← gold_arithmetic.ext4_mul_c2 (a 0) (a 1) (a 2) (a 3) (b 0) (b 1) (b 2) (b 3)
+  let c3 ← gold_arithmetic.ext4_mul_c3 (a 0) (a 1) (a 2) (a 3) (b 0) (b 1) (b 2) (b 3)
+  ok (assemble ![c0,c1,c2,c3])
+
+theorem multiply_exact (a b : Row) :
+    ∃ out, multiply (a,b) = ok out ∧ decode out = decode a * decode b := by
+  obtain ⟨c0,c1,c2,c3,e0,e1,e2,e3,eq⟩ := gold_arithmetic.ext4_mul_exact
+    (AdjoinRoot.root quartic) root_four (algebraMap NativeFields.Goldilocks K)
+    (a 0) (a 1) (a 2) (a 3) (b 0) (b 1) (b 2) (b 3)
+  refine ⟨assemble ![c0,c1,c2,c3],?_,?_⟩
+  · simp only [multiply,e0,e1,e2,e3,bind_tc_ok]
+  · rw [decode_quartic,decode_quartic a,decode_quartic b]
+    simp only [assemble_read]
+    exact eq
 
 def seedGrid (g : K) (offset : ℕ) : Grid :=
   fun _ j d => basis.equivFun (g^(offset+j)) d
@@ -77,10 +111,11 @@ theorem seed_loop (values : Slice U64) (gamma : Row) (offset : ℕ) (base : K)
     rw [one] at hk
     have hit : read64 values i.val = stored v := by
       rw [read64,List.getElem?_eq_getElem valid,← hv]; rfl
+    obtain ⟨next,em,hm⟩ := multiply_exact power gamma
     obtain ⟨out,p,c,tail,post⟩ := ih k (dst.set i power)
-      (encode (decode power * decode gamma)) (add claim (scale power v))
+      next (add claim (scale power v))
       (by simp only [Slice.set_val_eq,List.length_set,size]) (by omega)
-      (by rw [encode_exact,hp,hk,← Nat.add_assoc,pow_succ])
+      (by rw [hm,hp,hk,← Nat.add_assoc,pow_succ])
       (by rw [add_exact,scale_exact,hc,hp,hk,partialClaim,partialClaim,Finset.sum_range_succ,
         hit,add_assoc]) (by
         intro j hj
@@ -93,7 +128,7 @@ theorem seed_loop (values : Slice U64) (gamma : Row) (offset : ℕ) (base : K)
     unfold batch_seed_into_loop
     rw [loop]
     simp only [batch_seed_into_loop.body,ite_eq_left more,ew,ev,ek,BuiltinFn,mulCall,
-      addCall,multiply,bind_tc_ok]
+      addCall,em,bind_tc_ok]
     exact tail
 
 def run (values : Slice U64) (dst : Slice Row) (power claim gamma : Row) :=
@@ -232,3 +267,6 @@ end lift_budget.QuerySeed
 #print axioms lift_budget.QuerySeed.weighted_append
 #print axioms lift_budget.QuerySeed.flattened
 #print axioms lift_budget.QuerySeed.build_exact
+#print axioms lift_budget.QuerySeed.root_four
+#print axioms lift_budget.QuerySeed.decode_quartic
+#print axioms lift_budget.QuerySeed.multiply_exact
