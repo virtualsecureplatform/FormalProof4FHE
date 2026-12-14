@@ -1276,6 +1276,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskedEta.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxPad.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxCursor.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxSession.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1528,6 +1529,12 @@ def main():
         "AuxCursor.causal", "AuxCursor.consumed", "AuxCursor.reserved_pad", "AuxCursor.run",
         "AuxCursor.sim", "AuxCursor.ideal", "AuxCursor.actual", "AuxCursor.exposures",
         "AuxCursor.scaled", "AuxCursor.total", "AuxCursor.width", "AuxCursor.gold",
+        "AuxSession.conditional", "AuxSession.measurable", "AuxSession.average",
+        "AuxSession.length_bound", "AuxSession.input_bound", "AuxSession.machine_choice",
+        "AuxSession.combine", "AuxSession.gold", "AuxSession.machine_zero",
+        "AuxSession.Flow.abort", "AuxSession.Flow.take", "AuxSession.Flow.read",
+        "AuxSession.Flow.probe", "AuxSession.Flow.finish",
+        "AuxSession.finish_zero", "AuxSession.automatic",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

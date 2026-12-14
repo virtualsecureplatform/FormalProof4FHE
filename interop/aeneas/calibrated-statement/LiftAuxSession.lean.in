@@ -1,0 +1,316 @@
+namespace lift_budget.AuxSession
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (World law)
+open NativeTranscript (Execution Observation)
+open OracleHistoryCharge
+open AuxCursor (Tape Slot Trial End risk pad)
+open WhirGoldFour (K)
+open MeasureTheory ProbabilityTheory
+open scoped Classical
+noncomputable section
+
+variable {P : Type} {limit : ℕ}
+
+/-- A single replayable prefix for each fixed private tape and leaf table.
+    The request, offset and shift are determined by the recorded result
+    and log. The trial conditions on this very execution. -/
+structure Linked (out : World → End P limit) where
+  past : World → Execution P
+  replay : ObservationReplay.Replayable past
+  choose : P × List Observation → Option (Slot × MaskedEta.Request × K)
+  selected : ∀ u, (out u).map (fun z => (z.1,z.2.req,z.2.shift)) = choose (past u).run
+  current : ∀ u s a, out u = some (s,a) → a.past = past ∧ a.world = u
+
+variable {out : World → End P limit}
+
+def zero (x : Tape) (out : World → End P limit) : Set World :=
+  {u | ∃ s a, out u = some (s,a) ∧ MaskedEta.draw a.req u (pad s x + a.shift) = 0}
+
+def cost (past : World → Execution P) (bad : Set World) (h : P × List Observation) :=
+  law[| {v | (past v).run = h}] bad
+
+theorem conditional (x : Tape) (link : Linked out) (u : World) :
+    cost link.past (zero x out) (link.past u).run = risk x (out u) := by
+  let f := {v | (link.past v).run = (link.past u).run}
+  have same (v : World) (mem : v ∈ f) :
+      (out v).map (fun z => (z.1,z.2.req,z.2.shift)) =
+      (out u).map (fun z => (z.1,z.2.req,z.2.shift)) := by
+    rw [link.selected,link.selected,show (link.past v).run = _ from mem]
+  have meas := ObservationReplay.fiber_measurable link.replay u
+  cases h : out u with
+  | none =>
+    have empty : f ∩ zero x out = ∅ := by
+      apply Set.eq_empty_of_forall_notMem
+      rintro v ⟨hv,s,a,e,_⟩
+      have eq := same v hv
+      simp [e,h] at eq
+    rw [cost,cond_apply meas,empty,measure_empty,mul_zero]
+    rfl
+  | some z =>
+    rcases z with ⟨s,a⟩
+    obtain ⟨past,world⟩ := link.current u s a h
+    have eq : f ∩ zero x out =
+        f ∩ {v | MaskedEta.draw a.req v (pad s x + a.shift) = 0} := by
+      ext v
+      apply and_congr_right
+      intro hv
+      have e := same v hv
+      rw [h] at e
+      cases hv' : out v with
+      | none => simp [hv'] at e
+      | some z =>
+        rcases z with ⟨i,b⟩
+        simp only [hv',Option.map_some,Option.some.injEq,Prod.mk.injEq] at e
+        simp [zero,hv',e.1,e.2.1,e.2.2]
+    rw [risk,MaskedEta.posterior,past,world,cost,cond_apply meas,cond_apply meas,eq]
+
+theorem measurable (x : Tape) (link : Linked out) :
+    Measurable (fun u => risk x (out u)) := by
+  simp_rw [← conditional x link]
+  exact OracleExecutionLaw.score_measurable link.replay _
+
+theorem average (x : Tape) (link : Linked out) :
+    law (zero x out) ≤ ∫⁻ u, risk x (out u) ∂law := by
+  let := histories_countable link.replay
+  let bad := zero x out
+  have part (h : Histories link.past) :
+      law (fiber link.past h ∩ bad) =
+        ∫⁻ u, risk x (out u) ∂law.restrict (fiber link.past h) := by
+    have meas := fiber_measurable link.replay h
+    have eq : (fun u => risk x (out u)) =ᵐ[law.restrict (fiber link.past h)]
+        (fun _ => cost link.past bad h.val) := by
+      filter_upwards [ae_restrict_mem meas] with u mem
+      rw [← conditional x link, show (link.past u).run = h.val from mem]
+    rw [lintegral_congr_ae eq,lintegral_const,Measure.restrict_apply_univ,
+      ← cond_mul_eq_inter meas]
+    rfl
+  calc
+    _ = law (⋃ h, fiber link.past h ∩ bad) := by
+      rw [← Set.iUnion_inter, fibers_cover, Set.univ_inter]
+    _ ≤ ∑' h, law (fiber link.past h ∩ bad) := measure_iUnion_le _
+    _ = _ := by simp_rw [part]; rw [← lintegral_sum_measure,← law_sum_fibers link.replay]
+
+abbrev Decision := Option (Slot × MaskedEta.Request × K)
+
+def record (past : World → Execution P) (replay : ObservationReplay.Replayable past)
+    (choose : P × List Observation → Decision)
+    (bound : ∀ u, (MaskedEta.inputs (past u).run.2).card ≤ limit) (u : World) : End P limit :=
+  (choose (past u).run).map fun z => (z.1,⟨z.2.1,z.2.2,past,u,replay,bound u⟩)
+
+def linked (past : World → Execution P) (replay : ObservationReplay.Replayable past)
+    (choose : P × List Observation → Decision)
+    (bound : ∀ u, (MaskedEta.inputs (past u).run.2).card ≤ limit) :
+    Linked (record past replay choose bound) where
+  past := past
+  replay := replay
+  choose := choose
+  selected u := by cases h : choose (past u).run <;> simp [record,h]
+  current u s a eq := by
+    unfold record at eq
+    cases h : choose (past u).run with
+    | none => simp [h] at eq
+    | some z =>
+      simp only [h,Option.map_some,Option.some.injEq,Prod.mk.injEq] at eq
+      rw [← eq.2]
+      exact ⟨rfl,rfl⟩
+
+theorem length_bound {S A : Type} (step : S → OracleMachine.Command S A)
+    (fuel : ℕ) (start : S) (u : World) :
+    (OracleProgram.run (OracleMachine.take step fuel start) u).run.2.length ≤ fuel := by
+  induction fuel generalizing start with
+  | zero =>
+    cases h : step start <;> simp only [OracleMachine.take,h,OracleProgram.run,CanonicalTranscriptSampler.run_pure] <;> exact le_rfl
+  | succ fuel ih =>
+    cases h : step start <;>
+      simp only [OracleMachine.take,h,OracleProgram.run,CanonicalTranscriptSampler.run_pure,
+        ObservationReplay.run_bind,ObservationReplay.start,ObservationReplay.read,
+        ObservationReplay.hash,WriterT.run_mk,List.singleton_append,List.length_cons] <;>
+        first | exact Nat.zero_le _ | exact Nat.succ_le_succ (ih _)
+
+theorem input_bound (log : List Observation) : (MaskedEta.inputs log).card ≤ log.length :=
+  (List.toFinset_card_le _).trans (List.length_filterMap_le _ _)
+
+open WhirSharedMachine (Saved)
+variable {S A : Type} (step : S → OracleMachine.Command S A)
+    (start : S) (fuel : ℕ)
+
+def machine (choose : (S ⊕ A) × List Observation → Decision) :
+    World → End (Saved S A) fuel :=
+  record (MaskedEta.exposure step start fuel)
+    (OracleProgram.run_replay _) (choose ∘ WhirSharedMachine.original)
+    (fun u => (input_bound _).trans (length_bound _ _ _ u))
+
+def machine_linked (choose : (S ⊕ A) × List Observation → Decision) :
+    Linked (machine step start fuel choose) := linked _ _ _ _
+
+theorem machine_choice (choose : (S ⊕ A) × List Observation → Decision) (u : World) :
+    (machine step start fuel choose u).map (fun z => (z.1,z.2.req,z.2.shift)) =
+      choose (WhirSharedMachine.history step fuel start u) := by
+  rw [(machine_linked step start fuel choose).selected]
+  change choose (WhirSharedMachine.original (MaskedEta.exposure step start fuel u).run) = _
+  rw [MaskedEta.exposure,WhirSharedMachine.simulation,WhirSharedMachine.unpack]
+
+variable {Z : Type} [Fintype Z]
+
+theorem combine (results : Tape → Z → World → End P limit)
+    (links : ∀ x z, Linked (results x z)) (bound : ENNReal)
+    (mass : ∀ u, (Fintype.card K : ENNReal) *
+      (∑ x, ∑ z, risk x (results x z u)) ≤ bound) :
+    (Fintype.card K : ENNReal) *
+      (∑ x, ∑ z, law (zero x (results x z))) ≤ bound := by
+  have m (x : Tape) (z : Z) : Measurable (fun u => risk x (results x z u)) :=
+    measurable x (links x z)
+  have n (x : Tape) : Measurable (fun u => ∑ z, risk x (results x z u)) :=
+    Finset.measurable_fun_sum _ (fun z _ => m x z)
+  have h (x : Tape) : (∑ z, law (zero x (results x z))) ≤
+      ∫⁻ u, ∑ z, risk x (results x z u) ∂law := by
+    rw [lintegral_finsetSum _ (fun z _ => m x z)]
+    exact Finset.sum_le_sum (fun z _ => average x (links x z))
+  refine (mul_le_mul_of_nonneg_left (Finset.sum_le_sum (fun x _ => h x)) bot_le).trans ?_
+  rw [← lintegral_finsetSum _ (fun x _ => n x),
+      ← lintegral_const_mul _ (Finset.measurable_fun_sum _ (fun x _ => n x))]
+  exact (lintegral_mono mass).trans (by simp)
+
+open AuxPad (Leaf Pool)
+open AdaptiveBlocks (Address)
+open PlainHiding (fold)
+open AuxCursor (Plan result)
+open StagedFFT (F)
+variable {D : Type} [Fintype D] {n q : ℕ}
+
+def runs (room : fold 15 ≤ n) (w : F) (hash : TaggedTree.Node D) (blank : D)
+    (policy : World → AuthPath.View D (n-fold 15) →
+      Plan P (Address 15 n) Leaf D limit 0 106 q)
+    (x : Tape) (z : Pool D n) (u : World) :=
+  result (fun labels => policy u (AuthPath.view hash blank labels))
+    (fun y => PublicLeaf.word room (by decide : 2^15 = 32280+488) w (AuxPad.clear y)) x z
+
+theorem gold (hash : TaggedTree.Node D) (blank : D) (cached : ℕ → Bool)
+    (bits : Usize) (x r : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^15) (size : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : fold 15 ≤ bits.val,
+      ∀ (limit q : ℕ) (policy : World → AuthPath.View D (bits.val-fold 15) →
+        Plan P (Address 15 bits.val) Leaf D limit 0 106 q),
+      let report := runs room (DomainRoot.value r) hash blank policy
+      (∀ tape z, Linked (report tape z)) →
+      (Fintype.card K : ENNReal) * (∑ tape, ∑ z, law (zero tape (report tape z))) ≤
+        ((Fintype.card Tape * Fintype.card (Pool D bits.val) * (limit + q + 1) : ℕ) : ENNReal) := by
+  obtain ⟨room,h⟩ := AuxCursor.gold (P := P) hash blank cached bits x r pass len domain length size fits
+  refine ⟨room,?_⟩
+  intro limit q policy report links
+  exact combine report links _ (fun u => h limit q (policy u))
+
+theorem machine_zero (choose : (S ⊕ A) × List Observation → Decision) (x : Tape) (u : World) :
+    u ∈ zero x (machine step start fuel choose) ↔
+      ∃ s req shift, choose (WhirSharedMachine.history step fuel start u) = some (s,req,shift) ∧
+        WhirRowSearch.sampled req.profile WhirSharedSumcheck.etaTag
+          (MaskedEta.preEta req (pad s x + shift)) (WhirSharedMachine.shared u) 0 := by
+  rw [← machine_choice step start fuel choose u]
+  simp only [zero,Set.mem_ofPred_eq]
+  cases machine step start fuel choose u with
+  | none => simp
+  | some z => rcases z with ⟨s,a⟩; simp [MaskedEta.zero]
+
+/-- Plans with an explicit replay witness for each fixed tape, block
+    function and public leaf table. -/
+structure Flow (P I B D : Type) (limit j t q : ℕ) where
+  plan : World → Plan P I B D limit j t q
+  link : ∀ (x : Tape) (code : I → B) (oracle : I → B → D) (seen : Set I),
+    Linked (fun u => AuxCursor.play x code (fun _ => oracle) seen (plan u))
+
+variable {I B : Type} {j t : ℕ}
+
+def Flow.abort (value : P) : Flow P I B D limit j t q where
+  plan _ := .abort
+  link _ _ _ _ := {
+    past := fun _ => pure value
+    replay := ObservationReplay.pure_replay _
+    choose := fun _ => none
+    selected := fun _ => rfl
+    current := by intro u s a h; simp [AuxCursor.play] at h
+  }
+
+def Flow.take (m : ℕ) (space : j+m ≤ 32264)
+    (next : (Fin m → F) → Flow P I B D limit (j+m) t q) :
+    Flow P I B D limit j t q where
+  plan u := .take m space (fun b => (next b).plan u)
+  link x code oracle seen := (next (AuxCursor.chunk space x)).link x code oracle seen
+
+def Flow.read (i : I) (next : B → Flow P I B D limit j t q) :
+    Flow P I B D limit j (t+1) q where
+  plan u := .read i (fun b => (next b).plan u)
+  link x code oracle seen := (next (code i)).link x code oracle (insert i seen)
+
+def Flow.probe (i : I) (b : B) (next : D → Flow P I B D limit j t q) :
+    Flow P I B D limit j t (q+1) where
+  plan u := .probe i b (fun d => (next d).plan u)
+  link x code oracle seen := (next (oracle i b)).link x code oracle seen
+
+def Flow.finish (space : j+4 ≤ 32264)
+    (choose : (S ⊕ A) × List Observation → MaskedEta.Request × K) :
+    Flow (Saved S A) I B D fuel j t q where
+  plan u :=
+    let answer := choose (WhirSharedMachine.original (MaskedEta.exposure step start fuel u).run)
+    .stop space ⟨answer.1,answer.2,MaskedEta.exposure step start fuel,u,OracleProgram.run_replay _,
+      (input_bound _).trans (length_bound _ _ _ u)⟩
+  link _ _ _ _ := machine_linked step start fuel (fun h => some (⟨j,space⟩,choose h))
+
+omit [Fintype D] in
+theorem finish_zero (space : j+4 ≤ 32264)
+    (choose : (S ⊕ A) × List Observation → MaskedEta.Request × K)
+    (x : Tape) (u : World) (code : I → B) (oracle : I → B → D) (seen : Set I) :
+    let p : Flow (Saved S A) I B D fuel j t q := Flow.finish step start fuel space choose
+    let a := choose (WhirSharedMachine.history step fuel start u)
+    u ∈ zero x (fun v => AuxCursor.play x code (fun _ => oracle) seen (p.plan v)) ↔
+      WhirRowSearch.sampled a.1.profile WhirSharedSumcheck.etaTag
+        (MaskedEta.preEta a.1 (pad ⟨j,space⟩ (AuxPad.clear x) + a.2))
+        (WhirSharedMachine.shared u) 0 := by
+  have h := machine_zero step start fuel (fun h => some (⟨j,space⟩,choose h)) x u
+  simp only [AuxCursor.cleared]
+  obtain ⟨req,shift,e⟩ : ∃ req shift, choose (WhirSharedMachine.history step fuel start u) =
+      (req,shift) := by exact ⟨(choose _).1,(choose _).2,rfl⟩
+  simp [e] at h ⊢
+  exact h
+
+theorem automatic (hash : TaggedTree.Node D) (blank : D) (cached : ℕ → Bool)
+    (bits : Usize) (x r : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^15) (size : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : fold 15 ≤ bits.val,
+      ∀ (limit q : ℕ) (policy : AuthPath.View D (bits.val-fold 15) →
+        Flow P (Address 15 bits.val) Leaf D limit 0 106 q),
+      let report := runs room (DomainRoot.value r) hash blank (fun u v => (policy v).plan u)
+      (Fintype.card K : ENNReal) * (∑ tape, ∑ z, law (zero tape (report tape z))) ≤
+        ((Fintype.card Tape * Fintype.card (Pool D bits.val) * (limit + q + 1) : ℕ) : ENNReal) := by
+  obtain ⟨room,h⟩ := gold (P := P) hash blank cached bits x r pass len domain length size fits
+  refine ⟨room,?_⟩
+  intro limit q policy report
+  apply h limit q (fun u v => (policy v).plan u)
+  intro tape z
+  let code := PublicLeaf.word room (by decide : 2^15 = 32280+488) (DomainRoot.value r)
+    (AuxPad.clear tape) z.2
+  let oracle := fun i g => z.1 i (some g)
+  exact (policy (AuthPath.view hash blank (fun i => oracle i (code i)))).link tape code oracle ∅
+
+end
+end lift_budget.AuxSession
+
+#print axioms lift_budget.AuxSession.conditional
+#print axioms lift_budget.AuxSession.measurable
+#print axioms lift_budget.AuxSession.average
+#print axioms lift_budget.AuxSession.length_bound
+#print axioms lift_budget.AuxSession.input_bound
+#print axioms lift_budget.AuxSession.machine_choice
+#print axioms lift_budget.AuxSession.combine
+#print axioms lift_budget.AuxSession.gold
+#print axioms lift_budget.AuxSession.machine_zero
+#print axioms lift_budget.AuxSession.finish_zero
+#print axioms lift_budget.AuxSession.automatic
+#print axioms lift_budget.AuxSession.Flow.abort
+#print axioms lift_budget.AuxSession.Flow.take
+#print axioms lift_budget.AuxSession.Flow.read
+#print axioms lift_budget.AuxSession.Flow.probe
+#print axioms lift_budget.AuxSession.Flow.finish
