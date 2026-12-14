@@ -1092,6 +1092,7 @@ def main():
       + "\n" + proof.with_name("LiftQuerySelect.lean.in").read_text()
       + "\n" + proof.with_name("LiftExtensionRows.lean.in").read_text()
       + "\n" + proof.with_name("LiftExtensionBuffer.lean.in").read_text()
+      + "\n" + proof.with_name("LiftQueryBatch.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIF.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
@@ -1230,6 +1231,12 @@ def main():
         "ExtensionBuffer.dispatch_exact", "ExtensionBuffer.stride", "ExtensionBuffer.rows_len",
         "ExtensionBuffer.rows_block", "ExtensionBuffer.columns", "ExtensionBuffer.split_read",
         "ExtensionBuffer.product_column", "ExtensionBuffer.column_exact", "ExtensionBuffer.independent",
+        "QueryBatch.product", "QueryBatch.step_exact", "QueryBatch.take_matching",
+        "QueryBatch.common_bound", "QueryBatch.expand_append", "QueryBatch.expand_add",
+        "QueryBatch.expand_zero", "QueryBatch.distribute", "QueryBatch.batched_exact",
+        "QueryBatch.execute_exact", "QueryBatch.add_exact", "QueryBatch.split_fit",
+        "QueryBatch.suffixes_exact", "QueryBatch.zeros_exact", "QueryBatch.capacity",
+        "QueryBatch.build_exact",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
