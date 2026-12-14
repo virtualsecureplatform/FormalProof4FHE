@@ -1214,6 +1214,7 @@ def main():
       + "\n" + proof.with_name("LiftGroupLeaf.lean.in").read_text()
       + "\n" + proof.with_name("LiftSharedLeaf.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedBatch.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskedProbe.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1424,6 +1425,9 @@ def main():
         "MaskedBatch.blind_coupled", "MaskedBatch.blind_post", "MaskedBatch.blinded",
         "MaskedBatch.zero_count", "MaskedBatch.mask_exact", "MaskedBatch.support",
         "MaskedBatch.blinded_padded", "MaskedBatch.gold",
+        "MaskedProbe.fresh", "MaskedProbe.compare", "MaskedProbe.pivot",
+        "MaskedProbe.thin", "MaskedProbe.fixed", "MaskedProbe.coordinate",
+        "MaskedProbe.actual_mask", "MaskedProbe.simulate", "MaskedProbe.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

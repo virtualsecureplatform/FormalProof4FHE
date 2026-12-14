@@ -1,0 +1,323 @@
+namespace lift_budget.MaskedProbe
+open AdaptiveBlocks PlainHiding MaskedBatch
+open PublicLeaf (hist extend split_count Uniform seen_cons)
+open scoped Classical
+noncomputable section
+
+variable {A B D G X : Type} {d t q cap : ℕ} [Fintype X] [Fintype B]
+
+/-- At each address the probe can distinguish a subset of possible replies.
+    The two continuations can incorporate arbitrary fixed oracle labels. -/
+inductive Game (A B G : Type) : ℕ → ℕ → Type
+  | done {t q : ℕ} (out : Bool) : Game A B G t q
+  | read {t q : ℕ} (a : A) (next : B → Game A B G t q) : Game A B G (t+1) q
+  | probe {t q : ℕ} (a : A) (g : G) (next : Bool → Game A B G t q) : Game A B G t (q+1)
+
+variable (hit : A → G → B → Prop)
+
+def run (code : A → B) : {t q : ℕ} → Game A B G t q → Bool
+  | _, _, .done out => out
+  | _, _, .read a next => run code (next (code a))
+  | _, _, .probe a g next => run code (next (decide (hit a g (code a))))
+
+def sim (code : A → B) (seen : Set A) : {t q : ℕ} → Game A B G t q → Bool
+  | _, _, .done out => out
+  | _, _, .read a next => sim code (insert a seen) (next (code a))
+  | _, _, .probe a g next =>
+      sim code seen (next (if a ∈ seen then decide (hit a g (code a)) else false))
+
+theorem fresh {L R : X → A → B} (law : Uniform L R cap) (le : d ≤ cap)
+    (draw : Fin d → A) (y : Fin d → B) (a : A) (unseen : a ∉ Set.range draw)
+    (test : B → Prop) (N : ℕ)
+    (thin : N * (Finset.univ.filter test).card ≤ Fintype.card B) [Nonempty B] :
+    N * ((hist L draw y).filter fun x => test (L x a)).card ≤ (hist L draw y).card := by
+  let S := Finset.univ.filter test
+  let U := hist L draw y
+  have part := Finset.sum_card_fiberwise_eq_card_filter U S (fun x => L x a)
+  simp only [S,Finset.mem_filter,Finset.mem_univ,true_and] at part
+  rw [← part]
+  apply le_of_mul_le_mul_left _ (Fintype.card_pos (α := B))
+  rw [mul_left_comm,Finset.mul_sum]
+  have eq (b : B) : Fintype.card B * (U.filter fun x => L x a = b).card = U.card := by
+    have h := law.fresh le draw y a b unseen
+    rw [extend] at h
+    exact h
+  simp_rw [eq]
+  rw [Finset.sum_const,smul_eq_mul,← mul_assoc]
+  exact Nat.mul_le_mul_right _ thin
+
+theorem compare [Nonempty B] {L R : X → A → B} (law : Uniform L R cap)
+    (N : ℕ) (thin : ∀ a g, N * (Finset.univ.filter (hit a g)).card ≤ Fintype.card B)
+    (out : Bool) (game : Game A B G t q)
+    (draw : Fin d → A) (y : Fin d → B) (budget : d+t ≤ cap) :
+    N * ((hist L draw y).filter fun r => run hit (L r) game = out).card ≤
+      N * ((hist R draw y).filter fun r => sim hit (R r) (Set.range draw) game = out).card +
+        q * (hist L draw y).card := by
+  induction game generalizing d with
+  | done b =>
+    have eq := law.equal (by omega : d ≤ cap) draw y
+    by_cases hb : b = out
+    · simp only [run,sim,hb,Finset.filter_true]
+      rw [eq]
+      exact Nat.le_add_right _ _
+    · simp [run,sim,hb]
+  | @read t q a next ih =>
+    let l := fun r g => run hit (L r) (next g)
+    let u := fun r g => sim hit (R r) (insert a (Set.range draw)) (next g)
+    have mass := split_count L draw y a (fun _ _ => true) true
+    simp only [Finset.filter_true] at mass
+    have sums := Finset.sum_le_sum (s := Finset.univ) (fun g _ =>
+      ih g (Fin.cons a draw) (Fin.cons g y) (by omega))
+    simp only [seen_cons,Finset.sum_add_distrib,← Finset.mul_sum] at sums
+    simp only [run,sim]
+    rw [mass]
+    refine le_trans (le_of_eq ?_) (le_trans sums (le_of_eq ?_))
+    · congr 1
+      exact split_count L draw y a l out
+    · congr 2
+      exact (split_count R draw y a u out).symm
+  | @probe t q a g next ih =>
+    simp only [run,sim]
+    by_cases seen : a ∈ Set.range draw
+    · obtain ⟨i,rfl⟩ := seen
+      let reply := decide (hit (draw i) g (y i))
+      have same (head : X → A → B) (r) (hr : r ∈ hist head draw y) :
+          decide (hit (draw i) g (head r (draw i))) = reply := by
+        simp only [hist,Finset.mem_filter] at hr
+        rw [hr.2 i]
+      simp only [Set.mem_range_self,ite_true]
+      refine le_trans (le_of_eq ?_) (le_trans (ih reply draw y budget) ?_)
+      · congr 2
+        apply Finset.filter_congr
+        intro r hr
+        rw [same L r hr]
+      · apply Nat.add_le_add
+        · apply le_of_eq
+          congr 2
+          apply Finset.filter_congr
+          intro r hr
+          rw [same R r hr]
+        · exact Nat.mul_le_mul_right _ (Nat.le_succ _)
+    · simp only [seen,ite_false]
+      let good := (hist L draw y).filter fun r =>
+        run hit (L r) (next false) = out
+      let bad := (hist L draw y).filter fun r => hit a g (L r a)
+      have cost : N * bad.card ≤ (hist L draw y).card :=
+        fresh law (by omega) draw y a seen (hit a g) N (thin a g)
+      rw [Nat.succ_mul,← Nat.add_assoc]
+      refine le_trans (Nat.mul_le_mul_left _ (le_trans (Finset.card_le_card ?_)
+        (Finset.card_union_le good bad))) ?_
+      · intro r hr
+        obtain ⟨mem,win⟩ := Finset.mem_filter.mp hr
+        by_cases yes : hit a g (L r a)
+        · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨mem,yes⟩)
+        · apply Finset.mem_union_left
+          apply Finset.mem_filter.mpr
+          exact ⟨mem,by simpa only [yes,decide_false] using win⟩
+      · rw [Nat.mul_add]
+        exact Nat.add_le_add (ih false draw y budget) cost
+
+
+variable {K E : Type} [_root_.Field K] [Fintype K] [_root_.Field E] [Algebra K E]
+    {r k n m p s : ℕ}
+
+abbrev Rows (K : Type) (r k : ℕ) := Fin r → Block K k
+
+omit [_root_.Field K] in
+/-- Holding the other rows fixed, a successful probe determines one block.
+    Overwrite that block to inject the successes times a free block into all replies. -/
+theorem pivot (test : Rows K r k → Prop) (i : Fin r)
+    (unique : ∀ x y, test x → test y → (∀ j, j ≠ i → x j = y j) → x i = y i) :
+    Fintype.card (Block K k) * (Finset.univ.filter test).card ≤ Fintype.card (Rows K r k) := by
+  let f := fun z : Block K k × Rows K r k => Function.update z.2 i z.1
+  rw [← Finset.card_univ, ← Finset.card_product, ← Finset.card_univ]
+  apply Finset.card_le_card_of_injOn f (fun _ _ => Finset.mem_univ _)
+  intro x hx y hy eq
+  have rest (j) (ne : j ≠ i) : x.2 j = y.2 j := by
+    simpa [f,ne] using congrFun eq j
+  refine Prod.ext (by simpa [f] using congrFun eq i) (funext fun j => ?_)
+  by_cases ne : j ≠ i
+  · exact rest j ne
+  · rw [not_ne_iff.mp ne]
+    exact unique _ _ (Finset.mem_filter.mp (Finset.mem_product.mp hx).2).2
+      (Finset.mem_filter.mp (Finset.mem_product.mp hy).2).2 rest
+
+
+/-- A probe targets one witness row or the entire reconstructed mask. -/
+abbrev Guess (K : Type) (r d k : ℕ) := (Fin r × Block K k) ⊕ Rows K d k
+
+variable (room : fold k ≤ n) (w : K) (coords : Fin d → E →ₗ[K] K)
+    (z : Fin m → E) (η : E)
+
+def matchesBlock (a : Address k n) (g : Guess K r d k) (y : Rows K r k) : Prop :=
+  match g with
+  | .inl (i,b) => y i = b
+  | .inr b => rebuild room w coords z η a y = b
+
+theorem thin (i : Fin r) (u : Fin d) (nz : coords u (coeff r η i) ≠ 0)
+    (a : Address k n) (g : Guess K r d k) :
+    Fintype.card (Block K k) *
+      (Finset.univ.filter (matchesBlock room w coords z η a g)).card ≤ Fintype.card (Rows K r k) := by
+  cases g with
+  | inl g =>
+    obtain ⟨j,b⟩ := g
+    exact pivot _ j (fun _ _ hx hy _ => Eq.trans (show _ = b from hx) (Eq.symm hy))
+  | inr b =>
+    apply pivot _ i
+    intro x y hx hy rest
+    have eq : rebuild room w coords z η a x = rebuild room w coords z η a y :=
+      Eq.trans hx (Eq.symm hy)
+    funext j
+    have same := congrFun (congrFun eq u) j
+    simp only [rebuild,sub_right_inj] at same
+    rw [← Finset.add_sum_erase _ _ (Finset.mem_univ i),
+      ← Finset.add_sum_erase _ (fun l => coords u (coeff r η l) * y l j) (Finset.mem_univ i)] at same
+    apply mul_left_cancel₀ nz
+    have tail : (∑ l ∈ Finset.univ.erase i, coords u (coeff r η l) * x l j) =
+        ∑ l ∈ Finset.univ.erase i, coords u (coeff r η l) * y l j := by
+      apply Finset.sum_congr rfl
+      intro l hl
+      rw [rest l (Finset.mem_erase.mp hl).1]
+    rw [tail] at same
+    exact add_right_cancel same
+
+abbrev PlanGame (K : Type) (r d k n t q : ℕ) :=
+  Game (Address k n) (Rows K r k) (Guess K r d k) t q
+
+theorem fixed {L R : X → Address k n → Rows K r k} (law : Uniform L R t)
+    (i : Fin r) (u : Fin d) (nz : coords u (coeff r η i) ≠ 0)
+    (game : PlanGame K r d k n t q) (out : Bool) :
+    let check := matchesBlock (r := r) room w coords z η
+    let N := Fintype.card (Block K k)
+    N * (Finset.univ.filter fun x => run check (L x) game = out).card ≤
+      N * (Finset.univ.filter fun x => sim check (R x) ∅ game = out).card +
+        q * Fintype.card X := by
+  have h := compare _ law _ (thin room w coords z η i u nz) out game
+    (d := 0) Fin.elim0 Fin.elim0 (by omega)
+  have empty (f : X → Address k n → Rows K r k) :
+      hist f (d := 0) Fin.elim0 Fin.elim0 = Finset.univ := by
+    ext
+    simp [hist]
+  simp only [empty,Set.range_eq_empty,Finset.card_univ] at h
+  exact h
+
+open StagedFFT (F)
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (basis)
+
+theorem coordinate (i : Fin r) (e : Ext) (ne : e ≠ 0) :
+    ∃ u, coordinates u (coeff r e i) ≠ 0 := by
+  by_contra! h
+  have eq : basis.equivFun (coeff r e i) = 0 := funext h
+  have zero := basis.equivFun.injective (eq.trans (map_zero basis.equivFun).symm)
+  exact div_ne_zero (pow_ne_zero _ ne) (pow_ne_zero _ ne) zero
+
+variable (weights : Fin m → Ext) (pick : (Fin r → Ext) → Ext → Ext)
+    (v : Fin r → Ext) (strategy : Ext → (Fin m → Ext) → PlanGame F r 4 k n t q)
+
+/-- Give the observer the wire claim and even the normalized combined table.
+    For a nonzero challenge, this determines the combined table, offset and
+    all mask openings at the addresses it reads. -/
+def actual (w : F) (x : Fin r → Fin m → F) (coins : MaskCoins Ext m) :=
+  let c := coins.1 + dot weights coins.2
+  let e := pick v c
+  let z := coins.2 + mix (coeff r e) x
+  run (matchesBlock room w coordinates z e) (blocks room w x) (strategy c z)
+
+def ideal (w : F) (oracle : Address k n → Rows F r k) (coins : MaskCoins Ext m) :=
+  sim (matchesBlock room w coordinates coins.2 (pick v coins.1)) oracle ∅
+    (strategy coins.1 coins.2)
+
+theorem actual_mask (w : F) (x : Fin r → Fin m → F) (mask : Fin m → Ext)
+    (e : Ext) (a : Address k n) :
+    rebuild room w coordinates (mask + mix (coeff r e) x) e a (blocks room w x a) =
+      maskBlocks room w coordinates mask a := by
+  rw [← rebuild_exact]
+  simp [recover]
+
+theorem simulate (w : F) (inputs : X → Fin r → Fin m → F)
+    (zero : X → Address k n → Rows F r k)
+    (law : Uniform (fun x => blocks room w (inputs x)) zero t)
+    (i : Fin r) (out : Bool) :
+    let N := Fintype.card (Block F k)
+    N * (Finset.univ.filter fun a : X × MaskCoins Ext m =>
+        actual room weights pick v strategy w (inputs a.1) a.2 = out).card ≤
+      N * (Finset.univ.filter fun a : X × MaskCoins Ext m =>
+        ideal room pick v strategy w (zero a.1) a.2 = out).card +
+      q * Fintype.card (X × MaskCoins Ext m) + N * Fintype.card X * failures pick v m := by
+  let N := Fintype.card (Block F k)
+  let H := fun x z => actual room weights pick v strategy w (inputs x)
+    (rerandomize weights (inputs x) pick v z)
+  let S := fun x z => ideal room pick v strategy w (zero x) z
+  have step (z : MaskCoins Ext m) :
+      N * (Finset.univ.filter fun x => H x z = out).card ≤
+      N * (Finset.univ.filter fun x => S x z = out).card + q * Fintype.card X +
+        N * Fintype.card X * (if pick v z.1 = 0 then 1 else 0) := by
+    by_cases ne : pick v z.1 = 0
+    · rw [ite_eq_left ne,mul_one]
+      exact le_trans (Nat.mul_le_mul_left _ (Finset.card_le_univ _)) (Nat.le_add_left _ _)
+    · obtain ⟨u,nz⟩ := coordinate i _ ne
+      rw [ite_eq_right ne,mul_zero,add_zero]
+      simp only [H,actual,rerandomize,Equiv.coe_fn_mk,sub_add_cancel,recover]
+      exact fixed room w coordinates z.2 _ law i u nz (strategy z.1 z.2) out
+
+  have total := Finset.sum_le_sum (s := Finset.univ) (fun z _ => step z)
+  simp only [Finset.sum_add_distrib,← Finset.mul_sum,Finset.sum_const,
+    Finset.card_univ,smul_eq_mul,Finset.card_filter] at total
+  rw [Finset.sum_comm,Finset.sum_comm (f := fun z x =>
+    if S x z = out then 1 else (0 : ℕ))] at total
+  dsimp only
+  rw [Finset.card_filter,Finset.card_filter,Fintype.sum_prod_type,Fintype.sum_prod_type,
+    failures,Finset.card_filter,Fintype.card_prod]
+  rw [mul_comm (Fintype.card (MaskCoins Ext m)) (Fintype.card X)] at total
+  refine le_trans (le_of_eq ?_) total
+  refine congrArg (N * ·) ?_
+  apply Finset.sum_congr rfl
+  intro x _
+  exact (Equiv.sum_comp (rerandomize weights (inputs x) pick v)
+    (fun z => if actual room weights pick v strategy w (inputs x) z = out then 1 else (0 : ℕ))).symm
+
+def guarantee (w : F) (size : m = p+s) (heads : Fin r → Fin p → F) (out : Bool) :=
+  let N := Fintype.card (Block F k)
+  let X := Fin r → Fin s → F
+  N * (Finset.univ.filter fun a : X × MaskCoins Ext m =>
+      actual room weights pick v strategy w (rows size heads a.1) a.2 = out).card ≤
+    N * (Finset.univ.filter fun a : X × MaskCoins Ext m =>
+      ideal room pick v strategy w (blocks room w (rows size 0 a.1)) a.2 = out).card +
+    q * Fintype.card (X × MaskCoins Ext m) + N * Fintype.card X * failures pick v m
+
+theorem gold (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (r : ℕ) (_i : Fin r) (heads : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (weights : Fin (2^k) → Ext) (v : Fin r → Ext) (pick : (Fin r → Ext) → Ext → Ext)
+        (q : ℕ) (strategy : Ext → (Fin (2^k) → Ext) → PlanGame F r 4 k bits.val initial.val q)
+        (out : Bool), guarantee room weights pick v strategy (DomainRoot.value root) size heads out := by
+  rw [length,count] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length count fits)
+    cached (DomainRoot.value root)
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars initial bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro r i heads weights v pick q strategy out
+  exact simulate room weights pick v strategy _ _ _
+    (row_law room _ size enc rfl (DomainRoot.gold_accepted x root bits pass).2.2
+      (by omega : (initial.val+1)*4 ≤ suffix) heads) i out
+
+end
+end lift_budget.MaskedProbe
+
+#print axioms lift_budget.MaskedProbe.fresh
+#print axioms lift_budget.MaskedProbe.compare
+#print axioms lift_budget.MaskedProbe.pivot
+#print axioms lift_budget.MaskedProbe.thin
+#print axioms lift_budget.MaskedProbe.fixed
+#print axioms lift_budget.MaskedProbe.coordinate
+#print axioms lift_budget.MaskedProbe.actual_mask
+#print axioms lift_budget.MaskedProbe.simulate
+#print axioms lift_budget.MaskedProbe.gold
