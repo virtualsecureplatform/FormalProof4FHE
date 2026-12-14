@@ -1,0 +1,244 @@
+namespace lift_budget.LateSeparate
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World law)
+open NativeRootMessage (Digest)
+open WhirTableSlots (Tables order)
+open WhirGoldFour (K)
+open AuxCursor (Tape Slot Trial Coins)
+open AuxOracle (Addr)
+open AuxPad (Leaf)
+open AuxQuery (Access)
+open AuxMixed (H Rows Random)
+open StagedFFT (F)
+open MaskedGroups (Layout Witness Mask)
+open MaskedBatch (blocks maskBlocks coordinates dot combined)
+open AdaptiveBlocks (Address Block)
+open PlainHiding (fold)
+open LateWire (Word Plan freeze fixed)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {n r k d m t q l p u before : ℕ} {P T Y X : Type}
+    (aux : Digest) (world : World) (a : Tables r) (layout : Layout r (order a).length)
+    (room : fold k ≤ d) (w : F) (i : Fin r)
+    (stage : Plan P T a k d n m t u q l)
+    (rows : Slot → Trial P l → Y → Rows r m)
+    (zero : Y → Address k d → Witness r k)
+
+def reply (h : H a layout k d) (y : Input) (ans : Digest) :=
+  MaskedGroups.oracle a.ctx layout (fun _ => AuxQuery.reply aux world n y ans) h y
+
+def post : AuxLate.Post P (Random a layout Y k d m) (Addr n) Leaf Digest l u q :=
+  fun j v c z =>
+    let s := stage j v
+    let row := rows j v z.2.1
+    let mask := z.2.2
+    let views := AuxMixed.labels a (fixed a s 0) layout room w z.1 row mask
+    let batch := s.batch views
+    let shifted := c + dot batch.weights mask
+    let eta := AuxMixed.pick a (fixed a s 0) v views batch.masked shifted
+    LateWire.compile aux (reply (n := n) aux world a layout z.1)
+      (blocks room w row) (maskBlocks room w coordinates mask)
+      (LateWire.play a s v views shifted eta (combined eta row mask))
+
+def honest (code : Word n) :=
+  AuxQuery.honest aux world a layout room w (freeze a stage code) rows (n := n)
+
+def ideal (code : Word n) :=
+  AuxQuery.ideal aux world a layout room w i (freeze a stage code) zero (n := n)
+
+theorem correct (j : Slot) (v : Trial P l) (c : K) (z : Random a layout Y k d m)
+    (code : Word n) (ah : Access n) :
+    PublicLeaf.run code ah (post aux world a layout room w stage rows j v c z) =
+      honest aux world a layout room w stage rows code ah j v c z := by
+  have route (y : Input) :
+      let r := AuxOracle.decode aux n y
+      reply (n := n) aux world a layout z.1 y (ah r.1 r.2) =
+        MaskedGroups.oracle a.ctx layout (AuxQuery.lookup aux world ah) z.1 y := by
+    simp only [reply,MaskedGroups.oracle,AuxQuery.lookup]
+  unfold honest
+  rw [← AuxQuery.correct (code := code)]
+  unfold post AuxQuery.post
+  dsimp only
+  rw [LateWire.agree aux _ _ _ code ah _ route,LateWire.project_play,AuxQuery.exact_run]
+  rfl
+
+variable [Fintype X] [Fintype Y]
+    (small : d - fold k ≤ 64)
+    (uniform : ∀ j v, PublicLeaf.Uniform (fun y => blocks room w (rows j v y)) zero t)
+    (policy : AuxCursor.Strategy P (Addr n) Leaf Digest l 0 before p)
+    (codes : Tape → X → Addr n → Leaf) (base : X → Addr n → Leaf)
+
+def guarantee (b : Bool) :=
+  Fintype.card (Block F k) *
+    (Fintype.card K * AuxLate.real (honest aux world a layout room w stage rows) policy codes b) ≤
+  Fintype.card (Block F k) *
+    AuxLate.ideal (ideal aux world a layout room w i stage zero) policy base b +
+    Fintype.card (Coins (Addr n) Leaf Digest X) *
+      (Fintype.card Tape * AuxMixed.loss a layout Y k d m q) +
+    Fintype.card (Block F k) * (Fintype.card Tape * Fintype.card (Random a layout Y k d m) *
+      (2*(q+p)) * Fintype.card (Coins (Addr n) Leaf Digest X))
+
+include small uniform in
+theorem combine (law : ∀ x, PublicLeaf.Uniform (codes x) base (u+before))
+    (self : PublicLeaf.Uniform base base (u+before)) (b : Bool) :
+    guarantee aux world a layout room w i stage rows zero policy codes base b := by
+  have joint := Finset.sum_le_sum (s := Finset.univ) fun (z : Coins (Addr n) Leaf Digest X) _ =>
+    Finset.sum_le_sum (s := Finset.univ) fun x _ =>
+      AuxMixed.terminal a layout room w i small zero
+        (AuxQuery.routed aux world a (freeze a stage (base z.2)) (fun i g => z.1 i (some g))) rows uniform
+        (AuxCursor.result policy (fun _ => base) x z) b
+  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,smul_eq_mul] at joint
+  simp only [← Finset.mul_sum] at joint
+  have bound := AuxLate.transfer (post aux world a layout room w stage rows)
+    (honest aux world a layout room w stage rows) (correct aux world a layout room w stage rows)
+    policy codes base law self AuxCursor.width b
+  refine (Nat.mul_le_mul_left (Fintype.card (Block F k)) bound).trans ?_
+  rw [Nat.mul_add]
+  exact Nat.add_le_add_right joint _
+
+theorem gold (reads : u+before ≤ 106) (aux : Digest) (world : World) (parse : (WhirTableWire.parse a 1 r).isSome = true)
+    (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val)
+    (acached : ℕ → Bool) (abits : Usize) (ax ar : U64)
+    (apass : DomainRoot.check ax abits DomainRoot.square DomainRoot.minusOne = ok (some ar))
+    (alen adomain : Usize) (alength : alen.val = 2^15) (acount : adomain.val = 2^abits.val)
+    (afits : alen.val ≤ adomain.val) :
+    let valid := ((WhirTableWire.parsed a 1 r).mp parse).1
+    let resolved := MaskedLayout.resolved a valid
+    let first : Fin r := ⟨0,valid.nonempty⟩
+    ∃ (room : fold k ≤ bits.val) (aroom : fold 15 ≤ abits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (policy : AuxCursor.Strategy P (Address 15 abits.val) AuxPad.Leaf Digest l 0 before p)
+        (heads : Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : Plan P T a k bits.val abits.val (2^k) initial.val u q l) (b : Bool),
+        guarantee aux world a resolved room (DomainRoot.value root) first
+          plan (fun j v => MaskedBatch.rows size (heads j v))
+          (fun y => blocks room (DomainRoot.value root)
+            (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y))
+          policy
+          (AuxOracle.codes aroom (DomainRoot.value ar))
+          (PublicLeaf.word aroom (by decide : 2^15 = 32280+488) (DomainRoot.value ar) 0) b := by
+  intro valid resolved first
+  have small : bits.val - fold k ≤ 64 := by
+    have le : domain.val ≤ Usize.max := by scalar_tac
+    have max : Usize.max ≤ 2^64 := by
+      rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+      rcases System.Platform.numBits_eq with b | b <;> rw [b] <;> decide
+    rw [count] at le
+    exact (Nat.sub_le _ _).trans ((Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp
+      (le.trans max))
+  rw [length,count] at fits
+  rw [alength,acount] at afits
+  have aroom : fold 15 ≤ abits.val := by
+    have h := (Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp afits
+    exact le_trans (by decide : fold 15 ≤ 15) h
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length count fits)
+    cached (DomainRoot.value root)
+  let aenc := GroupLeaf.serial (StagedFFT.inputs alen adomain alength acount afits)
+    acached (DomainRoot.value ar)
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars initial bits x root setup pass enc
+  refine ⟨room,aroom,suffix,size,space,?_⟩
+  intro policy heads plan b
+  let fit : 2^15 = 32280+488 := by decide
+  exact combine aux world a resolved room _ first plan
+    (fun j v => MaskedBatch.rows size (heads j v))
+    _ small
+    (fun i a => MaskedBatch.row_law room _ size enc rfl
+      (DomainRoot.gold_accepted x root bits pass).2.2
+      (by omega : (initial.val+1)*4 ≤ suffix) (heads i a))
+    policy _ _
+    (fun y => PublicLeaf.uniform aroom aenc fit rfl (DomainRoot.gold_accepted ax ar abits apass).2.2
+      (by omega : (u+before+1)*4 ≤ 488) (AuxPad.clear y) 0)
+    (PublicLeaf.uniform aroom aenc fit rfl (DomainRoot.gold_accepted ax ar abits apass).2.2
+      (by omega : (u+before+1)*4 ≤ 488) 0 0) b
+
+open AuxWorld (Private outsideWorld install read reset)
+open MeasureTheory
+
+variable {M : Type} [Fintype M] (test : World → AuxLate.Test P (H a layout k d × M)
+      (Addr n) Leaf Digest l)
+    (strategy : World → AuxCursor.Strategy P (Addr n) Leaf Digest l 0 before p)
+    (b : Bool)
+    (fit : n - fold 15 ≤ 64)
+    (apart : a.ctx ≠ aux ∨ fold k ≠ fold 15 ∨ ∀ j, layout.size j ≠ 1)
+
+def event (z : Private M X) : Set World :=
+  {u | let v := outsideWorld a layout aux k d n u
+       let ah := AuxOracle.read aux n u
+       AuxRounds.observe (test v (codes z.1 z.2.2) (fun i g => ah i (some g))) z.1
+         (read a layout k d u,z.2.1)
+         (AuxCursor.result (strategy v) codes z.1 (ah,z.2.2)) = b}
+
+include fit apart in
+theorem expand (u : World) :
+    (∑ z : Private M X, ∑ h : H a layout k d, ∑ ah : AuxOracle.H n,
+      if install a layout aux h ah u ∈ event aux a layout codes test strategy b z
+      then 1 else (0 : ℕ)) =
+    let v := outsideWorld a layout aux k d n u
+    AuxLate.real (test v) (strategy v) codes b := by
+  let v := outsideWorld a layout aux k d n u
+  have eq (z : Private M X) (h : H a layout k d) (ah : AuxOracle.H n) :
+      install a layout aux h ah u ∈ event aux a layout codes test strategy b z ↔
+        AuxRounds.observe (test v (codes z.1 z.2.2) (fun i g => ah i (some g))) z.1 (h,z.2.1)
+          (AuxCursor.result (strategy v) codes z.1 (ah,z.2.2)) = b := by
+    have pair := AuxWorld.loaded a layout aux fit apart h ah u
+    have ha := (Prod.mk.inj pair).1
+    simp only [event,Set.mem_ofPred_eq,reset,AuxWorld.mixed a layout aux apart,ha,v]
+  simp only [eq]
+  exact AuxQuery.sum b (fun x m y (h : H a layout k d) (ah : AuxOracle.H n) =>
+    AuxRounds.observe (test v (codes x y) (fun i g => ah i (some g))) x (h,m)
+      (AuxCursor.result (strategy v) codes x (ah,y)))
+
+variable (stages : World → Plan P T a k d n m t u q l)
+    (inputs : World → Slot → Trial P l → Y → Rows r m)
+
+def cost (v : World) :=
+  Fintype.card (Block F k) *
+    AuxLate.ideal (ideal aux v a layout room w i (stages v) zero) (strategy v) base b +
+  Fintype.card (Coins (Addr n) Leaf Digest X) *
+    (Fintype.card Tape * AuxMixed.loss a layout Y k d m q) +
+  Fintype.card (Block F k) * (Fintype.card Tape * Fintype.card (Random a layout Y k d m) *
+    (2*(q+p)) * Fintype.card (Coins (Addr n) Leaf Digest X))
+
+def realEvent :=
+  event aux a layout codes (fun v => honest aux v a layout room w (stages v) (inputs v)) strategy b
+
+include fit apart in
+theorem probability
+    (meas : ∀ z, MeasurableSet (realEvent aux a layout room w codes strategy b stages inputs z))
+    (finite : ∀ v, guarantee aux v a layout room w i (stages v) (inputs v) zero
+      (strategy v) codes base b) :
+    ((Fintype.card (Block F k) * Fintype.card K : ℕ) : ENNReal) *
+      ((Fintype.card (H a layout k d) : ENNReal) *
+        ((Fintype.card (AuxOracle.H n) : ENNReal) *
+          ∑ z, law (realEvent aux a layout room w codes strategy b stages inputs z))) ≤
+    ∫⁻ u, (cost aux a layout room w i zero base strategy b stages
+      (outsideWorld a layout aux k d n u) : ENNReal) ∂law := by
+  have ms (h : H a layout k d) (ah : AuxOracle.H n) :
+      Measurable (install a layout aux h ah) :=
+    (OraclePosterior.override_measurable (AuxOracle.cells aux n) (AuxOracle.values aux ah)).comp
+      (OraclePosterior.override_measurable (AuxWorld.cells a layout k d) (AuxWorld.values a layout h))
+  refine AuxWorld.integrate (install a layout aux) ms (AuxWorld.joint a layout aux fit k d)
+    (realEvent aux a layout room w codes strategy b stages inputs) meas _
+    (fun u => cost aux a layout room w i zero base strategy b stages
+      (outsideWorld a layout aux k d n u)) ?_
+  intro u
+  unfold realEvent
+  rw [expand aux a layout codes _ strategy b fit apart u,Nat.mul_assoc]
+  exact finite _
+
+end
+end lift_budget.LateSeparate
+
+#print axioms lift_budget.LateSeparate.correct
+#print axioms lift_budget.LateSeparate.combine
+#print axioms lift_budget.LateSeparate.gold
+#print axioms lift_budget.LateSeparate.expand
+#print axioms lift_budget.LateSeparate.probability

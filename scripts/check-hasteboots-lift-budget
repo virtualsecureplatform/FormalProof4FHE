@@ -1306,6 +1306,9 @@ def main():
       + "\n" + proof.with_name("LiftAuxQuery.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxPrior.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxJoint.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxLate.lean.in").read_text()
+      + "\n" + proof.with_name("LiftLateWire.lean.in").read_text()
+      + "\n" + proof.with_name("LiftLateSeparate.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1616,6 +1619,12 @@ def main():
         "AuxJoint.order_sum", "AuxJoint.bridge", "AuxJoint.initial", "AuxJoint.chain",
         "AuxJoint.joint", "AuxJoint.gold", "AuxJoint.reset", "AuxJoint.expand",
         "AuxJoint.probability", "AuxJoint.digest", "AuxJoint.fixed",
+        "AuxLate.run_tail", "AuxLate.run", "AuxLate.total", "AuxLate.replace",
+        "AuxLate.result", "AuxLate.independent", "AuxLate.transfer", "LateWire.agree",
+        "LateWire.project_play", "LateWire.correct", "LateWire.simulate", "LateWire.bridge",
+        "LateWire.initial", "LateWire.joint", "LateWire.gold", "LateWire.expand",
+        "LateWire.probability", "LateSeparate.correct", "LateSeparate.combine", "LateSeparate.gold",
+        "LateSeparate.expand", "LateSeparate.probability",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

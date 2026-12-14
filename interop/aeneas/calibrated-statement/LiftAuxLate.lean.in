@@ -1,0 +1,146 @@
+namespace lift_budget.AuxLate
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open AuxCursor (Tape Slot Trial End Plan Strategy Coins pad play)
+open AuxRounds (observe fresh)
+open PublicLeaf (Game Table Uniform)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {P A B D M X : Type} {l j t p u q : ℕ}
+
+abbrev Test (P M A B D : Type) (l : ℕ) :=
+  (A → B) → AuxResume.Test P M A B D l
+abbrev Post (P M A B D : Type) (l u q : ℕ) :=
+  Slot → Trial P l → K → M → Game A B D u q
+
+def tail (t p : ℕ) (g : Game A B D u q) : Game A B D (u+t) (q+p) :=
+  Nat.add_comm t u ▸ Nat.add_comm p q ▸ AuxResume.widen t p g
+
+theorem run_tail (t p : ℕ) (g : Game A B D u q) (code : A → B) (h : AuxResume.Oracle A B D) :
+    PublicLeaf.run code h (tail t p g) = PublicLeaf.run code h g := by
+  have all {i v : ℕ} (f : Game A B D i v) :
+      PublicLeaf.run code h (AuxResume.widen t p f) = PublicLeaf.run code h f := by
+    induction f <;> simp only [AuxResume.widen,PublicLeaf.run, *]
+  have castEq (a b c d : ℕ) (eq : a = b) (he : c = d) (f : Game A B D a c) :
+      PublicLeaf.run code h (t := b) (q := d) (eq ▸ he ▸ f) =
+        PublicLeaf.run code h f := by subst b; subst d; rfl
+  exact (castEq _ _ _ _ (Nat.add_comm t u) (Nat.add_comm p q) (AuxResume.widen t p g)).trans (all g)
+
+/-- Prefix and continuation draw on a single opening budget. A stop
+    passes the reserved pad to a game which may still read blocks. -/
+def compile (post : Post P M A B D l u q) (x : Tape) (m : M) :
+    {j t p : ℕ} → Plan P A B D l j t p → Game A B D (u+t) (q+p)
+  | _, _, _, .abort => .done false
+  | _, t, p, .stop space a => tail t p (post ⟨_,space⟩ a (pad ⟨_,space⟩ x) m)
+  | _, _, _, .take _ space next => compile post x m (next (AuxCursor.chunk space x))
+  | _, _, _, .read a next => .read a (fun b => compile post x m (next b))
+  | _, _, _, .probe a g next => .probe a g (fun d => compile post x m (next d))
+
+variable (post : Post P M A B D l u q) (e : Test P M A B D l)
+    (correct : ∀ (s : Slot) (a : Trial P l) c m code h,
+      PublicLeaf.run code h (post s a c m) = e code h s a c m)
+
+include correct in
+theorem run (x : Tape) (m : M) (code : A → B) (h : AuxResume.Oracle A B D)
+    (game : Plan P A B D l j t p) (seen : Set A) :
+    PublicLeaf.run code h (compile post x m game) =
+      observe (e code h) x m (play x code (fun _ => h) seen game) := by
+  induction game generalizing seen with
+  | abort => rfl
+  | stop => rw [compile,run_tail,correct]; rfl
+  | take n space next ih => exact ih (AuxCursor.chunk space x) seen
+  | read i next ih => exact ih (code i) (insert i seen)
+  | probe i g next ih => exact ih (h i g) seen
+
+theorem total {Z : Type} [Fintype Z] (f : Z → Bool) (b : Bool) :
+    (Finset.univ.filter fun z => f z = b).card +
+      (Finset.univ.filter fun z => f z = !b).card = Fintype.card Z := by
+  rw [Finset.card_filter,Finset.card_filter,← Finset.sum_add_distrib]
+  have one (z : Z) : (if f z = b then 1 else (0 : ℕ)) +
+      (if f z = !b then 1 else 0) = 1 := by cases b <;> cases f z <;> decide
+  simp only [one,Finset.sum_const,Finset.card_univ,smul_eq_mul,mul_one]
+
+variable [Fintype X] [Fintype A] [Fintype B] [Fintype D] [DecidableEq A] [DecidableEq B]
+
+/-- Compare two actual oracles via the common simulator. This lets the
+    final game keep a fixed oracle while it discloses new blocks. -/
+theorem replace {L R : X → A → B} (law : Uniform L R t) (self : Uniform R R t)
+    (game : (A → D) → Game A B D t q) (b : Bool) :
+    Fintype.card B * PublicLeaf.actual L game b ≤
+      Fintype.card B * PublicLeaf.actual R game b +
+        (2*q) * Fintype.card (Coins A B D X) := by
+  have first := PublicLeaf.simulate law game b
+  have second := PublicLeaf.simulate self game (!b)
+  have balance (a c d f N v : ℕ) (same : c+d = f+v)
+      (le : N*a ≤ N*c + q * Fintype.card (Coins A B D X))
+      (rev : N*v ≤ N*d + q * Fintype.card (Coins A B D X)) :
+      N*a ≤ N*f + 2*q * Fintype.card (Coins A B D X) := by
+    have eq := congrArg (N * ·) same
+    simp only [Nat.mul_add] at eq
+    rw [Nat.mul_assoc 2]
+    omega
+  apply balance _ _ _ _ _ _ _ first second
+  unfold PublicLeaf.actual PublicLeaf.ideal
+  exact (total _ b).trans (total _ b).symm
+
+variable [Fintype M] (policy : Strategy P A B D l j t p)
+
+def real (codes : Tape → X → A → B) (b : Bool) :=
+  ∑ x : Tape, ∑ m : M, ∑ z : Coins A B D X,
+    if observe (e (codes x z.2) (fun i g => z.1 i (some g))) x m
+      (AuxCursor.result policy codes x z) = b then 1 else (0 : ℕ)
+
+def ideal (zero : X → A → B) (b : Bool) :=
+  ∑ z : Coins A B D X, ∑ x : Tape,
+    fresh (e (zero z.2) (fun i g => z.1 i (some g)))
+      (AuxCursor.result policy (fun _ => zero) x z) b
+
+include correct in
+theorem result (codes : Tape → X → A → B) (b : Bool) :
+    (∑ x : Tape, ∑ m : M, PublicLeaf.actual (codes x)
+      (fun labels => compile post x m (policy labels)) b) = real e policy codes b := by
+  simp only [PublicLeaf.actual,Finset.card_filter,real,AuxCursor.result,
+    run post e correct _ _ _ _ _ ∅]
+  rfl
+
+theorem independent (zero : X → A → B) (b : Bool) :
+    Fintype.card K * real e policy (fun _ => zero) b = ideal e policy zero b := by
+  unfold real ideal
+  conv_lhs =>
+    arg 2
+    enter [2,x]
+    rw [Finset.sum_comm]
+  rw [Finset.sum_comm,Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro z _
+  apply AuxRounds.average _ (f := fun x => AuxCursor.result policy (fun _ => zero) x z)
+  intro x s a ok
+  exact (AuxCursor.causal _ _ _ _ x s a ok).2
+
+include correct in
+theorem transfer (codes : Tape → X → A → B) (zero : X → A → B)
+    (law : ∀ x, Uniform (codes x) zero (u+t)) (self : Uniform zero zero (u+t))
+    (width : Fintype.card B = Fintype.card K) (b : Bool) :
+    Fintype.card K * real e policy codes b ≤ ideal e policy zero b +
+      Fintype.card Tape * Fintype.card M * (2*(q+p)) * Fintype.card (Coins A B D X) := by
+  have h := Finset.sum_le_sum (s := Finset.univ) fun x _ =>
+    Finset.sum_le_sum (s := Finset.univ) fun m _ =>
+      replace (law x) self (fun labels => compile post x m (policy labels)) b
+  have base := result post e correct policy (fun _ => zero) b
+  simp only [width,Finset.sum_add_distrib,← Finset.mul_sum,
+    Finset.sum_const,Finset.card_univ,smul_eq_mul,result post e correct policy codes,
+    base,independent] at h
+  exact h.trans (le_of_eq (by unfold Coins; ring))
+
+end
+end lift_budget.AuxLate
+
+#print axioms lift_budget.AuxLate.run_tail
+#print axioms lift_budget.AuxLate.run
+#print axioms lift_budget.AuxLate.total
+#print axioms lift_budget.AuxLate.replace
+#print axioms lift_budget.AuxLate.result
+#print axioms lift_budget.AuxLate.independent
+#print axioms lift_budget.AuxLate.transfer
