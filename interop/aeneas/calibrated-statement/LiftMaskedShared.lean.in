@@ -1,0 +1,326 @@
+namespace lift_budget.MaskedShared
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open StagedFFT (F)
+open AdaptiveBlocks (Address Block)
+open PlainHiding (fold)
+open MaskedBatch
+open MaskedProbe (Rows)
+open MaskedWire (Hashes Labels Game Pick Strategy spare count run)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 512
+
+variable {k n t q m p s : ℕ} {D X : Type}
+abbrev Payload (k : ℕ) := Rows F 4 k
+abbrev Code (k n : ℕ) := Address k n → Payload k
+
+variable (ctx : NativeRootMessage.Digest) (extra : Input → D)
+
+def decode (k n : ℕ) (bytes : Input) : Option (Address k n × Payload k) :=
+  if h : ∃ key : Address k n × Payload k, GroupLeaf.frame ctx key.1.val key.2 = bytes then
+    some h.choose else none
+
+def oracle (h : Hashes D 4 k n) (bytes : Input) :=
+  match decode ctx k n bytes with
+  | none => extra bytes
+  | some (a,b) => h.1 a (some b)
+
+/-- Both trees read the very same column, even if the two payloads coincide. -/
+theorem canonical (small : n-fold k ≤ 64) (h : Hashes D 4 k n) (a : Address k n)
+    (b : Payload k) : oracle ctx extra h (GroupLeaf.frame ctx a.val b) = h.1 a (some b) := by
+  have eq : decode ctx k n (GroupLeaf.frame ctx a.val b) = some (a,b) := by
+    unfold decode
+    split
+    · rename_i yes
+      obtain ⟨idx,data⟩ := GroupLeaf.frame_inj ctx small yes.choose.1 a _ _ yes.choose_spec
+      exact congrArg some (Prod.ext idx data)
+    · rename_i no
+      exact (no ⟨(a,b),rfl⟩).elim
+  rw [oracle,eq]
+
+def labels (h : Hashes D 4 k n) (L M : Code k n) : Labels D k n :=
+  (fun a => h.1 a (some (L a)), fun a => h.1 a (some (M a)))
+
+theorem label_bytes (small : n-fold k ≤ 64) (h : Hashes D 4 k n) (L M : Code k n) :
+    labels h L M = ((fun a => oracle ctx extra h (GroupLeaf.frame ctx a.val (L a))),
+      fun a => oracle ctx extra h (GroupLeaf.frame ctx a.val (M a))) := by
+  simp only [canonical ctx extra small]
+  rfl
+
+/-- The second table supplies a spare label per address. Its payload
+    columns are unused and never answer public queries. -/
+def cross (M : Code k n) (h : Hashes D 4 k n) : Hashes D 4 k n :=
+  (fun a b => if b = some (M a) then h.2 a (some (M a)) else h.1 a b,
+   fun a b => if b = some (M a) then h.1 a (some (M a)) else h.2 a b)
+
+theorem involution (M : Code k n) : Function.Involutive (cross (D := D) M) := by
+  intro h
+  apply Prod.ext <;> funext a b <;> simp only [cross,ite_true] <;> split <;> simp_all
+
+def shuffle (L M : Code k n) : Equiv.Perm (Hashes D 4 k n) :=
+  (MaskedWire.swap L M).trans ((involution M).toPerm _)
+
+def reply (h : Hashes D 4 k n) (L M : Code k n) (a : Address k n) (b : Payload k) :=
+  if M a = b then h.2 a none else if L a = b then h.1 a none else h.1 a (some b)
+
+theorem shuffle_read (h : Hashes D 4 k n) (L M : Code k n) (a : Address k n) (b : Payload k) :
+    (shuffle L M h).1 a (some b) = reply h L M a b := by
+  change (cross M (MaskedWire.swap L M h)).1 a (some b) = _
+  by_cases hm : M a = b
+  · subst b
+    simp [cross,MaskedWire.swap,reply]
+  by_cases hl : L a = b
+  · subst b
+    simp [cross,MaskedWire.swap,reply,hm,Ne.symm hm]
+  simp [cross,MaskedWire.swap,reply,hm,Ne.symm hm,hl,Ne.symm hl,Equiv.swap_apply_def]
+
+theorem shuffle_labels (h : Hashes D 4 k n) (L M : Code k n) (apart : ∀ a, L a ≠ M a) :
+    labels (shuffle L M h) L M = spare h := by
+  simp [labels,shuffle_read,reply,spare,fun a => Ne.symm (apart a)]
+
+variable (room : fold k ≤ n) (w : F)
+
+/-- Each public query tests at most two candidate payloads at one address.
+    Ignored probes keep the query budget fixed for non-leaf inputs. -/
+def compile (h : Hashes D 4 k n) (z : Fin m → Ext) (e : Ext) :
+    {t q : ℕ} → Game D 4 k n t q → MaskedProbe.PlanGame F 4 4 k n t (2*q)
+  | _, _, .done out => .done out
+  | _, _, .read a next => .read a fun b =>
+      compile h z e (next (b,rebuild room w coordinates z e a b))
+  | _, _, .query bytes next =>
+      match decode ctx k n bytes with
+      | none => .probe ⟨0,by positivity⟩ (.inr 0) fun _ =>
+          .probe ⟨0,by positivity⟩ (.inr 0) fun _ => compile h z e (next (extra bytes))
+      | some (a,b) => .probe a (.inr b) fun mask =>
+          .probe a (.inl (.inr b)) fun witness =>
+          compile h z e (next (if mask then h.2 a none else
+            if witness then h.1 a none else h.1 a (some b)))
+
+theorem compile_eq (h : Hashes D 4 k n) (z : Fin m → Ext) (e : Ext)
+    (L M : Code k n) (eq : ∀ a, rebuild room w coordinates z e a (L a) = M a)
+    (game : Game D 4 k n t q) :
+    run (oracle ctx extra (shuffle L M h)) L M game =
+      MaskedProbe.run (MaskedProbe.matchesBlock room w coordinates z e) L
+        (compile ctx extra room w h z e game) := by
+  induction game with
+  | done => rfl
+  | read a next ih =>
+    simp only [run,compile,MaskedProbe.run,eq,ih]
+  | query bytes next ih =>
+    rw [run,compile,ih]
+    cases hd : decode ctx k n bytes with
+    | none => simp only [MaskedProbe.run,oracle,hd]
+    | some key =>
+      obtain ⟨a,b⟩ := key
+      by_cases hm : M a = b
+      · simp [MaskedProbe.run,oracle,hd,MaskedProbe.matchesBlock,eq,shuffle_read,reply,hm]
+      by_cases hl : L a = b
+      · subst b
+        simp [MaskedProbe.run,oracle,hd,MaskedProbe.matchesBlock,eq,shuffle_read,reply,hm]
+      · simp [MaskedProbe.run,oracle,hd,MaskedProbe.matchesBlock,eq,shuffle_read,reply,hm,hl]
+variable (weights : Fin m → Ext) (v : Fin 4 → Ext) (pick : Pick D 4 k n)
+    (see : Strategy D 4 k n m t q)
+
+def actual (h : Hashes D 4 k n) (x : Fin 4 → Fin m → F) (coins : MaskCoins Ext m) :=
+  let L := blocks room w x
+  let M := maskBlocks room w coordinates coins.2
+  let views := labels h L M
+  let c := coins.1 + dot weights coins.2
+  let e := pick views v c
+  run (oracle ctx extra h) L M (see views c e (combined e x coins.2))
+
+def translated (h : Hashes D 4 k n) (c : Ext) (z : Fin m → Ext) :=
+  let e := pick (spare h) v c
+  compile ctx extra room w h z e (see (spare h) c e (e^4 • z))
+
+def real (h : Hashes D 4 k n) (x : Fin 4 → Fin m → F) (coins : MaskCoins Ext m) :=
+  let L := blocks room w x
+  let M := maskBlocks room w coordinates coins.2
+  let c := coins.1 + dot weights coins.2
+  let e := pick (spare h) v c
+  run (oracle ctx extra (shuffle L M h)) L M (see (spare h) c e (combined e x coins.2))
+
+theorem couple (h : Hashes D 4 k n) (x : Fin 4 → Fin m → F) (coins : MaskCoins Ext m)
+    (ne : pick (spare h) v (coins.1 + dot weights coins.2) ≠ 0) :
+    real ctx extra room w weights v pick see h x coins =
+      MaskedProbe.actual room weights (pick (spare h)) v
+        (translated ctx extra room w v pick see h) w x coins := by
+  let e := pick (spare h) v (coins.1 + dot weights coins.2)
+  let z := coins.2 + mix (coeff 4 e) x
+  have eq : combined e x coins.2 = e^4 • z := by
+    have hx := recover_exact e ne x z
+    simpa only [recover,z,add_sub_cancel_right] using hx
+  simp only [real,MaskedProbe.actual,translated]
+  rw [eq]
+  exact compile_eq ctx extra room w h z e _ _ (MaskedProbe.actual_mask room w x coins.2 e) _
+
+theorem agree (h : Hashes D 4 k n) (x : Fin 4 → Fin m → F) (coins : MaskCoins Ext m)
+    (apart : ∀ a, blocks room w x a ≠ maskBlocks room w coordinates coins.2 a) :
+    actual ctx extra room w weights v pick see
+      (shuffle (blocks room w x) (maskBlocks room w coordinates coins.2) h) x coins =
+    real ctx extra room w weights v pick see h x coins := by
+  simp only [actual,real,shuffle_labels _ _ _ apart]
+
+variable [Fintype X]
+
+/-- One full four-row collision costs one inverse payload space per address.
+    Fix the mask before counting witness tapes. No mask entropy is needed here. -/
+theorem collisions {A B : Type} [Fintype A] [Fintype B] {L R : X → A → B}
+    (law : PublicLeaf.Uniform L R t) (M : A → B) :
+    Fintype.card B * (Finset.univ.filter fun x => ∃ a, L x a = M a).card ≤
+      Fintype.card A * Fintype.card X := by
+  let S := fun a => Finset.univ.filter fun x => L x a = M a
+  have single (a : A) : Fintype.card B * (S a).card = Fintype.card X := by
+    have eq := law.fresh (Nat.zero_le t) Fin.elim0 Fin.elim0 a (M a) (by simp)
+    rw [PublicLeaf.extend] at eq
+    have empty : PublicLeaf.hist L (d := 0) Fin.elim0 Fin.elim0 = Finset.univ := by
+      ext
+      simp [PublicLeaf.hist]
+    rw [empty,Finset.card_univ] at eq
+    exact eq
+  have union : (Finset.univ.filter fun x => ∃ a, L x a = M a) =
+      Finset.univ.biUnion S := by
+    ext
+    simp [S]
+  rw [union]
+  refine le_trans (Nat.mul_le_mul_left _ (Finset.card_biUnion_le)) (le_of_eq ?_)
+  rw [Finset.mul_sum]
+  simp only [single,Finset.sum_const,Finset.card_univ,smul_eq_mul]
+
+theorem charge {A B : Type} [Fintype A] [Fintype B] {L R : X → A → B}
+    (law : PublicLeaf.Uniform L R t) (M : A → B) (f g : X → Bool)
+    (same : ∀ x, (∀ a, L x a ≠ M a) → f x = g x) (out : Bool) :
+    Fintype.card B * (∑ x, if f x = out then 1 else (0 : ℕ)) ≤
+      Fintype.card B * (∑ x, if g x = out then 1 else (0 : ℕ)) +
+      Fintype.card A * Fintype.card X := by
+  rw [← Finset.card_filter,← Finset.card_filter]
+  have sub : (Finset.univ.filter fun x => f x = out) ⊆
+      (Finset.univ.filter fun x => g x = out) ∪
+        (Finset.univ.filter fun x => ∃ a, L x a = M a) := by
+    intro x hx
+    simp only [Finset.mem_filter,Finset.mem_univ,true_and,Finset.mem_union] at hx ⊢
+    by_cases h : ∃ a, L x a = M a
+    · exact Or.inr h
+    · exact Or.inl ((same x (not_exists.mp h)).symm.trans hx)
+  refine le_trans (Nat.mul_le_mul_left _ ((Finset.card_le_card sub).trans
+    (Finset.card_union_le _ _))) ?_
+  rw [Nat.mul_add]
+  exact Nat.add_le_add_left (collisions law M) _
+
+variable [Fintype D]
+
+def permuted (h : Hashes D 4 k n) (x : Fin 4 → Fin m → F) (coins : MaskCoins Ext m) :=
+  actual ctx extra room w weights v pick see
+    (shuffle (blocks room w x) (maskBlocks room w coordinates coins.2) h) x coins
+
+theorem exchange (inputs : X → Fin 4 → Fin m → F) (out : Bool) :
+    count (fun h x => actual ctx extra room w weights v pick see h (inputs x)) out =
+    count (fun h x => permuted ctx extra room w weights v pick see h (inputs x)) out := by
+  simp only [count,Finset.card_filter]
+  rw [Finset.sum_comm,Finset.sum_comm (s := (Finset.univ : Finset (Hashes D 4 k n)))]
+  apply Finset.sum_congr rfl
+  intro a _
+  exact (Equiv.sum_comp (shuffle (blocks room w (inputs a.1)) (maskBlocks room w coordinates a.2.2))
+    (fun h => if actual ctx extra room w weights v pick see h (inputs a.1) a.2 = out
+      then 1 else (0 : ℕ))).symm
+
+theorem replace_labels (inputs : X → Fin 4 → Fin m → F) (zero : X → Code k n)
+    (law : PublicLeaf.Uniform (fun x => blocks room w (inputs x)) zero t) (out : Bool) :
+    let B := Fintype.card (Payload k)
+    B * count (fun h x => actual ctx extra room w weights v pick see h (inputs x)) out ≤
+      B * count (fun h x => real ctx extra room w weights v pick see h (inputs x)) out +
+      Fintype.card (Hashes D 4 k n) * (Fintype.card (MaskCoins Ext m) *
+        (Fintype.card (Address k n) * Fintype.card X)) := by
+  let step := fun (h : Hashes D 4 k n) (z : MaskCoins Ext m) =>
+    charge law (maskBlocks room w coordinates z.2)
+      (fun x => permuted ctx extra room w weights v pick see h (inputs x) z)
+      (fun x => real ctx extra room w weights v pick see h (inputs x) z)
+      (fun x => agree ctx extra room w weights v pick see h (inputs x) z) out
+  have total := Finset.sum_le_sum (s := Finset.univ) (fun h _ =>
+    Finset.sum_le_sum (s := Finset.univ) (fun z _ => step h z))
+  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,smul_eq_mul,
+    ← Finset.mul_sum] at total
+  dsimp only
+  rw [exchange]
+  have split (f : X × MaskCoins Ext m → ℕ) :
+      ∑ a, f a = ∑ z, ∑ x, f (x,z) := Fintype.sum_prod_type_right f
+  simp only [count,Finset.card_filter,split]
+  exact total
+def ideal (h : Hashes D 4 k n) (L : Address k n → Rows F 4 k) (z : MaskCoins Ext m) :=
+  MaskedProbe.ideal room (pick (spare h)) v (translated ctx extra room w v pick see h) w L z
+
+/-- Count form of the two-probe loss, zero challenge probability and
+    an additional one-in-B collision cost for each leaf address. -/
+def bound (inputs : X → Fin 4 → Fin m → F) (zero : X → Address k n → Rows F 4 k)
+    (out : Bool) :=
+  let N := Fintype.card (Block F k)
+  let B := Fintype.card (Payload k)
+  N * (B * count (fun h x => actual ctx extra room w weights v pick see h (inputs x)) out) ≤
+    B * (N * count (fun h x => ideal ctx extra room w v pick see h (zero x)) out +
+    Fintype.card (Hashes D 4 k n) * (2*q * Fintype.card (X × MaskCoins Ext m)) +
+    N * Fintype.card X * ∑ h : Hashes D 4 k n, failures (pick (spare h)) v m) +
+    N * (Fintype.card (Hashes D 4 k n) * (Fintype.card (MaskCoins Ext m) *
+      (Fintype.card (Address k n) * Fintype.card X)))
+
+theorem simulate (inputs : X → Fin 4 → Fin m → F) (zero : X → Address k n → Rows F 4 k)
+    (law : PublicLeaf.Uniform (fun x => blocks room w (inputs x)) zero t)
+    (out : Bool) :
+    bound ctx extra room w weights v pick see inputs zero out := by
+  have step (h : Hashes D 4 k n) := MaskedProbe.simulate_of room weights (pick (spare h)) v
+    (translated ctx extra room w v pick see h) w inputs zero law 0 out
+    (fun x => real ctx extra room w weights v pick see h (inputs x))
+    (fun x => couple ctx extra room w weights v pick see h (inputs x))
+  have total := Finset.sum_le_sum (s := Finset.univ) (fun h _ => step h)
+  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,smul_eq_mul,
+    ← Finset.mul_sum] at total
+  have first := Nat.mul_le_mul_left (Fintype.card (Block F k))
+    (replace_labels ctx extra room w weights v pick see inputs zero law out)
+  refine le_trans first ?_
+  rw [Nat.mul_add,mul_left_comm (Fintype.card (Block F k)) (Fintype.card (Payload k))]
+  exact Nat.add_le_add_right (Nat.mul_le_mul_left _ total) _
+
+theorem gold (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) (small : bits.val-fold k ≤ 64) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      (∀ (h : Hashes D 4 k bits.val) (L M : Code k bits.val),
+        labels h L M = ((fun a => oracle ctx extra h (GroupLeaf.frame ctx a.val (L a))),
+          fun a => oracle ctx extra h (GroupLeaf.frame ctx a.val (M a)))) ∧
+      ∀ (heads : Fin 4 → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (weights : Fin (2^k) → Ext) (v : Fin 4 → Ext) (pick : Pick D 4 k bits.val)
+        (q : ℕ) (see : Strategy D 4 k bits.val (2^k) initial.val q) (out : Bool),
+        bound ctx extra room (DomainRoot.value root) weights v pick see (rows size heads)
+          (fun tapes => blocks room (DomainRoot.value root) (rows size 0 tapes)) out := by
+  rw [length,count] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length count fits)
+    cached (DomainRoot.value root)
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars initial bits x root setup pass enc
+  refine ⟨room,suffix,size,space,label_bytes ctx extra small,?_⟩
+  intro heads weights v pick q see out
+  exact simulate ctx extra room _ weights v pick see _ _
+    (row_law room _ size enc rfl (DomainRoot.gold_accepted x root bits pass).2.2
+      (by omega : (initial.val+1)*4 ≤ suffix) heads) out
+
+end
+end lift_budget.MaskedShared
+
+#print axioms lift_budget.MaskedShared.canonical
+#print axioms lift_budget.MaskedShared.label_bytes
+#print axioms lift_budget.MaskedShared.involution
+#print axioms lift_budget.MaskedShared.shuffle_read
+#print axioms lift_budget.MaskedShared.shuffle_labels
+#print axioms lift_budget.MaskedShared.compile_eq
+#print axioms lift_budget.MaskedShared.couple
+#print axioms lift_budget.MaskedShared.agree
+#print axioms lift_budget.MaskedShared.collisions
+#print axioms lift_budget.MaskedShared.charge
+#print axioms lift_budget.MaskedShared.exchange
+#print axioms lift_budget.MaskedShared.replace_labels
+#print axioms lift_budget.MaskedShared.simulate
+#print axioms lift_budget.MaskedShared.gold

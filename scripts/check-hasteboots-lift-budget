@@ -1216,6 +1216,7 @@ def main():
       + "\n" + proof.with_name("LiftMaskedBatch.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedProbe.lean.in").read_text()
       + "\n" + proof.with_name("LiftMaskedWire.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMaskedShared.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1433,6 +1434,11 @@ def main():
         "MaskedWire.injective", "MaskedWire.canonical", "MaskedWire.label_bytes",
         "MaskedWire.swap_labels", "MaskedWire.compile_eq", "MaskedWire.couple",
         "MaskedWire.exchange", "MaskedWire.simulate", "MaskedWire.shifted", "MaskedWire.gold",
+        "MaskedShared.canonical", "MaskedShared.label_bytes", "MaskedShared.involution",
+        "MaskedShared.shuffle_read", "MaskedShared.shuffle_labels", "MaskedShared.compile_eq",
+        "MaskedShared.couple", "MaskedShared.agree", "MaskedShared.collisions",
+        "MaskedShared.charge", "MaskedShared.exchange", "MaskedShared.replace_labels",
+        "MaskedShared.simulate", "MaskedShared.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
