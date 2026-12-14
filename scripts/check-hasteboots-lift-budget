@@ -1008,6 +1008,10 @@ def extract_aux(path):
     # The four-word pad comes from the already committed auxiliary table.
     # Check initialization, the returned slice and the plain prover callback.
     for name, pattern, digest in (
+        ("AuxZkProver::commit_masked_mult", r"^    pub fn commit_masked_mult[(<].*?^    }",
+         "e837078bcc24638891e9b1f7f19b86e93c52c15ca15fba767bc2629bcb4bd8b0"),
+        ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
+         "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
          "6d142d47201c9a5def969d1b0b7dfc3d8b4b4272cca9520a1d7500edef0bba5b"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
@@ -1324,6 +1328,7 @@ def main():
       + "\n" + proof.with_name("LiftLateWire.lean.in").read_text()
       + "\n" + proof.with_name("LiftLateSeparate.lean.in").read_text()
       + "\n" + proof.with_name("LiftRanked.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxFour.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1648,6 +1653,11 @@ def main():
         "Ranked.common_eq", "Ranked.schedule_eq",
         "Ranked.direct_eq", "Ranked.after_nonce", "Ranked.shape", "Ranked.lanes",
         "Ranked.replay_eq", "Ranked.shift_eq",
+        "AuxFour.size", "AuxFour.offset", "AuxFour.digits_at", "AuxFour.append",
+        "AuxFour.extract", "AuxFour.read", "AuxFour.entry", "AuxFour.off",
+        "AuxFour.packet", "AuxFour.linear", "AuxFour.fold_eq", "AuxFour.support",
+        "AuxFour.fixed", "AuxFour.simulate", "AuxFour.stored", "AuxFour.gold",
+        "AuxFour.wire", "AuxFour.rust", "AuxFour.average", "AuxFour.exceptional",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

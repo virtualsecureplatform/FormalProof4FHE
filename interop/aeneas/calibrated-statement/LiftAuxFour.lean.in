@@ -1,0 +1,338 @@
+namespace lift_budget.AuxFour
+open FormalProof4FHE.HasteBoots
+open StagedFFT (F)
+open WhirGoldFour (K basis)
+open MaskedBatch (dot claims rows blocks coordinates)
+open PlainHiding (fold)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+/-- The active prefix ends before the four quartic slots and the
+488 independent tail coordinates. Rows are aux, BR, KS and gate C. -/
+abbrev Stage := Fin 4
+abbrev Front := Stage → Fin 32264 → F
+abbrev Weights := Stage → Fin 32264 → K
+abbrev Matrix := Stage → Stage → K
+abbrev Tails := Stage → Fin 488 → F
+abbrev Mask := Fin ((32264+16)+488) → K
+abbrev Heads := Stage → Fin (32264+16) → F
+
+theorem size : 2^15 = 32280 + 488 := by decide
+
+def slot (s j : Stage) : Fin 16 := finProdFinEquiv (s,j)
+
+theorem offset (s j : Stage) :
+    (Fin.natAdd 32264 (slot s j)).val = 32768 - (106 * 4 + 64) - (4 - s.val) * 4 + j.val := by
+  simp only [Fin.val_natAdd,slot,finProdFinEquiv_apply_val]
+  omega
+
+/-- Store the four extension elements in slot order, four lanes each. -/
+def digits : (Stage → K) ≃ (Fin 16 → F) :=
+  (Equiv.piCongrRight fun _ : Stage => basis.equivFun.toEquiv).trans
+    ((Equiv.curry Stage Stage F).symm.trans
+      (Equiv.arrowCongr finProdFinEquiv (Equiv.refl _)))
+
+theorem digits_at (x : Stage → K) (s j : Stage) :
+    digits x (slot s j) = basis.equivFun (x s) j := by
+  change basis.equivFun (x (finProdFinEquiv.symm (finProdFinEquiv (s,j))).1)
+    (finProdFinEquiv.symm (finProdFinEquiv (s,j))).2 = _
+  rw [Equiv.symm_apply_apply]
+
+def unit (s : Stage) (i : Fin 16) : K :=
+  let p := (finProdFinEquiv (m := 4) (n := 4)).symm i
+  if p.1 = s then basis p.2 else 0
+
+def inner {m : ℕ} (a : Fin m → K) (x : Fin m → F) :=
+  dot a (algebraMap F K ∘ x)
+
+theorem append {m l : ℕ} (a : Fin m → K) (b : Fin l → K) (x : Fin m → F) (y : Fin l → F) :
+    inner (Fin.append a b) (Fin.append x y) = inner a x + inner b y := by
+  simp only [inner,dot,LinearMap.sum_apply,LinearMap.smul_apply,LinearMap.proj_apply,
+    Function.comp_apply]
+  rw [Fin.sum_univ_add]
+  simp only [Fin.append_left,Fin.append_right]
+
+theorem extract (s : Stage) (x : Stage → K) :
+    inner (unit s) (digits x) = x s := by
+  simp only [inner,dot,LinearMap.sum_apply,LinearMap.smul_apply,LinearMap.proj_apply,
+    Function.comp_apply,smul_eq_mul]
+  rw [← Equiv.sum_comp (finProdFinEquiv (m := 4) (n := 4)),Fintype.sum_prod_type]
+  have dg (u j : Stage) : digits x (finProdFinEquiv (u,j)) = basis.equivFun (x u) j := digits_at _ _ _
+  simp only [dg]
+  simp only [unit,Equiv.symm_apply_apply,ite_mul,zero_mul]
+  rw [Finset.sum_eq_single s]
+  · simp only [ite_true]
+    simpa only [Algebra.smul_def,mul_comm] using basis.sum_equivFun (x s)
+  · intro i _ ne
+    simp [ne]
+  · simp
+
+def heads (front : Front) (pads : Matrix) : Heads :=
+  fun u => Fin.append (front u) (digits fun s => if u = s then 0 else pads u s)
+
+def weight (ws : Weights) (s : Stage) : Mask :=
+  Fin.append (Fin.append (ws s) (unit s)) (0 : Fin 488 → K)
+
+def base (front : Front) (ws : Weights) : Matrix :=
+  fun u s => inner (ws s) (front u)
+
+theorem read {a b : ℕ} (x : Stage → Fin a → F) (y : Stage → Fin b → F)
+    (w : Fin a → K) (u : Stage) :
+    claims (Fin.append w (0 : Fin b → K)) (rows (m := a+b) rfl x y) u = inner w (x u) := by
+  change inner _ (Fin.append (x u) (y u)) = _
+  rw [append]
+  have z : inner 0 (y u) = 0 := by simp [inner,dot]
+  rw [z,add_zero]
+
+theorem entry (front : Front) (ws : Weights) (pads : Matrix) (tails : Tails) (u s : Stage) :
+    claims (weight ws s) (rows (m := (32264+16)+488) rfl (heads front pads) tails) u =
+      base front ws u s + if u = s then 0 else pads u s := by
+  unfold weight heads
+  rw [read,append,extract]
+  rfl
+
+abbrev Wire := Fin 12 → K
+
+def locate (u s : Stage) : Stage ⊕ Fin 12 :=
+  if h : u = s then .inl u
+  else .inr ⟨3*u.val + (if s.val < u.val then s.val else s.val-1),by split <;> omega⟩
+
+/-- Rust emits three entries per row, skipping its diagonal. -/
+def pair (j : Fin 12) : Stage × Stage :=
+  (⟨j.val / 3,by omega⟩,⟨if j.val % 3 < j.val / 3 then j.val % 3 else j.val % 3 + 1,
+    by split <;> omega⟩)
+
+theorem off : ∀ j, (pair j).1 ≠ (pair j).2 := by decide
+
+def split : Matrix ≃ (Stage → K) × Wire where
+  toFun a := (fun i => a i i,fun j => a (pair j).1 (pair j).2)
+  invFun p := fun u s => Sum.elim p.1 p.2 (locate u s)
+  left_inv a := by
+    have inv : ∀ u s, Sum.elim (fun i => (i,i)) pair (locate u s) = (u,s) := by decide
+    funext u s
+    have h := inv u s
+    dsimp only
+    cases eq : locate u s with
+    | inl i =>
+      rw [eq] at h
+      exact congrArg (Function.uncurry a) h
+    | inr j =>
+      rw [eq] at h
+      exact congrArg (Function.uncurry a) h
+  right_inv p := by
+    have inv : ∀ j, locate (pair j).1 (pair j).2 = .inr j := by decide
+    refine Prod.ext (funext fun i => ?_) (funext fun j => ?_)
+    · simp [locate]
+    · simp [inv]
+
+abbrev length := (32264+16)+488
+
+def total (front : Front) (ws : Weights) (pads : Matrix) (tails : Tails) : Matrix :=
+  fun u s => claims (weight ws s) (rows (m := length) rfl (heads front pads) tails) u
+
+/-- Slot erasure leaves each diagonal claim unchanged. The other
+12 claims are translated by distinct uniform extension elements. -/
+theorem packet (front : Front) (ws : Weights) (pads : Matrix) (tails : Tails) :
+    split (total front ws pads tails) =
+      ((split (base front ws)).1,(split pads).2 + (split (base front ws)).2) := by
+  refine Prod.ext (funext fun i => ?_) (funext fun j => ?_)
+  · change total front ws pads tails i i = base front ws i i
+    simp [total,entry]
+  · change total front ws pads tails (pair j).1 (pair j).2 = pads (pair j).1 (pair j).2 + base front ws (pair j).1 (pair j).2
+    simp [total,entry,off j,add_comm]
+
+def combine (ws : Weights) (beta : K) : Mask :=
+  ∑ s : Stage, beta^s.val • weight ws s
+
+def foldClaims (cs : Matrix) (beta : K) (u : Stage) :=
+  ∑ s : Stage, beta^s.val * cs u s
+
+theorem linear {m : ℕ} (a : Stage → Fin m → K) (x : Stage → Fin m → F) (beta : K) :
+    claims (∑ s : Stage, beta^s.val • a s) x =
+      foldClaims (fun u s => claims (a s) x u) beta := by
+  funext u
+  simp only [foldClaims,claims,dot,LinearMap.sum_apply,
+    LinearMap.smul_apply,LinearMap.proj_apply,Finset.sum_apply,Pi.smul_apply,
+    smul_eq_mul,Finset.sum_mul,Finset.mul_sum,mul_assoc]
+  rw [Finset.sum_comm]
+
+theorem fold_eq (front : Front) (ws : Weights) (pads : Matrix) (tails : Tails) (beta : K) :
+    claims (combine ws beta) (rows (m := length) rfl (heads front pads) tails) =
+      foldClaims (total front ws pads tails) beta := by
+  exact linear (weight ws) _ beta
+
+theorem support (ws : Weights) (beta : K) (j : Fin length) (hj : 32280 ≤ j.val) :
+    combine ws beta j = 0 := by
+  let i : Fin 488 := ⟨j.val-32280,by have : j.val < 32768 := j.isLt; omega⟩
+  have eq : j = Fin.natAdd (32264+16) i := Fin.ext (by simp [i];omega)
+  rw [eq]
+  simp [combine,weight]
+
+abbrev Private := Tails × Mask
+abbrev Obs (n t : ℕ) := MaskedBatch.Observer F K 4 4 15 n length t
+
+/-- The stage challenge and continuation can depend on all cross
+evaluations. Eta may additionally depend on the actual mask claim. -/
+structure Policy (n t : ℕ) where
+  beta : Wire → K
+  eta : Wire → K → K
+  observer : Wire → Obs n t
+
+variable {n t : ℕ} (room : fold 15 ≤ n) (w : F) (ws : Weights)
+    (policy : Policy n t) (front : Front)
+
+def actual (pads : Matrix) (z : Private) : Prop :=
+  let c := (split (total front ws pads z.1)).2
+  MaskedBatch.real room w coordinates (combine ws (policy.beta c))
+    (policy.eta c) (policy.observer c) (rows (m := length) rfl (heads front pads) z.1) z.2
+
+def ideal (diag : Stage → K) (c : Wire) (z : Private) : Prop :=
+  MaskedBatch.ideal room w coordinates (combine ws (policy.beta c))
+    (policy.eta c) (policy.observer c) (foldClaims (split.symm (diag,c)) (policy.beta c))
+    (blocks room w (rows (m := length) rfl (0 : Heads) z.1)) z.2
+
+def shift (b : Matrix) : Matrix ≃ (Stage → K) × Wire :=
+  split.trans (Equiv.prodCongr (Equiv.refl _) (Equiv.addRight (split b).2))
+
+variable {P T : Type} (enc : PlainHiding.Encoder F P T length n w)
+    (root : IsPrimitiveRoot w (2^n)) (limit : t ≤ 106)
+
+include enc root limit in
+theorem fixed (pads : Matrix) :
+    (Finset.univ.filter (actual room w ws policy front pads)).card =
+      (Finset.univ.filter (ideal room w ws policy (split (base front ws)).1
+        (shift (base front ws) pads).2)).card := by
+  let c := (shift (base front ws) pads).2
+  let beta := policy.beta c
+  have eq (z : Tails) : split (total front ws pads z) = ((split (base front ws)).1,c) :=
+    packet front ws pads z
+  have h := MaskedBatch.padded room w coordinates (combine ws beta)
+    (policy.eta c) (policy.observer c) (m := length) (s := 488) rfl enc size root
+    (by omega) (heads front pads) (support ws beta)
+  rw [fold_eq,show total front ws pads 0 = split.symm ((split (base front ws)).1,c) from
+    (split.eq_symm_apply.mpr (eq _))] at h
+  unfold actual ideal
+  simp only [eq]
+  exact h
+
+include enc root limit in
+theorem simulate :
+    (∑ pads : Matrix, (Finset.univ.filter (actual room w ws policy front pads)).card) =
+    Fintype.card (Stage → K) *
+      ∑ c : Wire, (Finset.univ.filter (ideal room w ws policy (split (base front ws)).1 c)).card := by
+  simp_rw [fixed room w ws policy front enc root limit]
+  rw [Equiv.sum_comp (shift (base front ws)) (fun a =>
+    (Finset.univ.filter (ideal room w ws policy (split (base front ws)).1 a.2)).card)]
+  simp only [Fintype.sum_prod_type,Finset.sum_const,Finset.card_univ,smul_eq_mul]
+
+def raw : Matrix ≃ (Stage → Fin 16 → F) :=
+  Equiv.piCongrRight fun _ => digits
+
+theorem stored (pads : Matrix) (u s j : Stage) :
+    digits (fun i => if u = i then 0 else pads u i) (slot s j) =
+      if u = s then 0 else raw pads u (slot s j) := by
+  rw [digits_at]
+  by_cases eq : u = s
+  · simp [eq]
+  · simp only [eq,ite_false]
+    exact (digits_at _ _ _).symm
+
+/-- Equality of event counts on the nonzero-eta branch. The extra
+factor counts the four raw slot values erased before commitment.
+The simulator receives the diagonal claims and the public weights. -/
+theorem gold (cached : ℕ → Bool) (bits : Usize) (x root : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (lengthOk : len.val = 2^15) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : fold 15 ≤ bits.val,
+      ∀ (ws : Weights) (policy : Policy bits.val 106) (front : Front),
+        (∑ a : Stage → Fin 16 → F, (Finset.univ.filter
+          (actual room (DomainRoot.value root) ws policy front (raw.symm a))).card) =
+        Fintype.card (Stage → K) * ∑ c : Wire, (Finset.univ.filter
+          (ideal room (DomainRoot.value root) ws policy (split (base front ws)).1 c)).card := by
+  rw [lengthOk,count] at fits
+  have room : fold 15 ≤ bits.val := le_trans (by decide : fold 15 ≤ 15)
+    ((Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp fits)
+  refine ⟨room,?_⟩
+  intro ws policy front
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain lengthOk count fits)
+    cached (DomainRoot.value root)
+  rw [Equiv.sum_comp raw.symm (fun pads =>
+    (Finset.univ.filter (actual room (DomainRoot.value root) ws policy front pads)).card)]
+  exact simulate room _ ws policy front enc (DomainRoot.gold_accepted x root bits pass).2.2 le_rfl
+
+theorem wire (diag : Stage → K) (c : Wire) :
+    split.symm (diag,c) = WhirStageWeights.entry diag c := by
+  funext u s
+  change Sum.elim diag c (locate u s) = _
+  unfold locate WhirStageWeights.entry
+  split <;> rfl
+
+theorem rust (s : Stage) (a : Usize) (index : a.val = s.val) :
+    ∃ start, blind_slot_offset 32768#usize 488#usize 4#usize a = ok start ∧
+      start.val = WhirStageWeights.blind s ∧
+      ∀ j : Stage, start.val + j.val = (Fin.natAdd 32264 (slot s j)).val := by
+  have small := s.isLt
+  obtain ⟨p,ep,hp⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := 32768#usize) (y := 488#usize) (by scalar_tac))
+  obtain ⟨q,eq,hq⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := 4#usize) (y := a) (by scalar_tac))
+  obtain ⟨r,er,hr⟩ := WP.spec_imp_exists
+    (Usize.mul_spec (x := q) (y := 4#usize) (by scalar_tac))
+  obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := p) (y := r) (by scalar_tac))
+  have key : v.val = WhirStageWeights.blind s := by
+    unfold WhirStageWeights.blind WhirStageWeights.tail
+    scalar_tac
+  refine ⟨v,?_,key,?_⟩
+  · unfold blind_slot_offset
+    rw [ep,bind_tc_ok,eq,bind_tc_ok,er,bind_tc_ok,ev]
+  · intro j
+    rw [key,offset]
+    rfl
+
+theorem average {X : Type} [Fintype X] (h : X → K) :
+    (∑ delta : K, (Finset.univ.filter fun x : X => h x + delta = 0).card) =
+      Fintype.card X := by
+  simp only [Finset.card_filter]
+  rw [Finset.sum_comm]
+  have one (a : K) : (∑ d : K, if a + d = 0 then 1 else (0 : ℕ)) = 1 := by
+    rw [Finset.sum_eq_single (-a)]
+    · simp
+    · intro i _ ne
+      simp [show a + i ≠ 0 from fun h => ne (eq_neg_of_add_eq_zero_right h)]
+    · simp
+  simp only [one,Finset.sum_const,Finset.card_univ,smul_eq_mul,mul_one]
+
+/-- One exceptional shift per mask for an independent uniform eta
+shift. Applying this rate to a transcript requires a fresh draw. -/
+theorem exceptional (c : Wire) :
+    (∑ delta : K, (Finset.univ.filter fun mask : Mask =>
+      policy.eta c (dot (combine ws (policy.beta c)) mask) + delta = 0).card) =
+      Fintype.card Mask := by
+  exact average (fun mask => policy.eta c (dot (combine ws (policy.beta c)) mask))
+
+end
+end lift_budget.AuxFour
+
+#print axioms lift_budget.AuxFour.size
+#print axioms lift_budget.AuxFour.offset
+#print axioms lift_budget.AuxFour.digits_at
+#print axioms lift_budget.AuxFour.append
+#print axioms lift_budget.AuxFour.extract
+#print axioms lift_budget.AuxFour.read
+#print axioms lift_budget.AuxFour.entry
+#print axioms lift_budget.AuxFour.off
+#print axioms lift_budget.AuxFour.packet
+#print axioms lift_budget.AuxFour.linear
+#print axioms lift_budget.AuxFour.fold_eq
+#print axioms lift_budget.AuxFour.support
+#print axioms lift_budget.AuxFour.fixed
+#print axioms lift_budget.AuxFour.simulate
+#print axioms lift_budget.AuxFour.stored
+#print axioms lift_budget.AuxFour.gold
+#print axioms lift_budget.AuxFour.wire
+#print axioms lift_budget.AuxFour.rust
+#print axioms lift_budget.AuxFour.average
+#print axioms lift_budget.AuxFour.exceptional
