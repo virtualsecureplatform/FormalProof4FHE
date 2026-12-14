@@ -1,0 +1,667 @@
+namespace lift_budget.AuxOracle
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input Byte World Coordinate law assignment block)
+open OraclePosterior (override)
+open NativeRootMessage (Digest)
+open AuxPad (Leaf)
+open AdaptiveBlocks (Address)
+open MeasureTheory ProbabilityTheory
+open scoped Classical
+noncomputable section
+
+variable {n : ℕ} (ctx : Digest)
+
+abbrev Addr (n : ℕ) := Address 15 n
+abbrev H (n : ℕ) := PublicLeaf.Table (Addr n) Leaf Digest
+abbrev Index (n : ℕ) := Addr n × Option Leaf × Fin 64
+
+def frame (i : Addr n) (b : Leaf) :=
+  LeafROM.frame ctx 15 i.val (WireLeaf.fixedBytes b)
+
+/-- Only the simulator uses the spare column. Keep it on the unused side
+    of the product space, outside every shared SHAKE stream. -/
+def coord : Index n → Coordinate
+  | (i,some b,j) => .inl (frame ctx i b,j.val)
+  | (i,none,j) => .inr (frame ctx i 0,j)
+
+variable (small : n - PlainHiding.fold 15 ≤ 64)
+
+include small in
+theorem distinct : Function.Injective (coord (n := n) ctx) := by
+  rintro ⟨i,_|b,j⟩ ⟨i',_|b',j'⟩ h <;> simp only [coord,Sum.inl.injEq,Sum.inr.injEq,Prod.mk.injEq] at h
+  · obtain ⟨e,rfl⟩ := h
+    rw [(WireLeaf.frame_inj ctx small i i' _ _ e).1]
+  · contradiction
+  · contradiction
+  · obtain ⟨rfl,rfl⟩ := WireLeaf.frame_inj ctx small i i' b b' h.1
+    rw [Fin.ext h.2]
+
+def cells (n : ℕ) := Finset.univ.image (coord (n := n) ctx)
+def values (h : H n) := Function.extend (coord ctx) (fun a => h a.1 a.2.1 a.2.2) 0
+def patch (h : H n) := override (cells ctx n) (values ctx h)
+def read (n : ℕ) (u : World) : H n := fun i b j => u (coord ctx (i,b,j))
+
+theorem digest (u : World) (i : Addr n) (b : Leaf) :
+    InputIndexedOracle.sha512 (WhirSharedMachine.shared u) (frame ctx i b) =
+      read ctx n u i (some b) := by
+  funext j
+  simp [WhirSharedMachine.digest,block,InputIndexedOracle.shake,read,coord]
+
+theorem member (a : Index n) : coord ctx a ∈ cells ctx n :=
+  Finset.mem_image.mpr ⟨a,Finset.mem_univ _,rfl⟩
+
+include small in
+theorem selected (h : H n) (a : Index n) :
+    values ctx h (coord ctx a) = h a.1 a.2.1 a.2.2 :=
+  (distinct ctx small).extend_apply _ _ _
+
+include small in
+theorem overwritten (h : H n) (u : World) : read ctx n (patch ctx h u) = h := by
+  funext i b j
+  unfold read patch
+  rw [OraclePosterior.override_seen _ _ _ _ (member ctx _),selected ctx small]
+
+include small in
+theorem fiber (h : H n) :
+    assignment (cells ctx n) (values ctx h) = {u | read ctx n u = h} := by
+  ext u
+  constructor
+  · intro m
+    funext i b j
+    exact (m _ (member ctx (i,b,j))).trans (selected ctx small h _)
+  · intro m c hc
+    change read ctx n u = h at m
+    obtain ⟨a,_,rfl⟩ := Finset.mem_image.mp hc
+    rw [selected ctx small,← m]
+    rcases a with ⟨i,b,j⟩
+    rfl
+
+include small in
+theorem split (e : Set World) (meas : MeasurableSet e) :
+    law e = ∑ h : H n, law (assignment (cells ctx n) (values ctx h) ∩ e) := by
+  have cover : e = ⋃ h : H n, assignment (cells ctx n) (values ctx h) ∩ e := by
+    ext u
+    simp only [Set.mem_iUnion,Set.mem_inter_iff,fiber ctx small,Set.mem_ofPred_eq]
+    exact ⟨fun hu => ⟨_,rfl,hu⟩,fun ⟨_,_,hu⟩ => hu⟩
+  conv_lhs => rw [cover]
+  rw [measure_iUnion _ (fun h => (InputIndexedOracle.assignment_measurable _ _).inter meas),
+    tsum_fintype]
+  intro h g ne
+  refine Set.disjoint_left.mpr ?_
+  rintro u ⟨hu,_⟩ ⟨gu,_⟩
+  rw [fiber ctx small] at hu gu
+  exact ne (Eq.trans (Eq.symm hu) gu)
+
+include small in
+theorem resample (e : Set World) (meas : MeasurableSet e) :
+    (Fintype.card (H n) : ENNReal) * law e = ∑ h : H n, law ((patch ctx h) ⁻¹' e) := by
+  have total := split ctx small Set.univ MeasurableSet.univ
+  simp only [Set.inter_univ,InputIndexedOracle.assignment_mass,measure_univ,
+    Finset.sum_const,Finset.card_univ,nsmul_eq_mul] at total
+  conv_lhs => rw [split ctx small e meas]
+  simp only [OraclePosterior.assignment_event _ _ e meas,InputIndexedOracle.assignment_mass,
+    ← Finset.mul_sum,← mul_assoc,← total,one_mul,patch]
+
+open NativeTranscript (Execution Observation)
+open ObservationReplay (Replayable)
+open WhirGoldFour (K)
+open AuxCursor (Tape End hit pad risk)
+open AuxSession (Linked Decision)
+
+theorem separated (i : Addr n) (b : Leaf) (req : MaskedEta.Request) (c : K) :
+    frame ctx i b ≠ MaskedEta.key req c := by
+  intro h
+  have l := congrArg List.length h
+  have label : WhirAuxMask.label.length = 22 := by decide
+  have width : 2^PlainHiding.fold 15 = 4 := by decide
+  rw [MaskedEta.key,WhirRowReplay.key_length] at l
+  simp only [frame,LeafROM.frame,MaskedEta.preEta,
+    WhirAuxMask.frame,TranscriptFrame.encode_length,WhirGateWire.scalar_size,
+    List.length_append,List.length_ofFn,TranscriptFrame.littleEndian_length,
+    List.length_cons,List.length_nil,label,width] at l
+  omega
+
+abbrev Live (n : ℕ) := Addr n → Leaf → Digest
+
+def live (n : ℕ) (u : World) : Live n := fun i b => block u (frame ctx i b) 0 64
+
+include small in
+theorem patch_live (h : H n) (u : World) :
+    live ctx n (patch ctx h u) = fun i b => h i (some b) := by
+  funext i b
+  change InputIndexedOracle.sha512 (WhirSharedMachine.shared _) _ = _
+  rw [digest,overwritten ctx small]
+
+def entry (u : World) (z : Addr n × Leaf) :=
+  Observation.output (frame ctx z.1 z.2) 0 (List.ofFn (live ctx n u z.1 z.2))
+
+def log (n : ℕ) (u : World) :=
+  (Finset.univ : Finset (Addr n × Leaf)).toList.map (entry ctx u)
+
+theorem agrees (u v : World) :
+    ObservationReplay.Agrees v (log ctx n u) ↔ live ctx n v = live ctx n u := by
+  have m (z : Addr n × Leaf) :
+      ObservationReplay.Matches v (entry ctx u z) ↔ live ctx n v z.1 z.2 = live ctx n u z.1 z.2 := by
+    rw [entry,ObservationReplay.Matches,List.length_ofFn,InputIndexedOracle.bytes]
+    exact List.ofFn_injective.eq_iff
+  constructor
+  · intro h
+    funext i b
+    exact (m (i,b)).mp (h _ (List.mem_map.mpr ⟨_,by simp,rfl⟩))
+  · intro eq e he
+    obtain ⟨z,_,rfl⟩ := List.mem_map.mp he
+    exact (m z).mpr (by rw [eq])
+
+theorem unseen (u : World) (req : MaskedEta.Request) (c : K) :
+    CausalStreamExposure.seen (log ctx n u) (MaskedEta.key req c) = false := by
+  simp [CausalStreamExposure.seen,log,entry,CausalStreamExposure.touches,separated]
+
+variable {P : Type} {limit : ℕ}
+    {out : Live n → World → End P limit} (links : ∀ h, Linked (out h))
+
+def past (u : World) : Execution (Live n × (P × List Observation)) :=
+  let h := live ctx n u
+  let v := ((links h).past u).run
+  WriterT.mk ((h,v),log ctx n u ++ v.2)
+
+theorem replay : Replayable (past ctx links) where
+  truthful u := (ObservationReplay.agrees_append _ _ _).mpr
+    ⟨(agrees ctx u u).mpr rfl,(links _).replay.truthful u⟩
+  replay u v hv := by
+    simp only [past,WriterT.run_mk,ObservationReplay.agrees_append,agrees] at hv
+    have e := (links (live ctx n u)).replay.replay u v hv.2
+    have l : log ctx n v = log ctx n u := by
+      have he : entry (n := n) ctx v = entry ctx u := by funext z; rw [entry,entry,hv.1]
+      rw [log,log,he]
+    have eq : ((links (live ctx n v)).past v).run = ((links (live ctx n u)).past u).run :=
+      (congrArg (fun h => ((links h).past v).run) hv.1).trans e
+    simp only [past,WriterT.run_mk,eq,hv.1,l]
+
+def choose (v : (Live n × (P × List Observation)) × List Observation) :=
+  (links v.1.1).choose v.1.2
+
+def exposed (x : Tape) (d : Decision) (l : List Observation) : Bool :=
+  match d with
+  | none => false
+  | some (s,req,shift) => CausalStreamExposure.seen l (MaskedEta.key req (pad s x + shift))
+
+theorem exposure (x : Tape) (u : World) :
+    exposed x (choose links (past ctx links u).run) (past ctx links u).run.2 =
+      hit x (out (live ctx n u) u) := by
+  simp only [choose,past,WriterT.run_mk,← (links _).selected]
+  cases h : out (live ctx n u) u with
+  | none => rfl
+  | some z =>
+    rcases z with ⟨s,a⟩
+    obtain ⟨p,w⟩ := (links _).current u s a h
+    simp only [Option.map_some,exposed,hit,AuxCursor.seen,w,p,CausalStreamExposure.seen,
+      List.any_append]
+    have fresh := unseen (n := n) ctx u a.req (pad s x + a.shift)
+    unfold CausalStreamExposure.seen at fresh
+    rw [fresh]
+    rfl
+
+abbrev Augmented (n : ℕ) (P : Type) := Live n × (P × List Observation)
+def cap (n limit : ℕ) := Fintype.card (Addr n × Leaf) + limit
+
+theorem room (u : World) {s : AuxCursor.Slot} {a : AuxCursor.Trial P limit}
+    (h : out (live ctx n u) u = some (s,a)) :
+    (MaskedEta.inputs (past ctx links u).run.2).card ≤ cap n limit := by
+  obtain ⟨p,w⟩ := (links _).current u s a h
+  have b := a.bound
+  rw [p,w] at b
+  have len := AuxSession.input_bound (log ctx n u)
+  rw [log,List.length_map,Finset.length_toList,Finset.card_univ] at len
+  simp only [past,WriterT.run_mk,MaskedEta.inputs,List.filterMap_append,List.toFinset_append]
+  exact (Finset.card_union_le _ _).trans (Nat.add_le_add len b)
+
+def joint (u : World) : End (Augmented n P) (cap n limit) :=
+  match h : out (live ctx n u) u with
+  | none => none
+  | some (s,a) => some (s,⟨a.req,a.shift,past ctx links,u,replay ctx links,room ctx links u h⟩)
+
+def joined : Linked (joint ctx links) where
+  past := past ctx links
+  replay := replay ctx links
+  choose := choose links
+  selected u := by
+    simp only [choose,past,WriterT.run_mk,← (links _).selected]
+    unfold joint
+    split <;> simp_all
+  current u s a eq := by
+    unfold joint at eq
+    split at eq
+    · contradiction
+    · simp only [Option.some.injEq,Prod.mk.injEq] at eq
+      rw [← eq.2]
+      exact ⟨rfl,rfl⟩
+
+theorem same_hit (x : Tape) (u : World) :
+    hit x (joint ctx links u) = hit x (out (live ctx n u) u) := by
+  rw [← exposure ctx links x u]
+  change _ = exposed x ((joined ctx links).choose ((joined ctx links).past u).run) _
+  rw [← (joined ctx links).selected]
+  cases h : joint ctx links u with
+  | none => rfl
+  | some z =>
+    rcases z with ⟨s,a⟩
+    obtain ⟨p,w⟩ := (joined ctx links).current u s a h
+    simp only [hit,AuxCursor.seen,p,w,Option.map_some,exposed]
+    rfl
+
+def event (x : Tape) (out : Live n → World → End P limit) :=
+  AuxSession.zero x (fun u => out (live ctx n u) u)
+
+include links in
+theorem same_zero (x : Tape) :
+    event ctx x out = AuxSession.zero x (joint ctx links) := by
+  ext u
+  simp only [event,AuxSession.zero,Set.mem_ofPred_eq]
+  unfold joint
+  split <;> simp_all
+
+def charged (x : Tape) (out : Live n → World → End P limit) : Set World :=
+  {u | hit x (out (live ctx n u) u) = true}
+
+include links in
+theorem measurable (x : Tape) : MeasurableSet (charged ctx x out) := by
+  have e := OracleExecutionLaw.event_measurable (replay ctx links)
+    (fun v => exposed x (choose links v) v.2 = true)
+  simpa only [exposure,charged] using e
+
+theorem scale_indicator (e : Set World) (m : MeasurableSet e) (k : ℕ)
+    (f : World → ENNReal) (meas : Measurable f)
+    (le : ∀ u, k * f u ≤ ((k * (if u ∈ e then 1 else 0) + 1 : ℕ) : ENNReal)) :
+    (k : ENNReal) * (∫⁻ u, f u ∂law) ≤ k * law e + 1 := by
+  let g := e.indicator (fun _ => (k : ENNReal))
+  have mg : Measurable g := measurable_const.indicator m
+  rw [← lintegral_const_mul _ meas]
+  have h (u : World) : (k : ENNReal)*f u ≤ g u + 1 := by
+    refine (le u).trans (le_of_eq ?_)
+    by_cases hu : u ∈ e <;> simp [g,hu]
+  refine (lintegral_mono h).trans (le_of_eq ?_)
+  rw [lintegral_add_left mg,lintegral_const,measure_univ,mul_one]
+  unfold g
+  rw [lintegral_indicator_const m]
+
+include links in
+theorem price (x : Tape) :
+    (Fintype.card K : ENNReal) * law (event ctx x out) ≤
+      (Fintype.card K : ENNReal) * law (charged ctx x out) + 1 := by
+  rw [same_zero ctx links]
+  refine (mul_le_mul_of_nonneg_left (AuxSession.average x (joined ctx links)) bot_le).trans ?_
+  refine scale_indicator _ (measurable ctx links x) _ _ (AuxSession.measurable x (joined ctx links)) ?_
+  intro u
+  have h := AuxCursor.scaled x (joint ctx links u)
+  simp only [same_hit] at h
+  by_cases m : u ∈ charged ctx x out
+  · rw [ite_eq_left m]
+    change hit x (out (live ctx n u) u) = true at m
+    simpa only [m,↓reduceIte] using h
+  · rw [ite_eq_right m]
+    change ¬hit x (out (live ctx n u) u) = true at m
+    simpa only [m,Bool.false_eq_true,↓reduceIte] using h
+
+variable {X : Type} [Fintype X]
+
+theorem integrate (bad : X → Set World) (meas : ∀ x, MeasurableSet (bad x))
+    (k bound : ℕ)
+    (cost : ∀ u, k * (∑ x, if u ∈ bad x then 1 else (0 : ℕ)) ≤ bound) :
+    (k : ENNReal) * (∑ x, law (bad x)) ≤ bound := by
+  let f (x : X) := (bad x).indicator (fun _ => (1 : ENNReal))
+  have m (x : X) : Measurable (f x) := measurable_const.indicator (meas x)
+  have sum (x : X) : law (bad x) = ∫⁻ u, f x u ∂law := by
+    unfold f
+    rw [lintegral_indicator_const (meas x),one_mul]
+  simp_rw [sum]
+  rw [← lintegral_finsetSum _ (fun x _ => m x),
+    ← lintegral_const_mul _ (Finset.measurable_fun_sum _ (fun x _ => m x))]
+  refine (lintegral_mono (g := fun _ => (bound : ENNReal)) ?_).trans (by simp)
+  intro u
+  have h := Nat.cast_le (α := ENNReal) |>.mpr (cost u)
+  simpa only [f,Set.indicator,Nat.cast_mul,Nat.cast_sum,Nat.cast_ite,Nat.cast_zero,Nat.cast_one] using h
+
+include small in
+theorem transfer (bad : X → Set World) (meas : ∀ x, MeasurableSet (bad x))
+    (k bound : ℕ)
+    (cost : ∀ u, k * (∑ x, ∑ h : H n, if patch ctx h u ∈ bad x then 1 else (0 : ℕ)) ≤
+      Fintype.card (H n) * bound) :
+    (k : ENNReal) * (∑ x, law (bad x)) ≤ bound := by
+  let e := fun z : X × H n => patch ctx z.2 ⁻¹' bad z.1
+  have m (z : X × H n) : MeasurableSet (e z) :=
+    (meas z.1).preimage (OraclePosterior.override_measurable _ _)
+  have h := integrate e m k (Fintype.card (H n) * bound) (fun u => by
+    rw [Fintype.sum_prod_type]
+    exact cost u)
+  rw [Fintype.sum_prod_type,Nat.cast_mul] at h
+  apply (ENNReal.mul_le_mul_iff_right
+    (Nat.cast_ne_zero.mpr (Fintype.card_ne_zero (α := H n))) (ENNReal.natCast_ne_top _)).mp
+  rw [mul_left_comm,Finset.mul_sum]
+  simp_rw [fun x => resample ctx small _ (meas x)]
+  exact h
+
+include small in
+theorem combine (tape : X → Tape) (exec : X → Live n → World → End P limit)
+    (cert : ∀ i h, Linked (exec i h))
+    (r : ℕ)
+    (cost : ∀ u, Fintype.card K *
+      (∑ i, ∑ h : H n, if patch ctx h u ∈ charged ctx (tape i) (exec i) then 1 else (0 : ℕ)) ≤
+      Fintype.card (H n) * (Fintype.card X * r)) :
+    (Fintype.card K : ENNReal) * (∑ i, law (event ctx (tape i) (exec i))) ≤
+      ((Fintype.card X * (r+1) : ℕ) : ENNReal) := by
+  have m := transfer ctx small (fun i => charged ctx (tape i) (exec i))
+    (fun i => measurable ctx (cert i) (tape i)) _ _ cost
+  rw [Finset.mul_sum]
+  refine (Finset.sum_le_sum (fun i _ => price ctx (cert i) (tape i))).trans ?_
+  rw [Finset.sum_add_distrib,← Finset.mul_sum,Finset.sum_const,Finset.card_univ,
+    nsmul_eq_mul,mul_one,Nat.mul_add (Fintype.card X) r 1,Nat.mul_one,Nat.cast_add]
+  exact add_le_add m le_rfl
+
+variable {t q : ℕ}
+open AuxCursor (Strategy result)
+open PublicLeaf (Uniform)
+
+private theorem reorder (t h x z : ℕ) : t*(h*x)*z = h*(t*x*z) := by ring
+
+include small in
+theorem ledger (codes : Tape → X → Addr n → Leaf) (zero : X → Addr n → Leaf)
+    (uniform : ∀ x, Uniform (codes x) zero t)
+    (exec : Tape → X → Live n → World → End P limit)
+    (cert : ∀ x z h, Linked (exec x z h))
+    (policy : World → Strategy P (Addr n) Leaf Digest limit 0 t q)
+    (route : ∀ u (h : H n) x z,
+      hit x (exec x z (fun i b => h i (some b)) (patch ctx h u)) =
+      hit x (result (policy u) codes x (h,z))) :
+    (Fintype.card K : ENNReal) * (∑ x, ∑ z, law (event ctx x (exec x z))) ≤
+      ((Fintype.card Tape * Fintype.card X * (limit+q+1) : ℕ) : ENNReal) := by
+  have h := combine ctx small (Prod.fst : Tape × X → Tape) (fun p => exec p.1 p.2)
+    (fun p => cert p.1 p.2) (limit+q)
+  rw [Fintype.card_prod,Fintype.sum_prod_type] at h
+  apply h
+  intro u
+  have e := AuxCursor.exposures (policy u) codes zero uniform AuxCursor.width
+  simp only [AuxCursor.Coins,Fintype.sum_prod_type_right,Fintype.card_prod] at e
+  rw [Fintype.sum_prod_type]
+  simp only [charged,Set.mem_ofPred_eq,patch_live ctx small,route]
+  exact e.trans (le_of_eq (reorder _ _ _ _))
+
+open InputIndexedOracle (shake bytes)
+abbrev Pair (n : ℕ) := Addr n × Leaf
+
+def encode (v : Pair n) := frame ctx v.1 v.2
+
+def decode (n : ℕ) (y : Input) := Function.invFun (encode (n := n) ctx) y
+
+include small in
+theorem exact_decode (i : Addr n) (b : Leaf) :
+    decode ctx n (frame ctx i b) = (i,b) := by
+  have inj : Function.Injective (encode (n := n) ctx) := by
+    rintro ⟨k,a⟩ ⟨l,c⟩ h
+    exact Prod.ext (WireLeaf.frame_inj ctx small k l a c h).1 (WireLeaf.frame_inj ctx small k l a c h).2
+  exact Function.leftInverse_invFun inj (i,b)
+
+def stream (n : ℕ) (u : World) (y : Input) (d : Digest) (r : ℕ) : InputIndexedOracle.Byte :=
+  if eq : encode ctx (decode ctx n y) = y ∧ r < 64 then d ⟨r,eq.2⟩ else shake u y r
+
+include small in
+theorem stream_eq (u : World) (h : H n) (y : Input) :
+    stream ctx n u y (h (decode ctx n y).1 (some (decode ctx n y).2)) =
+      shake (patch ctx h u) y := by
+  funext r
+  unfold stream
+  split
+  next eq =>
+    let z := decode ctx n y
+    have readAt := congrFun (congrFun (congrFun (overwritten ctx small h u) z.1) (some z.2))
+      (⟨r,eq.2⟩ : Fin 64)
+    change patch ctx h u (.inl (encode ctx z,r)) = _ at readAt
+    exact readAt.symm.trans (congrArg (fun key => patch ctx h u (.inl (key,r))) eq.1)
+  next ne =>
+    symm
+    apply OraclePosterior.override_unseen
+    intro m
+    obtain ⟨⟨i,_|b,j⟩,_,e⟩ := Finset.mem_image.mp m
+    · contradiction
+    · simp only [coord,Sum.inl.injEq,Prod.mk.injEq] at e
+      apply ne
+      rw [← e.1,← e.2,exact_decode ctx small]
+      exact ⟨rfl,j.isLt⟩
+
+open AuxCursor (Plan play)
+open WhirSharedMachine (history shared Saved)
+open OracleMachine (Command)
+variable {S A : Type} {j : ℕ}
+
+abbrev Trace (S A : Type) := (S ⊕ A) × List Observation
+abbrev Game (n : ℕ) (P : Type) (limit j t q : ℕ) := Plan P (Addr n) Leaf Digest limit j t q
+
+def observe (n : ℕ) (u : World) (y : Input)
+    (next : (ℕ → InputIndexedOracle.Byte) → Game n P limit j t q) : Game n P limit j t (q+1) :=
+  let a := decode ctx n y
+  .probe a.1 a.2 (fun d => next (stream ctx n u y d))
+
+def oracle (h : H n) (_ : Set (Addr n)) (i : Addr n) (b : Leaf) := h i (some b)
+
+include small in
+theorem observed (u : World) (h : H n) (x : Tape) (code : Addr n → Leaf)
+    (seen : Set (Addr n)) (y : Input) (next : (ℕ → InputIndexedOracle.Byte) → Game n P limit j t q) :
+    play x code (oracle h) seen (observe ctx n u y next) =
+      play x code (oracle h) seen (next (shake (patch ctx h u) y)) := by
+  simp only [observe,play,oracle,stream_eq ctx small]
+
+def readBytes (s : ℕ → InputIndexedOracle.Byte) (i k : ℕ) := List.ofFn (fun j : Fin k => s (i+j.val))
+def asHash (s : ℕ → InputIndexedOracle.Byte) : Digest := fun j => s (0+j.val)
+def prepend (o : Observation) (z : Trace S A) : Trace S A := (z.1,o::z.2)
+
+variable (step : S → Command S A) (u : World)
+
+/-- Reserve one leaf probe per command. Non-leaf inputs and stream
+    positions beyond the digest use the original SHAKE coordinates. -/
+def walk : (fuel : ℕ) → S → (Trace S A → Game n P limit j t 0) → Game n P limit j t fuel
+  | 0, s, next => next (history step 0 s u)
+  | l+1, s, next =>
+    match step s with
+    | .done a => .probe 0 0 (fun _ => walk l s (fun _ => next (.inr a,[])))
+    | .start y r => .probe 0 0 (fun _ => walk l r (next ∘ prepend (.start y)))
+    | .read y i k go => observe ctx n u y fun stream =>
+        let v := readBytes stream i k
+        walk l (go v) (next ∘ prepend (.output y i v))
+    | .hash y go => observe ctx n u y fun stream =>
+        let d := asHash stream
+        walk l (go d) (next ∘ prepend (.hash y (List.ofFn d)))
+
+include small in
+theorem walked (h : H n) (x : Tape) (code : Addr n → Leaf) (seen : Set (Addr n))
+    (fuel : ℕ) (start : S) (next : Trace S A → Game n P limit j t 0) :
+    play x code (oracle h) seen (walk ctx step u fuel start next) =
+      play x code (oracle h) seen (next (history step fuel start (patch ctx h u))) := by
+  induction fuel generalizing start next with
+  | zero =>
+    rw [walk]
+    cases e : step start <;> simp only [history,OracleMachine.take,e,OracleProgram.run]
+  | succ l ih =>
+    rw [walk]
+    cases e : step start with
+    | done a =>
+      rw [play,ih]
+      simp only [history,OracleMachine.take,e,OracleProgram.run,CanonicalTranscriptSampler.run_pure]
+    | start y r =>
+      rw [play,ih]
+      simp only [Function.comp_apply,history,OracleMachine.take,e,OracleProgram.run,
+        ObservationReplay.run_bind,ObservationReplay.start,WriterT.run_mk,List.singleton_append,prepend]
+    | read y i k go =>
+      rw [observed ctx small,ih]
+      simp only [Function.comp_apply,history,OracleMachine.take,e,OracleProgram.run,
+        ObservationReplay.run_bind,ObservationReplay.read,WriterT.run_mk,List.singleton_append,prepend]
+      rfl
+    | hash y go =>
+      rw [observed ctx small,ih]
+      simp only [Function.comp_apply,history,OracleMachine.take,e,OracleProgram.run,
+        ObservationReplay.run_bind,ObservationReplay.hash,WriterT.run_mk,List.singleton_append,prepend]
+      rfl
+
+open AuxSession (Flow)
+
+structure Route (ctx : Digest) (n : ℕ) (P : Type) (limit j t q : ℕ) where
+  actual : Flow P (Addr n) Leaf Digest limit j t q
+  indexed : World → Game n P limit j t (limit+q)
+  exact_hit : ∀ u (h : H n) (x : Tape) (code : Addr n → Leaf) (seen : Set (Addr n)),
+    hit x (play x code (oracle h) seen (actual.plan (patch ctx h u))) =
+    hit x (play x code (oracle h) seen (indexed u))
+
+def Route.abort (p : P) : Route ctx n P limit j t q where
+  actual := Flow.abort p
+  indexed _ := .abort
+  exact_hit _ _ _ _ _ := rfl
+
+def Route.take (m : ℕ) (space : j+m ≤ 32264)
+    (next : (Fin m → StagedFFT.F) → Route ctx n P limit (j+m) t q) :
+    Route ctx n P limit j t q where
+  actual := Flow.take m space (fun v => (next v).actual)
+  indexed v := .take m space (fun z => (next z).indexed v)
+  exact_hit v h x code seen := (next (AuxCursor.chunk space x)).exact_hit v h x code seen
+
+def Route.read (i : Addr n) (next : Leaf → Route ctx n P limit j t q) :
+    Route ctx n P limit j (t+1) q where
+  actual := Flow.read i (fun z => (next z).actual)
+  indexed v := .read i (fun z => (next z).indexed v)
+  exact_hit v h x code seen := (next (code i)).exact_hit v h x code (insert i seen)
+
+def Route.probe (i : Addr n) (b : Leaf) (next : Digest → Route ctx n P limit j t q) :
+    Route ctx n P limit j t (q+1) where
+  actual := Flow.probe i b (fun z => (next z).actual)
+  indexed v := .probe i b (fun z => (next z).indexed v)
+  exact_hit v h x code seen := (next (h i (some b))).exact_hit v h x code seen
+
+variable (start : S) (fuel : ℕ) (space : j+4 ≤ 32264) (chooseNext : Trace S A → MaskedEta.Request × K)
+
+def finish (t : ℕ) : Flow (Saved S A) (Addr n) Leaf Digest fuel j t 0 :=
+  Flow.finish step start fuel space chooseNext
+
+theorem finish_same (x : Tape) (code : Addr n → Leaf) (h : H n) (seen : Set (Addr n))
+    (v : World) (same : history step fuel start u = history step fuel start v) :
+    hit x (play x code (oracle h) seen ((AuxOracle.finish step start fuel space chooseNext t).plan u)) =
+    hit x (play x code (oracle h) seen ((AuxOracle.finish step start fuel space chooseNext t).plan v)) := by
+  have e : (MaskedEta.exposure step start fuel u).run = (MaskedEta.exposure step start fuel v).run := by
+    rw [MaskedEta.exposure,WhirSharedMachine.simulation,WhirSharedMachine.simulation,same]
+  simp only [finish,Flow.finish,play,hit,AuxCursor.seen,e]
+
+/-- Recover any world realizing the logged responses. Only the history
+    enters the exposure test, so this uses no unqueried leaf values. -/
+def Route.finish (fits : n - PlainHiding.fold 15 ≤ 64) :
+    Route ctx n (Saved S A) fuel j t 0 where
+  actual := AuxOracle.finish step start fuel space chooseNext t
+  indexed v := walk ctx step v fuel start (fun hist =>
+    (AuxOracle.finish step start fuel space chooseNext t).plan
+      (Function.invFun (history step fuel start) hist))
+  exact_hit v h x code seen := by
+    let next : Trace S A → Game n (Saved S A) fuel j t 0 := fun hist =>
+      (AuxOracle.finish step start fuel space chooseNext t).plan
+        (Function.invFun (history step fuel start) hist)
+    have e := walked ctx fits step v h x code seen fuel start next
+    refine Eq.trans ?_ (congrArg (hit x) e).symm
+    exact finish_same step (patch ctx h v) start fuel space chooseNext x code h seen _
+      (Function.invFun_eq ⟨patch ctx h v,rfl⟩).symm
+
+variable (policy : (Addr n → Digest) → Route ctx n P limit 0 t q)
+
+def execute (codes : Tape → X → Addr n → Leaf) (x : Tape) (z : X) (f : Live n) (v : World) :=
+  let code := codes x z
+  let r := policy (fun i => f i (code i))
+  play x code (fun _ => f) ∅ (r.actual.plan v)
+
+include small in
+theorem combined (codes : Tape → X → Addr n → Leaf) (zero : X → Addr n → Leaf)
+    (uniform : ∀ x, Uniform (codes x) zero t) :
+    (Fintype.card K : ENNReal) * (∑ x, ∑ z, law (event ctx x (execute ctx policy codes x z))) ≤
+      ((Fintype.card Tape * Fintype.card X * (limit+(limit+q)+1) : ℕ) : ENNReal) := by
+  apply ledger ctx small codes zero uniform (execute ctx policy codes)
+    (fun x z f => (policy (fun i => f i (codes x z i))).actual.link x (codes x z) f ∅)
+    (fun v labels => (policy labels).indexed v)
+  intro v h x z
+  exact (policy (fun i => h i (some (codes x z i)))).exact_hit v h x (codes x z) ∅
+
+open StagedFFT (F)
+open PlainHiding (fold)
+abbrev Tail := Fin 488 → F
+
+def codes (room : fold 15 ≤ n) (w : F) (x : Tape) :=
+  PublicLeaf.word room (by decide : 2^15 = 32280+488) w (AuxPad.clear x)
+
+theorem address_width (bits domain : Usize) (count : domain.val = 2^bits.val) :
+    bits.val - fold 15 ≤ 64 := by
+  have le : domain.val ≤ Usize.max := by scalar_tac
+  have max : Usize.max ≤ 2^64 := by
+    rw [Usize.max,Usize.numBits,UScalarTy.Usize_numBits_eq]
+    rcases System.Platform.numBits_eq with b | b <;> rw [b] <;> decide
+  rw [count] at le
+  exact (Nat.sub_le _ _).trans ((Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp
+    (le.trans max))
+
+set_option synthInstance.maxSize 2048 in
+theorem gold (cached : ℕ → Bool) (bits : Usize) (x r : U64)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some r))
+    (len domain : Usize) (length : len.val = 2^15) (size : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ room : fold 15 ≤ bits.val,
+      ∀ (limit q : ℕ) (observer : (Addr bits.val → Digest) → Route ctx bits.val P limit 0 106 q),
+      let run := execute ctx observer (codes room (DomainRoot.value r))
+      (Fintype.card K : ENNReal) * (∑ tape, ∑ tail, law (event ctx tape (run tape tail))) ≤
+        ((Fintype.card Tape * Fintype.card Tail * (limit+(limit+q)+1) : ℕ) : ENNReal) := by
+  rw [length,size] at fits
+  have room : fold 15 ≤ bits.val := by
+    have h := (Nat.pow_le_pow_iff_right (by decide : 1 < (2:ℕ))).mp fits
+    exact le_trans (by decide : fold 15 ≤ 15) h
+  refine ⟨room,?_⟩
+  intro limit q observer run
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length size fits)
+    cached (DomainRoot.value r)
+  let fit : 2^15 = 32280+488 := by decide
+  let zero := PublicLeaf.word room fit (DomainRoot.value r) 0
+  have unif (tape : Tape) : Uniform (codes room (DomainRoot.value r) tape) zero 106 :=
+    PublicLeaf.uniform room enc fit rfl (DomainRoot.gold_accepted x r bits pass).2.2
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear tape) 0
+  have h := combined (X := Tail) ctx (address_width bits domain size) observer
+    (codes room (DomainRoot.value r)) zero unif
+  exact h
+
+end
+end lift_budget.AuxOracle
+
+#print axioms lift_budget.AuxOracle.distinct
+#print axioms lift_budget.AuxOracle.digest
+#print axioms lift_budget.AuxOracle.member
+#print axioms lift_budget.AuxOracle.selected
+#print axioms lift_budget.AuxOracle.overwritten
+#print axioms lift_budget.AuxOracle.fiber
+#print axioms lift_budget.AuxOracle.split
+#print axioms lift_budget.AuxOracle.resample
+#print axioms lift_budget.AuxOracle.separated
+#print axioms lift_budget.AuxOracle.patch_live
+#print axioms lift_budget.AuxOracle.agrees
+#print axioms lift_budget.AuxOracle.unseen
+#print axioms lift_budget.AuxOracle.replay
+#print axioms lift_budget.AuxOracle.exposure
+#print axioms lift_budget.AuxOracle.room
+#print axioms lift_budget.AuxOracle.same_hit
+#print axioms lift_budget.AuxOracle.same_zero
+#print axioms lift_budget.AuxOracle.measurable
+#print axioms lift_budget.AuxOracle.scale_indicator
+#print axioms lift_budget.AuxOracle.price
+#print axioms lift_budget.AuxOracle.integrate
+#print axioms lift_budget.AuxOracle.transfer
+#print axioms lift_budget.AuxOracle.combine
+#print axioms lift_budget.AuxOracle.ledger
+#print axioms lift_budget.AuxOracle.exact_decode
+#print axioms lift_budget.AuxOracle.stream_eq
+#print axioms lift_budget.AuxOracle.observed
+#print axioms lift_budget.AuxOracle.walked
+#print axioms lift_budget.AuxOracle.Route.abort
+#print axioms lift_budget.AuxOracle.Route.take
+#print axioms lift_budget.AuxOracle.Route.read
+#print axioms lift_budget.AuxOracle.Route.probe
+#print axioms lift_budget.AuxOracle.finish_same
+#print axioms lift_budget.AuxOracle.Route.finish
+#print axioms lift_budget.AuxOracle.combined
+#print axioms lift_budget.AuxOracle.address_width
+#print axioms lift_budget.AuxOracle.gold

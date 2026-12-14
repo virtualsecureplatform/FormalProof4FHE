@@ -751,6 +751,11 @@ def extract(path):
     visit, = re.findall(r"^fn visit_hash_batches<.*?^}", hashes, re.M | re.S)
     maps.append(visit)
     shake, = re.findall(r"^impl Hash for Shake256Hash .*?^}", hashes, re.M | re.S)
+    # AuxOracle.digest and stream_eq use the first 64 SHAKE bytes on
+    # exactly the WHB1 frame, including on the eight-lane path.
+    leaf_hash, marker, _ = shake.partition("    fn hash_pairs_8x(")
+    if not marker or hashlib.sha256(leaf_hash.encode()).hexdigest() != "bbb51b1ecea57073bf83d3a6c9f7bd9f4f6530700118a8b6c8f9cb4a8f0915dd":
+        raise SystemExit("Review scalar and batched SHAKE leaf hashing against AuxOracle.gold")
     if ("visit_hash_batches(num_batches,&mut|batch_idx|{letbatch=prepare_batch(batch_idx);"
         "states.par_iter_mut().enumerate().for_each(|(g,st)|{"
         "feed_batch(&batch,g,&mut|chunks|unsafe{st.update_8x(chunks)});});drop(batch);});"
@@ -1277,6 +1282,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxPad.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxCursor.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxSession.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxOracle.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1535,6 +1541,17 @@ def main():
         "AuxSession.Flow.abort", "AuxSession.Flow.take", "AuxSession.Flow.read",
         "AuxSession.Flow.probe", "AuxSession.Flow.finish",
         "AuxSession.finish_zero", "AuxSession.automatic",
+        "AuxOracle.distinct", "AuxOracle.digest", "AuxOracle.member", "AuxOracle.selected",
+        "AuxOracle.overwritten", "AuxOracle.fiber", "AuxOracle.split", "AuxOracle.resample",
+        "AuxOracle.separated", "AuxOracle.patch_live", "AuxOracle.agrees", "AuxOracle.unseen",
+        "AuxOracle.replay", "AuxOracle.exposure", "AuxOracle.room", "AuxOracle.same_hit",
+        "AuxOracle.same_zero", "AuxOracle.measurable", "AuxOracle.scale_indicator",
+        "AuxOracle.price", "AuxOracle.integrate", "AuxOracle.transfer", "AuxOracle.combine",
+        "AuxOracle.ledger", "AuxOracle.exact_decode", "AuxOracle.stream_eq", "AuxOracle.observed",
+        "AuxOracle.walked", "AuxOracle.Route.abort", "AuxOracle.Route.take",
+        "AuxOracle.Route.read", "AuxOracle.Route.probe", "AuxOracle.finish_same",
+        "AuxOracle.Route.finish", "AuxOracle.combined", "AuxOracle.address_width",
+        "AuxOracle.gold",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
