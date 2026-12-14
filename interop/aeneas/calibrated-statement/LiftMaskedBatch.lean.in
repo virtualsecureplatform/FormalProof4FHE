@@ -1,0 +1,554 @@
+namespace lift_budget.MaskedBatch
+open AdaptiveBlocks (Block Address Plan reader play path load)
+open PlainHiding (fold)
+open FormalProof4FHE.HasteBoots
+open scoped Classical
+noncomputable section
+
+variable {K E : Type} [_root_.Field K] [_root_.Field E] [Algebra K E]
+  {p s m n k r d t : ℕ}
+
+/-- Möbius stages preserve base-field linear combinations. -/
+def stage (m a : ℕ) : (Fin m → K) →ₗ[K] (Fin m → K) where
+  toFun := Mobius.stage a
+  map_add' x y := by
+    funext i
+    simp only [Mobius.stage,Pi.add_apply]
+    split <;> ring
+  map_smul' c x := by
+    funext i
+    simp only [Mobius.stage,Pi.smul_apply,RingHom.id_apply]
+    split <;> simp [mul_sub]
+
+def transform (m : ℕ) : ℕ → ℕ → (Fin m → K) →ₗ[K] (Fin m → K)
+  | 0, _ => LinearMap.id
+  | l+1, a => (transform m l (a+a)).comp (stage m a)
+
+theorem transform_exact (x : Fin m → K) (l a : ℕ) :
+    transform m l a x = Mobius.transform l a x := by
+  induction l generalizing x a with
+  | zero => rfl
+  | succ l ih => rw [transform,LinearMap.comp_apply,ih,Mobius.transform]; rfl
+
+def evaluate (m : ℕ) (u : K) : (Fin m → K) →ₗ[K] K where
+  toFun x := PlainHiding.eval x u
+  map_add' x y := by simp [PlainHiding.eval,add_mul,Finset.sum_add_distrib]
+  map_smul' c x := by simp [PlainHiding.eval,Finset.mul_sum,mul_assoc]
+
+def lane (m : ℕ) (room : fold k ≤ n) (w : K) (a : Address k n) (j : Fin (2^fold k)) :=
+  (evaluate m (w ^ (NTTButterfly.reverseIndex n
+    (PlainHiding.addr (fun _ : Fin 1 => a) room (0,j))).val)).comp (transform m k 1)
+
+theorem lane_exact (room : fold k ≤ n) (w : K) (x : Fin m → K) (a : Address k n)
+    (j : Fin (2^fold k)) : lane m room w a j x = reader room w x a j := by
+  rw [lane,LinearMap.comp_apply,transform_exact]
+  rfl
+
+def mix (c : Fin r → E) (x : Fin r → Fin m → K) : Fin m → E :=
+  fun j => ∑ i, c i * algebraMap K E (x i j)
+
+def project (coord : E →ₗ[K] K) (x : Fin m → E) : Fin m → K := fun j => coord (x j)
+
+theorem project_mix (coord : E →ₗ[K] K) (c : Fin r → E) (x : Fin r → Fin m → K) :
+    project coord (mix c x) = ∑ i, coord (c i) • x i := by
+  funext j
+  simp only [project,mix,map_sum,Finset.sum_apply,Pi.smul_apply]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [mul_comm,← Algebra.smul_def,map_smul,smul_eq_mul,smul_eq_mul,mul_comm]
+
+/-- Apply a base-field functional to a coordinate of an extension-field mixture. -/
+theorem linear_mix (f : (Fin m → K) →ₗ[K] K) (coord : E →ₗ[K] K)
+    (c : Fin r → E) (x : Fin r → Fin m → K) :
+    f (project coord (mix c x)) = ∑ i, coord (c i) * f (x i) := by
+  rw [project_mix,map_sum]
+  simp only [map_smul,smul_eq_mul]
+
+def powers (r : ℕ) (η : E) := fun i : Fin r => η^i.val
+def coeff (r : ℕ) (η : E) := fun i : Fin r => η^i.val / η^r
+
+def combined (η : E) (x : Fin r → Fin m → K) (mask : Fin m → E) :=
+  mix (powers r η) x + η^r • mask
+
+def recover (η : E) (x : Fin r → Fin m → K) (z : Fin m → E) :=
+  z - mix (coeff r η) x
+
+theorem recover_exact (η : E) (ne : η ≠ 0) (x : Fin r → Fin m → K) (z : Fin m → E) :
+    combined η x (recover η x z) = η^r • z := by
+  have eq : η^r • mix (coeff r η) x = mix (powers r η) x := by
+    funext j
+    simp only [Pi.smul_apply,smul_eq_mul,mix,coeff,powers,Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [← mul_assoc,mul_div_cancel₀ _ (pow_ne_zero r ne)]
+  rw [combined,recover,smul_sub,eq,add_sub_cancel]
+
+def dot (weights : Fin m → E) : (Fin m → E) →ₗ[E] E :=
+  ∑ i, weights i • LinearMap.proj i
+
+def claims (weights : Fin m → E) (x : Fin r → Fin m → K) :=
+  fun i => dot weights (algebraMap K E ∘ x i)
+
+def sumClaims (c : Fin r → E) (v : Fin r → E) := ∑ i, c i * v i
+
+theorem dot_mix (weights : Fin m → E) (c : Fin r → E) (x : Fin r → Fin m → K) :
+    dot weights (mix c x) = sumClaims c (claims weights x) := by
+  have eq : mix c x = ∑ i, c i • (algebraMap K E ∘ x i) := by
+    funext j
+    simp [mix]
+  rw [eq,map_sum]
+  simp only [map_smul,smul_eq_mul,claims,sumClaims]
+
+theorem sigma (weights : Fin m → E) (η : E) (x : Fin r → Fin m → K) (mask : Fin m → E) :
+    dot weights (combined η x mask) =
+      sumClaims (powers r η) (claims weights x) + η^r * dot weights mask := by
+  rw [combined,map_add,map_smul,dot_mix,smul_eq_mul]
+
+def maskBlocks (room : fold k ≤ n) (w : K) (coords : Fin d → E →ₗ[K] K)
+    (mask : Fin m → E) (a : Address k n) :=
+  fun u => reader room w (project (coords u) mask) a
+
+def blocks (room : fold k ≤ n) (w : K) (x : Fin r → Fin m → K) (a : Address k n) :=
+  fun i => reader room w (x i) a
+
+def rebuild (room : fold k ≤ n) (w : K) (coords : Fin d → E →ₗ[K] K)
+    (z : Fin m → E) (η : E) (a : Address k n) (y : Fin r → Block K k) :=
+  fun u j => maskBlocks room w coords z a u j - ∑ i, coords u (coeff r η i) * y i j
+
+theorem rebuild_exact (room : fold k ≤ n) (w : K) (coords : Fin d → E →ₗ[K] K)
+    (z : Fin m → E) (η : E) (a : Address k n) (x : Fin r → Fin m → K) :
+    maskBlocks room w coords (recover η x z) a =
+      rebuild room w coords z η a (blocks room w x a) := by
+  funext u j
+  have eq : project (coords u) (recover η x z) =
+      project (coords u) z - project (coords u) (mix (coeff r η) x) := by
+    funext i
+    simp [project,recover]
+  simp only [maskBlocks,rebuild,blocks,eq,← lane_exact,map_sub,linear_mix]
+
+variable {A B C X : Type} [Fintype B] [Fintype C] [Fintype X]
+
+/-- An observer can learn a deterministic function of each reply as well as the
+    reply itself. It may use both when choosing the next address. -/
+theorem post (L R : X → A → B) (law : PublicLeaf.Uniform L R t)
+    (f : A → B → C) (plan : Plan A (B × C) t) (test : (Fin t → B × C) → Prop) :
+    (Finset.univ.filter fun x => test (play (fun a => (L x a,f a (L x a))) plan)).card =
+    (Finset.univ.filter fun x => test (play (fun a => (R x a,f a (R x a))) plan)).card := by
+  rw [AdaptiveBlocks.count_by_answer (fun x => play (fun a => (L x a,f a (L x a))) plan) test,
+      AdaptiveBlocks.count_by_answer (fun x => play (fun a => (R x a,f a (R x a))) plan) test]
+  apply Finset.sum_congr rfl
+  intro y _
+  let draw := path plan y
+  have eq (M : X → A → B) :
+      (Finset.univ.filter fun x => play (fun a => (M x a,f a (M x a))) plan = y) =
+      if ∀ i, f (draw i) (y i).1 = (y i).2 then PublicLeaf.hist M draw (fun i => (y i).1)
+      else ∅ := by
+    ext x
+    simp only [Finset.mem_filter,Finset.mem_univ,true_and,AdaptiveBlocks.play_iff,Prod.ext_iff]
+    split
+    · rename_i h
+      simp only [PublicLeaf.hist,Finset.mem_filter,Finset.mem_univ,true_and]
+      exact ⟨fun hx i => (hx i).1,fun hx i => ⟨hx i,by rw [show M x (path plan y i) = _ from hx i]; exact h i⟩⟩
+    · rename_i h
+      simp only [Finset.notMem_empty,iff_false]
+      intro hx
+      exact h fun i => by rw [← (hx i).1]; exact (hx i).2
+  rw [eq L,eq R]
+  split_ifs <;> first | rfl | exact law.equal le_rfl _ _
+
+def joint (room : fold k ≤ n) (w : K) (coords : Fin d → E →ₗ[K] K)
+    (x : Fin r → Fin m → K) (mask : Fin m → E) (a : Address k n) :=
+  (blocks room w x a,maskBlocks room w coords mask a)
+
+/-- Use any nonzero weight to realize the public linear constraint. -/
+def correct (weights : Fin m → E) (v : E) : Fin m → E :=
+  if h : ∃ i, weights i ≠ 0 then
+    Pi.single h.choose (v / weights h.choose)
+  else 0
+
+theorem correct_exact (weights z : Fin m → E) :
+    dot weights (correct weights (dot weights z)) = dot weights z := by
+  unfold correct
+  split
+  · rename_i h
+    have ne := h.choose_spec
+    simp [dot,LinearMap.sum_apply,Pi.single_apply,mul_div_cancel₀ _ ne]
+  · rename_i h
+    push Not at h
+    have eq : weights = 0 := funext h
+    simp [eq,dot]
+
+def adjusted (weights : Fin m → E) (v : Fin r → E) (η : E) (mask : Fin m → E) :=
+  mask + correct weights (sumClaims (coeff r η) v)
+
+def shift (weights : Fin m → E) (x : Fin r → Fin m → K) (η : E) :=
+  correct weights (sumClaims (coeff r η) (claims weights x)) - mix (coeff r η) x
+
+theorem shift_zero (weights : Fin m → E) (x : Fin r → Fin m → K) (η : E) :
+    dot weights (shift weights x η) = 0 := by
+  rw [shift,map_sub,← dot_mix,correct_exact,sub_self]
+
+/-- The challenge can depend on the mask claim. Both directions preserve it. -/
+def translate (weights : Fin m → E) (x : Fin r → Fin m → K) (challenge : E → E) :
+    Equiv.Perm (Fin m → E) where
+  toFun z := z + shift weights x (challenge (dot weights z))
+  invFun z := z - shift weights x (challenge (dot weights z))
+  left_inv z := by simp only [map_add,shift_zero,add_zero,add_sub_cancel_right]
+  right_inv z := by simp only [map_sub,shift_zero,sub_zero,sub_add_cancel]
+
+theorem translate_exact (weights : Fin m → E) (x : Fin r → Fin m → K)
+    (challenge : E → E) (mask : Fin m → E) :
+    dot weights (translate weights x challenge mask) = dot weights mask ∧
+    translate weights x challenge mask = recover (challenge (dot weights mask)) x
+      (adjusted weights (claims weights x) (challenge (dot weights mask)) mask) := by
+  change dot weights (mask + shift weights x _) = _ ∧ mask + shift weights x _ = _
+  rw [map_add,shift_zero,add_zero,shift,adjusted,recover,← add_sub_assoc]
+  exact ⟨rfl,rfl⟩
+
+abbrev Reply (K : Type) (r d k : ℕ) := (Fin r → Block K k) × (Fin d → Block K k)
+
+/-- The observer gets the mask claim, challenge and full combined table.
+    It can compute later field-level sumcheck and folding messages from these
+    before choosing which witness and mask blocks to request. -/
+structure Observer (K E : Type) (r d k n m t : ℕ) where
+  plan : E → E → (Fin m → E) → Plan (Address k n) (Reply K r d k) t
+  test : E → E → (Fin m → E) → (Fin t → Reply K r d k) → Prop
+
+variable (room : fold k ≤ n) (w : K) (coords : Fin d → E →ₗ[K] K)
+  (weights : Fin m → E) (challenge : E → E) (obs : Observer K E r d k n m t)
+
+def real (x : Fin r → Fin m → K) (mask : Fin m → E) :=
+  let c := dot weights mask
+  let η := challenge c
+  let table := combined η x mask
+  η ≠ 0 ∧ obs.test c η table (play (joint room w coords x mask) (obs.plan c η table))
+
+def ideal (v : Fin r → E) (oracle : Address k n → Fin r → Block K k) (mask : Fin m → E) :=
+  let c := dot weights mask
+  let η := challenge c
+  let z := adjusted weights v η mask
+  let table := η^r • z
+  η ≠ 0 ∧ obs.test c η table (play (fun a =>
+    (oracle a,rebuild room w coords z η a (oracle a))) (obs.plan c η table))
+
+theorem coupled (x : Fin r → Fin m → K) (mask : Fin m → E) :
+    real room w coords weights challenge obs x (translate weights x challenge mask) ↔
+    ideal room w coords weights challenge obs (claims weights x) (blocks room w x) mask := by
+  obtain ⟨dotEq,eq⟩ := translate_exact weights x challenge mask
+  unfold real ideal
+  simp only [dotEq]
+  apply and_congr_right
+  intro ne
+  unfold joint
+  simp only [eq,recover_exact _ ne,rebuild_exact]
+
+variable [Fintype K] [Fintype E]
+
+theorem simulate (inputs : X → Fin r → Fin m → K) (zero : X → Address k n → Fin r → Block K k)
+    (v : Fin r → E) (agree : ∀ x, claims weights (inputs x) = v)
+    (law : PublicLeaf.Uniform (fun x => blocks room w (inputs x)) zero t) :
+    (Finset.univ.filter fun z : X × (Fin m → E) =>
+      real room w coords weights challenge obs (inputs z.1) z.2).card =
+    (Finset.univ.filter fun z : X × (Fin m → E) =>
+      ideal room w coords weights challenge obs v (zero z.1) z.2).card := by
+  rw [Finset.card_filter,Finset.card_filter,Fintype.sum_prod_type,Fintype.sum_prod_type]
+  let L := fun x => blocks room w (inputs x)
+  have changeMask (x : X) :
+      (∑ mask, if real room w coords weights challenge obs (inputs x) mask then 1 else (0 : ℕ)) =
+      ∑ mask, if ideal room w coords weights challenge obs v (L x) mask then 1 else (0 : ℕ) := by
+    rw [← Equiv.sum_comp (translate weights (inputs x) challenge)]
+    apply Finset.sum_congr rfl
+    intro mask _
+    simp only [coupled,agree,L]
+  simp_rw [changeMask]
+  rw [Finset.sum_comm,Finset.sum_comm (f := fun x mask =>
+    if ideal room w coords weights challenge obs v (zero x) mask then 1 else (0 : ℕ))]
+  apply Finset.sum_congr rfl
+  intro mask _
+  let c := dot weights mask
+  let η := challenge c
+  let z := adjusted weights v η mask
+  let table := η^r • z
+  have eq := post L zero law (rebuild room w coords z η) (obs.plan c η table)
+    (fun y => η ≠ 0 ∧ obs.test c η table y)
+  rw [Finset.card_filter,Finset.card_filter] at eq
+  exact eq
+
+def rows (size : m = p+s) (heads : Fin r → Fin p → K) (tapes : Fin r → Fin s → K) :=
+  fun i => load size (heads i) (tapes i)
+
+omit [Fintype K] [Fintype E] in
+theorem tail_zero (size : m = p+s) (heads : Fin r → Fin p → K)
+    (support : ∀ j : Fin m, p ≤ j.val → weights j = 0) (tapes : Fin r → Fin s → K) :
+    claims weights (rows size heads tapes) = claims weights (rows size heads 0) := by
+  funext i
+  simp only [claims,dot,LinearMap.sum_apply,LinearMap.smul_apply,LinearMap.proj_apply,
+    Function.comp_apply]
+  apply Finset.sum_congr rfl
+  intro j _
+  by_cases hj : p ≤ j.val
+  · rw [support j hj,zero_smul,zero_smul]
+  · subst m
+    let a : Fin p := ⟨j.val,by omega⟩
+    have h : j = Fin.castAdd s a := Fin.ext rfl
+    rw [h]
+    simp [rows,load]
+
+omit [Fintype E] in
+theorem row_law {P T : Type} (size : m = p+s)
+    (enc : PlainHiding.Encoder K P T m n w) (fit : 2^k = m)
+    (root : IsPrimitiveRoot w (2^n)) (budget : (t+1)*4 ≤ s) (heads : Fin r → Fin p → K) :
+    PublicLeaf.Uniform (fun x => blocks room w (rows size heads x))
+      (fun x => blocks room w (rows size (0 : Fin r → Fin p → K) x)) t := by
+  exact GroupLeaf.joint (L := fun i => PublicLeaf.word room size w (heads i))
+    (R := fun _ => PublicLeaf.word room size w 0)
+    (fun i => PublicLeaf.uniform room enc size fit root budget (heads i) 0)
+
+theorem padded {P T : Type} (size : m = p+s)
+    (enc : PlainHiding.Encoder K P T m n w) (fit : 2^k = m)
+    (root : IsPrimitiveRoot w (2^n)) (budget : (t+1)*4 ≤ s) (heads : Fin r → Fin p → K)
+    (support : ∀ j : Fin m, p ≤ j.val → weights j = 0) :
+    (Finset.univ.filter fun z : (Fin r → Fin s → K) × (Fin m → E) =>
+      real room w coords weights challenge obs (rows size heads z.1) z.2).card =
+    (Finset.univ.filter fun z : (Fin r → Fin s → K) × (Fin m → E) =>
+      ideal room w coords weights challenge obs (claims weights (rows size heads 0))
+        (blocks room w (rows size 0 z.1)) z.2).card := by
+  exact simulate room w coords weights challenge obs _ _ _ (tail_zero weights size heads support)
+    (row_law room w size enc fit root budget heads)
+
+abbrev Coins (E : Type) (r m : ℕ) := ((Fin r → E) × E) × (Fin m → E)
+
+def unblind (weights : Fin m → E) (x : Fin r → Fin m → K)
+    (pick : (Fin r → E) → E → E) (z : Coins E r m) : Coins E r m :=
+  let mask := recover (pick z.1.1 z.1.2) x z.2
+  ((z.1.1 - claims weights x, z.1.2 - dot weights mask),mask)
+
+abbrev MaskCoins (E : Type) (m : ℕ) := E × (Fin m → E)
+
+/-- Fix the public masked claims. Their pads may be correlated. Only the
+    separate mask-claim pad and the full mask are resampled here. -/
+def rerandomize (weights : Fin m → E) (x : Fin r → Fin m → K)
+    (pick : (Fin r → E) → E → E) (v : Fin r → E) : Equiv.Perm (MaskCoins E m) where
+  toFun z :=
+    let mask := recover (pick v z.1) x z.2
+    (z.1 - dot weights mask,mask)
+  invFun z := (z.1 + dot weights z.2,z.2 + mix (coeff r (pick v (z.1 + dot weights z.2))) x)
+  left_inv z := by simp [recover]
+  right_inv z := by simp [recover]
+
+def offset (η : E) (pads : Fin r → E) (pad : E) :=
+  sumClaims (powers r η) pads + η^r * pad
+
+omit [Fintype K] [Fintype E] in
+theorem offset_exact (weights : Fin m → E) (x : Fin r → Fin m → K) (mask : Fin m → E)
+    (η : E) (v : Fin r → E) (c : E) :
+    offset η (v - claims weights x) (c - dot weights mask) =
+      offset η v c - dot weights (combined η x mask) := by
+  rw [sigma]
+  simp only [offset,sumClaims,Pi.sub_apply,mul_sub,Finset.sum_sub_distrib]
+  ring
+
+variable (pick : (Fin r → E) → E → E) (see : (Fin r → E) → E → Observer K E r d k n m t)
+
+def honest (x : Fin r → Fin m → K) (z : Coins E r m) :=
+  let v := z.1.1 + claims weights x
+  let c := z.1.2 + dot weights z.2
+  let η := pick v c
+  let table := combined η x z.2
+  let observer := see v (offset η z.1.1 z.1.2)
+  observer.test c η table (play (joint room w coords x z.2) (observer.plan c η table))
+
+def simulated (oracle : Address k n → Fin r → Block K k) (z : Coins E r m) :=
+  let v := z.1.1
+  let c := z.1.2
+  let η := pick v c
+  let table := η^r • z.2
+  let observer := see v (offset η v c - dot weights table)
+  observer.test c η table (play (fun a =>
+    (oracle a,rebuild room w coords z.2 η a (oracle a))) (observer.plan c η table))
+
+omit [Fintype K] [Fintype E] in
+theorem blind_coupled (x : Fin r → Fin m → K) (z : Coins E r m)
+    (ne : pick z.1.1 z.1.2 ≠ 0) :
+    honest room w coords weights pick see x (unblind weights x pick z) ↔
+    simulated room w coords weights pick see (blocks room w x) z := by
+  unfold honest simulated joint
+  simp only [unblind,sub_add_cancel,offset_exact,recover_exact _ ne,rebuild_exact]
+
+omit [Fintype E] in
+theorem blind_post (L R : X → Address k n → Fin r → Block K k)
+    (law : PublicLeaf.Uniform L R t) (z : Coins E r m) :
+    (Finset.univ.filter fun x => simulated room w coords weights pick see (L x) z).card =
+    (Finset.univ.filter fun x => simulated room w coords weights pick see (R x) z).card := by
+  let η := pick z.1.1 z.1.2
+  let table := η^r • z.2
+  let observer := see z.1.1 (offset η z.1.1 z.1.2 - dot weights table)
+  exact post L R law (rebuild room w coords z.2 η) (observer.plan z.1.2 η table)
+    (observer.test z.1.2 η table)
+
+def failures (pick : (Fin r → E) → E → E) (v : Fin r → E) (m : ℕ) :=
+  (Finset.univ.filter fun z : MaskCoins E m => pick v z.1 = 0).card
+
+/-- Fix the masked witness claims and charge every zero challenge as a failure.
+    The leaf hash oracle and Merkle roots are outside this experiment. -/
+theorem blinded (v : Fin r → E) (inputs : X → Fin r → Fin m → K) (zero : X → Address k n → Fin r → Block K k)
+    (law : PublicLeaf.Uniform (fun x => blocks room w (inputs x)) zero t) :
+    (Finset.univ.filter fun a : X × MaskCoins E m =>
+      honest room w coords weights pick see (inputs a.1) ((v - claims weights (inputs a.1),a.2.1),a.2.2)).card ≤
+    (Finset.univ.filter fun a : X × MaskCoins E m =>
+      simulated room w coords weights pick see (zero a.1) ((v,a.2.1),a.2.2)).card +
+      Fintype.card X * failures pick v m := by
+  let L := fun x => blocks room w (inputs x)
+  let H := fun x (z : MaskCoins E m) => honest room w coords weights pick see (inputs x) ((v - claims weights (inputs x),z.1),z.2)
+  let S := fun x (z : MaskCoins E m) => simulated room w coords weights pick see (L x) ((v,z.1),z.2)
+  have step (x : X) :
+      (∑ z, if H x z then 1 else (0 : ℕ)) ≤
+        (∑ z, if S x z then 1 else (0 : ℕ)) + failures pick v m := by
+    rw [← Equiv.sum_comp (rerandomize weights (inputs x) pick v),failures,Finset.card_filter,
+      ← Finset.sum_add_distrib]
+    apply Finset.sum_le_sum
+    intro z _
+    by_cases ne : pick v z.1 = 0
+    · simp only [ne,ite_true]
+      split <;> omega
+    · have eq := blind_coupled room w coords weights pick see (inputs x) ((v,z.1),z.2) ne
+      change (if honest room w coords weights pick see (inputs x)
+        (unblind weights (inputs x) pick ((v,z.1),z.2)) then 1 else (0 : ℕ)) ≤ _
+      rw [eq]
+      exact Nat.le_add_right _ _
+  rw [Finset.card_filter,Finset.card_filter,Fintype.sum_prod_type,Fintype.sum_prod_type]
+  have sum := Finset.sum_le_sum (s := Finset.univ) (fun x _ => step x)
+  rw [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,smul_eq_mul] at sum
+  refine le_trans sum (le_of_eq ?_)
+  congr 1
+  rw [Finset.sum_comm,Finset.sum_comm (f := fun x (z : MaskCoins E m) =>
+    if simulated room w coords weights pick see (zero x) ((v,z.1),z.2) then 1 else (0 : ℕ))]
+  apply Finset.sum_congr rfl
+  intro z _
+  have eq := blind_post room w coords weights pick see L zero law ((v,z.1),z.2)
+  rw [Finset.card_filter,Finset.card_filter] at eq
+  exact eq
+
+/-- A fresh uniform challenge for every fixed public claim pair costs
+    exactly one bad value. The lookup can use arbitrary fixed offsets. -/
+theorem zero_count (m : ℕ) (v : Fin r → E) (h : (Fin r → E) → E → E) :
+    (∑ u : E, failures (fun v c => h v c + u) v m) = Fintype.card (MaskCoins E m) := by
+  simp only [failures,Finset.card_filter]
+  rw [Finset.sum_comm]
+  have eq (z : MaskCoins E m) :
+      (∑ u : E, if h v z.1 + u = 0 then 1 else (0 : ℕ)) = 1 := by
+    rw [Finset.sum_eq_single (-h v z.1)]
+    · simp
+    · intro u _ ne
+      exact ite_eq_right (by intro a; exact ne (eq_neg_of_add_eq_zero_right a))
+    · simp
+  simp_rw [eq]
+  simp
+
+open StagedFFT (F)
+open WhirGoldFour (basis)
+abbrev Ext := WhirGoldFour.K
+
+def coordinates (i : Fin 4) : Ext →ₗ[F] F :=
+  (LinearMap.proj i).comp basis.equivFun.toLinearMap
+
+def masks (m : ℕ) : (Fin 4 → Fin m → F) ≃ (Fin m → Ext) where
+  toFun x i := basis.equivFun.symm (fun j => x j i)
+  invFun z j i := basis.equivFun (z i) j
+  left_inv x := by
+    funext j i
+    exact congrFun (basis.equivFun.apply_symm_apply (fun u => x u i)) j
+  right_inv z := by
+    funext i
+    exact basis.equivFun.symm_apply_apply (z i)
+
+theorem mask_exact (x : Fin 4 → Fin m → F) (i : Fin 4) :
+    project (coordinates i) (masks m x) = x i := by
+  funext j
+  change basis.equivFun (basis.equivFun.symm (fun u => x u j)) i = _
+  rw [LinearEquiv.apply_symm_apply]
+
+theorem support {width lanes cells total : ℕ} {out : Slice Coordinates.Row}
+    {x : QueryBatch.Grid} (pos : 0 < lanes)
+    (shape : QueryBatch.Holds lanes total out (WeightLayout.padded width cells x))
+    (j : Fin (total*lanes)) (hj : cells*lanes ≤ j.val) :
+    Coordinates.decode (Coordinates.atIndex out j.val) = 0 := by
+  have row := (Nat.div_lt_iff_lt_mul pos).mpr j.isLt
+  have col := Nat.mod_lt j.val pos
+  have lower := (Nat.le_div_iff_mul_le pos).mpr hj
+  apply basis.equivFun.injective
+  funext i
+  have h := shape.2 _ row _ col i
+  rw [Nat.div_add_mod' j.val lanes] at h
+  rw [← QuerySeed.coordinate,h,WeightLayout.padded,map_zero]
+  simp [Nat.not_lt.mpr lower]
+
+def bound (v : Fin r → E) (size : m = p+s) (heads : Fin r → Fin p → K) :=
+  (Finset.univ.filter fun a : (Fin r → Fin s → K) × MaskCoins E m =>
+    honest room w coords weights pick see (rows size heads a.1)
+      ((v - claims weights (rows size heads a.1),a.2.1),a.2.2)).card ≤
+  (Finset.univ.filter fun a : (Fin r → Fin s → K) × MaskCoins E m =>
+    simulated room w coords weights pick see (blocks room w (rows size 0 a.1)) ((v,a.2.1),a.2.2)).card +
+    Fintype.card (Fin r → Fin s → K) * failures pick v m
+
+theorem blinded_padded {P T : Type} (v : Fin r → E) (size : m = p+s)
+    (enc : PlainHiding.Encoder K P T m n w) (fit : 2^k = m)
+    (root : IsPrimitiveRoot w (2^n)) (budget : (t+1)*4 ≤ s) (heads : Fin r → Fin p → K) :
+    bound room w coords weights pick see v size heads := by
+  unfold bound
+  exact blinded room w coords weights pick see v (rows size heads)
+    (fun a => blocks room w (rows size 0 a)) (row_law room w size enc fit root budget heads)
+
+/-- Specialize to the plain layout and the four Goldilocks mask rows.
+    The ideal sampler uses independent uniform suffixes and mask coordinates. -/
+theorem gold (cached : ℕ → Bool) (width vars initial bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars initial true = some k)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^k) (count : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    ∃ (room : fold k ≤ bits.val) (suffix : ℕ)
+      (size : 2^k = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      initial.val*4 + 64 ≤ suffix ∧
+      ∀ (r : ℕ) (heads : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (weights : Fin (2^k) → Ext) (v : Fin r → Ext) (pick : (Fin r → Ext) → Ext → Ext)
+        (see : (Fin r → Ext) → Ext → Observer F Ext r 4 k bits.val (2^k) initial.val),
+        bound room (DomainRoot.value root) coordinates weights pick see v size heads := by
+  rw [length,count] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length count fits)
+    cached (DomainRoot.value root)
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars initial bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro r heads weights v pick see
+  exact blinded_padded room (DomainRoot.value root) coordinates weights pick see v size enc rfl
+    (DomainRoot.gold_accepted x root bits pass).2.2 (by omega) heads
+
+end
+end lift_budget.MaskedBatch
+
+#print axioms lift_budget.MaskedBatch.transform_exact
+#print axioms lift_budget.MaskedBatch.lane_exact
+#print axioms lift_budget.MaskedBatch.project_mix
+#print axioms lift_budget.MaskedBatch.linear_mix
+#print axioms lift_budget.MaskedBatch.recover_exact
+#print axioms lift_budget.MaskedBatch.dot_mix
+#print axioms lift_budget.MaskedBatch.sigma
+#print axioms lift_budget.MaskedBatch.rebuild_exact
+#print axioms lift_budget.MaskedBatch.post
+#print axioms lift_budget.MaskedBatch.correct_exact
+#print axioms lift_budget.MaskedBatch.shift_zero
+#print axioms lift_budget.MaskedBatch.translate_exact
+#print axioms lift_budget.MaskedBatch.coupled
+#print axioms lift_budget.MaskedBatch.simulate
+#print axioms lift_budget.MaskedBatch.tail_zero
+#print axioms lift_budget.MaskedBatch.row_law
+#print axioms lift_budget.MaskedBatch.padded
+#print axioms lift_budget.MaskedBatch.offset_exact
+#print axioms lift_budget.MaskedBatch.blind_coupled
+#print axioms lift_budget.MaskedBatch.blind_post
+#print axioms lift_budget.MaskedBatch.blinded
+#print axioms lift_budget.MaskedBatch.zero_count
+#print axioms lift_budget.MaskedBatch.mask_exact
+#print axioms lift_budget.MaskedBatch.support
+#print axioms lift_budget.MaskedBatch.blinded_padded
+#print axioms lift_budget.MaskedBatch.gold
