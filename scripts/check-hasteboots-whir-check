@@ -95,7 +95,9 @@ def extract_whir_checks(source: Path) -> str:
     # Verify Step 4 Virtual-NTT adjoint kernel & 372-row layout
     for snippet in [
         "fn ntt_forward_ext<F, E>(poly_size: usize, buf: &mut [E]) -> Result<(), Error>",
-        "fn ntt_transpose_ext<F, E>(poly_size: usize, buf: &mut [E]) -> Result<(), Error>",
+        "fn ntt_transpose_ext<F, E>(log_n: u32, buf: &mut [E]) -> Result<(), Error>",
+        "debug_assert_eq!(poly_size, 1usize << log_n);",
+        ".try_for_each(|chunk| ntt_transpose_ext::<F, E>(log_n, chunk))",
         "transpose_lane(lane, n_scalar, neg_n_scalar, |a, b| a * b);",
         "transpose_lane(chunk, n_scalar, neg_n_scalar, |a, b| a * b);",
         "fn apply_ntt_transpose_to_weights<F, E>(poly_size: usize, weights: &mut [E]) -> Result<(), Error>",
