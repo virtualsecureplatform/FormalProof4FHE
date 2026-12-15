@@ -301,6 +301,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestReaderReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestDrawSearch
+import all FormalProof4FHE.HasteBoots.WhirHonestGateHistory
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17174,3 +17175,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawSearch.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawSearch.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateHistory.pure_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateHistory.pure_ok
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateHistory.seq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateHistory.seq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateHistory.scalar_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateHistory.scalar_ok
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateHistory.series' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateHistory.series
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateHistory.gate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateHistory.gate
