@@ -181,6 +181,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestCodeword
 import all FormalProof4FHE.HasteBoots.WhirHonestSampledDeep
 import all FormalProof4FHE.HasteBoots.WhirHonestDeepFields
+import all FormalProof4FHE.HasteBoots.WhirHonestResolved
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15350,3 +15351,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.conflict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.conflict
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestResolved.attach' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestResolved.attach
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestResolved.written' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestResolved.written
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestResolved.exact_branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestResolved.exact_branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestResolved.regular' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestResolved.regular
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestResolved.bound_word' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestResolved.bound_word

@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestResolved.attach",
+    "WhirHonestResolved.written",
+    "WhirHonestResolved.exact_branch",
+    "WhirHonestResolved.regular",
+    "WhirHonestResolved.bound_word",
     "WhirHonestDeepFields.linear",
     "WhirHonestDeepFields.bounded",
     "WhirHonestDeepFields.regular",
@@ -3079,6 +3084,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCodeword\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSampledDeep\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDeepFields\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestResolved\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3457,6 +3463,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCodeword '
          'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep '
          'FormalProof4FHE.HasteBoots.WhirHonestDeepFields '
+         'FormalProof4FHE.HasteBoots.WhirHonestResolved '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
