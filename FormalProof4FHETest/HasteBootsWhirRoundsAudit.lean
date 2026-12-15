@@ -149,6 +149,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDeep
 import all FormalProof4FHE.HasteBoots.WhirHonestTransforms
 import all FormalProof4FHE.HasteBoots.WhirHonestLanes
 import all FormalProof4FHE.HasteBoots.WhirHonestPayload
+import all FormalProof4FHE.HasteBoots.WhirHonestStageFrames
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14646,3 +14647,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPayload.claims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPayload.claims
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageFrames.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageFrames.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageFrames.claims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageFrames.claims
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageFrames.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageFrames.sampled
