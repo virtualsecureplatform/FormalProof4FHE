@@ -31,6 +31,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundRecovery
 import all FormalProof4FHE.HasteBoots.WhirRoundAllocation
 import all FormalProof4FHE.HasteBoots.WhirRoundTerminal
 import all FormalProof4FHE.HasteBoots.WhirRoundReceipt
+import all FormalProof4FHE.HasteBoots.WhirRoundUnpack
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10833,3 +10834,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundReceipt.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundReceipt.protect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundUnpack.tree_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundUnpack.tree_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundUnpack.terminalPost_key' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundUnpack.terminalPost_key
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundUnpack.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundUnpack.last
