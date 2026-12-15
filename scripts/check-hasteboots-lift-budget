@@ -333,9 +333,29 @@ def extract_gold(source):
                 part(r'^impl From<usize> for Goldilocks \{.*?^}', ntt))
     cast = cast.replace('fn from(value: usize) -> Self', 'pub fn scale(value: usize) -> u64')
     cast = cast.replace('Goldilocks::MODULUS_VALUE', 'P').replace('Self(', '(')
+    # The wide dot loops share the extracted carry and reduction helpers.
+    ext = (source / "algebra/src/goldilocks/extension.rs").read_text()
+    binomial = (source / "algebra/src/extension/binomial_extension.rs").read_text()
+    dot_callers = [
+        part(r"^fn goldilocks_dot_base_160<.*?^}", ext),
+        part(r"^    fn specialized_dot_base\(ws: &\[\[Self; 4\]\].*?^    }", ext),
+        part(r"^    fn dot_base\(.*?^    }", binomial),
+        part(r"^    fn new\(value: Self::Value\) -> Self \{.*?^    }", field),
+    ]
+    if hashlib.sha256("\n".join(dot_callers).encode()).hexdigest() != (
+        "ea395020ef48dc49a54a6a10b8f6c8623a059f54a0cbd5dd3373f1e24c17d4f7"
+    ):
+        raise SystemExit("Review wide dot dispatch, length guard and Goldilocks constructor")
+    wide = [part(r"^type Dot160 = .*?;", ext)]
+    for name in ("dot_add_160", "dot_step_160", "dot_finish_160", "dot_rows_160"):
+        body = part(rf"^fn {name}[(<].*?^}}", ext)
+        # Goldilocks::new is the identity wrapper checked above.
+        wide.append(body.replace("    use crate::modulus::reduce160;\n", "")
+                    .replace("Goldilocks::new(", "Goldilocks("))
     # Expose the two used Zero methods in the reduced Field interface.
     return '\n'.join([
-        chunk, 'pub mod gold_arithmetic {', arithmetic, quartic, cast, '}',
+        chunk, 'pub mod gold_arithmetic {', arithmetic, quartic, cast,
+        'use super::Goldilocks;', *wide, '}',
         part(r'^pub const P: u64 = .*?;', mod),
         part(r'^pub fn to_canonical_u64\(.*?^}', mod),
         'mod modulus { pub use super::P as GOLDILOCKS_P;',
@@ -1398,6 +1418,7 @@ def main():
       + "\n" + proof.with_name("LiftGateWords.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxComplete.lean.in").read_text()
       + "\n" + proof.with_name("LiftMultWords.lean.in").read_text()
+      + "\n" + proof.with_name("LiftDot160.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1778,6 +1799,9 @@ def main():
         "AuxComplete.layout", "AuxComplete.table", "AuxComplete.packet", "AuxComplete.gate",
         "MultWords.plus", "MultWords.fill", "MultWords.words", "MultWords.decode",
         "MultWords.read", "MultWords.claim", "MultWords.build",
+        "Dot160.add", "Dot160.finish", "Dot160.read", "Dot160.next",
+        "Dot160.step", "Dot160.inner", "Dot160.outer", "Dot160.rows",
+        "Dot160.quartic", "Dot160.multiplicity",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

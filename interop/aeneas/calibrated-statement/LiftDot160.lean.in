@@ -1,0 +1,340 @@
+namespace lift_budget.Dot160
+open FormalProof4FHE.HasteBoots
+open gold_arithmetic
+open Transpose (stored)
+open StagedFFT (F)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+abbrev Part := U128 × U64
+abbrev Lane := Part × Part
+def total (p : Part) := p.1.val + p.2.val * 2^128
+def sum (z : Lane) := total z.1 + total z.2
+def high (z : Lane) := z.1.2.val + z.2.2.val
+
+theorem add (p : Part) (w x : U64) (fit : p.2.val < 2^32) :
+    ∃ q, dot_add_160 p w x = ok q ∧ total q = total p + w.val*x.val ∧
+      q.2.val ≤ p.2.val+1 := by
+  rcases p with ⟨lo,hi⟩
+  change hi.val < 2^32 at fit
+  obtain ⟨prod,ep,vp⟩ := gold_arithmetic.u64_mul_to_u128 w x
+  obtain ⟨l,h,ea,va,ha⟩ := add160_exact lo hi prod (by scalar_tac)
+  refine ⟨(l,h),?_,?_,ha⟩
+  · simp only [dot_add_160,lift,bind_tc_ok,ep,ea]
+  · rw [vp] at va
+    exact va
+
+theorem finish (z : Lane) (fit : high z < 2^30) :
+    ∃ out, dot_finish_160 z = ok out ∧ stored out = (sum z : F) := by
+  rcases z with ⟨⟨a,h⟩,b,k⟩
+  change h.val+k.val < 2^30 at fit
+  obtain ⟨u,eu,vu⟩ := WP.spec_imp_exists (U64.add_spec (x := h) (y := k) (by scalar_tac))
+  obtain ⟨l,t,et,vt,ht⟩ := add160_exact a u b (by scalar_tac)
+  obtain ⟨out,eo,vo⟩ := reduce160_value_exact l t (by omega)
+  refine ⟨out,?_,?_⟩
+  · simp only [dot_finish_160,eu,et,eo,bind_tc_ok]
+  · have eq : l.val + t.val * 2^128 = sum ((a,h),(b,k)) := by
+      rw [vt,vu,Nat.add_mul];simp only [sum,total];ac_rfl
+    rw [eq] at vo
+    exact vo
+
+variable {D : Usize} (ws : Slice (Array U64 D)) (xs : Slice U64)
+
+def weight (i d : ℕ) := ((ws.val[i]?.bind fun w => w.val[d]?).getD 0#u64)
+def scalar (i : ℕ) := xs.val[i]?.getD 0#u64
+def term (i d : ℕ) := (weight ws i d).val * (scalar xs i).val
+def partialSum (i d : ℕ) := ∑ j ∈ Finset.range i, term ws xs j d
+
+theorem read (i d : Usize) (iw : i.val < ws.val.length) (ix : i.val < xs.val.length)
+    (hd : d.val < D.val) :
+    ∃ r, ws.index_usize i = ok r ∧
+      r.index_usize d = ok (weight ws i.val d.val) ∧
+      xs.index_usize i = ok (scalar xs i.val) := by
+  obtain ⟨r,er,hr⟩ := WP.spec_imp_exists (Slice.index_usize_spec ws i iw)
+  obtain ⟨w,ew,hw⟩ := WP.spec_imp_exists (Array.index_usize_spec r d (by change d.val < r.val.length;rw [Array.length_eq];exact hd))
+  obtain ⟨x,ex,hx⟩ := WP.spec_imp_exists (Slice.index_usize_spec xs i ix)
+  refine ⟨r,er,?_,?_⟩
+  · rw [weight,List.getElem?_eq_getElem iw,← hr,ew,hw]
+    simp only [Option.bind_some,List.getElem?_eq_getElem (show d.val < r.val.length by rw [Array.length_eq];exact hd),Option.getD_some]
+  · rw [scalar,List.getElem?_eq_getElem ix,Option.getD_some,ex,hx]
+
+def width (wide : Bool) : ℕ := if wide then 4 else 1
+
+def holds (d i : ℕ) (z : Lane) :=
+  high z ≤ i ∧ sum z = partialSum ws xs i d
+
+theorem next (i d : ℕ) :
+    partialSum ws xs (i+1) d = partialSum ws xs i d + term ws xs i d :=
+  Finset.sum_range_succ _ _
+
+theorem step (i d : Usize) (wide : Bool) (z : Lane)
+    (iw : i.val + width wide ≤ ws.val.length) (ix : i.val + width wide ≤ xs.val.length)
+    (hd : d.val < D.val) (limit : i.val + width wide < 2^30)
+    (h : holds ws xs d.val i.val z) :
+    ∃ out, dot_step_160 ws xs i d wide z = ok out ∧
+      holds ws xs d.val (i.val+width wide) out := by
+  obtain ⟨small,eq⟩ := h
+  unfold high at small
+  unfold sum at eq
+  have pos : 0 < width wide := by cases wide <;> decide
+  obtain ⟨r0,er0,ew0,ex0⟩ := read ws xs i d (by omega) (by omega) hd
+  obtain ⟨e0,ee0,ve0,he0⟩ := add z.1 (weight ws i.val d.val) (scalar xs i.val) (by omega)
+  change total e0 = total z.1 + term ws xs i.val d.val at ve0
+  cases wide with
+  | false =>
+    refine ⟨(e0,z.2),?_,?_,?_⟩
+    · simp only [dot_step_160,er0,ew0,ex0,ee0,bind_tc_ok,Bool.false_eq_true,↓reduceIte]
+    · change e0.2.val + z.2.2.val ≤ i.val + 1
+      omega
+    · change total e0 + total z.2 = partialSum ws xs (i.val+1) d.val
+      rw [next,← eq,ve0,Nat.add_right_comm]
+  | true =>
+    change i.val + 4 < 2^30 at limit
+    change i.val + 4 ≤ ws.val.length at iw
+    change i.val + 4 ≤ xs.val.length at ix
+    have max := Slice.length_ineq xs
+    have c1 : (1#usize).val = 1 := by decide
+    obtain ⟨i1,ei1,vi1⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [c1] at vi1
+    obtain ⟨r1,er1,ew1,ex1⟩ := read ws xs i1 d (by omega) (by omega) hd
+    obtain ⟨e1,ee1,ve1,he1⟩ := add z.2 (weight ws i1.val d.val) (scalar xs i1.val) (by omega)
+    change total e1 = total z.2 + term ws xs i1.val d.val at ve1
+    rw [vi1] at ve1
+    have c2 : (2#usize).val = 2 := by decide
+    obtain ⟨i2,ei2,vi2⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 2#usize) (by omega))
+    rw [c2] at vi2
+    obtain ⟨r2,er2,ew2,ex2⟩ := read ws xs i2 d (by omega) (by omega) hd
+    obtain ⟨e2,ee2,ve2,he2⟩ := add e0 (weight ws i2.val d.val) (scalar xs i2.val) (by omega)
+    change total e2 = total e0 + term ws xs i2.val d.val at ve2
+    rw [vi2] at ve2
+    have c3 : (3#usize).val = 3 := by decide
+    obtain ⟨i3,ei3,vi3⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 3#usize) (by omega))
+    rw [c3] at vi3
+    obtain ⟨r3,er3,ew3,ex3⟩ := read ws xs i3 d (by omega) (by omega) hd
+    obtain ⟨e3,ee3,ve3,he3⟩ := add e1 (weight ws i3.val d.val) (scalar xs i3.val) (by omega)
+    change total e3 = total e1 + term ws xs i3.val d.val at ve3
+    rw [vi3] at ve3
+    refine ⟨(e2,e3),?_,?_,?_⟩
+    · simp only [dot_step_160,er0,ew0,ex0,ee0,bind_tc_ok,↓reduceIte,
+        ei1,er1,ew1,ex1,ee1,ei2,er2,ew2,ex2,ee2,ei3,er3,ew3,ex3,ee3]
+    · change e2.2.val + e3.2.val ≤ i.val + 4
+      omega
+    · change total e2 + total e3 = partialSum ws xs (i.val+4) d.val
+      rw [next _ _ (i.val+3),next _ _ (i.val+2),next _ _ (i.val+1),next,
+        ← eq,ve2,ve3,ve0,ve1]
+      ac_rfl
+
+abbrev Bank (D : Usize) := Array Lane D
+def blank : Lane := ((0#u128,0#u64),(0#u128,0#u64))
+def lane (a : Bank D) (d : ℕ) := a.val[d]?.getD blank
+
+def ready (a : Bank D) (i : ℕ) :=
+  ∀ d < D.val, holds ws xs d i (lane a d)
+
+theorem inner (i : Usize) (wide : Bool)
+    (iw : i.val + width wide ≤ ws.val.length) (ix : i.val + width wide ≤ xs.val.length)
+    (limit : i.val + width wide < 2^30)
+    (a : Bank D) (d : Usize) (le : d.val ≤ D.val)
+    (h : ∀ j < D.val, holds ws xs j (if j < d.val then i.val+width wide else i.val)
+      (lane a j)) :
+    ∃ out, dot_rows_160_loop0_loop0 ws xs a i wide d = ok out ∧
+      ready ws xs out (i.val + width wide) := by
+  induction rem : D.val-d.val generalizing a d with
+  | zero =>
+    have done : ¬ d < D := by change ¬ d.val < D.val;omega
+    refine ⟨a,?_,?_⟩
+    · unfold dot_rows_160_loop0_loop0
+      rw [loop]
+      simp only [dot_rows_160_loop0_loop0.body,ite_eq_right done]
+    intro j hj
+    simpa only [ite_eq_left (show j < d.val by omega)] using h j hj
+  | succ n ih =>
+    have lt : d.val < D.val := by omega
+    have go : d < D := lt
+    have fit : d.val < a.val.length := by rw [Array.length_eq];exact lt
+    obtain ⟨v,ev,hv⟩ := WP.spec_imp_exists (Array.index_usize_spec a d fit)
+    have current := h d.val lt
+    rw [ite_eq_right (lt_irrefl _),lane,List.getElem?_eq_getElem fit,Option.getD_some,← hv] at current
+    obtain ⟨z,ez,hz⟩ := step ws xs i d wide v iw ix lt limit current
+    obtain ⟨b,eb,rfl⟩ := WP.spec_imp_exists (Array.update_spec a d z fit)
+    have max : D.val ≤ Usize.max := by scalar_tac
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := d) (y := 1#usize) (by omega))
+    rw [one] at vn
+    have inv : ∀ j < D.val, holds ws xs j
+        (if j < next.val then i.val+width wide else i.val) (lane (a.set d z) j) := by
+      intro j hj
+      rw [lane,Array.set_val_eq,List.getElem?_set]
+      by_cases same : d.val = j
+      · subst j
+        rw [ite_eq_left (by omega),ite_eq_left rfl,ite_eq_left fit,Option.getD_some]
+        exact hz
+      · simp only [ite_eq_right same,show (j < next.val) = (j < d.val) by apply propext;omega]
+        exact h j hj
+    obtain ⟨out,tail,post⟩ := ih _ next (by omega) inv (by omega)
+    refine ⟨out,?_,post⟩
+    unfold dot_rows_160_loop0_loop0
+    rw [loop]
+    unfold dot_rows_160_loop0_loop0.body
+    simpa only [dot_rows_160_loop0_loop0,dot_rows_160_loop0_loop0.body,ite_eq_left go,
+      ev,ez,eb,en,bind_tc_ok] using tail
+
+variable (n : Usize) (nw : n.val ≤ ws.val.length) (nx : n.val ≤ xs.val.length)
+    (small : n.val < 2^30)
+include nw nx small
+
+theorem outer (a : Bank D) (i : Usize) (le : i.val ≤ n.val)
+    (h : ready ws xs a i.val) :
+    ∃ out, dot_rows_160_loop0 ws xs n a i = ok out ∧ ready ws xs out n.val := by
+  induction rem : n.val-i.val using Nat.strongRecOn generalizing a i with
+  | ind m ih =>
+   by_cases done0 : m = 0
+   ·
+    have done : ¬ i < n := by change ¬ i.val < n.val;omega
+    refine ⟨a,?_,by rwa [show n.val = i.val by omega]⟩
+    unfold dot_rows_160_loop0
+    rw [loop]
+    simp only [dot_rows_160_loop0.body,ite_eq_right done]
+   ·
+    have go : i < n := by change i.val < n.val;omega
+    have max : 2^30+4 ≤ Usize.max := by scalar_tac
+    have four : (4#usize).val = 4 := by decide
+    have one : (1#usize).val = 1 := by decide
+    have zero : (0#usize).val = 0 := by decide
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 4#usize) (by omega))
+    rw [four] at vj
+    have advance (wide : Bool) (fit : i.val + width wide ≤ n.val) :
+        ∃ b, dot_rows_160_loop0_loop0 ws xs a i wide 0#usize = ok b ∧
+          ready ws xs b (i.val + width wide) := by
+      apply inner ws xs i wide (by omega) (by omega) (by omega) a 0#usize (by omega)
+      intro d hd
+      simp only [zero,Nat.not_lt_zero,↓reduceIte]
+      exact h d hd
+    by_cases full : j ≤ n
+    · have hj : j.val ≤ n.val := full
+      obtain ⟨b,eb,hb⟩ := advance true (by change i.val+4 ≤ _;omega)
+      change ready ws xs b (i.val+4) at hb
+      obtain ⟨out,tail,post⟩ := ih (n.val-j.val) (by omega) b j hj (by rwa [vj]) rfl
+      refine ⟨out,?_,post⟩
+      unfold dot_rows_160_loop0
+      rw [loop]
+      unfold dot_rows_160_loop0.body
+      simpa only [dot_rows_160_loop0,dot_rows_160_loop0.body,ite_eq_left go,ej,full,
+        decide_true,↓reduceIte,eb,bind_tc_ok] using tail
+    · obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+      rw [one] at vk
+      obtain ⟨b,eb,hb⟩ := advance false (by change i.val+1 ≤ _;omega)
+      change ready ws xs b (i.val+1) at hb
+      obtain ⟨out,tail,post⟩ := ih (n.val-k.val) (by omega) b k (by omega) (by rwa [vk]) rfl
+      refine ⟨out,?_,post⟩
+      unfold dot_rows_160_loop0
+      rw [loop]
+      unfold dot_rows_160_loop0.body
+      simpa only [dot_rows_160_loop0,dot_rows_160_loop0.body,ite_eq_left go,ej,full,
+        decide_false,↓reduceIte,eb,ek,bind_tc_ok] using tail
+
+theorem rows :
+    ∃ out, dot_rows_160 ws xs n = ok out ∧
+      ∀ d < D.val, ∃ x, dot_finish_160 (lane out d) = ok x ∧
+        stored x = (partialSum ws xs n.val d : F) := by
+  have zero : (0#usize).val = 0 := by decide
+  have init : ready ws xs (Array.repeat D blank) (0#usize).val := by
+    intro d hd
+    simp only [lane,Array.repeat,List.getElem?_replicate,ite_eq_left hd,Option.getD_some,
+      zero,holds,partialSum,Finset.range_zero,Finset.sum_empty]
+    exact ⟨by decide,by decide⟩
+  obtain ⟨out,eo,h⟩ := outer ws xs n nw nx small _ 0#usize (by omega) init
+  refine ⟨out,eo,?_⟩
+  intro d hd
+  obtain ⟨fit,eq⟩ := h d hd
+  rw [← eq]
+  exact finish _ (fit.trans_lt small)
+
+omit nw nx small
+open WhirGoldFour (K basis)
+
+def Weights (ws : Slice (Array U64 4#usize)) {m : ℕ} (w : Fin m → K) :=
+  ∀ (j : Fin m) (d : Fin 4), stored (weight ws j.val d.val) = basis.equivFun (w j) d
+
+def Inputs (xs : Slice U64) {m : ℕ} (x : Fin m → F) :=
+  ∀ j : Fin m, stored (scalar xs j.val) = x j
+
+def Computes (ws : Slice (Array U64 4#usize)) (xs : Slice U64) (n : Usize) (y : K) :=
+  ∃ out, dot_rows_160 ws xs n = ok out ∧
+    ∀ d : Fin 4, ∃ x, dot_finish_160 (lane out d.val) = ok x ∧
+      stored x = basis.equivFun y d
+
+theorem quartic (ws4 : Slice (Array U64 4#usize)) {m : ℕ}
+    (w : Fin m → K) (x : Fin m → F) (hw : Weights ws4 w) (hx : Inputs xs x)
+    (count : n.val = m) (fit : m < 2^30)
+    (left : m ≤ ws4.val.length) (right : m ≤ xs.val.length) :
+    Computes ws4 xs n (AuxFour.inner w x) := by
+  obtain ⟨out,eo,lanes⟩ := rows ws4 xs n (by omega) (by omega) (by omega)
+  refine ⟨out,eo,?_⟩
+  intro d
+  obtain ⟨z,ez,hz⟩ := lanes d.val (by rw [show (4#usize).val = 4 by decide];exact d.isLt)
+  refine ⟨z,ez,?_⟩
+  rw [hz,count,partialSum,← Fin.sum_univ_eq_sum_range,Nat.cast_sum]
+  simp only [AuxFour.inner,MaskedBatch.dot,LinearMap.sum_apply,LinearMap.smul_apply,
+    LinearMap.proj_apply,Function.comp_apply,smul_eq_mul,map_sum,Finset.sum_apply]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [term,Nat.cast_mul]
+  change stored (weight ws4 j.val d.val) * stored (scalar xs j.val) = _
+  rw [hw j d,hx j,mul_comm (w j),← Algebra.smul_def,map_smul,Pi.smul_apply,smul_eq_mul,mul_comm]
+
+open alloc.vec (Vec)
+open AuxComplete (front run row tail)
+open WhirStageWeights (usable)
+open AuxFour (Stage)
+
+/-- The BR and KS dot products use the active part of the completed table.
+Weights are supplied in the transparent four-lane layout. -/
+theorem multiplicity {S : Type} (draw : core.ops.function.FnMut S Unit U64)
+    (states : ℕ → S) (tape : ℕ → U64) (mult aux : Slice U64)
+    (a : WhirOtp.Memory) (q : Diagonal.Mult) (start index : Usize) (s : Stage)
+    (tag : index.val = s.val) (data : MaskRead.represents aux a)
+    (count : mult.val.length = q.count) (space : start.val+(q.count+4) ≤ usable)
+    (calls : AuxComplete.draws draw states tape (32768-(q.count+4)))
+    (ws4 : Slice (Array U64 4#usize)) (size : ws4.val.length = q.count+4)
+    (hw : Weights ws4 q.full) :
+    ∃ len stop b w out,
+      mult.len + 4#usize = ok len ∧
+      borrow_aux aux start len auxLimit = ok (.Ok (start,b),stop) ∧
+      stop.val = start.val + (q.count+4) ∧
+      masked_mult_words ops MultWords.add mult b 32768#usize = ok w ∧
+      run draw states w index = ok (out,states (32768-(q.count+4))) ∧
+      out.val.length = 32768 ∧
+      Computes ws4 (Vec.deref out) ws4.len (MultWords.expected mult a start.val q) := by
+  obtain ⟨len,stop,b,w,out,el,_,eb,vs,ew,_,_,eo,ol,decoded,_,_,claim⟩ :=
+    MultWords.build mult a q tape draw states aux start index s tag data count space calls
+  refine ⟨len,stop,b,w,out,el,eb,vs,ew,eo,ol,?_⟩
+  have fit := q.fit
+  rw [← claim,Diagonal.prefix_sum _ _ q.fit]
+  refine quartic (Vec.deref out) ws4.len ws4 q.full _ hw ?_ size (by omega) size.ge
+    (by change q.count+4 ≤ out.val.length;omega)
+  intro j
+  let i := Fin.castLE q.fit j
+  have e := congrFun decoded (Fin.castAdd 488 (Fin.castAdd 16 i))
+  rw [row,Fin.append_left,Fin.append_left] at e
+  exact e
+
+end
+end lift_budget.Dot160
+
+#print axioms lift_budget.Dot160.add
+#print axioms lift_budget.Dot160.finish
+#print axioms lift_budget.Dot160.read
+#print axioms lift_budget.Dot160.next
+#print axioms lift_budget.Dot160.step
+#print axioms lift_budget.Dot160.inner
+#print axioms lift_budget.Dot160.outer
+#print axioms lift_budget.Dot160.rows
+#print axioms lift_budget.Dot160.quartic
+#print axioms lift_budget.Dot160.multiplicity
