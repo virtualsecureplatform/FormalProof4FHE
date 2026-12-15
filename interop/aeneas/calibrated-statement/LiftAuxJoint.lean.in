@@ -747,6 +747,100 @@ theorem pair_mass (s t : Input) (c : Pair) :
 def PublicEvent (E : Set World) : Prop :=
   MeasurableSet E ∧ ∀ u v : World, SamePublic u v → (v ∈ E ↔ u ∈ E)
 
+
+/-- Record the actual SHAKE coordinates of an adaptive computation.
+    There is no syntactic restriction on the requests. -/
+inductive Reads (D : Type) where
+  | done (d : D)
+  | byte (x : Input) (i : ℕ) (next : InputIndexedOracle.Byte → Reads D)
+  | digest (x : Input) (next : Digest → Reads D)
+
+namespace Reads
+open InputIndexedOracle (Coordinate assignment shake)
+variable {D : Type}
+
+def run (u : World) : Reads D → D × Finset Coordinate
+  | .done d => (d,∅)
+  | .byte x i next =>
+    let z := run u (next (shake u x i))
+    (z.1,insert (.inl (x,i)) z.2)
+  | .digest x next =>
+    let z := run u (next (AuxContext.digest x u))
+    (z.1,AuxContext.seen x ∪ z.2)
+
+theorem replay (program : Reads D) (u v : World)
+    (eq : v ∈ assignment (run u program).2 u) : run v program = run u program := by
+  induction program with
+  | done => rfl
+  | byte x i next ih =>
+    rw [run] at eq
+    have same : shake v x i = shake u x i := eq _ (Finset.mem_insert_self _ _)
+    rw [run,run,same,ih _ (fun _ m => eq _ (Finset.mem_insert_of_mem m))]
+  | digest x next ih =>
+    rw [run] at eq
+    have same : AuxContext.digest x v = AuxContext.digest x u := by
+      funext j
+      exact eq (AuxContext.pos x j) (Finset.mem_union_left _
+        (Finset.mem_image.mpr ⟨j,Finset.mem_univ _,rfl⟩))
+    rw [run,run,same,ih _ (fun _ m => eq _ (Finset.mem_union_right _ m))]
+
+def clean (program : Reads D) (d : D) (cells : Finset Coordinate) : Set World :=
+  {u | (run u program).1 = d ∧ Disjoint (run u program).2 cells}
+
+def hit (program : Reads D) (d : D) (cells : Finset Coordinate) : Set World :=
+  {u | (run u program).1 = d ∧ ¬ Disjoint (run u program).2 cells}
+
+theorem measurable (program : Reads D) (test : D × Finset Coordinate → Prop) :
+    MeasurableSet {u | test (run u program)} := by
+  apply AuxWorld.finite_paths
+  intro u hu
+  refine ⟨(run u program).2,fun v hv => ?_⟩
+  change test (run v program)
+  rw [replay program u v hv]
+  exact hu
+
+theorem stable (program : Reads D) (d : D) (cells : Finset Coordinate) (u v : World)
+    (eq : ∀ c ∉ cells, v c = u c) :
+    v ∈ clean program d cells ↔ u ∈ clean program d cells := by
+  have step (a b : World) (same : ∀ c ∉ cells, b c = a c)
+      (ha : a ∈ clean program d cells) : b ∈ clean program d cells := by
+    have fixed := replay program a b (fun c hc =>
+      same c fun mem => Finset.disjoint_left.mp ha.2 hc mem)
+    simp only [clean,Set.mem_ofPred_eq,fixed]
+    exact ha
+  exact ⟨step v u (fun c hc => (eq c hc).symm),step u v eq⟩
+
+end Reads
+
+def reserved (aux : Digest) (n : ℕ) :=
+  AuxWorld.cells a layout 15 n ∪ AuxOracle.cells aux n
+
+structure Stable (aux : Digest) (n : ℕ) (E : Set World) : Prop where
+  measurable : MeasurableSet E
+  shared : ∀ (h : Mixed a layout n) u, patch a layout h u ∈ E ↔ u ∈ E
+  separate : ∀ (h : Mixed a layout n) (ah : AuxOracle.H n) u,
+    AuxWorld.install a layout aux h ah u ∈ E ↔ u ∈ E
+
+theorem public_stable (aux : Digest) (n : ℕ) {E : Set World} (pub : PublicEvent E) :
+    Stable a layout aux n E :=
+  ⟨pub.1,fun h u => pub.2 u _ (patch_public a layout h u),
+    fun h ah u => pub.2 u _ (install_public a layout aux h ah u)⟩
+
+theorem clean_stable {D : Type} (aux : Digest) (n : ℕ) (program : Reads D) (d : D) :
+    Stable a layout aux n (program.clean d (reserved a layout aux n)) := by
+  refine ⟨program.measurable (fun z => z.1 = d ∧ Disjoint z.2 (reserved a layout aux n)),?_,?_⟩
+  · intro h u
+    apply Reads.stable
+    intro c hc
+    unfold patch
+    exact OraclePosterior.override_unseen _ _ _ _ (fun m => hc (Finset.mem_union_left _ m))
+  · intro h ah u
+    apply Reads.stable
+    intro c hc
+    unfold AuxWorld.install AuxOracle.patch patch
+    rw [OraclePosterior.override_unseen _ _ _ _ (fun m => hc (Finset.mem_union_right _ m)),
+      OraclePosterior.override_unseen _ _ _ _ (fun m => hc (Finset.mem_union_left _ m))]
+
 theorem public_branch (s tail : Input) (c : Pair) :
     PublicEvent (branch (params 15 s) (params 15 tail) c) := by
   refine ⟨(AuxContext.measurable _ _).inter (AuxContext.measurable _ _),?_⟩
@@ -756,7 +850,7 @@ theorem public_branch (s tail : Input) (c : Pair) :
   simp only [branch,Set.mem_inter_iff,Set.mem_ofPred_eq,same]
 
 include small single uniform in
-theorem shared_on (E : Set World) (pub : PublicEvent E) (valid : PublicLeaf.Uniform zero zero t)
+theorem shared_stable (E : Set World) (pub : Stable a layout a.ctx n E) (valid : PublicLeaf.Uniform zero zero t)
     (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
     let run := event a layout codes room w (fun _ => policy) (fun _ => stage) (fun _ => rows) b
     ∑ z, law (E ∩ run z) ≤
@@ -764,15 +858,26 @@ theorem shared_on (E : Set World) (pub : PublicEvent E) (valid : PublicLeaf.Unif
         (((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)) : ℕ) : ENNReal) *
           Fintype.card (Mixed a layout n)) := by
   intro run
-  have me : MeasurableSet E := pub.1
+  have me : MeasurableSet E := pub.measurable
   have h := restricted a layout single codes room w i zero base (fun _ => policy)
     (fun _ => stage) (fun _ => rows) b E me
-    (fun h u => pub.2 u _ (patch_public a layout h u)) (fixed a layout single policy codes room w stage rows b)
+    pub.shared (fixed a layout single policy codes room w stage rows b)
     (fun _ => joint a layout small single 0 policy codes room w i stage rows zero uniform base valid aligned b)
   rw [lintegral_indicator me,setLIntegral_const] at h
   rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)),
     mul_comm, mul_assoc]
   exact h
+
+include small single uniform in
+theorem shared_on (E : Set World) (pub : PublicEvent E) (valid : PublicLeaf.Uniform zero zero t)
+    (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
+    let run := event a layout codes room w (fun _ => policy) (fun _ => stage) (fun _ => rows) b
+    ∑ z, law (E ∩ run z) ≤
+      (bound a layout policy room w i stage zero base b : ENNReal) * law E /
+        (((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)) : ℕ) : ENNReal) *
+          Fintype.card (Mixed a layout n)) := by
+  exact shared_stable a layout small single policy codes room w i stage rows zero uniform base b
+    E (public_stable a layout a.ctx n pub) valid aligned
 
 include small single uniform in
 theorem shared_pair (s tail : Input) (valid : PublicLeaf.Uniform zero zero t)
@@ -948,8 +1053,7 @@ def pairedEvent (aux : Digest) (z : Private Y X m) :=
     (fun _ => policy) codes b (reorder z)
 
 include small uniform in
-theorem separate_on (E : Set World) (pub : PublicEvent E)
-    (aux : Digest)
+theorem separate_stable (E : Set World) (aux : Digest) (pub : Stable a layout aux n E)
     (apart : a.ctx ≠ aux ∨ ∀ j, layout.size j ≠ 1)
     (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
     let run := pairedEvent a layout policy codes room w stage rows b aux
@@ -962,14 +1066,14 @@ theorem separate_on (E : Set World) (pub : PublicEvent E)
   let real := AuxWorld.event a layout aux (fun _ => test) (fun _ => policy) codes b
   let c := separateCost a layout policy room w i stage zero base b
   have h := AuxContext.restricted a layout aux (fun _ => test) (fun _ => policy) codes b small
-    (apart.imp_right Or.inr) E pub.1
-    (fun h ah u => pub.2 u _ (install_public a layout aux h ah u))
+    (apart.imp_right Or.inr) E pub.measurable
+    pub.separate
     (AuxWorld.fixed a layout aux codes b test policy)
     (Fintype.card Leaf * Fintype.card K) (fun _ => c) (fun _ => by
       rw [Nat.mul_assoc]
       exact AuxMixed.combine a layout room w i small zero stage rows uniform policy codes base
         aligned AuxCursor.width b)
-  have ms : MeasurableSet E := pub.1
+  have ms : MeasurableSet E := pub.measurable
   have integral := integrate_cost E ms c
   replace h := h.trans_eq integral
   have sum : ∑ z, law (E ∩ run z) = ∑ z, law (E ∩ real z) := by
@@ -977,6 +1081,19 @@ theorem separate_on (E : Set World) (pub : PublicEvent E)
   rw [sum]
   exact AuxContext.normalize (Nat.mul_pos Fintype.card_pos Fintype.card_pos)
     Fintype.card_pos Fintype.card_pos h
+
+include small uniform in
+theorem separate_on (E : Set World) (pub : PublicEvent E)
+    (aux : Digest)
+    (apart : a.ctx ≠ aux ∨ ∀ j, layout.size j ≠ 1)
+    (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
+    let run := pairedEvent a layout policy codes room w stage rows b aux
+    ∑ z, law (E ∩ run z) ≤
+      (separateCost a layout policy room w i stage zero base b : ENNReal) * law E /
+        (((Fintype.card Leaf * Fintype.card K : ℕ) : ENNReal) *
+          (Fintype.card (Mixed a layout n) * (Fintype.card (AuxOracle.H n) : ENNReal))) := by
+  exact separate_stable a layout small policy codes room w i stage rows zero uniform base b
+    E aux (public_stable a layout aux n pub) apart aligned
 
 include small uniform in
 theorem separate_pair (s tail : Input) (aux : Digest)
@@ -1210,7 +1327,7 @@ abbrev branchCost (prob : ENNReal) (aux : Digest) : ENNReal :=
         (Fintype.card (Mixed a layout n) * (Fintype.card (AuxOracle.H n) : ENNReal)))
 
 include small uniform in
-theorem branch_bound (E : Set World) (pub : PublicEvent E) (aux : Digest) (valid : PublicLeaf.Uniform zero zero t)
+theorem stable_bound (E : Set World) (aux : Digest) (pub : Stable a layout aux n E) (valid : PublicLeaf.Uniform zero zero t)
     (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
     let run := pairedEvent a layout policy codes room w stage rows b aux
     ∑ z, law (E ∩ run z) ≤ branchCost a layout policy room w i stage zero base b (law E) aux := by
@@ -1222,13 +1339,21 @@ theorem branch_bound (E : Set World) (pub : PublicEvent E) (aux : Digest) (valid
         (fun _ => rows) b :=
       funext fun z => (same_event a layout policy codes room w stage rows b z).symm
     rw [agree]
-    exact shared_on a layout small one policy codes room w i stage rows zero uniform base b
+    exact shared_stable a layout small one policy codes room w i stage rows zero uniform base b
       E pub valid aligned
   · rw [branchCost,ite_eq_right hit]
     have apart : a.ctx ≠ aux ∨ ∀ j, layout.size j ≠ 1 :=
       or_iff_not_imp_left.mpr fun eq j h => hit ⟨not_not.mp eq,j,h⟩
-    exact separate_on a layout small policy codes room w i stage rows zero uniform base b
-      E pub aux apart aligned
+    exact separate_stable a layout small policy codes room w i stage rows zero uniform base b
+      E aux pub apart aligned
+
+include small uniform in
+theorem branch_bound (E : Set World) (pub : PublicEvent E) (aux : Digest) (valid : PublicLeaf.Uniform zero zero t)
+    (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
+    let run := pairedEvent a layout policy codes room w stage rows b aux
+    ∑ z, law (E ∩ run z) ≤ branchCost a layout policy room w i stage zero base b (law E) aux := by
+  exact stable_bound a layout small policy codes room w i stage rows zero uniform base b
+    E aux (public_stable a layout aux n pub) valid aligned
 
 abbrev pairCost (s tail : Input) (aux : Digest) :=
   branchCost a layout policy room w i stage zero base b (weight s tail (a.ctx,aux)) aux
@@ -1520,6 +1645,131 @@ theorem gold_pair (data : Pair → Tables r)
   exact gold_schedules data (.witnessFirst s (fun _ => tail)) width vars queries bits x root
     setup pass len domain length dim fits
 
+/-- The context occupies the 64 bytes following the four-byte header
+    in both leaf formats. -/
+def contextBytes (x : Input) := (x.drop 4).take 64
+
+theorem frame_context {d : ℕ} (ctx : Digest) (i : Addr n) (b : Fin d → Block F 15) :
+    contextBytes (MaskedGroups.frame ctx i b) = List.ofFn ctx := by
+  have take (tail : Input) : (List.ofFn ctx ++ tail).take 64 = List.ofFn ctx := by
+    simpa only [List.length_ofFn] using @List.take_left _ (List.ofFn ctx) tail
+  unfold MaskedGroups.frame
+  split <;> simp only [contextBytes,LeafROM.frame,GroupLeaf.frame,List.append_assoc] <;>
+    exact take _
+
+theorem reserved_context (aux : Digest) (n : ℕ) (x : Input) (i : ℕ)
+    (mem : Sum.inl (x,i) ∈ reserved a layout aux n) :
+    i < 64 ∧ (contextBytes x = List.ofFn a.ctx ∨ contextBytes x = List.ofFn aux) := by
+  rcases Finset.mem_union.mp mem with left | right
+  · obtain ⟨⟨j|key,l⟩,_,eq⟩ := Finset.mem_image.mp left
+    · contradiction
+    simp only [AuxWorld.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+    obtain ⟨rfl,rfl⟩ := eq
+    refine ⟨l.isLt,Or.inl ?_⟩
+    obtain ⟨_,⟨⟨⟨_|j,addr⟩,w,y⟩,rfl⟩⟩ := key
+    · exact frame_context a.ctx addr y
+    · exact frame_context a.ctx addr (MaskedGroups.group layout j w)
+  · obtain ⟨⟨j,_|b,l⟩,_,eq⟩ := Finset.mem_image.mp right
+    · contradiction
+    simp only [AuxOracle.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+    obtain ⟨rfl,rfl⟩ := eq
+    exact ⟨l.isLt,Or.inr (frame_context aux j (fun _ : Fin 1 => b))⟩
+
+theorem Reads.hit_mass {D : Type} (program : Reads D)
+    (cells : D → Finset InputIndexedOracle.Coordinate) (accepted : Finset D) :
+    ∑ d ∈ accepted, law (program.hit d (cells d)) =
+      law {u | (run u program).1 ∈ accepted ∧
+        ¬ Disjoint (run u program).2 (cells (run u program).1)} := by
+  have cover : {u | (run u program).1 ∈ accepted ∧
+      ¬ Disjoint (run u program).2 (cells (run u program).1)} =
+      ⋃ d ∈ accepted, program.hit d (cells d) := by
+    ext u
+    simp only [hit,Set.mem_iUnion,Set.mem_ofPred_eq]
+    constructor
+    · exact fun h => ⟨_,h.1,rfl,h.2⟩
+    · rintro ⟨d,hd,rfl,overlap⟩
+      exact ⟨hd,overlap⟩
+  rw [cover,measure_biUnion_finset]
+  · intro d _ e _ ne
+    exact Set.disjoint_left.mpr fun _ h g => ne (Eq.trans (Eq.symm h.1) g.1)
+  · exact fun d _ => program.measurable (fun z => z.1 = d ∧ ¬ Disjoint z.2 (cells d))
+
+
+/-- Only executions that touched the selected tables are charged.
+    A path counts once regardless of the number of overlapping reads. -/
+theorem Reads.split_bound {D Z : Type} [Fintype Z] (program : Reads D) (d : D)
+    (cells : Finset InputIndexedOracle.Coordinate) (run : Z → Set World) (cost : ENNReal)
+    (safe : ∑ z, law (program.clean d cells ∩ run z) ≤ cost) :
+    ∑ z, law ({u | (Reads.run u program).1 = d} ∩ run z) ≤
+      cost + Fintype.card Z * law (program.hit d cells) := by
+  have per (z : Z) : law ({u | (Reads.run u program).1 = d} ∩ run z) ≤
+      law (program.clean d cells ∩ run z) + law (program.hit d cells) := by
+    refine (measure_mono ?_).trans (measure_union_le _ _)
+    intro u hu
+    by_cases h : Disjoint (Reads.run u program).2 cells
+    · exact Or.inl ⟨⟨hu.1,h⟩,hu.2⟩
+    · exact Or.inr ⟨hu.1,h⟩
+  refine (Finset.sum_le_sum (fun z _ => per z)).trans ?_
+  rw [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
+  exact add_le_add safe le_rfl
+
+theorem gold_reads {D : Type} [Fintype D] (data : D → Tables r)
+    (program : Reads D) (ctx : D → Pair) (width vars queries bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars queries true = some 15)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    let accepted := fun h => (WhirTableWire.parse (data h) 1 r).isSome = true
+    let valid := fun h (hp : accepted h) => ((WhirTableWire.parsed (data h) 1 r).mp hp).1
+    let groups := fun h hp => MaskedLayout.resolved (data h) (valid h hp)
+    let first := fun h hp => (⟨0,(valid h hp).nonempty⟩ : Fin r)
+    let omega := DomainRoot.value root
+    ∃ (room : PlainHiding.fold 15 ≤ bits.val) (suffix : ℕ)
+      (size : 2^15 = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      queries.val*4 + 64 ≤ suffix ∧
+      ∀ (choose : ∀ h, accepted h → Strategy P (Addr bits.val) Leaf Digest l 0 106 p)
+        (heads : ∀ h, accepted h → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : ∀ h, accepted h → Slot → Trial P l → Stage T (withContext (data h) (ctx h).1) 15 bits.val (2^15) queries.val q)
+        (reject : D → Bool) (b : Bool),
+        let enc := AuxOracle.codes room omega
+        let base := PublicLeaf.word room (by decide : 2^15 = 32280+488) omega 0
+        let empty := fun y => blocks room omega
+          (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y)
+        let run := fun h hp => pairedEvent (withContext (data h) (ctx h).1) (groups h hp) (choose h hp)
+          enc room omega (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) b (ctx h).2
+        let cells := fun h hp => reserved (withContext (data h) (ctx h).1) (groups h hp)
+          (ctx h).2 bits.val
+        let coins := Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15)
+        let cost := fun h hp => branchCost (withContext (data h) (ctx h).1) (groups h hp)
+          (choose h hp) room omega (first h hp) (plan h hp) empty base b (law (program.clean h (cells h hp))) (ctx h).2 +
+          (Fintype.card coins : ENNReal) * law (program.hit h (cells h hp))
+        ∑ z, law {u | u ∈ checkedEvent accepted run reject b
+          ((Reads.run u program).1) z} ≤
+          ∑ h, keyCost coins
+            (fun h => law {u | (Reads.run u program).1 = h})
+            accepted cost reject b h := by
+  intro accepted valid groups first omega
+  have fit := AuxOracle.address_width bits domain dim
+  rw [length,dim] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars queries bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro choose heads plan reject b codes base empty run cells coins cost
+  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
+  have budget : (queries.val+1)*4 ≤ suffix := by omega
+  refine key_partition (fun u => (Reads.run u program).1) _ (fun _ => rfl)
+    accepted run cost reject b ?_
+  intro h hp
+  refine Reads.split_bound program h (cells h hp) (run h hp) _ ?_
+  exact stable_bound (withContext (data h) (ctx h).1) (groups h hp) fit (choose h hp) codes room omega
+    (first h hp) (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) empty
+    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h hp j v)) base b
+    _ (ctx h).2 (clean_stable _ _ _ _ program h) (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
+    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+
+
 end
 end lift_budget.AuxJoint
 
@@ -1598,3 +1848,16 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.other_tag
 #print axioms lift_budget.AuxJoint.patch_public
 #print axioms lift_budget.AuxJoint.install_public
+#print axioms lift_budget.AuxJoint.Reads.replay
+#print axioms lift_budget.AuxJoint.Reads.measurable
+#print axioms lift_budget.AuxJoint.Reads.stable
+#print axioms lift_budget.AuxJoint.public_stable
+#print axioms lift_budget.AuxJoint.clean_stable
+#print axioms lift_budget.AuxJoint.shared_stable
+#print axioms lift_budget.AuxJoint.separate_stable
+#print axioms lift_budget.AuxJoint.stable_bound
+#print axioms lift_budget.AuxJoint.frame_context
+#print axioms lift_budget.AuxJoint.reserved_context
+#print axioms lift_budget.AuxJoint.Reads.hit_mass
+#print axioms lift_budget.AuxJoint.Reads.split_bound
+#print axioms lift_budget.AuxJoint.gold_reads
