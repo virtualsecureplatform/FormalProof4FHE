@@ -37,15 +37,15 @@ variable (fields : Roots → Fields u.base.index u.base.k)
 
 def frozen (_ : Roots) := fields (commitments u x w aux l)
 
-theorem replay (sep : Separate l) (attempts : ℕ) (t : World := w) :
-    produce aux l (fixed t u) (recipe t u x) (frozen aux l w u x fields) w attempts =
-      produce aux l u x fields w attempts := by
+theorem seeded (sep : Separate l) (attempts : ℕ) (t : World)
+    (h : Fields u.base.index u.base.k) (b : WhirGkrLayout.Chain u.base.br u.base.n u.base.m)
+    (d : WhirGkrLayout.Chain u.base.ks u.base.n u.base.m) :
+    checked u.base.d u.base.fuel attempts u.aux (recipe t u x) h
+      (commitments (fixed t u) (recipe t u x) w aux l) b d =
+    checked u.base.d u.base.fuel attempts u.aux x h (commitments u x w aux l) b d := by
   let a := u.aux
   let y := recipe t u x
   let v := commitments u x w aux l
-  let h := fields v
-  let b := x.base.job.layout.plan.left
-  let d := x.base.job.layout.plan.right
   refine (producer a u.base.d u.base.fuel attempts y h _ v b d
     (fun i hi => roots aux l w u x sep i hi t)).trans ?_
   have eq : WhirHonestProducerPair.generate u.base.d u.base.fuel attempts a y h v b d =
@@ -65,9 +65,14 @@ theorem replay (sep : Separate l) (attempts : ℕ) (t : World := w) :
       rfl
     · rw [ite_eq_right (fun h => yes (Eq.mp good h)),ite_eq_right yes]
       rfl
-  unfold produce checked
+  unfold checked
   rw [eq,guard]
   rfl
+
+theorem replay (sep : Separate l) (attempts : ℕ) (t : World := w) :
+    produce aux l (fixed t u) (recipe t u x) (frozen aux l w u x fields) w attempts =
+      produce aux l u x fields w attempts :=
+  seeded aux l w u x sep attempts t _ _ _
 
 theorem compatible (sep : Separate l) (ok : Compatible aux l u x fields w) (t : World := w) :
     Compatible aux l (fixed t u) (recipe t u x) (frozen aux l w u x fields) w := by

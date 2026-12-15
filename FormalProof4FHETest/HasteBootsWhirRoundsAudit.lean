@@ -17179,6 +17179,10 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.replay
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.seeded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.seeded
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.compatible

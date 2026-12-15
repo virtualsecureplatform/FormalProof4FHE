@@ -1832,6 +1832,7 @@ EXTRA = [
     "WhirHonestReaderSampling.matched",
     "WhirHonestReaderReplay.roots",
     "WhirHonestReaderReplay.replay",
+    "WhirHonestReaderReplay.seeded",
     "WhirHonestReaderReplay.compatible",
     "WhirHonestReaderFixed.readers",
     "WhirHonestReaderFixed.plans",
