@@ -163,12 +163,14 @@ def missed : Set World :=
        r.1 ≠ none ∧ recover l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc r.2 = none}
 
 set_option maxHeartbeats 1000000 in
-/-- One ideal exception bound, with all parameter checks internal. -/
-theorem risk : law (missed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤ 1 / 2^80 := by
+theorem risk_at {bound : ENNReal}
+    (cap : budget ≤ 2^46 → budget * n ≤ 2^140 → gl ≤ 2^64 → gr ≤ 2^64 →
+      WhirGuardPrice.price budget n gl gr pow18 ≤ bound) :
+    law (missed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤ bound := by
   by_cases ok : check l z budget n = true
   · obtain ⟨hq,hn,fl,fr⟩ := (exact_check l z d budget n).mp ok
-    obtain ⟨e,sz,good⟩ := WhirInputJoint.verified l z pow18 d budget fuel attempts mode reg ctx
-      left right x y lc rc hq hn fl fr
+    obtain ⟨e,sz,good⟩ := WhirInputJoint.priced l z pow18 d budget fuel attempts mode reg ctx
+      left right x y lc rc hq fl fr (cap hq hn)
     refine (measure_mono ?_).trans sz
     rintro w ⟨yes,no⟩
     by_contra out
@@ -198,6 +200,17 @@ theorem risk : law (missed l z pow18 d budget fuel attempts mode reg ctx left ri
       exact yes (by rw [output,verifier,ite_eq_right ok]; rfl)
     rw [empty,measure_empty]
     exact zero_le
+
+/-- One ideal exception bound, with all parameter checks internal. -/
+theorem risk : law (missed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤ 1 / 2^80 := by
+  exact risk_at l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc
+    (WhirGuardPrice.wide pow18)
+
+theorem compact (hq : budget ≤ 2^41) (hn : budget * n ≤ 2^134) :
+    law (missed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
+      1 / 2^(WhirGuardPrice.bits pow18) :=
+  risk_at l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc
+    (fun _ _ => WhirGuardPrice.tight pow18 hq hn)
 
 /-- The same witness works for every completion of the observed bytes. -/
 theorem uniform (w : World) (a : Parent) (p : Wire k) (o : Output k)

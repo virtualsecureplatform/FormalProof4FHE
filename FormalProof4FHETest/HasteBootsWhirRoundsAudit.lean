@@ -11449,3 +11449,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirGuardPrice.weighted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirGuardPrice.weighted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirProbeJoint.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirProbeJoint.priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirProbeJoint.wireAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirProbeJoint.wireAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputJoint.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputJoint.priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.risk_at' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.risk_at
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.compact
