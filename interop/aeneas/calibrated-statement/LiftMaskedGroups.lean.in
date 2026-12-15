@@ -40,11 +40,8 @@ theorem frame_inj {d : ℕ} (small : n-fold k ≤ 64) (a b : Address k n)
     convert xy using 1 <;> congr 1 <;> exact Fin.ext (by simp; omega)
   · exact GroupLeaf.frame_inj ctx small a b _ _ eq
 
-theorem address {d e : ℕ} (small : n-fold k ≤ 64) (a b : Address k n)
-    (x : Rows F d k) (y : Rows F e k) (eq : frame ctx a x = frame ctx b y) : a = b := by
-  by_cases same : d = e
-  · subst e
-    exact (frame_inj ctx small a b x y eq).1
+theorem frame_size {d e : ℕ} (a b : Address k n)
+    (x : Rows F d k) (y : Rows F e k) (eq : frame ctx a x = frame ctx b y) : d = e := by
   unfold frame at eq
   split at eq <;> split at eq
   · omega
@@ -53,7 +50,13 @@ theorem address {d e : ℕ} (small : n-fold k ≤ 64) (a b : Address k n)
   · have h := congrArg List.length eq
     simp only [GroupLeaf.frame,List.length_append,TranscriptFrame.littleEndian_length,
       MaskedWire.length,add_right_inj] at h
-    exact (same (Nat.eq_of_mul_eq_mul_right (by positivity) h)).elim
+    exact Nat.eq_of_mul_eq_mul_right (by positivity) h
+
+theorem address {d e : ℕ} (small : n-fold k ≤ 64) (a b : Address k n)
+    (x : Rows F d k) (y : Rows F e k) (eq : frame ctx a x = frame ctx b y) : a = b := by
+  have same := frame_size ctx a b x y eq
+  subst e
+  exact (frame_inj ctx small a b x y eq).1
 
 def group (i : Fin g) (x : Witness r k) := fun u => x (layout.row i u)
 
@@ -93,6 +96,67 @@ theorem thin (small : n-fold k ≤ 64) (a : Address k n) (y : Mask k)
       simp only [encode,same]
   exact congrFun (frame_inj ctx small a a _ _ (hx.2.trans (other.trans hz.2.symm))).2 u
 
+/-- Only equal arities can share a leaf frame. Orient each witness
+    pair by group index and put the quartic mask last. -/
+def pairs := Finset.univ.filter fun z : Fin g × Option (Fin g) =>
+  match z.2 with
+  | none => layout.size z.1 = 4
+  | some j => z.1 < j ∧ layout.size z.1 = layout.size j
+
+def pairCost (k n : ℕ) := Fintype.card (Address k n) * (pairs layout).card
+
+/-- Pair each charged slot with a distinct uncharged slot in the old
+    ordered count. A mask pair uses the otherwise unused diagonal. -/
+def reverseSlot : Fin g × Option (Fin g) → Fin g × Option (Fin g)
+  | (i,none) => (i,some i)
+  | (i,some j) => if i = j then (i,none) else (j,some i)
+
+theorem reverse_twice : Function.Involutive (reverseSlot (g := g)) := by
+  rintro ⟨i,_ | j⟩
+  · simp [reverseSlot]
+  · by_cases h : i = j
+    · subst j
+      simp [reverseSlot]
+    · simp [reverseSlot,h,Ne.symm h]
+
+theorem pair_bound : 2 * (pairs layout).card ≤ g * (g+1) := by
+  have dis : Disjoint (pairs layout) ((pairs layout).image reverseSlot) := by
+    apply Finset.disjoint_left.mpr
+    intro z hz hm
+    obtain ⟨⟨i,_ | j⟩,p,rfl⟩ := Finset.mem_image.mp hm
+    · simp [pairs,reverseSlot] at hz
+    · simp [pairs] at p
+      simp [pairs,reverseSlot,p.1.ne,not_lt.mpr p.1.le] at hz
+  have le := Finset.card_le_univ (pairs layout ∪ (pairs layout).image reverseSlot)
+  rw [Finset.card_union_of_disjoint dis,Finset.card_image_of_injective _ reverse_twice.injective,
+    ← two_mul] at le
+  simpa using le
+
+theorem separate (distinct : Function.Injective layout.size)
+    (apart : ∀ i, layout.size i ≠ 4) : pairs layout = ∅ := by
+  apply Finset.eq_empty_of_forall_notMem
+  rintro ⟨i,j⟩ h
+  have p := (Finset.mem_filter.mp h).2
+  cases j with
+  | none => exact apart i p
+  | some j =>
+    change i < j ∧ layout.size i = layout.size j at p
+    exact p.1.ne (distinct p.2)
+
+theorem orient (a : Address k n) (y : Mask k) (x : Witness r k)
+    (i : Fin g) (j : Option (Fin g)) (h : clash ctx layout a y i j x) :
+    ∃ z ∈ pairs layout, clash ctx layout a y z.1 z.2 x := by
+  cases j with
+  | none =>
+    exact ⟨(i,none),Finset.mem_filter.mpr ⟨Finset.mem_univ _,
+      frame_size ctx a a (group layout i x) y h.2⟩,h⟩
+  | some j =>
+    have same := frame_size ctx a a (group layout i x) (group layout j x) h.2
+    rcases lt_or_gt_of_ne (show i ≠ j from fun e => h.1 (congrArg some e)) with lt | gt
+    · exact ⟨(i,some j),Finset.mem_filter.mpr ⟨Finset.mem_univ _,And.intro lt same⟩,h⟩
+    · exact ⟨(j,some i),Finset.mem_filter.mpr ⟨Finset.mem_univ _,And.intro gt same.symm⟩,
+        Ne.symm h.1,h.2.symm⟩
+
 theorem witness (L : Address k n → Witness r k) (M : Address k n → Mask k)
     (small : n-fold k ≤ 64) (bad : ¬Function.Injective (code ctx layout L M)) :
     ∃ a i j, clash ctx layout a (M a) i j (L a) := by
@@ -117,7 +181,7 @@ theorem collisions (small : n-fold k ≤ 64) {L R : X → Address k n → Witnes
     (law : PublicLeaf.Uniform L R t) (M : Address k n → Mask k) :
     Fintype.card (Block F k) *
       (Finset.univ.filter fun x => ¬Function.Injective (code ctx layout (L x) M)).card ≤
-    Fintype.card (Pair g k n) * Fintype.card X := by
+    pairCost layout k n * Fintype.card X := by
   let S := fun z : Pair g k n => Finset.univ.filter fun x =>
     clash ctx layout z.1 (M z.1) z.2.1 z.2.2 (L x z.1)
   have one (z : Pair g k n) : Fintype.card (Block F k) * (S z).card ≤ Fintype.card X := by
@@ -129,13 +193,15 @@ theorem collisions (small : n-fold k ≤ 64) {L R : X → Address k n → Witnes
     rw [empty,Finset.card_univ] at h
     exact h
   have sub : (Finset.univ.filter fun x => ¬Function.Injective (code ctx layout (L x) M)) ⊆
-      Finset.univ.biUnion S := by
+      ((Finset.univ : Finset (Address k n)) ×ˢ pairs layout).biUnion S := by
     intro x hx
     obtain ⟨a,i,j,h⟩ := witness ctx layout (L x) M small (Finset.mem_filter.mp hx).2
-    exact Finset.mem_biUnion.mpr ⟨(a,i,j),Finset.mem_univ _,Finset.mem_filter.mpr ⟨Finset.mem_univ _,h⟩⟩
+    obtain ⟨z,hz,bad⟩ := orient ctx layout a (M a) (L x a) i j h
+    exact Finset.mem_biUnion.mpr ⟨(a,z),Finset.mem_product.mpr ⟨Finset.mem_univ _,hz⟩,
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _,bad⟩⟩
   refine le_trans (Nat.mul_le_mul_left _ ((Finset.card_le_card sub).trans Finset.card_biUnion_le)) ?_
   rw [Finset.mul_sum]
-  exact (Finset.sum_le_sum (fun z _ => one z)).trans (by simp)
+  exact (Finset.sum_le_sum (fun z _ => one z)).trans (by simp [pairCost])
 
 abbrev Source (r g k n : ℕ) := Index g k n × Witness r k × Mask k
 def raw (z : Source r g k n) := encode ctx layout z.1.1 z.1.2 z.2.1 z.2.2
@@ -411,7 +477,7 @@ theorem charge {L R : X → Address k n → Witness r k}
     (same : ∀ x, Function.Injective (code ctx layout (L x) M) → f x = u x) (out : Bool) :
     Fintype.card (Block F k) * (∑ x, if f x = out then 1 else (0 : ℕ)) ≤
       Fintype.card (Block F k) * (∑ x, if u x = out then 1 else (0 : ℕ)) +
-      Fintype.card (Pair g k n) * Fintype.card X := by
+      pairCost layout k n * Fintype.card X := by
   rw [← Finset.card_filter,← Finset.card_filter]
   have sub : (Finset.univ.filter fun x => f x = out) ⊆
       (Finset.univ.filter fun x => u x = out) ∪
@@ -448,7 +514,7 @@ theorem replace_labels (inputs : X → Fin r → Fin m → F) (zero : X → (Add
     B * count ctx layout (fun h x => actual ctx layout extra room w weights v pick see h (inputs x)) out ≤
       B * count ctx layout (fun h x => real ctx layout extra room w weights v pick see h (inputs x)) out +
       Fintype.card (Table ctx layout D k n) * (Fintype.card (MaskCoins Ext m) *
-        (Fintype.card (Pair g k n) * Fintype.card X)) := by
+        (pairCost layout k n * Fintype.card X)) := by
   let step := fun (h : Table ctx layout D k n) (z : MaskCoins Ext m) =>
     charge ctx layout small law (maskBlocks room w coordinates z.2)
       (fun x => permuted ctx layout extra room w weights v pick see h (inputs x) z)
@@ -469,7 +535,7 @@ def ideal (h : Table ctx layout D k n) (L : Address k n → Witness r k) (z : Ma
   MaskedProbe.ideal room (pick (spare ctx layout h)) v (translated ctx layout extra room w i v pick see h) w L z
 
 /-- Each byte query costs at most one probe per tree. The label exchange
-    also charges one block per address and ordered witness/tree pair. -/
+    also charges one block per address and unordered equal-arity pair. -/
 def bound (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → Witness r k)
     (out : Bool) :=
   let N := Fintype.card (Block F k)
@@ -478,7 +544,7 @@ def bound (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → W
     Fintype.card (Table ctx layout D k n) * ((g+1)*q * Fintype.card (X × MaskCoins Ext m)) +
     N * Fintype.card X * (∑ h : Table ctx layout D k n, failures (pick (spare ctx layout h)) v m) +
     Fintype.card (Table ctx layout D k n) * (Fintype.card (MaskCoins Ext m) *
-      (Fintype.card (Pair g k n) * Fintype.card X))
+      (pairCost layout k n * Fintype.card X))
 
 include small in
 theorem simulate (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → Witness r k)
@@ -531,9 +597,14 @@ end
 end lift_budget.MaskedGroups
 
 #print axioms lift_budget.MaskedGroups.frame_inj
+#print axioms lift_budget.MaskedGroups.frame_size
 #print axioms lift_budget.MaskedGroups.address
 #print axioms lift_budget.MaskedGroups.code_address
 #print axioms lift_budget.MaskedGroups.thin
+#print axioms lift_budget.MaskedGroups.reverse_twice
+#print axioms lift_budget.MaskedGroups.pair_bound
+#print axioms lift_budget.MaskedGroups.separate
+#print axioms lift_budget.MaskedGroups.orient
 #print axioms lift_budget.MaskedGroups.witness
 #print axioms lift_budget.MaskedGroups.collisions
 #print axioms lift_budget.MaskedGroups.locate_code

@@ -316,7 +316,7 @@ def firstLoss (Y X : Type) [Fintype Y] [Fintype X] (n m p : ℕ) :=
   Fintype.card Tape * (Fintype.card X * (Fintype.card (Fin m → K) *
     (Fintype.card (Mixed a layout n) *
       (((Fintype.card (Addr n) + p) * (order a).length +
-        Fintype.card (MaskedGroups.Pair (order a).length 15 n)) * Fintype.card Y))))
+        MaskedGroups.pairCost layout 15 n) * Fintype.card Y))))
 
 include small uniform in
 theorem initial (valid : PublicLeaf.Uniform zero zero t) (b : Bool) :

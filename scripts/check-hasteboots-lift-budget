@@ -1656,6 +1656,8 @@ def main():
         "MaskedShared.charge", "MaskedShared.exchange", "MaskedShared.replace_labels",
         "MaskedShared.simulate", "MaskedShared.gold",
         "MaskedGroups.frame_inj", "MaskedGroups.address", "MaskedGroups.code_address",
+        "MaskedGroups.frame_size", "MaskedGroups.reverse_twice", "MaskedGroups.pair_bound",
+        "MaskedGroups.separate", "MaskedGroups.orient",
         "MaskedGroups.thin", "MaskedGroups.witness", "MaskedGroups.collisions",
         "MaskedGroups.locate_code", "MaskedGroups.flip_twice", "MaskedGroups.shuffle_label",
         "MaskedGroups.shuffle_query", "MaskedGroups.probe_exact", "MaskedGroups.poll_exact",

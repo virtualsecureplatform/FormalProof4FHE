@@ -7,7 +7,7 @@ open StagedFFT (F)
 open PlainHiding (fold)
 open AdaptiveBlocks (Address Block)
 open MaskedBatch
-open MaskedGroups (Layout Labels Witness Table Pair spare)
+open MaskedGroups (Layout Labels Witness Table spare)
 open scoped Classical
 noncomputable section
 set_option synthInstance.maxSize 2048
@@ -157,7 +157,7 @@ theorem replace :
     N * count ctx layout (fun h x => actual ctx layout extra room w p v h (inputs x)) out ≤
     N * count ctx layout (fun h x => mid ctx layout extra room w p v h (inputs x)) out +
       Fintype.card (H ctx layout k n) * (Fintype.card (Fin m → K) *
-        (Fintype.card (Pair g k n) * Fintype.card X)) := by
+        (MaskedGroups.pairCost layout k n * Fintype.card X)) := by
   have step (h : H ctx layout k n) (z : Fin m → K) :=
     MaskedGroups.charge ctx layout small law (maskBlocks room w coordinates z)
       (fun x => permuted ctx layout extra room w p v h (inputs x) z)
@@ -194,7 +194,7 @@ zero eta, and same-address leaf coincidences. -/
 def expense (zero : X → Address k n → Witness r k) (out : Bool) :=
   (∑ h, part ctx layout extra room w i p v zero out h) +
     Fintype.card (H ctx layout k n) * (Fintype.card (Fin m → K) *
-      (Fintype.card (Pair g k n) * Fintype.card X))
+      (MaskedGroups.pairCost layout k n * Fintype.card X))
 
 def bound (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → Witness r k)
     (out : Bool) :=
@@ -309,7 +309,7 @@ theorem average :
         (fun _ => cs) := by
   let v := diag sess front
   let charge := Fintype.card (H ctx singles 15 n) * (Fintype.card AuxFour.Mask *
-      (Fintype.card (Pair 4 15 n) * Fintype.card Tails))
+      (MaskedGroups.pairCost singles 15 n * Fintype.card Tails))
   have eq (c : View n → Wire) : cost ctx extra w out sess aroom v c =
       (∑ h, subtotal ctx extra w out sess aroom v c h) + charge := rfl
   unfold v at eq

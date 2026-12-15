@@ -173,7 +173,7 @@ theorem hide (b : Bool) :
     Fintype.card (Block F k) * MaskedGroups.count a.ctx layout
       (fun h y => interim a s u layout room w h (inputs y)) b +
     Fintype.card (H a layout k d) * (Fintype.card (MaskCoins K m) *
-      (Fintype.card (MaskedGroups.Pair (order a).length k d) * Fintype.card Y)) := by
+      (MaskedGroups.pairCost layout k d * Fintype.card Y)) := by
   have total := Finset.sum_le_sum (s := Finset.univ) fun (h : H a layout k d) _ =>
     Finset.sum_le_sum (s := Finset.univ) fun (z : MaskCoins K m) _ =>
       MaskedGroups.charge a.ctx layout small law (maskBlocks room w coordinates z.2)
@@ -212,7 +212,7 @@ theorem openings (b : Bool) :
 def loss (Y : Type) [Fintype Y] (k d m q : ℕ) :=
   Fintype.card (H a layout k d) * (((order a).length+1)*q * Fintype.card (Y × MaskCoins K m)) +
   Fintype.card (H a layout k d) * (Fintype.card (MaskCoins K m) *
-    (Fintype.card (MaskedGroups.Pair (order a).length k d) * Fintype.card Y))
+    (MaskedGroups.pairCost layout k d * Fintype.card Y))
 
 abbrev Random (Y : Type) (k d m : ℕ) := H a layout k d × Y × (Fin m → K)
 
