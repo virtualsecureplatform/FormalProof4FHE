@@ -180,6 +180,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStagePair
 import all FormalProof4FHE.HasteBoots.WhirHonestPrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestCodeword
 import all FormalProof4FHE.HasteBoots.WhirHonestSampledDeep
+import all FormalProof4FHE.HasteBoots.WhirHonestDeepFields
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15317,3 +15318,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.linear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.linear
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.regular' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.regular
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.realize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.realize
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.necessary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.exact_fields' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.exact_fields
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.from_symbols' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.from_symbols
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeepFields.conflict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeepFields.conflict
