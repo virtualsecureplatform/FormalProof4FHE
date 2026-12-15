@@ -67,6 +67,7 @@ import all FormalProof4FHE.HasteBoots.WhirUnrestricted
 import all FormalProof4FHE.HasteBoots.WhirSelectionDensity
 import all FormalProof4FHE.HasteBoots.WhirCompactSelection
 import all FormalProof4FHE.HasteBoots.WhirDisclosure
+import all FormalProof4FHE.HasteBoots.WhirAdaptivePool
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11535,3 +11536,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirDisclosure.branch_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirDisclosure.branch_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.increasing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.increasing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.branch_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.branch_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.recorded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.partition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.partition
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.finite' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.finite
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.certified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.tail
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.low' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.low
