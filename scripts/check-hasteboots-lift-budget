@@ -1734,6 +1734,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestTerminal.terminal",
+    "WhirHonestTerminal.continuation",
     "WhirHonestWeights.step",
     "WhirHonestWeights.rebuilt",
     "WhirHonestWeights.length",
@@ -2720,6 +2722,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirFinalCode\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestExecute\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWeights\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestTerminal\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3031,6 +3034,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirFinalCode '
          'FormalProof4FHE.HasteBoots.WhirHonestExecute '
          'FormalProof4FHE.HasteBoots.WhirHonestWeights '
+         'FormalProof4FHE.HasteBoots.WhirHonestTerminal '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

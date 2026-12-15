@@ -114,6 +114,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFinal
 import all FormalProof4FHE.HasteBoots.WhirFinalCode
 import all FormalProof4FHE.HasteBoots.WhirHonestExecute
 import all FormalProof4FHE.HasteBoots.WhirHonestWeights
+import all FormalProof4FHE.HasteBoots.WhirHonestTerminal
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14115,3 +14116,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWeights.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWeights.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminal.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminal.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminal.continuation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminal.continuation
