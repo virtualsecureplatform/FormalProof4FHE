@@ -135,6 +135,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestTemplate
 import all FormalProof4FHE.HasteBoots.WhirHonestParent
 import all FormalProof4FHE.HasteBoots.WhirHonestDraws
 import all FormalProof4FHE.HasteBoots.WhirHonestHeader
+import all FormalProof4FHE.HasteBoots.WhirFixedAssignment
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14305,23 +14306,23 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSlots.necessary
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.singles' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.singles' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.singles
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.zero' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.zero
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.key_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.key_eq' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.key_eq
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.member' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.member
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.agree' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.agree
 
@@ -14329,15 +14330,15 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.filled
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.one_group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.one_group' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.one_group
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.joint' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.joint
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGroups.congruent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGroups.congruent' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGroups.congruent
 
@@ -14369,7 +14370,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTemplate.same
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.early' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.early
 
@@ -14416,3 +14417,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestHeader.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestHeader.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirFixedAssignment.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirFixedAssignment.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirFixedAssignment.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirFixedAssignment.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirFixedAssignment.one_group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirFixedAssignment.one_group
