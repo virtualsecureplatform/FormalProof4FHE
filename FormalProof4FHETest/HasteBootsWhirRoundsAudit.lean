@@ -207,6 +207,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLookupReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestBranchProducer
 import all FormalProof4FHE.HasteBoots.WhirHonestLookupReady
+import all FormalProof4FHE.HasteBoots.WhirHonestPreludePair
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15868,3 +15869,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupReady.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupReady.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPreludePair.good' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPreludePair.good
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPreludePair.raw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPreludePair.raw
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPreludePair.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPreludePair.checked
