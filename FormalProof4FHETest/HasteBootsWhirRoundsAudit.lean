@@ -84,6 +84,7 @@ import all FormalProof4FHE.HasteBoots.WhirCaseUnion
 import all FormalProof4FHE.HasteBoots.WhirCertificateEvent
 import all FormalProof4FHE.HasteBoots.WhirCertificateInterval
 import all FormalProof4FHE.HasteBoots.WhirCertificateLimit
+import all FormalProof4FHE.HasteBoots.WhirOpenPath
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12156,3 +12157,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.refute' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.refute
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.resume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.resume
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.distinct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.decreasing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.decreasing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.finite' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.finite
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.finite_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.finite_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.charged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.charged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.finite_charged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.finite_charged
