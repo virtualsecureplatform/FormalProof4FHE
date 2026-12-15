@@ -1357,6 +1357,23 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirLifetimeSearch.member",
+    "WhirLifetimeSearch.on_path",
+    "WhirLifetimeSearch.value",
+    "WhirLifetimeSearch.expand",
+    "WhirLifetimeSearch.expectation",
+    "WhirLifetimeSearch.measurable_cost",
+    "WhirLifetimeSearch.persists",
+    "WhirLifetimeSearch.nominated",
+    "WhirLifetimeSearch.increasing",
+    "WhirLifetimeSearch.lifetime",
+    "WhirLifetimeSearch.reachable_iff",
+    "WhirLifetimeSearch.counted_mono",
+    "WhirLifetimeSearch.mean",
+    "WhirLifetimeSearch.expected",
+    "WhirLifetimeSearch.weighted",
+    "WhirLifetimeSearch.geometric",
+    "WhirLifetimeSearch.eventual_iff",
     "WhirSearchWork.separate",
     "WhirSearchWork.cap",
     "WhirSearchWork.search",
@@ -1500,6 +1517,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveInputs\n"
         "import FormalProof4FHE.HasteBoots.WhirSearchSurvival\n"
         "import FormalProof4FHE.HasteBoots.WhirSearchWork\n"
+        "import FormalProof4FHE.HasteBoots.WhirLifetimeSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1654,6 +1672,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirAdaptiveInputs '
          'FormalProof4FHE.HasteBoots.WhirSearchSurvival '
          'FormalProof4FHE.HasteBoots.WhirSearchWork '
+         'FormalProof4FHE.HasteBoots.WhirLifetimeSearch '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

@@ -4,6 +4,7 @@ import all FormalProof4FHE.HasteBoots.WhirAdaptiveSearch
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveInputs
 import all FormalProof4FHE.HasteBoots.WhirSearchSurvival
 import all FormalProof4FHE.HasteBoots.WhirSearchWork
+import all FormalProof4FHE.HasteBoots.WhirLifetimeSearch
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10335,3 +10336,19 @@ example (p : Program Input) (half : 1 / 2 ≤ law (passes p 64)) :
   norm_num
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLifetimeSearch.mean' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLifetimeSearch.mean
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLifetimeSearch.expected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLifetimeSearch.expected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLifetimeSearch.weighted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLifetimeSearch.weighted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLifetimeSearch.geometric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLifetimeSearch.geometric
