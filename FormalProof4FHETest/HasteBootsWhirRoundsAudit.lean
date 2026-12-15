@@ -146,6 +146,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFractions
 import all FormalProof4FHE.HasteBoots.WhirHonestEntries
 import all FormalProof4FHE.HasteBoots.WhirHonestHistograms
 import all FormalProof4FHE.HasteBoots.WhirHonestDeep
+import all FormalProof4FHE.HasteBoots.WhirHonestTransforms
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14599,3 +14600,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeep.computed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDeep.computed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTransforms.blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTransforms.blocks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTransforms.plain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTransforms.plain
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTransforms.transformed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTransforms.transformed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTransforms.ntt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTransforms.ntt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTransforms.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTransforms.correct

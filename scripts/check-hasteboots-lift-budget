@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestTransforms.blocks",
+    "WhirHonestTransforms.plain",
+    "WhirHonestTransforms.transformed",
+    "WhirHonestTransforms.ntt",
+    "WhirHonestTransforms.correct",
     "WhirHonestDeep.at_point",
     "WhirHonestDeep.interpolate",
     "WhirHonestDeep.criterion",
@@ -2865,6 +2870,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestEntries\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestHistograms\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDeep\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestTransforms\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3208,6 +3214,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestEntries '
          'FormalProof4FHE.HasteBoots.WhirHonestHistograms '
          'FormalProof4FHE.HasteBoots.WhirHonestDeep '
+         'FormalProof4FHE.HasteBoots.WhirHonestTransforms '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
