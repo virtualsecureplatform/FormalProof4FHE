@@ -271,6 +271,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestProducerCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestLookupCost
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerCost
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryExtension
+import all FormalProof4FHE.HasteBoots.WhirHonestJointHistory
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16812,3 +16813,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointHistory.logs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointHistory.logs
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointHistory.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointHistory.bound
