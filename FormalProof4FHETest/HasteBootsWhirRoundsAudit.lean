@@ -223,6 +223,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestDestinations
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseRanks
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseBook
+import all FormalProof4FHE.HasteBoots.WhirHonestDenseRows
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16120,3 +16121,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseBook.passes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseBook.passes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRows.card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRows.card
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRows.bijective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRows.bijective
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRows.number' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRows.number
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRows.assigned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRows.assigned
