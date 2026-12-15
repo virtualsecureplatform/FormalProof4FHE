@@ -1359,6 +1359,7 @@ EXTRA = [
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
     "WhirCausalQueries.detailed",
     "WhirCausalPull.valid",
+    "WhirCausalExtraction.detailed",
     "WhirRoundChain.machine",
     "WhirRoundChain.accepted",
     "WhirRoundWitness.near",

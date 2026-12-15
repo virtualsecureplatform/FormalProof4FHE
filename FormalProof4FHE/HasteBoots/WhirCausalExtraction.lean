@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirCausalSafety
+public import FormalProof4FHE.HasteBoots.WhirRoundChain
 
 @[expose] public section
 namespace FormalProof4FHE.HasteBoots.WhirCausalExtraction
@@ -56,6 +56,38 @@ theorem oldWord (hit : Reached z pr pub q fuel init w a p o r)
 
 def cost (g : ℕ) := 1 / (2 : ENNReal)^369 + 1 / 2^(67+g)
 
+theorem detailed (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ cost g ∧
+      ∀ u ∉ exc, ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
+        let st := prog pr pub z q fuel init
+        let old := oldAt (step k) st q pr etaTag o.preEta u
+        let d := stage pub a p o.batch o.lin o.fold
+        let i := inst pub a p d o.beta
+        WhirForkPath.Evidence (step k) st q (markers (k := k) pub.ctx) u (aux pr pub z q)
+          i old d o.beta o.eta ∧
+        ∃ r, Reached z pr pub q fuel init u a p o r ∧
+          WhirRoundChain.Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
+  obtain ⟨f,sf,hf⟩ := WhirRoundChain.accepted pr pub z q fuel init hq
+  let bad := {u | ¬ Ready pr pub z q fuel init u}
+  refine ⟨bad ∪ f,(measure_union_le _ _).trans (add_le_add
+    (WhirCausalTrace.ready pr pub z q fuel init hq) sf),?_⟩
+  intro u outside a p o accepted st old d i
+  simp only [bad,Set.mem_ofPred_eq,Set.mem_union,not_or,not_not] at outside
+  obtain ⟨good,free⟩ := outside
+  obtain ⟨tr,hit,chain⟩ := hf u free a p o accepted
+  obtain ⟨mid,rest⟩ := WhirCausalTrace.parts pr pub z q fuel init hit
+  refine ⟨?_,tr,hit,chain⟩
+  obtain ⟨h⟩ := WhirForkVerifier.replay pr pub a p (step k) st q mid
+  obtain ⟨_,hx,_⟩ := split rest
+  have group := (WhirProofProgram.base_ok (step k) st q u h.prepared
+    (WhirCausalPull.opened hx)).group
+  refine Or.inr ⟨?_,_,_,_,group⟩
+  have eq : sourceWord i old o.eta = sourceWord i (final z pr pub q fuel init u) o.eta :=
+    oldWord pr pub z q fuel init hit good
+  rw [eq]
+  obtain ⟨j,_,_,_,cert,_⟩ := chain
+  exact ⟨j,cert.nearby,cert.correct⟩
+
 theorem machine (hq : q ≤ 2^46) :
     ∃ exc : Set World, law exc ≤ cost g ∧
       ∀ u ∉ exc, ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
@@ -65,28 +97,8 @@ theorem machine (hq : q ≤ 2^46) :
         let i := inst pub a p d o.beta
         WhirForkPath.Evidence (step k) st q (markers (k := k) pub.ctx) u (aux pr pub z q)
           i old d o.beta o.eta := by
-  obtain ⟨f,sf,hf⟩ := WhirCausalSafety.machine pr pub z q fuel init hq
-  let bad := {u | ¬ Ready pr pub z q fuel init u}
-  refine ⟨bad ∪ f,(measure_union_le _ _).trans (add_le_add
-    (WhirCausalTrace.ready pr pub z q fuel init hq) sf),?_⟩
-  intro u outside a p o accepted st old d i
-  simp only [bad,Set.mem_ofPred_eq,Set.mem_union,not_or,not_not] at outside
-  obtain ⟨good,free⟩ := outside
-  let after := fun a p o => WhirForkExecution.next
-    (WhirRepresentative.run pr pub q fuel (WhirRepresentative.empty z) a p o)
-    fun _ => .pure (some ())
-  obtain ⟨_,mid,tail⟩ := WhirForkVerifier.segment pr pub q init fuel after u a p o accepted
-  obtain ⟨tr,rest,_⟩ := split tail
-  have hit : Reached z pr pub q fuel init u a p o tr := ⟨accepted,rest.1⟩
-  obtain ⟨h⟩ := WhirForkVerifier.replay pr pub a p (step k) st q mid
-  obtain ⟨_,hx,_⟩ := split rest
-  have group := (WhirProofProgram.base_ok (step k) st q u h.prepared
-    (WhirCausalPull.opened hx)).group
-  refine Or.inr ⟨?_,_,_,_,group⟩
-  have eq : sourceWord i old o.eta = sourceWord i (final z pr pub q fuel init u) o.eta :=
-    oldWord pr pub z q fuel init hit good
-  rw [eq]
-  exact hf u free a p o tr hit
+  obtain ⟨e,se,he⟩ := detailed pr pub z q fuel init hq
+  exact ⟨e,se,fun u hu a p o hit => (he u hu a p o hit).1⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirCausalExtraction

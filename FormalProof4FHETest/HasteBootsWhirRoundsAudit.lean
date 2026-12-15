@@ -10969,3 +10969,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalExtraction.detailed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalExtraction.detailed
