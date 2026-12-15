@@ -1387,6 +1387,8 @@ EXTRA = [
     "WhirPreludeObserved.exact_mass",
     "WhirPreludeObserved.no_loss",
     "WhirPreludeObserved.zero_iff",
+    "WhirStageReserve.compact",
+    "WhirStageReserve.capacity",
     "WhirReviewBudget.scale",
     "WhirReviewBudget.fits_iff",
     "WhirReviewBudget.allowance_iff",
@@ -1889,6 +1891,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirBranchReview\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeReview\n"
         "import FormalProof4FHE.HasteBoots.WhirReviewBudget\n"
+        "import FormalProof4FHE.HasteBoots.WhirStageReserve\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeObserved\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
@@ -2089,6 +2092,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirBranchReview '
          'FormalProof4FHE.HasteBoots.WhirPreludeReview '
          'FormalProof4FHE.HasteBoots.WhirReviewBudget '
+         'FormalProof4FHE.HasteBoots.WhirStageReserve '
          'FormalProof4FHE.HasteBoots.WhirPreludeObserved '
          'FormalProof4FHE.HasteBoots.WhirPreludeJoint '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '

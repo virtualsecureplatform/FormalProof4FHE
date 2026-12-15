@@ -48,6 +48,7 @@ import all FormalProof4FHE.HasteBoots.WhirPreludeBranch
 import all FormalProof4FHE.HasteBoots.WhirBranchReview
 import all FormalProof4FHE.HasteBoots.WhirPreludeReview
 import all FormalProof4FHE.HasteBoots.WhirReviewBudget
+import all FormalProof4FHE.HasteBoots.WhirStageReserve
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
@@ -11140,3 +11141,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirReviewBudget.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirReviewBudget.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStageReserve.capacity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStageReserve.capacity
