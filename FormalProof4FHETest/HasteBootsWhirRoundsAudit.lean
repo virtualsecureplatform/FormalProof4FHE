@@ -219,6 +219,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestReaderPair
 import all FormalProof4FHE.HasteBoots.WhirHonestStageRegistry
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderSetup
 import all FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16029,11 +16030,11 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderSetup.linked
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection.single' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection.single
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection.early' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection.early
 
@@ -16044,3 +16045,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter.single
