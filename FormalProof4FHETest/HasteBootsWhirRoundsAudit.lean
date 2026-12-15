@@ -166,6 +166,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLayerMessages
 import all FormalProof4FHE.HasteBoots.WhirHonestLevels
 import all FormalProof4FHE.HasteBoots.WhirHonestFractionWords
 import all FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic
+import all FormalProof4FHE.HasteBoots.WhirHonestArithmetic
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15031,3 +15032,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.trace
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestArithmetic.arithmetic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestArithmetic.arithmetic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestArithmetic.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestArithmetic.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestArithmetic.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestArithmetic.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestArithmetic.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestArithmetic.single
