@@ -7,6 +7,7 @@ import all FormalProof4FHE.HasteBoots.WhirSearchWork
 import all FormalProof4FHE.HasteBoots.WhirLifetimeSearch
 import all FormalProof4FHE.HasteBoots.WhirLifetimeGuard
 import all FormalProof4FHE.HasteBoots.WhirPowRetries
+import all FormalProof4FHE.HasteBoots.WhirGroundQueries
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10407,3 +10408,15 @@ example (s : WhirJointQueries.Seed) :
   ⟨positive 18 (.inr rfl) s,negligible 18 (.inr rfl) s⟩
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundQueries.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundQueries.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundQueries.complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundQueries.complete
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundQueries.exact_failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundQueries.exact_failure
