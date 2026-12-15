@@ -77,6 +77,7 @@ import all FormalProof4FHE.HasteBoots.WhirSwitchLogs
 import all FormalProof4FHE.HasteBoots.WhirSwitchWork
 import all FormalProof4FHE.HasteBoots.WhirInputDegree
 import all FormalProof4FHE.HasteBoots.WhirDegreeWitness
+import all FormalProof4FHE.HasteBoots.WhirSharpDegree
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11933,3 +11934,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.attained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.attained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.realizes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.realizes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.sufficient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.sufficient
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.restrict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.restrict
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.necessary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.exact_limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.exact_limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.short_limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.short_limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.exact_fee' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.exact_fee
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.optimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.optimal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.compact
