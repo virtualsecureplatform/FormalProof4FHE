@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestRepetitions.assigned",
+    "WhirHonestRepetitions.width",
+    "WhirHonestRepetitions.unique",
+    "WhirHonestRepetitions.contribution",
+    "WhirHonestRepetitions.regroup",
     "WhirHonestRegistered.verified",
     "WhirHonestRegistered.grouped",
     "WhirHonestRegistered.single",
@@ -2827,6 +2832,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirFixedAssignment\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMultiplicity\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRegistered\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestRepetitions\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3162,6 +3168,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirFixedAssignment '
          'FormalProof4FHE.HasteBoots.WhirHonestMultiplicity '
          'FormalProof4FHE.HasteBoots.WhirHonestRegistered '
+         'FormalProof4FHE.HasteBoots.WhirHonestRepetitions '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

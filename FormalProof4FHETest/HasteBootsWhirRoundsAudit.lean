@@ -138,6 +138,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestHeader
 import all FormalProof4FHE.HasteBoots.WhirFixedAssignment
 import all FormalProof4FHE.HasteBoots.WhirHonestMultiplicity
 import all FormalProof4FHE.HasteBoots.WhirHonestRegistered
+import all FormalProof4FHE.HasteBoots.WhirHonestRepetitions
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14471,3 +14472,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistered.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistered.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRepetitions.assigned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRepetitions.assigned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRepetitions.width' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRepetitions.width
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRepetitions.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRepetitions.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRepetitions.contribution' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRepetitions.contribution
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRepetitions.regroup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRepetitions.regroup
