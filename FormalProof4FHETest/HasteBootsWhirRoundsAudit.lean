@@ -47,6 +47,7 @@ import all FormalProof4FHE.HasteBoots.WhirPreludeTrace
 import all FormalProof4FHE.HasteBoots.WhirPreludeBranch
 import all FormalProof4FHE.HasteBoots.WhirBranchReview
 import all FormalProof4FHE.HasteBoots.WhirPreludeReview
+import all FormalProof4FHE.HasteBoots.WhirReviewBudget
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
@@ -11119,3 +11120,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeReview.empty_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPreludeReview.empty_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReviewBudget.scale' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReviewBudget.scale
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReviewBudget.fits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReviewBudget.fits_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReviewBudget.allowance_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReviewBudget.allowance_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReviewBudget.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReviewBudget.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReviewBudget.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReviewBudget.guarded
