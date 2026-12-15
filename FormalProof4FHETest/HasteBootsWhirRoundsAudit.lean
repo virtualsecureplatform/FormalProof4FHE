@@ -228,6 +228,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDenseStage
 import all FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes
 import all FormalProof4FHE.HasteBoots.WhirHonestStaticChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestStaticWriter
+import all FormalProof4FHE.HasteBoots.WhirHonestEncodedReader
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16197,3 +16198,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticWriter.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticWriter.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.written' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.written
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.recovered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.recovered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.from_symbols' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.from_symbols
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.uses' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.uses
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.resized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.resized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.retained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.retained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.at_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.at_prefix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.challenges' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.challenges
