@@ -1323,6 +1323,14 @@ EXTRA = [
     "WhirGuardedWitness.rejected", "WhirGuardedWitness.risk",
     "WhirGuardedWitness.valid", "WhirGuardedWitness.determined",
     "WhirGuardedWitness.mass", "WhirGuardedWitness.transfer",
+    "WhirLogSelection.joint", "WhirLogSelection.reuse",
+    "WhirLogSelection.Case.mass", "WhirLogSelection.Case.risk",
+    "WhirLogSelection.recorded", "WhirLogSelection.fixed", "WhirLogSelection.partition",
+    "WhirLogSelection.mass", "WhirLogSelection.transfer", "WhirLogSelection.risk",
+    "WhirLogSelection.fresh", "WhirLogSelection.Case.cover", "WhirLogSelection.arbitrary",
+    "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
+    "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
+    "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
     "WhirJointWeights.protectAt", "WhirJointWeights.verify", "WhirJointWeights.numeric",
     "WhirJointWeights.Simultaneous.single", "WhirJointWeights.Simultaneous.count",
     "WhirJointWeights.Simultaneous.separate", "WhirStageRows.resolve",
@@ -1401,6 +1409,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirAuxFinish\n"
         "import FormalProof4FHE.HasteBoots.WhirLogWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirGuardedWitness\n"
+        "import FormalProof4FHE.HasteBoots.WhirLogSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1547,6 +1556,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirAuxFinish '
          'FormalProof4FHE.HasteBoots.WhirLogWitness '
          'FormalProof4FHE.HasteBoots.WhirGuardedWitness '
+         'FormalProof4FHE.HasteBoots.WhirLogSelection '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '
