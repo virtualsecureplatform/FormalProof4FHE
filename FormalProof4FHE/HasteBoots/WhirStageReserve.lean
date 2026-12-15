@@ -53,8 +53,8 @@ theorem capacity (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n ≤ 
   rw [add_assoc _ (WhirGkrBooks.risk ..) (cost q gl 19 + cost q gr 19)]
   refine add_le_add (add_le_add ?_ le_rfl) le_rfl
   exact add_le_add (add_le_add le_rfl (WhirLiftFreeze.numeric q gl gr (hq.trans (by decide)) hl hr))
-    (add_le_add le_rfl (ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num)
-      (Nat.add_le_add_left grind 67)) _))
+    ((WhirCausalExtraction.scaled_le q g).trans (add_le_add le_rfl (ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num)
+      (Nat.add_le_add_left grind 67)) _)))
 
 
 end

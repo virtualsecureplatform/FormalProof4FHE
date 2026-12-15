@@ -46,16 +46,20 @@ def Chain (u : World) (c : Cache) (a : Parent) (p : Wire k) (o : Output k) (r : 
       (responseAt q cfg.third r.third p.proof.thirdPath) (cfg.last.src (w3 pub c p)) j3 ∧
     Certified cfg.last (a3 pr pub u c p r) s3 u j3
 
+/-- Keep the command-dependent query loss until the final numerical check. -/
+def price (q g : ℕ) :=
+  min (1 / (2 : ENNReal)^(67+g)) (WhirCausalQueries.cost q g + 1 / 2^163)
+
 set_option maxHeartbeats 1200000 in
-theorem machine (hq : q ≤ 2^46) :
-    ∃ exc : Set World, law exc ≤ 1 / 2^(67+g) ∧
+theorem machine_priced (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ price q g ∧
       ∀ u ∉ exc, ∀ a p o r, Reached z pr pub q fuel init u a p o r →
         Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
   obtain ⟨e,se,he⟩ := WhirCausalQueries.detailed pr pub z q fuel init hq
   obtain ⟨f,sf,hf⟩ := WhirCausalSafety.safe pr pub z q fuel init hq
   refine ⟨e ∪ f,(measure_union_le _ _).trans
     ((add_le_add se (sf.trans (WhirCausalSafety.numeric q hq))).trans
-      (WhirCausalSafety.combined q z.grind hq)),?_⟩
+      (le_min (WhirCausalSafety.combined q z.grind hq) le_rfl)),?_⟩
   intro u outside a p o r hit
   obtain ⟨mid,rest⟩ := WhirCausalTrace.parts pr pub z q fuel init hit
   let st := prog pr pub z q fuel init
@@ -98,12 +102,12 @@ theorem machine (hq : q ≤ 2^46) :
   obtain ⟨link0,j0,c0⟩ := transfer hx rfl a0' g0 f0 u0 t0 auth (i := j1) c1.nearby c1.correct
   exact ⟨j0,j1,j2,j3,c0,link0,c1,link1,c2,link2,c3⟩
 
-theorem accepted (hq : q ≤ 2^46) :
-    ∃ exc : Set World, law exc ≤ 1 / 2^(67+g) ∧
+theorem accepted_priced (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ price q g ∧
       ∀ u ∉ exc, ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
         ∃ r, Reached z pr pub q fuel init u a p o r ∧
           Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
-  obtain ⟨e,se,he⟩ := machine pr pub z q fuel init hq
+  obtain ⟨e,se,he⟩ := machine_priced pr pub z q fuel init hq
   refine ⟨e,se,?_⟩
   intro u outside a p o ok
   let after := fun a p o => WhirForkExecution.next
@@ -113,6 +117,21 @@ theorem accepted (hq : q ≤ 2^46) :
   obtain ⟨r,run,_⟩ := split tail
   have hit : Reached z pr pub q fuel init u a p o r := ⟨ok,run.1⟩
   exact ⟨r,hit,he u outside a p o r hit⟩
+
+theorem machine (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ 1 / 2^(67+g) ∧
+      ∀ u ∉ exc, ∀ a p o r, Reached z pr pub q fuel init u a p o r →
+        Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
+  obtain ⟨e,se,he⟩ := machine_priced pr pub z q fuel init hq
+  exact ⟨e,se.trans (min_le_left _ _),he⟩
+
+theorem accepted (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ 1 / 2^(67+g) ∧
+      ∀ u ∉ exc, ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
+        ∃ r, Reached z pr pub q fuel init u a p o r ∧
+          Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
+  obtain ⟨e,se,he⟩ := accepted_priced pr pub z q fuel init hq
+  exact ⟨e,se.trans (min_le_left _ _),he⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirRoundChain

@@ -56,8 +56,13 @@ theorem oldWord (hit : Reached z pr pub q fuel init w a p o r)
 
 def cost (g : ℕ) := 1 / (2 : ENNReal)^369 + 1 / 2^(67+g)
 
-theorem detailed (hq : q ≤ 2^46) :
-    ∃ exc : Set World, law exc ≤ cost g ∧
+def scaled (q g : ℕ) := 1 / (2 : ENNReal)^369 + WhirRoundChain.price q g
+
+theorem scaled_le (q g : ℕ) : scaled q g ≤ cost g :=
+  add_le_add le_rfl (min_le_left _ _)
+
+theorem priced (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ scaled q g ∧
       ∀ u ∉ exc, ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
         let st := prog pr pub z q fuel init
         let old := oldAt (step k) st q pr etaTag o.preEta u
@@ -67,7 +72,7 @@ theorem detailed (hq : q ≤ 2^46) :
           i old d o.beta o.eta ∧
         ∃ r, Reached z pr pub q fuel init u a p o r ∧
           WhirRoundChain.Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
-  obtain ⟨f,sf,hf⟩ := WhirRoundChain.accepted pr pub z q fuel init hq
+  obtain ⟨f,sf,hf⟩ := WhirRoundChain.accepted_priced pr pub z q fuel init hq
   let bad := {u | ¬ Ready pr pub z q fuel init u}
   refine ⟨bad ∪ f,(measure_union_le _ _).trans (add_le_add
     (WhirCausalTrace.ready pr pub z q fuel init hq) sf),?_⟩
@@ -87,6 +92,20 @@ theorem detailed (hq : q ≤ 2^46) :
   rw [eq]
   obtain ⟨j,_,_,_,cert,_⟩ := chain
   exact ⟨j,cert.nearby,cert.correct⟩
+
+theorem detailed (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ cost g ∧
+      ∀ u ∉ exc, ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
+        let st := prog pr pub z q fuel init
+        let old := oldAt (step k) st q pr etaTag o.preEta u
+        let d := stage pub a p o.batch o.lin o.fold
+        let i := inst pub a p d o.beta
+        WhirForkPath.Evidence (step k) st q (markers (k := k) pub.ctx) u (aux pr pub z q)
+          i old d o.beta o.eta ∧
+        ∃ r, Reached z pr pub q fuel init u a p o r ∧
+          WhirRoundChain.Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
+  obtain ⟨e,se,he⟩ := priced pr pub z q fuel init hq
+  exact ⟨e,se.trans (scaled_le q g),he⟩
 
 theorem machine (hq : q ≤ 2^46) :
     ∃ exc : Set World, law exc ≤ cost g ∧

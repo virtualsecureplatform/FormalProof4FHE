@@ -43,7 +43,7 @@ variable {index : ℕ} (attempts : ℕ) (mode : Prelude br ks index k)
 def budget (q n gl gr b f g : ℕ) :=
   WhirGateTransfer.budget q n + WhirCacheAgreement.risk q + (q : ENNReal) * (1 / 2^174) +
     WhirGkrBooks.risk q (LiftWhirAndGkr.bjListSize b f) (LiftWhirAndGkr.bjListSize b f) +
-    (cost q gl b + cost q gr b) + WhirCausalExtraction.cost g
+    (cost q gl b + cost q gr b) + WhirCausalExtraction.scaled q g
 
 /-- The ledger constraint is automatic for any unsigned 64-bit count. -/
 theorem ledger_u64 {q n : ℕ} (hq : q ≤ 2^46) (hn : n < 2^64) :
@@ -87,8 +87,8 @@ theorem withStages (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n �
   rw [add_assoc _ (WhirGkrBooks.risk ..) (cost q gl 19 + cost q gr 19)]
   refine add_le_add ?_ le_rfl
   exact add_le_add (add_le_add le_rfl (WhirLiftFreeze.numeric q gl gr (hq.trans (by decide)) hl hr))
-    (add_le_add le_rfl (ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num)
-      (Nat.add_le_add_left grind 67)) _))
+    ((WhirCausalExtraction.scaled_le q g).trans (add_le_add le_rfl (ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num)
+      (Nat.add_le_add_left grind 67)) _)))
 
 theorem numeric (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
     (hl : gl ≤ 2^64) (hr : gr ≤ 2^64) : budget q n gl gr 19 1 g ≤ 1 / 2^81 :=
@@ -190,7 +190,7 @@ theorem logged (link : WhirTerminalMachine.Logged pr fuel attempts mode (jobs st
   obtain ⟨e,se,he⟩ := WhirLiftFreeze.machine pr fuel attempts mode stages ctx q
     (tail pow18 pr q fuel stages ctx) left right link (WhirContinuation.markers (k := k) ctx)
     (setup pow18 pr q stages ctx) (hq.trans (by decide))
-  obtain ⟨f,sf,hf⟩ := WhirCausalExtraction.detailed pr pub (geometry pow18) q fuel boot hq
+  obtain ⟨f,sf,hf⟩ := WhirCausalExtraction.priced pr pub (geometry pow18) q fuel boot hq
   refine ⟨e ∪ f,(measure_union_le _ _).trans (add_le_add se sf),?_⟩
   intro w outside a p o done
   obtain ⟨evidence,r,hit,chain⟩ := hf w (fun h => outside (.inr h)) a p o done

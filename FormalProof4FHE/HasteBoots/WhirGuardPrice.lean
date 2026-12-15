@@ -50,7 +50,7 @@ theorem compact {q n gl gr g : ℕ} (gcase : g = 17 ∨ g = 18)
   rw [add_assoc _ (WhirGkrBooks.risk ..) (cost q gl 19 + cost q gr 19)]
   refine add_le_add ?_ le_rfl
   exact add_le_add (add_le_add le_rfl (WhirLiftFreeze.numeric q gl gr (hq.trans (by decide)) hl hr))
-    le_rfl
+    (WhirCausalExtraction.scaled_le q g)
 
 theorem queries (q : ℕ) (hq : q ≤ 2^41) : WhirProbeSchedule.price q ≤ 7 / 2^90 + 1 / 2^110 := by
   have h : WhirProbeSchedule.price q ≤ WhirProbeSchedule.price (2^41) := by

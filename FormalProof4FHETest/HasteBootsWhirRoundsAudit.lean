@@ -12671,3 +12671,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.prefix_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.prefix_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.machine_priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.machine_priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.accepted_priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.accepted_priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalExtraction.scaled_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalExtraction.scaled_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalExtraction.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalExtraction.priced
