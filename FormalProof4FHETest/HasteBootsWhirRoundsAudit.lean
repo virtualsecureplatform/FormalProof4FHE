@@ -97,6 +97,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMatrix
 import all FormalProof4FHE.HasteBoots.WhirHonestWire
 import all FormalProof4FHE.HasteBoots.WhirHonestStatement
 import all FormalProof4FHE.HasteBoots.WhirHonestLoop
+import all FormalProof4FHE.HasteBoots.WhirHonestGate
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13762,3 +13763,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLoop.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLoop.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGate.causal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGate.causal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGate.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGate.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGate.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGate.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGate.consistent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGate.consistent
