@@ -231,6 +231,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStaticWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestEncodedReader
 import all FormalProof4FHE.HasteBoots.WhirHonestEncodedStage
 import all FormalProof4FHE.HasteBoots.WhirHonestEncodedPackage
+import all FormalProof4FHE.HasteBoots.WhirHonestEncodedRecipe
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16260,3 +16261,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedPackage.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedPackage.compatible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedRecipe.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedRecipe.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedRecipe.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedRecipe.compatible
