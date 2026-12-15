@@ -190,6 +190,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestChainWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestRebind
 import all FormalProof4FHE.HasteBoots.WhirHonestBranchWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan
+import all FormalProof4FHE.HasteBoots.WhirHonestPackageWriter
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15535,3 +15536,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan.local_stage' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan.local_stage
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPackageWriter.wires' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPackageWriter.wires
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPackageWriter.claims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPackageWriter.claims
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPackageWriter.payloads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPackageWriter.payloads
