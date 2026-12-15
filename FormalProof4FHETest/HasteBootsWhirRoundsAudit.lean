@@ -211,6 +211,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPreludePair
 import all FormalProof4FHE.HasteBoots.WhirHonestPackagePrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestPathHeader
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr
+import all FormalProof4FHE.HasteBoots.WhirHonestCommitPlan
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15932,3 +15933,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCommitPlan.allowed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCommitPlan.allowed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCommitPlan.matches_roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCommitPlan.matches_roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCommitPlan.header_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCommitPlan.header_eq
