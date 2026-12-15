@@ -188,6 +188,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompiledFields
 import all FormalProof4FHE.HasteBoots.WhirHonestBank
 import all FormalProof4FHE.HasteBoots.WhirHonestChainWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestRebind
+import all FormalProof4FHE.HasteBoots.WhirHonestBranchWriter
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15509,3 +15510,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRebind.bank' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRebind.bank
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.emitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.emitted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.replayed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.replayed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.sampled
