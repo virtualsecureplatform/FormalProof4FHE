@@ -163,6 +163,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestBaseRows
 import all FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit
 import all FormalProof4FHE.HasteBoots.WhirHonestPhysical
 import all FormalProof4FHE.HasteBoots.WhirHonestLayerMessages
+import all FormalProof4FHE.HasteBoots.WhirHonestLevels
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14976,3 +14977,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.checks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLevels.childValues' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLevels.childValues
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLevels.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLevels.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLevels.endpoints' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLevels.endpoints
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLevels.levels' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLevels.levels
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLevels.trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLevels.trace
