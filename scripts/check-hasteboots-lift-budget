@@ -1734,6 +1734,13 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirRadixRows.read_sub",
+    "WhirRadixRows.equal",
+    "WhirRadixRows.product",
+    "WhirRadixRows.bit",
+    "WhirRadixRows.packed",
+    "WhirRadixRows.range",
+    "WhirRadixRows.read_digit",
     "WhirStatementMiner.checked",
     "WhirStatementMiner.final_event",
     "WhirStatementMiner.exact",
@@ -2465,6 +2472,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirPathFactor\n"
         "import FormalProof4FHE.HasteBoots.WhirStatement\n"
         "import FormalProof4FHE.HasteBoots.WhirStatementMiner\n"
+        "import FormalProof4FHE.HasteBoots.WhirRadixRows\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2736,6 +2744,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirPathFactor '
          'FormalProof4FHE.HasteBoots.WhirStatement '
          'FormalProof4FHE.HasteBoots.WhirStatementMiner '
+         'FormalProof4FHE.HasteBoots.WhirRadixRows '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

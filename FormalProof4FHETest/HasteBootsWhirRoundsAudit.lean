@@ -74,6 +74,7 @@ import all FormalProof4FHE.HasteBoots.WhirMinerAudit
 import all FormalProof4FHE.HasteBoots.WhirPathFactor
 import all FormalProof4FHE.HasteBoots.WhirStatement
 import all FormalProof4FHE.HasteBoots.WhirStatementMiner
+import all FormalProof4FHE.HasteBoots.WhirRadixRows
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13215,3 +13216,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.machine_ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.machine_ideal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRadixRows.read_sub' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRadixRows.read_sub
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRadixRows.equal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRadixRows.equal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRadixRows.product' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRadixRows.product
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRadixRows.bit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRadixRows.bit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRadixRows.packed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRadixRows.packed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRadixRows.range' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRadixRows.range
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRadixRows.read_digit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRadixRows.read_digit
