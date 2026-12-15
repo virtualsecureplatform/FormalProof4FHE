@@ -134,6 +134,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGroups
 import all FormalProof4FHE.HasteBoots.WhirHonestTemplate
 import all FormalProof4FHE.HasteBoots.WhirHonestParent
 import all FormalProof4FHE.HasteBoots.WhirHonestDraws
+import all FormalProof4FHE.HasteBoots.WhirHonestHeader
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14407,3 +14408,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDraws.available' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDraws.available
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestHeader.exact_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestHeader.exact_run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestHeader.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestHeader.compiled
