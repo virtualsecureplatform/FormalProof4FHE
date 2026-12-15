@@ -183,6 +183,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSampledDeep
 import all FormalProof4FHE.HasteBoots.WhirHonestDeepFields
 import all FormalProof4FHE.HasteBoots.WhirHonestResolved
 import all FormalProof4FHE.HasteBoots.WhirHonestLogs
+import all FormalProof4FHE.HasteBoots.WhirHonestCombined
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15392,3 +15393,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogs.extend' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLogs.extend
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCombined.observed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCombined.observed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCombined.stage' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCombined.stage
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCombined.combined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCombined.combined
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCombined.agrees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCombined.agrees
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCombined.prelude' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCombined.prelude
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCombined.fields' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCombined.fields
