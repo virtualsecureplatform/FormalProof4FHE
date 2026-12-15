@@ -1417,6 +1417,7 @@ EXTRA = [
     "WhirPreludeTrace.change_world",
     "WhirPreludeTrace.apply_good",
     "WhirPreludeTrace.of_link",
+    "WhirPreludeJoint.localized",
     "WhirRoundChain.machine",
     "WhirRoundChain.accepted",
     "WhirRoundWitness.near",

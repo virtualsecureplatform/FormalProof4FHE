@@ -11145,3 +11145,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirStageReserve.capacity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirStageReserve.capacity
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeJoint.localized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeJoint.localized

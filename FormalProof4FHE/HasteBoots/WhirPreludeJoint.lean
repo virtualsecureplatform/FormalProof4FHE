@@ -35,22 +35,21 @@ theorem guarded (hq : q ≤ 2^46) :
   WhirCausalVerifier.logged pow18 pr q fuel attempts _ stages ctx left right
     (WhirPreludeObserved.logged pr fuel attempts mode (jobs stages)) hq
 
-/-- The unmodified pipeline only incurs extra loss on accepted runs
-where the local prelude check fails. -/
-theorem unchanged (hq : q ≤ 2^46) :
-    Joint pow18 pr q fuel attempts mode stages ctx left right
-      (budget q n gl gr b f (if pow18 then 18 else 17) +
-        law (loss pr fuel attempts mode (jobs stages) q
-          (publicData ctx (registered (design (jobs stages)))) (tail pow18 pr q fuel stages ctx))) := by
+/-- Separate the base exception from missing evidence so other checks
+on the same history can share a single loss event. -/
+theorem localized (hq : q ≤ 2^46) :
+    let prog := program pow18 pr q fuel attempts mode stages ctx
+    ∃ e : Set World, law e ≤ budget q n gl gr b f (if pow18 then 18 else 17) ∧
+      ∀ w ∉ e, WhirPreludeTrace.Good pr fuel attempts mode (jobs stages) w →
+        ∀ a p o, (history (WhirRepresentative.step k) q prog w).1 = .inr (some (a,p,o)) →
+          Report (index := index) pow18 pr q fuel attempts stages ctx left right prog w a p o ∧
+          RoundReport pow18 pr q fuel stages ctx prog w a p o := by
   obtain ⟨e,sz,good⟩ := guarded pow18 pr q fuel attempts mode stages ctx left right hq
   let pub := publicData ctx (registered (design (jobs stages)))
   let after := tail pow18 pr q fuel stages ctx
-  let bad := loss pr fuel attempts mode (jobs stages) q pub after
   let prog := program pow18 pr q fuel attempts mode stages ctx
-  refine ⟨e ∪ bad,(measure_union_le _ _).trans (add_le_add sz le_rfl),?_⟩
-  intro w outside a p o completed
-  have ok : WhirPreludeTrace.Good pr fuel attempts mode (jobs stages) w :=
-    by_contra fun fail => outside (.inr ⟨⟨_,completed⟩,fail⟩)
+  refine ⟨e,sz,?_⟩
+  intro w outside ok a p o completed
   let checked := original pr fuel attempts (guardMode pr fuel attempts mode (jobs stages))
     (jobs stages) pub after
   have eq : (run checked (shared w)).run = (run prog (shared w)).run :=
@@ -58,7 +57,7 @@ theorem unchanged (hq : q ≤ 2^46) :
   have hit : (history (WhirRepresentative.step k) q checked w).1 = .inr (some (a,p,o)) := by
     rw [done,eq]
     exact (done q _).mp completed
-  obtain ⟨got,chain⟩ := good w (fun hx => outside (.inl hx)) a p o hit
+  obtain ⟨got,chain⟩ := good w outside a p o hit
   change Report (index := index) pow18 pr q fuel attempts stages ctx left right checked w a p o at got
   change RoundReport pow18 pr q fuel stages ctx checked w a p o at chain
   have he : (run checked (shared w)).run.2 = (run prog (shared w)).run.2 := congrArg Prod.snd eq
@@ -72,6 +71,23 @@ theorem unchanged (hq : q ≤ 2^46) :
   · dsimp only [RoundReport] at chain ⊢
     rw [cache_same q he] at chain
     exact chain
+
+/-- The unmodified pipeline only incurs extra loss on accepted runs
+where the local prelude check fails. -/
+theorem unchanged (hq : q ≤ 2^46) :
+    Joint pow18 pr q fuel attempts mode stages ctx left right
+      (budget q n gl gr b f (if pow18 then 18 else 17) +
+        law (loss pr fuel attempts mode (jobs stages) q
+          (publicData ctx (registered (design (jobs stages)))) (tail pow18 pr q fuel stages ctx))) := by
+  obtain ⟨e,sz,good⟩ := localized pow18 pr q fuel attempts mode stages ctx left right hq
+  let pub := publicData ctx (registered (design (jobs stages)))
+  let after := tail pow18 pr q fuel stages ctx
+  let bad := loss pr fuel attempts mode (jobs stages) q pub after
+  refine ⟨e ∪ bad,(measure_union_le _ _).trans (add_le_add sz le_rfl),?_⟩
+  intro w outside a p o completed
+  have ok : WhirPreludeTrace.Good pr fuel attempts mode (jobs stages) w :=
+    by_contra fun fail => outside (.inr ⟨⟨_,completed⟩,fail⟩)
+  exact good w (fun hx => outside (.inl hx)) ok a p o completed
 
 theorem certified (cert : WhirPreludeObserved.Certificate pr fuel attempts mode (jobs stages))
     (hq : q ≤ 2^46) :
