@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestStageSampler.exact_run",
+    "WhirHonestStageSampler.passed",
+    "WhirHonestStageSampler.mask",
     "WhirHonestRetryProver.sampled",
     "WhirHonestRetryProver.nonzero",
     "WhirHonestRetryProver.messages",
@@ -3013,6 +3016,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestRetries\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestPadding\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRetryProver\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStageSampler\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3380,6 +3384,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestRetries '
          'FormalProof4FHE.HasteBoots.WhirHonestPadding '
          'FormalProof4FHE.HasteBoots.WhirHonestRetryProver '
+         'FormalProof4FHE.HasteBoots.WhirHonestStageSampler '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

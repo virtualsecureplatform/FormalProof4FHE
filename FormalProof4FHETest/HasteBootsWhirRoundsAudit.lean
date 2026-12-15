@@ -170,6 +170,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestArithmetic
 import all FormalProof4FHE.HasteBoots.WhirHonestRetries
 import all FormalProof4FHE.HasteBoots.WhirHonestPadding
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryProver
+import all FormalProof4FHE.HasteBoots.WhirHonestStageSampler
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15119,3 +15120,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryProver.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryProver.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageSampler.exact_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageSampler.exact_run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageSampler.passed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageSampler.passed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageSampler.mask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageSampler.mask
