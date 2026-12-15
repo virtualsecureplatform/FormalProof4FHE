@@ -1763,6 +1763,7 @@ EXTRA = [
     "WhirPbsCase.machine_ideal",
     "WhirPbsPlacement.row",
     "WhirPbsPlacement.mul",
+    "WhirPbsPlacement.at_position",
     "WhirPbsPlacement.present",
     "WhirPbsPlacement.registered",
     "WhirPbsPlacement.package_registered",

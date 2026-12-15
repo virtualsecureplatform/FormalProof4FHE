@@ -13379,6 +13379,10 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsPlacement.mul
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsPlacement.at_position' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsPlacement.at_position
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsPlacement.present' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsPlacement.present

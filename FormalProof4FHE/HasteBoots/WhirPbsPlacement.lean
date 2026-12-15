@@ -91,6 +91,21 @@ def Available :=
   Function.Injective (fun i : Fin block.mul.length => (block.mul.get i).idx) ∧
   ∀ p ∈ block.mul, gateEnd j ≤ p.idx.val
 
+theorem at_position (i : Fin block.rows.length) :
+    (place j s a b left right block space).equations (pos j s block space i) =
+      (block.rows.get i).row := by
+  have after : rightSlot j s < pos j s block space i := Nat.lt_add_right _ (Nat.lt_succ_self _)
+  unfold place
+  rw [row (write j s block space) (reserve j s block space) a b left right _ after]
+  change (patchedRow (patch block (pos j s block space))
+    (WhirTopCircuit.base (design j.layout.plan))
+    ((patch block (pos j s block space)).pos i)).row = _
+  have inj : Function.Injective (pos j s block space) :=
+    fun _ _ h => Fin.ext (Nat.add_left_cancel (congrArg Fin.val h))
+  have inj' : Function.Injective (patch block (pos j s block space)).pos := inj
+  rw [patchedRow,inj'.extend_apply]
+  rfl
+
 theorem present (ok : Available j block) :
     Present (place j s a b left right block space) block := by
   constructor
@@ -108,18 +123,7 @@ theorem present (ok : Available j block) :
     rfl
   · intro x hx
     obtain ⟨i,rfl⟩ := List.mem_iff_get.mp hx
-    refine ⟨pos j s block space i,?_⟩
-    have after : rightSlot j s < pos j s block space i := Nat.lt_add_right _ (Nat.lt_succ_self _)
-    unfold place
-    rw [row (write j s block space) (reserve j s block space) a b left right _ after]
-    change (patchedRow (patch block (pos j s block space))
-      (WhirTopCircuit.base (design j.layout.plan))
-      ((patch block (pos j s block space)).pos i)).row = _
-    have inj : Function.Injective (pos j s block space) :=
-      fun _ _ h => Fin.ext (Nat.add_left_cancel (congrArg Fin.val h))
-    have inj' : Function.Injective (patch block (pos j s block space)).pos := inj
-    rw [patchedRow,inj'.extend_apply]
-    rfl
+    exact ⟨pos j s block space i,at_position j s a b left right block space i⟩
 
 theorem registered (x : Claim) (layout : Layout m x.n)
     (room : (rightSlot j s).val + 1 + (compile x layout).rows.length ≤ n)
