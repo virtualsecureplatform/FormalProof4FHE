@@ -1,6 +1,7 @@
 module
 import all FormalProof4FHE.HasteBoots.WhirSelectionProfile
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveSearch
+import all FormalProof4FHE.HasteBoots.WhirAdaptiveInputs
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10246,3 +10247,46 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch.no_extra' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveSearch.no_extra
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveInputs.calibrated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveInputs.calibrated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveInputs.adaptive_match' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveInputs.adaptive_match
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveInputs.override_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveInputs.override_bound
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle OracleProgram WhirLogSelection WhirAdaptiveInputs
+
+-- Even a candidate never read by the selector consumes a trial.
+example (p : Program Input)
+    (len : ∀ l ∈ WhirPreludeCases.logs (record p), l.length ≤ 255) :
+    law (passes p 64) ≤ 1 / 2^10 ∧ law (passes p 128) ≤ 1 / 2^9 := by
+  obtain ⟨a,b⟩ := calibrated p _ (from_length p 255 len)
+  constructor
+  · refine a.trans_eq ?_
+    apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+    norm_num
+  · refine b.trans_eq ?_
+    apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+    norm_num
+
+-- One more byte covers the cost of searching 256 candidate inputs.
+example (p : Program Input) (cost : Budget p 256) (off : Input → ℕ)
+    (needle : Input → Fin 11 → Byte) (c : Case) (extra : Input → Program Case) :
+    law (WhirLogSelection.failure
+      (WhirAdaptiveInputs.override p off needle (.pure c) extra)) ≤ 1 / 2^79 := by
+  refine (WhirAdaptiveInputs.override_bound p off needle (.pure c) extra 256 cost).trans ?_
+  have base : law (WhirLogSelection.failure (.pure c)) ≤ 1 / 2^80 := c.risk
+  refine (add_le_add base le_rfl).trans ?_
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  simp (disch := finiteness) only [ENNReal.toReal_add]
+  norm_num
+
+end
