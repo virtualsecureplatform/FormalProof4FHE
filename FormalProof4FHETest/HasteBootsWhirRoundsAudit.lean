@@ -75,6 +75,7 @@ import all FormalProof4FHE.HasteBoots.WhirPathFactor
 import all FormalProof4FHE.HasteBoots.WhirStatement
 import all FormalProof4FHE.HasteBoots.WhirStatementMiner
 import all FormalProof4FHE.HasteBoots.WhirRadixRows
+import all FormalProof4FHE.HasteBoots.WhirPbsRows
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13244,3 +13245,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRadixRows.read_digit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRadixRows.read_digit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRows.read_convolution' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRows.read_convolution
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRows.read_increment' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRows.read_increment
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRows.switched' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRows.switched
