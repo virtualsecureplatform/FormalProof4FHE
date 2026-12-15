@@ -157,6 +157,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateBounds
 import all FormalProof4FHE.HasteBoots.WhirHonestLinearRows
 import all FormalProof4FHE.HasteBoots.WhirHonestPrefixRows
 import all FormalProof4FHE.HasteBoots.WhirHonestSeparation
+import all FormalProof4FHE.HasteBoots.WhirHonestGkrRows
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14834,3 +14835,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeparation.blank' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSeparation.blank
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrRows.fraction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrRows.fraction
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrRows.top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrRows.top
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrRows.layer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrRows.layer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrRows.rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrRows.rows
