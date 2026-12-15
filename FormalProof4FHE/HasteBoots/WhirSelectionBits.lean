@@ -259,14 +259,12 @@ theorem bits (r l : Trace) (k : ℕ) (charge : Coordinate → ℕ)
   rw [Finset.prod_const,Finset.prod_mul_distrib,Finset.prod_pow_eq_pow_sum] at h
   exact h.trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by decide) total))
 
-/-- For a selector depending only on the low b bits, the remaining
-bits can range freely over a full residue class. -/
-theorem low (r : Trace) (c : Coordinate) (b : ℕ) (hb : b ≤ 8)
-    (depends : ∀ x : Byte, x.val % 2^b = (tape r c).val % 2^b →
-      ∀ w : World, Function.update w c (tape r c) ∈ eligible pick r →
-        Function.update w c x ∈ eligible pick r) :
-    256 ≤ 2^b * (alternatives pick r c).card := by
-  let u := (tape r c).val % 2^b
+/-- A byte residue class modulo a power of two fits in any set
+containing all the values with those low bits. -/
+theorem low_count (v : Byte) (values : Finset Byte) (b : ℕ) (hb : b ≤ 8)
+    (contains : ∀ x : Byte, x.val % 2^b = v.val % 2^b → x ∈ values) :
+    256 ≤ 2^b * values.card := by
+  let u := v.val % 2^b
   have pos : 0 < (2:ℕ)^b := by positivity
   have small : u < 2^b := Nat.mod_lt _ pos
   have eq : 2^(8-b) * 2^b = (256:ℕ) := by
@@ -277,11 +275,11 @@ theorem low (r : Trace) (c : Coordinate) (b : ℕ) (hb : b ≤ 8)
       have h := Nat.mul_le_mul_right (2^b) i.isLt
       rw [Nat.succ_mul,eq] at h
       omega⟩
-  have ok (i) : byteAt i ∈ alternatives pick r c := by
-    refine Finset.mem_filter.mpr ⟨Finset.mem_univ _,depends _ ?_⟩
+  have ok (i) : byteAt i ∈ values := by
+    apply contains
     change (i.val * 2^b + u) % 2^b = u
     rw [Nat.mul_comm i.val,Nat.mul_add_mod,Nat.mod_eq_of_lt small]
-  let f : Fin (2^(8-b)) → ↥(alternatives pick r c) := fun i => ⟨byteAt i,ok i⟩
+  let f : Fin (2^(8-b)) → ↥(values) := fun i => ⟨byteAt i,ok i⟩
   have inj : Function.Injective f := by
     intro i j same
     have h : i.val * 2^b + u = j.val * 2^b + u := congrArg (fun a => a.val.val) same
@@ -290,6 +288,16 @@ theorem low (r : Trace) (c : Coordinate) (b : ℕ) (hb : b ≤ 8)
   rw [Fintype.card_fin,Fintype.card_coe] at count
   rw [← eq,mul_comm]
   exact Nat.mul_le_mul_left _ count
+
+/-- For a selector depending only on the low b bits, the remaining
+bits can range freely over a full residue class. -/
+theorem low (r : Trace) (c : Coordinate) (b : ℕ) (hb : b ≤ 8)
+    (depends : ∀ x : Byte, x.val % 2^b = (tape r c).val % 2^b →
+      ∀ w : World, Function.update w c (tape r c) ∈ eligible pick r →
+        Function.update w c x ∈ eligible pick r) :
+    256 ≤ 2^b * (alternatives pick r c).card := by
+  exact low_count (tape r c) _ b hb fun x h =>
+    Finset.mem_filter.mpr ⟨Finset.mem_univ _,depends x h⟩
 
 theorem low_bits (k : ℕ) (charge : Trace → Coordinate → ℕ)
     (small : ∀ r ∈ possible pick, ∀ l ∈ paths pick r, live pick r l →
