@@ -107,6 +107,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSiblings
 import all FormalProof4FHE.HasteBoots.WhirHonestTree
 import all FormalProof4FHE.HasteBoots.WhirHonestQueries
 import all FormalProof4FHE.HasteBoots.WhirHonestBase
+import all FormalProof4FHE.HasteBoots.WhirHonestRound
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13889,15 +13890,15 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiled.compiled
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.singleton' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.singleton' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.singleton
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.consume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.consume' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.consume
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.source' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.source' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.source
 
@@ -13909,11 +13910,11 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.smaller
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.last' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.last
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.hashed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.hashed' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.hashed
 
@@ -13929,7 +13930,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.leaves_ok
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.zipped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.zipped' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.zipped
 
@@ -13949,7 +13950,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.exchanged
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueries.lookup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueries.lookup' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.lookup
 
@@ -13957,18 +13958,38 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.accepted
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.count' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBase.count
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.read_group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.read_group' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBase.read_group
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.read_mask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.read_mask' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBase.read_mask
 
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBase.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRound.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRound.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRound.complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRound.complete
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRound.extension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRound.extension
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRound.bindings' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRound.bindings
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRound.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRound.first
