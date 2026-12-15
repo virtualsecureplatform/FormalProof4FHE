@@ -165,6 +165,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPhysical
 import all FormalProof4FHE.HasteBoots.WhirHonestLayerMessages
 import all FormalProof4FHE.HasteBoots.WhirHonestLevels
 import all FormalProof4FHE.HasteBoots.WhirHonestFractionWords
+import all FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15006,3 +15007,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFractionWords.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFractionWords.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.issued' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.issued
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.folds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.folds
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.root
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.checks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic.trace

@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestStageArithmetic.issued",
+    "WhirHonestStageArithmetic.folds",
+    "WhirHonestStageArithmetic.root",
+    "WhirHonestStageArithmetic.terminal",
+    "WhirHonestStageArithmetic.checks",
+    "WhirHonestStageArithmetic.trace",
     "WhirHonestFractionWords.rootNonzero",
     "WhirHonestFractionWords.read",
     "WhirHonestLevels.childValues",
@@ -2981,6 +2987,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestLayerMessages\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLevels\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestFractionWords\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3343,6 +3350,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages '
          'FormalProof4FHE.HasteBoots.WhirHonestLevels '
          'FormalProof4FHE.HasteBoots.WhirHonestFractionWords '
+         'FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
