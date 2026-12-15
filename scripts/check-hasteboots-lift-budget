@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirPbsHonest.path",
+    "WhirPbsHonest.solved",
+    "WhirPbsHonest.witness",
     "WhirPbsWitness.reads",
     "WhirPbsWitness.diff",
     "WhirPbsWitness.inc",
@@ -2540,6 +2543,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirPbsCase\n"
         "import FormalProof4FHE.HasteBoots.WhirPbsWord\n"
         "import FormalProof4FHE.HasteBoots.WhirPbsWitness\n"
+        "import FormalProof4FHE.HasteBoots.WhirPbsHonest\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2821,6 +2825,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirPbsCase '
          'FormalProof4FHE.HasteBoots.WhirPbsWord '
          'FormalProof4FHE.HasteBoots.WhirPbsWitness '
+         'FormalProof4FHE.HasteBoots.WhirPbsHonest '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
