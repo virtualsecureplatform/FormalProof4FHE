@@ -1259,6 +1259,12 @@ EXTRA = [
     "WhirExtractionReplay.mass", "WhirExtractionReplay.compare",
     "WhirExtractionReplay.same_failure", "WhirExtractionReplay.transfer",
     "WhirExtractionReplay.accepted_transfer_joint", "WhirExtractionReplay.transfer_joint",
+    "WhirByteTransfer.included", "WhirByteTransfer.telescoping",
+    "WhirByteTransfer.order_set", "WhirByteTransfer.contains",
+    "WhirByteTransfer.only_stream", "WhirByteTransfer.below",
+    "WhirByteTransfer.accumulated", "WhirByteTransfer.local_bound",
+    "WhirByteTransfer.fresh", "WhirByteTransfer.loss_zero",
+    "WhirByteTransfer.ideal", "WhirByteTransfer.extraction",
 ]
 
 
@@ -1310,6 +1316,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirLiftCache\n"
         "import FormalProof4FHE.HasteBoots.NTTRootCheck\n"
         "import FormalProof4FHE.HasteBoots.WhirStreamLaw\n"
+        "import FormalProof4FHE.HasteBoots.WhirByteTransfer\n"
         "import FormalProof4FHE.HasteBoots.WhirStageOffsets\n"
         "import FormalProof4FHE.HasteBoots.WhirStageSerde\n"
         "import FormalProof4FHE.HasteBoots.WhirPlanBudget\n"
@@ -1447,6 +1454,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirStageOffsets '
          'FormalProof4FHE.HasteBoots.WhirStageSerde '
          'FormalProof4FHE.HasteBoots.WhirStreamLaw '
+         'FormalProof4FHE.HasteBoots.WhirByteTransfer '
          'FormalProof4FHE.HasteBoots.NativeGoldCoefficientsQuery '
          'FormalProof4FHE.HasteBoots.NTTRootCheck '
          'FormalProof4FHE.HasteBoots.RejectionSampling '
