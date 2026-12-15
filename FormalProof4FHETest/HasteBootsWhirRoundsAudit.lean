@@ -13,6 +13,7 @@ import all FormalProof4FHE.HasteBoots.WhirGroundAgreement
 import all FormalProof4FHE.HasteBoots.WhirPartialQueries
 import all FormalProof4FHE.HasteBoots.WhirQueryBits
 import all FormalProof4FHE.HasteBoots.WhirPriorQueries
+import all FormalProof4FHE.HasteBoots.WhirSequentialQueries
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10516,3 +10517,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPriorQueries.adaptive_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPriorQueries.adaptive_bits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSequentialQueries.safe' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSequentialQueries.safe
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSequentialQueries.failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSequentialQueries.failure
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSequentialQueries.uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSequentialQueries.uniform
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSequentialQueries.sequential' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSequentialQueries.sequential
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle NativeTranscript ObservationReplay WhirQueryBits
+
+-- Offset 1 exposes only five useful bits of a 13-bit draw.
+example (x : Input) (a : Byte) :
+    cost 13 [.output x 1 [a]] x (0 : Fin 1) = 5 := by
+  have eq : WhirLogSelection.seen [.output x 1 [a]] = {.inl (x,1)} := by
+    simp [WhirLogSelection.seen,WhirSharedMachine.view,footprint,coordinates]
+  simp [cost,Fin.sum_univ_succ,width,WhirPartialQueries.coord,eq]
+
+-- Offset 2 is already outside the retained mask.
+example (x : Input) (a : Byte) :
+    cost 13 [.output x 2 [a]] x (0 : Fin 1) = 0 := by
+  have eq : WhirLogSelection.seen [.output x 2 [a]] = {.inl (x,2)} := by
+    simp [WhirLogSelection.seen,WhirSharedMachine.view,footprint,coordinates]
+  simp [cost,Fin.sum_univ_succ,width,WhirPartialQueries.coord,eq]
+
+end
