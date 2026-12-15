@@ -312,6 +312,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCovered
 import all FormalProof4FHE.HasteBoots.WhirHonestQuadratic
 import all FormalProof4FHE.HasteBoots.WhirHonestMining
 import all FormalProof4FHE.HasteBoots.WhirHonestPostStage
+import all FormalProof4FHE.HasteBoots.WhirHonestPostChain
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17321,3 +17322,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostStage.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPostStage.budget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostChain.computedRoot' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostChain.computedRoot
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostChain.computedFinal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostChain.computedFinal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostChain.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostChain.bounded
