@@ -124,6 +124,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStage
 import all FormalProof4FHE.HasteBoots.WhirHonestChain
 import all FormalProof4FHE.HasteBoots.WhirHonestReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestInstall
+import all FormalProof4FHE.HasteBoots.WhirHonestFailure
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14241,3 +14242,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstall.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestInstall.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFailure.rejected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFailure.rejected
