@@ -1,0 +1,394 @@
+namespace lift_budget.AuxJoint
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirTableSlots (Tables order)
+open WhirGoldFour (K)
+open AuxCursor (Slot Trial Strategy)
+open AuxOracle (Addr)
+open AuxPad (Leaf)
+open AuxMixed (Stage)
+open StagedFFT (F)
+open MaskedGroups (Layout)
+open MaskedBatch (blocks)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {r n l p q : ℕ} {P T : Type}
+
+open InputIndexedOracle (World law)
+open MeasureTheory
+open AuxContext (Pair)
+
+namespace Retry
+open InputIndexedOracle (Coordinate)
+variable {S D : Type}
+
+namespace Process
+variable (pfx : Process S D)
+
+/-- Only executions that will eventually stop contribute to the missing
+    observations at a finite cutoff. -/
+def late (i : ℕ) := pfx.pending i \ pfx.diverges
+
+theorem diverges_measurable : MeasurableSet pfx.diverges := by
+  have eq : pfx.diverges = ⋂ i, pfx.pending i := by
+    ext u
+    exact Set.mem_iInter.symm
+  rw [eq]
+  exact MeasurableSet.iInter pfx.pending_measurable
+
+theorem late_mass (i : ℕ) :
+    law (pfx.late i) = (∑ z ∈ pfx.logs i, (256 : ENNReal)⁻¹ ^ z.2.card) - law pfx.diverges := by
+  rw [← pfx.pending_exact,late]
+  exact measure_sdiff (fun _ h => h i) pfx.diverges_measurable.nullMeasurableSet (measure_ne_top _ _)
+
+theorem late_limit :
+    Filter.Tendsto (fun i => law (pfx.late i)) Filter.atTop (nhds 0) := by
+  have eq : (⋂ i, pfx.late i) = ∅ := by
+    refine Set.eq_empty_of_forall_notMem ?_
+    intro u m
+    exact (Set.mem_iInter.mp m 0).2 (fun i => (Set.mem_iInter.mp m i).1)
+  have anti : Antitone pfx.late := by
+    intro i j le u h
+    exact ⟨pfx.pending_anti le h.1,h.2⟩
+  have t := tendsto_measure_iInter_atTop (μ := law) (s := pfx.late)
+    (fun i => ((pfx.pending_measurable i).diff pfx.diverges_measurable).nullMeasurableSet)
+    anti ⟨0,measure_ne_top _ _⟩
+  rw [eq,measure_empty] at t
+  exact t
+
+def outcomes (i : ℕ) : Finset pfx.results :=
+  let f := fun d : pfx.results => (Sum.inr d.val : S ⊕ D)
+  have inj : Function.Injective f := fun _ _ e => Subtype.ext (Sum.inr.inj e)
+  ((pfx.cut i).outputs.finite_toSet.preimage inj.injOn).toFinset
+
+theorem outcome_iff (i : ℕ) (d : pfx.results) :
+    d ∈ pfx.outcomes i ↔ ∃ u, (Reads.run u (pfx.cut i)).1 = .inr d.val := by
+  simp only [outcomes,Set.Finite.mem_toFinset,Set.mem_preimage,Finset.mem_coe,Reads.output_iff]
+
+/-- Sum the exact masses of logs passing a test on the result and queried bytes. -/
+def massAt (i : ℕ) (test : (S ⊕ D) × Finset Coordinate → Prop) :=
+  ∑ z ∈ (pfx.cut i).record.finite_range.toFinset.filter (fun z => test (z.1.1,z.2)),
+    (256 : ENNReal)⁻¹ ^ z.2.card
+
+theorem exact_mass (i : ℕ) (test : (S ⊕ D) × Finset Coordinate → Prop) :
+    law {u | test (Reads.run u (pfx.cut i))} = pfx.massAt i test := by
+  let program := pfx.cut i
+  let paths := program.record.finite_range.toFinset.filter (fun z => test (z.1.1,z.2))
+  have cover : {u | test (Reads.run u program)} = ⋃ z ∈ paths, program.logEvent z := by
+    ext u
+    simp only [Set.mem_ofPred_eq,Set.mem_iUnion]
+    constructor
+    · intro m
+      rw [← (program.record_run u).1] at m
+      exact ⟨_,Finset.mem_filter.mpr ⟨by simp,m⟩,rfl⟩
+    · rintro ⟨z,h,log⟩
+      change Reads.run u program.record = z at log
+      rw [← (program.record_run u).1,log]
+      exact (Finset.mem_filter.mp h).2
+  change law {u | test (Reads.run u program)} = _
+  rw [cover,measure_biUnion_finset]
+  · refine Finset.sum_congr rfl fun z hz => program.log_mass z ?_
+    simpa using (Finset.mem_filter.mp hz).1
+  · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ a b => ne (Eq.trans (Eq.symm a) b)
+  · exact fun z _ => program.record.measurable (· = z)
+
+section Observations
+variable {Z : Type} (ok : pfx.results → Prop) [DecidablePred ok]
+    (run : ∀ h, ok h → Z → Set World) (reject : pfx.results → Bool) (out : Bool)
+
+theorem before_mono (z : Z) : Monotone (fun i => pfx.before i ok run reject out z) := by
+  intro i j le u m
+  obtain ⟨d,done,test⟩ := Set.mem_iUnion.mp m
+  refine Set.mem_iUnion.mpr ⟨d,?_,test⟩
+  change (Reads.run u (pfx.cut j)).1 = .inr d.val
+  rw [pfx.persistent u d.val le done]
+  exact done
+
+theorem before_limit (z : Z) :
+    Filter.Tendsto (fun i => law (pfx.before i ok run reject out z)) Filter.atTop
+      (nhds (law (pfx.observe ok run reject out z))) := by
+  have eq : (⋃ i, pfx.before i ok run reject out z) = pfx.observe ok run reject out z := by
+    refine Set.Subset.antisymm (Set.iUnion_subset (fun i =>
+      (pfx.cutoff i ok run reject out z).1)) ?_
+    intro u m
+    obtain ⟨d,⟨i,done⟩,test⟩ := Set.mem_iUnion.mp m
+    exact Set.mem_iUnion.mpr ⟨i,Set.mem_iUnion.mpr ⟨d,done,test⟩⟩
+  rw [← eq]
+  exact tendsto_measure_iUnion_atTop (pfx.before_mono ok run reject out z)
+
+theorem late_bound (z : Z) (i : ℕ) :
+    law (pfx.observe ok run reject out z) ≤
+      law (pfx.before i ok run reject out z) + law (pfx.late i) := by
+  refine (measure_mono ?_).trans (measure_union_le _ _)
+  intro u h
+  obtain ⟨d,m,t⟩ := Set.mem_iUnion.mp h
+  cases state : (Reads.run u (pfx.cut i)).1 with
+  | inl s =>
+    refine Or.inr ⟨⟨s,state⟩,?_⟩
+    intro stuck
+    obtain ⟨j,hj⟩ := m
+    obtain ⟨a,ha⟩ := stuck j
+    rw [hj] at ha
+    contradiction
+  | inr e =>
+    have same := pfx.unique u e d.val ⟨i,state⟩ m
+    exact Or.inl (Set.mem_iUnion.mpr ⟨d,state.trans (congrArg Sum.inr same),t⟩)
+
+variable [Fintype Z]
+
+theorem before_partition (i : ℕ) (cost : ∀ h, ok h → ENNReal)
+    (safe : ∀ h (pass : ok h),
+      ∑ z, law ({u | (Reads.run u (pfx.cut i)).1 = .inr h.val} ∩ run h pass z) ≤ cost h pass) :
+    ∑ z, law (pfx.before i ok run reject out z) ≤
+      ∑ h ∈ pfx.outcomes i, keyCost Z (fun d : pfx.results =>
+        pfx.massAt i (fun y => y.1 = .inr d.val)) ok cost reject out h := by
+  let event := fun (z : Z) (d : pfx.results) =>
+    {u | (Reads.run u (pfx.cut i)).1 = .inr d.val} ∩ checkedEvent ok run reject out d z
+  have per (z : Z) : law (pfx.before i ok run reject out z) ≤
+      ∑ h ∈ pfx.outcomes i, law (event z h) := by
+    refine (measure_mono ?_).trans (measure_biUnion_finset_le (pfx.outcomes i) (event z))
+    intro u m
+    obtain ⟨d,h⟩ := Set.mem_iUnion.mp m
+    exact Set.mem_iUnion.mpr ⟨d,Set.mem_iUnion.mpr ⟨(pfx.outcome_iff i d).mpr ⟨u,h.1⟩,h⟩⟩
+  refine (Finset.sum_le_sum (fun z _ => per z)).trans ?_
+  rw [Finset.sum_comm]
+  refine Finset.sum_le_sum fun d _ => ?_
+  by_cases pass : ok d
+  · simp only [event,checkedEvent,keyCost,pass,↓reduceDIte]
+    exact safe d pass
+  · simp only [event,checkedEvent,keyCost,pass,↓reduceDIte]
+    rw [← pfx.exact_mass]
+    by_cases eq : reject d = out <;> simp [eq,nsmul_eq_mul]
+
+theorem completed_bound (cost : ℕ → ENNReal)
+    (safe : ∀ i, ∑ z, law (pfx.before i ok run reject out z) ≤ cost i) :
+    let observed := ∑ z, law (pfx.observe ok run reject out z)
+    observed ≤ (⨆ i, cost i) ∧
+    ∀ i, observed ≤ cost i + Fintype.card Z * law (pfx.late i) := by
+  intro observed
+  constructor
+  · have lim := tendsto_finsetSum Finset.univ (fun z _ => pfx.before_limit ok run reject out z)
+    exact le_of_tendsto_of_tendsto lim tendsto_const_nhds
+      (Filter.Eventually.of_forall fun i => (safe i).trans (le_iSup cost i))
+  · intro i
+    refine (Finset.sum_le_sum (fun z _ => pfx.late_bound ok run reject out z i)).trans ?_
+    rw [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
+    exact add_le_add (safe i) le_rfl
+
+end Observations
+
+/-- Returning to the same state in a fixed oracle world repeats the
+    future sequence of states. The recorded read sets may differ. -/
+theorem repeat_state (u : World) (i j : ℕ)
+    (same : (Reads.run u (pfx.cut i)).1 = (Reads.run u (pfx.cut j)).1) (t : ℕ) :
+    (Reads.run u (pfx.cut (i+t))).1 = (Reads.run u (pfx.cut (j+t))).1 := by
+  induction t with
+  | zero => exact same
+  | succ t ih =>
+    simp only [cut,Reads.run_bind]
+    exact congrArg (fun state => (Reads.run u (pfx.advance state)).1) ih
+
+theorem cycle (u : World) (i j : ℕ) (lt : i < j)
+    (pending : u ∈ pfx.pending j)
+    (same : (Reads.run u (pfx.cut i)).1 = (Reads.run u (pfx.cut j)).1) :
+    u ∈ pfx.diverges := by
+  intro k
+  induction k using Nat.strong_induction_on with
+  | h k ih =>
+    by_cases le : k ≤ j
+    · exact pfx.pending_anti le pending
+    have eq := pfx.repeat_state u i j same (k-j)
+    rw [Nat.add_sub_of_le (by omega : j ≤ k)] at eq
+    obtain ⟨s,hs⟩ := ih (i+(k-j)) (by omega)
+    exact ⟨s,eq.symm.trans hs⟩
+
+def simple (i : ℕ) (u : World) :=
+  ∀ j k, j < k → k ≤ i → (Reads.run u (pfx.cut j)).1 ≠ (Reads.run u (pfx.cut k)).1
+
+theorem late_simple (i : ℕ) (u : World) (m : u ∈ pfx.late i) : pfx.simple i u :=
+  fun j k lt le same => m.2 (pfx.cycle u j k lt (pfx.pending_anti le m.1) same)
+
+theorem finite_cutoff [Fintype S] : pfx.late (Fintype.card S) = ∅ := by
+  refine Set.eq_empty_of_forall_notMem ?_
+  intro u hu
+  have states (i : Fin (Fintype.card S + 1)) : ∃ s, (Reads.run u (pfx.cut i.val)).1 = .inl s :=
+    pfx.pending_anti (Nat.le_of_lt_succ i.isLt) hu.1
+  choose state hs using states
+  have free := pfx.late_simple _ u hu
+  have inj : Function.Injective state := by
+    intro i j eq
+    have same := (hs i).trans ((congrArg Sum.inl eq).trans (hs j).symm)
+    rcases lt_trichotomy i.val j.val with lt | e | gt
+    · exact False.elim (free _ _ lt (Nat.le_of_lt_succ j.isLt) same)
+    · exact Fin.ext e
+    · exact False.elim (free _ _ gt (Nat.le_of_lt_succ i.isLt) same.symm)
+  have card := Fintype.card_le_of_injective state inj
+  rw [Fintype.card_fin] at card
+  omega
+
+theorem finite_divergence [Fintype S] :
+    law pfx.diverges =
+      ∑ z ∈ pfx.logs (Fintype.card S), (256 : ENNReal)⁻¹ ^ z.2.card := by
+  rw [← pfx.pending_exact]
+  have eq : pfx.diverges = pfx.pending (Fintype.card S) := by
+    refine Set.Subset.antisymm (fun _ m => m _) ?_
+    intro u h
+    by_contra m
+    exact (Set.eq_empty_iff_forall_notMem.mp pfx.finite_cutoff) u ⟨h,m⟩
+  rw [eq]
+
+theorem earlier_reads (u : World) {i j : ℕ} (le : i ≤ j) :
+    (Reads.run u (pfx.cut i)).2 ⊆ (Reads.run u (pfx.cut j)).2 := by
+  induction le with
+  | refl => exact Finset.Subset.refl _
+  | step _ ih =>
+    rw [cut,Reads.run_bind]
+    exact fun _ m => Finset.mem_union_left _ (ih m)
+
+theorem replay_before (i : ℕ) (u : World) (j : ℕ) (le : j ≤ i) :
+    let z := Reads.run u (pfx.cut i).record
+    Reads.run z.1.2 (pfx.cut j) = Reads.run u (pfx.cut j) := by
+  intro z
+  apply Reads.replay
+  intro c m
+  have hc := pfx.earlier_reads u le m
+  rw [← ((pfx.cut i).record_run u).1] at hc
+  exact ((pfx.cut i).record_run u).2 c hc
+
+/-- Simulate only the first i rounds on the recorded bytes. A pending
+    log with a repeated state contributes no future completed observation. -/
+def unresolved (i : ℕ) :=
+  ∑ z ∈ (pfx.logs i).filter (fun z => pfx.simple i z.1.2), (256 : ENNReal)⁻¹ ^ z.2.card
+
+theorem late_le_unresolved (i : ℕ) : law (pfx.late i) ≤ pfx.unresolved i := by
+  let paths := (pfx.logs i).filter (fun z => pfx.simple i z.1.2)
+  refine (measure_mono ?_).trans
+    ((measure_biUnion_finset_le paths (pfx.cut i).logEvent).trans ?_)
+  · intro u hu
+    simp only [Set.mem_iUnion]
+    refine ⟨Reads.run u (pfx.cut i).record,
+      Finset.mem_filter.mpr ⟨(pfx.logged i u).mpr hu.1,?_⟩,rfl⟩
+    intro j k lt le
+    rw [pfx.replay_before i u j (le_trans lt.le le),pfx.replay_before i u k le]
+    exact pfx.late_simple i u hu j k lt le
+  · refine Finset.sum_le_sum fun z hz => (Reads.log_mass (pfx.cut i) z ?_).le
+    simpa using (Finset.mem_filter.mp (Finset.mem_filter.mp hz).1).1
+
+theorem unresolved_le (i : ℕ) : pfx.unresolved i ≤ law (pfx.pending i) := by
+  rw [pfx.pending_exact]
+  exact Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _) (fun _ _ _ => zero_le)
+
+/-- A clean branch cannot contribute more than its whole probability
+    even when the simulation estimate is large. -/
+theorem capped_split {Z : Type} [Fintype Z] (i : ℕ) (d : D) (cells : Finset Coordinate)
+    (run : Z → Set World) (cost : ENNReal → ENNReal)
+    (safe : ∑ z, law ((pfx.cut i).clean (.inr d) cells ∩ run z) ≤
+      cost (law ((pfx.cut i).clean (.inr d) cells))) :
+    let clean := pfx.massAt i (fun y => y.1 = .inr d ∧ Disjoint y.2 cells)
+    let hit := pfx.massAt i (fun y => y.1 = .inr d ∧ ¬ Disjoint y.2 cells)
+    ∑ z, law ({u | (Reads.run u (pfx.cut i)).1 = .inr d} ∩ run z) ≤
+      min (cost clean) (Fintype.card Z * clean) + Fintype.card Z * hit := by
+  dsimp only
+  rw [← pfx.exact_mass,← pfx.exact_mass]
+  refine (pfx.cut i).split_bound (.inr d) cells run _ (le_min safe ?_)
+  have per (z : Z) : law ((pfx.cut i).clean (.inr d) cells ∩ run z) ≤
+      law ((pfx.cut i).clean (.inr d) cells) := measure_mono Set.inter_subset_left
+  refine (Finset.sum_le_sum (fun z _ => per z)).trans ?_
+  rw [Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
+  exact le_rfl
+
+/-- A finite sum for every cutoff, with no fixed query budget or
+    disclosure restriction. Runs that finish later are charged only once. -/
+theorem gold_cutoff (data : pfx.results → Tables r)
+    (accepted : pfx.results → Prop) [DecidablePred accepted]
+    (parse : ∀ h, accepted h → (WhirTableWire.parse (data h) 1 r).isSome = true)
+    (ctx : pfx.results → Pair) (width vars queries bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars queries true = some 15)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    let valid := fun h (hp : accepted h) => ((WhirTableWire.parsed (data h) 1 r).mp (parse h hp)).1
+    let groups := fun h hp => MaskedLayout.resolved (data h) (valid h hp)
+    let first := fun h hp => (⟨0,(valid h hp).nonempty⟩ : Fin r)
+    let omega := DomainRoot.value root
+    ∃ (room : PlainHiding.fold 15 ≤ bits.val) (suffix : ℕ)
+      (size : 2^15 = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      queries.val*4 + 64 ≤ suffix ∧
+      ∀ (choose : ∀ h, accepted h → Strategy P (Addr bits.val) Leaf Digest l 0 106 p)
+        (heads : ∀ h, accepted h → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : ∀ h, accepted h → Slot → Trial P l → Stage T (withContext (data h) (ctx h).1) 15 bits.val (2^15) queries.val q)
+        (reject : pfx.results → Bool) (b : Bool),
+        let enc := AuxOracle.codes room omega
+        let base := PublicLeaf.word room (by decide : 2^15 = 32280+488) omega 0
+        let empty := fun y => blocks room omega
+          (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y)
+        let run := fun h hp => pairedEvent (withContext (data h) (ctx h).1) (groups h hp) (choose h hp)
+          enc room omega (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) b (ctx h).2
+        let cells := fun h hp => reserved (withContext (data h) (ctx h).1) (groups h hp)
+          (ctx h).2 bits.val
+        let coins := Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15)
+        let estimate := fun i => ∑ h ∈ pfx.outcomes i, keyCost coins
+          (fun d : pfx.results => pfx.massAt i (fun y => y.1 = .inr d.val)) accepted
+          (fun h hp =>
+            let clean := pfx.massAt i (fun y => y.1 = .inr h.val ∧ Disjoint y.2 (cells h hp))
+            let hit := pfx.massAt i (fun y => y.1 = .inr h.val ∧ ¬ Disjoint y.2 (cells h hp))
+            min (branchCost (withContext (data h) (ctx h).1) (groups h hp)
+              (choose h hp) room omega (first h hp) (plan h hp) empty base b clean (ctx h).2)
+              (Fintype.card coins * clean) + Fintype.card coins * hit)
+          reject b h
+        let observed := ∑ z, law (pfx.observe accepted run reject b z)
+        observed ≤ (⨆ i, estimate i) ∧
+          ∀ i, observed ≤ estimate i + Fintype.card coins * law (pfx.late i) := by
+  intro valid groups first omega
+  have fit := AuxOracle.address_width bits domain dim
+  rw [length,dim] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars queries bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro choose heads plan reject b codes base empty run cells coins estimate
+  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
+  have budget : (queries.val+1)*4 ≤ suffix := by omega
+  refine pfx.completed_bound accepted run reject b estimate ?_
+  intro i
+  refine pfx.before_partition accepted run reject b i _ ?_
+  intro h hp
+  refine pfx.capped_split i h.val (cells h hp) (run h hp)
+    (fun prob => branchCost (withContext (data h) (ctx h).1) (groups h hp)
+      (choose h hp) room omega (first h hp) (plan h hp) empty base b prob (ctx h).2) ?_
+  exact stable_bound (withContext (data h) (ctx h).1) (groups h hp) fit (choose h hp) codes room omega
+    (first h hp) (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) empty
+    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h hp j v)) base b
+    _ (ctx h).2 (clean_stable _ _ _ _ (pfx.cut i) (.inr h.val)) (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
+    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+
+end Process
+end Retry
+end
+end lift_budget.AuxJoint
+
+#print axioms lift_budget.AuxJoint.Retry.Process.diverges_measurable
+#print axioms lift_budget.AuxJoint.Retry.Process.late_mass
+#print axioms lift_budget.AuxJoint.Retry.Process.late_limit
+#print axioms lift_budget.AuxJoint.Retry.Process.outcome_iff
+#print axioms lift_budget.AuxJoint.Retry.Process.exact_mass
+#print axioms lift_budget.AuxJoint.Retry.Process.before_mono
+#print axioms lift_budget.AuxJoint.Retry.Process.before_limit
+#print axioms lift_budget.AuxJoint.Retry.Process.late_bound
+#print axioms lift_budget.AuxJoint.Retry.Process.before_partition
+#print axioms lift_budget.AuxJoint.Retry.Process.completed_bound
+#print axioms lift_budget.AuxJoint.Retry.Process.repeat_state
+#print axioms lift_budget.AuxJoint.Retry.Process.cycle
+#print axioms lift_budget.AuxJoint.Retry.Process.late_simple
+#print axioms lift_budget.AuxJoint.Retry.Process.finite_cutoff
+#print axioms lift_budget.AuxJoint.Retry.Process.finite_divergence
+#print axioms lift_budget.AuxJoint.Retry.Process.earlier_reads
+#print axioms lift_budget.AuxJoint.Retry.Process.replay_before
+#print axioms lift_budget.AuxJoint.Retry.Process.late_le_unresolved
+#print axioms lift_budget.AuxJoint.Retry.Process.unresolved_le
+#print axioms lift_budget.AuxJoint.Retry.Process.capped_split
+#print axioms lift_budget.AuxJoint.Retry.Process.gold_cutoff
