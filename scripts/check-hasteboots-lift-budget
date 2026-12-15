@@ -1743,6 +1743,7 @@ EXTRA = [
     "WhirMinerReuse.lifetime",
     "WhirNonceReuse.local_mass",
     "WhirNonceReuse.invariant",
+    "WhirNonceReuse.of_branch",
     "WhirNonceReuse.inflation",
     "WhirNonceReuse.budget",
     "WhirNonceInflation.normalized",

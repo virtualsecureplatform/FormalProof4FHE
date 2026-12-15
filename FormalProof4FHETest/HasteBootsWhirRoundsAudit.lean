@@ -12836,6 +12836,10 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceReuse.invariant
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceReuse.of_branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceReuse.of_branch
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceReuse.inflation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceReuse.inflation

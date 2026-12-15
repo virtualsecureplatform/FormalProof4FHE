@@ -81,9 +81,12 @@ def limited (c : Case) (r : Trace) (k : ℕ) :=
       (branch a.bits a.seed l i ∩ cell r).Nonempty →
         (seen r ∩ reads a.bits a.seed l i).card ≤ k
 
-theorem inflation (c : Case) (r : Trace) (hr : r ∈ logs (c.withMode true).verifier)
-    (k : ℕ) (ok : limited p plan q c r k) :
-    posterior p plan q c r ≤ prior p plan q c * (256 : ENNReal)^k := by
+theorem of_branch (c : Case) (r : Trace) (hr : r ∈ logs (c.withMode true).verifier)
+    (factor : ENNReal)
+    (bound : ∀ l ∈ logs (record p), let a := plan (chosen p l);
+      ∀ i ∈ WhirNonceGrouping.indices a.pick (min (q l) (2^64)) c, i < 2^64 →
+        law (branch a.bits a.seed l i ∩ cell r) ≤ law (branch a.bits a.seed l i) * factor * law (cell r)) :
+    posterior p plan q c r ≤ prior p plan q c * factor := by
   have pos : law (cell r) ≠ 0 := by
     rw [cell,assignment_mass]
     exact pow_ne_zero _ (ENNReal.inv_ne_zero.mpr (by finiteness))
@@ -100,14 +103,21 @@ theorem inflation (c : Case) (r : Trace) (hr : r ∈ logs (c.withMode true).veri
   intro i hi
   have lt : i < 2^64 :=
     (Finset.mem_range.mp (Finset.mem_filter.mp hi).1).trans_le (min_le_right _ _)
-  have me : MeasurableSet (branch a.bits a.seed l i) :=
-    (WhirNonceRisk.measurable _ _ _).inter (assignment_measurable _ _)
-  have h := local_mass _ me _ r k (invariant a.bits a.seed l r i) (ok l hl i hi)
+  have h := bound l hl i hi lt
   unfold branch at h
   rw [Set.inter_assoc,WhirNonceJoin.pair _ _ (grind a) lt hl hr,win,
     WhirNoncePosterior.exact _ _ _ lt,WhirNonceSparse.exact _ _ _ (grind a) lt] at h
   rw [← WhirCertificateInterval.pair l [],empty,Set.inter_univ]
   exact h
+
+theorem inflation (c : Case) (r : Trace) (hr : r ∈ logs (c.withMode true).verifier)
+    (k : ℕ) (ok : limited p plan q c r k) :
+    posterior p plan q c r ≤ prior p plan q c * (256 : ENNReal)^k := by
+  apply of_branch p plan q c r hr
+  intro l hl a i hi _
+  have me : MeasurableSet (branch a.bits a.seed l i) :=
+    (WhirNonceRisk.measurable _ _ _).inter (assignment_measurable _ _)
+  exact local_mass _ me _ r k (invariant a.bits a.seed l r i) (ok l hl i hi)
 
 theorem budget (k : Case → ℕ)
     (price : ∀ c ∈ choices p plan q, 256^(k c) * WhirScaledSelection.fee c ≤ 2^58)
