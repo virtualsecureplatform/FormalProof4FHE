@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -10104,5 +10105,52 @@ example : check (2^46) 1 1 1 = false := by decide
 example : check 1 0 0 0 = false := by decide
 example : check 1 1 0 (2^48 + 1) = false := by decide
 example : check 1 (2^64 - 1) (2^64 - 1) 0 = false := by decide
+
+end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGuardedWitness.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGuardedWitness.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLogSelection.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLogSelection.certified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionBias.exact_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionBias.exact_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionBias.sharper' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionBias.sharper
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionBias.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionBias.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionBias.refine_failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionBias.refine_failure
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle OracleProgram WhirLogSelection
+
+-- Read an entire digest and the same stream bytes before returning
+-- the fixed case. No disjointness condition is available or required.
+example (c : Case) (x : Input) :
+    law (WhirLogSelection.failure (.hash x fun _ => .read x 0 64 fun _ => .pure c)) ≤
+      1 / 2^80 := by
+  apply WhirSelectionBias.stable
+  intro r _ w i _ h
+  exact h
+
+-- The later phase can depend on the actual case chosen by the first.
+example (pick : Program Case) (x : Case → Input) :
+    WhirLogSelection.failure (OracleProgram.bind pick fun c =>
+      .hash (x c) fun d => .read (List.ofFn d) 0 64 fun _ => .pure c) =
+      WhirLogSelection.failure pick := by
+  exact WhirSelectionBias.discard pick
+    (fun c => .hash (x c) fun d => .read (List.ofFn d) 0 64 fun b => .pure b)
 
 end
