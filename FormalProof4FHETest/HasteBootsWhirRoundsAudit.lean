@@ -65,6 +65,7 @@ import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirUnrestricted
 import all FormalProof4FHE.HasteBoots.WhirSelectionDensity
+import all FormalProof4FHE.HasteBoots.WhirCompactSelection
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11469,3 +11470,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.compact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.one
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.both
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.union
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.density' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.density
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.charge_small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.charge_small
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.mixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.mixed
