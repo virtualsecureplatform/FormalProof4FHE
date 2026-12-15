@@ -1,0 +1,291 @@
+namespace lift_budget.WordTape
+open FormalProof4FHE.HasteBoots
+open scoped Classical
+noncomputable section
+
+variable {W K C : Type} {f s : ℕ}
+
+/-- Consume a single tape from left to right. Rejection consumes a word
+    without advancing the output position. Exhaustion suspends the draw. -/
+def read (sample : W → Option K) : (f s : ℕ) → (Fin f → W) → Option (Fin s → K)
+  | _, 0, _ => some Fin.elim0
+  | 0, _+1, _ => none
+  | f+1, s+1, words =>
+    match sample (words 0) with
+    | none => read sample f (s+1) (Fin.tail words)
+    | some y => (read sample f s (Fin.tail words)).map (Fin.cons y)
+
+def ways (bad copies : ℕ) (width : ℕ) : ℕ → ℕ → ℕ
+  | f, 0 => width ^ f
+  | 0, _+1 => 0
+  | f+1, s+1 => bad * ways bad copies width f (s+1) + copies * ways bad copies width f s
+
+variable [Fintype W] (sample : W → Option K)
+def count (y : Option K) := (Finset.univ.filter fun w => sample w = y).card
+
+theorem fiber {copies : ℕ} (balanced : ∀ y, count sample (some y) = copies)
+    (ys : Fin s → K) :
+    (Finset.univ.filter fun words => read sample f s words = some ys).card =
+      ways (count sample none) copies (Fintype.card W) f s := by
+  induction f generalizing s with
+  | zero =>
+    cases s with
+    | zero =>
+      have h : Fin.elim0 = ys := funext fun i => Fin.elim0 i
+      simp [read,h,ways]
+    | succ s => simp [read,ways]
+  | succ f ih =>
+    cases s with
+    | zero =>
+      have h : Fin.elim0 = ys := funext fun i => Fin.elim0 i
+      simp [read,h,ways]
+    | succ s =>
+      have cons (y : K) (tail : Fin s → K) :
+          Fin.cons y tail = ys ↔ y = ys 0 ∧ tail = Fin.tail ys := by
+        constructor
+        · intro h
+          subst ys
+          simp
+        · rintro ⟨rfl,rfl⟩
+          exact Fin.cons_self_tail _
+      rw [ways,← ih ys,← ih (Fin.tail ys),← balanced (ys 0)]
+      unfold count
+      simp only [Finset.card_filter,Finset.sum_mul,Finset.mul_sum,← Finset.sum_add_distrib]
+      rw [← Equiv.sum_comp (Fin.consEquiv (fun _ : Fin (f+1) => W)),Fintype.sum_prod_type,Finset.sum_comm]
+      apply Finset.sum_congr rfl
+      intro xs _
+      apply Finset.sum_congr rfl
+      intro x _
+      cases h : sample x <;> simp [Fin.consEquiv,read,h,Option.map_eq_some_iff,cons]
+      split_ifs <;> simp_all
+
+variable [Fintype K] [Fintype C]
+
+def accepts (fuel : ℕ) (test : C → (Fin s → K) → Prop) :=
+  (Finset.univ.filter fun z : C × (Fin fuel → W) =>
+    (read sample fuel s z.2).elim False (test z.1)).card
+
+theorem transfer {copies : ℕ} (balanced : ∀ y, count sample (some y) = copies)
+    (fuel : ℕ) (test : C → (Fin s → K) → Prop) :
+    accepts sample fuel test =
+      (Finset.univ.filter fun z : C × (Fin s → K) => test z.1 z.2).card *
+        ways (count sample none) copies (Fintype.card W) fuel s := by
+  unfold accepts
+  rw [Finset.card_filter,Finset.card_filter,Fintype.sum_prod_type,Fintype.sum_prod_type,
+    Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro c _
+  rw [Finset.sum_mul]
+  trans ∑ ys : Fin s → K, (if test c ys then 1 else 0) *
+    (Finset.univ.filter fun words => read sample fuel s words = some ys).card
+  · simp_rw [Finset.card_filter,Finset.mul_sum]
+    rw [Finset.sum_comm]
+    apply Finset.sum_congr rfl
+    intro words _
+    cases h : read sample fuel s words with
+    | none => simp
+    | some ys =>
+      rw [Finset.sum_eq_single ys]
+      · by_cases b : test c ys <;> simp [b]
+      · intro z _ ne
+        simp [Ne.symm ne]
+      · simp
+  · simp_rw [fiber sample balanced]
+
+def residue {m : ℕ} (p : ℕ) (x : Fin m) : Option (ZMod p) :=
+  if x ∈ FieldDraw.accepted m p then some (FieldDraw.high p x : ZMod p) else none
+
+theorem balanced {m p k : ℕ} [NeZero p] (bal : FieldDraw.Balanced m p k) (y : ZMod p) :
+    count (residue (m := m) p) (some y) = k := by
+  rw [count,← bal y.val y.val_lt]
+  congr 1
+  ext x
+  have eq : (FieldDraw.high p x : ZMod p) = y ↔ FieldDraw.high p x = y.val := by
+    rw [← (ZMod.val_injective p).eq_iff,ZMod.val_natCast,
+      Nat.mod_eq_of_lt (FieldDraw.high_lt (NeZero.pos p) x)]
+  by_cases h : x ∈ FieldDraw.accepted m p <;> simp [residue,h,eq]
+
+open AdaptiveBlocks PlainHiding NativeFields
+
+/-- Both tables have the same acceptance count on uniform raw words,
+    including when the shared input runs out before the suffix is filled. -/
+theorem gold_hiding {k n t m p : ℕ} {P T : Type} {w : NativeFields.Goldilocks}
+    (fuel : ℕ) (room : fold k ≤ n) (enc : Encoder NativeFields.Goldilocks P T m n w)
+    (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n)) (enough : t*4 ≤ s)
+    (strategy : C → Plan (Address k n) (Block NativeFields.Goldilocks k) t)
+    (test : C → Draws t k n → (Fin t → Block NativeFields.Goldilocks k) → Prop) (a b : Fin p → NativeFields.Goldilocks) :
+    accepts (residue (m := 18446744073709551616) goldilocksModulus) fuel
+      (distinguish room w size strategy test a) =
+    accepts (residue (m := 18446744073709551616) goldilocksModulus) fuel
+      (distinguish room w size strategy test b) := by
+  have bal : FieldDraw.Balanced 18446744073709551616 goldilocksModulus 1 :=
+    FieldDraw.gold_balanced
+  rw [transfer _ (balanced bal), transfer _ (balanced bal)]
+  exact congrArg (· * _) (adaptive_count room enc size fit root enough strategy test a b)
+
+
+def observed (test : C → (Fin s → K) → Prop) (c : C) (words : Fin f → W) :=
+  (read sample f s words).elim False (test c)
+
+def short (s : ℕ) (_ : C) (words : Fin f → W) := read sample f s words = none
+
+omit [Fintype W] [Fintype K] in
+theorem sandwich (raw : Seed → Fin f → W) (full : Seed → Fin s → K)
+    (prefix_ok : ∀ seed ys, read sample f s (raw seed) = some ys → full seed = ys)
+    (test : C → (Fin s → K) → Prop) :
+    rate raw (observed sample test) ≤ rate full test ∧
+    rate full test ≤ rate raw (observed sample test) + rate raw (short (C := C) sample s) := by
+  let a := Finset.univ.filter fun z : C × Seed => observed sample test z.1 (raw z.2)
+  let b := Finset.univ.filter fun z : C × Seed => test z.1 (full z.2)
+  let d := Finset.univ.filter fun z : C × Seed => short (C := C) sample s z.1 (raw z.2)
+  have lo : a ⊆ b := by
+    rintro ⟨c,r⟩
+    simp only [a,b,Finset.mem_filter,Finset.mem_univ,true_and]
+    unfold observed
+    cases h : read sample f s (raw r) with
+    | none => simp
+    | some ys => simp [prefix_ok r ys h]
+  have hi : b ⊆ a ∪ d := by
+    rintro ⟨c,r⟩
+    simp only [a,b,d,Finset.mem_union,Finset.mem_filter,Finset.mem_univ,true_and]
+    unfold observed short
+    cases h : read sample f s (raw r) with
+    | none => simp
+    | some ys => simp [prefix_ok r ys h]
+  have h₁ := Finset.card_le_card lo
+  have h₂ := (Finset.card_le_card hi).trans (Finset.card_union_le a d)
+  unfold rate
+  rw [← add_div]
+  exact ⟨div_le_div_of_nonneg_right (by exact_mod_cast h₁) (by positivity),
+    div_le_div_of_nonneg_right (by exact_mod_cast h₂) (by positivity)⟩
+
+omit [Fintype K] in
+/-- Only bounded tests of raw words enter the RNG assumption. The single
+    exhaustion term is measured on a uniform tape. -/
+theorem raw_bound (raw : Seed → Fin f → W) (full : Seed → Fin s → K)
+    (prefix_ok : ∀ seed ys, read sample f s (raw seed) = some ys → full seed = ys)
+    (a b : C → (Fin s → K) → Prop) (ideal : accepts sample f a = accepts sample f b) :
+    |rate full a - rate full b| ≤
+      gap raw (observed sample a) + gap raw (observed sample b) +
+      gap raw (short (C := C) sample s) + rate (id : (Fin f → W) → _) (short (C := C) sample s) := by
+  have eq : rate (id : (Fin f → W) → _) (observed sample a) =
+      rate (id : (Fin f → W) → _) (observed sample b) := by
+    unfold rate
+    exact congrArg (fun n : ℕ => (n : ℚ) / Fintype.card (C × (Fin f → W))) ideal
+  obtain ⟨la,ha⟩ := sandwich sample raw full prefix_ok a
+  obtain ⟨lb,hb⟩ := sandwich sample raw full prefix_ok b
+  have bounds (t : C → (Fin f → W) → Prop) :=
+    abs_le.mp (le_refl (gap raw t))
+  obtain ⟨al,au⟩ := bounds (observed sample a)
+  obtain ⟨bl,bu⟩ := bounds (observed sample b)
+  have hu := (bounds (short (C := C) sample s)).2
+  apply abs_le.mpr
+  constructor <;> linarith
+
+omit [Fintype W] [Fintype K] in
+/-- More words cannot change a completed prefix, even after rejections. -/
+theorem stable {g : ℕ} (xs : Fin f → W) (zs : Fin g → W) (le : f ≤ g)
+    (prefix_eq : ∀ i, xs i = zs (Fin.castLE le i)) (ys : Fin s → K)
+    (ok : read sample f s xs = some ys) : read sample g s zs = some ys := by
+  induction f generalizing g s with
+  | zero =>
+    cases s with
+    | zero => simpa only [read] using ok
+    | succ s => simp [read] at ok
+  | succ f ih =>
+    cases s with
+    | zero => simpa only [read] using ok
+    | succ s =>
+      cases g with
+      | zero => omega
+      | succ g =>
+        have agree : ∀ i, Fin.tail xs i = Fin.tail zs (Fin.castLE (Nat.le_of_succ_le_succ le) i) :=
+          fun i => prefix_eq i.succ
+        have e : xs 0 = zs 0 := prefix_eq 0
+        rw [read,e] at ok
+        rw [read]
+        cases h : sample (zs 0) with
+        | none =>
+          rw [h] at ok
+          exact ih _ _ _ agree ys ok
+        | some y =>
+          rw [h] at ok
+          obtain ⟨tail,run,eq⟩ := Option.map_eq_some_iff.mp ok
+          exact Option.map_eq_some_iff.mpr ⟨tail,ih _ _ _ agree tail run,eq⟩
+
+theorem exhaustion {copies : ℕ} (bal : ∀ y, count sample (some y) = copies)
+    (fuel s : ℕ) :
+    (Finset.univ.filter fun xs => read sample fuel s xs = none).card +
+      Fintype.card K ^ s * ways (count sample none) copies (Fintype.card W) fuel s =
+      Fintype.card W ^ fuel := by
+  have h := transfer sample bal fuel (s := s) (fun (_ : Unit) _ => True)
+  have eq : accepts sample fuel (s := s) (fun (_ : Unit) _ => True) =
+      (Finset.univ.filter fun xs => ¬read sample fuel s xs = none).card := by
+    unfold accepts
+    rw [Finset.card_filter,Fintype.sum_prod_type,Finset.card_filter]
+    simp only [Fintype.sum_unique]
+    apply Finset.sum_congr rfl
+    intro xs _
+    cases read sample fuel s xs <;> simp
+  rw [eq] at h
+  simp at h
+  have e := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+    (fun xs => read sample fuel s xs = none)
+  rw [h] at e
+  simpa using e
+
+theorem gold_step (x : Fin 18446744073709551616) :
+    ∃ out, gold_candidate (U64.ofNatCore x.val x.isLt) = ok out ∧
+      out.map (fun y => (y.val : NativeFields.Goldilocks)) =
+        residue goldilocksModulus x := by
+  obtain ⟨out,run,v⟩ := FieldDraw.gold_exact (U64.ofNatCore x.val x.isLt)
+  refine ⟨out,run,?_⟩
+  have h := congrArg (Option.map (fun n : ℕ => (n : NativeFields.Goldilocks))) v
+  rw [apply_ite (Option.map (fun n : ℕ => (n : NativeFields.Goldilocks)))] at h
+  simp only [Option.map_map,Function.comp_def,Option.map_some,Option.map_none] at h
+  simp only [residue,FieldDraw.accepted,Finset.mem_filter,Finset.mem_univ,true_and]
+  exact h
+
+abbrev Word := Fin 18446744073709551616
+abbrev gold : Word → Option NativeFields.Goldilocks := residue goldilocksModulus
+
+def firstWords (stream : Seed → ℕ → Word) (fuel : ℕ) (seed : Seed) (i : Fin fuel) :=
+  stream seed i.val
+
+/-- The implementation may run past the analysis prefix. Only termination
+    on some finite prefix of the same stream is needed for each seed. -/
+theorem seeded {k n t m p : ℕ} {P T : Type} {w : NativeFields.Goldilocks}
+    (fuel : ℕ) (room : fold k ≤ n) (enc : Encoder NativeFields.Goldilocks P T m n w)
+    (size : m = p+s) (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n)) (enough : t*4 ≤ s)
+    (strategy : C → Plan (Address k n) (Block NativeFields.Goldilocks k) t)
+    (test : C → Draws t k n → (Fin t → Block NativeFields.Goldilocks k) → Prop)
+    (a b : Fin p → NativeFields.Goldilocks) (stream : Seed → ℕ → Word)
+    (full : Seed → Fin s → NativeFields.Goldilocks)
+    (complete : ∀ seed, ∃ g, read gold g s (firstWords stream g seed) = some (full seed)) :
+    let left := distinguish room w size strategy test a
+    let right := distinguish room w size strategy test b
+    let raw := firstWords stream fuel
+    |rate full left - rate full right| ≤
+      gap raw (observed gold left) + gap raw (observed gold right) +
+      gap raw (short (C := C) gold s) + rate (id : (Fin fuel → Word) → _) (short (C := C) gold s) := by
+  intro left right raw
+  refine raw_bound gold raw full ?_ left right (gold_hiding fuel room enc size fit root enough strategy test a b)
+  intro seed ys run
+  obtain ⟨g,h⟩ := complete seed
+  rcases le_total fuel g with le | le
+  · exact Option.some.inj (h.symm.trans (stable gold _ _ le (fun _ => rfl) ys run))
+  · exact Option.some.inj ((stable gold _ _ le (fun _ => rfl) _ h).symm.trans run)
+
+end
+end lift_budget.WordTape
+
+#print axioms lift_budget.WordTape.fiber
+#print axioms lift_budget.WordTape.transfer
+#print axioms lift_budget.WordTape.balanced
+#print axioms lift_budget.WordTape.gold_hiding
+#print axioms lift_budget.WordTape.sandwich
+#print axioms lift_budget.WordTape.raw_bound
+#print axioms lift_budget.WordTape.stable
+#print axioms lift_budget.WordTape.exhaustion
+#print axioms lift_budget.WordTape.gold_step
+#print axioms lift_budget.WordTape.seeded
