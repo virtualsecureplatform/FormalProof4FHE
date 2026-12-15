@@ -280,6 +280,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRechain
 import all FormalProof4FHE.HasteBoots.WhirHonestChainPosition
 import all FormalProof4FHE.HasteBoots.WhirHonestRefresh
 import all FormalProof4FHE.HasteBoots.WhirHonestMatch
+import all FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16858,7 +16859,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFixedSampling.bound
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAddress.address' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAddress.address' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAddress.address
 
@@ -16866,7 +16867,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAddress.lane
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAddress.moved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAddress.moved' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAddress.moved
 
@@ -16921,3 +16922,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatch.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMatch.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling.automatic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling.filled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling.filled
