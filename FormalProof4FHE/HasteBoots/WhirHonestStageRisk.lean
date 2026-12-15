@@ -20,7 +20,7 @@ noncomputable section
 
 variable (pr : Digest) (fuel : ℕ) (w : World) {A B : Type}
 
-private theorem seqCost {p : Check A} {f : A → Check B} {u v : ℕ}
+theorem seqCost {p : Check A} {f : A → Check B} {u v : ℕ}
     (h : Entries p w u) (g : ∀ x, Entries (f x) w v) : Entries (next p f) w (u+v) := by
   unfold next
   apply Entries.bind _ _ _ _ _ h
@@ -28,7 +28,7 @@ private theorem seqCost {p : Check A} {f : A → Check B} {u v : ℕ}
   | none => exact Entries.pure _ _ _
   | some x => exact g x
 
-private theorem scalarCost (tag pre : Input) : Entries (scalar pr fuel tag pre) w (fuel+3) := by
+theorem scalarCost (tag pre : Input) : Entries (scalar pr fuel tag pre) w (fuel+3) := by
   unfold scalar
   apply Entries.bind _ _ _ (fuel+3) 0
   · exact fieldRequest_entries goldilocksModulus fuel

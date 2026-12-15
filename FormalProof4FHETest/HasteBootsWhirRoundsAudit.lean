@@ -16590,6 +16590,14 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStageExposure.combined
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRisk.seqCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRisk.seqCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRisk.scalarCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRisk.scalarCost
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRisk.stageCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRisk.stageCost

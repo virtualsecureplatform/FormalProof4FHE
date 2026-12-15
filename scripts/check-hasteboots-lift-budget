@@ -1769,6 +1769,8 @@ EXTRA = [
     "WhirHonestRootSelector.single_cost",
     "WhirHonestRootSelector.cap",
     "WhirHonestRootProgram.computed",
+    "WhirHonestStageRisk.seqCost",
+    "WhirHonestStageRisk.scalarCost",
     "WhirHonestStageRisk.stageCost",
     "WhirHonestStageRisk.packageCost",
     "WhirHonestStageRisk.bound",
