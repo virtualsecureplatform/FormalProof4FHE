@@ -10747,3 +10747,7 @@ example (i : Fin 4) :
   fin_cases i <;> decide +kernel
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCertificate.boundAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCertificate.boundAt

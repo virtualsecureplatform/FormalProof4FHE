@@ -1368,6 +1368,8 @@ EXTRA = [
     "WhirRoundMachine.returned",
     "WhirRoundCertificate.locate",
     "WhirRoundCertificate.guard",
+    "WhirRoundCertificate.coverAt",
+    "WhirRoundCertificate.boundAt",
     "WhirRoundCertificate.cover",
     "WhirRoundCertificate.bound",
     "WhirRoundBinding.pool_bound",

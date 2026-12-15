@@ -55,9 +55,11 @@ def certified (a : Claim i) (old final : Cache) (js : List ℕ) :=
       e + (2^degreeLog i - 1) < (passing i (data a final)).card ∧
       ∀ src, (errors i (data a final) src).card ≤ e → correct i (data a final) src)
 
-def valid (w : World) := ∀ x, eligible step start q out x w →
+def validAt (t : ℕ) (w : World) := ∀ x, eligible step start q out x w →
   let old := frozenCache step start q x w
-  certified i e (reader x old) old (cache step start q w) (indices (bits i) (queries i) x w)
+  certified i e (reader x old) old (cache step start q w) (indices (bits i) t x w)
+
+def valid := validAt step start q out i reader e (queries i)
 
 variable (j : Fin (q+1))
 
@@ -84,15 +86,15 @@ theorem guard :
 def good : Pick S A (Finset (Fin (2^bits i))) := fun h c =>
   passing i (data (reader (nominate step q out j h c) c) c)
 
-variable (n : ℕ)
+variable (t : ℕ) (r : ENNReal)
 
-def unlikely := rare step start j (bits i) (queries i) (nominate step q out j)
-  (good step q out i reader j) (1 / 2^n)
+def unlikelyAt := rare step start j (bits i) t (nominate step q out j)
+  (good step q out i reader j) (r)
 
-theorem cover
-    (size : (((e + (2^degreeLog i - 1) : ℕ) : ℚ) / 2^bits i)^queries i ≤ 1 / 2^n) :
-    {w | ¬ valid step start q out i reader e w} ⊆ ⋃ k : Fin (q+1),
-      breach step start q out i reader k ∪ unlikely step start q out i reader k n := by
+theorem coverAt
+    (size : (((e + (2^degreeLog i - 1) : ℕ) : ENNReal) / 2^bits i)^t ≤ r) :
+    {w | ¬ validAt step start q out i reader e t w} ⊆ ⋃ k : Fin (q+1),
+      breach step start q out i reader k ∪ unlikelyAt step start q out i reader k t r := by
   intro w h
   by_contra avoid
   apply h
@@ -101,7 +103,7 @@ theorem cover
   let old := frozenCache step start q x w
   let a := reader x old
   let final := cache step start q w
-  let js := indices (bits i) (queries i) x w
+  let js := indices (bits i) t x w
   have ok : stable a.source old final := by
     by_contra no
     apply avoid
@@ -123,28 +125,45 @@ theorem cover
       change passing i (data (reader (pick step start k (nominate step q out k) w)
         (cache step start k w)) (cache step start k w)) = _
       rw [hk,eq]
-    simp only [unlikely,rare,Set.mem_ofPred_eq,hk,selected]
+    simp only [unlikelyAt,rare,Set.mem_ofPred_eq,hk,selected]
     exact ⟨unused,(pow_le_pow_left₀ zero_le (ENNReal.div_le_div_right
-      (Nat.cast_le.mpr few) _) _).trans (WhirRoundCheck.cap _ _ _ _ size),pass⟩
+      (Nat.cast_le.mpr few) _) _).trans size,pass⟩
   rw [rewriteData] at many pass
   refine ⟨pass,many,?_⟩
   intro src near
   by_contra wrong
   exact many.not_ge (WhirRoundFold.card i (data a final) _ ⟨src,near,wrong⟩)
 
-theorem bound
-    (size : (((e + (2^degreeLog i - 1) : ℕ) : ℚ) / 2^bits i)^queries i ≤ 1 / 2^n) :
-    law {w | ¬ valid step start q out i reader e w} ≤
-      ((q+1 : ℕ) : ENNReal) * (cost q + 1 / 2^n) := by
-  refine (measure_mono (cover step start q out i reader e n size)).trans
+theorem boundAt
+    (size : (((e + (2^degreeLog i - 1) : ℕ) : ENNReal) / 2^bits i)^t ≤ r) :
+    law {w | ¬ validAt step start q out i reader e t w} ≤
+      ((q+1 : ℕ) : ENNReal) * (cost q + r) := by
+  refine (measure_mono (coverAt step start q out i reader e t r size)).trans
     ((measure_iUnion_fintype_le _ _).trans ?_)
   have width := (Nat.le_add_right (bits i) (lanesLog i)).trans
     (WhirRoundFold.dimensions i).2.1
-  refine (Finset.sum_le_sum (g := fun _ => cost q + 1 / 2^n) ?_).trans ?_
+  refine (Finset.sum_le_sum (g := fun _ => cost q + r) ?_).trans ?_
   · intro k _
     exact (measure_union_le _ _).trans (add_le_add (guard step start q out i reader k)
       (charge step start k _ _ _ _ width _))
   simp only [Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul,le_refl]
+
+variable (n : ℕ)
+
+def unlikely := rare step start j (bits i) (queries i) (nominate step q out j)
+  (good step q out i reader j) (1 / 2^n)
+
+theorem cover
+    (size : (((e + (2^degreeLog i - 1) : ℕ) : ℚ) / 2^bits i)^queries i ≤ 1 / 2^n) :
+    {w | ¬ valid step start q out i reader e w} ⊆ ⋃ k : Fin (q+1),
+      breach step start q out i reader k ∪ unlikely step start q out i reader k n :=
+  coverAt step start q out i reader e (queries i) _ (WhirRoundCheck.cap _ _ _ _ size)
+
+theorem bound
+    (size : (((e + (2^degreeLog i - 1) : ℕ) : ℚ) / 2^bits i)^queries i ≤ 1 / 2^n) :
+    law {w | ¬ valid step start q out i reader e w} ≤
+      ((q+1 : ℕ) : ENNReal) * (cost q + 1 / 2^n) :=
+  boundAt step start q out i reader e (queries i) _ (WhirRoundCheck.cap _ _ _ _ size)
 
 end
 end FormalProof4FHE.HasteBoots.WhirRoundCertificate
