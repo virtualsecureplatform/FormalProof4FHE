@@ -12359,3 +12359,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBill.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceBill.compact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPrefixCharge.replay_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPrefixCharge.replay_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.compact_bill' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.compact_bill

@@ -103,15 +103,11 @@ theorem risk {q : ℕ} (all : exhausted schedule q)
       exact ne ⟨i,Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hi,r,hr,h⟩⟩
     simp [empty,fits]
 
-theorem compact {q : ℕ} (all : exhausted schedule q) (mode : Bool)
+theorem compact_bill {q : ℕ} (mode : Bool)
     (size : ∀ i < q, WhirCompactSelection.small (pick i) ∧ (pick i).pow18 = mode)
-    (check : ∀ i < q, ∀ r ∈ logs ((pick i).withMode true).verifier,
-      safe b schedule r i ∧ (earlier b schedule r i).card ≤ if mode then 17 else 10) :
-    law (uncertified (step b schedule pick) (.inl 0)) ≤ 1 / 2^80 := by
-  apply risk b schedule pick all
-  intro i hi r hr
-  obtain ⟨ok,num⟩ := check i hi r hr
-  refine ⟨ok,?_⟩
+    {i : ℕ} (hi : i < q) (r : Trace)
+    (num : (earlier b schedule r i).card ≤ if mode then 17 else 10) :
+    ∑ c ∈ bill b schedule pick r i, charge c ≤ 4086 := by
   have each (c : Case) (hc : c ∈ bill b schedule pick r i) :
       charge c ≤ WhirGuardPrice.units mode := by
     have existsIndex : ∃ j < q, pick j = c := by
@@ -128,6 +124,17 @@ theorem compact {q : ℕ} (all : exhausted schedule q) (mode : Bool)
   rw [Finset.sum_const,smul_eq_mul]
   refine (Nat.mul_le_mul_right _ (card.trans (Nat.add_le_add_right num 1))).trans ?_
   cases mode <;> decide
+
+theorem compact {q : ℕ} (all : exhausted schedule q) (mode : Bool)
+    (size : ∀ i < q, WhirCompactSelection.small (pick i) ∧ (pick i).pow18 = mode)
+    (check : ∀ i < q, ∀ r ∈ logs ((pick i).withMode true).verifier,
+      safe b schedule r i ∧ (earlier b schedule r i).card ≤ if mode then 17 else 10) :
+    law (uncertified (step b schedule pick) (.inl 0)) ≤ 1 / 2^80 := by
+  apply risk b schedule pick all
+  intro i hi r hr
+  obtain ⟨ok,num⟩ := check i hi r hr
+  refine ⟨ok,?_⟩
+  exact (compact_bill b schedule pick mode size hi r num).trans (by decide)
 
 theorem cycle_compact (s : WhirJointQueries.Seed) (mode : Bool)
     (size : ∀ i < 2^64, WhirCompactSelection.small (pick i) ∧ (pick i).pow18 = mode)

@@ -18,8 +18,8 @@ noncomputable section
 
 variable {S : Type} (step : S → OracleMachine.Command S Case) (start : S) (q : ℕ)
 
-theorem prefix_bound :
-    lower step start q ≤ average step start q / 2^92 := by
+theorem replay_bound :
+    lower step start q ≤ (∫⁻ w, WhirReplayPool.units step start q w ∂law) / 2^92 := by
   let p := prefixAt step start q
   let target := nominate (S := S) joint
   have unique : WhirForcedSelection.Unique target := by
@@ -33,13 +33,17 @@ theorem prefix_bound :
     cases output step start q w <;>
       simp [target,nominate,joint,WhirCompactSelection.event,WhirSelectionBias.covered_iff,residual_hit]
   rw [← WhirCertificateInterval.failed_mass,eq,WhirForcedSelection.exact_mass p target unique]
-  refine le_trans ?_ (ENNReal.div_le_div_right (WhirCaseUnion.prefix_bound step start q) _)
   rw [div_eq_mul_inv,← lintegral_mul_const' _ _ (by finiteness)]
   apply lintegral_mono
   intro w
   have h := WhirForcedLifetime.covered step start q w _ (WhirReplayPool.covers step start q w)
   rw [Nat.cast_sum,div_eq_mul_inv] at h
   exact h
+
+theorem prefix_bound :
+    lower step start q ≤ average step start q / 2^92 :=
+  (replay_bound step start q).trans
+    (ENNReal.div_le_div_right (WhirCaseUnion.prefix_bound step start q) _)
 
 theorem bound :
     law (uncertified step start) ≤ average step start q / 2^92 + width step start q :=
