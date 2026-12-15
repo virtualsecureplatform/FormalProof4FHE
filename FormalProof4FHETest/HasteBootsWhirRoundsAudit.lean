@@ -17,6 +17,7 @@ import all FormalProof4FHE.HasteBoots.WhirSequentialQueries
 import all FormalProof4FHE.HasteBoots.WhirRoundSequence
 import all FormalProof4FHE.HasteBoots.WhirRoundCompletion
 import all FormalProof4FHE.HasteBoots.WhirRoundDistribution
+import all FormalProof4FHE.HasteBoots.WhirRoundProduct
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10588,3 +10589,29 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundDistribution.stopped_history' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundDistribution.stopped_history
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundProduct.step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundProduct.step
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundProduct.stopped_product' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundProduct.stopped_product
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle NativeTranscript WhirRoundSequence WhirRoundProduct
+open WhirRoundCompletion
+
+-- Both rounds can select different sets in response to their prefixes.
+example (p : Input) (d : NativeRootMessage.Digest) (a b : Round)
+    (ha : rate a ≤ 1 / 2) (hb : rate b ≤ 1 / 2)
+    (n : a.count + b.count = 128) :
+    law (retainedEvent (((Schedule.begin p d).add a).add b) State.agree) ≤ 1 / 2^128 := by
+  refine (stopped_product _).trans ?_
+  rw [cost,cost,cost,one_mul]
+  refine (mul_le_mul' (pow_le_pow_left₀ zero_le ha a.count)
+    (pow_le_pow_left₀ zero_le hb b.count)).trans ?_
+  simp only [← pow_add,n,one_div,ENNReal.inv_pow,le_refl]
+
+end
