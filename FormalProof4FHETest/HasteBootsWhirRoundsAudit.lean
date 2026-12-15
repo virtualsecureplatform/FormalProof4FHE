@@ -213,6 +213,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPathHeader
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr
 import all FormalProof4FHE.HasteBoots.WhirHonestCommitPlan
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerPair
+import all FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15958,3 +15959,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerPair.exact_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerPair.exact_log
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.attached' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.attached
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.single
