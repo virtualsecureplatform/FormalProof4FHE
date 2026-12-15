@@ -92,6 +92,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsTransfer
 import all FormalProof4FHE.HasteBoots.WhirGateHonest
 import all FormalProof4FHE.HasteBoots.WhirGateMessages
 import all FormalProof4FHE.HasteBoots.WhirGateBalance
+import all FormalProof4FHE.HasteBoots.WhirHonestBatch
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13661,3 +13662,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirGateBalance.aux' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirGateBalance.aux
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBatch.unpack' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBatch.unpack
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBatch.prior' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBatch.prior
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBatch.polynomial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBatch.polynomial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBatch.claims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBatch.claims
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBatch.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBatch.checks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBatch.consistent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBatch.consistent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBatch.linear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBatch.linear
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBatch.scale' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBatch.scale
