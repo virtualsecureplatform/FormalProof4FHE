@@ -158,6 +158,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLinearRows
 import all FormalProof4FHE.HasteBoots.WhirHonestPrefixRows
 import all FormalProof4FHE.HasteBoots.WhirHonestSeparation
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrRows
+import all FormalProof4FHE.HasteBoots.WhirHonestTerminalRows
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14851,3 +14852,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrRows.rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrRows.rows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.shared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.shared
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.lifted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.lifted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.mask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.mask

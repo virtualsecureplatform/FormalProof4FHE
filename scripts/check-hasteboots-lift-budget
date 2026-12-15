@@ -1734,6 +1734,10 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestTerminalRows.shared",
+    "WhirHonestTerminalRows.terminal",
+    "WhirHonestTerminalRows.lifted",
+    "WhirHonestTerminalRows.mask",
     "WhirHonestGkrRows.fraction",
     "WhirHonestGkrRows.top",
     "WhirHonestGkrRows.layer",
@@ -2937,6 +2941,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPrefixRows\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSeparation\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGkrRows\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestTerminalRows\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3292,6 +3297,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPrefixRows '
          'FormalProof4FHE.HasteBoots.WhirHonestSeparation '
          'FormalProof4FHE.HasteBoots.WhirHonestGkrRows '
+         'FormalProof4FHE.HasteBoots.WhirHonestTerminalRows '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
