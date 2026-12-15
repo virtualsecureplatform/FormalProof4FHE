@@ -273,6 +273,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestProducerCost
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryExtension
 import all FormalProof4FHE.HasteBoots.WhirHonestJointHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestFourRoots
+import all FormalProof4FHE.HasteBoots.WhirHonestRootSchedule
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16834,3 +16835,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFourRoots.computed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFourRoots.computed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootSchedule.root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootSchedule.root
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootSchedule.exact_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootSchedule.exact_run
