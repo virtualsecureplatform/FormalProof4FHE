@@ -22,6 +22,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundCheck
 import all FormalProof4FHE.HasteBoots.WhirRoundFold
 import all FormalProof4FHE.HasteBoots.WhirRoundTail
 import all FormalProof4FHE.HasteBoots.WhirRoundGuarantee
+import all FormalProof4FHE.HasteBoots.WhirRoundExposure
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10679,3 +10680,11 @@ example (i : Fin 4) :
   fin_cases i <;> decide +kernel
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundExposure.conditional' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundExposure.conditional
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundExposure.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundExposure.charge
