@@ -144,6 +144,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCounts
 import all FormalProof4FHE.HasteBoots.WhirHonestLookup
 import all FormalProof4FHE.HasteBoots.WhirHonestFractions
 import all FormalProof4FHE.HasteBoots.WhirHonestEntries
+import all FormalProof4FHE.HasteBoots.WhirHonestHistograms
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14569,3 +14570,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEntries.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestEntries.checks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestHistograms.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestHistograms.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestHistograms.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestHistograms.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestHistograms.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestHistograms.single
