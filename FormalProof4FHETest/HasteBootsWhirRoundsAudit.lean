@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirSelectionProfile
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10192,5 +10193,43 @@ example (x : Input) (a b : Case) :
     (if (WhirSelectorView.project (fun i => if i = c then 1 else 0) w c).val % 2 = 0
       then a else b)
   simp [WhirSelectorView.project,WhirSelectorView.low]
+
+end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionProfile.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionProfile.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionProfile.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionProfile.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionProfile.original_average' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionProfile.original_average
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionProfile.original_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionProfile.original_tail
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionProfile.override_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionProfile.override_bound
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle OracleProgram WhirLogSelection
+
+-- A fixed ten-byte match can enable arbitrary adaptive selection.
+-- The exceptional program may query the same stream again.
+example (x : Input) (off : ℕ) (needle : Fin 10 → Byte) (c : Case) (extra : Program Case) :
+    law (WhirLogSelection.failure
+      (WhirSelectionProfile.overrideOn (.pure c) x off needle extra)) ≤ 1 / 2^79 := by
+  refine (WhirSelectionProfile.override_bound _ x off needle extra).trans ?_
+  have base : law (WhirLogSelection.failure (.pure c)) ≤ 1 / 2^80 := c.risk
+  refine (add_le_add base le_rfl).trans ?_
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  simp (disch := finiteness) only [ENNReal.toReal_add]
+  norm_num
 
 end

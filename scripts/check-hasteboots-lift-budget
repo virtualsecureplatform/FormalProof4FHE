@@ -1357,6 +1357,22 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirSelectionBits.low_count", "WhirSelectionProfile.identity",
+    "WhirSelectionProfile.low", "WhirSelectionProfile.branch_eq",
+    "WhirSelectionProfile.measurable", "WhirSelectionProfile.probability",
+    "WhirSelectionProfile.cover", "WhirSelectionProfile.disjoint",
+    "WhirSelectionProfile.partition", "WhirSelectionProfile.local_mass",
+    "WhirSelectionProfile.incompatible", "WhirSelectionProfile.joint",
+    "WhirSelectionProfile.remaining_le", "WhirSelectionProfile.local_bound",
+    "WhirSelectionProfile.risk", "WhirSelectionProfile.transfer",
+    "WhirSelectionProfile.scaled", "WhirSelectionProfile.average",
+    "WhirSelectionProfile.outside", "WhirSelectionProfile.tail",
+    "WhirSelectionProfile.residue", "WhirSelectionProfile.fits",
+    "WhirSelectionProfile.automatic", "WhirSelectionProfile.bit_average",
+    "WhirSelectionProfile.expensive_high", "WhirSelectionProfile.bit_tail",
+    "WhirSelectionProfile.fallback", "WhirSelectionProfile.original_tail",
+    "WhirSelectionProfile.original_average", "WhirSelectionProfile.block_mass",
+    "WhirSelectionProfile.override_bound",
     "WhirJointWeights.protectAt", "WhirJointWeights.verify", "WhirJointWeights.numeric",
     "WhirJointWeights.Simultaneous.single", "WhirJointWeights.Simultaneous.count",
     "WhirJointWeights.Simultaneous.separate", "WhirStageRows.resolve",
@@ -1438,6 +1454,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirLogSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionBias\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
+        "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1587,6 +1604,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirLogSelection '
          'FormalProof4FHE.HasteBoots.WhirSelectionBias '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
+         'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '
