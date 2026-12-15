@@ -320,6 +320,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestEtaProgram
 import all FormalProof4FHE.HasteBoots.WhirHonestEtaSelector
 import all FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestClean
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17441,3 +17442,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClean.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestClean.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan.result' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan.result
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan.selected
