@@ -1331,6 +1331,10 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirCertificateEvent.certified",
+    "WhirCertificateEvent.wrappers",
+    "WhirCertificateEvent.exact_event",
+    "WhirCertificateEvent.exact_lifetime",
     "WhirCaseUnion.prefix_bound",
     "WhirCaseUnion.no_increase",
     "WhirCaseUnion.covered",
@@ -2091,6 +2095,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirInputIncidence\n"
         "import FormalProof4FHE.HasteBoots.WhirReadExpectation\n"
         "import FormalProof4FHE.HasteBoots.WhirCaseUnion\n"
+        "import FormalProof4FHE.HasteBoots.WhirCertificateEvent\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2320,6 +2325,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirInputIncidence '
          'FormalProof4FHE.HasteBoots.WhirReadExpectation '
          'FormalProof4FHE.HasteBoots.WhirCaseUnion '
+         'FormalProof4FHE.HasteBoots.WhirCertificateEvent '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '

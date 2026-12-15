@@ -81,6 +81,7 @@ import all FormalProof4FHE.HasteBoots.WhirSharpDegree
 import all FormalProof4FHE.HasteBoots.WhirInputIncidence
 import all FormalProof4FHE.HasteBoots.WhirReadExpectation
 import all FormalProof4FHE.HasteBoots.WhirCaseUnion
+import all FormalProof4FHE.HasteBoots.WhirCertificateEvent
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12069,3 +12070,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.read_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.read_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateEvent.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateEvent.certified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateEvent.wrappers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateEvent.wrappers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateEvent.exact_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateEvent.exact_event
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateEvent.exact_lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateEvent.exact_lifetime
