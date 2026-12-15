@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestChainWriter.fractions",
+    "WhirHonestChainWriter.coordinates",
+    "WhirHonestChainWriter.polys",
+    "WhirHonestChainWriter.levels",
+    "WhirHonestChainWriter.stable",
     "WhirHonestBank.shared",
     "WhirHonestBank.opened",
     "WhirHonestBank.folded",
@@ -3113,6 +3118,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCombined\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompiledFields\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestBank\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestChainWriter\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3496,6 +3502,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCombined '
          'FormalProof4FHE.HasteBoots.WhirHonestCompiledFields '
          'FormalProof4FHE.HasteBoots.WhirHonestBank '
+         'FormalProof4FHE.HasteBoots.WhirHonestChainWriter '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

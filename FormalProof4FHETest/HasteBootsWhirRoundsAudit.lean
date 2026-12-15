@@ -186,6 +186,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLogs
 import all FormalProof4FHE.HasteBoots.WhirHonestCombined
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledFields
 import all FormalProof4FHE.HasteBoots.WhirHonestBank
+import all FormalProof4FHE.HasteBoots.WhirHonestChainWriter
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15471,3 +15472,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBank.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBank.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChainWriter.fractions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChainWriter.fractions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChainWriter.coordinates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChainWriter.coordinates
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChainWriter.polys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChainWriter.polys
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChainWriter.levels' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChainWriter.levels
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChainWriter.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChainWriter.stable
