@@ -132,6 +132,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSlots
 import all FormalProof4FHE.HasteBoots.WhirHonestLayout
 import all FormalProof4FHE.HasteBoots.WhirHonestGroups
 import all FormalProof4FHE.HasteBoots.WhirHonestTemplate
+import all FormalProof4FHE.HasteBoots.WhirHonestParent
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14365,3 +14366,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTemplate.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTemplate.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.early
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.block_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.block_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.first
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.actual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.actual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.separate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.separate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.ready
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParent.committed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParent.committed
