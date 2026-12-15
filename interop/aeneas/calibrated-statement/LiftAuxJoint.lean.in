@@ -2814,9 +2814,8 @@ theorem exposed_stream (plan : Schedules) (s : Finset Coordinate) (l : ℕ) (lim
     Finset.card_image_of_injective _ (AuxContext.inj _),Finset.card_univ,Fintype.card_fin] at lt
   exact Nat.not_lt_of_ge limit lt
 
-theorem combined_count (plan : Schedules) (s : Finset Coordinate) (l : ℕ) (limit : l ≤ 64)
-    (inj : Set.InjOn (follow plan) (exposed plan s l : Set Digest)) :
-    (guesses s).card + (exposed plan s l).card ≤ (streams s).card := by
+theorem distinct_count (plan : Schedules) (s : Finset Coordinate) (l : ℕ) (limit : l ≤ 64) :
+    (guesses s).card + ((exposed plan s l).image (follow plan)).card ≤ (streams s).card := by
   let ys := (exposed plan s l).image (follow plan)
   have sub : candidates s ∪ ys ⊆ streams s := by
     intro x hx
@@ -2831,18 +2830,24 @@ theorem combined_count (plan : Schedules) (s : Finset Coordinate) (l : ℕ) (lim
     have bad := (candidate_stream s _ hx).2
     cases plan <;> exact AuxContext.head 15 _ bad
   have bound := Finset.card_le_card sub
-  rw [Finset.card_union_of_disjoint apart,show ys.card = _ from Finset.card_image_of_injOn inj] at bound
+  rw [Finset.card_union_of_disjoint apart] at bound
   exact (Nat.add_le_add_right (guess_card s) _).trans bound
 
-theorem trial_bound (program : Reads D) (z : Log D) (plan : Schedules) (q k l : ℕ)
-    (first : k ≤ (unread (initial plan) z.2).card)
-    (count : (guesses z.2).card + (exposed plan z.2 l).card ≤ q) :
+theorem combined_count (plan : Schedules) (s : Finset Coordinate) (l : ℕ) (limit : l ≤ 64)
+    (inj : Set.InjOn (follow plan) (exposed plan s l : Set Digest)) :
+    (guesses s).card + (exposed plan s l).card ≤ (streams s).card := by
+  rw [← Finset.card_image_of_injOn inj]
+  exact distinct_count plan s l limit
+
+theorem trial_split (program : Reads D) (z : Log D) (plan : Schedules) (q k l : ℕ)
+    (count : (guesses z.2).card ≤ q)
+    (risk : law ({u | AuxContext.digest (initial plan) u ∈ guesses z.2 ∪ exposed plan z.2 l} ∩
+      logEvent program z) ≤ (q * (256 : ENNReal)⁻¹ ^ k) * law (logEvent program z)) :
     law ({u | trial plan z.2 u} ∩ logEvent program z) ≤
       (q * (256 : ENNReal)⁻¹ ^ k + q * (256 : ENNReal)⁻¹ ^ l) * law (logEvent program z) := by
   let x := initial plan
   let pool := guesses z.2 ∪ exposed plan z.2 l
   let b := (q : ENNReal) * (256 : ENNReal)⁻¹ ^ l
-  have size : pool.card ≤ q := (Finset.card_union_le _ _).trans count
   have inc : {u | trial plan z.2 u} ∩ logEvent program z ⊆
       ({u | AuxContext.digest x u ∈ pool} ∩ logEvent program z) ∪
       ({u | secondHit z x (follow plan) b u} ∩ logEvent program z) := by
@@ -2859,14 +2864,51 @@ theorem trial_bound (program : Reads D) (z : Log D) (plan : Schedules) (q k l : 
     have fresh : l ≤ (unread (follow plan h) z.2).card := by
       by_contra! bad
       exact m (Finset.mem_union_right _ ((exposed_mem _ _ _ _).mpr ⟨ne,bad⟩))
-    have small := probability_le z _ q l ((Nat.le_add_right _ _).trans count) fresh
+    have small := probability_le z _ q l count fresh
     exact Or.inr ⟨⟨miss,ne,small,second⟩,path⟩
   rw [add_mul]
   refine (measure_mono inc).trans ((measure_union_le _ _).trans (add_le_add ?_ ?_))
-  · exact (program.record.list_match z x pool).trans (mul_le_mul_of_nonneg_right
-      (mul_le_mul (Nat.cast_le.mpr size) (chance_le x z.2 k first) zero_le zero_le) zero_le)
+  · exact risk
   · exact (program.second_bound z x (follow plan) b).trans
       (mul_le_mul_of_nonneg_left (measure_mono Set.sdiff_subset) zero_le)
+
+theorem trial_bound (program : Reads D) (z : Log D) (plan : Schedules) (q k l : ℕ)
+    (first : k ≤ (unread (initial plan) z.2).card)
+    (count : (guesses z.2).card + (exposed plan z.2 l).card ≤ q) :
+    law ({u | trial plan z.2 u} ∩ logEvent program z) ≤
+      (q * (256 : ENNReal)⁻¹ ^ k + q * (256 : ENNReal)⁻¹ ^ l) * law (logEvent program z) := by
+  let x := initial plan
+  let pool := guesses z.2 ∪ exposed plan z.2 l
+  refine program.trial_split z plan q k l ((Nat.le_add_right _ _).trans count) ?_
+  have size : pool.card ≤ q := (Finset.card_union_le _ _).trans count
+  exact (program.record.list_match z x pool).trans (mul_le_mul_of_nonneg_right
+    (mul_le_mul (Nat.cast_le.mpr size) (chance_le x z.2 k first) zero_le zero_le) zero_le)
+
+theorem average_trial (program : Reads D) (pick : D → Schedules)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (t : Tables r) (layout : Layout r (order t).length),
+      t.ctx = d.2.1 ∧ cells d = reserved t layout d.2.2 n)
+    (risk : ENNReal)
+    (bound : ∀ u, let z := run u program.record
+      law ({v | trial (pick z.1.1) z.2 v} ∩ logEvent program z) ≤ risk * law (logEvent program z)) :
+    ∑ d ∈ accepted, law ((program.adaptive pick).hit d (cells d)) ≤
+      risk := by
+  refine (program.adaptive_trial pick cells accepted actual).trans ?_
+  let event := fun z : Log D => {u | trial (pick z.1.1) z.2 u} ∩ logEvent program z
+  refine (measure_mono ?_).trans
+    ((measure_biUnion_finset_le program.record.finite_range.toFinset event).trans ?_)
+  · intro u hit
+    simp only [Set.mem_iUnion]
+    exact ⟨run u program.record,by simp,hit,rfl⟩
+  · have per (z : Log D) (hz : z ∈ program.record.finite_range.toFinset) :
+        law (event z) ≤ risk *
+          law (logEvent program z) := by
+      simp at hz
+      obtain ⟨u,rfl⟩ := hz
+      exact bound u
+    refine (Finset.sum_le_sum per).trans ?_
+    unfold logEvent
+    rw [← Finset.mul_sum,program.record.total,mul_one]
 
 theorem pooled_overlap (program : Reads D) (pick : D → Schedules)
     (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
@@ -2878,24 +2920,11 @@ theorem pooled_overlap (program : Reads D) (pick : D → Schedules)
       (guesses z.2).card + (exposed (pick z.1) z.2 l).card ≤ q) :
     ∑ d ∈ accepted, law ((program.adaptive pick).hit d (cells d)) ≤
       q * (256 : ENNReal)⁻¹ ^ k + q * (256 : ENNReal)⁻¹ ^ l := by
-  refine (program.adaptive_trial pick cells accepted actual).trans ?_
-  let event := fun z : Log D => {u | trial (pick z.1.1) z.2 u} ∩ logEvent program z
-  refine (measure_mono ?_).trans
-    ((measure_biUnion_finset_le program.record.finite_range.toFinset event).trans ?_)
-  · intro u hit
-    simp only [Set.mem_iUnion]
-    exact ⟨run u program.record,by simp,hit,rfl⟩
-  · have per (z : Log D) (hz : z ∈ program.record.finite_range.toFinset) :
-        law (event z) ≤ (q * (256 : ENNReal)⁻¹ ^ k + q * (256 : ENNReal)⁻¹ ^ l) *
-          law (logEvent program z) := by
-      simp at hz
-      obtain ⟨u,rfl⟩ := hz
-      have ok := budget u
-      rw [← (program.record_run u).1] at ok
-      exact program.trial_bound _ _ q k l ok.1 ok.2
-    refine (Finset.sum_le_sum per).trans ?_
-    unfold logEvent
-    rw [← Finset.mul_sum,program.record.total,mul_one]
+  refine program.average_trial pick cells accepted actual _ ?_
+  intro u
+  have ok := budget u
+  rw [← (program.record_run u).1] at ok
+  exact program.trial_bound _ _ q k l ok.1 ok.2
 
 theorem request_overlap (program : Reads D) (pick : D → Schedules)
     (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
@@ -2918,9 +2947,9 @@ def skips (x : Input) (indices : Finset (Fin 64)) : Reads D → Prop
   | .byte y i next => (y = x → ∀ j ∈ indices, i ≠ j.val) ∧ ∀ b, skips x indices (next b)
   | .digest y next => y ≠ x ∧ ∀ h, skips x indices (next h)
 
-theorem skipped (program : Reads D) (x : Input) (indices : Finset (Fin 64))
+theorem skipped_subset (program : Reads D) (x : Input) (indices : Finset (Fin 64))
     (ok : program.skips x indices) (u : World) :
-    indices.card ≤ (unread x (run u program).2).card := by
+    indices.image (AuxContext.pos x) ⊆ unread x (run u program).2 := by
   have free (j : Fin 64) (m : j ∈ indices) :
       AuxContext.pos x j ∉ (run u program).2 := by
     induction program with
@@ -2941,11 +2970,15 @@ theorem skipped (program : Reads D) (x : Input) (indices : Finset (Fin 64))
       · obtain ⟨i,_,eq⟩ := Finset.mem_image.mp seen
         exact ok.1 (congrArg Prod.fst (Sum.inl.inj eq))
       exact ih _ (ok.2 _) mem
-  have sub : indices.image (AuxContext.pos x) ⊆ unread x (run u program).2 := by
-    intro c hc
-    obtain ⟨j,m,rfl⟩ := Finset.mem_image.mp hc
-    exact Finset.mem_sdiff.mpr ⟨Finset.mem_image.mpr ⟨j,Finset.mem_univ _,rfl⟩,free j m⟩
-  simpa only [Finset.card_image_of_injective _ (AuxContext.inj x)] using Finset.card_le_card sub
+  intro c hc
+  obtain ⟨j,m,rfl⟩ := Finset.mem_image.mp hc
+  exact Finset.mem_sdiff.mpr ⟨Finset.mem_image.mpr ⟨j,Finset.mem_univ _,rfl⟩,free j m⟩
+
+theorem skipped (program : Reads D) (x : Input) (indices : Finset (Fin 64))
+    (ok : program.skips x indices) (u : World) :
+    indices.card ≤ (unread x (run u program).2).card := by
+  simpa only [Finset.card_image_of_injective _ (AuxContext.inj x)] using
+    Finset.card_le_card (program.skipped_subset x indices ok u)
 
 /-- Either role may go first. Copying the first digest after a fixed
     schedule prefix makes the second input injective. -/
@@ -2974,6 +3007,126 @@ theorem appended_overlap (program : Reads D) (auxFirst : Bool) (s tag : Input)
     cases auxFirst <;> exact program.skipped _ _ ok u
   · intro u
     exact (appended_injective auxFirst s tag).injOn
+
+/-- On this log, an overexposed second input determines at least k
+    previously unread first bytes. The offsets may depend on that input. -/
+def reveals (program : Reads D) (z : Log D) (plan : Schedules) (k l : ℕ) :=
+  ∀ y ∈ (exposed plan z.2 l).image (follow plan),
+    ∃ s : Finset Coordinate, s ⊆ unread (initial plan) z.2 ∧ k ≤ s.card ∧
+      ∀ u ∈ logEvent program z, follow plan (AuxContext.digest (initial plan) u) = y →
+      ∀ v ∈ logEvent program z, follow plan (AuxContext.digest (initial plan) v) = y →
+      ∀ c ∈ s, u c = v c
+
+theorem selection_bound (program : Reads D) (z : Log D) (plan : Schedules) (k l : ℕ)
+    (info : program.reveals z plan k l) :
+    law ({u | AuxContext.digest (initial plan) u ∈ exposed plan z.2 l} ∩ logEvent program z) ≤
+      ((exposed plan z.2 l).image (follow plan)).card *
+        (256 : ENNReal)⁻¹ ^ k * law (logEvent program z) := by
+  let ys := (exposed plan z.2 l).image (follow plan)
+  let event := fun y => {u | follow plan (AuxContext.digest (initial plan) u) = y} ∩ logEvent program z
+  have per (y : Input) (hy : y ∈ ys) :
+      law (event y) ≤ (256 : ENNReal)⁻¹ ^ k * law (logEvent program z) := by
+    obtain ⟨s,sub,size,fixed⟩ := info y hy
+    by_cases reach : (event y).Nonempty
+    · obtain ⟨v,hv⟩ := reach
+      have inc : event y ⊆ InputIndexedOracle.assignment s v ∩ logEvent program z :=
+        fun u hu => ⟨fixed u hu.2 hu.1 v hv.2 hv.1,hu.2⟩
+      have free : Disjoint z.2 s :=
+        Finset.disjoint_left.mpr fun _ m n => (Finset.mem_sdiff.mp (sub n)).2 m
+      refine (measure_mono inc).trans ?_
+      unfold logEvent
+      rw [program.record.untouched z s v free]
+      exact mul_le_mul_of_nonneg_right (pow_le_pow_of_le_one zero_le (by norm_num) size) zero_le
+    · rw [Set.not_nonempty_iff_eq_empty.mp reach,measure_empty]
+      exact zero_le
+  refine (measure_mono ?_).trans ((measure_biUnion_finset_le ys event).trans
+    ((Finset.sum_le_sum per).trans ?_))
+  · rintro u ⟨m,path⟩
+    simp only [Set.mem_iUnion]
+    exact ⟨_,Finset.mem_image_of_mem (follow plan) m,rfl,path⟩
+  · rw [Finset.sum_const,nsmul_eq_mul,← mul_assoc]
+
+theorem projected_trial (program : Reads D) (z : Log D) (plan : Schedules) (q k l : ℕ)
+    (limit : l ≤ 64) (count : (streams z.2).card ≤ q)
+    (first : k ≤ (unread (initial plan) z.2).card)
+    (info : program.reveals z plan k l) :
+    law ({u | trial plan z.2 u} ∩ logEvent program z) ≤
+      (q * (256 : ENNReal)⁻¹ ^ k + q * (256 : ENNReal)⁻¹ ^ l) * law (logEvent program z) := by
+  have size := (distinct_count plan z.2 l limit).trans count
+  refine program.trial_split z plan q k l ((Nat.le_add_right _ _).trans size) ?_
+  have inc : {u | AuxContext.digest (initial plan) u ∈ guesses z.2 ∪ exposed plan z.2 l} ∩
+      logEvent program z ⊆ (matchesAt z (initial plan) ∩ logEvent program z) ∪
+        ({u | AuxContext.digest (initial plan) u ∈ exposed plan z.2 l} ∩ logEvent program z) := by
+    rintro u ⟨m,path⟩
+    exact (Finset.mem_union.mp m).elim (fun h => Or.inl ⟨h,path⟩) (fun h => Or.inr ⟨h,path⟩)
+  refine (measure_mono inc).trans ((measure_union_le _ _).trans ?_)
+  rw [program.remaining_mass]
+  refine (add_le_add (mul_le_mul_of_nonneg_right
+    (probability_le z (initial plan) _ k le_rfl first) zero_le)
+    (program.selection_bound z plan k l info)).trans ?_
+  rw [← add_mul,← add_mul,← Nat.cast_add]
+  exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (Nat.cast_le.mpr size) zero_le) zero_le
+
+theorem projected_overlap (program : Reads D) (pick : D → Schedules)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (t : Tables r) (layout : Layout r (order t).length),
+      t.ctx = d.2.1 ∧ cells d = reserved t layout d.2.2 n)
+    (k l : ℕ) (limit : l ≤ 64)
+    (budget : ∀ u, let z := run u program.record
+      k ≤ (unread (initial (pick z.1.1)) z.2).card ∧ program.reveals z (pick z.1.1) k l) :
+    ∑ d ∈ accepted, law ((program.adaptive pick).hit d (cells d)) ≤
+      program.requests * (256 : ENNReal)⁻¹ ^ k + program.requests * (256 : ENNReal)⁻¹ ^ l := by
+  refine program.average_trial pick cells accepted actual _ ?_
+  intro u
+  have count := program.request_bound u
+  rw [← (program.record_run u).1] at count
+  exact program.projected_trial _ _ _ k l limit count (budget u).1 (budget u).2
+
+/-- The second schedule need only carry the selected first-digest bytes.
+    Other bytes may be omitted, reordered, or repeated. -/
+def sampled (auxFirst : Bool) (s tag : Input) {m : ℕ} (offset : Fin m → Fin 64) : Schedules :=
+  let tail := fun h : Digest => tag ++ List.ofFn (fun j => h (offset j))
+  if auxFirst then .auxiliaryFirst s tail else .witnessFirst s tail
+
+theorem sampled_agree (auxFirst : Bool) (s tag : Input) {m : ℕ} (offset : Fin m → Fin 64)
+    (h g : Digest)
+    (eq : follow (sampled auxFirst s tag offset) h = follow (sampled auxFirst s tag offset) g)
+    (i : Fin 64) (mem : i ∈ Finset.univ.image offset) : h i = g i := by
+  have same : params 15 (tag ++ List.ofFn (fun j => h (offset j))) =
+      params 15 (tag ++ List.ofFn (fun j => g (offset j))) := by
+    cases auxFirst <;> exact eq
+  unfold params at same
+  have agree := List.ofFn_injective (List.append_cancel_left (List.cons.inj (List.append_cancel_left same)).2)
+  obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp mem
+  exact congrFun agree j
+
+theorem sampled_overlap (program : Reads D) (auxFirst : Bool) (s tag : Input)
+    {m : ℕ} (offset : Fin m → Fin 64) (indices : Finset (Fin 64))
+    (included : indices ⊆ Finset.univ.image offset) (ok : program.skips (params 15 s) indices)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (t : Tables r) (layout : Layout r (order t).length),
+      t.ctx = d.2.1 ∧ cells d = reserved t layout d.2.2 n) :
+    ∑ d ∈ accepted, law ((program.adaptive (fun _ => sampled auxFirst s tag offset)).hit d (cells d)) ≤
+      program.requests * (256 : ENNReal)⁻¹ ^ indices.card +
+      program.requests * (256 : ENNReal)⁻¹ ^ 64 := by
+  refine program.projected_overlap _ cells accepted actual indices.card 64 le_rfl ?_
+  intro u
+  have first : initial (sampled auxFirst s tag offset) = params 15 s := by
+    cases auxFirst <;> rfl
+  have sub := program.skipped_subset _ _ ok u
+  have size := program.skipped _ _ ok u
+  rw [← (program.record_run u).1] at sub size
+  simp only [first]
+  refine ⟨size,?_⟩
+  intro y _
+  refine ⟨indices.image (AuxContext.pos (params 15 s)),?_,?_,?_⟩
+  · rw [first]
+    exact sub
+  · rw [Finset.card_image_of_injective _ (AuxContext.inj _)]
+  intro v _ hv w _ hw c hc
+  obtain ⟨i,mem,rfl⟩ := Finset.mem_image.mp hc
+  rw [first] at hv hw
+  exact sampled_agree auxFirst s tag offset _ _ (hv.trans hw.symm) i (included mem)
 
 end Reads
 
@@ -3129,3 +3282,12 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.Reads.skipped
 #print axioms lift_budget.AuxJoint.Reads.appended_injective
 #print axioms lift_budget.AuxJoint.Reads.appended_overlap
+#print axioms lift_budget.AuxJoint.Reads.distinct_count
+#print axioms lift_budget.AuxJoint.Reads.trial_split
+#print axioms lift_budget.AuxJoint.Reads.average_trial
+#print axioms lift_budget.AuxJoint.Reads.skipped_subset
+#print axioms lift_budget.AuxJoint.Reads.selection_bound
+#print axioms lift_budget.AuxJoint.Reads.projected_trial
+#print axioms lift_budget.AuxJoint.Reads.projected_overlap
+#print axioms lift_budget.AuxJoint.Reads.sampled_agree
+#print axioms lift_budget.AuxJoint.Reads.sampled_overlap
