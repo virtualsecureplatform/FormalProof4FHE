@@ -71,6 +71,7 @@ import all FormalProof4FHE.HasteBoots.WhirAdaptivePool
 import all FormalProof4FHE.HasteBoots.WhirLiveSelector
 import all FormalProof4FHE.HasteBoots.WhirForcedSelection
 import all FormalProof4FHE.HasteBoots.WhirForcedLifetime
+import all FormalProof4FHE.HasteBoots.WhirReplayPool
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11699,3 +11700,59 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.reachable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.reachable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.member
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.increasing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.increasing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.covers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.expand' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.expand
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.units_measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.units_measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.average' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.average
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.expected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.expected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.matched' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.matched
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.by_logs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.by_logs
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.stable
