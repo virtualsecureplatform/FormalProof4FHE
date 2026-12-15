@@ -21,6 +21,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundProduct
 import all FormalProof4FHE.HasteBoots.WhirRoundCheck
 import all FormalProof4FHE.HasteBoots.WhirRoundFold
 import all FormalProof4FHE.HasteBoots.WhirRoundTail
+import all FormalProof4FHE.HasteBoots.WhirRoundGuarantee
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10650,3 +10651,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundTail.sharp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundTail.sharp
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundGuarantee.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundGuarantee.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundGuarantee.narrow_guarantee' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundGuarantee.narrow_guarantee
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundGuarantee.wide_guarantee' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundGuarantee.wide_guarantee
+
+section
+open FormalProof4FHE.HasteBoots
+open WhirRoundFold WhirRoundGuarantee
+
+-- Freeze the four concrete minimum agreement counts used by valid.
+example (i : Fin 4) :
+    wide i + (2^degreeLog i - 1) + 1 = ![13914,2558,594,567] i := by
+  fin_cases i <;> decide +kernel
+
+-- One more corrupt block in any round exceeds its individual 131-bit allowance.
+example (i : Fin 4) :
+    1 / 2^131 < (((wide i + 1 + (2^degreeLog i - 1) : ℕ) : ℚ) / 2^bits i)^queries i := by
+  fin_cases i <;> decide +kernel
+
+end
