@@ -117,7 +117,7 @@ theorem combine {bound : ENNReal}
 
 theorem localBound
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits)
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound)
     (budget : WhirAdaptiveAudit.Budget l z pow18 pr q fuel attempts
       (enforce pr fuel attempts (audit l z pr fuel attempts
         (WhirMuGate.audit l z pr fuel attempts mode (packets reg)) (packets reg))
@@ -132,7 +132,7 @@ theorem localBound
 
 theorem original
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits)
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound)
     (prior : WhirPreludeCases.Certificate pr fuel attempts mode (WhirLiftTerminal.jobs (stages l z (packets reg))))
     (anchors : WhirMuGate.Certificate l z pr fuel attempts mode (packets reg))
     (draws : Certificate l z pr fuel attempts mode (packets reg))
@@ -144,7 +144,7 @@ theorem original
 
 theorem unchanged
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits)
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound)
     (budget : WhirAdaptiveAudit.Budget l z pow18 pr q fuel attempts mode reg ctx x y lc rc) :
     Guarantee l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc
       (1 / 2^80 +

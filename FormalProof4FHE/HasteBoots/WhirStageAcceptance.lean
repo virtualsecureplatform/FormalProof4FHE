@@ -252,7 +252,7 @@ theorem combine {bound : ENNReal}
 
 theorem localBound
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : l.Fits) (fr : r.Fits) :
+    (fl : l.DegreeBound) (fr : r.DegreeBound) :
     Bound pow18 pr q fuel attempts (enforce pr fuel attempts mode (jobs stages))
         stages ctx left right l r (1 / 2^81) :=
   combine pow18 pr q fuel attempts _ stages ctx left right l r
@@ -261,7 +261,7 @@ theorem localBound
 
 theorem certified
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : l.Fits) (fr : r.Fits)
+    (fl : l.DegreeBound) (fr : r.DegreeBound)
     (cert : WhirPreludeCases.Certificate pr fuel attempts mode (jobs stages)) :
     Bound pow18 pr q fuel attempts mode stages ctx left right l r (1 / 2^81) :=
   combine pow18 pr q fuel attempts _ stages ctx left right l r
@@ -278,7 +278,7 @@ open WhirSharedMachine (shared)
 where the local prelude check fails. -/
 theorem unchanged
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : l.Fits) (fr : r.Fits) :
+    (fl : l.DegreeBound) (fr : r.DegreeBound) :
     Bound pow18 pr q fuel attempts mode stages ctx left right l r
       (1 / 2^81 +
         law (loss pr q fuel attempts mode (jobs stages)

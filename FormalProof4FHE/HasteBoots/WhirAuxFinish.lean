@@ -303,7 +303,7 @@ theorem observed_eq :
   simp
 
 theorem risk (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140)
-    (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
+    (fl : (planAt l d).Admissible gl) (fr : (planAt z d).Admissible gr) :
     law (observed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤ 1 / 2^80 := by
   rw [observed_eq]
   exact WhirPointwiseAudit.risk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hq hn fl fr
@@ -392,7 +392,7 @@ variable {br ks : Setup} {k gl gr rl rr pl pk : ℕ}
 completed verifier. Rejected runs and unobserved coordinates have no term. -/
 theorem transfer (μ : Measure World) (ρ : ENNReal)
     (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140)
-    (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
+    (fl : (planAt l d).Admissible gl) (fr : (planAt z d).Admissible gr) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       ρ * (1 / 2^80) +
       ∑ obs ∈ WhirPreludeCases.logs (verifier l z pow18 d budget fuel attempts mode reg ctx

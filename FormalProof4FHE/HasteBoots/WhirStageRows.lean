@@ -168,27 +168,35 @@ theorem registered_lane (st : Stage data.shape.extra r h) (pos : Placement c dat
   apply lift.injective
   exact (WhirJointWeights.at_lane _ pos.fits k (vals (pos.row i j))).symm.trans same
 
+/-- Gamma checks only rows carrying a query. Beta checks every row,
+including the cross claims of rows missing from the selected stage. -/
+def active (i : Fin r) := ∃ v, s.rows i = some v
+
 theorem resolve (st : Stage data.shape.extra r h) (pos : Placement c data z r 18)
     (reg : Registered st pos) (mem : Memory) (x : Packet r t)
     (gamma beta : K) (stage : Fin (t+1)) (installed : Installed st x gamma stage)
     {ys : Word r 19 1} {vals : Values r} {tails : Bundle r}
     (deg : ∀ i, (tails i).natDegree < 228 ∨ tails i = 0)
     (agree : Agrees main ys (up vals) tails)
-    (first : ¬ collision (batch main ys (forms st) (sent st mem)) gamma)
-    (second : ¬ collision (batch main ys x.weights (x.read mem)) beta)
+    (first : ¬ WhirJointWeights.Simultaneous.bad main ys (active st) (forms st) (sent st mem) gamma)
+    (second : ¬ WhirJointWeights.Simultaneous.bad main ys (fun _ => True) x.weights (x.read mem) beta)
     (equal : ∀ i, dot 18 (up vals i) (compress x.weights beta) =
       (aggregate (x.claims i) beta).read mem) :
     ∀ i : Rep data, ∀ j : Fin (z.count i), ∀ k : Lane data.shape.extra,
     WhirLiftPhysical.folded c data z (WhirJointSource.physical c data z pos vals) i j k =
       clear (entry (z.rows i) j) mem k := by
-  have stages := WhirJointWeights.separate main ys x.weights (x.read mem) deg agree
-    (fun i => (equal i).trans (aggregate_eq _ _ _)) second
+  have stages := WhirJointWeights.Simultaneous.separate main ys (fun _ => True) x.weights (x.read mem)
+    deg agree (fun i _ => (equal i).trans (aggregate_eq _ _ _)) second
+  have values := WhirJointWeights.Simultaneous.separate main ys (active st) (forms st) (sent st mem)
+    deg agree (z := gamma)
   apply registered_lane st pos reg mem vals
-  intro i v hit
-  apply one st main deg agree mem gamma i first
-  have eq := congrFun (stages i) stage
-  rw [actual,installed.1,Packet.read,installed.2 _ _ hit,queried_eq _ _ _ _ hit] at eq
-  exact eq
+  have eq : ∀ i, active st i → dot 18 (up vals i) (compress (forms st) gamma) =
+      combine (sent st mem i) gamma := by
+    rintro i ⟨v,hit⟩
+    have stageEq := congrFun (stages i trivial) stage
+    rw [actual,installed.1,Packet.read,installed.2 _ _ hit,queried_eq _ _ _ _ hit] at stageEq
+    exact stageEq
+  exact fun i v hit => values eq first i ⟨v,hit⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirStageRows

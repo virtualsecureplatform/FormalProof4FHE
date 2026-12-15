@@ -180,7 +180,7 @@ theorem numeric (hq : q ≤ 2^128) :
   norm_num [goldExt4Size,WhirParameters.goldilocksPrime]
 
 theorem protect (spec : Spec p r) (groups : Parent → Groups g r)
-    (hq : q ≤ 2^128) (hg : g ≤ 2^64) (fits : (planAt spec pr).Fits) :
+    (hq : q ≤ 2^128) (hg : g ≤ 2^64) (fits : (planAt spec pr).DegreeBound) :
     ∃ exc : Set World, law exc ≤ (q : ENNReal) * (1 / 2^135 + 1 / 2^140) ∧
       ∀ w ∉ exc, Ready step start q pr ctx index cfg spec groups w := by
   obtain ⟨e,se,he⟩ := WhirStageTrial.safe groups step start q pr ctx index cfg

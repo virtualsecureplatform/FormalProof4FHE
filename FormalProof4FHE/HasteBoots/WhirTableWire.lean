@@ -67,23 +67,16 @@ theorem check_iff (old : Cache) (xs : InputIndexedOracle.Input) :
   (WhirTableProof.exact_check a.tables a.valid d.opened d.paths d.mask d.aux old d.tree xs).symm
 
 theorem row_limit (s : Spec p r) (pr : Digest) (fits : (planAt s pr).Fits) : r ≤ 2^48 := by
-  have width := (s.book.parts s.j).width
-  have positive : 0 < (s.book.parts s.j).degree := by
-    apply Nat.pos_of_ne_zero
-    intro zero
-    rw [zero,zero_add] at width
-    have dvd : 4+p ∣ 1 := by rw [← width]; exact Nat.dvd_mul_left _ _
-    have small := Nat.le_of_dvd (by decide : 0 < 1) dvd
-    omega
-  apply le_trans _ fits
-  apply Nat.le_mul_of_pos_right
-  exact positive.trans_le (Nat.le_add_right _ _)
+  exact fits.rows
 
 include a in
-theorem group_limit (s : Spec p r) (pr : Digest) (fits : (planAt s pr).Fits) : n ≤ 2^64 := by
+theorem group_limit (s : Spec p r) (pr : Digest) (fits : (planAt s pr).Admissible n) :
+    n ≤ 2^64 := by
+  rcases fits.2 with small | rows
+  · exact small
   have h := WhirTableProof.table_limit a.tables a.valid
   rw [a.total] at h
-  exact h.trans ((row_limit s pr fits).trans (by decide))
+  exact h.trans rows
 
 end
 end FormalProof4FHE.HasteBoots.WhirTableWire

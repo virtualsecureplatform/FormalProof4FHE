@@ -85,7 +85,7 @@ theorem verified :
   · obtain ⟨hq,hn,fl,fr⟩ := (preflight_iff l z pr q n).mp ok
     rw [verifier,ite_eq_left ok]
     exact WhirInputAudit.verified l z pow18 pr q fuel attempts mode reg ctx u v x y lc rc hq
-      (WhirCausalVerifier.ledger_limit hq hn) fl fr
+      (WhirCausalVerifier.ledger_limit hq hn) fl.admissible fr.admissible
   · refine ⟨∅,by simp,?_⟩
     intro w _ a p o accept
     rw [run_eq,ite_eq_right ok] at accept

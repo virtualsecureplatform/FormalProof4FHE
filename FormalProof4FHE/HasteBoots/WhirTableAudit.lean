@@ -41,7 +41,7 @@ variable (dl : (a : Parent) → Payload (lg (root a)).tables)
 
 theorem verified
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
+    (fl : (planAt l pr).Admissible gl) (fr : (planAt z pr).Admissible gr) :
     let lhs := fun d => layout (lg d)
     let rhs := fun d => layout (rg d)
     let wl := fun a => wire (lg (root a)) (dl a)
@@ -55,7 +55,7 @@ theorem verified
           WhirStageAudit.Pair l z pr fuel (packets reg) a w (history (step k) q run w).2 := by
   intro lhs rhs wl wr run
   exact WhirFinishedAudit.verified l z pow18 pr q fuel attempts mode reg ctx lhs rhs x y lc rc wl wr
-    hq hn (group_limit (lg 0) l pr fl) (group_limit (rg 0) z pr fr) fl fr
+    hq hn (group_limit (lg 0) l pr fl) (group_limit (rg 0) z pr fr) fl.1 fr.1
 
 end
 end FormalProof4FHE.HasteBoots.WhirTableAudit

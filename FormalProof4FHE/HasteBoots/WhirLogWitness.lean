@@ -177,13 +177,13 @@ theorem missed_eq :
       ⟨data,valid l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc w a p o accept data h⟩)
 
 theorem risk (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140)
-    (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
+    (fl : (planAt l d).Admissible gl) (fr : (planAt z d).Admissible gr) :
     law (missed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤ 1 / 2^80 := by
   rw [missed_eq]
   exact WhirPointwiseAudit.risk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hq hn fl fr
 
 theorem risk_u64 (hq : budget ≤ 2^46) (hn : n < 2^64)
-    (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
+    (fl : (planAt l d).Admissible gl) (fr : (planAt z d).Admissible gr) :
     law (missed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤ 1 / 2^80 :=
   risk l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc hq
     (WhirCausalVerifier.ledger_u64 hq hn) fl fr

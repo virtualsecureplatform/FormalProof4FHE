@@ -16,10 +16,10 @@ open WhirOodBinding (Config)
 open NativeRootMessage (Digest)
 open InputIndexedOracle NativeTranscript MeasureTheory Finset
 open WhirOtp (Memory)
-open WhirJointWeights (batch Forms)
+open WhirJointWeights (Forms)
 open WhirJointBatch (main)
 open WhirLiftCache (Groups words)
-open WhirLiftPhysical (collision)
+open WhirJointWeights.Simultaneous (bad)
 open WhirGkrMemory (Source reader)
 open WhirGamma (completed)
 open scoped Classical
@@ -30,19 +30,20 @@ variable {g r h a : ℕ} {S R : Type}
 structure Plan (r h : ℕ) where
   size : Input → ℕ
   prior : (pre : Input) → Fin (size pre) → Request
+  active : Parent → Cache → (pre : Input) → View (size pre) → Fin r → Prop
   forms : Parent → Cache → (pre : Input) → View (size pre) → Forms h
   claims : Parent → Cache → (pre : Input) → View (size pre) → Memory → Fin r → Fin (h+1) → K
 
-def degree (r h : ℕ) := LiftWhirAndGkr.bjListSize 19 1 * r * h
+def degree (r h : ℕ) := LiftWhirAndGkr.bjListSize 19 1 * (if r = 0 then 0 else h)
 
 variable (groups : Parent → Groups g r) (plan : Plan r h)
 def source : Source 1 (degree r h) where
   size := plan.size
   plan := plan.prior
   decode p old pre v _ mem :=
-    let b := batch main (words (groups p) 19 1 old) (plan.forms p old pre v)
-      (plan.claims p old pre v mem)
-    ⟨collision b,WhirLiftPhysical.count b⟩
+    ⟨bad main (words (groups p) 19 1 old) (plan.active p old pre v)
+        (plan.forms p old pre v) (plan.claims p old pre v mem),
+      WhirJointWeights.Simultaneous.count _ _ _ _ _⟩
 
 variable (step : S → OracleMachine.Command S R) (start : S) (q : ℕ)
     (pr ctx : Digest) (index : ℕ) (cfg : Config 15 2 13 106 a)
@@ -60,8 +61,8 @@ def Clean (tag : Input) (u : World) :=
   c.ctx = ctx → c.roots 0 = p.aux → All c late (cache step start q u) →
   ∀ e : Extraction ((packet c late data beta mask).frame cfg),
   let old := oldAt step start q pr tag pre u
-  ¬ collision (batch main (words (groups p) 19 1 (cache step start q u))
-      (plan.forms p old pre v) (plan.claims p old pre v (e.base 0))) x
+  ¬ bad main (words (groups p) 19 1 (cache step start q u)) (plan.active p old pre v)
+      (plan.forms p old pre v) (plan.claims p old pre v (e.base 0)) x
 
 theorem protect (tag : Input) :
     ∃ exc : Set World, law exc ≤ cost q g r h ∧
@@ -101,12 +102,14 @@ abbrev Assemble (r t : ℕ) := Parent → Cache → Input → K → Packet r t
 def gammaPlan (decode : Decode p r h) : Plan r h where
   size _ := 0
   prior _ := Fin.elim0
+  active par old pre _ := WhirStageRows.active (decode par old pre)
   forms par old pre _ := forms (decode par old pre)
   claims par old pre _ := sent (decode par old pre)
 
 def betaPlan (back : Input → ℕ) (assemble : Assemble r t) : Plan r t where
   size _ := 1
   prior pre _ := ⟨tag,back pre⟩
+  active _ _ _ _ _ := True
   forms par old pre v := (assemble par old pre (v 0)).weights
   claims par old pre v := (assemble par old pre (v 0)).read
 
@@ -235,12 +238,15 @@ theorem verify (decode : Decode data.shape.extra r h)
 
 open WhirParameters (goldExt4Size)
 
-theorem numeric (q g r h t : ℕ) (hq : q ≤ 2^128) (hg : g ≤ 2^64) (hr : r * (h+t) ≤ 2^48) :
+theorem numeric (q g r h t : ℕ) (hq : q ≤ 2^128) (hg : g ≤ 2^64) (hr : r = 0 ∨ h+t ≤ 2^48) :
     budget q g r h t ≤ (q : ENNReal) * (1 / 2^135) := by
   have cap : (1 * 2^36) * degree r h + (1 * 2^36) * degree r t ≤ 2^120 := by
     unfold degree
-    rw [← mul_add,← mul_add,mul_assoc (LiftWhirAndGkr.bjListSize 19 1)]
-    exact (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hr)).trans (by decide +kernel)
+    by_cases empty : r = 0
+    · simp [empty]
+    rw [ite_eq_right empty,ite_eq_right empty,← mul_add,← mul_add]
+    exact (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (hr.resolve_left empty))).trans
+      (by decide +kernel)
   have cast : (((1 * 2^36) * degree r h + (1 * 2^36) * degree r t : ℕ) : ENNReal) ≤ 2^120 :=
     by exact_mod_cast cap
   let a := WhirForkCache.budget q + WhirLiftFreeze.cost q g 19

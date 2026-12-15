@@ -191,7 +191,7 @@ def Report (prog : WhirForkExecution.Check (WhirForkVerifier.Result k)) (w : Wor
 and lookup conclusions. All four main rounds are charged to the machine. -/
 theorem localBound
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound) :
     let run := prog l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr
     ∃ exc : Set World, law exc ≤ 1 / 2^80 ∧
       ∀ w ∉ exc, ∀ a p (o : Output k),

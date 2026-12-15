@@ -92,7 +92,7 @@ theorem calls (w : World) :
 
 theorem verified
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
+    (fl : (planAt l pr).Admissible gl) (fr : (planAt z pr).Admissible gr) :
     ∃ exc : Set World, law exc ≤ 1 / 2^80 ∧
       ∀ w ∉ exc, ∀ a p (o : Output k),
         (OracleProgram.run (verifier l z pow18 pr q fuel attempts mode reg ctx u v x y lc rc)
@@ -114,7 +114,7 @@ theorem verified
     obtain ⟨exc,sz,sound⟩ := WhirFinishedAudit.verified l z pow18 pr q fuel attempts mode reg ctx
       (groups u rl L.valid.nonempty) (groups v rr R.valid.nonempty) x y lc rc
       (payload u rl L.valid.nonempty) (payload v rr R.valid.nonempty)
-      hq hn (group_limit L l pr fl) (group_limit R z pr fr) fl fr
+      hq hn (group_limit L l pr fl) (group_limit R z pr fr) fl.1 fr.1
     refine ⟨exc,sz,?_⟩
     intro w out a p o ok
     obtain ⟨_,_,run,hl,hr⟩ := (acc _ _).mp ok

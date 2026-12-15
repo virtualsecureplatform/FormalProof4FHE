@@ -33,6 +33,35 @@ structure Plan (r : ℕ) where
 def Plan.degree {r : ℕ} (p : Plan r) := (p.book.parts p.j).degree
 def Plan.Fits {r : ℕ} (p : Plan r) := r * (p.degree + p.t) ≤ 2^48
 
+/-- A stage with no rows has no collision. Otherwise the two degrees
+share a budget independently of the number of physical rows. -/
+def Plan.DegreeBound {r : ℕ} (p : Plan r) := r = 0 ∨ p.degree + p.t ≤ 2^48
+
+/-- A valid layout has at most one table per physical row. Either
+public dimension can therefore discharge the cache group limit. -/
+def Plan.Admissible {r : ℕ} (p : Plan r) (groups : ℕ) :=
+  p.DegreeBound ∧ (groups ≤ 2^64 ∨ r ≤ 2^64)
+
+theorem Plan.Fits.rows {r : ℕ} {p : Plan r} (fits : p.Fits) : r ≤ 2^48 := by
+  have width := (p.book.parts p.j).width
+  have positive : 0 < (p.book.parts p.j).degree := by
+    apply Nat.pos_of_ne_zero
+    intro zero
+    rw [zero,zero_add] at width
+    have dvd : 4+p.extra ∣ 1 := by rw [← width]; exact Nat.dvd_mul_left _ _
+    have small := Nat.le_of_dvd (by decide : 0 < 1) dvd
+    omega
+  apply le_trans _ fits
+  apply Nat.le_mul_of_pos_right
+  exact positive.trans_le (Nat.le_add_right _ _)
+
+theorem Plan.Fits.admissible {r g : ℕ} {p : Plan r} (fits : p.Fits) :
+    p.Admissible g := by
+  refine ⟨?_,Or.inr (fits.rows.trans (by decide))⟩
+  by_cases empty : r = 0
+  · exact Or.inl empty
+  exact Or.inr ((Nat.le_mul_of_pos_left _ (Nat.pos_of_ne_zero empty)).trans fits)
+
 variable {s br ks : Setup} {n m k index g r gl gr rl rr : ℕ}
     (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ)
     (mode : Prelude br ks index k) (stages : Parent → Stage br ks n m k) (ctx : Digest)
@@ -45,7 +74,7 @@ def Safe (src : Source s g r 18 228 19 1) (p : Plan r) (u : World) :=
     (back p.sh pr) (builder pr p.book) u
 
 theorem protect (src : Source s g r 18 228 19 1) (p : Plan r)
-    (hq : q ≤ 2^46) (hg : g ≤ 2^64) (fits : p.Fits) :
+    (hq : q ≤ 2^46) (hg : g ≤ 2^64) (fits : p.DegreeBound) :
     ∃ e : Set World, law e ≤ (q : ENNReal) * (1 / 2^135) ∧
       ∀ u ∉ e, Safe pow18 pr q fuel attempts mode stages ctx src p u := by
   let cfg := WhirFinalPath.Setup.build q (setup pow18 pr q stages ctx)
@@ -79,7 +108,7 @@ def Both (l : Plan rl) (r : Plan rr) (bound : ENNReal) :=
 
 theorem extend (l : Plan rl) (r : Plan rr)
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : l.Fits) (fr : r.Fits)
+    (fl : l.DegreeBound) (fr : r.DegreeBound)
     (ok : Guarantee pow18 pr q fuel attempts mode stages ctx left right
       (WhirCausalVerifier.budget q n gl gr 19 1 (if pow18 then 18 else 17))) :
     Both pow18 pr q fuel attempts mode stages ctx left right l r (1 / 2^81) := by
@@ -102,7 +131,7 @@ theorem extend (l : Plan rl) (r : Plan rr)
 
 theorem localBound (l : Plan rl) (r : Plan rr)
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : l.Fits) (fr : r.Fits) :
+    (fl : l.DegreeBound) (fr : r.DegreeBound) :
     Both pow18 pr q fuel attempts (enforce pr fuel attempts mode (jobs stages))
         stages ctx left right l r (1 / 2^81) :=
   extend pow18 pr q fuel attempts _ stages ctx left right l r hq hn hl hr fl fr
@@ -110,7 +139,7 @@ theorem localBound (l : Plan rl) (r : Plan rr)
 
 theorem certified (l : Plan rl) (r : Plan rr)
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : l.Fits) (fr : r.Fits)
+    (fl : l.DegreeBound) (fr : r.DegreeBound)
     (cert : WhirPreludeCases.Certificate pr fuel attempts mode (jobs stages)) :
     Both pow18 pr q fuel attempts mode stages ctx left right l r (1 / 2^81) :=
   extend pow18 pr q fuel attempts mode stages ctx left right l r hq hn hl hr fl fr

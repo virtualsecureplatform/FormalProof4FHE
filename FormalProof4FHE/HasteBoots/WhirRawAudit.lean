@@ -122,7 +122,7 @@ theorem half : (1 / 2^81 : ENNReal) + 1 / 2^81 = 1 / 2^80 := by
 theorem localBound
     (dl : left.code = main) (dr : right.code = main)
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits)
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound)
     (budget : cost l z pow18 pr q fuel attempts
       (enforce pr fuel attempts (audit l z pr fuel attempts mode packets)
         (WhirLiftTerminal.jobs (stages l z packets))) packets ctx x y lc rc ≤ 1 / 2^81) :
@@ -136,7 +136,7 @@ theorem localBound
 theorem original
     (dl : left.code = main) (dr : right.code = main)
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits)
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound)
     (prior : WhirPreludeCases.Certificate pr fuel attempts mode (WhirLiftTerminal.jobs (stages l z packets)))
     (draws : Certificate l z pr fuel attempts mode packets)
     (budget : cost l z pow18 pr q fuel attempts mode packets ctx x y lc rc ≤ 1 / 2^81) :
@@ -148,7 +148,7 @@ theorem original
 theorem unchanged
     (dl : left.code = main) (dr : right.code = main)
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
-    (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits)
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound)
     (budget : cost l z pow18 pr q fuel attempts mode packets ctx x y lc rc ≤ 1 / 2^81) :
     Guarantee l z pow18 pr q fuel attempts mode packets ctx left right x y lc rc
       (1 / 2^80 +
