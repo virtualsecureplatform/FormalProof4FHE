@@ -164,6 +164,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit
 import all FormalProof4FHE.HasteBoots.WhirHonestPhysical
 import all FormalProof4FHE.HasteBoots.WhirHonestLayerMessages
 import all FormalProof4FHE.HasteBoots.WhirHonestLevels
+import all FormalProof4FHE.HasteBoots.WhirHonestFractionWords
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14997,3 +14998,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLevels.trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLevels.trace
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFractionWords.rootNonzero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFractionWords.rootNonzero
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFractionWords.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFractionWords.read
