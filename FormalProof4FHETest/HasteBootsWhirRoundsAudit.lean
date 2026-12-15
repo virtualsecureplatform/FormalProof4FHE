@@ -65,6 +65,7 @@ import all FormalProof4FHE.HasteBoots.WhirMinerReuse
 import all FormalProof4FHE.HasteBoots.WhirNonceDiscount
 import all FormalProof4FHE.HasteBoots.WhirWinnerCost
 import all FormalProof4FHE.HasteBoots.WhirDiscountMiner
+import all FormalProof4FHE.HasteBoots.WhirVerifierKeys
 import all FormalProof4FHE.HasteBoots.WhirNonceEnvelope
 import all FormalProof4FHE.HasteBoots.WhirIndexPool
 import all FormalProof4FHE.HasteBoots.WhirIndexMiner
@@ -13018,7 +13019,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirIndexMiner.length
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirIndexMiner.counts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirIndexMiner.counts' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirIndexMiner.counts
 
@@ -13029,3 +13030,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirIndexMiner.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirIndexMiner.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVerifierKeys.mapped' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVerifierKeys.mapped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVerifierKeys.append' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVerifierKeys.append
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVerifierKeys.fetch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVerifierKeys.fetch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVerifierKeys.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVerifierKeys.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirVerifierKeys.distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirVerifierKeys.distinct

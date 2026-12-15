@@ -1,9 +1,9 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirDiscountMiner
+public import FormalProof4FHE.HasteBoots.WhirVerifierKeys
 
 @[expose] public section
 /-! A bound on first-hit probabilities that holds for every seed and every
-trace of a given length, including traces that already reveal the winner. -/
+trace with a bounded number of distinct keys, including traces that already reveal the winner. -/
 namespace FormalProof4FHE.HasteBoots.WhirNonceEnvelope
 open InputIndexedOracle MeasureTheory
 open WhirLogSelection (Trace Case seen)
@@ -34,19 +34,18 @@ theorem length (c : Case) (r : Trace) (hr : r ∈ logs (c.withMode true).verifie
     exact Nat.zero_le _
 
 theorem count (b : ℕ) (s : Seed) (r : Trace) (i : ℕ) :
-    (touched b s r i).card ≤ r.length := by
+    (touched b s r i).card ≤ (keys r).toFinset.card := by
   have sub : (seen r).image WhirInputSwitch.key ⊆ (keys r).toFinset := by
     intro x m
     obtain ⟨y,h,rfl⟩ := Finset.mem_image.mp m
     exact List.mem_toFinset.mpr (WhirInputSwitch.observed r y h)
   exact (Finset.card_filter_le _ _).trans (Finset.card_image_le.trans
-    ((Finset.card_le_card sub).trans ((List.toFinset_card_le _).trans
-      (List.length_filterMap_le _ _))))
+    (Finset.card_le_card sub))
 
 def weight (m i : ℕ) := miss 18 ^ (i - m)
 
 theorem point (b : ℕ) (grind : b = 17 ∨ b = 18) (s : Seed) (r : Trace)
-    (i m : ℕ) (size : r.length ≤ m) : score b s r i ≤ weight m i := by
+    (i m : ℕ) (size : (keys r).toFinset.card ≤ m) : score b s r i ≤ weight m i := by
   have le : WhirNoncePosterior.chance b s r i ≤ 1 := by
     unfold WhirNoncePosterior.chance
     split
@@ -89,7 +88,7 @@ theorem total (m n : ℕ) : ∑ i ∈ Finset.range n, weight m i ≤ (m : ENNRea
   exact add_le_add le_rfl (le_trans le_self_add (geometric n).le)
 
 theorem term (a : WhirAdaptiveNonce.Plan) (l : Trace) (i m : ℕ)
-    (size : l.length + 2 * (a.pick i).budget ≤ m) :
+    (size : l.length + (a.pick i).budget ≤ m) :
     WhirNonceJoin.term a.bits a.seed l (a.pick i) i ≤
       weight m i * law (WhirAuxFinish.cell l ∩ WhirCompactSelection.event (a.pick i)) := by
   rw [WhirCertificateInterval.branch,Finset.mul_sum]
@@ -97,8 +96,11 @@ theorem term (a : WhirAdaptiveNonce.Plan) (l : Trace) (i m : ℕ)
   intro r hr
   apply mul_le_mul_left
   apply point _ (WhirAdaptiveNonce.grind a)
-  rw [List.length_append]
-  exact (Nat.add_le_add_left (length (a.pick i) r (Finset.mem_filter.mp hr).1) _).trans size
+  rw [WhirVerifierKeys.append,List.toFinset_append]
+  have left : (keys l).toFinset.card ≤ l.length :=
+    (List.toFinset_card_le _).trans (List.length_filterMap_le _ _)
+  have right := WhirVerifierKeys.distinct (a.pick i) r (Finset.mem_filter.mp hr).1
+  exact (Finset.card_union_le _ _).trans ((Nat.add_le_add left right).trans size)
 
 end
 end FormalProof4FHE.HasteBoots.WhirNonceEnvelope

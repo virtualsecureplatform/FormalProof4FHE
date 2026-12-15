@@ -20,7 +20,7 @@ variable {A : Type} (p : OracleProgram.Program A) (plan : A → Plan)
 
 theorem index_bound (i m : ℕ) (pool : Finset Case)
     (inside : ∀ l ∈ logs (record p), (plan (chosen p l)).pick i ∈ pool)
-    (size : ∀ l ∈ logs (record p), l.length + 2 * ((plan (chosen p l)).pick i).budget ≤ m) :
+    (size : ∀ l ∈ logs (record p), l.length + ((plan (chosen p l)).pick i).budget ≤ m) :
     (∑ l ∈ logs (record p), let a := plan (chosen p l); WhirNonceJoin.term a.bits a.seed l (a.pick i) i) ≤
       weight m i * law (⋃ c ∈ pool, event c) := by
   rw [WhirAdaptiveSearch.partition p,Finset.mul_sum]
@@ -32,7 +32,7 @@ theorem index_bound (i m : ℕ) (pool : Finset Case)
 theorem uniform (pool : ℕ → Finset Case) (m price : ℕ)
     (inside : ∀ i < 2^64, ∀ l ∈ logs (record p), (plan (chosen p l)).pick i ∈ pool i)
     (size : ∀ i < 2^64, ∀ l ∈ logs (record p),
-      l.length + 2 * ((plan (chosen p l)).pick i).budget ≤ m)
+      l.length + ((plan (chosen p l)).pick i).budget ≤ m)
     (cost : ∀ i < 2^64, ∑ c ∈ pool i, fee c ≤ price) :
     law (failure p plan) ≤ (((m + 2^18) * price : ℕ) : ENNReal) / 2^138 := by
   rw [WhirAdaptiveNonce.exact,WhirAdaptiveNonce.lower]
@@ -50,7 +50,7 @@ theorem uniform (pool : ℕ → Finset Case) (m price : ℕ)
 theorem risk (pool : ℕ → Finset Case) (m price : ℕ)
     (inside : ∀ i < 2^64, ∀ l ∈ logs (record p), (plan (chosen p l)).pick i ∈ pool i)
     (size : ∀ i < 2^64, ∀ l ∈ logs (record p),
-      l.length + 2 * ((plan (chosen p l)).pick i).budget ≤ m)
+      l.length + ((plan (chosen p l)).pick i).budget ≤ m)
     (cost : ∀ i < 2^64, ∑ c ∈ pool i, fee c ≤ price)
     (ok : (m + 2^18) * price ≤ 2^58) :
     law (failure p plan) ≤ 1 / 2^80 := by

@@ -1748,6 +1748,11 @@ EXTRA = [
     "WhirNonceEnvelope.geometric",
     "WhirNonceEnvelope.total",
     "WhirNonceEnvelope.term",
+    "WhirVerifierKeys.mapped",
+    "WhirVerifierKeys.append",
+    "WhirVerifierKeys.fetch",
+    "WhirVerifierKeys.same",
+    "WhirVerifierKeys.distinct",
     "WhirDiscountMiner.fits",
     "WhirDiscountMiner.counted",
     "WhirDiscountMiner.full_winner",
@@ -2411,6 +2416,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirNonceDiscount\n"
         "import FormalProof4FHE.HasteBoots.WhirWinnerCost\n"
         "import FormalProof4FHE.HasteBoots.WhirDiscountMiner\n"
+        "import FormalProof4FHE.HasteBoots.WhirVerifierKeys\n"
         "import FormalProof4FHE.HasteBoots.WhirNonceEnvelope\n"
         "import FormalProof4FHE.HasteBoots.WhirIndexPool\n"
         "import FormalProof4FHE.HasteBoots.WhirIndexMiner\n"
@@ -2676,6 +2682,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirNonceDiscount '
          'FormalProof4FHE.HasteBoots.WhirWinnerCost '
          'FormalProof4FHE.HasteBoots.WhirDiscountMiner '
+         'FormalProof4FHE.HasteBoots.WhirVerifierKeys '
          'FormalProof4FHE.HasteBoots.WhirNonceEnvelope '
          'FormalProof4FHE.HasteBoots.WhirIndexPool '
          'FormalProof4FHE.HasteBoots.WhirIndexMiner '

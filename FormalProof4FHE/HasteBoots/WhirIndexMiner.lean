@@ -38,15 +38,16 @@ theorem length {n : ℕ} (cap : ∀ w, (path p w).length ≤ n)
   exact Nat.add_le_add_right (cap w) _
 
 def slots (n q : ℕ) (hard : Bool) :=
-  2^58 / ((n + 2 + 2*q + 2^18) * units q hard)
+  2^58 / ((n + 2 + q + 2^18) * units q hard)
 
 theorem counts :
-    (slots 0 (2^16) false,slots (2^20) (2^16) false) = (352,96) ∧
-    (slots 0 (2^18) false,slots (2^20) (2^18) false) = (137,58) ∧
-    (slots 0 (2^19) false,slots (2^20) (2^19) false) = (63,35) ∧
-    (slots 0 (2^20) false,slots (2^20) (2^20) false) = (24,16) ∧
-    (slots 0 (2^21) false,slots (2^20) (2^21) false) = (7,6) ∧
-    (slots 0 (2^22) false,slots (2^20) (2^22) false) = (2,2) := by decide +kernel
+    (slots 0 (2^16) false,slots (2^20) (2^16) false) = (423,100) ∧
+    (slots 0 (2^18) false,slots (2^20) (2^18) false) = (205,68) ∧
+    (slots 0 (2^19) false,slots (2^20) (2^19) false) = (105,45) ∧
+    (slots 0 (2^20) false,slots (2^20) (2^20) false) = (43,24) ∧
+    (slots 0 (2^21) false,slots (2^20) (2^21) false) = (14,10) ∧
+    (slots 0 (2^22) false,slots (2^20) (2^22) false) = (4,3) ∧
+    (slots 0 (2^23) false,slots (2^20) (2^23) false) = (1,1) := by decide +kernel
 
 def select {k : ℕ} (cases : ℕ → Fin k → Case) (route : A → Seed → ℕ → Fin k)
     (a : A) (s : Seed) (i : ℕ) := cases i (route a s i)
@@ -58,11 +59,11 @@ theorem family {n q k : ℕ} {hard : Bool} (cap : ∀ w, (path p w).length ≤ n
   refine (measure_mono (WhirMinedCase.subset p tr mode _ fuel)).trans ?_
   rw [WhirSeededNonce.event]
   apply WhirIndexPool.risk _ _ (fun i => Finset.univ.image (cases i))
-    (n + 2 + 2*q) (k * units q hard)
+    (n + 2 + q) (k * units q hard)
   · intro i _ l _
     exact Finset.mem_image_of_mem (cases i) (Finset.mem_univ _)
   · intro i hi l hl
-    exact Nat.add_le_add (length p tr cap l hl) (Nat.mul_le_mul_left 2 (ok i hi _).1)
+    exact Nat.add_le_add (length p tr cap l hl) (ok i hi _).1
   · intro i hi
     exact WhirScaledPool.family_cost _ (ok i hi)
   · rw [mul_left_comm]
