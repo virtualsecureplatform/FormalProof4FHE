@@ -317,6 +317,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPostReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestPostRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestPrepareCost
 import all FormalProof4FHE.HasteBoots.WhirHonestEtaProgram
+import all FormalProof4FHE.HasteBoots.WhirHonestEtaSelector
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17398,3 +17399,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaProgram.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaProgram.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaSelector.tree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaSelector.tree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaSelector.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaSelector.budget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaSelector.hit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaSelector.hit
