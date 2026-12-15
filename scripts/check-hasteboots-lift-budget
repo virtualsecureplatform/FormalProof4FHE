@@ -1727,6 +1727,8 @@ def main():
         "AuxWorld.gold",
         "AuxContext.shared", "AuxContext.inj", "AuxContext.fiber", "AuxContext.measurable",
         "AuxContext.mass", "AuxContext.pair", "AuxContext.collision", "AuxContext.mem",
+        "AuxContext.select", "AuxContext.omitted_mem", "AuxContext.excluded",
+        "AuxContext.selected", "AuxContext.mixed_all",
         "AuxContext.combine", "AuxContext.stable", "AuxContext.localized", "AuxContext.head",
         "AuxContext.different", "AuxContext.schedule", "AuxContext.normalize", "AuxContext.contextual",
         "AuxContext.mixed", "AuxContext.dimension", "AuxContext.plain",

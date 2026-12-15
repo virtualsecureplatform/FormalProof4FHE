@@ -91,6 +91,66 @@ def good : Finset Pair := Finset.univ.filter (fun c => c.1 ≠ c.2)
 theorem mem (c : Pair) : c ∈ good ↔ c.1 ≠ c.2 := by
   simp only [good,Finset.mem_filter,Finset.mem_univ,true_and]
 
+theorem select (s : Finset Pair) {Z : Type} [Fintype Z] (x y : Input)
+    (e : Pair → Z → Set World) (cost : Pair → ENNReal)
+    (safe : ∀ c : Pair, c ∈ s → ∑ z, law (branch x y c ∩ e c z) ≤ cost c) :
+    ∑ z, law {u | u ∈ e (digest x u,digest y u) z} ≤
+      Fintype.card Z * law {u | (digest x u,digest y u) ∉ s} + ∑ c ∈ s, cost c := by
+  have per (z : Z) : law {u | u ∈ e (digest x u,digest y u) z} ≤
+      law {u | (digest x u,digest y u) ∉ s} + ∑ c ∈ s, law (branch x y c ∩ e c z) := by
+    refine le_trans (measure_mono ?_) ((measure_union_le _ _).trans
+      (add_le_add le_rfl (measure_biUnion_finset_le s (fun c => branch x y c ∩ e c z))))
+    intro u hu
+    by_cases h : (digest x u,digest y u) ∈ s
+    · right
+      simp only [Set.mem_iUnion]
+      exact ⟨(digest x u,digest y u),h,⟨rfl,rfl⟩,hu⟩
+    exact Or.inl h
+  refine (Finset.sum_le_sum (fun z _ => per z)).trans ?_
+  rw [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,nsmul_eq_mul,Finset.sum_comm]
+  exact add_le_add le_rfl (Finset.sum_le_sum fun c hc => safe c hc)
+
+
+/-- All off-diagonal pairs are safe. A layout may still be safe on a
+    subset of the diagonal, even when the parameter bytes coincide. -/
+def omitted (s : Finset Pair) :=
+  Finset.univ.filter fun h : Digest => (h,h) ∉ s
+
+theorem omitted_mem (s : Finset Pair) (h : Digest) :
+    h ∈ omitted s ↔ (h,h) ∉ s := by
+  simp only [omitted,Finset.mem_filter,Finset.mem_univ,true_and]
+
+theorem excluded (s : Finset Pair) (bad : Finset Digest)
+    (diag : ∀ h, h ∈ bad ↔ (h,h) ∉ s) (ok : ∀ c : Pair, c.1 ≠ c.2 → c ∈ s) (x y : Input) :
+    law {u | (digest x u,digest y u) ∉ s} =
+      (bad.card : ENNReal) *
+        (if x = y then risk else risk * risk) := by
+  have cover : {u | (digest x u,digest y u) ∉ s} =
+      ⋃ h ∈ bad, branch x y (h,h) := by
+    ext u
+    simp only [Set.mem_iUnion,branch,Set.mem_inter_iff,Set.mem_ofPred_eq]
+    constructor
+    · intro miss
+      have eq : digest x u = digest y u := Classical.byContradiction fun ne => miss (ok _ ne)
+      rw [← eq] at miss
+      exact ⟨digest x u,(diag _).mpr miss,rfl,eq.symm⟩
+    · rintro ⟨h,m,a,b⟩
+      change digest x u = h at a
+      change digest y u = h at b
+      rw [a,b]
+      exact (diag h).mp m
+  have single (h : Digest) : law (branch x y (h,h)) =
+      if x = y then risk else risk * risk := by
+    by_cases eq : x = y
+    · subst y
+      simp [branch,mass]
+    · rw [ite_eq_right eq,branch,pair x y eq,mass]
+  rw [cover,measure_biUnion_finset]
+  · simp only [single,Finset.sum_const,nsmul_eq_mul]
+  · intro i _ j _ ne
+    exact Set.disjoint_left.mpr fun _ a b => ne (Eq.trans (Eq.symm a.1) b.1)
+  · exact fun i _ => (measurable x i).inter (measurable y i)
+
 /-- Pay once for equal digests. Only off-diagonal branches need a
     simulation, and each branch includes its own selection event. -/
 theorem combine (s : Finset Pair) (ok : ∀ c : Pair, c ∈ s ↔ c.1 ≠ c.2) {Z : Type} [Fintype Z] (x y : Input) (ne : x ≠ y)
@@ -98,20 +158,12 @@ theorem combine (s : Finset Pair) (ok : ∀ c : Pair, c ∈ s ↔ c.1 ≠ c.2) {
     (safe : ∀ c : Pair, c.1 ≠ c.2 → ∑ z, law (branch x y c ∩ e c z) ≤ cost c) :
     ∑ z, law {u | u ∈ e (digest x u,digest y u) z} ≤
       Fintype.card Z * risk + ∑ c ∈ s, cost c := by
-  have per (z : Z) : law {u | u ∈ e (digest x u,digest y u) z} ≤
-      risk + ∑ c ∈ s, law (branch x y c ∩ e c z) := by
-    rw [← collision x y ne]
-    refine le_trans (measure_mono ?_) ((measure_union_le _ _).trans
-      (add_le_add le_rfl (measure_biUnion_finset_le s (fun c => branch x y c ∩ e c z))))
-    intro u hu
-    by_cases h : digest x u = digest y u
-    · exact Or.inl h
-    right
-    simp only [Set.mem_iUnion]
-    exact ⟨(digest x u,digest y u),(ok _).mpr h,⟨rfl,rfl⟩,hu⟩
-  refine (Finset.sum_le_sum (fun z _ => per z)).trans ?_
-  rw [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,nsmul_eq_mul,Finset.sum_comm]
-  exact add_le_add le_rfl (Finset.sum_le_sum fun c hc => safe c ((ok c).mp hc))
+  have h := select s x y e cost (fun c hc => safe c ((ok c).mp hc))
+  have bad : {u | (digest x u,digest y u) ∉ s} = {u | digest x u = digest y u} := by
+    ext u
+    simp [ok]
+  rw [bad,collision x y ne] at h
+  exact h
 
 open AuxWorld (install event outsideWorld)
 variable {r k d n l q : ℕ} (a : Tables r) (layout : Layout r (order a).length)
@@ -130,7 +182,7 @@ variable {P M X : Type} [Fintype M] [Fintype X]
     (test : World → AuxRounds.Event P (H a layout k d × M) l)
     (policy : World → AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
     (codes : AuxCursor.Tape → X → AuxOracle.Addr n → AuxPad.Leaf) (b : Bool)
-    (small : n - PlainHiding.fold 15 ≤ 64) (apart : a.ctx ≠ aux)
+    (small : n - PlainHiding.fold 15 ≤ 64) (apart : a.ctx ≠ aux ∨ PlainHiding.fold k ≠ PlainHiding.fold 15 ∨ ∀ j, layout.size j ≠ 1)
 
 include small apart hx hy in
 /-- Leaf resampling fixes the parameters. Restrict both sides to the
@@ -157,7 +209,7 @@ theorem localized (meas : ∀ z, MeasurableSet (event a layout aux test policy c
   intro u
   by_cases hu : u ∈ branch x y (a.ctx,aux)
   · simp only [Set.mem_inter_iff,stable a layout aux x y hx hy,hu,true_and,↓reduceIte]
-    rw [AuxWorld.expand a layout aux small (.inl apart) test policy codes b u]
+    rw [AuxWorld.expand a layout aux small apart test policy codes b u]
     exact point _
   · simp [stable a layout aux x y hx hy,hu]
 
@@ -196,6 +248,40 @@ theorem normalize {f m n : ℕ} (pf : 0 < f) (pm : 0 < m) (pn : 0 < n)
   exact h
 
 include small in
+theorem selected (data : Pair → Tables r) (ctx : ∀ c, (data c).ctx = c.1)
+    (groups : ∀ c, Layout r (order (data c)).length)
+    (run : ∀ c, World → AuxRounds.Event P (H (data c) (groups c) k d × M) l)
+    (strategy : Pair → World → AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (factor : ℕ) (positive : 0 < factor) (cost : Pair → World → ℕ)
+    (v w : Fin 251) (s t : Input) (use : Finset Pair)
+    (disjoint : ∀ c ∈ use, c.1 ≠ c.2 ∨ PlainHiding.fold k ≠ PlainHiding.fold 15 ∨
+      ∀ j, (groups c).size j ≠ 1)
+    (meas : ∀ c : Pair, c ∈ use → ∀ z, MeasurableSet
+      (event (data c) (groups c) c.2 (run c) (strategy c) codes b z))
+    (point : ∀ c : Pair, c ∈ use → ∀ u,
+      factor * AuxRounds.real (run c u) (strategy c u) codes b ≤ cost c u) :
+    let left := params v s
+    let right := params w t
+    let actual := fun c : Pair => event (data c) (groups c) c.2 (run c) (strategy c) codes b
+    let simulated := fun c : Pair =>
+      (∫⁻ u, ((if u ∈ branch left right c then
+        cost c (outsideWorld (data c) (groups c) c.2 k d n u) else 0 : ℕ) : ENNReal) ∂law) /
+      ((factor : ENNReal) * ((Fintype.card (H (data c) (groups c) k d) : ENNReal) *
+        Fintype.card (AuxOracle.H n)))
+    ∑ z, law {u | u ∈ actual (digest left u,digest right u) z} ≤
+      Fintype.card (AuxWorld.Private M X) * law {u | (digest left u,digest right u) ∉ use} +
+        ∑ c ∈ use, simulated c := by
+  intro left right actual simulated
+  refine select use left right actual simulated ?_
+  intro c diff
+  have apart := disjoint c diff
+  rw [← ctx c] at apart
+  have h := localized (data c) (groups c) c.2 left right (head v s) (head w t)
+    (run c) (strategy c) codes b small apart (meas c diff) factor (cost c) (point c diff)
+  rw [show ((data c).ctx,c.2) = c from Prod.ext (ctx c) rfl] at h
+  exact normalize positive Fintype.card_pos Fintype.card_pos h
+
+include small in
 theorem contextual (data : Pair → Tables r) (ctx : ∀ c, (data c).ctx = c.1)
     (groups : ∀ c, Layout r (order (data c)).length)
     (run : ∀ c, World → AuxRounds.Event P (H (data c) (groups c) k d × M) l)
@@ -221,7 +307,7 @@ theorem contextual (data : Pair → Tables r) (ctx : ∀ c, (data c).ctx = c.1)
   intro c diff
   have apart : (data c).ctx ≠ c.2 := (ctx c).symm ▸ diff
   have h := localized (data c) (groups c) c.2 left right (head v s) (head w t)
-    (run c) (strategy c) codes b small apart (meas c diff) factor (cost c) (point c diff)
+    (run c) (strategy c) codes b small (.inl apart) (meas c diff) factor (cost c) (point c diff)
   rw [show ((data c).ctx,c.2) = c from Prod.ext (ctx c) rfl] at h
   exact normalize positive Fintype.card_pos Fintype.card_pos h
 
@@ -268,6 +354,54 @@ theorem mixed (data : Pair → Tables r) (ctx : ∀ c, (data c).ctx = c.1)
     (Fintype.card (Block F k) * Fintype.card K) (Nat.mul_pos Fintype.card_pos Fintype.card_pos)
     (fun c => AuxWorld.cost (data c) (groups c) (strategy c) b room w i zero (plan c) base)
     v 15 s tail ne meas (fun c diff u => by rw [Nat.mul_assoc]; exact finite c diff u)
+
+include small in
+/-- Equal parameter encodings are allowed. Only diagonal branches need
+    the structural separation check, even for digest-dependent layouts. -/
+theorem mixed_all (data : Pair → Tables r) (ctx : ∀ c, (data c).ctx = c.1)
+    (groups : ∀ c, Layout r (order (data c)).length)
+    (room : fold k ≤ d) (w : F) (i : Fin r)
+    (zero : Y → Address k d → MaskedGroups.Witness r k)
+    (plan : ∀ c, World → Slot → Trial P l → Stage T (data c) k d m t probes)
+    (rows : Pair → World → Slot → Trial P l → Y → Rows r m)
+    (base : X → AuxOracle.Addr n → AuxPad.Leaf)
+    (strategy : Pair → World → AuxCursor.Strategy P (AuxOracle.Addr n) AuxPad.Leaf Digest l 0 106 q)
+    (v : Fin 251) (s tail : Input) (diagonal : ∀ h : Digest,
+      fold k ≠ fold 15 ∨ ∀ j, (groups (h,h)).size j ≠ 1)
+    (meas : ∀ c : Pair, ∀ z, MeasurableSet
+      (AuxWorld.realEvent (data c) (groups c) c.2 (strategy c) codes b room w (plan c) (rows c) z))
+    (finite : ∀ c : Pair, ∀ u,
+      AuxMixed.guarantee (data c) (groups c) room w i zero (plan c u) (rows c u)
+        (strategy c u) codes base b) :
+    let left := params v s
+    let right := params 15 tail
+    let actual := fun c : Pair => AuxWorld.realEvent (data c) (groups c) c.2
+      (strategy c) codes b room w (plan c) (rows c)
+    let simulated := fun c : Pair =>
+      (∫⁻ u, ((if u ∈ branch left right c then
+        AuxWorld.cost (data c) (groups c) (strategy c) b room w i zero (plan c) base
+          (outsideWorld (data c) (groups c) c.2 k d n u) else 0 : ℕ) : ENNReal) ∂law) /
+      (((Fintype.card (Block F k) * Fintype.card K : ℕ) : ENNReal) *
+        ((Fintype.card (H (data c) (groups c) k d) : ENNReal) * Fintype.card (AuxOracle.H n)))
+    ∑ z, law {u | u ∈ actual (digest left u,digest right u) z} ≤
+      ∑ c, simulated c := by
+  have disjoint : ∀ c ∈ (Finset.univ : Finset Pair),
+      c.1 ≠ c.2 ∨ fold k ≠ fold 15 ∨ ∀ j, (groups c).size j ≠ 1 := by
+    rintro ⟨h,h'⟩ _
+    by_cases eq : h = h'
+    · right
+      exact Eq.mp (congrArg (fun y => fold k ≠ fold 15 ∨
+        ∀ j, (groups (h,y)).size j ≠ 1) eq) (diagonal h)
+    · exact Or.inl eq
+  have h := selected codes b small data ctx groups
+    (fun c u => AuxMixed.honest (data c) (groups c) room w (plan c u) (rows c u)) strategy
+    (Fintype.card (Block F k) * Fintype.card K) (Nat.mul_pos Fintype.card_pos Fintype.card_pos)
+    (fun c => AuxWorld.cost (data c) (groups c) (strategy c) b room w i zero (plan c) base)
+    v 15 s tail Finset.univ disjoint (fun c _ => meas c)
+    (fun c _ u => by rw [Nat.mul_assoc]; exact finite c u)
+  dsimp only at h
+  simp only [Finset.mem_univ,not_true,Set.ofPred_false,measure_empty,mul_zero,zero_add] at h
+  exact h
 
 open PlainLayout (base lanes rounded setup)
 
@@ -332,6 +466,11 @@ end lift_budget.AuxContext
 #print axioms lift_budget.AuxContext.pair
 #print axioms lift_budget.AuxContext.collision
 #print axioms lift_budget.AuxContext.mem
+#print axioms lift_budget.AuxContext.select
+#print axioms lift_budget.AuxContext.omitted_mem
+#print axioms lift_budget.AuxContext.excluded
+#print axioms lift_budget.AuxContext.selected
+#print axioms lift_budget.AuxContext.mixed_all
 #print axioms lift_budget.AuxContext.combine
 #print axioms lift_budget.AuxContext.stable
 #print axioms lift_budget.AuxContext.localized
