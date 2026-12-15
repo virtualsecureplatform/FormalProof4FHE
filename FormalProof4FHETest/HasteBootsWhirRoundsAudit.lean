@@ -295,6 +295,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRegistryComplete
 import all FormalProof4FHE.HasteBoots.WhirHonestSeedRows
 import all FormalProof4FHE.HasteBoots.WhirHonestSeedReader
 import all FormalProof4FHE.HasteBoots.WhirHonestSeedRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestReaderBranch
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17096,3 +17097,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeedRisk.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSeedRisk.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.head' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.head
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.values' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.values
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.failure
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.compatible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.member
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.same

@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestReaderBranch.head",
+    "WhirHonestReaderBranch.values",
+    "WhirHonestReaderBranch.failure",
+    "WhirHonestReaderBranch.compatible",
+    "WhirHonestReaderBranch.member",
+    "WhirHonestReaderBranch.same",
     "WhirHonestSeedRisk.configured",
     "WhirHonestSeedRisk.bound",
     "WhirHonestSeedRisk.single",
@@ -3601,6 +3607,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestSeedRows\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSeedReader\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSeedRisk\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestReaderBranch\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4093,6 +4100,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestSeedRows '
          'FormalProof4FHE.HasteBoots.WhirHonestSeedReader '
          'FormalProof4FHE.HasteBoots.WhirHonestSeedRisk '
+         'FormalProof4FHE.HasteBoots.WhirHonestReaderBranch '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
