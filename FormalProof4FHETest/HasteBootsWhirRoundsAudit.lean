@@ -34,6 +34,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundReceipt
 import all FormalProof4FHE.HasteBoots.WhirRoundUnpack
 import all FormalProof4FHE.HasteBoots.WhirRoundAlpha
 import all FormalProof4FHE.HasteBoots.WhirRoundFinal
+import all FormalProof4FHE.HasteBoots.WhirRoundCascade
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10868,3 +10869,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFinal.concrete_root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundFinal.concrete_root
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCascade.advance_fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCascade.advance_fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCascade.cascade' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCascade.cascade
