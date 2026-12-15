@@ -1292,6 +1292,17 @@ EXTRA = [
     "WhirScopedReplay.byte_bound", "WhirScopedReplay.accept_stable",
     "WhirScopedReplay.failure_stable", "WhirScopedReplay.improvement",
     "WhirScopedReplay.transfer", "WhirScopedReplay.byte_transfer",
+    "WhirAuxFinish.distinct", "WhirAuxFinish.member",
+    "WhirAuxFinish.empty_iff", "WhirAuxFinish.split_count",
+    "WhirAuxFinish.joint_count", "WhirAuxFinish.schedule",
+    "WhirAuxFinish.cover", "WhirAuxFinish.necessary",
+    "WhirAuxFinish.minimal", "WhirAuxFinish.exact_run",
+    "WhirAuxFinish.calls", "WhirAuxFinish.unchanged",
+    "WhirAuxFinish.accepted", "WhirAuxFinish.replay_record",
+    "WhirAuxFinish.copied", "WhirAuxFinish.preserves",
+    "WhirAuxFinish.observed_eq", "WhirAuxFinish.risk",
+    "WhirAuxFinish.cell_eq", "WhirAuxFinish.sum_mass",
+    "WhirAuxFinish.transfer",
 ]
 
 
@@ -1345,6 +1356,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirStreamLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirByteTransfer\n"
         "import FormalProof4FHE.HasteBoots.WhirScopedReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirAuxFinish\n"
         "import FormalProof4FHE.HasteBoots.WhirStageOffsets\n"
         "import FormalProof4FHE.HasteBoots.WhirStageSerde\n"
         "import FormalProof4FHE.HasteBoots.WhirPlanBudget\n"
@@ -1484,6 +1496,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirStreamLaw '
          'FormalProof4FHE.HasteBoots.WhirByteTransfer '
          'FormalProof4FHE.HasteBoots.WhirScopedReplay '
+         'FormalProof4FHE.HasteBoots.WhirAuxFinish '
          'FormalProof4FHE.HasteBoots.NativeGoldCoefficientsQuery '
          'FormalProof4FHE.HasteBoots.NTTRootCheck '
          'FormalProof4FHE.HasteBoots.RejectionSampling '
