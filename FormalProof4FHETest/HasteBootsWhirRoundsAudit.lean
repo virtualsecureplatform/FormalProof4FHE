@@ -81,6 +81,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsRelation
 import all FormalProof4FHE.HasteBoots.WhirPbsEmit
 import all FormalProof4FHE.HasteBoots.WhirPbsCompiler
 import all FormalProof4FHE.HasteBoots.WhirPbsPlacement
+import all FormalProof4FHE.HasteBoots.WhirPbsCase
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13386,3 +13387,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsPlacement.package_registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsPlacement.package_registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsCase.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsCase.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsCase.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsCase.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsCase.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsCase.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsCase.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsCase.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsCase.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsCase.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsCase.machine_ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsCase.machine_ideal

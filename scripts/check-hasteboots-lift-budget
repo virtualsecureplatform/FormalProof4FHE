@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirPbsCase.registered",
+    "WhirPbsCase.output",
+    "WhirPbsCase.subset",
+    "WhirPbsCase.risk",
+    "WhirPbsCase.machine",
+    "WhirPbsCase.machine_ideal",
     "WhirPbsPlacement.row",
     "WhirPbsPlacement.mul",
     "WhirPbsPlacement.present",
@@ -2513,6 +2519,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirPbsEmit\n"
         "import FormalProof4FHE.HasteBoots.WhirPbsCompiler\n"
         "import FormalProof4FHE.HasteBoots.WhirPbsPlacement\n"
+        "import FormalProof4FHE.HasteBoots.WhirPbsCase\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2791,6 +2798,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirPbsEmit '
          'FormalProof4FHE.HasteBoots.WhirPbsCompiler '
          'FormalProof4FHE.HasteBoots.WhirPbsPlacement '
+         'FormalProof4FHE.HasteBoots.WhirPbsCase '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
