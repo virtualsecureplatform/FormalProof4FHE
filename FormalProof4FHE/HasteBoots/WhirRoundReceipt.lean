@@ -1,6 +1,7 @@
 module
 public import FormalProof4FHE.HasteBoots.WhirRoundTerminal
 public import FormalProof4FHE.HasteBoots.FieldConsumedReplay
+public import FormalProof4FHE.HasteBoots.WhirKeyCache
 
 @[expose] public section
 /-! A completed scalar's receipt determines its value in a cache
@@ -11,7 +12,7 @@ open NativeRootMessage (Digest)
 open NativeFields (goldilocksModulus)
 open WhirGoldFour (K)
 open WhirMultiProof (Cache Safe)
-open WhirSharedMachine (history seen shared first)
+open WhirSharedMachine (history seen shared)
 open WhirMerkleCache (cache)
 open WhirStoppedCache (frozenCache)
 open WhirRowReplay (scalarOf)
@@ -89,30 +90,8 @@ simultaneously over the entire command budget. -/
 theorem protect (label : Input → Digest) (depth : ℕ) (width : depth ≤ 15) :
     ∃ exc : Set World, law exc ≤ WhirCacheAgreement.risk q ∧
       ∀ u ∉ exc, ∀ x, seen step x q start u = true →
-        Safe (frozenCache step start q x u) (cache step start q u) (label x) depth := by
-  let choose := fun h (_ : Cache) => label ((first step h).getD [])
-  let e (j : Fin q) := {u | ¬ Safe (cache step start j u) (cache step start q u)
-    (choose (history step j start u) (cache step start j u)) depth}
-  refine ⟨⋃ j, e j,(measure_iUnion_fintype_le law e).trans ?_,?_⟩
-  · have cap : 2^(depth+1)-1 ≤ 2^16 := (Nat.sub_le _ _).trans
-      (Nat.pow_le_pow_right (by decide) (Nat.succ_le_succ width))
-    have each (j : Fin q) : law (e j) ≤ (q : ENNReal) *
-        ((max q (2^16) : ℕ) / (2 : ENNReal)^512) :=
-      (WhirMerkleCache.safety step start j q depth j.isLt.le choose).trans
-        (mul_le_mul_of_nonneg_left (ENNReal.div_le_div_right
-          (Nat.cast_le.mpr (max_le_max j.isLt.le cap)) _) bot_le)
-    simpa only [WhirCacheAgreement.risk,Finset.sum_const,Finset.card_univ,Fintype.card_fin,
-      nsmul_eq_mul] using Finset.sum_le_sum (s := Finset.univ) (fun j _ => each j)
-  intro u outside x hx
-  obtain ⟨j,hit⟩ := WhirSharedMachine.first_observation step x q start u hx
-  let stop := fun (_ : ℕ) h => first step h = some x
-  obtain ⟨lt,found⟩ := WhirCacheAgreement.cut_hit step start q stop u j hit
-  by_contra failure
-  apply outside
-  refine Set.mem_iUnion.mpr ⟨⟨_,lt⟩,?_⟩
-  change first step (history step (WhirMerkleCache.cut step start stop q u) start u) = some x at found
-  simp only [e,Set.mem_ofPred_eq,choose,found,Option.getD_some]
-  exact failure
+        Safe (frozenCache step start q x u) (cache step start q u) (label x) depth :=
+  WhirKeyCache.protect step start q label depth width
 
 end
 end FormalProof4FHE.HasteBoots.WhirRoundReceipt
