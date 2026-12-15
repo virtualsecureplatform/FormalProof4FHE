@@ -151,6 +151,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLanes
 import all FormalProof4FHE.HasteBoots.WhirHonestPayload
 import all FormalProof4FHE.HasteBoots.WhirHonestStageFrames
 import all FormalProof4FHE.HasteBoots.WhirHonestPointers
+import all FormalProof4FHE.HasteBoots.WhirHonestStageInputs
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14680,3 +14681,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPointers.computed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPointers.computed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageInputs.claims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageInputs.claims
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageInputs.attach' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageInputs.attach
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageInputs.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageInputs.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageInputs.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageInputs.compatible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageInputs.fromSampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageInputs.fromSampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageInputs.issued' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageInputs.issued
