@@ -2139,6 +2139,239 @@ theorem overlap_bound (program : Reads D) (s t : D → Input) (q : ℕ)
       (fun right => Or.inr ⟨ok.2.1,ok.2.2,right⟩)
   · exact Or.inl ok
 
+/-- Record answers as well as addresses without adding any queries.
+    Values outside the recorded coordinates have no significance. -/
+def record : Reads D → Reads (D × World)
+  | .done d => .done (d,0)
+  | .byte x i k => .byte x i fun b =>
+      (record (k b)).bind fun z => .done (z.1,Function.update z.2 (.inl (x,i)) b)
+  | .digest x k => .digest x fun h =>
+      (record (k h)).bind fun z => .done (z.1,
+        OraclePosterior.override (AuxContext.seen x) (AuxContext.values x h) z.2)
+
+theorem record_run (program : Reads D) (u : World) :
+    let z := run u program.record
+    (z.1.1,z.2) = run u program ∧ ∀ c ∈ z.2, z.1.2 c = u c := by
+  induction program with
+  | done => simp [record,run]
+  | byte x i k ih =>
+    obtain ⟨eq,agrees⟩ := ih (InputIndexedOracle.shake u x i)
+    simp only [record,run,run_bind,Finset.union_empty,← eq]
+    refine ⟨trivial,?_⟩
+    intro c hc
+    by_cases same : c = Sum.inl (x,i)
+    · subst c
+      rw [Function.update_self]
+      rfl
+    rw [Function.update_of_ne same]
+    exact agrees c ((Finset.mem_insert.mp hc).resolve_left same)
+  | digest x k ih =>
+    obtain ⟨eq,agrees⟩ := ih (AuxContext.digest x u)
+    simp only [record,run,run_bind,Finset.union_empty,← eq]
+    refine ⟨trivial,?_⟩
+    intro c hc
+    by_cases seen : c ∈ AuxContext.seen x
+    · rw [OraclePosterior.override_seen _ _ _ _ seen]
+      have mem : u ∈ InputIndexedOracle.assignment (AuxContext.seen x)
+          (AuxContext.values x (AuxContext.digest x u)) := by
+        rw [← AuxContext.fiber]
+        rfl
+      exact (mem c seen).symm
+    rw [OraclePosterior.override_unseen _ _ _ _ seen]
+    exact agrees c ((Finset.mem_union.mp hc).resolve_left seen)
+
+abbrev Log (D : Type) := (D × World) × Finset Coordinate
+
+def consistent (z : Log D) (x : Input) (h : Digest) : Prop :=
+  ∀ c ∈ AuxContext.seen x, c ∈ z.2 → z.1.2 c = AuxContext.values x h c
+
+def remaining (z : Log D) (x : Input) :=
+  (guesses z.2).filter (consistent z x)
+
+theorem match_iff (program : Reads D) (z : Log D) (x : Input) (h : Digest)
+    (u : World) (path : run u program.record = z) :
+    AuxContext.digest x u = h ↔ consistent z x h ∧
+      u ∈ InputIndexedOracle.assignment (unread x z.2) (AuxContext.values x h) := by
+  have same := (program.record_run u).2
+  rw [path] at same
+  change u ∈ {v | AuxContext.digest x v = h} ↔ _
+  rw [AuxContext.fiber]
+  constructor
+  · intro all
+    refine ⟨fun c hc m => (same c m).trans (all c hc),?_⟩
+    exact fun c hc => all c (Finset.mem_sdiff.mp hc).1
+  · rintro ⟨ok,rest⟩ c hc
+    by_cases m : c ∈ z.2
+    · exact (same c m).symm.trans (ok c hc m)
+    exact rest c (Finset.mem_sdiff.mpr ⟨hc,m⟩)
+
+
+def probability (z : Log D) (x : Input) : ENNReal :=
+  (remaining z x).card * chance x z.2
+
+def matchesAt (z : Log D) (x : Input) := {u | AuxContext.digest x u ∈ guesses z.2}
+
+theorem matches_measurable (z : Log D) (x : Input) : MeasurableSet (matchesAt z x) := by
+  have cover : matchesAt z x = ⋃ h ∈ guesses z.2, {u | AuxContext.digest x u = h} := by
+    ext u
+    simp only [matchesAt,Set.mem_iUnion,Set.mem_ofPred_eq]
+    exact ⟨fun m => ⟨_,m,rfl⟩,fun ⟨_,m,e⟩ => e.symm ▸ m⟩
+  rw [cover]
+  exact MeasurableSet.biUnion (guesses z.2).countable_toSet (fun h _ => AuxContext.measurable x h)
+
+theorem remaining_on (program : Reads D) (z : Log D) (x : Input)
+    (path : Set World) (ms : MeasurableSet path) (sub : ∀ u ∈ path, run u program.record = z)
+    (stable : ∀ u v : World, (∀ c ∉ unread x z.2, v c = u c) → (v ∈ path ↔ u ∈ path)) :
+    law (matchesAt z x ∩ path) = probability z x * law path := by
+  let event := fun h => {u | AuxContext.digest x u = h} ∩ path
+  have cover : {u | AuxContext.digest x u ∈ guesses z.2} ∩ path =
+      ⋃ h ∈ remaining z x, event h := by
+    ext u
+    simp only [event,Set.mem_iUnion,Set.mem_inter_iff,Set.mem_ofPred_eq]
+    constructor
+    · rintro ⟨m,p⟩
+      exact ⟨_,Finset.mem_filter.mpr ⟨m,((program.match_iff z x _ u (sub u p)).mp rfl).1⟩,rfl,p⟩
+    · rintro ⟨h,m,e,p⟩
+      exact ⟨e.symm ▸ (Finset.mem_filter.mp m).1,p⟩
+  have each (h : Digest) (m : h ∈ remaining z x) :
+      law (event h) = chance x z.2 * law path := by
+    have eq : event h = InputIndexedOracle.assignment (unread x z.2) (AuxContext.values x h) ∩ path := by
+      ext u
+      exact ⟨fun a => ⟨((program.match_iff z x h u (sub u a.2)).mp a.1).2,a.2⟩,
+        fun a => ⟨(program.match_iff z x h u (sub u a.2)).mpr ⟨(Finset.mem_filter.mp m).2,a.1⟩,a.2⟩⟩
+    rw [eq]
+    rw [OraclePosterior.assignment_event _ _ _ ms,InputIndexedOracle.assignment_mass]
+    have same : OraclePosterior.override (unread x z.2) (AuxContext.values x h) ⁻¹' path = path := by
+      ext u
+      exact stable u _ (OraclePosterior.override_unseen _ _ _)
+    rw [same]
+    rfl
+  unfold matchesAt probability
+  rw [cover,measure_biUnion_finset]
+  · rw [Finset.sum_congr rfl each,Finset.sum_const,nsmul_eq_mul,← mul_assoc]
+  · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ a b => ne (Eq.trans (Eq.symm a.1) b.1)
+  · exact fun h _ => (AuxContext.measurable _ h).inter ms
+
+def logEvent (program : Reads D) (z : Log D) := {u | run u program.record = z}
+
+theorem log_fixed (program : Reads D) (z : Log D) (x : Input) (u v : World)
+    (eq : ∀ c ∉ unread x z.2, v c = u c) :
+    v ∈ logEvent program z ↔ u ∈ logEvent program z := by
+  have same (c : Coordinate) (m : c ∈ z.2) : v c = u c :=
+    eq c fun h => (Finset.mem_sdiff.mp h).2 m
+  change run v program.record = z ↔ run u program.record = z
+  constructor
+  · intro e
+    exact (program.record.replay v u (fun c hc => (same c (e ▸ hc)).symm)).trans e
+  · intro e
+    exact (program.record.replay u v (fun c hc => same c (e ▸ hc))).trans e
+
+theorem remaining_mass (program : Reads D) (z : Log D) (x : Input) :
+    law (matchesAt z x ∩ logEvent program z) = probability z x * law (logEvent program z) :=
+  program.remaining_on z x _ (program.record.measurable (· = z)) (fun _ h => h)
+    (program.log_fixed z x)
+
+theorem miss_mass (program : Reads D) (z : Log D) (x y : Input) (ne : x ≠ y) :
+    law (matchesAt z y ∩ (logEvent program z \ matchesAt z x)) =
+      probability z y * law (logEvent program z \ matchesAt z x) := by
+  refine program.remaining_on z y _
+    ((program.record.measurable (· = z)).diff (matches_measurable z x)) (fun _ h => h.1) ?_
+  intro u v eq
+  have same : AuxContext.digest x v = AuxContext.digest x u := by
+    funext j
+    apply eq
+    intro m
+    obtain ⟨i,_,bad⟩ := Finset.mem_image.mp (Finset.mem_sdiff.mp m).1
+    exact ne (congrArg Prod.fst (Sum.inl.inj bad.symm))
+  simp only [Set.mem_sdiff,program.log_fixed z y u v eq,matchesAt,Set.mem_ofPred_eq,same]
+
+
+def matchMass (z : Log D) (x y : Input) (m : ENNReal) :=
+  probability z x * m + if x = y then 0 else probability z y * (m - probability z x * m)
+
+theorem exact_match (program : Reads D) (z : Log D) (x y : Input) :
+    law (guessed x y z.2 ∩ logEvent program z) =
+      matchMass z x y (law (logEvent program z)) := by
+  unfold matchMass
+  by_cases eq : x = y
+  · subst y
+    simp only [guessed,or_self,↓reduceIte,add_zero]
+    exact program.remaining_mass z x
+  rw [ite_eq_right eq]
+  have ms := program.record.measurable (· = z)
+  have split : guessed x y z.2 ∩ logEvent program z =
+      (matchesAt z x ∩ logEvent program z) ∪
+      (matchesAt z y ∩ (logEvent program z \ matchesAt z x)) := by
+    ext u
+    simp only [Set.mem_inter_iff,Set.mem_union,Set.mem_sdiff,guessed,matchesAt,Set.mem_ofPred_eq]
+    tauto
+  have diff : law (logEvent program z \ matchesAt z x) =
+      law (logEvent program z) - probability z x * law (logEvent program z) := by
+    rw [← program.remaining_mass,Set.inter_comm]
+    exact ENNReal.eq_sub_of_add_eq (measure_ne_top _ _) (measure_sdiff_add_inter _ (matches_measurable z x))
+  rw [split,measure_union,program.remaining_mass,program.miss_mass z x y eq,diff]
+  · exact Set.disjoint_left.mpr fun _ h g => g.2.2 h.1
+  · exact (matches_measurable z y).inter (ms.diff (matches_measurable z x))
+
+theorem full_disclosure (program : Reads D) (u : World) (x : Input)
+    (full : AuxContext.seen x ⊆ (run u program.record).2) :
+    let z := run u program.record
+    probability z x = if AuxContext.digest x u ∈ guesses z.2 then 1 else 0 := by
+  intro z
+  have empty : unread x z.2 = ∅ := Finset.sdiff_eq_empty_iff_subset.mpr full
+  have ok (h : Digest) : consistent z x h ↔ AuxContext.digest x u = h := by
+    rw [program.match_iff z x h u rfl,empty]
+    simp only [InputIndexedOracle.assignment,Set.mem_ofPred_eq,Finset.notMem_empty,
+      false_implies,implies_true,and_true]
+  have eq : remaining z x = if AuxContext.digest x u ∈ guesses z.2 then
+      {AuxContext.digest x u} else ∅ := by
+    ext h
+    simp only [remaining,Finset.mem_filter,ok]
+    split <;> simp_all only [Finset.mem_singleton,Finset.notMem_empty] <;> grind
+  rw [probability,eq,chance,empty,Finset.card_empty,pow_zero,mul_one]
+  split <;> simp
+
+
+/-- The probability of a reachable log counts each recorded byte once. -/
+theorem log_mass (program : Reads D) (z : Log D)
+    (reach : z ∈ Set.range (fun u => run u program.record)) :
+    law (logEvent program z) = (256 : ENNReal)⁻¹ ^ z.2.card := by
+  obtain ⟨u,rfl⟩ := reach
+  have eq : logEvent program (run u program.record) =
+      InputIndexedOracle.assignment (run u program.record).2 u := by
+    ext v
+    constructor
+    · intro hv
+      have h := (program.record_run v).2
+      change run v program.record = run u program.record at hv
+      rw [hv] at h
+      exact fun c m => (h c m).symm.trans ((program.record_run u).2 c m)
+    · exact program.record.replay u v
+  rw [eq,InputIndexedOracle.assignment_mass]
+
+theorem match_le_charge (program : Reads D) (z : Log D) (x y : Input) :
+    matchMass z x y (law (logEvent program z)) ≤ charge x y z.2 * law (logEvent program z) := by
+  rw [← program.exact_match]
+  exact program.record.pair_match z x y
+
+theorem recorded_overlap (program : Reads D) (s t : D → Input)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (a : Tables r) (layout : Layout r (order a).length),
+      a.ctx = d.2.1 ∧ cells d = reserved a layout d.2.2 n) :
+    ∑ d ∈ accepted, law ((program.contexts s t).hit d (cells d)) ≤
+      ∑ z ∈ program.record.finite_range.toFinset,
+        matchMass z (params 15 (s z.1.1)) (params 15 (t z.1.1)) (law (logEvent program z)) := by
+  refine (program.overlap_guess s t cells accepted actual).trans ?_
+  let event := fun z : Log D =>
+    guessed (params 15 (s z.1.1)) (params 15 (t z.1.1)) z.2 ∩ logEvent program z
+  refine (measure_mono ?_).trans ((measure_biUnion_finset_le program.record.finite_range.toFinset
+    event).trans (Finset.sum_le_sum (fun z _ => (program.exact_match z _ _).le)))
+  intro u hu
+  simp only [Set.mem_iUnion]
+  refine ⟨run u program.record,by simp,?_,rfl⟩
+  simp only [Set.mem_ofPred_eq,← (program.record_run u).1] at hu
+  exact hu
+
 end Reads
 
 end
@@ -2254,3 +2487,15 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.Reads.chance_le
 #print axioms lift_budget.AuxJoint.Reads.charge_le
 #print axioms lift_budget.AuxJoint.Reads.uniform_overlap
+#print axioms lift_budget.AuxJoint.Reads.record_run
+#print axioms lift_budget.AuxJoint.Reads.match_iff
+#print axioms lift_budget.AuxJoint.Reads.matches_measurable
+#print axioms lift_budget.AuxJoint.Reads.remaining_on
+#print axioms lift_budget.AuxJoint.Reads.log_fixed
+#print axioms lift_budget.AuxJoint.Reads.remaining_mass
+#print axioms lift_budget.AuxJoint.Reads.miss_mass
+#print axioms lift_budget.AuxJoint.Reads.exact_match
+#print axioms lift_budget.AuxJoint.Reads.full_disclosure
+#print axioms lift_budget.AuxJoint.Reads.log_mass
+#print axioms lift_budget.AuxJoint.Reads.match_le_charge
+#print axioms lift_budget.AuxJoint.Reads.recorded_overlap
