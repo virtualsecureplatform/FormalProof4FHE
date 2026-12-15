@@ -85,6 +85,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsCase
 import all FormalProof4FHE.HasteBoots.WhirPbsWord
 import all FormalProof4FHE.HasteBoots.WhirPbsWitness
 import all FormalProof4FHE.HasteBoots.WhirPbsHonest
+import all FormalProof4FHE.HasteBoots.WhirPbsAssignment
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13427,7 +13428,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsWord.unmasked
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWord.small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWord.small' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsWord.small
 
@@ -13502,3 +13503,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsHonest.witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsHonest.witness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsAssignment.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsAssignment.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsAssignment.at_index' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsAssignment.at_index
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsAssignment.zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsAssignment.zero
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsAssignment.valid_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsAssignment.valid_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsAssignment.constructed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsAssignment.constructed
