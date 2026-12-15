@@ -179,6 +179,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRoutes
 import all FormalProof4FHE.HasteBoots.WhirHonestStagePair
 import all FormalProof4FHE.HasteBoots.WhirHonestPrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestCodeword
+import all FormalProof4FHE.HasteBoots.WhirHonestSampledDeep
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15288,3 +15289,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCodeword.exact_word' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCodeword.exact_word
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.computed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.computed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.at_node' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.at_node
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.compatible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.encoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.encoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.independent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.independent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.criterion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampledDeep.full
