@@ -60,6 +60,7 @@ import all FormalProof4FHE.HasteBoots.WhirScaledSelection
 import all FormalProof4FHE.HasteBoots.WhirScaledPool
 import all FormalProof4FHE.HasteBoots.WhirScaledMiner
 import all FormalProof4FHE.HasteBoots.WhirNonceInflation
+import all FormalProof4FHE.HasteBoots.WhirNonceReuse
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -12825,3 +12826,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceInflation.uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceInflation.uniform
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceReuse.local_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceReuse.local_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceReuse.invariant' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceReuse.invariant
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceReuse.inflation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceReuse.inflation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceReuse.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceReuse.budget
