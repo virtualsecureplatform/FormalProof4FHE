@@ -169,6 +169,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic
 import all FormalProof4FHE.HasteBoots.WhirHonestArithmetic
 import all FormalProof4FHE.HasteBoots.WhirHonestRetries
 import all FormalProof4FHE.HasteBoots.WhirHonestPadding
+import all FormalProof4FHE.HasteBoots.WhirHonestRetryProver
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15094,3 +15095,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPadding.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPadding.criterion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryProver.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryProver.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryProver.nonzero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryProver.nonzero
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryProver.messages' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryProver.messages
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryProver.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryProver.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryProver.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryProver.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryProver.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryProver.single
