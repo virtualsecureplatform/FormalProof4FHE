@@ -316,6 +316,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPostChain
 import all FormalProof4FHE.HasteBoots.WhirHonestPostReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestPostRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestPrepareCost
+import all FormalProof4FHE.HasteBoots.WhirHonestEtaProgram
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17389,3 +17390,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrepareCost.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPrepareCost.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaProgram.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaProgram.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaProgram.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaProgram.bounded
