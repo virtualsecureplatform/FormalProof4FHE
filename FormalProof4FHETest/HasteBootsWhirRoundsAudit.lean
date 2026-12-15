@@ -227,6 +227,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDenseRows
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseStage
 import all FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes
 import all FormalProof4FHE.HasteBoots.WhirHonestStaticChecks
+import all FormalProof4FHE.HasteBoots.WhirHonestStaticWriter
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16184,3 +16185,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.checks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticWriter.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticWriter.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticWriter.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticWriter.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticWriter.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticWriter.single
