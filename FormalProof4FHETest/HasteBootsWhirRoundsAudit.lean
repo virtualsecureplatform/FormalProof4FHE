@@ -282,6 +282,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRefresh
 import all FormalProof4FHE.HasteBoots.WhirHonestMatch
 import all FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestRegistryUpdate
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16947,3 +16948,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.flat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.flat
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryUpdate.template' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryUpdate.template
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryUpdate.packet' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryUpdate.packet
