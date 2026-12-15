@@ -329,6 +329,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestReaderCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestRequery
 import all FormalProof4FHE.HasteBoots.WhirHonestRetarget
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryFixed
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryWriter
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17570,3 +17571,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryFixed.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryFixed.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryWriter.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryWriter.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryWriter.finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryWriter.finish
