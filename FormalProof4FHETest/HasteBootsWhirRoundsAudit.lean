@@ -269,6 +269,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFirstGuard
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestLookupCost
+import all FormalProof4FHE.HasteBoots.WhirHonestProducerCost
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16778,3 +16779,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupCost.gkr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupCost.gkr
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerCost.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerCost.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerCost.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerCost.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerCost.failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerCost.failure
