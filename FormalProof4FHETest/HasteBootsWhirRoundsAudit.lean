@@ -96,6 +96,7 @@ import all FormalProof4FHE.HasteBoots.WhirNoncePosterior
 import all FormalProof4FHE.HasteBoots.WhirNonceSparse
 import all FormalProof4FHE.HasteBoots.WhirNonceRisk
 import all FormalProof4FHE.HasteBoots.WhirNonceGrouping
+import all FormalProof4FHE.HasteBoots.WhirNonceBudget
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12468,3 +12469,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceGrouping.cycle_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceGrouping.cycle_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.endpoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.endpoint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.optimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.optimal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.no_increase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.no_increase
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.cycle_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.cycle_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.at_most_one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.at_most_one
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.charged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.charged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.total_charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.total_charge
