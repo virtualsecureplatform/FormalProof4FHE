@@ -1734,6 +1734,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestRootRisk.bound",
+    "WhirHonestRootRisk.registered",
     "WhirHonestSelectedRisk.bound",
     "WhirHonestRootSelector.exact_cost",
     "WhirHonestRootSelector.single_cost",
@@ -3452,6 +3454,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestRootProgram\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRootSelector\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedRisk\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestRootRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3907,6 +3910,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestRootProgram '
          'FormalProof4FHE.HasteBoots.WhirHonestRootSelector '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedRisk '
+         'FormalProof4FHE.HasteBoots.WhirHonestRootRisk '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
