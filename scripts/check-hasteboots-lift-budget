@@ -1387,6 +1387,8 @@ EXTRA = [
     "WhirPreludeObserved.exact_mass",
     "WhirPreludeObserved.no_loss",
     "WhirPreludeObserved.zero_iff",
+    "WhirInputJoint.verified",
+    "WhirInputJoint.by_sizes",
     "WhirProbeJoint.unchanged",
     "WhirProbeJoint.wire",
     "WhirAnchorLoss.stable",
@@ -1910,6 +1912,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirStageJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirAnchorLoss\n"
         "import FormalProof4FHE.HasteBoots.WhirProbeJoint\n"
+        "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeObserved\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
@@ -2115,6 +2118,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirStageJoint '
          'FormalProof4FHE.HasteBoots.WhirAnchorLoss '
          'FormalProof4FHE.HasteBoots.WhirProbeJoint '
+         'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirPreludeObserved '
          'FormalProof4FHE.HasteBoots.WhirPreludeJoint '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
