@@ -83,6 +83,7 @@ import all FormalProof4FHE.HasteBoots.WhirReadExpectation
 import all FormalProof4FHE.HasteBoots.WhirCaseUnion
 import all FormalProof4FHE.HasteBoots.WhirCertificateEvent
 import all FormalProof4FHE.HasteBoots.WhirCertificateInterval
+import all FormalProof4FHE.HasteBoots.WhirCertificateLimit
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12123,3 +12124,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.decreasing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.decreasing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.gap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.gap
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.upper_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.upper_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.nested' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.nested
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.strict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.strict
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateLimit.refute' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateLimit.refute
