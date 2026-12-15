@@ -87,6 +87,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsWitness
 import all FormalProof4FHE.HasteBoots.WhirPbsHonest
 import all FormalProof4FHE.HasteBoots.WhirPbsAssignment
 import all FormalProof4FHE.HasteBoots.WhirGateFrame
+import all FormalProof4FHE.HasteBoots.WhirPbsFrame
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13536,3 +13537,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirGateFrame.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirGateFrame.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsFrame.gate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsFrame.gate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsFrame.row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsFrame.row
