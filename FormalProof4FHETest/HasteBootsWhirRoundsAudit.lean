@@ -94,6 +94,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceBill
 import all FormalProof4FHE.HasteBoots.WhirNonceWindow
 import all FormalProof4FHE.HasteBoots.WhirNoncePosterior
 import all FormalProof4FHE.HasteBoots.WhirNonceSparse
+import all FormalProof4FHE.HasteBoots.WhirNonceRisk
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12422,3 +12423,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSparse.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceSparse.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceRisk.measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceRisk.measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceRisk.event_measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceRisk.event_measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceRisk.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceRisk.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceRisk.prefix_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceRisk.prefix_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceRisk.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceRisk.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceRisk.interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceRisk.interval
