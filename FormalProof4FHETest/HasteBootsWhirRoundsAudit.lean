@@ -131,6 +131,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestSlots
 import all FormalProof4FHE.HasteBoots.WhirHonestLayout
 import all FormalProof4FHE.HasteBoots.WhirHonestGroups
+import all FormalProof4FHE.HasteBoots.WhirHonestTemplate
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14352,3 +14353,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGroups.prepared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGroups.prepared
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTemplate.gates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTemplate.gates
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTemplate.balance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTemplate.balance
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTemplate.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTemplate.same
