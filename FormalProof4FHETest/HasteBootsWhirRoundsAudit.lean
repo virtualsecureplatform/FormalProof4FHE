@@ -54,6 +54,7 @@ import all FormalProof4FHE.HasteBoots.WhirStageJoint
 import all FormalProof4FHE.HasteBoots.WhirAnchorLoss
 import all FormalProof4FHE.HasteBoots.WhirProbeJoint
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
+import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
@@ -11214,3 +11215,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirInputJoint.by_sizes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirInputJoint.by_sizes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirChainReplay.redraw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirChainReplay.redraw
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirChainReplay.middle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirChainReplay.middle
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirChainReplay.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirChainReplay.last
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirChainReplay.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirChainReplay.replay
