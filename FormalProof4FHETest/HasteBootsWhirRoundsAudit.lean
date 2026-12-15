@@ -277,6 +277,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRootSchedule
 import all FormalProof4FHE.HasteBoots.WhirHonestFixedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestAddress
 import all FormalProof4FHE.HasteBoots.WhirHonestRechain
+import all FormalProof4FHE.HasteBoots.WhirHonestChainPosition
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16886,3 +16887,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRechain.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRechain.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChainPosition.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChainPosition.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChainPosition.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChainPosition.pair
