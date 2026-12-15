@@ -167,6 +167,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLevels
 import all FormalProof4FHE.HasteBoots.WhirHonestFractionWords
 import all FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic
 import all FormalProof4FHE.HasteBoots.WhirHonestArithmetic
+import all FormalProof4FHE.HasteBoots.WhirHonestRetries
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15048,3 +15049,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestArithmetic.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestArithmetic.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetries.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetries.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetries.allowed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetries.allowed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetries.zeros' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetries.zeros
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetries.padded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetries.padded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetries.cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetries.cell
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetries.active' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetries.active
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetries.nonzero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetries.nonzero
