@@ -185,6 +185,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestResolved
 import all FormalProof4FHE.HasteBoots.WhirHonestLogs
 import all FormalProof4FHE.HasteBoots.WhirHonestCombined
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledFields
+import all FormalProof4FHE.HasteBoots.WhirHonestBank
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15446,3 +15447,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledFields.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledFields.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBank.shared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBank.shared
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBank.opened' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBank.opened
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBank.folded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBank.folded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBank.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBank.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBank.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBank.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBank.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBank.stable
