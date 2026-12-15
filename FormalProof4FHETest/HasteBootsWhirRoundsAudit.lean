@@ -79,6 +79,7 @@ import all FormalProof4FHE.HasteBoots.WhirInputDegree
 import all FormalProof4FHE.HasteBoots.WhirDegreeWitness
 import all FormalProof4FHE.HasteBoots.WhirSharpDegree
 import all FormalProof4FHE.HasteBoots.WhirInputIncidence
+import all FormalProof4FHE.HasteBoots.WhirReadExpectation
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12019,3 +12020,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReadExpectation.increasing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReadExpectation.increasing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReadExpectation.exact_reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReadExpectation.exact_reads
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReadExpectation.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReadExpectation.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirReadExpectation.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirReadExpectation.stable
