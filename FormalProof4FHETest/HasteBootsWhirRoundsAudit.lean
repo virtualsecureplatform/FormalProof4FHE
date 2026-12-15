@@ -215,6 +215,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCommitPlan
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerPair
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestWorldReader
+import all FormalProof4FHE.HasteBoots.WhirHonestReaderPair
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15992,3 +15993,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorldReader.reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWorldReader.reads
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderPair.readers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderPair.readers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderPair.linked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderPair.linked
