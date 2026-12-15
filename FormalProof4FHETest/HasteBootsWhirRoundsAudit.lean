@@ -54,6 +54,8 @@ import all FormalProof4FHE.HasteBoots.WhirStageJoint
 import all FormalProof4FHE.HasteBoots.WhirAnchorLoss
 import all FormalProof4FHE.HasteBoots.WhirProbeJoint
 import all FormalProof4FHE.HasteBoots.WhirGuardPrice
+import all FormalProof4FHE.HasteBoots.WhirCommandPrice
+import all FormalProof4FHE.HasteBoots.WhirScaledPrice
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -12687,3 +12689,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCausalExtraction.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalExtraction.priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCommandPrice.rate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCommandPrice.rate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCommandPrice.extraction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCommandPrice.extraction
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCommandPrice.ledger_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCommandPrice.ledger_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCommandPrice.stages' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCommandPrice.stages
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledPrice.tiny' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirScaledPrice.tiny
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledPrice.probes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirScaledPrice.probes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledPrice.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirScaledPrice.price

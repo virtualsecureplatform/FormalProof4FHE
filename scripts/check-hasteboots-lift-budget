@@ -1731,6 +1731,13 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirScaledPrice.tiny",
+    "WhirScaledPrice.probes",
+    "WhirScaledPrice.price",
+    "WhirCommandPrice.rate",
+    "WhirCommandPrice.extraction",
+    "WhirCommandPrice.ledger_bound",
+    "WhirCommandPrice.stages",
     "WhirGuardPrice.compact",
     "WhirGuardPrice.queries",
     "WhirGuardPrice.probes",
@@ -2318,6 +2325,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirAnchorLoss\n"
         "import FormalProof4FHE.HasteBoots.WhirProbeJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirGuardPrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirCommandPrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirScaledPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2569,6 +2578,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirAnchorLoss '
          'FormalProof4FHE.HasteBoots.WhirProbeJoint '
          'FormalProof4FHE.HasteBoots.WhirGuardPrice '
+         'FormalProof4FHE.HasteBoots.WhirCommandPrice '
+         'FormalProof4FHE.HasteBoots.WhirScaledPrice '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
