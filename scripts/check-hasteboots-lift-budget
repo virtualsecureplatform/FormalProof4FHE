@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirIndexMiner.preparation",
+    "WhirIndexMiner.length",
+    "WhirIndexMiner.counts",
+    "WhirIndexMiner.family",
+    "WhirIndexMiner.machine",
     "WhirIndexPool.index_bound",
     "WhirIndexPool.uniform",
     "WhirIndexPool.risk",
@@ -2408,6 +2413,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirDiscountMiner\n"
         "import FormalProof4FHE.HasteBoots.WhirNonceEnvelope\n"
         "import FormalProof4FHE.HasteBoots.WhirIndexPool\n"
+        "import FormalProof4FHE.HasteBoots.WhirIndexMiner\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2672,6 +2678,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirDiscountMiner '
          'FormalProof4FHE.HasteBoots.WhirNonceEnvelope '
          'FormalProof4FHE.HasteBoots.WhirIndexPool '
+         'FormalProof4FHE.HasteBoots.WhirIndexMiner '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

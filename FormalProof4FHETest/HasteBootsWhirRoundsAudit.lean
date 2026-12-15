@@ -67,6 +67,7 @@ import all FormalProof4FHE.HasteBoots.WhirWinnerCost
 import all FormalProof4FHE.HasteBoots.WhirDiscountMiner
 import all FormalProof4FHE.HasteBoots.WhirNonceEnvelope
 import all FormalProof4FHE.HasteBoots.WhirIndexPool
+import all FormalProof4FHE.HasteBoots.WhirIndexMiner
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13008,3 +13009,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirIndexPool.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirIndexPool.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirIndexMiner.preparation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirIndexMiner.preparation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirIndexMiner.length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirIndexMiner.length
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirIndexMiner.counts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirIndexMiner.counts
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirIndexMiner.family' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirIndexMiner.family
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirIndexMiner.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirIndexMiner.machine
