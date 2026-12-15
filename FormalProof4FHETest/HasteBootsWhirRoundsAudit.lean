@@ -43,6 +43,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundSampled
 import all FormalProof4FHE.HasteBoots.WhirRoundLinked
 import all FormalProof4FHE.HasteBoots.WhirRoundWitness
 import all FormalProof4FHE.HasteBoots.WhirRoundChain
+import all FormalProof4FHE.HasteBoots.WhirPreludeTrace
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -11013,3 +11014,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.logged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.logged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeTrace.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeTrace.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeTrace.change_world' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeTrace.change_world
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeTrace.apply_good' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeTrace.apply_good
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeTrace.of_link' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeTrace.of_link
