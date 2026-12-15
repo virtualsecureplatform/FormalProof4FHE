@@ -73,6 +73,7 @@ import all FormalProof4FHE.HasteBoots.WhirAcceptTransfer
 import all FormalProof4FHE.HasteBoots.WhirMinerAudit
 import all FormalProof4FHE.HasteBoots.WhirPathFactor
 import all FormalProof4FHE.HasteBoots.WhirStatement
+import all FormalProof4FHE.HasteBoots.WhirStatementMiner
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13055,7 +13056,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirVerifierKeys.distinct
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.project' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.project' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.project
 
@@ -13170,3 +13171,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirStatement.calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirStatement.calls
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.final_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.final_event
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.covers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.ideal_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.ideal_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.compare' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.compare
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatementMiner.machine_ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatementMiner.machine_ideal
