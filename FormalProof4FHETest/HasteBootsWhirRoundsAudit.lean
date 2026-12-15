@@ -109,6 +109,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQueries
 import all FormalProof4FHE.HasteBoots.WhirHonestBase
 import all FormalProof4FHE.HasteBoots.WhirHonestRound
 import all FormalProof4FHE.HasteBoots.WhirHonestDraw
+import all FormalProof4FHE.HasteBoots.WhirRoundFailure
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14014,3 +14015,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDraw.failed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDraw.failed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFailure.rejected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFailure.rejected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFailure.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFailure.ready
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFailure.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFailure.necessary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFailure.extension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFailure.extension
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFailure.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFailure.first
