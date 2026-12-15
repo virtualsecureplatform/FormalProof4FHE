@@ -546,32 +546,107 @@ theorem fixed (z : Private Y X m) :
   exact hu
 
 
-/-- Adaptive reads of public SHAKE bytes and digests. A continuation
-    may repeat an earlier request. The tag excludes both leaf formats. -/
+/-- Union of actual SHAKE inputs used by either table over all allowed
+    15-variable setups. Spare columns live outside the SHAKE stream. -/
+def LeafInput (x : Input) : Prop :=
+  (∃ (r g n : ℕ) (ctx : Digest) (groups : Layout r g),
+    x ∈ Set.range (MaskedGroups.raw (k := 15) (n := n) ctx groups)) ∨
+  (∃ (n : ℕ) (ctx : Digest) (i : Addr n) (b : Leaf), AuxOracle.frame ctx i b = x)
+
+def Readable (x : Input) (i : ℕ) := 64 ≤ i ∨ ¬ LeafInput x
+
+theorem leaf_header {x : Input} (hit : LeafInput x) :
+    x.take 4 = [87,72,66,49] ∨ x.take 4 = [87,72,71,49] := by
+  rcases hit with ⟨_,_,_,_,_,⟨⟨_|j,addr⟩,w,y⟩,rfl⟩ | ⟨_,_,_,_,rfl⟩
+  · simp only [MaskedGroups.raw,MaskedGroups.encode,MaskedGroups.frame]
+    split
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+  · simp only [MaskedGroups.raw,MaskedGroups.encode,MaskedGroups.frame]
+    split
+    · exact Or.inl rfl
+    · exact Or.inr rfl
+  · exact Or.inl rfl
+
+def LeafLength (len : ℕ) := len = 120 ∨ ∃ rows : ℕ, 2 ≤ rows ∧ len = 84 + rows * 32
+
+theorem frame_length {d : ℕ} (ctx : Digest) (addr : Addr n) (row : Fin d)
+    (b : Fin d → Block F 15) : LeafLength (MaskedGroups.frame ctx addr b).length := by
+  unfold MaskedGroups.frame
+  split
+  · left
+    simp only [LeafROM.frame,List.length_append,List.length_ofFn,List.length_cons,
+      List.length_nil,TranscriptFrame.littleEndian_length]
+    decide
+  · rename_i ne
+    have pos := row.isLt
+    refine Or.inr ⟨d,by omega,?_⟩
+    simp only [GroupLeaf.frame,List.length_append,List.length_ofFn,List.length_cons,
+      List.length_nil,TranscriptFrame.littleEndian_length,MaskedWire.length]
+    rw [show 8 * 2^PlainHiding.fold 15 = 32 by decide]
+    omega
+
+theorem leaf_length {x : Input} (hit : LeafInput x) : LeafLength x.length := by
+  rcases hit with ⟨_,_,_,ctx,groups,⟨⟨_|j,addr⟩,w,y⟩,rfl⟩ | ⟨_,ctx,i,b,rfl⟩
+  · exact frame_length ctx addr 0 y
+  · exact frame_length ctx addr (groups.first j) (MaskedGroups.group groups j w)
+  · left
+    simp only [AuxOracle.frame,LeafROM.frame,List.length_append,List.length_ofFn,List.length_cons,
+      List.length_nil,TranscriptFrame.littleEndian_length]
+    decide
+
+theorem other_length (x : Input) (bad : ¬ LeafLength x.length) : ¬ LeafInput x :=
+  fun hit => bad (leaf_length hit)
+
+theorem other_header (x : Input) (b : x.take 4 ≠ [87,72,66,49])
+    (g : x.take 4 ≠ [87,72,71,49]) : ¬ LeafInput x :=
+  fun hit => (leaf_header hit).elim b g
+
+theorem other_tag (x : Input) (safe : x.headD 0 ≠ 87) : ¬ LeafInput x := by
+  apply other_header
+  · intro eq
+    cases x with
+    | nil => contradiction
+    | cons y ys => exact safe (List.cons.inj eq).1
+  · intro eq
+    cases x with
+    | nil => contradiction
+    | cons y ys => exact safe (List.cons.inj eq).1
+
+def SamePublic (u v : World) : Prop :=
+  ∀ x i, Readable x i → InputIndexedOracle.shake v x i = InputIndexedOracle.shake u x i
+
+/-- Adaptive reads of public SHAKE bytes and digests. The first 64 bytes
+    of a possible leaf input are reserved for the leaf simulations. -/
 inductive Public (D : Type) where
   | done (d : D)
-  | byte (x : Input) (safe : x.headD 0 ≠ 87) (i : ℕ)
-      (next : InputIndexedOracle.Byte → Public D)
-  | digest (x : Input) (safe : x.headD 0 ≠ 87) (next : Digest → Public D)
+  | read (x : Input) (i : ℕ) (safe : Readable x i) (next : InputIndexedOracle.Byte → Public D)
+  | hash (x : Input) (safe : ¬ LeafInput x) (next : Digest → Public D)
 
 namespace Public
 variable {D : Type}
 
+/-- Convenience constructors for transcripts with a distinct first byte. -/
+def byte (x : Input) (safe : x.headD 0 ≠ 87) (i : ℕ) (next : InputIndexedOracle.Byte → Public D) :=
+  read x i (.inr (other_tag x safe)) next
+
+def digest (x : Input) (safe : x.headD 0 ≠ 87) (next : Digest → Public D) :=
+  hash x (other_tag x safe) next
+
 def run (u : World) : Public D → D
   | .done d => d
-  | .byte x _ i next => run u (next (InputIndexedOracle.shake u x i))
-  | .digest x _ next => run u (next (AuxContext.digest x u))
+  | .read x i _ next => run u (next (InputIndexedOracle.shake u x i))
+  | .hash x _ next => run u (next (AuxContext.digest x u))
 
 theorem replay (program : Public D) (u v : World)
-    (eq : ∀ x : Input, x.headD 0 ≠ 87 →
-      InputIndexedOracle.shake v x = InputIndexedOracle.shake u x) :
+    (eq : SamePublic u v) :
     run v program = run u program := by
   induction program with
   | done => rfl
-  | byte x safe i next ih => rw [run,run,eq x safe,ih]
-  | digest x safe next ih =>
+  | read x i safe next ih => rw [run,run,eq x i safe,ih]
+  | hash x safe next ih =>
     have same : AuxContext.digest x v = AuxContext.digest x u :=
-      funext fun j => congrFun (eq x safe) j.val
+      funext fun j => eq x j.val (.inr safe)
     rw [run,run,same,ih]
 
 theorem paths (program : Public D) (u : World) :
@@ -579,7 +654,7 @@ theorem paths (program : Public D) (u : World) :
       run v program = run u program := by
   induction program with
   | done => exact ⟨∅,fun _ _ => rfl⟩
-  | byte x _ i next ih =>
+  | read x i _ next ih =>
     obtain ⟨s,h⟩ := ih (InputIndexedOracle.shake u x i)
     refine ⟨insert (.inl (x,i)) s,?_⟩
     intro v hv
@@ -587,7 +662,7 @@ theorem paths (program : Public D) (u : World) :
       hv _ (Finset.mem_insert_self _ _)
     rw [run,run,same]
     exact h v fun _ m => hv _ (Finset.mem_insert_of_mem m)
-  | digest x _ next ih =>
+  | hash x _ next ih =>
     obtain ⟨s,h⟩ := ih (AuxContext.digest x u)
     refine ⟨AuxContext.seen x ∪ s,?_⟩
     intro v hv
@@ -607,16 +682,36 @@ theorem measurable (program : Public D) (d : D) :
 
 end Public
 
-theorem patch_stream (h : Mixed a layout n) (u : World) (x : Input) (safe : x.headD 0 ≠ 87) :
-    InputIndexedOracle.shake (patch a layout h u) x = InputIndexedOracle.shake u x := by
-  funext j
+theorem patch_public (h : Mixed a layout n) (u : World) :
+    SamePublic u (patch a layout h u) := by
+  intro x j safe
   unfold InputIndexedOracle.shake patch
   rw [OraclePosterior.override_unseen]
   intro mem
   obtain ⟨⟨i|key,l⟩,_,eq⟩ := Finset.mem_image.mp mem
   · contradiction
   simp only [AuxWorld.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
-  exact safe (eq.1 ▸ AuxWorld.leading a layout key)
+  rcases safe with late | miss
+  · exact (Nat.not_le_of_lt l.isLt) (eq.2.symm ▸ late)
+  · exact miss (.inl ⟨r,_,n,a.ctx,layout,eq.1 ▸ key.property⟩)
+
+theorem install_public (aux : Digest) (h : Mixed a layout n) (ah : AuxOracle.H n) (u : World) :
+    SamePublic u (AuxWorld.install a layout aux h ah u) := by
+  intro x j safe
+  refine Eq.trans ?_ (patch_public a layout h u x j safe)
+  unfold InputIndexedOracle.shake AuxWorld.install AuxOracle.patch
+  rw [OraclePosterior.override_unseen]
+  intro mem
+  obtain ⟨⟨i,_|b,l⟩,_,eq⟩ := Finset.mem_image.mp mem
+  · contradiction
+  simp only [AuxOracle.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+  rcases safe with late | miss
+  · exact (Nat.not_le_of_lt l.isLt) (eq.2.symm ▸ late)
+  · exact miss (.inr ⟨n,aux,i,b,eq.1⟩)
+
+theorem patch_stream (h : Mixed a layout n) (u : World) (x : Input) (safe : x.headD 0 ≠ 87) :
+    InputIndexedOracle.shake (patch a layout h u) x = InputIndexedOracle.shake u x := by
+  exact funext fun j => patch_public a layout h u x j (.inr (other_tag x safe))
 
 /-- The parameter digest is unchanged when the shared leaf table is resampled. -/
 theorem unchanged (tail : Input) (h : Mixed a layout n) (u : World) :
@@ -650,15 +745,14 @@ theorem pair_mass (s t : Input) (c : Pair) :
       AuxContext.mass]
 
 def PublicEvent (E : Set World) : Prop :=
-  MeasurableSet E ∧ ∀ u v : World, (∀ x : Input, x.headD 0 ≠ 87 →
-    InputIndexedOracle.shake v x = InputIndexedOracle.shake u x) → (v ∈ E ↔ u ∈ E)
+  MeasurableSet E ∧ ∀ u v : World, SamePublic u v → (v ∈ E ↔ u ∈ E)
 
 theorem public_branch (s tail : Input) (c : Pair) :
     PublicEvent (branch (params 15 s) (params 15 tail) c) := by
   refine ⟨(AuxContext.measurable _ _).inter (AuxContext.measurable _ _),?_⟩
   intro u v eq
   have same (t : Input) : AuxContext.digest (params 15 t) v = AuxContext.digest (params 15 t) u :=
-    funext fun j => congrFun (eq _ (AuxContext.head 15 t)) j.val
+    funext fun j => eq _ j.val (.inr (other_tag _ (AuxContext.head 15 t)))
   simp only [branch,Set.mem_inter_iff,Set.mem_ofPred_eq,same]
 
 include small single uniform in
@@ -673,7 +767,7 @@ theorem shared_on (E : Set World) (pub : PublicEvent E) (valid : PublicLeaf.Unif
   have me : MeasurableSet E := pub.1
   have h := restricted a layout single codes room w i zero base (fun _ => policy)
     (fun _ => stage) (fun _ => rows) b E me
-    (fun h u => pub.2 u _ (patch_stream a layout h u)) (fixed a layout single policy codes room w stage rows b)
+    (fun h u => pub.2 u _ (patch_public a layout h u)) (fixed a layout single policy codes room w stage rows b)
     (fun _ => joint a layout small single 0 policy codes room w i stage rows zero uniform base valid aligned b)
   rw [lintegral_indicator me,setLIntegral_const] at h
   rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)),
@@ -869,7 +963,7 @@ theorem separate_on (E : Set World) (pub : PublicEvent E)
   let c := separateCost a layout policy room w i stage zero base b
   have h := AuxContext.restricted a layout aux (fun _ => test) (fun _ => policy) codes b small
     (apart.imp_right Or.inr) E pub.1
-    (fun h ah u => pub.2 u _ (AuxWorld.preserved a layout aux h ah u))
+    (fun h ah u => pub.2 u _ (install_public a layout aux h ah u))
     (AuxWorld.fixed a layout aux codes b test policy)
     (Fintype.card Leaf * Fintype.card K) (fun _ => c) (fun _ => by
       rw [Nat.mul_assoc]
@@ -1276,15 +1370,15 @@ theorem program_sample (s : Schedules) (u : World) :
 
 def Public.bind {A B : Type} (next : A → Public B) : Public A → Public B
   | .done d => next d
-  | .byte x safe i k => .byte x safe i (fun b => Public.bind next (k b))
-  | .digest x safe k => .digest x safe (fun h => Public.bind next (k h))
+  | .read x i safe k => .read x i safe (fun b => Public.bind next (k b))
+  | .hash x safe k => .hash x safe (fun h => Public.bind next (k h))
 
 theorem Public.run_bind {A B : Type} (u : World) (next : A → Public B) (start : Public A) :
     Public.run u (Public.bind next start) = Public.run u (next (Public.run u start)) := by
   induction start with
   | done => rfl
-  | byte x safe i k ih => simp only [Public.bind,Public.run,ih]
-  | digest x safe k ih => simp only [Public.bind,Public.run,ih]
+  | read x i safe k ih => simp only [Public.bind,Public.run,ih]
+  | hash x safe k ih => simp only [Public.bind,Public.run,ih]
 
 /-- Keep the public prefix and both context digests for the callbacks.
     All three computations observe the very same world. -/
@@ -1496,3 +1590,11 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.Public.run_contexts
 #print axioms lift_budget.AuxJoint.public_event
 #print axioms lift_budget.AuxJoint.gold_public
+#print axioms lift_budget.AuxJoint.leaf_header
+#print axioms lift_budget.AuxJoint.frame_length
+#print axioms lift_budget.AuxJoint.leaf_length
+#print axioms lift_budget.AuxJoint.other_length
+#print axioms lift_budget.AuxJoint.other_header
+#print axioms lift_budget.AuxJoint.other_tag
+#print axioms lift_budget.AuxJoint.patch_public
+#print axioms lift_budget.AuxJoint.install_public

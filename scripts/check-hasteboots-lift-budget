@@ -1761,6 +1761,8 @@ def main():
         "AuxJoint.patch_stream", "AuxJoint.public_branch", "AuxJoint.shared_on",
         "AuxJoint.separate_on", "AuxJoint.branch_bound", "AuxJoint.program_sample",
         "AuxJoint.Public.run_bind", "AuxJoint.Public.run_contexts", "AuxJoint.public_event",
+        "AuxJoint.leaf_header", "AuxJoint.frame_length", "AuxJoint.leaf_length", "AuxJoint.other_length",
+        "AuxJoint.other_header", "AuxJoint.other_tag", "AuxJoint.patch_public", "AuxJoint.install_public",
         "AuxJoint.gold_public",
         "AuxLate.run_tail", "AuxLate.run", "AuxLate.total", "AuxLate.replace",
         "AuxLate.result", "AuxLate.independent", "AuxLate.transfer", "LateWire.agree",
