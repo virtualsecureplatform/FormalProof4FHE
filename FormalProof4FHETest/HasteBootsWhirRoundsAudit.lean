@@ -153,6 +153,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStageFrames
 import all FormalProof4FHE.HasteBoots.WhirHonestPointers
 import all FormalProof4FHE.HasteBoots.WhirHonestStageInputs
 import all FormalProof4FHE.HasteBoots.WhirHonestBranches
+import all FormalProof4FHE.HasteBoots.WhirHonestGateBounds
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14718,3 +14719,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranches.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBranches.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateBounds.plus' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateBounds.plus
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateBounds.times' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateBounds.times
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateBounds.sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateBounds.sum
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateBounds.product' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateBounds.product
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateBounds.top' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateBounds.top
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateBounds.mask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateBounds.mask
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateBounds.layer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateBounds.layer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateBounds.patch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateBounds.patch

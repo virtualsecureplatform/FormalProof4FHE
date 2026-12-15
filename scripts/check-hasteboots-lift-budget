@@ -1734,6 +1734,14 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestGateBounds.plus",
+    "WhirHonestGateBounds.times",
+    "WhirHonestGateBounds.sum",
+    "WhirHonestGateBounds.product",
+    "WhirHonestGateBounds.top",
+    "WhirHonestGateBounds.mask",
+    "WhirHonestGateBounds.layer",
+    "WhirHonestGateBounds.patch",
     "WhirHonestBranches.verified",
     "WhirHonestBranches.grouped",
     "WhirHonestBranches.single",
@@ -2900,6 +2908,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPointers\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStageInputs\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestBranches\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGateBounds\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3250,6 +3259,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPointers '
          'FormalProof4FHE.HasteBoots.WhirHonestStageInputs '
          'FormalProof4FHE.HasteBoots.WhirHonestBranches '
+         'FormalProof4FHE.HasteBoots.WhirHonestGateBounds '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
