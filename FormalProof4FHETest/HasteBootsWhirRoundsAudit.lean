@@ -193,6 +193,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan
 import all FormalProof4FHE.HasteBoots.WhirHonestPackageWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestPackageSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestPackageFields
+import all FormalProof4FHE.HasteBoots.WhirHonestRootFamily
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15578,3 +15579,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPackageFields.exact_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPackageFields.exact_log
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.section_root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.section_root
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.required' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.required
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.criterion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.by_root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.by_root
