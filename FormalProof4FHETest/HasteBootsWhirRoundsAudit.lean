@@ -40,6 +40,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundOrigins
 import all FormalProof4FHE.HasteBoots.WhirRoundExecuted
 import all FormalProof4FHE.HasteBoots.WhirRoundHistory
 import all FormalProof4FHE.HasteBoots.WhirRoundSampled
+import all FormalProof4FHE.HasteBoots.WhirRoundLinked
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10926,3 +10927,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundSampled.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundSampled.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundLinked.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundLinked.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundLinked.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundLinked.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundLinked.current' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundLinked.current
