@@ -275,6 +275,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestJointHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestFourRoots
 import all FormalProof4FHE.HasteBoots.WhirHonestRootSchedule
 import all FormalProof4FHE.HasteBoots.WhirHonestFixedSampling
+import all FormalProof4FHE.HasteBoots.WhirHonestAddress
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16852,3 +16853,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFixedSampling.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFixedSampling.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAddress.address' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAddress.address
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAddress.lane' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAddress.lane
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAddress.moved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAddress.moved
