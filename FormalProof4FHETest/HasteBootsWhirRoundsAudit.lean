@@ -15,6 +15,7 @@ import all FormalProof4FHE.HasteBoots.WhirQueryBits
 import all FormalProof4FHE.HasteBoots.WhirPriorQueries
 import all FormalProof4FHE.HasteBoots.WhirSequentialQueries
 import all FormalProof4FHE.HasteBoots.WhirRoundSequence
+import all FormalProof4FHE.HasteBoots.WhirRoundCompletion
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10562,3 +10563,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundSequence.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundSequence.fresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCompletion.stopped_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCompletion.stopped_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCompletion.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCompletion.simultaneous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCompletion.compare' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCompletion.compare

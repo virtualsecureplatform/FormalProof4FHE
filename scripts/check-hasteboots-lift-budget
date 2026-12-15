@@ -1357,6 +1357,15 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirRoundCompletion.stopped_eq",
+    "WhirRoundCompletion.one",
+    "WhirRoundCompletion.negligible",
+    "WhirRoundCompletion.succeeds",
+    "WhirRoundCompletion.complete",
+    "WhirRoundCompletion.outside",
+    "WhirRoundCompletion.simultaneous",
+    "WhirRoundCompletion.subset",
+    "WhirRoundCompletion.compare",
     "WhirRoundSequence.value",
     "WhirRoundSequence.trace",
     "WhirRoundSequence.key_split",
@@ -1642,6 +1651,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirPriorQueries\n"
         "import FormalProof4FHE.HasteBoots.WhirSequentialQueries\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundSequence\n"
+        "import FormalProof4FHE.HasteBoots.WhirRoundCompletion\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1807,6 +1817,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirPriorQueries '
          'FormalProof4FHE.HasteBoots.WhirSequentialQueries '
          'FormalProof4FHE.HasteBoots.WhirRoundSequence '
+         'FormalProof4FHE.HasteBoots.WhirRoundCompletion '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '
