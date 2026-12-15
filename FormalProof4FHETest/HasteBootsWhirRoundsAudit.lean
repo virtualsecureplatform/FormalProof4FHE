@@ -182,6 +182,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCodeword
 import all FormalProof4FHE.HasteBoots.WhirHonestSampledDeep
 import all FormalProof4FHE.HasteBoots.WhirHonestDeepFields
 import all FormalProof4FHE.HasteBoots.WhirHonestResolved
+import all FormalProof4FHE.HasteBoots.WhirHonestLogs
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15371,3 +15372,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestResolved.bound_word' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestResolved.bound_word
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogs.truthful' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLogs.truthful
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogs.trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLogs.trace
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogs.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLogs.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogs.local_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLogs.local_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogs.extend' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLogs.extend
