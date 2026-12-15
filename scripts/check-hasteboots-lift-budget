@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestDenseStage.checked",
+    "WhirHonestDenseStage.source",
+    "WhirHonestDenseStage.offset",
     "WhirHonestDenseRows.card",
     "WhirHonestDenseRows.bijective",
     "WhirHonestDenseRows.number",
@@ -3308,6 +3311,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestDenseRanks\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDenseBook\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDenseRows\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDenseStage\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3729,6 +3733,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks '
          'FormalProof4FHE.HasteBoots.WhirHonestDenseBook '
          'FormalProof4FHE.HasteBoots.WhirHonestDenseRows '
+         'FormalProof4FHE.HasteBoots.WhirHonestDenseStage '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

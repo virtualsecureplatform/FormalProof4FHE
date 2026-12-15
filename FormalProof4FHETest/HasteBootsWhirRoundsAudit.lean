@@ -224,6 +224,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDestinations
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseRanks
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseBook
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseRows
+import all FormalProof4FHE.HasteBoots.WhirHonestDenseStage
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16137,3 +16138,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRows.assigned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRows.assigned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseStage.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseStage.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseStage.source' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseStage.source
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseStage.offset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseStage.offset
