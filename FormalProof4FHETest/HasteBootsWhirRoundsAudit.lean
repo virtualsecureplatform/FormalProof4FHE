@@ -129,6 +129,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMasked
 import all FormalProof4FHE.HasteBoots.WhirHonestProver
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestSlots
+import all FormalProof4FHE.HasteBoots.WhirHonestLayout
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14298,3 +14299,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSlots.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSlots.necessary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.singles' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.singles
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.zero
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.key_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.key_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.member
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.agree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.filled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.filled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.one_group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.one_group
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayout.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayout.joint
