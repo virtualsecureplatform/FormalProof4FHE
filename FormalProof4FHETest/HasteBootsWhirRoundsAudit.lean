@@ -64,6 +64,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceReuse
 import all FormalProof4FHE.HasteBoots.WhirMinerReuse
 import all FormalProof4FHE.HasteBoots.WhirNonceDiscount
 import all FormalProof4FHE.HasteBoots.WhirWinnerCost
+import all FormalProof4FHE.HasteBoots.WhirDiscountMiner
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -12925,3 +12926,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirWinnerCost.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirWinnerCost.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.counted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.full_winner' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.full_winner
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.enough' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.enough
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.rates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.rates
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.winning_rates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.winning_rates
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.inputs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.inputs
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.check_inputs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.check_inputs
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.budget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.prefix_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.prefix_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.lifetime

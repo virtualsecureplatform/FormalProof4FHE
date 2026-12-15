@@ -1734,6 +1734,17 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirDiscountMiner.fits",
+    "WhirDiscountMiner.counted",
+    "WhirDiscountMiner.full_winner",
+    "WhirDiscountMiner.enough",
+    "WhirDiscountMiner.rates",
+    "WhirDiscountMiner.winning_rates",
+    "WhirDiscountMiner.inputs",
+    "WhirDiscountMiner.check_inputs",
+    "WhirDiscountMiner.budget",
+    "WhirDiscountMiner.prefix_risk",
+    "WhirDiscountMiner.lifetime",
     "WhirWinnerCost.subset",
     "WhirWinnerCost.passing",
     "WhirWinnerCost.factor",
@@ -2385,6 +2396,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirMinerReuse\n"
         "import FormalProof4FHE.HasteBoots.WhirNonceDiscount\n"
         "import FormalProof4FHE.HasteBoots.WhirWinnerCost\n"
+        "import FormalProof4FHE.HasteBoots.WhirDiscountMiner\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2646,6 +2658,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirMinerReuse '
          'FormalProof4FHE.HasteBoots.WhirNonceDiscount '
          'FormalProof4FHE.HasteBoots.WhirWinnerCost '
+         'FormalProof4FHE.HasteBoots.WhirDiscountMiner '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
