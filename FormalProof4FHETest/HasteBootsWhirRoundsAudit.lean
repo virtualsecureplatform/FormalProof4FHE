@@ -85,6 +85,7 @@ import all FormalProof4FHE.HasteBoots.WhirCertificateEvent
 import all FormalProof4FHE.HasteBoots.WhirCertificateInterval
 import all FormalProof4FHE.HasteBoots.WhirCertificateLimit
 import all FormalProof4FHE.HasteBoots.WhirOpenPath
+import all FormalProof4FHE.HasteBoots.WhirOpenLogs
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12197,3 +12198,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirOpenPath.finite_charged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirOpenPath.finite_charged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.cells
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.closed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.tighter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.tighter
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.charged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.charged
