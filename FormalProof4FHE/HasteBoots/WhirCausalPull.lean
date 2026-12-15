@@ -33,19 +33,18 @@ def Recovers (cfg : Config b k d t g) (p : Stage k) (o : Output k) (word : Word 
     (update cfg.w b k d t p.msg o.reply response e).Points →
       Pulled (cfg.src word) (challenges o.trace) e.row
 
-theorem recover {word : Word b k} {dst : Root d} {response : Fin (2^b) → K}
+theorem valid {word : Word b k} {dst : Root d} {response : Fin (2^b) → K}
     (ok : Passed u log (roundProgram round fuel q edge s pre p opening) o)
-    (folds : WhirCausalFold.Recovers edge.toConfig word (challenges o.trace))
     (unique : WhirCausalOod.Unique dst o.reply.z)
-    (test : Tested edge.toConfig (attempt p o word dst) u)
-    (agrees : Matches edge.w o word response) :
-    Recovers edge.toConfig p o word response dst := by
-  intro e size near pts
+    (agrees : Matches edge.w o word response)
+    (e : State K) (size : e.size = 2^d) (near : dst.near e.row)
+    (pts : (update edge.w b k d t p.msg o.reply response e).Points) :
+    WhirFoldTransfer.valid edge.w d t g (attempt p o word dst) u ∧
+    value d e.row o.reply.z = extValue p.msg.ood := by
   have eqn := shift_eval (c := update edge.w b k d t p.msg o.reply response e) size pts
   have eval : value d e.row o.reply.z = extValue p.msg.ood := by
     simpa [update] using eqn (0 : Fin (t+1))
-  refine WhirCausalMachine.recover (cfg := edge.toConfig) folds unique
-    (extValue p.msg.ood) (test ?_) near eval
+  refine ⟨?_,eval⟩
   obtain ⟨_,_,rest⟩ := split ok
   obtain ⟨_,ex,rest⟩ := split rest
   obtain ⟨_,_,ret⟩ := split rest
@@ -68,6 +67,18 @@ theorem recover {word : Word b k} {dst : Root d} {response : Fin (2^b) → K}
   have h := eqn i.succ
   simp only [update,Fin.cons_succ,order,WhirJointQueries.positions_eq,WhirProofLoop.indexed] at h
   exact h.symm
+
+theorem recover {word : Word b k} {dst : Root d} {response : Fin (2^b) → K}
+    (ok : Passed u log (roundProgram round fuel q edge s pre p opening) o)
+    (folds : WhirCausalFold.Recovers edge.toConfig word (challenges o.trace))
+    (unique : WhirCausalOod.Unique dst o.reply.z)
+    (test : Tested edge.toConfig (attempt p o word dst) u)
+    (agrees : Matches edge.w o word response) :
+    Recovers edge.toConfig p o word response dst := by
+  intro e size near pts
+  obtain ⟨checked,eval⟩ := valid ok unique agrees e size near pts
+  exact WhirCausalMachine.recover (cfg := edge.toConfig) folds unique
+    (extValue p.msg.ood) (test checked) near eval
 
 theorem opened (ok : Passed u log (roundProgram round fuel q edge s pre p opening) o) :
     Passed u log (opening o.reply.queries.unique) () := by

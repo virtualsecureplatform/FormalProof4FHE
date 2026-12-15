@@ -177,7 +177,7 @@ theorem recover {b j d t : ℕ} {cfg : Config b j d t g} {word : Word b j}
     Pulled (cfg.src word) alpha row := by
   rw [unique row near y eval] at agree
   exact WhirOodBinding.pull cfg.cert cfg.limit cfg.half
-    (cfg.params.2.1.trans (by decide)) cfg.params.1 (fold _ agree)
+    (cfg.params.2.1.trans (by decide)) cfg.params.1 (WhirFoldTransfer.recover_close (fold _ agree) agree)
     (WhirOodBinding.represents_poly d row)
 
 /-- Simultaneous final-cache OOD selection and conditional fold recovery.

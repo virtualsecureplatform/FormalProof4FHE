@@ -66,7 +66,7 @@ theorem pulled {cfg : Config b j d t g} {a : Attempt b j}
     (fold : WhirCausalFold.Recovers cfg a.word a.alpha) (enough : Enough cfg a) :
     Pulled (cfg.src a.word) a.alpha a.target :=
   WhirOodBinding.pull cfg.cert cfg.limit cfg.half
-    (cfg.params.2.1.trans (by decide)) cfg.params.1 (fold _ enough) (fun _ _ => rfl)
+    (cfg.params.2.1.trans (by decide)) cfg.params.1 (WhirFoldTransfer.recover_close (fold _ enough) enough) (fun _ _ => rfl)
 
 variable (pr : Digest) [NeZero k] (pub : Public n m k) (z : Geometry g)
     (q fuel : ℕ) (init : Check (Parent × Wire k))
@@ -94,10 +94,12 @@ theorem overhead :
     (mono 132 163 (by decide)))).trans ?_
   exact le_of_eq (by rw [twice 131,twice 130])
 
-theorem machine (hq : q ≤ 2^46) :
+theorem detailed (hq : q ≤ 2^46) :
     ∃ exc : Set World, law exc ≤ cost q g ∧
       ∀ u ∉ exc, ∀ a p o tr, Reached z pr pub q fuel init u a p o tr →
-        Checks pr pub z q (final z pr pub q fuel init u) a p o tr u := by
+        Checks pr pub z q (final z pr pub q fuel init u) a p o tr u ∧
+        let last := a3 pr pub u (final z pr pub q fuel init u) p tr
+        valid (aux pr pub z q).last.w 6 34 g last u ∧ Enough (aux pr pub z q).last last := by
   let s := prog pr pub z q fuel init
   let cfg := aux pr pub z q
   obtain ⟨e0,b0,h0⟩ := bound (step k) s q cfg.first.toConfig (read0 pr pub z q fuel init)
@@ -130,8 +132,16 @@ theorem machine (hq : q ≤ 2^46) :
   obtain ⟨⟨outside,ready,good,safe⟩,⟨n0,n1⟩,n2,n3⟩ := out
   obtain ⟨c0,c1,c2,c3,ok⟩ := WhirTrialCoverage.machine pr pub z q fuel init hit ready good safe
   obtain ⟨ood,fold⟩ := he u outside a p o tr hit
-  exact ⟨ready.2,ood,fold,h0 u n0 _ c0,h1 u n1 _ c1,h2 u n2 _ c2,
-    pulled fold.2.2.2 (h3 u n3 _ c3 ok)⟩
+  have enough := h3 u n3 _ c3 ok
+  exact ⟨⟨ready.2,ood,fold,h0 u n0 _ c0,h1 u n1 _ c1,h2 u n2 _ c2,
+    pulled fold.2.2.2 enough⟩,ok,enough⟩
+
+theorem machine (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ cost q g ∧
+      ∀ u ∉ exc, ∀ a p o tr, Reached z pr pub q fuel init u a p o tr →
+        Checks pr pub z q (final z pr pub q fuel init u) a p o tr u := by
+  obtain ⟨e,se,he⟩ := detailed pr pub z q fuel init hq
+  exact ⟨e,se,fun u hu a p o tr hit => (he u hu a p o tr hit).1⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirCausalQueries

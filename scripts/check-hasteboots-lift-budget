@@ -1357,6 +1357,8 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirCausalQueries.detailed",
+    "WhirCausalPull.valid",
     "WhirRoundLinked.bound",
     "WhirRoundLinked.monotone",
     "WhirRoundLinked.real_cost",

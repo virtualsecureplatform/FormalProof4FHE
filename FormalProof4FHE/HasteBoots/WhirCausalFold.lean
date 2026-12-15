@@ -16,7 +16,7 @@ open WhirKeyCache (Decoded Selectors decode Stable)
 open WhirMultiProof (Cache)
 open WhirMerkleCache (cache)
 open WhirAgreement (Cube reduce Line tensorBad layerBad base delta)
-open WhirFoldTransfer (Frame Draws vertices close sample)
+open WhirFoldTransfer (Frame Draws vertices sample)
 open WhirCosetEvaluation (domain inverses)
 open WhirAlphaPlan (plan width size reads earlier)
 open WhirRowReplay (stride)
@@ -63,7 +63,7 @@ variable (cfg : Config b k d t g)
 
 def Recovers (word : Word b k) (α : Fin k → K) :=
   ∀ target, cfg.cert.A ≤ (sample cfg.w d word α target).card * 2^k →
-    close cfg.w d cfg.cert.A word α target
+    WhirFoldTransfer.recovers cfg.w d word α target
 
 theorem adaptive (read : Input → Decoded → View r → Frame (2^b)) :
     ∃ exc : Set World, law exc ≤ (q : ENNReal) * (1 / 2^189) ∧
@@ -87,9 +87,9 @@ theorem adaptive (read : Input → Decoded → View r → Frame (2^b)) :
   obtain ⟨exc,sz,good⟩ := sequential pr ctx sel step start q requests read bound
   refine ⟨exc,sz.trans (WhirFoldTransfer.rate_bound q cfg.params.2.1),?_⟩
   intro u outside stable v α draws target hit
-  exact WhirFoldTransfer.recover_close (WhirFoldTransfer.extract two width pos cfg.half
+  exact WhirFoldTransfer.extract two width pos cfg.half
     (WhirFoldTransfer.needed lo) v α (good u outside stable k _ _ draws) target
-    ((WhirFoldTransfer.blocks_iff ap).mpr hit)) hit
+    ((WhirFoldTransfer.blocks_iff ap).mpr hit)
 
 variable (round : ℕ)
 

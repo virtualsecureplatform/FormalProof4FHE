@@ -7690,9 +7690,17 @@ import all FormalProof4FHE.HasteBoots.WhirClassicalRounds
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalQueries.overhead
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalQueries.detailed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalQueries.detailed
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCausalQueries.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalQueries.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalPull.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalPull.valid
 
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCausalPull.recover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
