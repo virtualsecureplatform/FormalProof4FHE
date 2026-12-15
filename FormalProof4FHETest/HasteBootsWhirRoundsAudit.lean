@@ -63,6 +63,7 @@ import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirUnrestricted
+import all FormalProof4FHE.HasteBoots.WhirSelectionDensity
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11383,3 +11384,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.unrestricted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.unrestricted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionDensity.determined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionDensity.determined
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionDensity.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionDensity.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionDensity.disjoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionDensity.disjoint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionDensity.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionDensity.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionDensity.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionDensity.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionDensity.exact_test' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionDensity.exact_test
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionDensity.violation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionDensity.violation
