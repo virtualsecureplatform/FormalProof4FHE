@@ -326,6 +326,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderTape
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderPlan
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderCompletion
+import all FormalProof4FHE.HasteBoots.WhirHonestRequery
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17507,3 +17508,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderCompletion.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderCompletion.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRequery.length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRequery.length
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRequery.preserved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRequery.preserved
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRequery.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRequery.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRequery.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRequery.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRequery.retained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRequery.retained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRequery.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRequery.unchanged

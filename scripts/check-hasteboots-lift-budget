@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestRequery.length",
+    "WhirHonestRequery.preserved",
+    "WhirHonestRequery.registered",
+    "WhirHonestRequery.same",
+    "WhirHonestRequery.retained",
+    "WhirHonestRequery.unchanged",
     "WhirHonestReaderCompletion.bound",
     "WhirHonestReaderCompletion.single",
     "WhirHonestReaderPlan.bounded",
@@ -3727,6 +3733,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestReaderTape\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReaderPlan\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReaderCompletion\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestRequery\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4250,6 +4257,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestReaderTape '
          'FormalProof4FHE.HasteBoots.WhirHonestReaderPlan '
          'FormalProof4FHE.HasteBoots.WhirHonestReaderCompletion '
+         'FormalProof4FHE.HasteBoots.WhirHonestRequery '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
