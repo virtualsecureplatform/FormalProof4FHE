@@ -102,6 +102,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceSurvival
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveNonce
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget
 import all FormalProof4FHE.HasteBoots.WhirSeededNonce
+import all FormalProof4FHE.HasteBoots.WhirMinedCase
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12638,3 +12639,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirSeededNonce.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirSeededNonce.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.returned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.returned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.prefix_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.prefix_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinedCase.prefix_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinedCase.prefix_risk

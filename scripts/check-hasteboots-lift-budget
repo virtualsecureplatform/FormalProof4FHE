@@ -1331,6 +1331,14 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirMinedCase.same",
+    "WhirMinedCase.returned",
+    "WhirMinedCase.subset",
+    "WhirMinedCase.full",
+    "WhirMinedCase.exact",
+    "WhirMinedCase.risk",
+    "WhirMinedCase.prefix_exact",
+    "WhirMinedCase.prefix_risk",
     "WhirSeededNonce.uniform",
     "WhirSeededNonce.short",
     "WhirSeededNonce.calibrated",
@@ -2249,6 +2257,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveNonce\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirSeededNonce\n"
+        "import FormalProof4FHE.HasteBoots.WhirMinedCase\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2499,6 +2508,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirAdaptiveNonce '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget '
          'FormalProof4FHE.HasteBoots.WhirSeededNonce '
+         'FormalProof4FHE.HasteBoots.WhirMinedCase '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '
