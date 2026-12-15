@@ -1370,6 +1370,18 @@ EXTRA = [
     "WhirTerminalMachine.logged_connected",
     "WhirTerminalMachine.logged_accepted",
     "WhirCausalVerifier.logged",
+    "WhirPreludeObserved.replay",
+    "WhirPreludeObserved.condition",
+    "WhirPreludeObserved.logged",
+    "WhirPreludeObserved.weaker",
+    "WhirPreludeObserved.execution",
+    "WhirPreludeObserved.same_calls",
+    "WhirPreludeObserved.same",
+    "WhirPreludeObserved.subset",
+    "WhirPreludeObserved.stable",
+    "WhirPreludeObserved.exact_mass",
+    "WhirPreludeObserved.no_loss",
+    "WhirPreludeObserved.zero_iff",
     "WhirPreludeTrace.pass",
     "WhirPreludeTrace.own",
     "WhirPreludeTrace.extend",
@@ -1849,6 +1861,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirRoundWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundChain\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeTrace\n"
+        "import FormalProof4FHE.HasteBoots.WhirPreludeObserved\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -2043,6 +2056,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirRoundWitness '
          'FormalProof4FHE.HasteBoots.WhirRoundChain '
          'FormalProof4FHE.HasteBoots.WhirPreludeTrace '
+         'FormalProof4FHE.HasteBoots.WhirPreludeObserved '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

@@ -44,6 +44,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundLinked
 import all FormalProof4FHE.HasteBoots.WhirRoundWitness
 import all FormalProof4FHE.HasteBoots.WhirRoundChain
 import all FormalProof4FHE.HasteBoots.WhirPreludeTrace
+import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -11030,3 +11031,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeTrace.of_link' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPreludeTrace.of_link
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeObserved.logged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeObserved.logged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeObserved.weaker' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeObserved.weaker
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeObserved.same_calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeObserved.same_calls
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeObserved.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeObserved.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeObserved.exact_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeObserved.exact_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeObserved.no_loss' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeObserved.no_loss
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeObserved.zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeObserved.zero_iff
