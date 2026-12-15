@@ -305,6 +305,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestDrawProgram
 import all FormalProof4FHE.HasteBoots.WhirHonestDrawCost
 import all FormalProof4FHE.HasteBoots.WhirHonestDrawSelector
+import all FormalProof4FHE.HasteBoots.WhirHonestDrawRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17222,3 +17223,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawSelector.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawSelector.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawRisk.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawRisk.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawRisk.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawRisk.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawRisk.fixed
