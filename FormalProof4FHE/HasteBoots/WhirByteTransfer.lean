@@ -217,7 +217,7 @@ variable {br ks : Setup} {k gl gr rl rr pl pk index n m : ℕ}
 /-- No assumption on the distribution of rejected transcripts or
 on the values at addresses outside accepting paths. -/
 theorem extraction (μ : Measure World) [IsProbabilityMeasure μ]
-    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^101)
+    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140)
     (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       1 / 2^80 + loss μ (acceptedLogs l z pow18 d budget fuel attempts mode reg ctx

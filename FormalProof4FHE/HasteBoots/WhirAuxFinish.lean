@@ -302,7 +302,7 @@ theorem observed_eq :
   rw [accept]
   simp
 
-theorem risk (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^101)
+theorem risk (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140)
     (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
     law (observed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤ 1 / 2^80 := by
   rw [observed_eq]
@@ -391,7 +391,7 @@ variable {br ks : Setup} {k gl gr rl rr pl pk : ℕ}
 /-- The likelihood comparison uses only the accepted logs of the
 completed verifier. Rejected runs and unobserved coordinates have no term. -/
 theorem transfer (μ : Measure World) (ρ : ENNReal)
-    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^101)
+    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140)
     (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       ρ * (1 / 2^80) +

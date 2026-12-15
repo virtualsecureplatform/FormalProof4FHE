@@ -905,7 +905,7 @@ theorem improvement (μ : Measure World) (ρ : ENNReal) (finite : ρ ≠ ⊤) :
 /-- The likelihood test uses ordinary acceptance, without consulting
 the extraction witness or imposing any condition on rejected logs. -/
 theorem transfer (μ : Measure World) (ρ : ENNReal)
-    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^101) (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
+    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140) (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       ρ * (1 / 2^80) +
       ∑ log ∈ acceptedLogs l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc,
@@ -921,7 +921,7 @@ theorem transfer (μ : Measure World) (ρ : ENNReal)
       hq hn fl fr) ρ) le_rfl)
 
 theorem byte_transfer (μ : Measure World) [IsProbabilityMeasure μ]
-    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^101)
+    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140)
     (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       1 / 2^80 + WhirByteTransfer.loss μ (acceptedLogs l z pow18 d budget fuel attempts mode reg ctx

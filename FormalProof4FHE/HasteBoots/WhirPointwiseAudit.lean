@@ -125,7 +125,7 @@ def failure : Set World :=
   {w | ∃ a p o, Accepts l z pow18 pr q fuel attempts mode reg ctx u v x y lc rc w a p o ∧
     ¬ Extracted l z pow18 pr q fuel attempts mode reg ctx u v x y lc rc w a p o}
 
-theorem risk (hq : q ≤ 2^46) (hn : q * n ≤ 2^101)
+theorem risk (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
     law (failure l z pow18 pr q fuel attempts mode reg ctx u v x y lc rc) ≤ 1 / 2^80 := by
   obtain ⟨bad,sz,sound⟩ := WhirInputAudit.verified l z pow18 pr q fuel attempts mode reg ctx

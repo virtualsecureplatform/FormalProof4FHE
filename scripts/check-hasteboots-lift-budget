@@ -1308,6 +1308,15 @@ EXTRA = [
     "WhirLogWitness.sound", "WhirLogWitness.valid",
     "WhirLogWitness.complete", "WhirLogWitness.uniform",
     "WhirLogWitness.missed_eq", "WhirLogWitness.risk",
+    "WhirJointPairs.project", "WhirJointPairs.separate",
+    "WhirJointPairs.bound", "WhirJointPairs.finite",
+    "WhirJointPairs.size", "WhirJointPairs.covers",
+    "WhirLedgerCandidates.pair_count", "WhirLedgerCandidates.exclude",
+    "WhirLedgerTransfer.numeric", "WhirGateTransfer.numeric",
+    "WhirForkBridge.charge", "WhirDeltaGroups.small", "WhirDeltaGroups.extract",
+    "WhirDeltaTransfer.charge", "WhirCausalVerifier.ledger_u64",
+    "WhirCausalVerifier.ledger_limit", "WhirCausalVerifier.withStages",
+    "WhirLogWitness.risk_u64",
 ]
 
 

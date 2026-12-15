@@ -91,7 +91,7 @@ theorem calls (w : World) :
   · exact Nat.zero_le _
 
 theorem verified
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
     ∃ exc : Set World, law exc ≤ 1 / 2^80 ∧
       ∀ w ∉ exc, ∀ a p (o : Output k),

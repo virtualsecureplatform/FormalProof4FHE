@@ -78,7 +78,7 @@ def Both (l : Plan rl) (r : Plan rr) (bound : ENNReal) :=
         Safe pow18 pr q fuel attempts mode stages ctx right r u
 
 theorem extend (l : Plan rl) (r : Plan rr)
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : l.Fits) (fr : r.Fits)
     (ok : Guarantee pow18 pr q fuel attempts mode stages ctx left right
       (WhirCausalVerifier.budget q n gl gr 19 1 (if pow18 then 18 else 17))) :
@@ -101,7 +101,7 @@ theorem extend (l : Plan rl) (r : Plan rr)
     u a p o (hf u nf) hit,hx u nx,hy u ny⟩
 
 theorem localBound (l : Plan rl) (r : Plan rr)
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : l.Fits) (fr : r.Fits) :
     Both pow18 pr q fuel attempts (enforce pr fuel attempts mode (jobs stages))
         stages ctx left right l r (1 / 2^81) :=
@@ -109,7 +109,7 @@ theorem localBound (l : Plan rl) (r : Plan rr)
     (WhirCausalVerifier.localMachine pow18 pr q fuel attempts mode stages ctx left right hq)
 
 theorem certified (l : Plan rl) (r : Plan rr)
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : l.Fits) (fr : r.Fits)
     (cert : WhirPreludeCases.Certificate pr fuel attempts mode (jobs stages)) :
     Both pow18 pr q fuel attempts mode stages ctx left right l r (1 / 2^81) :=

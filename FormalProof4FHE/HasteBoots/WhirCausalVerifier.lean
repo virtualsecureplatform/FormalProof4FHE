@@ -45,20 +45,25 @@ def budget (q n gl gr b f g : ℕ) :=
     WhirGkrBooks.risk q (LiftWhirAndGkr.bjListSize b f) (LiftWhirAndGkr.bjListSize b f) +
     (cost q gl b + cost q gr b) + WhirCausalExtraction.cost g
 
+/-- The ledger constraint is automatic for any unsigned 64-bit count. -/
+theorem ledger_u64 {q n : ℕ} (hq : q ≤ 2^46) (hn : n < 2^64) :
+    q * n ≤ 2^140 :=
+  (Nat.mul_le_mul hq hn.le).trans (by decide +kernel)
+
 /-- The original separate limits imply the joint ledger budget. -/
 theorem ledger_limit {q n : ℕ} (hq : q ≤ 2^46) (hn : n ≤ 2^48) :
-    q * n ≤ 2^101 :=
-  (Nat.mul_le_mul hq hn).trans (by decide +kernel)
+    q * n ≤ 2^140 :=
+  ledger_u64 hq (hn.trans_lt (by decide +kernel))
 
 set_option exponentiation.threshold 512 in
 /-- Conservative bound for the 19-bit lift with one fold bit.
 The gate budget still includes the legacy auxiliary-chain allowance. -/
-theorem withStages (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n ≤ 2^101)
+theorem withStages (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
     (hl : gl ≤ 2^64) (hr : gr ≤ 2^64) : budget q n gl gr 19 1 g + (q : ENNReal) * (1 / 2^133) ≤ 1 / 2^81 := by
   let fees (x y : ℕ) :=
     WhirGateTransfer.budget x y + WhirCacheAgreement.risk x + (x : ENNReal) * (1 / 2^174) +
       (x : ENNReal) * (1 / 2^171) + WhirCausalExtraction.cost 17 + (x : ENNReal) * (1 / 2^133)
-  have cap : fees (2^46) (2^55) ≤ 1 / (2 : ENNReal)^81 := by
+  have cap : fees (2^46) (2^94) ≤ 1 / (2 : ENNReal)^81 := by
     unfold fees WhirGateTransfer.budget WhirLedgerTransfer.budget WhirBatchBridge.budget
       WhirLedgerCandidates.cost WhirPriorScalars.rate WhirCacheAgreement.risk WhirCausalExtraction.cost
     have nz : (WhirParameters.goldExt4Size : ENNReal) ≠ 0 :=
@@ -67,15 +72,15 @@ theorem withStages (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n �
     simp (disch := finiteness) only [ENNReal.toReal_add,ENNReal.toReal_div,ENNReal.toReal_pow,
       ENNReal.toReal_one,ENNReal.toReal_ofNat,ENNReal.toReal_natCast,ENNReal.toReal_mul]
     norm_num [WhirParameters.goldExt4Size,WhirParameters.goldilocksPrime]
-  have mono : fees q n ≤ fees (2^46) (2^55) := by
+  have mono : fees q n ≤ fees (2^46) (2^94) := by
     unfold fees WhirGateTransfer.budget WhirLedgerTransfer.budget WhirBatchBridge.budget
       WhirLedgerCandidates.cost WhirPriorScalars.rate WhirCacheAgreement.risk
     have regroup (x y : ℕ) :
         (x : ENNReal) * (↑(2^33 * y : ℕ) / WhirParameters.goldExt4Size) =
           ↑(2^33 * (x * y) : ℕ) / (WhirParameters.goldExt4Size : ENNReal) := by
       rw [← mul_div_assoc, ← Nat.cast_mul, Nat.mul_left_comm]
-    rw [regroup q n,regroup (2^46) (2^55)]
-    have joint : q * n ≤ 2^46 * 2^55 := hn
+    rw [regroup q n,regroup (2^46) (2^94)]
+    have joint : q * n ≤ 2^46 * 2^94 := hn
     gcongr
   refine le_trans ?_ (mono.trans cap)
   unfold budget fees
@@ -85,7 +90,7 @@ theorem withStages (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n �
     (add_le_add le_rfl (ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num)
       (Nat.add_le_add_left grind 67)) _))
 
-theorem numeric (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n ≤ 2^101)
+theorem numeric (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
     (hl : gl ≤ 2^64) (hr : gr ≤ 2^64) : budget q n gl gr 19 1 g ≤ 1 / 2^81 :=
   le_trans le_self_add (withStages q g grind hq hn hl hr)
 
@@ -231,7 +236,7 @@ theorem unchanged (hq : q ≤ 2^46) :
   exact got
 
 theorem localBound (l : Source br gl rl 18 228 19 1) (r : Source ks gr rr 18 228 19 1)
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64) :
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64) :
     Guarantee pow18 pr q fuel attempts
       (enforce pr fuel attempts mode (jobs stages)) stages ctx l r (1 / 2^81) := by
   obtain ⟨e,sz,ok⟩ := localMachine pow18 pr q fuel attempts mode stages ctx l r hq

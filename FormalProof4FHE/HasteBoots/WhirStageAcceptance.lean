@@ -251,7 +251,7 @@ theorem combine {bound : ENNReal}
   · exact close (stages a) right r _ _ (stages a).right e _ zero sr rfl held resR
 
 theorem localBound
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : l.Fits) (fr : r.Fits) :
     Bound pow18 pr q fuel attempts (enforce pr fuel attempts mode (jobs stages))
         stages ctx left right l r (1 / 2^81) :=
@@ -260,7 +260,7 @@ theorem localBound
       hq hn hl hr fl fr)
 
 theorem certified
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : l.Fits) (fr : r.Fits)
     (cert : WhirPreludeCases.Certificate pr fuel attempts mode (jobs stages)) :
     Bound pow18 pr q fuel attempts mode stages ctx left right l r (1 / 2^81) :=
@@ -277,7 +277,7 @@ open WhirSharedMachine (shared)
 /-- The unmodified pipeline only incurs extra loss on accepted runs
 where the local prelude check fails. -/
 theorem unchanged
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : l.Fits) (fr : r.Fits) :
     Bound pow18 pr q fuel attempts mode stages ctx left right l r
       (1 / 2^81 +
