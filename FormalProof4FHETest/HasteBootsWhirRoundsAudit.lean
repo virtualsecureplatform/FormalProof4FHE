@@ -196,6 +196,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPackageFields
 import all FormalProof4FHE.HasteBoots.WhirHonestRootFamily
 import all FormalProof4FHE.HasteBoots.WhirHonestPackageRun
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage
+import all FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15653,3 +15654,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.refl' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.refl
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.trans' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.trans
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.shorten' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.shorten
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.same_level' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.same_level
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.same_oracle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.same_oracle
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.poly' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.poly
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.children' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.children
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.layer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.layer
