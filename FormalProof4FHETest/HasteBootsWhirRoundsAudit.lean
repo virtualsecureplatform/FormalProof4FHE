@@ -116,6 +116,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestExecute
 import all FormalProof4FHE.HasteBoots.WhirHonestWeights
 import all FormalProof4FHE.HasteBoots.WhirHonestTerminal
 import all FormalProof4FHE.HasteBoots.WhirHonestShift
+import all FormalProof4FHE.HasteBoots.WhirHonestSource
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14153,3 +14154,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShift.carry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestShift.carry
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSource.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSource.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSource.base_fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSource.base_fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSource.at_index' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSource.at_index
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSource.cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSource.cell
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSource.masked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSource.masked
