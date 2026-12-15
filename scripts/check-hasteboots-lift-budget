@@ -1734,6 +1734,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestQueryTape.exact_family",
+    "WhirHonestQueryTape.finish",
     "WhirHonestQuerySchedule.scheduled",
     "WhirHonestQueryWriter.valid",
     "WhirHonestQueryWriter.finish",
@@ -3754,6 +3756,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryFixed\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryWriter\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQuerySchedule\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestQueryTape\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4282,6 +4285,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestQueryFixed '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestQuerySchedule '
+         'FormalProof4FHE.HasteBoots.WhirHonestQueryTape '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

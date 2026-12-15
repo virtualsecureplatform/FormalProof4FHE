@@ -331,6 +331,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRetarget
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryFixed
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestQuerySchedule
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryTape
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17600,3 +17601,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuerySchedule.scheduled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQuerySchedule.scheduled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryTape.exact_family' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryTape.exact_family
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryTape.finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryTape.finish
