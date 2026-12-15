@@ -1387,6 +1387,16 @@ EXTRA = [
     "WhirPreludeObserved.exact_mass",
     "WhirPreludeObserved.no_loss",
     "WhirPreludeObserved.zero_iff",
+    "WhirDigestClosure.distinct",
+    "WhirDigestClosure.joint_count",
+    "WhirDigestClosure.schedule",
+    "WhirDigestClosure.cover",
+    "WhirDigestClosure.necessary",
+    "WhirDigestClosure.minimal",
+    "WhirDigestClosure.exact_run",
+    "WhirDigestClosure.calls",
+    "WhirDigestClosure.accepted",
+    "WhirDigestClosure.restored",
     "WhirChainData.exists_iff",
     "WhirChainData.stable",
     "WhirChainReplay.redraw",
@@ -1922,6 +1932,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
+        "import FormalProof4FHE.HasteBoots.WhirDigestClosure\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeObserved\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
@@ -2130,6 +2141,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
+         'FormalProof4FHE.HasteBoots.WhirDigestClosure '
          'FormalProof4FHE.HasteBoots.WhirPreludeObserved '
          'FormalProof4FHE.HasteBoots.WhirPreludeJoint '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '

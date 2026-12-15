@@ -56,6 +56,7 @@ import all FormalProof4FHE.HasteBoots.WhirProbeJoint
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
+import all FormalProof4FHE.HasteBoots.WhirDigestClosure
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
@@ -11236,3 +11237,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirChainData.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirChainData.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDigestClosure.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDigestClosure.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDigestClosure.minimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDigestClosure.minimal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDigestClosure.calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDigestClosure.calls
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDigestClosure.restored' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDigestClosure.restored
