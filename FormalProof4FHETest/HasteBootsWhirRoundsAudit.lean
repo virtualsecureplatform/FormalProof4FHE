@@ -220,6 +220,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStageRegistry
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderSetup
 import all FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter
+import all FormalProof4FHE.HasteBoots.WhirHonestDestinations
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16057,3 +16058,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDestinations.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDestinations.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDestinations.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDestinations.compatible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDestinations.separate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDestinations.separate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDestinations.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDestinations.necessary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDestinations.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDestinations.criterion
