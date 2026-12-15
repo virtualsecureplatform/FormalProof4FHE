@@ -96,6 +96,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestBatch
 import all FormalProof4FHE.HasteBoots.WhirHonestMatrix
 import all FormalProof4FHE.HasteBoots.WhirHonestWire
 import all FormalProof4FHE.HasteBoots.WhirHonestStatement
+import all FormalProof4FHE.HasteBoots.WhirHonestLoop
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13733,3 +13734,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStatement.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStatement.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLoop.pure_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLoop.pure_run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLoop.join' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLoop.join
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLoop.parts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLoop.parts
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLoop.done' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLoop.done
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLoop.tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLoop.tail
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLoop.shifted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLoop.shifted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLoop.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLoop.replay

@@ -1734,6 +1734,13 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestLoop.pure_run",
+    "WhirHonestLoop.join",
+    "WhirHonestLoop.parts",
+    "WhirHonestLoop.done",
+    "WhirHonestLoop.tail",
+    "WhirHonestLoop.shifted",
+    "WhirHonestLoop.replay",
     "WhirHonestStatement.statement",
     "WhirHonestStatement.compiled",
     "WhirHonestWire.diagonal",
@@ -2611,6 +2618,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMatrix\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWire\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStatement\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLoop\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2904,6 +2912,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMatrix '
          'FormalProof4FHE.HasteBoots.WhirHonestWire '
          'FormalProof4FHE.HasteBoots.WhirHonestStatement '
+         'FormalProof4FHE.HasteBoots.WhirHonestLoop '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
