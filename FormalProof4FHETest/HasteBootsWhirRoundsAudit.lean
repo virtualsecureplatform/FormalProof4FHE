@@ -62,6 +62,7 @@ import all FormalProof4FHE.HasteBoots.WhirScaledMiner
 import all FormalProof4FHE.HasteBoots.WhirNonceInflation
 import all FormalProof4FHE.HasteBoots.WhirNonceReuse
 import all FormalProof4FHE.HasteBoots.WhirMinerReuse
+import all FormalProof4FHE.HasteBoots.WhirNonceDiscount
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -12875,3 +12876,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirMinerReuse.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirMinerReuse.lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceDiscount.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceDiscount.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceDiscount.factor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceDiscount.factor
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceDiscount.invariant' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceDiscount.invariant
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceDiscount.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceDiscount.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceDiscount.union_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceDiscount.union_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceDiscount.half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceDiscount.half
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceDiscount.counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceDiscount.counted
