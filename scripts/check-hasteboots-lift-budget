@@ -1731,6 +1731,20 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirScaledPool.criterion",
+    "WhirScaledPool.counts",
+    "WhirScaledPool.each",
+    "WhirScaledPool.pooled",
+    "WhirScaledPool.combined",
+    "WhirScaledPool.family_cost",
+    "WhirScaledPool.family",
+    "WhirScaledSelection.old",
+    "WhirScaledSelection.scaled",
+    "WhirScaledSelection.one",
+    "WhirScaledSelection.previous",
+    "WhirScaledSelection.total",
+    "WhirScaledSelection.bound",
+    "WhirScaledSelection.adaptive",
     "WhirScaledPrice.tiny",
     "WhirScaledPrice.probes",
     "WhirScaledPrice.price",
@@ -2327,6 +2341,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirGuardPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirCommandPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirScaledPrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirScaledSelection\n"
+        "import FormalProof4FHE.HasteBoots.WhirScaledPool\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2580,6 +2596,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGuardPrice '
          'FormalProof4FHE.HasteBoots.WhirCommandPrice '
          'FormalProof4FHE.HasteBoots.WhirScaledPrice '
+         'FormalProof4FHE.HasteBoots.WhirScaledSelection '
+         'FormalProof4FHE.HasteBoots.WhirScaledPool '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
