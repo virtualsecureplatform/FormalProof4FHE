@@ -61,6 +61,7 @@ import all FormalProof4FHE.HasteBoots.WhirScaledPool
 import all FormalProof4FHE.HasteBoots.WhirScaledMiner
 import all FormalProof4FHE.HasteBoots.WhirNonceInflation
 import all FormalProof4FHE.HasteBoots.WhirNonceReuse
+import all FormalProof4FHE.HasteBoots.WhirMinerReuse
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -12842,3 +12843,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceReuse.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceReuse.budget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerReuse.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerReuse.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerReuse.allows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerReuse.allows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerReuse.one_byte' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerReuse.one_byte
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerReuse.two_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerReuse.two_bytes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerReuse.three_bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerReuse.three_bytes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerReuse.prefix_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerReuse.prefix_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerReuse.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerReuse.lifetime
