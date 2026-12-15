@@ -1661,6 +1661,8 @@ def main():
         "MaskedGroups.thin", "MaskedGroups.witness", "MaskedGroups.collisions",
         "MaskedGroups.locate_code", "MaskedGroups.flip_twice", "MaskedGroups.shuffle_label",
         "MaskedGroups.shuffle_query", "MaskedGroups.probe_exact", "MaskedGroups.poll_exact",
+        "MaskedGroups.width_le", "MaskedGroups.unique_width",
+        "MaskedGroups.target_mem", "MaskedGroups.unpack_exact",
         "MaskedGroups.compile_eq", "MaskedGroups.couple", "MaskedGroups.agree",
         "MaskedGroups.charge", "MaskedGroups.exchange", "MaskedGroups.replace_labels",
         "MaskedGroups.simulate", "MaskedGroups.shifted", "MaskedGroups.gold",

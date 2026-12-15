@@ -358,7 +358,7 @@ theorem probe_exact (small : n-fold k ≤ 64) (i : Fin r) (a : Address k n) (b :
 abbrev Plan (r k n t q : ℕ) := MaskedProbe.PlanGame F r 4 k n t q
 abbrev Guess (r k : ℕ) := MaskedProbe.Guess F r 4 k
 
-/-- Issue all witness probes for one public byte query. -/
+/-- Issue the fixed probe budget for one public byte query. -/
 def poll (a : Address k n) : {d : ℕ} → (Fin d → Guess r k) →
     ((Fin d → Bool) → Plan r k n t q) → Plan r k n t (q+d)
   | 0, _, next => next Fin.elim0
@@ -384,17 +384,90 @@ theorem poll_exact (a : Address k n) (z : Fin m → Ext) (e : Ext)
     cases i using Fin.cases <;> apply Bool.eq_iff_iff.mpr <;> simp [Fin.tail]
     exact ⟨of_decide_eq_true,decide_eq_true⟩
 
+def arity (j : Option (Fin g)) := j.elim 4 layout.size
+
+def bucket (j : Option (Fin g)) :=
+  Finset.univ.filter fun l => arity layout l = arity layout j
+
+/-- One byte query can target at most the largest class of equal-size trees. -/
+def probeWidth := Finset.univ.sup fun j => (bucket layout j).card
+
+theorem width_le : probeWidth layout ≤ g+1 := by
+  apply Finset.sup_le
+  intro j _
+  simpa using Finset.card_le_univ (bucket layout j)
+
+theorem unique_width (distinct : Function.Injective layout.size)
+    (apart : ∀ j, layout.size j ≠ 4) : probeWidth layout ≤ 1 := by
+  have inj : Function.Injective (arity layout) := by
+    intro i j eq
+    cases i <;> cases j
+    · rfl
+    · exact (apart _ eq.symm).elim
+    · exact (apart _ eq).elim
+    · exact congrArg some (distinct eq)
+  apply Finset.sup_le
+  intro j _
+  apply Finset.card_le_one.mpr
+  exact fun _ h _ e => inj ((Finset.mem_filter.mp h).2.trans (Finset.mem_filter.mp e).2.symm)
+
+def slot (j : Option (Fin g)) : ↥(bucket layout j) ↪ Fin (probeWidth layout) :=
+  (Function.Embedding.nonempty_of_card_le (by
+    rw [Fintype.card_coe,Fintype.card_fin]
+    exact Finset.le_sup (f := fun i => (bucket layout i).card) (Finset.mem_univ j))).some
+
+/-- Pick any tree that could have produced these bytes. On malformed
+    inputs all matches are false, so any bucket works. -/
+def target (k n : ℕ) (b : Input) : Option (Fin g) :=
+  if h : b ∈ Set.range (raw (k := k) (n := n) ctx layout) then h.choose.1.1 else none
+
+theorem target_mem (a : Address k n) (j : Option (Fin g)) (x : Witness r k)
+    (y : Mask k) (b : Input) (eq : encode ctx layout j a x y = b) :
+    j ∈ bucket layout (target ctx layout k n b) := by
+  have h : b ∈ Set.range (raw (k := k) (n := n) ctx layout) := ⟨((j,a),x,y),eq⟩
+  rw [target,dite_eq_left h]
+  apply Finset.mem_filter.mpr
+  refine ⟨Finset.mem_univ _,?_⟩
+  have same := eq.trans h.choose_spec.symm
+  generalize h.choose = src at same ⊢
+  obtain ⟨⟨l,c⟩,u,v⟩ := src
+  cases j <;> cases l <;> simp only [raw,encode] at same <;>
+    exact frame_size ctx a c _ _ same
+
+def asks (i : Fin r) (a : Address k n) (b : Input) (j : Option (Fin g)) :=
+  Function.extend (slot layout j) (fun l => probe ctx layout i a b l.val)
+    (fun _ => Sum.inl (Sum.inl (i,0,fun _ => False)))
+
+def unpack (j : Option (Fin g)) (ys : Fin (probeWidth layout) → Bool)
+    (l : Option (Fin g)) :=
+  if h : l ∈ bucket layout j then ys (slot layout j ⟨l,h⟩) else false
+
+theorem unpack_exact (small : n-fold k ≤ 64) (i : Fin r) (a : Address k n) (b : Input)
+    (z : Fin m → Ext) (e : Ext) (x : Witness r k) :
+    let j := target ctx layout k n b
+    unpack layout j (fun u => decide (MaskedProbe.matchesBlock room w coordinates z e a
+      (asks ctx layout i a b j u) x)) =
+    fun l => decide (encode ctx layout l a x (rebuild room w coordinates z e a x) = b) := by
+  intro j
+  funext l
+  unfold unpack
+  split
+  · simp only [asks,(slot layout j).injective.extend_apply]
+    apply Bool.eq_iff_iff.mpr
+    simp only [decide_eq_true_eq,probe_exact ctx layout room w small]
+  · rename_i miss
+    exact (decide_eq_false (fun eq => miss (target_mem ctx layout a l x _ b eq))).symm
+
 def compile (h : Table ctx layout D k n) (i : Fin r) (z : Fin m → Ext) (e : Ext) :
-    {t q : ℕ} → Game D r k n t q → Plan r k n t ((g+1)*q)
+    {t q : ℕ} → Game D r k n t q → Plan r k n t (probeWidth layout*q)
   | _, _, .done out => .done out
   | _, _, .read a next => .read a fun x =>
       compile h i z e (next (x,rebuild room w coordinates z e a x))
   | _, _, .query b next =>
       let a := locate ctx layout k n b
-      let ask := probe ctx layout i a b
-      .probe a (ask none) fun mask =>
-        poll a (fun j => ask (some j)) fun ys =>
-          compile h i z e (next (respond ctx layout extra h b (fun j => j.elim mask ys)))
+      let j := target ctx layout k n b
+      poll a (asks ctx layout i a b j) fun ys =>
+        compile h i z e (next (respond ctx layout extra h b (unpack layout j ys)))
 
 theorem compile_eq (small : n-fold k ≤ 64) (h : Table ctx layout D k n)
     (i : Fin r) (z : Fin m → Ext) (e : Ext) (L : Address k n → Witness r k)
@@ -409,11 +482,9 @@ theorem compile_eq (small : n-fold k ≤ 64) (h : Table ctx layout D k n)
     simp only [run,compile,MaskedProbe.run,eq,ih]
   | query b next ih =>
     rw [run,compile,ih]
-    simp only [MaskedProbe.run,poll_exact,programmed]
-    congr 5
-    funext j
-    cases j <;> apply Bool.eq_iff_iff.mpr <;>
-      simp [probe_exact ctx layout room w small,hits,code,eq] <;> exact ⟨of_decide_eq_true,decide_eq_true⟩
+    rw [poll_exact]
+    simp only [programmed,unpack_exact ctx layout room w small,eq]
+    rfl
 
 abbrev Pick (D : Type) (r g k n : ℕ) := Labels D g k n → (Fin r → Ext) → Ext → Ext
 abbrev Strategy (D : Type) (r g k n m t q : ℕ) :=
@@ -534,14 +605,14 @@ theorem replace_labels (inputs : X → Fin r → Fin m → F) (zero : X → (Add
 def ideal (h : Table ctx layout D k n) (L : Address k n → Witness r k) (z : MaskCoins Ext m) :=
   MaskedProbe.ideal room (pick (spare ctx layout h)) v (translated ctx layout extra room w i v pick see h) w L z
 
-/-- Each byte query costs at most one probe per tree. The label exchange
+/-- Each byte query costs at most the largest equal-arity class. The label exchange
     also charges one block per address and unordered equal-arity pair. -/
 def bound (inputs : X → Fin r → Fin m → F) (zero : X → Address k n → Witness r k)
     (out : Bool) :=
   let N := Fintype.card (Block F k)
   N * count ctx layout (fun h x => actual ctx layout extra room w weights v pick see h (inputs x)) out ≤
     N * count ctx layout (fun h x => ideal ctx layout extra room w i v pick see h (zero x)) out +
-    Fintype.card (Table ctx layout D k n) * ((g+1)*q * Fintype.card (X × MaskCoins Ext m)) +
+    Fintype.card (Table ctx layout D k n) * (probeWidth layout*q * Fintype.card (X × MaskCoins Ext m)) +
     N * Fintype.card X * (∑ h : Table ctx layout D k n, failures (pick (spare ctx layout h)) v m) +
     Fintype.card (Table ctx layout D k n) * (Fintype.card (MaskCoins Ext m) *
       (pairCost layout k n * Fintype.card X))
@@ -613,6 +684,10 @@ end lift_budget.MaskedGroups
 #print axioms lift_budget.MaskedGroups.shuffle_query
 #print axioms lift_budget.MaskedGroups.probe_exact
 #print axioms lift_budget.MaskedGroups.poll_exact
+#print axioms lift_budget.MaskedGroups.width_le
+#print axioms lift_budget.MaskedGroups.unique_width
+#print axioms lift_budget.MaskedGroups.target_mem
+#print axioms lift_budget.MaskedGroups.unpack_exact
 #print axioms lift_budget.MaskedGroups.compile_eq
 #print axioms lift_budget.MaskedGroups.couple
 #print axioms lift_budget.MaskedGroups.agree

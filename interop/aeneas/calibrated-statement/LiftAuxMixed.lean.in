@@ -194,7 +194,7 @@ theorem openings (b : Bool) :
       (fun h y => interim a s u layout room w h (inputs y)) b ≤
     Fintype.card (Block F k) * MaskedGroups.count a.ctx layout
       (fun h y => ideal a s u layout room w i h (zero y)) b +
-    Fintype.card (H a layout k d) * (((order a).length+1)*q * Fintype.card (Y × MaskCoins K m)) := by
+    Fintype.card (H a layout k d) * (MaskedGroups.probeWidth layout*q * Fintype.card (Y × MaskCoins K m)) := by
   have step (h : H a layout k d) :=
     let p := s.batch (MaskedGroups.spare a.ctx layout h)
     MaskedProbe.simulate_of room p.weights
@@ -210,7 +210,7 @@ theorem openings (b : Bool) :
   exact total
 
 def loss (Y : Type) [Fintype Y] (k d m q : ℕ) :=
-  Fintype.card (H a layout k d) * (((order a).length+1)*q * Fintype.card (Y × MaskCoins K m)) +
+  Fintype.card (H a layout k d) * (MaskedGroups.probeWidth layout*q * Fintype.card (Y × MaskCoins K m)) +
   Fintype.card (H a layout k d) * (Fintype.card (MaskCoins K m) *
     (MaskedGroups.pairCost layout k d * Fintype.card Y))
 

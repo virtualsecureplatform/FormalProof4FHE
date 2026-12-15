@@ -61,7 +61,7 @@ theorem point (h : H ctx layout k n) (z : Fin m → K) :
     let N := Fintype.card (Block F k)
     N * (Finset.univ.filter fun x => shifted ctx layout extra room w p v h (inputs x) z = out).card ≤
     N * (Finset.univ.filter fun x => ideal ctx layout extra room w i p v h (zero x) z = out).card +
-      (g+1)*q * Fintype.card X +
+      MaskedGroups.probeWidth layout*q * Fintype.card X +
       N * Fintype.card X * (if p.pick (spare ctx layout h) (v (spare ctx layout h)) (c ctx layout p h z) = 0 then 1 else 0) := by
   dsimp only
   let a := spare ctx layout h
@@ -104,7 +104,7 @@ theorem probes :
     N * count ctx layout (fun h x => mid ctx layout extra room w p v h (inputs x)) out ≤
     ∑ h : H ctx layout k n, ∑ z : Fin m → K,
       (N * (∑ x, if ideal ctx layout extra room w i p v h (zero x) z = out then 1 else (0 : ℕ)) +
-        (g+1)*q * Fintype.card X + N * Fintype.card X * failure ctx layout p v h z) := by
+        MaskedGroups.probeWidth layout*q * Fintype.card X + N * Fintype.card X * failure ctx layout p v h z) := by
   have eq (h : H ctx layout k n) :
       (∑ z, ∑ x, if mid ctx layout extra room w p v h (inputs x) z = out then 1 else (0 : ℕ)) =
       ∑ z, ∑ x, if shifted ctx layout extra room w p v h (inputs x) z = out then 1 else (0 : ℕ) := by
@@ -175,7 +175,7 @@ def part (zero : X → Address k n → Witness r k) (out : Bool) (h : H ctx layo
   let N := Fintype.card (Block F k)
   ∑ z : Fin m → K,
     (N * (∑ x, if ideal ctx layout extra room w i p v h (zero x) z = out then 1 else (0 : ℕ)) +
-      (g+1)*q * Fintype.card X + N * Fintype.card X * failure ctx layout p v h z)
+      MaskedGroups.probeWidth layout*q * Fintype.card X + N * Fintype.card X * failure ctx layout p v h z)
 
 theorem part_congr (h : H ctx layout k n) (p' : Plan r g k n m t q)
     (v' : Labels Digest g k n → Fin r → K)

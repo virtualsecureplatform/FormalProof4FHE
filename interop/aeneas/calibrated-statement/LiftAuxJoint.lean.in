@@ -192,7 +192,7 @@ variable [Fintype Y] [Fintype X]
 
 def cost (Y : Type) [Fintype Y] (n m q : ℕ) :=
   Fintype.card (Mixed a layout n) *
-    (((order a).length+1)*q * Fintype.card (Y × MaskCoins K m))
+    (MaskedGroups.probeWidth layout*q * Fintype.card (Y × MaskCoins K m))
 
 include small uniform in
 theorem terminal (out : End P l) (ah : Access n) (b : Bool) :
