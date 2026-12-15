@@ -246,6 +246,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryPosition
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryInspect
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16475,3 +16476,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryRisk.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates.small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates.small
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates.empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates.empty
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates.covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates.covers
