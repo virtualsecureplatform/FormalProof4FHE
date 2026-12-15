@@ -1024,17 +1024,17 @@ def extract_aux(path):
     # Check initialization, the returned slice and the plain prover callback.
     for name, pattern, digest in (
         ("AuxZkProver::commit_masked_mult", r"^    pub fn commit_masked_mult[(<].*?^    }",
-         "55727d42809bb95a55e9939afa0705b3676822d22eff290b043a3cbe8442baa6"),
+         "504644e895f40028f1040198846697db519f8f499634cd780513259b48cb8731"),
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
-         "0c4fbfaf3543ba261c735eae470c25df551f5f4d77b248df33f6715d5d3114ef"),
+         "97bf804dd07ef7493375f1e79a5d650bb75feabbe288e41e41fb5515e5145dad"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
          "b750c12e918195ad15fe9e05cc9ffd6d2e5e8e6914ef307e00eb3eea6a183892"),
         ("aux_whir_params", r"^pub fn aux_whir_params<.*?^}",
          "0cc3a117c2cdaa35c0279bc35e2951e895f3249e8d5a5760f8fe4fd584985551"),
         ("AuxZkProver::new", r"^    pub fn new<R: Rng .*?^    }",
-         "7edd3900b7b53278242f75d55d71ffe775579d5679e21727e874d869c76d8785"),
+         "79029259126fd31087312b3622266bdf5a6bc9593ffd4ec58399b373f5d425f9"),
         ("AuxZkProver::alloc_slice", r"^    fn alloc_slice\(.*?^    }",
          "d86f411c08d5201566bedccaea519fee2a04a48f54ef6b223441b743e93ea453"),
         ("AuxZkProver::alloc_gkr_layer_masks", r"^    pub fn alloc_gkr_layer_masks\(\n.*?^    }",
@@ -1075,7 +1075,8 @@ def extract_aux(path):
     for name in ("AuxExpr", "RecordedGate"):
         record, = re.findall(rf"^(?:pub )?struct {name}<EF: Field>.*?^}}", source, re.M | re.S)
         parts.append(record.replace("EF: Field", "EF"))
-    for name in ("eval_terms", "gate_values", "gate_columns", "gate_words", "padded_gate_words"):
+    for name in ("eval_terms", "gate_values", "gate_columns", "gate_words", "padded_gate_words",
+                 "complete_aux_table"):
         fn, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
         parts.append(fn)
     layer, = re.findall(r"^    pub struct ZkLayerMask<EF: Field>.*?^    }", gkr, re.M | re.S)
@@ -1395,6 +1396,7 @@ def main():
       + "\n" + proof.with_name("LiftGateEquality.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateColumns.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateWords.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxComplete.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1771,6 +1773,8 @@ def main():
         "GateColumns.append", "GateColumns.fill", "GateColumns.columns",
         "GateWords.fill", "GateWords.words", "GateWords.padded", "GateWords.serialize",
         "GateWords.unchanged", "GateWords.as_input", "GateWords.initial", "GateWords.online",
+        "AuxComplete.fill", "AuxComplete.clear", "AuxComplete.complete", "AuxComplete.active",
+        "AuxComplete.layout", "AuxComplete.table", "AuxComplete.packet", "AuxComplete.gate",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

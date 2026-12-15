@@ -1,0 +1,282 @@
+namespace lift_budget.AuxComplete
+open FormalProof4FHE.HasteBoots
+open StagedFFT (F)
+open AuxFour (Stage Front Tails Matrix)
+open Transpose (stored)
+open alloc.vec (Vec)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {S : Type} (draw : core.ops.function.FnMut S Unit U64)
+    (states : ℕ → S) (tape : ℕ → U64)
+
+def draws (count : ℕ) :=
+  ∀ j < count, draw.call_mut (states j) () = ok (tape j, states (j+1))
+
+theorem fill (pre : List U64) (full : Usize) (v : Vec U64) (j : ℕ)
+    (space : v.val.length ≤ full.val)
+    (h : v.val = pre ++ (List.range j).map tape)
+    (calls : draws draw states tape (full.val-pre.length)) :
+    ∃ out, complete_aux_table_loop0 draw v full (states j) =
+        ok (out,states (full.val-pre.length)) ∧
+      out.val = pre ++ (List.range (full.val-pre.length)).map tape := by
+  induction rem : full.val-v.val.length generalizing v j with
+  | zero =>
+    have size : v.len.val = v.val.length := rfl
+    have stop : ¬ v.len < full := by change ¬ v.len.val < full.val;omega
+    have last : full.val-pre.length = j := by
+      rw [h,List.length_append,List.length_map,List.length_range] at rem space
+      omega
+    rw [last]
+    refine ⟨v,?_,h⟩
+    unfold complete_aux_table_loop0
+    rw [loop]
+    simp only [complete_aux_table_loop0.body,ite_eq_right stop]
+  | succ n ih =>
+    have go : v.len < full := by change v.val.length < full.val;omega
+    have bound : full.val ≤ Usize.max := by scalar_tac
+    have len : v.val.length = pre.length+j := by simp [h]
+    have ex := calls j (by omega)
+    obtain ⟨w,ew,hw⟩ := WP.spec_imp_exists (Vec.push_spec v (tape j) (by omega))
+    have size : w.val.length = v.val.length+1 := by simp [hw]
+    obtain ⟨out,tail,post⟩ := ih w (j+1) (by omega)
+      (by rw [hw,h,List.range_succ,List.map_append,List.append_assoc];rfl) (by omega)
+    refine ⟨out,?_,post⟩
+    unfold complete_aux_table_loop0
+    rw [loop]
+    unfold complete_aux_table_loop0.body
+    simpa only [complete_aux_table_loop0,complete_aux_table_loop0.body,ite_eq_left go,ex,
+      ew,bind_tc_ok] using tail
+
+theorem clear (v : Vec U64) (i stop : Usize) (le : i.val ≤ stop.val)
+    (fit : stop.val ≤ v.val.length) :
+    ∃ out, complete_aux_table_loop1 ops v i stop = ok out ∧
+      out.val.length = v.val.length ∧ ∀ b, out.val[b]? =
+        if i.val ≤ b ∧ b < stop.val then some 0#u64 else v.val[b]? := by
+  induction rem : stop.val-i.val generalizing v i with
+  | zero =>
+    have done : ¬ i < stop := by change ¬ i.val < stop.val;omega
+    refine ⟨v,?_,rfl,fun b => by rw [ite_eq_right (by omega)]⟩
+    unfold complete_aux_table_loop1
+    rw [loop]
+    simp only [complete_aux_table_loop1.body,ite_eq_right done]
+  | succ n ih =>
+    have go : i < stop := by change i.val < stop.val;omega
+    obtain ⟨⟨x,back⟩,eb,_,hb⟩ := WP.spec_imp_exists
+      (Vec.index_mut_usize_spec v i (by change i.val < v.val.length;omega))
+    have eq : (back 0#u64).val = v.val.set i.val 0#u64 := by rw [hb];rfl
+    have size : (back 0#u64).val.length = v.val.length := by rw [eq,List.length_set]
+    have lim : stop.val ≤ Usize.max := by scalar_tac
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vn
+    obtain ⟨out,tail,len,values⟩ := ih (back 0#u64) next (by omega) (by omega) (by omega)
+    refine ⟨out,?_,len.trans size,?_⟩
+    · unfold complete_aux_table_loop1
+      rw [loop]
+      unfold complete_aux_table_loop1.body
+      have z : Goldilocks.Insts.Lift_budgetField.zero = ok 0#u64 := rfl
+      simpa only [complete_aux_table_loop1,complete_aux_table_loop1.body,ite_eq_left go,z,
+        Vec.index_mut_slice_index,eb,en,bind_tc_ok] using tail
+    intro b
+    rw [values,eq,List.getElem?_set]
+    split_ifs <;> first | rfl | omega
+
+variable (v : Vec U64) (s : Stage)
+
+def rest (i : Fin 32264) := stored (tape (i.val-v.val.length))
+def front := GateWords.packed v (rest tape v)
+def pad (u : Stage) := WhirGoldFour.basis.equivFun.symm
+  (fun j => stored (tape (32264+4*u.val+j.val-v.val.length)))
+def tail (j : Fin 488) := stored (tape (32280+j.val-v.val.length))
+
+def raw (b : ℕ) :=
+  if WhirStageWeights.blind s ≤ b ∧ b < WhirStageWeights.blind s+4 then 0#u64
+  else if b < v.val.length then v.val[b]?.getD 0#u64 else tape (b-v.val.length)
+
+def run (a : Usize) := do
+  let start ← blind_slot_offset 32768#usize 488#usize 4#usize a
+  complete_aux_table ops draw v 32768#usize start 4#usize (states 0)
+
+theorem complete (a : Usize) (index : a.val = s.val)
+    (space : v.val.length ≤ 32264)
+    (calls : draws draw states tape (32768-v.val.length)) :
+    ∃ out, run draw states v a = ok (out,states (32768-v.val.length)) ∧
+      out.val.length = 32768 ∧ ∀ b < 32768, out.val[b]? = some (raw tape v s b) := by
+  obtain ⟨start,es,vs,_⟩ := AuxFour.rust s a index
+  have full : (32768#usize).val = 32768 := by decide
+  have four : (4#usize).val = 4 := by decide
+  have lim : 32768 ≤ Usize.max := by scalar_tac
+  have off := (WhirStageWeights.layout s).2.1
+  rw [(WhirStageWeights.layout s).1] at off
+  obtain ⟨stop,ez,vz⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := start) (y := 4#usize) (by omega))
+  rw [vs,four] at vz
+  obtain ⟨w,ew,hw⟩ := fill draw states tape v.val 32768#usize v 0
+    (by omega) (by simp) (by rwa [full])
+  rw [full] at ew hw
+  have size : w.val.length = 32768 := by
+    rw [hw,List.length_append,List.length_map,List.length_range]
+    omega
+  obtain ⟨out,eo,len,values⟩ := clear w start stop (by omega) (by omega)
+  refine ⟨out,?_,len.trans size,?_⟩
+  · simp only [run,es,complete_aux_table,ew,ez,eo,bind_tc_ok]
+  intro b hb
+  rw [values,vs,vz,raw]
+  split
+  · rfl
+  rw [hw]
+  split
+  next lt => rw [List.getElem?_append_left lt,List.getElem?_eq_getElem lt,Option.getD_some]
+  next ge =>
+    rw [List.getElem?_append_right (by omega),List.getElem?_map,List.getElem?_range (by omega),Option.map_some]
+
+
+def row (active : Fin 32264 → F) (p : Stage → WhirGoldFour.K) (t : Fin 488 → F) :=
+  Fin.append (Fin.append active (AuxFour.digits (fun u => if s = u then 0 else p u))) t
+
+theorem active (i : Fin 32264) :
+    stored (raw tape v s i.val) = front tape v i := by
+  have off := (WhirStageWeights.layout s).2.1
+  rw [(WhirStageWeights.layout s).1] at off
+  rw [raw,ite_eq_right (by omega),front,GateWords.packed]
+  split <;> rfl
+
+theorem layout (space : v.val.length ≤ 32264) (i : Fin ((32264+16)+488)) :
+    stored (raw tape v s i.val) = row s (front tape v) (pad tape v) (tail tape v) i := by
+  have off := (WhirStageWeights.layout s).2.1
+  rw [(WhirStageWeights.layout s).1] at off
+  unfold row
+  induction i using Fin.addCases with
+  | right i =>
+    rw [Fin.append_right,Fin.val_natAdd,raw,ite_eq_right (by omega),ite_eq_right (by omega)]
+    rfl
+  | left i =>
+    rw [Fin.append_left,Fin.val_castAdd]
+    induction i using Fin.addCases with
+    | left i =>
+      rw [Fin.append_left]
+      exact active tape v s i
+    | right i =>
+      obtain ⟨⟨u,j⟩,rfl⟩ := (finProdFinEquiv (m := 4) (n := 4)).surjective i
+      have dg (x : Stage → WhirGoldFour.K) :
+          AuxFour.digits x (finProdFinEquiv (u,j)) = WhirGoldFour.basis.equivFun (x u) j :=
+        AuxFour.digits_at x u j
+      rw [Fin.append_right,dg,Fin.val_natAdd,finProdFinEquiv_apply_val,raw]
+      dsimp only
+      by_cases same : s = u
+      · subst u
+        rw [ite_eq_left (by omega),ite_eq_left rfl,QuerySelect.zero,map_zero,Pi.zero_apply]
+      · have ne : s.val ≠ u.val := fun h => same (Fin.ext h)
+        rw [ite_eq_right (by omega),ite_eq_right (by omega),ite_eq_right same,pad,
+          LinearEquiv.apply_symm_apply]
+        simp only [Nat.mul_comm,Nat.add_assoc,Nat.add_comm]
+
+
+def decode (out : Vec U64) (i : Fin ((32264+16)+488)) :=
+  stored (out.val[i.val]?.getD 0#u64)
+
+theorem table (a : Usize) (index : a.val = s.val)
+    (space : v.val.length ≤ 32264)
+    (calls : draws draw states tape (32768-v.val.length)) :
+    ∃ out, run draw states v a = ok (out,states (32768-v.val.length)) ∧
+      out.val.length = 32768 ∧
+      decode out = row s (front tape v) (pad tape v) (tail tape v) ∧
+      MaskRead.represents (Vec.deref out) (Diagonal.extend (front tape v)) := by
+  obtain ⟨out,eo,len,h⟩ := complete draw states tape v s a index space calls
+  refine ⟨out,eo,len,?_,?_,?_⟩
+  · funext i
+    rw [decode,h i.val i.isLt,Option.getD_some,layout tape v s space i]
+  · change WhirStageWeights.usable ≤ out.val.length
+    rw [len,(WhirStageWeights.layout 0).1]
+    decide
+  intro j hj lt
+  rw [(WhirStageWeights.layout 0).1] at lt
+  have e := h j (by omega)
+  rw [List.getElem?_eq_getElem (by omega)] at e
+  change stored (out.val[j]'hj) = _
+  rw [Diagonal.extend,dite_eq_left lt]
+  exact (congrArg stored (Option.some.inj e)).trans (active tape v s ⟨j,lt⟩)
+
+open AuxFour (Weights weight split base)
+open MaskedBatch (claims)
+
+def observed (out : Stage → Vec U64) (ws : Weights) : AuxFour.Matrix :=
+  fun u s => claims (weight ws s) (fun i => decode (out i)) u
+
+set_option maxRecDepth 65536 in
+/-- The four completed vectors give the diagonal and all twelve off-diagonal
+claims. This identity is pointwise in the supplied draws. -/
+theorem packet (st : Stage → ℕ → S) (ts : Stage → ℕ → U64)
+    (vs : Stage → Vec U64) (idx : Stage → Usize) (index : ∀ i, (idx i).val = i.val)
+    (space : ∀ i, (vs i).val.length ≤ 32264)
+    (calls : ∀ i, draws draw (st i) (ts i) (32768-(vs i).val.length)) :
+    let f : Front := fun i => front (ts i) (vs i)
+    let p : AuxFour.Matrix := fun i => pad (ts i) (vs i)
+    ∃ out : Stage → Vec U64,
+      (∀ i, run draw (st i) (vs i) (idx i) =
+        ok (out i,st i (32768-(vs i).val.length))) ∧
+      (∀ i, (out i).val.length = 32768) ∧
+      MaskRead.represents (Vec.deref (out 0)) (Diagonal.memory f 0) ∧
+      ∀ ws, split (observed out ws) =
+        ((split (base f ws)).1,(split p).2 + (split (base f ws)).2) := by
+  choose out eo len decoded data using fun i =>
+    table draw (st i) (ts i) (vs i) i (idx i) (index i) (space i) (calls i)
+  refine ⟨out,eo,len,data 0,?_⟩
+  intro ws
+  unfold observed
+  rw [funext decoded]
+  have h := AuxFour.packet (fun i => front (ts i) (vs i)) ws (fun i => pad (ts i) (vs i))
+    (fun i => tail (ts i) (vs i))
+  unfold AuxFour.total MaskedBatch.rows AdaptiveBlocks.load AuxFour.heads at h
+  unfold row
+  simpa only [Fin.cast_refl,Function.comp_id] using h
+
+open Coordinates (Row ext4)
+open GateColumns (Records assign scale mul plus zero)
+
+/-- Start from the stage-zero draws. Read sparse inputs and pads from that
+completed table, then generate the full stage-three commitment input. -/
+theorem gate {n m k : ℕ} (c : WhirGateLayout.Circuit n m k)
+    (gs : Slice (RecordedGate Row)) (records : Records c gs)
+    (init : ℕ → S) (aux : ℕ → U64) (first : draws draw init aux 32768)
+    (last : draws draw states tape (32768-2^k*4)) :
+    let empty := Vec.with_capacity U64 32768#usize
+    let mem := Diagonal.extend (front aux empty)
+    ∃ xs, ∃ (w : Usize) (t : GateColumns.Four) (v out : Vec U64),
+      run draw init empty 0#usize = ok (xs,init 32768) ∧
+      MaskRead.represents (Vec.deref xs) mem ∧ w.val = 2^k ∧
+      gate_columns ops ext4 assign scale mul plus (Vec.deref xs) gs w zero = ok t ∧
+      GateColumns.holds mem c (2^k) t ∧
+      padded_gate_words ops ext4 (Vec.deref t.2.2.1) gs.len 32768#usize = ok v ∧
+      v.val.length = 2^k*4 ∧
+      run draw states v 3#usize = ok (out,states (32768-2^k*4)) ∧
+      out.val.length = 32768 ∧
+      decode out = row 3 (Diagonal.gateRow c mem (rest tape v)) (pad tape v) (tail tape v) := by
+  let empty := Vec.with_capacity U64 32768#usize
+  obtain ⟨xs,ex,_,_,data⟩ := table draw init aux empty 0 0#usize (by decide) (by change 0 ≤ 32264;decide) first
+  have cap := c.capacity
+  obtain ⟨w,vw⟩ := small_word (2^k) (by omega)
+  obtain ⟨t,et,ht⟩ := GateColumns.columns (Vec.deref xs) _ c gs data records w
+  rw [vw] at ht
+  obtain ⟨v,ev,len,_,eq⟩ := GateWords.serialize (Vec.deref t.2.2.1) c _
+    gs.len 32768#usize records.size (cap.trans (data.1.trans (Slice.length_ineq _))) ht.2.2.1
+  rw [(WhirStageWeights.layout 0).1] at cap
+  obtain ⟨out,eo,size,decoded,_⟩ := table draw states tape v 3 3#usize (by decide)
+    (by omega) (by rwa [len])
+  rw [len] at eo
+  rw [front,eq] at decoded
+  exact ⟨xs,w,t,v,out,ex,data,vw,et,ht,ev,len,eo,size,decoded⟩
+
+end
+end lift_budget.AuxComplete
+
+#print axioms lift_budget.AuxComplete.fill
+#print axioms lift_budget.AuxComplete.clear
+#print axioms lift_budget.AuxComplete.complete
+#print axioms lift_budget.AuxComplete.active
+#print axioms lift_budget.AuxComplete.layout
+#print axioms lift_budget.AuxComplete.table
+#print axioms lift_budget.AuxComplete.packet
+#print axioms lift_budget.AuxComplete.gate
