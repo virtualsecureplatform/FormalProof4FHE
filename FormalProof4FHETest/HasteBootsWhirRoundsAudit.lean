@@ -318,6 +318,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPostRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestPrepareCost
 import all FormalProof4FHE.HasteBoots.WhirHonestEtaProgram
 import all FormalProof4FHE.HasteBoots.WhirHonestEtaSelector
+import all FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17411,3 +17412,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaSelector.hit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaSelector.hit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion.remaining' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion.remaining
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion.single
