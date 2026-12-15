@@ -1357,6 +1357,15 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirRoundMachine.monotone",
+    "WhirRoundMachine.four",
+    "WhirRoundMachine.fits_larger",
+    "WhirRoundMachine.numeric",
+    "WhirRoundMachine.narrow_bound",
+    "WhirRoundMachine.larger_bound",
+    "WhirRoundMachine.simultaneous",
+    "WhirRoundMachine.selected",
+    "WhirRoundMachine.returned",
     "WhirRoundCertificate.locate",
     "WhirRoundCertificate.guard",
     "WhirRoundCertificate.cover",
@@ -1711,6 +1720,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirRoundExposure\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundBinding\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundCertificate\n"
+        "import FormalProof4FHE.HasteBoots.WhirRoundMachine\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1886,6 +1896,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirRoundExposure '
          'FormalProof4FHE.HasteBoots.WhirRoundBinding '
          'FormalProof4FHE.HasteBoots.WhirRoundCertificate '
+         'FormalProof4FHE.HasteBoots.WhirRoundMachine '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

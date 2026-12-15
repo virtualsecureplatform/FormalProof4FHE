@@ -25,6 +25,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundGuarantee
 import all FormalProof4FHE.HasteBoots.WhirRoundExposure
 import all FormalProof4FHE.HasteBoots.WhirRoundBinding
 import all FormalProof4FHE.HasteBoots.WhirRoundCertificate
+import all FormalProof4FHE.HasteBoots.WhirRoundMachine
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10714,3 +10715,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCertificate.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundCertificate.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundMachine.narrow_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundMachine.narrow_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundMachine.larger_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundMachine.larger_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundMachine.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundMachine.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundMachine.returned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundMachine.returned
+
+section
+open FormalProof4FHE.HasteBoots
+open WhirRoundMachine WhirRoundFold
+
+-- The larger authenticated limits are tight for the 177-bit per-request allocation.
+example (i : Fin 4) :
+    1 / 2^177 < (((larger i + 1 + (2^degreeLog i - 1) : ℕ) : ℚ) / 2^bits i)^queries i := by
+  fin_cases i <;> decide +kernel
+
+-- At the one-in-64 threshold all four rounds are covered simultaneously.
+example (i : Fin 4) :
+    WhirRoundGuarantee.narrow i + (2^degreeLog i - 1) + 1 = ![8704,1152,192,192] i := by
+  fin_cases i <;> decide +kernel
+
+end
