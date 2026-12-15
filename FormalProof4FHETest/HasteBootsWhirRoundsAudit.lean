@@ -319,6 +319,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPrepareCost
 import all FormalProof4FHE.HasteBoots.WhirHonestEtaProgram
 import all FormalProof4FHE.HasteBoots.WhirHonestEtaSelector
 import all FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion
+import all FormalProof4FHE.HasteBoots.WhirHonestClean
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17424,3 +17425,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClean.width' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClean.width
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClean.leader' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClean.leader
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClean.clean' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClean.clean
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClean.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClean.bound

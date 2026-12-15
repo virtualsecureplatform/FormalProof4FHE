@@ -1734,6 +1734,10 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestClean.width",
+    "WhirHonestClean.leader",
+    "WhirHonestClean.clean",
+    "WhirHonestClean.bound",
     "WhirHonestEtaCompletion.remaining",
     "WhirHonestEtaCompletion.grouped",
     "WhirHonestEtaCompletion.single",
@@ -3701,6 +3705,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestEtaProgram\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestEtaSelector\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestClean\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4217,6 +4222,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestEtaProgram '
          'FormalProof4FHE.HasteBoots.WhirHonestEtaSelector '
          'FormalProof4FHE.HasteBoots.WhirHonestEtaCompletion '
+         'FormalProof4FHE.HasteBoots.WhirHonestClean '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
