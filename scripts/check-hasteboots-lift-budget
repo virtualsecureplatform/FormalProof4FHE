@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestStageRisk.stageCost",
+    "WhirHonestStageRisk.packageCost",
+    "WhirHonestStageRisk.bound",
     "WhirHonestStageExposure.read",
     "WhirHonestStageExposure.stage",
     "WhirHonestStageExposure.combined",
@@ -3440,6 +3443,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarLoss\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStageExposure\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStageRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3891,6 +3895,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestScalarLoss '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestStageExposure '
+         'FormalProof4FHE.HasteBoots.WhirHonestStageRisk '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

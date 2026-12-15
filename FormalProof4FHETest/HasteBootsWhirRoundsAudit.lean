@@ -254,6 +254,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarLoss
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestStageExposure
+import all FormalProof4FHE.HasteBoots.WhirHonestStageRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16575,3 +16576,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageExposure.combined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStageExposure.combined
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRisk.stageCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRisk.stageCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRisk.packageCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRisk.packageCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRisk.bound
