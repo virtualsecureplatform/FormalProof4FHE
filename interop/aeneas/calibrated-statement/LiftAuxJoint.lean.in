@@ -2219,6 +2219,32 @@ theorem matches_measurable (z : Log D) (x : Input) : MeasurableSet (matchesAt z 
   rw [cover]
   exact MeasurableSet.biUnion (guesses z.2).countable_toSet (fun h _ => AuxContext.measurable x h)
 
+def valueWeight (z : Log D) (x : Input) (h : Digest) : ENNReal :=
+  if consistent z x h then chance x z.2 else 0
+
+theorem value_on (program : Reads D) (z : Log D) (x : Input)
+    (h : Digest) (path : Set World) (ms : MeasurableSet path) (sub : ∀ u ∈ path, run u program.record = z)
+    (stable : ∀ u v : World, (∀ c ∉ unread x z.2, v c = u c) → (v ∈ path ↔ u ∈ path)) :
+    law ({u | AuxContext.digest x u = h} ∩ path) = valueWeight z x h * law path := by
+  unfold valueWeight
+  by_cases ok : consistent z x h
+  · rw [ite_eq_left ok]
+    have eq : {u | AuxContext.digest x u = h} ∩ path = InputIndexedOracle.assignment (unread x z.2) (AuxContext.values x h) ∩ path := by
+      ext u
+      exact ⟨fun a => ⟨((program.match_iff z x h u (sub u a.2)).mp a.1).2,a.2⟩,
+        fun a => ⟨(program.match_iff z x h u (sub u a.2)).mpr ⟨ok,a.1⟩,a.2⟩⟩
+    rw [eq]
+    rw [OraclePosterior.assignment_event _ _ _ ms,InputIndexedOracle.assignment_mass]
+    have same : OraclePosterior.override (unread x z.2) (AuxContext.values x h) ⁻¹' path = path := by
+      ext u
+      exact stable u _ (OraclePosterior.override_unseen _ _ _)
+    rw [same]
+    rfl
+  · have empty : {u | AuxContext.digest x u = h} ∩ path = ∅ := by
+      exact Set.eq_empty_of_forall_notMem fun u m =>
+        ok ((program.match_iff z x h u (sub u m.2)).mp m.1).1
+    rw [empty,measure_empty,ite_eq_right ok,zero_mul]
+
 theorem remaining_on (program : Reads D) (z : Log D) (x : Input)
     (path : Set World) (ms : MeasurableSet path) (sub : ∀ u ∈ path, run u program.record = z)
     (stable : ∀ u v : World, (∀ c ∉ unread x z.2, v c = u c) → (v ∈ path ↔ u ∈ path)) :
@@ -2235,17 +2261,8 @@ theorem remaining_on (program : Reads D) (z : Log D) (x : Input)
       exact ⟨e.symm ▸ (Finset.mem_filter.mp m).1,p⟩
   have each (h : Digest) (m : h ∈ remaining z x) :
       law (event h) = chance x z.2 * law path := by
-    have eq : event h = InputIndexedOracle.assignment (unread x z.2) (AuxContext.values x h) ∩ path := by
-      ext u
-      exact ⟨fun a => ⟨((program.match_iff z x h u (sub u a.2)).mp a.1).2,a.2⟩,
-        fun a => ⟨(program.match_iff z x h u (sub u a.2)).mpr ⟨(Finset.mem_filter.mp m).2,a.1⟩,a.2⟩⟩
-    rw [eq]
-    rw [OraclePosterior.assignment_event _ _ _ ms,InputIndexedOracle.assignment_mass]
-    have same : OraclePosterior.override (unread x z.2) (AuxContext.values x h) ⁻¹' path = path := by
-      ext u
-      exact stable u _ (OraclePosterior.override_unseen _ _ _)
-    rw [same]
-    rfl
+    simpa only [event,valueWeight,ite_eq_left (Finset.mem_filter.mp m).2] using
+      program.value_on z x h path ms sub stable
   unfold matchesAt probability
   rw [cover,measure_biUnion_finset]
   · rw [Finset.sum_congr rfl each,Finset.sum_const,nsmul_eq_mul,← mul_assoc]
@@ -2371,6 +2388,143 @@ theorem recorded_overlap (program : Reads D) (s t : D → Input)
   refine ⟨run u program.record,by simp,?_,rfl⟩
   simp only [Set.mem_ofPred_eq,← (program.record_run u).1] at hu
   exact hu
+
+def pairWeight (z : Log D) (x y : Input) (c : Pair) : ENNReal :=
+  if x = y then (if c.1 = c.2 then valueWeight z x c.1 else 0)
+  else valueWeight z x c.1 * valueWeight z y c.2
+
+theorem pair_on (program : Reads D) (z : Log D) (x y : Input) (c : Pair) :
+    law (branch x y c ∩ logEvent program z) =
+      pairWeight z x y c * law (logEvent program z) := by
+  have one (a : Input) (h : Digest) := program.value_on z a h (logEvent program z)
+    (program.record.measurable (· = z)) (fun _ m => m) (program.log_fixed z a)
+  unfold branch pairWeight
+  by_cases same : x = y
+  · subst y
+    rw [ite_eq_left rfl]
+    by_cases eq : c.1 = c.2
+    · rw [ite_eq_left eq,eq,Set.inter_self,one]
+    have empty : {u | AuxContext.digest x u = c.1} ∩ {u | AuxContext.digest x u = c.2} = ∅ :=
+      Set.eq_empty_of_forall_notMem fun _ m => eq (Eq.trans (Eq.symm m.1) m.2)
+    rw [ite_eq_right eq,empty,Set.empty_inter,measure_empty,zero_mul]
+  rw [ite_eq_right same,Set.inter_assoc,mul_assoc,← one y]
+  refine program.value_on z x c.1 _
+    ((AuxContext.measurable _ _).inter (program.record.measurable (· = z))) (fun _ h => h.2) ?_
+  intro u v eq
+  have fixed : AuxContext.digest y v = AuxContext.digest y u := by
+    funext j
+    apply eq
+    intro m
+    obtain ⟨i,_,bad⟩ := Finset.mem_image.mp (Finset.mem_sdiff.mp m).1
+    exact same (congrArg Prod.fst (Sum.inl.inj bad))
+  simp only [Set.mem_inter_iff,Set.mem_ofPred_eq,fixed,program.log_fixed z x u v eq]
+
+def adaptive (program : Reads D) (pick : D → Schedules) : Reads (D × Pair) :=
+  program.bind fun d =>
+    match pick d with
+    | .witnessFirst s aux => .digest (params 15 s) fun h =>
+        .digest (params 15 (aux h)) fun g => .done (d,h,g)
+    | .auxiliaryFirst t witness => .digest (params 15 t) fun g =>
+        .digest (params 15 (witness g)) fun h => .done (d,h,g)
+
+def accessed (plan : Schedules) (c : Pair) :=
+  AuxContext.seen (params 15 (plan.tails c).1) ∪ AuxContext.seen (params 15 (plan.tails c).2)
+
+theorem run_adaptive (program : Reads D) (pick : D → Schedules) (u : World) :
+    run u (program.adaptive pick) =
+      let z := run u program
+      let plan := pick z.1
+      ((z.1,plan.sample u),z.2 ∪ accessed plan (plan.sample u)) := by
+  simp only [adaptive,run_bind]
+  cases pick (run u program).1 <;>
+    simp only [run,Schedules.sample,accessed,Schedules.tails,pairKey,Finset.union_empty]
+  rw [Finset.union_comm (AuxContext.seen _)]
+
+def pathWeight (pick : D → Schedules) (d : D × Pair) (keep : Finset Coordinate → Prop)
+    (z : Log D) : ENNReal :=
+  let plan := pick d.1
+  if z.1.1 = d.1 ∧ keep (z.2 ∪ accessed plan d.2) then
+    pairWeight z (params 15 (plan.tails d.2).1) (params 15 (plan.tails d.2).2) d.2
+  else 0
+
+def pathEvent {B : Type} (program : Reads B) (d : B) (keep : Finset Coordinate → Prop) :=
+  {v | (run v program).1 = d ∧ keep (run v program).2}
+
+theorem path_on (program : Reads D) (pick : D → Schedules) (d : D × Pair)
+    (keep : Finset Coordinate → Prop) (z : Log D) :
+    law (((program.adaptive pick).pathEvent d keep) ∩ logEvent program z) =
+      pathWeight pick d keep z * law (logEvent program z) := by
+  let test := z.1.1 = d.1 ∧ keep (z.2 ∪ accessed (pick d.1) d.2)
+  have iff (u : World) (m : u ∈ logEvent program z) :
+      u ∈ ((program.adaptive pick).pathEvent d keep) ↔ test ∧ (pick d.1).sample u = d.2 := by
+    have step := (program.record_run u).1
+    change run u program.record = z at m
+    rw [m] at step
+    simp only [pathEvent,Set.mem_ofPred_eq,run_adaptive,← step,test]
+    rw [Prod.ext_iff]
+    dsimp only
+    constructor
+    · rintro ⟨⟨e,h⟩,kept⟩
+      rw [e] at h kept
+      rw [h] at kept
+      exact ⟨⟨e,kept⟩,h⟩
+    · rintro ⟨⟨e,kept⟩,h⟩
+      rw [e,h]
+      exact ⟨⟨rfl,rfl⟩,kept⟩
+  unfold pathWeight
+  by_cases ok : test <;> unfold test at ok
+  · have eq : ((program.adaptive pick).pathEvent d keep) ∩ logEvent program z =
+        {u | (pick d.1).sample u = d.2} ∩ logEvent program z := by
+      ext u
+      exact ⟨fun a => ⟨((iff u a.2).mp a.1).2,a.2⟩,
+        fun a => ⟨(iff u a.2).mpr ⟨ok,a.1⟩,a.2⟩⟩
+    simp only [eq,sample_event,program.pair_on,ite_eq_left ok]
+  · have empty : ((program.adaptive pick).pathEvent d keep) ∩ logEvent program z = ∅ :=
+      Set.eq_empty_of_forall_notMem fun u a => ok ((iff u a.2).mp a.1).1
+    simp only [empty,measure_empty,ite_eq_right ok,zero_mul]
+
+
+theorem adaptive_mass (program : Reads D) (pick : D → Schedules)
+    (d : D × Pair) (keep : Finset Coordinate → Prop) :
+    law ((program.adaptive pick).pathEvent d keep) =
+      ∑ z ∈ program.record.finite_range.toFinset,
+        pathWeight pick d keep z * (256 : ENNReal)⁻¹ ^ z.2.card := by
+  let event := (program.adaptive pick).pathEvent d keep
+  have cover : event = ⋃ z ∈ program.record.finite_range.toFinset, event ∩ logEvent program z := by
+    ext u
+    simp only [Set.mem_iUnion,Set.mem_inter_iff]
+    exact ⟨fun h => ⟨run u program.record,by simp,h,rfl⟩,fun ⟨_,_,h,_⟩ => h⟩
+  change law event = _
+  rw [cover,measure_biUnion_finset]
+  · refine Finset.sum_congr rfl fun z hz => ?_
+    have reach : z ∈ Set.range (fun u => run u program.record) := by simpa using hz
+    rw [program.path_on,program.log_mass z reach]
+  · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ a b => ne (Eq.trans (Eq.symm a.2) b.2)
+  · exact fun z _ => ((program.adaptive pick).measurable
+      (fun t => t.1 = d ∧ keep t.2)).inter (program.record.measurable (· = z))
+
+/-- Exact overlap for the accepted outcomes and their selected cells.
+    All weights are computed from the finite prefix logs and schedule choices. -/
+theorem adaptive_overlap (program : Reads D) (pick : D → Schedules)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair)) :
+    ∑ d ∈ accepted, law ((program.adaptive pick).hit d (cells d)) =
+      ∑ d ∈ accepted, ∑ z ∈ program.record.finite_range.toFinset,
+        pathWeight pick d (fun s => ¬ Disjoint s (cells d)) z * (256 : ENNReal)⁻¹ ^ z.2.card := by
+  refine Finset.sum_congr rfl fun d _ => ?_
+  exact program.adaptive_mass pick d (fun s => ¬ Disjoint s (cells d))
+
+theorem adaptive_clean (program : Reads D) (pick : D → Schedules)
+    (d : D × Pair) (cells : Finset Coordinate) :
+    law ((program.adaptive pick).clean d cells) =
+      ∑ z ∈ program.record.finite_range.toFinset,
+        pathWeight pick d (fun s => Disjoint s cells) z * (256 : ENNReal)⁻¹ ^ z.2.card :=
+  program.adaptive_mass pick d (fun s => Disjoint s cells)
+
+theorem adaptive_result (program : Reads D) (pick : D → Schedules) (d : D × Pair) :
+    law {u | (run u (program.adaptive pick)).1 = d} =
+      ∑ z ∈ program.record.finite_range.toFinset,
+        pathWeight pick d (fun _ => True) z * (256 : ENNReal)⁻¹ ^ z.2.card := by
+  simpa only [pathEvent,and_true] using program.adaptive_mass pick d (fun _ => True)
 
 end Reads
 
@@ -2499,3 +2653,11 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.Reads.log_mass
 #print axioms lift_budget.AuxJoint.Reads.match_le_charge
 #print axioms lift_budget.AuxJoint.Reads.recorded_overlap
+#print axioms lift_budget.AuxJoint.Reads.value_on
+#print axioms lift_budget.AuxJoint.Reads.pair_on
+#print axioms lift_budget.AuxJoint.Reads.run_adaptive
+#print axioms lift_budget.AuxJoint.Reads.path_on
+#print axioms lift_budget.AuxJoint.Reads.adaptive_mass
+#print axioms lift_budget.AuxJoint.Reads.adaptive_overlap
+#print axioms lift_budget.AuxJoint.Reads.adaptive_clean
+#print axioms lift_budget.AuxJoint.Reads.adaptive_result
