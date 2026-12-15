@@ -161,6 +161,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGkrRows
 import all FormalProof4FHE.HasteBoots.WhirHonestTerminalRows
 import all FormalProof4FHE.HasteBoots.WhirHonestBaseRows
 import all FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit
+import all FormalProof4FHE.HasteBoots.WhirHonestPhysical
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14918,3 +14919,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhysical.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhysical.direct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhysical.lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhysical.lower
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhysical.opened' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhysical.opened
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhysical.foldedRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhysical.foldedRows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhysical.sources' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhysical.sources
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhysical.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhysical.terminal
