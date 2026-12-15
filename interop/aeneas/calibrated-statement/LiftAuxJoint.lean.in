@@ -2526,6 +2526,200 @@ theorem adaptive_result (program : Reads D) (pick : D → Schedules) (d : D × P
         pathWeight pick d (fun _ => True) z * (256 : ENNReal)⁻¹ ^ z.2.card := by
   simpa only [pathEvent,and_true] using program.adaptive_mass pick d (fun _ => True)
 
+/-- Query order, expressed independently of the role of the first digest. -/
+def initial : Schedules → Input
+  | .witnessFirst s _ => params 15 s
+  | .auxiliaryFirst t _ => params 15 t
+
+def follow : Schedules → Digest → Input
+  | .witnessFirst _ aux, h => params 15 (aux h)
+  | .auxiliaryFirst _ witness, h => params 15 (witness h)
+
+def trial (plan : Schedules) (s : Finset Coordinate) (u : World) :=
+  let h := AuxContext.digest (initial plan) u
+  h ∈ guesses s ∨ AuxContext.digest (follow plan h) u ∈ guesses s
+
+theorem trial_iff (plan : Schedules) (s : Finset Coordinate) (u : World) :
+    trial plan s u ↔ (plan.sample u).1 ∈ guesses s ∨ (plan.sample u).2 ∈ guesses s := by
+  cases plan
+  · exact Iff.rfl
+  · exact or_comm
+
+theorem adaptive_trial (program : Reads D) (pick : D → Schedules)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (a : Tables r) (layout : Layout r (order a).length),
+      a.ctx = d.2.1 ∧ cells d = reserved a layout d.2.2 n) :
+    ∑ d ∈ accepted, law ((program.adaptive pick).hit d (cells d)) ≤
+      law {u | let z := run u program.record
+               trial (pick z.1.1) z.2 u} := by
+  rw [hit_mass]
+  apply measure_mono
+  intro u hu
+  simp only [Set.mem_ofPred_eq,run_adaptive] at hu
+  obtain ⟨a,layout,ctx,eq⟩ := actual _ hu.1
+  have overlap := hu.2
+  rw [eq,Finset.disjoint_union_left] at overlap
+  have miss := fun clear => overlap ⟨clear,Finset.disjoint_union_left.mpr
+    ⟨seen_clear a layout _ _ n,seen_clear a layout _ _ n⟩⟩
+  have h := touch a layout program u _ n miss
+  rw [ctx] at h
+  rw [← (program.record_run u).1] at h
+  exact (trial_iff _ _ _).mpr h
+
+/-- The second query only contributes on a first miss and a new input.
+    Its budget is checked on the realized first reply. -/
+def secondHit (z : Log D) (x : Input) (next : Digest → Input) (b : ENNReal) (u : World) :=
+  let h := AuxContext.digest x u
+  h ∉ guesses z.2 ∧ next h ≠ x ∧ probability z (next h) ≤ b ∧
+    AuxContext.digest (next h) u ∈ guesses z.2
+
+theorem second_bound (program : Reads D) (z : Log D) (x : Input)
+    (next : Digest → Input) (b : ENNReal) :
+    law ({u | secondHit z x next b u} ∩ logEvent program z) ≤
+      b * law (logEvent program z \ matchesAt z x) := by
+  let miss := logEvent program z \ matchesAt z x
+  let path := fun h => {u | AuxContext.digest x u = h} ∩ miss
+  let event := fun h => {u | next h ≠ x ∧ probability z (next h) ≤ b ∧
+    AuxContext.digest (next h) u ∈ guesses z.2} ∩ path h
+  have ms (h : Digest) : MeasurableSet (path h) :=
+    (AuxContext.measurable _ _).inter
+      ((program.record.measurable (· = z)).diff (matches_measurable z x))
+  have per (h : Digest) : law (event h) ≤ b * law (path h) := by
+    by_cases ok : next h ≠ x ∧ probability z (next h) ≤ b
+    · have inc : event h ⊆ matchesAt z (next h) ∩ path h := fun _ m => ⟨m.1.2.2,m.2⟩
+      refine (measure_mono inc).trans ?_
+      rw [program.remaining_on z (next h) (path h) (ms h) (fun _ m => m.2.1) ?_]
+      · exact mul_le_mul_of_nonneg_right ok.2 zero_le
+      intro u v eq
+      have fixed : AuxContext.digest x v = AuxContext.digest x u := by
+        funext j
+        apply eq
+        intro m
+        obtain ⟨i,_,bad⟩ := Finset.mem_image.mp (Finset.mem_sdiff.mp m).1
+        exact ok.1 (congrArg Prod.fst (Sum.inl.inj bad))
+      simp only [path,miss,Set.mem_inter_iff,Set.mem_sdiff,program.log_fixed z (next h) u v eq,
+        matchesAt,Set.mem_ofPred_eq,fixed]
+    · have empty : event h = ∅ :=
+        Set.eq_empty_of_forall_notMem fun _ m => ok ⟨m.1.1,m.1.2.1⟩
+      rw [empty,measure_empty]
+      exact zero_le
+  refine (measure_mono ?_).trans ((measure_biUnion_finset_le Finset.univ event).trans
+    ((Finset.sum_le_sum fun h _ => per h).trans ?_))
+  · rintro u ⟨⟨no,ne,limit,hit⟩,log⟩
+    simp only [Set.mem_iUnion]
+    exact ⟨AuxContext.digest x u,by simp,⟨ne,limit,hit⟩,rfl,log,no⟩
+  · rw [← Finset.mul_sum,← measure_biUnion_finset]
+    · exact mul_le_mul_of_nonneg_left (measure_mono (by
+        intro u hu
+        obtain ⟨h,hu⟩ := Set.mem_iUnion.mp hu
+        exact (Set.mem_iUnion.mp hu).choose_spec.2)) zero_le
+    · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ a c => ne (Eq.trans (Eq.symm a.1) c.1)
+    · exact fun h _ => ms h
+
+def within (z : Log D) (plan : Schedules) (a b : ENNReal) (u : World) :=
+  let x := initial plan
+  let h := AuxContext.digest x u
+  probability z x ≤ a ∧
+    (h ∉ guesses z.2 → follow plan h ≠ x → probability z (follow plan h) ≤ b)
+
+theorem within_bound (program : Reads D) (z : Log D) (plan : Schedules)
+    (a b : ENNReal) (cap : b ≤ 1) :
+    law ({u | within z plan a b u ∧ trial plan z.2 u} ∩ logEvent program z) ≤
+      ((1 - b) * a + b) * law (logEvent program z) := by
+  let x := initial plan
+  by_cases first : probability z x ≤ a
+  · have inc : {u | within z plan a b u ∧ trial plan z.2 u} ∩ logEvent program z ⊆
+        (matchesAt z x ∩ logEvent program z) ∪
+          ({u | secondHit z x (follow plan) b u} ∩ logEvent program z) := by
+      rintro u ⟨⟨ok,hit⟩,log⟩
+      by_cases m : AuxContext.digest x u ∈ guesses z.2
+      · exact Or.inl ⟨m,log⟩
+      have second : AuxContext.digest (follow plan (AuxContext.digest x u)) u ∈ guesses z.2 :=
+        Or.resolve_left hit m
+      have ne : follow plan (AuxContext.digest x u) ≠ x := by
+        intro eq
+        rw [eq] at second
+        exact m second
+      exact Or.inr ⟨⟨m,ne,ok.2 m ne,second⟩,log⟩
+    refine (measure_mono inc).trans ((measure_union_le _ _).trans
+      ((add_le_add le_rfl (program.second_bound z x (follow plan) b)).trans ?_))
+    let p := law (matchesAt z x ∩ logEvent program z)
+    let q := law (logEvent program z \ matchesAt z x)
+    have total : p + q = law (logEvent program z) := by
+      unfold p q
+      rw [add_comm,Set.inter_comm]
+      exact measure_sdiff_add_inter _ (matches_measurable z x)
+    have one : p ≤ a * law (logEvent program z) := by
+      exact (program.remaining_mass z x).le.trans (mul_le_mul_of_nonneg_right first zero_le)
+    calc
+      p + b * q = (1 - b) * p + b * (p + q) := by
+        rw [mul_add,← add_assoc,← add_mul,tsub_add_cancel_of_le cap,one_mul]
+      _ ≤ _ := by
+        rw [total,add_mul,mul_assoc]
+        exact add_le_add (mul_le_mul_of_nonneg_left one zero_le) le_rfl
+  · have empty : {u | within z plan a b u ∧ trial plan z.2 u} ∩ logEvent program z = ∅ :=
+      Set.eq_empty_of_forall_notMem fun _ m => first m.1.1.1
+    rw [empty,measure_empty]
+    exact zero_le
+
+theorem adaptive_limit (program : Reads D) (pick : D → Schedules)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (t : Tables r) (layout : Layout r (order t).length),
+      t.ctx = d.2.1 ∧ cells d = reserved t layout d.2.2 n)
+    (a b : ENNReal) :
+    ∑ d ∈ accepted, law ((program.adaptive pick).hit d (cells d)) ≤
+      law {u | let z := run u program.record
+               ¬ within z (pick z.1.1) a b u} + ((1 - b) * a + b) := by
+  refine (program.adaptive_trial pick cells accepted actual).trans ?_
+  by_cases cap : b ≤ 1
+  case neg =>
+    exact (prob_le_one).trans ((le_of_not_ge cap).trans
+      (le_trans le_add_self le_add_self))
+  let event := fun z : Log D =>
+    {u | within z (pick z.1.1) a b u ∧ trial (pick z.1.1) z.2 u} ∩ logEvent program z
+  refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add le_rfl
+    ((measure_biUnion_finset_le program.record.finite_range.toFinset event).trans ?_)))
+  · intro u hit
+    let z := run u program.record
+    by_cases ok : within z (pick z.1.1) a b u
+    · right
+      simp only [Set.mem_iUnion]
+      exact ⟨run u program.record,by simp,⟨ok,hit⟩,rfl⟩
+    · exact Or.inl ok
+  · refine (Finset.sum_le_sum fun z _ => program.within_bound z (pick z.1.1) a b cap).trans ?_
+    unfold logEvent
+    rw [← Finset.mul_sum,program.record.total,mul_one]
+
+theorem probability_le (z : Log D) (x : Input) (q k : ℕ)
+    (size : (guesses z.2).card ≤ q) (left : k ≤ (unread x z.2).card) :
+    probability z x ≤ (q : ENNReal) * (256 : ENNReal)⁻¹ ^ k := by
+  have small : (remaining z x).card ≤ q := (Finset.card_filter_le _ _).trans size
+  exact mul_le_mul (Nat.cast_le.mpr small) (chance_le x z.2 k left) zero_le zero_le
+
+def disclosure (plan : Schedules) (s : Finset Coordinate) (q k l : ℕ) (u : World) :=
+  let x := initial plan
+  let h := AuxContext.digest x u
+  (guesses s).card ≤ q ∧ k ≤ (unread x s).card ∧
+    (h ∉ guesses s → follow plan h ≠ x → l ≤ (unread (follow plan h) s).card)
+
+theorem adaptive_bytes (program : Reads D) (pick : D → Schedules)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (t : Tables r) (layout : Layout r (order t).length),
+      t.ctx = d.2.1 ∧ cells d = reserved t layout d.2.2 n)
+    (q k l : ℕ) :
+    let a := (q : ENNReal) * (256 : ENNReal)⁻¹ ^ k
+    let b := (q : ENNReal) * (256 : ENNReal)⁻¹ ^ l
+    ∑ d ∈ accepted, law ((program.adaptive pick).hit d (cells d)) ≤
+      law {u | let z := run u program
+               ¬ disclosure (pick z.1) z.2 q k l u} + ((1 - b) * a + b) := by
+  intro a b
+  refine (program.adaptive_limit pick cells accepted actual a b).trans
+    (add_le_add (measure_mono ?_) le_rfl)
+  intro u bad ok
+  simp only [← (program.record_run u).1] at ok
+  exact bad ⟨probability_le _ _ q k ok.1 ok.2.1,
+    fun miss ne => probability_le _ _ q l ok.1 (ok.2.2 miss ne)⟩
+
 end Reads
 
 end
@@ -2661,3 +2855,10 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.Reads.adaptive_overlap
 #print axioms lift_budget.AuxJoint.Reads.adaptive_clean
 #print axioms lift_budget.AuxJoint.Reads.adaptive_result
+#print axioms lift_budget.AuxJoint.Reads.trial_iff
+#print axioms lift_budget.AuxJoint.Reads.adaptive_trial
+#print axioms lift_budget.AuxJoint.Reads.second_bound
+#print axioms lift_budget.AuxJoint.Reads.within_bound
+#print axioms lift_budget.AuxJoint.Reads.adaptive_limit
+#print axioms lift_budget.AuxJoint.Reads.probability_le
+#print axioms lift_budget.AuxJoint.Reads.adaptive_bytes
