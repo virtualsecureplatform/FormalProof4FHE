@@ -86,7 +86,7 @@ theorem budget (hq : q ≤ 2^46) :
   exact (add_le_add h le_rfl).trans (numeric q hq)
 
 theorem localBound
-    (hq : q ≤ 2^46) (hn : n ≤ 2^48) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
     Guarantee l z pow18 pr q fuel attempts
       (enforce pr fuel attempts (audit l z pr fuel attempts
@@ -96,7 +96,7 @@ theorem localBound
     hq hn hl hr fl fr (budget l z pow18 pr q fuel attempts _ reg ctx x y lc rc hq)
 
 theorem original
-    (hq : q ≤ 2^46) (hn : n ≤ 2^48) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits)
     (prior : WhirPreludeCases.Certificate pr fuel attempts mode (WhirLiftTerminal.jobs (stages l z (packets reg))))
     (anchors : WhirMuGate.Certificate l z pr fuel attempts mode (packets reg))
@@ -106,7 +106,7 @@ theorem original
     hq hn hl hr fl fr prior anchors draws (budget l z pow18 pr q fuel attempts _ reg ctx x y lc rc hq)
 
 theorem unchanged
-    (hq : q ≤ 2^46) (hn : n ≤ 2^48) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
     Guarantee l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc
       (1 / 2^80 +

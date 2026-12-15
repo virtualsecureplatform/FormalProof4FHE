@@ -323,8 +323,8 @@ def acceptedLogs := (logs (WhirRepresentative.step k)
 
 /-- The likelihood test uses ordinary acceptance, without consulting
 the extraction witness or imposing any condition on rejected logs. -/
-theorem accepted_transfer (μ : Measure World) (ρ : ENNReal)
-    (hq : budget ≤ 2^46) (hn : n ≤ 2^48) (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
+theorem accepted_transfer_joint (μ : Measure World) (ρ : ENNReal)
+    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^101) (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       ρ * (1 / 2^80) +
       ∑ log ∈ acceptedLogs l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc,
@@ -337,12 +337,30 @@ theorem accepted_transfer (μ : Measure World) (ρ : ENNReal)
     (add_le_add (mul_le_mul_right (WhirPointwiseAudit.risk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       hq hn fl fr) ρ) le_rfl)
 
-theorem transfer (μ : Measure World) (hq : budget ≤ 2^46) (hn : n ≤ 2^48)
+/-- Specialization to the separate limits checked by the existing preflight. -/
+theorem accepted_transfer (μ : Measure World) (ρ : ENNReal)
+    (hq : budget ≤ 2^46) (hn : n ≤ 2^48) (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
+    μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
+      ρ * (1 / 2^80) +
+      ∑ log ∈ acceptedLogs l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc,
+        (μ (cell log) - ρ * weight log) :=
+  accepted_transfer_joint l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc μ ρ hq
+    (WhirCausalVerifier.ledger_limit hq hn) fl fr
+
+theorem transfer_joint (μ : Measure World) (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^101)
     (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       1 / 2^80 + deviation l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc μ :=
   (compare _ _ _ μ _ (stable l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc)).trans
     (add_le_add (WhirPointwiseAudit.risk _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hq hn fl fr) le_rfl)
+
+/-- Specialization to the separate limits checked by the existing preflight. -/
+theorem transfer (μ : Measure World) (hq : budget ≤ 2^46) (hn : n ≤ 2^48)
+    (fl : (planAt l d).Fits) (fr : (planAt z d).Fits) :
+    μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
+      1 / 2^80 + deviation l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc μ :=
+  transfer_joint l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc μ hq
+    (WhirCausalVerifier.ledger_limit hq hn) fl fr
 
 end
 end

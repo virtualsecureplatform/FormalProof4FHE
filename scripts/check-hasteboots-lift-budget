@@ -1258,6 +1258,7 @@ EXTRA = [
     "WhirExtractionReplay.restricted", "WhirExtractionReplay.accepted_transfer",
     "WhirExtractionReplay.mass", "WhirExtractionReplay.compare",
     "WhirExtractionReplay.same_failure", "WhirExtractionReplay.transfer",
+    "WhirExtractionReplay.accepted_transfer_joint", "WhirExtractionReplay.transfer_joint",
 ]
 
 

@@ -7770,6 +7770,10 @@ import all FormalProof4FHE.HasteBoots.WhirClassicalRounds
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalExtraction.machine
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.ledger_limit' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.ledger_limit
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.withStages' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.withStages

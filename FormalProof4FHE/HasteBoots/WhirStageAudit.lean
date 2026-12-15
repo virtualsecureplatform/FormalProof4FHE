@@ -196,7 +196,7 @@ theorem combine {bound : ENNReal} (covers : Covers l z pr fuel attempts mode pac
 
 theorem localBound
     (dl : left.code = main) (dr : right.code = main)
-    (hq : q ≤ 2^46) (hn : n ≤ 2^48) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
     Guarantee l z pr fuel attempts
       (enforce pr fuel attempts (audit l z pr fuel attempts mode packets)
@@ -208,7 +208,7 @@ theorem localBound
 
 theorem original
     (dl : left.code = main) (dr : right.code = main)
-    (hq : q ≤ 2^46) (hn : n ≤ 2^48) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits)
     (prior : WhirPreludeCases.Certificate pr fuel attempts mode (WhirLiftTerminal.jobs (stages l z packets)))
     (draws : Certificate l z pr fuel attempts mode packets) :
@@ -234,7 +234,7 @@ def missed : Set World :=
 
 theorem unchanged
     (dl : left.code = main) (dr : right.code = main)
-    (hq : q ≤ 2^46) (hn : n ≤ 2^48) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
     Guarantee l z pr fuel attempts mode packets pow18 q ctx left right
       (1 / 2^81 +

@@ -40,7 +40,7 @@ variable (dl : (a : Parent) → Payload (lg (root a)).tables)
     (dr : (a : Parent) → Payload (rg (root a)).tables)
 
 theorem verified
-    (hq : q ≤ 2^46) (hn : n ≤ 2^48)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
     let lhs := fun d => layout (lg d)
     let rhs := fun d => layout (rg d)

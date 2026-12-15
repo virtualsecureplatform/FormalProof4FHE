@@ -86,7 +86,7 @@ theorem calls (w : World) :
   WhirDigestFinish.length _ _ _ _ _
 
 theorem verified
-    (hq : q ≤ 2^46) (hn : n ≤ 2^48) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^101) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : (planAt l pr).Fits) (fr : (planAt z pr).Fits) :
     let run := prog l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr
     ∃ exc : Set World, law exc ≤ 1 / 2^80 ∧
