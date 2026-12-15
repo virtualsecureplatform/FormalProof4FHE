@@ -6,6 +6,7 @@ import all FormalProof4FHE.HasteBoots.WhirSearchSurvival
 import all FormalProof4FHE.HasteBoots.WhirSearchWork
 import all FormalProof4FHE.HasteBoots.WhirLifetimeSearch
 import all FormalProof4FHE.HasteBoots.WhirLifetimeGuard
+import all FormalProof4FHE.HasteBoots.WhirPowRetries
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10361,3 +10362,48 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirLifetimeGuard.after_return' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirLifetimeGuard.after_return
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPowRetries.work_lower' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPowRetries.work_lower
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPowRetries.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPowRetries.fresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPowRetries.cycle_failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPowRetries.cycle_failure
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPowRetries.cycle_mean' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPowRetries.cycle_mean
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPowRetries.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPowRetries.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPowRetries.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPowRetries.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPowRetries.transcript' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPowRetries.transcript
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle WhirPowRetries
+
+-- A single exceptional event covers every 32-byte seed chosen on this tape.
+example : law (any_seed 17 50331648) ≤ 1 / 2^128 ∧
+    law (any_seed 18 100663296) ≤ 1 / 2^128 :=
+  ⟨adaptive 17 (.inl rfl),adaptive 18 (.inr rfl)⟩
+
+-- A positive probability of exhaustion prevents almost-sure completion.
+example (s : WhirJointQueries.Seed) :
+    0 < law (passed (scan 18 (cycle s)) (.inl 0) 18)ᶜ ∧
+    law (passed (scan 18 (cycle s)) (.inl 0) 18)ᶜ ≤ 1 / 2^128 :=
+  ⟨positive 18 (.inr rfl) s,negligible 18 (.inr rfl) s⟩
+
+end

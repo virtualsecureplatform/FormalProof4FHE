@@ -1357,6 +1357,31 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirPowRetries.work_lower",
+    "WhirPowRetries.finished",
+    "WhirPowRetries.advance",
+    "WhirPowRetries.result",
+    "WhirPowRetries.pending_eq",
+    "WhirPowRetries.failures",
+    "WhirPowRetries.tail",
+    "WhirPowRetries.never_eq",
+    "WhirPowRetries.infinite",
+    "WhirPowRetries.mean",
+    "WhirPowRetries.fresh",
+    "WhirPowRetries.exhausted",
+    "WhirPowRetries.cycle_failure",
+    "WhirPowRetries.positive",
+    "WhirPowRetries.half",
+    "WhirPowRetries.exhaustion_bound",
+    "WhirPowRetries.negligible",
+    "WhirPowRetries.cycle_mean",
+    "WhirPowRetries.before_wrap",
+    "WhirPowRetries.bounded",
+    "WhirPowRetries.representative",
+    "WhirPowRetries.uniform",
+    "WhirPowRetries.adaptive",
+    "WhirPowRetries.transcript",
+    "WhirPowRetries.witness",
     "WhirLifetimeGuard.failure",
     "WhirLifetimeGuard.bound",
     "WhirLifetimeGuard.pointwise",
@@ -1382,6 +1407,7 @@ EXTRA = [
     "WhirSearchWork.separate",
     "WhirSearchWork.cap",
     "WhirSearchWork.search",
+    "WhirSearchWork.small_rate", "WhirSearchWork.exact_rate",
     "WhirSearchWork.calibration",
     "WhirSearchWork.work",
     "WhirSearchWork.geometric",
@@ -1524,6 +1550,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirSearchWork\n"
         "import FormalProof4FHE.HasteBoots.WhirLifetimeSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirLifetimeGuard\n"
+        "import FormalProof4FHE.HasteBoots.WhirPowRetries\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1680,6 +1707,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirSearchWork '
          'FormalProof4FHE.HasteBoots.WhirLifetimeSearch '
          'FormalProof4FHE.HasteBoots.WhirLifetimeGuard '
+         'FormalProof4FHE.HasteBoots.WhirPowRetries '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

@@ -45,19 +45,22 @@ theorem search (test : Input → Test) (loc : Local test)
   rw [eq]
   exact WhirSearchSurvival.automatic _ _ _ (separate test loc) r small rate
 
+theorem small_rate (b : ℕ) (grind : b = 17 ∨ b = 18) :
+    (1 : ENNReal) / 2^b < 1 := by
+  rw [← ENNReal.toReal_lt_toReal (by finiteness) (by finiteness)]
+  rcases grind with rfl | rfl <;> norm_num
+
+theorem exact_rate (b : ℕ) (grind : b = 17 ∨ b = 18) (x : Input) :
+    law (powTest (2^(24-b)) x).hit = 1 / 2^b := by
+  have hc : 2^(24-b) ≤ 256 := by rcases grind with rfl | rfl <;> decide
+  rw [pow_mass _ _ hc]
+  apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
+  rcases grind with rfl | rfl <;> norm_num
+
 theorem calibration (b : ℕ) (grind : b = 17 ∨ b = 18) :
     law (passes p (2^(24-b))) ≤ price p (powTest (2^(24-b))) (1 / 2^b) := by
-  let cut := 2^(24-b)
-  have hc : cut ≤ 256 := by rcases grind with rfl | rfl <;> decide
-  have small : (1 : ENNReal) / 2^b < 1 := by
-    rw [← ENNReal.toReal_lt_toReal (by finiteness) (by finiteness)]
-    rcases grind with rfl | rfl <;> norm_num
-  have rate (x : Input) : law (powTest cut x).hit = 1 / 2^b := by
-    rw [pow_mass _ _ hc]
-    apply (ENNReal.toReal_eq_toReal_iff' (by finiteness) (by finiteness)).mp
-    unfold cut
-    rcases grind with rfl | rfl <;> norm_num
-  simpa only [passes,pow_hit] using search p (powTest cut) (pow_local cut) _ small rate
+  simpa only [passes,pow_hit] using search p _ (pow_local (2^(24-b))) _
+    (small_rate b grind) (exact_rate b grind)
 
 /-- Any selector pays for its success probability in expected distinct
 candidates, including a final guess that was never queried. -/
@@ -75,9 +78,7 @@ theorem geometric (b : ℕ) (grind : b = 17 ∨ b = 18) (q : ℕ) (cost : Budget
 
 theorem finite_search (b : ℕ) (grind : b = 17 ∨ b = 18) :
     law (passes p (2^(24-b))) < 1 := by
-  have small : (1 : ENNReal) / 2^b < 1 := by
-    rw [← ENNReal.toReal_lt_toReal (by finiteness) (by finiteness)]
-    rcases grind with rfl | rfl <;> norm_num
+  have small := small_rate b grind
   refine ((calibration p b grind).trans (min_le_right _ _)).trans_lt ?_
   exact ENNReal.sub_lt_self ENNReal.one_ne_top one_ne_zero
     (pow_ne_zero _ (ne_of_gt (tsub_pos_of_lt small)))
