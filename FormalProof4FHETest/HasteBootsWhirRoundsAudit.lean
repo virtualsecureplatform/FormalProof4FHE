@@ -296,6 +296,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSeedRows
 import all FormalProof4FHE.HasteBoots.WhirHonestSeedReader
 import all FormalProof4FHE.HasteBoots.WhirHonestSeedRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderBranch
+import all FormalProof4FHE.HasteBoots.WhirHonestReaderFixed
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17121,3 +17122,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderBranch.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.readers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.readers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.plans' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.plans
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.ready
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.sources' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.sources
