@@ -5,6 +5,7 @@ import all FormalProof4FHE.HasteBoots.WhirAdaptiveInputs
 import all FormalProof4FHE.HasteBoots.WhirSearchSurvival
 import all FormalProof4FHE.HasteBoots.WhirSearchWork
 import all FormalProof4FHE.HasteBoots.WhirLifetimeSearch
+import all FormalProof4FHE.HasteBoots.WhirLifetimeGuard
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10352,3 +10353,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirLifetimeSearch.geometric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirLifetimeSearch.geometric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLifetimeGuard.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLifetimeGuard.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLifetimeGuard.after_return' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLifetimeGuard.after_return

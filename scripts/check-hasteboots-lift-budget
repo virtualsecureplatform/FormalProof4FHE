@@ -1357,6 +1357,11 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirLifetimeGuard.failure",
+    "WhirLifetimeGuard.bound",
+    "WhirLifetimeGuard.pointwise",
+    "WhirLifetimeGuard.guarded",
+    "WhirLifetimeGuard.after_return",
     "WhirLifetimeSearch.member",
     "WhirLifetimeSearch.on_path",
     "WhirLifetimeSearch.value",
@@ -1518,6 +1523,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirSearchSurvival\n"
         "import FormalProof4FHE.HasteBoots.WhirSearchWork\n"
         "import FormalProof4FHE.HasteBoots.WhirLifetimeSearch\n"
+        "import FormalProof4FHE.HasteBoots.WhirLifetimeGuard\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1673,6 +1679,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirSearchSurvival '
          'FormalProof4FHE.HasteBoots.WhirSearchWork '
          'FormalProof4FHE.HasteBoots.WhirLifetimeSearch '
+         'FormalProof4FHE.HasteBoots.WhirLifetimeGuard '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '
