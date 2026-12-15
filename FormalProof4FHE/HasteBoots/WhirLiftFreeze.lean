@@ -177,7 +177,7 @@ variable {br ks : Setup} {n m k gl gr rl rr h t b f : ℕ}
 open WhirLiftTerminal (Stage jobs Sound)
 
 open InputIndexedOracle NativeTranscript
-open WhirTerminalMachine (Link design Seen)
+open WhirTerminalMachine (Logged design Seen)
 open WhirGkrLink (Checked)
 open WhirGkrCircuit (registered Verified)
 open WhirGkrTerminal (Valid)
@@ -201,7 +201,7 @@ variable {index g : ℕ} (pr : Digest) (fuel attempts : ℕ) (mode : Prelude br 
 variable (ctx : Digest)
 variable [NeZero k] (q : ℕ) (after : WhirAuxFork.Parent → Wire k → Output k → Check Unit)
 theorem machine (left : Source br gl rl h t b f) (right : Source ks gr rr h t b f)
-    (link : Link pr fuel attempts mode (jobs stages))
+    (link : Logged pr fuel attempts mode (jobs stages))
     (markers : Fin 8 → WhirAuthenticatedChain.Slot (Machine k) (Option (WhirForkVerifier.Result k)))
     (cfg : WhirFinalPath.Setup (Machine k) (Option (WhirForkVerifier.Result k)) q g) (hq : q ≤ 2^128) :
     ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n + WhirCacheAgreement.risk q +

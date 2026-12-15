@@ -83,16 +83,15 @@ theorem recorded (u : Session s) (path : b.layers = segment pr fuel u)
   exact hz
 
 def Wired (w : World) (log : List Observation) (b : Branch s) (x : Built) (c : Chain s n m) :=
-  ∃ u, b.layers = segment pr fuel u ∧
-    ∀ v, Trace pr fuel attempts w log b u x v → v = inputs c
+  ∃ u, Passed w log (verify s pr fuel attempts b) x →
+    Trace pr fuel attempts w log b u x (inputs c)
 
 theorem linked {c : Chain s n m} (data : Wired pr fuel attempts w log b x c)
     (ok : Passed w log (verify s pr fuel attempts b) x) :
     x.1 = registration s c.stage.top c.stage.draws c.stage.delta ∧
     (∀ i, Checks c i) ∧ ∃ u, Trace pr fuel attempts w log b u x (inputs c) := by
-  obtain ⟨u,path,agree⟩ := data
-  obtain ⟨v,t⟩ := recorded pr fuel attempts u path ok
-  rw [agree v t] at t
+  obtain ⟨u,run⟩ := data
+  have t := run ok
   refine ⟨t.2.1,?_,u,t⟩
   obtain ⟨_,_,_,_,_,hl,_⟩ := t.2.2
   exact checked pr fuel u.wire c hl

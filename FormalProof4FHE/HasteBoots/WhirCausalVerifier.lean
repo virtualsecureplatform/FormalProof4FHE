@@ -181,7 +181,7 @@ theorem project {bound : ENNReal}
   obtain ⟨e,se,good⟩ := joint
   exact ⟨e,se,fun w hw a p o done => (good w hw a p o done).1⟩
 
-theorem joint (link : Link pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^46) :
+theorem logged (link : WhirTerminalMachine.Logged pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^46) :
     Joint pow18 pr q fuel attempts mode stages ctx left right
       (budget q n gl gr b f (if pow18 then 18 else 17)) := by
   let pub := publicData ctx (registered (design (jobs stages)))
@@ -195,6 +195,12 @@ theorem joint (link : Link pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^46
   intro w outside a p o done
   obtain ⟨evidence,r,hit,chain⟩ := hf w (fun h => outside (.inr h)) a p o done
   exact ⟨he w (fun h => outside (.inl h)) a p o done evidence,r,hit.2,chain⟩
+
+theorem joint (link : Link pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^46) :
+    Joint pow18 pr q fuel attempts mode stages ctx left right
+      (budget q n gl gr b f (if pow18 then 18 else 17)) :=
+  logged pow18 pr q fuel attempts mode stages ctx left right
+    (WhirTerminalMachine.of_link _ _ _ _ _ link) hq
 
 theorem linked (link : Link pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^46) :
     Guarantee pow18 pr q fuel attempts mode stages ctx left right

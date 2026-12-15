@@ -10989,3 +10989,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.jointLocalBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.jointLocalBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirTerminalWire.logged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirTerminalWire.logged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirTerminalWire.from_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirTerminalWire.from_log
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirTerminalMachine.of_link' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirTerminalMachine.of_link
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirTerminalMachine.logged_connected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirTerminalMachine.logged_connected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirTerminalMachine.logged_accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirTerminalMachine.logged_accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.logged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.logged

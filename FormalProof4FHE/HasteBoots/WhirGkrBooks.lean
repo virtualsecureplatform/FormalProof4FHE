@@ -231,7 +231,7 @@ end
 noncomputable section
 open WhirLookupRegistration (Setup Branch branch parent verify before Prelude)
 open WhirForkExecution (Passed returned)
-open WhirTerminalMachine (Link design)
+open WhirTerminalMachine (Logged design)
 open WhirGkrCircuit (registered)
 open WhirMultiplicity (prepare)
 open WhirForkVerifier (Wire)
@@ -258,7 +258,7 @@ theorem located {w : World} {b : Branch s} {x : WhirDeltaExecution.Built}
 variable (mode : Prelude br ks index k) (stages : WhirAuxFork.Parent → Stage br ks n m k)
 
 theorem both {w : World} {a : WhirAuxFork.Parent} {p : Wire k}
-    (conn : Link pr fuel attempts mode (jobs stages))
+    (conn : Logged pr fuel attempts mode (jobs stages))
     (ok : Passed w (history step q start w).2
       (prepare (registered (design (jobs stages))) (before pr fuel attempts br ks mode)) (a,p)) :
     (∃ par first post, Located pr step start q index w (WhirForkCache.commits ctx a)
@@ -275,7 +275,7 @@ theorem both {w : World} {a : WhirAuxFork.Parent} {p : Wire k}
   obtain ⟨y,hy,h⟩ := WhirForkExecution.split h
   obtain ⟨o,ho,h⟩ := WhirForkExecution.split h
   rw [← (Prod.mk.inj (returned h)).1]
-  obtain ⟨left,right⟩ := WhirTerminalMachine.connected pr fuel attempts mode (jobs stages) conn
+  obtain ⟨left,right⟩ := WhirTerminalMachine.logged_connected pr fuel attempts mode (jobs stages) conn
     _ allowed _ _ _ _ _ _ _ hi hx hr hy ho
   exact ⟨located step start q pr fuel attempts initial.atIndex rfl left hx,
     located step start q pr fuel attempts initial.atIndex rfl right hy⟩
@@ -293,7 +293,7 @@ variable {br ks : Setup}
 open WhirLiftTerminal (Stage jobs Sound)
 
 open InputIndexedOracle NativeTranscript
-open WhirTerminalMachine (Link design Seen)
+open WhirTerminalMachine (Logged design Seen)
 open WhirGkrLink (Checked)
 open WhirGkrCircuit (registered Verified)
 open WhirGkrTerminal (Valid)
@@ -317,7 +317,7 @@ variable {index g : ℕ} (pr : Digest) (fuel attempts : ℕ) (mode : Prelude br 
 variable (ctx : Digest)
 variable [NeZero k] (q : ℕ) (after : WhirAuxFork.Parent → Wire k → Output k → Check Unit)
 theorem machine (leftBook : Book br l) (rightBook : Book ks r)
-    (link : Link pr fuel attempts mode (jobs stages))
+    (link : Logged pr fuel attempts mode (jobs stages))
     (markers : Fin 8 → WhirAuthenticatedChain.Slot (Machine k) (Option (Result k)))
     (cfg : WhirFinalPath.Setup (Machine k) (Option (Result k)) q g) (hq : q ≤ 2^128) :
     ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n + WhirCacheAgreement.risk q +

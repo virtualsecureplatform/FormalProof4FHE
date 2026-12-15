@@ -303,7 +303,7 @@ theorem machine (left : Source br gl rl h t b f) (right : Source ks gr rr h t b 
     check (WhirFinalPath.Setup.build q cfg) fuel (inst pub a p data o.beta)
       data o.beta o.eta o.post p.proof o.table
   obtain ⟨exc,sz,good⟩ := WhirLiftFreeze.machine pr fuel attempts mode stages ctx q after
-    left right link (markers (k := k) ctx) cfg hq
+    left right (WhirTerminalMachine.of_link _ _ _ _ _ link) (markers (k := k) ctx) cfg hq
   refine ⟨exc,sz,?_⟩
   intro w out a p o pub' continuation prog machineStep done old d i c aux P tracked
   obtain ⟨_,prefixPass,pass⟩ := WhirForkVerifier.segment pr pub q (WhirMultiplicity.prepare (registered (design (jobs stages))) init)

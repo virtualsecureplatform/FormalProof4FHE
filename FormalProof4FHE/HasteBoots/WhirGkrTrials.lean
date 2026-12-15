@@ -269,7 +269,8 @@ theorem machine (readers : Plan pr b 1638) (link : Link pr fuel attempts mode (j
   let pub := publicData ctx (registered (design (jobs stages)))
   let program := pipeline pr pub (prepare (registered (design (jobs stages))) (before pr fuel attempts br ks mode)) fuel after
   let machineStep := @OracleProgramMachine.step (Option (Result k))
-  obtain ⟨exc,size,good⟩ := WhirGkrTree.machine pr fuel attempts mode stages ctx q after link markers cfg hq
+  obtain ⟨exc,size,good⟩ := WhirGkrTree.machine pr fuel attempts mode stages ctx q after
+    (WhirTerminalMachine.of_link _ _ _ _ _ link) markers cfg hq
   obtain ⟨rare,small,safe⟩ := protect machineStep program pr q readers
   refine ⟨exc ∪ rare,(measure_union_le _ _).trans (add_le_add size small),?_⟩
   intro u out par p o pubData prog st done old data i circ aux P run

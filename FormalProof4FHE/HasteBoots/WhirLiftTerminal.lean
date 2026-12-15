@@ -129,7 +129,7 @@ theorem sound (a g : Memory)
     fun t => WhirLiftSource.transfer a g _ _ d.right t h (fun j => ok (.inr j))⟩
 
 open InputIndexedOracle NativeTranscript
-open WhirTerminalMachine (Link design Seen)
+open WhirTerminalMachine (Logged design Seen)
 open WhirGkrLink (Checked)
 open WhirGkrCircuit (registered Verified)
 open WhirGkrTerminal (Valid)
@@ -154,7 +154,7 @@ def jobs (a : WhirAuxFork.Parent) := fill (stages a)
 
 variable (ctx : Digest)
 variable [NeZero k] (q : ℕ) (after : WhirAuxFork.Parent → Wire k → Output k → Check Unit)
-theorem machine (link : Link pr fuel attempts mode (jobs stages))
+theorem machine (link : Logged pr fuel attempts mode (jobs stages))
     (markers : Fin 8 → WhirAuthenticatedChain.Slot (Machine k) (Option (Result k)))
     (cfg : WhirFinalPath.Setup (Machine k) (Option (Result k)) q g) (hq : q ≤ 2^128) :
     ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n + WhirCacheAgreement.risk q +

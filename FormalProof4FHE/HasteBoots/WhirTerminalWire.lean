@@ -92,8 +92,18 @@ def Aligned :=
   branch.layers = segment pr fuel (session d msg) ∧
   ∀ v, Trace pr fuel attempts w log branch (session d msg) x v → v = inputs c
 
+def Logged := Trace pr fuel attempts w log branch (session d msg) x (inputs c)
+
+theorem logged (h : Aligned d msg pr fuel attempts w log branch x c)
+    (ok : Passed w log (verify s pr fuel attempts branch) x) :
+    Logged d msg pr fuel attempts w log branch x c := by
+  obtain ⟨v,t⟩ := WhirGkrLink.recorded pr fuel attempts (session d msg) h.1 ok
+  rw [h.2 v t] at t
+  exact t
+
 theorem wired (h : Aligned d msg pr fuel attempts w log branch x c) :
-    Wired pr fuel attempts w log branch x c := ⟨session d msg,h⟩
+    Wired pr fuel attempts w log branch x c :=
+  ⟨session d msg,logged _ _ _ _ _ _ _ _ _ _ h⟩
 
 def Recorded :=
   ∃ first mid post,
@@ -102,14 +112,16 @@ def Recorded :=
     WhirGamma.completed pr WhirDeltaParent.deltaTag (mid ++ frame d msg) post
       c.stage.delta (shared w) log
 
-theorem recorded (h : Aligned d msg pr fuel attempts w log branch x c)
-    (ok : Passed w log (verify s pr fuel attempts branch) x) :
+theorem from_log (t : Logged d msg pr fuel attempts w log branch x c) :
     Recorded d msg pr fuel w log c := by
-  obtain ⟨v,t⟩ := WhirGkrLink.recorded pr fuel attempts (session d msg) h.1 ok
-  rw [h.2 v t] at t
   obtain ⟨first,mid,suffix,post,_,hl,hs,hz⟩ := t.2.2
   have eq : frame d msg = suffix := returned hs
   subst suffix
   exact ⟨first,mid,post,hl,sampled pr fuel hz⟩
+
+theorem recorded (h : Aligned d msg pr fuel attempts w log branch x c)
+    (ok : Passed w log (verify s pr fuel attempts branch) x) :
+    Recorded d msg pr fuel w log c :=
+  from_log _ _ _ _ _ _ _ _ _ _ (logged _ _ _ _ _ _ _ _ _ _ h ok)
 end
 end FormalProof4FHE.HasteBoots.WhirTerminalWire

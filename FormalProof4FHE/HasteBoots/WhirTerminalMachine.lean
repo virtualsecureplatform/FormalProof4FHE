@@ -36,11 +36,33 @@ def Link :=
     Aligned t.layout.left.data t.left pr fuel attempts w log (branch br st l) x t.layout.plan.left ∧
     Aligned t.layout.right.data t.right pr fuel attempts w log (branch ks st r) y t.layout.plan.right
 
-theorem connected (link : Link pr fuel attempts mode job) :
+def Logged :=
+  ∀ w, WhirLookupRegistration.Allowed pr fuel attempts br ks mode w → ∀ log st l x r y o,
+    Passed w log mode.initial (st,l) →
+    Passed w log (verify br pr fuel attempts (branch br st l)) x →
+    Passed w log (mode.second st l x) r →
+    Passed w log (verify ks pr fuel attempts (branch ks st r)) y →
+    Passed w log (mode.finish st l x r y) o →
+    let t := job (parent br ks st l r o)
+    WhirTerminalWire.Logged t.layout.left.data t.left pr fuel attempts w log (branch br st l) x t.layout.plan.left ∧
+    WhirTerminalWire.Logged t.layout.right.data t.right pr fuel attempts w log (branch ks st r) y t.layout.plan.right
+
+theorem of_link (link : Link pr fuel attempts mode job) :
+    Logged pr fuel attempts mode job := by
+  intro w allowed log st l x r y o hi hx hr hy ho
+  obtain ⟨left,right⟩ := link w allowed log st l x r y o hi hx hr hy ho
+  exact ⟨WhirTerminalWire.logged _ _ _ _ _ _ _ _ _ _ left hx,
+    WhirTerminalWire.logged _ _ _ _ _ _ _ _ _ _ right hy⟩
+
+theorem logged_connected (link : Logged pr fuel attempts mode job) :
     Connected pr fuel attempts mode (design job) := by
   intro w allowed log st l x r y o hi hx hr hy ho
   obtain ⟨left,right⟩ := link w allowed log st l x r y o hi hx hr hy ho
-  exact ⟨WhirTerminalWire.wired _ _ _ _ _ _ _ _ _ _ left,WhirTerminalWire.wired _ _ _ _ _ _ _ _ _ _ right⟩
+  exact ⟨⟨_,fun _ => left⟩,⟨_,fun _ => right⟩⟩
+
+theorem connected (link : Link pr fuel attempts mode job) :
+    Connected pr fuel attempts mode (design job) :=
+  logged_connected _ _ _ _ _ (of_link _ _ _ _ _ link)
 
 def Seen (w : World) (log : List Observation) (t : Job br ks n m k) :=
   Recorded t.layout.left.data t.left pr fuel w log t.layout.plan.left ∧
@@ -57,8 +79,8 @@ open WhirCacheAgreement (oldAt)
 open WhirEtaBase (Extraction cross)
 open WhirDeltaGroups (Separated)
 
-theorem accepted {w : World} {log : List Observation} {a : WhirAuxFork.Parent} {p : Wire k}
-    (conn : Link pr fuel attempts mode job)
+theorem logged_accepted {w : World} {log : List Observation} {a : WhirAuxFork.Parent} {p : Wire k}
+    (conn : Logged pr fuel attempts mode job)
     (ok : Passed w log (prepare (registered (design job)) (before pr fuel attempts br ks mode)) (a,p)) :
     Seen pr fuel w log (job a) := by
   obtain ⟨⟨pa,body⟩,h,last⟩ := WhirForkExecution.split ok
@@ -72,12 +94,18 @@ theorem accepted {w : World} {log : List Observation} {a : WhirAuxFork.Parent} {
   obtain ⟨o,ho,h⟩ := WhirForkExecution.split h
   rw [← (Prod.mk.inj (returned h)).1]
   obtain ⟨left,right⟩ := conn _ allowed _ _ _ _ _ _ _ hi hx hr hy ho
-  exact ⟨WhirTerminalWire.recorded _ _ _ _ _ _ _ _ _ _ left hx,
-    WhirTerminalWire.recorded _ _ _ _ _ _ _ _ _ _ right hy⟩
+  exact ⟨WhirTerminalWire.from_log _ _ _ _ _ _ _ _ _ _ left,
+    WhirTerminalWire.from_log _ _ _ _ _ _ _ _ _ _ right⟩
+
+theorem accepted {w : World} {log : List Observation} {a : WhirAuxFork.Parent} {p : Wire k}
+    (conn : Link pr fuel attempts mode job)
+    (ok : Passed w log (prepare (registered (design job)) (before pr fuel attempts br ks mode)) (a,p)) :
+    Seen pr fuel w log (job a) :=
+  logged_accepted _ _ _ _ _ (of_link _ _ _ _ _ conn) ok
 
 variable (ctx : Digest)
 variable [NeZero k] (q : ℕ) (after : WhirAuxFork.Parent → Wire k → Output k → Check Unit)
-theorem machine (link : Link pr fuel attempts mode job)
+theorem machine (link : Logged pr fuel attempts mode job)
     (markers : Fin 8 → WhirAuthenticatedChain.Slot (Machine k) (Option (Result k)))
     (cfg : WhirFinalPath.Setup (Machine k) (Option (Result k)) q g) (hq : q ≤ 2^128) :
     ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n + WhirCacheAgreement.risk q +
@@ -109,12 +137,12 @@ theorem machine (link : Link pr fuel attempts mode job)
           Valid (design job a).left (job a).layout.left.data (e.base 0) ∧
           Valid (design job a).right (job a).layout.right.data (e.base 0) := by
   obtain ⟨exc,size,good⟩ := WhirGkrLink.machine pr fuel attempts mode (design job) ctx q after
-    (connected pr fuel attempts mode job link) markers cfg hq
+    (logged_connected pr fuel attempts mode job link) markers cfg hq
   refine ⟨exc,size,?_⟩
   intro u out a p o pub prog st done old data i c aux P run
   have head := (WhirForkVerifier.segment pr pub q
     (prepare (registered (design job)) (before pr fuel attempts br ks mode)) fuel after u a p o done).1
-  have seen := accepted pr fuel attempts mode job link head
+  have seen := logged_accepted pr fuel attempts mode job link head
   obtain ⟨l,r,metadata,e,cross',term,zero,ok,left,right,verified⟩ := good u out a p o done run
   exact ⟨seen,l,r,metadata,e,cross',term,zero,ok,left,right,verified,
     WhirTerminalCircuit.terminal (job a).layout _ _ zero⟩
