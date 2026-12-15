@@ -178,6 +178,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGenerated
 import all FormalProof4FHE.HasteBoots.WhirHonestRoutes
 import all FormalProof4FHE.HasteBoots.WhirHonestStagePair
 import all FormalProof4FHE.HasteBoots.WhirHonestPrelude
+import all FormalProof4FHE.HasteBoots.WhirHonestCodeword
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15259,3 +15260,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrelude.transcript' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPrelude.transcript
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCodeword.nonzero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCodeword.nonzero
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCodeword.distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCodeword.distinct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCodeword.degree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCodeword.degree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCodeword.evaluate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCodeword.evaluate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCodeword.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCodeword.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCodeword.recover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCodeword.recover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCodeword.exact_word' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCodeword.exact_word
