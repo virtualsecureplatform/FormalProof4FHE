@@ -37,6 +37,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundFinal
 import all FormalProof4FHE.HasteBoots.WhirRoundCascade
 import all FormalProof4FHE.HasteBoots.WhirRoundSources
 import all FormalProof4FHE.HasteBoots.WhirRoundOrigins
+import all FormalProof4FHE.HasteBoots.WhirRoundExecuted
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10899,3 +10900,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundOrigins.later' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundOrigins.later
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundExecuted.prepared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundExecuted.prepared
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundExecuted.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundExecuted.simultaneous
