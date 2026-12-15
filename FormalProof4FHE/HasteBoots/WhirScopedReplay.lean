@@ -343,20 +343,21 @@ theorem binding_eq {a b : Cache} (lc rc : Digest)
   simp only [WhirWireAudit.binding,WhirMainWire.Bound,left,right,ml,mr]
 
 set_option maxHeartbeats 600000 in
-theorem report_eq
+theorem reportVia_eq
+    (select : ∀ {f : WhirEtaTransfer.Frame}, (WhirEtaBase.Extraction f → Prop) → Prop)
     (eq : record (WhirRepresentative.step k) run q (eta pr ctx lg rg lc rc) v =
       record (WhirRepresentative.step k) run q (eta pr ctx lg rg lc rc) u)
     (a : Parent) (p : Wire k) (o : Output k)
     (hit : (history (WhirRepresentative.step k) q run v).1 = .inr (some (a,p,o))) :
-    ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg run v a p o ↔
-    ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg run u a p o := by
+    WhirWireAudit.reportVia (index := index) l z pow18 pr q reg ctx lg rg select run v a p o ↔
+    WhirWireAudit.reportVia (index := index) l z pow18 pr q reg ctx lg rg select run u a p o := by
   obtain ⟨hist,mem⟩ := stable _ _ _ _ (le_refl q) eq
   have ag (x : Input) (h : finalKeys (lg (root a)) (rg (root a)) lc rc x) :=
     mem x (.inl (by rw [← hist,hit]; exact h))
   have nodes := fun x h => ag x (.inl h)
   have left := columns (lg (root a)) nodes (fun x h => ag x (.inr (.inl h)))
   have right := columns (rg (root a)) nodes (fun x h => ag x (.inr (.inr (.inl h))))
-  unfold ExtractionReport
+  unfold WhirWireAudit.reportVia
   dsimp only
   have old := prior _ _ _ _ eq pr WhirSharedSumcheck.etaTag o.preEta ctx (by rw [← hist,hit]; rfl)
     (by rw [← hist,hit]; rfl)
@@ -375,11 +376,23 @@ theorem report_eq
   have R := result_eq (n := n) (m := m) (index := index) (pr := pr) (u := u) (v := v)
     (WhirRepresentative.step k) run q
     (WhirRootRegistration.second reg) rg i.commitments
-  apply exists_congr
-  intro e
+  apply iff_of_eq
+  apply congrArg
+  funext e
   erw [L _ _ _ _ _ hist left,R _ _ _ _ _ hist right]
+  apply propext
   simp only [WhirAddressIdentity.Proven,WhirExtractionReplay.located_iff hist]
   rfl
+
+set_option maxHeartbeats 600000 in
+theorem report_eq
+    (eq : record (WhirRepresentative.step k) run q (eta pr ctx lg rg lc rc) v =
+      record (WhirRepresentative.step k) run q (eta pr ctx lg rg lc rc) u)
+    (a : Parent) (p : Wire k) (o : Output k)
+    (hit : (history (WhirRepresentative.step k) q run v).1 = .inr (some (a,p,o))) :
+    ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg run v a p o ↔
+    ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg run u a p o := by
+  exact reportVia_eq l z pow18 reg ctx lg rg run (fun P => Exists P) eq a p o hit
 
 end
 

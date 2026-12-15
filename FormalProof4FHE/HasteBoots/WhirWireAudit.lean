@@ -134,8 +134,10 @@ theorem receipts (w : World) (a : Parent) (p : Wire k) (o : Output k)
   exact ⟨WhirMainWire.execution (step k) _ w lc fuel pr (bits pow18) x _ _ _ (wl a) left one,
     WhirMainWire.execution (step k) _ w rc fuel pr (bits pow18) y _ _ _ (wr a) right two⟩
 
-/-- The same extraction witnesses all circuit checks and both circuit identities. -/
-def ExtractionReport (prog : WhirForkExecution.Check (WhirForkVerifier.Result k)) (w : World)
+/-- Parameterize the witness quantifier so replay can preserve the
+specific polynomial and memory data used for every check. -/
+def reportVia (select : ∀ {f : WhirEtaTransfer.Frame}, (Extraction f → Prop) → Prop)
+    (prog : WhirForkExecution.Check (WhirForkVerifier.Result k)) (w : World)
     (a : Parent) (p : Wire k) (o : Output k) :=
   let packets := packets reg
   let left := source (first reg) (fun par => lg par.aux)
@@ -151,7 +153,7 @@ def ExtractionReport (prog : WhirForkExecution.Check (WhirForkVerifier.Result k)
   let aux := WhirFinalPath.Setup.build q cfg
   let P := pack i old d o.beta
   (∀ j, WhirMultiProof.metadata i.commitments.ctx old (i.commitments.roots j) = p.groups j) ∧
-  ∃ e : Extraction (P.frame aux.first.toConfig),
+  select (fun e : Extraction (P.frame aux.first.toConfig) =>
     (cross e P.weights P.sent).actual = P.sent ∧
     ((terminal c (result o.batch)).bind (e.base 0) (e.base 3)).Consistent ∧
     (∀ j, (c.equations j).value (e.base 0) (e.base 3) = 0) ∧
@@ -167,7 +169,12 @@ def ExtractionReport (prog : WhirForkExecution.Check (WhirForkVerifier.Result k)
     Result right pr machineStep prog q index w i.commitments _ _
       (stages a).right (e.base 0) (e.base 2) ∧
     Proven (packets a).left pr machineStep prog q index w i.commitments (e.base 0) (e.base 1) ∧
-    Proven (packets a).right pr machineStep prog q index w i.commitments (e.base 0) (e.base 2)
+    Proven (packets a).right pr machineStep prog q index w i.commitments (e.base 0) (e.base 2))
+
+/-- The same extraction witnesses all circuit checks and both circuit identities. -/
+def ExtractionReport (prog : WhirForkExecution.Check (WhirForkVerifier.Result k)) (w : World)
+    (a : Parent) (p : Wire k) (o : Output k) :=
+  reportVia (index := index) l z pow18 pr q reg ctx lg rg (fun P => Exists P) prog w a p o
 
 /-- Terminal observations and both GKR traces can be recovered before
 invoking any extraction bound. -/

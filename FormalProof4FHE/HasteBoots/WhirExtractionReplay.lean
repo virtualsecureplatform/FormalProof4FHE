@@ -105,7 +105,7 @@ theorem report_eq
     ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg run v a p o ↔
     ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg run u a p o := by
   obtain ⟨hist,mem⟩ := WhirMerkleCache.stable _ _ (le_refl q) _ _ eq
-  unfold ExtractionReport
+  unfold ExtractionReport WhirWireAudit.reportVia
   dsimp only
   erw [old_eq eq]
   simp only [WhirLiftFreeze.Result,WhirAddressIdentity.Proven,located_iff hist,mem]
