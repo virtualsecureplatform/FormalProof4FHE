@@ -1,0 +1,155 @@
+namespace lift_budget.MultWeights
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open Coordinates (Row ext4 decode replaceAt)
+open ExtensionRows (blank)
+open Transpose (stored)
+open alloc.vec (Vec)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+def unit (d : Fin 4) := replaceAt blank d 1#u64
+
+theorem basis_value (d : Fin 4) : decode (unit d) = basis d := by
+  have one : stored 1#u64 = 1 := by
+    change (↑(1 : ℕ) : NativeFields.Goldilocks) = 1
+    simp
+  apply basis.equivFun.injective
+  funext j
+  rw [← QuerySeed.coordinate,basis.equivFun_self,unit,replaceAt,Coordinates.assemble_read]
+  by_cases same : d = j
+  · subst j
+    rw [Function.update_self,one,ite_eq_left rfl]
+  · rw [Function.update_of_ne (Ne.symm same),blank,Coordinates.assemble_read,
+      QuerySelect.zero,ite_eq_right same]
+
+def entry (i : ℕ) := if h : i < 4 then unit ⟨i,h⟩ else blank
+
+theorem fill (orig : Vec Row) (room : orig.val.length+4 ≤ Usize.max)
+    (v : Vec Row) (d : Usize) (le : d.val ≤ 4)
+    (h : v.val = orig.val ++ (List.range d.val).map entry) :
+    ∃ out, extend_mult_weights_loop ext4 v blank 1#u64 d = ok out ∧
+      out.val = orig.val ++ (List.range 4).map entry := by
+  have four : (4#usize).val = 4 := by decide
+  have deg : BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.D 4#usize ops =
+      4#usize := by
+    unfold BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.D
+    rfl
+  induction rem : 4-d.val generalizing v d with
+  | zero =>
+    have done : ¬ d < 4#usize := by change ¬ d.val < (4#usize).val;omega
+    refine ⟨v,?_,by rwa [show d.val = 4 by omega] at h⟩
+    unfold extend_mult_weights_loop
+    rw [loop]
+    simp only [extend_mult_weights_loop.body,bind_tc_ok,deg,ite_eq_right done]
+  | succ n ih =>
+    have lt : d.val < 4 := by omega
+    have go : d < 4#usize := by change d.val < (4#usize).val;omega
+    have write : BinomialExtensionField.Insts.Lift_budgetAbstractExtensionField.with_base_component
+        ops blank d 1#u64 = ok (entry d.val) := by
+      rw [entry,dite_eq_left lt]
+      exact Coordinates.write_component blank d 1#u64 lt
+    obtain ⟨w,ew,hw⟩ := WP.spec_imp_exists (Vec.push_spec v (entry d.val)
+      (by rw [h,List.length_append,List.length_map,List.length_range];omega))
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := d) (y := 1#usize) (by omega))
+    rw [one] at vn
+    obtain ⟨out,tail,post⟩ := ih w next (by omega)
+      (by rw [hw,h,vn,List.range_succ,List.map_append,List.append_assoc];rfl) (by omega)
+    refine ⟨out,?_,post⟩
+    unfold extend_mult_weights_loop
+    rw [loop]
+    unfold extend_mult_weights_loop.body
+    simpa only [extend_mult_weights_loop,extend_mult_weights_loop.body,bind_tc_ok,deg,
+      ite_eq_left go,write,ew,en] using tail
+
+
+/-- Value-level specification of TransparentWrapper::peel_slice. -/
+def peel (v : Vec Row) : Slice (Array U64 4#usize) :=
+  ⟨v.val.map (fun r => r.value),by rw [List.length_map];exact v.property⟩
+
+theorem layout {m : ℕ} (v : Vec Row) (w : Fin m → K)
+    (h : v.val.map decode = List.ofFn w) :
+    (peel v).val.length = m ∧ Dot160.Weights (peel v) w := by
+  have len := congrArg List.length h
+  rw [List.length_map,List.length_ofFn] at len
+  refine ⟨by simp [peel,len],?_⟩
+  intro j d
+  have lt : j.val < v.val.length := by omega
+  let r := v.val[j.val]'lt
+  have eq : decode r = w j := by
+    have e := congrArg (fun l : List K => l[j.val]?) h
+    simp only [List.getElem?_map,List.getElem?_eq_getElem lt,Option.map_some,
+      List.getElem?_ofFn,j.isLt,dite_true] at e
+    exact Option.some.inj e
+  have hd : d.val < r.value.val.length := by rw [Coordinates.row_length];exact d.isLt
+  rw [Dot160.weight,peel,List.getElem?_map,List.getElem?_eq_getElem lt,Option.map_some]
+  change stored (r.value.val[d.val]?.getD 0#u64) = _
+  rw [List.getElem?_eq_getElem hd,Option.getD_some,← eq]
+  exact QuerySeed.coordinate r d
+
+theorem extend (q : Diagonal.Mult) (v : Vec Row) (h : v.val.map decode = List.ofFn q.weights) :
+    ∃ out, extend_mult_weights ops ext4 v blank 1#u64 = ok out ∧
+      out.val.map decode = List.ofFn q.full ∧
+      (peel out).val.length = q.count+4 ∧ Dot160.Weights (peel out) q.full := by
+  have len := congrArg List.length h
+  rw [List.length_map,List.length_ofFn] at len
+  have room : v.val.length+4 ≤ Usize.max := by rw [len];exact q.fit.trans (by scalar_tac)
+  obtain ⟨out,eo,ho⟩ := fill v room v 0#usize (by decide) (by simp)
+  have eq : out.val.map decode = List.ofFn q.full := by
+    rw [ho,List.map_append,h,Diagonal.Mult.full,List.ofFn_fin_append]
+    congr 1
+    apply List.ext_getElem
+    · simp
+    intro i hi _
+    have lt : i < 4 := by simpa using hi
+    rw [List.getElem_map,List.getElem_map,List.getElem_range,entry,dite_eq_left lt,
+      basis_value,List.getElem_ofFn]
+  exact ⟨out,eo,eq,layout out q.full eq⟩
+
+open AuxComplete (run)
+open WhirStageWeights (usable)
+open AuxFour (Stage)
+
+/-- From the initial weights to the reduced claim. Both callers use the same
+extension loop. The two length checks follow from the calibrated layout. -/
+theorem multiplicity {S : Type} (draw : core.ops.function.FnMut S Unit U64)
+    (states : ℕ → S) (tape : ℕ → U64) (mult aux : Slice U64)
+    (a : WhirOtp.Memory) (q : Diagonal.Mult) (start index : Usize) (s : Stage)
+    (tag : index.val = s.val) (data : MaskRead.represents aux a)
+    (count : mult.val.length = q.count) (space : start.val+(q.count+4) ≤ usable)
+    (calls : AuxComplete.draws draw states tape (32768-(q.count+4)))
+    (v : Vec Row) (weights : v.val.map decode = List.ofFn q.weights) :
+    ∃ extended len stop b w out,
+      extend_mult_weights ops ext4 v blank 1#u64 = ok extended ∧
+      extended.val.map decode = List.ofFn q.full ∧
+      extended.val.length = q.count+4 ∧ extended.val.length ≤ usable ∧
+      mult.len + 4#usize = ok len ∧
+      borrow_aux aux start len auxLimit = ok (.Ok (start,b),stop) ∧
+      stop.val = start.val + (q.count+4) ∧
+      masked_mult_words ops MultWords.add mult b 32768#usize = ok w ∧
+      run draw states w index = ok (out,states (32768-(q.count+4))) ∧
+      out.val.length = 32768 ∧
+      Dot160.Computes (peel extended) (Vec.deref out) extended.len (MultWords.expected mult a start.val q) := by
+  obtain ⟨extended,ee,he,size,hw⟩ := extend q v weights
+  obtain ⟨len,stop,b,w,out,el,eb,vs,ew,eo,ol,computed⟩ :=
+    Dot160.multiplicity draw states tape mult aux a q start index s tag data count space
+      calls (peel extended) size hw
+  have length : extended.val.length = q.count+4 := by
+    simpa only [peel,List.length_map] using size
+  have same : (peel extended).len = extended.len := by
+    apply UScalar.eq_of_val_eq
+    change (peel extended).val.length = extended.val.length
+    exact size.trans length.symm
+  rw [same] at computed
+  exact ⟨extended,len,stop,b,w,out,ee,he,length,by omega,el,eb,vs,ew,eo,ol,computed⟩
+
+end
+end lift_budget.MultWeights
+
+#print axioms lift_budget.MultWeights.basis_value
+#print axioms lift_budget.MultWeights.fill
+#print axioms lift_budget.MultWeights.layout
+#print axioms lift_budget.MultWeights.extend
+#print axioms lift_budget.MultWeights.multiplicity

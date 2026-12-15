@@ -340,10 +340,14 @@ def extract_gold(source):
         part(r"^fn goldilocks_dot_base_160<.*?^}", ext),
         part(r"^    fn specialized_dot_base\(ws: &\[\[Self; 4\]\].*?^    }", ext),
         part(r"^    fn dot_base\(.*?^    }", binomial),
+        part(r"^use bytemuck::TransparentWrapper;", binomial),
+        part(r"^#\[derive\(Copy, Clone,[^\n]+TransparentWrapper\)\]\n#\[repr\(transparent\)\]\n"
+             r"pub struct BinomialExtensionField<.*?^}", binomial),
+        part(r"^    fn one\(\) -> Self \{.*?^    }", field),
         part(r"^    fn new\(value: Self::Value\) -> Self \{.*?^    }", field),
     ]
     if hashlib.sha256("\n".join(dot_callers).encode()).hexdigest() != (
-        "ea395020ef48dc49a54a6a10b8f6c8623a059f54a0cbd5dd3373f1e24c17d4f7"
+        "7209e91c215bbbcfe8cda8322e82c56fdeb3e9dd37f45f75f8c6c2f601ba6f23"
     ):
         raise SystemExit("Review wide dot dispatch, length guard and Goldilocks constructor")
     wide = [part(r"^type Dot160 = .*?;", ext)]
@@ -1046,7 +1050,9 @@ def extract_aux(path):
         ("AuxZkProver::commit_masked_mult", r"^    pub fn commit_masked_mult[(<].*?^    }",
          "3072c69889584bef93bffc43c02ea80509d4010b71e281aa285bc602a0609391"),
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
-         "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
+         "8bca7c70d4187fe1b6a8ffb5aa70a2eb35f0527a77493ac445abc5b522b2220c"),
+        ("AuxZkVerifier::set_mult_weights", r"^    pub fn set_mult_weights\(\n.*?^    }",
+         "e2b84fcdaff3d6e92c4d02d616ec31005dd7a41c0ac81d6922d0d7044dbb31d7"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
          "97bf804dd07ef7493375f1e79a5d650bb75feabbe288e41e41fb5515e5145dad"),
         ("auxiliary verify", r"^    pub fn verify[(<].*?^    }",
@@ -1096,7 +1102,7 @@ def extract_aux(path):
         record, = re.findall(rf"^(?:pub )?struct {name}<EF: Field>.*?^}}", source, re.M | re.S)
         parts.append(record.replace("EF: Field", "EF"))
     for name in ("eval_terms", "gate_values", "gate_columns", "gate_words", "padded_gate_words",
-                 "complete_aux_table", "masked_mult_words"):
+                 "complete_aux_table", "masked_mult_words", "extend_mult_weights"):
         fn, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
         parts.append(fn)
     layer, = re.findall(r"^    pub struct ZkLayerMask<EF: Field>.*?^    }", gkr, re.M | re.S)
@@ -1419,6 +1425,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxComplete.lean.in").read_text()
       + "\n" + proof.with_name("LiftMultWords.lean.in").read_text()
       + "\n" + proof.with_name("LiftDot160.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMultWeights.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1802,6 +1809,8 @@ def main():
         "Dot160.add", "Dot160.finish", "Dot160.read", "Dot160.next",
         "Dot160.step", "Dot160.inner", "Dot160.outer", "Dot160.rows",
         "Dot160.quartic", "Dot160.multiplicity",
+        "MultWeights.basis_value", "MultWeights.fill", "MultWeights.layout", "MultWeights.extend",
+        "MultWeights.multiplicity",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",
