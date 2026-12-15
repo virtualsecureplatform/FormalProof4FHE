@@ -1357,6 +1357,16 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirGroundLaw.ordered",
+    "WhirGroundLaw.raw",
+    "WhirGroundLaw.uniform",
+    "WhirGroundLaw.post",
+    "WhirGroundLaw.joint",
+    "WhirGroundLaw.measurable_choice",
+    "WhirGroundLaw.measurable_exhausted",
+    "WhirGroundLaw.success",
+    "WhirGroundLaw.list_law",
+    "WhirGroundLaw.agreement",
     "WhirGroundQueries.follow",
     "WhirGroundQueries.found",
     "WhirGroundQueries.seeded",
@@ -1565,6 +1575,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirLifetimeGuard\n"
         "import FormalProof4FHE.HasteBoots.WhirPowRetries\n"
         "import FormalProof4FHE.HasteBoots.WhirGroundQueries\n"
+        "import FormalProof4FHE.HasteBoots.WhirGroundLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1723,6 +1734,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirLifetimeGuard '
          'FormalProof4FHE.HasteBoots.WhirPowRetries '
          'FormalProof4FHE.HasteBoots.WhirGroundQueries '
+         'FormalProof4FHE.HasteBoots.WhirGroundLaw '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

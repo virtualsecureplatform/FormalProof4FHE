@@ -8,6 +8,7 @@ import all FormalProof4FHE.HasteBoots.WhirLifetimeSearch
 import all FormalProof4FHE.HasteBoots.WhirLifetimeGuard
 import all FormalProof4FHE.HasteBoots.WhirPowRetries
 import all FormalProof4FHE.HasteBoots.WhirGroundQueries
+import all FormalProof4FHE.HasteBoots.WhirGroundLaw
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10420,3 +10421,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirGroundQueries.exact_failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirGroundQueries.exact_failure
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundLaw.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundLaw.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundLaw.list_law' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundLaw.list_law
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundLaw.agreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundLaw.agreement
