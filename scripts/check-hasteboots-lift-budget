@@ -1357,6 +1357,14 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirRoundDistribution.injective",
+    "WhirRoundDistribution.uniform",
+    "WhirRoundDistribution.next_list",
+    "WhirRoundDistribution.history_step",
+    "WhirRoundDistribution.measurable",
+    "WhirRoundDistribution.slice_mass",
+    "WhirRoundDistribution.exact_history",
+    "WhirRoundDistribution.stopped_history",
     "WhirRoundCompletion.stopped_eq",
     "WhirRoundCompletion.one",
     "WhirRoundCompletion.negligible",
@@ -1652,6 +1660,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirSequentialQueries\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundSequence\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundCompletion\n"
+        "import FormalProof4FHE.HasteBoots.WhirRoundDistribution\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1818,6 +1827,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirSequentialQueries '
          'FormalProof4FHE.HasteBoots.WhirRoundSequence '
          'FormalProof4FHE.HasteBoots.WhirRoundCompletion '
+         'FormalProof4FHE.HasteBoots.WhirRoundDistribution '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '
