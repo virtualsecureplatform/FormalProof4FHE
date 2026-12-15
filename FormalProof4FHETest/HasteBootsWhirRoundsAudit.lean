@@ -69,6 +69,7 @@ import all FormalProof4FHE.HasteBoots.WhirVerifierKeys
 import all FormalProof4FHE.HasteBoots.WhirNonceEnvelope
 import all FormalProof4FHE.HasteBoots.WhirIndexPool
 import all FormalProof4FHE.HasteBoots.WhirIndexMiner
+import all FormalProof4FHE.HasteBoots.WhirAcceptTransfer
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13050,3 +13051,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirVerifierKeys.distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirVerifierKeys.distinct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.project' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.project
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.injective
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.sep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.sep
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.stream' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.stream
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.bytes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.dominated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.dominated
