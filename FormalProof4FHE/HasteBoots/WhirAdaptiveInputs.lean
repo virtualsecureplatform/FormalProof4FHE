@@ -157,19 +157,23 @@ variable (off : Input → ℕ) (needle : Input → Fin n → Byte) (base : Progr
 def override := OracleProgram.bind p fun x =>
   WhirSelectionProfile.overrideOn base x (off x) (needle x) (exceptional x)
 
-theorem override_bound (q : ℕ) (cost : Budget p q) :
+def trigger (x : Input) := blockTest x (off x) (needle x)
+
+theorem trigger_local : ∀ x, ∀ c ∈ (trigger off needle x).coords, ∃ i, c = .inl (x,i) := by
+  intro x c mc
+  obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp mc
+  exact ⟨_,rfl⟩
+
+theorem trigger_mass (x : Input) :
+    law (trigger off needle x).hit = (256 : ENNReal)⁻¹ ^ n := by
+  have eq : (trigger off needle x).hit = {w | block w x (off x) n = needle x} :=
+    Set.ext (block_hit x _ _)
+  rw [eq,WhirSelectionProfile.block_mass]
+
+theorem override_event :
     law (WhirLogSelection.failure (override p off needle base exceptional)) ≤
-      law (WhirLogSelection.failure base) + q * (256 : ENNReal)⁻¹ ^ n := by
-  let test := fun x => blockTest x (off x) (needle x)
-  have loc : ∀ x, ∀ c ∈ (test x).coords, ∃ i, c = .inl (x,i) := by
-    intro x c mc
-    obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp mc
-    exact ⟨_,rfl⟩
-  have mass (x : Input) : law (test x).hit ≤ (256 : ENNReal)⁻¹ ^ n := by
-    have eq : (test x).hit = {w | block w x (off x) n = needle x} :=
-      Set.ext (block_hit x _ _)
-    rw [eq,WhirSelectionProfile.block_mass]
-  refine le_trans ?_ (add_le_add le_rfl (search p test loc q cost _ mass))
+      law (WhirLogSelection.failure base) +
+        law {w | w ∈ (trigger off needle (run p (shared w)).run.1).hit} := by
   apply WhirSelectionProfile.fallback
   intro w outside
   let x := (run p (shared w)).run.1
@@ -179,6 +183,13 @@ theorem override_bound (q : ℕ) (cost : Budget p q) :
   change (run (if bytes (shared w) x (off x) n = List.ofFn (needle x)
     then exceptional x else base) (shared w)).run.1 = _
   rw [ite_eq_right no]
+
+theorem override_bound (q : ℕ) (cost : Budget p q) :
+    law (WhirLogSelection.failure (override p off needle base exceptional)) ≤
+      law (WhirLogSelection.failure base) + q * (256 : ENNReal)⁻¹ ^ n := by
+  exact (override_event p off needle base exceptional).trans
+    (add_le_add le_rfl (search p _ (trigger_local off needle) q cost _
+      (fun x => (trigger_mass off needle x).le)))
 
 end
 end FormalProof4FHE.HasteBoots.WhirAdaptiveInputs

@@ -3,6 +3,7 @@ import all FormalProof4FHE.HasteBoots.WhirSelectionProfile
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveSearch
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveInputs
 import all FormalProof4FHE.HasteBoots.WhirSearchSurvival
+import all FormalProof4FHE.HasteBoots.WhirSearchWork
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10303,3 +10304,34 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirSearchSurvival.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirSearchSurvival.automatic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSearchWork.work' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSearchWork.work
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSearchWork.geometric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSearchWork.geometric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSearchWork.finite_search' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSearchWork.finite_search
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSearchWork.override_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSearchWork.override_bound
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle OracleProgram WhirAdaptiveInputs WhirSearchWork
+
+-- No external bound on the depth of the program or its number of queries.
+example (p : Program Input) (half : 1 / 2 ≤ law (passes p 64)) :
+    131072 ≤ WhirSearchSurvival.average (powTest 64) p nominate := by
+  have h : law (passes p 64) * 2^18 ≤ WhirSearchSurvival.average (powTest 64) p nominate :=
+    work p 18 (.inr rfl)
+  refine le_trans ?_ ((mul_le_mul_of_nonneg_right half (show (0 : ENNReal) ≤ 2^18 from zero_le)).trans h)
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  norm_num
+
+end

@@ -1357,6 +1357,14 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirSearchWork.separate",
+    "WhirSearchWork.cap",
+    "WhirSearchWork.search",
+    "WhirSearchWork.calibration",
+    "WhirSearchWork.work",
+    "WhirSearchWork.geometric",
+    "WhirSearchWork.finite_search",
+    "WhirSearchWork.override_bound",
     "WhirSearchSurvival.preimage",
     "WhirSearchSurvival.measurable",
     "WhirSearchSurvival.untouched",
@@ -1380,6 +1388,8 @@ EXTRA = [
     "WhirAdaptiveInputs.calibrated",
     "WhirAdaptiveInputs.block_hit",
     "WhirAdaptiveInputs.adaptive_match",
+    "WhirAdaptiveInputs.trigger_local", "WhirAdaptiveInputs.trigger_mass",
+    "WhirAdaptiveInputs.override_event",
     "WhirAdaptiveInputs.override_bound",
     "WhirAdaptiveSearch.partition",
     "WhirAdaptiveSearch.charge_mass",
@@ -1489,6 +1499,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveInputs\n"
         "import FormalProof4FHE.HasteBoots.WhirSearchSurvival\n"
+        "import FormalProof4FHE.HasteBoots.WhirSearchWork\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1642,6 +1653,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveInputs '
          'FormalProof4FHE.HasteBoots.WhirSearchSurvival '
+         'FormalProof4FHE.HasteBoots.WhirSearchWork '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '
