@@ -297,6 +297,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSeedReader
 import all FormalProof4FHE.HasteBoots.WhirHonestSeedRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderBranch
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderFixed
+import all FormalProof4FHE.HasteBoots.WhirHonestReaderReplay
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17138,3 +17139,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.sources' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderFixed.sources
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderReplay.compatible
