@@ -292,6 +292,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRegistryRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestLocalReader
 import all FormalProof4FHE.HasteBoots.WhirHonestRegistryWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestRegistryComplete
+import all FormalProof4FHE.HasteBoots.WhirHonestSeedRows
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17057,3 +17058,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryComplete.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryComplete.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeedRows.blank' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeedRows.blank
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeedRows.preserved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeedRows.preserved
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeedRows.exact_test' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeedRows.exact_test
