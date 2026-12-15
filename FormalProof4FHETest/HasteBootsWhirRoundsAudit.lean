@@ -35,6 +35,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundUnpack
 import all FormalProof4FHE.HasteBoots.WhirRoundAlpha
 import all FormalProof4FHE.HasteBoots.WhirRoundFinal
 import all FormalProof4FHE.HasteBoots.WhirRoundCascade
+import all FormalProof4FHE.HasteBoots.WhirRoundSources
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10877,3 +10878,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCascade.cascade' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundCascade.cascade
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundSources.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundSources.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundSources.recover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundSources.recover
