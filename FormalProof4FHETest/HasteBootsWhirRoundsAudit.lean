@@ -86,6 +86,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsWord
 import all FormalProof4FHE.HasteBoots.WhirPbsWitness
 import all FormalProof4FHE.HasteBoots.WhirPbsHonest
 import all FormalProof4FHE.HasteBoots.WhirPbsAssignment
+import all FormalProof4FHE.HasteBoots.WhirGateFrame
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13523,3 +13524,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsAssignment.constructed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsAssignment.constructed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateFrame.coordinate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateFrame.coordinate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateFrame.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateFrame.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateFrame.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateFrame.unique
