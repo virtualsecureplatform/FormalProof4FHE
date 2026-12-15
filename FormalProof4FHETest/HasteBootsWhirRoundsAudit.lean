@@ -66,6 +66,7 @@ import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirUnrestricted
 import all FormalProof4FHE.HasteBoots.WhirSelectionDensity
 import all FormalProof4FHE.HasteBoots.WhirCompactSelection
+import all FormalProof4FHE.HasteBoots.WhirDisclosure
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11510,3 +11511,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCompactSelection.mixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCompactSelection.mixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDisclosure.scaled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDisclosure.scaled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDisclosure.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDisclosure.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDisclosure.local_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDisclosure.local_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDisclosure.low' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDisclosure.low
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDisclosure.allowance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDisclosure.allowance
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDisclosure.branch_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDisclosure.branch_bound
