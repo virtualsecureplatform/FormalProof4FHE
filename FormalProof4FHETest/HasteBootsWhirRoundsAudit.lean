@@ -121,6 +121,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestInitial
 import all FormalProof4FHE.HasteBoots.WhirHonestResponse
 import all FormalProof4FHE.HasteBoots.WhirHonestFirst
 import all FormalProof4FHE.HasteBoots.WhirHonestStage
+import all FormalProof4FHE.HasteBoots.WhirHonestChain
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14210,3 +14211,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStage.failed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStage.failed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChain.size1' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChain.size1
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChain.size2' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestChain.size2
