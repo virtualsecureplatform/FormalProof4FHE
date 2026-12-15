@@ -143,6 +143,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestColumns
 import all FormalProof4FHE.HasteBoots.WhirHonestCounts
 import all FormalProof4FHE.HasteBoots.WhirHonestLookup
 import all FormalProof4FHE.HasteBoots.WhirHonestFractions
+import all FormalProof4FHE.HasteBoots.WhirHonestEntries
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14548,3 +14549,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFractions.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFractions.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEntries.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEntries.member
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEntries.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEntries.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEntries.root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEntries.root
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEntries.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEntries.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEntries.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEntries.checks
