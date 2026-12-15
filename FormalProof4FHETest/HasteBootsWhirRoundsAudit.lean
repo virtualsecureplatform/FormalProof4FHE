@@ -283,6 +283,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMatch
 import all FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestRegistryUpdate
+import all FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16956,3 +16957,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryUpdate.packet' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryUpdate.packet
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.available' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.available
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.other' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.other
