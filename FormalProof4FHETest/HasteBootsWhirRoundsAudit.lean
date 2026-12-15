@@ -110,6 +110,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestBase
 import all FormalProof4FHE.HasteBoots.WhirHonestRound
 import all FormalProof4FHE.HasteBoots.WhirHonestDraw
 import all FormalProof4FHE.HasteBoots.WhirRoundFailure
+import all FormalProof4FHE.HasteBoots.WhirHonestFinal
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14035,3 +14036,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFailure.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundFailure.first
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFinal.shape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFinal.shape
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFinal.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFinal.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFinal.comparisons' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFinal.comparisons
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFinal.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFinal.verified
