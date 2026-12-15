@@ -251,6 +251,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPaddingRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarLoss
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16540,3 +16541,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarLoss.missing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarLoss.missing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarLoss.posterior' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarLoss.posterior
