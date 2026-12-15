@@ -160,6 +160,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSeparation
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrRows
 import all FormalProof4FHE.HasteBoots.WhirHonestTerminalRows
 import all FormalProof4FHE.HasteBoots.WhirHonestBaseRows
+import all FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14897,3 +14898,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseRows.assembledValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseRows.assembledValid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.linear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.linear
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.blank' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.blank
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.base' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.base
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.separated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.separated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit.compiled
