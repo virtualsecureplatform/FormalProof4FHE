@@ -91,6 +91,7 @@ import all FormalProof4FHE.HasteBoots.WhirOpenLimit
 import all FormalProof4FHE.HasteBoots.WhirNonceSelector
 import all FormalProof4FHE.HasteBoots.WhirNonceOverlap
 import all FormalProof4FHE.HasteBoots.WhirNonceBill
+import all FormalProof4FHE.HasteBoots.WhirNonceWindow
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12367,3 +12368,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.compact_bill' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.compact_bill
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceWindow.amount' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceWindow.amount
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceWindow.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceWindow.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceWindow.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceWindow.risk
