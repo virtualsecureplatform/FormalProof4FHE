@@ -58,6 +58,7 @@ import all FormalProof4FHE.HasteBoots.WhirCommandPrice
 import all FormalProof4FHE.HasteBoots.WhirScaledPrice
 import all FormalProof4FHE.HasteBoots.WhirScaledSelection
 import all FormalProof4FHE.HasteBoots.WhirScaledPool
+import all FormalProof4FHE.HasteBoots.WhirScaledMiner
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -12752,7 +12753,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirScaledPool.criterion
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledPool.counts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledPool.counts' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirScaledPool.counts
 
@@ -12775,3 +12776,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirScaledPool.family' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirScaledPool.family
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledMiner.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirScaledMiner.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledMiner.split_window' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirScaledMiner.split_window
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledMiner.early_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirScaledMiner.early_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledMiner.counts' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirScaledMiner.counts
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirScaledMiner.routed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirScaledMiner.routed

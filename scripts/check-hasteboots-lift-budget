@@ -1731,6 +1731,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirScaledMiner.risk",
+    "WhirScaledMiner.split_window",
+    "WhirScaledMiner.early_risk",
+    "WhirScaledMiner.counts",
+    "WhirScaledMiner.routed",
     "WhirScaledPool.criterion",
     "WhirScaledPool.counts",
     "WhirScaledPool.each",
@@ -2343,6 +2348,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirScaledPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirScaledSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirScaledPool\n"
+        "import FormalProof4FHE.HasteBoots.WhirScaledMiner\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2598,6 +2604,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirScaledPrice '
          'FormalProof4FHE.HasteBoots.WhirScaledSelection '
          'FormalProof4FHE.HasteBoots.WhirScaledPool '
+         'FormalProof4FHE.HasteBoots.WhirScaledMiner '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
