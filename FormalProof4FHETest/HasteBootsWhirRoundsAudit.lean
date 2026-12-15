@@ -76,6 +76,7 @@ import all FormalProof4FHE.HasteBoots.WhirInputSwitch
 import all FormalProof4FHE.HasteBoots.WhirSwitchLogs
 import all FormalProof4FHE.HasteBoots.WhirSwitchWork
 import all FormalProof4FHE.HasteBoots.WhirInputDegree
+import all FormalProof4FHE.HasteBoots.WhirDegreeWitness
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11868,3 +11869,67 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirInputDegree.computed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirInputDegree.computed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.early
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.injective
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.prefix_same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.prefix_same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.prefix_diff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.prefix_diff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.suffix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.actual_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.actual_run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.forced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.forced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.finishes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.finishes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.allowed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.allowed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.legal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.legal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.only_key' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.only_key
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.reads
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.logged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.logged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.actual_keys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.actual_keys
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirDegreeWitness.attained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirDegreeWitness.attained

@@ -1331,6 +1331,22 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirDegreeWitness.early",
+    "WhirDegreeWitness.injective",
+    "WhirDegreeWitness.decoded",
+    "WhirDegreeWitness.prefix_same",
+    "WhirDegreeWitness.prefix_diff",
+    "WhirDegreeWitness.suffix",
+    "WhirDegreeWitness.actual_run",
+    "WhirDegreeWitness.forced",
+    "WhirDegreeWitness.finishes",
+    "WhirDegreeWitness.allowed",
+    "WhirDegreeWitness.legal",
+    "WhirDegreeWitness.only_key",
+    "WhirDegreeWitness.reads",
+    "WhirDegreeWitness.logged",
+    "WhirDegreeWitness.actual_keys",
+    "WhirDegreeWitness.attained",
     "WhirInputDegree.stream",
     "WhirInputDegree.necessary",
     "WhirInputDegree.inside",
@@ -2037,6 +2053,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirSwitchLogs\n"
         "import FormalProof4FHE.HasteBoots.WhirSwitchWork\n"
         "import FormalProof4FHE.HasteBoots.WhirInputDegree\n"
+        "import FormalProof4FHE.HasteBoots.WhirDegreeWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2261,6 +2278,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirSwitchLogs '
          'FormalProof4FHE.HasteBoots.WhirSwitchWork '
          'FormalProof4FHE.HasteBoots.WhirInputDegree '
+         'FormalProof4FHE.HasteBoots.WhirDegreeWitness '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '
