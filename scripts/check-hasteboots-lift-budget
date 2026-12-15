@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestTree.hashed",
+    "WhirHonestTree.level_ok",
+    "WhirHonestTree.tree_ok",
+    "WhirHonestTree.leaves_ok",
+    "WhirHonestTree.zipped",
+    "WhirHonestTree.verified",
     "WhirHonestSiblings.singleton",
     "WhirHonestSiblings.consume",
     "WhirHonestSiblings.source",
@@ -2661,6 +2667,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPrefix\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompiled\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSiblings\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestTree\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2962,6 +2969,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPrefix '
          'FormalProof4FHE.HasteBoots.WhirHonestCompiled '
          'FormalProof4FHE.HasteBoots.WhirHonestSiblings '
+         'FormalProof4FHE.HasteBoots.WhirHonestTree '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

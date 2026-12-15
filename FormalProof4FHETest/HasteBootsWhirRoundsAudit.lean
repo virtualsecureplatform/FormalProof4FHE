@@ -104,6 +104,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPrepare
 import all FormalProof4FHE.HasteBoots.WhirHonestPrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiled
 import all FormalProof4FHE.HasteBoots.WhirHonestSiblings
+import all FormalProof4FHE.HasteBoots.WhirHonestTree
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13909,3 +13910,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.last
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.hashed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.hashed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.level_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.level_ok
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.tree_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.tree_ok
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.leaves_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.leaves_ok
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.zipped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.zipped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.verified
