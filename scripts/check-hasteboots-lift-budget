@@ -1404,6 +1404,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxQuery.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxPrior.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxJoint.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxRetry.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxLate.lean.in").read_text()
       + "\n" + proof.with_name("LiftLateWire.lean.in").read_text()
       + "\n" + proof.with_name("LiftLateSeparate.lean.in").read_text()
@@ -1802,6 +1803,18 @@ def main():
         "AuxJoint.Reads.sampled_budget", "AuxJoint.Reads.output_mem",
         "AuxJoint.Reads.output_iff", "AuxJoint.Reads.sum_cost",
         "AuxJoint.gold_projected",
+        "AuxJoint.Retry.Process.persistent", "AuxJoint.Retry.Process.agrees",
+        "AuxJoint.Retry.Process.unique", "AuxJoint.Retry.Process.countable",
+        "AuxJoint.Retry.Process.finished_measurable", "AuxJoint.Retry.Process.split",
+        "AuxJoint.Retry.Process.apart", "AuxJoint.Retry.Process.stable",
+        "AuxJoint.Retry.Process.total", "AuxJoint.Retry.Process.partition",
+        "AuxJoint.Retry.Process.split_bound", "AuxJoint.Retry.Process.tail_bound",
+        "AuxJoint.Retry.Process.terminates", "AuxJoint.Retry.Process.cutoff",
+        "AuxJoint.Retry.Process.gold", "AuxJoint.Retry.Process.waiting",
+        "AuxJoint.Retry.Process.pending_next", "AuxJoint.Retry.Process.history_free",
+        "AuxJoint.Retry.Process.retry_mass", "AuxJoint.Retry.Process.sampler_total",
+        "AuxJoint.Retry.Process.no_hit", "AuxJoint.Retry.Process.parameter_clean",
+        "AuxJoint.Retry.Process.proper_rate", "AuxJoint.Retry.Process.proper_total",
         "AuxLate.run_tail", "AuxLate.run", "AuxLate.total", "AuxLate.replace",
         "AuxLate.result", "AuxLate.independent", "AuxLate.transfer", "LateWire.agree",
         "LateWire.project_play", "LateWire.correct", "LateWire.simulate", "LateWire.bridge",

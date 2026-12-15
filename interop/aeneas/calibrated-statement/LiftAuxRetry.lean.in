@@ -1,0 +1,475 @@
+namespace lift_budget.AuxJoint
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirTableSlots (Tables order)
+open WhirGoldFour (K)
+open AuxCursor (Slot Trial Strategy)
+open AuxOracle (Addr)
+open AuxPad (Leaf)
+open AuxMixed (Stage)
+open StagedFFT (F)
+open MaskedGroups (Layout)
+open MaskedBatch (blocks)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {r l p q : ℕ} {P T : Type} (a : Tables r)
+    (layout : Layout r (order a).length)
+
+open InputIndexedOracle (World law)
+open MeasureTheory
+open AuxContext (Pair params)
+
+namespace Retry
+open InputIndexedOracle (Coordinate)
+variable {S D : Type}
+
+/-- A round can adaptively query the same oracle, then either retry
+    with a new state or stop with a public result. -/
+structure Process (S D : Type) where
+  start : S
+  step : S → Reads (S ⊕ D)
+
+namespace Process
+variable (pfx : Process S D)
+
+def advance : S ⊕ D → Reads (S ⊕ D)
+  | .inl s => pfx.step s
+  | .inr d => .done (.inr d)
+
+def cut : ℕ → Reads (S ⊕ D)
+  | 0 => .done (.inl pfx.start)
+  | i + 1 => (cut i).bind pfx.advance
+
+def finished (d : D) := {u | ∃ i, (Reads.run u (pfx.cut i)).1 = .inr d}
+def pending (i : ℕ) := {u | ∃ s, (Reads.run u (pfx.cut i)).1 = .inl s}
+def diverges := {u | ∀ i, u ∈ pfx.pending i}
+
+def clean (d : D) (cells : Finset Coordinate) :=
+  ⋃ i, (pfx.cut i).clean (.inr d) cells
+
+def hit (d : D) (cells : Finset Coordinate) :=
+  ⋃ i, (pfx.cut i).hit (.inr d) cells
+
+theorem persistent (u : World) (d : D) {i j : ℕ} (le : i ≤ j)
+    (done : (Reads.run u (pfx.cut i)).1 = .inr d) :
+    Reads.run u (pfx.cut j) = Reads.run u (pfx.cut i) := by
+  induction le with
+  | refl => rfl
+  | step _ ih =>
+    simp only [cut,Reads.run_bind,ih,done,advance,Reads.run,Finset.union_empty]
+    exact Prod.ext done.symm rfl
+
+theorem agrees (u : World) (d e : D) (i j : ℕ)
+    (a : (Reads.run u (pfx.cut i)).1 = .inr d)
+    (b : (Reads.run u (pfx.cut j)).1 = .inr e) :
+    Reads.run u (pfx.cut i) = Reads.run u (pfx.cut j) := by
+  rcases le_total i j with le|le
+  · exact (pfx.persistent u d le a).symm
+  · exact pfx.persistent u e le b
+
+theorem unique (u : World) (d e : D) (hd : u ∈ pfx.finished d) (he : u ∈ pfx.finished e) :
+    d = e := by
+  obtain ⟨i,hi⟩ := hd
+  obtain ⟨j,hj⟩ := he
+  rw [pfx.agrees u d e i j hi hj,hj] at hi
+  exact (Sum.inr.inj hi).symm
+
+def results := {d | (pfx.finished d).Nonempty}
+
+instance countable : Countable pfx.results := by
+  rw [Set.countable_coe_iff]
+  have each (i : ℕ) : {d : D | Sum.inr d ∈ (pfx.cut i).outputs}.Finite :=
+    (pfx.cut i).outputs.finite_toSet.preimage Sum.inr_injective.injOn
+  refine (Set.countable_iUnion (fun i => (each i).countable)).mono ?_
+  rintro d ⟨u,i,hi⟩
+  exact Set.mem_iUnion.mpr ⟨i,((pfx.cut i).output_iff _).mpr ⟨u,hi⟩⟩
+
+theorem finished_measurable (d : D) : MeasurableSet (pfx.finished d) := by
+  have eq : pfx.finished d = ⋃ i, {u | (Reads.run u (pfx.cut i)).1 = .inr d} := by
+    ext u
+    simp only [finished,Set.mem_ofPred_eq,Set.mem_iUnion]
+  rw [eq]
+  exact MeasurableSet.iUnion fun i => (pfx.cut i).measurable (fun z => z.1 = .inr d)
+
+theorem split (d : D) (cells : Finset Coordinate) :
+    pfx.finished d = pfx.clean d cells ∪ pfx.hit d cells := by
+  ext u
+  simp only [finished,clean,hit,Reads.clean,Reads.hit,Set.mem_ofPred_eq,Set.mem_union,Set.mem_iUnion]
+  constructor
+  · rintro ⟨i,hi⟩
+    by_cases free : Disjoint (Reads.run u (pfx.cut i)).2 cells
+    · exact Or.inl ⟨i,hi,free⟩
+    exact Or.inr ⟨i,hi,free⟩
+  · rintro (⟨i,hi,_⟩|⟨i,hi,_⟩) <;> exact ⟨i,hi⟩
+
+theorem apart (d : D) (cells : Finset Coordinate) :
+    Disjoint (pfx.clean d cells) (pfx.hit d cells) := by
+  refine Set.disjoint_left.mpr ?_
+  intro u h g
+  obtain ⟨i,hi⟩ := Set.mem_iUnion.mp h
+  obtain ⟨j,hj⟩ := Set.mem_iUnion.mp g
+  have free := hi.2
+  rw [pfx.agrees u d d i j hi.1 hj.1] at free
+  exact hj.2 free
+
+theorem stable (aux : Digest) (n : ℕ) (d : D) :
+    Stable a layout aux n (pfx.clean d (reserved a layout aux n)) := by
+  have each (i : ℕ) := clean_stable a layout aux n (pfx.cut i) (.inr d)
+  refine ⟨MeasurableSet.iUnion fun i => (each i).measurable,?_,?_⟩
+  · intro h u
+    simp only [clean,Set.mem_iUnion,(each _).shared]
+  · intro h ah u
+    simp only [clean,Set.mem_iUnion,(each _).separate]
+
+theorem total :
+    law pfx.diverges + ∑' d : pfx.results, law (pfx.finished d.val) = 1 := by
+  let done := ⋃ d : pfx.results, pfx.finished d.val
+  have ms : MeasurableSet done := MeasurableSet.iUnion fun d => pfx.finished_measurable d.val
+  have eq : pfx.diverges = doneᶜ := by
+    ext u
+    constructor
+    · intro h g
+      obtain ⟨d,i,hi⟩ := Set.mem_iUnion.mp g
+      obtain ⟨s,hs⟩ := h i
+      rw [hs] at hi
+      contradiction
+    · intro h i
+      cases step : (Reads.run u (pfx.cut i)).1 with
+      | inl s => exact ⟨s,step⟩
+      | inr d =>
+        have mem : u ∈ pfx.finished d := ⟨i,step⟩
+        exact False.elim (h (Set.mem_iUnion.mpr ⟨⟨d,u,mem⟩,mem⟩))
+  rw [eq,← measure_iUnion _ (fun d : pfx.results => pfx.finished_measurable d.val),add_comm,
+    measure_add_measure_compl ms,measure_univ]
+  exact fun _ _ ne => Set.disjoint_left.mpr fun u h g => ne (Subtype.ext (pfx.unique u _ _ h g))
+
+def observe {Z : Type} (ok : pfx.results → Prop) [DecidablePred ok]
+    (run : ∀ h, ok h → Z → Set World) (reject : pfx.results → Bool) (out : Bool) (z : Z) :=
+  ⋃ d : pfx.results, pfx.finished d.val ∩ checkedEvent ok run reject out d z
+
+theorem partition {Z : Type} [Fintype Z]
+    (ok : pfx.results → Prop) [DecidablePred ok]
+    (run : ∀ h, ok h → Z → Set World)
+    (cost : ∀ h, ok h → ENNReal) (reject : pfx.results → Bool) (out : Bool)
+    (safe : ∀ h (pass : ok h),
+      ∑ z, law (pfx.finished h.val ∩ run h pass z) ≤ cost h pass) :
+    ∑ z, law (pfx.observe ok run reject out z) ≤
+      ∑' h, keyCost Z (fun d : pfx.results => law (pfx.finished d.val)) ok cost reject out h := by
+  refine (Finset.sum_le_sum fun z _ => measure_iUnion_le
+    (fun d : pfx.results => pfx.finished d.val ∩ checkedEvent ok run reject out d z)).trans ?_
+  have finite (f : Z → ENNReal) : (∑ z, f z) = ∑' z, f z := (tsum_fintype f).symm
+  rw [finite,ENNReal.tsum_comm]
+  refine ENNReal.tsum_le_tsum fun h => ?_
+  rw [tsum_fintype]
+  by_cases pass : ok h
+  · simp only [checkedEvent,keyCost,pass,↓reduceDIte]
+    exact safe h pass
+  · simp only [checkedEvent,keyCost,pass,↓reduceDIte]
+    by_cases eq : reject h = out <;> simp [eq,nsmul_eq_mul]
+
+theorem split_bound {Z : Type} [Fintype Z] (d : D)
+    (cells : Finset Coordinate) (run : Z → Set World) (cost : ENNReal)
+    (safe : ∑ z, law (pfx.clean d cells ∩ run z) ≤ cost) :
+    ∑ z, law (pfx.finished d ∩ run z) ≤
+      cost + Fintype.card Z * law (pfx.hit d cells) := by
+  have per (z : Z) : law (pfx.finished d ∩ run z) ≤
+      law (pfx.clean d cells ∩ run z) + law (pfx.hit d cells) := by
+    rw [pfx.split d cells,Set.union_inter_distrib_right]
+    exact (measure_union_le _ _).trans (add_le_add le_rfl (measure_mono Set.inter_subset_left))
+  refine (Finset.sum_le_sum (fun z _ => per z)).trans ?_
+  rw [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,nsmul_eq_mul]
+  exact add_le_add safe le_rfl
+
+theorem tail_bound (rate : ENNReal)
+    (step : ∀ i, law (pfx.pending (i+1)) ≤ law (pfx.pending i) * rate) (i : ℕ) :
+    law (pfx.pending i) ≤ rate ^ i := by
+  induction i with
+  | zero => rw [pow_zero]; exact prob_le_one
+  | succ i ih =>
+    rw [pow_succ]
+    exact (step i).trans (mul_le_mul_of_nonneg_right ih zero_le)
+
+theorem terminates (rate : ENNReal) (small : rate < 1)
+    (step : ∀ i, law (pfx.pending (i+1)) ≤ law (pfx.pending i) * rate) :
+    law pfx.diverges = 0 := by
+  refine le_antisymm ?_ zero_le
+  refine le_of_tendsto_of_tendsto tendsto_const_nhds
+    (ENNReal.tendsto_pow_atTop_nhds_zero_of_lt_one small) (Filter.Eventually.of_forall fun i => ?_)
+  exact (measure_mono (show pfx.diverges ⊆ pfx.pending i from fun _ h => h i)).trans
+    (pfx.tail_bound rate step i)
+
+def before (i : ℕ) {Z : Type} (ok : pfx.results → Prop) [DecidablePred ok]
+    (run : ∀ h, ok h → Z → Set World) (reject : pfx.results → Bool) (out : Bool) (z : Z) :=
+  ⋃ d : pfx.results, {u | (Reads.run u (pfx.cut i)).1 = .inr d.val} ∩
+    checkedEvent ok run reject out d z
+
+theorem cutoff (i : ℕ) {Z : Type} (ok : pfx.results → Prop) [DecidablePred ok]
+    (run : ∀ h, ok h → Z → Set World) (reject : pfx.results → Bool) (out : Bool) (z : Z) :
+    pfx.before i ok run reject out z ⊆ pfx.observe ok run reject out z ∧
+    law (pfx.observe ok run reject out z) ≤
+      law (pfx.before i ok run reject out z) + law (pfx.pending i) := by
+  constructor
+  · intro u h
+    obtain ⟨d,m,t⟩ := Set.mem_iUnion.mp h
+    exact Set.mem_iUnion.mpr ⟨d,⟨i,m⟩,t⟩
+  refine (measure_mono ?_).trans (measure_union_le _ _)
+  intro u h
+  obtain ⟨d,m,t⟩ := Set.mem_iUnion.mp h
+  cases state : (Reads.run u (pfx.cut i)).1 with
+  | inl s => exact Or.inr ⟨s,state⟩
+  | inr e =>
+    have same := pfx.unique u e d.val ⟨i,state⟩ m
+    exact Or.inl (Set.mem_iUnion.mpr ⟨d,state.trans (congrArg Sum.inr same),t⟩)
+
+/-- Unconditional bound for completed observations. Nontermination is
+    accounted for separately by total. -/
+theorem gold (data : pfx.results → Tables r)
+    (accepted : pfx.results → Prop) [DecidablePred accepted]
+    (parse : ∀ h, accepted h → (WhirTableWire.parse (data h) 1 r).isSome = true)
+    (ctx : pfx.results → Pair) (width vars queries bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars queries true = some 15)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    let valid := fun h (hp : accepted h) => ((WhirTableWire.parsed (data h) 1 r).mp (parse h hp)).1
+    let groups := fun h hp => MaskedLayout.resolved (data h) (valid h hp)
+    let first := fun h hp => (⟨0,(valid h hp).nonempty⟩ : Fin r)
+    let omega := DomainRoot.value root
+    ∃ (room : PlainHiding.fold 15 ≤ bits.val) (suffix : ℕ)
+      (size : 2^15 = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      queries.val*4 + 64 ≤ suffix ∧
+      ∀ (choose : ∀ h, accepted h → Strategy P (Addr bits.val) Leaf Digest l 0 106 p)
+        (heads : ∀ h, accepted h → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : ∀ h, accepted h → Slot → Trial P l → Stage T (withContext (data h) (ctx h).1) 15 bits.val (2^15) queries.val q)
+        (reject : pfx.results → Bool) (b : Bool),
+        let enc := AuxOracle.codes room omega
+        let base := PublicLeaf.word room (by decide : 2^15 = 32280+488) omega 0
+        let empty := fun y => blocks room omega
+          (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y)
+        let run := fun h hp => pairedEvent (withContext (data h) (ctx h).1) (groups h hp) (choose h hp)
+          enc room omega (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) b (ctx h).2
+        let cells := fun h hp => reserved (withContext (data h) (ctx h).1) (groups h hp)
+          (ctx h).2 bits.val
+        let coins := Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15)
+        let cost := fun h hp => branchCost (withContext (data h) (ctx h).1) (groups h hp)
+          (choose h hp) room omega (first h hp) (plan h hp) empty base b (law (pfx.clean h.val (cells h hp))) (ctx h).2 +
+          (Fintype.card coins : ENNReal) * law (pfx.hit h.val (cells h hp))
+        ∑ z, law (pfx.observe accepted run reject b z) ≤
+          ∑' h, keyCost coins (fun d : pfx.results => law (pfx.finished d.val))
+            accepted cost reject b h := by
+  intro valid groups first omega
+  have fit := AuxOracle.address_width bits domain dim
+  rw [length,dim] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars queries bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro choose heads plan reject b codes base empty run cells coins cost
+  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
+  have budget : (queries.val+1)*4 ≤ suffix := by omega
+  refine pfx.partition accepted run cost reject b ?_
+  intro h hp
+  refine pfx.split_bound h.val (cells h hp) (run h hp) _ ?_
+  exact stable_bound (withContext (data h) (ctx h).1) (groups h hp) fit (choose h hp) codes room omega
+    (first h hp) (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) empty
+    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h hp j v)) base b
+    _ (ctx h).2 (stable _ _ pfx _ _ h.val) (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
+    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+
+/-- In this sampler the next attempt uses its own parameter stream.
+    No restriction on the number of unsuccessful attempts is built in. -/
+def sampler (addr : ℕ → Input) (bad : ℕ → Finset Digest) (value : ℕ → Digest → D) :
+    Process ℕ D where
+  start := 0
+  step i := .digest (addr i) fun h =>
+    .done (if h ∈ bad i then .inl (i+1) else .inr (value i h))
+
+variable (addr : ℕ → Input) (bad : ℕ → Finset Digest) (value : ℕ → Digest → D)
+
+def history (addr : ℕ → Input) : ℕ → Finset Coordinate
+  | 0 => ∅
+  | i+1 => history addr i ∪ AuxContext.seen (addr i)
+
+theorem waiting (u : World) (i : ℕ) (m : u ∈ (sampler addr bad value).pending i) :
+    Reads.run u ((sampler addr bad value).cut i) = (.inl i,history addr i) := by
+  induction i with
+  | zero => rfl
+  | succ i ih =>
+    let proc := sampler addr bad value
+    obtain ⟨s,hs⟩ := m
+    rw [cut,Reads.run_bind] at hs ⊢
+    cases e : (Reads.run u (proc.cut i)).1 with
+    | inr d =>
+      change (Reads.run u (proc.advance (Reads.run u (proc.cut i)).1)).1 = .inl s at hs
+      simp only [e,advance,Reads.run] at hs
+      contradiction
+    | inl t =>
+      have prior := ih ⟨t,e⟩
+      rw [prior] at hs ⊢
+      simp only [advance,sampler,Reads.run,Finset.union_empty,history] at hs ⊢
+      split at hs
+      · rename_i yes
+        rw [ite_eq_left yes]
+      · contradiction
+
+theorem pending_next (i : ℕ) :
+    (sampler addr bad value).pending (i+1) =
+      {u | AuxContext.digest (addr i) u ∈ bad i} ∩ (sampler addr bad value).pending i := by
+  ext u
+  constructor
+  · intro m
+    have prior : u ∈ (sampler addr bad value).pending i := by
+      cases e : (Reads.run u ((sampler addr bad value).cut i)).1 with
+      | inl s => exact ⟨s,e⟩
+      | inr d =>
+        have later := (sampler addr bad value).persistent u d (Nat.le_succ i) e
+        obtain ⟨s,hs⟩ := m
+        rw [later,e] at hs
+        contradiction
+    refine ⟨?_,prior⟩
+    obtain ⟨s,hs⟩ := m
+    rw [cut,Reads.run_bind,waiting addr bad value u i prior] at hs
+    simp only [advance,sampler,Reads.run] at hs
+    split at hs
+    · assumption
+    · contradiction
+  · rintro ⟨badReply,prior⟩
+    refine ⟨i+1,?_⟩
+    rw [cut,Reads.run_bind,waiting addr bad value u i prior]
+    change AuxContext.digest (addr i) u ∈ bad i at badReply
+    simp only [advance,sampler,Reads.run,ite_eq_left badReply]
+
+theorem history_free (inj : Function.Injective addr) (i : ℕ) :
+    Disjoint (history addr i) (AuxContext.seen (addr i)) := by
+  suffices ∀ j ≤ i, Disjoint (history addr j) (AuxContext.seen (addr i)) from this i le_rfl
+  intro j
+  induction j with
+  | zero => simp [history]
+  | succ j ih =>
+    intro le
+    rw [history,Finset.disjoint_union_left]
+    refine ⟨ih (Nat.le_of_succ_le le),Finset.disjoint_left.mpr ?_⟩
+    intro c a b
+    obtain ⟨k,_,rfl⟩ := Finset.mem_image.mp a
+    obtain ⟨t,_,eq⟩ := Finset.mem_image.mp b
+    exact Nat.ne_of_lt le (inj (congrArg Prod.fst (Sum.inl.inj eq.symm)))
+
+theorem retry_mass (inj : Function.Injective addr) (i : ℕ) :
+    law ((sampler addr bad value).pending (i+1)) =
+      law ((sampler addr bad value).pending i) * ((bad i).card * AuxContext.risk) := by
+  let proc := sampler addr bad value
+  let event := fun h => {u | AuxContext.digest (addr i) u = h} ∩ proc.pending i
+  have path : proc.pending i = {u | Reads.run u (proc.cut i) = (.inl i,history addr i)} := by
+    ext u
+    exact ⟨waiting addr bad value u i,fun h => ⟨i,congrArg Prod.fst h⟩⟩
+  have per (h : Digest) : law (event h) = AuxContext.risk * law (proc.pending i) := by
+    unfold event
+    rw [path]
+    exact (proc.cut i).fresh _ _ (history_free addr inj i) h
+  have cover : proc.pending (i+1) = ⋃ h ∈ bad i, event h := by
+    rw [show proc.pending (i+1) = _ from pending_next addr bad value i]
+    ext u
+    simp only [Set.mem_iUnion,event,Set.mem_inter_iff,Set.mem_ofPred_eq]
+    exact ⟨fun m => ⟨_,m.1,rfl,m.2⟩,fun ⟨_,m,e,b⟩ => ⟨e.symm ▸ m,b⟩⟩
+  change law (proc.pending (i+1)) = law (proc.pending i) * _
+  rw [cover,measure_biUnion_finset]
+  · rw [Finset.sum_congr rfl (fun h _ => per h),Finset.sum_const,nsmul_eq_mul,← mul_assoc,mul_comm]
+  · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ a b => ne (Eq.trans (Eq.symm a.1) b.1)
+  · intro h _
+    unfold event
+    rw [path]
+    exact (AuxContext.measurable _ _).inter ((proc.cut i).measurable (· = (.inl i,history addr i)))
+
+theorem sampler_total (inj : Function.Injective addr) (rate : ENNReal) (small : rate < 1)
+    (cap : ∀ i, (bad i).card * AuxContext.risk ≤ rate) :
+    let proc := sampler addr bad value
+    law proc.diverges = 0 ∧ ∑' d : proc.results, law (proc.finished d.val) = 1 ∧
+      ∀ i, law (proc.pending i) ≤ rate ^ i := by
+  intro proc
+  have step (i : ℕ) : law (proc.pending (i+1)) ≤ law (proc.pending i) * rate :=
+    (retry_mass addr bad value inj i).le.trans (mul_le_mul_of_nonneg_left (cap i) zero_le)
+  have term := proc.terminates rate small step
+  exact ⟨term,by simpa only [term,zero_add] using proc.total,proc.tail_bound rate step⟩
+
+theorem no_hit (d : D) (cells : Finset Coordinate)
+    (free : ∀ s u, Disjoint (Reads.run u (pfx.step s)).2 cells) :
+    pfx.hit d cells = ∅ ∧ pfx.clean d cells = pfx.finished d := by
+  have each (u : World) (i : ℕ) : Disjoint (Reads.run u (pfx.cut i)).2 cells := by
+    induction i with
+    | zero => simp [cut,Reads.run]
+    | succ i ih =>
+      simp only [cut,Reads.run_bind,Finset.disjoint_union_left]
+      refine ⟨ih,?_⟩
+      cases (Reads.run u (pfx.cut i)).1 with
+      | inl s => exact free s u
+      | inr e => simp [advance,Reads.run]
+  have empty : pfx.hit d cells = ∅ := by
+    refine Set.eq_empty_of_forall_notMem ?_
+    intro u h
+    obtain ⟨i,hi⟩ := Set.mem_iUnion.mp h
+    exact hi.2 (each u i)
+  exact ⟨empty,by rw [pfx.split d cells,empty,Set.union_empty]⟩
+
+theorem parameter_clean (tail : ℕ → Input) (aux : Digest) (n : ℕ) (d : D) :
+    let proc := sampler (fun i => params 15 (tail i)) bad value
+    let cells := reserved a layout aux n
+    proc.hit d cells = ∅ ∧ proc.clean d cells = proc.finished d := by
+  refine no_hit _ _ _ ?_
+  intro i u
+  simp only [sampler,Reads.run,Finset.union_empty]
+  exact Reads.seen_clear a layout (tail i) aux n
+
+theorem proper_rate :
+    ((Fintype.card Digest - 1 : ℕ) : ENNReal) * AuxContext.risk < 1 := by
+  have card : Fintype.card Digest = 256 ^ 64 := by
+    change Fintype.card (Fin 64 → Fin 256) = _
+    rw [Fintype.card_fun,Fintype.card_fin,Fintype.card_fin]
+  rw [card,AuxContext.risk,← ENNReal.inv_pow,← div_eq_mul_inv]
+  rw [ENNReal.div_lt_iff (Or.inl (by positivity)) (Or.inl (by finiteness)),one_mul]
+  norm_num
+
+theorem proper_total (inj : Function.Injective addr)
+    (progress : ∀ i, ∃ h, h ∉ bad i) :
+    let proc := sampler addr bad value
+    law proc.diverges = 0 ∧ ∑' d : proc.results, law (proc.finished d.val) = 1 := by
+  have cap (i : ℕ) : (bad i).card * AuxContext.risk ≤
+      ((Fintype.card Digest - 1 : ℕ) : ENNReal) * AuxContext.risk := by
+    obtain ⟨h,m⟩ := progress i
+    have lt := Finset.card_lt_univ_of_notMem m
+    exact mul_le_mul_of_nonneg_right (Nat.cast_le.mpr (by omega)) zero_le
+  have result := sampler_total addr bad value inj _ proper_rate cap
+  exact ⟨result.1,result.2.1⟩
+
+end Process
+end Retry
+end
+end lift_budget.AuxJoint
+
+#print axioms lift_budget.AuxJoint.Retry.Process.persistent
+#print axioms lift_budget.AuxJoint.Retry.Process.agrees
+#print axioms lift_budget.AuxJoint.Retry.Process.unique
+#print axioms lift_budget.AuxJoint.Retry.Process.countable
+#print axioms lift_budget.AuxJoint.Retry.Process.finished_measurable
+#print axioms lift_budget.AuxJoint.Retry.Process.split
+#print axioms lift_budget.AuxJoint.Retry.Process.apart
+#print axioms lift_budget.AuxJoint.Retry.Process.stable
+#print axioms lift_budget.AuxJoint.Retry.Process.total
+#print axioms lift_budget.AuxJoint.Retry.Process.partition
+#print axioms lift_budget.AuxJoint.Retry.Process.split_bound
+#print axioms lift_budget.AuxJoint.Retry.Process.tail_bound
+#print axioms lift_budget.AuxJoint.Retry.Process.terminates
+#print axioms lift_budget.AuxJoint.Retry.Process.cutoff
+#print axioms lift_budget.AuxJoint.Retry.Process.gold
+#print axioms lift_budget.AuxJoint.Retry.Process.waiting
+#print axioms lift_budget.AuxJoint.Retry.Process.pending_next
+#print axioms lift_budget.AuxJoint.Retry.Process.history_free
+#print axioms lift_budget.AuxJoint.Retry.Process.retry_mass
+#print axioms lift_budget.AuxJoint.Retry.Process.sampler_total
+#print axioms lift_budget.AuxJoint.Retry.Process.no_hit
+#print axioms lift_budget.AuxJoint.Retry.Process.parameter_clean
+#print axioms lift_budget.AuxJoint.Retry.Process.proper_rate
+#print axioms lift_budget.AuxJoint.Retry.Process.proper_total
