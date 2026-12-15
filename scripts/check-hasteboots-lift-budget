@@ -1431,6 +1431,7 @@ def main():
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
       + "\n" + proof.with_name("LiftRetryCost.lean.in").read_text()
       + "\n" + proof.with_name("LiftWordTape.lean.in").read_text()
+      + "\n" + proof.with_name("LiftRawLeaf.lean.in").read_text()
       + "\n" + proof.with_name("LiftExtensionDraw.lean.in").read_text()
       + "\n" + proof.with_name("LiftCheckedOffsets.lean.in").read_text()
       + "\n" + "".join(f"#print axioms FormalProof4FHE.HasteBoots.{name}\n" for name in EXTRA))
@@ -1858,6 +1859,20 @@ def main():
         "WordTape.gold_hiding", "WordTape.sandwich", "WordTape.raw_bound",
         "WordTape.stable", "WordTape.exhaustion", "WordTape.gold_step",
         "WordTape.seeded",
+        "RawLeaf.Decoder.tally",
+        "RawLeaf.Decoder.scale",
+        "RawLeaf.Decoder.total",
+        "RawLeaf.Decoder.lower",
+        "RawLeaf.Decoder.negate",
+        "RawLeaf.Decoder.reduce",
+        "RawLeaf.Decoder.power",
+        "RawLeaf.agrees",
+        "RawLeaf.single",
+        "RawLeaf.grouped",
+        "RawLeaf.shared",
+        "RawLeaf.wire",
+        "RawLeaf.group",
+        "RawLeaf.trees",
         "ExtensionDraw.loop_exact", "ExtensionDraw.exact_draw", "ExtensionDraw.feed_exact",
         "ExtensionDraw.from_words", "ExtensionDraw.uniform_product", "ExtensionDraw.output_uniform",
         "ExtensionDraw.baby_injective", "ExtensionDraw.gold_extension", "ExtensionDraw.baby_extension",

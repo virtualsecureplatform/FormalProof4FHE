@@ -1,0 +1,261 @@
+namespace lift_budget.RawLeaf
+open scoped Classical
+noncomputable section
+
+variable {R X S C : Type} [Fintype R]
+
+/-- Each completed output has the same number of input tapes.
+    The relation may be undefined on tapes that run out of words. -/
+structure Decoder (R X : Type) [Fintype R] where
+  gives : R → X → Prop
+  unique : ∀ r x y, gives r x → gives r y → x = y
+  copies : ℕ
+  uniform : ∀ x, (Finset.univ.filter fun r => gives r x).card = copies
+
+open AdaptiveBlocks (rate Seed)
+namespace Decoder
+variable (d : Decoder R X)
+
+def batch (n : ℕ) : Decoder (Fin n → R) (Fin n → X) where
+  gives r x := ∀ i, d.gives (r i) (x i)
+  unique _ _ _ a b := funext fun i => d.unique _ _ _ (a i) (b i)
+  copies := d.copies ^ n
+  uniform x := by
+    have e : (Finset.univ.filter fun r : Fin n → R => ∀ i, d.gives (r i) (x i)) =
+        Fintype.piFinset (fun i => Finset.univ.filter fun r => d.gives r (x i)) := by
+      ext r
+      simp [Fintype.mem_piFinset]
+    refine Eq.trans ?_ ((congrArg Finset.card e).trans ?_)
+    · congr 2
+    rw [Fintype.card_piFinset]
+    simp [d.uniform]
+
+def check (test : C → X → Prop) (c : C) (r : R) := ∃ x, d.gives r x ∧ test c x
+
+variable [Fintype X] [Fintype C]
+
+theorem tally (test : C → X → Prop) :
+    (Finset.univ.filter fun z : C × R => d.check test z.1 z.2).card =
+    (Finset.univ.filter fun z : C × X => test z.1 z.2).card * d.copies := by
+  rw [Finset.card_filter,Finset.card_filter,Fintype.sum_prod_type,Fintype.sum_prod_type,
+    Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro c _
+  rw [Finset.sum_mul]
+  trans ∑ x : X, (if test c x then 1 else 0) *
+    (Finset.univ.filter fun r => d.gives r x).card
+  · simp_rw [Finset.card_filter,Finset.mul_sum]
+    rw [Finset.sum_comm]
+    apply Finset.sum_congr rfl
+    intro r _
+    by_cases h : d.check test c r
+    · obtain ⟨x,hx,ok⟩ := h
+      rw [Finset.sum_eq_single x]
+      · simp [check,hx,ok,show ∃ y, d.gives r y ∧ test c y from ⟨x,hx,ok⟩]
+      · intro y _ ne
+        have miss : ¬d.gives r y := fun hy => ne (d.unique r y x hy hx)
+        simp [miss]
+      · simp
+    · rw [ite_eq_right h,Finset.sum_eq_zero]
+      intro x _
+      by_cases hx : d.gives r x
+      · have no : ¬test c x := fun t => h ⟨x,hx,t⟩
+        simp [no]
+      · simp [hx]
+  · simp_rw [d.uniform]
+
+
+def fraction := (Fintype.card X : ℚ) * d.copies / Fintype.card R
+
+variable [Nonempty C] [Nonempty X] [Nonempty R]
+
+theorem scale (test : C → X → Prop) :
+    rate id (d.check test) = d.fraction * rate id test := by
+  unfold fraction rate
+  simp only [id_eq,d.tally,Fintype.card_prod,Nat.cast_mul]
+  field_simp
+
+omit [Nonempty C] [Nonempty X] in
+theorem total : d.fraction ≤ 1 := by
+  have h := d.tally (fun (_ : Unit) _ => True)
+  have b := Finset.card_le_univ (Finset.univ.filter fun z : Unit × R =>
+    d.check (fun (_ : Unit) _ => True) z.1 z.2)
+  rw [h] at b
+  simp at b
+  unfold fraction
+  apply (div_le_iff₀ (by exact_mod_cast Fintype.card_pos : (0 : ℚ) < Fintype.card R)).mpr
+  rw [one_mul]
+  exact_mod_cast b
+
+variable [Fintype S] [Nonempty S]
+
+def advantage (raw : S → R) (test : C → X → Prop) :=
+  |rate raw (d.check test) - rate id (d.check test)|
+
+omit [Nonempty S] in
+theorem lower (raw : S → R) (full : S → X)
+    (agrees : ∀ s x, d.gives (raw s) x → full s = x) (test : C → X → Prop) :
+    rate id test - rate full test ≤ d.advantage raw test + (1 - d.fraction) := by
+  have subset : (Finset.univ.filter fun z : C × S => d.check test z.1 (raw z.2)) ⊆
+      (Finset.univ.filter fun z : C × S => test z.1 (full z.2)) := by
+    intro z hz
+    obtain ⟨mem,x,hx,yes⟩ := Finset.mem_filter.mp hz
+    exact Finset.mem_filter.mpr ⟨mem,by rw [agrees z.2 x hx]; exact yes⟩
+  have le : rate raw (d.check test) ≤ rate full test :=
+    div_le_div_of_nonneg_right (by exact_mod_cast Finset.card_le_card subset) (by positivity)
+  have prob : rate id test ≤ 1 := by
+    unfold rate
+    apply (div_le_iff₀ (by exact_mod_cast Fintype.card_pos : (0 : ℚ) < Fintype.card (C × X))).mpr
+    rw [one_mul]
+    exact_mod_cast Finset.card_le_univ _
+  have h := mul_nonneg (sub_nonneg.mpr d.total) (sub_nonneg.mpr prob)
+  unfold advantage
+  linarith [d.scale test,neg_le_abs (rate raw (d.check test) - rate id (d.check test))]
+
+omit [Fintype R] [Fintype X] [Nonempty X] [Nonempty R] in
+theorem negate (full : S → X) (test : C → X → Prop) :
+    rate full (fun c x => ¬test c x) = 1 - rate full test := by
+  have e := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+    (fun z : C × S => test z.1 (full z.2))
+  rw [Finset.card_univ] at e
+  rw [eq_sub_iff_add_eq,add_comm]
+  unfold rate
+  rw [← add_div,← Nat.cast_add,div_eq_iff (by exact_mod_cast Fintype.card_ne_zero : (Fintype.card (C × S) : ℚ) ≠ 0),one_mul]
+  apply congrArg (fun n : ℕ => (n : ℚ))
+  refine Eq.trans ?_ e
+  congr 4
+
+def penalty (raw : S → R) (test : C → X → Prop) :=
+  max (d.advantage raw test) (d.advantage raw (fun c x => ¬test c x)) + (1 - d.fraction)
+
+theorem reduce (raw : S → R) (full : S → X)
+    (agrees : ∀ s x, d.gives (raw s) x → full s = x) (test : C → X → Prop) :
+    |rate full test - rate id test| ≤ d.penalty raw test := by
+  have lo := d.lower raw full agrees test
+  have hi := d.lower raw full agrees (fun c x => ¬test c x)
+  rw [negate id test,negate full test] at hi
+  unfold penalty
+  apply abs_le.mpr
+  constructor
+  · linarith [le_max_left (d.advantage raw test) (d.advantage raw (fun c x => ¬test c x))]
+  · linarith [le_max_right (d.advantage raw test) (d.advantage raw (fun c x => ¬test c x))]
+
+omit [Nonempty X] [Nonempty R] in
+theorem power (n : ℕ) : (d.batch n).fraction = d.fraction ^ n := by
+  simp [fraction,batch,div_pow,mul_pow]
+
+end Decoder
+
+open StagedFFT (F)
+open WordTape (Word gold firstWords)
+variable {s : ℕ}
+
+def decoder (fuel s : ℕ) : Decoder (Fin fuel → Word) (Fin s → F) where
+  gives r x := WordTape.read gold fuel s r = some x
+  unique _ _ _ h k := Option.some.inj (h.symm.trans k)
+  copies := WordTape.ways (WordTape.count gold none) 1 (Fintype.card Word) fuel s
+  uniform x := by
+    refine Eq.trans ?_ (WordTape.fiber (f := fuel) gold (WordTape.balanced FieldDraw.gold_balanced) x)
+    congr 2
+
+structure Source (s : ℕ) where
+  stream : Seed → ℕ → Word
+  expand : Seed → Fin s → F
+  complete : ∀ seed, ∃ g, WordTape.read gold g s (firstWords stream g seed) = some (expand seed)
+
+theorem agrees (src : Source s) (fuel : ℕ) (seed : Seed) (ys : Fin s → F)
+    (run : (decoder fuel s).gives (firstWords src.stream fuel seed) ys) :
+    src.expand seed = ys := by
+  obtain ⟨g,h⟩ := src.complete seed
+  change WordTape.read gold fuel s (firstWords src.stream fuel seed) = some ys at run
+  rcases le_total fuel g with le | le
+  · exact Option.some.inj (h.symm.trans (WordTape.stable gold _ _ le (fun _ => rfl) ys run))
+  · exact Option.some.inj ((WordTape.stable gold _ _ le (fun _ => rfl) _ h).symm.trans run)
+
+variable [Fintype C] [Nonempty C]
+
+theorem single (src : Source s) (fuel : ℕ) (test : C → (Fin s → F) → Prop) :
+    AdaptiveBlocks.gap src.expand test ≤
+      (decoder fuel s).penalty (firstWords src.stream fuel) test :=
+  (decoder fuel s).reduce _ _ (agrees src fuel) test
+
+def each {I A B : Type} (f : A → B) (xs : I → A) (i : I) := f (xs i)
+
+theorem grouped (src : Source s) (fuel rows : ℕ) (test : C → (Fin rows → Fin s → F) → Prop) :
+    |rate (each src.expand) test - rate id test| ≤
+      ((decoder fuel s).batch rows).penalty (each (firstWords src.stream fuel)) test :=
+  ((decoder fuel s).batch rows).reduce _ _ (fun _ _ h =>
+    funext fun i => agrees src fuel _ _ (h i)) test
+
+theorem shared (src : Source s) (fuel rows g : ℕ)
+    (test : C → (Fin g → Fin rows → Fin s → F) → Prop) :
+    |rate (each (each src.expand)) test - rate id test| ≤
+      (((decoder fuel s).batch rows).batch g).penalty
+        (each (each (firstWords src.stream fuel))) test :=
+  (((decoder fuel s).batch rows).batch g).reduce _ _ (fun _ _ h =>
+    funext fun i => funext fun j => agrees src fuel _ _ (h i j)) test
+
+open PublicLeaf (Table Game)
+variable {rows g d t q : ℕ} {A B D W : Type}
+  [Fintype A] [Fintype B] [Fintype D] [Nonempty D] [Nonempty B]
+  [DecidableEq A] [DecidableEq B]
+
+theorem wire (src : Source s) (fuel : ℕ) (enc : B → W)
+    (extra : A → W → D) (L R : (Fin s → F) → A → B)
+    (strategy : (A → D) → Game A W D t q) (out : Bool)
+    (h : WireLeaf.bound enc extra L R strategy out src.expand) :
+    let accept := WireLeaf.byteTest enc extra L strategy out
+    rate src.expand accept ≤
+      (WireLeaf.byteIdeal enc extra R strategy out : ℚ) /
+        Fintype.card (Table A B D × (Fin s → F)) +
+      (q : ℚ) / Fintype.card B +
+      (decoder fuel s).penalty (firstWords src.stream fuel) accept := by
+  intro accept
+  unfold WireLeaf.bound at h
+  exact le_trans h (add_le_add le_rfl (single src fuel accept))
+
+theorem group (src : Source s) (fuel : ℕ) (enc : B → W)
+    (extra : A → W → D) (L R : (Fin rows → Fin s → F) → A → B)
+    (strategy : (A → D) → Game A W D t q) (out : Bool)
+    (h : GroupLeaf.guarantee enc extra L R strategy out (each src.expand)) :
+    let accept := WireLeaf.byteTest enc extra L strategy out
+    rate (each src.expand) accept ≤
+      (WireLeaf.byteIdeal enc extra R strategy out : ℚ) /
+        Fintype.card (Table A B D × (Fin rows → Fin s → F)) +
+      (q : ℚ) / Fintype.card B +
+      ((decoder fuel s).batch rows).penalty (each (firstWords src.stream fuel)) accept := by
+  intro accept
+  unfold GroupLeaf.guarantee at h
+  exact le_trans h (add_le_add le_rfl (grouped src fuel rows accept))
+
+theorem trees (src : Source s) (fuel : ℕ) (enc : B → W) (extra : A → W → D)
+    (side : SharedLeaf.Rows d A B) (strategy : SharedLeaf.Strategy A D W g d t q)
+    (L R : SharedLeaf.Codes g (Fin rows → Fin s → F) A B) (out : Bool)
+    (h : SharedLeaf.guarantee enc extra side strategy L R out (each (each src.expand))) :
+    let accept := SharedLeaf.test enc extra side strategy L out
+    rate (each (each src.expand)) accept ≤
+      rate id (SharedLeaf.test enc extra side strategy R out) +
+      (↑(g * (2 * (q + (g-1+d) * Fintype.card A))) : ℚ) / Fintype.card B +
+      (((decoder fuel s).batch rows).batch g).penalty
+        (each (each (firstWords src.stream fuel))) accept := by
+  intro accept
+  unfold SharedLeaf.guarantee at h
+  exact le_trans h (add_le_add le_rfl (shared src fuel rows g accept))
+
+end
+end lift_budget.RawLeaf
+
+#print axioms lift_budget.RawLeaf.Decoder.tally
+#print axioms lift_budget.RawLeaf.Decoder.scale
+#print axioms lift_budget.RawLeaf.Decoder.total
+#print axioms lift_budget.RawLeaf.Decoder.lower
+#print axioms lift_budget.RawLeaf.Decoder.negate
+#print axioms lift_budget.RawLeaf.Decoder.reduce
+#print axioms lift_budget.RawLeaf.Decoder.power
+#print axioms lift_budget.RawLeaf.agrees
+#print axioms lift_budget.RawLeaf.single
+#print axioms lift_budget.RawLeaf.grouped
+#print axioms lift_budget.RawLeaf.shared
+#print axioms lift_budget.RawLeaf.wire
+#print axioms lift_budget.RawLeaf.group
+#print axioms lift_budget.RawLeaf.trees
