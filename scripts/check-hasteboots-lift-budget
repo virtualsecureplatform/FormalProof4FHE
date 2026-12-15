@@ -1754,6 +1754,8 @@ def main():
         "AuxJoint.rejected_mass", "AuxJoint.checked_partition", "AuxJoint.rejection", "AuxJoint.gold_checked",
         "AuxJoint.pair_mass", "AuxJoint.shared_pair", "AuxJoint.separate_pair", "AuxJoint.key_partition",
         "AuxJoint.pair_bound", "AuxJoint.pair_event", "AuxJoint.gold_pair",
+        "AuxJoint.sample_event", "AuxJoint.sample_mass", "AuxJoint.diagonal_mass",
+        "AuxJoint.coincidence", "AuxJoint.fresh_mem", "AuxJoint.fresh_match_on", "AuxJoint.fresh_match", "AuxJoint.gold_schedules",
         "AuxLate.run_tail", "AuxLate.run", "AuxLate.total", "AuxLate.replace",
         "AuxLate.result", "AuxLate.independent", "AuxLate.transfer", "LateWire.agree",
         "LateWire.project_play", "LateWire.correct", "LateWire.simulate", "LateWire.bridge",

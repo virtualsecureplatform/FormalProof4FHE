@@ -1036,6 +1036,162 @@ theorem pair_event (s tail : Input) (h : Pair) :
   ext u
   exact Prod.ext_iff
 
+
+/-- Either context can be sampled first. The other schedule may reuse
+    the first input or select a new one after seeing the first digest. -/
+inductive Schedules where
+  | witnessFirst (s : Input) (aux : Digest → Input)
+  | auxiliaryFirst (t : Input) (witness : Digest → Input)
+
+def Schedules.tails (plan : Schedules) (c : Pair) : Input × Input :=
+  match plan with
+  | .witnessFirst s aux => (s,aux c.1)
+  | .auxiliaryFirst t witness => (witness c.2,t)
+
+def Schedules.sample (plan : Schedules) (u : World) : Pair :=
+  match plan with
+  | .witnessFirst s aux => pairKey s (aux (AuxContext.digest (params 15 s) u)) u
+  | .auxiliaryFirst t witness => pairKey (witness (AuxContext.digest (params 15 t) u)) t u
+
+def Schedules.mass (plan : Schedules) (c : Pair) :=
+  weight (plan.tails c).1 (plan.tails c).2 c
+
+/-- On a specified pair, the first reply fixes the second query.
+    This identity also covers a repeated query. -/
+theorem sample_event (plan : Schedules) (c : Pair) :
+    {u | plan.sample u = c} =
+      branch (params 15 (plan.tails c).1) (params 15 (plan.tails c).2) c := by
+  ext u
+  cases plan <;>
+    simp only [Schedules.sample,Schedules.tails,pairKey,branch,Set.mem_ofPred_eq,
+      Set.mem_inter_iff,Prod.ext_iff]
+  · constructor <;> rintro ⟨a,b⟩
+    · exact ⟨a,by rw [a] at b; exact b⟩
+    · exact ⟨a,by rw [a]; exact b⟩
+  · constructor <;> rintro ⟨a,b⟩
+    · exact ⟨by rw [b] at a; exact a,b⟩
+    · exact ⟨by rw [b]; exact a,b⟩
+
+theorem sample_mass (plan : Schedules) (c : Pair) :
+    law {u | plan.sample u = c} = plan.mass c := by
+  rw [sample_event,pair_mass]
+  rfl
+
+/-- Restrict equality to any subset of possible first replies. -/
+theorem diagonal_mass (plan : Schedules) (allowed : Finset Digest) :
+    law {u | (plan.sample u).1 = (plan.sample u).2 ∧ (plan.sample u).1 ∈ allowed} =
+      ∑ h ∈ allowed, plan.mass (h,h) := by
+  have cover : {u | (plan.sample u).1 = (plan.sample u).2 ∧ (plan.sample u).1 ∈ allowed} =
+      ⋃ h ∈ allowed, {u | plan.sample u = (h,h)} := by
+    ext u
+    simp only [Set.mem_iUnion,Set.mem_ofPred_eq,Prod.ext_iff]
+    constructor
+    · exact fun ⟨e,m⟩ => ⟨_,m,rfl,e.symm⟩
+    · exact fun ⟨_,m,a,b⟩ => ⟨a.trans b.symm,a.symm ▸ m⟩
+  rw [cover,measure_biUnion_finset]
+  · simp only [sample_mass]
+  · intro h _ g _ ne
+    exact Set.disjoint_left.mpr fun _ a b =>
+      ne (congrArg Prod.fst (Eq.trans (Eq.symm a) b))
+  · intro h _
+    rw [sample_event]
+    exact (AuxContext.measurable _ _).inter (AuxContext.measurable _ _)
+
+/-- A repeated query forces equality. A fresh query matches with probability
+    2⁻⁵¹² conditional on the first reply. -/
+theorem coincidence (plan : Schedules) :
+    law {u | (plan.sample u).1 = (plan.sample u).2} =
+      ∑ h : Digest, if (plan.tails (h,h)).1 = (plan.tails (h,h)).2 then
+        AuxContext.risk else AuxContext.risk * AuxContext.risk := by
+  simpa only [Finset.mem_univ,and_true,Schedules.mass,weight,↓reduceIte] using
+    diagonal_mass plan Finset.univ
+
+def Schedules.fresh (plan : Schedules) :=
+  Finset.univ.filter fun h : Digest => (plan.tails (h,h)).1 ≠ (plan.tails (h,h)).2
+
+theorem fresh_mem (plan : Schedules) (h : Digest) :
+    h ∈ plan.fresh ↔ (plan.tails (h,h)).1 ≠ (plan.tails (h,h)).2 := by
+  simp only [Schedules.fresh,Finset.mem_filter,Finset.mem_univ,true_and]
+
+/-- Count genuine collisions separately from intentional reuse. -/
+theorem fresh_match_on (plan : Schedules) (allowed : Finset Digest)
+    (ok : ∀ h, h ∈ allowed ↔ (plan.tails (h,h)).1 ≠ (plan.tails (h,h)).2) :
+    law {u | (plan.sample u).1 = (plan.sample u).2 ∧
+      (plan.tails (plan.sample u)).1 ≠ (plan.tails (plan.sample u)).2} =
+      (allowed.card : ENNReal) * (AuxContext.risk * AuxContext.risk) := by
+  have eq : {u | (plan.sample u).1 = (plan.sample u).2 ∧
+      (plan.tails (plan.sample u)).1 ≠ (plan.tails (plan.sample u)).2} =
+      {u | (plan.sample u).1 = (plan.sample u).2 ∧ (plan.sample u).1 ∈ allowed} := by
+    ext u
+    simp only [Set.mem_ofPred_eq,ok]
+    by_cases h : (plan.sample u).1 = (plan.sample u).2
+    · rw [show ((plan.sample u).1,(plan.sample u).1) = plan.sample u from
+        Prod.ext rfl h]
+    · simp only [h,false_and]
+  rw [eq,diagonal_mass]
+  have val (h : Digest) (mem : h ∈ allowed) :
+      plan.mass (h,h) = AuxContext.risk * AuxContext.risk := by
+    rw [ok] at mem
+    rw [Schedules.mass,weight,ite_eq_right mem]
+  rw [Finset.sum_congr rfl val,Finset.sum_const,nsmul_eq_mul]
+
+theorem fresh_match (plan : Schedules) :
+    law {u | (plan.sample u).1 = (plan.sample u).2 ∧
+      (plan.tails (plan.sample u)).1 ≠ (plan.tails (plan.sample u)).2} =
+      (plan.fresh.card : ENNReal) * (AuxContext.risk * AuxContext.risk) :=
+  fresh_match_on plan plan.fresh (fresh_mem plan)
+
+theorem gold_schedules (data : Pair → Tables r)
+    (schedules : Schedules) (width vars queries bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars queries true = some 15)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    let accepted := fun h => (WhirTableWire.parse (data h) 1 r).isSome = true
+    let valid := fun h (hp : accepted h) => ((WhirTableWire.parsed (data h) 1 r).mp hp).1
+    let groups := fun h hp => MaskedLayout.resolved (data h) (valid h hp)
+    let first := fun h hp => (⟨0,(valid h hp).nonempty⟩ : Fin r)
+    let omega := DomainRoot.value root
+    ∃ (room : PlainHiding.fold 15 ≤ bits.val) (suffix : ℕ)
+      (size : 2^15 = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      queries.val*4 + 64 ≤ suffix ∧
+      ∀ (choose : ∀ h, accepted h → Strategy P (Addr bits.val) Leaf Digest l 0 106 p)
+        (heads : ∀ h, accepted h → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : ∀ h, accepted h → Slot → Trial P l → Stage T (withContext (data h) h.1) 15 bits.val (2^15) queries.val q)
+        (reject : Pair → Bool) (b : Bool),
+        let enc := AuxOracle.codes room omega
+        let base := PublicLeaf.word room (by decide : 2^15 = 32280+488) omega 0
+        let empty := fun y => blocks room omega
+          (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y)
+        let run := fun h hp => pairedEvent (withContext (data h) h.1) (groups h hp) (choose h hp)
+          enc room omega (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) b h.2
+        let cost := fun h hp => pairCost (withContext (data h) h.1) (groups h hp)
+          (choose h hp) room omega (first h hp) (plan h hp) empty base b (schedules.tails h).1 (schedules.tails h).2 h.2
+        ∑ z, law {u | u ∈ checkedEvent accepted run reject b
+          (schedules.sample u) z} ≤
+          ∑ h, keyCost (Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15)) schedules.mass
+            accepted cost reject b h := by
+  intro accepted valid groups first omega
+  have fit := AuxOracle.address_width bits domain dim
+  rw [length,dim] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars queries bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro choose heads plan reject b codes base empty run cost
+  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
+  have budget : (queries.val+1)*4 ≤ suffix := by omega
+  refine key_partition schedules.sample schedules.mass (sample_mass schedules)
+    accepted run cost reject b ?_
+  intro h hp
+  rw [sample_event]
+  exact pair_bound (withContext (data h) h.1) (groups h hp) fit (choose h hp) codes room omega
+    (first h hp) (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) empty
+    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h hp j v)) base b
+    (schedules.tails h).1 (schedules.tails h).2 h.2 (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
+    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+
 /-- Two parameter strings on the same 15-variable domain. Even when the
     strings differ, simulate the diagonal instead of discarding it. -/
 theorem gold_pair (data : Pair → Tables r)
@@ -1068,27 +1224,8 @@ theorem gold_pair (data : Pair → Tables r)
           (pairKey s tail u) z} ≤
           ∑ h, keyCost (Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15)) (weight s tail)
             accepted cost reject b h := by
-  intro accepted valid groups first omega
-  have fit := AuxOracle.address_width bits domain dim
-  rw [length,dim] at fits
-  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
-  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
-    (C := Unit) width vars queries bits x root setup pass enc
-  refine ⟨room,suffix,size,space,?_⟩
-  intro choose heads plan reject b codes base empty run cost
-  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
-  have budget : (queries.val+1)*4 ≤ suffix := by omega
-  refine key_partition (pairKey s tail) (weight s tail) ?_ accepted run cost reject b ?_
-  · intro h
-    rw [pair_event,pair_mass]
-  intro h hp
-  rw [pair_event]
-  exact pair_bound (withContext (data h) h.1) (groups h hp) fit (choose h hp) codes room omega
-    (first h hp) (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) empty
-    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h hp j v)) base b
-    s tail h.2 (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
-    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
-      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+  exact gold_schedules data (.witnessFirst s (fun _ => tail)) width vars queries bits x root
+    setup pass len domain length dim fits
 
 end
 end lift_budget.AuxJoint
@@ -1139,3 +1276,11 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.pair_bound
 #print axioms lift_budget.AuxJoint.pair_event
 #print axioms lift_budget.AuxJoint.gold_pair
+#print axioms lift_budget.AuxJoint.sample_event
+#print axioms lift_budget.AuxJoint.sample_mass
+#print axioms lift_budget.AuxJoint.diagonal_mass
+#print axioms lift_budget.AuxJoint.coincidence
+#print axioms lift_budget.AuxJoint.fresh_mem
+#print axioms lift_budget.AuxJoint.fresh_match_on
+#print axioms lift_budget.AuxJoint.fresh_match
+#print axioms lift_budget.AuxJoint.gold_schedules
