@@ -99,6 +99,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStatement
 import all FormalProof4FHE.HasteBoots.WhirHonestLoop
 import all FormalProof4FHE.HasteBoots.WhirHonestGate
 import all FormalProof4FHE.HasteBoots.WhirGateFailure
+import all FormalProof4FHE.HasteBoots.WhirHonestFork
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13800,3 +13801,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirGateFailure.reason' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirGateFailure.reason
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFork.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFork.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFork.opened' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFork.opened

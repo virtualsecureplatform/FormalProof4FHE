@@ -1734,6 +1734,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestFork.replay",
+    "WhirHonestFork.opened",
     "WhirGateFailure.profile",
     "WhirGateFailure.exhausted",
     "WhirGateFailure.failed_next",
@@ -2630,6 +2632,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestLoop\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGate\n"
         "import FormalProof4FHE.HasteBoots.WhirGateFailure\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestFork\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2926,6 +2929,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestLoop '
          'FormalProof4FHE.HasteBoots.WhirHonestGate '
          'FormalProof4FHE.HasteBoots.WhirGateFailure '
+         'FormalProof4FHE.HasteBoots.WhirHonestFork '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
