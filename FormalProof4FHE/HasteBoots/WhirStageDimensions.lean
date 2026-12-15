@@ -18,17 +18,35 @@ variable {p r t : ℕ} {sh : Shape}
 /-- At least one table in each stage has a nonzero payload width. -/
 def populated (sh : Shape) := ∀ i : Stage sh, ∃ j : Table sh i, 0 < (sh.cells i j).val
 
-theorem queries (bk : Book sh p r t) (full : populated sh) (i : Stage sh) :
+theorem query_pos (bk : Book sh p r t) (i : Stage sh) : 0 < (sh.queries i).val := by
+  obtain ⟨u,rfl⟩ := (finCongr bk.count).surjective i
+  have w := (bk.parts u).width
+  by_contra! h
+  rw [Nat.eq_zero_of_le_zero h,zero_mul] at w
+  omega
+
+theorem queries_at (bk : Book sh p r t) (i : Stage sh)
+    (used : ∃ j : Table sh i, 0 < (sh.cells i j).val) :
     0 < (sh.queries i).val ∧ (sh.queries i).val ≤ stageSize sh i := by
-  obtain ⟨j,hj⟩ := full i
-  constructor
-  · obtain ⟨u,rfl⟩ := (finCongr bk.count).surjective i
-    have w := (bk.parts u).width
-    by_contra! h
-    rw [Nat.eq_zero_of_le_zero h,zero_mul] at w
-    omega
-  · exact (Nat.le_mul_of_pos_right _ hj).trans
-      (single_le_sum (f := tableSize sh i) (fun _ _ => Nat.zero_le _) (mem_univ j))
+  obtain ⟨j,hj⟩ := used
+  exact ⟨query_pos bk i,(Nat.le_mul_of_pos_right _ hj).trans
+    (single_le_sum (f := tableSize sh i) (fun _ _ => Nat.zero_le _) (mem_univ j))⟩
+
+theorem queries (bk : Book sh p r t) (full : populated sh) (i : Stage sh) :
+    0 < (sh.queries i).val ∧ (sh.queries i).val ≤ stageSize sh i :=
+  queries_at bk i (full i)
+
+theorem selected (bk : Book sh p r t) (j : Fin (t+1))
+    (stages : sh.stages.val ≤ 32260)
+    (q : (sh.queries (finCongr bk.count j)).val ≤ 32260) :
+    (bk.parts j).degree + t < 2^33 := by
+  have count := bk.count
+  have pos := query_pos bk (finCongr bk.count j)
+  have lanes := ((bk.parts j).query ⟨0,pos⟩).fit
+  have width : 4+p ≤ 2^18 := (Nat.le_mul_of_pos_left _ (by positivity)).trans lanes
+  have total := Nat.mul_le_mul q width
+  rw [(bk.parts j).width] at total
+  omega
 
 theorem dimensions (bk : Book sh p r t) (full : populated sh)
     (space : (∑ i, stageSize sh i) + 4 ≤ usable) (j : Fin (t+1)) :
@@ -38,16 +56,10 @@ theorem dimensions (bk : Book sh p r t) (full : populated sh)
       sum_le_sum (s := univ) (f := fun _ => 1)
         (g := stageSize sh) (fun i _ => (queries bk full i).1.trans_le (queries bk full i).2)
   let i := finCongr bk.count j
-  obtain ⟨pos,le⟩ := queries bk full i
+  have le := (queries bk full i).2
   have q := le.trans (single_le_sum (f := stageSize sh) (fun _ _ => Nat.zero_le _) (mem_univ i))
-  have count := bk.count
-  have lanes := ((bk.parts j).query ⟨0,pos⟩).fit
-  have width : 4+p ≤ 2^18 := (Nat.le_mul_of_pos_left _ (by positivity)).trans lanes
   rw [(WhirStageWeights.layout 0).1] at space
-  have total := Nat.mul_le_mul (show (sh.queries i).val ≤ 32260 by omega) width
-  unfold i at total
-  rw [(bk.parts j).width] at total
-  omega
+  exact selected bk j (by omega) (q.trans (by omega))
 
 theorem allocated (s : Spec p r) (pr : Digest) (full : populated s.shape)
     (space : (∑ i, stageSize s.shape i) + 4 ≤ usable) :
@@ -79,6 +91,39 @@ theorem reader (start : ℕ) (bk : Book sh p r t) (j : Fin (t+1))
   change (∑ i, stageSize sh i) + 4 ≤ usable
   unfold maskStart crossBase at cap
   omega
+
+/-- Stages with no row payload may be represented in the cross block. -/
+def emptyStages (sh : Shape) := univ.filter fun i : Stage sh => stageSize sh i = 0
+
+/-- A count suffices. No routing or disjointness condition is needed. -/
+theorem stage_count (start : ℕ) (cap : maskStart sh start + 4 ≤ usable)
+    (covered : (emptyStages sh).card ≤ ∑ i, WhirStageOffsets.vectorSize sh i) :
+    sh.stages.val ≤ 32260 := by
+  have count : sh.stages.val ≤ (∑ i, stageSize sh i) + (emptyStages sh).card := by
+    have one (i : Stage sh) : 1 ≤ stageSize sh i + (if stageSize sh i = 0 then 1 else 0) := by
+      split <;> omega
+    simpa [sum_add_distrib,emptyStages,Stage] using
+      sum_le_sum (s := univ) (fun i _ => one i)
+  unfold maskStart crossBase at cap
+  rw [(WhirStageWeights.layout 0).1] at cap
+  omega
+
+/-- The selected query count can be shared with another stage that
+has a table, even if the selected stage stores only cross values. -/
+theorem sparse (start : ℕ) (bk : Book sh p r t) (j : Fin (t+1))
+    (plain : (bk.parts j).transpose = id) (cap : maskStart sh start + 4 ≤ usable)
+    (head middle : ℕ) (gamma : InputIndexedOracle.Input → WhirGoldFour.K)
+    (base : InputIndexedOracle.Input → WhirStageWire.Batch r t)
+    (pr : Digest) (covered : (emptyStages sh).card ≤ ∑ i, WhirStageOffsets.vectorSize sh i)
+    (i : Stage sh) (used : ∃ k : Table sh i, 0 < (sh.cells i k).val)
+    (le : (sh.queries (finCongr bk.count j)).val ≤ (sh.queries i).val) :
+    (planAt (WhirStageOffsets.reader start bk j plain cap head middle gamma base) pr).DegreeBound := by
+  have count := stage_count start cap covered
+  have bound := (le.trans (queries_at bk i used).2).trans
+    (single_le_sum (f := stageSize sh) (fun _ _ => Nat.zero_le _) (mem_univ i))
+  unfold maskStart crossBase at cap
+  rw [(WhirStageWeights.layout 0).1] at cap
+  exact Or.inr ((selected bk j count (by omega)).le.trans (by decide +kernel))
 
 end
 end FormalProof4FHE.HasteBoots.WhirStageDimensions
