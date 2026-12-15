@@ -1,0 +1,398 @@
+namespace lift_budget.AuxJoint
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirTableSlots (Tables order)
+open WhirGoldFour (K)
+open AuxCursor (Slot Trial Strategy)
+open AuxOracle (Addr)
+open AuxPad (Leaf)
+open AuxMixed (Stage)
+open StagedFFT (F)
+open MaskedGroups (Layout)
+open MaskedBatch (blocks)
+open scoped Classical
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+variable {r n l p q : ℕ} {P T : Type}
+
+open InputIndexedOracle (World law)
+open MeasureTheory
+open AuxContext (Pair)
+
+namespace Retry
+open InputIndexedOracle (Coordinate)
+variable {S D : Type}
+
+namespace Process
+variable (pfx : Process S D)
+
+/-- Distinct SHAKE streams touched at offsets below 64, counted on
+    the actual run rather than on the longest branch of the tree. -/
+def used (i : ℕ) (u : World) : ENNReal :=
+  (Reads.streams (Reads.run u (pfx.cut i)).2).card
+
+def work (i : ℕ) : ENNReal := ∫⁻ u, pfx.used i u ∂law
+
+theorem streams_union (s t : Finset Coordinate) :
+    Reads.streams (s ∪ t) = Reads.streams s ∪ Reads.streams t := by
+  ext x
+  simp only [Finset.mem_union,Reads.stream_mem]
+  constructor
+  · rintro ⟨i,m,lt⟩
+    exact m.elim (fun a => Or.inl ⟨i,a,lt⟩) (fun a => Or.inr ⟨i,a,lt⟩)
+  · rintro (⟨i,m,lt⟩|⟨i,m,lt⟩)
+    · exact ⟨i,Or.inl m,lt⟩
+    · exact ⟨i,Or.inr m,lt⟩
+
+theorem used_succ (i R : ℕ) (cap : ∀ s, (pfx.step s).requests ≤ R) (u : World) :
+    pfx.used (i+1) u ≤ pfx.used i u + (pfx.pending i).indicator (fun _ => (R : ENNReal)) u := by
+  cases e : (Reads.run u (pfx.cut i)).1 with
+  | inl s =>
+    rw [Set.indicator_of_mem (show u ∈ pfx.pending i from ⟨s,e⟩)]
+    simp only [used,cut,Reads.run_bind,e,advance,streams_union,← Nat.cast_add]
+    exact Nat.cast_le.mpr ((Finset.card_union_le _ _).trans (Nat.add_le_add_left
+      (((pfx.step s).request_bound u).trans (cap s)) _))
+  | inr d =>
+    have same := pfx.persistent u d (Nat.le_succ i) e
+    unfold used
+    rw [same]
+    exact le_self_add
+
+
+theorem work_bound (R : ℕ) (cap : ∀ s, (pfx.step s).requests ≤ R) (i : ℕ) :
+    pfx.work i ≤ R * ∑ j ∈ Finset.range i, law (pfx.pending j) := by
+  induction i with
+  | zero => simp [work,used,cut,Reads.run,Reads.streams]
+  | succ i ih =>
+    rw [Finset.sum_range_succ,mul_add]
+    refine (lintegral_mono (μ := law) (pfx.used_succ i R cap)).trans ?_
+    rw [lintegral_add_right _ (measurable_const.indicator (pfx.pending_measurable i)),
+      lintegral_indicator (pfx.pending_measurable i),setLIntegral_const]
+    exact add_le_add ih le_rfl
+
+theorem work_geometric (R : ℕ) (cap : ∀ s, (pfx.step s).requests ≤ R)
+    (rate : ENNReal) (tail : ∀ i, law (pfx.pending i) ≤ rate ^ i) (i : ℕ) :
+    pfx.work i ≤ (R : ENNReal) / (1 - rate) := by
+  refine (pfx.work_bound R cap i).trans ?_
+  rw [div_eq_mul_inv,← ENNReal.tsum_geometric]
+  exact mul_le_mul_of_nonneg_left ((ENNReal.sum_le_tsum _).trans
+    (ENNReal.tsum_le_tsum tail)) zero_le
+
+
+theorem finite_mean {A : Type} (paths : Finset A) (key : World → A)
+    (mem : ∀ u, key u ∈ paths) (ms : ∀ z, MeasurableSet {u | key u = z})
+    (cost : A → ENNReal) :
+    (∫⁻ u, cost (key u) ∂law) = ∑ z ∈ paths, cost z * law {u | key u = z} := by
+  let f := fun z => {u | key u = z}.indicator (fun _ => cost z)
+  have eq (u : World) : cost (key u) = ∑ z ∈ paths, f z u := by
+    rw [Finset.sum_eq_single_of_mem _ (mem u)]
+    · exact (Set.indicator_of_mem (show u ∈ {v | key v = key u} from rfl) (fun _ => cost (key u))).symm
+    · exact fun z _ ne => Set.indicator_of_notMem (show u ∉ {v | key v = z} from Ne.symm ne) (fun _ => cost z)
+  refine (lintegral_congr (μ := law) eq).trans ?_
+  refine (lintegral_finsetSum paths (f := f) (fun z _ => measurable_const.indicator (ms z))).trans ?_
+  refine Finset.sum_congr rfl fun z _ => ?_
+  unfold f
+  rw [lintegral_indicator (ms z),setLIntegral_const]
+
+attribute [local irreducible] Reads.streams
+
+theorem work_sum (i : ℕ) :
+    pfx.work i = ∑ z ∈ (pfx.cut i).record.finite_range.toFinset,
+      (Reads.streams z.2).card * law ((pfx.cut i).logEvent z) := by
+  let program := pfx.cut i
+  let cost := fun z : Reads.Log (S ⊕ D) => ((Reads.streams z.2).card : ENNReal)
+  have eq (u : World) : pfx.used i u = cost (Reads.run u program.record) := by
+    change ((Reads.streams (Reads.run u program).2).card : ENNReal) = _
+    rw [← (program.record_run u).1]
+  refine (lintegral_congr (μ := law) eq).trans ?_
+  exact finite_mean program.record.finite_range.toFinset (fun u => Reads.run u program.record)
+    (fun u => by simp) (fun z => program.record.measurable (· = z)) cost
+
+/-- Sample the witness and auxiliary contexts once, on the first
+    successful return from the prefix. -/
+def finalize (pick : D → Schedules) : S ⊕ D → Reads (S ⊕ (D × Pair))
+  | .inl s => .done (.inl s)
+  | .inr d => ((Reads.done d).adaptive pick).bind fun c => .done (.inr c)
+
+def contexts (pick : D → Schedules) : Process S (D × Pair) where
+  start := pfx.start
+  step s := (pfx.step s).bind (finalize pick)
+
+variable (pick : D → Schedules)
+
+theorem finalize_done (u : World) (d : D) :
+    Reads.run u (finalize (S := S) pick (.inr d)) =
+      (.inr (d,(pick d).sample u),Reads.accessed (pick d) ((pick d).sample u)) := by
+  simp only [finalize,Reads.run_bind,Reads.run_adaptive,Reads.run,Finset.empty_union,Finset.union_empty]
+
+theorem cut_contexts (i : ℕ) (u : World) :
+    Reads.run u ((pfx.contexts pick).cut i) =
+      Reads.run u ((pfx.cut i).bind (finalize pick)) := by
+  induction i with
+  | zero => rfl
+  | succ i ih =>
+    rw [cut,Reads.run_bind,ih,cut]
+    simp only [Reads.run_bind]
+    cases (Reads.run u (pfx.cut i)).1 with
+    | inl s =>
+      simp only [finalize,Reads.run,advance,contexts,Reads.run_bind,Finset.union_empty,Finset.union_assoc]
+    | inr d =>
+      simp only [finalize_done,advance,Reads.run,Finset.union_empty]
+
+
+def collision (i : ℕ) := {u | ∃ d, (Reads.run u (pfx.cut i)).1 = .inr d ∧
+  Reads.trial (pick d) (Reads.run u (pfx.cut i)).2 u}
+
+theorem collision_mono : Monotone (pfx.collision pick) := by
+  rintro i j le u ⟨d,done,m⟩
+  exact ⟨d,by rw [pfx.persistent u d le done]; exact ⟨done,m⟩⟩
+
+/-- The disclosure conditions are required only when the prefix returns. -/
+def protectedOn (k l : ℕ) :=
+  ∀ i u d, let z := Reads.run u (pfx.cut i).record
+    z.1.1 = .inr d →
+    k ≤ (Reads.unread (Reads.initial (pick d)) z.2).card ∧
+    (pfx.cut i).reveals z (pick d) k l
+
+def unitRisk (k l : ℕ) := (256 : ENNReal)⁻¹ ^ k + (256 : ENNReal)⁻¹ ^ l
+
+theorem collision_bound (k l : ℕ) (limit : l ≤ 64)
+    (budget : pfx.protectedOn pick k l) (i : ℕ) :
+    law (pfx.collision pick i) ≤ unitRisk k l * pfx.work i := by
+  let program := pfx.cut i
+  let paths := program.record.finite_range.toFinset
+  let event := fun z => pfx.collision pick i ∩ program.logEvent z
+  rw [pfx.work_sum,Finset.mul_sum]
+  refine (measure_mono ?_).trans ((measure_biUnion_finset_le paths event).trans ?_)
+  · intro u m
+    simp only [Set.mem_iUnion]
+    exact ⟨Reads.run u program.record,by simp [paths],m,rfl⟩
+  refine Finset.sum_le_sum fun z _ => ?_
+  by_cases existsHit : (event z).Nonempty
+  · obtain ⟨u,⟨d,done,_⟩,path⟩ := existsHit
+    change Reads.run u program.record = z at path
+    have eq := (program.record_run u).1
+    rw [path] at eq
+    have key : z.1.1 = .inr d := (congrArg Prod.fst eq).trans done
+    have ok := budget i u d
+    change Reads.run u (pfx.cut i).record = z at path
+    simp only [path] at ok
+    have inc : event z ⊆ {v | Reads.trial (pick d) z.2 v} ∩ program.logEvent z := by
+      rintro v ⟨⟨e,finish,m⟩,log⟩
+      change Reads.run v program.record = z at log
+      have same := (program.record_run v).1
+      rw [log] at same
+      change (Reads.run v program).1 = .inr e at finish
+      rw [← same,key] at finish
+      obtain rfl := Sum.inr.inj finish
+      refine ⟨?_,log⟩
+      change Reads.trial (pick d) (Reads.run v program).2 v at m
+      rw [← same] at m
+      exact m
+    refine (measure_mono inc).trans ?_
+    rw [← mul_assoc, mul_comm (unitRisk k l),unitRisk,mul_add]
+    exact program.projected_trial z (pick d) _ k l limit le_rfl (ok key).1 (ok key).2
+  · rw [Set.not_nonempty_iff_eq_empty.mp existsHit,measure_empty]
+    exact zero_le
+
+theorem hit_collision (i : ℕ) (d : D × Pair)
+    (a : Tables r) (layout : Layout r (order a).length) (ctx : a.ctx = d.2.1) :
+    ((pfx.contexts pick).cut i).hit (.inr d) (reserved a layout d.2.2 n) ⊆
+      pfx.collision pick i := by
+  intro u m
+  simp only [Reads.hit,Set.mem_ofPred_eq,pfx.cut_contexts,Reads.run_bind] at m
+  cases e : (Reads.run u (pfx.cut i)).1 with
+  | inl s => simp only [e,finalize,Reads.run,reduceCtorEq,false_and] at m
+  | inr y =>
+    rw [e,finalize_done] at m
+    have same : (y,(pick y).sample u) = d := Sum.inr.inj m.1
+    subst d
+    have overlap := m.2
+    rw [Finset.disjoint_union_left] at overlap
+    have miss := fun clear => overlap ⟨clear,Finset.disjoint_union_left.mpr
+      ⟨Reads.seen_clear a layout _ _ n,Reads.seen_clear a layout _ _ n⟩⟩
+    have h := Reads.touch a layout (pfx.cut i) u _ n miss
+    rw [ctx] at h
+    exact ⟨y,e,(Reads.trial_iff _ _ _).mpr h⟩
+
+theorem overlap (k l : ℕ) (limit : l ≤ 64) (budget : pfx.protectedOn pick k l)
+    (B : ENNReal) (expected : ∀ i, pfx.work i ≤ B)
+    (ok : (pfx.contexts pick).results → Prop) [DecidablePred ok]
+    (cells : ∀ d, ok d → Finset Coordinate)
+    (actual : ∀ d hp, ∃ (a : Tables r) (layout : Layout r (order a).length),
+      a.ctx = d.val.2.1 ∧ cells d hp = reserved a layout d.val.2.2 n) :
+    (∑' d, if hp : ok d then law ((pfx.contexts pick).hit d.val (cells d hp)) else 0) ≤
+      unitRisk k l * B := by
+  let proc := pfx.contexts pick
+  let event := fun d : proc.results => if hp : ok d then proc.hit d.val (cells d hp) else ∅
+  have ms (d : proc.results) : MeasurableSet (event d) := by
+    unfold event
+    split
+    · rename_i hp
+      exact MeasurableSet.iUnion fun i => (proc.cut i).measurable
+        (fun z => z.1 = .inr d.val ∧ ¬ Disjoint z.2 (cells d hp))
+    · exact MeasurableSet.empty
+  have done (d : proc.results) : event d ⊆ proc.finished d.val := by
+    unfold event
+    split
+    · rename_i hp
+      rw [proc.split d.val (cells d hp)]
+      exact Set.subset_union_right
+    · exact Set.empty_subset _
+  have dis : Pairwise (Function.onFun Disjoint event) :=
+    fun d e ne => Set.disjoint_left.mpr fun u h g =>
+      ne (Subtype.ext (proc.unique u _ _ (done d h) (done e g)))
+  have inc : (⋃ d, event d) ⊆ ⋃ i, pfx.collision pick i := by
+    intro u m
+    obtain ⟨d,h⟩ := Set.mem_iUnion.mp m
+    unfold event at h
+    split at h
+    · rename_i hp
+      obtain ⟨a,layout,ctx,eq⟩ := actual d hp
+      rw [eq] at h
+      obtain ⟨i,hi⟩ := Set.mem_iUnion.mp h
+      exact Set.mem_iUnion.mpr ⟨i,pfx.hit_collision pick i d.val a layout ctx hi⟩
+    · contradiction
+  have bound : law (⋃ i, pfx.collision pick i) ≤ unitRisk k l * B := by
+    refine le_of_tendsto_of_tendsto (tendsto_measure_iUnion_atTop (pfx.collision_mono pick))
+      tendsto_const_nhds (Filter.Eventually.of_forall fun i => ?_)
+    exact (pfx.collision_bound pick k l limit budget i).trans
+      (mul_le_mul_of_nonneg_left (expected i) zero_le)
+  refine le_trans ?_ ((measure_mono inc).trans bound)
+  rw [measure_iUnion dis ms]
+  refine ENNReal.tsum_le_tsum fun d => ?_
+  unfold event
+  split <;> simp [proc]
+
+theorem sum_cost {Z : Type} [Fintype Z] (ok : pfx.results → Prop) [DecidablePred ok]
+    (cost : ∀ h, ok h → ENNReal) (reject : pfx.results → Bool) (out : Bool)
+    (cells : ∀ h, ok h → Finset Coordinate) :
+    let mass := fun d : pfx.results => law (pfx.finished d.val)
+    (∑' h, keyCost Z mass ok
+      (fun d hp => cost d hp + Fintype.card Z * law (pfx.hit d.val (cells d hp))) reject out h) =
+    (∑' h, keyCost Z mass ok cost reject out h) +
+      Fintype.card Z * ∑' h, if hp : ok h then law (pfx.hit h.val (cells h hp)) else 0 := by
+  intro mass
+  rw [← ENNReal.tsum_mul_left,← ENNReal.tsum_add]
+  refine tsum_congr fun d => ?_
+  by_cases pass : ok d <;> simp [keyCost,pass]
+
+/-- The prefix can take arbitrarily many rounds. Charge overlap once,
+    using an upper bound on expected distinct streams at every cutoff. -/
+theorem gold_contexts (k l₂ : ℕ) (limit : l₂ ≤ 64)
+    (budget : pfx.protectedOn pick k l₂)
+    (B : ENNReal) (expected : ∀ i, pfx.work i ≤ B)
+    (data : (pfx.contexts pick).results → Tables r)
+    (accepted : (pfx.contexts pick).results → Prop) [DecidablePred accepted]
+    (parse : ∀ h, accepted h → (WhirTableWire.parse (data h) 1 r).isSome = true)
+    (width vars queries bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars queries true = some 15)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    let proc := pfx.contexts pick
+    let ctx := fun h : proc.results => h.val.2
+    let valid := fun h (hp : accepted h) => ((WhirTableWire.parsed (data h) 1 r).mp (parse h hp)).1
+    let groups := fun h hp => MaskedLayout.resolved (data h) (valid h hp)
+    let first := fun h hp => (⟨0,(valid h hp).nonempty⟩ : Fin r)
+    let omega := DomainRoot.value root
+    ∃ (room : PlainHiding.fold 15 ≤ bits.val) (suffix : ℕ)
+      (size : 2^15 = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      queries.val*4 + 64 ≤ suffix ∧
+      ∀ (choose : ∀ h, accepted h → Strategy P (Addr bits.val) Leaf Digest l 0 106 p)
+        (heads : ∀ h, accepted h → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : ∀ h, accepted h → Slot → Trial P l → Stage T (withContext (data h) (ctx h).1) 15 bits.val (2^15) queries.val q)
+        (reject : proc.results → Bool) (b : Bool),
+        let enc := AuxOracle.codes room omega
+        let base := PublicLeaf.word room (by decide : 2^15 = 32280+488) omega 0
+        let empty := fun y => blocks room omega
+          (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y)
+        let run := fun h hp => pairedEvent (withContext (data h) (ctx h).1) (groups h hp) (choose h hp)
+          enc room omega (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) b (ctx h).2
+        let cells := fun h hp => reserved (withContext (data h) (ctx h).1) (groups h hp)
+          (ctx h).2 bits.val
+        let coins := Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15)
+        let cost := fun h hp => branchCost (withContext (data h) (ctx h).1) (groups h hp)
+          (choose h hp) room omega (first h hp) (plan h hp) empty base b (law (proc.clean h.val (cells h hp))) (ctx h).2
+        ∑ z, law (proc.observe accepted run reject b z) ≤
+          (∑' h, keyCost coins (fun d : proc.results => law (proc.finished d.val))
+            accepted cost reject b h) + Fintype.card coins * (unitRisk k l₂ * B) := by
+  intro proc ctx valid groups first omega
+  obtain ⟨room,suffix,size,space,bound⟩ := proc.gold (P := P) (T := T) (l := l) (q := q) (p := p)
+    data accepted parse ctx width vars queries bits x root setup pass len domain length dim fits
+  refine ⟨room,suffix,size,space,?_⟩
+  intro choose heads plan reject b enc base empty run cells coins cost
+  refine (bound choose heads plan reject b).trans ?_
+  refine (proc.sum_cost (Z := coins) accepted cost reject b cells).le.trans
+    (add_le_add le_rfl (mul_le_mul_of_nonneg_left ?_ zero_le))
+  refine pfx.overlap (r := r) (n := bits.val) pick k l₂ limit budget B expected accepted cells ?_
+  exact fun h hp => ⟨withContext (data h) (ctx h).1,groups h hp,rfl,rfl⟩
+
+theorem contexts_pending (i : ℕ) :
+    (pfx.contexts pick).pending i = pfx.pending i := by
+  ext u
+  simp only [pending,Set.mem_ofPred_eq,pfx.cut_contexts,Reads.run_bind]
+  cases (Reads.run u (pfx.cut i)).1 with
+  | inl s => simp [finalize,Reads.run]
+  | inr d => simp [finalize_done]
+
+theorem contexts_diverges : (pfx.contexts pick).diverges = pfx.diverges := by
+  simp only [diverges,pfx.contexts_pending pick]
+
+theorem bind_skips {A B : Type} (program : Reads A) (next : A → Reads B)
+    (x : Input) (indices : Finset (Fin 64))
+    (before : program.skips x indices) (after : ∀ a, (next a).skips x indices) :
+    (program.bind next).skips x indices := by
+  induction program with
+  | done a => exact after a
+  | byte y i cont ih =>
+    rw [Reads.skips] at before
+    rw [Reads.bind,Reads.skips]
+    exact ⟨before.1,fun b => ih b (before.2 b)⟩
+  | digest y cont ih =>
+    rw [Reads.skips] at before
+    rw [Reads.bind,Reads.skips]
+    exact ⟨before.1,fun h => ih h (before.2 h)⟩
+
+theorem sampled_protected (auxFirst : Bool) (s : Input) (tag : D → Input)
+    {m : ℕ} (offset : Fin m → Fin 64) (indices : Finset (Fin 64))
+    (included : indices ⊆ Finset.univ.image offset)
+    (skip : ∀ state, (pfx.step state).skips (AuxContext.params 15 s) indices) :
+    pfx.protectedOn (fun d => Reads.sampled auxFirst s (tag d) offset) indices.card 64 := by
+  have free (i : ℕ) : (pfx.cut i).skips (AuxContext.params 15 s) indices := by
+    induction i with
+    | zero => trivial
+    | succ i ih =>
+      rw [cut]
+      refine bind_skips _ _ _ _ ih ?_
+      rintro (state|d)
+      · exact skip state
+      · trivial
+  intro i u d _ _
+  exact (pfx.cut i).sampled_budget auxFirst s (tag d) offset indices included (free i) u
+
+end Process
+end Retry
+end
+end lift_budget.AuxJoint
+
+#print axioms lift_budget.AuxJoint.Retry.Process.streams_union
+#print axioms lift_budget.AuxJoint.Retry.Process.used_succ
+#print axioms lift_budget.AuxJoint.Retry.Process.work_bound
+#print axioms lift_budget.AuxJoint.Retry.Process.work_geometric
+#print axioms lift_budget.AuxJoint.Retry.Process.finite_mean
+#print axioms lift_budget.AuxJoint.Retry.Process.work_sum
+#print axioms lift_budget.AuxJoint.Retry.Process.finalize_done
+#print axioms lift_budget.AuxJoint.Retry.Process.cut_contexts
+#print axioms lift_budget.AuxJoint.Retry.Process.collision_mono
+#print axioms lift_budget.AuxJoint.Retry.Process.collision_bound
+#print axioms lift_budget.AuxJoint.Retry.Process.hit_collision
+#print axioms lift_budget.AuxJoint.Retry.Process.overlap
+#print axioms lift_budget.AuxJoint.Retry.Process.sum_cost
+#print axioms lift_budget.AuxJoint.Retry.Process.gold_contexts
+#print axioms lift_budget.AuxJoint.Retry.Process.contexts_pending
+#print axioms lift_budget.AuxJoint.Retry.Process.contexts_diverges
+#print axioms lift_budget.AuxJoint.Retry.Process.bind_skips
+#print axioms lift_budget.AuxJoint.Retry.Process.sampled_protected

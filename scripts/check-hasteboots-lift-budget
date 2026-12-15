@@ -1405,6 +1405,7 @@ def main():
       + "\n" + proof.with_name("LiftAuxPrior.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxJoint.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxRetry.lean.in").read_text()
+      + "\n" + proof.with_name("LiftAuxRetryContexts.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxLate.lean.in").read_text()
       + "\n" + proof.with_name("LiftLateWire.lean.in").read_text()
       + "\n" + proof.with_name("LiftLateSeparate.lean.in").read_text()
@@ -1826,6 +1827,15 @@ def main():
         "AuxJoint.Retry.Process.adaptive_mass", "AuxJoint.Retry.Process.adaptive_tail",
         "AuxJoint.Retry.Process.pending_exact", "AuxJoint.Retry.Process.trapped",
         "AuxJoint.Retry.Process.necessary", "AuxJoint.Retry.Process.adaptive_clean",
+        "AuxJoint.Retry.Process.streams_union", "AuxJoint.Retry.Process.used_succ",
+        "AuxJoint.Retry.Process.work_bound", "AuxJoint.Retry.Process.work_geometric",
+        "AuxJoint.Retry.Process.finite_mean", "AuxJoint.Retry.Process.work_sum",
+        "AuxJoint.Retry.Process.finalize_done", "AuxJoint.Retry.Process.cut_contexts",
+        "AuxJoint.Retry.Process.collision_mono", "AuxJoint.Retry.Process.collision_bound",
+        "AuxJoint.Retry.Process.hit_collision", "AuxJoint.Retry.Process.overlap",
+        "AuxJoint.Retry.Process.sum_cost", "AuxJoint.Retry.Process.gold_contexts",
+        "AuxJoint.Retry.Process.contexts_pending", "AuxJoint.Retry.Process.contexts_diverges",
+        "AuxJoint.Retry.Process.bind_skips", "AuxJoint.Retry.Process.sampled_protected",
         "AuxLate.run_tail", "AuxLate.run", "AuxLate.total", "AuxLate.replace",
         "AuxLate.result", "AuxLate.independent", "AuxLate.transfer", "LateWire.agree",
         "LateWire.project_play", "LateWire.correct", "LateWire.simulate", "LateWire.bridge",
