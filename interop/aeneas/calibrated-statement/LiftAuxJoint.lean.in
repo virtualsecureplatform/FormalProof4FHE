@@ -1792,17 +1792,15 @@ theorem finite_range (program : Reads D) :
     rintro _ ⟨u,rfl⟩
     exact Set.mem_iUnion.mpr ⟨AuxContext.digest x u,_,⟨u,rfl⟩,rfl⟩
 
-/-- Conditional on a prefix trace, a digest at an untouched address is
-    uniform in the same SHAKE world. No positive-mass premise is needed. -/
-theorem fresh (program : Reads D) (z : D × Finset Coordinate) (x : Input)
-    (free : Disjoint z.2 (AuxContext.seen x)) (h : Digest) :
-    law ({u | AuxContext.digest x u = h} ∩ {u | run u program = z}) =
-      AuxContext.risk * law {u | run u program = z} := by
+theorem untouched (program : Reads D) (z : D × Finset Coordinate)
+    (s : Finset Coordinate) (values : World) (free : Disjoint z.2 s) :
+    law (InputIndexedOracle.assignment s values ∩ {u | run u program = z}) =
+      (256 : ENNReal)⁻¹ ^ s.card * law {u | run u program = z} := by
   have ms := program.measurable (fun y => y = z)
-  rw [AuxContext.fiber,OraclePosterior.assignment_event _ _ _ ms,← AuxContext.fiber,AuxContext.mass]
-  refine congrArg (fun e : Set World => AuxContext.risk * law e) ?_
+  rw [OraclePosterior.assignment_event _ _ _ ms,InputIndexedOracle.assignment_mass]
+  refine congrArg (fun e : Set World => (256 : ENNReal)⁻¹ ^ s.card * law e) ?_
   ext u
-  let v := OraclePosterior.override (AuxContext.seen x) (AuxContext.values x h) u
+  let v := OraclePosterior.override s values u
   have eq (c : Coordinate) (hc : c ∈ z.2) : v c = u c :=
     OraclePosterior.override_unseen _ _ _ _ (Finset.disjoint_left.mp free hc)
   change run v program = z ↔ run u program = z
@@ -1811,6 +1809,69 @@ theorem fresh (program : Reads D) (z : D × Finset Coordinate) (x : Input)
     exact (program.replay v u (fun c hc => (eq c (e ▸ hc)).symm)).trans e
   · intro e
     exact (program.replay u v (fun c hc => eq c (e ▸ hc))).trans e
+
+/-- Conditional on a prefix trace, a digest at an untouched address is
+    uniform in the same SHAKE world. No positive-mass premise is needed. -/
+theorem fresh (program : Reads D) (z : D × Finset Coordinate) (x : Input)
+    (free : Disjoint z.2 (AuxContext.seen x)) (h : Digest) :
+    law ({u | AuxContext.digest x u = h} ∩ {u | run u program = z}) =
+      AuxContext.risk * law {u | run u program = z} := by
+  rw [AuxContext.fiber,program.untouched _ _ _ free,AuxContext.seen,
+    Finset.card_image_of_injective _ (AuxContext.inj x),Finset.card_univ,Fintype.card_fin,
+    AuxContext.risk]
+
+/-- Only the unseen coordinates of the first digest block contribute
+    entropy. Duplicate reads and offsets beyond the block do not count. -/
+def unread (x : Input) (s : Finset Coordinate) := AuxContext.seen x \ s
+
+def chance (x : Input) (s : Finset Coordinate) : ENNReal :=
+  (256 : ENNReal)⁻¹ ^ (unread x s).card
+
+theorem fresh_chance (x : Input) (s : Finset Coordinate) (free : Disjoint s (AuxContext.seen x)) :
+    chance x s = AuxContext.risk := by
+  rw [chance,unread,Finset.sdiff_eq_self_of_disjoint free.symm,AuxContext.seen,
+    Finset.card_image_of_injective _ (AuxContext.inj x),Finset.card_univ,Fintype.card_fin,
+    AuxContext.risk]
+
+/-- A trace fixes the next input, but may already reveal some of its
+    digest. Completing the unread part is necessary for a full match. -/
+theorem partial_match (program : Reads D) (z : D × Finset Coordinate) (x : Input) (h : Digest) :
+    law ({u | AuxContext.digest x u = h} ∩ {u | run u program = z}) ≤
+      chance x z.2 * law {u | run u program = z} := by
+  let s := unread x z.2
+  let values := AuxContext.values x h
+  have sub : {u | AuxContext.digest x u = h} ⊆ InputIndexedOracle.assignment s values := by
+    rw [AuxContext.fiber]
+    exact fun _ hu c hc => hu c (Finset.mem_sdiff.mp hc).1
+  refine (measure_mono (Set.inter_subset_inter sub (Set.Subset.refl {u | run u program = z}))).trans ?_
+  have free : Disjoint z.2 s :=
+    Finset.disjoint_left.mpr fun _ hc m => (Finset.mem_sdiff.mp m).2 hc
+  exact (program.untouched z s values free).le
+
+theorem list_match (program : Reads D) (z : D × Finset Coordinate) (x : Input)
+    (choices : Finset Digest) :
+    law ({u | AuxContext.digest x u ∈ choices} ∩ {u | run u program = z}) ≤
+      (choices.card * chance x z.2) * law {u | run u program = z} := by
+  refine (measure_mono ?_).trans ((measure_biUnion_finset_le choices
+    (fun h => {u | AuxContext.digest x u = h} ∩ {u | run u program = z})).trans ?_)
+  · intro u hu
+    simp only [Set.mem_iUnion]
+    exact ⟨_,hu.1,rfl,hu.2⟩
+  · refine (Finset.sum_le_sum fun h _ => program.partial_match z x h).trans ?_
+    rw [Finset.sum_const,nsmul_eq_mul,← mul_assoc]
+
+theorem total (program : Reads D) :
+    ∑ z ∈ program.finite_range.toFinset, law {u | run u program = z} = 1 := by
+  let traces := program.finite_range.toFinset
+  let path := fun z => {u | run u program = z}
+  change ∑ z ∈ traces, law (path z) = 1
+  have cover : (⋃ z ∈ traces, path z) = Set.univ := by
+    ext u
+    simp only [Set.mem_iUnion,Set.mem_univ,iff_true]
+    exact ⟨run u program,by simp [traces],rfl⟩
+  rw [← measure_biUnion_finset,cover,measure_univ]
+  · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ h g => ne (Eq.trans (Eq.symm h) g)
+  · exact fun z _ => program.measurable (fun y => y = z)
 
 /-- A list of at most q distinct guesses can depend on every earlier
     reply and on the next input. Only fresh, in-budget paths are counted. -/
@@ -1824,25 +1885,16 @@ theorem predict (program : Reads D) (request : D → Input)
   let good := fun z : D × Finset Coordinate =>
     Disjoint z.2 (AuxContext.seen (request z.1)) ∧ (guess z).card ≤ q
   let event := fun z => {u | good z ∧ AuxContext.digest (request z.1) u ∈ guess z} ∩ path z
-  have total : ∑ z ∈ traces, law (path z) = 1 := by
-    have cover : (⋃ z ∈ traces, path z) = Set.univ := by
-      ext u
-      simp only [Set.mem_iUnion,Set.mem_univ,iff_true]
-      exact ⟨run u program,by simp [traces],rfl⟩
-    rw [← measure_biUnion_finset,cover,measure_univ]
-    · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ h g => ne (Eq.trans (Eq.symm h) g)
-    · exact fun z _ => program.measurable (fun y => y = z)
+  have total : ∑ z ∈ traces, law (path z) = 1 := program.total
   have per (z : D × Finset Coordinate) :
       law (event z) ≤ (q * AuxContext.risk) * law (path z) := by
     by_cases ok : good z
-    · refine (measure_mono ?_).trans ((measure_biUnion_finset_le (guess z)
-        (fun h => {u | AuxContext.digest (request z.1) u = h} ∩ path z)).trans ?_)
-      · intro u hu
-        simp only [Set.mem_iUnion]
-        exact ⟨_,hu.1.2,rfl,hu.2⟩
-      · simp only [path,program.fresh z _ ok.1,Finset.sum_const,nsmul_eq_mul,← mul_assoc]
-        gcongr
-        exact ok.2
+    · have inc : event z ⊆ {u | AuxContext.digest (request z.1) u ∈ guess z} ∩ path z :=
+        fun _ h => ⟨h.1.2,h.2⟩
+      refine (measure_mono inc).trans ((program.list_match z _ (guess z)).trans ?_)
+      rw [fresh_chance _ _ ok.1]
+      gcongr
+      exact ok.2
     · simp [event,ok]
   refine (measure_mono ?_).trans ((measure_biUnion_finset_le traces event).trans ?_)
   · rintro u ⟨free,size,mem⟩
@@ -1964,6 +2016,107 @@ def eligible (s t : D → Input) (q : ℕ) (z : D × Finset Coordinate) :=
   Disjoint z.2 (AuxContext.seen (params 15 (s z.1))) ∧
   Disjoint z.2 (AuxContext.seen (params 15 (t z.1))) ∧ (guesses z.2).card ≤ q
 
+/-- Count equal inputs once. Different inputs may share the same trace,
+    so use a union bound without assuming conditional independence. -/
+def charge (x y : Input) (s : Finset Coordinate) : ENNReal :=
+  min 1 ((guesses s).card * chance x s +
+    if x = y then 0 else (guesses s).card * chance y s)
+
+def guessed (x y : Input) (s : Finset Coordinate) : Set World :=
+  {u | AuxContext.digest x u ∈ guesses s ∨ AuxContext.digest y u ∈ guesses s}
+
+theorem pair_match (program : Reads D) (z : D × Finset Coordinate) (x y : Input) :
+    law (guessed x y z.2 ∩ {u | run u program = z}) ≤
+      charge x y z.2 * law {u | run u program = z} := by
+  have cap (a b x : ENNReal) (h : a ≤ b) (g : a ≤ x * b) : a ≤ min 1 x * b := by
+    rcases le_total 1 x with le | le
+    · rw [min_eq_left le,one_mul]
+      exact h
+    · rw [min_eq_right le]
+      exact g
+  unfold charge
+  refine cap _ _ _ (measure_mono Set.inter_subset_right) ?_
+  by_cases same : x = y
+  · subst y
+    simp only [guessed,or_self,↓reduceIte,add_zero]
+    exact program.list_match z x (guesses z.2)
+  · rw [ite_eq_right same,add_mul]
+    refine (measure_mono ?_).trans ((measure_union_le _ _).trans
+      (add_le_add (program.list_match z x (guesses z.2)) (program.list_match z y (guesses z.2))))
+    exact fun _ h => h.1.elim (fun a => Or.inl ⟨a,h.2⟩) (fun b => Or.inr ⟨b,h.2⟩)
+
+theorem overlap_guess (program : Reads D) (s t : D → Input)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (a : Tables r) (layout : Layout r (order a).length),
+      a.ctx = d.2.1 ∧ cells d = reserved a layout d.2.2 n) :
+    ∑ d ∈ accepted, law ((program.contexts s t).hit d (cells d)) ≤
+      law {u | let z := run u program
+               u ∈ guessed (params 15 (s z.1)) (params 15 (t z.1)) z.2} := by
+  rw [hit_mass]
+  apply measure_mono
+  intro u hu
+  simp only [Set.mem_ofPred_eq,run_contexts,pairKey] at hu
+  obtain ⟨a,layout,ctx,eq⟩ := actual _ hu.1
+  have overlap := hu.2
+  rw [eq,Finset.disjoint_union_left] at overlap
+  have miss := fun clear => overlap ⟨clear,Finset.disjoint_union_left.mpr
+    ⟨seen_clear a layout _ _ n,seen_clear a layout _ _ n⟩⟩
+  rcases touch a layout program u _ n miss with left | right
+  · rw [ctx] at left
+    exact Or.inl left
+  · exact Or.inr right
+
+/-- Average over the actual prefix traces. This includes fully revealed
+    digests, partially read streams, and traces with no guesses at all. -/
+theorem weighted_overlap (program : Reads D) (s t : D → Input)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (a : Tables r) (layout : Layout r (order a).length),
+      a.ctx = d.2.1 ∧ cells d = reserved a layout d.2.2 n) :
+    ∑ d ∈ accepted, law ((program.contexts s t).hit d (cells d)) ≤
+      ∑ z ∈ program.finite_range.toFinset,
+        charge (params 15 (s z.1)) (params 15 (t z.1)) z.2 * law {u | run u program = z} := by
+  refine (program.overlap_guess s t cells accepted actual).trans ?_
+  let event := fun z : D × Finset Coordinate =>
+    guessed (params 15 (s z.1)) (params 15 (t z.1)) z.2 ∩ {u | run u program = z}
+  refine (measure_mono ?_).trans ((measure_biUnion_finset_le program.finite_range.toFinset
+    event).trans (Finset.sum_le_sum (fun z _ => program.pair_match z _ _)))
+  intro u hu
+  simp only [Set.mem_iUnion]
+  exact ⟨run u program,by simp,hu,rfl⟩
+
+theorem chance_le (x : Input) (s : Finset Coordinate) (k : ℕ)
+    (bound : k ≤ (unread x s).card) : chance x s ≤ (256 : ENNReal)⁻¹ ^ k := by
+  exact pow_le_pow_of_le_one zero_le (by norm_num) bound
+
+theorem charge_le (x y : Input) (s : Finset Coordinate) (q k l : ℕ)
+    (size : (guesses s).card ≤ q)
+    (left : k ≤ (unread x s).card) (right : l ≤ (unread y s).card) :
+    charge x y s ≤ (q : ENNReal) * (256 : ENNReal)⁻¹ ^ k +
+      (if x = y then 0 else (q : ENNReal) * (256 : ENNReal)⁻¹ ^ l) := by
+  refine (min_le_right _ _).trans (add_le_add ?_ ?_)
+  · exact mul_le_mul (Nat.cast_le.mpr size) (chance_le x s k left) zero_le zero_le
+  · split
+    · exact le_rfl
+    · exact mul_le_mul (Nat.cast_le.mpr size) (chance_le y s l right) zero_le zero_le
+
+theorem uniform_overlap (program : Reads D) (s t : D → Input)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (a : Tables r) (layout : Layout r (order a).length),
+      a.ctx = d.2.1 ∧ cells d = reserved a layout d.2.2 n)
+    (limit : ENNReal) (maxCharge : ∀ u, let z := run u program
+      charge (params 15 (s z.1)) (params 15 (t z.1)) z.2 ≤ limit) :
+    ∑ d ∈ accepted, law ((program.contexts s t).hit d (cells d)) ≤
+      limit := by
+  refine (program.weighted_overlap s t cells accepted actual).trans ?_
+  have h : ∀ z ∈ program.finite_range.toFinset,
+      charge (params 15 (s z.1)) (params 15 (t z.1)) z.2 ≤ limit := by
+    intro z hz
+    simp at hz
+    obtain ⟨u,rfl⟩ := hz
+    exact maxCharge u
+  refine (Finset.sum_le_sum fun z hz => mul_le_mul_of_nonneg_right (h z hz) zero_le).trans ?_
+  rw [← Finset.mul_sum,program.total,mul_one]
+
 /-- Bound the overlap term of gold_reads when both schedules are selected
     from the prefix. The two parameter inputs need not be distinct. -/
 theorem overlap_bound (program : Reads D) (s t : D → Input) (q : ℕ)
@@ -1973,7 +2126,7 @@ theorem overlap_bound (program : Reads D) (s t : D → Input) (q : ℕ)
     ∑ d ∈ accepted, law ((program.contexts s t).hit d (cells d)) ≤
       law {u | ¬ eligible s t q (run u program)} +
         (q * AuxContext.risk + q * AuxContext.risk) := by
-  rw [hit_mass]
+  refine (program.overlap_guess s t cells accepted actual).trans ?_
   have per (f : D → Input) := program.predict (fun d => params 15 (f d))
     (fun z => guesses z.2) q
   refine (measure_mono ?_).trans ((measure_union_le _ _).trans
@@ -1982,16 +2135,8 @@ theorem overlap_bound (program : Reads D) (s t : D → Input) (q : ℕ)
   by_cases ok : eligible s t q (run u program)
   · right
     simp only [Set.mem_union,Set.mem_ofPred_eq]
-    simp only [Set.mem_ofPred_eq,run_contexts,pairKey] at hu
-    obtain ⟨a,layout,ctx,eq⟩ := actual _ hu.1
-    have overlap := hu.2
-    rw [eq,Finset.disjoint_union_left] at overlap
-    have miss := fun clear => overlap ⟨clear,Finset.disjoint_union_left.mpr
-      ⟨seen_clear a layout _ _ n,seen_clear a layout _ _ n⟩⟩
-    rcases touch a layout program u _ n miss with left | right
-    · rw [ctx] at left
-      exact Or.inl ⟨ok.1,ok.2.2,left⟩
-    · exact Or.inr ⟨ok.2.1,ok.2.2,right⟩
+    exact hu.elim (fun left => Or.inl ⟨ok.1,ok.2.2,left⟩)
+      (fun right => Or.inr ⟨ok.2.1,ok.2.2,right⟩)
   · exact Or.inl ok
 
 end Reads
@@ -2098,3 +2243,14 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.Reads.run_contexts
 #print axioms lift_budget.AuxJoint.Reads.seen_clear
 #print axioms lift_budget.AuxJoint.Reads.overlap_bound
+#print axioms lift_budget.AuxJoint.Reads.untouched
+#print axioms lift_budget.AuxJoint.Reads.fresh_chance
+#print axioms lift_budget.AuxJoint.Reads.partial_match
+#print axioms lift_budget.AuxJoint.Reads.list_match
+#print axioms lift_budget.AuxJoint.Reads.total
+#print axioms lift_budget.AuxJoint.Reads.pair_match
+#print axioms lift_budget.AuxJoint.Reads.overlap_guess
+#print axioms lift_budget.AuxJoint.Reads.weighted_overlap
+#print axioms lift_budget.AuxJoint.Reads.chance_le
+#print axioms lift_budget.AuxJoint.Reads.charge_le
+#print axioms lift_budget.AuxJoint.Reads.uniform_overlap
