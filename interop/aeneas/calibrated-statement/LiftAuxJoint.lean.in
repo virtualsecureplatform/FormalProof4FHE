@@ -1770,6 +1770,232 @@ theorem gold_reads {D : Type} [Fintype D] (data : D → Tables r)
       (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
 
 
+namespace Reads
+open InputIndexedOracle (Coordinate)
+variable {D : Type}
+
+/-- The finite decision tree has finitely many possible result and
+    coordinate-set pairs, even if the result type is infinite. -/
+theorem finite_range (program : Reads D) :
+    (Set.range fun u => run u program).Finite := by
+  induction program with
+  | done d =>
+    exact (Set.finite_singleton (d,(∅ : Finset Coordinate))).subset (by rintro _ ⟨u,rfl⟩; rfl)
+  | byte x i next ih =>
+    let add := fun z : D × Finset Coordinate => (z.1,insert (Sum.inl (x,i)) z.2)
+    refine (Set.finite_iUnion (fun j => (ih j).image add)).subset ?_
+    rintro _ ⟨u,rfl⟩
+    exact Set.mem_iUnion.mpr ⟨InputIndexedOracle.shake u x i,_,⟨u,rfl⟩,rfl⟩
+  | digest x next ih =>
+    let add := fun z : D × Finset Coordinate => (z.1,AuxContext.seen x ∪ z.2)
+    refine (Set.finite_iUnion (fun j => (ih j).image add)).subset ?_
+    rintro _ ⟨u,rfl⟩
+    exact Set.mem_iUnion.mpr ⟨AuxContext.digest x u,_,⟨u,rfl⟩,rfl⟩
+
+/-- Conditional on a prefix trace, a digest at an untouched address is
+    uniform in the same SHAKE world. No positive-mass premise is needed. -/
+theorem fresh (program : Reads D) (z : D × Finset Coordinate) (x : Input)
+    (free : Disjoint z.2 (AuxContext.seen x)) (h : Digest) :
+    law ({u | AuxContext.digest x u = h} ∩ {u | run u program = z}) =
+      AuxContext.risk * law {u | run u program = z} := by
+  have ms := program.measurable (fun y => y = z)
+  rw [AuxContext.fiber,OraclePosterior.assignment_event _ _ _ ms,← AuxContext.fiber,AuxContext.mass]
+  refine congrArg (fun e : Set World => AuxContext.risk * law e) ?_
+  ext u
+  let v := OraclePosterior.override (AuxContext.seen x) (AuxContext.values x h) u
+  have eq (c : Coordinate) (hc : c ∈ z.2) : v c = u c :=
+    OraclePosterior.override_unseen _ _ _ _ (Finset.disjoint_left.mp free hc)
+  change run v program = z ↔ run u program = z
+  constructor
+  · intro e
+    exact (program.replay v u (fun c hc => (eq c (e ▸ hc)).symm)).trans e
+  · intro e
+    exact (program.replay u v (fun c hc => eq c (e ▸ hc))).trans e
+
+/-- A list of at most q distinct guesses can depend on every earlier
+    reply and on the next input. Only fresh, in-budget paths are counted. -/
+theorem predict (program : Reads D) (request : D → Input)
+    (guess : D × Finset Coordinate → Finset Digest) (q : ℕ) :
+    law {u | let z := run u program
+             Disjoint z.2 (AuxContext.seen (request z.1)) ∧ (guess z).card ≤ q ∧
+               AuxContext.digest (request z.1) u ∈ guess z} ≤ q * AuxContext.risk := by
+  let traces := program.finite_range.toFinset
+  let path := fun z => {u | run u program = z}
+  let good := fun z : D × Finset Coordinate =>
+    Disjoint z.2 (AuxContext.seen (request z.1)) ∧ (guess z).card ≤ q
+  let event := fun z => {u | good z ∧ AuxContext.digest (request z.1) u ∈ guess z} ∩ path z
+  have total : ∑ z ∈ traces, law (path z) = 1 := by
+    have cover : (⋃ z ∈ traces, path z) = Set.univ := by
+      ext u
+      simp only [Set.mem_iUnion,Set.mem_univ,iff_true]
+      exact ⟨run u program,by simp [traces],rfl⟩
+    rw [← measure_biUnion_finset,cover,measure_univ]
+    · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ h g => ne (Eq.trans (Eq.symm h) g)
+    · exact fun z _ => program.measurable (fun y => y = z)
+  have per (z : D × Finset Coordinate) :
+      law (event z) ≤ (q * AuxContext.risk) * law (path z) := by
+    by_cases ok : good z
+    · refine (measure_mono ?_).trans ((measure_biUnion_finset_le (guess z)
+        (fun h => {u | AuxContext.digest (request z.1) u = h} ∩ path z)).trans ?_)
+      · intro u hu
+        simp only [Set.mem_iUnion]
+        exact ⟨_,hu.1.2,rfl,hu.2⟩
+      · simp only [path,program.fresh z _ ok.1,Finset.sum_const,nsmul_eq_mul,← mul_assoc]
+        gcongr
+        exact ok.2
+    · simp [event,ok]
+  refine (measure_mono ?_).trans ((measure_biUnion_finset_le traces event).trans ?_)
+  · rintro u ⟨free,size,mem⟩
+    simp only [Set.mem_iUnion]
+    exact ⟨run u program,by simp [traces],⟨⟨free,size⟩,mem⟩,rfl⟩
+  · refine (Finset.sum_le_sum fun z _ => per z).trans ?_
+    rw [← Finset.mul_sum,total,mul_one]
+
+theorem stream (program : Reads D) (u : World) (c : Coordinate)
+    (mem : c ∈ (run u program).2) : ∃ x i, c = Sum.inl (x,i) := by
+  induction program with
+  | done => simp [run] at mem
+  | byte x i next ih =>
+    rw [run] at mem
+    rcases Finset.mem_insert.mp mem with eq | rest
+    · exact ⟨x,i,eq⟩
+    · exact ih _ rest
+  | digest x next ih =>
+    rw [run] at mem
+    rcases Finset.mem_union.mp mem with first | rest
+    · obtain ⟨j,_,eq⟩ := Finset.mem_image.mp first
+      exact ⟨x,j.val,eq.symm⟩
+    · exact ih _ rest
+
+/-- Pool duplicate context guesses across byte offsets and leaf payloads. -/
+def guesses (s : Finset Coordinate) : Finset Digest :=
+  Finset.univ.filter fun h => ∃ x i, Sum.inl (x,i) ∈ s ∧ i < 64 ∧
+    x.headD 0 = 87 ∧ contextBytes x = List.ofFn h
+
+theorem guess_mem (s : Finset Coordinate) (h : Digest) :
+    h ∈ guesses s ↔ ∃ x i, Sum.inl (x,i) ∈ s ∧ i < 64 ∧
+      x.headD 0 = 87 ∧ contextBytes x = List.ofFn h := by
+  simp only [guesses,Finset.mem_filter,Finset.mem_univ,true_and]
+
+/- Avoid reducing the full 512-bit digest space during unification. -/
+attribute [local irreducible] guesses
+
+def candidates (s : Finset Coordinate) : Finset Input :=
+  (s.filter fun c => match c with
+    | .inl (x,i) => i < 64 ∧ x.headD 0 = 87
+    | .inr _ => False).image (fun c => match c with
+      | .inl (x,_) => x
+      | .inr _ => [])
+
+theorem guess_card (s : Finset Coordinate) : (guesses s).card ≤ (candidates s).card := by
+  have sub : (guesses s).image (fun h => List.ofFn h) ⊆ (candidates s).image contextBytes := by
+    intro y hy
+    obtain ⟨h,hh,rfl⟩ := Finset.mem_image.mp hy
+    obtain ⟨x,i,mem,lt,head,eq⟩ := (guess_mem s h).mp hh
+    refine Finset.mem_image.mpr ⟨x,?_,eq⟩
+    exact Finset.mem_image.mpr ⟨Sum.inl (x,i),Finset.mem_filter.mpr ⟨mem,lt,head⟩,rfl⟩
+  have le := (Finset.card_le_card sub).trans Finset.card_image_le
+  rw [Finset.card_image_of_injective _ List.ofFn_injective] at le
+  exact le
+
+theorem touch (program : Reads D) (u : World) (aux : Digest) (n : ℕ)
+    (overlap : ¬ Disjoint (run u program).2 (reserved a layout aux n)) :
+    a.ctx ∈ guesses (run u program).2 ∨ aux ∈ guesses (run u program).2 := by
+  obtain ⟨c,hc,mem⟩ := Finset.not_disjoint_iff.mp overlap
+  obtain ⟨x,i,rfl⟩ := program.stream u c hc
+  have head : x.headD 0 = 87 := by
+    rcases Finset.mem_union.mp mem with left | right
+    · obtain ⟨⟨j|key,l⟩,_,eq⟩ := Finset.mem_image.mp left
+      · contradiction
+      simp only [AuxWorld.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+      exact eq.1 ▸ AuxWorld.leading a layout key
+    · obtain ⟨⟨j,_|b,l⟩,_,eq⟩ := Finset.mem_image.mp right
+      · contradiction
+      simp only [AuxOracle.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+      exact eq.1 ▸ (show (AuxOracle.frame aux j b).headD 0 = 87 from rfl)
+  rw [guess_mem,guess_mem]
+  obtain ⟨lt,h|h⟩ := reserved_context a layout aux n x i mem
+  · exact Or.inl ⟨x,i,hc,lt,head,h⟩
+  · exact Or.inr ⟨x,i,hc,lt,head,h⟩
+
+def bind {B : Type} (next : D → Reads B) : Reads D → Reads B
+  | .done d => next d
+  | .byte x i k => .byte x i fun b => bind next (k b)
+  | .digest x k => .digest x fun h => bind next (k h)
+
+theorem run_bind {B : Type} (u : World) (next : D → Reads B) (program : Reads D) :
+    run u (program.bind next) =
+      let z := run u program
+      let y := run u (next z.1)
+      (y.1,z.2 ∪ y.2) := by
+  induction program with
+  | done => simp only [run,bind,Finset.empty_union]
+  | byte x i k ih => simp only [run,bind,ih,Finset.insert_union]
+  | digest x k ih => simp only [run,bind,ih,Finset.union_assoc]
+
+def contexts (program : Reads D) (s t : D → Input) : Reads (D × Pair) :=
+  program.bind fun d => .digest (params 15 (s d)) fun h =>
+    .digest (params 15 (t d)) fun g => .done (d,h,g)
+
+theorem run_contexts (program : Reads D) (s t : D → Input) (u : World) :
+    run u (program.contexts s t) =
+      let z := run u program
+      ((z.1,pairKey (s z.1) (t z.1) u),
+        z.2 ∪ (AuxContext.seen (params 15 (s z.1)) ∪ AuxContext.seen (params 15 (t z.1)))) := by
+  simp only [contexts,run_bind,run,Finset.union_empty,pairKey]
+
+theorem seen_clear (tail : Input) (aux : Digest) (n : ℕ) :
+    Disjoint (AuxContext.seen (params 15 tail)) (reserved a layout aux n) := by
+  apply Finset.disjoint_left.mpr
+  intro c mem hit
+  obtain ⟨j,_,rfl⟩ := Finset.mem_image.mp mem
+  apply AuxContext.head 15 tail
+  rcases Finset.mem_union.mp hit with left | right
+  · obtain ⟨⟨i|key,l⟩,_,eq⟩ := Finset.mem_image.mp left
+    · cases eq
+    simp only [AuxContext.pos,AuxWorld.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+    exact eq.1 ▸ AuxWorld.leading a layout key
+  · obtain ⟨⟨i,_|b,l⟩,_,eq⟩ := Finset.mem_image.mp right
+    · cases eq
+    simp only [AuxContext.pos,AuxOracle.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+    exact eq.1 ▸ (show (AuxOracle.frame aux i b).headD 0 = 87 from rfl)
+
+def eligible (s t : D → Input) (q : ℕ) (z : D × Finset Coordinate) :=
+  Disjoint z.2 (AuxContext.seen (params 15 (s z.1))) ∧
+  Disjoint z.2 (AuxContext.seen (params 15 (t z.1))) ∧ (guesses z.2).card ≤ q
+
+/-- Bound the overlap term of gold_reads when both schedules are selected
+    from the prefix. The two parameter inputs need not be distinct. -/
+theorem overlap_bound (program : Reads D) (s t : D → Input) (q : ℕ)
+    (cells : D × Pair → Finset Coordinate) (accepted : Finset (D × Pair))
+    (actual : ∀ d ∈ accepted, ∃ (a : Tables r) (layout : Layout r (order a).length),
+      a.ctx = d.2.1 ∧ cells d = reserved a layout d.2.2 n) :
+    ∑ d ∈ accepted, law ((program.contexts s t).hit d (cells d)) ≤
+      law {u | ¬ eligible s t q (run u program)} +
+        (q * AuxContext.risk + q * AuxContext.risk) := by
+  rw [hit_mass]
+  have per (f : D → Input) := program.predict (fun d => params 15 (f d))
+    (fun z => guesses z.2) q
+  refine (measure_mono ?_).trans ((measure_union_le _ _).trans
+    (add_le_add le_rfl ((measure_union_le _ _).trans (add_le_add (per s) (per t)))))
+  intro u hu
+  by_cases ok : eligible s t q (run u program)
+  · right
+    simp only [Set.mem_union,Set.mem_ofPred_eq]
+    simp only [Set.mem_ofPred_eq,run_contexts,pairKey] at hu
+    obtain ⟨a,layout,ctx,eq⟩ := actual _ hu.1
+    have overlap := hu.2
+    rw [eq,Finset.disjoint_union_left] at overlap
+    have miss := fun clear => overlap ⟨clear,Finset.disjoint_union_left.mpr
+      ⟨seen_clear a layout _ _ n,seen_clear a layout _ _ n⟩⟩
+    rcases touch a layout program u _ n miss with left | right
+    · rw [ctx] at left
+      exact Or.inl ⟨ok.1,ok.2.2,left⟩
+    · exact Or.inr ⟨ok.2.1,ok.2.2,right⟩
+  · exact Or.inl ok
+
+end Reads
+
 end
 end lift_budget.AuxJoint
 
@@ -1861,3 +2087,14 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.Reads.hit_mass
 #print axioms lift_budget.AuxJoint.Reads.split_bound
 #print axioms lift_budget.AuxJoint.gold_reads
+#print axioms lift_budget.AuxJoint.Reads.finite_range
+#print axioms lift_budget.AuxJoint.Reads.fresh
+#print axioms lift_budget.AuxJoint.Reads.predict
+#print axioms lift_budget.AuxJoint.Reads.stream
+#print axioms lift_budget.AuxJoint.Reads.guess_mem
+#print axioms lift_budget.AuxJoint.Reads.guess_card
+#print axioms lift_budget.AuxJoint.Reads.touch
+#print axioms lift_budget.AuxJoint.Reads.run_bind
+#print axioms lift_budget.AuxJoint.Reads.run_contexts
+#print axioms lift_budget.AuxJoint.Reads.seen_clear
+#print axioms lift_budget.AuxJoint.Reads.overlap_bound
