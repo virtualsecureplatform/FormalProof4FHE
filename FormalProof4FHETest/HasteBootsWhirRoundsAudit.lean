@@ -199,6 +199,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrFrames
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrLayer
+import all FormalProof4FHE.HasteBoots.WhirHonestGkrSweep
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15736,3 +15737,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrSweep.preserves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrSweep.preserves
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrSweep.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrSweep.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrSweep.all_layers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrSweep.all_layers
