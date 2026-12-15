@@ -94,6 +94,7 @@ import all FormalProof4FHE.HasteBoots.WhirGateMessages
 import all FormalProof4FHE.HasteBoots.WhirGateBalance
 import all FormalProof4FHE.HasteBoots.WhirHonestBatch
 import all FormalProof4FHE.HasteBoots.WhirHonestMatrix
+import all FormalProof4FHE.HasteBoots.WhirHonestWire
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13711,3 +13712,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatrix.opened_all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMatrix.opened_all
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWire.diagonal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWire.diagonal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWire.linked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWire.linked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWire.opened' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWire.opened
