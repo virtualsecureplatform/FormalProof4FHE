@@ -252,6 +252,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGuardRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarLoss
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarSearch
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16549,3 +16550,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarLoss.posterior' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarLoss.posterior
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSearch.sameStream' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSearch.sameStream
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSearch.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSearch.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSearch.search' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSearch.search
