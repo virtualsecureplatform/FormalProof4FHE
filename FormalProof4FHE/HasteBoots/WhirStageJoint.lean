@@ -43,14 +43,14 @@ def Joint (extra : Set World) (bound : ENNReal) :=
       Pair l z pr fuel packets a w (history (step k) q prog w).2 ∧
       WhirCausalVerifier.RoundReport pow18 pr q fuel (stages l z packets) ctx prog w a p o ∧ w ∉ extra
 
-theorem extend (extra : Set World)
+theorem priced (extra : Set World)
     (dl : left.code = main) (dr : right.code = main)
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
     (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound)
-    (miss : law ((branch l z pow18 pr q fuel attempts mode packets ctx ∪
-        missing l z pow18 pr q fuel attempts mode packets ctx) ∪ extra) ≤
-        (WhirStageReserve.units q n : ENNReal) / 2^85) :
-    Joint l z pow18 pr q fuel attempts mode packets ctx left right extra (1 / 2^81) := by
+    : Joint l z pow18 pr q fuel attempts mode packets ctx left right extra
+      (WhirCausalVerifier.budget q n gl gr 19 1 (if pow18 then 18 else 17) +
+        (q : ENNReal) * (1 / 2^133) + law ((branch l z pow18 pr q fuel attempts mode packets ctx ∪
+          missing l z pow18 pr q fuel attempts mode packets ctx) ∪ extra)) := by
   let s := stages l z packets
   let prog := runProgram l z pow18 pr q fuel attempts mode packets ctx
   let B := branch l z pow18 pr q fuel attempts mode packets ctx
@@ -63,8 +63,7 @@ theorem extend (extra : Set World)
     (measure_union_le _ _).trans ((add_le_add sf
       ((measure_union_le _ _).trans (add_le_add sx sy))).trans (WhirCausalStages.extra q hq))
   refine ⟨(e ∪ (f ∪ (x ∪ y))) ∪ ((B ∪ M) ∪ extra),(measure_union_le _ _).trans
-    ((add_le_add ((measure_union_le _ _).trans (add_le_add se stage)) miss).trans
-      (WhirStageReserve.capacity q _ (by cases pow18 <;> decide) hq hn hl hr)),?_⟩
+    (add_le_add ((measure_union_le _ _).trans (add_le_add se stage)) le_rfl),?_⟩
   intro u outside a p o hit
   simp only [Set.mem_union,not_or] at outside
   obtain ⟨⟨ne,nf,nx,ny⟩,⟨nb,nm⟩,outsideExtra⟩ := outside
@@ -80,6 +79,19 @@ theorem extend (extra : Set World)
   exact WhirStageReader.both (packets a) left right dl dr
     (WhirStageAcceptance.close (s a) left (planAt l pr) _ _ (s a).left w _ zero (hx u nx) rfl held resL)
     (WhirStageAcceptance.close (s a) right (planAt z pr) _ _ (s a).right w _ zero (hy u ny) rfl held resR)
+
+theorem extend (extra : Set World)
+    (dl : left.code = main) (dr : right.code = main)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound)
+    (miss : law ((branch l z pow18 pr q fuel attempts mode packets ctx ∪
+        missing l z pow18 pr q fuel attempts mode packets ctx) ∪ extra) ≤
+        (WhirStageReserve.units q n : ENNReal) / 2^85) :
+    Joint l z pow18 pr q fuel attempts mode packets ctx left right extra (1 / 2^81) := by
+  obtain ⟨e,sz,good⟩ := priced l z pow18 pr q fuel attempts mode packets ctx left right extra
+    dl dr hq hl hr fl fr
+  exact ⟨e,sz.trans ((add_le_add le_rfl miss).trans
+    (WhirStageReserve.capacity q _ (by cases pow18 <;> decide) hq hn hl hr)),good⟩
 
 theorem unchanged
     (dl : left.code = main) (dr : right.code = main)

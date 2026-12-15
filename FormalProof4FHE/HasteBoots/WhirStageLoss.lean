@@ -77,6 +77,22 @@ open WhirLookupRegistration (Allowed released)
 open WhirPreludeObserved (guardMode condition)
 open WhirPreludeTrace (Good)
 
+theorem empty_of_supported
+    (evidence : ∀ w, Allowed pr fuel attempts br ks mode w →
+      Good pr fuel attempts mode (jobs (stages l z packets)) w)
+    (draws : Covers l z pr fuel attempts mode packets) :
+    branch l z pow18 pr q fuel attempts mode packets ctx ∪
+    missing l z pow18 pr q fuel attempts mode packets ctx = ∅ := by
+  apply Set.eq_empty_of_forall_notMem
+  rintro w (⟨⟨x,hit⟩,bad⟩|⟨a,p,o,hit,bad⟩)
+  · have ok := WhirForkVerifier.completed q _ w x hit
+    unfold WhirMachineTransfer.original WhirForkVerifier.pipeline at ok
+    obtain ⟨_,boot,_⟩ := WhirForkExecution.split ok
+    unfold WhirMultiplicity.prepare at boot
+    obtain ⟨_,pre,_⟩ := WhirForkExecution.split boot
+    exact bad (evidence w (released _ _ _ _ _ _ pre).1)
+  · exact bad (accepted l z pr fuel attempts mode packets pow18 q ctx draws a p o hit)
+
 /-- Discharge the integer test without enumerating histories. -/
 theorem supported
     (evidence : ∀ w, Allowed pr fuel attempts br ks mode w →
@@ -84,17 +100,7 @@ theorem supported
     (draws : Covers l z pr fuel attempts mode packets) :
     allowance l z pow18 pr q fuel attempts mode packets ctx = true := by
   apply (allowance_iff l z pow18 pr q fuel attempts mode packets ctx).mpr
-  have empty : branch l z pow18 pr q fuel attempts mode packets ctx ∪
-      missing l z pow18 pr q fuel attempts mode packets ctx = ∅ := by
-    apply Set.eq_empty_of_forall_notMem
-    rintro w (⟨⟨x,hit⟩,bad⟩|⟨a,p,o,hit,bad⟩)
-    · have ok := WhirForkVerifier.completed q _ w x hit
-      unfold WhirMachineTransfer.original WhirForkVerifier.pipeline at ok
-      obtain ⟨_,boot,_⟩ := WhirForkExecution.split ok
-      unfold WhirMultiplicity.prepare at boot
-      obtain ⟨_,pre,_⟩ := WhirForkExecution.split boot
-      exact bad (evidence w (released _ _ _ _ _ _ pre).1)
-    · exact bad (accepted l z pr fuel attempts mode packets pow18 q ctx draws a p o hit)
+  have empty := empty_of_supported l z pow18 pr q fuel attempts mode packets ctx evidence draws
   dsimp only
   rw [empty,MeasureTheory.measure_empty]
   exact zero_le

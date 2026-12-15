@@ -67,17 +67,24 @@ def guarded :=
     (WhirMuGate.audit l z pr fuel attempts mode (packets reg)) (packets reg))
       (jobs (stages l z (packets reg)))
 
+theorem guarded_empty :
+    absent l z pow18 pr q fuel attempts (guarded l z pr fuel attempts mode reg) reg ctx = ∅ := by
+  unfold absent
+  have base := WhirStageLoss.empty_of_supported l z pow18 pr q fuel attempts
+    (guarded l z pr fuel attempts mode reg) (packets reg) ctx
+    (fun _ allow => WhirPreludeTrace.of_link _ _ _ _ _ (WhirLocalMachine.linked _ _ _ _ _) allow)
+    (WhirStageAudit.guarded l z pr fuel attempts
+      (WhirMuGate.audit l z pr fuel attempts mode (packets reg)) (packets reg) _)
+  rw [base,Set.empty_union]
+  apply Set.eq_empty_of_forall_notMem
+  rintro w ⟨a,p,o,hit,bad⟩
+  exact bad (WhirMuGate.accepted l z pr fuel attempts _ (packets reg) pow18 q ctx
+    (WhirMuGate.guarded l z pr fuel attempts mode (packets reg) _) a p o hit)
+
 theorem automatic :
     allowance l z pow18 pr q fuel attempts (guarded l z pr fuel attempts mode reg) reg ctx = true := by
-  rw [allowance_iff,absent]
-  have empty : Missing l z pow18 pr q fuel attempts (guarded l z pr fuel attempts mode reg) reg ctx = ∅ := by
-    apply Set.eq_empty_of_forall_notMem
-    rintro w ⟨a,p,o,hit,bad⟩
-    exact bad (WhirMuGate.accepted l z pr fuel attempts _ (packets reg) pow18 q ctx
-      (WhirMuGate.guarded l z pr fuel attempts mode (packets reg) _) a p o hit)
-  rw [empty,Set.union_empty,← WhirStageLoss.allowance_iff]
-  exact WhirStageLoss.enforced l z pow18 pr q fuel attempts
-    (WhirMuGate.audit l z pr fuel attempts mode (packets reg)) (packets reg) ctx
+  rw [allowance_iff,guarded_empty,MeasureTheory.measure_empty]
+  exact zero_le
 
 end
 end FormalProof4FHE.HasteBoots.WhirAnchorLoss

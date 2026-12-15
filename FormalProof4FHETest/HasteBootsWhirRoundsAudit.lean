@@ -11412,3 +11412,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionDensity.violation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirSelectionDensity.violation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStageLoss.empty_of_supported' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStageLoss.empty_of_supported
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStageJoint.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStageJoint.priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAnchorLoss.guarded_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAnchorLoss.guarded_empty
