@@ -88,6 +88,7 @@ import all FormalProof4FHE.HasteBoots.WhirOpenPath
 import all FormalProof4FHE.HasteBoots.WhirOpenLogs
 import all FormalProof4FHE.HasteBoots.WhirPrefixCharge
 import all FormalProof4FHE.HasteBoots.WhirOpenLimit
+import all FormalProof4FHE.HasteBoots.WhirNonceSelector
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12280,3 +12281,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLimit.local_finite' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirOpenLimit.local_finite
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSelector.result' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSelector.result
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSelector.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSelector.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSelector.pending' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSelector.pending
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSelector.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSelector.early
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSelector.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSelector.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSelector.wrap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSelector.wrap
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSelector.cycle_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSelector.cycle_exact
