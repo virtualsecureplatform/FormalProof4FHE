@@ -172,6 +172,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPadding
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryProver
 import all FormalProof4FHE.HasteBoots.WhirHonestStageSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestStageFailure
+import all FormalProof4FHE.HasteBoots.WhirHonestStageReplay
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15145,3 +15146,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageFailure.success' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStageFailure.success
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageReplay.recovered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageReplay.recovered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageReplay.truthful' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageReplay.truthful
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageReplay.draws' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageReplay.draws
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageReplay.localDraws' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageReplay.localDraws
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageReplay.adapted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageReplay.adapted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageReplay.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageReplay.recorded
