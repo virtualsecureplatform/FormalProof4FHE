@@ -249,6 +249,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRetryRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates
 import all FormalProof4FHE.HasteBoots.WhirHonestPaddingRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestGuardBudget
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16514,3 +16515,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardRisk.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardBudget.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardBudget.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardBudget.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardBudget.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardBudget.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardBudget.total
