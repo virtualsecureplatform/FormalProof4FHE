@@ -88,6 +88,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsHonest
 import all FormalProof4FHE.HasteBoots.WhirPbsAssignment
 import all FormalProof4FHE.HasteBoots.WhirGateFrame
 import all FormalProof4FHE.HasteBoots.WhirPbsFrame
+import all FormalProof4FHE.HasteBoots.WhirPbsTransfer
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13545,3 +13546,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsFrame.row' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsFrame.row
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsTransfer.retained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsTransfer.retained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsTransfer.untouched' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsTransfer.untouched
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsTransfer.preserved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsTransfer.preserved
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsTransfer.extend' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsTransfer.extend
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsTransfer.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsTransfer.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsTransfer.separated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsTransfer.separated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsTransfer.equivalent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsTransfer.equivalent
