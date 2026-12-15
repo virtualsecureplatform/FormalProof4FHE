@@ -89,6 +89,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsAssignment
 import all FormalProof4FHE.HasteBoots.WhirGateFrame
 import all FormalProof4FHE.HasteBoots.WhirPbsFrame
 import all FormalProof4FHE.HasteBoots.WhirPbsTransfer
+import all FormalProof4FHE.HasteBoots.WhirGateHonest
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13574,3 +13575,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsTransfer.equivalent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsTransfer.equivalent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateHonest.padded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateHonest.padded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateHonest.absent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateHonest.absent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateHonest.vanishes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateHonest.vanishes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateHonest.start' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateHonest.start
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateHonest.terminal_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateHonest.terminal_ok
