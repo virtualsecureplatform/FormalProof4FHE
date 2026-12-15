@@ -1460,6 +1460,7 @@ EXTRA = [
     "WhirPreludeTrace.apply_good",
     "WhirPreludeTrace.of_link",
     "WhirPreludeJoint.localized",
+    "WhirJointWitness.guarded_subset",
     "WhirRoundChain.machine",
     "WhirRoundChain.accepted",
     "WhirRoundWitness.near",

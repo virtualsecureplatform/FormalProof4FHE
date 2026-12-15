@@ -236,6 +236,24 @@ open WhirPreludeCases (logs)
 open WhirAuxFinish (cell)
 open WhirSharedMachine (view)
 
+/-- Requesting only the extraction witness cannot create a new failure.
+This inclusion holds pointwise even if the wrapper is chosen after seeing replies. -/
+theorem guarded_subset :
+    WhirGuardedWitness.missed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc ⊆
+      missed l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc := by
+  intro w h
+  by_cases ok : check l z budget n = true
+  · rw [WhirGuardedWitness.missed_eq l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc ok] at h
+    obtain ⟨a,p,o,acc,bad⟩ := h
+    have yes := (accepted l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc w a p o).mpr ⟨ok,acc⟩
+    by_contra outside
+    obtain ⟨data,got,_⟩ := uniform l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc w a p o yes outside
+    have cert := valid l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc w a p o yes data got
+    exact bad ((WhirLogWitness.exists_iff l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc w a p o).mp
+      ⟨data.1,cert.1⟩)
+  · rw [WhirGuardedWitness.rejected l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc ok] at h
+    exact False.elim h
+
 def residual :=
   (logs (verifier l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc)).filter
       fun obs => recover l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc obs = none
