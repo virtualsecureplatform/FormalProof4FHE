@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestExecute.decoded",
+    "WhirHonestExecute.correct",
+    "WhirHonestExecute.failure",
+    "WhirHonestExecute.replay",
+    "WhirHonestExecute.rows",
+    "WhirHonestExecute.exists_replay",
     "WhirFinalCode.cell",
     "WhirFinalCode.coefficient",
     "WhirFinalCode.agreement",
@@ -2707,6 +2713,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirRoundFailure\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestFinal\n"
         "import FormalProof4FHE.HasteBoots.WhirFinalCode\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestExecute\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3016,6 +3023,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirRoundFailure '
          'FormalProof4FHE.HasteBoots.WhirHonestFinal '
          'FormalProof4FHE.HasteBoots.WhirFinalCode '
+         'FormalProof4FHE.HasteBoots.WhirHonestExecute '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

@@ -112,6 +112,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDraw
 import all FormalProof4FHE.HasteBoots.WhirRoundFailure
 import all FormalProof4FHE.HasteBoots.WhirHonestFinal
 import all FormalProof4FHE.HasteBoots.WhirFinalCode
+import all FormalProof4FHE.HasteBoots.WhirHonestExecute
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14069,3 +14070,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirFinalCode.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirFinalCode.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestExecute.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestExecute.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestExecute.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestExecute.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestExecute.failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestExecute.failure
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestExecute.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestExecute.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestExecute.rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestExecute.rows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestExecute.exists_replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestExecute.exists_replay
