@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestQueryFixed.routes",
+    "WhirHonestQueryFixed.rows",
+    "WhirHonestQueryFixed.sources",
+    "WhirHonestQueryFixed.roots",
+    "WhirHonestQueryFixed.replay",
     "WhirHonestRetarget.plans",
     "WhirHonestRetarget.routes",
     "WhirHonestRetarget.program",
@@ -3738,6 +3743,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestReaderCompletion\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRequery\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRetarget\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestQueryFixed\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4263,6 +4269,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestReaderCompletion '
          'FormalProof4FHE.HasteBoots.WhirHonestRequery '
          'FormalProof4FHE.HasteBoots.WhirHonestRetarget '
+         'FormalProof4FHE.HasteBoots.WhirHonestQueryFixed '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
