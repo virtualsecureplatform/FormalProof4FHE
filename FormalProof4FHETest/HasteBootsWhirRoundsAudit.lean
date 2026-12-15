@@ -125,6 +125,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestChain
 import all FormalProof4FHE.HasteBoots.WhirHonestReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestInstall
 import all FormalProof4FHE.HasteBoots.WhirHonestFailure
+import all FormalProof4FHE.HasteBoots.WhirHonestMasked
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14171,7 +14172,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSource.base_fixed
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSource.at_index' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSource.at_index' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSource.at_index
 
@@ -14246,3 +14247,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFailure.rejected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFailure.rejected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMasked.counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMasked.counted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMasked.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMasked.replay
