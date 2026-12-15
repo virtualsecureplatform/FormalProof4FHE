@@ -147,9 +147,9 @@ theorem capped {F : Type} [Fintype F] (n m l : ℕ) (test gate : F → Prop)
   · simp [h]
 
 theorem count (pre : Input) (v : Cache × Registration) :
-    (univ.filter (event pr ctx index cfg j limit pre v)).card ≤ 2^72 * limit := by
+    (univ.filter (event pr ctx index cfg j limit pre v)).card ≤ 2^33 * limit := by
   let p := lookup pr index v.1 pre
-  exact capped (2^72) v.2.count limit (bad v.2 j (table cfg (roots ctx p) v.1 ⟨0,0⟩))
+  exact capped (2^33) v.2.count limit (bad v.2 j (table cfg (roots ctx p) v.1 ⟨0,0⟩))
     (event pr ctx index cfg j limit pre v) (fun _ => Iff.rfl) (small v.2 j (table cfg (roots ctx p) v.1 ⟨0,0⟩))
 
 def Receipt (u : World) (c : Commitments) (a : Registration) :=
@@ -160,7 +160,7 @@ def Receipt (u : World) (c : Commitments) (a : Registration) :=
     c.roots 0 = p.aux ∧ c.roots j = p.mult
 
 theorem charge (nonzero : j ≠ 0) :
-    ∃ exc : Set World, law exc ≤ rate q (2^72 * limit) ∧
+    ∃ exc : Set World, law exc ≤ rate q (2^33 * limit) ∧
       ∀ u ∉ exc, Bound step start q pr ctx index u →
       ∀ (c : Commitments) (a : Registration), c.ctx = ctx → a.count ≤ limit → Receipt step start q pr index rd j u c a →
       ∀ late, All c late (cache step start q u) →

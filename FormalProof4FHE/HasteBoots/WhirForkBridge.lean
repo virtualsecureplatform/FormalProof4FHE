@@ -38,13 +38,13 @@ theorem charge (cfg : Config 15 2 13 106 g) (tag : Input) (plan : Fin r → Requ
   let tab := fun a old => table cfg (commits ctx a) old ⟨0,0⟩
   obtain ⟨e,sz,h⟩ := WhirStoppedCache.charge step start q pr tag plan
     (fun pre old v => let a := select pr pre old
-                      anyPair (tab a old) (test a pre v)) (2^72*k)
-    (fun pre old v => pair_count _ _ _ (small _ pre v))
+                      anyPair 3 (tab a old) (test a pre v)) (2^33*k)
+    (fun pre old v => pair_count 3 _ _ _ (small _ pre v))
   refine ⟨e,sz.trans (le_add_right le_rfl),?_⟩
   intro u out bound a obs pre post z pref done v ready old held d b m ext
   obtain ⟨eq,top⟩ := bound a obs pre tag post z pref done
   have clean := h u out pre post z done v ready
-  change ¬ anyPair (tab (select pr pre (oldAt step start q pr tag pre u)) _)
+  change ¬ anyPair 3 (tab (select pr pre (oldAt step start q pr tag pre u)) _)
     (test (select pr pre (oldAt step start q pr tag pre u)) pre v) z at clean
   rw [eq] at clean
   have good := same cfg top held d b m

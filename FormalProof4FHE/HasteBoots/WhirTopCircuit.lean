@@ -129,7 +129,7 @@ theorem combined_limit : count br.keys + count ks.keys ≤ 819 := by
   omega
 
 theorem combine_rate (q l r : ℕ) :
-    rate q (2^72*l) + rate q (2^72*r) = rate q (2^72*(l+r)) := by
+    rate q (2^33*l) + rate q (2^33*r) = rate q (2^33*(l+r)) := by
   unfold rate
   rw [Nat.mul_add,Nat.cast_add,← mul_add,div_eq_mul_inv,div_eq_mul_inv,div_eq_mul_inv,add_mul]
 
@@ -138,14 +138,14 @@ theorem numeric {q : ℕ} (hq : q ≤ 2^128) :
     extra q (count br.keys) (count ks.keys) ≤ (q : ENNReal) * (1 / 2^174) := by
   have nz : 0 < WhirParameters.goldExt4Size := by decide +kernel
   have single (u : ℕ) (cap : u ≤ 819) :
-      rate q (2^72*u) ≤ (q : ENNReal) * (1 / (5*2^172)) := by
+      rate q (2^33*u) ≤ (q : ENNReal) * (1 / (5*2^172)) := by
     unfold rate
     apply mul_le_mul_of_nonneg_left _ bot_le
     rw [ENNReal.div_le_iff (by positivity) (by finiteness),mul_comm (1 / (5*2^172) : ENNReal),
       ← mul_div_assoc,mul_one]
     rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness))]
-    exact_mod_cast (Nat.mul_le_mul_right (5*2^172) (Nat.mul_le_mul_left (2^72) cap)).trans
-      (show (2^72*819)*(5*2^172) ≤ WhirParameters.goldExt4Size by decide +kernel)
+    exact_mod_cast (Nat.mul_le_mul_right (5*2^172) (Nat.mul_le_mul_left (2^33) cap)).trans
+      (show (2^33*819)*(5*2^172) ≤ WhirParameters.goldExt4Size by decide +kernel)
   have cache := WhirForkCache.numeric q hq
   rw [extra,combine_rate]
   refine (add_le_add (add_le_add cache cache) (single _ (combined_limit d))).trans ?_

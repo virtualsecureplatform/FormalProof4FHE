@@ -44,11 +44,11 @@ def budget (q n : ℕ) := WhirBatchBridge.budget q + (cost q n + cost q 5)
 
 theorem numeric (hq : q ≤ 2^128) (limit : n ≤ 2048) :
     budget q n ≤ WhirBatchBridge.budget q +
-      ((q : ENNReal) * (1 / 2^172) + q * (1 / 2^254) +
-      (q * (1 / 2^180) + q * (1 / 2^254))) := by
+      ((q : ENNReal) * (1 / 2^211) + q * (1 / 2^254) +
+      (q * (1 / 2^219) + q * (1 / 2^254))) := by
   have nz : 0 < WhirParameters.goldExt4Size := by decide +kernel
-  have small (a b : ℕ) (le : (2^72*a)*2^b ≤ WhirParameters.goldExt4Size) :
-      rate q (2^72*a) ≤ (q : ENNReal) * (1 / 2^b) := by
+  have small (a b : ℕ) (le : (2^33*a)*2^b ≤ WhirParameters.goldExt4Size) :
+      rate q (2^33*a) ≤ (q : ENNReal) * (1 / 2^b) := by
     unfold rate
     apply mul_le_mul_of_nonneg_left _ bot_le
     rw [ENNReal.div_le_iff (by positivity) (by finiteness),mul_comm (1 / 2^b : ENNReal),
@@ -56,9 +56,9 @@ theorem numeric (hq : q ≤ 2^128) (limit : n ≤ 2048) :
     rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness))]
     exact_mod_cast le
   have h := WhirCacheAgreement.numeric q hq
-  exact add_le_add le_rfl (add_le_add (add_le_add (small n 172
+  exact add_le_add le_rfl (add_le_add (add_le_add (small n 211
     ((Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ limit)).trans (by decide +kernel))) h)
-    (add_le_add (small 5 180 (by decide +kernel)) h))
+    (add_le_add (small 5 219 (by decide +kernel)) h))
 
 theorem sound (aux : Auxiliary S R q g)
     (slots : Fin 8 → WhirAuthenticatedChain.Slot S R) (hq : q ≤ 2^128)

@@ -26,20 +26,20 @@ noncomputable section
 
 /-- The two lookup branches share one protected parent cache. -/
 def extra (q br ks : ℕ) :=
-  (WhirForkCache.budget q + WhirForkCache.budget q) + (rate q (2^72*br) + rate q (2^72*ks))
+  (WhirForkCache.budget q + WhirForkCache.budget q) + (rate q (2^33*br) + rate q (2^33*ks))
 
 theorem numeric (q br ks : ℕ) (hq : q ≤ 2^128) (hb : br ≤ 2^16) (hk : ks ≤ 2^16) :
     extra q br ks ≤ (q : ENNReal) * (1 / 2^165) := by
   have nz : 0 < WhirParameters.goldExt4Size := by decide +kernel
   have single (n : ℕ) (cap : n ≤ 2^16) :
-      rate q (2^72*n) ≤ (q : ENNReal) * (1 / 2^167) := by
+      rate q (2^33*n) ≤ (q : ENNReal) * (1 / 2^167) := by
     unfold rate
     apply mul_le_mul_of_nonneg_left _ bot_le
     rw [ENNReal.div_le_iff (by positivity) (by finiteness),mul_comm (1 / 2^167 : ENNReal),
       ← mul_div_assoc,mul_one]
     rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness))]
-    exact_mod_cast (Nat.mul_le_mul_right (2^167) (Nat.mul_le_mul_left (2^72) cap)).trans
-      (show (2^72*2^16)*2^167 ≤ WhirParameters.goldExt4Size by decide +kernel)
+    exact_mod_cast (Nat.mul_le_mul_right (2^167) (Nat.mul_le_mul_left (2^33) cap)).trans
+      (show (2^33*2^16)*2^167 ≤ WhirParameters.goldExt4Size by decide +kernel)
   have cache := WhirForkCache.numeric q hq
   refine (add_le_add (add_le_add cache cache) (add_le_add (single br hb) (single ks hk))).trans ?_
   simp only [← mul_add]

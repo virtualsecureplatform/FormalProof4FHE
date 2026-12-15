@@ -9,7 +9,7 @@ open WhirMultiplicity (Registration Balanced lhs rhs scale)
 open WhirStageWeights (blind)
 open WhirAuxLinear (combine trap count recover)
 open WhirBetaCandidates (Table book)
-open WhirLedgerCandidates (Pair memory sum_tests pair_card)
+open WhirLedgerCandidates (memory anyPair pair_count)
 open WhirEtaBase (Extraction)
 open Finset
 open scoped Classical
@@ -63,11 +63,10 @@ def atDelta (z : K) := {r with delta := z}
 theorem change_delta (z : K) :
     errors (atDelta r z) j aux mult = errors r j aux mult := rfl
 
-def bad (t : Table) := WhirLedgerCandidates.anyTest (fun i : Pair =>
-  trap (errors r j (memory t 0 i.1) (memory t j i.2)))
+abbrev bad (t : Table) := anyPair j t (fun a b => trap (errors r j a b))
 
-theorem small (t : Table) : (univ.filter (bad r j t)).card ≤ 2^72 * r.count :=
-  sum_tests _ _ _ (pair_card 36) (fun _ => count _)
+theorem small (t : Table) : (univ.filter (bad r j t)).card ≤ 2^33 * r.count :=
+  pair_count j t (fun a b => trap (errors r j a b)) r.count (fun a b => count (errors r j a b))
 
 variable {t : Table} {f : WhirEtaTransfer.Frame}
 
@@ -92,11 +91,10 @@ theorem extract (e : Extraction f) (domain : t.xs = f.xs)
     Separated r j (e.base 0) (e.base j) := by
   apply separate _ _ _ _ balanced
   intro h
-  obtain ⟨a,ha⟩ := covers 0 e domain auxEq
-  obtain ⟨b,hb⟩ := covers j e domain multEq
+  obtain ⟨p,hp,ha,hb⟩ := WhirJointPairs.covers j e domain auxEq multEq
   apply clean
-  refine ⟨(a,b),?_⟩
-  change trap (errors r j (memory t 0 a) (memory t j b)) r.delta
+  refine ⟨⟨p,hp⟩,?_⟩
+  change trap (errors r j (WhirJointPairs.decode p.1) (WhirJointPairs.decode p.2)) r.delta
   rwa [ha,hb]
 
 end

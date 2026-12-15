@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirJointPairs
 public import FormalProof4FHE.HasteBoots.WhirStageWeights
 
 @[expose] public section
@@ -56,24 +57,27 @@ theorem sum_tests {I F : Type} [Fintype I] [Fintype F] (test : I → F → Prop)
   refine (card_le_card sub).trans (card_biUnion_le.trans ?_)
   simpa only [sum_const,smul_eq_mul,card_univ,sizeEq] using sum_le_sum (s := univ) (fun i _ => small i)
 
-abbrev anyPair (t : Table) (test : Memory → Memory → K → Prop) :=
-  anyTest (fun i : Pair => test (memory t 0 i.1) (memory t 3 i.2))
+open WhirJointPairs (pairs decode)
+
+abbrev anyPair (j : Fin 4) (t : Table) (test : Memory → Memory → K → Prop) :=
+  anyTest (fun r : ↥(pairs j t) => test (decode r.val.1) (decode r.val.2))
 
 theorem pair_card (r : ℕ) : Fintype.card (Fin (2^r) × Fin (2^r)) = 2^(r+r) := by
   rw [Fintype.card_prod,Fintype.card_fin,pow_add]
 
-theorem pair_count (t : Table) (test : Memory → Memory → K → Prop) (k : ℕ)
+theorem pair_count (j : Fin 4) (t : Table) (test : Memory → Memory → K → Prop) (k : ℕ)
     (small : ∀ a c, (univ.filter (test a c)).card ≤ k) :
-    (univ.filter (anyPair t test)).card ≤ 2^72 * k := by
-  exact sum_tests (fun i : Pair => test (memory t 0 i.1) (memory t 3 i.2)) k (2^72)
-    (pair_card 36) (fun i => small (memory t 0 i.1) (memory t 3 i.2))
+    (univ.filter (anyPair j t test)).card ≤ 2^33 * k := by
+  refine (sum_tests (fun r : ↥(pairs j t) => test (decode r.val.1) (decode r.val.2))
+    k (pairs j t).card (Fintype.card_coe _) (fun r => small _ _)).trans ?_
+  exact Nat.mul_le_mul_right k (WhirJointPairs.size j t)
 
 theorem exclude {t : Table} {f : Frame} (h : Same t f) (e : Extraction f)
-    {test : Memory → Memory → K → Prop} {z : K} (clean : ¬ anyPair t test z) :
+    {test : Memory → Memory → K → Prop} {z : K} (clean : ¬ anyPair 3 t test z) :
     ¬ test (e.base 0) (e.base 3) z := by
-  obtain ⟨i,ha,hg⟩ := paired h e
+  obtain ⟨r,hr,ha,hg⟩ := WhirJointPairs.covers 3 e h.domain (h.words 0) (h.words 3)
   intro yes
-  exact clean ⟨i,by change test (memory t 0 i.1) (memory t 3 i.2) z; rw [ha,hg]; exact yes⟩
+  exact clean ⟨⟨r,hr⟩,by change test (decode r.1) (decode r.2) z; rw [ha,hg]; exact yes⟩
 
 variable {g n r : ℕ}
 
@@ -95,7 +99,7 @@ theorem consistent (b : Book n) (t : End) (o : Other) (z y : K) (mem : Fin 4 →
 variable {S R : Type} (step : S → OracleMachine.Command S R) (start : S) (q : ℕ)
     (profile : Digest) (cfg : Config 15 2 13 106 g)
 
-def cost (q k : ℕ) := rate q (2^72*k) + 4 * WhirCacheAgreement.risk q
+def cost (q k : ℕ) := rate q (2^33*k) + 4 * WhirCacheAgreement.risk q
 
 theorem charge (tag : Input) (plan : Fin r → Request) (commits : Input → Commitments)
     (test : Input → View r → Memory → Memory → K → Prop) (k : ℕ)
@@ -108,8 +112,8 @@ theorem charge (tag : Input) (plan : Fin r → Request) (commits : Input → Com
         ¬ test pre v (e.base 0) (e.base 3) z := by
   let tab := fun pre old => table cfg (commits pre) old ⟨0,0⟩
   obtain ⟨e,sz,h⟩ := WhirStoppedCache.charge step start q profile tag plan
-    (fun pre old v => anyPair (tab pre old) (test pre v)) (2^72*k)
-    (fun pre old v => pair_count _ _ _ (small pre v))
+    (fun pre old v => anyPair 3 (tab pre old) (test pre v)) (2^33*k)
+    (fun pre old v => pair_count 3 _ _ _ (small pre v))
   obtain ⟨f,sf,hf⟩ := WhirCacheAgreement.four step start q profile tag commits
   refine ⟨e ∪ f,(measure_union_le _ _).trans (add_le_add sz sf),?_⟩
   intro u out pre post z done v ready old protectedOld a b m ext

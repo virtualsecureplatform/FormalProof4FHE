@@ -140,11 +140,11 @@ theorem sound (aux : Auxiliary S R q g)
 
 theorem numeric (hq : q ≤ 2^128) :
     budget q n ≤ WhirLedgerTransfer.budget q n +
-      ((q : ENNReal) * (1 / 2^183) + q * (1 / 2^254) +
-      (q * (1 / 2^182) + q * (1 / 2^254))) := by
+      ((q : ENNReal) * (1 / 2^222) + q * (1 / 2^254) +
+      (q * (1 / 2^221) + q * (1 / 2^254))) := by
   have nz : 0 < WhirParameters.goldExt4Size := by decide +kernel
-  have small (a b : ℕ) (le : (2^72*a)*2^b ≤ WhirParameters.goldExt4Size) :
-      rate q (2^72*a) ≤ (q : ENNReal) * (1 / 2^b) := by
+  have small (a b : ℕ) (le : (2^33*a)*2^b ≤ WhirParameters.goldExt4Size) :
+      rate q (2^33*a) ≤ (q : ENNReal) * (1 / 2^b) := by
     unfold rate
     apply mul_le_mul_of_nonneg_left _ bot_le
     rw [ENNReal.div_le_iff (by positivity) (by finiteness),mul_comm (1 / 2^b : ENNReal),
@@ -152,8 +152,8 @@ theorem numeric (hq : q ≤ 2^128) :
     rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness))]
     exact_mod_cast le
   have h := WhirCacheAgreement.numeric q hq
-  exact add_le_add le_rfl (add_le_add (add_le_add (small 1 183 (by decide +kernel)) h)
-    (add_le_add (small 3 182 (by decide +kernel)) h))
+  exact add_le_add le_rfl (add_le_add (add_le_add (small 1 222 (by decide +kernel)) h)
+    (add_le_add (small 3 221 (by decide +kernel)) h))
 
 end
 end FormalProof4FHE.HasteBoots.WhirGateTransfer

@@ -369,14 +369,14 @@ theorem numeric (hq : q ≤ 2^128) :
     extra q (count br.keys) (count ks.keys) ≤ (q : ENNReal) * (1 / 2^172) := by
   have nz : 0 < WhirParameters.goldExt4Size := by decide +kernel
   have single (n : ℕ) (cap : n ≤ 1152) :
-      rate q (2^72*n) ≤ (q : ENNReal) * (1 / (3*2^172)) := by
+      rate q (2^33*n) ≤ (q : ENNReal) * (1 / (3*2^172)) := by
     unfold rate
     apply mul_le_mul_of_nonneg_left _ bot_le
     rw [ENNReal.div_le_iff (by positivity) (by finiteness),mul_comm (1 / (3*2^172) : ENNReal),
       ← mul_div_assoc,mul_one]
     rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness))]
-    exact_mod_cast (Nat.mul_le_mul_right (3*2^172) (Nat.mul_le_mul_left (2^72) cap)).trans
-      (show (2^72*1152)*(3*2^172) ≤ WhirParameters.goldExt4Size by decide +kernel)
+    exact_mod_cast (Nat.mul_le_mul_right (3*2^172) (Nat.mul_le_mul_left (2^33) cap)).trans
+      (show (2^33*1152)*(3*2^172) ≤ WhirParameters.goldExt4Size by decide +kernel)
   have cache := WhirForkCache.numeric q hq
   refine (add_le_add (add_le_add cache cache) (add_le_add (single _ (group_limit br)) (single _ (group_limit ks)))).trans ?_
   simp only [← mul_add]

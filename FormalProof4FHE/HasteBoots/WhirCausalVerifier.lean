@@ -71,8 +71,8 @@ theorem withStages (g : ℕ) (grind : 17 ≤ g) (hq : q ≤ 2^46) (hn : q * n �
     unfold fees WhirGateTransfer.budget WhirLedgerTransfer.budget WhirBatchBridge.budget
       WhirLedgerCandidates.cost WhirPriorScalars.rate WhirCacheAgreement.risk
     have regroup (x y : ℕ) :
-        (x : ENNReal) * (↑(2^72 * y : ℕ) / WhirParameters.goldExt4Size) =
-          ↑(2^72 * (x * y) : ℕ) / (WhirParameters.goldExt4Size : ENNReal) := by
+        (x : ENNReal) * (↑(2^33 * y : ℕ) / WhirParameters.goldExt4Size) =
+          ↑(2^33 * (x * y) : ℕ) / (WhirParameters.goldExt4Size : ENNReal) := by
       rw [← mul_div_assoc, ← Nat.cast_mul, Nat.mul_left_comm]
     rw [regroup q n,regroup (2^46) (2^55)]
     have joint : q * n ≤ 2^46 * 2^55 := hn
