@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestDenseBook.assigned",
+    "WhirHonestDenseBook.separated",
+    "WhirHonestDenseBook.passes",
     "WhirHonestDenseRanks.unique",
     "WhirHonestDenseRanks.within",
     "WhirHonestDenseRanks.fits",
@@ -3299,6 +3302,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDestinations\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDenseRanks\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDenseBook\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3718,6 +3722,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestDestinations '
          'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks '
+         'FormalProof4FHE.HasteBoots.WhirHonestDenseBook '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
