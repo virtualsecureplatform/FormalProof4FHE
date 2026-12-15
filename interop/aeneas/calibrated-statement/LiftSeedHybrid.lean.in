@@ -151,101 +151,277 @@ theorem nested (gen : S → R) (test : C → (Fin g → Fin rows → R) → Prop
 open RawLeaf
 variable {X : Type} [Fintype X] [Nonempty X] [Nonempty C] [Nonempty T]
 
+/-- A suspended run can be counted either way. Both choices use the
+    unconditional probability space of seeds and observer coins. -/
+def observe (fail : Prop) (test : C → X → Prop) (c : C) (x : Option X) :=
+  x.elim fail (test c)
+
+omit [Nonempty T] in
+theorem lower (d : Decoder R X) (raw : T → R) (full : T → Option X)
+    (ok : ∀ t x, d.gives (raw t) x → full t = some x)
+    (fail : Prop) (test : C → X → Prop) :
+    d.fraction * rate id test - loss raw (d.check test) ≤ rate full (observe fail test) := by
+  have le : rate raw (d.check test) ≤ rate full (observe fail test) := by
+    unfold rate
+    refine div_le_div_of_nonneg_right (Nat.cast_le.mpr (Finset.card_le_card ?_)) (by positivity)
+    intro z hz
+    obtain ⟨mem,x,hx,yes⟩ := Finset.mem_filter.mp hz
+    rw [Finset.mem_filter]
+    refine ⟨mem,?_⟩
+    rw [ok _ _ hx]
+    exact yes
+  rw [loss,d.scale]
+  exact le_trans (by linarith only [neg_le_abs (rate raw (d.check test) -
+    d.fraction * rate id test)]) le
+
+theorem ceiling (d : Decoder R X) (raw : T → R) (full : T → Option X)
+    (ok : ∀ t x, d.gives (raw t) x → full t = some x)
+    (fail : Prop) (test : C → X → Prop) :
+    rate full (observe fail test) ≤ d.fraction * rate id test +
+      loss raw (d.check (fun c x => ¬test c x)) + (1 - d.fraction) := by
+  have h := lower d raw full ok (¬fail) (fun c x => ¬test c x)
+  have eq : observe (¬fail) (fun c x => ¬test c x) = fun c x => ¬observe fail test c x := by
+    funext c x
+    cases x <;> rfl
+  rw [eq,Decoder.negate,Decoder.negate] at h
+  linarith only [h]
+
 omit [Nonempty S] in
-/-- The one-sided bound needs only the test for a completed, negative
-    observation. A short tape is charged once for the whole batch. -/
-theorem upper (d : Decoder R X) (parent : T → S) (child : S → R) (full : S → X)
-    (ok : ∀ s x, d.gives (child s) x → full s = x)
-    (test : C → X → Prop) {cost : ℚ}
+theorem upper (d : Decoder R X) (parent : T → S) (child : S → R) (full : S → Option X)
+    (ok : ∀ s x, d.gives (child s) x → full s = some x)
+    (fail : Prop) (test : C → X → Prop) {cost : ℚ}
     (bound : loss child (d.check (fun c x => ¬test c x)) ≤ cost) :
-    rate (full ∘ parent) test ≤ rate id test +
+    rate (full ∘ parent) (observe fail test) ≤ rate id test +
       loss parent (fun c seed => d.check (fun u x => ¬test u x) c (child seed)) +
       cost + (1 - d.fraction) := by
   let reject := fun c x => ¬test c x
-  have h := d.lower (child ∘ parent) (full ∘ parent) (fun s => ok (parent s)) reject
-  unfold reject at h
-  rw [Decoder.negate,Decoder.negate] at h
-  have b := (chain parent child (d.check (fun c x => ¬test c x))).trans
-    (add_le_add le_rfl bound)
-  change d.advantage (child ∘ parent) (fun c x => ¬test c x) ≤ _ at b
-  linarith only [h,b]
+  have le := ceiling d (child ∘ parent) (full ∘ parent) (fun t => ok (parent t)) fail test
+  have b := (chain parent child (d.check reject)).trans (add_le_add le_rfl bound)
+  have nn : 0 ≤ rate id test := by unfold rate; positivity
+  have pos := mul_nonneg (sub_nonneg.mpr d.total) nn
+  unfold reject at b
+  linarith only [b,le,pos]
 
 open AdaptiveBlocks (Seed)
-open WordTape (firstWords)
+open WordTape (firstWords Word gold)
 open StagedFFT (F)
 
 variable {s : ℕ}
 
+abbrev Stream := Seed → ℕ → Word
+
+/-- Return a result exactly when some finite prefix determines it. -/
+def run (src : Stream) (s : ℕ) (seed : Seed) : Option (Fin s → F) :=
+  if h : ∃ x, ∃ f, WordTape.read gold f s (firstWords src f seed) = some x then
+    some h.choose
+  else none
+
+theorem prefix_agrees (src : Stream) (f : ℕ) (seed : Seed) (x : Fin s → F)
+    (h : (decoder f s).gives (firstWords src f seed) x) :
+    run src s seed = some x := by
+  change WordTape.read gold f s (firstWords src f seed) = some x at h
+  have yes : ∃ y, ∃ g, WordTape.read gold g s (firstWords src g seed) = some y :=
+    ⟨x,f,h⟩
+  rw [run,dite_eq_left yes]
+  obtain ⟨g,hg⟩ := yes.choose_spec
+  rcases le_total f g with le | le
+  · exact hg.symm.trans (WordTape.stable gold _ _ le (fun _ => rfl) x h)
+  · exact (WordTape.stable gold _ _ le (fun _ => rfl) _ hg).symm.trans h
+
+theorem never (src : Stream) (seed : Seed) :
+    run src s seed = none ↔
+      ∀ f, WordTape.read gold f s (firstWords src f seed) = none := by
+  constructor
+  · intro h f
+    cases e : WordTape.read gold f s (firstWords src f seed) with
+    | none => rfl
+    | some x => rw [prefix_agrees src f seed x e] at h; contradiction
+  · intro h
+    simp [run,h]
+
+def gather {Y : Type} (xs : I → Option Y) : Option (I → Y) :=
+  if h : ∀ i, (xs i).isSome then some (fun i => (xs i).get (h i)) else none
+
+omit [DecidableEq I] in
+theorem gathered {Y : Type} (xs : I → Option Y) (ys : I → Y)
+    (h : ∀ i, xs i = some (ys i)) : gather xs = some ys := by
+  have e : xs = fun i => some (ys i) := funext h
+  simp [e,gather]
+
+def rowBatch (src : Stream) (s : ℕ) (seeds : Fin rows → Seed) :=
+  gather (allRows (run src s) seeds)
+
+def forest (src : Stream) (s : ℕ) (seeds : Fin g → Fin rows → Seed) :=
+  gather (allRows (rowBatch src s) seeds)
+
 def negative (d : Decoder R X) (test : C → X → Prop) :=
   d.check (fun c x => ¬test c x)
 
-theorem group (src : Source s) (fuel : ℕ) (parent : T → Fin rows → Seed)
+omit [DecidableEq I] in
+theorem gather_none {Y : Type} (xs : I → Option Y) :
+    gather xs = none ↔ ∃ i, xs i = none := by
+  unfold gather
+  split
+  · rename_i h
+    simp only [reduceCtorEq,false_iff,not_exists]
+    exact fun i => Option.isSome_iff_ne_none.mp (h i)
+  · rename_i h
+    push Not at h
+    obtain ⟨i,hi⟩ := h
+    exact iff_of_true rfl ⟨i,by cases e : xs i <;> simp_all⟩
+
+theorem forest_none (src : Stream) (seeds : Fin g → Fin rows → Seed) :
+    forest src s seeds = none ↔ ∃ i j, ∀ f,
+      WordTape.read gold f s (firstWords src f (seeds i j)) = none := by
+  simp only [forest,gather_none,allRows,rowBatch,never]
+
+/-- Advantage paid for one direction of the comparison. -/
+def direction (src : Stream) (fuel : ℕ) (a b : C → (Fin s → F) → Prop) :=
+  loss (firstWords src fuel) (negative (decoder fuel s) a) +
+  loss (firstWords src fuel) ((decoder fuel s).check b)
+
+theorem compare (src : Stream) (fuel : ℕ) (a b : C → (Fin s → F) → Prop)
+    (fail : Prop) (same : rate id a = rate id b) :
+    |rate (run src s) (observe fail a) - rate (run src s) (observe fail b)| ≤
+      max (direction src fuel a b) (direction src fuel b a) + (1 - (decoder fuel s).fraction) := by
+  have lo := lower (C := C) (decoder fuel s) (firstWords src fuel) (run src s) (prefix_agrees src fuel) fail
+  have hi := ceiling (C := C) (decoder fuel s) (firstWords src fuel) (run src s) (prefix_agrees src fuel) fail
+  have eq := congrArg ((decoder fuel s).fraction * ·) same
+  have left := le_max_left (direction src fuel a b) (direction src fuel b a)
+  have right := le_max_right (direction src fuel a b) (direction src fuel b a)
+  apply abs_le.mpr
+  constructor
+  · unfold direction negative at right ⊢
+    linarith only [hi b,lo a,right,eq]
+  · unfold direction negative at left ⊢
+    linarith only [hi a,lo b,left,eq]
+
+open AdaptiveBlocks PlainHiding in
+theorem blocks {k n t m p : ℕ} {P U : Type} {w : F}
+    (src : Stream) (fuel : ℕ) (fail : Prop)
+    (room : fold k ≤ n) (enc : Encoder F P U m n w) (size : m = p+s)
+    (fit : 2^k = m) (root : IsPrimitiveRoot w (2^n)) (enough : t*4 ≤ s)
+    (strategy : C → Plan (Address k n) (Block F k) t)
+    (test : C → Draws t k n → (Fin t → Block F k) → Prop) (a b : Fin p → F) :
+    let left := distinguish room w size strategy test a
+    let right := distinguish room w size strategy test b
+    |rate (run src s) (observe fail left) - rate (run src s) (observe fail right)| ≤
+      max (direction src fuel left right) (direction src fuel right left) +
+        (1 - (decoder fuel s).fraction) := by
+  intro left right
+  apply compare
+  change (accepted room w size strategy test a : ℚ) / Fintype.card (C × (Fin s → F)) =
+    (accepted room w size strategy test b : ℚ) / Fintype.card (C × (Fin s → F))
+  rw [adaptive_count room enc size fit root enough strategy test a b]
+
+theorem group (src : Stream) (fail : Prop) (fuel : ℕ) (parent : T → Fin rows → Seed)
     (test : C → (Fin rows → Fin s → F) → Prop) (ε : ℚ)
-    (small : Small (firstWords src.stream fuel)
+    (small : Small (firstWords src fuel)
       (negative ((decoder fuel s).batch rows) test) ε) :
-    let child := allRows (firstWords src.stream fuel) (I := Fin rows)
+    let child := allRows (firstWords src fuel) (I := Fin rows)
     let check := negative ((decoder fuel s).batch rows) test
-    rate (allRows src.expand ∘ parent) test ≤ rate id test +
+    rate (rowBatch src s ∘ parent) (observe fail test) ≤ rate id test +
       loss parent (fun c seed => check c (child seed)) + rows * ε +
       (1 - (decoder fuel s).fraction ^ rows) := by
   intro child check
   rw [← Decoder.power]
-  apply upper ((decoder fuel s).batch rows) parent child (allRows src.expand)
+  refine upper ((decoder fuel s).batch rows) parent child (rowBatch src s) ?_ fail test ?_
   · intro seeds xs h
-    exact funext fun i => agrees src fuel _ _ (h i)
+    exact gathered _ _ fun i => prefix_agrees src fuel _ _ (h i)
   · have b := hybrid _ _ ε small
     rw [Fintype.card_fin] at b
     exact b
 
-theorem trees (src : Source s) (fuel : ℕ) (parent : T → Fin g → Fin rows → Seed)
+theorem trees (src : Stream) (fail : Prop) (fuel : ℕ) (parent : T → Fin g → Fin rows → Seed)
     (test : C → (Fin g → Fin rows → Fin s → F) → Prop) (ε : ℚ)
-    (small : Joint (firstWords src.stream fuel)
+    (small : Joint (firstWords src fuel)
       (negative (((decoder fuel s).batch rows).batch g) test) ε) :
-    let child := allRows (I := Fin g) (allRows (I := Fin rows) (firstWords src.stream fuel))
+    let child := allRows (I := Fin g) (allRows (I := Fin rows) (firstWords src fuel))
     let check := negative (((decoder fuel s).batch rows).batch g) test
-    rate (allRows (allRows src.expand) ∘ parent) test ≤ rate id test +
+    rate (forest src s ∘ parent) (observe fail test) ≤ rate id test +
       loss parent (fun c seed => check c (child seed)) + g * (rows * ε) +
       (1 - (decoder fuel s).fraction ^ (rows * g)) := by
   intro child check
   rw [pow_mul,← Decoder.power,← Decoder.power]
-  apply upper (((decoder fuel s).batch rows).batch g) parent child (allRows (allRows src.expand))
+  refine upper (((decoder fuel s).batch rows).batch g) parent child (forest src s) ?_ fail test ?_
   · intro seeds xs h
-    exact funext fun i => funext fun j => agrees src fuel _ _ (h i j)
+    apply gathered
+    intro i
+    exact gathered _ _ fun j => prefix_agrees src fuel _ _ (h i j)
   · exact nested _ _ ε small
+
+theorem nontermination (src : Stream) (s fuel : ℕ) (parent : T → Fin g → Fin rows → Seed)
+    (ε : ℚ) (small : Joint (firstWords src fuel)
+      (negative (((decoder fuel s).batch rows).batch g) (fun (_ : Unit) _ => False)) ε) :
+    let child := allRows (I := Fin g) (allRows (I := Fin rows) (firstWords src fuel))
+    let check := negative (((decoder fuel s).batch rows).batch g) (fun (_ : Unit) _ => False)
+    rate (forest src s ∘ parent) (fun (_ : Unit) x => x = none) ≤
+      loss parent (fun c seed => check c (child seed)) +
+      g * (rows * ε) + (1 - (decoder fuel s).fraction ^ (rows * g)) := by
+  intro child check
+  let test := fun (_ : Unit) (_ : Fin g → Fin rows → Fin s → F) => False
+  have eq : observe True test = fun (_ : Unit) x => x = none := by
+    funext c x
+    cases x <;> simp [observe,test]
+  have empty : rate id test = 0 := by simp [rate,test]
+  have h := trees src True fuel parent test ε small
+  dsimp only at h
+  rw [eq,empty,zero_add] at h
+  exact h
 
 open PublicLeaf (Table Game Uniform)
 variable {D W : Type} {d t q : ℕ} [Fintype A] [Fintype B] [Fintype D]
   [Nonempty B] [Nonempty D] [DecidableEq A] [DecidableEq B]
 
-theorem grouped_leaf (src : Source s) (fuel : ℕ) (parent : T → Fin rows → Seed)
+/-- A single tree can use its uniform seed directly. -/
+theorem wire (src : Stream) (fail : Prop) (fuel : ℕ)
+    (enc : B → W) (inj : Function.Injective enc) (extra : A → W → D)
+    (left right : (Fin s → F) → A → B) (law : Uniform left right t)
+    (strategy : (A → D) → Game A W D t q) (out : Bool) :
+    let test := WireLeaf.byteTest enc extra left strategy out
+    rate (run src s) (observe fail test) ≤
+      (WireLeaf.byteIdeal enc extra right strategy out : ℚ) /
+        Fintype.card (Table A B D × (Fin s → F)) +
+      (q : ℚ) / Fintype.card B +
+      loss (firstWords src fuel) (negative (decoder fuel s) test) +
+      (1 - (decoder fuel s).fraction) := by
+  intro test
+  have h := ceiling (decoder fuel s) (firstWords src fuel) (run src s)
+    (prefix_agrees src fuel) fail test
+  have le := GroupLeaf.ideal_rate enc inj extra left right law strategy out
+  have nn : 0 ≤ rate id test := by unfold rate; positivity
+  have b := mul_le_of_le_one_left nn (decoder fuel s).total
+  exact h.trans (add_le_add (add_le_add (b.trans le) le_rfl) le_rfl)
+
+theorem grouped_leaf (src : Stream) (fail : Prop) (fuel : ℕ) (parent : T → Fin rows → Seed)
     (enc : B → W) (inj : Function.Injective enc) (extra : A → W → D)
     (left right : (Fin rows → Fin s → F) → A → B) (law : Uniform left right t)
     (strategy : (A → D) → Game A W D t q) (out : Bool) (ε : ℚ) :
     let test := WireLeaf.byteTest enc extra left strategy out
-    let child := allRows (I := Fin rows) (firstWords src.stream fuel)
+    let child := allRows (I := Fin rows) (firstWords src fuel)
     let check := negative ((decoder fuel s).batch rows) test
-    Small (firstWords src.stream fuel) check ε →
-    rate (allRows src.expand ∘ parent) test ≤
+    Small (firstWords src fuel) check ε →
+    rate (rowBatch src s ∘ parent) (observe fail test) ≤
       (WireLeaf.byteIdeal enc extra right strategy out : ℚ) /
         Fintype.card (Table A B D × (Fin rows → Fin s → F)) +
       (q : ℚ) / Fintype.card B + loss parent (fun c seed => check c (child seed)) +
       rows * ε + (1 - (decoder fuel s).fraction ^ rows) := by
   intro test child check small
   have le := GroupLeaf.ideal_rate enc inj extra left right law strategy out
-  exact (group src fuel parent test ε small).trans
+  exact (group src fail fuel parent test ε small).trans
     (add_le_add (add_le_add (add_le_add le le_rfl) le_rfl) le_rfl)
 
-theorem shared_leaf (src : Source s) (fuel : ℕ) (parent : T → Fin g → Fin rows → Seed)
+theorem shared_leaf (src : Stream) (fail : Prop) (fuel : ℕ) (parent : T → Fin g → Fin rows → Seed)
     (enc : B → W) (inj : Function.Injective enc) (extra : A → W → D)
     (side : SharedLeaf.Rows d A B) (strategy : SharedLeaf.Strategy A D W g d t q)
     (left right : SharedLeaf.Codes g (Fin rows → Fin s → F) A B)
     (law : ∀ i, Uniform (left i) (right i) t)
     (zero : ∀ i, Uniform (right i) (right i) t) (out : Bool) (ε : ℚ) :
     let test := SharedLeaf.test enc extra side strategy left out
-    let child := allRows (I := Fin g) (allRows (I := Fin rows) (firstWords src.stream fuel))
+    let child := allRows (I := Fin g) (allRows (I := Fin rows) (firstWords src fuel))
     let check := negative (((decoder fuel s).batch rows).batch g) test
-    Joint (firstWords src.stream fuel) check ε →
-    rate (allRows (allRows src.expand) ∘ parent) test ≤
+    Joint (firstWords src fuel) check ε →
+    rate (forest src s ∘ parent) (observe fail test) ≤
       rate id (SharedLeaf.test enc extra side strategy right out) +
       (↑(g * (2 * (q + (g-1+d) * Fintype.card A))) : ℚ) / Fintype.card B +
       loss parent (fun c seed => check c (child seed)) +
@@ -254,7 +430,7 @@ theorem shared_leaf (src : Source s) (fuel : ℕ) (parent : T → Fin g → Fin 
   have le := SharedLeaf.seeded enc inj extra side strategy left right law zero out id
   unfold SharedLeaf.guarantee at le
   simp only [sub_self,abs_zero,add_zero] at le
-  exact (trees src fuel parent test ε small).trans
+  exact (trees src fail fuel parent test ε small).trans
     (add_le_add (add_le_add (add_le_add le le_rfl) le_rfl) le_rfl)
 
 end
@@ -267,8 +443,19 @@ end lift_budget.SeedHybrid
 #print axioms lift_budget.SeedHybrid.hybrid
 #print axioms lift_budget.SeedHybrid.chain
 #print axioms lift_budget.SeedHybrid.nested
+#print axioms lift_budget.SeedHybrid.lower
+#print axioms lift_budget.SeedHybrid.ceiling
 #print axioms lift_budget.SeedHybrid.upper
+#print axioms lift_budget.SeedHybrid.prefix_agrees
+#print axioms lift_budget.SeedHybrid.never
+#print axioms lift_budget.SeedHybrid.gathered
+#print axioms lift_budget.SeedHybrid.gather_none
+#print axioms lift_budget.SeedHybrid.forest_none
+#print axioms lift_budget.SeedHybrid.compare
+#print axioms lift_budget.SeedHybrid.blocks
 #print axioms lift_budget.SeedHybrid.group
 #print axioms lift_budget.SeedHybrid.trees
+#print axioms lift_budget.SeedHybrid.nontermination
+#print axioms lift_budget.SeedHybrid.wire
 #print axioms lift_budget.SeedHybrid.grouped_leaf
 #print axioms lift_budget.SeedHybrid.shared_leaf
