@@ -263,6 +263,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStageHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestProgress
 import all FormalProof4FHE.HasteBoots.WhirHonestFirstTry
+import all FormalProof4FHE.HasteBoots.WhirHonestGkrProgress
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16680,3 +16681,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFirstTry.allRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFirstTry.allRows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrProgress.series' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrProgress.series
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrProgress.layer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrProgress.layer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrProgress.layers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrProgress.layers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrProgress.generate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrProgress.generate
