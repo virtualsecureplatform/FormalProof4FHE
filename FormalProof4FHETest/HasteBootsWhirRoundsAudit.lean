@@ -10973,3 +10973,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCausalExtraction.detailed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalExtraction.detailed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.project' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.project
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.jointUnchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.jointUnchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalVerifier.jointLocalBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalVerifier.jointLocalBound

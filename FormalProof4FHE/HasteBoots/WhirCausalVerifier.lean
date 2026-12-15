@@ -156,8 +156,33 @@ def Guarantee (bound : ENNReal) :=
       (history (WhirRepresentative.step k) q prog w).1 = .inr (some (a,p,o)) →
         Report (index := index) pow18 pr q fuel attempts stages ctx left right prog w a p o
 
-theorem linked (link : Link pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^46) :
-    Guarantee pow18 pr q fuel attempts mode stages ctx left right
+/-- The same accepted execution supplies all four source witnesses.
+The cache is the one used for the extraction report. -/
+def RoundReport (prog : Check (WhirForkVerifier.Result k)) (w : World)
+    (a : Parent) (p : Wire k) (o : Output k) :=
+  let pub := publicData ctx (registered (design (jobs stages)))
+  let z := geometry pow18
+  let c := WhirMerkleCache.cache (@OracleProgramMachine.step (Option (WhirForkVerifier.Result k))) prog q w
+  ∃ r, (OracleProgram.run (WhirRepresentative.run pr pub q fuel
+    (WhirRepresentative.empty z) a p o) (WhirSharedMachine.shared w)).run.1 = some r ∧
+    WhirRoundChain.Chain pr pub z q w c a p o r
+
+def Joint (bound : ENNReal) :=
+  let prog := program pow18 pr q fuel attempts mode stages ctx
+  ∃ exc : Set World, law exc ≤ bound ∧
+    ∀ w ∉ exc, ∀ a p o,
+      (history (WhirRepresentative.step k) q prog w).1 = .inr (some (a,p,o)) →
+        Report (index := index) pow18 pr q fuel attempts stages ctx left right prog w a p o ∧
+        RoundReport pow18 pr q fuel stages ctx prog w a p o
+
+theorem project {bound : ENNReal}
+    (joint : Joint pow18 pr q fuel attempts mode stages ctx left right bound) :
+    Guarantee pow18 pr q fuel attempts mode stages ctx left right bound := by
+  obtain ⟨e,se,good⟩ := joint
+  exact ⟨e,se,fun w hw a p o done => (good w hw a p o done).1⟩
+
+theorem joint (link : Link pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^46) :
+    Joint pow18 pr q fuel attempts mode stages ctx left right
       (budget q n gl gr b f (if pow18 then 18 else 17)) := by
   let pub := publicData ctx (registered (design (jobs stages)))
   let boot := WhirMultiplicity.prepare (registered (design (jobs stages)))
@@ -165,11 +190,17 @@ theorem linked (link : Link pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^4
   obtain ⟨e,se,he⟩ := WhirLiftFreeze.machine pr fuel attempts mode stages ctx q
     (tail pow18 pr q fuel stages ctx) left right link (WhirContinuation.markers (k := k) ctx)
     (setup pow18 pr q stages ctx) (hq.trans (by decide))
-  obtain ⟨f,sf,hf⟩ := WhirCausalExtraction.machine pr pub (geometry pow18) q fuel boot hq
+  obtain ⟨f,sf,hf⟩ := WhirCausalExtraction.detailed pr pub (geometry pow18) q fuel boot hq
   refine ⟨e ∪ f,(measure_union_le _ _).trans (add_le_add se sf),?_⟩
   intro w outside a p o done
-  exact he w (fun h => outside (.inl h)) a p o done
-    (hf w (fun h => outside (.inr h)) a p o done)
+  obtain ⟨evidence,r,hit,chain⟩ := hf w (fun h => outside (.inr h)) a p o done
+  exact ⟨he w (fun h => outside (.inl h)) a p o done evidence,r,hit.2,chain⟩
+
+theorem linked (link : Link pr fuel attempts mode (jobs stages)) (hq : q ≤ 2^46) :
+    Guarantee pow18 pr q fuel attempts mode stages ctx left right
+      (budget q n gl gr b f (if pow18 then 18 else 17)) :=
+  project pow18 pr q fuel attempts mode stages ctx left right
+    (joint pow18 pr q fuel attempts mode stages ctx left right link hq)
 
 /-- The original program keeps its query budget when the finite
 certificate holds. No extra replay is included in its history. -/
@@ -204,12 +235,14 @@ open WhirSharedMachine (shared)
 
 /-- The unmodified pipeline only incurs extra loss on accepted runs
 where the local prelude check fails. -/
-theorem unchanged (hq : q ≤ 2^46) :
-    Guarantee pow18 pr q fuel attempts mode stages ctx left right
+theorem jointUnchanged (hq : q ≤ 2^46) :
+    Joint pow18 pr q fuel attempts mode stages ctx left right
       (budget q n gl gr b f (if pow18 then 18 else 17) +
         law (loss pr q fuel attempts mode (jobs stages)
           (publicData ctx (registered (design (jobs stages)))) (tail pow18 pr q fuel stages ctx))) := by
-  obtain ⟨e,sz,good⟩ := localMachine pow18 pr q fuel attempts mode stages ctx left right hq
+  obtain ⟨e,sz,good⟩ := joint pow18 pr q fuel attempts
+    (enforce pr fuel attempts mode (jobs stages)) stages ctx left right
+    (WhirLocalMachine.linked pr fuel attempts mode (jobs stages)) hq
   let pub := publicData ctx (registered (design (jobs stages)))
   let after := tail pow18 pr q fuel stages ctx
   let bad := loss pr q fuel attempts mode (jobs stages) pub after
@@ -225,15 +258,37 @@ theorem unchanged (hq : q ≤ 2^46) :
   have hit : (history (WhirRepresentative.step k) q checked w).1 = .inr (some (a,p,o)) := by
     rw [done,eq]
     exact (done q _).mp completed
-  have got : Report (index := index) pow18 pr q fuel attempts stages ctx left right checked w a p o :=
-    good w (fun hx => outside (.inl hx)) a p o hit
+  obtain ⟨got,chain⟩ := good w (fun hx => outside (.inl hx)) a p o hit
+  change Report (index := index) pow18 pr q fuel attempts stages ctx left right checked w a p o at got
+  change RoundReport pow18 pr q fuel stages ctx checked w a p o at chain
   have he : (run checked (shared w)).run.2 = (run prog (shared w)).run.2 := congrArg Prod.snd eq
-  dsimp only [Report] at got ⊢
-  unfold oldAt at got
-  rw [frozen q he] at got
-  simp only [WhirLiftFreeze.Result,WhirGkrBooks.Located,
-    WhirDeltaParent.Observed,logs q he,cache_same q he] at got ⊢
-  exact got
+  refine ⟨?_,?_⟩
+  · dsimp only [Report] at got ⊢
+    unfold oldAt at got
+    rw [frozen q he] at got
+    simp only [WhirLiftFreeze.Result,WhirGkrBooks.Located,
+      WhirDeltaParent.Observed,logs q he,cache_same q he] at got ⊢
+    exact got
+  · dsimp only [RoundReport] at chain ⊢
+    rw [cache_same q he] at chain
+    exact chain
+
+theorem unchanged (hq : q ≤ 2^46) :
+    Guarantee pow18 pr q fuel attempts mode stages ctx left right
+      (budget q n gl gr b f (if pow18 then 18 else 17) +
+        law (loss pr q fuel attempts mode (jobs stages)
+          (publicData ctx (registered (design (jobs stages)))) (tail pow18 pr q fuel stages ctx))) :=
+  project pow18 pr q fuel attempts mode stages ctx left right
+    (jointUnchanged pow18 pr q fuel attempts mode stages ctx left right hq)
+
+theorem jointLocalBound (l : Source br gl rl 18 228 19 1) (r : Source ks gr rr 18 228 19 1)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64) :
+    Joint pow18 pr q fuel attempts
+      (enforce pr fuel attempts mode (jobs stages)) stages ctx l r (1 / 2^81) := by
+  obtain ⟨e,sz,ok⟩ := joint pow18 pr q fuel attempts
+    (enforce pr fuel attempts mode (jobs stages)) stages ctx l r
+    (WhirLocalMachine.linked pr fuel attempts mode (jobs stages)) hq
+  exact ⟨e,sz.trans (numeric q _ (by cases pow18 <;> decide) hq hn hl hr),ok⟩
 
 theorem localBound (l : Source br gl rl 18 228 19 1) (r : Source ks gr rr 18 228 19 1)
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64) :
