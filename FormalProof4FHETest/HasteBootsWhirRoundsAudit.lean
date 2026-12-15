@@ -241,6 +241,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGuardedProducer
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardedChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardedWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestSparseSource
+import all FormalProof4FHE.HasteBoots.WhirHonestSparsePadding
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16402,3 +16403,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseSource.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseSource.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.constant' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.constant
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.inactive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.inactive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.padded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.padded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.criterion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.histogram' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.histogram
