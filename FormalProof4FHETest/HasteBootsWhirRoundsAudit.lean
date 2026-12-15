@@ -206,6 +206,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestLookupReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestBranchProducer
+import all FormalProof4FHE.HasteBoots.WhirHonestLookupReady
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15859,3 +15860,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupReady.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupReady.ready
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupReady.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupReady.installed
