@@ -127,6 +127,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestInstall
 import all FormalProof4FHE.HasteBoots.WhirHonestFailure
 import all FormalProof4FHE.HasteBoots.WhirHonestMasked
 import all FormalProof4FHE.HasteBoots.WhirHonestProver
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletion
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14260,3 +14261,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProver.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestProver.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletion.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletion.ready
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletion.available' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletion.available
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletion.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletion.compiled
