@@ -260,6 +260,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRootSelector
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestRootRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestStageHistory
+import all FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16602,11 +16603,11 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRootSelector.exact_cost
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootSelector.single_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootSelector.single_cost' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRootSelector.single_cost
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootSelector.cap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootSelector.cap' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRootSelector.cap
 
@@ -16629,3 +16630,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageHistory.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStageHistory.ready
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSampleCompletion.single
