@@ -1357,6 +1357,20 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirPriorQueries.exact_risk",
+    "WhirPriorQueries.mass",
+    "WhirPriorQueries.transfer",
+    "WhirPriorQueries.budget",
+    "WhirPriorQueries.untouched",
+    "WhirPriorQueries.same_seen",
+    "WhirPriorQueries.same_weight",
+    "WhirPriorQueries.result",
+    "WhirPriorQueries.trace",
+    "WhirPriorQueries.cost_before",
+    "WhirPriorQueries.event_eq",
+    "WhirPriorQueries.adaptive",
+    "WhirPriorQueries.completion",
+    "WhirPriorQueries.adaptive_bits",
     "WhirQueryBits.recover",
     "WhirQueryBits.count",
     "WhirQueryBits.ratio",
@@ -1602,6 +1616,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirGroundAgreement\n"
         "import FormalProof4FHE.HasteBoots.WhirPartialQueries\n"
         "import FormalProof4FHE.HasteBoots.WhirQueryBits\n"
+        "import FormalProof4FHE.HasteBoots.WhirPriorQueries\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1764,6 +1779,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGroundAgreement '
          'FormalProof4FHE.HasteBoots.WhirPartialQueries '
          'FormalProof4FHE.HasteBoots.WhirQueryBits '
+         'FormalProof4FHE.HasteBoots.WhirPriorQueries '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

@@ -12,6 +12,7 @@ import all FormalProof4FHE.HasteBoots.WhirGroundLaw
 import all FormalProof4FHE.HasteBoots.WhirGroundAgreement
 import all FormalProof4FHE.HasteBoots.WhirPartialQueries
 import all FormalProof4FHE.HasteBoots.WhirQueryBits
+import all FormalProof4FHE.HasteBoots.WhirPriorQueries
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10495,3 +10496,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirQueryBits.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirQueryBits.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPriorQueries.exact_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPriorQueries.exact_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPriorQueries.cost_before' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPriorQueries.cost_before
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPriorQueries.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPriorQueries.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPriorQueries.completion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPriorQueries.completion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPriorQueries.adaptive_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPriorQueries.adaptive_bits
