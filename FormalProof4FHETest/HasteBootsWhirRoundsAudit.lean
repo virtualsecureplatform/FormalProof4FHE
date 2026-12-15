@@ -148,6 +148,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestHistograms
 import all FormalProof4FHE.HasteBoots.WhirHonestDeep
 import all FormalProof4FHE.HasteBoots.WhirHonestTransforms
 import all FormalProof4FHE.HasteBoots.WhirHonestLanes
+import all FormalProof4FHE.HasteBoots.WhirHonestPayload
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14633,3 +14634,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLanes.routed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLanes.routed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPayload.distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPayload.distinct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPayload.filled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPayload.filled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPayload.claims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPayload.claims
