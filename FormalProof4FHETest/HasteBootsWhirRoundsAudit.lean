@@ -59,6 +59,7 @@ import all FormalProof4FHE.HasteBoots.WhirScaledPrice
 import all FormalProof4FHE.HasteBoots.WhirScaledSelection
 import all FormalProof4FHE.HasteBoots.WhirScaledPool
 import all FormalProof4FHE.HasteBoots.WhirScaledMiner
+import all FormalProof4FHE.HasteBoots.WhirNonceInflation
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -12808,3 +12809,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirScaledMiner.routed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirScaledMiner.routed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceInflation.normalized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceInflation.normalized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceInflation.capped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceInflation.capped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceInflation.weighted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceInflation.weighted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceInflation.uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceInflation.uniform
