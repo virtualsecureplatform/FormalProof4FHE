@@ -240,6 +240,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardedProducer
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardedChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardedWriter
+import all FormalProof4FHE.HasteBoots.WhirHonestSparseSource
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16385,3 +16386,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardedWriter.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardedWriter.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseSource.agrees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseSource.agrees
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseSource.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseSource.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseSource.active' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseSource.active
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseSource.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseSource.stable
