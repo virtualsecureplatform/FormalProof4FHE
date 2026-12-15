@@ -189,6 +189,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestBank
 import all FormalProof4FHE.HasteBoots.WhirHonestChainWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestRebind
 import all FormalProof4FHE.HasteBoots.WhirHonestBranchWriter
+import all FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15526,3 +15527,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchWriter.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan.routed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan.routed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan.local_stage' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegisteredPlan.local_stage
