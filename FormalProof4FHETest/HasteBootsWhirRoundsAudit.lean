@@ -156,6 +156,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestBranches
 import all FormalProof4FHE.HasteBoots.WhirHonestGateBounds
 import all FormalProof4FHE.HasteBoots.WhirHonestLinearRows
 import all FormalProof4FHE.HasteBoots.WhirHonestPrefixRows
+import all FormalProof4FHE.HasteBoots.WhirHonestSeparation
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14805,3 +14806,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrefixRows.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPrefixRows.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeparation.inherited' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeparation.inherited
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeparation.conflict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeparation.conflict
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeparation.separated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeparation.separated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeparation.prefixRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeparation.prefixRows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeparation.linear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeparation.linear
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeparation.reserved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeparation.reserved
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeparation.blank' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeparation.blank
