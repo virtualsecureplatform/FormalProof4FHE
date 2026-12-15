@@ -39,6 +39,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundSources
 import all FormalProof4FHE.HasteBoots.WhirRoundOrigins
 import all FormalProof4FHE.HasteBoots.WhirRoundExecuted
 import all FormalProof4FHE.HasteBoots.WhirRoundHistory
+import all FormalProof4FHE.HasteBoots.WhirRoundSampled
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10921,3 +10922,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundHistory.exposed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundHistory.exposed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundSampled.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundSampled.bound
