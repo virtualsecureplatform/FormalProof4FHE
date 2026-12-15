@@ -54,12 +54,13 @@ def guarantee [Nonempty B] [Fintype A] [DecidableEq A] [DecidableEq B] [Fintype 
     (WireLeaf.byteIdeal enc extra R strategy out : ℚ) / Fintype.card (Table A B D × X) +
       (q : ℚ) / Fintype.card B + |rate expand test - rate id test|
 
-theorem seeded [Nonempty B] [Nonempty X] [Fintype A] [DecidableEq A] [DecidableEq B]
+theorem ideal_rate [Nonempty B] [Nonempty X] [Fintype A] [DecidableEq A] [DecidableEq B]
     [Fintype D] [Nonempty D] (enc : B → W) (inj : Function.Injective enc)
     (extra : A → W → D) (L R : X → A → B) (law : Uniform L R t)
-    (strategy : (A → D) → Game A W D t q) (out : Bool)
-    (expand : (Fin rows → Seed) → X) :
-    guarantee enc extra L R strategy out expand := by
+    (strategy : (A → D) → Game A W D t q) (out : Bool) :
+    rate id (WireLeaf.byteTest enc extra L strategy out) ≤
+      (WireLeaf.byteIdeal enc extra R strategy out : ℚ) / Fintype.card (Table A B D × X) +
+      (q : ℚ) / Fintype.card B := by
   let game := fun labels => WireLeaf.compile enc extra (strategy labels)
   let test := WireLeaf.byteTest enc extra L strategy out
   have eq : rate id test = (actual L game out : ℚ) / Fintype.card (Table A B D × X) := by
@@ -71,11 +72,17 @@ theorem seeded [Nonempty B] [Nonempty X] [Fintype A] [DecidableEq A] [DecidableE
   have simEq : WireLeaf.byteIdeal enc extra R strategy out = ideal R game out := by
     unfold WireLeaf.byteIdeal ideal
     simp only [WireLeaf.sim_eq enc inj,game]
-  have le : rate id test ≤
-      (WireLeaf.byteIdeal enc extra R strategy out : ℚ) / Fintype.card (Table A B D × X) +
-        (q : ℚ) / Fintype.card B := by
-    rw [eq,simEq]
-    exact ratio _ _ _ _ _ Fintype.card_pos Fintype.card_pos (simulate law game out)
+  rw [eq,simEq]
+  exact ratio _ _ _ _ _ Fintype.card_pos Fintype.card_pos (simulate law game out)
+
+theorem seeded [Nonempty B] [Nonempty X] [Fintype A] [DecidableEq A] [DecidableEq B]
+    [Fintype D] [Nonempty D] (enc : B → W) (inj : Function.Injective enc)
+    (extra : A → W → D) (L R : X → A → B) (law : Uniform L R t)
+    (strategy : (A → D) → Game A W D t q) (out : Bool)
+    (expand : (Fin rows → Seed) → X) :
+    guarantee enc extra L R strategy out expand := by
+  let test := WireLeaf.byteTest enc extra L strategy out
+  have le := ideal_rate enc inj extra L R law strategy out
   exact le_trans (sub_le_iff_le_add'.mp (le_abs_self (rate expand test - rate id test)))
     (add_le_add le le_rfl)
 
@@ -240,6 +247,7 @@ end lift_budget.GroupLeaf
 
 #print axioms lift_budget.GroupLeaf.count
 #print axioms lift_budget.GroupLeaf.joint
+#print axioms lift_budget.GroupLeaf.ideal_rate
 #print axioms lift_budget.GroupLeaf.seeded
 #print axioms lift_budget.GroupLeaf.serialized
 #print axioms lift_budget.GroupLeaf.payload_inj

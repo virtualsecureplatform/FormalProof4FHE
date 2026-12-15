@@ -1,0 +1,274 @@
+namespace lift_budget.SeedHybrid
+open scoped Classical
+noncomputable section
+open AdaptiveBlocks (rate)
+
+variable {A B C I R S : Type}
+
+def prob [Fintype A] (p : A → Prop) :=
+  ((Finset.univ.filter p).card : ℚ) / Fintype.card A
+
+theorem reindex [Fintype A] [Fintype B] (e : A ≃ B) (p : A → Prop) (q : B → Prop)
+    (eq : ∀ a, p a ↔ q (e a)) : prob p = prob q := by
+  unfold prob
+  rw [Fintype.card_congr e,Finset.card_filter,Finset.card_filter]
+  congr 2
+  apply Fintype.sum_equiv e
+  intro a
+  simp only [eq]
+
+theorem ignore [Fintype A] [Fintype B] [Nonempty B] (p : A → Prop) :
+    prob (fun z : A × B => p z.1) = prob p := by
+  have h : (Finset.univ.filter fun z : A × B => p z.1) =
+      (Finset.univ.filter p) ×ˢ (Finset.univ : Finset B) := by
+    ext z
+    simp
+  unfold prob
+  rw [h,Finset.card_product,Finset.card_univ,Fintype.card_prod,Nat.cast_mul,Nat.cast_mul,
+    mul_div_mul_right _ _ (by exact_mod_cast Fintype.card_ne_zero : (Fintype.card B : ℚ) ≠ 0)]
+
+variable [DecidableEq I]
+
+def mixed (gen : S → R) (J : Finset I) (z : (I → S) × (I → R)) (i : I) :=
+  if i ∈ J then gen (z.1 i) else z.2 i
+
+abbrev Coins (C I S R : Type) := C × (I → S) × (I → R)
+
+def one (gen : S → R) (test : C → (I → R) → Prop) (J : Finset I) (i : I)
+    (z : Coins C I S R) (v : R) :=
+  test z.1 (Function.update (mixed gen J z.2) i v)
+
+variable [Fintype C] [Fintype S] [Fintype R] [Fintype I] [Nonempty S] [Nonempty R]
+
+def game (gen : S → R) (test : C → (I → R) → Prop) (J : Finset I) :=
+  prob (fun z : Coins C I S R => test z.1 (mixed gen J z.2))
+
+omit [Nonempty R] in
+theorem real (gen : S → R) (test : C → (I → R) → Prop) (J : Finset I) (i : I) :
+    rate gen (one gen test J i) = game gen test (insert i J) := by
+  let e : (Coins C I S R × S) ≃ (Coins C I S R × S) :=
+    (show Function.Involutive (fun z : Coins C I S R × S =>
+      ((z.1.1,Function.update z.1.2.1 i z.2,z.1.2.2),z.1.2.1 i)) by
+      intro z
+      simp).toPerm
+  unfold game
+  rw [← ignore (B := S)]
+  refine reindex e (fun z => one gen test J i z.1 (gen z.2)) _ ?_
+  intro z
+  apply iff_of_eq
+  unfold one
+  congr 1
+  funext j
+  change Function.update (mixed gen J z.1.2) i (gen z.2) j = mixed gen (insert i J) (Function.update z.1.2.1 i z.2,z.1.2.2) j
+  by_cases h : j = i <;> simp [mixed,h]
+
+omit [Nonempty S] in
+theorem ideal (gen : S → R) (test : C → (I → R) → Prop) (J : Finset I) (i : I)
+    (fresh : i ∉ J) :
+    rate id (one gen test J i) = game gen test J := by
+  let e : (Coins C I S R × R) ≃ (Coins C I S R × R) :=
+    (show Function.Involutive (fun z : Coins C I S R × R =>
+      ((z.1.1,z.1.2.1,Function.update z.1.2.2 i z.2),z.1.2.2 i)) by
+      intro z
+      simp).toPerm
+  unfold game
+  rw [← ignore (B := R)]
+  refine reindex e (fun z => one gen test J i z.1 z.2) _ ?_
+  intro z
+  apply iff_of_eq
+  unfold one
+  congr 1
+  funext j
+  change Function.update (mixed gen J z.1.2) i z.2 j =
+    mixed gen J (z.1.2.1,Function.update z.1.2.2 i z.2) j
+  by_cases h : j = i
+  · simp [mixed,h,fresh]
+  · simp [mixed,h]
+
+def loss (gen : S → R) (test : C → R → Prop) := |rate gen test - rate id test|
+
+def allRows (gen : S → R) (xs : I → S) (i : I) := gen (xs i)
+
+def Small (gen : S → R) (test : C → (I → R) → Prop) (ε : ℚ) :=
+  ∀ J i, i ∉ J → loss gen (one gen test J i) ≤ ε
+
+theorem hybrid (gen : S → R) (test : C → (I → R) → Prop) (ε : ℚ)
+    (small : Small gen test ε) :
+    loss (allRows gen) test ≤ (Fintype.card I : ℚ) * ε := by
+  have h (J : Finset I) : |game gen test J - game gen test ∅| ≤ (J.card : ℚ) * ε := by
+    induction J using Finset.induction_on with
+    | empty => simp
+    | @insert i J fresh ih =>
+      have step := small J i fresh
+      rw [loss,real,ideal gen test J i fresh] at step
+      rw [Finset.card_insert_of_notMem fresh,Nat.cast_add,Nat.cast_one,add_mul,one_mul,add_comm]
+      exact (abs_sub_le _ (game gen test J) _).trans (add_le_add step ih)
+  have top : game gen test Finset.univ = rate (allRows gen) test := by
+    unfold game
+    refine (reindex (Equiv.prodAssoc C (I → S) (I → R)).symm _
+      (fun z => test z.1.1 (allRows gen z.1.2)) ?_).trans (ignore (B := I → R) (fun z : C × (I → S) => test z.1 (allRows gen z.2)))
+    intro z
+    have eq : mixed gen Finset.univ z.2 = allRows gen z.2.1 := by
+      funext i
+      simp [mixed,allRows]
+    rw [eq]
+    rfl
+  have bot : game gen test ∅ = rate id test := by
+    unfold game
+    let e := (Equiv.prodCongr (Equiv.refl C) (Equiv.prodComm (I → S) (I → R))).trans
+      (Equiv.prodAssoc C (I → R) (I → S)).symm
+    refine (reindex e _ (fun z => test z.1.1 z.1.2) ?_).trans (ignore (B := I → S) (fun z : C × (I → R) => test z.1 z.2))
+    intro z
+    have eq : mixed gen ∅ z.2 = z.2.2 := by
+      funext i
+      simp [mixed]
+    rw [eq]
+    rfl
+  simpa only [loss,top,bot,Finset.card_univ] using h Finset.univ
+
+variable {T : Type} [Fintype T]
+
+omit [Nonempty R] [Nonempty S] in
+/-- The parent test expands only a bounded prefix of each child stream. -/
+theorem chain (parent : T → S) (child : S → R) (test : C → R → Prop) :
+    loss (child ∘ parent) test ≤
+      loss parent (fun c seed => test c (child seed)) + loss child test := by
+  exact abs_sub_le _ (rate child test) _
+
+variable {rows g : ℕ}
+
+def Joint (gen : S → R) (test : C → (Fin g → Fin rows → R) → Prop) (ε : ℚ) :=
+  ∀ J i, i ∉ J → Small gen (one (allRows gen) test J i) ε
+
+theorem nested (gen : S → R) (test : C → (Fin g → Fin rows → R) → Prop) (ε : ℚ)
+    (small : Joint gen test ε) :
+    loss (allRows (allRows gen)) test ≤ (g : ℚ) * (rows * ε) := by
+  have h : Small (allRows gen) test (rows * ε) := by
+    intro J i fresh
+    simpa only [Fintype.card_fin] using hybrid gen _ ε (small J i fresh)
+  simpa only [Fintype.card_fin] using hybrid (allRows gen) test _ h
+
+open RawLeaf
+variable {X : Type} [Fintype X] [Nonempty X] [Nonempty C] [Nonempty T]
+
+omit [Nonempty S] in
+/-- The one-sided bound needs only the test for a completed, negative
+    observation. A short tape is charged once for the whole batch. -/
+theorem upper (d : Decoder R X) (parent : T → S) (child : S → R) (full : S → X)
+    (ok : ∀ s x, d.gives (child s) x → full s = x)
+    (test : C → X → Prop) {cost : ℚ}
+    (bound : loss child (d.check (fun c x => ¬test c x)) ≤ cost) :
+    rate (full ∘ parent) test ≤ rate id test +
+      loss parent (fun c seed => d.check (fun u x => ¬test u x) c (child seed)) +
+      cost + (1 - d.fraction) := by
+  let reject := fun c x => ¬test c x
+  have h := d.lower (child ∘ parent) (full ∘ parent) (fun s => ok (parent s)) reject
+  unfold reject at h
+  rw [Decoder.negate,Decoder.negate] at h
+  have b := (chain parent child (d.check (fun c x => ¬test c x))).trans
+    (add_le_add le_rfl bound)
+  change d.advantage (child ∘ parent) (fun c x => ¬test c x) ≤ _ at b
+  linarith only [h,b]
+
+open AdaptiveBlocks (Seed)
+open WordTape (firstWords)
+open StagedFFT (F)
+
+variable {s : ℕ}
+
+def negative (d : Decoder R X) (test : C → X → Prop) :=
+  d.check (fun c x => ¬test c x)
+
+theorem group (src : Source s) (fuel : ℕ) (parent : T → Fin rows → Seed)
+    (test : C → (Fin rows → Fin s → F) → Prop) (ε : ℚ)
+    (small : Small (firstWords src.stream fuel)
+      (negative ((decoder fuel s).batch rows) test) ε) :
+    let child := allRows (firstWords src.stream fuel) (I := Fin rows)
+    let check := negative ((decoder fuel s).batch rows) test
+    rate (allRows src.expand ∘ parent) test ≤ rate id test +
+      loss parent (fun c seed => check c (child seed)) + rows * ε +
+      (1 - (decoder fuel s).fraction ^ rows) := by
+  intro child check
+  rw [← Decoder.power]
+  apply upper ((decoder fuel s).batch rows) parent child (allRows src.expand)
+  · intro seeds xs h
+    exact funext fun i => agrees src fuel _ _ (h i)
+  · have b := hybrid _ _ ε small
+    rw [Fintype.card_fin] at b
+    exact b
+
+theorem trees (src : Source s) (fuel : ℕ) (parent : T → Fin g → Fin rows → Seed)
+    (test : C → (Fin g → Fin rows → Fin s → F) → Prop) (ε : ℚ)
+    (small : Joint (firstWords src.stream fuel)
+      (negative (((decoder fuel s).batch rows).batch g) test) ε) :
+    let child := allRows (I := Fin g) (allRows (I := Fin rows) (firstWords src.stream fuel))
+    let check := negative (((decoder fuel s).batch rows).batch g) test
+    rate (allRows (allRows src.expand) ∘ parent) test ≤ rate id test +
+      loss parent (fun c seed => check c (child seed)) + g * (rows * ε) +
+      (1 - (decoder fuel s).fraction ^ (rows * g)) := by
+  intro child check
+  rw [pow_mul,← Decoder.power,← Decoder.power]
+  apply upper (((decoder fuel s).batch rows).batch g) parent child (allRows (allRows src.expand))
+  · intro seeds xs h
+    exact funext fun i => funext fun j => agrees src fuel _ _ (h i j)
+  · exact nested _ _ ε small
+
+open PublicLeaf (Table Game Uniform)
+variable {D W : Type} {d t q : ℕ} [Fintype A] [Fintype B] [Fintype D]
+  [Nonempty B] [Nonempty D] [DecidableEq A] [DecidableEq B]
+
+theorem grouped_leaf (src : Source s) (fuel : ℕ) (parent : T → Fin rows → Seed)
+    (enc : B → W) (inj : Function.Injective enc) (extra : A → W → D)
+    (left right : (Fin rows → Fin s → F) → A → B) (law : Uniform left right t)
+    (strategy : (A → D) → Game A W D t q) (out : Bool) (ε : ℚ) :
+    let test := WireLeaf.byteTest enc extra left strategy out
+    let child := allRows (I := Fin rows) (firstWords src.stream fuel)
+    let check := negative ((decoder fuel s).batch rows) test
+    Small (firstWords src.stream fuel) check ε →
+    rate (allRows src.expand ∘ parent) test ≤
+      (WireLeaf.byteIdeal enc extra right strategy out : ℚ) /
+        Fintype.card (Table A B D × (Fin rows → Fin s → F)) +
+      (q : ℚ) / Fintype.card B + loss parent (fun c seed => check c (child seed)) +
+      rows * ε + (1 - (decoder fuel s).fraction ^ rows) := by
+  intro test child check small
+  have le := GroupLeaf.ideal_rate enc inj extra left right law strategy out
+  exact (group src fuel parent test ε small).trans
+    (add_le_add (add_le_add (add_le_add le le_rfl) le_rfl) le_rfl)
+
+theorem shared_leaf (src : Source s) (fuel : ℕ) (parent : T → Fin g → Fin rows → Seed)
+    (enc : B → W) (inj : Function.Injective enc) (extra : A → W → D)
+    (side : SharedLeaf.Rows d A B) (strategy : SharedLeaf.Strategy A D W g d t q)
+    (left right : SharedLeaf.Codes g (Fin rows → Fin s → F) A B)
+    (law : ∀ i, Uniform (left i) (right i) t)
+    (zero : ∀ i, Uniform (right i) (right i) t) (out : Bool) (ε : ℚ) :
+    let test := SharedLeaf.test enc extra side strategy left out
+    let child := allRows (I := Fin g) (allRows (I := Fin rows) (firstWords src.stream fuel))
+    let check := negative (((decoder fuel s).batch rows).batch g) test
+    Joint (firstWords src.stream fuel) check ε →
+    rate (allRows (allRows src.expand) ∘ parent) test ≤
+      rate id (SharedLeaf.test enc extra side strategy right out) +
+      (↑(g * (2 * (q + (g-1+d) * Fintype.card A))) : ℚ) / Fintype.card B +
+      loss parent (fun c seed => check c (child seed)) +
+      g * (rows * ε) + (1 - (decoder fuel s).fraction ^ (rows * g)) := by
+  intro test child check small
+  have le := SharedLeaf.seeded enc inj extra side strategy left right law zero out id
+  unfold SharedLeaf.guarantee at le
+  simp only [sub_self,abs_zero,add_zero] at le
+  exact (trees src fuel parent test ε small).trans
+    (add_le_add (add_le_add (add_le_add le le_rfl) le_rfl) le_rfl)
+
+end
+end lift_budget.SeedHybrid
+
+#print axioms lift_budget.SeedHybrid.reindex
+#print axioms lift_budget.SeedHybrid.ignore
+#print axioms lift_budget.SeedHybrid.real
+#print axioms lift_budget.SeedHybrid.ideal
+#print axioms lift_budget.SeedHybrid.hybrid
+#print axioms lift_budget.SeedHybrid.chain
+#print axioms lift_budget.SeedHybrid.nested
+#print axioms lift_budget.SeedHybrid.upper
+#print axioms lift_budget.SeedHybrid.group
+#print axioms lift_budget.SeedHybrid.trees
+#print axioms lift_budget.SeedHybrid.grouped_leaf
+#print axioms lift_budget.SeedHybrid.shared_leaf
