@@ -64,8 +64,8 @@ theorem plans : left (recipe w u x) = left x ∧ right (recipe w u x) = right x 
   ⟨same u.base.d u.base.fuel w u.base.l _ _ _ x.leftMember _,
    same u.base.d u.base.fuel w u.base.z _ _ _ x.rightMember _⟩
 
-theorem ready : Ready u.base.d u.base.fuel u.aux w (recipe w u x) ↔
-    Ready u.base.d u.base.fuel u.aux w x :=
+theorem ready (world : World := w) : Ready u.base.d u.base.fuel u.aux world (recipe w u x) ↔
+    Ready u.base.d u.base.fuel u.aux world x :=
   and_congr (not_congr (failure _ _ w u.base.l _ x.br _ _))
     (not_congr (failure _ _ w u.base.z _ x.ks _ _))
 
