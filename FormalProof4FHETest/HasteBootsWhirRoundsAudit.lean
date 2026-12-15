@@ -136,6 +136,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestParent
 import all FormalProof4FHE.HasteBoots.WhirHonestDraws
 import all FormalProof4FHE.HasteBoots.WhirHonestHeader
 import all FormalProof4FHE.HasteBoots.WhirFixedAssignment
+import all FormalProof4FHE.HasteBoots.WhirHonestMultiplicity
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14429,3 +14430,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirFixedAssignment.one_group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirFixedAssignment.one_group
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.untouched' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.untouched
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.cancelled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.cancelled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.separated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.separated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.measured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.measured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.lookups' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMultiplicity.lookups
