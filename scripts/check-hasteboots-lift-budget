@@ -1344,6 +1344,19 @@ EXTRA = [
     "WhirSelectionBias.gains",
     "WhirSelectionBias.covered_iff", "WhirSelectionBias.refine_failure",
     "WhirSelectionBias.discard",
+    "WhirSelectionBits.byte", "WhirSelectionBits.box_mass",
+    "WhirSelectionBits.split_mass", "WhirSelectionBits.forced_box",
+    "WhirSelectionBits.forced_mass", "WhirSelectionBits.original",
+    "WhirSelectionBits.preserve", "WhirSelectionBits.path_mass",
+    "WhirSelectionBits.cancel", "WhirSelectionBits.path_bound",
+    "WhirSelectionBits.local_bound", "WhirSelectionBits.bound",
+    "WhirSelectionBits.enough", "WhirSelectionBits.risk",
+    "WhirSelectionBits.bits", "WhirSelectionBits.low",
+    "WhirSelectionBits.low_bits", "WhirSelectorView.slice_bytes",
+    "WhirSelectorView.result", "WhirSelectorView.replace",
+    "WhirSelectorView.risk", "WhirSelectorView.by_log",
+    "WhirSelectorView.supported", "WhirSelectorView.comparison",
+    "WhirSelectorView.original", "WhirSelectorView.one_bit",
     "WhirJointWeights.protectAt", "WhirJointWeights.verify", "WhirJointWeights.numeric",
     "WhirJointWeights.Simultaneous.single", "WhirJointWeights.Simultaneous.count",
     "WhirJointWeights.Simultaneous.separate", "WhirStageRows.resolve",
@@ -1424,6 +1437,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirGuardedWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirLogSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionBias\n"
+        "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1572,6 +1586,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGuardedWitness '
          'FormalProof4FHE.HasteBoots.WhirLogSelection '
          'FormalProof4FHE.HasteBoots.WhirSelectionBias '
+         'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

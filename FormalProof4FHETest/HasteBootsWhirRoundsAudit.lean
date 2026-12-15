@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
@@ -10152,5 +10153,44 @@ example (pick : Program Case) (x : Case → Input) :
       WhirLogSelection.failure pick := by
   exact WhirSelectionBias.discard pick
     (fun c => .hash (x c) fun d => .read (List.ofFn d) 0 64 fun b => .pure b)
+
+end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionBits.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionBits.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectionBits.low_bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectionBits.low_bits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectorView.result' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectorView.result
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectorView.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectorView.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSelectorView.one_bit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSelectorView.one_bit
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle OracleProgram WhirLogSelection
+
+-- Read the same 64 bytes twice and choose between arbitrary cases
+-- using just the low bit of the first digest byte.
+example (x : Input) (a b : Case) :
+    law (WhirLogSelection.failure (.hash x fun d => .read x 0 64 fun _ =>
+      .pure (if (d 0).val % 2 = 0 then a else b))) ≤ 1 / 2^79 := by
+  apply WhirSelectorView.one_bit _ (.inl (x,0))
+  intro w
+  let c : Coordinate := .inl (x,0)
+  change (if (w c).val % 2 = 0 then a else b) =
+    (if (WhirSelectorView.project (fun i => if i = c then 1 else 0) w c).val % 2 = 0
+      then a else b)
+  simp [WhirSelectorView.project,WhirSelectorView.low]
 
 end
