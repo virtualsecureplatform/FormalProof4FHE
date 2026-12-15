@@ -221,6 +221,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestReaderSetup
 import all FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestDestinations
+import all FormalProof4FHE.HasteBoots.WhirHonestDenseRanks
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16078,3 +16079,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDestinations.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDestinations.criterion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.within' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.within
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.ordered_index' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.ordered_index
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.unique_index' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.unique_index
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.row_fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.row_fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.gap_fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseRanks.gap_fits

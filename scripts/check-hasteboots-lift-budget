@@ -1734,6 +1734,13 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestDenseRanks.unique",
+    "WhirHonestDenseRanks.within",
+    "WhirHonestDenseRanks.fits",
+    "WhirHonestDenseRanks.ordered_index",
+    "WhirHonestDenseRanks.unique_index",
+    "WhirHonestDenseRanks.row_fits",
+    "WhirHonestDenseRanks.gap_fits",
     "WhirHonestDestinations.checked",
     "WhirHonestDestinations.compatible",
     "WhirHonestDestinations.separate",
@@ -3291,6 +3298,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDestinations\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDenseRanks\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3709,6 +3717,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestRecipeSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestRegisteredWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestDestinations '
+         'FormalProof4FHE.HasteBoots.WhirHonestDenseRanks '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
