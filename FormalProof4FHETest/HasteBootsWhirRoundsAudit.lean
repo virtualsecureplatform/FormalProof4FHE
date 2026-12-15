@@ -253,6 +253,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGuardBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarLoss
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarSearch
+import all FormalProof4FHE.HasteBoots.WhirHonestStageExposure
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16562,3 +16563,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSearch.search' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSearch.search
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageExposure.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageExposure.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageExposure.stage' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageExposure.stage
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageExposure.combined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageExposure.combined
