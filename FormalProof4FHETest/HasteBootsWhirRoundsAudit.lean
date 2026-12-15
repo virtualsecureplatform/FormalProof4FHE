@@ -83,6 +83,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsCompiler
 import all FormalProof4FHE.HasteBoots.WhirPbsPlacement
 import all FormalProof4FHE.HasteBoots.WhirPbsCase
 import all FormalProof4FHE.HasteBoots.WhirPbsWord
+import all FormalProof4FHE.HasteBoots.WhirPbsWitness
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13460,3 +13461,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWord.satisfied' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsWord.satisfied
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWitness.reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsWitness.reads
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWitness.diff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsWitness.diff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWitness.inc' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsWitness.inc
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWitness.next' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsWitness.next
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWitness.sides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsWitness.sides
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsWitness.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsWitness.last
