@@ -309,6 +309,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDrawRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestDrawRoots
 import all FormalProof4FHE.HasteBoots.WhirHonestDrawHeader
 import all FormalProof4FHE.HasteBoots.WhirHonestCovered
+import all FormalProof4FHE.HasteBoots.WhirHonestQuadratic
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17286,3 +17287,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCovered.requestCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCovered.requestCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuadratic.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQuadratic.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuadratic.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQuadratic.budget
