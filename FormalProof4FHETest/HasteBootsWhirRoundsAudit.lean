@@ -118,6 +118,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestTerminal
 import all FormalProof4FHE.HasteBoots.WhirHonestShift
 import all FormalProof4FHE.HasteBoots.WhirHonestSource
 import all FormalProof4FHE.HasteBoots.WhirHonestInitial
+import all FormalProof4FHE.HasteBoots.WhirHonestResponse
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14187,3 +14188,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInitial.initial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestInitial.initial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestResponse.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestResponse.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestResponse.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestResponse.sampled
