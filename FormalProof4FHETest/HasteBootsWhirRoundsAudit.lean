@@ -19,6 +19,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundCompletion
 import all FormalProof4FHE.HasteBoots.WhirRoundDistribution
 import all FormalProof4FHE.HasteBoots.WhirRoundProduct
 import all FormalProof4FHE.HasteBoots.WhirRoundCheck
+import all FormalProof4FHE.HasteBoots.WhirRoundFold
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10628,3 +10629,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCheck.small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundCheck.small
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFold.half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFold.half
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFold.card' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFold.card
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFold.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFold.risk
