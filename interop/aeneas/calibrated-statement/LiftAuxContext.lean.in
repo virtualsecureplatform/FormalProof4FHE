@@ -184,6 +184,35 @@ variable {P M X : Type} [Fintype M] [Fintype X]
     (codes : AuxCursor.Tape → X → AuxOracle.Addr n → AuxPad.Leaf) (b : Bool)
     (small : n - PlainHiding.fold 15 ≤ 64) (apart : a.ctx ≠ aux ∨ PlainHiding.fold k ≠ PlainHiding.fold 15 ∨ ∀ j, layout.size j ≠ 1)
 
+include small apart in
+/-- Resampling can be restricted to any measurable event preserved by
+    installation of the two finite leaf tables. -/
+theorem restricted (E : Set World) (bm : MeasurableSet E)
+    (fixed : ∀ (h : H a layout k d) (ah : AuxOracle.H n) u,
+      install a layout aux h ah u ∈ E ↔ u ∈ E)
+    (meas : ∀ z, MeasurableSet (event a layout aux test policy codes b z))
+    (factor : ℕ) (cost : World → ℕ)
+    (point : ∀ v, factor * AuxRounds.real (test v) (policy v) codes b ≤ cost v) :
+    (factor : ENNReal) * ((Fintype.card (H a layout k d) : ENNReal) *
+      ((Fintype.card (AuxOracle.H n) : ENNReal) *
+        ∑ z, law (E ∩ event a layout aux test policy codes b z))) ≤
+    ∫⁻ u, ((if u ∈ E then
+      cost (outsideWorld a layout aux k d n u) else 0 : ℕ) : ENNReal) ∂law := by
+  have ms (h : H a layout k d) (ah : AuxOracle.H n) :
+      Measurable (install a layout aux h ah) :=
+    (OraclePosterior.override_measurable (AuxOracle.cells aux n) (AuxOracle.values aux ah)).comp
+      (OraclePosterior.override_measurable (AuxWorld.cells a layout k d) (AuxWorld.values a layout h))
+  refine AuxWorld.integrate (install a layout aux) ms (AuxWorld.joint a layout aux small k d)
+    (fun z => E ∩ event a layout aux test policy codes b z)
+    (fun z => bm.inter (meas z)) factor
+    (fun u => if u ∈ E then cost (outsideWorld a layout aux k d n u) else 0) ?_
+  intro u
+  by_cases hu : u ∈ E
+  · simp only [Set.mem_inter_iff,fixed,hu,true_and,↓reduceIte]
+    rw [AuxWorld.expand a layout aux small apart test policy codes b u]
+    exact point _
+  · simp [fixed,hu]
+
 include small apart hx hy in
 /-- Leaf resampling fixes the parameters. Restrict both sides to the
     same digest pair before comparing real and simulated counts. -/
@@ -195,23 +224,9 @@ theorem localized (meas : ∀ z, MeasurableSet (event a layout aux test policy c
         ∑ z, law (branch x y (a.ctx,aux) ∩ event a layout aux test policy codes b z))) ≤
     ∫⁻ u, ((if u ∈ branch x y (a.ctx,aux) then
       cost (outsideWorld a layout aux k d n u) else 0 : ℕ) : ENNReal) ∂law := by
-  have ms (h : H a layout k d) (ah : AuxOracle.H n) :
-      Measurable (install a layout aux h ah) :=
-    (OraclePosterior.override_measurable (AuxOracle.cells aux n) (AuxOracle.values aux ah)).comp
-      (OraclePosterior.override_measurable (AuxWorld.cells a layout k d) (AuxWorld.values a layout h))
-  have bm : MeasurableSet (branch x y (a.ctx,aux)) :=
-    (measurable x a.ctx).inter (measurable y aux)
-
-  refine AuxWorld.integrate (install a layout aux) ms (AuxWorld.joint a layout aux small k d)
-    (fun z => branch x y (a.ctx,aux) ∩ event a layout aux test policy codes b z)
-    (fun z => bm.inter (meas z)) factor
-    (fun u => if u ∈ branch x y (a.ctx,aux) then cost (outsideWorld a layout aux k d n u) else 0) ?_
-  intro u
-  by_cases hu : u ∈ branch x y (a.ctx,aux)
-  · simp only [Set.mem_inter_iff,stable a layout aux x y hx hy,hu,true_and,↓reduceIte]
-    rw [AuxWorld.expand a layout aux small apart test policy codes b u]
-    exact point _
-  · simp [stable a layout aux x y hx hy,hu]
+  exact restricted a layout aux test policy codes b small apart (branch x y (a.ctx,aux))
+    ((measurable x a.ctx).inter (measurable y aux)) (stable a layout aux x y hx hy)
+    meas factor cost point
 
 /-- Goldilocks quartic context through num_vars. In standard bincode
     all these lengths, the extension degree, and num_vars fit one byte
@@ -482,3 +497,4 @@ end lift_budget.AuxContext
 #print axioms lift_budget.AuxContext.mixed
 #print axioms lift_budget.AuxContext.dimension
 #print axioms lift_budget.AuxContext.plain
+#print axioms lift_budget.AuxContext.restricted

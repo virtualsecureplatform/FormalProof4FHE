@@ -545,18 +545,84 @@ theorem fixed (z : Private Y X m) :
   simp only [event,Set.mem_ofPred_eq,← eq,same] at hu ⊢
   exact hu
 
-/-- The parameter digest is unchanged when the shared leaf table is resampled. -/
-theorem unchanged (tail : Input) (h : Mixed a layout n) (u : World) :
-    AuxContext.digest (AuxContext.params 15 tail) (patch a layout h u) =
-      AuxContext.digest (AuxContext.params 15 tail) u := by
+
+/-- Adaptive reads of public SHAKE bytes and digests. A continuation
+    may repeat an earlier request. The tag excludes both leaf formats. -/
+inductive Public (D : Type) where
+  | done (d : D)
+  | byte (x : Input) (safe : x.headD 0 ≠ 87) (i : ℕ)
+      (next : InputIndexedOracle.Byte → Public D)
+  | digest (x : Input) (safe : x.headD 0 ≠ 87) (next : Digest → Public D)
+
+namespace Public
+variable {D : Type}
+
+def run (u : World) : Public D → D
+  | .done d => d
+  | .byte x _ i next => run u (next (InputIndexedOracle.shake u x i))
+  | .digest x _ next => run u (next (AuxContext.digest x u))
+
+theorem replay (program : Public D) (u v : World)
+    (eq : ∀ x : Input, x.headD 0 ≠ 87 →
+      InputIndexedOracle.shake v x = InputIndexedOracle.shake u x) :
+    run v program = run u program := by
+  induction program with
+  | done => rfl
+  | byte x safe i next ih => rw [run,run,eq x safe,ih]
+  | digest x safe next ih =>
+    have same : AuxContext.digest x v = AuxContext.digest x u :=
+      funext fun j => congrFun (eq x safe) j.val
+    rw [run,run,same,ih]
+
+theorem paths (program : Public D) (u : World) :
+    ∃ s : Finset InputIndexedOracle.Coordinate, ∀ v ∈ InputIndexedOracle.assignment s u,
+      run v program = run u program := by
+  induction program with
+  | done => exact ⟨∅,fun _ _ => rfl⟩
+  | byte x _ i next ih =>
+    obtain ⟨s,h⟩ := ih (InputIndexedOracle.shake u x i)
+    refine ⟨insert (.inl (x,i)) s,?_⟩
+    intro v hv
+    have same : InputIndexedOracle.shake v x i = InputIndexedOracle.shake u x i :=
+      hv _ (Finset.mem_insert_self _ _)
+    rw [run,run,same]
+    exact h v fun _ m => hv _ (Finset.mem_insert_of_mem m)
+  | digest x _ next ih =>
+    obtain ⟨s,h⟩ := ih (AuxContext.digest x u)
+    refine ⟨AuxContext.seen x ∪ s,?_⟩
+    intro v hv
+    have same : AuxContext.digest x v = AuxContext.digest x u := by
+      funext j
+      exact hv (AuxContext.pos x j) (Finset.mem_union_left _
+        (Finset.mem_image.mpr ⟨j,Finset.mem_univ _,rfl⟩))
+    rw [run,run,same]
+    exact h v fun _ m => hv _ (Finset.mem_union_right _ m)
+
+theorem measurable (program : Public D) (d : D) :
+    MeasurableSet {u | run u program = d} := by
+  apply AuxWorld.finite_paths
+  intro u hu
+  obtain ⟨s,h⟩ := paths program u
+  exact ⟨s,fun v hv => (h v hv).trans hu⟩
+
+end Public
+
+theorem patch_stream (h : Mixed a layout n) (u : World) (x : Input) (safe : x.headD 0 ≠ 87) :
+    InputIndexedOracle.shake (patch a layout h u) x = InputIndexedOracle.shake u x := by
   funext j
-  unfold AuxContext.digest InputIndexedOracle.shake patch
+  unfold InputIndexedOracle.shake patch
   rw [OraclePosterior.override_unseen]
   intro mem
   obtain ⟨⟨i|key,l⟩,_,eq⟩ := Finset.mem_image.mp mem
   · contradiction
   simp only [AuxWorld.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
-  exact AuxContext.head 15 tail (eq.1 ▸ AuxWorld.leading a layout key)
+  exact safe (eq.1 ▸ AuxWorld.leading a layout key)
+
+/-- The parameter digest is unchanged when the shared leaf table is resampled. -/
+theorem unchanged (tail : Input) (h : Mixed a layout n) (u : World) :
+    AuxContext.digest (AuxContext.params 15 tail) (patch a layout h u) =
+      AuxContext.digest (AuxContext.params 15 tail) u := by
+  exact funext fun j => congrFun (patch_stream a layout h u _ (AuxContext.head 15 tail)) j.val
 
 open AuxContext (Pair branch params)
 
@@ -583,6 +649,37 @@ theorem pair_mass (s t : Input) (c : Pair) :
   · rw [ite_eq_right same,AuxContext.pair _ _ (mt (AuxContext.schedule 15 s t).mp same),
       AuxContext.mass]
 
+def PublicEvent (E : Set World) : Prop :=
+  MeasurableSet E ∧ ∀ u v : World, (∀ x : Input, x.headD 0 ≠ 87 →
+    InputIndexedOracle.shake v x = InputIndexedOracle.shake u x) → (v ∈ E ↔ u ∈ E)
+
+theorem public_branch (s tail : Input) (c : Pair) :
+    PublicEvent (branch (params 15 s) (params 15 tail) c) := by
+  refine ⟨(AuxContext.measurable _ _).inter (AuxContext.measurable _ _),?_⟩
+  intro u v eq
+  have same (t : Input) : AuxContext.digest (params 15 t) v = AuxContext.digest (params 15 t) u :=
+    funext fun j => congrFun (eq _ (AuxContext.head 15 t)) j.val
+  simp only [branch,Set.mem_inter_iff,Set.mem_ofPred_eq,same]
+
+include small single uniform in
+theorem shared_on (E : Set World) (pub : PublicEvent E) (valid : PublicLeaf.Uniform zero zero t)
+    (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
+    let run := event a layout codes room w (fun _ => policy) (fun _ => stage) (fun _ => rows) b
+    ∑ z, law (E ∩ run z) ≤
+      (bound a layout policy room w i stage zero base b : ENNReal) * law E /
+        (((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)) : ℕ) : ENNReal) *
+          Fintype.card (Mixed a layout n)) := by
+  intro run
+  have me : MeasurableSet E := pub.1
+  have h := restricted a layout single codes room w i zero base (fun _ => policy)
+    (fun _ => stage) (fun _ => rows) b E me
+    (fun h u => pub.2 u _ (patch_stream a layout h u)) (fixed a layout single policy codes room w stage rows b)
+    (fun _ => joint a layout small single 0 policy codes room w i stage rows zero uniform base valid aligned b)
+  rw [lintegral_indicator me,setLIntegral_const] at h
+  rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)),
+    mul_comm, mul_assoc]
+  exact h
+
 include small single uniform in
 theorem shared_pair (s tail : Input) (valid : PublicLeaf.Uniform zero zero t)
     (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
@@ -592,16 +689,10 @@ theorem shared_pair (s tail : Input) (valid : PublicLeaf.Uniform zero zero t)
       (bound a layout policy room w i stage zero base b : ENNReal) * weight s tail (a.ctx,a.ctx) /
         (((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)) : ℕ) : ENNReal) *
           Fintype.card (Mixed a layout n)) := by
-  intro E run
-  have me : MeasurableSet E := (AuxContext.measurable _ _).inter (AuxContext.measurable _ _)
-  have h := restricted a layout single codes room w i zero base (fun _ => policy)
-    (fun _ => stage) (fun _ => rows) b E me
-    (by simp [E,branch,unchanged]) (fixed a layout single policy codes room w stage rows b)
-    (fun _ => joint a layout small single 0 policy codes room w i stage rows zero uniform base valid aligned b)
-  rw [lintegral_indicator me,setLIntegral_const,pair_mass] at h
-  rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)),
-    mul_comm, mul_assoc]
-  exact h
+  have result := shared_on a layout small single policy codes room w i stage rows zero uniform base b
+    _ (public_branch s tail (a.ctx,a.ctx)) valid aligned
+  rw [pair_mass] at result
+  exact result
 
 include small single uniform in
 theorem weighted (tail : Input) (valid : PublicLeaf.Uniform zero zero t)
@@ -763,6 +854,37 @@ def pairedEvent (aux : Digest) (z : Private Y X m) :=
     (fun _ => policy) codes b (reorder z)
 
 include small uniform in
+theorem separate_on (E : Set World) (pub : PublicEvent E)
+    (aux : Digest)
+    (apart : a.ctx ≠ aux ∨ ∀ j, layout.size j ≠ 1)
+    (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
+    let run := pairedEvent a layout policy codes room w stage rows b aux
+    ∑ z, law (E ∩ run z) ≤
+      (separateCost a layout policy room w i stage zero base b : ENNReal) * law E /
+        (((Fintype.card Leaf * Fintype.card K : ℕ) : ENNReal) *
+          (Fintype.card (Mixed a layout n) * (Fintype.card (AuxOracle.H n) : ENNReal))) := by
+  intro run
+  let test := AuxMixed.honest a layout room w stage rows
+  let real := AuxWorld.event a layout aux (fun _ => test) (fun _ => policy) codes b
+  let c := separateCost a layout policy room w i stage zero base b
+  have h := AuxContext.restricted a layout aux (fun _ => test) (fun _ => policy) codes b small
+    (apart.imp_right Or.inr) E pub.1
+    (fun h ah u => pub.2 u _ (AuxWorld.preserved a layout aux h ah u))
+    (AuxWorld.fixed a layout aux codes b test policy)
+    (Fintype.card Leaf * Fintype.card K) (fun _ => c) (fun _ => by
+      rw [Nat.mul_assoc]
+      exact AuxMixed.combine a layout room w i small zero stage rows uniform policy codes base
+        aligned AuxCursor.width b)
+  have ms : MeasurableSet E := pub.1
+  have integral := integrate_cost E ms c
+  replace h := h.trans_eq integral
+  have sum : ∑ z, law (E ∩ run z) = ∑ z, law (E ∩ real z) := by
+    exact Fintype.sum_equiv reorder _ _ (fun _ => rfl)
+  rw [sum]
+  exact AuxContext.normalize (Nat.mul_pos Fintype.card_pos Fintype.card_pos)
+    Fintype.card_pos Fintype.card_pos h
+
+include small uniform in
 theorem separate_pair (s tail : Input) (aux : Digest)
     (apart : a.ctx ≠ aux ∨ ∀ j, layout.size j ≠ 1)
     (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
@@ -772,26 +894,10 @@ theorem separate_pair (s tail : Input) (aux : Digest)
       (separateCost a layout policy room w i stage zero base b : ENNReal) * weight s tail (a.ctx,aux) /
         (((Fintype.card Leaf * Fintype.card K : ℕ) : ENNReal) *
           (Fintype.card (Mixed a layout n) * (Fintype.card (AuxOracle.H n) : ENNReal))) := by
-  intro E run
-  let test := AuxMixed.honest a layout room w stage rows
-  let real := AuxWorld.event a layout aux (fun _ => test) (fun _ => policy) codes b
-  let c := separateCost a layout policy room w i stage zero base b
-  have h := AuxContext.localized a layout aux (params 15 s) (params 15 tail) (AuxContext.head 15 s)
-    (AuxContext.head 15 tail) (fun _ => test) (fun _ => policy) codes b small
-    (apart.imp_right Or.inr) (AuxWorld.fixed a layout aux codes b test policy)
-    (Fintype.card Leaf * Fintype.card K) (fun _ => c) (fun _ => by
-      rw [Nat.mul_assoc]
-      exact AuxMixed.combine a layout room w i small zero stage rows uniform policy codes base
-        aligned AuxCursor.width b)
-  have ms : MeasurableSet E := (AuxContext.measurable _ _).inter (AuxContext.measurable _ _)
-  have integral := integrate_cost E ms c
-  rw [pair_mass] at integral
-  replace h := h.trans_eq integral
-  have sum : ∑ z, law (E ∩ run z) = ∑ z, law (E ∩ real z) := by
-    exact Fintype.sum_equiv reorder _ _ (fun _ => rfl)
-  rw [sum]
-  exact AuxContext.normalize (Nat.mul_pos Fintype.card_pos Fintype.card_pos)
-    Fintype.card_pos Fintype.card_pos h
+  have result := separate_on a layout small policy codes room w i stage rows zero uniform base b
+    _ (public_branch s tail (a.ctx,aux)) aux apart aligned
+  rw [pair_mass] at result
+  exact result
 
 include small uniform in
 theorem disjoint_weighted (tail : Input) (apart : ∀ j, layout.size j ≠ 1)
@@ -999,15 +1105,39 @@ theorem gold_layouts (data : Digest → Tables r)
     (fun _ => false) b
   simp only [checkedEvent,checkedCost,keyCost,parse,↓reduceDIte] at result
   exact result
-abbrev pairCost (s tail : Input) (aux : Digest) : ENNReal :=
+abbrev branchCost (prob : ENNReal) (aux : Digest) : ENNReal :=
   if a.ctx = aux ∧ ∃ j, layout.size j = 1 then
-    (bound a layout policy room w i stage zero base b : ENNReal) * weight s tail (a.ctx,aux) /
+    (bound a layout policy room w i stage zero base b : ENNReal) * prob /
       (((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)) : ℕ) : ENNReal) *
         Fintype.card (Mixed a layout n))
   else
-    (separateCost a layout policy room w i stage zero base b : ENNReal) * weight s tail (a.ctx,aux) /
+    (separateCost a layout policy room w i stage zero base b : ENNReal) * prob /
       (((Fintype.card Leaf * Fintype.card K : ℕ) : ENNReal) *
         (Fintype.card (Mixed a layout n) * (Fintype.card (AuxOracle.H n) : ENNReal)))
+
+include small uniform in
+theorem branch_bound (E : Set World) (pub : PublicEvent E) (aux : Digest) (valid : PublicLeaf.Uniform zero zero t)
+    (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
+    let run := pairedEvent a layout policy codes room w stage rows b aux
+    ∑ z, law (E ∩ run z) ≤ branchCost a layout policy room w i stage zero base b (law E) aux := by
+  intro run
+  by_cases hit : a.ctx = aux ∧ ∃ j, layout.size j = 1
+  · rw [branchCost,ite_eq_left hit]
+    obtain ⟨rfl,one⟩ := hit
+    have agree : run = event a layout codes room w (fun _ => policy) (fun _ => stage)
+        (fun _ => rows) b :=
+      funext fun z => (same_event a layout policy codes room w stage rows b z).symm
+    rw [agree]
+    exact shared_on a layout small one policy codes room w i stage rows zero uniform base b
+      E pub valid aligned
+  · rw [branchCost,ite_eq_right hit]
+    have apart : a.ctx ≠ aux ∨ ∀ j, layout.size j ≠ 1 :=
+      or_iff_not_imp_left.mpr fun eq j h => hit ⟨not_not.mp eq,j,h⟩
+    exact separate_on a layout small policy codes room w i stage rows zero uniform base b
+      E pub aux apart aligned
+
+abbrev pairCost (s tail : Input) (aux : Digest) :=
+  branchCost a layout policy room w i stage zero base b (weight s tail (a.ctx,aux)) aux
 
 include small uniform in
 theorem pair_bound (s tail : Input) (aux : Digest) (valid : PublicLeaf.Uniform zero zero t)
@@ -1015,21 +1145,10 @@ theorem pair_bound (s tail : Input) (aux : Digest) (valid : PublicLeaf.Uniform z
     let E := branch (params 15 s) (params 15 tail) (a.ctx,aux)
     let run := pairedEvent a layout policy codes room w stage rows b aux
     ∑ z, law (E ∩ run z) ≤ pairCost a layout policy room w i stage zero base b s tail aux := by
-  intro E run
-  by_cases hit : a.ctx = aux ∧ ∃ j, layout.size j = 1
-  · rw [pairCost,ite_eq_left hit]
-    obtain ⟨rfl,one⟩ := hit
-    have agree : run = event a layout codes room w (fun _ => policy) (fun _ => stage)
-        (fun _ => rows) b :=
-      funext fun z => (same_event a layout policy codes room w stage rows b z).symm
-    rw [agree]
-    exact shared_pair a layout small one policy codes room w i stage rows zero uniform base b
-      s tail valid aligned
-  · rw [pairCost,ite_eq_right hit]
-    have apart : a.ctx ≠ aux ∨ ∀ j, layout.size j ≠ 1 :=
-      or_iff_not_imp_left.mpr fun eq j h => hit ⟨not_not.mp eq,j,h⟩
-    exact separate_pair a layout small policy codes room w i stage rows zero uniform base b
-      s tail aux apart aligned
+  have result := branch_bound a layout small policy codes room w i stage rows zero uniform base b
+    _ (public_branch s tail (a.ctx,aux)) aux valid aligned
+  rw [pair_mass] at result
+  exact result
 
 theorem pair_event (s tail : Input) (h : Pair) :
     {u | pairKey s tail u = h} = branch (params 15 s) (params 15 tail) h := by
@@ -1141,6 +1260,102 @@ theorem fresh_match (plan : Schedules) :
       (plan.fresh.card : ENNReal) * (AuxContext.risk * AuxContext.risk) :=
   fresh_match_on plan plan.fresh (fresh_mem plan)
 
+
+/-- Both orders of adaptive schedule selection are public reads. -/
+def Schedules.program : Schedules → Public Pair
+  | .witnessFirst s aux =>
+    .digest (params 15 s) (AuxContext.head 15 s) fun h =>
+      .digest (params 15 (aux h)) (AuxContext.head 15 _) fun g => .done (h,g)
+  | .auxiliaryFirst t witness =>
+    .digest (params 15 t) (AuxContext.head 15 t) fun g =>
+      .digest (params 15 (witness g)) (AuxContext.head 15 _) fun h => .done (h,g)
+
+theorem program_sample (s : Schedules) (u : World) :
+    Public.run u s.program = s.sample u := by
+  cases s <;> rfl
+
+def Public.bind {A B : Type} (next : A → Public B) : Public A → Public B
+  | .done d => next d
+  | .byte x safe i k => .byte x safe i (fun b => Public.bind next (k b))
+  | .digest x safe k => .digest x safe (fun h => Public.bind next (k h))
+
+theorem Public.run_bind {A B : Type} (u : World) (next : A → Public B) (start : Public A) :
+    Public.run u (Public.bind next start) = Public.run u (next (Public.run u start)) := by
+  induction start with
+  | done => rfl
+  | byte x safe i k ih => simp only [Public.bind,Public.run,ih]
+  | digest x safe k ih => simp only [Public.bind,Public.run,ih]
+
+/-- Keep the public prefix and both context digests for the callbacks.
+    All three computations observe the very same world. -/
+def Public.contexts {D : Type} (start : Public D) (pick : D → Schedules) : Public (D × Pair) :=
+  Public.bind (fun d => Public.bind (fun c => .done (d,c)) (pick d).program) start
+
+theorem Public.run_contexts {D : Type} (u : World) (start : Public D) (pick : D → Schedules) :
+    Public.run u (start.contexts pick) =
+      (Public.run u start, (pick (Public.run u start)).sample u) := by
+  rw [Public.contexts,Public.run_bind,Public.run_bind,program_sample,Public.run]
+
+theorem public_event {D : Type} (program : Public D) (d : D) :
+    PublicEvent {u | Public.run u program = d} := by
+  refine ⟨Public.measurable program d,?_⟩
+  intro u v eq
+  simp only [Set.mem_ofPred_eq,Public.replay program u v eq]
+
+/-- A public oracle computation may select both contexts, the descriptor
+    family and all later callbacks. Branch probabilities are taken from
+    that same oracle, including any repeated reads. -/
+theorem gold_public {D : Type} [Fintype D] (data : D → Tables r)
+    (program : Public D) (ctx : D → Pair) (width vars queries bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars queries true = some 15)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    let accepted := fun h => (WhirTableWire.parse (data h) 1 r).isSome = true
+    let valid := fun h (hp : accepted h) => ((WhirTableWire.parsed (data h) 1 r).mp hp).1
+    let groups := fun h hp => MaskedLayout.resolved (data h) (valid h hp)
+    let first := fun h hp => (⟨0,(valid h hp).nonempty⟩ : Fin r)
+    let omega := DomainRoot.value root
+    ∃ (room : PlainHiding.fold 15 ≤ bits.val) (suffix : ℕ)
+      (size : 2^15 = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      queries.val*4 + 64 ≤ suffix ∧
+      ∀ (choose : ∀ h, accepted h → Strategy P (Addr bits.val) Leaf Digest l 0 106 p)
+        (heads : ∀ h, accepted h → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : ∀ h, accepted h → Slot → Trial P l → Stage T (withContext (data h) (ctx h).1) 15 bits.val (2^15) queries.val q)
+        (reject : D → Bool) (b : Bool),
+        let enc := AuxOracle.codes room omega
+        let base := PublicLeaf.word room (by decide : 2^15 = 32280+488) omega 0
+        let empty := fun y => blocks room omega
+          (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y)
+        let run := fun h hp => pairedEvent (withContext (data h) (ctx h).1) (groups h hp) (choose h hp)
+          enc room omega (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) b (ctx h).2
+        let cost := fun h hp => branchCost (withContext (data h) (ctx h).1) (groups h hp)
+          (choose h hp) room omega (first h hp) (plan h hp) empty base b (law {u | Public.run u program = h}) (ctx h).2
+        ∑ z, law {u | u ∈ checkedEvent accepted run reject b
+          (Public.run u program) z} ≤
+          ∑ h, keyCost (Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15))
+            (fun h => law {u | Public.run u program = h})
+            accepted cost reject b h := by
+  intro accepted valid groups first omega
+  have fit := AuxOracle.address_width bits domain dim
+  rw [length,dim] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars queries bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro choose heads plan reject b codes base empty run cost
+  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
+  have budget : (queries.val+1)*4 ≤ suffix := by omega
+  refine key_partition (fun u => Public.run u program) _ (fun _ => rfl)
+    accepted run cost reject b ?_
+  intro h hp
+  exact branch_bound (withContext (data h) (ctx h).1) (groups h hp) fit (choose h hp) codes room omega
+    (first h hp) (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) empty
+    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h hp j v)) base b
+    _ (public_event program h) (ctx h).2 (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
+    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+
 theorem gold_schedules (data : Pair → Tables r)
     (schedules : Schedules) (width vars queries bits : Usize) (x root : U64)
     (setup : PlainLayout.setup width vars queries true = some 15)
@@ -1171,26 +1386,10 @@ theorem gold_schedules (data : Pair → Tables r)
           (schedules.sample u) z} ≤
           ∑ h, keyCost (Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15)) schedules.mass
             accepted cost reject b h := by
-  intro accepted valid groups first omega
-  have fit := AuxOracle.address_width bits domain dim
-  rw [length,dim] at fits
-  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
-  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
-    (C := Unit) width vars queries bits x root setup pass enc
-  refine ⟨room,suffix,size,space,?_⟩
-  intro choose heads plan reject b codes base empty run cost
-  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
-  have budget : (queries.val+1)*4 ≤ suffix := by omega
-  refine key_partition schedules.sample schedules.mass (sample_mass schedules)
-    accepted run cost reject b ?_
-  intro h hp
-  rw [sample_event]
-  exact pair_bound (withContext (data h) h.1) (groups h hp) fit (choose h hp) codes room omega
-    (first h hp) (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) empty
-    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h hp j v)) base b
-    (schedules.tails h).1 (schedules.tails h).2 h.2 (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
-    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
-      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+  have h := gold_public (P := P) (T := T) (l := l) (p := p) (q := q) data
+    schedules.program id width vars queries bits x root setup pass len domain length dim fits
+  simp only [program_sample,sample_mass,id_eq] at h
+  exact h
 
 /-- Two parameter strings on the same 15-variable domain. Even when the
     strings differ, simulate the diagonal instead of discarding it. -/
@@ -1284,3 +1483,16 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.fresh_match_on
 #print axioms lift_budget.AuxJoint.fresh_match
 #print axioms lift_budget.AuxJoint.gold_schedules
+#print axioms lift_budget.AuxJoint.Public.replay
+#print axioms lift_budget.AuxJoint.Public.paths
+#print axioms lift_budget.AuxJoint.Public.measurable
+#print axioms lift_budget.AuxJoint.patch_stream
+#print axioms lift_budget.AuxJoint.public_branch
+#print axioms lift_budget.AuxJoint.shared_on
+#print axioms lift_budget.AuxJoint.separate_on
+#print axioms lift_budget.AuxJoint.branch_bound
+#print axioms lift_budget.AuxJoint.program_sample
+#print axioms lift_budget.AuxJoint.Public.run_bind
+#print axioms lift_budget.AuxJoint.Public.run_contexts
+#print axioms lift_budget.AuxJoint.public_event
+#print axioms lift_budget.AuxJoint.gold_public
