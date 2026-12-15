@@ -242,6 +242,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGuardedChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardedWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestSparseSource
 import all FormalProof4FHE.HasteBoots.WhirHonestSparsePadding
+import all FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16423,3 +16424,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.histogram' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSparsePadding.histogram
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.no_rejection' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.no_rejection
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.memories' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.memories
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.roots
