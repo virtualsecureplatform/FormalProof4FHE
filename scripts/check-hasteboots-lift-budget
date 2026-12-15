@@ -1304,6 +1304,10 @@ EXTRA = [
     "WhirAuxFinish.observed_eq", "WhirAuxFinish.risk",
     "WhirAuxFinish.cell_eq", "WhirAuxFinish.sum_mass",
     "WhirAuxFinish.transfer",
+    "WhirLogWitness.exists_iff", "WhirLogWitness.replay",
+    "WhirLogWitness.sound", "WhirLogWitness.valid",
+    "WhirLogWitness.complete", "WhirLogWitness.uniform",
+    "WhirLogWitness.missed_eq", "WhirLogWitness.risk",
 ]
 
 
@@ -1358,6 +1362,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirByteTransfer\n"
         "import FormalProof4FHE.HasteBoots.WhirScopedReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirAuxFinish\n"
+        "import FormalProof4FHE.HasteBoots.WhirLogWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirStageOffsets\n"
         "import FormalProof4FHE.HasteBoots.WhirStageSerde\n"
         "import FormalProof4FHE.HasteBoots.WhirPlanBudget\n"
@@ -1498,6 +1503,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirByteTransfer '
          'FormalProof4FHE.HasteBoots.WhirScopedReplay '
          'FormalProof4FHE.HasteBoots.WhirAuxFinish '
+         'FormalProof4FHE.HasteBoots.WhirLogWitness '
          'FormalProof4FHE.HasteBoots.NativeGoldCoefficientsQuery '
          'FormalProof4FHE.HasteBoots.NTTRootCheck '
          'FormalProof4FHE.HasteBoots.RejectionSampling '
