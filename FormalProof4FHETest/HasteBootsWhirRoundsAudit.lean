@@ -216,6 +216,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestProducerPair
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestWorldReader
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderPair
+import all FormalProof4FHE.HasteBoots.WhirHonestStageRegistry
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16001,3 +16002,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderPair.linked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderPair.linked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRegistry.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRegistry.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRegistry.exact_entry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRegistry.exact_entry
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageRegistry.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageRegistry.registered
