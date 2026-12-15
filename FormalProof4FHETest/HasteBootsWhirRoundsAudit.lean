@@ -225,6 +225,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDenseRanks
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseBook
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseRows
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseStage
+import all FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16150,3 +16151,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenseStage.offset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDenseStage.offset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.dense' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.dense
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.resized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.resized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.routes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.routes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.automatic
