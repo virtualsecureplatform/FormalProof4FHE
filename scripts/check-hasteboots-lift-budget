@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestRechain.empty",
+    "WhirHonestRechain.high",
+    "WhirHonestRechain.same",
+    "WhirHonestRechain.retained",
+    "WhirHonestRechain.unchanged",
     "WhirHonestAddress.address",
     "WhirHonestAddress.lane",
     "WhirHonestAddress.moved",
@@ -3529,6 +3534,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestRootSchedule\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestFixedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAddress\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestRechain\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4002,6 +4008,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestRootSchedule '
          'FormalProof4FHE.HasteBoots.WhirHonestFixedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestAddress '
+         'FormalProof4FHE.HasteBoots.WhirHonestRechain '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
