@@ -1331,6 +1331,12 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirNonceBill.decode_cycle",
+    "WhirNonceBill.listed",
+    "WhirNonceBill.exact",
+    "WhirNonceBill.size",
+    "WhirNonceBill.risk",
+    "WhirNonceBill.compact",
     "WhirNonceOverlap.real",
     "WhirNonceOverlap.lost",
     "WhirNonceOverlap.cover",
@@ -2164,6 +2170,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirOpenLimit\n"
         "import FormalProof4FHE.HasteBoots.WhirNonceSelector\n"
         "import FormalProof4FHE.HasteBoots.WhirNonceOverlap\n"
+        "import FormalProof4FHE.HasteBoots.WhirNonceBill\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2402,6 +2409,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirOpenLimit '
          'FormalProof4FHE.HasteBoots.WhirNonceSelector '
          'FormalProof4FHE.HasteBoots.WhirNonceOverlap '
+         'FormalProof4FHE.HasteBoots.WhirNonceBill '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '

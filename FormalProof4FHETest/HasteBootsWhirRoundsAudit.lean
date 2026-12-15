@@ -90,6 +90,7 @@ import all FormalProof4FHE.HasteBoots.WhirPrefixCharge
 import all FormalProof4FHE.HasteBoots.WhirOpenLimit
 import all FormalProof4FHE.HasteBoots.WhirNonceSelector
 import all FormalProof4FHE.HasteBoots.WhirNonceOverlap
+import all FormalProof4FHE.HasteBoots.WhirNonceBill
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12334,3 +12335,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.cycle_compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.cycle_compact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBill.decode_cycle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBill.decode_cycle
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBill.listed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBill.listed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBill.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBill.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBill.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBill.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBill.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBill.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBill.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceBill.compact
