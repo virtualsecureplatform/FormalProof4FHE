@@ -270,6 +270,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestProducerRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestLookupCost
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerCost
+import all FormalProof4FHE.HasteBoots.WhirHonestRetryExtension
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16791,3 +16792,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerCost.failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerCost.failure
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.reciprocal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.reciprocal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.groups' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.groups
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryExtension.guarded

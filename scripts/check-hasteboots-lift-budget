@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestRetryExtension.reciprocal",
+    "WhirHonestRetryExtension.groups",
+    "WhirHonestRetryExtension.branch",
+    "WhirHonestRetryExtension.pair",
+    "WhirHonestRetryExtension.guarded",
     "WhirHonestProducerCost.branch",
     "WhirHonestProducerCost.pair",
     "WhirHonestProducerCost.failure",
@@ -3506,6 +3511,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestProducerCompletion\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLookupCost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProducerCost\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestRetryExtension\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3973,6 +3979,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestProducerCompletion '
          'FormalProof4FHE.HasteBoots.WhirHonestLookupCost '
          'FormalProof4FHE.HasteBoots.WhirHonestProducerCost '
+         'FormalProof4FHE.HasteBoots.WhirHonestRetryExtension '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
