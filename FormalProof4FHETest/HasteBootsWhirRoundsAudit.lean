@@ -44,6 +44,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundLinked
 import all FormalProof4FHE.HasteBoots.WhirRoundWitness
 import all FormalProof4FHE.HasteBoots.WhirRoundChain
 import all FormalProof4FHE.HasteBoots.WhirPreludeTrace
+import all FormalProof4FHE.HasteBoots.WhirPreludeBranch
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
@@ -11080,3 +11081,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeJoint.unchangedBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPreludeJoint.unchangedBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeBranch.strict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeBranch.strict
