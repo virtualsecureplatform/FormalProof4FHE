@@ -1387,6 +1387,16 @@ EXTRA = [
     "WhirPreludeObserved.exact_mass",
     "WhirPreludeObserved.no_loss",
     "WhirPreludeObserved.zero_iff",
+    "WhirJointWitness.stable",
+    "WhirJointWitness.preserves",
+    "WhirJointWitness.accepted",
+    "WhirJointWitness.replay",
+    "WhirJointWitness.valid",
+    "WhirJointWitness.risk",
+    "WhirJointWitness.uniform",
+    "WhirJointWitness.determined",
+    "WhirJointWitness.mass",
+    "WhirJointWitness.transfer",
     "WhirDigestClosure.distinct",
     "WhirDigestClosure.joint_count",
     "WhirDigestClosure.schedule",
@@ -1933,6 +1943,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
         "import FormalProof4FHE.HasteBoots.WhirDigestClosure\n"
+        "import FormalProof4FHE.HasteBoots.WhirJointWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeObserved\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
@@ -2142,6 +2153,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
          'FormalProof4FHE.HasteBoots.WhirDigestClosure '
+         'FormalProof4FHE.HasteBoots.WhirJointWitness '
          'FormalProof4FHE.HasteBoots.WhirPreludeObserved '
          'FormalProof4FHE.HasteBoots.WhirPreludeJoint '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '

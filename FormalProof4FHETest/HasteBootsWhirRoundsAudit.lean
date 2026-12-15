@@ -57,6 +57,7 @@ import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
 import all FormalProof4FHE.HasteBoots.WhirDigestClosure
+import all FormalProof4FHE.HasteBoots.WhirJointWitness
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
@@ -11253,3 +11254,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirDigestClosure.restored' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirDigestClosure.restored
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.preserves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.preserves
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.uniform
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.determined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.determined
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.transfer
