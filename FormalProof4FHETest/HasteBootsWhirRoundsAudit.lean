@@ -111,6 +111,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRound
 import all FormalProof4FHE.HasteBoots.WhirHonestDraw
 import all FormalProof4FHE.HasteBoots.WhirRoundFailure
 import all FormalProof4FHE.HasteBoots.WhirHonestFinal
+import all FormalProof4FHE.HasteBoots.WhirFinalCode
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14052,3 +14053,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFinal.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFinal.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirFinalCode.cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirFinalCode.cell
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirFinalCode.coefficient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirFinalCode.coefficient
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirFinalCode.agreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirFinalCode.agreement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirFinalCode.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirFinalCode.accepted
