@@ -1331,6 +1331,17 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirSwitchWork.cover",
+    "WhirSwitchWork.amount",
+    "WhirSwitchWork.prefix_bound",
+    "WhirSwitchWork.lifetime",
+    "WhirSwitchWork.risk",
+    "WhirSwitchWork.reads_measurable",
+    "WhirSwitchWork.by_inputs",
+    "WhirSwitchWork.work",
+    "WhirSwitchWork.calibrated",
+    "WhirSwitchWork.caps",
+    "WhirSwitchWork.compact",
     "WhirSwitchLogs.original",
     "WhirSwitchLogs.preserves",
     "WhirSwitchLogs.exact_test",
@@ -2018,6 +2029,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirReplayPool\n"
         "import FormalProof4FHE.HasteBoots.WhirInputSwitch\n"
         "import FormalProof4FHE.HasteBoots.WhirSwitchLogs\n"
+        "import FormalProof4FHE.HasteBoots.WhirSwitchWork\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2240,6 +2252,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirReplayPool '
          'FormalProof4FHE.HasteBoots.WhirInputSwitch '
          'FormalProof4FHE.HasteBoots.WhirSwitchLogs '
+         'FormalProof4FHE.HasteBoots.WhirSwitchWork '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '
