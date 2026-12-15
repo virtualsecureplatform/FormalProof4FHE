@@ -187,6 +187,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCombined
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledFields
 import all FormalProof4FHE.HasteBoots.WhirHonestBank
 import all FormalProof4FHE.HasteBoots.WhirHonestChainWriter
+import all FormalProof4FHE.HasteBoots.WhirHonestRebind
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15492,3 +15493,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestChainWriter.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestChainWriter.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRebind.payload' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRebind.payload
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRebind.description' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRebind.description
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRebind.routed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRebind.routed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRebind.bank' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRebind.bank
