@@ -28,6 +28,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundCertificate
 import all FormalProof4FHE.HasteBoots.WhirRoundMachine
 import all FormalProof4FHE.HasteBoots.WhirRoundProximity
 import all FormalProof4FHE.HasteBoots.WhirRoundRecovery
+import all FormalProof4FHE.HasteBoots.WhirRoundAllocation
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10781,3 +10782,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundRecovery.strengthened' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundRecovery.strengthened
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundAllocation.convex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundAllocation.convex
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundAllocation.optimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundAllocation.optimal
