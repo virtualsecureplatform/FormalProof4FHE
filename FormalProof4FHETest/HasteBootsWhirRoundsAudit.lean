@@ -90,6 +90,7 @@ import all FormalProof4FHE.HasteBoots.WhirGateFrame
 import all FormalProof4FHE.HasteBoots.WhirPbsFrame
 import all FormalProof4FHE.HasteBoots.WhirPbsTransfer
 import all FormalProof4FHE.HasteBoots.WhirGateHonest
+import all FormalProof4FHE.HasteBoots.WhirGateMessages
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13595,3 +13596,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirGateHonest.terminal_ok' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirGateHonest.terminal_ok
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.represent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.represent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.degree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.degree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.causal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.causal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.eval
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.before' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.before
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.after' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.after
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.finish
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.start' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.start
