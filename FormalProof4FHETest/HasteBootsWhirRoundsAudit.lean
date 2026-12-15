@@ -71,6 +71,7 @@ import all FormalProof4FHE.HasteBoots.WhirIndexPool
 import all FormalProof4FHE.HasteBoots.WhirIndexMiner
 import all FormalProof4FHE.HasteBoots.WhirAcceptTransfer
 import all FormalProof4FHE.HasteBoots.WhirMinerAudit
+import all FormalProof4FHE.HasteBoots.WhirPathFactor
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13124,3 +13125,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPathFactor.chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPathFactor.chain
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPathFactor.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPathFactor.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPathFactor.heavy_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPathFactor.heavy_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPathFactor.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPathFactor.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPathFactor.ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPathFactor.ideal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPathFactor.empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPathFactor.empty
