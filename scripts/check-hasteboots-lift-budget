@@ -1331,6 +1331,21 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirUnrestricted.upper",
+    "WhirUnrestricted.tested",
+    "WhirUnrestricted.step",
+    "WhirUnrestricted.calls",
+    "WhirUnrestricted.allowed",
+    "WhirUnrestricted.found",
+    "WhirUnrestricted.attained",
+    "WhirUnrestricted.exhaustive",
+    "WhirUnrestricted.measurable",
+    "WhirUnrestricted.finite_cover",
+    "WhirUnrestricted.finite_sup",
+    "WhirUnrestricted.sharp",
+    "WhirUnrestricted.criterion",
+    "WhirUnrestricted.witness",
+    "WhirUnrestricted.unrestricted",
     "WhirSelectionBias.group", "WhirSelectionBias.eligible_mass",
     "WhirSelectionBias.eligible_eq", "WhirSelectionBias.measurable",
     "WhirSelectionBias.mass", "WhirSelectionBias.baseline",
@@ -1891,6 +1906,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirGuardedWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirLogSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionBias\n"
+        "import FormalProof4FHE.HasteBoots.WhirUnrestricted\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2101,6 +2117,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirGuardedWitness '
          'FormalProof4FHE.HasteBoots.WhirLogSelection '
          'FormalProof4FHE.HasteBoots.WhirSelectionBias '
+         'FormalProof4FHE.HasteBoots.WhirUnrestricted '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '

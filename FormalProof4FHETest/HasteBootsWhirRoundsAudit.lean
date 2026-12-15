@@ -62,6 +62,7 @@ import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
+import all FormalProof4FHE.HasteBoots.WhirUnrestricted
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11322,3 +11323,63 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirLogSelection.both_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirLogSelection.both_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.upper' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.upper
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.tested' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.tested
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.step
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.calls
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.allowed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.allowed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.found' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.found
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.attained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.attained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.exhaustive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.exhaustive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.finite_cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.finite_cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.finite_sup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.finite_sup
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.sharp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.sharp
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.criterion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.witness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.witness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirUnrestricted.unrestricted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirUnrestricted.unrestricted
