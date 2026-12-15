@@ -105,6 +105,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiled
 import all FormalProof4FHE.HasteBoots.WhirHonestSiblings
 import all FormalProof4FHE.HasteBoots.WhirHonestTree
+import all FormalProof4FHE.HasteBoots.WhirHonestQueries
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13934,3 +13935,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTree.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTree.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueries.positions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.positions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueries.drawn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.drawn
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueries.exchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.exchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueries.lookup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.lookup
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueries.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.accepted
