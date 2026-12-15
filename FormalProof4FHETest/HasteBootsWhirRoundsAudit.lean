@@ -168,6 +168,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFractionWords
 import all FormalProof4FHE.HasteBoots.WhirHonestStageArithmetic
 import all FormalProof4FHE.HasteBoots.WhirHonestArithmetic
 import all FormalProof4FHE.HasteBoots.WhirHonestRetries
+import all FormalProof4FHE.HasteBoots.WhirHonestPadding
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15077,3 +15078,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetries.nonzero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRetries.nonzero
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPadding.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPadding.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPadding.empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPadding.empty
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPadding.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPadding.automatic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPadding.criterion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPadding.criterion
