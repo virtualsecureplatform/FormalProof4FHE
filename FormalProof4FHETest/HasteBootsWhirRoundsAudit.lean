@@ -45,6 +45,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundWitness
 import all FormalProof4FHE.HasteBoots.WhirRoundChain
 import all FormalProof4FHE.HasteBoots.WhirPreludeTrace
 import all FormalProof4FHE.HasteBoots.WhirPreludeBranch
+import all FormalProof4FHE.HasteBoots.WhirBranchReview
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
@@ -11085,3 +11086,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeBranch.strict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPreludeBranch.strict
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBranchReview.rebuild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBranchReview.rebuild
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBranchReview.exact_trace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBranchReview.exact_trace
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBranchReview.check_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBranchReview.check_iff
