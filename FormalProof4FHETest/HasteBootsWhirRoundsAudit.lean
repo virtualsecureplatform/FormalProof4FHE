@@ -302,6 +302,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestReaderSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestDrawSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestGateHistory
+import all FormalProof4FHE.HasteBoots.WhirHonestDrawProgram
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17195,3 +17196,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateHistory.gate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGateHistory.gate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawProgram.succeeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawProgram.succeeds
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawProgram.exact_samples' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawProgram.exact_samples
