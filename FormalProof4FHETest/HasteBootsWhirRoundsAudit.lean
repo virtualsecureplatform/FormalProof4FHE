@@ -313,6 +313,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQuadratic
 import all FormalProof4FHE.HasteBoots.WhirHonestMining
 import all FormalProof4FHE.HasteBoots.WhirHonestPostStage
 import all FormalProof4FHE.HasteBoots.WhirHonestPostChain
+import all FormalProof4FHE.HasteBoots.WhirHonestPostReplay
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17334,3 +17335,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostChain.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPostChain.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostReplay.passes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostReplay.passes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostReplay.first_state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostReplay.first_state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostReplay.second_state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostReplay.second_state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostReplay.third_state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostReplay.third_state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostReplay.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostReplay.generated
