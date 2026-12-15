@@ -20,6 +20,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundDistribution
 import all FormalProof4FHE.HasteBoots.WhirRoundProduct
 import all FormalProof4FHE.HasteBoots.WhirRoundCheck
 import all FormalProof4FHE.HasteBoots.WhirRoundFold
+import all FormalProof4FHE.HasteBoots.WhirRoundTail
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10641,3 +10642,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFold.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundFold.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundTail.shorter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundTail.shorter
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundTail.sharp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundTail.sharp
