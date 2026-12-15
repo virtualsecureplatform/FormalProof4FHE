@@ -139,6 +139,7 @@ import all FormalProof4FHE.HasteBoots.WhirFixedAssignment
 import all FormalProof4FHE.HasteBoots.WhirHonestMultiplicity
 import all FormalProof4FHE.HasteBoots.WhirHonestRegistered
 import all FormalProof4FHE.HasteBoots.WhirHonestRepetitions
+import all FormalProof4FHE.HasteBoots.WhirHonestColumns
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14492,3 +14493,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRepetitions.regroup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRepetitions.regroup
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestColumns.tuple' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestColumns.tuple
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestColumns.evaluated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestColumns.evaluated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestColumns.lifted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestColumns.lifted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestColumns.denominator' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestColumns.denominator
