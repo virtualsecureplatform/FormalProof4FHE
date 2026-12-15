@@ -99,6 +99,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceGrouping
 import all FormalProof4FHE.HasteBoots.WhirNonceBudget
 import all FormalProof4FHE.HasteBoots.WhirNonceJoin
 import all FormalProof4FHE.HasteBoots.WhirNonceSurvival
+import all FormalProof4FHE.HasteBoots.WhirAdaptiveNonce
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12555,3 +12556,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSurvival.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceSurvival.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.grind' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.grind
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.on_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.on_log
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.interval
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonce.risk
