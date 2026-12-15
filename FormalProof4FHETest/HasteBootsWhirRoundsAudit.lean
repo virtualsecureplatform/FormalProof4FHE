@@ -12605,6 +12605,18 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.optimal
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.previous_price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.previous_price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.previous_curve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.previous_curve
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.charged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveNonceBudget.charged

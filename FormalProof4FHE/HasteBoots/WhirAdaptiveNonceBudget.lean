@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirScaledSelection
 public import FormalProof4FHE.HasteBoots.WhirAdaptiveNonce
 
 @[expose] public section
@@ -15,6 +16,7 @@ open WhirNonceGrouping (probability mass)
 open WhirNonceBudget (curve knots)
 open WhirCertificateInterval (weight)
 open WhirCompactSelection (charge)
+open WhirScaledSelection (fee)
 open WhirForcedLifetime (joint)
 open WhirAuxFinish (cell)
 open scoped Classical
@@ -80,7 +82,7 @@ def candidates (c : Case) :=
   knots (logs (c.withMode true).verifier) (posterior p plan q c)
 
 def cost (c : Case) := curve (logs (c.withMode true).verifier) (posterior p plan q c)
-    (fun r => law (cell r)) (charge c / (2 : ENNReal)^92)
+    (fun r => law (cell r)) (fee c / (2 : ENNReal)^138)
 
 def best (c : Case) :=
   (candidates p plan q c).inf' ⟨0,Finset.mem_insert_self _ _⟩ (cost p plan q c)
@@ -90,14 +92,28 @@ def budget := ∑ c ∈ choices p plan q, best p plan q c
 theorem optimal (c : Case) (t : ENNReal) :
     best p plan q c ≤ cost p plan q c t := by
   obtain ⟨z,h,le⟩ := WhirNonceBudget.endpoint (logs (c.withMode true).verifier)
-    (posterior p plan q c) (fun r => law (cell r)) (charge c / (2 : ENNReal)^92) t
+    (posterior p plan q c) (fun r => law (cell r)) (fee c / (2 : ENNReal)^138) t
   exact (Finset.inf'_le (cost p plan q c) h).trans le
 
-theorem charged (c : Case) : best p plan q c ≤ charge c / (2 : ENNReal)^92 := by
+theorem priced (c : Case) : best p plan q c ≤ fee c / (2 : ENNReal)^138 := by
   have zero : ∑ r ∈ logs (c.withMode true).verifier,
       (posterior p plan q c r - 1) * law (cell r) = 0 :=
     Finset.sum_eq_zero fun r _ => by rw [tsub_eq_zero_of_le (bounded p plan q c r),zero_mul]
   simpa only [cost,curve,zero,one_mul,add_zero] using optimal p plan q c 1
+
+theorem previous_price (c : Case) :
+    (fee c : ENNReal) / 2^138 ≤ charge c / (2 : ENNReal)^92 := by
+  refine (ENNReal.div_le_div_right (Nat.cast_le.mpr (WhirScaledSelection.old c)) _).trans_eq ?_
+  rw [Nat.cast_mul,Nat.cast_pow,Nat.cast_ofNat,show 138 = 92 + 46 by decide,pow_add,
+    ENNReal.mul_div_mul_right _ _ (by positivity) (by finiteness)]
+
+theorem charged (c : Case) : best p plan q c ≤ charge c / (2 : ENNReal)^92 :=
+  (priced p plan q c).trans (previous_price c)
+
+theorem previous_curve (c : Case) (t : ENNReal) :
+    best p plan q c ≤ curve (logs (c.withMode true).verifier) (posterior p plan q c)
+      (fun r => law (cell r)) (charge c / (2 : ENNReal)^92) t :=
+  (optimal p plan q c t).trans (add_le_add (mul_le_mul_right (previous_price c) t) le_rfl)
 
 theorem bound : lower p plan q ≤ budget p plan q := by
   rw [group]
@@ -105,8 +121,8 @@ theorem bound : lower p plan q ≤ budget p plan q := by
   intro c _
   apply Finset.le_inf'
   intro t _
-  have cap : ∑ r ∈ joint c, law (cell r) ≤ charge c / (2 : ENNReal)^92 := by
-    have h := WhirCompactSelection.one c
+  have cap : ∑ r ∈ joint c, law (cell r) ≤ fee c / (2 : ENNReal)^138 := by
+    have h := WhirScaledSelection.one c
     rw [WhirCompactSelection.event,Case.mass] at h
     exact h
   have sub : joint c ⊆ logs (c.withMode true).verifier := Finset.filter_subset _ _
