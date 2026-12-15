@@ -51,6 +51,7 @@ import all FormalProof4FHE.HasteBoots.WhirReviewBudget
 import all FormalProof4FHE.HasteBoots.WhirStageReserve
 import all FormalProof4FHE.HasteBoots.WhirStageLoss
 import all FormalProof4FHE.HasteBoots.WhirStageJoint
+import all FormalProof4FHE.HasteBoots.WhirAnchorLoss
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
 import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
@@ -11183,3 +11184,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirStageJoint.reviewed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirStageJoint.reviewed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAnchorLoss.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAnchorLoss.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAnchorLoss.allowance_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAnchorLoss.allowance_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAnchorLoss.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAnchorLoss.automatic
