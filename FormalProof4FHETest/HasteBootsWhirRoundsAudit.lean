@@ -42,6 +42,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundHistory
 import all FormalProof4FHE.HasteBoots.WhirRoundSampled
 import all FormalProof4FHE.HasteBoots.WhirRoundLinked
 import all FormalProof4FHE.HasteBoots.WhirRoundWitness
+import all FormalProof4FHE.HasteBoots.WhirRoundChain
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10960,3 +10961,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundWitness.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundWitness.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.accepted
