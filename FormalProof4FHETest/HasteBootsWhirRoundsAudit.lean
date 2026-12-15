@@ -210,6 +210,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLookupReady
 import all FormalProof4FHE.HasteBoots.WhirHonestPreludePair
 import all FormalProof4FHE.HasteBoots.WhirHonestPackagePrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestPathHeader
+import all FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15780,7 +15781,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrSampler.package
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.passed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.passed' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.passed
 
@@ -15907,3 +15908,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPathHeader.single_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPathHeader.single_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.prelude' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.prelude
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.executed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.executed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.bound_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.bound_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr.single
