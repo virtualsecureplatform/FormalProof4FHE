@@ -53,6 +53,7 @@ import all FormalProof4FHE.HasteBoots.WhirStageLoss
 import all FormalProof4FHE.HasteBoots.WhirStageJoint
 import all FormalProof4FHE.HasteBoots.WhirAnchorLoss
 import all FormalProof4FHE.HasteBoots.WhirProbeJoint
+import all FormalProof4FHE.HasteBoots.WhirGuardPrice
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -11424,3 +11425,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirAnchorLoss.guarded_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirAnchorLoss.guarded_empty
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGuardPrice.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGuardPrice.compact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGuardPrice.queries' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGuardPrice.queries
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGuardPrice.probes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGuardPrice.probes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGuardPrice.tight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGuardPrice.tight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGuardPrice.wide' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGuardPrice.wide
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGuardPrice.weighted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGuardPrice.weighted
