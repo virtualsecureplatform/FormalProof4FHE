@@ -780,6 +780,117 @@ theorem either_layout (tail : Input) (valid : PublicLeaf.Uniform zero zero t)
       tail (fun j h => one ⟨j,h⟩) aligned
     exact estimate
 
+
+/-- Invalid descriptors produce a public response before any leaf is read.
+    Only a successful parse needs a continuation. -/
+def checkedEvent {Z : Type} (ok : Digest → Prop) [DecidablePred ok]
+    (run : ∀ h, ok h → Z → Set World) (reject : Digest → Bool) (out : Bool)
+    (h : Digest) (z : Z) : Set World :=
+  if pass : ok h then run h pass z else (if reject h = out then Set.univ else ∅)
+
+def checkedCost (Z : Type) [Fintype Z] (ok : Digest → Prop) [DecidablePred ok]
+    (cost : ∀ h, ok h → ENNReal) (reject : Digest → Bool) (out : Bool) (h : Digest) :=
+  if pass : ok h then cost h pass
+  else if reject h = out then (Fintype.card Z : ENNReal) * AuxContext.risk else 0
+
+theorem rejected_mass {Z : Type} [Fintype Z] (param : Input) (h : Digest)
+    (reject : Digest → Bool) (out : Bool) :
+    (∑ _ : Z, law ({u | AuxContext.digest param u = h} ∩ (if reject h = out then Set.univ else ∅))) =
+      if reject h = out then (Fintype.card Z : ENNReal) * AuxContext.risk else 0 := by
+  by_cases eq : reject h = out <;>
+    simp [eq,AuxContext.mass,nsmul_eq_mul]
+
+theorem checked_partition {Z : Type} [Fintype Z] (param : Input)
+    (ok : Digest → Prop) [DecidablePred ok] (run : ∀ h, ok h → Z → Set World)
+    (cost : ∀ h, ok h → ENNReal) (reject : Digest → Bool) (out : Bool)
+    (safe : ∀ h (pass : ok h),
+      ∑ z, law ({u | AuxContext.digest param u = h} ∩ run h pass z) ≤ cost h pass) :
+    ∑ z, law {u | u ∈ checkedEvent ok run reject out (AuxContext.digest param u) z} ≤
+      ∑ h, checkedCost Z ok cost reject out h := by
+  refine (Finset.sum_le_sum (fun z _ =>
+    partition_le (AuxContext.digest param) (fun h => checkedEvent ok run reject out h z))).trans ?_
+  rw [Finset.sum_comm]
+  refine Finset.sum_le_sum fun h _ => ?_
+  by_cases pass : ok h
+  · simp only [checkedEvent,checkedCost,pass,↓reduceDIte]
+    exact safe h pass
+  · simp only [checkedEvent,checkedCost,pass,↓reduceDIte]
+    exact (rejected_mass (Z := Z) param h reject out).le
+
+/-- Exact rejection probability on the original world, before conditioning
+    on the successful branches or introducing any private randomness. -/
+theorem rejection (param : Input) (data : Digest → Tables r) :
+    let failed := fun h => (WhirTableWire.parse (data h) 1 r).isSome = false
+    law {u | failed (AuxContext.digest param u)} =
+      ((Finset.univ.filter failed).card : ENNReal) * AuxContext.risk := by
+  intro failed
+  let bad := Finset.univ.filter failed
+  have eq : {u | failed (AuxContext.digest param u)} =
+      ⋃ h ∈ bad, {u | AuxContext.digest param u = h} := by
+    ext u
+    simp only [Set.mem_iUnion,Set.mem_ofPred_eq,bad,Finset.mem_filter,Finset.mem_univ,true_and]
+    constructor
+    · exact fun hu => ⟨_,hu,rfl⟩
+    · rintro ⟨h,hh,e⟩
+      exact e.symm ▸ hh
+  rw [eq,measure_biUnion_finset]
+  · simp only [AuxContext.mass,Finset.sum_const,nsmul_eq_mul,bad]
+  · intro i _ j _ ne
+    exact Set.disjoint_left.mpr fun _ u v => ne (Eq.trans (Eq.symm u) v)
+  · exact fun h _ => AuxContext.measurable param h
+
+/-- All descriptors are checked on their own branch. The rejection
+    response is public and may depend on the sampled digest. -/
+theorem gold_checked (data : Digest → Tables r)
+    (tail : Input) (width vars queries bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars queries true = some 15)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    let accepted := fun h => (WhirTableWire.parse (data h) 1 r).isSome = true
+    let valid := fun h (hp : accepted h) => ((WhirTableWire.parsed (data h) 1 r).mp hp).1
+    let groups := fun h hp => MaskedLayout.resolved (data h) (valid h hp)
+    let first := fun h hp => (⟨0,(valid h hp).nonempty⟩ : Fin r)
+    let omega := DomainRoot.value root
+    ∃ (room : PlainHiding.fold 15 ≤ bits.val) (suffix : ℕ)
+      (size : 2^15 = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      queries.val*4 + 64 ≤ suffix ∧
+      ∀ (choose : ∀ h, accepted h → Strategy P (Addr bits.val) Leaf Digest l 0 106 p)
+        (heads : ∀ h, accepted h → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : ∀ h, accepted h → Slot → Trial P l → Stage T (withContext (data h) h) 15 bits.val (2^15) queries.val q)
+        (reject : Digest → Bool) (b : Bool),
+        let enc := AuxOracle.codes room omega
+        let base := PublicLeaf.word room (by decide : 2^15 = 32280+488) omega 0
+        let empty := fun y => blocks room omega
+          (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y)
+        let run := fun h hp => event (withContext (data h) h) (groups h hp) enc room omega
+          (fun _ => choose h hp) (fun _ => plan h hp)
+          (fun _ j v => MaskedBatch.rows size (heads h hp j v)) b
+        let cost := fun h hp => contribution (withContext (data h) h) (groups h hp)
+          (choose h hp) room omega (first h hp) (plan h hp) empty base b
+        ∑ z, law {u | u ∈ checkedEvent accepted run reject b
+          (AuxContext.digest (AuxContext.params 15 tail) u) z} ≤
+          ∑ h, checkedCost (Private (Fin r → Fin suffix → F) (Fin 488 → F) (2^15))
+            accepted cost reject b h := by
+  intro accepted valid groups first omega
+  have fit := AuxOracle.address_width bits domain dim
+  rw [length,dim] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars queries bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro choose heads plan reject b codes base empty run cost
+  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
+  have budget : (queries.val+1)*4 ≤ suffix := by omega
+  refine checked_partition (AuxContext.params 15 tail) accepted run cost reject b ?_
+  intro h hp
+  exact either_layout (withContext (data h) h) (groups h hp) fit (choose h hp) codes room omega
+    (first h hp) (plan h hp) (fun j v => MaskedBatch.rows size (heads h hp j v)) empty
+    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h hp j v)) base b
+    tail (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
+    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+
 /-- One parameter string and one domain, with a parsed table family
     selected by the parameter digest. No global arity condition is needed. -/
 theorem gold_layouts (data : Digest → Tables r)
@@ -810,25 +921,15 @@ theorem gold_layouts (data : Digest → Tables r)
           ∑ h, contribution (withContext (data h) h) (groups h) (choose h) room omega first
             (plan h) empty base b := by
   intro valid groups first omega
-  have fit := AuxOracle.address_width bits domain dim
-  rw [length,dim] at fits
-  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
-  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
-    (C := Unit) width vars queries bits x root setup pass enc
+  obtain ⟨room,suffix,size,space,checked⟩ := gold_checked (T := T) (P := P)
+    (l := l) (p := p) (q := q) data tail width vars queries bits x root setup pass
+    len domain length dim fits
   refine ⟨room,suffix,size,space,?_⟩
-  intro choose heads plan b codes base empty run
-  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
-  have budget : (queries.val+1)*4 ≤ suffix := by omega
-  let key := AuxContext.digest (AuxContext.params 15 tail)
-  refine (Finset.sum_le_sum (fun z _ => partition_le key (fun h => run h z))).trans ?_
-  rw [Finset.sum_comm]
-  refine Finset.sum_le_sum fun h _ => ?_
-  exact either_layout (withContext (data h) h) (groups h) fit (choose h) codes room omega first
-    (plan h) (fun j v => MaskedBatch.rows size (heads h j v)) empty
-    (fun j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h j v)) base b
-    tail (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
-    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
-      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+  intro choose heads plan b
+  have result := checked (fun h _ => choose h) (fun h _ => heads h) (fun h _ => plan h)
+    (fun _ => false) b
+  simp only [checkedEvent,checkedCost,parse,↓reduceDIte] at result
+  exact result
 
 end
 end lift_budget.AuxJoint
@@ -868,3 +969,7 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.disjoint_weighted
 #print axioms lift_budget.AuxJoint.either_layout
 #print axioms lift_budget.AuxJoint.gold_layouts
+#print axioms lift_budget.AuxJoint.rejected_mass
+#print axioms lift_budget.AuxJoint.checked_partition
+#print axioms lift_budget.AuxJoint.rejection
+#print axioms lift_budget.AuxJoint.gold_checked

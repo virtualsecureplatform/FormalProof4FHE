@@ -1751,6 +1751,7 @@ def main():
         "AuxJoint.singleton_iff", "AuxJoint.gold_contextual",
         "AuxJoint.same_event", "AuxJoint.integrate_cost", "AuxJoint.disjoint_weighted",
         "AuxJoint.either_layout", "AuxJoint.gold_layouts",
+        "AuxJoint.rejected_mass", "AuxJoint.checked_partition", "AuxJoint.rejection", "AuxJoint.gold_checked",
         "AuxLate.run_tail", "AuxLate.run", "AuxLate.total", "AuxLate.replace",
         "AuxLate.result", "AuxLate.independent", "AuxLate.transfer", "LateWire.agree",
         "LateWire.project_play", "LateWire.correct", "LateWire.simulate", "LateWire.bridge",
