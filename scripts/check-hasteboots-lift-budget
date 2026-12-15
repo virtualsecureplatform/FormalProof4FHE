@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestReaderSetup.readers",
+    "WhirHonestReaderSetup.run_iff",
+    "WhirHonestReaderSetup.linked",
     "WhirHonestStageRegistry.sampled",
     "WhirHonestStageRegistry.exact_entry",
     "WhirHonestStageRegistry.registered",
@@ -3272,6 +3275,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWorldReader\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReaderPair\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStageRegistry\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestReaderSetup\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3686,6 +3690,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWorldReader '
          'FormalProof4FHE.HasteBoots.WhirHonestReaderPair '
          'FormalProof4FHE.HasteBoots.WhirHonestStageRegistry '
+         'FormalProof4FHE.HasteBoots.WhirHonestReaderSetup '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
