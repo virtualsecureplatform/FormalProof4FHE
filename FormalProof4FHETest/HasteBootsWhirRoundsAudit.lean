@@ -5542,7 +5542,7 @@ import all FormalProof4FHE.HasteBoots.WhirClassicalRounds
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirStageWire.frame_length
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirStageWire.decode_frame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStageWire.decode_frame' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirStageWire.decode_frame
 
