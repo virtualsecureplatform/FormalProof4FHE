@@ -113,6 +113,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundFailure
 import all FormalProof4FHE.HasteBoots.WhirHonestFinal
 import all FormalProof4FHE.HasteBoots.WhirFinalCode
 import all FormalProof4FHE.HasteBoots.WhirHonestExecute
+import all FormalProof4FHE.HasteBoots.WhirHonestWeights
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14094,3 +14095,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestExecute.exists_replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestExecute.exists_replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWeights.step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWeights.step
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWeights.rebuilt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWeights.rebuilt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWeights.length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWeights.length
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWeights.shifted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWeights.shifted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWeights.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWeights.size
