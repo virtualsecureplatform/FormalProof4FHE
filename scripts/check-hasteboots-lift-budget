@@ -1734,6 +1734,15 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirMinerAudit.flag",
+    "WhirMinerAudit.final_event",
+    "WhirMinerAudit.selected",
+    "WhirMinerAudit.exact",
+    "WhirMinerAudit.full",
+    "WhirMinerAudit.covers",
+    "WhirMinerAudit.mass",
+    "WhirMinerAudit.prefix_bound",
+    "WhirMinerAudit.lifetime",
     "WhirAcceptTransfer.project",
     "WhirAcceptTransfer.replay",
     "WhirAcceptTransfer.injective",
@@ -2430,6 +2439,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirIndexPool\n"
         "import FormalProof4FHE.HasteBoots.WhirIndexMiner\n"
         "import FormalProof4FHE.HasteBoots.WhirAcceptTransfer\n"
+        "import FormalProof4FHE.HasteBoots.WhirMinerAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2697,6 +2707,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirIndexPool '
          'FormalProof4FHE.HasteBoots.WhirIndexMiner '
          'FormalProof4FHE.HasteBoots.WhirAcceptTransfer '
+         'FormalProof4FHE.HasteBoots.WhirMinerAudit '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

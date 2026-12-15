@@ -70,6 +70,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceEnvelope
 import all FormalProof4FHE.HasteBoots.WhirIndexPool
 import all FormalProof4FHE.HasteBoots.WhirIndexMiner
 import all FormalProof4FHE.HasteBoots.WhirAcceptTransfer
+import all FormalProof4FHE.HasteBoots.WhirMinerAudit
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13087,3 +13088,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirAcceptTransfer.dominated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirAcceptTransfer.dominated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.flag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.flag
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.final_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.final_event
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.covers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.prefix_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.prefix_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMinerAudit.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMinerAudit.lifetime
