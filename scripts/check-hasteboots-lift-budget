@@ -1734,6 +1734,13 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestGkrFrames.earlier",
+    "WhirHonestGkrFrames.current",
+    "WhirHonestGkrFrames.unchanged",
+    "WhirHonestGkrFrames.steps",
+    "WhirHonestGkrFrames.causal",
+    "WhirHonestGkrFrames.child_frame",
+    "WhirHonestGkrFrames.valid",
     "WhirHonestGkrPrefix.refl",
     "WhirHonestGkrPrefix.trans",
     "WhirHonestGkrPrefix.shorten",
@@ -3176,6 +3183,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPackageRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGkrFrames\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3570,6 +3578,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPackageRun '
          'FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage '
          'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix '
+         'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

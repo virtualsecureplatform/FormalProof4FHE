@@ -197,6 +197,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRootFamily
 import all FormalProof4FHE.HasteBoots.WhirHonestPackageRun
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix
+import all FormalProof4FHE.HasteBoots.WhirHonestGkrFrames
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15690,3 +15691,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.layer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix.layer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.earlier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.earlier
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.current' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.current
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.steps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.steps
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.causal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.causal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.child_frame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.child_frame
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.valid
