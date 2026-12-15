@@ -460,6 +460,40 @@ theorem expand (u : World) :
     Finset.sum_congr rfl fun _ _ => Finset.sum_comm
 
 include single in
+theorem restricted (E : Set World) (he : MeasurableSet E)
+    (stable : ∀ (h : Mixed a layout n) u, patch a layout h u ∈ E ↔ u ∈ E)
+    (meas : ∀ z, MeasurableSet (event a layout codes room w strategy stages inputs b z))
+    (finite : ∀ v, Fintype.card Leaf * (Fintype.card K * (Fintype.card (AuxOracle.H n) *
+        actual a layout 0 (strategy v) codes room w (stages v) (inputs v) b)) ≤
+      bound a layout (strategy v) room w i (stages v) zero base b) :
+    ((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)) : ℕ) : ENNReal) *
+      ((Fintype.card (Mixed a layout n) : ENNReal) *
+        ∑ z, law (E ∩ event a layout codes room w strategy stages inputs b z)) ≤
+    ∫⁻ u, E.indicator (fun u => (bound a layout (strategy (outside a layout n u)) room w i
+      (stages (outside a layout n u)) zero base b : ENNReal)) u ∂law := by
+  let set := fun (h : Mixed a layout n) (_ : Unit) => patch a layout h
+  have ms (h : Mixed a layout n) (y : Unit) : Measurable (set h y) :=
+    OraclePosterior.override_measurable _ _
+  have split (e : Set World) (he : MeasurableSet e) :
+      (Fintype.card (Mixed a layout n) : ENNReal) * ((Fintype.card Unit : ENNReal) * law e) =
+        ∑ y : Unit, ∑ h, law (set h y ⁻¹' e) := by
+    simp only [set,Fintype.card_unit,Nat.cast_one,one_mul,Fintype.sum_unique]
+    exact AuxWorld.resample a layout 15 n e he
+  have h := AuxWorld.integrate set ms split (fun z => E ∩ event a layout codes room w strategy stages inputs b z)
+    (fun z => he.inter (meas z)) (Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)))
+    (E.indicator fun u => bound a layout (strategy (outside a layout n u)) room w i
+      (stages (outside a layout n u)) zero base b)
+  simp only [Fintype.card_unit,Nat.cast_one,one_mul,Fintype.sum_unique,set] at h
+  simp only [Set.indicator_apply,apply_ite Nat.cast,Nat.cast_zero] at h ⊢
+  apply h
+  intro u
+  by_cases hu : u ∈ E
+  · simp only [Set.mem_inter_iff,stable,hu,true_and]
+    rw [expand a layout single codes room w strategy stages inputs b u,mul_assoc,mul_assoc]
+    exact finite _
+  · simp [stable,hu]
+
+include single in
 theorem probability
     (meas : ∀ z, MeasurableSet (event a layout codes room w strategy stages inputs b z))
     (finite : ∀ v, Fintype.card Leaf * (Fintype.card K * (Fintype.card (AuxOracle.H n) *
@@ -470,23 +504,10 @@ theorem probability
         ∑ z, law (event a layout codes room w strategy stages inputs b z)) ≤
     ∫⁻ u, (bound a layout (strategy (outside a layout n u)) room w i
       (stages (outside a layout n u)) zero base b : ENNReal) ∂law := by
-  let set := fun (h : Mixed a layout n) (_ : Unit) => patch a layout h
-  have ms (h : Mixed a layout n) (y : Unit) : Measurable (set h y) :=
-    OraclePosterior.override_measurable _ _
-  have split (e : Set World) (he : MeasurableSet e) :
-      (Fintype.card (Mixed a layout n) : ENNReal) * ((Fintype.card Unit : ENNReal) * law e) =
-        ∑ y : Unit, ∑ h, law (set h y ⁻¹' e) := by
-    simp only [set,Fintype.card_unit,Nat.cast_one,one_mul,Fintype.sum_unique]
-    exact AuxWorld.resample a layout 15 n e he
-  have h := AuxWorld.integrate set ms split (event a layout codes room w strategy stages inputs b)
-    meas (Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)))
-    (fun u => bound a layout (strategy (outside a layout n u)) room w i
-      (stages (outside a layout n u)) zero base b)
-  simp only [Fintype.card_unit,Nat.cast_one,one_mul,Fintype.sum_unique,set] at h
-  apply h
-  intro u
-  rw [expand a layout single codes room w strategy stages inputs b u,mul_assoc,mul_assoc]
-  exact finite _
+  have h := restricted a layout single codes room w i zero base strategy stages inputs b
+    Set.univ MeasurableSet.univ (by simp) meas finite
+  simp only [Set.univ_inter,Set.indicator_univ] at h
+  exact h
 
 /-- Supplying the cleared world for the fallback recovers every
     64-byte digest, including inputs outside both families of leaves. -/
@@ -524,6 +545,81 @@ theorem fixed (z : Private Y X m) :
   simp only [event,Set.mem_ofPred_eq,← eq,same] at hu ⊢
   exact hu
 
+/-- The parameter digest is unchanged when the shared leaf table is resampled. -/
+theorem unchanged (tail : Input) (h : Mixed a layout n) (u : World) :
+    AuxContext.digest (AuxContext.params 15 tail) (patch a layout h u) =
+      AuxContext.digest (AuxContext.params 15 tail) u := by
+  funext j
+  unfold AuxContext.digest InputIndexedOracle.shake patch
+  rw [OraclePosterior.override_unseen]
+  intro mem
+  obtain ⟨⟨i|key,l⟩,_,eq⟩ := Finset.mem_image.mp mem
+  · contradiction
+  simp only [AuxWorld.coord,Sum.inl.injEq,Prod.mk.injEq] at eq
+  exact AuxContext.head 15 tail (eq.1 ▸ AuxWorld.leading a layout key)
+
+include small single uniform in
+theorem weighted (tail : Input) (valid : PublicLeaf.Uniform zero zero t)
+    (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
+    let E := {u | AuxContext.digest (AuxContext.params 15 tail) u = a.ctx}
+    let run := event a layout codes room w (fun _ => policy) (fun _ => stage) (fun _ => rows) b
+    ∑ z, law (E ∩ run z) ≤
+      (bound a layout policy room w i stage zero base b : ENNReal) * AuxContext.risk /
+        (((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)) : ℕ) : ENNReal) *
+          Fintype.card (Mixed a layout n)) := by
+  intro E run
+  have me : MeasurableSet E := AuxContext.measurable _ _
+  have h := restricted a layout single codes room w i zero base (fun _ => policy)
+    (fun _ => stage) (fun _ => rows) b E me
+    (by simp [E,unchanged]) (fixed a layout single policy codes room w stage rows b)
+    (fun _ => joint a layout small single 0 policy codes room w i stage rows zero uniform base valid aligned b)
+  rw [lintegral_indicator me,setLIntegral_const,AuxContext.mass] at h
+  rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)),
+    mul_comm, mul_assoc]
+  exact h
+
+theorem partition_le {D : Type} [Fintype D] (key : World → D) (run : D → Set World) :
+    law {u | u ∈ run (key u)} ≤ ∑ h, law ({u | key u = h} ∩ run h) := by
+  refine (measure_mono ?_).trans (measure_biUnion_finset_le Finset.univ
+    (fun h => {u | key u = h} ∩ run h))
+  intro u hu
+  simp only [Set.mem_iUnion]
+  exact ⟨key u,Finset.mem_univ _,rfl,hu⟩
+
+include small in
+/-- Both trees use the same parameter bytes. The policy, layout and stages
+    may all depend on their digest, without a context-collision penalty. -/
+theorem contextual (tail : Input) (data : Digest → Tables r)
+    (ctx : ∀ h, (data h).ctx = h)
+    (groups : ∀ h, Layout r (order (data h)).length)
+    (one : ∀ h, ∃ j, (groups h).size j = 1)
+    (choose : Digest → Strategy P (Addr n) Leaf Digest l 0 106 p)
+    (plan : ∀ h, Slot → Trial P l → Stage T (data h) 15 n m t q)
+    (values : Digest → Slot → Trial P l → Y → Rows r m)
+    (lawRows : ∀ h j v, PublicLeaf.Uniform (fun y => blocks room w (values h j v y)) zero t)
+    (valid : PublicLeaf.Uniform zero zero t)
+    (aligned : ∀ x, PublicLeaf.Uniform (codes x) base 106) :
+    let run := fun h => event (data h) (groups h) codes room w (fun _ => choose h)
+      (fun _ => plan h) (fun _ => values h) b
+    ∑ z, law {u | u ∈ run (AuxContext.digest (AuxContext.params 15 tail) u) z} ≤
+      ∑ h, (bound (data h) (groups h) (choose h) room w i (plan h) zero base b : ENNReal) *
+        AuxContext.risk /
+        (((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H n)) : ℕ) : ENNReal) *
+          Fintype.card (Mixed (data h) (groups h) n)) := by
+  intro run
+  let key := AuxContext.digest (AuxContext.params 15 tail)
+  have per (z : Private Y X m) : law {u | u ∈ run (key u) z} ≤
+      ∑ h, law ({u | key u = h} ∩ run h z) := by
+    exact partition_le key (fun h => run h z)
+  refine (Finset.sum_le_sum (fun z _ => per z)).trans ?_
+  rw [Finset.sum_comm]
+  refine Finset.sum_le_sum fun h _ => ?_
+  have estimate := weighted (data h) (groups h) small (one h) (choose h) codes room w i
+    (plan h) (values h) zero (lawRows h) base b tail valid aligned
+  rw [show {u | AuxContext.digest (AuxContext.params 15 tail) u = (data h).ctx} =
+    {u | key u = h} by rw [ctx h]] at estimate
+  exact estimate
+
 end
 end lift_budget.AuxJoint
 
@@ -550,3 +646,8 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.probability
 #print axioms lift_budget.AuxJoint.digest
 #print axioms lift_budget.AuxJoint.fixed
+#print axioms lift_budget.AuxJoint.restricted
+#print axioms lift_budget.AuxJoint.unchanged
+#print axioms lift_budget.AuxJoint.weighted
+#print axioms lift_budget.AuxJoint.partition_le
+#print axioms lift_budget.AuxJoint.contextual
