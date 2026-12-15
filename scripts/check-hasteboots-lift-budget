@@ -1265,6 +1265,21 @@ EXTRA = [
     "WhirByteTransfer.accumulated", "WhirByteTransfer.local_bound",
     "WhirByteTransfer.fresh", "WhirByteTransfer.loss_zero",
     "WhirByteTransfer.ideal", "WhirByteTransfer.extraction",
+    "WhirByteTransfer.sum_bound",
+    "WhirScopedReplay.columns", "WhirScopedReplay.descriptor",
+    "WhirScopedReplay.resolve_eq", "WhirScopedReplay.leaf",
+    "WhirScopedReplay.projected", "WhirScopedReplay.frame",
+    "WhirScopedReplay.replay", "WhirScopedReplay.subset",
+    "WhirScopedReplay.stable", "WhirScopedReplay.stopped",
+    "WhirScopedReplay.prior", "WhirScopedReplay.report_eq",
+    "WhirScopedReplay.present", "WhirScopedReplay.restore",
+    "WhirScopedReplay.cell_eq", "WhirScopedReplay.only_stream",
+    "WhirScopedReplay.outside", "WhirScopedReplay.disjoint",
+    "WhirScopedReplay.mass", "WhirScopedReplay.restricted",
+    "WhirScopedReplay.coarser", "WhirScopedReplay.shrink",
+    "WhirScopedReplay.byte_bound", "WhirScopedReplay.accept_stable",
+    "WhirScopedReplay.failure_stable", "WhirScopedReplay.improvement",
+    "WhirScopedReplay.transfer", "WhirScopedReplay.byte_transfer",
 ]
 
 
@@ -1317,6 +1332,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.NTTRootCheck\n"
         "import FormalProof4FHE.HasteBoots.WhirStreamLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirByteTransfer\n"
+        "import FormalProof4FHE.HasteBoots.WhirScopedReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirStageOffsets\n"
         "import FormalProof4FHE.HasteBoots.WhirStageSerde\n"
         "import FormalProof4FHE.HasteBoots.WhirPlanBudget\n"
@@ -1455,6 +1471,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirStageSerde '
          'FormalProof4FHE.HasteBoots.WhirStreamLaw '
          'FormalProof4FHE.HasteBoots.WhirByteTransfer '
+         'FormalProof4FHE.HasteBoots.WhirScopedReplay '
          'FormalProof4FHE.HasteBoots.NativeGoldCoefficientsQuery '
          'FormalProof4FHE.HasteBoots.NTTRootCheck '
          'FormalProof4FHE.HasteBoots.RejectionSampling '
