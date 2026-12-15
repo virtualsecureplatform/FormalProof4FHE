@@ -259,6 +259,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRootProgram
 import all FormalProof4FHE.HasteBoots.WhirHonestRootSelector
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestRootRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestStageHistory
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16620,3 +16621,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootRisk.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRootRisk.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageHistory.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageHistory.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageHistory.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageHistory.ready
