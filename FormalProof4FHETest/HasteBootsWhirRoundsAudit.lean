@@ -89,6 +89,7 @@ import all FormalProof4FHE.HasteBoots.WhirOpenLogs
 import all FormalProof4FHE.HasteBoots.WhirPrefixCharge
 import all FormalProof4FHE.HasteBoots.WhirOpenLimit
 import all FormalProof4FHE.HasteBoots.WhirNonceSelector
+import all FormalProof4FHE.HasteBoots.WhirNonceOverlap
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12309,3 +12310,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSelector.cycle_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceSelector.cycle_exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.real' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.real
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.lost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.lost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.compact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceOverlap.cycle_compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceOverlap.cycle_compact
