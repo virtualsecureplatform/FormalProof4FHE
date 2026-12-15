@@ -162,6 +162,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestTerminalRows
 import all FormalProof4FHE.HasteBoots.WhirHonestBaseRows
 import all FormalProof4FHE.HasteBoots.WhirHonestBaseCircuit
 import all FormalProof4FHE.HasteBoots.WhirHonestPhysical
+import all FormalProof4FHE.HasteBoots.WhirHonestLayerMessages
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14943,3 +14944,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhysical.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPhysical.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.causal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.causal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.eval
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.before' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.before
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.after' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.after
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.finish
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.degree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.degree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayerMessages.checks
