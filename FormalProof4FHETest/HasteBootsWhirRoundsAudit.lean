@@ -324,6 +324,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderTape
+import all FormalProof4FHE.HasteBoots.WhirHonestReaderPlan
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17489,3 +17490,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderTape.agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderTape.agree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderPlan.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderPlan.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderPlan.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderPlan.selected
