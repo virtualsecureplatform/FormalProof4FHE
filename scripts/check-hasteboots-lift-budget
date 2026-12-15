@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestPackageRun.exact_run",
+    "WhirHonestPackageRun.data",
+    "WhirHonestPackageRun.history",
+    "WhirHonestPackageRun.payload_runs",
+    "WhirHonestPackageRun.replay",
+    "WhirHonestPackageRun.registered",
     "WhirHonestRootFamily.section_root",
     "WhirHonestRootFamily.same",
     "WhirHonestRootFamily.fixed",
@@ -3154,6 +3160,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPackageSampler\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestPackageFields\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRootFamily\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestPackageRun\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3545,6 +3552,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPackageSampler '
          'FormalProof4FHE.HasteBoots.WhirHonestPackageFields '
          'FormalProof4FHE.HasteBoots.WhirHonestRootFamily '
+         'FormalProof4FHE.HasteBoots.WhirHonestPackageRun '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
