@@ -29,6 +29,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundMachine
 import all FormalProof4FHE.HasteBoots.WhirRoundProximity
 import all FormalProof4FHE.HasteBoots.WhirRoundRecovery
 import all FormalProof4FHE.HasteBoots.WhirRoundAllocation
+import all FormalProof4FHE.HasteBoots.WhirRoundTerminal
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10790,3 +10791,36 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundAllocation.optimal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundAllocation.optimal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundTerminal.polynomial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundTerminal.polynomial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundTerminal.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundTerminal.checks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundTerminal.current' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundTerminal.current
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundTerminal.strengthened' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundTerminal.strengthened
+
+section
+open FormalProof4FHE.HasteBoots
+open WhirRoundRecovery WhirRoundAllocation
+
+example (i : Fin 4) :
+    WhirRoundProximity.minimum i = ![15565,2704,697,745] i := by
+  fin_cases i <;> decide +kernel
+
+-- Removing any single query from the candidate schedule breaks this budget.
+example (i : Fin 4) :
+    1 / 2^128 < budget (fun j => if j = i then tuned j - 1 else tuned j) := by
+  by_contra! fit
+  have le := optimal _ fit
+  fin_cases i <;> revert le <;> decide +kernel
+
+end
