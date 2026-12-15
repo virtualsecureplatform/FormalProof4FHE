@@ -100,6 +100,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLoop
 import all FormalProof4FHE.HasteBoots.WhirHonestGate
 import all FormalProof4FHE.HasteBoots.WhirGateFailure
 import all FormalProof4FHE.HasteBoots.WhirHonestFork
+import all FormalProof4FHE.HasteBoots.WhirHonestPrepare
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13809,3 +13810,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFork.opened' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFork.opened
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrepare.success' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrepare.success
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrepare.ensure_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrepare.ensure_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrepare.every' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrepare.every
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrepare.matches_root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrepare.matches_root
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrepare.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrepare.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrepare.prepared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrepare.prepared
