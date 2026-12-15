@@ -243,6 +243,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGuardedWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestSparseSource
 import all FormalProof4FHE.HasteBoots.WhirHonestSparsePadding
 import all FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe
+import all FormalProof4FHE.HasteBoots.WhirHonestRetryPosition
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16444,3 +16445,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe.roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryPosition.locate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryPosition.locate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryPosition.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryPosition.recorded
