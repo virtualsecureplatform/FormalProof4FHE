@@ -95,6 +95,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceWindow
 import all FormalProof4FHE.HasteBoots.WhirNoncePosterior
 import all FormalProof4FHE.HasteBoots.WhirNonceSparse
 import all FormalProof4FHE.HasteBoots.WhirNonceRisk
+import all FormalProof4FHE.HasteBoots.WhirNonceGrouping
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12447,3 +12448,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceRisk.interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceRisk.interval
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceGrouping.group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceGrouping.group
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceGrouping.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceGrouping.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceGrouping.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceGrouping.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceGrouping.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceGrouping.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceGrouping.cycle_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceGrouping.cycle_risk
