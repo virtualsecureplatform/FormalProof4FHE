@@ -86,6 +86,7 @@ import all FormalProof4FHE.HasteBoots.WhirCertificateInterval
 import all FormalProof4FHE.HasteBoots.WhirCertificateLimit
 import all FormalProof4FHE.HasteBoots.WhirOpenPath
 import all FormalProof4FHE.HasteBoots.WhirOpenLogs
+import all FormalProof4FHE.HasteBoots.WhirPrefixCharge
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12238,3 +12239,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLogs.charged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirOpenLogs.charged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPrefixCharge.prefix_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPrefixCharge.prefix_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPrefixCharge.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPrefixCharge.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPrefixCharge.calibrated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPrefixCharge.calibrated

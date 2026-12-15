@@ -1331,6 +1331,9 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirPrefixCharge.prefix_bound",
+    "WhirPrefixCharge.bound",
+    "WhirPrefixCharge.calibrated",
     "WhirOpenLogs.replay",
     "WhirOpenLogs.same",
     "WhirOpenLogs.cells",
@@ -2137,6 +2140,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirCertificateLimit\n"
         "import FormalProof4FHE.HasteBoots.WhirOpenPath\n"
         "import FormalProof4FHE.HasteBoots.WhirOpenLogs\n"
+        "import FormalProof4FHE.HasteBoots.WhirPrefixCharge\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2371,6 +2375,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirCertificateLimit '
          'FormalProof4FHE.HasteBoots.WhirOpenPath '
          'FormalProof4FHE.HasteBoots.WhirOpenLogs '
+         'FormalProof4FHE.HasteBoots.WhirPrefixCharge '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '
