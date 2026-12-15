@@ -9,6 +9,7 @@ import all FormalProof4FHE.HasteBoots.WhirLifetimeGuard
 import all FormalProof4FHE.HasteBoots.WhirPowRetries
 import all FormalProof4FHE.HasteBoots.WhirGroundQueries
 import all FormalProof4FHE.HasteBoots.WhirGroundLaw
+import all FormalProof4FHE.HasteBoots.WhirGroundAgreement
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10433,3 +10434,38 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirGroundLaw.agreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirGroundLaw.agreement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundAgreement.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundAgreement.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundAgreement.cosets' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundAgreement.cosets
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGroundAgreement.far' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGroundAgreement.far
+
+section
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle NativeTranscript WhirGroundAgreement WhirGroundLaw
+open MeasureTheory
+
+private theorem half_domain_bound : ((16 : ℕ) : ENNReal) / 2^5 ≤ 1 / 2 := by
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  norm_num
+
+-- The winner may select a different half of the domain on every branch.
+-- Deduplicating the openings still leaves the full exponent of 128.
+example (b q : ℕ) (tr : Transcript) (good : Choice → Finset (Fin (2^5)))
+    (cap : ∀ a, (good a).card ≤ 16) :
+    law (returned b tr q ∩ {w | ∀ j ∈ (positionsAfter 5 128 b tr q w).mergeSort.dedup,
+      j ∈ (good (winner b tr q w)).image Fin.val}) ≤ 1 / 2^128 := by
+  refine (cosets 5 128 b tr q (by decide) good (1 / 2) ?_).trans ?_
+  · intro a _ _
+    exact (ENNReal.div_le_div_right (Nat.cast_le.mpr (cap a)) _).trans half_domain_bound
+  · refine (mul_le_mul_of_nonneg_right prob_le_one zero_le).trans ?_
+    rw [one_mul,one_div,one_div,ENNReal.inv_pow]
+
+end
