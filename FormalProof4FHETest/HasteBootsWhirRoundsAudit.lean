@@ -77,6 +77,7 @@ import all FormalProof4FHE.HasteBoots.WhirStatementMiner
 import all FormalProof4FHE.HasteBoots.WhirRadixRows
 import all FormalProof4FHE.HasteBoots.WhirPbsRows
 import all FormalProof4FHE.HasteBoots.WhirPbsRotation
+import all FormalProof4FHE.HasteBoots.WhirPbsRelation
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13278,3 +13279,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRotation.read_bias' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsRotation.read_bias
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.schedule_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.schedule_run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.relation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.relation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.covers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.machine_ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.machine_ideal

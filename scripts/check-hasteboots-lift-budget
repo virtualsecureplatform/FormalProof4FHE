@@ -1734,6 +1734,15 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirPbsRelation.schedule_run",
+    "WhirPbsRelation.correct",
+    "WhirPbsRelation.output",
+    "WhirPbsRelation.relation",
+    "WhirPbsRelation.subset",
+    "WhirPbsRelation.risk",
+    "WhirPbsRelation.covers",
+    "WhirPbsRelation.machine",
+    "WhirPbsRelation.machine_ideal",
     "WhirPbsRotation.read_rotation",
     "WhirPbsRotation.read_step",
     "WhirPbsRotation.chain",
@@ -2483,6 +2492,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirRadixRows\n"
         "import FormalProof4FHE.HasteBoots.WhirPbsRows\n"
         "import FormalProof4FHE.HasteBoots.WhirPbsRotation\n"
+        "import FormalProof4FHE.HasteBoots.WhirPbsRelation\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2757,6 +2767,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirRadixRows '
          'FormalProof4FHE.HasteBoots.WhirPbsRows '
          'FormalProof4FHE.HasteBoots.WhirPbsRotation '
+         'FormalProof4FHE.HasteBoots.WhirPbsRelation '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
