@@ -1317,6 +1317,19 @@ EXTRA = [
     "WhirDeltaTransfer.charge", "WhirCausalVerifier.ledger_u64",
     "WhirCausalVerifier.ledger_limit", "WhirCausalVerifier.withStages",
     "WhirLogWitness.risk_u64",
+    "WhirJointWeights.protectAt", "WhirJointWeights.verify", "WhirJointWeights.numeric",
+    "WhirJointWeights.Simultaneous.single", "WhirJointWeights.Simultaneous.count",
+    "WhirJointWeights.Simultaneous.separate", "WhirStageRows.resolve",
+    "WhirStageTrial.protect", "WhirStageTrial.safe", "WhirStageTrial.verify",
+    "WhirStageTrial.numeric", "WhirAdaptiveStage.protect",
+    "WhirCausalStages.Plan.Fits.rows", "WhirCausalStages.Plan.Fits.admissible",
+    "WhirCausalStages.localBound", "WhirStageDimensions.queries",
+    "WhirStageDimensions.dimensions", "WhirStageDimensions.allocated",
+    "WhirStageDimensions.cursor", "WhirStageDimensions.of_routes",
+    "WhirStageDimensions.reader", "WhirTableWire.group_limit",
+    "WhirTableAudit.verified", "WhirInputAudit.verified", "WhirCheckedAudit.verified",
+    "WhirReconstructedAudit.localBound", "WhirReconstructedAudit.original",
+    "WhirReconstructedAudit.unchanged",
 ]
 
 
@@ -1372,6 +1385,10 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirScopedReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirAuxFinish\n"
         "import FormalProof4FHE.HasteBoots.WhirLogWitness\n"
+        "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
+        "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
+        "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
+        "import FormalProof4FHE.HasteBoots.WhirReconstructedAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirStageOffsets\n"
         "import FormalProof4FHE.HasteBoots.WhirStageSerde\n"
         "import FormalProof4FHE.HasteBoots.WhirPlanBudget\n"
@@ -1513,6 +1530,10 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirScopedReplay '
          'FormalProof4FHE.HasteBoots.WhirAuxFinish '
          'FormalProof4FHE.HasteBoots.WhirLogWitness '
+         'FormalProof4FHE.HasteBoots.WhirStageDimensions '
+         'FormalProof4FHE.HasteBoots.WhirTableAudit '
+         'FormalProof4FHE.HasteBoots.WhirCheckedAudit '
+         'FormalProof4FHE.HasteBoots.WhirReconstructedAudit '
          'FormalProof4FHE.HasteBoots.NativeGoldCoefficientsQuery '
          'FormalProof4FHE.HasteBoots.NTTRootCheck '
          'FormalProof4FHE.HasteBoots.RejectionSampling '
