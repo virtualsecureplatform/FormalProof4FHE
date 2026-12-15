@@ -176,6 +176,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStageReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestStageRun
 import all FormalProof4FHE.HasteBoots.WhirHonestGenerated
 import all FormalProof4FHE.HasteBoots.WhirHonestRoutes
+import all FormalProof4FHE.HasteBoots.WhirHonestStagePair
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15233,3 +15234,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRoutes.consistent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRoutes.consistent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStagePair.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStagePair.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStagePair.succeeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStagePair.succeeds
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStagePair.truthful' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStagePair.truthful
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStagePair.emitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStagePair.emitted
