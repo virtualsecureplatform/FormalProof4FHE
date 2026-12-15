@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirWinnerCost.subset",
+    "WhirWinnerCost.passing",
+    "WhirWinnerCost.factor",
+    "WhirWinnerCost.invariant",
+    "WhirWinnerCost.bound",
     "WhirNonceDiscount.subset",
     "WhirNonceDiscount.factor",
     "WhirNonceDiscount.invariant",
@@ -2379,6 +2384,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirNonceReuse\n"
         "import FormalProof4FHE.HasteBoots.WhirMinerReuse\n"
         "import FormalProof4FHE.HasteBoots.WhirNonceDiscount\n"
+        "import FormalProof4FHE.HasteBoots.WhirWinnerCost\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2639,6 +2645,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirNonceReuse '
          'FormalProof4FHE.HasteBoots.WhirMinerReuse '
          'FormalProof4FHE.HasteBoots.WhirNonceDiscount '
+         'FormalProof4FHE.HasteBoots.WhirWinnerCost '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
