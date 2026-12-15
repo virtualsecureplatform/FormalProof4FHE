@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestDeltaSampler.recorded",
+    "WhirHonestDeltaSampler.layers",
+    "WhirHonestDeltaSampler.inspect",
     "WhirHonestLookupSampler.passed",
     "WhirHonestLookupSampler.recorded",
     "WhirHonestGkrSampler.stage",
@@ -3202,6 +3205,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestGkrSweep\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGkrSampler\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLookupSampler\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3601,6 +3605,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestGkrSweep '
          'FormalProof4FHE.HasteBoots.WhirHonestGkrSampler '
          'FormalProof4FHE.HasteBoots.WhirHonestLookupSampler '
+         'FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

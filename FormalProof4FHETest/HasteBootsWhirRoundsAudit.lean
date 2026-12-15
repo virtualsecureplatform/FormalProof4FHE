@@ -202,6 +202,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGkrLayer
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrSweep
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestLookupSampler
+import all FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15779,3 +15780,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.recorded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler.recorded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler.layers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler.layers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler.inspect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler.inspect
