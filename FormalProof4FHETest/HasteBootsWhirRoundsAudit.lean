@@ -265,6 +265,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestProgress
 import all FormalProof4FHE.HasteBoots.WhirHonestFirstTry
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrProgress
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerProgress
+import all FormalProof4FHE.HasteBoots.WhirHonestFirstGuard
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16706,3 +16707,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerProgress.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerProgress.both
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFirstGuard.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFirstGuard.recorded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFirstGuard.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFirstGuard.branch

@@ -1734,6 +1734,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestFirstGuard.recorded",
+    "WhirHonestFirstGuard.branch",
     "WhirHonestProducerProgress.branch",
     "WhirHonestProducerProgress.both",
     "WhirHonestGkrProgress.series",
@@ -3481,6 +3483,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestFirstTry\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGkrProgress\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProducerProgress\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestFirstGuard\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3943,6 +3946,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestFirstTry '
          'FormalProof4FHE.HasteBoots.WhirHonestGkrProgress '
          'FormalProof4FHE.HasteBoots.WhirHonestProducerProgress '
+         'FormalProof4FHE.HasteBoots.WhirHonestFirstGuard '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
