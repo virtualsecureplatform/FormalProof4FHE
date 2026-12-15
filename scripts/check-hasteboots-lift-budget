@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestProducerPair.split",
+    "WhirHonestProducerPair.branches",
+    "WhirHonestProducerPair.exact_log",
     "WhirHonestCommitPlan.allowed",
     "WhirHonestCommitPlan.matches_roots",
     "WhirHonestCommitPlan.header_eq",
@@ -3251,6 +3254,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPathHeader\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommitPlan\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestProducerPair\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3660,6 +3664,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPathHeader '
          'FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr '
          'FormalProof4FHE.HasteBoots.WhirHonestCommitPlan '
+         'FormalProof4FHE.HasteBoots.WhirHonestProducerPair '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

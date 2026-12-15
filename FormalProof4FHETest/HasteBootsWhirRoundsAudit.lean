@@ -212,6 +212,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPackagePrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestPathHeader
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr
 import all FormalProof4FHE.HasteBoots.WhirHonestCommitPlan
+import all FormalProof4FHE.HasteBoots.WhirHonestProducerPair
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15945,3 +15946,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCommitPlan.header_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCommitPlan.header_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerPair.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerPair.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerPair.branches' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerPair.branches
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerPair.exact_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerPair.exact_log
