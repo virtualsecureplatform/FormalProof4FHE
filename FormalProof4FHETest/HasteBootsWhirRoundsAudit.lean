@@ -78,6 +78,7 @@ import all FormalProof4FHE.HasteBoots.WhirSwitchWork
 import all FormalProof4FHE.HasteBoots.WhirInputDegree
 import all FormalProof4FHE.HasteBoots.WhirDegreeWitness
 import all FormalProof4FHE.HasteBoots.WhirSharpDegree
+import all FormalProof4FHE.HasteBoots.WhirInputIncidence
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11970,3 +11971,51 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirSharpDegree.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirSharpDegree.compact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.used' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.used
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.simultaneous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.sufficient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.sufficient
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.exact_cap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.exact_cap
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.exact_degree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.exact_degree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.charge_floor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.charge_floor
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.exact_fee' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.exact_fee
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.finite' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.finite
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.sharp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.sharp
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.caps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.caps
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.work' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.work
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputIncidence.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputIncidence.risk
