@@ -315,7 +315,7 @@ theorem bridge (b : Bool) :
 def firstLoss (Y X : Type) [Fintype Y] [Fintype X] (n m p : ℕ) :=
   Fintype.card Tape * (Fintype.card X * (Fintype.card (Fin m → K) *
     (Fintype.card (Mixed a layout n) *
-      (((Fintype.card (Addr n) + p) * (order a).length +
+      (((Fintype.card (Addr n) + p) * (AuxPrior.singletons layout).card +
         MaskedGroups.pairCost layout 15 n) * Fintype.card Y))))
 
 include small uniform in

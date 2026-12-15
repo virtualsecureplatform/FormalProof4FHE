@@ -1736,7 +1736,7 @@ def main():
         "AuxQuery.labels", "AuxQuery.correct", "AuxQuery.combine", "AuxQuery.gold",
         "AuxQuery.sum", "AuxQuery.expand", "AuxQuery.probability",
         "AuxPrior.size", "AuxPrior.tag", "AuxPrior.replay", "AuxPrior.thin",
-        "AuxPrior.conflict", "AuxPrior.unchanged", "AuxPrior.involutive", "AuxPrior.bad",
+        "AuxPrior.base_only", "AuxPrior.conflict", "AuxPrior.unchanged", "AuxPrior.involutive", "AuxPrior.bad",
         "AuxPrior.exchange", "AuxPrior.hide", "AuxPrior.padded", "AuxPrior.covered",
         "AuxPrior.shared", "AuxPrior.prefix_result",
         "AuxJoint.covered", "AuxJoint.selected", "AuxJoint.restored", "AuxJoint.twice",
