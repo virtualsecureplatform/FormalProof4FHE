@@ -72,6 +72,7 @@ import all FormalProof4FHE.HasteBoots.WhirIndexMiner
 import all FormalProof4FHE.HasteBoots.WhirAcceptTransfer
 import all FormalProof4FHE.HasteBoots.WhirMinerAudit
 import all FormalProof4FHE.HasteBoots.WhirPathFactor
+import all FormalProof4FHE.HasteBoots.WhirStatement
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13149,3 +13150,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPathFactor.empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPathFactor.empty
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatement.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatement.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatement.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatement.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatement.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatement.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatement.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatement.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirStatement.calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirStatement.calls
