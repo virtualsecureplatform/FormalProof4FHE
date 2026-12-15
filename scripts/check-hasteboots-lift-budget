@@ -1317,6 +1317,12 @@ EXTRA = [
     "WhirDeltaTransfer.charge", "WhirCausalVerifier.ledger_u64",
     "WhirCausalVerifier.ledger_limit", "WhirCausalVerifier.withStages",
     "WhirLogWitness.risk_u64",
+    "WhirGuardedWitness.stage_iff", "WhirGuardedWitness.exact_check",
+    "WhirGuardedWitness.compatible", "WhirGuardedWitness.unchanged",
+    "WhirGuardedWitness.calls", "WhirGuardedWitness.missed_eq",
+    "WhirGuardedWitness.rejected", "WhirGuardedWitness.risk",
+    "WhirGuardedWitness.valid", "WhirGuardedWitness.determined",
+    "WhirGuardedWitness.mass", "WhirGuardedWitness.transfer",
     "WhirJointWeights.protectAt", "WhirJointWeights.verify", "WhirJointWeights.numeric",
     "WhirJointWeights.Simultaneous.single", "WhirJointWeights.Simultaneous.count",
     "WhirJointWeights.Simultaneous.separate", "WhirStageRows.resolve",
@@ -1394,6 +1400,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirScopedReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirAuxFinish\n"
         "import FormalProof4FHE.HasteBoots.WhirLogWitness\n"
+        "import FormalProof4FHE.HasteBoots.WhirGuardedWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1539,6 +1546,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirScopedReplay '
          'FormalProof4FHE.HasteBoots.WhirAuxFinish '
          'FormalProof4FHE.HasteBoots.WhirLogWitness '
+         'FormalProof4FHE.HasteBoots.WhirGuardedWitness '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '
