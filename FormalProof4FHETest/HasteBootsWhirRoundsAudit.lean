@@ -91,6 +91,7 @@ import all FormalProof4FHE.HasteBoots.WhirPbsFrame
 import all FormalProof4FHE.HasteBoots.WhirPbsTransfer
 import all FormalProof4FHE.HasteBoots.WhirGateHonest
 import all FormalProof4FHE.HasteBoots.WhirGateMessages
+import all FormalProof4FHE.HasteBoots.WhirGateBalance
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13632,3 +13633,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirGateMessages.start' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirGateMessages.start
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateBalance.read_blind' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateBalance.read_blind
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateBalance.read_gate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateBalance.read_gate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateBalance.gates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateBalance.gates
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateBalance.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateBalance.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateBalance.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateBalance.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateBalance.coefficients' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateBalance.coefficients
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateBalance.aux' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateBalance.aux

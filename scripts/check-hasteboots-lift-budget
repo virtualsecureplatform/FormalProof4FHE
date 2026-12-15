@@ -1734,6 +1734,13 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirGateBalance.read_blind",
+    "WhirGateBalance.read_gate",
+    "WhirGateBalance.gates",
+    "WhirGateBalance.same",
+    "WhirGateBalance.valid",
+    "WhirGateBalance.coefficients",
+    "WhirGateBalance.aux",
     "WhirGateMessages.represent",
     "WhirGateMessages.read",
     "WhirGateMessages.degree",
@@ -2582,6 +2589,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirPbsTransfer\n"
         "import FormalProof4FHE.HasteBoots.WhirGateHonest\n"
         "import FormalProof4FHE.HasteBoots.WhirGateMessages\n"
+        "import FormalProof4FHE.HasteBoots.WhirGateBalance\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2870,6 +2878,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirPbsTransfer '
          'FormalProof4FHE.HasteBoots.WhirGateHonest '
          'FormalProof4FHE.HasteBoots.WhirGateMessages '
+         'FormalProof4FHE.HasteBoots.WhirGateBalance '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
