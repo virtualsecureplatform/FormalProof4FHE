@@ -11,11 +11,71 @@ open NativeRootMessage (Digest)
 open WhirSharedMachine (history shared view seen)
 open WhirMerkleCache (keys cache mem_keys reveal reveal_eq truthful_view history_eq prefix_seen)
 open WhirMultiProof (Cache metadata plain word)
-open WhirLoggedColumns (relevant Agree)
+open WhirLiftCache (Groups Block column words)
 open WhirPacketMass (logs weight logOf)
 open WhirPreludeCases (tape)
 open WhirSharedPath (pack)
 open scoped Classical
+
+theorem read_eq {a b : Cache} {P : Type} (enc : P → Input) (fallback : P) (root : Digest)
+    (same : ∀ p, a (enc p) = b (enc p)) :
+    WhirMultiProof.resolve a enc fallback root = WhirMultiProof.resolve b enc fallback root := by
+  simp only [WhirMultiProof.resolve,same]
+
+/-- A node at depth h from the root combines the two children at that
+position. Both the level and the parent index must be in range. -/
+def branch (depth : ℕ) (x : Input) :=
+  ∃ h < depth, ∃ j < 2^h, ∃ p, x = WhirMultiProof.node (depth-h) j p
+
+theorem path {a b : Cache} {depth : ℕ} (same : ∀ x, branch depth x → a x = b x)
+    (root : Digest) (h i : ℕ) (level : h ≤ depth) (pos : i < 2^h) :
+    WhirMultiProof.frozen a root depth h i = WhirMultiProof.frozen b root depth h i := by
+  induction h generalizing i with
+  | zero => rfl
+  | succ h ih =>
+    have parent : i/2 < 2^h := by
+      rw [Nat.div_lt_iff_lt_mul (by decide)]
+      simpa only [pow_succ] using pos
+    rw [WhirMultiProof.frozen,WhirMultiProof.frozen,ih _ (by omega) parent]
+    have eq (p) := same _ ⟨h,level,i/2,parent,p,rfl⟩
+    rw [read_eq _ _ _ eq]
+
+def encoded (ctx : Digest) (r : ℕ) (x : Input) :=
+  ∃ (i : Fin (2^19)) (v : Block r 1), x = column ctx i.val v
+
+/-- A row can only read a descriptor or column of its assigned group. -/
+def table {g r : ℕ} (G : Groups g r) (x : Input) :=
+  ∃ t : Fin r, let group := G.group (G.row t).1
+               (∃ d, x = WhirLiftCache.bound group.ctx d) ∨ encoded group.ctx group.rows x
+
+theorem column_eq {a b : Cache} {ctx : Digest} {r : ℕ}
+    (nodes : ∀ x, branch 19 x → a x = b x)
+    (leaves : ∀ x, encoded ctx r x → a x = b x) (root : Digest) (i : Fin (2^19)) :
+    word (column (r := r) (k := 1) ctx) 0 a root 19 i.val =
+      word (column ctx) 0 b root 19 i.val := by
+  rw [word,word,path nodes _ _ _ le_rfl i.isLt]
+  have eq (v : Block r 1) := leaves _ ⟨i,v,rfl⟩
+  exact read_eq _ _ _ eq
+
+theorem columns {a b : Cache} {g r : ℕ} (G : Groups g r)
+    (nodes : ∀ x, branch 19 x → a x = b x)
+    (same : ∀ x, table G x → a x = b x) : words G 19 1 a = words G 19 1 b := by
+  funext t j
+  let group := G.group (G.row t).1
+  have tree : WhirLiftCache.descriptor group a = WhirLiftCache.descriptor group b := by
+    have eq (d) := same _ ⟨t,.inl ⟨d,rfl⟩⟩
+    simp only [WhirLiftCache.descriptor,WhirMultiProof.resolve,group,eq]
+  have leaf := column_eq nodes (ctx := group.ctx) (r := group.rows)
+    (fun x h => same x ⟨t,.inr h⟩)
+  dsimp only [group] at tree leaf
+  simp only [words,WhirLiftCache.blockAt,tree,leaf]
+
+theorem mask_eq {a b : Cache} {ctx : Digest}
+    (nodes : ∀ x, branch 19 x → a x = b x)
+    (leaves : ∀ x, encoded ctx 4 x → a x = b x) (root : Digest) :
+    WhirMainColumns.mask a ctx root = WhirMainColumns.mask b ctx root := by
+  funext j
+  simp only [WhirMainColumns.mask,column_eq nodes leaves]
 
 /-- Inputs used by the grouped frame. The descriptor count is a 32-bit
 field and the frame uses 15 address bits and four base elements per row. -/
@@ -24,13 +84,11 @@ def auxiliary (ctx : Digest) (x : Input) :=
   ∃ (i : Fin (2^15)) (m : Fin (2^32)) (_ : 0 < m.val)
     (v : Fin m.val → Fin (2^2) → WhirMultiProof.Raw), x = plain ctx i.val v
 
-def Same (ctx : Digest) (a b : Cache) := ∀ x, relevant x ∨ auxiliary ctx x → a x = b x
+def Same (ctx : Digest) (a b : Cache) := ∀ x, branch 15 x ∨ auxiliary ctx x → a x = b x
 
 section
 variable {a b : Cache} {ctx : Digest} (same : Same ctx a b)
 include same
-
-theorem columns : Agree a b := fun x h => same x (.inl h)
 
 theorem resolve_eq {P : Type} (enc : P → Input) (fallback : P) (root : Digest)
     (ok : ∀ p, auxiliary ctx (enc p)) :
@@ -44,7 +102,7 @@ theorem descriptor (root : Digest) : metadata ctx a root = metadata ctx b root :
 theorem leaf (root : Digest) (i : Fin (2^15)) (m : ℕ) (pos : 0 < m) (cap : m < 2^32) :
     word (fun j => plain ctx j (m := m) (n := 2^2)) 0 a root 15 i.val =
     word (fun j => plain ctx j (m := m) (n := 2^2)) 0 b root 15 i.val := by
-  rw [word,word,WhirLoggedColumns.path (columns same)]
+  rw [word,word,path (depth := 15) (fun x h => same x (.inl h)) _ _ _ le_rfl i.isLt]
   exact resolve_eq same _ _ _ fun v => .inr ⟨i,⟨m,cap⟩,pos,v,rfl⟩
 
 theorem projected (d : WhirMultiProof.Descriptor) (i : Fin (2^15)) (j : Fin (2^2)) :
@@ -82,18 +140,24 @@ theorem frame {a b : Cache} (inst : WhirSharedPath.Instance) (same : Same inst.c
   rfl
 
 
+structure Scope where
+  ctx : Digest
+  key : Input
+  final : Input → Prop
+
 variable {S R : Type} (step : S → OracleMachine.Command S R) (start : S) (q : ℕ)
-    (select : S ⊕ R → Digest × Input) {u v : World}
+    (select : S ⊕ R → Scope) {u v : World}
 
 open WhirMerkleCache (cut cut_le exists_cut)
 open WhirStoppedCache (before)
 open WhirRowSearch (streamKey)
 
 def window (w : World) :=
-  before step start q (select (history step q start w).1).2 w
+  before step start q (select (history step q start w).1).key w
 
 def needed (w : World) (x : Input) :=
-  relevant x ∨ (auxiliary (select (history step q start w).1).1 x ∧
+  (select (history step q start w).1).final x ∨
+    ((branch 15 x ∨ auxiliary (select (history step q start w).1).ctx x) ∧
     seen step x (window step start q select w) start w = true)
 
 theorem stopped (stop : ℕ → ((S ⊕ R) × List Observation) → Prop)
@@ -178,7 +242,8 @@ theorem stable {j : ℕ} (le : j ≤ q) (eq : record step start q select v = rec
 
 theorem prior (eq : record step start q select v = record step start q select u)
     (d : Digest) (tag pre : Input) (ctx : Digest)
-    (hit : select (history step q start u).1 = (ctx,streamKey d tag pre)) :
+    (hit : (select (history step q start u).1).key = streamKey d tag pre)
+    (domain : (select (history step q start u).1).ctx = ctx) :
     Same ctx (WhirCacheAgreement.oldAt step start q d tag pre v)
       (WhirCacheAgreement.oldAt step start q d tag pre u) := by
   have hist := fun j le => (stable step start q select (j := j) le eq).1
@@ -189,8 +254,8 @@ theorem prior (eq : record step start q select v = record step start q select u)
   intro x hx
   by_cases yes : seen step x (before step start q (streamKey d tag pre) u) start u = true
   · apply (stable step start q select (cut_le _ _ _ _ _) eq).2
-    rw [needed,hit,atCut]
-    exact hx.imp_right (fun a => ⟨a,yes⟩)
+    rw [needed,domain,atCut]
+    exact .inr ⟨hx,yes⟩
   · have he := hist _ (show before step start q (streamKey d tag pre) u ≤ q from cut_le _ _ _ _ _)
     unfold before at he yes
     unfold seen at yes
@@ -211,11 +276,47 @@ open WhirMainStages (Machine)
 
 open WhirLookupRegistration (Setup)
 
+
+def finalKeys {gl gr rl rr : ℕ} (left : Groups gl rl) (right : Groups gr rr)
+    (lc rc : Digest) (x : Input) :=
+  branch 19 x ∨ table left x ∨ table right x ∨ encoded lc 4 x ∨ encoded rc 4 x
+
+/-- Each existentially selected parent in the extraction report has the
+same auxiliary root as the primary output. Only that layout is needed. -/
+theorem result_eq {s : Setup} {g r : ℕ} (book : Digest → WhirRootRegistration.Entry s r)
+    (group : Digest → Groups g r) (comm : WhirCacheAgreement.Commitments)
+    (c : WhirGkrLayout.Chain s n m) (d : WhirGkrTerminal.Data s)
+    (z : WhirLiftSource.Lift c d) (a aux : WhirOtp.Memory)
+    (hist : history step q start v = history step q start u)
+    (eq : words (group (comm.roots 0)) 19 1 (cache step start q v) =
+      words (group (comm.roots 0)) 19 1 (cache step start q u)) :
+    WhirLiftFreeze.Result (WhirRootRegistration.source book (fun p => group p.aux))
+      pr step start q index v comm c d z a aux ↔
+    WhirLiftFreeze.Result (WhirRootRegistration.source book (fun p => group p.aux))
+      pr step start q index u comm c d z a aux := by
+  let src := WhirRootRegistration.source book (fun p => group p.aux)
+  unfold WhirLiftFreeze.Result
+  apply exists_congr
+  intro p
+  apply exists_congr
+  intro first
+  apply exists_congr
+  intro post
+  rw [WhirExtractionReplay.located_iff hist]
+  apply and_congr_right
+  intro loc
+  rw [loc.2.1] at eq
+  change words (src.groups p) 19 1 _ = words (src.groups p) 19 1 _ at eq
+  rw [eq]
+
 /-- The primary output determines the stopping key. On an unfinished
 or rejected primary run no accepted report is required. -/
-def eta {k : ℕ} (pr ctx : Digest) : S ⊕ Option (WhirForkVerifier.Result k) → Digest × Input
-  | .inr (some (_,_,o)) => (ctx,streamKey pr WhirSharedSumcheck.etaTag o.preEta)
-  | _ => (ctx,[])
+def eta {k gl gr rl rr : ℕ} (pr ctx : Digest) (lg : Digest → Groups gl rl)
+    (rg : Digest → Groups gr rr) (lc rc : Digest) :
+    S ⊕ Option (WhirForkVerifier.Result k) → Scope
+  | .inr (some (a,_,o)) => ⟨ctx,streamKey pr WhirSharedSumcheck.etaTag o.preEta,
+      finalKeys (lg (root a)) (rg (root a)) lc rc⟩
+  | _ => ⟨ctx,[],fun _ => False⟩
 
 section
 variable {br ks : Setup} {k gl gr rl rr pl pk : ℕ}
@@ -224,22 +325,41 @@ variable {br ks : Setup} {k gl gr rl rr pl pk : ℕ}
     (lg : Digest → WhirLiftCache.Groups gl rl) (rg : Digest → WhirLiftCache.Groups gr rr)
     (run : WhirForkExecution.Check (WhirForkVerifier.Result k))
 
-variable {q : ℕ}
+variable {q : ℕ} {lc rc : Digest}
+
+
+omit [NeZero k] in
+theorem binding_eq {a b : Cache} (lc rc : Digest)
+    (wl : (p : Parent) → WhirMainWire.Wire (lg (root p)))
+    (wr : (p : Parent) → WhirMainWire.Wire (rg (root p))) (p : Parent)
+    (same : ∀ x, finalKeys (lg (root p)) (rg (root p)) lc rc x → a x = b x) :
+    WhirWireAudit.binding l z pr reg lg rg lc rc wl wr p a ↔
+      WhirWireAudit.binding l z pr reg lg rg lc rc wl wr p b := by
+  have nodes := fun x h => same x (.inl h)
+  have left := columns (lg (root p)) nodes (fun x h => same x (.inr (.inl h)))
+  have right := columns (rg (root p)) nodes (fun x h => same x (.inr (.inr (.inl h))))
+  have ml := mask_eq (ctx := lc) nodes (fun x h => same x (.inr (.inr (.inr (.inl h)))))
+  have mr := mask_eq (ctx := rc) nodes (fun x h => same x (.inr (.inr (.inr (.inr h)))))
+  simp only [WhirWireAudit.binding,WhirMainWire.Bound,left,right,ml,mr]
 
 set_option maxHeartbeats 600000 in
 theorem report_eq
-    (eq : record (WhirRepresentative.step k) run q (eta pr ctx) v =
-      record (WhirRepresentative.step k) run q (eta pr ctx) u)
+    (eq : record (WhirRepresentative.step k) run q (eta pr ctx lg rg lc rc) v =
+      record (WhirRepresentative.step k) run q (eta pr ctx lg rg lc rc) u)
     (a : Parent) (p : Wire k) (o : Output k)
     (hit : (history (WhirRepresentative.step k) q run v).1 = .inr (some (a,p,o))) :
     ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg run v a p o ↔
     ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg run u a p o := by
   obtain ⟨hist,mem⟩ := stable _ _ _ _ (le_refl q) eq
-  have ag : Agree (cache (WhirRepresentative.step k) run q v) (cache (WhirRepresentative.step k) run q u) :=
-    fun x h => mem x (.inl h)
+  have ag (x : Input) (h : finalKeys (lg (root a)) (rg (root a)) lc rc x) :=
+    mem x (.inl (by rw [← hist,hit]; exact h))
+  have nodes := fun x h => ag x (.inl h)
+  have left := columns (lg (root a)) nodes (fun x h => ag x (.inr (.inl h)))
+  have right := columns (rg (root a)) nodes (fun x h => ag x (.inr (.inr (.inl h))))
   unfold ExtractionReport
   dsimp only
   have old := prior _ _ _ _ eq pr WhirSharedSumcheck.etaTag o.preEta ctx (by rw [← hist,hit]; rfl)
+    (by rw [← hist,hit]; rfl)
   let pub := WhirMultiplicity.publicData ctx (WhirGkrCircuit.registered (WhirTerminalMachine.design
     (WhirLiftTerminal.jobs (WhirStageReader.stages l z (packets reg)))))
   let i := WhirForkVerifier.inst pub a p (WhirForkVerifier.stage pub a p o.batch o.lin o.fold) o.beta
@@ -249,8 +369,16 @@ theorem report_eq
     intro j
     erw [descriptor old]
     rfl
-  simp only [WhirLiftFreeze.Result,WhirAddressIdentity.Proven,
-    WhirExtractionReplay.located_iff hist,WhirLoggedColumns.rows ag]
+  have L := result_eq (n := n) (m := m) (index := index) (pr := pr) (u := u) (v := v)
+    (WhirRepresentative.step k) run q
+    (WhirRootRegistration.first reg) lg i.commitments
+  have R := result_eq (n := n) (m := m) (index := index) (pr := pr) (u := u) (v := v)
+    (WhirRepresentative.step k) run q
+    (WhirRootRegistration.second reg) rg i.commitments
+  apply exists_congr
+  intro e
+  erw [L _ _ _ _ _ hist left,R _ _ _ _ _ hist right]
+  simp only [WhirAddressIdentity.Proven,WhirExtractionReplay.located_iff hist]
   rfl
 
 end
@@ -331,7 +459,7 @@ theorem added (w : World) (x : Input) (i : ℕ)
     exact Finset.mem_image.mpr ⟨i,by simpa [bytes] using small,by simp⟩
 
 /-- A key first exposed after the cutoff contributes no auxiliary completion. -/
-theorem late (w : World) (x : Input) (i : ℕ) (other : ¬ relevant x)
+theorem late (w : World) (x : Input) (i : ℕ) (other : ¬ (select (history step q start w).1).final x)
     (unseen : seen step x (window step start q select w) start w = false)
     (m : .inl (x,i) ∈ footprint (record step start q select w)) :
     .inl (x,i) ∈ footprint ((history step q start w).2.map view) := by
@@ -376,6 +504,104 @@ theorem primary (h : covered step start q select u)
     record step start q select v = record step start q select u := by
   rw [← (covered_iff step start q select u).mp h] at same
   exact congrArg Prod.snd (replay_of_same (replay step start q select) u v same)
+
+
+open WhirLoggedColumns (relevant)
+open WhirDigestFinish (entry missing full)
+
+theorem branch_relevant {depth : ℕ} {x : Input} (h : branch depth x) : relevant x := by
+  obtain ⟨_,_,_,_,_,rfl⟩ := h
+  exact .inl ⟨WhirMultiProof.node_length _ _ _,by simp [WhirMultiProof.node,List.IsPrefix]⟩
+
+theorem encoded_relevant {ctx : Digest} {r : ℕ} {x : Input} (h : encoded ctx r x) :
+    relevant x := by
+  obtain ⟨_,_,rfl⟩ := h
+  exact .inr (.inl (by simp [column,List.IsPrefix,List.append_assoc]))
+
+theorem table_relevant {g r : ℕ} {G : Groups g r} {x : Input} (h : table G x) :
+    relevant x := by
+  obtain ⟨t,h⟩ := h
+  rcases h with ⟨d,rfl⟩ | h
+  · unfold WhirLiftCache.bound
+    split
+    · exact .inr (.inr (.inl (by simp [WhirLiftCache.single,WhirLiftCache.prefixBytes,
+        List.IsPrefix,List.append_assoc])))
+    · exact .inr (.inr (.inr (by simp [WhirLiftCache.group,WhirLiftCache.prefixBytes,
+        List.IsPrefix,List.append_assoc])))
+  exact encoded_relevant h
+
+theorem final_relevant {gl gr rl rr : ℕ} {left : Groups gl rl} {right : Groups gr rr}
+    {lc rc : Digest} {x : Input} (h : finalKeys left right lc rc x) : relevant x := by
+  rcases h with h | h | h | h | h
+  · exact branch_relevant h
+  · exact table_relevant h
+  · exact table_relevant h
+  · exact encoded_relevant h
+  · exact encoded_relevant h
+
+def finished (w : World) :=
+  let obs := (history step q start w).2
+  (obs ++ (missing obs).map (entry w)).map view
+
+/-- The actual completion procedure supplies every byte of every
+exposed input selected by the column monitor. -/
+theorem fetched (w : World) (x : Input) (yes : seen step x q start w = true)
+    (rel : relevant x) (i : ℕ) (small : i < 64) :
+    .inl (x,i) ∈ footprint (finished step start q w) := by
+  let obs := (history step q start w).2
+  have found : ∃ bs, Observation.output x 0 bs ∈ finished step start q w ∧ bs.length = 64 := by
+    by_cases h : full obs x
+    · obtain ⟨bs,m,len⟩ := h
+      exact ⟨bs,by rw [finished,List.map_append]; exact List.mem_append_left _ m,len⟩
+    have m : x ∈ missing obs := List.mem_filter.mpr
+      ⟨List.mem_dedup.mpr ((mem_keys _ _).mpr yes),decide_eq_true ⟨rel,h⟩⟩
+    refine ⟨bytes w x 0 64,?_,by simp [bytes]⟩
+    rw [finished,List.map_append]
+    exact List.mem_append_right _ (List.mem_map.mpr ⟨entry w x,List.mem_map_of_mem m,rfl⟩)
+  obtain ⟨bs,m,len⟩ := found
+  exact Finset.mem_biUnion.mpr ⟨_,List.mem_toFinset.mpr m,Finset.mem_image.mpr
+    ⟨i,Finset.mem_range.mpr (len.symm ▸ small),by simp⟩⟩
+
+def earlyCovered (w : World) :=
+  ∀ x, ¬ relevant x → auxiliary (select (history step q start w).1).ctx x →
+    seen step x (window step start q select w) start w = true →
+    ∀ i < 64, .inl (x,i) ∈ footprint ((history step q start w).2.map view)
+
+theorem finished_iff (w : World)
+    (valid : ∀ x, (select (history step q start w).1).final x → relevant x) :
+    footprint (record step start q select w) ⊆ footprint (finished step start q w) ↔
+      earlyCovered step start q select w := by
+  constructor
+  · intro sub x no aux seenEarly i small
+    by_contra absent
+    have le : window step start q select w ≤ q := by unfold window before; apply cut_le
+    have m := sub ((added step start q select w x i absent).mpr
+      ⟨small,prefix_seen step start le w x seenEarly,.inr ⟨.inr aux,seenEarly⟩⟩)
+    obtain ⟨o,ho,hc⟩ := Finset.mem_biUnion.mp m
+    have obs := List.mem_toFinset.mp ho
+    rw [finished,List.map_append] at obs
+    rcases List.mem_append.mp obs with before | after
+    · exact absent (Finset.mem_biUnion.mpr ⟨o,List.mem_toFinset.mpr before,hc⟩)
+    obtain ⟨e,he,rfl⟩ := List.mem_map.mp after
+    obtain ⟨y,hy,rfl⟩ := List.mem_map.mp he
+    obtain ⟨j,_,eq⟩ := Finset.mem_image.mp hc
+    have key : y = x := congrArg Prod.fst (Sum.inl.inj eq)
+    subst y
+    exact no (of_decide_eq_true (List.mem_filter.mp hy).2).1
+  · intro early c m
+    obtain ⟨⟨x,i⟩,rfl⟩ := only_stream step start q select _ (present step start q select w) c m
+    by_cases actual : .inl (x,i) ∈ footprint ((history step q start w).2.map view)
+    · obtain ⟨o,ho,hc⟩ := Finset.mem_biUnion.mp actual
+      rw [finished,List.map_append]
+      exact Finset.mem_biUnion.mpr ⟨o,List.mem_toFinset.mpr
+        (List.mem_append_left _ (List.mem_toFinset.mp ho)),hc⟩
+    obtain ⟨small,yes,need⟩ := (added step start q select w x i actual).mp m
+    apply fetched step start q w x yes _ i small
+    rcases need with h | ⟨h | h,seenEarly⟩
+    · exact valid x h
+    · exact branch_relevant h
+    · by_contra no
+      exact actual (early x no h seenEarly i small)
 
 theorem disjoint (ls : Finset (List Observation)) (sub : ls ⊆ records step start q select) :
     Set.PairwiseDisjoint ↑ls cell := by
@@ -521,17 +747,26 @@ variable {br ks : Setup} {k gl gr rl rr pl pk : ℕ}
     (left : WhirTableInput.Side gl) (right : WhirTableInput.Side gr)
     (x y : Machine k budget) (lc rc : Digest)
 
+def active {S : Type} {k : ℕ} (rl rr : ℕ) :
+    S ⊕ Option (WhirForkVerifier.Result k) → Scope :=
+  if h : 0 < gl ∧ 0 < gr then
+    eta d ctx (groups left rl h.1) (groups right rr h.2) lc rc
+  else fun _ => ⟨ctx,[],fun _ => False⟩
+
 theorem accept_stable (a b : World)
     (same : record (WhirRepresentative.step k)
-      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget (eta d ctx) a =
+      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr) a =
       record (WhirRepresentative.step k)
-      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget (eta d ctx) b)
+      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr) b)
     (par : Parent) (p : Wire k) (o : Output k)
     (accept : Accepts l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc a par p o) :
     Accepts l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc b par p o := by
   obtain ⟨lp,rp,ok,hl,hr⟩ := (WhirInputAudit.accepted l z pow18 d budget fuel attempts
     mode reg ctx left right x y lc rc a _).mp accept
-  rw [core, dite_eq_left (show 0 < gl ∧ 0 < gr from ⟨lp,rp⟩)] at same
+  have both : 0 < gl ∧ 0 < gr := ⟨lp,rp⟩
+  rw [core,dite_eq_left both,active,dite_eq_left both] at same
   have hrun (w : World) := WhirFinishedAudit.run_eq l z pow18 d budget fuel attempts mode reg ctx
     (groups left rl lp) (groups right rr rp) x y lc rc (payload left rl lp) (payload right rr rp) w
   dsimp only at hrun
@@ -544,13 +779,16 @@ theorem accept_stable (a b : World)
   obtain ⟨hist,mem⟩ := stable _ _ _ _ (le_refl budget) same
   obtain ⟨hit,bound⟩ := (release a par p o).mp ok
   exact (release b par p o).mpr ⟨hist ▸ hit,
-      (WhirLoggedAudit.binding_iff l z d reg _ _ lc rc _ _ par (fun x h => mem x (.inl h))).mp bound⟩
+      (binding_eq (pr := d) l z reg _ _ lc rc _ _ par (fun x h =>
+        mem x (.inl (by rw [← hist,hit]; exact h)))).mp bound⟩
 
 theorem failure_stable (a b : World)
     (same : record (WhirRepresentative.step k)
-      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget (eta d ctx) a =
+      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr) a =
       record (WhirRepresentative.step k)
-      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget (eta d ctx) b)
+      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr) b)
     (h : a ∈ failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) :
     b ∈ failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc := by
   obtain ⟨par,p,o,accept,miss⟩ := h
@@ -558,7 +796,8 @@ theorem failure_stable (a b : World)
     mode reg ctx left right x y lc rc a _).mp accept
   refine ⟨par,p,o,accept_stable l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc
     a b same par p o accept,?_⟩
-  rw [core, dite_eq_left (show 0 < gl ∧ 0 < gr from ⟨lp,rp⟩)] at same
+  have both : 0 < gl ∧ 0 < gr := ⟨lp,rp⟩
+  rw [core,dite_eq_left both,active,dite_eq_left both] at same
   rintro ⟨_,_,report⟩
   have hit := (WhirPointwiseAudit.deterministic l z pow18 d budget fuel attempts mode reg ctx
     left right x y lc rc a par p o accept).2.2.1
@@ -566,7 +805,8 @@ theorem failure_stable (a b : World)
 
 theorem primary_iff (a b : World)
     (h : covered (WhirRepresentative.step k)
-      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget (eta d ctx) a)
+      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr) a)
     (same : ∀ c ∈ footprint ((history (WhirRepresentative.step k) budget
       (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) a).2.map view),
         b c = a c) :
@@ -580,8 +820,58 @@ theorem primary_iff (a b : World)
   exact ⟨fun par p o => ⟨acc a b eq.symm par p o,acc b a eq par p o⟩,
     bad a b eq.symm,bad b a eq⟩
 
+omit [NeZero k] in
+theorem active_valid {S : Type} {k : ℕ} (rl rr : ℕ) (r : S ⊕ Option (WhirForkVerifier.Result k)) :
+    ∀ x, (active d ctx left right lc rc rl rr r).final x → relevant x := by
+  intro key h
+  unfold active at h
+  split at h
+  · rcases r with _ | (_ | ⟨par,p,o⟩)
+    · exact False.elim h
+    · exact False.elim h
+    · exact final_relevant h
+  · exact False.elim h
+
+def observations (a : World) :=
+  (OracleProgram.run (WhirInputAudit.verifier l z pow18 d budget fuel attempts mode reg ctx
+    left right x y lc rc) (shared a)).run.2.map view
+
+theorem observations_eq (a : World) :
+    observations l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc a =
+    finished (WhirRepresentative.step k)
+      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget a := by
+  unfold observations WhirInputAudit.verifier core
+  split
+  next h =>
+    rw [WhirInputAudit.screened]
+    unfold WhirInputAudit.base
+    rw [WhirFinishedAudit.run_eq]
+    rfl
+  · cases budget <;> rfl
+
+theorem verifier_iff (a b : World)
+    (h : earlyCovered (WhirRepresentative.step k)
+      (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr) a)
+    (same : ∀ c ∈ footprint (observations l z pow18 d budget fuel attempts mode reg ctx
+      left right x y lc rc a), b c = a c) :
+    (∀ par p o, Accepts l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc a par p o ↔
+      Accepts l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc b par p o) ∧
+    (a ∈ failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc ↔
+      b ∈ failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) := by
+  rw [observations_eq] at same
+  have incl := (finished_iff _ _ _ _ a (active_valid d ctx left right lc rc rl rr _)).mpr h
+  have eq := congrArg Prod.snd (replay_of_same (replay (WhirRepresentative.step k)
+    (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr)) a b (fun c m => same c (incl m)))
+  have acc := accept_stable l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc
+  have bad := failure_stable l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc
+  exact ⟨fun par p o => ⟨acc a b eq.symm par p o,acc b a eq par p o⟩,
+    bad a b eq.symm,bad b a eq⟩
+
 def acceptedLogs := (records (WhirRepresentative.step k)
-    (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget (eta d ctx)).filter
+    (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr)).filter
     (fun log => ∃ a p o, Accepts l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc
       (tape log) a p o)
 
@@ -593,7 +883,8 @@ theorem improvement (μ : Measure World) (ρ : ENNReal) (finite : ρ ≠ ⊤) :
   let keep : Set World := {w | ∃ a p o,
     Accepts l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc w a p o}
   refine shrink (WhirRepresentative.step k)
-    (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget (eta d ctx) μ keep ?_ ρ finite
+    (core l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) budget
+      (active d ctx left right lc rc rl rr) μ keep ?_ ρ finite
   rintro a b same ⟨par,p,o,hit⟩
   exact ⟨par,p,o,accept_stable l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc
     a b same par p o hit⟩
