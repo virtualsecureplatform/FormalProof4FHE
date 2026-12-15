@@ -620,6 +620,70 @@ theorem contextual (tail : Input) (data : Digest → Tables r)
     {u | key u = h} by rw [ctx h]] at estimate
   exact estimate
 
+/-- A singleton is observable directly in the descriptors, before
+    constructing the list of trees in first-occurrence order. -/
+theorem singleton_iff (valid : WhirTableSlots.Valid a 1) :
+    (∃ j, (MaskedLayout.resolved a valid).size j = 1) ↔
+      ∃ i, WhirTableSlots.count a i = 1 := by
+  constructor
+  · rintro ⟨j,h⟩
+    exact ⟨MaskedLayout.rep a j,h⟩
+  · rintro ⟨i,h⟩
+    refine ⟨MaskedLayout.tree a i,?_⟩
+    exact (valid.agree _ i ((WhirTableSlots.shared a _ i).mp
+      (congrArg Fin.val (MaskedLayout.rep_tree a (MaskedLayout.tree a i))))).trans h
+
+/-- The group order depends only on descriptors. Install the sampled
+    context while retaining the layout from a single successful parse. -/
+def withContext (h : Digest) : Tables r := {a with ctx := h}
+
+theorem gold_contextual (parse : (WhirTableWire.parse a 1 r).isSome = true)
+    (one : ∃ j, WhirTableSlots.count a j = 1)
+    (tail : Input) (width vars queries bits : Usize) (x root : U64)
+    (setup : PlainLayout.setup width vars queries true = some 15)
+    (pass : DomainRoot.check x bits DomainRoot.square DomainRoot.minusOne = ok (some root))
+    (len domain : Usize) (length : len.val = 2^15) (dim : domain.val = 2^bits.val)
+    (fits : len.val ≤ domain.val) :
+    let valid := ((WhirTableWire.parsed a 1 r).mp parse).1
+    let groups := MaskedLayout.resolved a valid
+    let first : Fin r := ⟨0,valid.nonempty⟩
+    let omega := DomainRoot.value root
+    ∃ (room : PlainHiding.fold 15 ≤ bits.val) (suffix : ℕ)
+      (size : 2^15 = 2^(vars.val + PlainLayout.lanes width) + suffix),
+      queries.val*4 + 64 ≤ suffix ∧
+      ∀ (choose : Digest → Strategy P (Addr bits.val) Leaf Digest l 0 106 p)
+        (heads : Digest → Slot → Trial P l → Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F)
+        (plan : ∀ h, Slot → Trial P l → Stage T (withContext a h) 15 bits.val (2^15) queries.val q)
+        (b : Bool),
+        let enc := AuxOracle.codes room omega
+        let base := PublicLeaf.word room (by decide : 2^15 = 32280+488) omega 0
+        let empty := fun y => blocks room omega
+          (MaskedBatch.rows size (0 : Fin r → Fin (2^(vars.val + PlainLayout.lanes width)) → F) y)
+        let run := fun h => event (withContext a h) groups enc room omega (fun _ => choose h)
+          (fun _ => plan h) (fun _ j v => MaskedBatch.rows size (heads h j v)) b
+        ∑ z, law {u | u ∈ run (AuxContext.digest (AuxContext.params 15 tail) u) z} ≤
+          ∑ h, (bound (withContext a h) groups (choose h) room omega first (plan h) empty base b :
+            ENNReal) * AuxContext.risk /
+            (((Fintype.card Leaf * (Fintype.card K * Fintype.card (AuxOracle.H bits.val)) : ℕ) :
+              ENNReal) * Fintype.card (Mixed (withContext a h) groups bits.val)) := by
+  intro valid groups first omega
+  have fit := AuxOracle.address_width bits domain dim
+  rw [length,dim] at fits
+  let enc := GroupLeaf.serial (StagedFFT.inputs len domain length dim fits) (fun _ => false) omega
+  obtain ⟨room,suffix,size,space,_⟩ := AdaptiveBlocks.gold_simulator
+    (C := Unit) width vars queries bits x root setup pass enc
+  refine ⟨room,suffix,size,space,?_⟩
+  intro choose heads plan b codes base empty run
+  have rootOK := (DomainRoot.gold_accepted x root bits pass).2.2
+  have budget : (queries.val+1)*4 ≤ suffix := by omega
+  exact contextual fit codes room omega first empty base b tail (withContext a) (fun _ => rfl)
+    (fun _ => groups) (fun _ => (singleton_iff a valid).mpr one) choose plan
+    (fun h j v => MaskedBatch.rows size (heads h j v))
+    (fun h j v => MaskedBatch.row_law room omega size enc rfl rootOK budget (heads h j v))
+    (MaskedBatch.row_law room omega size enc rfl rootOK budget 0)
+    (fun y => PublicLeaf.uniform room enc (by decide : 2^15 = 32280+488) rfl rootOK
+      (by decide : (106+1)*4 ≤ 488) (AuxPad.clear y) 0)
+
 end
 end lift_budget.AuxJoint
 
@@ -651,3 +715,5 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.weighted
 #print axioms lift_budget.AuxJoint.partition_le
 #print axioms lift_budget.AuxJoint.contextual
+#print axioms lift_budget.AuxJoint.singleton_iff
+#print axioms lift_budget.AuxJoint.gold_contextual

@@ -1748,6 +1748,7 @@ def main():
         "AuxJoint.joint", "AuxJoint.gold", "AuxJoint.reset", "AuxJoint.expand",
         "AuxJoint.probability", "AuxJoint.digest", "AuxJoint.fixed",
         "AuxJoint.restricted", "AuxJoint.unchanged", "AuxJoint.weighted", "AuxJoint.partition_le", "AuxJoint.contextual",
+        "AuxJoint.singleton_iff", "AuxJoint.gold_contextual",
         "AuxLate.run_tail", "AuxLate.run", "AuxLate.total", "AuxLate.replace",
         "AuxLate.result", "AuxLate.independent", "AuxLate.transfer", "LateWire.agree",
         "LateWire.project_play", "LateWire.correct", "LateWire.simulate", "LateWire.bridge",
