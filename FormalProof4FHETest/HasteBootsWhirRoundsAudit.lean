@@ -294,6 +294,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRegistryWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestRegistryComplete
 import all FormalProof4FHE.HasteBoots.WhirHonestSeedRows
 import all FormalProof4FHE.HasteBoots.WhirHonestSeedReader
+import all FormalProof4FHE.HasteBoots.WhirHonestSeedRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17083,3 +17084,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeedReader.configured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSeedReader.configured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeedRisk.configured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeedRisk.configured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeedRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeedRisk.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSeedRisk.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSeedRisk.single
