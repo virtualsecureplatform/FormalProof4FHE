@@ -279,6 +279,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAddress
 import all FormalProof4FHE.HasteBoots.WhirHonestRechain
 import all FormalProof4FHE.HasteBoots.WhirHonestChainPosition
 import all FormalProof4FHE.HasteBoots.WhirHonestRefresh
+import all FormalProof4FHE.HasteBoots.WhirHonestMatch
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16904,3 +16905,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRefresh.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRefresh.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatch.program' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMatch.program
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatch.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMatch.ready
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatch.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMatch.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatch.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMatch.replay

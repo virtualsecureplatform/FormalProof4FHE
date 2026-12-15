@@ -1734,6 +1734,10 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestMatch.program",
+    "WhirHonestMatch.ready",
+    "WhirHonestMatch.fits",
+    "WhirHonestMatch.replay",
     "WhirHonestRefresh.plans",
     "WhirHonestRefresh.installed",
     "WhirHonestChainPosition.branch",
@@ -3541,6 +3545,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestRechain\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestChainPosition\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRefresh\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMatch\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4017,6 +4022,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestRechain '
          'FormalProof4FHE.HasteBoots.WhirHonestChainPosition '
          'FormalProof4FHE.HasteBoots.WhirHonestRefresh '
+         'FormalProof4FHE.HasteBoots.WhirHonestMatch '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
