@@ -115,6 +115,7 @@ import all FormalProof4FHE.HasteBoots.WhirFinalCode
 import all FormalProof4FHE.HasteBoots.WhirHonestExecute
 import all FormalProof4FHE.HasteBoots.WhirHonestWeights
 import all FormalProof4FHE.HasteBoots.WhirHonestTerminal
+import all FormalProof4FHE.HasteBoots.WhirHonestShift
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14124,3 +14125,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminal.continuation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminal.continuation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShift.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestShift.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShift.queried' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestShift.queried
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShift.state_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestShift.state_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShift.shifted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestShift.shifted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShift.cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestShift.cell
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShift.extension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestShift.extension
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShift.carry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestShift.carry
