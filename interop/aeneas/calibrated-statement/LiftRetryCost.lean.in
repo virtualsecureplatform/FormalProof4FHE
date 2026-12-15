@@ -1,0 +1,126 @@
+namespace lift_budget.FieldDraw
+open FormalProof4FHE.HasteBoots OracleSpec OracleComp RejectionSampling
+open scoped Classical BigOperators
+noncomputable section
+
+/-- Keep the count of consumed words observable, including rejected attempts. -/
+theorem timed_succ {A : Type} [DecidableEq A] [Fintype A] [SampleableType A]
+    (accepted : Finset A) (event : ℕ → A → Prop) (fuel : ℕ) :
+    Pr{let result ← runPrefix accepted (fuel + 1)}[result.1.elim False (event result.2.length)] =
+      hit accepted (event 1) +
+        reject accepted * Pr{let result ← runPrefix accepted fuel}[result.1.elim False (event (result.2.length + 1))] := by
+  rw [runPrefix, prEvent_bind_eq_tsum, tsum_fintype]
+  have step : ∀ candidate : A,
+      Pr{let result ← (if candidate ∈ accepted then pure (some candidate, [candidate])
+        else (fun result => (result.1, candidate :: result.2)) <$> runPrefix accepted fuel)}[result.1.elim False (event result.2.length)] =
+      if candidate ∈ accepted then (if event 1 candidate then 1 else 0)
+      else Pr{let result ← runPrefix accepted fuel}[result.1.elim False (event (result.2.length + 1))] := by
+    intro candidate
+    by_cases member : candidate ∈ accepted <;> simp [member, prEvent_norm]
+  simp_rw [SampleableType.prEvent_uniformSample_eq_singleton, step]
+  simp_rw [mul_ite, mul_one, mul_zero]
+  rw [Finset.sum_ite]
+  simp only [← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.univ_inter,
+    Finset.sum_const, nsmul_eq_mul]
+  rw [hit, reject, SampleableType.prEvent_uniformSample, SampleableType.prEvent_uniformSample]
+  simp only [div_eq_mul_inv]
+  have same : (Finset.univ.filter (fun x : A => x ∈ accepted ∧ event 1 x)) = accepted.filter (event 1) := by
+    ext x
+    simp
+  rw [same]
+  congr 1
+  ac_rfl
+
+
+
+theorem timed {A : Type} [DecidableEq A] [Fintype A] [SampleableType A]
+    (s : Finset A) (event : ℕ → A → Prop) (fuel : ℕ) :
+    Pr{let r ← runPrefix s fuel}[r.1.elim False (event r.2.length)] =
+      ∑ i ∈ Finset.range fuel, reject s ^ i * hit s (event (i+1)) := by
+  induction fuel generalizing event with
+  | zero => simp [runPrefix, prEvent_norm]
+  | succ fuel ih =>
+    rw [timed_succ, ih (fun j => event (j+1)), Finset.sum_range_succ']
+    simp only [pow_zero,one_mul,pow_succ',mul_assoc,Finset.mul_sum,add_comm]
+
+theorem rejection {m p k : ℕ} [NeZero m] (hp : 0 < p) (bal : Balanced m p k) :
+    reject (accepted m p) = ((m - p*k : ℕ) : ENNReal) / m := by
+  have size : (accepted m p).card = p*k := by
+    simpa using counts hp bal (fun _ => True)
+  have h := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+    (fun x => x ∈ accepted m p)
+  simp only [Finset.filter_mem_eq_inter,Finset.univ_inter,size,Finset.card_univ,Fintype.card_fin] at h
+  rw [reject,SampleableType.prEvent_uniformSample,Fintype.card_fin,← Nat.eq_sub_of_add_eq' h]
+
+/-- Exact joint law of the consumed word count and returned residue. -/
+theorem timed_law {m p k : ℕ} [NeZero m] (hp : 0 < p) (bal : Balanced m p k)
+    (fuel : ℕ) (event : ℕ → ℕ → Prop) :
+    Pr{let r ← runPrefix (accepted m p) fuel}[
+      r.1.elim False (fun x => event r.2.length (high p x))] =
+      ∑ i ∈ Finset.range fuel, (((m - p*k : ℕ) : ENNReal) / m) ^ i *
+        ((((Finset.range p).filter (event (i+1))).card * k : ℕ) : ENNReal) / m := by
+  rw [timed _ (fun j x => event j (high p x)),rejection hp bal]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [hit_fraction,counts hp bal,Fintype.card_fin,mul_div_assoc]
+
+/-- Any event on the number of words, restricted to successful returns,
+    leaves the residue law uniform. No division by a possibly zero mass. -/
+theorem length_uniform {m p k : ℕ} [NeZero m] (hp : 0 < p) (bal : Balanced m p k)
+    (fuel : ℕ) (time ev : ℕ → Prop) :
+    Pr{let r ← runPrefix (accepted m p) fuel}[
+      r.1.elim False (fun x => time r.2.length ∧ ev (high p x))] =
+    Pr{let r ← runPrefix (accepted m p) fuel}[
+      r.1.elim False (fun _ => time r.2.length)] *
+        (((Finset.range p).filter ev).card : ENNReal) / p := by
+  rw [timed_law hp bal fuel (fun j y => time j ∧ ev y),
+    timed_law hp bal fuel (fun j _ => time j), div_eq_mul_inv _ (p : ENNReal), Finset.sum_mul, Finset.sum_mul]
+  apply Finset.sum_congr rfl
+  intro i _
+  by_cases h : time (i+1)
+  · simp only [h,true_and,Finset.filter_true,Finset.card_range,Nat.cast_mul,div_eq_mul_inv]
+    have pos : (p : ENNReal) ≠ 0 := by exact_mod_cast hp.ne'
+    rw [show ∀ a b c d e : ENNReal, a * (b*c) * d * e * b⁻¹ =
+        a * (e*c) * d * (b*b⁻¹) from fun _ _ _ _ _ => by ac_rfl,
+      ENNReal.mul_inv_cancel pos (by simp), mul_one]
+  · simp [h]
+
+theorem retry_cost {m p k : ℕ} [NeZero m] (hp : 0 < p) (bal : Balanced m p k)
+    (fuel : ℕ) :
+    Pr{let r ← runPrefix (accepted m p) fuel}[r.1 = none] =
+        (((m - p*k : ℕ) : ENNReal) / m) ^ fuel ∧
+    totalExpectedAttempts (accepted m p) = (m : ENNReal) / (p*k : ℕ) := by
+  have size : (accepted m p).card = p*k := by
+    simpa using counts hp bal (fun _ => True)
+  rw [suspended_probability,rejection hp bal,totalExpectedAttempts_fraction,size,Fintype.card_fin]
+  exact ⟨rfl,rfl⟩
+
+theorem gold_cost (fuel : ℕ) :
+    Pr{let r ← runPrefix (accepted 18446744073709551616 18446744069414584321) fuel}[r.1 = none] =
+        ((4294967295 : ENNReal) / 18446744073709551616) ^ fuel ∧
+    totalExpectedAttempts (accepted 18446744073709551616 18446744069414584321) =
+        (18446744073709551616 : ENNReal) / 18446744069414584321 := by
+  have h := retry_cost (by decide) gold_balanced fuel
+  norm_num at h
+  exact h
+
+theorem baby_cost (fuel : ℕ) :
+    Pr{let r ← runPrefix (accepted 4294967296 2013265921) fuel}[r.1 = none] =
+        ((268435454 : ENNReal) / 4294967296) ^ fuel ∧
+    totalExpectedAttempts (accepted 4294967296 2013265921) =
+        (4294967296 : ENNReal) / 4026531842 := by
+  have h := retry_cost (by decide) baby_balanced fuel
+  norm_num at h
+  exact h
+
+end
+end lift_budget.FieldDraw
+
+#print axioms lift_budget.FieldDraw.timed_succ
+#print axioms lift_budget.FieldDraw.timed
+#print axioms lift_budget.FieldDraw.rejection
+#print axioms lift_budget.FieldDraw.timed_law
+#print axioms lift_budget.FieldDraw.length_uniform
+#print axioms lift_budget.FieldDraw.retry_cost
+#print axioms lift_budget.FieldDraw.gold_cost
+#print axioms lift_budget.FieldDraw.baby_cost

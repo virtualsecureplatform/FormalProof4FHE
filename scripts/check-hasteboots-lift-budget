@@ -1429,6 +1429,7 @@ def main():
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
+      + "\n" + proof.with_name("LiftRetryCost.lean.in").read_text()
       + "\n" + proof.with_name("LiftExtensionDraw.lean.in").read_text()
       + "\n" + proof.with_name("LiftCheckedOffsets.lean.in").read_text()
       + "\n" + "".join(f"#print axioms FormalProof4FHE.HasteBoots.{name}\n" for name in EXTRA))
@@ -1849,6 +1850,9 @@ def main():
         "FieldDraw.gold_exact", "FieldDraw.baby_exact", "FieldDraw.law_uniform",
         "FieldDraw.gold_uniform", "FieldDraw.baby_uniform", "FieldDraw.first_exact",
         "FieldDraw.prefix_run", "FieldDraw.gold_value", "FieldDraw.baby_value",
+        "FieldDraw.timed_succ", "FieldDraw.timed", "FieldDraw.rejection",
+        "FieldDraw.timed_law", "FieldDraw.length_uniform", "FieldDraw.retry_cost",
+        "FieldDraw.gold_cost", "FieldDraw.baby_cost",
         "ExtensionDraw.loop_exact", "ExtensionDraw.exact_draw", "ExtensionDraw.feed_exact",
         "ExtensionDraw.from_words", "ExtensionDraw.uniform_product", "ExtensionDraw.output_uniform",
         "ExtensionDraw.baby_injective", "ExtensionDraw.gold_extension", "ExtensionDraw.baby_extension",
