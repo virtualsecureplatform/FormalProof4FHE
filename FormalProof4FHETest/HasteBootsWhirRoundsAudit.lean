@@ -140,6 +140,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMultiplicity
 import all FormalProof4FHE.HasteBoots.WhirHonestRegistered
 import all FormalProof4FHE.HasteBoots.WhirHonestRepetitions
 import all FormalProof4FHE.HasteBoots.WhirHonestColumns
+import all FormalProof4FHE.HasteBoots.WhirHonestCounts
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14509,3 +14510,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestColumns.denominator' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestColumns.denominator
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCounts.cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCounts.cell
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCounts.weighted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCounts.weighted
