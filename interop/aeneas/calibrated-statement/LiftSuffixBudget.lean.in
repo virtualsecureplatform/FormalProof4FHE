@@ -1,0 +1,189 @@
+namespace lift_budget.SuffixBudget
+open FormalProof4FHE.HasteBoots
+open RawLeaf WordTape
+open scoped Classical
+noncomputable section
+
+theorem rejected_count {m p k : ℕ} (hp : 0 < p) (bal : FieldDraw.Balanced m p k) :
+    count (residue (m := m) p) none = m - p*k := by
+  have size : (FieldDraw.accepted m p).card = p*k := by
+    simpa using FieldDraw.counts hp bal (fun _ => True)
+  have h := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+    (fun x => x ∈ FieldDraw.accepted m p)
+  simp only [Finset.filter_mem_eq_inter,Finset.univ_inter,size,Finset.card_univ,Fintype.card_fin] at h
+  have e : (Finset.univ.filter fun x : Fin m => residue p x = none) =
+      (Finset.univ.filter fun x => x ∉ FieldDraw.accepted m p) := by
+    ext x
+    simp [residue]
+  rw [count,e]
+  omega
+
+theorem rejected : count gold none = 4294967295 :=
+  rejected_count (by decide) FieldDraw.gold_balanced
+
+abbrev rho (f s : ℕ) := (decoder f s).fraction
+
+theorem formula (f s : ℕ) :
+    rho f s = (18446744069414584321 : ℚ)^s *
+      ways 4294967295 1 18446744073709551616 f s / (18446744073709551616 : ℚ)^f := by
+  have k : Fintype.card StagedFFT.F = 18446744069414584321 := by
+    exact ZMod.card NativeFields.goldilocksModulus
+  unfold rho Decoder.fraction
+  simp only [decoder,rejected,Fintype.card_fun,Fintype.card_fin,k,Word,Nat.cast_pow,Nat.cast_ofNat]
+
+def q : ℚ := 4294967295 / 18446744073709551616
+
+theorem arithmetic (a b u v : ℚ) :
+    1 - (a * 18446744069414584321) * (4294967295*u + 1*v) /
+        (b * 18446744073709551616) =
+      q * (1 - (a * 18446744069414584321)*u/b) + (1-q)*(1 - a*v/b) := by
+  unfold q
+  simp only [div_eq_mul_inv,mul_inv_rev]
+  ring
+
+theorem recur (f s : ℕ) :
+    1 - rho (f+1) (s+1) = q * (1 - rho f (s+1)) + (1-q) * (1 - rho f s) := by
+  rw [formula,formula,formula,ways]
+  simp only [pow_succ,Nat.cast_add,Nat.cast_mul,Nat.cast_one,Nat.cast_ofNat]
+  exact arithmetic _ _ _ _
+
+section
+variable (rho : ℕ → ℕ → ℚ) (q : ℚ)
+variable (empty : ∀ n, rho n 0 = 1) (none : ∀ s, rho 0 (s+1) = 0)
+  (recur : ∀ f s, 1 - rho (f+1) (s+1) = q * (1 - rho f (s+1)) + (1-q) * (1 - rho f s))
+  (hq : 0 ≤ q) (hp : 0 ≤ 1-q)
+include empty none recur hq hp in
+
+/-- Exponential moment bound for the number of rejected words.
+    The extra factor of z accounts for the first word beyond the slack. -/
+theorem weighted (z : ℚ) (hz : 1 ≤ z) (f s : ℕ) :
+    z^(f+1) * (1 - rho f s) ≤ z^s * (1 + q*(z-1))^f := by
+  have pos : 0 < z := by linarith
+  have hbase : 0 ≤ 1 + q*(z-1) := by have := sub_nonneg.mpr hz; positivity
+  induction f generalizing s with
+  | zero =>
+    cases s with
+    | zero => simp [empty]
+    | succ s =>
+      rw [none]
+      rw [sub_zero,mul_one,pow_zero,mul_one,Nat.zero_add,pow_one]
+      exact le_self_pow₀ hz (by omega)
+  | succ f ih =>
+    cases s with
+    | zero => rw [empty,sub_self,mul_zero]; positivity
+    | succ s =>
+      rw [recur]
+      calc
+        _ = z*q*(z^(f+1)*(1-rho f (s+1))) +
+            z*(1-q)*(z^(f+1)*(1-rho f s)) := by ring
+        _ ≤ z*q*(z^(s+1)*(1+q*(z-1))^f) +
+            z*(1-q)*(z^s*(1+q*(z-1))^f) :=
+          add_le_add (mul_le_mul_of_nonneg_left (ih _) (by positivity))
+            (mul_le_mul_of_nonneg_left (ih _) (by positivity))
+        _ = _ := by ring
+
+theorem growth (a : ℚ) (ha : 0 ≤ a) (f : ℕ) (fit : 2 * f * a ≤ 1) :
+    (1 + a)^f ≤ 2 := by
+  suffices (1+a)^f ≤ 1+2*f*a by linarith
+  induction f with
+  | zero => simp
+  | succ f ih =>
+    rw [Nat.cast_succ] at fit ⊢
+    have h : 2*f*a ≤ (1 : ℚ) := by linarith
+    rw [pow_succ]
+    exact (mul_le_mul_of_nonneg_right (ih h) (by positivity : 0 ≤ 1+a)).trans
+      (by nlinarith only [mul_le_mul_of_nonneg_right h ha])
+
+include empty none recur hq hp in
+theorem per_row (hqmax : q ≤ 1 / 4294967296) (z : ℚ) (hz : 2 ≤ z) (s r : ℕ)
+    (fit : 2 * ((s+r : ℕ) : ℚ) * (z-1) ≤ 4294967296) :
+    1 - rho (s+r) s ≤ 1 / z^r := by
+  have h : 1 ≤ z := by linarith
+  have pos : 0 < z := by linarith
+  have a : 0 ≤ q * (z-1) := mul_nonneg hq (sub_nonneg.mpr h)
+  have mass : 2 * ((s+r : ℕ) : ℚ) * (q * (z-1)) ≤ 1 := by
+    have b := mul_le_mul_of_nonneg_left hqmax
+      (show 0 ≤ 2 * ((s+r : ℕ) : ℚ) * (z-1) from mul_nonneg (by positivity) (sub_nonneg.mpr h))
+    linarith only [fit,b]
+  have b := (weighted rho q empty none recur hq hp z h (s+r) s).trans
+    (mul_le_mul_of_nonneg_left (growth _ a _ mass) (by positivity))
+  apply (mul_le_mul_iff_right₀ (show 0 < z^(s+r+1) by positivity)).mp
+  refine b.trans ?_
+  rw [pow_succ,pow_add]
+  calc
+    _ ≤ z^s * z := mul_le_mul_of_nonneg_left hz (by positivity)
+    _ = _ := by field_simp
+
+end
+
+theorem batch (x : ℚ) (pos : 0 ≤ x) (L : ℕ) :
+    1 - x^L ≤ L * (1 - x) := by
+  have h := one_add_mul_le_pow (show -2 ≤ x-1 by linarith) L
+  rw [show 1+(x-1) = x by ring] at h
+  linarith
+
+theorem security (x : ℚ) (pos : 0 ≤ x) (r a bits L : ℕ)
+    (bound : 1-x ≤ 1 / ((2:ℚ)^a)^r)
+    (budget : L * 2^bits ≤ 2^(a*r)) :
+    1 - x^L ≤ 1 / (2:ℚ)^bits := by
+  apply (batch x pos L).trans
+  refine (mul_le_mul_of_nonneg_left bound (Nat.cast_nonneg L)).trans ?_
+  rw [← mul_div_assoc,mul_one,← pow_mul,div_le_div_iff₀ (by positivity) (by positivity),one_mul]
+  exact_mod_cast budget
+
+/-- The two integer checks charge for all rows and require no evaluation
+    of the tape recurrence at production sizes. -/
+theorem bits (s r a target L : ℕ) (base : 1 ≤ a)
+    (fit : 2 * (s+r) * (2^a - 1) ≤ 4294967296)
+    (budget : L * 2^target ≤ 2^(a*r)) :
+    1 - rho (s+r) s ^ L ≤ 1 / (2:ℚ)^target := by
+  have empty (f : ℕ) : rho f 0 = 1 := by
+    rw [formula,ways,pow_zero,one_mul,Nat.cast_pow,Nat.cast_ofNat,div_self (by positivity)]
+  have none (n : ℕ) : rho 0 (n+1) = 0 := by
+    rw [formula,ways,Nat.cast_zero,mul_zero,zero_div]
+  have h : (2:ℚ) ≤ 2^a := le_self_pow₀ (by norm_num) (by omega)
+  have hw : 2 * ((s+r : ℕ) : ℚ) * ((2:ℚ)^a-1) ≤ 4294967296 := by
+    have h1 : 1 ≤ (2:ℕ)^a := Nat.succ_le_of_lt (by positivity)
+    have hf : ((2 * (s+r) * (2^a - 1) : ℕ) : ℚ) ≤ 4294967296 := by exact_mod_cast fit
+    rw [Nat.cast_mul,Nat.cast_mul,Nat.cast_sub h1,Nat.cast_pow,Nat.cast_one,Nat.cast_ofNat] at hf
+    exact hf
+  have pos : 0 ≤ rho (s+r) s := by rw [formula]; positivity
+  exact security _ pos r a target L
+    (per_row rho q empty none recur (by norm_num [q]) (by norm_num [q])
+      (by norm_num [q]) _ h s r hw) budget
+
+theorem upto_20 {s L : ℕ} (size : s ≤ 2^20) (rows : L ≤ 2^32) :
+    1 - rho (s+15) s ^ L ≤ 1 / (2:ℚ)^128 := by
+  apply bits s 15 11 128 L (by decide)
+  · omega
+  · omega
+
+theorem upto_24 {s L : ℕ} (size : s ≤ 2^24) (rows : L ≤ 2^32) :
+    1 - rho (s+23) s ^ L ≤ 1 / (2:ℚ)^128 := by
+  apply bits s 23 7 128 L (by decide)
+  · omega
+  · omega
+
+theorem upto_30 {s L : ℕ} (size : s ≤ 2^30) (rows : L ≤ 2^32) :
+    1 - rho (s+160) s ^ L ≤ 1 / (2:ℚ)^128 := by
+  apply bits s 160 1 128 L (by decide)
+  · omega
+  · omega
+
+end
+end lift_budget.SuffixBudget
+
+#print axioms lift_budget.SuffixBudget.rejected_count
+#print axioms lift_budget.SuffixBudget.rejected
+#print axioms lift_budget.SuffixBudget.formula
+#print axioms lift_budget.SuffixBudget.arithmetic
+#print axioms lift_budget.SuffixBudget.recur
+#print axioms lift_budget.SuffixBudget.weighted
+#print axioms lift_budget.SuffixBudget.growth
+#print axioms lift_budget.SuffixBudget.per_row
+#print axioms lift_budget.SuffixBudget.batch
+#print axioms lift_budget.SuffixBudget.security
+#print axioms lift_budget.SuffixBudget.bits
+#print axioms lift_budget.SuffixBudget.upto_20
+#print axioms lift_budget.SuffixBudget.upto_24
+#print axioms lift_budget.SuffixBudget.upto_30
