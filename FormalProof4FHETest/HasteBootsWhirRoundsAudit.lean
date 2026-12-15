@@ -70,6 +70,7 @@ import all FormalProof4FHE.HasteBoots.WhirDisclosure
 import all FormalProof4FHE.HasteBoots.WhirAdaptivePool
 import all FormalProof4FHE.HasteBoots.WhirLiveSelector
 import all FormalProof4FHE.HasteBoots.WhirForcedSelection
+import all FormalProof4FHE.HasteBoots.WhirForcedLifetime
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11662,3 +11663,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.residual_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.residual_unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.active_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.active_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.increasing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.increasing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.sharper' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.sharper
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.exact_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.exact_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.failure
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.exact_joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.exact_joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.expected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.expected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedLifetime.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedLifetime.guarded
