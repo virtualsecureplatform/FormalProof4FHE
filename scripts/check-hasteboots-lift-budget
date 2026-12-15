@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestGenerated.safe",
+    "WhirHonestGenerated.pair",
+    "WhirHonestGenerated.messages",
+    "WhirHonestGenerated.verified",
+    "WhirHonestGenerated.grouped",
+    "WhirHonestGenerated.single",
     "WhirHonestStageRun.framing",
     "WhirHonestStageRun.draws",
     "WhirHonestStageRun.frames",
@@ -3035,6 +3041,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStageFailure\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStageReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStageRun\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGenerated\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3406,6 +3413,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStageFailure '
          'FormalProof4FHE.HasteBoots.WhirHonestStageReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestStageRun '
+         'FormalProof4FHE.HasteBoots.WhirHonestGenerated '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
