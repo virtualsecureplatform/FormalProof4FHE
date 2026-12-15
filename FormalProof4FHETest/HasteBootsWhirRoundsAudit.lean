@@ -177,6 +177,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStageRun
 import all FormalProof4FHE.HasteBoots.WhirHonestGenerated
 import all FormalProof4FHE.HasteBoots.WhirHonestRoutes
 import all FormalProof4FHE.HasteBoots.WhirHonestStagePair
+import all FormalProof4FHE.HasteBoots.WhirHonestPrelude
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15250,3 +15251,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStagePair.emitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStagePair.emitted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrelude.retries' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrelude.retries
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrelude.transcript' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrelude.transcript
