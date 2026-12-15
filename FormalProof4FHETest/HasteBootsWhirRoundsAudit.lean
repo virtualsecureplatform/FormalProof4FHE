@@ -11,6 +11,7 @@ import all FormalProof4FHE.HasteBoots.WhirGroundQueries
 import all FormalProof4FHE.HasteBoots.WhirGroundLaw
 import all FormalProof4FHE.HasteBoots.WhirGroundAgreement
 import all FormalProof4FHE.HasteBoots.WhirPartialQueries
+import all FormalProof4FHE.HasteBoots.WhirQueryBits
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10482,3 +10483,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPartialQueries.exact_small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPartialQueries.exact_small
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirQueryBits.chance_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirQueryBits.chance_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirQueryBits.capped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirQueryBits.capped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirQueryBits.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirQueryBits.bound
