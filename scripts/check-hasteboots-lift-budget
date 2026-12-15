@@ -1357,7 +1357,13 @@ EXTRA = [
     "WhirSelectorView.risk", "WhirSelectorView.by_log",
     "WhirSelectorView.supported", "WhirSelectorView.comparison",
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
+    "WhirRoundCheck.passes_iff",
+    "WhirRoundCheck.local_price",
+    "WhirRoundCheck.bound",
+    "WhirRoundCheck.cap",
+    "WhirRoundCheck.small",
     "WhirRoundProduct.rate_le",
+    "WhirRoundProduct.fresh_word",
     "WhirRoundProduct.free",
     "WhirRoundProduct.step",
     "WhirRoundProduct.product",
@@ -1667,6 +1673,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirRoundCompletion\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundDistribution\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundProduct\n"
+        "import FormalProof4FHE.HasteBoots.WhirRoundCheck\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -1835,6 +1842,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirRoundCompletion '
          'FormalProof4FHE.HasteBoots.WhirRoundDistribution '
          'FormalProof4FHE.HasteBoots.WhirRoundProduct '
+         'FormalProof4FHE.HasteBoots.WhirRoundCheck '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

@@ -35,16 +35,19 @@ def cost : Schedule → ENNReal
 def prior := prefixRun c (total plan)
 def keep (z : State × Result) := z.1.agree
 
-theorem free (l : WhirLogSelection.Trace) (hl : l ∈ accepted (prior c plan) keep) :
-    c.count ≤ freeCount c.bits l (key c (WhirLogSelection.chosen (prior c plan) l)) c.count := by
+theorem fresh_word {select : State × Result → Prop} (l : WhirLogSelection.Trace)
+    (hl : l ∈ accepted (prior c plan) select) (i : Fin c.count) :
+    WhirPartialQueries.fresh c.bits l (key c (WhirLogSelection.chosen (prior c plan) l)) i := by
   have eq : path (prior c plan) (tape l) = l :=
     (on_path _ _ (Finset.mem_filter.mp hl).1 _).mp (fun _ _ => rfl)
   have no : key c (WhirLogSelection.chosen (prior c plan) l) ∉
       WhirMerkleCache.keys (path (prior c plan) (tape l)) := fresh c plan (tape l)
   rw [eq] at no
-  have all (i : Fin c.count) :
-      WhirPartialQueries.fresh c.bits l (key c (WhirLogSelection.chosen (prior c plan) l)) i :=
-    fun _ _ m => no (WhirAdaptiveInputs.touched _ _ _ m)
+  exact fun _ _ m => no (WhirAdaptiveInputs.touched _ _ _ m)
+
+theorem free (l : WhirLogSelection.Trace) (hl : l ∈ accepted (prior c plan) keep) :
+    c.count ≤ freeCount c.bits l (key c (WhirLogSelection.chosen (prior c plan) l)) c.count := by
+  have all := fresh_word c plan l hl
   simp [freeCount,all]
 
 theorem step :

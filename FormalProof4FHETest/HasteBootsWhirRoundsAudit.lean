@@ -18,6 +18,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundSequence
 import all FormalProof4FHE.HasteBoots.WhirRoundCompletion
 import all FormalProof4FHE.HasteBoots.WhirRoundDistribution
 import all FormalProof4FHE.HasteBoots.WhirRoundProduct
+import all FormalProof4FHE.HasteBoots.WhirRoundCheck
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10615,3 +10616,15 @@ example (p : Input) (d : NativeRootMessage.Digest) (a b : Round)
   simp only [← pow_add,n,one_div,ENNReal.inv_pow,le_refl]
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCheck.passes_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCheck.passes_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCheck.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCheck.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCheck.small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundCheck.small
