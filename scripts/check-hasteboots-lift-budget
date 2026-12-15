@@ -1331,6 +1331,17 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirForcedSelection.cover",
+    "WhirForcedSelection.measurable",
+    "WhirForcedSelection.mass",
+    "WhirForcedSelection.condition",
+    "WhirForcedSelection.live_iff",
+    "WhirForcedSelection.subset",
+    "WhirForcedSelection.expand",
+    "WhirForcedSelection.cost_measurable",
+    "WhirForcedSelection.expectation",
+    "WhirForcedSelection.exact_mass",
+    "WhirForcedSelection.residual_unique",
     "WhirLiveSelector.slice_bytes",
     "WhirLiveSelector.footprint",
     "WhirLiveSelector.replay",
@@ -1969,6 +1980,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirDisclosure\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptivePool\n"
         "import FormalProof4FHE.HasteBoots.WhirLiveSelector\n"
+        "import FormalProof4FHE.HasteBoots.WhirForcedSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2186,6 +2198,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirDisclosure '
          'FormalProof4FHE.HasteBoots.WhirAdaptivePool '
          'FormalProof4FHE.HasteBoots.WhirLiveSelector '
+         'FormalProof4FHE.HasteBoots.WhirForcedSelection '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '

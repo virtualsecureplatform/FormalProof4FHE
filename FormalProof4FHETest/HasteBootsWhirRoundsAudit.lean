@@ -69,6 +69,7 @@ import all FormalProof4FHE.HasteBoots.WhirCompactSelection
 import all FormalProof4FHE.HasteBoots.WhirDisclosure
 import all FormalProof4FHE.HasteBoots.WhirAdaptivePool
 import all FormalProof4FHE.HasteBoots.WhirLiveSelector
+import all FormalProof4FHE.HasteBoots.WhirForcedSelection
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11617,3 +11618,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.comparison' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.comparison
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.condition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.condition
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.live_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.live_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.expand' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.expand
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.cost_measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.cost_measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.expectation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.expectation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.exact_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.exact_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirForcedSelection.residual_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirForcedSelection.residual_unique
