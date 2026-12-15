@@ -128,6 +128,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFailure
 import all FormalProof4FHE.HasteBoots.WhirHonestMasked
 import all FormalProof4FHE.HasteBoots.WhirHonestProver
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletion
+import all FormalProof4FHE.HasteBoots.WhirHonestSlots
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14273,3 +14274,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletion.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletion.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSlots.added' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSlots.added
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSlots.known' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSlots.known
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSlots.source' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSlots.source
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSlots.insert' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSlots.insert
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSlots.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSlots.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSlots.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSlots.necessary
