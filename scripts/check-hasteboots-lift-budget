@@ -1740,6 +1740,7 @@ EXTRA = [
     "WhirHonestAdaptiveCompletion.bound",
     "WhirHonestAdaptiveCompletion.single",
     "WhirHonestAdaptiveRisk.bound",
+    "WhirHonestAdaptiveRisk.taped",
     "WhirHonestAdaptivePlan.result",
     "WhirHonestAdaptivePlan.charge",
     "WhirHonestAdaptivePlan.bounded",

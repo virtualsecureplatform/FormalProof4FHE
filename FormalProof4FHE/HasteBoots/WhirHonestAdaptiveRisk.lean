@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestReaderFixed
 public import FormalProof4FHE.HasteBoots.WhirHonestAdaptivePlan
 public import FormalProof4FHE.HasteBoots.WhirHonestClean
 
@@ -165,6 +166,23 @@ private theorem combine {A : Type} {n m k : ℕ} [NeZero k] (pr : Digest)
       rw [result]
       exact ok
 
+private theorem transfer (first : FirstOnly l) (w : World) :
+    let _ : NeZero u.base.k := (compiled u).nz
+    WhirHonestDrawRisk.good u.base.d u.base.fuel w (value (scalar aux l u v p) w) →
+      ¬ Success aux l u v p w →
+        ∃ x, answer (tail aux l u v p) w = some x ∧ x.fuel = u.base.fuel ∧
+          ¬ WhirHonestPostRisk.Success aux w x := by
+  intro _ ok
+  let _ := (compiled (fixed u p)).nz
+  have eq := getTask aux l v (compiled (fixed u p)) p.header.header u.aux (b u p) (d u p) w first
+  exact fail aux l v (compiled (fixed u p)) p.header.header u.aux (b u p) (d u p) w first
+    (move (compiled (fixed u p)).d (compiled (fixed u p)).fuel w eq ok)
+
+private theorem scalarCost (first : FirstOnly l) (w : World) :
+    cost (scalar aux l u v p) w ≤ budget l :=
+  (WhirHonestDrawHeader.selected aux l (compiled (fixed u p)) p.header.header
+    u.aux (b u p) (d u p) v w (early first)).2.le
+
 theorem bound (first : FirstOnly l) (grind : g = 17 ∨ g = 18) (pos : 0 < u.base.fuel) :
     law {w | ¬ Success aux l u v (value (select aux l u recipes fields) w) w} ≤
       risk aux l u := by
@@ -172,15 +190,27 @@ theorem bound (first : FirstOnly l) (grind : g = 17 ∨ g = 18) (pos : 0 < u.bas
   refine combine aux u.base.d u.base.fuel (commands l u) (budget l)
     (WhirHonestEtaSelector.limit l (compiled u)) (select aux l u recipes fields)
     (scalar aux l u v) (tail aux l u v) (Success aux l u v) grind pos
-    (bounded aux l u recipes fields first) ?_ (fun z => tailCost aux l u v z first) ?_
-  · intro z w
-    exact (WhirHonestDrawHeader.selected aux l (compiled (fixed u z)) z.header.header
-      u.aux (b u z) (d u z) v w (early first)).2.le
-  · intro z w ok
-    let _ := (compiled (fixed u z)).nz
-    have eq := getTask aux l v (compiled (fixed u z)) z.header.header u.aux (b u z) (d u z) w first
-    exact fail aux l v (compiled (fixed u z)) z.header.header u.aux (b u z) (d u z) w first
-      (move (compiled (fixed u z)).d (compiled (fixed u z)).fuel w eq ok)
+    (bounded aux l u recipes fields first) (fun z => scalarCost aux l u v z first)
+    (fun z => tailCost aux l u v z first) (fun z => transfer aux l u v z first)
+
+abbrev Family := Σ t : World, Packet (WhirHonestReaderFixed.fixed t u)
+
+def installed (z : Family u) := Success aux l (WhirHonestReaderFixed.fixed z.1 u) v z.2
+
+theorem taped (pick : OracleProgram.Program (Family u)) (first : FirstOnly l)
+    (grind : g = 17 ∨ g = 18) (pos : 0 < u.base.fuel)
+    (le : ∀ w, cost pick w ≤ commands l u) :
+    law {w | ¬ installed aux l u v (value pick w) w} ≤ risk aux l u := by
+  let _ : NeZero u.base.k := (compiled u).nz
+  let f (z : Family u) := WhirHonestReaderFixed.fixed z.1 u
+  let sc (z : Family u) : OracleProgram.Program
+      (WhirHonestDrawSelector.Task u.base.n u.base.m u.base.k) := scalar aux l (f z) v z.2
+  exact combine aux u.base.d u.base.fuel (commands l u) (budget l)
+    (WhirHonestEtaSelector.limit l (compiled u)) pick sc
+    (fun z => tail aux l (f z) v z.2) (installed aux l u v) grind pos le
+    (fun z => scalarCost aux l (f z) v z.2 first)
+    (fun z => tailCost aux l (f z) v z.2 first)
+    (fun z => transfer aux l (f z) v z.2 first)
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk

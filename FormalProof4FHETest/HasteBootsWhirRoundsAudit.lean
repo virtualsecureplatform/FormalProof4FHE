@@ -17466,6 +17466,10 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.bound
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.taped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.taped
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveCompletion.finish' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveCompletion.finish
