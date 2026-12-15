@@ -50,6 +50,69 @@ theorem linear (a : Forms h) (v : ℕ → K) (gamma : K) :
   rw [sum_comm]
   exact sum_congr rfl fun _ _ => sum_congr rfl fun _ _ => mul_left_comm _ _ _
 
+/-! One exceptional set per joint list entry. Every active row must
+pass at the same challenge. -/
+namespace Simultaneous
+open WhirLedgerCandidates (anyTest sum_tests)
+open WhirJointList (Word)
+
+section
+variable {F : Type} [Field F] (active : Fin r → Prop)
+    (lhs rhs : Fin r → Fin (h+1) → F)
+
+def missed (z : F) :=
+  (∀ i, active i → combine (lhs i) z = combine (rhs i) z) ∧
+    ∃ i, active i ∧ lhs i ≠ rhs i
+
+theorem single [Fintype F] :
+    (univ.filter (missed active lhs rhs)).card ≤ if r = 0 then 0 else h := by
+  split
+  · subst r
+    simp [missed]
+  apply WhirAuxLinear.witness_count
+  rintro _ ⟨_,i,used,wrong⟩
+  obtain ⟨j,ne⟩ := Function.ne_iff.mp wrong
+  refine ⟨lhs i - rhs i,fun z hz => ⟨?_,j,sub_ne_zero.mpr ne⟩⟩
+  simpa only [combine,Pi.sub_apply,mul_sub,sum_sub_distrib,sub_eq_zero] using hz.1 i used
+
+end
+
+variable (code : Domain b f (2^d+t)) (ys : Word r b f)
+    (active : Fin r → Prop) (a : Forms h) (sent : Fin r → Fin (h+1) → K)
+
+abbrev bad :=
+  anyTest (fun l : Slot b f => missed active (fun i => actual d a (decoded d (slot code ys l) i)) sent)
+
+theorem count :
+    (univ.filter (bad code ys active a sent)).card ≤
+      LiftWhirAndGkr.bjListSize b f * (if r = 0 then 0 else h) := by
+  exact sum_tests (fun l : Slot b f =>
+    missed active (fun i => actual d a (decoded d (slot code ys l) i)) sent)
+    _ _ (Fintype.card_fin _) (fun _ => single _ _ _)
+
+theorem separate {v : Values r} {tail : WhirJointList.Bundle r} {z : K}
+    (deg : ∀ i, (tail i).natDegree < t ∨ tail i = 0)
+    (agree : Agrees code ys (up v) tail)
+    (equal : ∀ i, active i → dot d (up v i) (compress a z) = combine (sent i) z)
+    (clean : ¬ bad code ys active a sent z) :
+    ∀ i, active i → actual d a (up v i) = sent i := by
+  obtain ⟨l,recov⟩ := WhirJointList.recovered code ys (up v) tail deg agree
+  have eq : (fun i => actual d a (decoded d (slot code ys l) i)) =
+      (fun i => actual d a (up v i)) := by
+    funext i j
+    exact sum_congr rfl fun k hk => congrArg (· * a j k) (recov i k (mem_range.mp hk))
+  intro i hi
+  by_contra ne
+  apply clean
+  refine ⟨l,?_⟩
+  dsimp only
+  rw [eq]
+  refine ⟨?_,i,hi,ne⟩
+  intro j hj
+  exact (linear a (up v j) z).symm.trans (equal j hj)
+
+end Simultaneous
+
 variable (code : Domain b f (2^d+t)) (ys : WhirJointList.Word r b f)
     (a : Forms h) (sent : Fin r → Fin (h+1) → K)
 
@@ -106,7 +169,7 @@ variable {g : ℕ} {S R : Type}
 
 def cost (q g r h : ℕ) :=
   (WhirSeedOrder.risk q + WhirSeedOrder.risk q + WhirLiftFreeze.cost q g 19) +
-    (q : ENNReal) * ((((LiftWhirAndGkr.bjListSize 19 1 * r * h : ℕ)) : ENNReal) / goldExt4Size)
+    (q : ENNReal) * ((((LiftWhirAndGkr.bjListSize 19 1 * (if r = 0 then 0 else h) : ℕ)) : ENNReal) / goldExt4Size)
 
 theorem protectAt (tag : Input) (step : S → OracleMachine.Command S R) (start : S) (pr : Digest) (q index : ℕ)
     (groups : Parent → Groups g r) (forms : Parent → Input → Cache → Forms h)
@@ -116,17 +179,17 @@ theorem protectAt (tag : Input) (step : S → OracleMachine.Command S R) (start 
       ∀ pre post gamma, (child pr p u).input <+: pre →
       WhirGamma.completed pr tag pre post gamma (shared u) (history step q start u).2 →
       let old := oldAt step start q pr tag pre u
-      ¬ collision (batch main (words (groups p) 19 1 (cache step start q u))
-          (forms p pre old) (claims p pre old)) gamma := by
+      ¬ Simultaneous.bad main (words (groups p) 19 1 (cache step start q u))
+          (fun _ => True) (forms p pre old) (claims p pre old) gamma := by
   let test := fun pre old =>
     let p := lookup pr index old pre
-    collision (batch main (words (groups p) 19 1 old) (forms p pre old) (claims p pre old))
+    Simultaneous.bad main (words (groups p) 19 1 old) (fun _ => True) (forms p pre old) (claims p pre old)
   obtain ⟨x,sx,hx⟩ := WhirSeedOrder.order step start q (WhirDeltaParent.read pr)
   obtain ⟨y,sy,hy⟩ := WhirLiftFreeze.freeze step start q pr groups index 19 1
   obtain ⟨z,sz,hz⟩ := WhirGamma.trials step start pr q tag
     (fun _ pre => inspect step start q (streamKey pr tag pre))
     (fun _ _ => inspect_replay _ _ _ _) (fun _ _ _ => safe _ _ _ _ _) test
-    (LiftWhirAndGkr.bjListSize 19 1 * r * h) (fun _ _ => WhirLiftPhysical.count _)
+    (LiftWhirAndGkr.bjListSize 19 1 * (if r = 0 then 0 else h)) (fun _ _ => Simultaneous.count _ _ _ _ _)
   refine ⟨(x ∪ y) ∪ z,(measure_union_le _ _).trans
     (add_le_add ((measure_union_le _ _).trans (add_le_add sx sy)) sz),?_⟩
   intro u out p len obs pre post gamma pref done old
@@ -149,8 +212,8 @@ theorem protect (step : S → OracleMachine.Command S R) (start : S) (pr : Diges
       ∀ pre post gamma, (child pr p u).input <+: pre →
       WhirGamma.completed pr tag pre post gamma (shared u) (history step q start u).2 →
       let old := oldAt step start q pr tag pre u
-      ¬ collision (batch main (words (groups p) 19 1 (cache step start q u))
-          (forms p pre old) (claims p pre old)) gamma :=
+      ¬ Simultaneous.bad main (words (groups p) 19 1 (cache step start q u))
+          (fun _ => True) (forms p pre old) (claims p pre old) gamma :=
   protectAt tag step start pr q index groups forms claims
 
 open WhirGkrBooks (Located schema Schema)
@@ -217,23 +280,26 @@ theorem verify (step : S → OracleMachine.Command S R) (start : S) (pr : Digest
     WhirJointBatch.extract main (groups p) _ (fun _ => ⟨_,rfl⟩) joint Y members link
   refine ⟨vals,tails,valid,?_⟩
   rw [weights] at valid
-  have ok := consistent main _ A B deg agree valid sent clean
+  have ok := Simultaneous.separate main _ (fun _ => True) A B deg agree
+    (fun i _ => (valid i).1.trans (sent i)) clean
   by_contra bad
   obtain ⟨i,j,k,ne⟩ := good pos vals tails hs hl deg agree bad
   obtain ⟨e,ha,hb⟩ := cov i j k
-  have eq := congrFun (ok (pos.row i j)) e
+  have eq := congrFun (ok (pos.row i j) trivial) e
   rw [actual,ha,hb] at eq
   apply ne
   apply lift.injective
   exact (at_lane _ pos.fits k (vals (pos.row i j))).symm.trans eq
 
-theorem numeric (q g r h : ℕ) (hq : q ≤ 2^128) (hg : g ≤ 2^64) (hr : r*h ≤ 2^64) :
+theorem numeric (q g r h : ℕ) (hq : q ≤ 2^128) (hg : g ≤ 2^64) (hr : r = 0 ∨ h ≤ 2^64) :
     cost q g r h + (q : ENNReal) * (1 / 2^183) ≤ (q : ENNReal) * (1 / 2^155) := by
   have seed : WhirSeedOrder.risk q + WhirSeedOrder.risk q ≤ WhirForkCache.budget q := le_self_add
-  have cap : LiftWhirAndGkr.bjListSize 19 1 * r * h ≤ 2^100 := by
-    rw [mul_assoc]
-    exact (Nat.mul_le_mul_left _ hr).trans (by decide +kernel)
-  have cast : ((LiftWhirAndGkr.bjListSize 19 1 * r * h : ℕ) : ENNReal) ≤ 2^100 :=
+  have cap : LiftWhirAndGkr.bjListSize 19 1 * (if r = 0 then 0 else h) ≤ 2^100 := by
+    by_cases empty : r = 0
+    · simp [empty]
+    rw [ite_eq_right empty]
+    exact (Nat.mul_le_mul_left _ (hr.resolve_left empty)).trans (by decide +kernel)
+  have cast : ((LiftWhirAndGkr.bjListSize 19 1 * (if r = 0 then 0 else h) : ℕ) : ENNReal) ≤ 2^100 :=
     by exact_mod_cast cap
   unfold cost
   refine (add_le_add (add_le_add
