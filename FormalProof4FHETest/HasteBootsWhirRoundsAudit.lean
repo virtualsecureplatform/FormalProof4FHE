@@ -97,6 +97,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceSparse
 import all FormalProof4FHE.HasteBoots.WhirNonceRisk
 import all FormalProof4FHE.HasteBoots.WhirNonceGrouping
 import all FormalProof4FHE.HasteBoots.WhirNonceBudget
+import all FormalProof4FHE.HasteBoots.WhirNonceJoin
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12505,3 +12506,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceBudget.total_charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceBudget.total_charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceJoin.union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceJoin.union
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceJoin.agrees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceJoin.agrees
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceJoin.merge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceJoin.merge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceJoin.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceJoin.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceJoin.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceJoin.branch
