@@ -1359,6 +1359,10 @@ EXTRA = [
     "WhirSelectorView.original", "WhirSelectorView.one_bit",
     "WhirCausalQueries.detailed",
     "WhirCausalPull.valid",
+    "WhirRoundWitness.near",
+    "WhirRoundWitness.unique",
+    "WhirRoundWitness.certify",
+    "WhirRoundWitness.transfer",
     "WhirRoundLinked.bound",
     "WhirRoundLinked.monotone",
     "WhirRoundLinked.real_cost",
@@ -1820,6 +1824,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirRoundHistory\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundSampled\n"
         "import FormalProof4FHE.HasteBoots.WhirRoundLinked\n"
+        "import FormalProof4FHE.HasteBoots.WhirRoundWitness\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -2011,6 +2016,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirRoundHistory '
          'FormalProof4FHE.HasteBoots.WhirRoundSampled '
          'FormalProof4FHE.HasteBoots.WhirRoundLinked '
+         'FormalProof4FHE.HasteBoots.WhirRoundWitness '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

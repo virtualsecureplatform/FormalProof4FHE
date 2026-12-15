@@ -41,6 +41,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundExecuted
 import all FormalProof4FHE.HasteBoots.WhirRoundHistory
 import all FormalProof4FHE.HasteBoots.WhirRoundSampled
 import all FormalProof4FHE.HasteBoots.WhirRoundLinked
+import all FormalProof4FHE.HasteBoots.WhirRoundWitness
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10947,3 +10948,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundLinked.current' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundLinked.current
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundWitness.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundWitness.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundWitness.certify' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundWitness.certify
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundWitness.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundWitness.transfer
