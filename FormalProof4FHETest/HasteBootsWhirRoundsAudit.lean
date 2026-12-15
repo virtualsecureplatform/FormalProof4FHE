@@ -310,6 +310,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDrawRoots
 import all FormalProof4FHE.HasteBoots.WhirHonestDrawHeader
 import all FormalProof4FHE.HasteBoots.WhirHonestCovered
 import all FormalProof4FHE.HasteBoots.WhirHonestQuadratic
+import all FormalProof4FHE.HasteBoots.WhirHonestMining
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17295,3 +17296,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuadratic.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQuadratic.budget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMining.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMining.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMining.cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMining.cost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMining.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMining.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMining.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMining.budget

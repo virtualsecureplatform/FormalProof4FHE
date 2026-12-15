@@ -1734,6 +1734,10 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestMining.valid",
+    "WhirHonestMining.cost",
+    "WhirHonestMining.generated",
+    "WhirHonestMining.budget",
     "WhirHonestQuadratic.generated",
     "WhirHonestQuadratic.budget",
     "WhirHonestCovered.done",
@@ -3662,6 +3666,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestDrawHeader\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCovered\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQuadratic\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMining\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4169,6 +4174,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestDrawHeader '
          'FormalProof4FHE.HasteBoots.WhirHonestCovered '
          'FormalProof4FHE.HasteBoots.WhirHonestQuadratic '
+         'FormalProof4FHE.HasteBoots.WhirHonestMining '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
