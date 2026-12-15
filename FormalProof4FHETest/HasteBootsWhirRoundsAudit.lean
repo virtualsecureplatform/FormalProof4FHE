@@ -195,6 +195,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPackageSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestPackageFields
 import all FormalProof4FHE.HasteBoots.WhirHonestRootFamily
 import all FormalProof4FHE.HasteBoots.WhirHonestPackageRun
+import all FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15581,7 +15582,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPackageFields.exact_log
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.section_root' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootFamily.section_root' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRootFamily.section_root
 
@@ -15636,3 +15637,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPackageRun.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPackageRun.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.success' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.success
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage.single
