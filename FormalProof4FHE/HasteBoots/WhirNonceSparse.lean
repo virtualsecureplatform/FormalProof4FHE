@@ -38,7 +38,7 @@ theorem fixed {j : ℕ} (all : (test b (cycle s) j).coords ⊆ seen r) :
 def touched (i : ℕ) := (indices s r).filter fun j =>
   j < i ∧ ¬ Disjoint (test b (cycle s) j).coords (seen r)
 
-theorem member {i j : ℕ} (hi : i < 2^64) :
+theorem member_through {i j : ℕ} (hi : i ≤ 2^64) :
     j ∈ touched b s r i ↔ j < i ∧ ¬ Disjoint (test b (cycle s) j).coords (seen r) := by
   rw [touched,Finset.mem_filter]
   apply and_iff_right_of_imp
@@ -46,27 +46,37 @@ theorem member {i j : ℕ} (hi : i < 2^64) :
   obtain ⟨x,a,m⟩ := Finset.not_disjoint_iff.mp h
   obtain ⟨k,hx⟩ := WhirAdaptiveInputs.pow_local _ _ x a
   have eq : key x = cycle s j := by rw [hx]; rfl
-  exact Finset.mem_image.mpr ⟨_,Finset.mem_image.mpr ⟨x,m,eq⟩,decode_cycle s (lt.trans hi)⟩
+  exact Finset.mem_image.mpr ⟨_,Finset.mem_image.mpr ⟨x,m,eq⟩,decode_cycle s (lt.trans_le hi)⟩
 
-def score (i : ℕ) :=
+theorem member {i j : ℕ} (hi : i < 2^64) :
+    j ∈ touched b s r i ↔ j < i ∧ ¬ Disjoint (test b (cycle s) j).coords (seen r) :=
+  member_through b s r hi.le
+
+def survival (i : ℕ) :=
   miss b ^ (i - (touched b s r i).card) *
-    (∏ j ∈ touched b s r i, (1 - chance b s r j)) * chance b s r i
+    (∏ j ∈ touched b s r i, (1 - chance b s r j))
 
-theorem exact (grind : b = 17 ∨ b = 18) {i : ℕ} (hi : i < 2^64) :
-    likelihood b s r i = score b s r i := by
+def score (i : ℕ) := survival b s r i * chance b s r i
+
+theorem survival_eq (grind : b = 17 ∨ b = 18) {i : ℕ} (hi : i ≤ 2^64) :
+    ∏ j ∈ Finset.range i, (1 - chance b s r j) = survival b s r i := by
   have sub : touched b s r i ⊆ Finset.range i :=
-    fun _ m => Finset.mem_range.mpr ((member b s r hi).mp m).1
+    fun _ m => Finset.mem_range.mpr ((member_through b s r hi).mp m).1
   have eq : ∏ j ∈ Finset.range i \ touched b s r i, (1 - chance b s r j) =
       ∏ _j ∈ Finset.range i \ touched b s r i, miss b := by
     apply Finset.prod_congr rfl
     intro j m
     obtain ⟨a,n⟩ := Finset.mem_sdiff.mp m
     have dis : Disjoint (test b (cycle s) j).coords (seen r) :=
-      by_contra fun bad => n ((member b s r hi).mpr ⟨Finset.mem_range.mp a,bad⟩)
+      by_contra fun bad => n ((member_through b s r hi).mpr ⟨Finset.mem_range.mp a,bad⟩)
     rw [free b s r grind dis]
     rfl
-  rw [likelihood,← Finset.prod_sdiff sub,eq,Finset.prod_const,Finset.card_sdiff_of_subset sub,
-    Finset.card_range,score]
+  rw [← Finset.prod_sdiff sub,eq,Finset.prod_const,Finset.card_sdiff_of_subset sub,
+    Finset.card_range,survival]
+
+theorem exact (grind : b = 17 ∨ b = 18) {i : ℕ} (hi : i < 2^64) :
+    likelihood b s r i = score b s r i := by
+  rw [likelihood,survival_eq b s r grind hi.le,score]
 
 end
 end FormalProof4FHE.HasteBoots.WhirNonceSparse

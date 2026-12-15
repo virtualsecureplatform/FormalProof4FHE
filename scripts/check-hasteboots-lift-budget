@@ -1331,6 +1331,11 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirNonceSurvival.avoid_eq",
+    "WhirNonceSurvival.product",
+    "WhirNonceSurvival.mass",
+    "WhirNonceSurvival.exact",
+    "WhirNonceSurvival.cover",
     "WhirNonceJoin.union",
     "WhirNonceJoin.agrees",
     "WhirNonceJoin.merge",
@@ -1356,6 +1361,8 @@ EXTRA = [
     "WhirNonceRisk.prefix_mass",
     "WhirNonceRisk.exact",
     "WhirNonceRisk.interval",
+    "WhirNonceSparse.survival_eq",
+    "WhirNonceSparse.member_through",
     "WhirNonceSparse.free",
     "WhirNonceSparse.fixed",
     "WhirNonceSparse.member",
@@ -2218,6 +2225,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirNonceGrouping\n"
         "import FormalProof4FHE.HasteBoots.WhirNonceBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirNonceJoin\n"
+        "import FormalProof4FHE.HasteBoots.WhirNonceSurvival\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2464,6 +2472,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirNonceGrouping '
          'FormalProof4FHE.HasteBoots.WhirNonceBudget '
          'FormalProof4FHE.HasteBoots.WhirNonceJoin '
+         'FormalProof4FHE.HasteBoots.WhirNonceSurvival '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '
