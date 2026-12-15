@@ -198,6 +198,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPackageRun
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledPackage
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrPrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrFrames
+import all FormalProof4FHE.HasteBoots.WhirHonestGkrLayer
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15719,3 +15720,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrFrames.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.preserves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.preserves
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.series' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.series
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.matching' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.matching
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrLayer.replay
