@@ -68,6 +68,7 @@ import all FormalProof4FHE.HasteBoots.WhirSelectionDensity
 import all FormalProof4FHE.HasteBoots.WhirCompactSelection
 import all FormalProof4FHE.HasteBoots.WhirDisclosure
 import all FormalProof4FHE.HasteBoots.WhirAdaptivePool
+import all FormalProof4FHE.HasteBoots.WhirLiveSelector
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11580,3 +11581,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptivePool.low' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirAdaptivePool.low
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.slice_bytes' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.slice_bytes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.footprint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.footprint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.replay' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.requests' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.requests
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.release' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.release
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.certified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.low' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.low
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.single_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.single_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLiveSelector.comparison' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLiveSelector.comparison
