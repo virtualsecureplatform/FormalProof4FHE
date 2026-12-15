@@ -141,6 +141,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRegistered
 import all FormalProof4FHE.HasteBoots.WhirHonestRepetitions
 import all FormalProof4FHE.HasteBoots.WhirHonestColumns
 import all FormalProof4FHE.HasteBoots.WhirHonestCounts
+import all FormalProof4FHE.HasteBoots.WhirHonestLookup
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14518,3 +14519,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCounts.weighted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCounts.weighted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookup.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookup.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookup.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookup.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookup.ratios' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookup.ratios
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookup.counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookup.counted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookup.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookup.grouped
