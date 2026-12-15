@@ -72,6 +72,8 @@ import all FormalProof4FHE.HasteBoots.WhirLiveSelector
 import all FormalProof4FHE.HasteBoots.WhirForcedSelection
 import all FormalProof4FHE.HasteBoots.WhirForcedLifetime
 import all FormalProof4FHE.HasteBoots.WhirReplayPool
+import all FormalProof4FHE.HasteBoots.WhirInputSwitch
+import all FormalProof4FHE.HasteBoots.WhirSwitchLogs
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11756,3 +11758,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirReplayPool.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirReplayPool.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputSwitch.observed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputSwitch.observed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputSwitch.initial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputSwitch.initial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputSwitch.restored' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputSwitch.restored
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputSwitch.difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputSwitch.difference
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputSwitch.transition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputSwitch.transition
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputSwitch.changed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputSwitch.changed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputSwitch.locate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputSwitch.locate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSwitchLogs.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSwitchLogs.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSwitchLogs.preserves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSwitchLogs.preserves
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSwitchLogs.exact_test' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSwitchLogs.exact_test
