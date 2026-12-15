@@ -268,6 +268,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestProducerProgress
 import all FormalProof4FHE.HasteBoots.WhirHonestFirstGuard
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerCompletion
+import all FormalProof4FHE.HasteBoots.WhirHonestLookupCost
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16749,3 +16750,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProducerCompletion.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestProducerCompletion.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupCost.child' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupCost.child
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupCost.retries' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupCost.retries
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupCost.tables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupCost.tables
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupCost.series' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupCost.series
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupCost.layer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupCost.layer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupCost.layers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupCost.layers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupCost.gkr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupCost.gkr
