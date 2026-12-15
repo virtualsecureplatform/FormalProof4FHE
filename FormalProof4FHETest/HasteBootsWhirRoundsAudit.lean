@@ -1,5 +1,6 @@
 module
 import all FormalProof4FHE.HasteBoots.WhirSelectionProfile
+import all FormalProof4FHE.HasteBoots.WhirAdaptiveSearch
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10233,3 +10234,15 @@ example (x : Input) (off : ℕ) (needle : Fin 10 → Byte) (c : Case) (extra : P
   norm_num
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveSearch.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveSearch.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch.no_extra' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirAdaptiveSearch.no_extra

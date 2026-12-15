@@ -116,9 +116,10 @@ theorem risk : law c.missed ≤ 1 / 2^80 := by
 
 end Case
 
-variable (pick : OracleProgram.Program Case)
+section
+variable {A : Type} (pick : OracleProgram.Program A)
 
-def record : WhirForkExecution.Check Case :=
+def record : WhirForkExecution.Check A :=
   OracleProgram.bind pick fun c => .pure (some c)
 
 theorem recorded (w : World) :
@@ -129,7 +130,6 @@ theorem recorded (w : World) :
   rfl
 
 def chosen (l : Trace) := (run pick (shared (tape l))).run.1
-def failure : Set World := {w | w ∈ (run pick (shared w)).run.1.missed}
 
 theorem fixed (l : Trace) (mem : l ∈ logs (record pick)) (w : World) (hw : w ∈ cell l) :
     (run pick (shared w)).run.1 = chosen pick l := by
@@ -150,6 +150,12 @@ theorem partition (μ : Measure World) :
   have eq := WhirAuxFinish.sum_mass (record pick) μ Set.univ
     (fun _ => Iff.rfl) (fun w _ => by rw [recorded]; simp)
   simpa using eq
+
+end
+
+variable (pick : OracleProgram.Program Case)
+
+def failure : Set World := {w | w ∈ (run pick (shared w)).run.1.missed}
 
 /-- Exact for any distribution, without independence between selection
 and verification. The same stream is used in both programs. -/
