@@ -250,6 +250,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPaddingCandidates
 import all FormalProof4FHE.HasteBoots.WhirHonestPaddingRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardBudget
+import all FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16527,3 +16528,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardBudget.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardBudget.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardCompletion.single
