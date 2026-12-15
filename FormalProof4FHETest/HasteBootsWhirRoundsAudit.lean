@@ -98,6 +98,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWire
 import all FormalProof4FHE.HasteBoots.WhirHonestStatement
 import all FormalProof4FHE.HasteBoots.WhirHonestLoop
 import all FormalProof4FHE.HasteBoots.WhirHonestGate
+import all FormalProof4FHE.HasteBoots.WhirGateFailure
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13779,3 +13780,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGate.consistent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGate.consistent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateFailure.profile' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateFailure.profile
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateFailure.exhausted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateFailure.exhausted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateFailure.failed_next' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateFailure.failed_next
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateFailure.stalled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateFailure.stalled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirGateFailure.reason' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirGateFailure.reason
