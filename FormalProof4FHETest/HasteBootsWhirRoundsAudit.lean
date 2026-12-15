@@ -26,6 +26,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundExposure
 import all FormalProof4FHE.HasteBoots.WhirRoundBinding
 import all FormalProof4FHE.HasteBoots.WhirRoundCertificate
 import all FormalProof4FHE.HasteBoots.WhirRoundMachine
+import all FormalProof4FHE.HasteBoots.WhirRoundProximity
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10751,3 +10752,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundCertificate.boundAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundCertificate.boundAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundProximity.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundProximity.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundProximity.recover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundProximity.recover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundProximity.close' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundProximity.close
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundProximity.of_block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundProximity.of_block
