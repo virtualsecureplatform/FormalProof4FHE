@@ -16821,3 +16821,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointHistory.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestJointHistory.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRootSelector.Row.exact_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRootSelector.Row.exact_cost

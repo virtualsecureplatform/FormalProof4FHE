@@ -1782,6 +1782,7 @@ EXTRA = [
     "WhirHonestRootRisk.bound",
     "WhirHonestRootRisk.registered",
     "WhirHonestSelectedRisk.bound",
+    "WhirHonestRootSelector.Row.exact_cost",
     "WhirHonestRootSelector.exact_cost",
     "WhirHonestRootSelector.single_cost",
     "WhirHonestRootSelector.cap",
