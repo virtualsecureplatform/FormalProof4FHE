@@ -1024,7 +1024,7 @@ def extract_aux(path):
     # Check initialization, the returned slice and the plain prover callback.
     for name, pattern, digest in (
         ("AuxZkProver::commit_masked_mult", r"^    pub fn commit_masked_mult[(<].*?^    }",
-         "504644e895f40028f1040198846697db519f8f499634cd780513259b48cb8731"),
+         "3072c69889584bef93bffc43c02ea80509d4010b71e281aa285bc602a0609391"),
         ("AuxZkProver::set_mult_weights", r"^    pub fn set_mult_weights\(&mut self,.*?^    }",
          "9994efda2476cc11bf8ab6218db497949e8d20bfce571b7f554dcd705aea8caa"),
         ("auxiliary finish", r"^    pub fn finish[(<].*?^    }",
@@ -1076,7 +1076,7 @@ def extract_aux(path):
         record, = re.findall(rf"^(?:pub )?struct {name}<EF: Field>.*?^}}", source, re.M | re.S)
         parts.append(record.replace("EF: Field", "EF"))
     for name in ("eval_terms", "gate_values", "gate_columns", "gate_words", "padded_gate_words",
-                 "complete_aux_table"):
+                 "complete_aux_table", "masked_mult_words"):
         fn, = re.findall(rf"^fn {name}<.*?^}}", source, re.M | re.S)
         parts.append(fn)
     layer, = re.findall(r"^    pub struct ZkLayerMask<EF: Field>.*?^    }", gkr, re.M | re.S)
@@ -1397,6 +1397,7 @@ def main():
       + "\n" + proof.with_name("LiftGateColumns.lean.in").read_text()
       + "\n" + proof.with_name("LiftGateWords.lean.in").read_text()
       + "\n" + proof.with_name("LiftAuxComplete.lean.in").read_text()
+      + "\n" + proof.with_name("LiftMultWords.lean.in").read_text()
       + "\n" + proof.with_name("LiftDIFRouting.lean.in").read_text()
       + "\n" + proof.with_name("LiftIndexedCollect.lean.in").read_text()
       + "\n" + proof.with_name("LiftFieldDraw.lean.in").read_text()
@@ -1775,6 +1776,8 @@ def main():
         "GateWords.unchanged", "GateWords.as_input", "GateWords.initial", "GateWords.online",
         "AuxComplete.fill", "AuxComplete.clear", "AuxComplete.complete", "AuxComplete.active",
         "AuxComplete.layout", "AuxComplete.table", "AuxComplete.packet", "AuxComplete.gate",
+        "MultWords.plus", "MultWords.fill", "MultWords.words", "MultWords.decode",
+        "MultWords.read", "MultWords.claim", "MultWords.build",
         "DIF.twist_branch", "DIF.twist", "DIF.fallback_exact",
         "DIF.stages", "DIF.driver", "DIF.table_loop",
         "DIF.table", "DIF.powers_value", "DIF.lane_loop",

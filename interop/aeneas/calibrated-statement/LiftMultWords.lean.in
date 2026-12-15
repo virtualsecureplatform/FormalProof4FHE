@@ -1,0 +1,199 @@
+namespace lift_budget.MultWords
+open FormalProof4FHE.HasteBoots
+open StagedFFT (F)
+open WhirGoldFour (K)
+open WhirOtp (Memory pad)
+open WhirStageWeights (usable)
+open Coordinates (atIndex)
+open Transpose (stored)
+open alloc.vec (Vec)
+open Diagonal (Mult)
+noncomputable section
+set_option synthInstance.maxSize 2048
+
+def add : core.ops.arith.Add U64 U64 U64 := ⟨gold_arithmetic.add_reduce⟩
+
+theorem plus (x y : U64) : add.add x y = ok (ExtensionRows.plus x y) := by
+  obtain ⟨z,ez,hz⟩ := gold_arithmetic.add_reduce_exact x y
+  change gold_arithmetic.add_reduce x y = _
+  rw [ez]
+  exact congrArg Result.ok (UScalar.eq_of_val_eq (congrArg Fin.val hz))
+
+variable (mult masks : Slice U64)
+
+def value (j : ℕ) :=
+  let r := atIndex masks j
+  if j < mult.val.length then ExtensionRows.plus (atIndex mult j) r else r
+
+def word (j : ℕ) := norm (value mult masks j)
+
+theorem fill (v : Vec U64) (i : Usize) (le : i.val ≤ masks.val.length)
+    (h : v.val = (List.range i.val).map (word mult masks)) :
+    ∃ out, masked_mult_words_loop ops add mult masks v i = ok out ∧
+      out.val = (List.range masks.val.length).map (word mult masks) := by
+  induction rem : masks.val.length-i.val generalizing i v with
+  | zero =>
+    have done : ¬ i < masks.len := by change ¬ i.val < masks.val.length;omega
+    refine ⟨v,?_,by rwa [show masks.val.length = i.val by omega]⟩
+    unfold masked_mult_words_loop
+    rw [loop]
+    simp only [masked_mult_words_loop.body,ite_eq_right done]
+  | succ n ih =>
+    have lt : i.val < masks.val.length := by omega
+    have go : i < masks.len := lt
+    obtain ⟨r,er,hr⟩ := WP.spec_imp_exists (Slice.index_usize_spec masks i lt)
+    have eq : atIndex masks i.val = r := by
+      rw [atIndex,List.getElem?_eq_getElem lt,Option.getD_some,hr]
+    have bound := Slice.length_ineq masks
+    obtain ⟨w,ew,hw⟩ := WP.spec_imp_exists (Vec.push_spec v (word mult masks i.val)
+      (by rw [h,List.length_map,List.length_range];omega))
+    have one : (1#usize).val = 1 := by decide
+    obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by omega))
+    rw [one] at vn
+    obtain ⟨out,tail,post⟩ := ih w next (by omega)
+      (by rw [hw,h,vn,List.range_succ,List.map_append];rfl) (by omega)
+    refine ⟨out,?_,post⟩
+    unfold masked_mult_words_loop
+    rw [loop]
+    unfold masked_mult_words_loop.body
+    have canon : Goldilocks.Insts.Lift_budgetField.canonicalized (value mult masks i.val) =
+        ok (word mult masks i.val) := scalar_exact _
+    by_cases live : i.val < mult.val.length
+    · obtain ⟨x,ex,hx⟩ := WP.spec_imp_exists (Slice.index_usize_spec mult i live)
+      have same : ExtensionRows.plus x r = value mult masks i.val := by
+        rw [value,eq,ite_eq_left live,atIndex,List.getElem?_eq_getElem live,Option.getD_some,hx]
+      simpa only [masked_mult_words_loop,masked_mult_words_loop.body,ite_eq_left go,er,
+        ite_eq_left (show i < mult.len from live),ex,plus,same,canon,ew,en,bind_tc_ok] using tail
+    · have same : r = value mult masks i.val := by rw [value,eq,ite_eq_right live]
+      simpa only [masked_mult_words_loop,masked_mult_words_loop.body,ite_eq_left go,er,
+        ite_eq_right (show ¬ i < mult.len from live),same,canon,ew,en,bind_tc_ok] using tail
+
+theorem words (full : Usize) :
+    ∃ v, masked_mult_words ops add mult masks full = ok v ∧
+      v.val = (List.range masks.val.length).map (word mult masks) := by
+  exact fill mult masks (Vec.with_capacity U64 full) 0#usize (by change 0 ≤ _;omega) rfl
+
+variable (a : Memory) (off : ℕ)
+
+theorem decode (data : MaskRead.matchesAt masks a off) (j : ℕ)
+    (lt : j < masks.val.length) :
+    stored (word mult masks j) =
+      if j < mult.val.length then stored (atIndex mult j) + a (off+j) else a (off+j) := by
+  have keep (x : U64) : stored (norm x) = stored x := (norm_value x).2
+  have mask : stored (atIndex masks j) = a (off+j) := by
+    rw [atIndex,List.getElem?_eq_getElem lt,Option.getD_some,data]
+  rw [word,keep,value]
+  split
+  · have sum (x y : U64) : stored (ExtensionRows.plus x y) = stored x + stored y :=
+      NativeGoldArithmetic.add_value _ _
+    rw [sum,mask]
+  · exact mask
+
+def input (q : Mult) (i : Fin q.count) := stored (atIndex mult i.val)
+def random (q : Mult) (i : Fin q.count) := a (off+i.val)
+
+theorem read (v : Vec U64) (tape : ℕ → U64) (h : v.val =
+    (List.range masks.val.length).map (word mult masks)) (data : MaskRead.matchesAt masks a off)
+    (i : Fin 32264) (lt : i.val < masks.val.length) :
+    AuxComplete.front tape v i =
+      if i.val < mult.val.length then stored (atIndex mult i.val) + a (off+i.val)
+      else a (off+i.val) := by
+  rw [AuxComplete.front,GateWords.packed,h,List.length_map,List.length_range,ite_eq_left lt,
+    List.getElem?_map,List.getElem?_range lt,Option.map_some,Option.getD_some,decode _ _ _ _ data _ lt]
+
+variable (q : Mult) (v : Vec U64) (tape : ℕ → U64)
+
+def expected :=
+  AuxFour.inner q.weights (input mult q) + AuxFour.inner q.weights (random a off q) +
+    pad a (off+q.count)
+
+theorem claim (count : mult.val.length = q.count)
+    (len : masks.val.length = q.count+4)
+    (h : v.val = (List.range masks.val.length).map (word mult masks))
+    (data : MaskRead.matchesAt masks a off) :
+    let f := AuxComplete.front tape v
+    q.input f = input mult q + random a off q ∧
+      q.slot f = pad a (off+q.count) ∧
+      AuxFour.inner (fun i => Diagonal.extend q.full i.val) f = expected mult a off q := by
+  let f := AuxComplete.front tape v
+  have live : q.input f = input mult q + random a off q := by
+    funext i
+    let j := Fin.castLE q.fit (Fin.castAdd 4 i)
+    have pos : j.val = i.val := rfl
+    change AuxComplete.front tape v j = _
+    rw [read mult masks a off v tape h data j (by omega),ite_eq_left (by omega)]
+    rfl
+  have slot : q.slot f = pad a (off+q.count) := by
+    unfold Mult.slot pad
+    congr 1
+    funext i
+    let j := Fin.castLE q.fit (Fin.natAdd q.count i)
+    have pos : j.val = q.count+i.val := rfl
+    change AuxComplete.front tape v j = _
+    rw [read mult masks a off v tape h data j (by omega),ite_eq_right (by omega),pos,add_assoc]
+  refine ⟨live,slot,?_⟩
+  rw [Diagonal.mult,Mult.claim,live,slot,expected]
+  have line : algebraMap F K ∘ (input mult q + random a off q) =
+      (algebraMap F K ∘ input mult q) + (algebraMap F K ∘ random a off q) := by
+    funext i
+    simp
+  rw [AuxFour.inner,line,map_add]
+  rfl
+
+open AuxComplete (draws run front row tail)
+open AuxFour (Stage)
+
+variable {S : Type} (draw : core.ops.function.FnMut S Unit U64) (states : ℕ → S)
+
+/-- Both multiplicity stages consume the same layout, including the separate
+quartic claim pad. The supplied field draws need only be successful. -/
+theorem build (xs : Slice U64) (start index : Usize) (s : Stage)
+    (tag : index.val = s.val) (data : MaskRead.represents xs a)
+    (count : mult.val.length = q.count) (space : start.val+(q.count+4) ≤ usable)
+    (calls : draws draw states tape (32768-(q.count+4))) :
+    ∃ len stop b w out,
+      mult.len + 4#usize = ok len ∧
+      reserve_aux start len auxLimit = ok (.Ok start,stop) ∧
+      borrow_aux xs start len auxLimit = ok (.Ok (start,b),stop) ∧
+      stop.val = start.val + (q.count+4) ∧
+      masked_mult_words ops add mult b 32768#usize = ok w ∧
+      w.val.length = q.count+4 ∧ (∀ x ∈ w.val, x.val < NativeFields.goldilocksModulus) ∧
+      run draw states w index = ok (out,states (32768-(q.count+4))) ∧
+      out.val.length = 32768 ∧
+      AuxComplete.decode out = row s (front tape w) (AuxComplete.pad tape w) (tail tape w) ∧
+      q.input (front tape w) = input mult q + random a start.val q ∧
+      q.slot (front tape w) = pad a (start.val+q.count) ∧
+      AuxFour.inner (fun i => Diagonal.extend q.full i.val) (front tape w) =
+        expected mult a start.val q := by
+  have size : mult.len.val = q.count := count
+  have four : (4#usize).val = 4 := by decide
+  have bound : q.count+4 ≤ Usize.max := q.fit.trans (by scalar_tac)
+  obtain ⟨len,el,vl⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := mult.len) (y := 4#usize) (by omega))
+  rw [size,four] at vl
+  obtain ⟨stop,b,reserve,borrow,endPos,bl,atStart⟩ :=
+    MaskRead.borrow xs a data start len (by rwa [vl])
+  rw [vl] at bl endPos
+  obtain ⟨w,ew,hw⟩ := words mult b 32768#usize
+  have width : w.val.length = q.count+4 := by rw [hw,List.length_map,List.length_range,bl]
+  obtain ⟨out,eo,ol,decoded,_⟩ := AuxComplete.table draw states tape w s index tag
+    (by rw [width];exact q.fit) (by rwa [width])
+  rw [width] at eo
+  refine ⟨len,stop,b,w,out,el,reserve,borrow,endPos,ew,width,?_,eo,ol,decoded,
+    claim mult b a start.val q w tape count bl hw atStart⟩
+  intro x hx
+  rw [hw,List.mem_map] at hx
+  obtain ⟨i,_,rfl⟩ := hx
+  exact (norm_value _).1
+
+end
+end lift_budget.MultWords
+
+#print axioms lift_budget.MultWords.plus
+#print axioms lift_budget.MultWords.fill
+#print axioms lift_budget.MultWords.words
+#print axioms lift_budget.MultWords.decode
+#print axioms lift_budget.MultWords.read
+#print axioms lift_budget.MultWords.claim
+#print axioms lift_budget.MultWords.build
