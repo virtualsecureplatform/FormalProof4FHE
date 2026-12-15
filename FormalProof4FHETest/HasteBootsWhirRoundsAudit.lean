@@ -93,6 +93,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceOverlap
 import all FormalProof4FHE.HasteBoots.WhirNonceBill
 import all FormalProof4FHE.HasteBoots.WhirNonceWindow
 import all FormalProof4FHE.HasteBoots.WhirNoncePosterior
+import all FormalProof4FHE.HasteBoots.WhirNonceSparse
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12405,3 +12406,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNoncePosterior.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNoncePosterior.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSparse.free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSparse.free
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSparse.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSparse.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSparse.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSparse.member
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceSparse.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceSparse.exact
