@@ -201,6 +201,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGkrFrames
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrLayer
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrSweep
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrSampler
+import all FormalProof4FHE.HasteBoots.WhirHonestLookupSampler
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15770,3 +15771,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGkrSampler.package' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGkrSampler.package
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.passed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.passed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLookupSampler.recorded
