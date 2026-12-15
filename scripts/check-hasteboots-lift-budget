@@ -1734,6 +1734,10 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestStaticChecks.resized",
+    "WhirHonestStaticChecks.retained",
+    "WhirHonestStaticChecks.regular",
+    "WhirHonestStaticChecks.checks",
     "WhirHonestCheckedRoutes.dense",
     "WhirHonestCheckedRoutes.resized",
     "WhirHonestCheckedRoutes.routes",
@@ -3317,6 +3321,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestDenseRows\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDenseStage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStaticChecks\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3740,6 +3745,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestDenseRows '
          'FormalProof4FHE.HasteBoots.WhirHonestDenseStage '
          'FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes '
+         'FormalProof4FHE.HasteBoots.WhirHonestStaticChecks '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

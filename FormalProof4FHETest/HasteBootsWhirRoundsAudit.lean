@@ -226,6 +226,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDenseBook
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseRows
 import all FormalProof4FHE.HasteBoots.WhirHonestDenseStage
 import all FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes
+import all FormalProof4FHE.HasteBoots.WhirHonestStaticChecks
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16167,3 +16168,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes.automatic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.resized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.resized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.retained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.retained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.regular' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.regular
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStaticChecks.checks
