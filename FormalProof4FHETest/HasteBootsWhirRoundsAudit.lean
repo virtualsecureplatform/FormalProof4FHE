@@ -106,6 +106,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompiled
 import all FormalProof4FHE.HasteBoots.WhirHonestSiblings
 import all FormalProof4FHE.HasteBoots.WhirHonestTree
 import all FormalProof4FHE.HasteBoots.WhirHonestQueries
+import all FormalProof4FHE.HasteBoots.WhirHonestBase
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13955,3 +13956,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueries.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueries.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBase.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.read_group' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBase.read_group
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.read_mask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBase.read_mask
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBase.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBase.accepted
