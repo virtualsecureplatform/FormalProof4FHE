@@ -65,6 +65,7 @@ import all FormalProof4FHE.HasteBoots.WhirMinerReuse
 import all FormalProof4FHE.HasteBoots.WhirNonceDiscount
 import all FormalProof4FHE.HasteBoots.WhirWinnerCost
 import all FormalProof4FHE.HasteBoots.WhirDiscountMiner
+import all FormalProof4FHE.HasteBoots.WhirNonceEnvelope
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -12970,3 +12971,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirDiscountMiner.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirDiscountMiner.lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceEnvelope.length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceEnvelope.length
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceEnvelope.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceEnvelope.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceEnvelope.point' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceEnvelope.point
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceEnvelope.geometric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceEnvelope.geometric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceEnvelope.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceEnvelope.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNonceEnvelope.term' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNonceEnvelope.term

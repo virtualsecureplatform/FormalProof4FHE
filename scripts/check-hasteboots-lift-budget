@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirNonceEnvelope.length",
+    "WhirNonceEnvelope.count",
+    "WhirNonceEnvelope.point",
+    "WhirNonceEnvelope.geometric",
+    "WhirNonceEnvelope.total",
+    "WhirNonceEnvelope.term",
     "WhirDiscountMiner.fits",
     "WhirDiscountMiner.counted",
     "WhirDiscountMiner.full_winner",
@@ -2397,6 +2403,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirNonceDiscount\n"
         "import FormalProof4FHE.HasteBoots.WhirWinnerCost\n"
         "import FormalProof4FHE.HasteBoots.WhirDiscountMiner\n"
+        "import FormalProof4FHE.HasteBoots.WhirNonceEnvelope\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -2659,6 +2666,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirNonceDiscount '
          'FormalProof4FHE.HasteBoots.WhirWinnerCost '
          'FormalProof4FHE.HasteBoots.WhirDiscountMiner '
+         'FormalProof4FHE.HasteBoots.WhirNonceEnvelope '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
