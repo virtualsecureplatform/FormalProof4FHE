@@ -444,6 +444,312 @@ theorem proper_total (inj : Function.Injective addr)
   have result := sampler_total addr bad value inj _ proper_rate cap
   exact ⟨result.1,result.2.1⟩
 
+/-- Pending execution logs include all earlier byte replies, including retries. -/
+def logs (pfx : Process S D) (i : ℕ) :=
+  (pfx.cut i).record.finite_range.toFinset.filter fun z => ∃ s, z.1.1 = .inl s
+
+theorem pending_anti : Antitone pfx.pending := by
+  intro i j le u m
+  cases hi : (Reads.run u (pfx.cut i)).1 with
+  | inl s => exact ⟨s,hi⟩
+  | inr d =>
+    obtain ⟨s,hs⟩ := m
+    rw [pfx.persistent u d le hi,hi] at hs
+    contradiction
+
+theorem pending_measurable (i : ℕ) : MeasurableSet (pfx.pending i) :=
+  (pfx.cut i).measurable (fun z => ∃ s, z.1 = .inl s)
+
+theorem logged (i : ℕ) (u : World) :
+    Reads.run u (pfx.cut i).record ∈ pfx.logs i ↔ u ∈ pfx.pending i := by
+  have same := congrArg Prod.fst ((pfx.cut i).record_run u).1
+  change (Reads.run u (pfx.cut i).record).1.1 = (Reads.run u (pfx.cut i)).1 at same
+  simp only [logs,Finset.mem_filter,same,pending,Set.mem_ofPred_eq]
+  exact ⟨And.right,fun m => ⟨by simp,m⟩⟩
+
+theorem pending_sum (i : ℕ) :
+    law (pfx.pending i) =
+      ∑ z ∈ pfx.logs i, law ((pfx.cut i).logEvent z) := by
+  have cover : pfx.pending i = ⋃ z ∈ pfx.logs i, (pfx.cut i).logEvent z := by
+    ext u
+    simp only [Set.mem_iUnion]
+    constructor
+    · intro m
+      exact ⟨_,(pfx.logged i u).mpr m,rfl⟩
+    · rintro ⟨z,m,h⟩
+      exact (pfx.logged i u).mp ((show Reads.run u (pfx.cut i).record = z from h).symm ▸ m)
+  rw [cover,measure_biUnion_finset]
+  · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ a b => ne (Eq.trans (Eq.symm a) b)
+  · exact fun z _ => (pfx.cut i).record.measurable (· = z)
+
+theorem pending_limit :
+    Filter.Tendsto (fun i => law (pfx.pending i)) Filter.atTop (nhds (law pfx.diverges)) := by
+  have eq : pfx.diverges = ⋂ i, pfx.pending i := by
+    ext u
+    exact Set.mem_iInter.symm
+  rw [eq]
+  exact tendsto_measure_iInter_atTop (fun i => (pfx.pending_measurable i).nullMeasurableSet)
+    pfx.pending_anti ⟨0,measure_ne_top _ _⟩
+
+/-- An event can persist only on the fraction of each pending log left
+    after removing the executions that escape it. -/
+theorem contraction (i : ℕ) (E : Set World) (sub : E ⊆ pfx.pending i)
+    (rate : ENNReal)
+    (localBound : ∀ z ∈ pfx.logs i, law (E ∩ (pfx.cut i).logEvent z) ≤
+      rate * law ((pfx.cut i).logEvent z)) :
+    law E ≤ rate * law (pfx.pending i) := by
+  rw [pfx.pending_sum,Finset.mul_sum]
+  refine (measure_mono ?_).trans ((measure_biUnion_finset_le (pfx.logs i)
+    (fun z => E ∩ (pfx.cut i).logEvent z)).trans (Finset.sum_le_sum localBound))
+  intro u m
+  simp only [Set.mem_iUnion]
+  exact ⟨_,(pfx.logged i u).mpr (sub m),m,rfl⟩
+
+theorem local_total (rate : ENNReal) (small : rate < 1)
+    (localBound : ∀ i, ∀ z ∈ pfx.logs i, law (pfx.diverges ∩ (pfx.cut i).logEvent z) ≤
+      rate * law ((pfx.cut i).logEvent z)) :
+    law pfx.diverges = 0 ∧ ∑' d : pfx.results, law (pfx.finished d.val) = 1 := by
+  have term : law pfx.diverges = 0 := by
+    by_contra ne
+    have lt : rate * law pfx.diverges < law pfx.diverges := by
+      simpa only [one_mul] using ENNReal.mul_lt_mul_left ne (measure_ne_top _ _) small
+    apply lt.not_ge
+    refine le_of_tendsto_of_tendsto tendsto_const_nhds
+      (ENNReal.Tendsto.const_mul pfx.pending_limit (Or.inr (ne_top_of_lt small)))
+      (Filter.Eventually.of_forall fun i => ?_)
+    exact pfx.contraction i pfx.diverges (fun _ h => h i) rate (localBound i)
+  exact ⟨term,by simpa only [term,zero_add] using pfx.total⟩
+
+/-- A certificate for escaping E fixes only new bytes. Values already
+    fixed by the log can be reused without paying for them again. -/
+def escape (z : Reads.Log (S ⊕ D)) (i k : ℕ) (E : Set World) :=
+  ∃ (s : Finset Coordinate) (v : World), Disjoint z.2 s ∧ s.card ≤ k ∧
+    ∀ w ∈ (pfx.cut i).logEvent z, w ∈ InputIndexedOracle.assignment s v → w ∉ E
+
+def failure (k : ℕ) := 1 - (256 : ENNReal)⁻¹ ^ k
+
+theorem failure_lt (k : ℕ) : failure k < 1 :=
+  ENNReal.sub_lt_self (by simp) one_ne_zero (pow_ne_zero _ (by norm_num))
+
+theorem escape_bound (z : Reads.Log (S ⊕ D)) (i k : ℕ) (E : Set World)
+    (ok : pfx.escape z i k E) :
+    law (E ∩ (pfx.cut i).logEvent z) ≤ failure k * law ((pfx.cut i).logEvent z) := by
+  obtain ⟨s,v,free,size,stop⟩ := ok
+  let path := (pfx.cut i).logEvent z
+  let win := InputIndexedOracle.assignment s v
+  have inc : E ∩ path ⊆ path \ (win ∩ path) :=
+    fun w m => ⟨m.2,fun h => stop w m.2 h.1 m.1⟩
+  have ms : MeasurableSet (win ∩ path) := (InputIndexedOracle.assignment_measurable s v).inter
+    ((pfx.cut i).record.measurable (· = z))
+  have mass : law (win ∩ path) = (256 : ENNReal)⁻¹ ^ s.card * law path :=
+    (pfx.cut i).record.untouched z s v free
+  refine (measure_mono inc).trans ?_
+  rw [measure_sdiff Set.inter_subset_right ms.nullMeasurableSet (measure_ne_top _ _),mass,
+    failure,ENNReal.sub_mul (fun _ _ => measure_ne_top _ _),one_mul]
+  exact tsub_le_tsub_left (mul_le_mul_of_nonneg_right
+    (pow_le_pow_of_le_one zero_le (by norm_num) size) zero_le) _
+
+theorem escape_of_run (z : Reads.Log (S ⊕ D)) (i j k : ℕ) (E : Set World)
+    (sub : E ⊆ pfx.pending j) (v : World) (hv : v ∈ (pfx.cut i).logEvent z)
+    (done : v ∉ pfx.pending j) (size : ((Reads.run v (pfx.cut j)).2 \ z.2).card ≤ k) :
+    pfx.escape z i k E := by
+  refine ⟨_,v,Finset.disjoint_left.mpr (fun _ m n => (Finset.mem_sdiff.mp n).2 m),size,?_⟩
+  intro w hw new m
+  have agree (u : World) (h : u ∈ (pfx.cut i).logEvent z) :
+      ∀ c ∈ z.2, z.1.2 c = u c := by
+    have good := ((pfx.cut i).record_run u).2
+    change Reads.run u (pfx.cut i).record = z at h
+    rw [h] at good
+    exact good
+  have same : Reads.run w (pfx.cut j) = Reads.run v (pfx.cut j) := by
+    apply Reads.replay
+    intro c hc
+    by_cases old : c ∈ z.2
+    · exact (agree w hw c old).symm.trans (agree v hv c old)
+    exact new c (Finset.mem_sdiff.mpr ⟨hc,old⟩)
+  obtain ⟨s,hs⟩ := sub m
+  rw [same] at hs
+  exact done ⟨s,hs⟩
+
+/-- A successful continuation may take arbitrarily many rounds. Only
+    its number of additional distinct oracle bytes needs a uniform bound. -/
+theorem continuation_total (k : ℕ)
+    (progress : ∀ i, ∀ z ∈ pfx.logs i, ∃ (v : World) (j : ℕ),
+      v ∈ (pfx.cut i).logEvent z ∧ v ∉ pfx.pending j ∧
+      ((Reads.run v (pfx.cut j)).2 \ z.2).card ≤ k) :
+    law pfx.diverges = 0 ∧ ∑' d : pfx.results, law (pfx.finished d.val) = 1 := by
+  refine pfx.local_total _ (failure_lt k) ?_
+  intro i z hz
+  obtain ⟨v,j,hv,done,size⟩ := progress i z hz
+  exact pfx.escape_bound z i k _ (pfx.escape_of_run z i j k _ (fun _ h => h j) v hv done size)
+
+theorem escape_tail (k : ℕ)
+    (progress : ∀ i, ∀ z ∈ pfx.logs i, pfx.escape z i k (pfx.pending (i+1))) :
+    (∀ i, law (pfx.pending i) ≤ failure k ^ i) ∧ law pfx.diverges = 0 ∧
+      ∑' d : pfx.results, law (pfx.finished d.val) = 1 := by
+  have step (i : ℕ) : law (pfx.pending (i+1)) ≤ law (pfx.pending i) * failure k := by
+    rw [mul_comm]
+    exact pfx.contraction i _ (pfx.pending_anti (Nat.le_succ i)) _
+      (fun z hz => pfx.escape_bound z i k _ (progress i z hz))
+  have term := pfx.terminates _ (failure_lt k) step
+  exact ⟨pfx.tail_bound _ step,term,by simpa only [term,zero_add] using pfx.total⟩
+
+/-- Both the digest input and the next state may depend on all earlier replies. -/
+def adaptive (start : S) (ask : S → Input) (update : S → Digest → S ⊕ D) : Process S D where
+  start := start
+  step s := .digest (ask s) fun h => .done (update s h)
+
+variable (start : S) (ask : S → Input) (update : S → Digest → S ⊕ D)
+
+theorem next_state (i : ℕ) (z : Reads.Log (S ⊕ D)) (s : S) (state : z.1.1 = .inl s)
+    (u : World) (m : u ∈ ((adaptive start ask update).cut i).logEvent z) :
+    (Reads.run u ((adaptive start ask update).cut (i+1))).1 =
+      update s (AuxContext.digest (ask s) u) := by
+  let proc := adaptive start ask update
+  have same := ((proc.cut i).record_run u).1
+  change Reads.run u (proc.cut i).record = z at m
+  rw [m,state] at same
+  change (Reads.run u (proc.cut (i+1))).1 = _
+  rw [cut,Reads.run_bind,← same]
+  rfl
+
+theorem compatible_total
+    (progress : ∀ i, ∀ z ∈ (adaptive start ask update).logs i, ∀ s, z.1.1 = .inl s →
+      ∃ h d, Reads.consistent z (ask s) h ∧ update s h = .inr d) :
+    let proc := adaptive start ask update
+    (∀ i, law (proc.pending i) ≤ failure 64 ^ i) ∧ law proc.diverges = 0 ∧
+      ∑' d : proc.results, law (proc.finished d.val) = 1 := by
+  intro proc
+  refine proc.escape_tail 64 ?_
+  intro i z hz
+  obtain ⟨s,state⟩ := (Finset.mem_filter.mp hz).2
+  obtain ⟨h,d,ok,done⟩ := progress i z hz s state
+  refine ⟨Reads.unread (ask s) z.2,AuxContext.values (ask s) h,?_,?_,?_⟩
+  · exact Finset.disjoint_left.mpr fun _ m n => (Finset.mem_sdiff.mp n).2 m
+  · refine (Finset.card_le_card (show Reads.unread (ask s) z.2 ⊆ AuxContext.seen (ask s) from Finset.sdiff_subset)).trans ?_
+    rw [AuxContext.seen,Finset.card_image_of_injective _ (AuxContext.inj _),
+      Finset.card_univ,Fintype.card_fin]
+  · intro u path new pending
+    have answer := ((proc.cut i).match_iff z (ask s) h u path).mpr ⟨ok,new⟩
+    have next := next_state start ask update i z s state u path
+    rw [answer,done] at next
+    obtain ⟨t,ht⟩ := pending
+    rw [next] at ht
+    contradiction
+
+/-- Count only retry replies compatible with all the recorded bytes. -/
+def retries (ask : S → Input) (update : S → Digest → S ⊕ D)
+    (z : Reads.Log (S ⊕ D)) (s : S) : Finset Digest :=
+  Finset.univ.filter fun h => Reads.consistent z (ask s) h ∧ ∃ t, update s h = .inl t
+
+theorem retry_mem (z : Reads.Log (S ⊕ D)) (s : S) (h : Digest) :
+    h ∈ retries ask update z s ↔ Reads.consistent z (ask s) h ∧ ∃ t, update s h = .inl t := by
+  simp only [retries,Finset.mem_filter,Finset.mem_univ,true_and]
+
+attribute [local irreducible] retries
+
+def fraction (ask : S → Input) (update : S → Digest → S ⊕ D) (z : Reads.Log (S ⊕ D)) : ENNReal :=
+  match z.1.1 with
+  | .inl s => (retries ask update z s).card * Reads.chance (ask s) z.2
+  | .inr _ => 0
+
+theorem retry_on (i : ℕ) (z : Reads.Log (S ⊕ D))
+    (hz : z ∈ (adaptive start ask update).logs i) :
+    let proc := adaptive start ask update
+    law (proc.pending (i+1) ∩ (proc.cut i).logEvent z) =
+      fraction ask update z * law ((proc.cut i).logEvent z) := by
+  intro proc
+  obtain ⟨s,state⟩ := (Finset.mem_filter.mp hz).2
+  let path := (proc.cut i).logEvent z
+  let event := fun h => {u | AuxContext.digest (ask s) u = h} ∩ path
+  have ms : MeasurableSet path := (proc.cut i).record.measurable (· = z)
+  have cover : proc.pending (i+1) ∩ path = ⋃ h ∈ retries ask update z s, event h := by
+    ext u
+    simp only [Set.mem_iUnion]
+    constructor
+    · rintro ⟨⟨t,ht⟩,m⟩
+      rw [next_state start ask update i z s state u m] at ht
+      have ok := (((proc.cut i).match_iff z (ask s) _ u m).mp rfl).1
+      exact ⟨_,(retry_mem ask update z s _).mpr ⟨ok,t,ht⟩,rfl,m⟩
+    · rintro ⟨h,mem,eq,m⟩
+      obtain ⟨t,ht⟩ := ((retry_mem ask update z s h).mp mem).2
+      refine ⟨⟨t,?_⟩,m⟩
+      rw [next_state start ask update i z s state u m,show AuxContext.digest (ask s) u = h from eq]
+      exact ht
+  have per (h : Digest) (m : h ∈ retries ask update z s) :
+      law (event h) = Reads.chance (ask s) z.2 * law path := by
+    have ok := ((retry_mem ask update z s h).mp m).1
+    simpa only [Reads.valueWeight,ite_eq_left ok] using
+      (proc.cut i).value_on z (ask s) h path ms (fun _ a => a) ((proc.cut i).log_fixed z (ask s))
+  change law (proc.pending (i+1) ∩ path) = fraction ask update z * law path
+  rw [cover,measure_biUnion_finset]
+  · rw [Finset.sum_congr rfl per,Finset.sum_const,nsmul_eq_mul,← mul_assoc,fraction,state]
+  · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ a b => ne (Eq.trans (Eq.symm a.1) b.1)
+  · exact fun h _ => (AuxContext.measurable _ h).inter ms
+
+theorem adaptive_mass (i : ℕ) :
+    let proc := adaptive start ask update
+    law (proc.pending (i+1)) = ∑ z ∈ proc.logs i,
+      fraction ask update z * (256 : ENNReal)⁻¹ ^ z.2.card := by
+  intro proc
+  let event := fun z => proc.pending (i+1) ∩ (proc.cut i).logEvent z
+  have cover : proc.pending (i+1) = ⋃ z ∈ proc.logs i, event z := by
+    ext u
+    simp only [Set.mem_iUnion]
+    exact ⟨fun m => ⟨_,(proc.logged i u).mpr (proc.pending_anti (Nat.le_succ i) m),m,rfl⟩,
+      fun ⟨_,_,h⟩ => h.1⟩
+  rw [cover,measure_biUnion_finset]
+  · refine Finset.sum_congr rfl fun z hz => ?_
+    have reach : z ∈ Set.range (fun u => Reads.run u (proc.cut i).record) := by
+      simpa using (Finset.mem_filter.mp hz).1
+    unfold event
+    rw [retry_on start ask update i z hz,(proc.cut i).log_mass z reach]
+  · exact fun _ _ _ _ ne => Set.disjoint_left.mpr fun _ a b => ne (Eq.trans (Eq.symm a.2) b.2)
+  · exact fun z _ => (proc.pending_measurable _).inter ((proc.cut i).record.measurable (· = z))
+
+theorem adaptive_tail (rate : ENNReal)
+    (cap : ∀ i, ∀ z ∈ (adaptive start ask update).logs i, fraction ask update z ≤ rate)
+    (i : ℕ) : law ((adaptive start ask update).pending i) ≤ rate ^ i := by
+  let proc := adaptive start ask update
+  refine proc.tail_bound rate ?_ i
+  intro j
+  rw [mul_comm]
+  refine proc.contraction j _ (proc.pending_anti (Nat.le_succ j)) _ ?_
+  intro z hz
+  exact (retry_on start ask update j z hz).le.trans (mul_le_mul_of_nonneg_right (cap j z hz) zero_le)
+
+/-- This finite sum also covers rounds making arbitrary partial-byte reads. -/
+theorem pending_exact (i : ℕ) :
+    law (pfx.pending i) = ∑ z ∈ pfx.logs i, (256 : ENNReal)⁻¹ ^ z.2.card := by
+  rw [pfx.pending_sum]
+  refine Finset.sum_congr rfl fun z hz => (pfx.cut i).log_mass z ?_
+  simpa using (Finset.mem_filter.mp hz).1
+
+theorem trapped (i : ℕ) (z : Reads.Log (S ⊕ D)) (hz : z ∈ pfx.logs i)
+    (stuck : ∀ v ∈ (pfx.cut i).logEvent z, ∀ j, v ∈ pfx.pending j) :
+    0 < (256 : ENNReal)⁻¹ ^ z.2.card ∧ (256 : ENNReal)⁻¹ ^ z.2.card ≤ law pfx.diverges := by
+  refine ⟨pos_iff_ne_zero.mpr (pow_ne_zero _ (by norm_num)),?_⟩
+  have reach : z ∈ Set.range (fun u => Reads.run u (pfx.cut i).record) := by
+    simpa using (Finset.mem_filter.mp hz).1
+  rw [← (pfx.cut i).log_mass z reach]
+  exact measure_mono (fun v m => stuck v m)
+
+theorem necessary (term : law pfx.diverges = 0) (i : ℕ)
+    (z : Reads.Log (S ⊕ D)) (hz : z ∈ pfx.logs i) :
+    ∃ (v : World) (j : ℕ), v ∈ (pfx.cut i).logEvent z ∧ v ∉ pfx.pending j := by
+  by_contra! no
+  have h := pfx.trapped i z hz (fun v m j => no v j m)
+  exact (h.1.trans_le h.2).ne term.symm
+
+theorem adaptive_clean (tail : S → Input) (aux : Digest) (n : ℕ) (d : D) :
+    let proc := adaptive start (fun s => params 15 (tail s)) update
+    let cells := reserved a layout aux n
+    proc.hit d cells = ∅ ∧ proc.clean d cells = proc.finished d := by
+  refine no_hit _ _ _ ?_
+  intro s u
+  simp only [adaptive,Reads.run,Finset.union_empty]
+  exact Reads.seen_clear a layout (tail s) aux n
+
 end Process
 end Retry
 end
@@ -473,3 +779,25 @@ end lift_budget.AuxJoint
 #print axioms lift_budget.AuxJoint.Retry.Process.parameter_clean
 #print axioms lift_budget.AuxJoint.Retry.Process.proper_rate
 #print axioms lift_budget.AuxJoint.Retry.Process.proper_total
+#print axioms lift_budget.AuxJoint.Retry.Process.pending_anti
+#print axioms lift_budget.AuxJoint.Retry.Process.pending_measurable
+#print axioms lift_budget.AuxJoint.Retry.Process.logged
+#print axioms lift_budget.AuxJoint.Retry.Process.pending_sum
+#print axioms lift_budget.AuxJoint.Retry.Process.pending_limit
+#print axioms lift_budget.AuxJoint.Retry.Process.contraction
+#print axioms lift_budget.AuxJoint.Retry.Process.local_total
+#print axioms lift_budget.AuxJoint.Retry.Process.failure_lt
+#print axioms lift_budget.AuxJoint.Retry.Process.escape_bound
+#print axioms lift_budget.AuxJoint.Retry.Process.escape_of_run
+#print axioms lift_budget.AuxJoint.Retry.Process.continuation_total
+#print axioms lift_budget.AuxJoint.Retry.Process.escape_tail
+#print axioms lift_budget.AuxJoint.Retry.Process.next_state
+#print axioms lift_budget.AuxJoint.Retry.Process.compatible_total
+#print axioms lift_budget.AuxJoint.Retry.Process.retry_mem
+#print axioms lift_budget.AuxJoint.Retry.Process.retry_on
+#print axioms lift_budget.AuxJoint.Retry.Process.adaptive_mass
+#print axioms lift_budget.AuxJoint.Retry.Process.adaptive_tail
+#print axioms lift_budget.AuxJoint.Retry.Process.pending_exact
+#print axioms lift_budget.AuxJoint.Retry.Process.trapped
+#print axioms lift_budget.AuxJoint.Retry.Process.necessary
+#print axioms lift_budget.AuxJoint.Retry.Process.adaptive_clean
