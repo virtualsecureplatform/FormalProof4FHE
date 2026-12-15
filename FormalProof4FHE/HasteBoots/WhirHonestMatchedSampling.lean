@@ -43,6 +43,7 @@ theorem automatic (flat : Flat x) : Compatible aux l u x fields w :=
   fun _ _ _ => ⟨WhirHonestRechain.empty _ _ flat.1,WhirHonestRechain.empty _ _ flat.2⟩
 
 structure Matched (y : InputPlan u) : Prop where
+  refreshed : ∃ b d, ∃ ok : Fits x b d, y = recipe x b d ok
   leftPlan : left y = left x
   rightPlan : right y = right x
   roots : ∀ world, commitments u y world aux l = commitments u x world aux l
@@ -67,7 +68,7 @@ theorem filled (stage : Ready u.base.d u.base.fuel u.aux w x)
     exact congrArg₂ (fun p q => WhirHonestPathHeader.roots aux l world
       (WhirFixedAssignment.compiled u) u.aux (WhirHonestCompiledFields.br u p)
       (WhirHonestCompiledFields.ks u q)) pl pr
-  refine ⟨y,pl,pr,eq,(exact_entry u.base.d u.base.fuel u.aux w y).mpr ?_,
+  refine ⟨y,⟨_,_,fit,rfl⟩,pl,pr,eq,(exact_entry u.base.d u.base.fuel u.aux w y).mpr ?_,
     out.1.2,out.2.2,obs,?_⟩
   · exact (ready u.base.d u.base.fuel u.aux x _ _ fit w).mpr stage
   · intro attempts pos v
