@@ -159,6 +159,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPrefixRows
 import all FormalProof4FHE.HasteBoots.WhirHonestSeparation
 import all FormalProof4FHE.HasteBoots.WhirHonestGkrRows
 import all FormalProof4FHE.HasteBoots.WhirHonestTerminalRows
+import all FormalProof4FHE.HasteBoots.WhirHonestBaseRows
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14868,3 +14869,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.mask' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminalRows.mask
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseRows.write' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseRows.write
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseRows.multiplicity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseRows.multiplicity
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseRows.gkr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseRows.gkr
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseRows.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseRows.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseRows.lifted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseRows.lifted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseRows.masks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseRows.masks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBaseRows.assembledValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBaseRows.assembledValid
