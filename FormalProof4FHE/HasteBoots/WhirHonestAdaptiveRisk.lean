@@ -58,7 +58,7 @@ def risk :=
   WhirHonestPostRisk.risk aux u.base.fuel (WhirHonestPostRisk.commands u.base.fuel
     (commands l u + WhirHonestEtaSelector.limit l (compiled u)) g)
 
-private theorem tailCost (first : FirstOnly l) (w : World) :
+theorem tailCost (first : FirstOnly l) (w : World) :
     cost (tail aux l u v p) w ≤ WhirHonestEtaSelector.limit l (compiled u) :=
   WhirHonestEtaSelector.budget aux l (compiled (fixed u p)) p.header.header
     u.aux (b u p) (d u p) v w (early first)
@@ -131,7 +131,7 @@ private theorem after {A : Type} (pick : OracleProgram.Program A)
     answer (OracleProgram.bind pick f) w = answer (f (value pick w)) w :=
   result pick f w
 
-private theorem combine {A : Type} {n m k : ℕ} [NeZero k] (pr : Digest)
+theorem combine {A : Type} {n m k : ℕ} [NeZero k] (pr : Digest)
     (fuel cap i j : ℕ) (pick : OracleProgram.Program A)
     (sc : A → OracleProgram.Program (WhirHonestDrawSelector.Task n m k))
     (post : A → WhirForkExecution.Check WhirHonestChain.Setup)
@@ -166,7 +166,7 @@ private theorem combine {A : Type} {n m k : ℕ} [NeZero k] (pr : Digest)
       rw [result]
       exact ok
 
-private theorem transfer (first : FirstOnly l) (w : World) :
+theorem transfer (first : FirstOnly l) (w : World) :
     let _ : NeZero u.base.k := (compiled u).nz
     WhirHonestDrawRisk.good u.base.d u.base.fuel w (value (scalar aux l u v p) w) →
       ¬ Success aux l u v p w →
@@ -178,7 +178,7 @@ private theorem transfer (first : FirstOnly l) (w : World) :
   exact fail aux l v (compiled (fixed u p)) p.header.header u.aux (b u p) (d u p) w first
     (move (compiled (fixed u p)).d (compiled (fixed u p)).fuel w eq ok)
 
-private theorem scalarCost (first : FirstOnly l) (w : World) :
+theorem scalarCost (first : FirstOnly l) (w : World) :
     cost (scalar aux l u v p) w ≤ budget l :=
   (WhirHonestDrawHeader.selected aux l (compiled (fixed u p)) p.header.header
     u.aux (b u p) (d u p) v w (early first)).2.le

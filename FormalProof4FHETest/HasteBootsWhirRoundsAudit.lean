@@ -17476,6 +17476,22 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.bound
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.scalarCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.scalarCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.tailCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.tailCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.combine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.combine
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.taped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRisk.taped
