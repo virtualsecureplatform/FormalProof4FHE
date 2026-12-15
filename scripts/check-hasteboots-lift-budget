@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestGkrSampler.stage",
+    "WhirHonestGkrSampler.replay",
+    "WhirHonestGkrSampler.passed",
+    "WhirHonestGkrSampler.extends_input",
+    "WhirHonestGkrSampler.package",
     "WhirHonestGkrSweep.preserves",
     "WhirHonestGkrSweep.replay",
     "WhirHonestGkrSweep.all_layers",
@@ -3193,6 +3198,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestGkrFrames\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGkrLayer\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGkrSweep\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGkrSampler\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3590,6 +3596,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestGkrFrames '
          'FormalProof4FHE.HasteBoots.WhirHonestGkrLayer '
          'FormalProof4FHE.HasteBoots.WhirHonestGkrSweep '
+         'FormalProof4FHE.HasteBoots.WhirHonestGkrSampler '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
