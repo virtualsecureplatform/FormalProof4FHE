@@ -87,6 +87,7 @@ import all FormalProof4FHE.HasteBoots.WhirCertificateLimit
 import all FormalProof4FHE.HasteBoots.WhirOpenPath
 import all FormalProof4FHE.HasteBoots.WhirOpenLogs
 import all FormalProof4FHE.HasteBoots.WhirPrefixCharge
+import all FormalProof4FHE.HasteBoots.WhirOpenLimit
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12251,3 +12252,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPrefixCharge.calibrated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPrefixCharge.calibrated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLimit.never' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLimit.never
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLimit.intersection' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLimit.intersection
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLimit.gap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLimit.gap
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLimit.upper_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLimit.upper_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLimit.nested' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLimit.nested
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLimit.limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLimit.limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirOpenLimit.local_finite' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirOpenLimit.local_finite
