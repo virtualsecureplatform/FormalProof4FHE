@@ -92,6 +92,7 @@ import all FormalProof4FHE.HasteBoots.WhirNonceSelector
 import all FormalProof4FHE.HasteBoots.WhirNonceOverlap
 import all FormalProof4FHE.HasteBoots.WhirNonceBill
 import all FormalProof4FHE.HasteBoots.WhirNonceWindow
+import all FormalProof4FHE.HasteBoots.WhirNoncePosterior
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12380,3 +12381,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirNonceWindow.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirNonceWindow.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNoncePosterior.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNoncePosterior.compatible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNoncePosterior.winning' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNoncePosterior.winning
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNoncePosterior.losing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNoncePosterior.losing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNoncePosterior.separate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNoncePosterior.separate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNoncePosterior.product' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNoncePosterior.product
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirNoncePosterior.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirNoncePosterior.exact
