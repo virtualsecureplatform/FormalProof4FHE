@@ -9726,6 +9726,10 @@ import all FormalProof4FHE.HasteBoots.WhirClassicalRounds
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirWireAudit.receipts
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirWireAudit.command_floor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirWireAudit.command_floor
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirWireAudit.localBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirWireAudit.localBound
@@ -9977,10 +9981,6 @@ import all FormalProof4FHE.HasteBoots.WhirClassicalRounds
 /-- info: 'FormalProof4FHE.HasteBoots.WhirTableWire.row_limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirTableWire.row_limit
-
-/-- info: 'FormalProof4FHE.HasteBoots.WhirTableWire.group_limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms FormalProof4FHE.HasteBoots.WhirTableWire.group_limit
 
 /-- info: 'FormalProof4FHE.HasteBoots.WhirTableAudit.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

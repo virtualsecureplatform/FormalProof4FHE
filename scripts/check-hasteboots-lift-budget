@@ -1322,14 +1322,19 @@ EXTRA = [
     "WhirJointWeights.Simultaneous.separate", "WhirStageRows.resolve",
     "WhirStageTrial.protect", "WhirStageTrial.safe", "WhirStageTrial.verify",
     "WhirStageTrial.numeric", "WhirAdaptiveStage.protect",
-    "WhirCausalStages.Plan.Fits.rows", "WhirCausalStages.Plan.Fits.admissible",
+    "WhirCausalStages.Plan.Fits.rows", "WhirCausalStages.Plan.Fits.degreeBound",
     "WhirCausalStages.localBound", "WhirStageDimensions.queries",
     "WhirStageDimensions.dimensions", "WhirStageDimensions.allocated",
     "WhirStageDimensions.cursor", "WhirStageDimensions.of_routes",
-    "WhirStageDimensions.reader", "WhirTableWire.group_limit",
+    "WhirStageDimensions.reader",
     "WhirTableAudit.verified", "WhirInputAudit.verified", "WhirCheckedAudit.verified",
     "WhirReconstructedAudit.localBound", "WhirReconstructedAudit.original",
     "WhirReconstructedAudit.unchanged",
+    "WhirGroupBudget.parts", "WhirGroupBudget.hashed", "WhirGroupBudget.leaf_count",
+    "WhirGroupBudget.path_count", "WhirGroupBudget.merkle", "WhirGroupBudget.repeated",
+    "WhirGroupBudget.group_count", "WhirGroupBudget.column_count", "WhirGroupBudget.branch",
+    "WhirWireAudit.command_floor", "WhirWireAudit.localBound",
+    "WhirLoggedAudit.verified", "WhirFinishedAudit.verified",
 ]
 
 

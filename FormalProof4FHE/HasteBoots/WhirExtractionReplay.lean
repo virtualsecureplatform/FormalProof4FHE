@@ -324,7 +324,7 @@ def acceptedLogs := (logs (WhirRepresentative.step k)
 /-- The likelihood test uses ordinary acceptance, without consulting
 the extraction witness or imposing any condition on rejected logs. -/
 theorem accepted_transfer_joint (μ : Measure World) (ρ : ENNReal)
-    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140) (fl : (planAt l d).Admissible gl) (fr : (planAt z d).Admissible gr) :
+    (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140) (fl : (planAt l d).DegreeBound) (fr : (planAt z d).DegreeBound) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       ρ * (1 / 2^80) +
       ∑ log ∈ acceptedLogs l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc,
@@ -345,10 +345,10 @@ theorem accepted_transfer (μ : Measure World) (ρ : ENNReal)
       ∑ log ∈ acceptedLogs l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc,
         (μ (cell log) - ρ * weight log) :=
   accepted_transfer_joint l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc μ ρ hq
-    (WhirCausalVerifier.ledger_limit hq hn) fl.admissible fr.admissible
+    (WhirCausalVerifier.ledger_limit hq hn) fl.degreeBound fr.degreeBound
 
 theorem transfer_joint (μ : Measure World) (hq : budget ≤ 2^46) (hn : budget * n ≤ 2^140)
-    (fl : (planAt l d).Admissible gl) (fr : (planAt z d).Admissible gr) :
+    (fl : (planAt l d).DegreeBound) (fr : (planAt z d).DegreeBound) :
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       1 / 2^80 + deviation l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc μ :=
   (compare _ _ _ μ _ (stable l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc)).trans
@@ -360,7 +360,7 @@ theorem transfer (μ : Measure World) (hq : budget ≤ 2^46) (hn : n ≤ 2^48)
     μ (failure l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc) ≤
       1 / 2^80 + deviation l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc μ :=
   transfer_joint l z pow18 d budget fuel attempts mode reg ctx left right x y lc rc μ hq
-    (WhirCausalVerifier.ledger_limit hq hn) fl.admissible fr.admissible
+    (WhirCausalVerifier.ledger_limit hq hn) fl.degreeBound fr.degreeBound
 
 end
 end

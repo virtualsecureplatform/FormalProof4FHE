@@ -69,14 +69,5 @@ theorem check_iff (old : Cache) (xs : InputIndexedOracle.Input) :
 theorem row_limit (s : Spec p r) (pr : Digest) (fits : (planAt s pr).Fits) : r ≤ 2^48 := by
   exact fits.rows
 
-include a in
-theorem group_limit (s : Spec p r) (pr : Digest) (fits : (planAt s pr).Admissible n) :
-    n ≤ 2^64 := by
-  rcases fits.2 with small | rows
-  · exact small
-  have h := WhirTableProof.table_limit a.tables a.valid
-  rw [a.total] at h
-  exact h.trans rows
-
 end
 end FormalProof4FHE.HasteBoots.WhirTableWire

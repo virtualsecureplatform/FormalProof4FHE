@@ -86,7 +86,7 @@ theorem calls (w : World) :
   WhirDigestFinish.length _ _ _ _ _
 
 theorem verified
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
     (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound) :
     let run := prog l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr
     ∃ exc : Set World, law exc ≤ 1 / 2^80 ∧
@@ -95,7 +95,7 @@ theorem verified
           some (a,p,o) →
         Report (index := index) l z pow18 pr q fuel attempts reg ctx lg rg run w a p o ∧
           WhirStageAudit.Pair l z pr fuel (packets reg) a w (history (step k) q run w).2 := by
-  obtain ⟨exc,sz,sound⟩ := WhirWireAudit.localBound l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr hq hn hl hr fl fr
+  obtain ⟨exc,sz,sound⟩ := WhirWireAudit.localBound l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr hq hn fl fr
   intro run
   refine ⟨exc,sz,?_⟩
   intro w out a p o ok

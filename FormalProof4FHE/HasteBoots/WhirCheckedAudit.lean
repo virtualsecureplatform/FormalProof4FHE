@@ -7,7 +7,7 @@ noncomputable section
 open WhirStageReader (Spec planAt)
 open WhirMainStages (Machine)
 open WhirRootRegistration (Registry packets)
-open WhirTableWire (Layout layout Payload wire group_limit)
+open WhirTableWire (Layout layout Payload wire)
 open WhirAuxFork (Parent)
 open scoped Classical
 open MeasureTheory
@@ -85,7 +85,7 @@ theorem verified :
   · obtain ⟨hq,hn,fl,fr⟩ := (preflight_iff l z pr q n).mp ok
     rw [verifier,ite_eq_left ok]
     exact WhirInputAudit.verified l z pow18 pr q fuel attempts mode reg ctx u v x y lc rc hq
-      (WhirCausalVerifier.ledger_limit hq hn) fl.admissible fr.admissible
+      (WhirCausalVerifier.ledger_limit hq hn) fl.degreeBound fr.degreeBound
   · refine ⟨∅,by simp,?_⟩
     intro w _ a p o accept
     rw [run_eq,ite_eq_right ok] at accept

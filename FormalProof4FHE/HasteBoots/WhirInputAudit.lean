@@ -7,7 +7,7 @@ noncomputable section
 open WhirStageReader (Spec planAt)
 open WhirMainStages (Machine)
 open WhirRootRegistration (Registry packets)
-open WhirTableWire (Layout layout Payload wire group_limit)
+open WhirTableWire (Layout layout Payload wire)
 open WhirAuxFork (Parent)
 open scoped Classical
 open MeasureTheory
@@ -92,7 +92,7 @@ theorem calls (w : World) :
 
 theorem verified
     (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
-    (fl : (planAt l pr).Admissible gl) (fr : (planAt z pr).Admissible gr) :
+    (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound) :
     ∃ exc : Set World, law exc ≤ 1 / 2^80 ∧
       ∀ w ∉ exc, ∀ a p (o : Output k),
         (OracleProgram.run (verifier l z pow18 pr q fuel attempts mode reg ctx u v x y lc rc)
@@ -107,22 +107,19 @@ theorem verified
           Report (index := index) l z pow18 pr q fuel attempts reg ctx lhs rhs run w a p o ∧
             WhirStageAudit.Pair l z pr fuel (packets reg) a w (history (step k) q run w).2 := by
   have acc := accepted l z pow18 pr q fuel attempts mode reg ctx u v x y lc rc
-  by_cases good : ∃ d, passes u rl d = true ∧ passes v rr d = true
-  · obtain ⟨d,hu,hv⟩ := good
-    let L := parsed u rl d hu
-    let R := parsed v rr d hv
-    obtain ⟨exc,sz,sound⟩ := WhirFinishedAudit.verified l z pow18 pr q fuel attempts mode reg ctx
-      (groups u rl L.valid.nonempty) (groups v rr R.valid.nonempty) x y lc rc
-      (payload u rl L.valid.nonempty) (payload v rr R.valid.nonempty)
-      hq hn (group_limit L l pr fl) (group_limit R z pr fr) fl.1 fr.1
+  by_cases good : 0 < gl ∧ 0 < gr
+  · obtain ⟨exc,sz,sound⟩ := WhirFinishedAudit.verified l z pow18 pr q fuel attempts mode reg ctx
+      (groups u rl good.1) (groups v rr good.2) x y lc rc
+      (payload u rl good.1) (payload v rr good.2)
+      hq hn fl fr
     refine ⟨exc,sz,?_⟩
     intro w out a p o ok
     obtain ⟨_,_,run,hl,hr⟩ := (acc _ _).mp ok
     exact ⟨hl,hr,sound w out a p o run⟩
   · refine ⟨∅,by simp,?_⟩
     intro w _ a p o ok
-    obtain ⟨_,_,_,hl,hr⟩ := (acc _ _).mp ok
-    exact (good ⟨root a,hl,hr⟩).elim
+    obtain ⟨lp,rp,_,_,_⟩ := (acc _ _).mp ok
+    exact (good ⟨lp,rp⟩).elim
 
 end
 end FormalProof4FHE.HasteBoots.WhirInputAudit

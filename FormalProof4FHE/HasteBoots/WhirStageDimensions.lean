@@ -13,7 +13,7 @@ open NativeRootMessage (Digest)
 open Finset
 noncomputable section
 
-variable {p r t g : ℕ} {sh : Shape}
+variable {p r t : ℕ} {sh : Shape}
 
 /-- At least one table in each stage has a nonzero payload width. -/
 def populated (sh : Shape) := ∀ i : Stage sh, ∃ j : Table sh i, 0 < (sh.cells i j).val
@@ -50,16 +50,15 @@ theorem dimensions (bk : Book sh p r t) (full : populated sh)
   omega
 
 theorem allocated (s : Spec p r) (pr : Digest) (full : populated s.shape)
-    (space : (∑ i, stageSize s.shape i) + 4 ≤ usable) (groups : g ≤ 2^64 ∨ r ≤ 2^64) :
-    (planAt s pr).Admissible g :=
-  ⟨Or.inr ((dimensions s.book full space s.j).le.trans (by decide +kernel)),groups⟩
+    (space : (∑ i, stageSize s.shape i) + 4 ≤ usable) :
+    (planAt s pr).DegreeBound :=
+  Or.inr ((dimensions s.book full space s.j).le.trans (by decide +kernel))
 
 theorem cursor (s : Spec p r) (pr : Digest) (full : populated s.shape)
-    {start stop : ℕ} (ok : advance (requests s.shape) start = some stop)
-    (groups : g ≤ 2^64 ∨ r ≤ 2^64) : (planAt s pr).Admissible g := by
+    {start stop : ℕ} (ok : advance (requests s.shape) start = some stop) : (planAt s pr).DegreeBound := by
   have cap := ((WhirStageOffsets.success s.shape start stop).mp ok).1
   unfold maskStart crossBase at cap
-  exact allocated s pr full (by omega) groups
+  exact allocated s pr full (by omega)
 
 /-- A single present physical row in each stage suffices. -/
 theorem of_routes (bk : Book sh p r t)
@@ -74,9 +73,9 @@ theorem reader (start : ℕ) (bk : Book sh p r t) (j : Fin (t+1))
     (plain : (bk.parts j).transpose = id) (cap : maskStart sh start + 4 ≤ usable)
     (head middle : ℕ) (gamma : InputIndexedOracle.Input → WhirGoldFour.K)
     (base : InputIndexedOracle.Input → WhirStageWire.Batch r t)
-    (pr : Digest) (full : populated sh) (groups : g ≤ 2^64 ∨ r ≤ 2^64) :
-    (planAt (WhirStageOffsets.reader start bk j plain cap head middle gamma base) pr).Admissible g := by
-  refine allocated _ _ full ?_ groups
+    (pr : Digest) (full : populated sh) :
+    (planAt (WhirStageOffsets.reader start bk j plain cap head middle gamma base) pr).DegreeBound := by
+  refine allocated _ _ full ?_
   change (∑ i, stageSize sh i) + 4 ≤ usable
   unfold maskStart crossBase at cap
   omega

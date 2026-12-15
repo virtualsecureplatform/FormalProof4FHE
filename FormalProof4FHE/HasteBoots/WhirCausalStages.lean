@@ -37,11 +37,6 @@ def Plan.Fits {r : ℕ} (p : Plan r) := r * (p.degree + p.t) ≤ 2^48
 share a budget independently of the number of physical rows. -/
 def Plan.DegreeBound {r : ℕ} (p : Plan r) := r = 0 ∨ p.degree + p.t ≤ 2^48
 
-/-- A valid layout has at most one table per physical row. Either
-public dimension can therefore discharge the cache group limit. -/
-def Plan.Admissible {r : ℕ} (p : Plan r) (groups : ℕ) :=
-  p.DegreeBound ∧ (groups ≤ 2^64 ∨ r ≤ 2^64)
-
 theorem Plan.Fits.rows {r : ℕ} {p : Plan r} (fits : p.Fits) : r ≤ 2^48 := by
   have width := (p.book.parts p.j).width
   have positive : 0 < (p.book.parts p.j).degree := by
@@ -55,9 +50,8 @@ theorem Plan.Fits.rows {r : ℕ} {p : Plan r} (fits : p.Fits) : r ≤ 2^48 := by
   apply Nat.le_mul_of_pos_right
   exact positive.trans_le (Nat.le_add_right _ _)
 
-theorem Plan.Fits.admissible {r g : ℕ} {p : Plan r} (fits : p.Fits) :
-    p.Admissible g := by
-  refine ⟨?_,Or.inr (fits.rows.trans (by decide))⟩
+theorem Plan.Fits.degreeBound {r : ℕ} {p : Plan r} (fits : p.Fits) :
+    p.DegreeBound := by
   by_cases empty : r = 0
   · exact Or.inl empty
   exact Or.inr ((Nat.le_mul_of_pos_left _ (Nat.pos_of_ne_zero empty)).trans fits)

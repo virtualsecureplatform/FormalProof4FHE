@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirWirePrelude
+public import FormalProof4FHE.HasteBoots.WhirGroupBudget
 
 @[expose] public section
 namespace FormalProof4FHE.HasteBoots.WhirWireAudit
@@ -187,10 +187,24 @@ def Report (prog : WhirForkExecution.Check (WhirForkVerifier.Result k)) (w : Wor
   Checked pr fuel attempts w (history machineStep q prog w).2 (design (jobs stages) a).right ∧
   ExtractionReport (index := index) l z pow18 pr q reg ctx lg rg prog w a p o
 
+/-- Both main checks finish inside the primary log. Repeated groups
+consume separate observations even when their digests coincide. -/
+theorem command_floor (w : World) (a : Parent) (p : Wire k) (o : Output k)
+    (ok : let run := prog l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr
+          release l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr (logOf (step k) run q w) = some (a,p,o)) :
+    (gl + gr) * 21 + 40 ≤ q := by
+  have hit := ((release_iff l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr w a p o).mp ok).1
+  have pass := WhirWirePrelude.accepted pr fuel attempts mode
+    (checks l z pow18 pr q fuel reg lg rg x y lc rc wl wr) l z (packets reg) pow18 q ctx a p o hit
+  obtain ⟨_,_,_,left,right,len⟩ := WhirGroupBudget.parts pass
+  have cost := (Nat.add_le_add (WhirGroupBudget.branch left) (WhirGroupBudget.branch right)).trans
+    (len.trans (OracleMachineExposure.log_length_le _ _ _ _))
+  omega
+
 /-- The two circuit identities use the same extracted memory as the GKR
 and lookup conclusions. All four main rounds are charged to the machine. -/
 theorem localBound
-    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140) (hl : gl ≤ 2^64) (hr : gr ≤ 2^64)
+    (hq : q ≤ 2^46) (hn : q * n ≤ 2^140)
     (fl : (planAt l pr).DegreeBound) (fr : (planAt z pr).DegreeBound) :
     let run := prog l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr
     ∃ exc : Set World, law exc ≤ 1 / 2^80 ∧
@@ -198,6 +212,15 @@ theorem localBound
         release l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr (logOf (step k) run q w) = some (a,p,o) →
         Report (index := index) l z pow18 pr q fuel attempts reg ctx lg rg run w a p o ∧
           WhirStageAudit.Pair l z pr fuel (packets reg) a w (history (step k) q run w).2 := by
+  by_cases fit : (gl + gr) * 21 + 40 ≤ q
+  case neg =>
+    intro run
+    refine ⟨∅,by simp,?_⟩
+    intro w _ a p o ok
+    exact (fit (command_floor l z pow18 pr q fuel attempts mode reg ctx lg rg x y lc rc wl wr
+      w a p o ok)).elim
+  have hl : gl ≤ 2^64 := by omega
+  have hr : gr ≤ 2^64 := by omega
   let check := checks l z pow18 pr q fuel reg lg rg x y lc rc wl wr
   obtain ⟨exc,sz,sound⟩ := WhirProbeAudit.localBound l z pow18 pr q fuel attempts (extend mode check)
     reg ctx lg rg x y lc rc hq hn hl hr fl fr
