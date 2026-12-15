@@ -11298,3 +11298,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirJointWitness.guarded_subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirJointWitness.guarded_subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLogSelection.Case.mode_subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLogSelection.Case.mode_subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLogSelection.Case.mode_result' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLogSelection.Case.mode_result
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLogSelection.Case.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLogSelection.Case.both
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLogSelection.joint_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLogSelection.joint_run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLogSelection.both_subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLogSelection.both_subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirLogSelection.both_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirLogSelection.both_risk

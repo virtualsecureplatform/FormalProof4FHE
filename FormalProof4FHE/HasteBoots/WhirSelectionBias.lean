@@ -322,9 +322,7 @@ theorem covered_iff (c : Case) (w : World) :
     w ∈ c.missed ↔ ∃ r ∈ c.residual, w ∈ cell r := by
   refine ⟨c.cover w,?_⟩
   rintro ⟨r,mem,hw⟩
-  let _ := c.nz
-  let p := WhirGuardedWitness.verifier c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  let p := c.verifier
   have eq : (run p (shared w)).run.2 = r := c.trace_eq r mem w hw
   have hit : r ∈ logs p := (Finset.mem_filter.mp mem).1
   obtain ⟨v,a,hv⟩ := WhirPreludeCases.realized.mp hit
@@ -338,8 +336,7 @@ theorem covered_iff (c : Case) (w : World) :
   · change (run p (shared w)).run.1 ≠ none
     rw [same,hv]
     simp
-  · change WhirLogWitness.recover c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc (run p (shared w)).run.2 = none
+  · change c.missing (run p (shared w)).run.2
     rw [eq]
     exact (Finset.mem_filter.mp mem).2
 

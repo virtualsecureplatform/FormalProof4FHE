@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirGuardedWitness
+public import FormalProof4FHE.HasteBoots.WhirJointWitness
 
 @[expose] public section
 /-! A selector may query the same oracle before choosing the entire
@@ -89,30 +89,73 @@ structure Case where
   y : WhirMainStages.Machine k budget
   lc : Digest
   rc : Digest
+  /-- Also recover the authenticated chain and all four slots. -/
+  joint : Bool := false
 
 namespace Case
 variable (c : Case)
 
-def missed : Set World :=
+def verifier : WhirForkExecution.Check (WhirForkVerifier.Result c.k) :=
   let _ := c.nz
-  WhirGuardedWitness.missed c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  if c.joint then WhirJointWitness.verifier c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  else WhirGuardedWitness.verifier c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
 
-def residual : Finset Trace :=
+def missing (obs : Trace) : Prop :=
   let _ := c.nz
-  WhirGuardedWitness.residual c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  if c.joint then WhirJointWitness.recover c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc obs = none
+  else WhirLogWitness.recover c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc obs = none
+
+def missed : Set World :=
+  {w | let out := (run c.verifier (shared w)).run
+       out.1 ≠ none ∧ c.missing out.2}
+
+def residual : Finset Trace := (logs c.verifier).filter c.missing
 
 theorem mass (μ : Measure World) :
     μ c.missed = ∑ r ∈ c.residual, μ (cell r) := by
   let _ := c.nz
-  exact WhirGuardedWitness.mass c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc μ
+  unfold missed residual missing
+  by_cases h : c.joint = true
+  · simp only [verifier,ite_eq_left h]
+    exact WhirJointWitness.mass c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc μ
+  · simp only [verifier,ite_eq_right h]
+    exact WhirGuardedWitness.mass c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc μ
 
 theorem risk : law c.missed ≤ 1 / 2^80 := by
   let _ := c.nz
-  exact WhirGuardedWitness.risk c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  by_cases h : c.joint = true
+  · simp only [missed,missing,verifier,ite_eq_left h]
+    exact WhirJointWitness.risk c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  · simp only [missed,missing,verifier,ite_eq_right h]
+    exact WhirGuardedWitness.risk c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+
+def withMode (b : Bool) : Case := { c with joint := b }
+
+theorem mode_subset (b : Bool) : (c.withMode b).missed ⊆ (c.withMode true).missed := by
+  let _ := c.nz
+  cases b
+  · exact WhirJointWitness.guarded_subset c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  · exact Set.Subset.rfl
+
+theorem mode_result (b : Bool) (w : World) :
+    (run (c.withMode b).verifier (shared w)).run.1 =
+      (run (c.withMode false).verifier (shared w)).run.1 ∧
+    (run (c.withMode b).verifier (shared w)).run.2.length ≤ 2^47 := by
+  let _ := c.nz
+  cases b
+  · exact ⟨rfl,WhirGuardedWitness.calls c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc w⟩
+  · exact WhirJointWitness.preserves c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc w
 
 end Case
 
@@ -222,9 +265,7 @@ theorem fresh (disjoint : ∀ l ∈ logs (record pick), ∀ r ∈ (chosen pick l
 /-- Every failed response lies in a residual cell of its own case. -/
 theorem Case.cover (c : Case) (w : World) (h : w ∈ c.missed) :
     ∃ r ∈ c.residual, w ∈ cell r := by
-  let _ := c.nz
-  let p := WhirGuardedWitness.verifier c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  let p := c.verifier
   obtain ⟨a,ha⟩ := Option.ne_none_iff_exists'.mp
     (show (run p (shared w)).run.1 ≠ none from h.1)
   have mem := WhirPreludeCases.success (p := p) (w := w) (a := a) ha
@@ -280,15 +321,11 @@ theorem family_risk :
     (((chosen pick l).mass law).symm.le.trans (chosen pick l).risk)
 
 def Case.trace (c : Case) (w : World) : Trace :=
-  let _ := c.nz
-  (run (WhirGuardedWitness.verifier c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc) (shared w)).run.2
+  (run c.verifier (shared w)).run.2
 
 theorem Case.trace_eq (c : Case) (r : Trace) (m : r ∈ c.residual)
     (w : World) (h : w ∈ cell r) : c.trace w = r := by
-  let _ := c.nz
-  let p := WhirGuardedWitness.verifier c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc
+  let p := c.verifier
   rw [cell_eq p _ (Finset.mem_filter.mp m).1] at h
   exact h
 
@@ -339,22 +376,69 @@ theorem tail (k : ℕ) :
 instance, with the same response function used for selection. -/
 def Case.Certified (c : Case) (w : World) : Prop :=
   let _ := c.nz
-  let out := (run (WhirGuardedWitness.verifier c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc) (shared w)).run
-  ∀ a p o, out.1 = some (a,p,o) →
-    ∃ data, WhirLogWitness.recover c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-        c.reg c.ctx c.left c.right c.x c.y c.lc c.rc out.2 = some data ∧
-      WhirLogWitness.certifies c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-        c.reg c.ctx c.left c.right c.x c.y c.lc c.rc w a p o data
+  let out := (run c.verifier (shared w)).run
+  if c.joint then
+    ∀ a p o, out.1 = some (a,p,o) →
+      ∃ data, WhirJointWitness.recover c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+          c.reg c.ctx c.left c.right c.x c.y c.lc c.rc out.2 = some data ∧
+        ∀ v, Agrees (shared v) out.2 →
+          (run c.verifier (shared v)).run = (some (a,p,o),out.2) ∧
+          WhirJointWitness.certifies c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+            c.reg c.ctx c.left c.right c.x c.y c.lc c.rc v a p o data
+  else
+    ∀ a p o, out.1 = some (a,p,o) →
+      ∃ data, WhirLogWitness.recover c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+          c.reg c.ctx c.left c.right c.x c.y c.lc c.rc out.2 = some data ∧
+        WhirLogWitness.certifies c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+          c.reg c.ctx c.left c.right c.x c.y c.lc c.rc w a p o data
 
 theorem Case.valid (c : Case) (w : World) (outside : w ∉ c.missed) : c.Certified w := by
   let _ := c.nz
-  exact WhirGuardedWitness.valid c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
-    c.reg c.ctx c.left c.right c.x c.y c.lc c.rc w outside
+  by_cases h : c.joint = true
+  · simp only [Certified,missed,missing,verifier,ite_eq_left h] at outside ⊢
+    exact fun a p o yes => WhirJointWitness.uniform c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc w a p o yes outside
+  · simp only [Certified,missed,missing,verifier,ite_eq_right h] at outside ⊢
+    exact WhirGuardedWitness.valid c.l c.z c.pow18 c.d c.budget c.fuel c.attempts c.mode
+      c.reg c.ctx c.left c.right c.x c.y c.lc c.rc w outside
 
 theorem certified (w : World) (outside : w ∉ failure pick) :
     (run pick (shared w)).run.1.Certified w :=
   Case.valid _ w outside
+
+/-- The same exceptional set covers both wrappers, even when the mode
+is chosen with full knowledge of the oracle. -/
+theorem Case.both (c : Case) :
+    law {w | ∃ b, ¬ (c.withMode b).Certified w} ≤ 1 / 2^80 := by
+  refine le_trans (measure_mono ?_) (c.withMode true).risk
+  rintro w ⟨b,bad⟩
+  exact c.mode_subset b (by by_contra h; exact bad ((c.withMode b).valid w h))
+
+/-- Keep all selected inputs and request joint recovery. -/
+def jointPick := OracleProgram.bind pick fun c => .pure (c.withMode true)
+
+theorem joint_run (w : World) :
+    (run (jointPick pick) (shared w)).run =
+      ((run pick (shared w)).run.1.withMode true,(run pick (shared w)).run.2) := by
+  rw [jointPick,OracleProgram.run_bind]
+  simp [OracleProgram.run,NativeTranscript.Execution]
+  rfl
+
+/-- Every bound on the joint selector's failures covers arbitrary
+postselection of the mode. This works for any measure. -/
+theorem both_subset :
+    {w | ∃ b, ¬ ((run pick (shared w)).run.1.withMode b).Certified w} ⊆
+      failure (jointPick pick) := by
+  rintro w ⟨b,bad⟩
+  change w ∈ (run (jointPick pick) (shared w)).run.1.missed
+  rw [joint_run]
+  let c := (run pick (shared w)).run.1
+  exact c.mode_subset b (by by_contra h; exact bad ((c.withMode b).valid w h))
+
+theorem both_risk :
+    law {w | ∃ b, ¬ ((run pick (shared w)).run.1.withMode b).Certified w} ≤
+      ((families (jointPick pick)).card : ENNReal) * (1 / 2^80) :=
+  (measure_mono (both_subset pick)).trans (family_risk (jointPick pick))
 
 end
 end FormalProof4FHE.HasteBoots.WhirLogSelection
