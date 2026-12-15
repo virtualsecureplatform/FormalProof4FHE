@@ -142,6 +142,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRepetitions
 import all FormalProof4FHE.HasteBoots.WhirHonestColumns
 import all FormalProof4FHE.HasteBoots.WhirHonestCounts
 import all FormalProof4FHE.HasteBoots.WhirHonestLookup
+import all FormalProof4FHE.HasteBoots.WhirHonestFractions
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -14539,3 +14540,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLookup.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLookup.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFractions.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFractions.checks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFractions.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFractions.compiled
