@@ -229,6 +229,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCheckedRoutes
 import all FormalProof4FHE.HasteBoots.WhirHonestStaticChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestStaticWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestEncodedReader
+import all FormalProof4FHE.HasteBoots.WhirHonestEncodedStage
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16234,3 +16235,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.challenges' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedReader.challenges
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedStage.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedStage.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedStage.header' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedStage.header
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedStage.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedStage.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEncodedStage.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestEncodedStage.fits
