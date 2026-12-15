@@ -314,6 +314,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMining
 import all FormalProof4FHE.HasteBoots.WhirHonestPostStage
 import all FormalProof4FHE.HasteBoots.WhirHonestPostChain
 import all FormalProof4FHE.HasteBoots.WhirHonestPostReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestPostRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17272,7 +17273,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawHeader.completion
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCovered.done' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCovered.done' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCovered.done
 
@@ -17355,3 +17356,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostReplay.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPostReplay.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostRisk.outside' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostRisk.outside
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostRisk.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostRisk.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostRisk.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostRisk.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostRisk.fixed
