@@ -1331,6 +1331,12 @@ EXTRA = [
     "WhirLogSelection.reached", "WhirLogSelection.unique_logs", "WhirLogSelection.family_risk",
     "WhirLogSelection.Case.trace_eq", "WhirLogSelection.heavy_pair", "WhirLogSelection.tail",
     "WhirLogSelection.Case.valid", "WhirLogSelection.certified",
+    "WhirInputDegree.stream",
+    "WhirInputDegree.necessary",
+    "WhirInputDegree.inside",
+    "WhirInputDegree.degree",
+    "WhirInputDegree.compact",
+    "WhirInputDegree.computed",
     "WhirSwitchWork.cover",
     "WhirSwitchWork.amount",
     "WhirSwitchWork.prefix_bound",
@@ -2030,6 +2036,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirInputSwitch\n"
         "import FormalProof4FHE.HasteBoots.WhirSwitchLogs\n"
         "import FormalProof4FHE.HasteBoots.WhirSwitchWork\n"
+        "import FormalProof4FHE.HasteBoots.WhirInputDegree\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectorView\n"
         "import FormalProof4FHE.HasteBoots.WhirSelectionProfile\n"
         "import FormalProof4FHE.HasteBoots.WhirAdaptiveSearch\n"
@@ -2253,6 +2260,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirInputSwitch '
          'FormalProof4FHE.HasteBoots.WhirSwitchLogs '
          'FormalProof4FHE.HasteBoots.WhirSwitchWork '
+         'FormalProof4FHE.HasteBoots.WhirInputDegree '
          'FormalProof4FHE.HasteBoots.WhirSelectorView '
          'FormalProof4FHE.HasteBoots.WhirSelectionProfile '
          'FormalProof4FHE.HasteBoots.WhirAdaptiveSearch '

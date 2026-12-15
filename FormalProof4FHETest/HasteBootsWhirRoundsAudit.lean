@@ -75,6 +75,7 @@ import all FormalProof4FHE.HasteBoots.WhirReplayPool
 import all FormalProof4FHE.HasteBoots.WhirInputSwitch
 import all FormalProof4FHE.HasteBoots.WhirSwitchLogs
 import all FormalProof4FHE.HasteBoots.WhirSwitchWork
+import all FormalProof4FHE.HasteBoots.WhirInputDegree
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -11843,3 +11844,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirSwitchWork.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirSwitchWork.compact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputDegree.stream' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputDegree.stream
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputDegree.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputDegree.necessary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputDegree.inside' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputDegree.inside
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputDegree.degree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputDegree.degree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputDegree.compact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputDegree.compact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirInputDegree.computed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirInputDegree.computed
