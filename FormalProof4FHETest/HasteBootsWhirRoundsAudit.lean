@@ -82,6 +82,7 @@ import all FormalProof4FHE.HasteBoots.WhirInputIncidence
 import all FormalProof4FHE.HasteBoots.WhirReadExpectation
 import all FormalProof4FHE.HasteBoots.WhirCaseUnion
 import all FormalProof4FHE.HasteBoots.WhirCertificateEvent
+import all FormalProof4FHE.HasteBoots.WhirCertificateInterval
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12086,3 +12087,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateEvent.exact_lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCertificateEvent.exact_lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.failed_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.failed_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.pending_mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.pending_mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.interval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.interval
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.budget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.finite_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.finite_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCertificateInterval.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCertificateInterval.cover
