@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestDenominatorPair.accepted",
+    "WhirHonestDenominatorPair.exact_pair",
+    "WhirHonestDenominatorPair.automatic",
     "WhirHonestDenominators.value",
     "WhirHonestDenominators.exact_row",
     "WhirHonestDenominators.exact_tree",
@@ -3365,6 +3368,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestEncodedSymbols\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestEncodedWriter\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDenominators\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -3798,6 +3802,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestEncodedSymbols '
          'FormalProof4FHE.HasteBoots.WhirHonestEncodedWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestDenominators '
+         'FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

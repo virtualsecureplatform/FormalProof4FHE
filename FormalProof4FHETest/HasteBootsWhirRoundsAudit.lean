@@ -236,6 +236,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestEncodedSetup
 import all FormalProof4FHE.HasteBoots.WhirHonestEncodedSymbols
 import all FormalProof4FHE.HasteBoots.WhirHonestEncodedWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestDenominators
+import all FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16329,3 +16330,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenominators.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDenominators.automatic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair.exact_pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair.exact_pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair.automatic
