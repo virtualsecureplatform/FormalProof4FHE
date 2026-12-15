@@ -78,6 +78,7 @@ import all FormalProof4FHE.HasteBoots.WhirRadixRows
 import all FormalProof4FHE.HasteBoots.WhirPbsRows
 import all FormalProof4FHE.HasteBoots.WhirPbsRotation
 import all FormalProof4FHE.HasteBoots.WhirPbsRelation
+import all FormalProof4FHE.HasteBoots.WhirPbsEmit
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13315,3 +13316,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRelation.machine_ideal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsRelation.machine_ideal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsEmit.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsEmit.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsEmit.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsEmit.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsEmit.atIndex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsEmit.atIndex
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsEmit.equality' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsEmit.equality
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsEmit.boolean' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsEmit.boolean
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsEmit.linked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsEmit.linked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsEmit.hidden_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsEmit.hidden_size
