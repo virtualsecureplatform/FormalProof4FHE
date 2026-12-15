@@ -42,6 +42,16 @@ theorem from_length (q : ℕ) (len : ∀ l ∈ logs (record p), l.length ≤ q) 
   refine (Finset.card_insert_le _ _).trans (Nat.add_le_add_right ?_ _)
   exact (List.toFinset_card_le _).trans ((List.length_filterMap_le _ _).trans (len l hl))
 
+theorem charged_subset (test : Input → Test)
+    (locality : ∀ x, ∀ c ∈ (test x).coords, ∃ i, c = .inl (x,i))
+    (l : Trace) : charged p (fun x => {x}) test l ⊆ inputs p l := by
+  intro x hx
+  rcases (Finset.mem_filter.mp hx).2 with sel | read
+  · exact Finset.mem_insert.mpr (.inl (Finset.mem_singleton.mp sel))
+  obtain ⟨c,mc,mt⟩ := Finset.not_disjoint_iff.mp read
+  obtain ⟨i,rfl⟩ := locality x c mt
+  exact Finset.mem_insert.mpr (.inr (List.mem_toFinset.mpr (touched l x i mc)))
+
 theorem search (test : Input → Test)
     (locality : ∀ x, ∀ c ∈ (test x).coords, ∃ i, c = .inl (x,i))
     (q : ℕ) (cost : Budget p q) (rate : ENNReal) (bound : ∀ x, law (test x).hit ≤ rate) :
@@ -51,13 +61,7 @@ theorem search (test : Input → Test)
   rw [eq]
   apply WhirAdaptiveSearch.budget _ _ _ q rate _ bound
   intro l hl
-  refine (Finset.card_le_card ?_).trans (cost l hl)
-  intro x hx
-  rcases (Finset.mem_filter.mp hx).2 with sel | read
-  · exact Finset.mem_insert.mpr (.inl (Finset.mem_singleton.mp sel))
-  obtain ⟨c,mc,mt⟩ := Finset.not_disjoint_iff.mp read
-  obtain ⟨i,rfl⟩ := locality x c mt
-  exact Finset.mem_insert.mpr (.inr (List.mem_toFinset.mpr (touched l x i mc)))
+  exact (Finset.card_le_card (charged_subset p test locality l)).trans (cost l hl)
 
 def powTest (cut : ℕ) (x : Input) : Test where
   coords := {.inl (x,0),.inl (x,1),.inl (x,2)}
@@ -86,14 +90,15 @@ theorem pow_mass (cut : ℕ) (x : Input) (hc : cut ≤ 256) :
 def passes (cut : ℕ) : Set World :=
   {w | powPass cut (sha512 (shared w) (run p (shared w)).run.1)}
 
+theorem pow_local (cut : ℕ) : ∀ x, ∀ c ∈ (powTest cut x).coords, ∃ i, c = .inl (x,i) := by
+  intro x c h
+  simp only [powTest,Finset.mem_insert,Finset.mem_singleton] at h
+  rcases h with rfl | rfl | rfl <;> exact ⟨_,rfl⟩
+
 theorem adaptive_pow (q : ℕ) (cost : Budget p q) (cut : ℕ) (hc : cut ≤ 256) :
     law (passes p cut) ≤ q * (cut * (256 : ENNReal)⁻¹ ^ 3) := by
-  have loc : ∀ x, ∀ c ∈ (powTest cut x).coords, ∃ i, c = .inl (x,i) := by
-    intro x c h
-    simp only [powTest,Finset.mem_insert,Finset.mem_singleton] at h
-    rcases h with rfl | rfl | rfl <;> exact ⟨_,rfl⟩
   simpa only [pow_hit,passes] using
-    search p (powTest cut) loc q cost _ (fun x => (pow_mass cut x hc).le)
+    search p (powTest cut) (pow_local cut) q cost _ (fun x => (pow_mass cut x hc).le)
 
 theorem calibrated (q : ℕ) (cost : Budget p q) :
     law (passes p 64) ≤ q / 2^18 ∧ law (passes p 128) ≤ q / 2^17 := by

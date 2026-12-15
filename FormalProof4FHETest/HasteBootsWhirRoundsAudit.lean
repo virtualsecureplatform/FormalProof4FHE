@@ -2,6 +2,7 @@ module
 import all FormalProof4FHE.HasteBoots.WhirSelectionProfile
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveSearch
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveInputs
+import all FormalProof4FHE.HasteBoots.WhirSearchSurvival
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10290,3 +10291,15 @@ example (p : Program Input) (cost : Budget p 256) (off : Input → ℕ)
   norm_num
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSearchSurvival.identity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSearchSurvival.identity
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSearchSurvival.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSearchSurvival.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirSearchSurvival.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirSearchSurvival.automatic
