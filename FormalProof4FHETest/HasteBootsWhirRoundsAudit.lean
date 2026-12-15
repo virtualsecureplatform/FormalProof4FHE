@@ -76,6 +76,7 @@ import all FormalProof4FHE.HasteBoots.WhirStatement
 import all FormalProof4FHE.HasteBoots.WhirStatementMiner
 import all FormalProof4FHE.HasteBoots.WhirRadixRows
 import all FormalProof4FHE.HasteBoots.WhirPbsRows
+import all FormalProof4FHE.HasteBoots.WhirPbsRotation
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13257,3 +13258,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRows.switched' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPbsRows.switched
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRotation.read_rotation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRotation.read_rotation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRotation.read_step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRotation.read_step
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRotation.chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRotation.chain
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRotation.read_initial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRotation.read_initial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPbsRotation.read_bias' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPbsRotation.read_bias
