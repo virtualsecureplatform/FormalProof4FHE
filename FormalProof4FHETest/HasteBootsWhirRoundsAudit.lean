@@ -287,6 +287,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement
 import all FormalProof4FHE.HasteBoots.WhirHonestEarlyRoots
 import all FormalProof4FHE.HasteBoots.WhirHonestRegistryReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestCombinedRun
+import all FormalProof4FHE.HasteBoots.WhirHonestRegistryRun
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16985,7 +16986,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryPlacement.other
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEarlyRoots.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestEarlyRoots.single' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestEarlyRoots.single
 
@@ -17012,3 +17013,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCombinedRun.execute' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCombinedRun.execute
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRegistryRun.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRegistryRun.registered
