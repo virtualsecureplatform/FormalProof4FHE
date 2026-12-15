@@ -103,6 +103,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFork
 import all FormalProof4FHE.HasteBoots.WhirHonestPrepare
 import all FormalProof4FHE.HasteBoots.WhirHonestPrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiled
+import all FormalProof4FHE.HasteBoots.WhirHonestSiblings
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -13884,3 +13885,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiled.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiled.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.singleton' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.singleton
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.consume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.consume
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.source' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.source
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.sorted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.sorted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.smaller' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.smaller
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSiblings.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSiblings.last
