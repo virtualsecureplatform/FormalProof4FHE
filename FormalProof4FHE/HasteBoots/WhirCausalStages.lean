@@ -33,9 +33,17 @@ structure Plan (r : ℕ) where
 def Plan.degree {r : ℕ} (p : Plan r) := (p.book.parts p.j).degree
 def Plan.Fits {r : ℕ} (p : Plan r) := r * (p.degree + p.t) ≤ 2^48
 
-/-- A stage with no rows has no collision. Otherwise the two degrees
-share a budget independently of the number of physical rows. -/
-def Plan.DegreeBound {r : ℕ} (p : Plan r) := r = 0 ∨ p.degree + p.t ≤ 2^48
+/-- Only a present row can witness a registered discrepancy. -/
+def Plan.DegreeBound {r : ℕ} (p : Plan r) :=
+  (∃ i ref, (p.book.parts p.j).route i = .inl ref) → p.degree + p.t ≤ 2^48
+
+theorem Plan.DegreeBound.active {r : ℕ} {p : Plan r} (fits : p.DegreeBound)
+    (hit : WhirStageTrial.Active (parser p.book p.j)) : p.degree + p.t ≤ 2^48 := by
+  obtain ⟨par,old,pre,i,v,h⟩ := hit
+  apply fits
+  cases eq : (p.book.parts p.j).route i with
+  | inl ref => exact ⟨i,ref,eq⟩
+  | inr ref => simp [parser,WhirStageWire.stage,eq] at h
 
 theorem Plan.Fits.rows {r : ℕ} {p : Plan r} (fits : p.Fits) : r ≤ 2^48 := by
   have width := (p.book.parts p.j).width
@@ -52,9 +60,8 @@ theorem Plan.Fits.rows {r : ℕ} {p : Plan r} (fits : p.Fits) : r ≤ 2^48 := by
 
 theorem Plan.Fits.degreeBound {r : ℕ} {p : Plan r} (fits : p.Fits) :
     p.DegreeBound := by
-  by_cases empty : r = 0
-  · exact Or.inl empty
-  exact Or.inr ((Nat.le_mul_of_pos_left _ (Nat.pos_of_ne_zero empty)).trans fits)
+  rintro ⟨i,_,_⟩
+  exact (Nat.le_mul_of_pos_left _ (Nat.zero_lt_of_lt i.isLt)).trans fits
 
 variable {s br ks : Setup} {n m k index g r gl gr rl rr : ℕ}
     (pow18 : Bool) (pr : Digest) [NeZero k] (q fuel attempts : ℕ)
@@ -72,10 +79,10 @@ theorem protect (src : Source s g r 18 228 19 1) (p : Plan r)
     ∃ e : Set World, law e ≤ (q : ENNReal) * (1 / 2^135) ∧
       ∀ u ∉ e, Safe pow18 pr q fuel attempts mode stages ctx src p u := by
   let cfg := WhirFinalPath.Setup.build q (setup pow18 pr q stages ctx)
-  obtain ⟨e,sz,he⟩ := WhirStageTrial.safe src.groups (step k)
+  exact WhirStageTrial.bounded src.groups (step k)
     (program pow18 pr q fuel attempts mode stages ctx) q pr ctx index cfg.first.toConfig
     (plan p.len p.read) (parser p.book p.j) (back p.sh pr) (builder pr p.book)
-  exact ⟨e,sz.trans (WhirStageTrial.numeric q g r p.degree p.t (hq.trans (by decide)) hg fits),he⟩
+    (hq.trans (by decide)) hg fits.active
 
 theorem extra (hq : q ≤ 2^46) :
     WhirForkCache.budget q + ((q : ENNReal) * (1 / 2^135) + q * (1 / 2^135)) ≤

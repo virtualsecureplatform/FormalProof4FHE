@@ -69,13 +69,13 @@ theorem upgrade (spec : Spec p r) (groups : Parent → Groups g r) :
     (fun x i a => (plan L (actual reader a)).rows x i)
   refine ⟨exc,sz,?_⟩
   intro u out safe a
-  refine ⟨safe.1,safe.2.1,?_⟩
+  refine ⟨safe.1,?_⟩
   intro x last suffix post final t g h len runs d1 d2
   by_cases av : Available step start q pr ctx index cfg u x a
   · simpa only [plan,select,ite_eq_left av,actual] using
       ok u out x last suffix post final t g h len runs d1 d2 a av
   · simpa only [plan,select,ite_eq_right av] using
-      safe.2.2 x last suffix post final t g h len runs d1 d2
+      safe.2 x last suffix post final t g h len runs d1 d2
 
 variable {c : WhirGkrLayout.Chain s n m} {data : WhirGkrTerminal.Data s}
     {spec : Spec data.shape.extra r} (b : Branch c data spec)
@@ -183,12 +183,12 @@ theorem protect (spec : Spec p r) (groups : Parent → Groups g r)
     (hq : q ≤ 2^128) (hg : g ≤ 2^64) (fits : (planAt spec pr).DegreeBound) :
     ∃ exc : Set World, law exc ≤ (q : ENNReal) * (1 / 2^135 + 1 / 2^140) ∧
       ∀ w ∉ exc, Ready step start q pr ctx index cfg spec groups w := by
-  obtain ⟨e,se,he⟩ := WhirStageTrial.safe groups step start q pr ctx index cfg
+  obtain ⟨e,se,he⟩ := WhirStageTrial.bounded groups step start q pr ctx index cfg
     (plan (lengthAt spec pr) (read spec pr)) (parser spec.book spec.j)
-    (back spec.shape pr) (builder pr spec.book)
+    (back spec.shape pr) (builder pr spec.book) hq hg fits.active
   obtain ⟨f,sf,hf⟩ := upgrade step start q pr ctx index cfg (lengthAt spec pr) (read spec pr) spec groups
   exact ⟨e ∪ f,(MeasureTheory.measure_union_le _ _).trans
-    ((add_le_add (se.trans (WhirStageTrial.numeric q g r _ _ hq hg fits)) sf).trans (numeric q hq)),
+    ((add_le_add se sf).trans (numeric q hq)),
     fun w out => hf w (fun h => out (.inr h)) (he w (fun h => out (.inl h)))⟩
 
 end

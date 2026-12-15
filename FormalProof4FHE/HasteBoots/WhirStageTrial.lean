@@ -148,9 +148,14 @@ structure Run (m : ℕ) where
   rows : Input → ℕ → Row (2^20)
 
 variable (run : Run m) (decode : Decode p r h) (back : Input → ℕ) (assemble : Assemble r t)
+/-- A discrepancy in a registered row requires a present record in
+some decoding. This predicate is fixed independently of the oracle. -/
+def Active := ∃ par old pre i, WhirStageRows.active (decode par old pre) i
+
 def Safe (u : World) :=
-  Clean groups (gammaPlan decode) step start q pr ctx index cfg tag u ∧
-  Clean groups (betaPlan back assemble) step start q pr ctx index cfg betaTag u ∧
+  (Active decode →
+    Clean groups (gammaPlan decode) step start q pr ctx index cfg tag u ∧
+    Clean groups (betaPlan back assemble) step start q pr ctx index cfg betaTag u) ∧
   ∀ (pre last suffix post final : Input) (t : Fin m → K) (g h : K),
       pre.length = run.len →
       chain pr multiLabel (shared u) (history step q start u).2 last m pre t →
@@ -172,8 +177,50 @@ theorem safe :
   refine ⟨(x ∪ y) ∪ z,(measure_union_le _ _).trans
     (add_le_add ((measure_union_le _ _).trans (add_le_add sx sy))
       (sz.trans (WhirLiftBatch.numeric q (by decide)))),?_⟩
-  exact fun u out => ⟨hx u (fun e => out (.inl (.inl e))),hy u (fun e => out (.inl (.inr e))),
+  exact fun u out => ⟨fun _ => ⟨hx u (fun e => out (.inl (.inl e))),hy u (fun e => out (.inl (.inr e)))⟩,
     hz u (fun e => out (.inr e))⟩
+
+open WhirParameters (goldExt4Size)
+
+theorem numeric (q g r h t : ℕ) (hq : q ≤ 2^128) (hg : g ≤ 2^64) (hr : r = 0 ∨ h+t ≤ 2^48) :
+    budget q g r h t ≤ (q : ENNReal) * (1 / 2^135) := by
+  have cap : (1 * 2^36) * degree r h + (1 * 2^36) * degree r t ≤ 2^120 := by
+    unfold degree
+    by_cases empty : r = 0
+    · simp [empty]
+    rw [ite_eq_right empty,ite_eq_right empty,← mul_add,← mul_add]
+    exact (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (hr.resolve_left empty))).trans
+      (by decide +kernel)
+  have cast : (((1 * 2^36) * degree r h + (1 * 2^36) * degree r t : ℕ) : ENNReal) ≤ 2^120 :=
+    by exact_mod_cast cap
+  let a := WhirForkCache.budget q + WhirLiftFreeze.cost q g 19
+  have bound := add_le_add (WhirForkCache.numeric q hq) (WhirLiftFreeze.group_bound q g hg hq)
+  unfold budget cost WhirGkrTrials.cost
+  rw [add_add_add_comm a _ a _,← mul_add,← ENNReal.add_div,← Nat.cast_add]
+  refine (add_le_add (add_le_add (add_le_add bound bound)
+    (mul_le_mul_of_nonneg_left (ENNReal.div_le_div_right cast _) bot_le)) le_rfl).trans ?_
+  simp only [← mul_add]
+  apply mul_le_mul_of_nonneg_left _ bot_le
+  have nz : (goldExt4Size : ENNReal) ≠ 0 := by exact_mod_cast (by decide +kernel : goldExt4Size ≠ 0)
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  simp (disch := finiteness) only [ENNReal.toReal_add,ENNReal.toReal_div,ENNReal.toReal_pow,
+    ENNReal.toReal_one,ENNReal.toReal_ofNat,ENNReal.toReal_natCast]
+  norm_num [goldExt4Size,WhirParameters.goldilocksPrime]
+
+/-- When the decoder cannot supply a record, only the joint batch
+measurement is required. The two challenge degrees are unrestricted. -/
+theorem bounded (hq : q ≤ 2^128) (hg : g ≤ 2^64)
+    (fits : Active decode → h+t ≤ 2^48) :
+    ∃ exc : Set World, law exc ≤ (q : ENNReal) * (1 / 2^135) ∧
+      ∀ u ∉ exc, Safe groups step start q pr ctx index cfg run decode back assemble u := by
+  by_cases live : Active decode
+  · obtain ⟨exc,sz,ok⟩ := safe groups step start q pr ctx index cfg run decode back assemble
+    exact ⟨exc,sz.trans (numeric q g r h t hq hg (.inr (fits live))),ok⟩
+  obtain ⟨exc,sz,ok⟩ := WhirJointBatch.main_sound step start pr run.len q m run.w run.alpha run.init run.rows
+  refine ⟨exc,(sz.trans (WhirLiftBatch.numeric q (by decide))).trans ?_,
+    fun u out => ⟨fun hit => (live hit).elim,ok u out⟩⟩
+  exact mul_le_mul_of_nonneg_left (ENNReal.div_le_div_left
+    (pow_le_pow_right₀ (by norm_num) (by decide : 135 ≤ 183)) _) bot_le
 
 variable {s : WhirLookupRegistration.Setup} {n l : ℕ} {u : World}
     {c : WhirGkrLayout.Chain s n l} {data : WhirGkrTerminal.Data s}
@@ -215,7 +262,17 @@ theorem verify (decode : Decode data.shape.extra r h)
   refine ⟨par,fst,final,loc,?_⟩
   intro pos hs hl gp gn gamma bp bn beta pref draw ext lenBack drawB st pkt reg stage installed
     pre last suffix next post coeff x y len weights runs one two v innerOk Y members link sentEq
-  have first := ok.1 par loc.1 loc.2.2.1 gp gn gamma pref draw (fun _ => 0)
+  have joint := ok.2 pre last suffix next post coeff x y len runs one two innerOk
+  obtain ⟨vals,tails,deg,agree,valid⟩ :=
+    WhirJointBatch.extract main (groups par) _ (fun _ => ⟨_,rfl⟩) joint Y members link
+  refine ⟨vals,tails,valid,?_⟩
+  rw [weights] at valid
+  by_contra bad
+  obtain ⟨i,j,k,ne⟩ := good pos vals tails hs hl deg agree bad
+  obtain ⟨_,_,rows⟩ := reg i
+  obtain ⟨v,present,_⟩ := rows j
+  obtain ⟨left,right⟩ := ok.1 ⟨par,_,gp,pos.row i j,v,present⟩
+  have first := left par loc.1 loc.2.2.1 gp gn gamma pref draw (fun _ => 0)
     (fun i => Fin.elim0 i) comm late packData b mask domain loc.2.1 held e
   have gpfx : gp <+: gn := by
     obtain ⟨_,_,hd,_⟩ := draw
@@ -224,44 +281,10 @@ theorem verify (decode : Decode data.shape.extra r h)
     change Ready pr bp (fun _ : Fin 1 => ⟨tag,back bp⟩) u (fun _ => gamma)
     rw [lenBack]
     exact replay step start q pr draw ext
-  have second := ok.2.1 par loc.1 loc.2.2.1 bp bn beta (pref.trans (gpfx.trans ext)) drawB
+  have second := right par loc.1 loc.2.2.1 bp bn beta (pref.trans (gpfx.trans ext)) drawB
     _ ready comm late packData b mask domain loc.2.1 held e
-  have joint := ok.2.2 pre last suffix next post coeff x y len runs one two innerOk
-  obtain ⟨vals,tails,deg,agree,valid⟩ :=
-    WhirJointBatch.extract main (groups par) _ (fun _ => ⟨_,rfl⟩) joint Y members link
-  refine ⟨vals,tails,valid,?_⟩
-  rw [weights] at valid
-  by_contra bad
-  obtain ⟨i,j,k,ne⟩ := good pos vals tails hs hl deg agree bad
   exact ne (WhirStageRows.resolve st pos reg (e.base 0) pkt gamma beta stage installed deg agree
     first second (fun a => (valid a).1.trans (sentEq a)) i j k)
-
-open WhirParameters (goldExt4Size)
-
-theorem numeric (q g r h t : ℕ) (hq : q ≤ 2^128) (hg : g ≤ 2^64) (hr : r = 0 ∨ h+t ≤ 2^48) :
-    budget q g r h t ≤ (q : ENNReal) * (1 / 2^135) := by
-  have cap : (1 * 2^36) * degree r h + (1 * 2^36) * degree r t ≤ 2^120 := by
-    unfold degree
-    by_cases empty : r = 0
-    · simp [empty]
-    rw [ite_eq_right empty,ite_eq_right empty,← mul_add,← mul_add]
-    exact (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (hr.resolve_left empty))).trans
-      (by decide +kernel)
-  have cast : (((1 * 2^36) * degree r h + (1 * 2^36) * degree r t : ℕ) : ENNReal) ≤ 2^120 :=
-    by exact_mod_cast cap
-  let a := WhirForkCache.budget q + WhirLiftFreeze.cost q g 19
-  have bound := add_le_add (WhirForkCache.numeric q hq) (WhirLiftFreeze.group_bound q g hg hq)
-  unfold budget cost WhirGkrTrials.cost
-  rw [add_add_add_comm a _ a _,← mul_add,← ENNReal.add_div,← Nat.cast_add]
-  refine (add_le_add (add_le_add (add_le_add bound bound)
-    (mul_le_mul_of_nonneg_left (ENNReal.div_le_div_right cast _) bot_le)) le_rfl).trans ?_
-  simp only [← mul_add]
-  apply mul_le_mul_of_nonneg_left _ bot_le
-  have nz : (goldExt4Size : ENNReal) ≠ 0 := by exact_mod_cast (by decide +kernel : goldExt4Size ≠ 0)
-  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
-  simp (disch := finiteness) only [ENNReal.toReal_add,ENNReal.toReal_div,ENNReal.toReal_pow,
-    ENNReal.toReal_one,ENNReal.toReal_ofNat,ENNReal.toReal_natCast]
-  norm_num [goldExt4Size,WhirParameters.goldilocksPrime]
 
 end
 end FormalProof4FHE.HasteBoots.WhirStageTrial
