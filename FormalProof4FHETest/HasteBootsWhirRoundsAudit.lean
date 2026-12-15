@@ -300,6 +300,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestReaderFixed
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestReaderRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestDrawSearch
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17165,3 +17166,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReaderRisk.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReaderRisk.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawSearch.restrict' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawSearch.restrict
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDrawSearch.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDrawSearch.bound
