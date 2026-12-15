@@ -214,6 +214,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompiledGkr
 import all FormalProof4FHE.HasteBoots.WhirHonestCommitPlan
 import all FormalProof4FHE.HasteBoots.WhirHonestProducerPair
 import all FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter
+import all FormalProof4FHE.HasteBoots.WhirHonestWorldReader
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15975,3 +15976,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompiledWriter.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorldReader.configured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorldReader.configured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorldReader.resized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorldReader.resized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorldReader.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorldReader.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorldReader.reads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorldReader.reads
