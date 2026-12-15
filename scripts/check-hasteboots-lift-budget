@@ -1370,6 +1370,11 @@ EXTRA = [
     "WhirTerminalMachine.logged_connected",
     "WhirTerminalMachine.logged_accepted",
     "WhirCausalVerifier.logged",
+    "WhirPreludeJoint.guarded",
+    "WhirPreludeJoint.unchanged",
+    "WhirPreludeJoint.certified",
+    "WhirPreludeJoint.guardedBound",
+    "WhirPreludeJoint.unchangedBound",
     "WhirPreludeObserved.replay",
     "WhirPreludeObserved.condition",
     "WhirPreludeObserved.logged",
@@ -1862,6 +1867,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirRoundChain\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeTrace\n"
         "import FormalProof4FHE.HasteBoots.WhirPreludeObserved\n"
+        "import FormalProof4FHE.HasteBoots.WhirPreludeJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirStageDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirTableAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirCheckedAudit\n"
@@ -2057,6 +2063,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirRoundChain '
          'FormalProof4FHE.HasteBoots.WhirPreludeTrace '
          'FormalProof4FHE.HasteBoots.WhirPreludeObserved '
+         'FormalProof4FHE.HasteBoots.WhirPreludeJoint '
          'FormalProof4FHE.HasteBoots.WhirStageDimensions '
          'FormalProof4FHE.HasteBoots.WhirTableAudit '
          'FormalProof4FHE.HasteBoots.WhirCheckedAudit '

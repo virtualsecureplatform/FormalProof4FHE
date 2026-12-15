@@ -45,6 +45,7 @@ import all FormalProof4FHE.HasteBoots.WhirRoundWitness
 import all FormalProof4FHE.HasteBoots.WhirRoundChain
 import all FormalProof4FHE.HasteBoots.WhirPreludeTrace
 import all FormalProof4FHE.HasteBoots.WhirPreludeObserved
+import all FormalProof4FHE.HasteBoots.WhirPreludeJoint
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -11059,3 +11060,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeObserved.zero_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPreludeObserved.zero_iff
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeJoint.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeJoint.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeJoint.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeJoint.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeJoint.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeJoint.certified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeJoint.guardedBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeJoint.guardedBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPreludeJoint.unchangedBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPreludeJoint.unchangedBound
