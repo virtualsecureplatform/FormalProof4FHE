@@ -14,6 +14,7 @@ import all FormalProof4FHE.HasteBoots.WhirPartialQueries
 import all FormalProof4FHE.HasteBoots.WhirQueryBits
 import all FormalProof4FHE.HasteBoots.WhirPriorQueries
 import all FormalProof4FHE.HasteBoots.WhirSequentialQueries
+import all FormalProof4FHE.HasteBoots.WhirRoundSequence
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10553,3 +10554,11 @@ example (x : Input) (a : Byte) :
   simp [cost,Fin.sum_univ_succ,width,WhirPartialQueries.coord,eq]
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundSequence.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundSequence.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundSequence.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundSequence.fresh
