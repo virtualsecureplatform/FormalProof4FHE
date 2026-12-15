@@ -238,6 +238,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestEncodedWriter
 import all FormalProof4FHE.HasteBoots.WhirHonestDenominators
 import all FormalProof4FHE.HasteBoots.WhirHonestDenominatorPair
 import all FormalProof4FHE.HasteBoots.WhirHonestGuardedProducer
+import all FormalProof4FHE.HasteBoots.WhirHonestGuardedChecks
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16359,3 +16360,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardedProducer.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardedProducer.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardedChecks.derive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardedChecks.derive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGuardedChecks.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGuardedChecks.checks
