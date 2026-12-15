@@ -91,15 +91,11 @@ theorem only_stream (sub : ls ⊆ logs st s₀ b) (e : Edge) (h : e ∈ edges ls
 
 /-- The ideal mass below a shared edge cannot exceed the mass of
 the assignment after that byte. The observation cells are disjoint. -/
-theorem below (sub : ls ⊆ logs st s₀ b) (e : Edge) :
+theorem below (sep : Set.PairwiseDisjoint ↑ls cell) (e : Edge) :
     ∑ l ∈ ls.filter (fun l => e ∈ path l), weight l ≤ law e.2.1 := by
   let ds := ls.filter (fun l => e ∈ path l)
-  have good (l) (h : l ∈ ds) := sub (Finset.mem_filter.mp h).1
-  have dis : Set.PairwiseDisjoint ↑ds cell := by
-    intro i hi j hj ne
-    change Disjoint (cell i) (cell j)
-    rw [cell_eq st s₀ b _ (good i hi),cell_eq st s₀ b _ (good j hj)]
-    exact Set.disjoint_left.mpr fun _ a c => ne (Eq.trans (Eq.symm a) c)
+  have dis : Set.PairwiseDisjoint ↑ds cell :=
+    fun _ hi _ hj => sep (Finset.mem_filter.mp hi).1 (Finset.mem_filter.mp hj).1
   have cover : (⋃ l ∈ ds, cell l) ⊆ e.2.1 := by
     intro w h
     obtain ⟨l,mem,hw⟩ := Set.mem_iUnion₂.mp h
@@ -108,7 +104,7 @@ theorem below (sub : ls ⊆ logs st s₀ b) (e : Edge) :
   rw [measure_biUnion_finset dis fun _ _ => assignment_measurable _ _] at h
   simpa only [weight,cell,assignment_mass] using h
 
-theorem accumulated (μ : Measure World) (sub : ls ⊆ logs st s₀ b)
+theorem accumulated (μ : Measure World) (sep : Set.PairwiseDisjoint ↑ls cell)
     (keep : Finset (List Observation)) (incl : ls ⊆ keep) (cap : ENNReal)
     (bound : ∑ l ∈ ls, weight l ≤ cap) :
     (∑ l ∈ ls, (∑ e ∈ path l, relative μ e) * weight l) ≤
@@ -133,7 +129,7 @@ theorem accumulated (μ : Measure World) (sub : ls ⊆ logs st s₀ b)
   refine le_trans (le_of_eq filter.symm) ?_
   rw [← Finset.mul_sum]
   apply le_min
-  · refine (mul_le_mul_of_nonneg_left (below st s₀ b ls sub e) bot_le).trans ?_
+  · refine (mul_le_mul_of_nonneg_left (below ls sep e) bot_le).trans ?_
     by_cases zero : law e.2.1 = 0
     · simp [zero]
     exact (ENNReal.div_mul_cancel zero (measure_ne_top _ _)).le
@@ -142,6 +138,21 @@ theorem accumulated (μ : Measure World) (sub : ls ⊆ logs st s₀ b)
 
 def loss (μ : Measure World) (keep : Finset (List Observation)) (cap : ENNReal) :=
   ∑ e ∈ edges keep, min (charge μ e) (relative μ e * cap)
+
+/-- The same byte accounting applies to any disjoint collection of replay cells. -/
+theorem sum_bound (μ : Measure World) [IsProbabilityMeasure μ]
+    (sep : Set.PairwiseDisjoint ↑ls cell)
+    (keep : Finset (List Observation)) (cov : ls ⊆ keep) (cap : ENNReal)
+    (bound : ∑ l ∈ ls, weight l ≤ cap) :
+    ∑ l ∈ ls, μ (cell l) ≤ cap + loss μ keep cap := by
+  refine le_trans (b := ∑ l ∈ ls, (weight l + (∑ e ∈ path l, relative μ e) * weight l)) ?_ ?_
+  · apply Finset.sum_le_sum
+    intro l _
+    have h := telescoping μ (tape l) (order l) (List.nodup_dedup _)
+    rw [order_set,add_mul,one_mul,assignment_mass] at h
+    exact h
+  · rw [Finset.sum_add_distrib]
+    exact add_le_add bound (accumulated ls μ sep keep cov cap bound)
 
 theorem local_bound (μ : Measure World) [IsProbabilityMeasure μ]
     (event : Set World) (det : ∀ a v, (WhirMerkleCache.past st s₀ b a).run =
@@ -155,14 +166,12 @@ theorem local_bound (μ : Measure World) [IsProbabilityMeasure μ]
   rw [WhirPacketMass.mass st s₀ b event det] at bound
   have sub : ds ⊆ logs st s₀ b := Finset.filter_subset _ _
   have cov : ds ⊆ keep := fun l hl => incl l (sub hl) (Finset.mem_filter.mp hl).2
-  refine le_trans (b := ∑ l ∈ ds, (weight l + (∑ e ∈ path l, relative μ e) * weight l)) ?_ ?_
-  · apply Finset.sum_le_sum
-    intro l _
-    have h := telescoping μ (tape l) (order l) (List.nodup_dedup _)
-    rw [order_set,add_mul,one_mul,assignment_mass] at h
-    exact h
-  · rw [Finset.sum_add_distrib]
-    exact add_le_add bound (accumulated st s₀ b ds μ sub keep cov cap bound)
+  have sep : Set.PairwiseDisjoint ↑ds cell := by
+    intro i hi j hj ne
+    change Disjoint (cell i) (cell j)
+    rw [cell_eq st s₀ b _ (sub hi),cell_eq st s₀ b _ (sub hj)]
+    exact Set.disjoint_left.mpr fun _ a c => ne (Eq.trans (Eq.symm a) c)
+  exact sum_bound ds μ sep keep cov cap bound
 
 theorem fresh (w : World) (cs : List Coordinate) (nd : cs.Nodup)
     (e : Edge) (h : e ∈ steps w cs) :
