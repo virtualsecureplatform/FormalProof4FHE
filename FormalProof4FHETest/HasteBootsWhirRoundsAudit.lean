@@ -205,6 +205,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLookupSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestDeltaSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestLookupReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter
+import all FormalProof4FHE.HasteBoots.WhirHonestBranchProducer
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -15830,3 +15831,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter.frame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTerminalWriter.frame
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.written' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.written
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.same_packet' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.same_packet
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.exact_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.exact_run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.success' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.success
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchProducer.aligned
