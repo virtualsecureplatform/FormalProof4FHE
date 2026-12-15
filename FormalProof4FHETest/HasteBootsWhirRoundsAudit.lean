@@ -245,6 +245,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSparsePadding
 import all FormalProof4FHE.HasteBoots.WhirHonestSparseRecipe
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryPosition
 import all FormalProof4FHE.HasteBoots.WhirHonestRetryInspect
+import all FormalProof4FHE.HasteBoots.WhirHonestRetryRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16466,3 +16467,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryInspect.recovered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryInspect.recovered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryRisk.trial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryRisk.trial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRetryRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRetryRisk.bound
