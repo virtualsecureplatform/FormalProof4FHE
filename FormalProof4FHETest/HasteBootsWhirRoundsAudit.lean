@@ -281,6 +281,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestChainPosition
 import all FormalProof4FHE.HasteBoots.WhirHonestRefresh
 import all FormalProof4FHE.HasteBoots.WhirHonestMatch
 import all FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling
+import all FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -16930,3 +16931,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling.filled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMatchedSampling.filled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.matched' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.matched
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.flat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRecipeRisk.flat
