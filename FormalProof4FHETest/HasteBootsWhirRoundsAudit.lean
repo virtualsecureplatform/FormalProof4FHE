@@ -10,6 +10,7 @@ import all FormalProof4FHE.HasteBoots.WhirPowRetries
 import all FormalProof4FHE.HasteBoots.WhirGroundQueries
 import all FormalProof4FHE.HasteBoots.WhirGroundLaw
 import all FormalProof4FHE.HasteBoots.WhirGroundAgreement
+import all FormalProof4FHE.HasteBoots.WhirPartialQueries
 import all FormalProof4FHE.HasteBoots.WhirSelectorView
 import all FormalProof4FHE.HasteBoots.WhirSelectionBias
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
@@ -10469,3 +10470,15 @@ example (b q : ℕ) (tr : Transcript) (good : Choice → Finset (Fin (2^5)))
     rw [one_mul,one_div,one_div,ENNReal.inv_pow]
 
 end
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPartialQueries.posterior' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPartialQueries.posterior
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPartialQueries.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPartialQueries.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirPartialQueries.exact_small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirPartialQueries.exact_small
