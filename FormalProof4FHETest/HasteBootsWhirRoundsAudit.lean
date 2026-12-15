@@ -80,6 +80,7 @@ import all FormalProof4FHE.HasteBoots.WhirDegreeWitness
 import all FormalProof4FHE.HasteBoots.WhirSharpDegree
 import all FormalProof4FHE.HasteBoots.WhirInputIncidence
 import all FormalProof4FHE.HasteBoots.WhirReadExpectation
+import all FormalProof4FHE.HasteBoots.WhirCaseUnion
 import all FormalProof4FHE.HasteBoots.WhirCheckedAudit
 import all FormalProof4FHE.HasteBoots.WhirPlanBudget
 import all FormalProof4FHE.HasteBoots.WhirInputAudit
@@ -12036,3 +12037,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirReadExpectation.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirReadExpectation.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.prefix_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.prefix_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.no_increase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.no_increase
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.finite_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.finite_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.read_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.read_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCaseUnion.read_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCaseUnion.read_risk
