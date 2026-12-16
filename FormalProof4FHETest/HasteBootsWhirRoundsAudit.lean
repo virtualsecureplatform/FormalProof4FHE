@@ -383,6 +383,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFoldTests
 import all FormalProof4FHE.HasteBoots.WhirHonestJointFold
 import all FormalProof4FHE.HasteBoots.WhirHonestJointChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestJointChain
+import all FormalProof4FHE.HasteBoots.WhirHonestParentAgreement
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18372,3 +18373,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointOod.same_run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestJointOod.same_run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.local_data' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.local_data
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.verifier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.verifier
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.continuation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.continuation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.execution' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.execution
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentAgreement.transfer
