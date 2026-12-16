@@ -516,6 +516,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateCapacity
 import all FormalProof4FHE.HasteBoots.WhirHonestGateTable
 import all FormalProof4FHE.HasteBoots.WhirHonestGateVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestGateMaximum
+import all FormalProof4FHE.HasteBoots.WhirHonestGateCover
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -20193,3 +20194,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateMaximum.exactDynamic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGateMaximum.exactDynamic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.item' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.item
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.upper' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.upper
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.tight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.tight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.complete
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.routed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.routed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.isolation' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.isolation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.tableCompletion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.tableCompletion
