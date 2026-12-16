@@ -340,6 +340,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestQuerySelector
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryInputs
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryCover
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17717,3 +17718,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryInputs.rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryInputs.rows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryCover.table_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryCover.table_size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryCover.included' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryCover.included
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryCover.least' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryCover.least
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryCover.common_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryCover.common_size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryCover.collapse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryCover.collapse
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryCover.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryCover.numeric
