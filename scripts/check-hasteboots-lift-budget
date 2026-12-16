@@ -1738,6 +1738,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestLayoutCost.bounded",
+    "WhirHonestLayoutCost.total",
+    "WhirHonestLayoutCost.calls",
     "WhirHonestScalarAllowance.numeric",
     "WhirHonestScalarAllowance.sampling",
     "WhirHonestScalarAllowance.price",
@@ -4378,6 +4381,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarTail\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLayoutCost\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5054,6 +5058,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarTail '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance '
+         'FormalProof4FHE.HasteBoots.WhirHonestLayoutCost '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

@@ -479,6 +479,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestScalarSegment
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarTail
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance
+import all FormalProof4FHE.HasteBoots.WhirHonestLayoutCost
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19652,3 +19653,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldRelease.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldRelease.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCost.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCost.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCost.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCost.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCost.calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCost.calls
