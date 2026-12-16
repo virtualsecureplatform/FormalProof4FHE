@@ -1738,6 +1738,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestGateMaximum.attained",
+    "WhirHonestGateMaximum.exactDynamic",
     "WhirHonestGateVerifier.rejected",
     "WhirHonestGateVerifier.accepted",
     "WhirHonestGateVerifier.calls",
@@ -4538,6 +4540,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestGateCapacity\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGateTable\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestGateVerifier\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGateMaximum\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5250,6 +5253,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestGateCapacity '
          'FormalProof4FHE.HasteBoots.WhirHonestGateTable '
          'FormalProof4FHE.HasteBoots.WhirHonestGateVerifier '
+         'FormalProof4FHE.HasteBoots.WhirHonestGateMaximum '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

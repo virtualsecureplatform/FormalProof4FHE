@@ -515,6 +515,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestGateCapacity
 import all FormalProof4FHE.HasteBoots.WhirHonestGateTable
 import all FormalProof4FHE.HasteBoots.WhirHonestGateVerifier
+import all FormalProof4FHE.HasteBoots.WhirHonestGateMaximum
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -20184,3 +20185,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateVerifier.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGateVerifier.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateMaximum.attained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateMaximum.attained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateMaximum.exactDynamic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateMaximum.exactDynamic
