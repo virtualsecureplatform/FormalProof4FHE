@@ -543,6 +543,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStableEstimate
 import all FormalProof4FHE.HasteBoots.WhirHonestStableTable
 import all FormalProof4FHE.HasteBoots.WhirHonestWireShape
 import all FormalProof4FHE.HasteBoots.WhirHonestWireMenu
+import all FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20959,3 +20960,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireMenu.exactCapacity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWireMenu.exactCapacity
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.smaller' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.smaller
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.exactRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.exactRows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.reliable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.reliable
