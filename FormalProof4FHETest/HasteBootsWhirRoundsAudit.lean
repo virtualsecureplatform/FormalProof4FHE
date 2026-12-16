@@ -382,6 +382,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestJointOod
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldTests
 import all FormalProof4FHE.HasteBoots.WhirHonestJointFold
 import all FormalProof4FHE.HasteBoots.WhirHonestJointChecks
+import all FormalProof4FHE.HasteBoots.WhirHonestJointChain
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18359,3 +18360,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointChecks.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestJointChecks.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointChain.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointChain.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointChain.link' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointChain.link
