@@ -31,7 +31,7 @@ open WhirHonestShortRelease (formula requests)
 open WhirHonestWideLookup (requests_le)
 open WhirHonestWideDimensions (roots)
 
-private def Floor (rl rr b : ℕ) := 5*rl ≤ b ∧ 5*rr ≤ b
+private def Floor (rl rr b : ℕ) := 7*rl ≤ b ∧ 7*rr ≤ b
 
 private theorem base (w : World) (h : WhirHonestWireLift.Passed (WhirFixedAssignment.compiled u) w) :
     Floor u.base.rl u.base.rr u.base.budget :=
@@ -47,13 +47,13 @@ private theorem sizes (p : WhirHonestAdaptivePlan.Packet u)
 private theorem selected (z : WhirHonestQuerySchedule.Job u × World)
     (rs : WhirGroupSlots.Row → WhirHonestDrawRoots.Pair) (w : World)
     (ok : value (WhirHonestQueryRule.verify u z rs) w ≠ none) :
-    5*u.base.rl ≤ u.base.budget ∧ 5*u.base.rr ≤ u.base.budget :=
+    7*u.base.rl ≤ u.base.budget ∧ 7*u.base.rr ≤ u.base.budget :=
   sizes (WhirHonestQueryState.base u z) (WhirHonestQueryState.packet u z) rs w
     (WhirHonestWireLift.inner u z rs w ok)
 
 theorem acceptedSizes (w : World)
     (ok : value (verifier u recipes space aux l fields) w ≠ none) :
-    5*u.base.rl ≤ u.base.budget ∧ 5*u.base.rr ≤ u.base.budget := by
+    7*u.base.rl ≤ u.base.budget ∧ 7*u.base.rr ≤ u.base.budget := by
   unfold verifier at ok
   split at ok
   · rw [WhirHonestAdaptivePlan.result] at ok
@@ -92,15 +92,20 @@ theorem tail (small : collection u l 8 + u.base.budget ≤ ceiling) :
     rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
     norm_num
 
-theorem output : law (violation u recipes space aux l fields) ≤ 1 / 2^79 := by
+theorem precise : law (violation u recipes space aux l fields) ≤ 3 / 2^81 := by
   by_cases yes : ∃ w, value (verifier u recipes space aux l fields) w ≠ none
   · obtain ⟨w,ok⟩ := yes
     obtain ⟨hn,small⟩ := dimensions u recipes space aux l fields w ok
     exact (bounded u recipes space aux l fields ceiling 8 (by decide) small).trans
       ((add_le_add le_rfl (tail u l small)).trans
-        (WhirHonestWidePrice.full u.base.pow18 u.base.budget u.base.n hn))
+        (WhirHonestWidePrice.precise u.base.pow18 u.base.budget u.base.n hn))
   · refine (measure_mono (t := ∅) ?_).trans (measure_empty.le.trans bot_le)
     exact fun v bad => False.elim (yes ⟨v,bad.2⟩)
+
+theorem output : law (violation u recipes space aux l fields) ≤ 1 / 2^79 := by
+  refine (precise u recipes space aux l fields).trans ?_
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  norm_num
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestWideOutput

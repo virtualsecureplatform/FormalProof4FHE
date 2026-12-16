@@ -26,7 +26,7 @@ variable (u : Fixed) (recipes : Digest → InputPlan u) (space : ∀ r, Within u
 
 open WhirHonestMeasuredRelease (Reported)
 
-theorem fits (cap : u.base.budget ≤ 13031248791810) (w : World)
+theorem fits (cap : u.base.budget ≤ 16985558770015) (w : World)
     (ok : value (verifier u recipes space aux l fields) w ≠ none) :
     WhirHonestShortRelease.fits u l := by
   have size := WhirHonestWideOutput.acceptedSizes u recipes space aux l fields w ok
@@ -35,7 +35,7 @@ theorem fits (cap : u.base.budget ≤ 13031248791810) (w : World)
   apply WhirHonestShortRelease.dimensions
   omega
 
-theorem reports (cap : u.base.budget ≤ 13031248791810) :
+theorem reports (cap : u.base.budget ≤ 16985558770015) :
     law {w | value (verifier u recipes space aux l fields) w ≠ none ∧
       ¬ Reported u recipes space aux l fields w} ≤ 1 / 2^80 := by
   by_cases yes : ∃ w, value (verifier u recipes space aux l fields) w ≠ none

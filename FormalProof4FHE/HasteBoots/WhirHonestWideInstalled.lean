@@ -161,16 +161,21 @@ theorem bounded (q cut : ℕ) (pos : 0 < cut) (hq : q ≤ 2^128)
     (guarded u recipes space aux l fields) q cut hq
     (overrun u recipes space aux l fields cut pos) room
 
-theorem output : law (violation aux l u recipes space fields) ≤ 1 / 2^79 := by
+theorem precise : law (violation aux l u recipes space fields) ≤ 3 / 2^81 := by
   rcases Set.eq_empty_or_nonempty (violation aux l u recipes space fields) with empty|⟨w,bad⟩
   · rw [empty,measure_empty]
     exact bot_le
   obtain ⟨_,hn,room⟩ := dimensions u recipes space aux l fields w bad
   refine (bounded u recipes space aux l fields ceiling 8 (by decide) (by decide) room).trans
-    ((add_le_add le_rfl ?_).trans (WhirHonestWidePrice.full _ _ _ hn))
+    ((add_le_add le_rfl ?_).trans (WhirHonestWidePrice.precise _ _ _ hn))
   have le := (Nat.le_add_right _ _).trans (room.trans (by decide : ceiling ≤ 2^49))
   have h : (allowance u l 8 : ENNReal) ≤ 2^49 := by exact_mod_cast le
   refine (mul_le_mul' h WhirHonestShortReserve.eight).trans ?_
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  norm_num
+
+theorem output : law (violation aux l u recipes space fields) ≤ 1 / 2^79 := by
+  refine (precise u recipes space aux l fields).trans ?_
   rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
   norm_num
 

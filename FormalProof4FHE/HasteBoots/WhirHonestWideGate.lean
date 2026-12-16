@@ -44,7 +44,7 @@ theorem output :
     refine (measure_mono (t := ∅) ?_).trans (measure_empty.le.trans bot_le)
     exact fun w bad => (bad.2 rfl).elim
 
-theorem reports (cap : s.design.c.budget ≤ 13031248791810) :
+theorem reports (cap : s.design.c.budget ≤ 16985558770015) :
     law {w | value (outer s aux l fields) w ≠ none ∧ ¬ issued s aux l fields w} ≤ 1 / 2^80 := by
   by_cases h : s.ready = true
   · rw [original s aux l fields h]

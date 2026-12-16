@@ -3,7 +3,7 @@ public import FormalProof4FHE.HasteBoots.WhirHonestWideDimensions
 import all FormalProof4FHE.HasteBoots.WhirHonestShortScalar
 
 @[expose] public section
-/-! Every accepted stage coefficient consumes a start and at least four candidate reads. -/
+/-! Every accepted stage coefficient consumes a start, at least four candidate reads and two receipt observations. -/
 namespace FormalProof4FHE.HasteBoots.WhirHonestWideStage
 open InputIndexedOracle NativeTranscript WhirSharedMachine
 open NativeRootMessage (Digest)
@@ -40,7 +40,7 @@ private theorem reads (p fuel : ℕ) (st : State) (w : World) :
 private theorem completed (p fuel : ℕ) (tr : Transcript) (tag : Input) (w : World)
     (ok : ¬ ∃ st, (OracleProgram.run (NativeFieldVector.request p fuel tr tag 4) w).run.1 =
       .suspended st) :
-    5 ≤ (OracleProgram.run (NativeFieldVector.request p fuel tr tag 4) w).run.2.length := by
+    7 ≤ (OracleProgram.run (NativeFieldVector.request p fuel tr tag 4) w).run.2.length := by
   rw [NativeFieldVector.run_request] at ok ⊢
   let s := initial (beginField tr tag p 4).run.1 4
   have done : (execute p fuel s w).1.remaining = 0 := by
@@ -52,14 +52,17 @@ private theorem completed (p fuel : ℕ) (tr : Transcript) (tag : Input) (w : Wo
   have size := reads p fuel s w
   rw [done,zero_add] at size
   change 4 ≤ _ at size
-  change 5 ≤ (_ :: ((execute p fuel s w).2 ++ (finishExecute w (execute p fuel s w).1).2)).length
-  rw [List.length_cons,List.length_append]
+  change 7 ≤ (_ :: ((execute p fuel s w).2 ++ (finishExecute w (execute p fuel s w).1).2)).length
+  have receipt : (finishExecute w (execute p fuel s w).1).2.length = 2 := by
+    rw [finishExecute,ite_eq_left done]
+    rfl
+  rw [List.length_cons,List.length_append,receipt]
   omega
 
 variable {pr : Digest} {fuel r : ℕ} {w : World} {log : List Observation}
 
 theorem scalarFloor {tag pre : Input} {x : Input × WhirGoldFour.K}
-    (h : Passed w log (scalar pr fuel tag pre) x) : 5 ≤ log.length := by
+    (h : Passed w log (scalar pr fuel tag pre) x) : 7 ≤ log.length := by
   refine le_trans ?_ h.2.length_le
   rw [WhirHonestShortScalar.scalarLog]
   apply completed NativeFields.goldilocksModulus fuel
@@ -68,7 +71,7 @@ theorem scalarFloor {tag pre : Input} {x : Input × WhirGoldFour.K}
   exact Option.some_ne_none x (h.1.symm.trans ((WhirGateFailure.exhausted pr fuel w tag pre).mpr bad))
 
 theorem chain {pre : Input} {out : Series r}
-    (h : Passed w log (coefficients pr fuel r pre) out) : 5*r ≤ log.length := by
+    (h : Passed w log (coefficients pr fuel r pre) out) : 7*r ≤ log.length := by
   induction r generalizing pre log with
   | zero => simp
   | succ r ih =>
@@ -80,7 +83,7 @@ theorem chain {pre : Input} {out : Series r}
     omega
 
 theorem stage {p : ℕ} {spec : WhirStageReader.Spec p r} {msg : WhirStageReader.Message spec}
-    (h : WhirStageAudit.Draws pr fuel spec msg w log) : 5*r ≤ log.length := by
+    (h : WhirStageAudit.Draws pr fuel spec msg w log) : 7*r ≤ log.length := by
   obtain ⟨_,_,s⟩ := WhirForkExecution.split h.1
   obtain ⟨_,_,t⟩ := WhirForkExecution.split s
   obtain ⟨_,c,_⟩ := WhirForkExecution.split t
@@ -88,7 +91,7 @@ theorem stage {p : ℕ} {spec : WhirStageReader.Spec p r} {msg : WhirStageReader
 
 theorem accepted (c : WhirLogSelection.Case)
     (ok : WhirHonestWireLift.Passed c w) :
-    5*c.rl ≤ c.budget ∧ 5*c.rr ≤ c.budget := by
+    7*c.rl ≤ c.budget ∧ 7*c.rr ≤ c.budget := by
   let _ := c.nz
   obtain ⟨⟨a,p,o⟩,yes⟩ := Option.ne_none_iff_exists'.mp ok
   obtain ⟨_,_,_,_,⟨left,right⟩,_⟩ := WhirPointwiseAudit.deterministic c.l c.z c.pow18 c.d c.budget

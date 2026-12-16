@@ -21072,3 +21072,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.projected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.projected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWidePrice.precise' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWidePrice.precise
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideOutput.precise' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideOutput.precise
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.precise' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.precise

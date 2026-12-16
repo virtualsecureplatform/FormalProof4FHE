@@ -12,7 +12,7 @@ noncomputable section
 
 def limit : ℕ := 19 * 2^42
 
-def ceiling : ℕ := 11 * 2^45
+def ceiling : ℕ := 17 * 2^44
 
 theorem range : 2^46 + 3 * 2^42 = limit ∧ limit ≤ 2^128 := by decide
 
@@ -64,10 +64,10 @@ private theorem minor (q : ℕ) (h : q ≤ ceiling) : overhead q ≤ 1 / 2^110 :
 
 set_option exponentiation.threshold 512 in
 set_option maxHeartbeats 2000000 in
-private theorem numeric (q d e : ℕ)
-    (cases : (q = limit ∧ d = 107 ∧ e = 81) ∨ (q = ceiling ∧ d = 105 ∧ e = 79)) :
+private theorem numeric (q d a : ℕ)
+    (cases : (q = limit ∧ d = 107 ∧ a = 1) ∨ (q = ceiling ∧ d = 105 ∧ a = 3)) :
     budget q (2^46) (2^94) + (overhead q + (q : ENNReal) * (1 / 2^130)) +
-      1 / 2^d ≤ 1 / 2^e := by
+      1 / 2^d ≤ (a : ENNReal) / 2^81 := by
   have h : q ≤ ceiling := by rcases cases with ⟨rfl,_,_⟩ | ⟨rfl,_,_⟩ <;> decide
   refine (add_le_add (add_le_add le_rfl (add_le_add (minor q h) le_rfl)) le_rfl).trans ?_
   unfold budget ledger linear WhirBatchBridge.budget WhirLedgerCandidates.cost
@@ -84,7 +84,7 @@ theorem output (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^140) :
     price pow18 limit b n + 1 / 2^107 ≤ 1 / 2^81 := by
   exact (add_le_add (add_le_add (linearBound limit b n hn)
     (add_le_add le_rfl (query _ (by split <;> decide)))) le_rfl).trans
-      (numeric limit 107 81 (.inl ⟨rfl,rfl,rfl⟩))
+      (by simpa only [Nat.cast_one] using numeric limit 107 1 (.inl ⟨rfl,rfl,rfl⟩))
 
 theorem tail (n : ℕ) (small : n ≤ limit) :
     (n : ENNReal) * WhirHonestScalarLoss.loss 8 ≤ 1 / 2^107 := by
@@ -93,11 +93,17 @@ theorem tail (n : ℕ) (small : n ≤ limit) :
   rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
   norm_num
 
-theorem full (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^140) :
-    price pow18 ceiling b n + 1 / 2^105 ≤ 1 / 2^79 := by
+theorem precise (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^140) :
+    price pow18 ceiling b n + 1 / 2^105 ≤ 3 / 2^81 := by
   exact (add_le_add (add_le_add (linearBound ceiling b n hn)
     (add_le_add le_rfl (perQuery ceiling _ (by split <;> decide)))) le_rfl).trans
-      (numeric ceiling 105 79 (.inr ⟨rfl,rfl,rfl⟩))
+      (numeric ceiling 105 3 (.inr ⟨rfl,rfl,rfl⟩))
+
+theorem full (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^140) :
+    price pow18 ceiling b n + 1 / 2^105 ≤ 1 / 2^79 := by
+  refine (precise pow18 b n hn).trans ?_
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  norm_num
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestWidePrice
