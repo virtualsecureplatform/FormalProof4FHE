@@ -49,8 +49,10 @@ variable (u : Fixed) (recipes : Digest → InputPlan u) (space : ∀ r, Within u
 
 def Rounds (z : Job u × World) (w : World) :=
   let c := u.base
-  Checks (step c.k) prog c.d c.lc (bits c.pow18) c.x (base u z).base.l w ∧
-  Checks (step c.k) prog c.d c.rc (bits c.pow18) c.y (base u z).base.z w
+  (Checks (step c.k) prog c.d c.lc (bits c.pow18) c.x (base u z).base.l w ∨
+    WhirHonestScalarSchedule.Checks c.d c.lc (bits c.pow18) c.x (base u z).base.l prog w) ∧
+  (Checks (step c.k) prog c.d c.rc (bits c.pow18) c.y (base u z).base.z w ∨
+    WhirHonestScalarSchedule.Checks c.d c.rc (bits c.pow18) c.y (base u z).base.z prog w)
 
 def Protected (z : Job u × World) (w : World) :=
   Rounds u prog z w → ∀ rs,

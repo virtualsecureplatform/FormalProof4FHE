@@ -82,9 +82,12 @@ theorem middle {src : Node (d+k)} {before post : Input} {root nextRoot : Digest}
   let a := chosen edge w round before st out word
   let resp := answer c.w a.alpha op out.reply.queries (b := b)
   have selected := select step start c round z data dest loc init (st := st) (fuel := fuel) ok
+  have accepted := WhirMainTickets.valid step start round w fuel edge _ _ _ _ _ good timely counts selected
+  have replay := WhirHonestScalarSegment.block step start edge w round fuel src.state before
+    st out word head good shape.1 accepted
   obtain ⟨tr,shift,prior,postEq,h⟩ := WhirMainSegment.trace step start edge w round fuel src.state before
     st out word good shape.1
-    (WhirMainTickets.valid step start round w fuel edge _ _ _ _ _ good timely counts selected)
+    accepted
   have same : ∀ i : Fin (2^b), i.val ∈ unique a w n → expected edge a i = resp i := by
     intro i hi
     have order := (WhirProofRounds.drawn h.drawOk).2.2.2.1
@@ -99,7 +102,7 @@ theorem middle {src : Node (d+k)} {before post : Input} {root nextRoot : Digest}
   have keys := found _ (List.prefix_refl _)
   have front := extend head prior
   refine ⟨?_,?_,?_,?_,next,keys,?_⟩
-  · have conn := WhirHonestMainChain.connects step start edge w a front h resp same cap
+  · have conn := WhirHonestMainChain.connects step start edge w a front h replay resp same cap
       (WhirProbeLength.round long loc good selected.passed)
     rw [eq]
     change Connects step start q edge w ⟨c.src word,src.state⟩ _ at conn
@@ -137,11 +140,13 @@ theorem last (a : Inputs) {src : Node 9} {before : Input} {root : Digest}
   have cover := WhirMainTickets.terminal step start w fuel src.state before edge layout cfg.pick good
     localOk.1 localOk.2.2.2.2.1 loop pick ok timely
   have access := WhirDynamicAccess.inputs 3 w edge reader src.state before word good loop layout localOk
+  have replay := WhirHonestScalarSegment.terminal w 3 fuel edge (history step q start w).2
+    head shape.1 loop access
   have check := WhirProofLoop.block_ok 3 fuel edge w (history step q start w).2 loop access
   obtain ⟨sums,draws,_⟩ := WhirPublicRounds.block_ok edge w 3 step start word
     (challenges recs) src.state _ shape.1 check
   exact WhirHonestMainChain.finishRound step start w edge cfg.pick src _ tr proof ctx root sample
-    (challenges recs) (extend head (WhirAlphaPlan.reads pr 3 fuel loop).1) safe hit link sums draws cover ok
+    (challenges recs) (extend head (WhirAlphaPlan.reads pr 3 fuel loop).1) safe hit link sums replay draws cover ok
 
 variable (maps : Caches)
 

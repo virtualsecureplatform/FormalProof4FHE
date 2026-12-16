@@ -1,5 +1,4 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirHonestWireTrees
 public import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
 public import FormalProof4FHE.HasteBoots.WhirScalarRoots
 
@@ -33,7 +32,10 @@ variable {X Y A : Type} (p : Program X) (f : X → Program Y)
 private theorem log_eq (j : ℕ) (u : World) :
     (history step j (OracleProgram.bind p f) u).2 =
       (path p u ++ path (f (answer p u)) u).take j := by
-  rw [← WhirHonestWireTrees.concat,history,OracleProgramMachine.take_run,
+  have concat : path (OracleProgram.bind p f) u = path p u ++ path (f (answer p u)) u := by
+    unfold path answer
+    rw [OracleProgram.run_bind,ObservationReplay.run_bind]
+  rw [← concat,history,OracleProgramMachine.take_run,
     (WhirPrefixCongruence.prefix_data _ _ _).1]
   rfl
 

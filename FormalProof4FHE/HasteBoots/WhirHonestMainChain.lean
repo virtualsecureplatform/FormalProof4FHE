@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestScalarSegment
 public import FormalProof4FHE.HasteBoots.WhirHonestMainSelection
 public import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck
 
@@ -31,12 +32,24 @@ open WhirMainFold (Edge)
 open WhirSharedMachine (history)
 open WhirOodBinding (Config)
 
+def Folded (c : Edge S R q b k d t g) (u : World) (a : Ticket c.r b k) (s e : State K) :=
+  WhirHonestScalarLoop.Block c.profile (WhirProbeBack.reader q c).toReader u
+    (history step q start u).2 (c.src a.word) c.w a.word a.alpha s e
+
+def Next (c : Edge S R q b k d t g) (u : World) (a : Ticket c.r b k) (e next : State K) :=
+  let dst := c.dst a.pre a.view
+  ∀ i, dst.near (row dst i) → ∃ s γ,
+    WhirOodBinding.Receipt step start q c.profile c.plan c.dst c.pick c.read c.w t g u a s ∧
+    WhirHonestScalarLoop.Shifted c.profile u (history step q start u).2
+      (WhirProbeBack.reader q c) i s γ ∧
+    s.base = put e (row dst i) ∧ s.next γ = put next (row dst i)
+
 def Connects (c : Edge S R q b k d t g) (u : World) (x : Node (d+k)) (y : Node d) :=
   ∃ (a : Ticket c.r b k) (e : State K),
     Framed u a.seed ∧ 728 < (queryInput a.seed a.nonce t).length ∧
     x.root = c.src a.word ∧ y.root = c.dst a.pre a.view ∧
     BlockTrace step start q c.profile c.plan c.states c.msg u (c.src a.word) a.alpha x.state e ∧
-    NextCheck step start q c.profile c.plan c.dst c.pick c.read c.shifts c.w t g u a e y.state
+    Folded step start q c u a x.state e ∧ Next step start q c u a e y.state
 
 variable (lastPick : Fin (q+1) → Log (S ⊕ R) → Attempt b k)
 
@@ -44,6 +57,8 @@ def Ends (c : Config b k d t g) (u : World) (x : Node (d+k)) :=
   ∃ (a : Attempt b k) (e : State K),
     Framed u a.seed ∧ 728 < (queryInput a.seed a.nonce t).length ∧ x.root = c.src a.word ∧
     BlockTrace step start q c.profile c.plan c.states c.msg u (c.src a.word) a.alpha x.state e ∧
+    WhirHonestScalarLoop.Block c.profile (WhirHonestScalarSegment.terminalReader c) u
+      (history step q start u).2 (c.src a.word) c.w a.word a.alpha x.state e ∧
     covered step start q lastPick t a u ∧
     Draws c.profile c.plan c.read u (history step q start u).2 k
       (vertices (inverses c.w k) a.word) a.alpha ∧
@@ -89,19 +104,21 @@ theorem connects {initial last : State K} {gamma : K} {tr : Transcript} {out : Q
     {shift : Input} {view : View c.r}
     (head : tr.input.head? = some 0)
     (run : Trace step start c w a initial last gamma tr out shift view)
+    (folded : Folded step start q c w a initial last)
     (resp : Fin (2^b) → K) (same : ∀ j : Fin (2^b), j.val ∈ unique a w n → expected c a j = resp j)
     (size : n ≤ 106) (long : 728 < (queryInput a.seed a.nonce n).length) :
     Connects step start q c w ⟨c.src a.word,initial⟩ (nextNode c w a last resp gamma) := by
   obtain ⟨seed,len,pow,_,_⟩ := WhirProofRounds.drawn run.drawOk
   rw [run.seed] at len pow
-  refine ⟨a,last,⟨tr,head,seed.symm.trans run.seed⟩,long,rfl,rfl,run.sums,?_⟩
+  refine ⟨a,last,⟨tr,head,seed.symm.trans run.seed⟩,long,rfl,rfl,run.sums,folded,?_⟩
   intro i near
   let dst := c.dst a.pre a.view
   let base := put last (row dst i)
   refine ⟨constraints c.w a w n d resp base,gamma,?_,?_,rfl,rfl⟩
   · exact ⟨run.ready,run.point,run.covered,run.draws,
       linked c.w a w n resp base run.sums.1 ⟨len,pow⟩ same⟩
-  · refine ⟨out.post.input,_,view,run.before,?_,run.done,Nat.succ_le_succ size⟩
+  · refine ⟨out.post.input,_,view,extend head (WhirShiftBytes.queries b n run.drawOk).1,
+      run.before,?_,run.done,Nat.succ_le_succ size⟩
     refine (run.reader i near).trans ?_
     have eq : (fun j => expected c a (drawn a w n j)) = fun j => resp (drawn a w n j) :=
       funext fun j => same _ ((WhirOpeningRows.sampled a w n _).mpr ⟨j,rfl⟩)
@@ -149,6 +166,8 @@ theorem first {fuel : ℕ} (head : msg.out.second.1.head? = some 0)
     {last : State K} {gamma : K} {tr : Transcript} {out : Queries}
     {shift : Input} {view : View cfg.first.r}
     (run : Trace step start (schedule pr grind cfg).first w ticket (initial (opening spec msg pr)) last gamma tr out shift view)
+    (folded : Folded step start q (schedule pr grind cfg).first w ticket
+      (initial (opening spec msg pr)) last)
     (post : Input) (raw : Fin (blocks out.post.input).length → Fin 2 → K)
     (y : Proof out.post.input) (quot : Fin 227 → Quartic) (z : K)
     (auth : ∀ i j, raw i j = (opening spec msg pr).row.1 (cell out.post.input (index out.post.input i j)))
@@ -166,7 +185,7 @@ theorem first {fuel : ℕ} (head : msg.out.second.1.head? = some 0)
   have root : node pr grind cfg (opening spec msg pr) =
       ⟨(schedule pr grind cfg).first.src ticket.word,initial (opening spec msg pr)⟩ := by rw [word]; rfl
   rw [root]
-  refine connects step start (schedule pr grind cfg).first w ticket (extend head prior) run
+  refine connects step start (schedule pr grind cfg).first w ticket (extend head prior) run folded
     (response out.post.input raw y (WhirMainInner.generator 20) ticket.alpha) ?_ (by decide) long
   intro j mem
   have sampled := WhirVeilWire.sampled run.drawOk
@@ -224,8 +243,11 @@ theorem beginRound {dst : Node 17} {after : Input} {root : Digest}
   let v := opening spec msg pr
   let word := fun i j => corrected v (layout 19 1 (i,j))
   let key := out.reply.queries.post.input
+  have accepted := WhirMainTickets.valid step start 0 w fuel c _ _ _ _ _ good timely (Or.inl rfl) valid
+  have replay := WhirHonestScalarSegment.block step start c w 0 fuel (initial v) msg.out.second.1
+    st out word head good rfl accepted
   obtain ⟨tr,shift,sub,postEq,h⟩ := trace step start c w 0 fuel (initial v) msg.out.second.1
-    st out word good rfl (WhirMainTickets.valid step start 0 w fuel c _ _ _ _ _ good timely (Or.inl rfl) valid)
+    st out word good rfl accepted
   obtain ⟨opened,done,test⟩ := WhirMainChecks.accepted step start w pr fuel groups cols
     ctx tree key out.reply.post v.tail y quot check
   rw [postEq] at done
@@ -237,7 +259,7 @@ theorem beginRound {dst : Node 17} {after : Input} {root : Digest}
   have long := WhirProbeLength.round (WhirProbeLength.initial pr spec)
     (WhirMainLocator.start pr spec msg draws bytes) good valid.passed
   exact first pr spec msg step start q grind cfg head sound draws bytes
-    (chosen c w 0 msg.out.second.1 st out word) long rfl h after
+    (chosen c w 0 msg.out.second.1 st out word) long rfl h replay after
     (combined groups cols key msg.out.fold.xs) y quot z auth sub done test
 
 end
@@ -282,6 +304,9 @@ theorem finishRound (c : Config 12 3 6 39 g)
     (eq : src.root = c.src (extWord ctx 3 old root 12 3))
     (loop : BlockTrace step start q c.profile c.plan c.states c.msg u
       (c.src (extWord ctx 3 old root 12 3)) alpha src.state e)
+    (replay : WhirHonestScalarLoop.Block c.profile (WhirHonestScalarSegment.terminalReader c) u
+      (history step q start u).2 (c.src (extWord ctx 3 old root 12 3)) c.w
+      (extWord ctx 3 old root 12 3) alpha src.state e)
     (samples : Draws c.profile c.plan c.read u (history step q start u).2 3
       (vertices (inverses c.w 3) (extWord ctx 3 old root 12 3)) alpha)
     (cover : covered step start q pick 39 (attempt u tr p ctx root old alpha) u)
@@ -298,7 +323,7 @@ theorem finishRound (c : Config 12 3 6 39 g)
     rfl
   have seedEq : ticket.seed = a.seed := seed.symm
   refine ⟨ticket,e,⟨commit p tr,extend head (List.prefix_append _ _),rfl⟩,
-    WhirProbeLength.final u tr p,eq,loop,cover,samples,?_,?_⟩
+    WhirProbeLength.final u tr p,eq,loop,replay,cover,samples,?_,?_⟩
   · refine ⟨?_,?_,?_⟩
     · rw [seedEq]; exact len
     · rw [seedEq]; exact pow

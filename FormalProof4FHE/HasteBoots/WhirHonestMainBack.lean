@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestScalarSchedule
 public import FormalProof4FHE.HasteBoots.WhirHonestMainObserved
 public import FormalProof4FHE.HasteBoots.WhirHonestMainPrice
 
@@ -40,14 +41,34 @@ def Test (pick : Fin (q+1) → Log (S ⊕ R) → Attempt b k)
     covered step start q pick t a u →
     valid w d t g a u → A ≤ (sample w d a.word a.alpha a.target).card * 2^k
 
+open WhirSharedMachine (history)
+open WhirHonestScalarLoop (block shift)
+
+private theorem transfer (a : Reader b) (w : K) (A : ℕ) (u : World)
+    (hf : Alpha step start q profile a w k d A u ∨
+      WhirHonestScalarTests.Alpha profile a w k d A u (history step q start u).2)
+    (width : b+k ≤ 20) (pos : 0 < b+k) (half : w^(2^(b+k-1)) = -1) (lo : 2^(d+k) ≤ A)
+    {word : Fin (2^b) → Block K k} {α : Fin k → K} {s e : State K} {src : Root (d+k)}
+    (run : BlockTrace step start q profile a.plan a.states WhirPublicRounds.message u src α s e)
+    (draws : Draws profile a.plan a.read u (history step q start u).2 k
+      (vertices (inverses w k) word) α)
+    (folded : WhirHonestScalarLoop.Block profile a u (history step q start u).2 src w word α s e) :
+    (∀ target, A ≤ (sample w d word α target).card * 2^k → close w d A word α target) ∧
+    ∀ target, WhirOodBinding.Pulled src α target → (put e target).Correct → WhirOodBinding.Holds src s := by
+  rcases hf with old | framed
+  · exact ⟨old.1 _ _ draws,fun target => old.2 _ _ _ _ target run⟩
+  exact block profile a u _ src w A framed width pos half lo folded
+
 theorem connect (c : Edge S R q b k d t g) (u : World)
     (msg : c.msg = WhirPublicRounds.message)
     (ha : ∀ v, Unique step start c.profile q u (fun pre => c.dst pre v))
     (hb : Test step start q (fun i h => attempt c.dst (c.pick i h)) c.w d t g c.cert.A u)
-    (hf : Alpha step start q c.profile (reader q c).toReader c.w k d c.cert.A u)
-    (hj : Gamma step start q c.profile (reader q c) u) :
+    (hf : Alpha step start q c.profile (reader q c).toReader c.w k d c.cert.A u ∨
+      WhirHonestScalarTests.Alpha c.profile (reader q c).toReader c.w k d c.cert.A u (history step q start u).2)
+    (hj : Gamma step start q c.profile (reader q c) u ∨
+      WhirHonestScalarTests.Gamma c.profile (reader q c) u (history step q start u).2) :
     ∀ x y, Connects step start q c u x y → y.ok → x.ok := by
-  rintro x y ⟨ticket,e,framed,long,hx,hy,run,checked⟩ endOk
+  rintro x y ⟨ticket,e,framed,long,hx,hy,run,folded,checked⟩ endOk
   rw [msg] at run
   unfold Node.ok at endOk ⊢
   rw [hx]
@@ -55,7 +76,12 @@ theorem connect (c : Edge S R q b k d t g) (u : World)
   obtain ⟨i,near,ok⟩ := endOk
   obtain ⟨s,γ,receipt,tr,before,after⟩ := checked i near
   rw [← after] at ok
-  obtain ⟨base,pts⟩ := hj i s γ tr ok
+  have shifted : s.base.Correct ∧ s.Points := by
+    rcases hj with old | framed
+    · obtain ⟨key,post,v,_,ready,read,done,count⟩ := tr
+      exact old i s γ ⟨key,post,v,ready,read,done,count⟩ ok
+    exact shift c.profile u _ (reader q c) framed tr ok
+  obtain ⟨base,pts⟩ := shifted
   obtain ⟨_,⟨post,done⟩,covered,draws,links⟩ := receipt
   obtain ⟨_,_,vars,size,⟨l,_,pt,claim⟩,_⟩ := id links
   have eq := WhirOodBinding.shift_eval size pts l
@@ -65,26 +91,33 @@ theorem connect (c : Edge S R q b k d t g) (u : World)
   have same : ∀ j < 2^d, (attempt c.dst ticket).target j = s.base.row j := by
     simp only [attempt,sel]
     exact WhirOodBinding.represents_poly d s.base.row
-  have ex := hf.1 _ _ draws _ (hb (attempt c.dst ticket) framed long
+  obtain ⟨close,back⟩ := transfer c.profile step start q (reader q c).toReader c.w c.cert.A u
+    hf c.width c.pos c.half (WhirClassicalRounds.numeric c.cert).1.1 run draws folded
+  have ex := close _ (hb (attempt c.dst ticket) framed long
     (WhirOodBinding.coverage_target step start q c.dst c.pick covered)
     (WhirOodBinding.from_shift c.dst links pts same))
   have pulled := WhirOodBinding.pull c.cert c.limit c.half c.width c.pos ex same
   rw [before] at base pulled
-  exact hf.2 _ _ _ _ _ run pulled base
+  exact back _ pulled base
 
 
 theorem terminal (c : WhirOodBinding.Config b k d t g)
     (pick : Fin (q+1) → Log (S ⊕ R) → Attempt b k) (u : World)
     (msg : c.msg = WhirPublicRounds.message)
     (test : Test step start q pick c.w d t g c.cert.A u)
-    (hf : Alpha step start q c.profile ⟨c.r,c.plan,c.read,c.states,c.msg⟩ c.w k d c.cert.A u) :
+    (hf : Alpha step start q c.profile ⟨c.r,c.plan,c.read,c.states,c.msg⟩ c.w k d c.cert.A u ∨
+      WhirHonestScalarTests.Alpha c.profile (WhirHonestScalarSegment.terminalReader c)
+        c.w k d c.cert.A u (history step q start u).2) :
     ∀ x, Ends step start q pick c u x → x.ok := by
-  rintro x ⟨a,e,framed,long,hx,run,cover,draws,ok,eq⟩
+  rintro x ⟨a,e,framed,long,hx,run,folded,cover,draws,ok,eq⟩
   unfold Node.ok
   rw [hx]
   rw [msg] at run
-  have ex := hf.1 _ _ draws _ (test a framed long cover ok)
-  exact hf.2 _ _ _ _ a.target run
+  obtain ⟨close,back⟩ := transfer c.profile step start q (WhirHonestScalarSegment.terminalReader c)
+    c.w c.cert.A u hf (c.params.2.1.trans (by decide)) c.params.1 c.half
+    (WhirClassicalRounds.numeric c.cert).1.1 run draws folded
+  have ex := close a.target (test a framed long cover ok)
+  exact back a.target
     (WhirOodBinding.pull c.cert c.limit c.half _ _ ex (fun _ _ => rfl)) eq
 
 end
@@ -108,7 +141,15 @@ variable {S R : Type} {g p m : ℕ}
 
 def Checks (u : World) :=
   WhirHonestMainSchedule.Checks step start ctx pr grind base spec u ∧
-  WhirProbeRound.Checks step start pr ctx grind base spec u
+  (WhirProbeRound.Checks step start pr ctx grind base spec u ∨
+    WhirHonestScalarSchedule.FramedChecks pr ctx grind step start base spec u)
+
+private theorem distribute {a b c d e f g h i j k l m n : Prop}
+    (ok : (a ∧ b ∧ c ∧ d ∧ e ∧ f ∧ g) ∨ (h ∧ i ∧ j ∧ k ∧ l ∧ m ∧ n)) :
+    (a ∨ h) ∧ (b ∨ i) ∧ (c ∨ j) ∧ (d ∨ k) ∧ (e ∨ l) ∧ (f ∨ m) ∧ (g ∨ n) := by
+  rcases ok with ⟨a,b,c,d,e,f,g⟩ | ⟨a,b,c,d,e,f,g⟩
+  · exact ⟨.inl a,.inl b,.inl c,.inl d,.inl e,.inl f,.inl g⟩
+  exact ⟨.inr a,.inr b,.inr c,.inr d,.inr e,.inr f,.inr g⟩
 
 set_option maxHeartbeats 600000 in
 theorem protect {p₀ r₀ : ℕ} (ref : Spec p₀ r₀) :
@@ -126,7 +167,7 @@ theorem protect {p₀ r₀ : ℕ} (ref : Spec p₀ r₀) :
   intro ok v a run
   obtain ⟨t1,t2,t3,t4⟩ := ok.1
   obtain ⟨o1,o2,o3⟩ := he u (fun h => out (.inl h)) spec
-  obtain ⟨a1,g1,a2,g2,a3,g3,a4⟩ := ok.2
+  obtain ⟨a1,g1,a2,g2,a3,g3,a4⟩ := distribute ok.2
   obtain ⟨y,z,l,x1,x2,x3,x4⟩ := run
   let c := schedule pr grind a
   apply WhirMainInner.recover pr grind a v

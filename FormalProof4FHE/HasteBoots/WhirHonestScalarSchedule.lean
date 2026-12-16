@@ -26,9 +26,10 @@ open WhirStageReader (Spec)
 
 variable {g h r Q : ℕ} (ctx : Digest) (grind : g = 17 ∨ g = 18) (base : Readers (Program Y) Y Q) (spec : Spec h r)
 
-def Checks (start : Program Y) (u : World) :=
-  let log := (history step Q start u).2
-  let readers := cfg step ctx pr grind base spec (cache step start Q u)
+def FramedChecks {S R : Type} (machine : S → OracleMachine.Command S R) (start : S)
+    (base : Readers S R Q) (spec : Spec h r) (u : World) :=
+  let log := (history machine Q start u).2
+  let readers := cfg machine ctx pr grind base spec (cache machine start Q u)
   let c := schedule pr grind base
   Alpha pr readers.first.toReader c.first.w 1 17 c.first.cert.A u log ∧
   Gamma pr readers.first u log ∧
@@ -37,6 +38,9 @@ def Checks (start : Program Y) (u : World) :=
   Alpha pr readers.third.toReader c.third.w 4 9 c.third.cert.A u log ∧
   Gamma pr readers.third u log ∧
   Alpha pr readers.last c.last.w 3 6 c.last.cert.A u log
+
+def Checks (start : Program Y) (u : World) :=
+  FramedChecks pr ctx grind step start base spec u
 
 theorem all {m n : X → ℕ} (family : ∀ x, Spec (m x) (n x)) (guard : Guarded p) : ∃ exc : Set World, law exc ≤ total Q ∧
     ∀ u ∉ exc, (path p u).length ≤ Q →
