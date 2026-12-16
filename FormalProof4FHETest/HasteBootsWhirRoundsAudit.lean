@@ -403,6 +403,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReport
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePBS
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18644,3 +18645,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire.exact_program' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire.exact_program
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire.logged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire.logged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire.state
