@@ -547,6 +547,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestBranchReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestBranchRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestBranchTree
 import all FormalProof4FHE.HasteBoots.WhirHonestTreeRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestFeasible
+import all FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21294,3 +21296,63 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTreeRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTreeRisk.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasible.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasible.member
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasible.via' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasible.via
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasible.actual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasible.actual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasible.smaller' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasible.smaller
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasible.forced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasible.forced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasible.positive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasible.positive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasible.reduced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasible.reduced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasible.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasible.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.fewer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.fewer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.includes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.includes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.treeBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.treeBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.bits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.accepted
