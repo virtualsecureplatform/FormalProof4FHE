@@ -130,7 +130,7 @@ theorem covered {a : Attempt b k} (safe : u ∉ bad step start q 32)
     Covered step start q (pick step start q pr ctx sel build t) t a u := by
   obtain ⟨i,fresh,probe⟩ := WhirCausalTrial.locate step start q t seenPow
   obtain ⟨eq,pref,hit,le⟩ := identify step start q pr safe origin profile num probe
-  refine ⟨i,fresh,?_⟩
+  refine ⟨i,fresh,probe,?_⟩
   filter_upwards [recover _ pref hit] with m ok
   change pick step start q pr ctx sel build t i
     ((past step start i u).run,WhirCompletion.ticket step start i t m u) = _

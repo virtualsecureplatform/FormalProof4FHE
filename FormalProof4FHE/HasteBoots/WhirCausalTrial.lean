@@ -123,7 +123,7 @@ theorem trial (i m : ℕ) (fits : b ≤ 64) :
   exact fun v hv => ⟨free step start i m hv.1 hv.2.1,hv.2.2⟩
 
 def Covered (a : Attempt b k) (v : World) :=
-  ∃ i : Fin q, Fresh step start i t a.seed a.nonce v ∧
+  ∃ i : Fin q, Fresh step start i t a.seed a.nonce v ∧ Probe step start i t a.seed a.nonce v ∧
     ∀ᶠ m in Filter.atTop, pick i (observe step start i t m v).run.1 = a
 
 theorem threshold (fits : b ≤ 64) :
@@ -144,7 +144,7 @@ theorem threshold (fits : b ≤ 64) :
         (trial step start pick w d t g A i n fits)
     simpa [sum_const] using sum_le_sum (s := univ) (fun i _ => bound i)
   intro v out a cov ok
-  obtain ⟨i,h,eq⟩ := cov
+  obtain ⟨i,h,_,eq⟩ := cov
   by_contra miss
   apply out
   refine Set.mem_iUnion.mpr ⟨i,?_⟩
