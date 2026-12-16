@@ -413,6 +413,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage
 import all FormalProof4FHE.HasteBoots.WhirHonestStagePrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestStagePairBound
 import all FormalProof4FHE.HasteBoots.WhirHonestStageSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestStageBudget
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18814,3 +18815,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageSelection.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStageSelection.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageBudget.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageBudget.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStageBudget.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStageBudget.selected
