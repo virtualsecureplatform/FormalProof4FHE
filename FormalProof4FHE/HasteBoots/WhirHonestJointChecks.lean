@@ -64,8 +64,9 @@ private theorem combine {V : Type} (f : World → V) (risk : V → Set World)
   exact ⟨fun h => out (.inl (.inr h)),he u (fun h => out (.inr h)) (fun h => out (.inl (.inr h))) (lim u),
     hb u (fun h => out (.inl (.inl (.inl h)))),hc u (fun h => out (.inl (.inl (.inr h))))⟩
 
-theorem machine (sep : WhirHonestNonceScope.Separated pre) (hq : q ≤ 2^46) :
+theorem withResidual (sep : WhirHonestNonceScope.Separated pre) (hq : q ≤ 2^46) :
     ∃ exc : Set World, law exc ≤ WhirCausalQueries.cost q g ∧ ∀ u ∉ exc,
+      u ∉ residual (joined pre (fixed choose z) pr ctx q (answer pre u)) ∧
       complete (joined pre (fixed choose z) pr ctx q (answer pre u)) u := by
   let pick := joined pre (fixed choose z) pr ctx q
   have lim (u : World) : capped (pick (answer pre u)) q u := by
@@ -80,7 +81,13 @@ theorem machine (sep : WhirHonestNonceScope.Separated pre) (hq : q ≤ 2^46) :
   refine ⟨e,se,?_⟩
   intro u out
   obtain ⟨hr,hs,hp,hf⟩ := he u out
-  exact assemble _ u hr hs hp hf
+  exact ⟨hr,assemble _ u hr hs hp hf⟩
+
+theorem machine (sep : WhirHonestNonceScope.Separated pre) (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ WhirCausalQueries.cost q g ∧ ∀ u ∉ exc,
+      complete (joined pre (fixed choose z) pr ctx q (answer pre u)) u := by
+  obtain ⟨e,se,he⟩ := withResidual pre choose pr ctx q z sep hq
+  exact ⟨e,se,fun u out => (he u out).2⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestJointChecks

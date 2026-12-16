@@ -1763,6 +1763,7 @@ EXTRA = [
     "WhirHonestParentAgreement.transfer",
     "WhirHonestJointChain.fixed",
     "WhirHonestJointChain.link",
+    "WhirHonestJointChecks.withResidual",
     "WhirHonestJointChecks.assemble",
     "WhirHonestJointChecks.machine",
     "WhirHonestJointFold.machine",

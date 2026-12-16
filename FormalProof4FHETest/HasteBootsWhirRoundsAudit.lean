@@ -18491,3 +18491,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.phase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.phase
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointChecks.withResidual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointChecks.withResidual
