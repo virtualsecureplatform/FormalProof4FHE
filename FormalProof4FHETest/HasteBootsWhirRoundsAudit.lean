@@ -21746,6 +21746,10 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPrice.range
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPrice.withDelta' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPrice.withDelta
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPrice.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPrice.full
@@ -22530,6 +22534,10 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.output
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.capacity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.capacity
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.fits
@@ -22833,6 +22841,10 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamMenus.perProfile' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamMenus.perProfile
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamMenus.aggregate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamMenus.aggregate
 
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamMenus.groupRisk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

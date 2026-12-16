@@ -41,9 +41,11 @@ theorem query (g : ℕ) (grind : g = 17 ∨ g = 18) :
 set_option exponentiation.threshold 512 in
 set_option maxHeartbeats 2000000 in
 private theorem numeric :
-    budget cap (2^46) (2^94) + (overhead cap + (cap : ENNReal) * (601 / (1000 * 2^130))) ≤
+    budget cap (2^46) (2^94) + (overhead cap + (cap : ENNReal) * (601 / (1000 * 2^130))) +
+      (cap : ENNReal) * (1 / 2^174) ≤
       1 / 2^81 := by
-  refine (add_le_add le_rfl (add_le_add (WhirHonestWidePrice.minor cap (by decide)) le_rfl)).trans ?_
+  refine (add_le_add (add_le_add le_rfl (add_le_add
+    (WhirHonestWidePrice.minor cap (by decide)) le_rfl)) le_rfl).trans ?_
   unfold budget ledger linear WhirBatchBridge.budget WhirLedgerCandidates.cost
     WhirPriorScalars.rate WhirCacheAgreement.risk
   have nz : 0 < WhirParameters.goldExt4Size := by decide +kernel
@@ -53,10 +55,14 @@ private theorem numeric :
   rw [show (512 : ℕ) = 256 + 256 from rfl,pow_add]
   norm_num [cap,WhirHonestTightPairs.limit,WhirParameters.goldExt4Size,WhirParameters.goldilocksPrime]
 
+theorem withDelta (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^140) :
+    price pow18 cap b n + (cap : ENNReal) * (1 / 2^174) ≤ 1 / 2^81 := by
+  exact (add_le_add (add_le_add (linearBound b n (2^94) hn)
+    (add_le_add le_rfl (query _ (by split <;> decide)))) le_rfl).trans numeric
+
 theorem full (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^140) :
-    price pow18 cap b n ≤ 1 / 2^81 := by
-  exact (add_le_add (linearBound b n (2^94) hn)
-    (add_le_add le_rfl (query _ (by split <;> decide)))).trans numeric
+    price pow18 cap b n ≤ 1 / 2^81 :=
+  (le_add_right le_rfl).trans (withDelta pow18 b n hn)
 
 theorem small (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^135) :
     price pow18 cap b n ≤ 1 / 2^81 :=

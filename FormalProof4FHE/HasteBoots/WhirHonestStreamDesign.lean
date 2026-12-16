@@ -104,9 +104,9 @@ private theorem preserved (u : Fixed) (z : WhirHonestQuerySchedule.Job u × Worl
 
 private theorem room (l : Layout) (u : Fixed) (z : WhirHonestQuerySchedule.Job u × World)
     (rs : WhirGroupSlots.Row → WhirHonestDrawRoots.Pair) (w : World)
-    (bad : w ∈ inconsistent (compiled (WhirHonestQueryState.finish u z rs))) :
+    (bad : value (WhirStatement.verifier (compiled (WhirHonestQueryState.finish u z rs))) w ≠ none) :
     2^29 + (WhirHonestStreamInstalled.allowance u l + 0) + u.base.budget ≤ cap := by
-  obtain ⟨a,p,o,hit,_⟩ := bad
+  obtain ⟨⟨a,p,o⟩,hit⟩ := Option.ne_none_iff_exists'.mp bad
   have hb : u.base.budget ≤ 2^46 :=
     (passed (compiled (WhirHonestQueryState.finish u z rs)) w (a,p,o) hit).1
   have sizes := WhirHonestWideOutput.selected u z rs w
@@ -119,8 +119,8 @@ private theorem room (l : Layout) (u : Fixed) (z : WhirHonestQuerySchedule.Job u
   omega
 
 set_option maxHeartbeats 800000 in
-theorem fits (w : World) (f : Fixed) (eq : value (prepare r) w = some f)
-    (bad : w ∈ inconsistent (compiled f)) :
+theorem capacity (w : World) (f : Fixed) (eq : value (prepare r) w = some f)
+    (bad : value (WhirStatement.verifier (compiled f)) w ≠ none) :
     profile (compiled f) = profile r.table.design.c ∧
       2^29 + (WhirHonestStreamCache.keys (WhirLifetimeSearch.path (prepare r) w)).card +
         (compiled f).budget ≤ cap := by
@@ -149,6 +149,14 @@ theorem fits (w : World) (f : Fixed) (eq : value (prepare r) w = some f)
       st.2 w bad
     exact (Nat.add_le_add_right (Nat.add_le_add_left obs _) _).trans bound
   · cases eq
+
+theorem fits (w : World) (f : Fixed) (eq : value (prepare r) w = some f)
+    (bad : w ∈ inconsistent (compiled f)) :
+    profile (compiled f) = profile r.table.design.c ∧
+      2^29 + (WhirHonestStreamCache.keys (WhirLifetimeSearch.path (prepare r) w)).card +
+        (compiled f).budget ≤ cap := by
+  obtain ⟨a,p,o,hit,_⟩ := bad
+  exact capacity r w f eq (Option.ne_none_iff_exists'.mpr ⟨(a,p,o),hit⟩)
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestStreamDesign
