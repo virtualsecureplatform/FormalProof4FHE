@@ -1738,6 +1738,23 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestWireLift.made",
+    "WhirHonestWireLift.assigned",
+    "WhirHonestWireLift.compiledAt",
+    "WhirHonestWireLift.decodedAt",
+    "WhirHonestWireLift.guarded",
+    "WhirHonestWireLift.inner",
+    "WhirHonestWirePrefix.built",
+    "WhirHonestWirePrefix.staged",
+    "WhirHonestWirePrefix.observed",
+    "WhirHonestWirePrefix.traced",
+    "WhirHonestWirePrefix.recorded",
+    "WhirHonestWirePrefix.decoded",
+    "WhirHonestWirePrefix.placedEq",
+    "WhirHonestWirePrefix.sameLocation",
+    "WhirHonestWirePrefix.emitEq",
+    "WhirHonestWirePrefix.committed",
+    "WhirHonestWirePrefix.samePrefix",
     "WhirHonestWireIndex.sameWire",
     "WhirHonestWireIndex.samePrimary",
     "WhirHonestWireIndex.accepted",
@@ -4292,6 +4309,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWireRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWireExtend\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWireIndex\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWirePrefix\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireLift\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4949,6 +4968,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWireRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestWireExtend '
          'FormalProof4FHE.HasteBoots.WhirHonestWireIndex '
+         'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireLift '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

@@ -460,6 +460,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWireBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestWireRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestWireExtend
 import all FormalProof4FHE.HasteBoots.WhirHonestWireIndex
+import all FormalProof4FHE.HasteBoots.WhirHonestWirePrefix
+import all FormalProof4FHE.HasteBoots.WhirHonestWireLift
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19365,3 +19367,71 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireIndex.room' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWireIndex.room
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.built
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.staged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.staged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.observed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.observed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.traced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.traced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.recorded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.placedEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.placedEq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.sameLocation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.sameLocation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.emitEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.emitEq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.committed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.committed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.samePrefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWirePrefix.samePrefix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireLift.made' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireLift.made
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireLift.assigned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireLift.assigned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireLift.compiledAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireLift.compiledAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireLift.decodedAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireLift.decodedAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireLift.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireLift.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireLift.inner' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireLift.inner
