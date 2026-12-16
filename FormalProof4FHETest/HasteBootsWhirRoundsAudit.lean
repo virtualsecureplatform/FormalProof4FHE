@@ -371,6 +371,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRankedBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestRankedTrial
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveTrial
+import all FormalProof4FHE.HasteBoots.WhirHonestTrialFrame
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18228,3 +18229,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveTrial.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveTrial.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTrialFrame.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTrialFrame.machine
