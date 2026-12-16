@@ -541,6 +541,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSelectedTable
 import all FormalProof4FHE.HasteBoots.WhirHonestStableRows
 import all FormalProof4FHE.HasteBoots.WhirHonestStableEstimate
 import all FormalProof4FHE.HasteBoots.WhirHonestStableTable
+import all FormalProof4FHE.HasteBoots.WhirHonestWireShape
+import all FormalProof4FHE.HasteBoots.WhirHonestWireMenu
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20925,3 +20927,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableTable.perEntry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStableTable.perEntry
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireShape.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireShape.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireShape.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireShape.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireMenu.limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireMenu.limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireMenu.unrestricted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireMenu.unrestricted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireMenu.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireMenu.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireMenu.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireMenu.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireMenu.sufficient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireMenu.sufficient
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireMenu.exactCapacity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireMenu.exactCapacity
