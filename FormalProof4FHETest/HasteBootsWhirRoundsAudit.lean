@@ -363,6 +363,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCosetSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetSteps
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetCollision
+import all FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18068,3 +18069,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetCollision.collision' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetCollision.collision
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery.cell' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery.cell
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery.charge

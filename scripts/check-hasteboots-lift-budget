@@ -1734,6 +1734,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestStoppedQuery.replay",
+    "WhirHonestStoppedQuery.cell",
+    "WhirHonestStoppedQuery.charge",
     "WhirHonestCosetCollision.size",
     "WhirHonestCosetCollision.collision",
     "WhirHonestCosetLaw.uniform",
@@ -3895,6 +3898,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCosetSteps\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCosetLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCosetCollision\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4455,6 +4459,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCosetSteps '
          'FormalProof4FHE.HasteBoots.WhirHonestCosetLaw '
          'FormalProof4FHE.HasteBoots.WhirHonestCosetCollision '
+         'FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
