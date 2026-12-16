@@ -347,6 +347,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateSpan
 import all FormalProof4FHE.HasteBoots.WhirHonestGatePack
 import all FormalProof4FHE.HasteBoots.WhirHonestGateLayout
 import all FormalProof4FHE.HasteBoots.WhirHonestGateInputs
+import all FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17820,3 +17821,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateInputs.placement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGateInputs.placement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.mapped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.mapped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.recorded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.observed_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.observed_log
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.sequence' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.sequence
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.continueWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.continueWith
