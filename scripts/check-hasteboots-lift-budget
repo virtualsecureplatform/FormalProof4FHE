@@ -1940,6 +1940,19 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamSeparated.decision",
+    "WhirHonestStreamSeparated.output",
+    "WhirHonestStreamSeparated.statement",
+    "WhirHonestStreamSeparated.compatible",
+    "WhirHonestStreamSplit.independent",
+    "WhirHonestStreamSplit.adaptive",
+    "WhirHonestStreamEncoding.execution",
+    "WhirHonestStreamEncoding.commands",
+    "WhirHonestStreamEncoding.prepInjective",
+    "WhirHonestStreamEncoding.escapeInjective",
+    "WhirHonestStreamEncoding.apart",
+    "WhirHonestStreamEncoding.overhead",
+    "WhirHonestStreamEncoding.unchanged",
     "WhirHonestStreamSalt.weighted",
     "WhirHonestStreamSalt.distribution",
     "WhirHonestStreamSalt.sum",
@@ -5213,6 +5226,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamTag\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamCollision\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSalt\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEncoding\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplit\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSeparated\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6059,6 +6075,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamTag '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamCollision '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEncoding '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplit '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSeparated '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
