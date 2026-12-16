@@ -542,6 +542,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLocalScope
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims
 import all FormalProof4FHE.HasteBoots.WhirHonestClaimBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterClaims
+import all FormalProof4FHE.HasteBoots.WhirHonestBranchCode
+import all FormalProof4FHE.HasteBoots.WhirHonestBranchReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21229,3 +21231,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterClaims.acceptedClaims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterClaims.acceptedClaims
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchCode.encode' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchCode.encode
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchCode.width_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchCode.width_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchCode.factor' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchCode.factor
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.exactReplay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.exactReplay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.reads_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.reads_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.replay
