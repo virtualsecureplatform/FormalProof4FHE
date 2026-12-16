@@ -1738,6 +1738,16 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestStoppedVerifier.calls",
+    "WhirHonestStoppedVerifier.accepted",
+    "WhirHonestStoppedVerifier.reports",
+    "WhirHonestStoppedVerifier.output",
+    "WhirHonestStoppedVerifier.threshold",
+    "WhirHonestCommandCut.log",
+    "WhirHonestCommandCut.length",
+    "WhirHonestCommandCut.accept",
+    "WhirHonestCommandCut.passes",
+    "WhirHonestCommandCut.threshold",
     "WhirHonestMeasuredOutput.correct",
     "WhirHonestMeasuredOutput.output",
     "WhirHonestMeasuredOutput.residual",
@@ -4492,6 +4502,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5197,6 +5209,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput '
+         'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
+         'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
