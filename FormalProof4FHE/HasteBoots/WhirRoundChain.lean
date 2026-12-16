@@ -50,17 +50,26 @@ def Chain (u : World) (c : Cache) (a : Parent) (p : Wire k) (o : Output k) (r : 
 def price (q g : ℕ) :=
   min (1 / (2 : ENNReal)^(67+g)) (WhirCausalQueries.cost q g + 1 / 2^163)
 
+/-- Numerical bounds on the joint event for three distinct-input caps. -/
+theorem ranked_prices (grind : g = 17 ∨ g = 18) :
+    price 4 g ≤ 1 / 2^128 ∧ price (2^17) g ≤ 1 / 2^113 ∧ price (2^33) g ≤ 1 / 2^97 := by
+  refine ⟨(min_le_right _ _).trans (WhirCausalSafety.combined_of_rat 4 2 128 le_rfl ?_),
+    (min_le_right _ _).trans (WhirCausalSafety.combined_of_rat _ 17 113 le_rfl ?_),
+    (min_le_right _ _).trans (WhirCausalSafety.combined_of_rat _ 33 97 le_rfl ?_)⟩
+  all_goals rcases grind with rfl | rfl <;> decide +kernel
+
 set_option maxHeartbeats 1200000 in
-theorem machine_priced (hq : q ≤ 2^46) :
-    ∃ exc : Set World, law exc ≤ price q g ∧
-      ∀ u ∉ exc, ∀ a p o r, Reached z pr pub q fuel init u a p o r →
+theorem machine_ranked (limit : ℕ) (hl : limit ≤ q) (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ price limit g ∧
+      ∀ u ∉ exc, WhirCausalQueries.Within pr pub z q fuel init limit u →
+        ∀ a p o r, Reached z pr pub q fuel init u a p o r →
         Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
-  obtain ⟨e,se,he⟩ := WhirCausalQueries.detailed pr pub z q fuel init hq
+  obtain ⟨e,se,he⟩ := WhirCausalQueries.detailed_ranked pr pub z q fuel init limit hq
   obtain ⟨f,sf,hf⟩ := WhirCausalSafety.safe pr pub z q fuel init hq
   refine ⟨e ∪ f,(measure_union_le _ _).trans
     ((add_le_add se (sf.trans (WhirCausalSafety.numeric q hq))).trans
-      (le_min (WhirCausalSafety.combined q z.grind hq) le_rfl)),?_⟩
-  intro u outside a p o r hit
+      (le_min (WhirCausalSafety.combined limit z.grind (hl.trans hq)) le_rfl)),?_⟩
+  intro u outside small a p o r hit
   obtain ⟨mid,rest⟩ := WhirCausalTrace.parts pr pub z q fuel init hit
   let st := prog pr pub z q fuel init
   obtain ⟨acc⟩ := WhirForkVerifier.replay pr pub a p (step k) st q mid
@@ -76,7 +85,7 @@ theorem machine_priced (hq : q ≤ 2^46) :
   let d := stage pub a p o.batch o.lin o.fold
   let i := inst pub a p d o.beta
   obtain ⟨⟨clean,⟨u0,u1,u2⟩,⟨f0,f1,f2,f3⟩,t0,t1,t2,_⟩,valid,enough⟩ :=
-    he u (fun h => outside (.inl h)) a p o tr hit
+    he u (fun h => outside (.inl h)) small a p o tr hit
   obtain ⟨a0',g0,a1',g1,a2',g2,a3'⟩ := hf u (fun h => outside (.inr h)) a p o tr hit
   have correct := WhirCausalBack.correct cfg i d o.beta o.eta p.proof tr done
   have sz1 : (one cfg i d o.beta o.eta p.proof x).size = 2^(10+3) := by
@@ -102,21 +111,37 @@ theorem machine_priced (hq : q ≤ 2^46) :
   obtain ⟨link0,j0,c0⟩ := transfer hx rfl a0' g0 f0 u0 t0 auth (i := j1) c1.nearby c1.correct
   exact ⟨j0,j1,j2,j3,c0,link0,c1,link1,c2,link2,c3⟩
 
-theorem accepted_priced (hq : q ≤ 2^46) :
-    ∃ exc : Set World, law exc ≤ price q g ∧
-      ∀ u ∉ exc, ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
+theorem accepted_ranked (limit : ℕ) (hl : limit ≤ q) (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ price limit g ∧
+      ∀ u ∉ exc, WhirCausalQueries.Within pr pub z q fuel init limit u →
+        ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
         ∃ r, Reached z pr pub q fuel init u a p o r ∧
           Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
-  obtain ⟨e,se,he⟩ := machine_priced pr pub z q fuel init hq
+  obtain ⟨e,se,he⟩ := machine_ranked pr pub z q fuel init limit hl hq
   refine ⟨e,se,?_⟩
-  intro u outside a p o ok
+  intro u outside small a p o ok
   let after := fun a p o => WhirForkExecution.next
     (WhirRepresentative.run pr pub q fuel (WhirRepresentative.empty z) a p o)
     fun _ => .pure (some ())
   obtain ⟨_,_,tail⟩ := WhirForkVerifier.segment pr pub q init fuel after u a p o ok
   obtain ⟨r,run,_⟩ := split tail
   have hit : Reached z pr pub q fuel init u a p o r := ⟨ok,run.1⟩
-  exact ⟨r,hit,he u outside a p o r hit⟩
+  exact ⟨r,hit,he u outside small a p o r hit⟩
+
+theorem machine_priced (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ price q g ∧
+      ∀ u ∉ exc, ∀ a p o r, Reached z pr pub q fuel init u a p o r →
+        Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
+  obtain ⟨e,se,he⟩ := machine_ranked pr pub z q fuel init q le_rfl hq
+  exact ⟨e,se,fun u out => he u out (WhirCausalQueries.within_all pr pub z q fuel init u)⟩
+
+theorem accepted_priced (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ price q g ∧
+      ∀ u ∉ exc, ∀ a p o, WhirRepresentative.Accepted z pr pub q fuel init u a p o →
+        ∃ r, Reached z pr pub q fuel init u a p o r ∧
+          Chain pr pub z q u (final z pr pub q fuel init u) a p o r := by
+  obtain ⟨e,se,he⟩ := accepted_ranked pr pub z q fuel init q le_rfl hq
+  exact ⟨e,se,fun u out => he u out (WhirCausalQueries.within_all pr pub z q fuel init u)⟩
 
 theorem machine (hq : q ≤ 2^46) :
     ∃ exc : Set World, law exc ≤ 1 / 2^(67+g) ∧

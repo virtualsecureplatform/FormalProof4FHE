@@ -203,10 +203,9 @@ theorem numeric (hq : q ≤ 2^46) : loss q ≤ 1 / 2^163 := by
 
 open WhirCausalQueries (cost sumPrice nonneg)
 
-theorem combined (q : ℕ) (grind : g = 17 ∨ g = 18) (hq : q ≤ 2^46) :
-    cost q g + 1 / 2^163 ≤ 1 / 2^(67+g) := by
-  have bound : (1/2^130 : ℚ) + 2^46 * sumPrice g + 1/2^163 ≤ 1 / 2^(67+g) := by
-    rcases grind with rfl | rfl <;> decide +kernel
+theorem combined_of_rat (q bits exponent : ℕ) (hq : q ≤ 2^bits)
+    (bound : (1/2^130 : ℚ) + 2^bits * sumPrice g + 1/2^163 ≤ 1 / 2^exponent) :
+    cost q g + 1 / 2^163 ≤ 1 / 2^exponent := by
   have pos : 0 ≤ (sumPrice g : ℝ) := by
     exact_mod_cast add_nonneg (add_nonneg (nonneg _ _ _ _ _) (nonneg _ _ _ _ _))
       (add_nonneg (nonneg _ _ _ _ _) (nonneg _ _ _ _ _))
@@ -214,10 +213,15 @@ theorem combined (q : ℕ) (grind : g = 17 ∨ g = 18) (hq : q ≤ 2^46) :
   push_cast at h
   rw [ENNReal.ofReal_add (by positivity) (by positivity),ENNReal.ofReal_add (by positivity) (by positivity),ENNReal.ofReal_mul (by positivity)] at h
   simp only [ENNReal.ofReal_div_of_pos (by positivity : (0:ℝ) < 2^130),
-    ENNReal.ofReal_div_of_pos (by positivity : (0:ℝ) < 2^(67+g)),
+    ENNReal.ofReal_div_of_pos (by positivity : (0:ℝ) < 2^exponent),
     ENNReal.ofReal_div_of_pos (by positivity : (0:ℝ) < 2^163),ENNReal.ofReal_one,ENNReal.ofReal_pow (by positivity : (0:ℝ) ≤ 2),ENNReal.ofReal_ofNat] at h
   exact (add_le_add (add_le_add le_rfl (mul_le_mul_of_nonneg_right
-    (by exact_mod_cast hq : (q : ENNReal) ≤ 2^46) bot_le)) le_rfl).trans h
+    (by exact_mod_cast hq : (q : ENNReal) ≤ 2^bits) bot_le)) le_rfl).trans h
+
+theorem combined (q : ℕ) (grind : g = 17 ∨ g = 18) (hq : q ≤ 2^46) :
+    cost q g + 1 / 2^163 ≤ 1 / 2^(67+g) := by
+  apply combined_of_rat q 46 (67+g) hq
+  rcases grind with rfl | rfl <;> decide +kernel
 
 
 theorem machine (hq : q ≤ 2^46) :

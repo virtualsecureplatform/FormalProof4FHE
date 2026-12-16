@@ -18190,3 +18190,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCausalQueries.detailed_ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCausalQueries.detailed_ranked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalSafety.combined_of_rat' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalSafety.combined_of_rat
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.ranked_prices' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.ranked_prices
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.machine_ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.machine_ranked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.accepted_ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.accepted_ranked
