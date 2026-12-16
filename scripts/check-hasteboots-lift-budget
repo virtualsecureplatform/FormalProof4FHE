@@ -1738,6 +1738,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestScalarTail.tail",
+    "WhirHonestScalarTail.bound",
+    "WhirHonestScalarTail.eight",
     "WhirHonestScalarRelease.release",
     "WhirHonestScalarRelease.selected",
     "WhirHonestScalarRelease.standalone",
@@ -4355,6 +4358,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarSegment\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarRelease\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestScalarTail\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5029,6 +5033,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestScalarReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarSegment '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease '
+         'FormalProof4FHE.HasteBoots.WhirHonestScalarTail '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

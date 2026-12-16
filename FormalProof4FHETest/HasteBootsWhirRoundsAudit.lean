@@ -477,6 +477,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestScalarLoop
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarSegment
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarRelease
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarTail
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19566,3 +19567,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.standalone' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.standalone
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarTail.tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarTail.tail
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarTail.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarTail.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarTail.eight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarTail.eight
