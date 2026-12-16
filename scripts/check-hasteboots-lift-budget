@@ -1810,6 +1810,14 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestWideGate.original",
+    "WhirHonestWideGate.rejected",
+    "WhirHonestWideGate.output",
+    "WhirHonestWideGate.reports",
+    "WhirHonestWideReports.fits",
+    "WhirHonestWideReports.reports",
+    "WhirHonestWideReports.selector",
+    "WhirHonestWideOutput.acceptedSizes",
     "WhirHonestWideOutput.dimensions",
     "WhirHonestWideOutput.tail",
     "WhirHonestWideOutput.output",
@@ -4656,6 +4664,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWideLookup\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWideStage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWideOutput\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWideReports\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWideGate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5392,6 +5402,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWideLookup '
          'FormalProof4FHE.HasteBoots.WhirHonestWideStage '
          'FormalProof4FHE.HasteBoots.WhirHonestWideOutput '
+         'FormalProof4FHE.HasteBoots.WhirHonestWideReports '
+         'FormalProof4FHE.HasteBoots.WhirHonestWideGate '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '

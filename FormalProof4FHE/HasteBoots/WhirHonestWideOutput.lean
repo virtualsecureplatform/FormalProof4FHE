@@ -51,16 +51,24 @@ private theorem selected (z : WhirHonestQuerySchedule.Job u × World)
   sizes (WhirHonestQueryState.base u z) (WhirHonestQueryState.packet u z) rs w
     (WhirHonestWireLift.inner u z rs w ok)
 
+theorem acceptedSizes (w : World)
+    (ok : value (verifier u recipes space aux l fields) w ≠ none) :
+    5*u.base.rl ≤ u.base.budget ∧ 5*u.base.rr ≤ u.base.budget := by
+  unfold verifier at ok
+  split at ok
+  · rw [WhirHonestAdaptivePlan.result] at ok
+    exact selected u _ _ w ok
+  · exact (ok rfl).elim
+
 theorem dimensions (w : World)
     (ok : value (verifier u recipes space aux l fields) w ≠ none) :
     u.base.budget * u.base.n ≤ 2^140 ∧ collection u l 8 + u.base.budget ≤ ceiling := by
+  have size := acceptedSizes u recipes space aux l fields w ok
   unfold verifier at ok
   split at ok
   · rename_i guard
     obtain ⟨cap,hn,_⟩ := (WhirGuardedWitness.exact_check u.base.l u.base.z u.base.d
       u.base.budget u.base.n).mp guard
-    rw [WhirHonestAdaptivePlan.result] at ok
-    have size := selected u _ _ w ok
     refine ⟨hn,?_⟩
     unfold collection
     rw [formula]
