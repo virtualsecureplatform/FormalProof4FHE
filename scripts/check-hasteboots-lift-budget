@@ -1940,6 +1940,25 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestLayoutRisk.union",
+    "WhirHonestLayoutRisk.layoutStatement",
+    "WhirHonestLayoutRisk.statementAt",
+    "WhirHonestLayoutRisk.statement",
+    "WhirHonestLayoutRisk.layoutOutput",
+    "WhirHonestLayoutRisk.outputAt",
+    "WhirHonestLayoutRisk.output",
+    "WhirHonestLayoutPrograms.installed",
+    "WhirHonestLayoutPrograms.transcript",
+    "WhirHonestLayoutCodes.counts",
+    "WhirHonestLayoutCodes.width",
+    "WhirHonestLayoutCodes.walk",
+    "WhirHonestLayoutCodes.first",
+    "WhirHonestLayoutCodes.fixed",
+    "WhirHonestLayoutCodes.member",
+    "WhirHonestLayoutCodes.together",
+    "WhirHonestLayoutCodes.slots",
+    "WhirHonestLayoutCodes.widths",
+    "WhirHonestLayoutCodes.orders",
     "WhirHonestStreamAdvice.fixedGenerator",
     "WhirHonestStreamAdvice.adaptive",
     "WhirHonestStreamAdvice.programs",
@@ -5133,6 +5152,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEarly\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamAdvice\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -5963,6 +5985,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamAdvice '
+         'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes '
+         'FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms '
+         'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '

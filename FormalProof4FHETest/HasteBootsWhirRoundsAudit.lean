@@ -587,6 +587,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEarly
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamAdvice
+import all FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes
+import all FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms
+import all FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
@@ -22394,3 +22397,79 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamAdvice.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamAdvice.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.counts' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.counts
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.width' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.width
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.walk' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.walk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.first
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.fixed' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.member
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.together' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.together
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.slots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.slots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.widths' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.widths
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.orders' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes.orders
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms.transcript' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms.transcript
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.union
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.layoutStatement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.layoutStatement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.statementAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.statementAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.statement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.layoutOutput' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.layoutOutput
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.outputAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.outputAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.output
