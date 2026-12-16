@@ -473,6 +473,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestScalarTests
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarSchedule
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarLoop
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarSegment
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19518,3 +19521,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarLoop.backwardLoop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarLoop.backwardLoop
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarLoop.block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarLoop.block
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarLoop.shift' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarLoop.shift
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarReplay.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarReplay.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarReplay.block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarReplay.block
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSegment.block' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSegment.block
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSegment.convertLoop' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSegment.convertLoop
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSegment.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSegment.terminal
