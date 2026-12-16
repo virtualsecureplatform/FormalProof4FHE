@@ -568,6 +568,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamClaims
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamGate
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21759,3 +21760,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamGate.window' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamGate.window
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.packedCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.packedCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.dimensions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.dimensions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.smaller' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.smaller
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.tighter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.tighter
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.included' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.included
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled.output
