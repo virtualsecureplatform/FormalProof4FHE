@@ -522,6 +522,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletionTable
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarCount
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletionScore
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -20303,3 +20304,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.eightTooShort' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.eightTooShort
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.fuel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.fuel
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.aggregate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.aggregate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.table
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.perDigest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.perDigest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.perEntry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTradeoff.perEntry
