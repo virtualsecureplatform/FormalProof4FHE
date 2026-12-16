@@ -19616,3 +19616,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.standaloneEight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.standaloneEight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot.stable' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot.consistentStable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot.consistentStable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot.ofSame' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot.ofSame
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReceipts.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReceipts.aligned

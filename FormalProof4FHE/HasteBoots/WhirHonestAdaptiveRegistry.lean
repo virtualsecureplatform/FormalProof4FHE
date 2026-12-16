@@ -74,10 +74,10 @@ private theorem equal (st : State) (r : Digest) :
     actual u recipes space fields st r = initial u recipes (st.1.1 0) :=
   decoded u recipes space fields st r
 
-theorem state (first : FirstOnly l) (hq : u.base.budget ≤ 2^46)
+theorem aligned (hq : u.base.budget ≤ 2^46)
     (hn : u.base.budget * u.base.n ≤ 2^140)
     (hl : u.base.gl ≤ 2^64) (hr : u.base.gr ≤ 2^64) :
-    ∃ e : Set World, law e + (u.base.budget : ENNReal) * (1 / 2^133) ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e + (u.base.budget : ENNReal) * (1 / 2^133) ≤ 1 / 2^81 ∧ ∀ w ∉ e, WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
       valid u recipes space aux l fields posL posR w
         (actual u recipes space fields (answer (collectState u recipes space aux l fields) w)) := by
   let _ := u.base.nz
@@ -86,12 +86,22 @@ theorem state (first : FirstOnly l) (hq : u.base.budget ≤ 2^46)
     (source (fun r => (initial u recipes r).2) (fun p => groups u.base.right u.base.rr posR p.aux))
     hq hn hl hr
   refine ⟨e,se,?_⟩
-  intro w out
+  intro w out same
   exact transport u.base.pow18 u.base.d u.base.ctx u.base.budget
     (collectState u recipes space aux l fields) (select u recipes space fields posL posR)
     (groups u.base.left u.base.rl posL) (groups u.base.right u.base.rr posR)
     w (initial u recipes) (actual u recipes space fields) (equal u recipes space fields)
-    (WhirHonestAdaptiveRoot.selected aux l u recipes space fields w posL posR first) (he w out)
+    (WhirHonestAdaptiveRoot.ofSame aux l u recipes space fields w posL posR same) (he w out)
+
+theorem state (first : FirstOnly l) (hq : u.base.budget ≤ 2^46)
+    (hn : u.base.budget * u.base.n ≤ 2^140)
+    (hl : u.base.gl ≤ 2^64) (hr : u.base.gr ≤ 2^64) :
+    ∃ e : Set World, law e + (u.base.budget : ENNReal) * (1 / 2^133) ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+      valid u recipes space aux l fields posL posR w
+        (actual u recipes space fields (answer (collectState u recipes space aux l fields) w)) := by
+  obtain ⟨e,cost,good⟩ := aligned u recipes space aux l fields posL posR hq hn hl hr
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry

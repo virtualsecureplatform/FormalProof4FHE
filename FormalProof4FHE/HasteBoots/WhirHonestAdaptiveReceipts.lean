@@ -136,21 +136,29 @@ open WhirHonestAdaptiveRegistry (valid actual)
 open WhirHonestQueryState (preflight)
 open WhirHonestRecipeSelection (FirstOnly)
 
-theorem bounded (first : FirstOnly l) (guard : preflight u.base = true) :
-    ∃ e : Set World, law e + (u.base.budget : ENNReal) * (1 / 2^133) ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+theorem aligned (guard : preflight u.base = true) :
+    ∃ e : Set World, law e + (u.base.budget : ENNReal) * (1 / 2^133) ≤ 1 / 2^81 ∧ ∀ w ∉ e, WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
       valid u recipes space aux l fields posL posR w
         (actual u recipes space fields (answer (collectState u recipes space aux l fields) w)) := by
   obtain ⟨hq,hn,_,_⟩ := (WhirGuardedWitness.exact_check u.base.l u.base.z u.base.d
     u.base.budget u.base.n).mp guard
   by_cases fit : (u.base.gl + u.base.gr) * 21 + 40 ≤ u.base.budget
-  · exact WhirHonestAdaptiveRegistry.state u recipes space aux l fields posL posR first hq hn
+  · exact WhirHonestAdaptiveRegistry.aligned u recipes space aux l fields posL posR hq hn
       (by omega) (by omega)
   refine ⟨∅,?_,?_⟩
   · rw [measure_empty,zero_add]
     exact le_trans le_add_self (WhirHonestAdaptiveState.reserve (n := u.base.n) (gl := 0) (gr := 0)
       u.base.pow18 _ hq hn (by decide) (by decide))
-  · intro w _ a p o done
+  · intro w _ _ a p o done
     exact (fit (state u recipes space aux l fields posL posR w a p o done).2).elim
+
+theorem bounded (first : FirstOnly l) (guard : preflight u.base = true) :
+    ∃ e : Set World, law e + (u.base.budget : ENNReal) * (1 / 2^133) ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+      valid u recipes space aux l fields posL posR w
+        (actual u recipes space fields (answer (collectState u recipes space aux l fields) w)) := by
+  obtain ⟨e,cost,good⟩ := aligned u recipes space aux l fields posL posR guard
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReceipts
