@@ -519,6 +519,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateMaximum
 import all FormalProof4FHE.HasteBoots.WhirHonestGateCover
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletionTable
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -20264,3 +20265,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.table
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTable.exactTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTable.exactTest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTable.perDigest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTable.perDigest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTable.perEntry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTable.perEntry

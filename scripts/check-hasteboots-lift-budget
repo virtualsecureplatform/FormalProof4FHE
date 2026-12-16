@@ -1738,6 +1738,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestCompletionTable.exactTest",
+    "WhirHonestCompletionTable.perDigest",
+    "WhirHonestCompletionTable.perEntry",
     "WhirHonestCompletionLimit.ledger",
     "WhirHonestCompletionLimit.formula",
     "WhirHonestCompletionLimit.distinct",
@@ -4561,6 +4564,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestGateCover\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletionTable\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5277,6 +5281,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestGateCover '
          'FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice '
          'FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletionTable '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
