@@ -14,11 +14,12 @@ def price (pow18 : Bool) (q b n : ℕ) := budget q b n +
 
 private theorem monotone (q b n : ℕ) (hq : q ≤ 2^46) (hn : b * n ≤ 2^140) :
     budget q b n ≤ WhirGateTransfer.budget (2^46) (2^94) := by
-  unfold budget ledger linear WhirGateTransfer.budget WhirLedgerTransfer.budget WhirBatchBridge.budget
+  refine le_trans ?_ (WhirHonestWindowBridge.leBudget (2^46) (2^94))
+  unfold budget ledger linear WhirBatchBridge.budget
     WhirLedgerCandidates.cost WhirPriorScalars.rate WhirCacheAgreement.risk
   have regroup (x y : ℕ) :
-      (x : ENNReal) * (↑(2^33 * y : ℕ) / WhirParameters.goldExt4Size) =
-        ↑(2^33 * (x * y) : ℕ) / (WhirParameters.goldExt4Size : ENNReal) := by
+      (x : ENNReal) * (↑(WhirHonestTightPairs.limit * y : ℕ) / WhirParameters.goldExt4Size) =
+        ↑(WhirHonestTightPairs.limit * (x * y) : ℕ) / (WhirParameters.goldExt4Size : ENNReal) := by
     rw [← mul_div_assoc, ← Nat.cast_mul, Nat.mul_left_comm]
   rw [regroup b n,regroup (2^46) (2^94)]
   have joint : b * n ≤ 2^46 * 2^94 := hn

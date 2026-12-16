@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestTightPairs
 public import FormalProof4FHE.HasteBoots.WhirHonestWindowScalar
 public import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge
@@ -22,7 +23,7 @@ open WhirEtaBase (Extraction cross)
 open WhirOodBinding (Config Auxiliary Chain)
 open WhirAuxBatch (betaTag)
 open WhirSharedSumcheck (etaTag)
-open WhirLedgerCandidates (anyPair pair_count exclude cost)
+open WhirLedgerCandidates (anyPair exclude cost)
 open WhirOtp (Memory)
 open NativeRootMessage (Digest)
 open InputIndexedOracle NativeTranscript MeasureTheory Finset
@@ -35,9 +36,17 @@ variable {X S R : Type} (prep : OracleProgram.Program X) (step : S → OracleMac
 open WhirHonestWindowScalar (Fits)
 open WhirHonestAdaptiveBridge (fresh)
 
-def linear (q b n : ℕ) := WhirPriorScalars.rate b (2^33*n) + 4 * WhirCacheAgreement.risk q
+def linear (q b n : ℕ) := WhirPriorScalars.rate b (WhirHonestTightPairs.limit * n) + 4 * WhirCacheAgreement.risk q
 def ledger (q b n : ℕ) := WhirBatchBridge.budget q + (linear q b n + cost q 5)
 def budget (q b n : ℕ) := ledger q b n + (cost q 1 + cost q 3)
+
+theorem leLedger (q n : ℕ) : ledger q q n ≤ WhirLedgerTransfer.budget q n := by
+  unfold ledger linear WhirLedgerTransfer.budget cost WhirPriorScalars.rate
+  have h : WhirHonestTightPairs.limit ≤ 2^33 := by decide
+  gcongr
+
+theorem leBudget (q n : ℕ) : budget q q n ≤ WhirGateTransfer.budget q n :=
+  add_le_add (leLedger q n) le_rfl
 
 theorem charge (cap : ℕ) (cfg : X → Config 15 2 13 106 g) (tag : Input) (plan : X → Fin r → Request)
     (test : X → Parent → Input → View r → Memory → Memory → K → Prop) (k : ℕ)
@@ -56,8 +65,8 @@ theorem charge (cap : ℕ) (cfg : X → Config 15 2 13 106 g) (tag : Input) (pla
   let tab := fun x a old => table (cfg x) (commits ctx a) old ⟨0,0⟩
   obtain ⟨e,sz,h⟩ := WhirHonestWindowScalar.charge prep q cap step start pr tag (fun _ => r) plan
     (fun x pre old v => let a := select pr pre old
-                        anyPair 3 (tab x a old) (test x a pre v)) (2^33*k)
-    (fun x pre _ v => pair_count 3 _ _ _ (small x _ pre v))
+                        anyPair 3 (tab x a old) (test x a pre v)) (WhirHonestTightPairs.limit * k)
+    (fun x pre _ v => WhirHonestTightPairs.pair_count 3 _ _ _ (small x _ pre v))
   refine ⟨e,sz.trans (le_add_right le_rfl),?_⟩
   intro u out fit le x bound a obs pre post z pref done v ready old held d b m ext
   obtain ⟨eq,top⟩ := bound a obs pre tag post z pref done

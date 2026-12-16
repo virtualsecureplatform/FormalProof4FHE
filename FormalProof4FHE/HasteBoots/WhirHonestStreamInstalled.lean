@@ -115,7 +115,7 @@ theorem joint (q : ℕ) (hq : q ≤ 2^128) (room : allowance u l + u.base.budget
   exact ⟨a,⟨p,o,hit⟩,fun good => loss.2 ⟨hl,hr,a,⟨p,o,hit⟩,good⟩⟩
 
 theorem registered :
-    law (bad u recipes space aux l fields) ≤ 5 / 2^83 := by
+    law (bad u recipes space aux l fields) ≤ 1 / 2^81 := by
   by_cases yes : ∃ w, w ∈ bad u recipes space aux l fields
   · obtain ⟨w,ok⟩ := yes
     obtain ⟨hn,room⟩ := dimensions u recipes space aux l fields w ok
@@ -190,7 +190,7 @@ theorem included : violation aux l u recipes space fields ⊆ bad u recipes spac
     (WhirHonestQuerySampling.selected u recipes space aux l fields w))
     (exactState u recipes space aux l fields)
 
-theorem output : law (violation aux l u recipes space fields) ≤ 5 / 2^83 :=
+theorem output : law (violation aux l u recipes space fields) ≤ 1 / 2^81 :=
   (measure_mono (included u recipes space aux l fields)).trans
     (registered u recipes space aux l fields)
 

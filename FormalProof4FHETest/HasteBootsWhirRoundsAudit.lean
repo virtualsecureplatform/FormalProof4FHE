@@ -497,6 +497,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowExposure
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowTrials
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowScalar
+import all FormalProof4FHE.HasteBoots.WhirHonestTightPairs
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowBridge
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowGate
@@ -22340,3 +22341,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableTable.gain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStableTable.gain
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTightPairs.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTightPairs.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTightPairs.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTightPairs.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTightPairs.pair_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestTightPairs.pair_count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowBridge.leLedger' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowBridge.leLedger
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowBridge.leBudget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowBridge.leBudget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPrice.query' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPrice.query

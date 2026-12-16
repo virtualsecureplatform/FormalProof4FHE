@@ -2027,6 +2027,7 @@ EXTRA = [
     "WhirHonestStreamReplay.empty",
     "WhirHonestStreamReplay.bound",
     "WhirHonestStreamReplay.claims",
+    "WhirHonestStreamPrice.query",
     "WhirHonestStreamPrice.range",
     "WhirHonestStreamPrice.full",
     "WhirHonestStreamPrice.small",
@@ -2312,7 +2313,12 @@ EXTRA = [
     "WhirHonestWindowCalls.same",
     "WhirHonestWindowGate.sound",
     "WhirHonestWindowPrice.numeric",
+    "WhirHonestWindowBridge.leBudget",
+    "WhirHonestWindowBridge.leLedger",
     "WhirHonestWindowBridge.charge",
+    "WhirHonestTightPairs.bound",
+    "WhirHonestTightPairs.size",
+    "WhirHonestTightPairs.pair_count",
     "WhirHonestWindowScalar.charge",
     "WhirHonestWindowTrials.suffix",
     "WhirHonestWindowTrials.trials",
@@ -5030,6 +5036,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowExposure\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowTrials\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowScalar\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestTightPairs\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowBridge\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowGate\n"
@@ -5858,6 +5865,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWindowExposure '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowTrials '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowScalar '
+         'FormalProof4FHE.HasteBoots.WhirHonestTightPairs '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowBridge '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowPrice '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowGate '

@@ -42,12 +42,12 @@ variable (u : Fixed) (recipes : Digest → InputPlan u) (placement : ∀ r, With
     (fields : Roots → Fields u.base.index u.base.k)
 
 theorem packageRisk :
-    law (wrong (WhirHonestWindowCalls.pick u recipes placement aux l fields)) ≤ 5 / 2^83 := by
+    law (wrong (WhirHonestWindowCalls.pick u recipes placement aux l fields)) ≤ 1 / 2^81 := by
   rw [WhirHonestWindowCalls.same]
   exact WhirHonestStreamInstalled.output u recipes placement aux l fields
 
 theorem selectorRisk :
-    law (wrong (WhirHonestQuerySelector.program aux l u recipes placement fields)) ≤ 5 / 2^83 := by
+    law (wrong (WhirHonestQuerySelector.program aux l u recipes placement fields)) ≤ 1 / 2^81 := by
   rw [← WhirHonestRuleRisk.same]
   exact WhirHonestStreamClaims.output u recipes placement aux l fields
 
@@ -58,8 +58,8 @@ variable (s : Checked) {S R : Type} {Q H : ℕ} (aux : Auxiliary S R Q H) (l : L
 
 open WhirHonestWideSelection (installed selector)
 private theorem checked (f : s.ready = true → Program (Option Fixed))
-    (ok : ∀ h, law (event (f h) incorrect) ≤ 5 / 2^83) :
-    law (event (WhirHonestGateVerifier.guard s.ready f) incorrect) ≤ 5 / 2^83 := by
+    (ok : ∀ h, law (event (f h) incorrect) ≤ 1 / 2^81) :
+    law (event (WhirHonestGateVerifier.guard s.ready f) incorrect) ≤ 1 / 2^81 := by
   unfold WhirHonestGateVerifier.guard
   split
   · exact ok _
@@ -67,14 +67,14 @@ private theorem checked (f : s.ready = true → Program (Option Fixed))
     rintro w ⟨a,ha,_⟩
     exact False.elim ((Option.some_ne_none a) (show (none : Option Fixed) = some a from ha).symm)
 
-theorem installedOutput : law (event (installed s aux l fields) incorrect) ≤ 5 / 2^83 := by
+theorem installedOutput : law (event (installed s aux l fields) incorrect) ≤ 1 / 2^81 := by
   apply checked
   intro h
   let i := inputs s h
   rw [← wrong_eq]
   exact packageRisk (fixed i) (plans i) (space i) aux l fields
 
-theorem selectorOutput : law (event (selector s aux l fields) incorrect) ≤ 5 / 2^83 := by
+theorem selectorOutput : law (event (selector s aux l fields) incorrect) ≤ 1 / 2^81 := by
   apply checked
   intro h
   let i := inputs s h
@@ -83,7 +83,7 @@ theorem selectorOutput : law (event (selector s aux l fields) incorrect) ≤ 5 /
 
 theorem either :
     law (event (installed s aux l fields) incorrect ∪ event (selector s aux l fields) incorrect) ≤
-      5 / 2^82 := by
+      1 / 2^80 := by
   refine (measure_union_le _ _).trans ((add_le_add (installedOutput s aux l fields)
     (selectorOutput s aux l fields)).trans ?_)
   rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]

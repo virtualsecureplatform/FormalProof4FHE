@@ -74,7 +74,7 @@ private theorem same (p r : OracleProgram.Program Fixed) (eq : ∀ w, value p w 
 
 theorem outputs (h : Early l) :
     law (wrong (pick u recipes space aux l fields) ∪ wrong (program aux l u recipes space fields)) ≤
-      5 / 2^83 := by
+      1 / 2^81 := by
   rw [same _ _ (agreement u recipes space aux l fields h),Set.union_self,← WhirHonestRuleRisk.same]
   exact WhirHonestStreamClaims.output u recipes space aux l fields
 

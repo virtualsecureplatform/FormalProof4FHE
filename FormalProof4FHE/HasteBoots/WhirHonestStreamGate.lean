@@ -44,7 +44,7 @@ private theorem empty (h : s.ready ≠ true) : bad s aux l fields = ∅ := by
   rw [rejected s aux l fields h] at ok
   exact ok rfl
 
-theorem joint : law (bad s aux l fields) ≤ 5 / 2^83 := by
+theorem joint : law (bad s aux l fields) ≤ 1 / 2^81 := by
   by_cases h : s.ready = true
   · let i := inputs s h
     exact (measure_mono (pass s aux l fields h)).trans
@@ -53,7 +53,7 @@ theorem joint : law (bad s aux l fields) ≤ 5 / 2^83 := by
     exact bot_le
 
 theorem output :
-    law {w | falseClaim s ∧ value (outer s aux l fields) w ≠ none} ≤ 5 / 2^83 :=
+    law {w | falseClaim s ∧ value (outer s aux l fields) w ≠ none} ≤ 1 / 2^81 :=
   by
     refine (measure_mono ?_).trans (joint s aux l fields)
     rintro w ⟨ne,ok⟩

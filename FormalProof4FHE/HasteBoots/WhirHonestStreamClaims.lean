@@ -78,7 +78,7 @@ theorem joint (q : ℕ) (hq : q ≤ 2^128) (room : count l u + u.base.budget ≤
     exact fun w h => (pos (WhirHonestOuterRisk.groups u recipes space aux l fields w h.1)).elim
 
 theorem registered :
-    law (bad u recipes space aux l fields) ≤ 5 / 2^83 := by
+    law (bad u recipes space aux l fields) ≤ 1 / 2^81 := by
   by_cases yes : ∃ w, value (verifier u recipes space aux l fields) w ≠ none
   · obtain ⟨w,ok⟩ := yes
     obtain ⟨hn,room⟩ := dimensions u recipes space aux l fields w ok
@@ -103,7 +103,7 @@ theorem included : violation u recipes space aux l fields ⊆ bad u recipes spac
   rintro ⟨hl,hr,a,_,good⟩
   exact ne (good u.claim (WhirHonestAdaptiveOutput.installed u recipes space fields hl hr _ a))
 
-theorem output : law (violation u recipes space aux l fields) ≤ 5 / 2^83 :=
+theorem output : law (violation u recipes space aux l fields) ≤ 1 / 2^81 :=
   (measure_mono (included u recipes space aux l fields)).trans
     (registered u recipes space aux l fields)
 

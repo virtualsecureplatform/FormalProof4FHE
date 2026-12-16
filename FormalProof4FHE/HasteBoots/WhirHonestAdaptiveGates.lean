@@ -128,7 +128,7 @@ theorem ledger (hq : q ≤ 2^128)
             (e.bind (ext.base 0) (ext.base 3)).Consistent ∧
             ∀ i, (b.equations i).value (ext.base 0) (ext.base 3) = 0 := by
   obtain ⟨e,se,he⟩ := ledgerWindow prep profile ctx env step start q mask cfg q hq threshold guarded
-  exact ⟨e,se,fun w out => he w out (.inl rfl)⟩
+  exact ⟨e,se.trans (WhirHonestWindowBridge.leLedger q n),fun w out => he w out (.inl rfl)⟩
 
 theorem soundWindow (cap : ℕ) (hq : q ≤ 2^128)
     (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
@@ -239,7 +239,7 @@ theorem sound (hq : q ≤ 2^128)
             (∀ i, (c.equations i).value (ext.base 0) (ext.base 3) = 0) ∧
             Correct c (ext.base 0) (ext.base 3) := by
   obtain ⟨e,se,he⟩ := soundWindow prep profile ctx env step start q mask cfg q hq threshold guarded
-  exact ⟨e,se,fun w out => he w out (.inl rfl)⟩
+  exact ⟨e,se.trans (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates

@@ -92,7 +92,7 @@ theorem gates (guarded : Guarded pre) (hq : q ≤ 2^128) :
       ∀ a p o, (history (step k) q joint w).1 = .inr (some (a,p,o)) →
         opened pow18 pr ctx q pre choose w a p o → Gate pow18 pr ctx q joint s w a p o := by
   obtain ⟨e,se,he⟩ := gatesWindow pow18 pr ctx q pre choose q guarded hq
-  exact ⟨e,se,fun w out => he w out (.inl rfl)⟩
+  exact ⟨e,se.trans (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
 
 open WhirMultiplicity (prepare)
 open WhirLookupRegistration (before)
@@ -128,7 +128,7 @@ theorem machine (guarded : Guarded pre) (hq : q ≤ 2^46) :
         Gate pow18 pr ctx q joint s w a p o ∧
         WhirCausalVerifier.RoundReport pow18 pr q s.fuel s.stages ctx joint w a p o := by
   obtain ⟨e,se,he⟩ := machineWindow pow18 pr ctx q pre choose q guarded hq
-  exact ⟨e,se,fun w out => he w out (.inl rfl)⟩
+  exact ⟨e,se.trans (add_le_add (WhirHonestWindowBridge.leBudget q n) le_rfl),fun w out => he w out (.inl rfl)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening
