@@ -1738,6 +1738,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestJointSamples.estimate",
+    "WhirHonestJointSamples.machine",
     "WhirHonestJointPlan.execution",
     "WhirHonestJointPlan.accepted",
     "WhirHonestJointPlan.cache",
@@ -3963,6 +3965,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLogRecovery\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestJointPlan\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointSamples\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4536,6 +4539,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget '
          'FormalProof4FHE.HasteBoots.WhirHonestLogRecovery '
          'FormalProof4FHE.HasteBoots.WhirHonestJointPlan '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointSamples '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

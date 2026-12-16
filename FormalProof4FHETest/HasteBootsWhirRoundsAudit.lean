@@ -376,6 +376,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestLogRecovery
 import all FormalProof4FHE.HasteBoots.WhirHonestJointPlan
+import all FormalProof4FHE.HasteBoots.WhirHonestJointSamples
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18301,3 +18302,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointPlan.reconstruction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestJointPlan.reconstruction
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointSamples.estimate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointSamples.estimate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointSamples.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointSamples.machine
