@@ -1738,6 +1738,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestAdaptiveEntry.assembled",
+    "WhirHonestAdaptiveEntry.configured",
+    "WhirHonestAdaptiveEntry.retarget",
+    "WhirHonestAdaptiveEntry.finished",
+    "WhirHonestAdaptiveEntry.decoded",
     "WhirHonestAdaptiveWire.exact_program",
     "WhirHonestAdaptiveWire.logged",
     "WhirHonestAdaptiveWire.aligned",
@@ -4074,6 +4079,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptivePBS\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveEntry\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4675,6 +4681,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePBS '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire '
+         'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveEntry '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
