@@ -366,6 +366,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCosetCollision
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryRank
+import all FormalProof4FHE.HasteBoots.WhirHonestRankedQueries
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18103,3 +18104,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryRank.locate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryRank.locate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.matches_input' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.matches_input
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.count_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.count_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.bound
