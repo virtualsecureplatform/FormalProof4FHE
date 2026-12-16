@@ -546,6 +546,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWireMenu
 import all FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity
 import all FormalProof4FHE.HasteBoots.WhirHonestReachable
+import all FormalProof4FHE.HasteBoots.WhirHonestReachableScore
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -21026,3 +21027,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachable.exactRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReachable.exactRows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachableScore.least' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachableScore.least
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachableScore.exactPool' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachableScore.exactPool
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachableScore.smaller' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachableScore.smaller
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachableScore.exactScore' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachableScore.exactScore
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachableScore.reliable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachableScore.reliable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachableScore.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachableScore.previous

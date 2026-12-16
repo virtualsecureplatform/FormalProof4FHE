@@ -1810,6 +1810,12 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestReachableScore.least",
+    "WhirHonestReachableScore.exactPool",
+    "WhirHonestReachableScore.smaller",
+    "WhirHonestReachableScore.exactScore",
+    "WhirHonestReachableScore.reliable",
+    "WhirHonestReachableScore.previous",
     "WhirHonestReachable.count",
     "WhirHonestReachable.same",
     "WhirHonestReachable.exactCapacity",
@@ -4768,6 +4774,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReachable\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestReachableScore\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5526,6 +5533,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion '
          'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity '
          'FormalProof4FHE.HasteBoots.WhirHonestReachable '
+         'FormalProof4FHE.HasteBoots.WhirHonestReachableScore '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '
