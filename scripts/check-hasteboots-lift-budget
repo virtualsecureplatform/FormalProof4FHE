@@ -1877,6 +1877,18 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestLiveOptimum.attained",
+    "WhirHonestLiveOptimum.risk",
+    "WhirHonestLiveOptimum.compare",
+    "WhirHonestLiveOptimum.full",
+    "WhirHonestLiveOptimum.automatic",
+    "WhirHonestLiveOptimum.previous",
+    "WhirHonestLiveOptimum.anyPolicy",
+    "WhirHonestLiveOptimum.cap",
+    "WhirHonestLiveOptimum.rare",
+    "WhirHonestLiveTrace.observed",
+    "WhirHonestLiveTrace.classified",
+    "WhirHonestLiveTrace.mass",
     "WhirHonestLiveRisk.partialBound",
     "WhirHonestLiveRisk.full",
     "WhirHonestLiveRisk.automatic",
@@ -4901,6 +4913,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestLiveMenu\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLiveCheck\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLiveRisk\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLiveTrace\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5685,6 +5699,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestLiveMenu '
          'FormalProof4FHE.HasteBoots.WhirHonestLiveCheck '
          'FormalProof4FHE.HasteBoots.WhirHonestLiveRisk '
+         'FormalProof4FHE.HasteBoots.WhirHonestLiveTrace '
+         'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '

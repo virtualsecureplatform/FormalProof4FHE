@@ -557,6 +557,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestViewRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestLiveMenu
 import all FormalProof4FHE.HasteBoots.WhirHonestLiveCheck
 import all FormalProof4FHE.HasteBoots.WhirHonestLiveRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestLiveTrace
+import all FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21540,3 +21542,51 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveRisk.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveRisk.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveTrace.observed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveTrace.observed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveTrace.classified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveTrace.classified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveTrace.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveTrace.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.attained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.attained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.compare' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.compare
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.automatic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.anyPolicy' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.anyPolicy
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.cap' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.cap
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.rare' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.rare
