@@ -1734,6 +1734,16 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestNonceSampler.retries",
+    "WhirHonestNonceSampler.tables",
+    "WhirHonestNonceSampler.series",
+    "WhirHonestNonceSampler.layer",
+    "WhirHonestNonceSampler.layers",
+    "WhirHonestNonceSampler.gkr",
+    "WhirHonestNonceSampler.branch",
+    "WhirHonestNonceSampler.producer",
+    "WhirHonestNonceSampler.stage",
+    "WhirHonestNonceSampler.package",
     "WhirHonestNonceScope.blank",
     "WhirHonestNonceScope.chain",
     "WhirHonestNonceScope.seq",
@@ -3852,6 +3862,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryRule\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRuleRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNonceScope\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNonceSampler\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4402,6 +4413,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestQueryRule '
          'FormalProof4FHE.HasteBoots.WhirHonestRuleRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestNonceScope '
+         'FormalProof4FHE.HasteBoots.WhirHonestNonceSampler '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
