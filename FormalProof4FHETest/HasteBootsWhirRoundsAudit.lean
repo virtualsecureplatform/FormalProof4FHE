@@ -411,6 +411,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReceipts
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage
 import all FormalProof4FHE.HasteBoots.WhirHonestStagePrefix
+import all FormalProof4FHE.HasteBoots.WhirHonestStagePairBound
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18792,3 +18793,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStagePrefix.projected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStagePrefix.projected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStagePairBound.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStagePairBound.bound
