@@ -1810,6 +1810,17 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestStableTable.raised",
+    "WhirHonestStableTable.previous",
+    "WhirHonestStableTable.transfer",
+    "WhirHonestStableTable.table",
+    "WhirHonestStableTable.perDigest",
+    "WhirHonestStableTable.perEntry",
+    "WhirHonestStableEstimate.same_rows",
+    "WhirHonestStableEstimate.fuel",
+    "WhirHonestStableEstimate.estimate",
+    "WhirHonestStableEstimate.calibrated",
+    "WhirHonestStableEstimate.cells",
     "WhirHonestStableRows.linear",
     "WhirHonestStableRows.installed",
     "WhirHonestStableRows.previous",
@@ -4726,6 +4737,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedCells\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedTable\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStableRows\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStableEstimate\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStableTable\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5477,6 +5490,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedCells '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedTable '
          'FormalProof4FHE.HasteBoots.WhirHonestStableRows '
+         'FormalProof4FHE.HasteBoots.WhirHonestStableEstimate '
+         'FormalProof4FHE.HasteBoots.WhirHonestStableTable '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '

@@ -539,6 +539,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedCells
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedTable
 import all FormalProof4FHE.HasteBoots.WhirHonestStableRows
+import all FormalProof4FHE.HasteBoots.WhirHonestStableEstimate
+import all FormalProof4FHE.HasteBoots.WhirHonestStableTable
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20879,3 +20881,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling.completionStable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling.completionStable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.same_rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.same_rows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.fuel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.fuel
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.estimate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.estimate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.calibrated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.calibrated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableEstimate.cells
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableTable.raised' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableTable.raised
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableTable.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableTable.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableTable.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableTable.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableTable.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableTable.table
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableTable.perDigest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableTable.perDigest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStableTable.perEntry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStableTable.perEntry
