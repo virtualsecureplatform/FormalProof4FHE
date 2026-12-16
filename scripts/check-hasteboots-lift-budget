@@ -1940,6 +1940,14 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamFrontPrelude.early",
+    "WhirHonestStreamFrontPrelude.clean",
+    "WhirHonestStreamFrontPrelude.commands",
+    "WhirHonestStreamFrontPrelude.statement",
+    "WhirHonestStreamFrontPrelude.certificate",
+    "WhirHonestStreamFrontRouting.violation",
+    "WhirHonestStreamFrontRouting.statement",
+    "WhirHonestStreamFrontRouting.bounded",
     "WhirHonestStreamFrontLaw.certificate",
     "WhirHonestStreamFrontLaw.statement",
     "WhirHonestStreamFrontBudget.costed",
@@ -5408,6 +5416,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRouting\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6292,6 +6302,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRouting '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
