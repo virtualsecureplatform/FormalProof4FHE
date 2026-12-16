@@ -541,6 +541,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved
 import all FormalProof4FHE.HasteBoots.WhirHonestLocalScope
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims
 import all FormalProof4FHE.HasteBoots.WhirHonestClaimBudget
+import all FormalProof4FHE.HasteBoots.WhirHonestOuterClaims
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21224,3 +21225,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.binary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.binary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterClaims.acceptedClaims' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterClaims.acceptedClaims
