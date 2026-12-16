@@ -435,6 +435,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestOuterGate
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterTransfer
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldRelease
+import all FormalProof4FHE.HasteBoots.WhirHonestOuterSelector
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18992,3 +18993,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldRelease.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldRelease.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterSelector.selector' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterSelector.selector
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterSelector.standalone' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterSelector.standalone
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterSelector.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterSelector.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterSelector.installed_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterSelector.installed_bound

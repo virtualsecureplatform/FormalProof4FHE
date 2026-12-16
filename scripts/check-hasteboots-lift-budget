@@ -1738,6 +1738,10 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestOuterSelector.selector",
+    "WhirHonestOuterSelector.standalone",
+    "WhirHonestOuterSelector.threshold",
+    "WhirHonestOuterSelector.installed_bound",
     "WhirHonestFoldRelease.atState",
     "WhirHonestFoldRelease.selected",
     "WhirHonestOuterRisk.groups",
@@ -4180,6 +4184,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestOuterTransfer\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestOuterRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestFoldRelease\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestOuterSelector\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4812,6 +4817,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestOuterTransfer '
          'FormalProof4FHE.HasteBoots.WhirHonestOuterRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestFoldRelease '
+         'FormalProof4FHE.HasteBoots.WhirHonestOuterSelector '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
