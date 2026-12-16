@@ -478,6 +478,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestScalarReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarSegment
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarTail
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19579,3 +19580,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarTail.eight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarTail.eight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireBudget.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireBudget.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireBudget.unrounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireBudget.unrounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.unrounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.unrounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance.sampling' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance.sampling
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.unrounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.unrounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.eight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.eight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.standaloneEight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.standaloneEight

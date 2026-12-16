@@ -1738,10 +1738,16 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestScalarAllowance.numeric",
+    "WhirHonestScalarAllowance.sampling",
+    "WhirHonestScalarAllowance.price",
     "WhirHonestScalarTail.tail",
     "WhirHonestScalarTail.bound",
     "WhirHonestScalarTail.eight",
     "WhirHonestScalarRelease.release",
+    "WhirHonestScalarRelease.unrounded",
+    "WhirHonestScalarRelease.eight",
+    "WhirHonestScalarRelease.standaloneEight",
     "WhirHonestScalarRelease.selected",
     "WhirHonestScalarRelease.standalone",
     "WhirHonestScalarSegment.block",
@@ -1752,6 +1758,7 @@ EXTRA = [
     "WhirHonestScalarLoop.backwardLoop",
     "WhirHonestScalarLoop.block",
     "WhirHonestScalarLoop.shift",
+    "WhirHonestScalarRisk.unrounded",
     "WhirHonestScalarRisk.selected",
     "WhirHonestScalarSelection.both",
     "WhirHonestScalarSelection.selected",
@@ -1794,6 +1801,8 @@ EXTRA = [
     "WhirHonestWireExtend.accept",
     "WhirHonestWireExtend.extend",
     "WhirHonestWireRelease.atState",
+    "WhirHonestWireBudget.price",
+    "WhirHonestWireBudget.unrounded",
     "WhirHonestWireBudget.selected",
     "WhirHonestWireReady.bound",
     "WhirHonestWireReady.selected",
@@ -4359,6 +4368,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarSegment\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarTail\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5034,6 +5044,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestScalarSegment '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarTail '
+         'FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

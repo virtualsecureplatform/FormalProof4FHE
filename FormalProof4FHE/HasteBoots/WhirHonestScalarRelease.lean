@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance
 public import FormalProof4FHE.HasteBoots.WhirHonestScalarRisk
 
 @[expose] public section
@@ -79,18 +80,28 @@ def Accepted (w : World) :=
     Report (changeFixed (limit u l) u) recipes (room (limit u l) u recipes space)
       aux l fields hl hr w
 
+theorem unrounded (first : FirstOnly l)
+    (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
+    ∃ e : Set World, law e ≤
+      WhirHonestWireBudget.allowance (limit u l)
+        ((commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel) ∧
+      ∀ w ∉ e, value (verifier u recipes space aux l fields) w ≠ none →
+        Accepted u recipes space aux l fields w := by
+  obtain ⟨e,cost,good⟩ := WhirHonestScalarRisk.unrounded u recipes space aux l fields first hq hn
+  refine ⟨e,cost,?_⟩
+  intro w out hit
+  obtain ⟨hl,hr,matched,guard,tests⟩ := good w out hit
+  exact ⟨hl,hr,release (changeFixed (limit u l) u) recipes (room (limit u l) u recipes space)
+    aux l fields hl hr w first matched guard tests⟩
+
 theorem selected (first : FirstOnly l)
     (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
     ∃ e : Set World, law e ≤
       1 / 2^80 + (commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel ∧
       ∀ w ∉ e, value (verifier u recipes space aux l fields) w ≠ none →
         Accepted u recipes space aux l fields w := by
-  obtain ⟨e,cost,good⟩ := WhirHonestScalarRisk.selected u recipes space aux l fields first hq hn
-  refine ⟨e,cost,?_⟩
-  intro w out hit
-  obtain ⟨hl,hr,matched,guard,tests⟩ := good w out hit
-  exact ⟨hl,hr,release (changeFixed (limit u l) u) recipes (room (limit u l) u recipes space)
-    aux l fields hl hr w first matched guard tests⟩
+  obtain ⟨e,cost,good⟩ := unrounded u recipes space aux l fields first hq hn
+  exact ⟨e,cost.trans (WhirHonestWireBudget.price _ hq _),good⟩
 
 /-- With standalone rows the first commitment contains only the auxiliary row. -/
 theorem standalone (hq : limit u WhirHonestLayout.standalone ≤ 2^46)
@@ -105,6 +116,25 @@ theorem standalone (hq : limit u WhirHonestLayout.standalone ≤ 2^46)
   intro w fail
   by_contra out
   exact fail.2 (good w out fail.1)
+
+/-- Eight candidate words per scalar suffice for the original report budget.
+The four coefficients share the eight words. -/
+theorem eight (first : FirstOnly l) (hq : limit u l ≤ 2^46)
+    (hn : limit u l * u.base.n ≤ 2^140) (fuel : 8 ≤ u.base.fuel) :
+    law {w | value (verifier u recipes space aux l fields) w ≠ none ∧
+      ¬ Accepted u recipes space aux l fields w} ≤ 1 / 2^80 := by
+  obtain ⟨e,cost,good⟩ := unrounded u recipes space aux l fields first hq hn
+  have le : commands l u ≤ limit u l := by unfold limit; omega
+  refine (measure_mono ?_).trans (cost.trans (WhirHonestScalarAllowance.price _ _ _ hq le fuel))
+  intro w fail
+  by_contra out
+  exact fail.2 (good w out fail.1)
+
+theorem standaloneEight (hq : limit u WhirHonestLayout.standalone ≤ 2^46)
+    (hn : limit u WhirHonestLayout.standalone * u.base.n ≤ 2^140) (fuel : 8 ≤ u.base.fuel) :
+    law {w | value (verifier u recipes space aux WhirHonestLayout.standalone fields) w ≠ none ∧
+      ¬ Accepted u recipes space aux WhirHonestLayout.standalone fields w} ≤ 1 / 2^80 :=
+  eight u recipes space aux WhirHonestLayout.standalone fields WhirHonestRecipeSelection.single hq hn fuel
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestScalarRelease

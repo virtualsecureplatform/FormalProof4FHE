@@ -37,10 +37,11 @@ def Covered (w : World) :=
     Guarded v recipes r aux l fields hl hr w ∧
     Selected v recipes r aux l fields hl hr w
 
-theorem selected (first : FirstOnly l)
+theorem unrounded (first : FirstOnly l)
     (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
     ∃ e : Set World, law e ≤
-      1 / 2^80 + (commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel ∧
+      WhirHonestWireBudget.allowance (limit u l)
+        ((commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel) ∧
       ∀ w ∉ e, value (verifier u recipes space aux l fields) w ≠ none →
         Covered u recipes space aux l fields w := by
   by_cases yes : ∃ w, value (verifier u recipes space aux l fields) w ≠ none
@@ -52,7 +53,7 @@ theorem selected (first : FirstOnly l)
       split at ok
       · assumption
       · exact (ok rfl).elim
-    obtain ⟨e,price,good⟩ := WhirHonestWireBudget.selected (changeFixed (limit u l) u)
+    obtain ⟨e,price,good⟩ := WhirHonestWireBudget.unrounded (changeFixed (limit u l) u)
       recipes (room (limit u l) u recipes space) aux l fields hl hr first fuel
       (WhirHonestWireLift.guarded (limit u l) u hq hn guard)
     obtain ⟨s,cost,safe⟩ := WhirHonestScalarSelection.selected (changeFixed (limit u l) u)
@@ -62,6 +63,15 @@ theorem selected (first : FirstOnly l)
     exact ⟨hl,hr,WhirHonestWireRun.transfer u recipes space aux l fields hl hr v hit,
       good v (fun h => out (.inl h)),safe v (fun h => out (.inr h))⟩
   · exact ⟨∅,by rw [measure_empty]; exact bot_le,fun w _ ok => (yes ⟨w,ok⟩).elim⟩
+
+theorem selected (first : FirstOnly l)
+    (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
+    ∃ e : Set World, law e ≤
+      1 / 2^80 + (commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel ∧
+      ∀ w ∉ e, value (verifier u recipes space aux l fields) w ≠ none →
+        Covered u recipes space aux l fields w := by
+  obtain ⟨e,cost,good⟩ := unrounded u recipes space aux l fields first hq hn
+  exact ⟨e,cost.trans (WhirHonestWireBudget.price _ hq _),good⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestScalarRisk
