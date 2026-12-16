@@ -1810,6 +1810,19 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestPrimaryRelease.preflight",
+    "WhirHonestPrimaryRelease.unrounded",
+    "WhirHonestPrimaryRelease.anyLayout",
+    "WhirHonestPrimaryRelease.output",
+    "WhirHonestPrimaryRelease.residual",
+    "WhirHonestPrimaryRelease.smaller",
+    "WhirHonestPrimaryRelease.staticPass",
+    "WhirHonestPrimaryRun.necessary",
+    "WhirHonestPrimaryRun.measured",
+    "WhirHonestPrimaryRun.staticBound",
+    "WhirHonestPrimaryRun.transfer",
+    "WhirHonestPrimaryRun.collected",
+    "WhirHonestPrimaryRun.exactReplay",
     "WhirHonestMeasuredOutput.correct",
     "WhirHonestMeasuredOutput.output",
     "WhirHonestMeasuredOutput.residual",
@@ -4565,6 +4578,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryRun\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5285,6 +5300,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput '
+         'FormalProof4FHE.HasteBoots.WhirHonestPrimaryRun '
+         'FormalProof4FHE.HasteBoots.WhirHonestPrimaryRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '
