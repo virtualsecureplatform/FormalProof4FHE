@@ -37,12 +37,21 @@ def Covered (w : World) :=
     Guarded v recipes r aux l fields hl hr w ∧
     Selected v recipes r aux l fields hl hr w
 
-theorem unrounded (first : FirstOnly l)
-    (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
+theorem reindex (w : World)
+    (same : WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w) :
+    WhirHonestAdaptiveRoot.Same
+      (WhirHonestQueryState.collectState (changeFixed (limit u l) u) recipes
+        (room (limit u l) u recipes space) aux l fields) w := by
+  rw [WhirHonestWirePrefix.samePrefix]
+  exact same
+
+theorem aligned (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
     ∃ e : Set World, law e ≤
       WhirHonestWireBudget.allowance (limit u l)
         ((commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel) ∧
-      ∀ w ∉ e, value (verifier u recipes space aux l fields) w ≠ none →
+      ∀ w ∉ e,
+      WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
+      value (verifier u recipes space aux l fields) w ≠ none →
         Covered u recipes space aux l fields w := by
   by_cases yes : ∃ w, value (verifier u recipes space aux l fields) w ≠ none
   · obtain ⟨w,ok⟩ := yes
@@ -53,16 +62,28 @@ theorem unrounded (first : FirstOnly l)
       split at ok
       · assumption
       · exact (ok rfl).elim
-    obtain ⟨e,price,good⟩ := WhirHonestWireBudget.unrounded (changeFixed (limit u l) u)
-      recipes (room (limit u l) u recipes space) aux l fields hl hr first fuel
+    obtain ⟨e,price,good⟩ := WhirHonestWireBudget.aligned (changeFixed (limit u l) u)
+      recipes (room (limit u l) u recipes space) aux l fields hl hr fuel
       (WhirHonestWireLift.guarded (limit u l) u hq hn guard)
     obtain ⟨s,cost,safe⟩ := WhirHonestScalarSelection.selected (changeFixed (limit u l) u)
       recipes (room (limit u l) u recipes space) aux l fields hl hr (Nat.le_add_right _ _)
     refine ⟨e ∪ s,((measure_union_le _ _).trans (add_le_add le_rfl cost)).trans price,?_⟩
-    intro v out hit
+    intro v out matchRoot hit
     exact ⟨hl,hr,WhirHonestWireRun.transfer u recipes space aux l fields hl hr v hit,
-      good v (fun h => out (.inl h)),safe v (fun h => out (.inr h))⟩
-  · exact ⟨∅,by rw [measure_empty]; exact bot_le,fun w _ ok => (yes ⟨w,ok⟩).elim⟩
+      good v (fun h => out (.inl h)) (reindex u recipes space aux l fields v matchRoot),
+      safe v (fun h => out (.inr h))⟩
+  · exact ⟨∅,by rw [measure_empty]; exact bot_le,fun w _ _ ok => (yes ⟨w,ok⟩).elim⟩
+
+theorem unrounded (first : FirstOnly l)
+    (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
+    ∃ e : Set World, law e ≤
+      WhirHonestWireBudget.allowance (limit u l)
+        ((commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel) ∧
+      ∀ w ∉ e, value (verifier u recipes space aux l fields) w ≠ none →
+        Covered u recipes space aux l fields w := by
+  obtain ⟨e,cost,good⟩ := aligned u recipes space aux l fields hq hn
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 theorem selected (first : FirstOnly l)
     (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :

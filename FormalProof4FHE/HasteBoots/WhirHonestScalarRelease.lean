@@ -67,18 +67,43 @@ private theorem applyTests (pre : OracleProgram.Program WhirHonestQueryState.Sta
   rintro ⟨a,p,o,raw,hit,finish⟩
   exact ⟨a,p,o,raw,hit,finish ⟨.inr tests.1,.inr tests.2⟩⟩
 
-theorem release (w : World) (first : FirstOnly l)
+theorem aligned (w : World)
+    (matchRoot : WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w)
     (matched : Matched u recipes space aux l fields posL posR w)
     (guard : Guarded u recipes space aux l fields posL posR w)
     (tests : Selected u recipes space aux l fields posL posR w) :
     Report u recipes space aux l fields posL posR w := by
   exact applyTests u recipes space fields posL posR (collectState u recipes space aux l fields) w tests
-    (WhirHonestWireReport.release u recipes space aux l fields posL posR w first matched guard)
+    (WhirHonestWireReport.aligned u recipes space aux l fields posL posR w matchRoot matched guard)
+
+theorem release (w : World) (first : FirstOnly l)
+    (matched : Matched u recipes space aux l fields posL posR w)
+    (guard : Guarded u recipes space aux l fields posL posR w)
+    (tests : Selected u recipes space aux l fields posL posR w) :
+    Report u recipes space aux l fields posL posR w :=
+  aligned u recipes space aux l fields posL posR w
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first) matched guard tests
 
 def Accepted (w : World) :=
   ∃ (hl : 0 < u.base.gl) (hr : 0 < u.base.gr),
     Report (changeFixed (limit u l) u) recipes (room (limit u l) u recipes space)
       aux l fields hl hr w
+
+theorem anyLayout (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
+    ∃ e : Set World, law e ≤
+      WhirHonestWireBudget.allowance (limit u l)
+        ((commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel) ∧
+      ∀ w ∉ e,
+      WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
+      value (verifier u recipes space aux l fields) w ≠ none →
+        Accepted u recipes space aux l fields w := by
+  obtain ⟨e,cost,good⟩ := WhirHonestScalarRisk.aligned u recipes space aux l fields hq hn
+  refine ⟨e,cost,?_⟩
+  intro w out matchRoot hit
+  obtain ⟨hl,hr,matched,guard,tests⟩ := good w out matchRoot hit
+  exact ⟨hl,hr,aligned (changeFixed (limit u l) u) recipes (room (limit u l) u recipes space)
+    aux l fields hl hr w (WhirHonestScalarRisk.reindex u recipes space aux l fields w matchRoot)
+    matched guard tests⟩
 
 theorem unrounded (first : FirstOnly l)
     (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
@@ -87,12 +112,9 @@ theorem unrounded (first : FirstOnly l)
         ((commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel) ∧
       ∀ w ∉ e, value (verifier u recipes space aux l fields) w ≠ none →
         Accepted u recipes space aux l fields w := by
-  obtain ⟨e,cost,good⟩ := WhirHonestScalarRisk.unrounded u recipes space aux l fields first hq hn
-  refine ⟨e,cost,?_⟩
-  intro w out hit
-  obtain ⟨hl,hr,matched,guard,tests⟩ := good w out hit
-  exact ⟨hl,hr,release (changeFixed (limit u l) u) recipes (room (limit u l) u recipes space)
-    aux l fields hl hr w first matched guard tests⟩
+  obtain ⟨e,cost,good⟩ := anyLayout u recipes space aux l fields hq hn
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 theorem selected (first : FirstOnly l)
     (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
@@ -119,16 +141,32 @@ theorem standalone (hq : limit u WhirHonestLayout.standalone ≤ 2^46)
 
 /-- Eight candidate words per scalar suffice for the original report budget.
 The four coefficients share the eight words. -/
-theorem eight (first : FirstOnly l) (hq : limit u l ≤ 2^46)
+theorem anyLayoutEight (hq : limit u l ≤ 2^46)
     (hn : limit u l * u.base.n ≤ 2^140) (fuel : 8 ≤ u.base.fuel) :
-    law {w | value (verifier u recipes space aux l fields) w ≠ none ∧
+    law {w | WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w ∧
+      value (verifier u recipes space aux l fields) w ≠ none ∧
       ¬ Accepted u recipes space aux l fields w} ≤ 1 / 2^80 := by
-  obtain ⟨e,cost,good⟩ := unrounded u recipes space aux l fields first hq hn
+  obtain ⟨e,cost,good⟩ := anyLayout u recipes space aux l fields hq hn
   have le : commands l u ≤ limit u l := by unfold limit; omega
   refine (measure_mono ?_).trans (cost.trans (WhirHonestScalarAllowance.price _ _ _ hq le fuel))
   intro w fail
   by_contra out
-  exact fail.2 (good w out fail.1)
+  exact fail.2.2 (good w out fail.1 fail.2.1)
+
+/-- Neither multiplicity row is part of the recipe commitment. -/
+theorem stableEight (first : WhirHonestAdaptiveRoot.Stable l) (hq : limit u l ≤ 2^46)
+    (hn : limit u l * u.base.n ≤ 2^140) (fuel : 8 ≤ u.base.fuel) :
+    law {w | value (verifier u recipes space aux l fields) w ≠ none ∧
+      ¬ Accepted u recipes space aux l fields w} ≤ 1 / 2^80 := by
+  refine (measure_mono ?_).trans (anyLayoutEight u recipes space aux l fields hq hn fuel)
+  intro w fail
+  exact ⟨WhirHonestAdaptiveRoot.consistentStable aux l u recipes space fields w first,fail⟩
+
+theorem eight (first : FirstOnly l) (hq : limit u l ≤ 2^46)
+    (hn : limit u l * u.base.n ≤ 2^140) (fuel : 8 ≤ u.base.fuel) :
+    law {w | value (verifier u recipes space aux l fields) w ≠ none ∧
+      ¬ Accepted u recipes space aux l fields w} ≤ 1 / 2^80 :=
+  stableEight u recipes space aux l fields (WhirHonestAdaptiveRoot.stable l first) hq hn fuel
 
 theorem standaloneEight (hq : limit u WhirHonestLayout.standalone ≤ 2^46)
     (hn : limit u WhirHonestLayout.standalone * u.base.n ≤ 2^140) (fuel : 8 ≤ u.base.fuel) :

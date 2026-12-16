@@ -19681,3 +19681,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireReport.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWireReport.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.reindex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.reindex
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.anyLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.anyLayout
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.anyLayoutEight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.anyLayoutEight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.stableEight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.stableEight
