@@ -350,6 +350,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateInputs
 import all FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryPhases
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryState
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryRule
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17859,3 +17860,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryState.claim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryState.claim
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryRule.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryRule.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryRule.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryRule.checked
