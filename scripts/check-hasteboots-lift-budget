@@ -1810,6 +1810,19 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestWideDimensions.previous",
+    "WhirHonestWideDimensions.roots",
+    "WhirHonestWideDimensions.dimensions",
+    "WhirHonestWideDimensions.tail",
+    "WhirHonestWideDimensions.output",
+    "WhirHonestWideDimensions.anyLayout",
+    "WhirHonestWideRelease.long",
+    "WhirHonestWideRelease.bounded",
+    "WhirHonestWideRelease.output",
+    "WhirHonestWidePrice.range",
+    "WhirHonestWidePrice.query",
+    "WhirHonestWidePrice.output",
+    "WhirHonestWidePrice.tail",
     "WhirHonestWideOpening.machineWindow",
     "WhirHonestWideChain.machine",
     "WhirHonestWideChain.direct",
@@ -4624,6 +4637,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWideChecks\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWideChain\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWideOpening\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWidePrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWideRelease\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWideDimensions\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5354,6 +5370,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWideChecks '
          'FormalProof4FHE.HasteBoots.WhirHonestWideChain '
          'FormalProof4FHE.HasteBoots.WhirHonestWideOpening '
+         'FormalProof4FHE.HasteBoots.WhirHonestWidePrice '
+         'FormalProof4FHE.HasteBoots.WhirHonestWideRelease '
+         'FormalProof4FHE.HasteBoots.WhirHonestWideDimensions '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '

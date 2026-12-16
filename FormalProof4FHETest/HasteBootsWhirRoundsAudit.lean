@@ -518,6 +518,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestShortRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestWideChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestWideChain
 import all FormalProof4FHE.HasteBoots.WhirHonestWideOpening
+import all FormalProof4FHE.HasteBoots.WhirHonestWidePrice
+import all FormalProof4FHE.HasteBoots.WhirHonestWideRelease
+import all FormalProof4FHE.HasteBoots.WhirHonestWideDimensions
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20534,3 +20537,55 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideOpening.machineWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWideOpening.machineWindow
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWidePrice.range' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWidePrice.range
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWidePrice.query' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWidePrice.query
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWidePrice.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWidePrice.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWidePrice.tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWidePrice.tail
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideRelease.long' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideRelease.long
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideRelease.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideRelease.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideRelease.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideRelease.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.roots' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.dimensions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.dimensions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.tail
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.anyLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideDimensions.anyLayout
