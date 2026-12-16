@@ -515,6 +515,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestShortCollector
 import all FormalProof4FHE.HasteBoots.WhirHonestShortReserve
 import all FormalProof4FHE.HasteBoots.WhirHonestShortHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestShortRelease
+import all FormalProof4FHE.HasteBoots.WhirHonestWideChecks
+import all FormalProof4FHE.HasteBoots.WhirHonestWideChain
+import all FormalProof4FHE.HasteBoots.WhirHonestWideOpening
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20499,3 +20502,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestShortRelease.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestShortRelease.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideChecks.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideChecks.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideChecks.recover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideChecks.recover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideChecks.compatible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideChecks.compatible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideChecks.points' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideChecks.points
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideChecks.fold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideChecks.fold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideChain.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideChain.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideChain.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideChain.direct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideOpening.machineWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideOpening.machineWindow
