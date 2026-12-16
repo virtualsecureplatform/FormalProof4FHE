@@ -534,6 +534,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWideStages
 import all FormalProof4FHE.HasteBoots.WhirHonestWideEvidence
 import all FormalProof4FHE.HasteBoots.WhirHonestWideJoint
 import all FormalProof4FHE.HasteBoots.WhirHonestReceiptWindow
+import all FormalProof4FHE.HasteBoots.WhirHonestPrimarySize
+import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance
+import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21097,3 +21100,55 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReceiptWindow.checkedJoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReceiptWindow.checkedJoint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.measured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.measured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.stage' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.stage
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.bounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.bounds
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.splitCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.splitCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.invariant' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.invariant
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimarySize.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance.measured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance.measured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance.primary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance.primary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance.residual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance.residual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow.reports' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow.reports
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow.joint
