@@ -520,6 +520,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateCover
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletionTable
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarCount
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletionScore
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -20277,3 +20279,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionTable.perEntry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionTable.perEntry
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarCount.exactLoss' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarCount.exactLoss
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarCount.tally' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarCount.tally
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.exactTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.exactTest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.extendsPrevious' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.extendsPrevious
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.larger' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.larger
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.eightTooShort' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionScore.eightTooShort
