@@ -22511,6 +22511,10 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCases.localReplay
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCases.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCases.priced
+
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCases.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCases.registered
@@ -22526,6 +22530,14 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.budgeted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.budgeted
 
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
