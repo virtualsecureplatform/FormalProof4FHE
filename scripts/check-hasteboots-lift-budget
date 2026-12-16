@@ -1810,6 +1810,17 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestSelectedTable.previousSize",
+    "WhirHonestSelectedTable.previous",
+    "WhirHonestSelectedTable.selected",
+    "WhirHonestSelectedTable.table",
+    "WhirHonestSelectedTable.perDigest",
+    "WhirHonestSelectedTable.perEntry",
+    "WhirHonestSelectedCells.padding",
+    "WhirHonestSelectedCells.recipe",
+    "WhirHonestSelectedCells.calibrated",
+    "WhirHonestSelectedEstimate.estimate",
+    "WhirHonestSelectedEstimate.calibrated",
     "WhirHonestSelectedSampling.sampling",
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
@@ -4701,6 +4712,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWideJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestSelectedCells\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestSelectedTable\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5448,6 +5462,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWideJoint '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
+         'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
+         'FormalProof4FHE.HasteBoots.WhirHonestSelectedCells '
+         'FormalProof4FHE.HasteBoots.WhirHonestSelectedTable '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '
