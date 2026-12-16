@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestRankedTrial
 public import FormalProof4FHE.HasteBoots.WhirTrialCoverage
 
 @[expose] public section
@@ -62,6 +63,13 @@ theorem bound (stepFn : S → OracleMachine.Command S R) (start : S) (q : ℕ)
   WhirCausalTrial.threshold stepFn start q pick cfg.w d t g cfg.cert.A
     (by have := cfg.params.2.1; omega)
 
+theorem ranked_bound (stepFn : S → OracleMachine.Command S R) (start : S) (q limit : ℕ)
+    (cfg : Config b j d t g) (pick : ℕ → WhirCausalTrial.Packet (S ⊕ R) → Attempt b j) :
+    ∃ e : Set World, law e ≤ (limit : ENNReal) * ENNReal.ofReal (price g b j t cfg.cert.A : ℝ) ∧
+      ∀ u ∉ e, WhirHonestRankedTrial.count stepFn start q t u ≤ limit → ∀ a, WhirCausalTrial.Covered stepFn start q pick t a u → Tested cfg a u :=
+  WhirHonestRankedTrial.threshold stepFn start q pick cfg.w d t g cfg.cert.A limit
+    (by have := cfg.params.2.1; omega)
+
 theorem pulled {cfg : Config b j d t g} {a : Attempt b j}
     (fold : WhirCausalFold.Recovers cfg a.word a.alpha) (enough : Enough cfg a) :
     Pulled (cfg.src a.word) a.alpha a.target :=
@@ -94,18 +102,26 @@ theorem overhead :
     (mono 132 163 (by decide)))).trans ?_
   exact le_of_eq (by rw [twice 131,twice 130])
 
-theorem detailed (hq : q ≤ 2^46) :
-    ∃ exc : Set World, law exc ≤ cost q g ∧
-      ∀ u ∉ exc, ∀ a p o tr, Reached z pr pub q fuel init u a p o tr →
+/-- The cap applies separately to each request length and includes every PoW probe. -/
+def Within (limit : ℕ) (u : World) :=
+  ∀ t ∈ [106,78,47,34], WhirHonestRankedTrial.count (step k)
+    (prog pr pub z q fuel init) q t u ≤ limit
+
+theorem within_all (u : World) : Within pr pub z q fuel init q u :=
+  fun _ _ => WhirHonestRankedTrial.count_le _ _ _ _ _
+
+theorem detailed_ranked (limit : ℕ) (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ cost limit g ∧
+      ∀ u ∉ exc, Within pr pub z q fuel init limit u → ∀ a p o tr, Reached z pr pub q fuel init u a p o tr →
         Checks pr pub z q (final z pr pub q fuel init u) a p o tr u ∧
         let last := a3 pr pub u (final z pr pub q fuel init u) p tr
         valid (aux pr pub z q).last.w 6 34 g last u ∧ Enough (aux pr pub z q).last last := by
   let s := prog pr pub z q fuel init
   let cfg := aux pr pub z q
-  obtain ⟨e0,b0,h0⟩ := bound (step k) s q cfg.first.toConfig (read0 pr pub z q fuel init)
-  obtain ⟨e1,b1,h1⟩ := bound (step k) s q cfg.second.toConfig (read1 pr pub z q fuel init)
-  obtain ⟨e2,b2,h2⟩ := bound (step k) s q cfg.third.toConfig (read2 pr pub z q fuel init)
-  obtain ⟨e3,b3,h3⟩ := bound (step k) s q cfg.last (read3 pr pub z q fuel init)
+  obtain ⟨e0,b0,h0⟩ := ranked_bound (step k) s q limit cfg.first.toConfig (read0 pr pub z q fuel init)
+  obtain ⟨e1,b1,h1⟩ := ranked_bound (step k) s q limit cfg.second.toConfig (read1 pr pub z q fuel init)
+  obtain ⟨e2,b2,h2⟩ := ranked_bound (step k) s q limit cfg.third.toConfig (read2 pr pub z q fuel init)
+  obtain ⟨e3,b3,h3⟩ := ranked_bound (step k) s q limit cfg.last (read3 pr pub z q fuel init)
   obtain ⟨e,se,he⟩ := WhirCausalMachine.machine pr pub z q fuel init hq
   let bad := {u | ¬ Ready pr pub z q fuel init u}
   let late := WhirSeedPrefix.bad (step k) s q 32
@@ -127,14 +143,23 @@ theorem detailed (hq : q ≤ 2^46) :
     rw [combine _ _ (nonneg ..) (nonneg ..),combine _ _ (nonneg ..) (nonneg ..),
       combine _ _ (add_nonneg (nonneg ..) (nonneg ..)) (add_nonneg (nonneg ..) (nonneg ..))]
     exact le_rfl
-  intro u out a p o tr hit
+  intro u out small a p o tr hit
   simp only [bad,Set.mem_ofPred_eq,Set.mem_union,not_or,not_not] at out
   obtain ⟨⟨outside,ready,good,safe⟩,⟨n0,n1⟩,n2,n3⟩ := out
   obtain ⟨c0,c1,c2,c3,ok⟩ := WhirTrialCoverage.machine pr pub z q fuel init hit ready good safe
   obtain ⟨ood,fold⟩ := he u outside a p o tr hit
-  have enough := h3 u n3 _ c3 ok
-  exact ⟨⟨ready.2,ood,fold,h0 u n0 _ c0,h1 u n1 _ c1,h2 u n2 _ c2,
+  have enough := h3 u n3 (small 34 (by simp)) _ c3 ok
+  exact ⟨⟨ready.2,ood,fold,h0 u n0 (small 106 (by simp)) _ c0,h1 u n1 (small 78 (by simp)) _ c1,h2 u n2 (small 47 (by simp)) _ c2,
     pulled fold.2.2.2 enough⟩,ok,enough⟩
+
+theorem detailed (hq : q ≤ 2^46) :
+    ∃ exc : Set World, law exc ≤ cost q g ∧
+      ∀ u ∉ exc, ∀ a p o tr, Reached z pr pub q fuel init u a p o tr →
+        Checks pr pub z q (final z pr pub q fuel init u) a p o tr u ∧
+        let last := a3 pr pub u (final z pr pub q fuel init u) p tr
+        valid (aux pr pub z q).last.w 6 34 g last u ∧ Enough (aux pr pub z q).last last := by
+  obtain ⟨e,se,he⟩ := detailed_ranked pr pub z q fuel init q hq
+  exact ⟨e,se,fun u out => he u out (within_all pr pub z q fuel init u)⟩
 
 theorem machine (hq : q ≤ 2^46) :
     ∃ exc : Set World, law exc ≤ cost q g ∧

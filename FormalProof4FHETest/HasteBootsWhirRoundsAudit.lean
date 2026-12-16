@@ -18178,3 +18178,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalQueries.ranked_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalQueries.ranked_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalQueries.within_all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalQueries.within_all
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCausalQueries.detailed_ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCausalQueries.detailed_ranked
