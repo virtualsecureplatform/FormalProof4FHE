@@ -392,6 +392,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestScalarFrame
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18513,3 +18514,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain.state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction.state
