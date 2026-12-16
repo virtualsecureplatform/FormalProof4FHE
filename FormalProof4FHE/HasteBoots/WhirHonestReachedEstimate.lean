@@ -1,6 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.WhirHonestReachedDraw
-public import FormalProof4FHE.HasteBoots.WhirHonestReachedScore
+public import FormalProof4FHE.HasteBoots.WhirHonestMeteredScore
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestQuerySampling
 
@@ -49,7 +49,7 @@ theorem completionStable (v : ℕ → K) (tries : 0 < u.base.attempts)
     (rows : ∀ r, WhirHonestStableRows.test u (recipes r) r = true)
     (result : u.claim.output = WhirPbsRelation.result u.claim)
     (positive : 0 < u.base.fuel) (E : ℕ) (bound : ∀ r, (pool (recipes r)).card ≤ E)
-    (grind : g = 17 ∨ g = 18) (small : WhirHonestReachedDraw.limit l u g ≤ 2^51) (first : FirstOnly l) (sep : Separate l) :
+    (grind : g = 17 ∨ g = 18) (first : FirstOnly l) (sep : Separate l) :
     law {w | ¬ Completed u recipes space aux l fields v w} ≤
       risk (commands l u) 1 E + (commands l u : ENNReal) * loss u.base.fuel +
         WhirHonestReachedDraw.risk l u g := by
@@ -57,7 +57,7 @@ theorem completionStable (v : ℕ → K) (tries : 0 < u.base.attempts)
   have le (w) : WhirHonestAdaptivePlan.cost pick w ≤ commands l u :=
     (report u recipes space aux l fields w first).2.1
   have seed := sampling u recipes space aux l fields first positive E bound
-  have draw := WhirHonestReachedDraw.bound aux l u v pick first grind positive small le
+  have draw := WhirHonestReachedDraw.bound aux l u v pick first grind positive le
   refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add seed draw))
   intro w bad
   let j := selected u recipes space aux l fields w
@@ -74,7 +74,7 @@ theorem completionStable (v : ℕ → K) (tries : 0 < u.base.attempts)
 open WhirHonestQueryInputs (Inputs fixed plans space sources)
 open WhirHonestQueryOutput (computed correct)
 open WhirHonestQueryBounds (failure)
-open WhirHonestReachedScore (price fits exactTest)
+open WhirHonestMeteredScore (price fits exactTest)
 open WhirHonestCompletionLimit (through)
 open WhirHonestReachedDraw (limit)
 open WhirHonestGateCover (isolation)
@@ -86,15 +86,10 @@ private theorem same_risk (g : ℕ) : WhirHonestReachedDraw.risk l (fixed (compu
   unfold WhirHonestReachedDraw.risk WhirHonestEtaSelector.limit WhirHonestFixedSampling.commands
   rfl
 
-private theorem same_limit (g : ℕ) : limit l (fixed (computed i)) g = limit l (fixed i) g := by
-  unfold limit WhirHonestEtaSelector.limit WhirHonestFixedSampling.commands
-  rfl
-
 set_option maxHeartbeats 900000 in
 theorem estimate (tries : 0 < i.c.attempts) (route : WhirHonestCheckedRoutes.test i.c = true)
     (rows : ∀ r, WhirHonestStableRows.test (fixed i) (plans i r) r = true)
     (fuel : 0 < i.c.fuel) (grind : g = 17 ∨ g = 18)
-    (small : limit l (fixed i) g ≤ 2^51)
     (w0 : (l.width 0).val = 1) (w3 : (l.width 3).val = 1)
     (E : ℕ) (bound : ∀ r, (pool (plans i r)).card ≤ E) :
     law (failure i aux l header v) ≤ price i.c.fuel (commands l (fixed i)) E
@@ -103,7 +98,7 @@ theorem estimate (tries : 0 < i.c.attempts) (route : WhirHonestCheckedRoutes.tes
   let j := computed i
   have h := completionStable (fixed j) (plans j) (space j) aux l header v
     tries route (sources j) (fun r => (same_rows i r).trans (rows r))
-    (correct i) fuel E (fun r => bound r) grind (by rw [show j = computed i from rfl,same_limit]; exact small) first sep
+    (correct i) fuel E (fun r => bound r) grind first sep
   unfold j at h
   rw [same_risk] at h
   rw [price]
@@ -112,7 +107,6 @@ theorem estimate (tries : 0 < i.c.attempts) (route : WhirHonestCheckedRoutes.tes
 theorem calibrated (tries : 0 < i.c.attempts) (route : WhirHonestCheckedRoutes.test i.c = true)
     (rows : ∀ r, WhirHonestStableRows.test (fixed i) (plans i r) r = true)
     (grind : g = 17 ∨ g = 18)
-    (small : limit l (fixed i) g ≤ 2^51)
     (w0 : (l.width 0).val = 1) (w3 : (l.width 3).val = 1)
     (E : ℕ) (bound : ∀ r, (pool (plans i r)).card ≤ E)
     (pass : fits i.c.fuel (commands l (fixed i)) E
@@ -124,9 +118,9 @@ theorem calibrated (tries : 0 < i.c.attempts) (route : WhirHonestCheckedRoutes.t
       refine le_trans ?_ (Nat.le_add_left _ _)
       rcases grind with rfl|rfl <;> decide
     by_contra! h
-    rw [WhirHonestReachedScore.sevenTooShort _ _ _ _ _ (by omega) ht] at pass
+    rw [WhirHonestMeteredScore.sevenTooShort _ _ _ _ _ (by omega) ht] at pass
     contradiction
-  exact (estimate aux l i header v tries route rows fuel grind small w0 w3 E bound).trans
+  exact (estimate aux l i header v tries route rows fuel grind w0 w3 E bound).trans
     ((exactTest ..).mp pass)
 
 end

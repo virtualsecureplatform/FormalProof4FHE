@@ -595,6 +595,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestReachedMining
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedPost
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedScore
+import all FormalProof4FHE.HasteBoots.WhirHonestMeteredScore
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedDraw
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedEstimate
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedTable
@@ -22245,3 +22246,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedTable.reliable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedTable.reliable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredScore.exactTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredScore.exactTest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredScore.preserves' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredScore.preserves
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredScore.gain' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredScore.gain
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredScore.sevenTooShort' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredScore.sevenTooShort
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedPost.perSeed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedPost.perSeed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedTable.preserves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedTable.preserves

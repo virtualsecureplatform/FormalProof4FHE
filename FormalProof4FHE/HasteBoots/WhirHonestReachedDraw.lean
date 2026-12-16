@@ -63,7 +63,6 @@ theorem combine {A : Type} {n m k : ℕ} [NeZero k] (pr : Digest)
     (sc : A → OracleProgram.Program (WhirHonestDrawSelector.Task n m k))
     (post : A → WhirForkExecution.Check WhirHonestChain.Setup)
     (done : A → World → Prop) (grind : g = 17 ∨ g = 18) (pos : 0 < fuel)
-    (small : WhirHonestReachedPost.commands fuel (cap + j) g ≤ 2^51)
     (hp : ∀ w, cost pick w ≤ cap) (hs : ∀ z w, cost (sc z) w ≤ i)
     (ht : ∀ z w, cost (post z) w ≤ j)
     (transfer : ∀ z w, WhirHonestDrawRisk.good pr fuel w (value (sc z) w) →
@@ -74,7 +73,7 @@ theorem combine {A : Type} {n m k : ℕ} [NeZero k] (pr : Digest)
       WhirHonestReachedPost.risk fuel (WhirHonestReachedPost.commands fuel (cap + j) g) := by
   have left := WhirHonestDrawRisk.bound pr fuel (OracleProgram.bind pick sc) (cap + i) pos
   have right := WhirHonestReachedPost.bound aux fuel (OracleProgram.bind pick post)
-    (cap + j) grind pos small
+    (cap + j) grind pos
   refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add left right))
   intro w bad
   by_cases ok : WhirHonestDrawRisk.good pr fuel w (value (sc (value pick w)) w)
@@ -96,7 +95,6 @@ theorem combine {A : Type} {n m k : ℕ} [NeZero k] (pr : Digest)
 
 theorem bound (pick : OracleProgram.Program (Job u × World)) (first : FirstOnly l)
     (grind : g = 17 ∨ g = 18) (pos : 0 < u.base.fuel)
-    (small : limit l u g ≤ 2^51)
     (le : ∀ w, cost pick w ≤ commands l u) :
     law {w | ¬ success aux l u v (value pick w) w} ≤ risk l u g := by
   let _ : NeZero u.base.k := (compiled u).nz
@@ -106,7 +104,7 @@ theorem bound (pick : OracleProgram.Program (Job u × World)) (first : FirstOnly
     scalar aux l (f a) v (packet u a).2
   exact combine aux u.base.d u.base.fuel (commands l u) (budget l)
     (WhirHonestEtaSelector.limit l (compiled u)) pick sc
-    (fun a => tail aux l (f a) v (packet u a).2) (success aux l u v) grind pos small le
+    (fun a => tail aux l (f a) v (packet u a).2) (success aux l u v) grind pos le
     (fun a => scalarCost aux l (f a) v (packet u a).2 first)
     (fun a => tailCost aux l (f a) v (packet u a).2 first)
     (fun a => transfer aux l (f a) v (packet u a).2 first)

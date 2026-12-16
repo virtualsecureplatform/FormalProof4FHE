@@ -1877,6 +1877,7 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestReachedTable.preserves",
     "WhirHonestReachedTable.previous",
     "WhirHonestReachedTable.reliable",
     "WhirHonestReachedEstimate.completionStable",
@@ -1886,9 +1887,14 @@ EXTRA = [
     "WhirHonestReachedDraw.formula",
     "WhirHonestReachedDraw.combine",
     "WhirHonestReachedDraw.bound",
+    "WhirHonestMeteredScore.exactTest",
+    "WhirHonestMeteredScore.preserves",
+    "WhirHonestMeteredScore.gain",
+    "WhirHonestMeteredScore.sevenTooShort",
     "WhirHonestReachedScore.exactTest",
     "WhirHonestReachedScore.eight",
     "WhirHonestReachedScore.sevenTooShort",
+    "WhirHonestReachedPost.perSeed",
     "WhirHonestReachedPost.nonce",
     "WhirHonestReachedPost.outside",
     "WhirHonestReachedPost.covered",
@@ -5105,6 +5111,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestReachedReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReachedPost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReachedScore\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMeteredScore\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReachedDraw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReachedEstimate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestReachedTable\n"
@@ -5930,6 +5937,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestReachedReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestReachedPost '
          'FormalProof4FHE.HasteBoots.WhirHonestReachedScore '
+         'FormalProof4FHE.HasteBoots.WhirHonestMeteredScore '
          'FormalProof4FHE.HasteBoots.WhirHonestReachedDraw '
          'FormalProof4FHE.HasteBoots.WhirHonestReachedEstimate '
          'FormalProof4FHE.HasteBoots.WhirHonestReachedTable '

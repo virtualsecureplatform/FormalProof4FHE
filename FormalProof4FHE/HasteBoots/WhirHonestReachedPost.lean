@@ -27,25 +27,31 @@ variable {S R : Type} {q g : ℕ} (aux : Auxiliary S R q g)
 
 open WhirHonestPostRisk (Success)
 
-theorem nonce (grind : g = 17 ∨ g = 18) (limit : ℕ) (le : limit ≤ 2^51) :
-    (limit : ENNReal) * WhirPowRetries.miss g ^ WhirHonestMining.cap g 128 ≤ 1 / 2^133 := by
-  have size : (2 : ℚ)^51 * (1000 / 2718)^128 ≤ 1 / 2^133 := by decide +kernel
+theorem perSeed (grind : g = 17 ∨ g = 18) :
+    WhirPowRetries.miss g ^ WhirHonestMining.cap g 128 ≤ 1 / 2^184 := by
+  have size : (1000 / 2718 : ℚ)^128 ≤ 1 / 2^184 := by decide +kernel
   rw [WhirHonestMining.cap,pow_mul]
-  refine (mul_le_mul (show (limit : ENNReal) ≤ 2^51 by exact_mod_cast le)
-    (pow_le_pow_left₀ zero_le (WhirRoundTail.batch g grind) 128) zero_le zero_le).trans ?_
+  refine (pow_le_pow_left₀ zero_le (WhirRoundTail.batch g grind) 128).trans ?_
   rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
-  have real : (2 : ℝ)^51 * (1000 / 2718)^128 ≤ 1 / 2^133 := by
+  have real : (1000 / 2718 : ℝ)^128 ≤ 1 / 2^184 := by
     have h := (Rat.cast_le (K := ℝ)).mpr size
     push_cast at h
     exact h
   simpa using real
 
-def risk (fuel limit : ℕ) := (limit : ENNReal) * loss fuel + 1 / 2^133
+theorem nonce (grind : g = 17 ∨ g = 18) (limit : ℕ) (le : limit ≤ 2^51) :
+    (limit : ENNReal) * WhirPowRetries.miss g ^ WhirHonestMining.cap g 128 ≤ 1 / 2^133 := by
+  refine (mul_le_mul (show (limit : ENNReal) ≤ 2^51 by exact_mod_cast le)
+    (perSeed grind) zero_le zero_le).trans ?_
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  norm_num
+
+def risk (fuel limit : ℕ) := (limit : ENNReal) * loss fuel + limit * (1 / 2^184)
 
 variable {M A : Type} (step : M → OracleMachine.Command M A) (start : M)
     (fuel limit : ℕ)
 
-theorem outside (grind : g = 17 ∨ g = 18) (le : limit ≤ 2^51) :
+theorem outside (grind : g = 17 ∨ g = 18) :
     ∃ exc : Set World, law exc ≤ risk fuel limit ∧
       ∀ w ∉ exc, ∀ c : Setup, c.fuel = fuel →
         Clear aux c w (history step limit start w).2 ∧ WhirHonestReachedMining.Ready g 128 w (history step limit start w).2 := by
@@ -54,7 +60,7 @@ theorem outside (grind : g = 17 ∨ g = 18) (le : limit ≤ 2^51) :
     WhirHonestProfileSearch.search step start fuel limit
   have fit : WhirHonestMining.cap g 128 ≤ 2^64 := by rcases grind with rfl|rfl <;> decide
   have retry := (WhirHonestReachedSeed.search step start g _ grind fit limit).trans
-    (nonce grind limit le)
+    (mul_le_mul_of_nonneg_left (perSeed grind) zero_le)
   refine ⟨failed ∪ _,(measure_union_le _ _).trans (add_le_add size retry),?_⟩
   intro w ok c eq
   have safe (pr) :
@@ -90,13 +96,12 @@ theorem covered (w : World) (c : Setup) (hit : answer choose w = some c)
     List.take_of_length_le size,eq]
   exact List.sublist_append_right _ _
 
-theorem bound (grind : g = 17 ∨ g = 18) (pos : 0 < fuel)
-    (limit : commands fuel cap g ≤ 2^51) :
+theorem bound (grind : g = 17 ∨ g = 18) (pos : 0 < fuel) :
     law {w | (run choose (shared w)).run.2.length ≤ cap ∧
       ∃ c, answer choose w = some c ∧ c.fuel = fuel ∧ ¬ Success aux w c} ≤
       risk fuel (commands fuel cap g) := by
   obtain ⟨exc,cost,ok⟩ := outside aux OracleProgramMachine.step (schedule aux choose)
-    fuel (commands fuel cap g) grind limit
+    fuel (commands fuel cap g) grind
   refine (measure_mono ?_).trans cost
   rintro w ⟨le,c,hit,rfl,bad⟩
   by_contra no
