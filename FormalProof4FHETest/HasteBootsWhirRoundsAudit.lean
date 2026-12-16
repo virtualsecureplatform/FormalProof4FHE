@@ -362,6 +362,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCosetFrame
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetSteps
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetLaw
+import all FormalProof4FHE.HasteBoots.WhirHonestCosetCollision
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18059,3 +18060,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetLaw.agreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetLaw.agreement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetCollision.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetCollision.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetCollision.collision' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetCollision.collision
