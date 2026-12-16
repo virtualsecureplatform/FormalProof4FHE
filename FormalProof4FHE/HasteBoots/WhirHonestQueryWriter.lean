@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestStableRows
 public import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveCompletion
 public import FormalProof4FHE.HasteBoots.WhirHonestReaderTape
 
@@ -53,9 +54,10 @@ variable (first : FirstOnly l) (sep : Separate l)
     (ready : Ready u.base.d u.base.fuel u.aux w x)
     (prod : Produced aux l u x h w)
 
-include first sep route src rows result pair ready prod
+include first sep route src result pair ready prod
 
-theorem valid (room : Within u (key aux l u w) (entry u.base.d u.base.fuel u.aux w x)) :
+theorem validStable (rows : WhirHonestStableRows.test u x (key aux l u w) = true)
+    (room : Within u (key aux l u w) (entry u.base.d u.base.fuel u.aux w x)) :
     let pkg := entry u.base.d u.base.fuel u.aux w x
     let f := updated aux l u w pkg room
     ∃ r s, Valid f x w aux l h r s := by
@@ -64,19 +66,9 @@ theorem valid (room : Within u (key aux l u w) (entry u.base.d u.base.fuel u.aux
   have eq : packets f.base.reg p = pkg := selected u _ pkg room p
     (WhirHonestRegistryReplay.selected aux l u w pkg room x first h.header)
   have template : WhirHonestBaseCircuit.Template (assignment f) p := by
-    have same : (WhirHonestSeparation.template (assignment f) p).equations =
-        WhirHonestSeedRows.row u x := by
-      change (packets f.base.reg p).job.layout.plan.template.equations = _
-      rw [eq]
-      rfl
-    rw [WhirHonestSeedRows.test,decide_eq_true_eq] at rows
-    apply WhirHonestBaseCircuit.linear
-    · intro i
-      rw [same]
-      exact (rows i).1
-    · intro i
-      rw [same]
-      exact (rows i).2
+    apply WhirHonestStableRows.placed f x p w eq
+    rw [WhirHonestRegistryReplay.selected aux l u w pkg room x first h.header]
+    exact rows
   obtain ⟨log,sampled⟩ := (exact_entry _ _ _ _ _).mpr ready
   have run : Run w (sample f x) (packets f.base.reg p) log := by
     rw [eq]
@@ -105,7 +97,8 @@ def Completed (v : ℕ → K) :=
     ∃ ns, Small g 267 ns ∧ complete aux l w (compiled (install f x w aux l h)) h.header
       f.aux (br f (left x)) (ks f (right x)) v ns
 
-theorem finish (space : Within u (key aux l u w) x.base) (v : ℕ → K)
+theorem finishStable (rows : WhirHonestStableRows.test u x (key aux l u w) = true)
+    (space : Within u (key aux l u w) x.base) (v : ℕ → K)
     (ok : Success aux l u v (packet aux l u x h w) w) :
     Completed aux l u x h w v := by
   let p := packet aux l u x h w
@@ -119,11 +112,26 @@ theorem finish (space : Within u (key aux l u w) x.base) (v : ℕ → K)
     ∃ ns, Small g 267 ns ∧ draws aux l w (compiled f) h.header
       u.aux (br f (left x)) (ks f (right x)) v ns
   obtain ⟨ns,small,draw⟩ := Eq.mp (congrArg drawsFor eq) ok
-  obtain ⟨r,s,proof⟩ := valid aux l u x h w first sep route src rows result pair ready prod room
+  obtain ⟨r,s,proof⟩ := validStable aux l u x h w first sep route src result pair ready prod rows room
   let f := updated aux l u w pkg room
   refine ⟨room,ns,small,(WhirHonestCompiledWriter.grouped f x w aux l h r s v ns
     (early first) proof).mpr ⟨draw,?_⟩⟩
   exact WhirHonestClean.clean l first aux _ _ _ _ w
+
+include rows
+
+theorem valid (room : Within u (key aux l u w) (entry u.base.d u.base.fuel u.aux w x)) :
+    let pkg := entry u.base.d u.base.fuel u.aux w x
+    let f := updated aux l u w pkg room
+    ∃ r s, Valid f x w aux l h r s := by
+  exact validStable aux l u x h w first sep route src result pair ready prod
+    (WhirHonestStableRows.previous u x _ rows) room
+
+theorem finish (space : Within u (key aux l u w) x.base) (v : ℕ → K)
+    (ok : Success aux l u v (packet aux l u x h w) w) :
+    Completed aux l u x h w v := by
+  exact finishStable aux l u x h w first sep route src result pair ready prod
+    (WhirHonestStableRows.previous u x _ rows) space v ok
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestQueryWriter

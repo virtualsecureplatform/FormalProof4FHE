@@ -127,10 +127,10 @@ open WhirHonestEarlyRoots (Separate)
 open WhirGoldFour (K)
 
 set_option maxHeartbeats 700000 in
-theorem completion (v : ℕ → K) (tries : 0 < u.base.attempts)
+theorem completionStable (v : ℕ → K) (tries : 0 < u.base.attempts)
     (route : WhirHonestCheckedRoutes.test u.base = true)
     (sources : ∀ r, WhirHonestRegistryWriter.Sources u (recipes r))
-    (rows : ∀ r, WhirHonestSeedRows.test u (recipes r) = true)
+    (rows : ∀ r, WhirHonestStableRows.test u (recipes r) r = true)
     (result : u.claim.output = WhirPbsRelation.result u.claim)
     (positive : 0 < u.base.fuel) (E : ℕ) (bound : ∀ r, (pool (recipes r)).card ≤ E)
     (grind : g = 17 ∨ g = 18) (first : FirstOnly l) (sep : Separate l) :
@@ -152,6 +152,20 @@ theorem completion (v : ℕ → K) (tries : 0 < u.base.attempts)
       first sep w pick j (task u recipes aux l fields w)
       (report u recipes space aux l fields w first) hit ok rfl)
   · exact .inl hit
+
+
+theorem completion (v : ℕ → K) (tries : 0 < u.base.attempts)
+    (route : WhirHonestCheckedRoutes.test u.base = true)
+    (sources : ∀ r, WhirHonestRegistryWriter.Sources u (recipes r))
+    (rows : ∀ r, WhirHonestSeedRows.test u (recipes r) = true)
+    (result : u.claim.output = WhirPbsRelation.result u.claim)
+    (positive : 0 < u.base.fuel) (E : ℕ) (bound : ∀ r, (pool (recipes r)).card ≤ E)
+    (grind : g = 17 ∨ g = 18) (first : FirstOnly l) (sep : Separate l) :
+    law {w | ¬ Completed u recipes space aux l fields v w} ≤
+      risk (commands l u) 1 E + (commands l u : ENNReal) * loss u.base.fuel +
+        WhirHonestAdaptiveRisk.risk aux l u := by
+  exact completionStable u recipes space aux l fields v tries route sources
+    (fun r => WhirHonestStableRows.previous u _ r (rows r)) result positive E bound grind first sep
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling

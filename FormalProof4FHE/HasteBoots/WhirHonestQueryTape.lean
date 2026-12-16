@@ -47,9 +47,9 @@ def Success (v : ℕ → K) :=
   let t := recorded u x w
   Completed aux l (fixed t u) (recipe t u x) h w v
 
-theorem finish (first : FirstOnly l) (sep : Separate l)
+theorem finishStable (first : FirstOnly l) (sep : Separate l)
     (route : test u.base = true) (src : Sources u x)
-    (rows : WhirHonestSeedRows.test u x = true)
+    (rows : WhirHonestStableRows.test u x (key aux l u w) = true)
     (result : u.claim.output = WhirPbsRelation.result u.claim)
     (ready : Ready u.base.d u.base.fuel u.aux w x)
     (prod : Produced aux l u x h w)
@@ -67,9 +67,21 @@ theorem finish (first : FirstOnly l) (sep : Separate l)
     have eq := WhirHonestReaderReplay.seeded aux l w u x sep u.base.attempts t h b d
     exact (congrArg (fun p => WhirHonestLoop.Run w p
       (WhirHonestProducerPair.output y r s) log) eq).mpr hit
-  exact WhirHonestQueryWriter.finish aux l f y h w first sep route
-    (WhirHonestReaderFixed.sources t u x src) rows result pair
-    ((WhirHonestReaderFixed.ready t u x w).mpr ready) run ⟨space.row,space.gate⟩ v ok
+  exact WhirHonestQueryWriter.finishStable aux l f y h w first sep route
+    (WhirHonestReaderFixed.sources t u x src) result pair
+    ((WhirHonestReaderFixed.ready t u x w).mpr ready) run rows ⟨space.row,space.gate⟩ v ok
+
+theorem finish (first : FirstOnly l) (sep : Separate l)
+    (route : test u.base = true) (src : Sources u x)
+    (rows : WhirHonestSeedRows.test u x = true)
+    (result : u.claim.output = WhirPbsRelation.result u.claim)
+    (ready : Ready u.base.d u.base.fuel u.aux w x)
+    (prod : Produced aux l u x h w)
+    (space : Within u (key aux l u w) x.base) (v : ℕ → K)
+    (ok : installed aux l u v (family u x h (key aux l u w) (recorded u x w)) w) :
+    Success aux l u x h w v := by
+  exact finishStable aux l u x h w first sep route src (WhirHonestStableRows.previous u x _ rows)
+    result ready prod space v ok
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestQueryTape

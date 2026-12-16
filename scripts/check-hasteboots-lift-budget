@@ -1810,6 +1810,11 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestStableRows.linear",
+    "WhirHonestStableRows.installed",
+    "WhirHonestStableRows.previous",
+    "WhirHonestStableRows.placed",
+    "WhirHonestStableRows.retarget",
     "WhirHonestSelectedTable.previousSize",
     "WhirHonestSelectedTable.previous",
     "WhirHonestSelectedTable.selected",
@@ -1822,6 +1827,7 @@ EXTRA = [
     "WhirHonestSelectedEstimate.estimate",
     "WhirHonestSelectedEstimate.calibrated",
     "WhirHonestSelectedSampling.sampling",
+    "WhirHonestSelectedSampling.completionStable",
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
@@ -2472,6 +2478,7 @@ EXTRA = [
     "WhirHonestSelectedVerifier.bytes",
     "WhirHonestLogCount.scaled",
     "WhirHonestLogCount.threshold",
+    "WhirHonestQueryCompletion.finishStable",
     "WhirHonestQueryCompletion.finish",
     "WhirHonestQueryCompletion.bound",
     "WhirHonestQueryCompletion.single",
@@ -2479,9 +2486,12 @@ EXTRA = [
     "WhirHonestQuerySampling.bound",
     "WhirHonestQueryDraw.bound",
     "WhirHonestQueryTape.exact_family",
+    "WhirHonestQueryTape.finishStable",
     "WhirHonestQueryTape.finish",
     "WhirHonestQuerySchedule.scheduled",
+    "WhirHonestQueryWriter.validStable",
     "WhirHonestQueryWriter.valid",
+    "WhirHonestQueryWriter.finishStable",
     "WhirHonestQueryWriter.finish",
     "WhirHonestQueryFixed.routes",
     "WhirHonestQueryFixed.rows",
@@ -4715,6 +4725,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedCells\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedTable\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStableRows\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5465,6 +5476,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedCells '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedTable '
+         'FormalProof4FHE.HasteBoots.WhirHonestStableRows '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '

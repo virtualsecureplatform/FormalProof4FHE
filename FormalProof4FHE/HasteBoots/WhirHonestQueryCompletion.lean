@@ -53,10 +53,11 @@ private theorem readout {A : Type} (p : OracleProgram.Program (Job u × World)) 
 
 variable (tries : 0 < u.base.attempts) (route : test u.base = true)
     (sources : ∀ r, Sources u (recipes r)) (rows : ∀ r, WhirHonestSeedRows.test u (recipes r) = true)
+    (stable : ∀ r, WhirHonestStableRows.test u (recipes r) r = true)
     (result : u.claim.output = WhirPbsRelation.result u.claim)
-include tries route sources rows result
+include tries route sources stable result
 
-theorem finish (first : FirstOnly l) (sep : Separate l) (w : World) (j : Job u)
+theorem finishStable (first : FirstOnly l) (sep : Separate l) (w : World) (j : Job u)
     (hit : Sampled u recipes aux l fields w j)
     (draw : success aux l u v (j,recorded (fixed u j) (plan u j) w) w) :
     WhirHonestQueryTape.Success aux l (fixed u j) (plan u j) j.h w v := by
@@ -65,10 +66,10 @@ theorem finish (first : FirstOnly l) (sep : Separate l) (w : World) (j : Job u)
   have r : test f.base = true :=
     (WhirHonestQueryFixed.routes u j.key j.seed j.b j.d j.pos j.room).trans route
   have src : Sources u j.seed := by rw [hit.seed]; exact sources _
-  have check : WhirHonestSeedRows.test f y = true := by
-    refine (WhirHonestQueryFixed.rows u j.key j.seed j.b j.d j.pos j.room).trans ?_
+  have check : WhirHonestStableRows.test f y (key aux l f w) = true := by
+    refine (WhirHonestStableRows.retarget u j.seed j.key j.b j.d j.pos j.room _).trans ?_
     rw [hit.seed]
-    exact rows _
+    exact stable _
   have prod : WhirHonestQueryWriter.Produced aux l f y j.h w := by
     obtain ⟨a,b,obs,run⟩ := hit.produced
     let p := j.seed.base.job.layout.plan
@@ -81,7 +82,7 @@ theorem finish (first : FirstOnly l) (sep : Separate l) (w : World) (j : Job u)
   change WhirHonestAdaptiveRisk.installed aux l f v
     (WhirHonestQueryTape.family f y j.h j.key (recorded f y w)) w at draw
   rw [dig] at draw
-  exact WhirHonestQueryTape.finish aux l f y j.h w first sep r
+  exact WhirHonestQueryTape.finishStable aux l f y j.h w first sep r
     (WhirHonestQueryFixed.sources u j.key j.seed j.b j.d j.pos j.room src) check result hit.ready
     prod ⟨le_rfl,le_rfl⟩ v draw
 
@@ -96,9 +97,19 @@ private theorem actual (first : FirstOnly l) (sep : Separate l) (w : World)
     (hj : j = selected u recipes space aux l fields w) :
     Completed u recipes space aux l fields v w := by
   have draw := readout u aux l v p j w _ _ log ok
-  have done := finish u recipes aux l fields v tries route sources rows result first sep w j hit draw
+  have done := finishStable u recipes aux l fields v tries route sources stable result first sep w j hit draw
   subst j
   exact ⟨hit,done⟩
+
+omit stable
+include rows
+
+theorem finish (first : FirstOnly l) (sep : Separate l) (w : World) (j : Job u)
+    (hit : Sampled u recipes aux l fields w j)
+    (draw : success aux l u v (j,recorded (fixed u j) (plan u j) w) w) :
+    WhirHonestQueryTape.Success aux l (fixed u j) (plan u j) j.h w v := by
+  exact finishStable u recipes aux l fields v tries route sources
+    (fun r => WhirHonestStableRows.previous u _ r (rows r)) result first sep w j hit draw
 
 variable (positive : 0 < u.base.fuel) (cover : Pool) (covered : ∀ r, pool (recipes r) ⊆ cover)
     (grind : g = 17 ∨ g = 18)
@@ -119,7 +130,8 @@ theorem bound (first : FirstOnly l) (sep : Separate l) :
   by_cases hit : Sampled u recipes aux l fields w j
   · right
     intro ok
-    exact bad (actual u recipes space aux l fields v tries route sources rows result
+    exact bad (actual u recipes space aux l fields v tries route sources
+      (fun r => WhirHonestStableRows.previous u _ r (rows r)) result
       first sep w (program u recipes space aux l fields) (selected u recipes space aux l fields w)
       (WhirHonestQuerySchedule.task u recipes aux l fields w)
       (report u recipes space aux l fields w first) hit ok rfl)

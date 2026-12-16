@@ -1,0 +1,90 @@
+module
+public import FormalProof4FHE.HasteBoots.WhirHonestQueryFixed
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryFixed
+
+@[expose] public section
+/-! Validate seed gates that survive both GKR installation and the PBS patch. -/
+namespace FormalProof4FHE.HasteBoots.WhirHonestStableRows
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirPbsWord (memory correct)
+open WhirPbsPlacement (gateEnd)
+open WhirPbsAssignment (Assignment pads block)
+open WhirHonestSeparation (template)
+open WhirRootRegistration (root packets)
+open WhirFixedAssignment (Fixed assignment)
+open WhirHonestPackageRun (InputPlan)
+open NativeRootMessage (Digest)
+open WhirPbsCompiler (compile)
+open WhirPbsHonest (honest)
+open scoped Classical
+noncomputable section
+
+variable {n m k : ℕ} (a : Memory) (t : Circuit n m k) (start : ℕ) (used : List ℕ)
+
+def check := decide (∀ i,
+  (∀ e ∈ (t.equations i).gate, start ≤ e.1 / 4 ∧ e.1 / 4 ∉ used) ∧
+  (t.equations i).value a (memory t a) = 0)
+
+theorem linear (rows : ∀ i, (t.equations i).gate = [] ∧
+    (t.equations i).constant = -WhirOtp.eval a (t.equations i).aux) :
+    check a t start used = true := by
+  apply decide_eq_true
+  intro i
+  rw [WhirAuxLinear.Equation.value,(rows i).1,(rows i).2,neg_add_cancel,zero_add]
+  exact ⟨fun _ h => (List.not_mem_nil h).elim,rfl⟩
+
+def indices (b : WhirPbsEmit.Block m) := b.mul.map fun p => p.idx.val
+
+theorem installed (v : Assignment) (p : WhirAuxFork.Parent)
+    (ok : check (pads v p) (template v p) (WhirHonestSeparation.bound v p)
+      (indices (block v p)) = true) :
+    WhirHonestBaseCircuit.Template v p := by
+  unfold check at ok
+  have h := of_decide_eq_true ok
+  constructor
+  · rintro i ⟨_,e,mem,g,hg,eq⟩
+    exact ((h i).1 e mem).2 (List.mem_map.mpr ⟨g,hg,eq.symm⟩)
+  intro i
+  refine Eq.trans (WhirGateFrame.unchanged (correct (WhirPbsTransfer.original v p) (pads v p))
+    (correct (template v p) (pads v p)) _ ((template v p).gate i) ?_) (h i).2
+  intro e mem j hj
+  let pkg := packets v.base.reg p
+  exact WhirPbsPlacement.mul pkg.job pkg.space (WhirStageReader.check _ pkg.left.payload)
+    (WhirStageReader.check _ pkg.right.payload) (WhirStageReader.lift pkg.left)
+    (WhirStageReader.lift pkg.right) j (((h i).1 e mem).1.trans_eq hj.symm)
+
+variable (u : Fixed) (x : InputPlan u) (r : Digest)
+
+def slots := indices (compile u.claim (honest u.claim u.aux (u.wiring r)))
+
+def test := check u.aux x.base.job.layout.plan.template (gateEnd x.base.job) (slots u r)
+
+theorem previous (rows : WhirHonestSeedRows.test u x = true) : test u x r = true := by
+  apply linear
+  exact of_decide_eq_true rows
+
+theorem placed (p : WhirAuxFork.Parent) (w : InputIndexedOracle.World)
+    (same : packets u.base.reg p = WhirHonestStageRegistry.entry u.base.d u.base.fuel u.aux w x)
+    (ok : test u x (root p) = true) :
+    WhirHonestBaseCircuit.Template (assignment u) p := by
+  apply installed
+  change check u.aux (packets u.base.reg p).job.layout.plan.template
+    (gateEnd (packets u.base.reg p).job) (slots u (root p)) = true
+  rw [same]
+  exact ok
+
+open WhirHonestQueryFixed (fixed plan)
+open WhirGkrLayout (Chain)
+
+theorem retarget (b : Chain u.base.br u.base.n u.base.m) (d : Chain u.base.ks u.base.n u.base.m)
+    (pos : WhirHonestRetarget.Positions x b d) (room : WhirHonestRegistryPlacement.Within u r x.base)
+    (s : Digest) :
+    test (fixed u r x b d pos room) (plan u r x b d pos room) s = test u x r := by
+  unfold test
+  change check u.aux x.base.job.layout.plan.template
+    (gateEnd (WhirHonestRetarget.recipe x b d pos).base.job) (slots u r) = _
+  rw [WhirHonestQueryFixed.gates]
+
+end
+end FormalProof4FHE.HasteBoots.WhirHonestStableRows
