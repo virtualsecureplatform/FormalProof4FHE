@@ -589,6 +589,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileEstimate
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileTable
+import all FormalProof4FHE.HasteBoots.WhirHonestProfileDecision
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -22128,3 +22129,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileTable.strictGain' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileTable.strictGain
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.exactTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.exactTest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.invariant' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.invariant
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.exactReference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.exactReference
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.completion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.completion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.projected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.projected

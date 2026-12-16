@@ -1877,6 +1877,11 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestProfileDecision.exactTest",
+    "WhirHonestProfileDecision.invariant",
+    "WhirHonestProfileDecision.exactReference",
+    "WhirHonestProfileDecision.completion",
+    "WhirHonestProfileDecision.projected",
     "WhirHonestProfileTable.smaller",
     "WhirHonestProfileTable.exactScore",
     "WhirHonestProfileTable.reliable",
@@ -5072,6 +5077,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileEstimate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileTable\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestProfileDecision\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5888,6 +5894,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileEstimate '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileTable '
+         'FormalProof4FHE.HasteBoots.WhirHonestProfileDecision '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
