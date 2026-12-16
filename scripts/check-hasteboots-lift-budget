@@ -1738,6 +1738,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestAdaptiveReport.report",
+    "WhirHonestAdaptiveReport.prepared",
+    "WhirHonestAdaptiveReport.simultaneous",
     "WhirHonestAdaptivePath.gates",
     "WhirHonestAdaptivePath.wire",
     "WhirHonestAdaptiveGates.ledger",
@@ -4053,6 +4056,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReport\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4649,6 +4653,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath '
+         'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReport '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
