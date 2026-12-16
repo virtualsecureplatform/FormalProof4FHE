@@ -338,6 +338,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQueryCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestLogCount
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestQuerySelector
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17687,3 +17688,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.actual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.actual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryRisk.exact_test' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryRisk.exact_test
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryRisk.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryRisk.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryRisk.compare' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryRisk.compare
