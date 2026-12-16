@@ -428,6 +428,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFoldWire
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldCache
 import all FormalProof4FHE.HasteBoots.WhirHonestMainFixed
 import all FormalProof4FHE.HasteBoots.WhirHonestMainChecks
+import all FormalProof4FHE.HasteBoots.WhirHonestMainPrice
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18917,3 +18918,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainChecks.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMainChecks.protect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainPrice.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainPrice.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainPrice.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainPrice.price

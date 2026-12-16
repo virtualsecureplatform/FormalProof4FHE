@@ -1738,6 +1738,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestMainPrice.split",
+    "WhirHonestMainPrice.price",
     "WhirHonestMainChecks.protect",
     "WhirHonestMainFixed.veil",
     "WhirHonestMainFixed.unique",
@@ -4156,6 +4158,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestFoldCache\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainFixed\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainChecks\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMainPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4781,6 +4784,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestFoldCache '
          'FormalProof4FHE.HasteBoots.WhirHonestMainFixed '
          'FormalProof4FHE.HasteBoots.WhirHonestMainChecks '
+         'FormalProof4FHE.HasteBoots.WhirHonestMainPrice '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
