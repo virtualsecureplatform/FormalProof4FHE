@@ -390,6 +390,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestParentBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarFrame
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18495,3 +18496,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointChecks.withResidual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestJointChecks.withResidual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety.machine
