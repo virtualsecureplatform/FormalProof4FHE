@@ -483,6 +483,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLayoutCost
 import all FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys
 import all FormalProof4FHE.HasteBoots.WhirHonestFallbackGuess
 import all FormalProof4FHE.HasteBoots.WhirHonestFallbackPacket
+import all FormalProof4FHE.HasteBoots.WhirHonestFallbackTape
+import all FormalProof4FHE.HasteBoots.WhirHonestFallbackRun
+import all FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget
+import all FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19713,7 +19717,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys.initial
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys.fresh' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys.fresh
 
@@ -19724,3 +19728,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackPacket.actual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackPacket.actual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackTape.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackTape.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackTape.seed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackTape.seed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackTape.roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackTape.roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackRun.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackRun.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget.guess' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget.guess
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease.unrounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease.unrounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease.anyLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease.anyLayout
