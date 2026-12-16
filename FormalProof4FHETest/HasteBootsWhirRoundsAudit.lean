@@ -429,6 +429,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFoldCache
 import all FormalProof4FHE.HasteBoots.WhirHonestMainFixed
 import all FormalProof4FHE.HasteBoots.WhirHonestMainChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestMainPrice
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18926,3 +18927,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainPrice.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMainPrice.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput.risk
