@@ -337,6 +337,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQuerySampling
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestLogCount
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier
+import all FormalProof4FHE.HasteBoots.WhirHonestQuerySelector
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17670,3 +17671,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.bytes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.chosen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.chosen
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.placed_install' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.placed_install
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.actual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQuerySelector.actual
