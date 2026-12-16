@@ -26,7 +26,6 @@ open WhirHonestQueryRule (verifier verify erase raw)
 open WhirHonestAdaptiveWire (pick select)
 open WhirHonestAdaptiveVerifier (program)
 open WhirHonestAdaptivePlan (value cost result)
-open WhirHonestRecipeSelection (FirstOnly)
 open WhirHonestFixedSampling (commands)
 open WhirHonestOuterRun (core accepted)
 open WhirSharedMachine (history)
@@ -72,7 +71,7 @@ theorem groups (w : World) (ok : value (verifier u recipes space aux l fields) w
       (fun st => positive u _ _ w) ok
   · exact (ok rfl).elim
 
-theorem bound (first : FirstOnly l) (hq : limit u l ≤ 2^46) :
+theorem bound (hq : limit u l ≤ 2^46) :
     law (violation u recipes space aux l fields) ≤ price u.base.pow18 (limit u l) u.base.n := by
   by_cases pos : 0 < u.base.gl ∧ 0 < u.base.gr
   · let _ := u.base.nz
@@ -82,7 +81,7 @@ theorem bound (first : FirstOnly l) (hq : limit u l ≤ 2^46) :
       u.claim (WhirHonestAdaptiveOutput.installed u recipes space fields pos.1 pos.2)
     refine (measure_mono ?_).trans se
     rintro w ⟨ne,ok⟩
-    obtain ⟨v,hit⟩ := transfer u recipes space aux l fields pos.1 pos.2 first w ok
+    obtain ⟨v,hit⟩ := transfer u recipes space aux l fields pos.1 pos.2 w ok
     by_contra out
     exact ne (he w out v hit)
   · have empty : violation u recipes space aux l fields = ∅ := by
@@ -91,10 +90,10 @@ theorem bound (first : FirstOnly l) (hq : limit u l ≤ 2^46) :
     rw [empty,measure_empty]
     exact zero_le
 
-theorem risk (first : FirstOnly l) (hq : limit u l ≤ 2^46)
+theorem risk (hq : limit u l ≤ 2^46)
     (hn : limit u l * u.base.n ≤ 2^140) :
     law (violation u recipes space aux l fields) ≤ 1 / 2^81 :=
-  (bound u recipes space aux l fields first hq).trans (numeric _ _ _ hq hn)
+  (bound u recipes space aux l fields hq).trans (numeric _ _ _ hq hn)
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestOuterRisk

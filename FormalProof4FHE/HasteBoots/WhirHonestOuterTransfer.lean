@@ -1,6 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.WhirHonestOuterRun
-public import FormalProof4FHE.HasteBoots.WhirHonestJointState
+public import FormalProof4FHE.HasteBoots.WhirHonestOuterCost
 
 @[expose] public section
 namespace FormalProof4FHE.HasteBoots.WhirHonestOuterTransfer
@@ -19,7 +19,6 @@ open WhirHonestQueryRule (verifier verify erase raw)
 open WhirHonestAdaptiveWire (pick select)
 open WhirHonestAdaptiveVerifier (program)
 open WhirHonestAdaptivePlan (value cost result)
-open WhirHonestRecipeSelection (FirstOnly)
 open WhirHonestFixedSampling (commands)
 open WhirHonestOuterRun (core accepted)
 open WhirSharedMachine (history)
@@ -71,7 +70,7 @@ private theorem compose {X : Type} {br ks : WhirLookupRegistration.Setup} {index
   obtain ⟨v,hit⟩ := pass (value pre w) yes
   exact ⟨v,WhirHonestOuterRun.lift pow18 pr ctx q pre choose w v limit room hit⟩
 
-theorem transfer (first : FirstOnly l) (w : World)
+theorem transfer (w : World)
     (ok : value (verifier u recipes space aux l fields) w ≠ none) :
     let _ := u.base.nz
     ∃ v, (history (step u.base.k) (limit u l)
@@ -84,7 +83,7 @@ theorem transfer (first : FirstOnly l) (w : World)
   · exact compose u.base.pow18 u.base.d u.base.ctx u.base.budget (limit u l)
       (collectState u recipes space aux l fields) (select u recipes space fields posL posR)
       (fun st => verify u (WhirHonestQueryPhases.read u recipes space fields st.1) st.2) w
-      (Nat.add_le_add_right (WhirHonestJointState.collector u recipes space aux l fields first w) _)
+      (Nat.add_le_add_right (WhirHonestOuterCost.collector l w u recipes space aux fields) _)
       (fun st => state u recipes space fields posL posR st w) ok
   · exact (ok rfl).elim
 
