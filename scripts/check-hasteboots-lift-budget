@@ -1738,6 +1738,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestAdaptiveVerifier.machine",
+    "WhirHonestAdaptiveVerifier.state",
     "WhirHonestAdaptiveExtraction.machine",
     "WhirHonestAdaptiveExtraction.state",
     "WhirHonestAdaptiveChain.machine",
@@ -4031,6 +4033,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4621,6 +4624,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction '
+         'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveVerifier '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
