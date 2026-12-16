@@ -1738,6 +1738,47 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestWireEntry.sampled",
+    "WhirHonestWireEntry.selected",
+    "WhirHonestWireBinding.complete",
+    "WhirHonestWireBinding.localCheck",
+    "WhirHonestWireBinding.transfer",
+    "WhirHonestWireCollector.pair",
+    "WhirHonestWireCollector.first",
+    "WhirHonestWireCollector.logged",
+    "WhirHonestWireCollector.clean",
+    "WhirHonestWireSampler.retries",
+    "WhirHonestWireSampler.tables",
+    "WhirHonestWireSampler.series",
+    "WhirHonestWireSampler.layer",
+    "WhirHonestWireSampler.layers",
+    "WhirHonestWireSampler.gkr",
+    "WhirHonestWireSampler.next",
+    "WhirHonestWireSampler.both",
+    "WhirHonestWireSampler.branch",
+    "WhirHonestWireSampler.producer",
+    "WhirHonestWireSampler.coeff",
+    "WhirHonestWireSampler.stage",
+    "WhirHonestWireSampler.package",
+    "WhirHonestWireStream.fromScope",
+    "WhirHonestWireStream.extend",
+    "WhirHonestWireStream.ret",
+    "WhirHonestWireStream.stop",
+    "WhirHonestWireStream.seq",
+    "WhirHonestWireStream.draw",
+    "WhirHonestWireStream.child",
+    "WhirHonestWireSafety.protect",
+    "WhirHonestWireTrees.concat",
+    "WhirHonestWireTrees.chain",
+    "WhirHonestWireTrees.blank",
+    "WhirHonestWireTrees.earlyInitial",
+    "WhirHonestWireTrees.schedule",
+    "WhirHonestWireKeys.append",
+    "WhirHonestWireKeys.join",
+    "WhirHonestWireKeys.forest",
+    "WhirHonestWireForest.leaf",
+    "WhirHonestWireForest.rows",
+    "WhirHonestWireForest.masks",
     "WhirHonestMainRelease.atState",
     "WhirHonestMainRelease.selected",
     "WhirHonestMainProtection.split",
@@ -4225,6 +4266,15 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMainHeads\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainProtection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainRelease\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireForest\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireKeys\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireTrees\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireSafety\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireStream\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireSampler\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireCollector\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireBinding\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireEntry\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4868,6 +4918,15 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMainHeads '
          'FormalProof4FHE.HasteBoots.WhirHonestMainProtection '
          'FormalProof4FHE.HasteBoots.WhirHonestMainRelease '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireForest '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireKeys '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireTrees '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireSafety '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireStream '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireSampler '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireCollector '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireBinding '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireEntry '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
