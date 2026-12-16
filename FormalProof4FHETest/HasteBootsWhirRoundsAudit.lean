@@ -517,6 +517,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateTable
 import all FormalProof4FHE.HasteBoots.WhirHonestGateVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestGateMaximum
 import all FormalProof4FHE.HasteBoots.WhirHonestGateCover
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -20234,3 +20236,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostRisk.nonce' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPostRisk.nonce
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice.nine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice.nine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionPrice.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.ledger' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.ledger
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.formula' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.formula
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.distinct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.aggregate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.aggregate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.table' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletionLimit.table
