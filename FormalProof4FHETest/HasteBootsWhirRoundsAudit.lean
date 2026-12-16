@@ -466,6 +466,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWireRun
 import all FormalProof4FHE.HasteBoots.WhirHonestWireReport
 import all FormalProof4FHE.HasteBoots.WhirHonestWireFuel
 import all FormalProof4FHE.HasteBoots.WhirHonestWireRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarCut
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarFreeze
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarReader
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19463,3 +19466,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireFuel.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWireFuel.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarCut.recovered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarCut.recovered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarCut.atCut' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarCut.atCut
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFreeze.freeze' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFreeze.freeze
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFreeze.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFreeze.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarReader.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarReader.charge
