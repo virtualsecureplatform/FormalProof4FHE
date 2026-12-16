@@ -1877,6 +1877,10 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestViewOverlap.changes",
+    "WhirHonestViewOverlap.equivalent",
+    "WhirHonestViewOverlap.aliasing",
+    "WhirHonestViewOverlap.noExtra",
     "WhirHonestViewScan.guarded",
     "WhirHonestViewScan.exactView",
     "WhirHonestViewOptions.possible",
@@ -4859,6 +4863,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestViewOptions\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestViewScan\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestViewOverlap\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5637,6 +5642,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestViewOptions '
          'FormalProof4FHE.HasteBoots.WhirHonestViewScan '
+         'FormalProof4FHE.HasteBoots.WhirHonestViewOverlap '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '

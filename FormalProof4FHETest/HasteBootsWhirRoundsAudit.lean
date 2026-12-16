@@ -551,6 +551,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFeasible
 import all FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestViewOptions
 import all FormalProof4FHE.HasteBoots.WhirHonestViewScan
+import all FormalProof4FHE.HasteBoots.WhirHonestViewOverlap
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21390,3 +21391,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewScan.exactView' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestViewScan.exactView
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOverlap.changes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOverlap.changes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOverlap.equivalent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOverlap.equivalent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOverlap.aliasing' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOverlap.aliasing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOverlap.noExtra' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOverlap.noExtra
