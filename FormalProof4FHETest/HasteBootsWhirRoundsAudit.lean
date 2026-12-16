@@ -417,6 +417,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStageBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldReader
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldRows
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldDeep
+import all FormalProof4FHE.HasteBoots.WhirHonestFoldJoint
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18846,3 +18847,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldDeep.two' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldDeep.two
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldJoint.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldJoint.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldJoint.main_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldJoint.main_sound

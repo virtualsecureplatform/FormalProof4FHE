@@ -1738,6 +1738,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestFoldJoint.sound",
+    "WhirHonestFoldJoint.main_sound",
     "WhirHonestFoldDeep.two",
     "WhirHonestFoldRows.bound",
     "WhirHonestFoldReader.protect",
@@ -4130,6 +4132,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestFoldReader\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestFoldRows\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestFoldDeep\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestFoldJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4744,6 +4747,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestFoldReader '
          'FormalProof4FHE.HasteBoots.WhirHonestFoldRows '
          'FormalProof4FHE.HasteBoots.WhirHonestFoldDeep '
+         'FormalProof4FHE.HasteBoots.WhirHonestFoldJoint '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
