@@ -584,6 +584,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledTruth
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEarly
+import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
+import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
+import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -22055,3 +22058,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.outputs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.outputs
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch.sameStream' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileSearch.sameStream
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileSearch.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch.search' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileSearch.search
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfilePost.outside' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfilePost.outside
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfilePost.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfilePost.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfilePost.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfilePost.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw.combine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileDraw.combine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileDraw.bound

@@ -1877,6 +1877,14 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestProfileDraw.combine",
+    "WhirHonestProfileDraw.bound",
+    "WhirHonestProfilePost.outside",
+    "WhirHonestProfilePost.bound",
+    "WhirHonestProfilePost.fixed",
+    "WhirHonestProfileSearch.sameStream",
+    "WhirHonestProfileSearch.charge",
+    "WhirHonestProfileSearch.search",
     "WhirHonestStreamEarly.collector",
     "WhirHonestStreamEarly.agreement",
     "WhirHonestStreamEarly.actual",
@@ -5050,6 +5058,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEarly\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5861,6 +5872,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly '
+         'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
+         'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
+         'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
