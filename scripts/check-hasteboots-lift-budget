@@ -1810,6 +1810,18 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestShortRelease.formula",
+    "WhirHonestShortRelease.previous",
+    "WhirHonestShortRelease.dimensions",
+    "WhirHonestShortRelease.residual",
+    "WhirHonestShortRelease.reports",
+    "WhirHonestShortRelease.output",
+    "WhirHonestShortHistory.collector",
+    "WhirHonestShortHistory.overrun",
+    "WhirHonestShortReserve.eight",
+    "WhirHonestShortReserve.tail",
+    "WhirHonestShortReserve.output",
+    "WhirHonestShortReserve.reports",
     "WhirHonestShortCollector.retries",
     "WhirHonestShortCollector.tables",
     "WhirHonestShortCollector.series",
@@ -4598,6 +4610,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestShortScalar\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestShortCollector\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestShortReserve\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestShortHistory\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestShortRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5322,6 +5337,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPrimaryRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestShortScalar '
          'FormalProof4FHE.HasteBoots.WhirHonestShortCollector '
+         'FormalProof4FHE.HasteBoots.WhirHonestShortReserve '
+         'FormalProof4FHE.HasteBoots.WhirHonestShortHistory '
+         'FormalProof4FHE.HasteBoots.WhirHonestShortRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '
