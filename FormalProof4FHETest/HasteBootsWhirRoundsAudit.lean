@@ -537,6 +537,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestReceiptWindow
 import all FormalProof4FHE.HasteBoots.WhirHonestPrimarySize
 import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance
 import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow
+import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21152,3 +21153,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.residual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.residual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.checkedJoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.checkedJoint

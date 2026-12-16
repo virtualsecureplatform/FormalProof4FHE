@@ -1877,6 +1877,10 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestPrimaryObserved.output",
+    "WhirHonestPrimaryObserved.joint",
+    "WhirHonestPrimaryObserved.residual",
+    "WhirHonestPrimaryObserved.checkedJoint",
     "WhirHonestPrimaryWindow.output",
     "WhirHonestPrimaryWindow.reports",
     "WhirHonestPrimaryWindow.joint",
@@ -4789,6 +4793,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPrimarySize\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5553,6 +5558,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPrimarySize '
          'FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance '
          'FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow '
+         'FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
