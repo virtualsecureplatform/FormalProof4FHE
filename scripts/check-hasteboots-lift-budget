@@ -1738,6 +1738,13 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestScalarRisk.selected",
+    "WhirHonestScalarSelection.both",
+    "WhirHonestScalarSelection.selected",
+    "WhirHonestScalarSchedule.all",
+    "WhirHonestScalarTests.localTrial",
+    "WhirHonestScalarTests.alpha",
+    "WhirHonestScalarTests.gamma",
     "WhirHonestScalarReader.charge",
     "WhirHonestScalarFreeze.freeze",
     "WhirHonestScalarFreeze.fixed",
@@ -4329,6 +4336,10 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarFreeze\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarReader\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestScalarTests\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestScalarSchedule\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestScalarSelection\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestScalarRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4995,6 +5006,10 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestScalarCut '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarFreeze '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarReader '
+         'FormalProof4FHE.HasteBoots.WhirHonestScalarTests '
+         'FormalProof4FHE.HasteBoots.WhirHonestScalarSchedule '
+         'FormalProof4FHE.HasteBoots.WhirHonestScalarSelection '
+         'FormalProof4FHE.HasteBoots.WhirHonestScalarRisk '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

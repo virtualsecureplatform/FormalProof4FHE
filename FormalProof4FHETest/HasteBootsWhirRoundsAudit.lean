@@ -469,6 +469,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWireRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarCut
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarFreeze
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarReader
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarTests
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarSchedule
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19486,3 +19490,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarReader.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarReader.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarTests.localTrial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarTests.localTrial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarTests.alpha' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarTests.alpha
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarTests.gamma' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarTests.gamma
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSchedule.all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSchedule.all
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSelection.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSelection.both
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSelection.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSelection.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRisk.selected
