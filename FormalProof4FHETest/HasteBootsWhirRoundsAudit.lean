@@ -540,6 +540,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow
 import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved
 import all FormalProof4FHE.HasteBoots.WhirHonestLocalScope
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims
+import all FormalProof4FHE.HasteBoots.WhirHonestClaimBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21203,3 +21204,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.cleanRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.cleanRun
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.family' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.family
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.coveredChoice' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.coveredChoice
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.cleanLimit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.cleanLimit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.finiteMenu' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.finiteMenu
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.binary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestClaimBudget.binary

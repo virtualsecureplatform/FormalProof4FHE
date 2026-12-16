@@ -1877,6 +1877,11 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestClaimBudget.family",
+    "WhirHonestClaimBudget.coveredChoice",
+    "WhirHonestClaimBudget.cleanLimit",
+    "WhirHonestClaimBudget.finiteMenu",
+    "WhirHonestClaimBudget.binary",
     "WhirHonestAdaptiveClaims.simultaneous",
     "WhirHonestAdaptiveClaims.proxyBound",
     "WhirHonestAdaptiveClaims.localBound",
@@ -4804,6 +4809,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLocalScope\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestClaimBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5571,6 +5577,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved '
          'FormalProof4FHE.HasteBoots.WhirHonestLocalScope '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims '
+         'FormalProof4FHE.HasteBoots.WhirHonestClaimBudget '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
