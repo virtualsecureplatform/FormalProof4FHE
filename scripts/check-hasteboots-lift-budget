@@ -1738,6 +1738,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestMainSelection.left",
+    "WhirHonestMainSelection.right",
+    "WhirHonestMainSelection.both",
     "WhirHonestMainSchedule.charge",
     "WhirHonestMainSchedule.all",
     "WhirHonestMainTrial.finite_trial",
@@ -4196,6 +4199,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestOuterCost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainTrial\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainSchedule\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMainSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4832,6 +4836,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestOuterCost '
          'FormalProof4FHE.HasteBoots.WhirHonestMainTrial '
          'FormalProof4FHE.HasteBoots.WhirHonestMainSchedule '
+         'FormalProof4FHE.HasteBoots.WhirHonestMainSelection '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

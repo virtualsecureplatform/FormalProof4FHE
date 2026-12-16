@@ -439,6 +439,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestOuterSelector
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterCost
 import all FormalProof4FHE.HasteBoots.WhirHonestMainTrial
 import all FormalProof4FHE.HasteBoots.WhirHonestMainSchedule
+import all FormalProof4FHE.HasteBoots.WhirHonestMainSelection
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19044,3 +19045,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainSchedule.all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMainSchedule.all
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainSelection.left' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainSelection.left
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainSelection.right' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainSelection.right
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainSelection.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainSelection.both
