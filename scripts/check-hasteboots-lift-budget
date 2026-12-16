@@ -1738,6 +1738,10 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestStageSelection.left",
+    "WhirHonestStageSelection.right",
+    "WhirHonestStageSelection.protect",
+    "WhirHonestStageSelection.pair",
     "WhirHonestStagePairBound.bound",
     "WhirHonestStagePrefix.early",
     "WhirHonestStagePrefix.fresh",
@@ -4114,6 +4118,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStagePrefix\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStagePairBound\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStageSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4723,6 +4728,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage '
          'FormalProof4FHE.HasteBoots.WhirHonestStagePrefix '
          'FormalProof4FHE.HasteBoots.WhirHonestStagePairBound '
+         'FormalProof4FHE.HasteBoots.WhirHonestStageSelection '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
