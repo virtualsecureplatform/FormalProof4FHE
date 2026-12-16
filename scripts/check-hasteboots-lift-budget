@@ -1734,6 +1734,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestCosetLaw.uniform",
+    "WhirHonestCosetLaw.agreement",
     "WhirHonestCosetSteps.fresh",
     "WhirHonestCosetSearch.result",
     "WhirHonestCosetSearch.history",
@@ -3889,6 +3891,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCosetFrame\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCosetSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCosetSteps\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCosetLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4447,6 +4450,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCosetFrame '
          'FormalProof4FHE.HasteBoots.WhirHonestCosetSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestCosetSteps '
+         'FormalProof4FHE.HasteBoots.WhirHonestCosetLaw '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

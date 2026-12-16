@@ -361,6 +361,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNonceMode
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetFrame
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetSteps
+import all FormalProof4FHE.HasteBoots.WhirHonestCosetLaw
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17899,7 +17900,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.shortlist
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.blank' does not depend on any axioms -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.blank' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.blank
 
@@ -17911,11 +17912,11 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.seq
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.watched' does not depend on any axioms -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.watched' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.watched
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.logged' does not depend on any axioms -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.logged' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.logged
 
@@ -18050,3 +18051,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetSteps.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetSteps.fresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetLaw.uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetLaw.uniform
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetLaw.agreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetLaw.agreement
