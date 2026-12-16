@@ -407,6 +407,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveEntry
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSource
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18696,3 +18697,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry.state
