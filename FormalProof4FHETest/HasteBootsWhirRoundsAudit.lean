@@ -422,6 +422,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFoldGuard
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldStage
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldRecovery
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestFoldBudget
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18883,3 +18884,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldSelection.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldSelection.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldBudget.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldBudget.selected
