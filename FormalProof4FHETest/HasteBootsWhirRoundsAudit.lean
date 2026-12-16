@@ -526,6 +526,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWideStage
 import all FormalProof4FHE.HasteBoots.WhirHonestWideOutput
 import all FormalProof4FHE.HasteBoots.WhirHonestWideReports
 import all FormalProof4FHE.HasteBoots.WhirHonestWideGate
+import all FormalProof4FHE.HasteBoots.WhirHonestWideInstalled
+import all FormalProof4FHE.HasteBoots.WhirHonestWideSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20678,3 +20680,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideOutput.acceptedSizes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWideOutput.acceptedSizes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.extra_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.extra_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.overrun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.overrun
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.dimensions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.dimensions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.tighter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.tighter
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.auditOutput' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideInstalled.auditOutput
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideSelection.installedOutput' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideSelection.installedOutput
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideSelection.selectorOutput' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideSelection.selectorOutput
