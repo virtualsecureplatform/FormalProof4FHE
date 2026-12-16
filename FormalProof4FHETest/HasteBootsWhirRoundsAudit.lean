@@ -559,6 +559,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLiveCheck
 import all FormalProof4FHE.HasteBoots.WhirHonestLiveRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestLiveTrace
 import all FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamCache
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21590,3 +21591,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.rare' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum.rare
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCache.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCache.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCache.exactReplay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCache.exactReplay
