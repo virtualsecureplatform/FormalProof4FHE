@@ -18553,3 +18553,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBooks.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBooks.protect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blockedFor' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blockedFor
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.laterFresh' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.laterFresh

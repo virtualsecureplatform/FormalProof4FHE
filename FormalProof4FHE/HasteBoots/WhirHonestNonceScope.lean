@@ -134,14 +134,14 @@ theorem coset {p : Program A} (ok : Separated p) (w : World) (tr : Transcript)
       exact cleanInput.2
     · cases e
 
-theorem scalarFresh {p : Program A} (ok : Guarded p) (w : World) (pr : Digest)
-    (tag pre : Input) (h : pre.head? = some 0)
-    (label : tag = WhirSharedSumcheck.alphaTag ∨ tag = WhirSharedSumcheck.gammaTag) :
+private theorem omitKey {p : Program A} (ok : Guarded p) (w : World) (pr : Digest)
+    (tag pre : Input)
+    (blocked : ¬ WhirHonestScalarFrame.clear (WhirRowSearch.streamKey pr tag pre)) :
     WhirRowSearch.streamKey pr tag pre ∉ keys (WhirLifetimeSearch.path p w) := by
   intro mem
   obtain ⟨o,m,e⟩ := List.mem_filterMap.mp mem
   have cleanInput := ok (shared w) o m
-  apply WhirHonestScalarFrame.blocked pr tag pre h label
+  apply blocked
   cases o with
   | start => cases e
   | output x i xs | hash x xs =>
@@ -150,6 +150,17 @@ theorem scalarFresh {p : Program A} (ok : Guarded p) (w : World) (pr : Digest)
     · rw [← Option.some.inj e]
       exact cleanInput.2
     · cases e
+
+theorem laterFresh {p : Program A} (ok : Guarded p) (w : World) (pr : Digest)
+    (tag pre : Input) (h : pre.head? = some 0) (label : WhirHonestScalarFrame.later tag) :
+    WhirRowSearch.streamKey pr tag pre ∉ keys (WhirLifetimeSearch.path p w) :=
+  omitKey ok w pr tag pre (WhirHonestScalarFrame.blockedFor pr tag pre h label)
+
+theorem scalarFresh {p : Program A} (ok : Guarded p) (w : World) (pr : Digest)
+    (tag pre : Input) (h : pre.head? = some 0)
+    (label : tag = WhirSharedSumcheck.alphaTag ∨ tag = WhirSharedSumcheck.gammaTag) :
+    WhirRowSearch.streamKey pr tag pre ∉ keys (WhirLifetimeSearch.path p w) :=
+  omitKey ok w pr tag pre (WhirHonestScalarFrame.blocked pr tag pre h label)
 
 private theorem receiptClear (xs : Input) :
     let x := utf8 "HasteBoots consumed field bytes v1" ++ xs
