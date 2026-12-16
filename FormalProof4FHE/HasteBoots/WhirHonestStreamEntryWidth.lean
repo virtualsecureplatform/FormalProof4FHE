@@ -39,32 +39,35 @@ variable {X : Type} (p : Program X) (s : Schema) (a : Advice) (l : Layout)
 
 def route (x : X) := request s (r x) a l (g x) i
 
-def entries (d : Digest) :=
-  ((logs (record p)).filter fun t => ∃ w, chosen p t = value p w ∧
+/- Count only runs selected by this predicate on the public preparation output. -/
+variable (keep : X → Prop)
+
+def entriesOn (d : Digest) :=
+  ((logs (record p)).filter fun t => ∃ w, chosen p t = value p w ∧ keep (value p w) ∧
     value (first s a l) w = d ∧ value (program p (route s a l i r g)) w ≠ none).image
       fun t => r (chosen p t) d
 
-def headers (e : Entry s) (rs : Roots) :=
-  ((logs (record p)).filter fun t => ∃ w, chosen p t = value p w ∧
+def headersOn (e : Entry s) (rs : Roots) :=
+  ((logs (record p)).filter fun t => ∃ w, chosen p t = value p w ∧ keep (value p w) ∧
     roots (route s a l i r g (value p w)) w = rs ∧ r (value p w) (rs 0) = e ∧
     value (program p (route s a l i r g)) w ≠ none).image fun t => g (chosen p t) rs
 
-def depth (d : Digest) (e : Entry s) :=
+def depthOn (d : Digest) (e : Entry s) :=
   Finset.univ.sup fun rs : Roots =>
-    if rs 0 = d then (headers p s a l i r g e rs).card else 0
+    if rs 0 = d then (headersOn p s a l i r g keep e rs).card else 0
 
-def slots (d : Digest) := (entries p s a l i r g d).sigma fun e =>
-  Finset.range (depth p s a l i r g d e)
+def slotsOn (d : Digest) := (entriesOn p s a l i r g keep d).sigma fun e =>
+  Finset.range (depthOn p s a l i r g keep d e)
 
-def width := Finset.univ.sup fun d => (slots p s a l i r g d).card
+def widthOn := Finset.univ.sup fun d => (slotsOn p s a l i r g keep d).card
 
 private theorem member_le {A : Type} [Fintype A] (f : A → ℕ) (x : A) :
     f x ≤ Finset.univ.sup f := Finset.le_sup (f := f) (Finset.mem_univ x)
 
-theorem charge (d : Digest) :
-    (slots p s a l i r g d).card =
-      ∑ e ∈ entries p s a l i r g d, depth p s a l i r g d e := by
-  simp only [slots,Finset.card_sigma,Finset.card_range]
+theorem chargeOn (d : Digest) :
+    (slotsOn p s a l i r g keep d).card =
+      ∑ e ∈ entriesOn p s a l i r g keep d, depthOn p s a l i r g keep d e := by
+  simp only [slotsOn,Finset.card_sigma,Finset.card_range]
 
 def atRank {A : Type} (b : Finset A) (fallback : A) (j : ℕ) : A :=
   if h : j < b.card then (b.equivFin.symm ⟨j,h⟩).val else fallback
@@ -77,19 +80,19 @@ private theorem find {A : Type} (b : Finset A) (fallback x : A) (mem : x ∈ b) 
   rw [atRank,dite_eq_left j.isLt]
   exact congrArg Subtype.val (b.equivFin.symm_apply_apply y)
 
-def slot (j : ℕ) (d : Digest) :=
-  atRank (slots p s a l i r g d) ⟨r (value p (fun _ => 0)) d,0⟩ j
+def slotOn (j : ℕ) (d : Digest) :=
+  atRank (slotsOn p s a l i r g keep d) ⟨r (value p (fun _ => 0)) d,0⟩ j
 
-def field (j : ℕ) (rs : Roots) :=
-  let y := slot p s a l i r g j (rs 0)
-  atRank (headers p s a l i r g y.1 rs) (g (value p (fun _ => 0)) rs) y.2
+def fieldOn (j : ℕ) (rs : Roots) :=
+  let y := slotOn p s a l i r g keep j (rs 0)
+  atRank (headersOn p s a l i r g keep y.1 rs) (g (value p (fun _ => 0)) rs) y.2
 
-def fixedRequest (j : ℕ) := request s (fun d => (slot p s a l i r g j d).1) a l
-  (field p s a l i r g j) i
+def fixedRequestOn (j : ℕ) := request s (fun d => (slotOn p s a l i r g keep j d).1) a l
+  (fieldOn p s a l i r g keep j) i
 
-theorem cover (w : World) (u : Fixed)
-    (hit : value (program p (route s a l i r g)) w = some u) :
-    ∃ j : Fin (width p s a l i r g), value (audit (fixedRequest p s a l i r g j.val)) w = some u := by
+theorem coverOn (w : World) (u : Fixed)
+    (hk : keep (value p w)) (hit : value (program p (route s a l i r g)) w = some u) :
+    ∃ j : Fin (widthOn p s a l i r g keep), value (audit (fixedRequestOn p s a l i r g keep j.val)) w = some u := by
   let x := value p w
   let b := route s a l i r g x
   let rs := roots b w
@@ -98,52 +101,77 @@ theorem cover (w : World) (u : Fixed)
   have hd : d = value (first s a l) w :=
     WhirHonestStreamEntryMenu.rowZero s (r x) a l (g x) i w
   have ok := Option.ne_none_iff_exists'.mpr ⟨u,hit⟩
-  have he : e ∈ entries p s a l i r g d :=
+  have he : e ∈ entriesOn p s a l i r g keep d :=
     Finset.mem_image.mpr ⟨_,Finset.mem_filter.mpr ⟨WhirLifetimeSearch.member p w,
-      w,WhirLifetimeSearch.value p w,hd.symm,ok⟩,
+      w,WhirLifetimeSearch.value p w,hk,hd.symm,ok⟩,
       congrArg (fun z => r z d) (WhirLifetimeSearch.value p w)⟩
-  have hh : g x rs ∈ headers p s a l i r g e rs :=
+  have hh : g x rs ∈ headersOn p s a l i r g keep e rs :=
     Finset.mem_image.mpr ⟨_,Finset.mem_filter.mpr ⟨WhirLifetimeSearch.member p w,
-      w,WhirLifetimeSearch.value p w,rfl,rfl,ok⟩,
+      w,WhirLifetimeSearch.value p w,hk,rfl,rfl,ok⟩,
       congrArg (fun z => g z rs) (WhirLifetimeSearch.value p w)⟩
   obtain ⟨n,hn,readHeader⟩ := find _ (g (value p (fun _ => 0)) rs) _ hh
-  have le : (headers p s a l i r g e rs).card ≤ depth p s a l i r g d e := by
+  have le : (headersOn p s a l i r g keep e rs).card ≤ depthOn p s a l i r g keep d e := by
     have h := member_le (fun z : Roots =>
-      if z 0 = d then (headers p s a l i r g e z).card else 0) rs
+      if z 0 = d then (headersOn p s a l i r g keep e z).card else 0) rs
     rw [ite_eq_left (show rs 0 = d from rfl)] at h
     exact h
-  have mem : ⟨e,n⟩ ∈ slots p s a l i r g d :=
+  have mem : ⟨e,n⟩ ∈ slotsOn p s a l i r g keep d :=
     Finset.mem_sigma.mpr ⟨he,Finset.mem_range.mpr (hn.trans_le le)⟩
   obtain ⟨j,hj,readSlot⟩ := find _ ⟨r (value p (fun _ => 0)) d,0⟩ _ mem
-  have hw : (slots p s a l i r g d).card ≤ width p s a l i r g :=
-    member_le (fun z => (slots p s a l i r g z).card) d
+  have hw : (slotsOn p s a l i r g keep d).card ≤ widthOn p s a l i r g keep :=
+    member_le (fun z => (slotsOn p s a l i r g keep z).card) d
   refine ⟨⟨j,hj.trans_le hw⟩,?_⟩
-  have hslot : slot p s a l i r g j d = ⟨e,n⟩ := readSlot
-  have hfield : field p s a l i r g j rs = g x rs := by
-    unfold field
+  have hslot : slotOn p s a l i r g keep j d = ⟨e,n⟩ := readSlot
+  have hfield : fieldOn p s a l i r g keep j rs = g x rs := by
+    unfold fieldOn
     rw [hslot]
     exact readHeader
   have hentry : r x (value (first s a l) w) =
-      (slot p s a l i r g j (value (first s a l) w)).1 := by
+      (slotOn p s a l i r g keep j (value (first s a l) w)).1 := by
     rw [← hd,hslot]
   rw [program,result] at hit
-  exact ((WhirHonestStreamHeaders.localize b (field p s a l i r g j) w hfield.symm).trans
-    (localize a l w s (r x) (fun z => (slot p s a l i r g j z).1)
-      (field p s a l i r g j) i hentry)).symm.trans hit
+  exact ((WhirHonestStreamHeaders.localize b (fieldOn p s a l i r g keep j) w hfield.symm).trans
+    (localize a l w s (r x) (fun z => (slotOn p s a l i r g keep j z).1)
+      (fieldOn p s a l i r g keep j) i hentry)).symm.trans hit
+
+theorem transferOn (bad : Fixed → World → Prop) (ε : ENNReal)
+    (bound : ∀ b, law (failure bad (audit b)) ≤ ε) :
+    law ({w | keep (value p w)} ∩ failure bad (program p (route s a l i r g))) ≤ widthOn p s a l i r g keep * ε := by
+  let eventAt := fun j : Fin (widthOn p s a l i r g keep) =>
+    failure bad (audit (fixedRequestOn p s a l i r g keep j.val))
+  refine (measure_mono ?_).trans ((measure_iUnion_le eventAt).trans ?_)
+  · rintro w ⟨hk,u,h,no⟩
+    obtain ⟨j,hj⟩ := coverOn p s a l i r g keep w u hk h
+    exact Set.mem_iUnion.mpr ⟨j,u,hj,no⟩
+  rw [tsum_fintype]
+  simpa only [Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul] using
+    Finset.sum_le_sum (s := Finset.univ) (fun j : Fin (widthOn p s a l i r g keep) => fun _ =>
+      bound (fixedRequestOn p s a l i r g keep j.val))
+
+abbrev entries := entriesOn p s a l i r g (fun _ => True)
+abbrev headers := headersOn p s a l i r g (fun _ => True)
+abbrev depth := depthOn p s a l i r g (fun _ => True)
+abbrev slots := slotsOn p s a l i r g (fun _ => True)
+abbrev width := widthOn p s a l i r g (fun _ => True)
+abbrev slot := slotOn p s a l i r g (fun _ => True)
+abbrev field := fieldOn p s a l i r g (fun _ => True)
+abbrev fixedRequest := fixedRequestOn p s a l i r g (fun _ => True)
+
+theorem charge (d : Digest) :
+    (slots p s a l i r g d).card =
+      ∑ e ∈ entries p s a l i r g d, depth p s a l i r g d e :=
+  chargeOn p s a l i r g (fun _ => True) d
+
+theorem cover (w : World) (u : Fixed)
+    (hit : value (program p (route s a l i r g)) w = some u) :
+    ∃ j : Fin (width p s a l i r g), value (audit (fixedRequest p s a l i r g j.val)) w = some u :=
+  coverOn p s a l i r g (fun _ => True) w u trivial hit
 
 theorem transfer (bad : Fixed → World → Prop) (ε : ENNReal)
     (bound : ∀ b, law (failure bad (audit b)) ≤ ε) :
     law (failure bad (program p (route s a l i r g))) ≤ width p s a l i r g * ε := by
-  let eventAt := fun j : Fin (width p s a l i r g) =>
-    failure bad (audit (fixedRequest p s a l i r g j.val))
-  refine (measure_mono ?_).trans ((measure_iUnion_le eventAt).trans ?_)
-  · rintro w ⟨u,h,no⟩
-    obtain ⟨j,hj⟩ := cover p s a l i r g w u h
-    exact Set.mem_iUnion.mpr ⟨j,u,hj,no⟩
-  rw [tsum_fintype]
-  simpa only [Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul] using
-    Finset.sum_le_sum (s := Finset.univ) (fun j : Fin (width p s a l i r g) => fun _ =>
-      bound (fixedRequest p s a l i r g j.val))
+  simpa only [Set.ofPred_true,Set.univ_inter] using
+    transferOn p s a l i r g (fun _ => True) bad ε bound
 
 theorem statement :
     law (loss (program p (route s a l i r g))) ≤ width p s a l i r g * (1 / 2^78) :=

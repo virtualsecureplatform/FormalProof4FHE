@@ -23140,3 +23140,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.chargeOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.chargeOn
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.coverOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.coverOn
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.transferOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.transferOn
