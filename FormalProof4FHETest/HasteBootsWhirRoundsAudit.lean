@@ -505,6 +505,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWindowMatched
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowReport
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowStages
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowRelease
+import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19974,3 +19975,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowRelease.anyLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowRelease.anyLayout
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun.included' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun.included
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun.transfer
