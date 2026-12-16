@@ -18727,3 +18727,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage.protect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.forget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.forget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.earlyDraw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.earlyDraw
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.stageFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.stageFresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.earlyChild' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.earlyChild

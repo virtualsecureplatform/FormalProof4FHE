@@ -231,8 +231,79 @@ theorem guardedDraw (pr : Digest) (fuel : ℕ) (tag pre : Input)
   scalarScope pr fuel tag pre (fun tr long =>
     ⟨longField tr tag long,WhirHonestScalarFrame.field tr tag h⟩) receiptClear
 
-theorem child (pr : Digest) (p : WhirDeltaParent.Parent) :
-    Guarded (WhirDeltaExecution.beginChild pr p) := by
+open WhirHonestScalarFrame (frame)
+
+/-- Reserve the stage challenge labels until the lookup producer finishes. -/
+def stagePair (x : Input) :=
+  (x.reverse[47]?,x.reverse[32]?) ∈
+    ([(some 100,some 49),(some 101,some 49),(some 68,some 97),(some 99,some 50),
+      (some 45,some 114)] : List (Option Byte × Option Byte))
+
+def earlyLabel (tag : Input) := WhirHonestScalarFrame.allowed tag ∧ ¬ stagePair (frame tag)
+
+def beforeStage (x : Input) := x.head? ≠ some 0 ∨ x.reverse[7]? ≠ some 4 ∨ ¬ stagePair x
+
+abbrev Early (p : Program A) := Scoped (fun x =>
+  (outsideTrials x ∧ WhirHonestScalarFrame.clear x) ∧ beforeStage x) p
+
+theorem forget {p : Program A} (ok : Early p) : Guarded p := by
+  intro w o m
+  have h := ok w o m
+  cases o with
+  | start => trivial
+  | output | hash => exact h.1
+
+private theorem trailing (pre tag : Input) (long : 47 < (frame tag).length) :
+    stagePair (pre ++ frame tag) ↔ stagePair (frame tag) := by
+  unfold stagePair
+  rw [List.reverse_append,List.getElem?_append_left (by simpa using long),
+    List.getElem?_append_left (by simp only [List.length_reverse]; omega)]
+
+private theorem earlyReceipt (xs : Input) :
+    let x := utf8 "HasteBoots consumed field bytes v1" ++ xs
+    (outsideTrials x ∧ WhirHonestScalarFrame.clear x) ∧ beforeStage x :=
+  ⟨receiptClear _,Or.inl fun eq => (by decide : (some (72 : Byte)) ≠ some 0) eq⟩
+
+theorem earlyDraw (pr : Digest) (fuel : ℕ) (tag pre : Input)
+    (h : earlyLabel tag) : Early (scalar pr fuel tag pre) := by
+  refine scalarScope pr fuel tag pre ?_ earlyReceipt
+  intro tr long
+  refine ⟨⟨longField tr tag long,WhirHonestScalarFrame.field tr tag h.1⟩,Or.inr (Or.inr ?_)⟩
+  exact fun hit => h.2 ((trailing tr.input tag h.1.1).mp hit)
+
+def reserved (tag : Input) := 47 < (frame tag).length ∧
+  (frame tag).reverse[7]? = some 4 ∧ stagePair (frame tag)
+
+theorem stageFresh {p : Program A} (ok : Early p) (w : World) (pr : Digest)
+    (tag pre : Input) (head : pre.head? = some 0) (label : reserved tag) :
+    WhirRowSearch.streamKey pr tag pre ∉ keys (WhirLifetimeSearch.path p w) := by
+  intro mem
+  obtain ⟨o,m,e⟩ := List.mem_filterMap.mp mem
+  have cleanInput := ok (shared w) o m
+  have h : beforeStage (WhirRowSearch.streamKey pr tag pre) := by
+    cases o with
+    | start => cases e
+    | output x i xs | hash x xs =>
+      change (if 0 < xs.length then some x else none) = some (WhirRowSearch.streamKey pr tag pre) at e
+      split at e
+      · rw [← Option.some.inj e]
+        exact cleanInput.2
+      · cases e
+  let tr := NativeExtensionRequest.prepare (TypedFieldRequest.prepare ⟨pre,pr⟩ .scalar) 4 7
+  change beforeStage (tr.input ++ frame tag) at h
+  obtain ⟨long,count,matchTag⟩ := label
+  rcases h with bad|bad|bad
+  · apply bad
+    cases pre with
+    | nil => cases head
+    | cons => exact head
+  · apply bad
+    rw [List.reverse_append,List.getElem?_append_left (by simp only [List.length_reverse]; omega)]
+    exact count
+  · exact bad ((trailing tr.input tag long).mpr matchTag)
+
+theorem earlyChild (pr : Digest) (p : WhirDeltaParent.Parent) :
+    Early (WhirDeltaExecution.beginChild pr p) := by
   unfold WhirDeltaExecution.beginChild
   apply chain _ (fun _ => blank _)
   intro w o mem
@@ -245,16 +316,25 @@ theorem child (pr : Digest) (p : WhirDeltaParent.Parent) :
   have len : (WhirDeltaParent.label).length = 35 := by decide +kernel
   rcases mem with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · trivial
-  · refine ⟨⟨Or.inl ?_,WhirHonestCosetFrame.child _⟩,WhirHonestScalarFrame.child _⟩
-    simp only [absorb,List.length_append,TranscriptFrame.encode_length,len]
-    omega
+  · refine ⟨⟨⟨Or.inl ?_,WhirHonestCosetFrame.child _⟩,WhirHonestScalarFrame.child _⟩,Or.inr (Or.inl ?_)⟩
+    · simp only [absorb,List.length_append,TranscriptFrame.encode_length,len]
+      omega
+    · unfold absorb
+      rw [List.reverse_append,List.getElem?_append_left (by decide +kernel)]
+      decide +kernel
   · trivial
-  · refine ⟨⟨Or.inl ?_,WhirHonestCosetFrame.checkpoint _⟩,WhirHonestScalarFrame.checkpoint _⟩
-    simp only [absorb,List.length_append,TranscriptFrame.encode_length,len]
-    omega
+  · refine ⟨⟨⟨Or.inl ?_,WhirHonestCosetFrame.checkpoint _⟩,WhirHonestScalarFrame.checkpoint _⟩,Or.inr (Or.inl ?_)⟩
+    · simp only [absorb,List.length_append,TranscriptFrame.encode_length,len]
+      omega
+    · unfold absorb
+      rw [List.reverse_append,List.getElem?_append_left (by decide +kernel)]
+      decide +kernel
   · trivial
   · trivial
-  · exact receiptClear _
+  · exact earlyReceipt _
+
+theorem child (pr : Digest) (p : WhirDeltaParent.Parent) :
+    Guarded (WhirDeltaExecution.beginChild pr p) := forget (earlyChild pr p)
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestNonceScope
