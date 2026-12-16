@@ -528,6 +528,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWideReports
 import all FormalProof4FHE.HasteBoots.WhirHonestWideGate
 import all FormalProof4FHE.HasteBoots.WhirHonestWideInstalled
 import all FormalProof4FHE.HasteBoots.WhirHonestWideSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestWideReserve
+import all FormalProof4FHE.HasteBoots.WhirHonestWideRegistry
+import all FormalProof4FHE.HasteBoots.WhirHonestWideStages
+import all FormalProof4FHE.HasteBoots.WhirHonestWideEvidence
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20720,3 +20724,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideSelection.selectorOutput' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWideSelection.selectorOutput
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideReserve.books' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideReserve.books
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideReserve.checks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideReserve.checks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideRegistry.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideRegistry.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideRegistry.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideRegistry.state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideRegistry.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideRegistry.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideStages.protectedRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideStages.protectedRun
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideEvidence.groups' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideEvidence.groups
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideEvidence.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideEvidence.certified
