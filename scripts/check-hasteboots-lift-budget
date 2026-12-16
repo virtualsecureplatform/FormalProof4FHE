@@ -1940,6 +1940,24 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamDomain.execution",
+    "WhirHonestStreamDomain.commands",
+    "WhirHonestStreamDomain.disjoint",
+    "WhirHonestStreamDomain.separated",
+    "WhirHonestStreamDomain.isolated",
+    "WhirHonestStreamScreen.bounded",
+    "WhirHonestStreamScreen.fresh",
+    "WhirHonestStreamScreen.original",
+    "WhirHonestStreamScreen.sameLog",
+    "WhirHonestStreamScreen.decision",
+    "WhirHonestStreamScreen.checked",
+    "WhirHonestStreamExposure.localBound",
+    "WhirHonestStreamExposure.weighted",
+    "WhirHonestStreamVerdict.selected",
+    "WhirHonestStreamVerdict.determined",
+    "WhirHonestStreamVerdict.risk",
+    "WhirHonestStreamVerdict.returned",
+    "WhirHonestStreamVerdict.certified",
     "WhirHonestStreamPrelude.guard",
     "WhirHonestStreamPrelude.streams",
     "WhirHonestStreamPrelude.output",
@@ -5174,6 +5192,10 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamDesign\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamRouting\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamVerdict\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamExposure\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamScreen\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamDomain\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6012,6 +6034,10 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamDesign '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamRouting '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamVerdict '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamExposure '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamScreen '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamDomain '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
