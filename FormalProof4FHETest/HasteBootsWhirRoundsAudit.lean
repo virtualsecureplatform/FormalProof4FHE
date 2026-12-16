@@ -632,6 +632,15 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaKeys
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaCount
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFront
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontChecks
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBooks
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontStages
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontEvidence
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
@@ -23215,3 +23224,111 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaCount.reachable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaCount.reachable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.first
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.costPair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.costPair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.common' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.common
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.projected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.projected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.selectedJob' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.selectedJob
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.clean' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.clean
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFront.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFront.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontChecks.stages' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontChecks.stages
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontChecks.folds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontChecks.folds
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot.captured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot.captured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot.rootAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot.rootAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot.groups' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot.groups
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBooks.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBooks.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontStages.combined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontStages.combined
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontEvidence.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontEvidence.certified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass.resize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass.resize
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass.restore' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPass.restore
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget.costed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget.costed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget.dimensions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget.dimensions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget.short' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget.short
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw.certificate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw.certificate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw.statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw.statement
