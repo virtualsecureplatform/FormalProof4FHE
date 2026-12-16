@@ -335,6 +335,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQueryTape
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryDraw
 import all FormalProof4FHE.HasteBoots.WhirHonestQuerySampling
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryCompletion
+import all FormalProof4FHE.HasteBoots.WhirHonestLogCount
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17636,3 +17637,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryCompletion.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryCompletion.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogCount.scaled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLogCount.scaled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogCount.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLogCount.threshold
