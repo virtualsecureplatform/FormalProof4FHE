@@ -506,6 +506,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWindowReport
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowStages
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun
+import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease
+import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19987,3 +19989,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRun.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.tests' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.tests
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.preflight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.preflight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.unrounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.unrounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.anyLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease.anyLayout
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput.residual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput.residual
