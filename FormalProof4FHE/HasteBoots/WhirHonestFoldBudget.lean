@@ -72,8 +72,9 @@ private theorem same (c d : Config 15 2 13 106 a) (eq : c.w = d.w) :
   rfl
 
 set_option maxHeartbeats 500000 in
-theorem selected (first : FirstOnly l) (guard : preflight u.base = true) :
+theorem aligned (guard : preflight u.base = true) :
     ∃ e : Set World, law e + (u.base.budget : ENNReal) * (1 / 2^135) ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+      WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
       let st := answer (collectState u recipes space aux l fields) w
       let c := configuration u recipes space fields posL posR st
       valid u recipes space aux l fields posL posR w (actual u recipes space fields st) ∧
@@ -88,12 +89,12 @@ theorem selected (first : FirstOnly l) (guard : preflight u.base = true) :
   let ref := configuration u recipes space fields posL posR
   have hq := ((WhirGuardedWitness.exact_check u.base.l u.base.z u.base.d
     u.base.budget u.base.n).mp guard).1
-  obtain ⟨e,se,he⟩ := WhirHonestStageBudget.selected u recipes space aux l fields posL posR first guard
+  obtain ⟨e,se,he⟩ := WhirHonestStageBudget.aligned u recipes space aux l fields posL posR guard
   obtain ⟨f,sf,hf⟩ := WhirHonestFoldSelection.pair u recipes space aux l fields
     (step u.base.k) joint q u.base.d u.base.ctx u.base.index (ref seed)
   refine ⟨e ∪ f,price (hq.trans (by decide)) se sf,?_⟩
-  intro w out st c
-  obtain ⟨v,h⟩ := he w (fun a => out (.inl a))
+  intro w out matchRoot st c
+  obtain ⟨v,h⟩ := he w (fun a => out (.inl a)) matchRoot
   refine ⟨v,h,?_⟩
   have eq := same u recipes space aux l fields posL posR (ref seed) c
     ((WhirHonestStageBudget.generator u recipes space fields posL posR seed).trans
@@ -102,6 +103,17 @@ theorem selected (first : FirstOnly l) (guard : preflight u.base = true) :
   intro x hit
   exact hf w (fun a => out (.inr a))
     (WhirHonestStageBudget.length u.base.pow18 u.base.d u.base.ctx q pre choose w x hit)
+
+theorem selected (first : FirstOnly l) (guard : preflight u.base = true) :
+    ∃ e : Set World, law e + (u.base.budget : ENNReal) * (1 / 2^135) ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+      let st := answer (collectState u recipes space aux l fields) w
+      let c := configuration u recipes space fields posL posR st
+      valid u recipes space aux l fields posL posR w (actual u recipes space fields st) ∧
+      WhirHonestStageBudget.stage u recipes space aux l fields posL posR c w ∧
+      stage u recipes space aux l fields posL posR c w := by
+  obtain ⟨e,cost,good⟩ := aligned u recipes space aux l fields posL posR guard
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestFoldBudget

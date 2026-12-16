@@ -137,25 +137,34 @@ def Protected (w : World) :=
     (collectState u recipes space aux l fields) (select u recipes space fields posL posR))
     u.base.budget u.base.d u.base.ctx w
 
-theorem selected (first : WhirHonestRecipeSelection.FirstOnly l)
-    (guard : WhirHonestQueryState.preflight u.base = true) :
+theorem aligned (guard : WhirHonestQueryState.preflight u.base = true) :
     ∃ e : Set World, law e ≤ 1 / 2^81 ∧
-      ∀ w ∉ e, Protected u recipes space aux l fields posL posR w := by
+      ∀ w ∉ e,
+      WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
+      Protected u recipes space aux l fields posL posR w := by
   let _ := u.base.nz
   let pre := collectState u recipes space aux l fields
   let sel := select u recipes space fields posL posR
   let start := program u.base.pow18 u.base.d u.base.ctx u.base.budget pre sel
   have hq := ((WhirGuardedWitness.exact_check u.base.l u.base.z u.base.d
     u.base.budget u.base.n).mp guard).1
-  obtain ⟨e,se,he⟩ := WhirHonestFoldBudget.selected u recipes space aux l fields posL posR first guard
+  obtain ⟨e,se,he⟩ := WhirHonestFoldBudget.aligned u recipes space aux l fields posL posR guard
   obtain ⟨f,sf,hf⟩ := WhirHonestFoldCache.bound (step u.base.k) start u.base.budget
     u.base.d u.base.ctx hq
   refine ⟨e ∪ f,(measure_union_le _ _).trans ((add_le_add le_rfl (sf.trans ?_)).trans se),?_⟩
   · exact mul_le_mul_of_nonneg_left (ENNReal.div_le_div_left
       (pow_le_pow_right₀ (by norm_num) (by decide : 135 ≤ 200)) _) bot_le
-  intro w out
-  obtain ⟨v,h,g⟩ := he w (fun b => out (.inl b))
+  intro w out matchRoot
+  obtain ⟨v,h,g⟩ := he w (fun b => out (.inl b)) matchRoot
   exact ⟨v,h,g,hf w (fun b => out (.inr b))⟩
+
+theorem selected (first : WhirHonestRecipeSelection.FirstOnly l)
+    (guard : WhirHonestQueryState.preflight u.base = true) :
+    ∃ e : Set World, law e ≤ 1 / 2^81 ∧
+      ∀ w ∉ e, Protected u recipes space aux l fields posL posR w := by
+  obtain ⟨e,cost,good⟩ := aligned u recipes space aux l fields posL posR guard
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestFoldRelease

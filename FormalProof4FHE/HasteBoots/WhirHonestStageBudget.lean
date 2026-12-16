@@ -103,15 +103,25 @@ private theorem stages (guard : preflight u.base = true) :
     exact (fit (WhirHonestAdaptiveReceipts.state u recipes space aux l fields posL posR
       w a p' o hit).2).elim
 
+theorem jointAligned (guard : preflight u.base = true) :
+    ∃ e : Set World, law e + remaining u.base.budget ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+      WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
+      valid u recipes space aux l fields posL posR w
+        (actual u recipes space fields (answer (collectState u recipes space aux l fields) w)) ∧
+      stage u recipes space aux l fields posL posR cfg w := by
+  obtain ⟨e,se,he⟩ := WhirHonestAdaptiveReceipts.aligned u recipes space aux l fields posL posR guard
+  obtain ⟨f,sf,hf⟩ := stages u recipes space aux l fields posL posR cfg guard
+  exact ⟨e ∪ f,price se sf,fun w out matchRoot =>
+    ⟨he w (fun h => out (.inl h)) matchRoot,hf w (fun h => out (.inr h))⟩⟩
+
 theorem joint (first : FirstOnly l) (guard : preflight u.base = true) :
     ∃ e : Set World, law e + remaining u.base.budget ≤ 1 / 2^81 ∧ ∀ w ∉ e,
       valid u recipes space aux l fields posL posR w
         (actual u recipes space fields (answer (collectState u recipes space aux l fields) w)) ∧
       stage u recipes space aux l fields posL posR cfg w := by
-  obtain ⟨e,se,he⟩ := WhirHonestAdaptiveReceipts.bounded u recipes space aux l fields posL posR first guard
-  obtain ⟨f,sf,hf⟩ := stages u recipes space aux l fields posL posR cfg guard
-  exact ⟨e ∪ f,price se sf,fun w out =>
-    ⟨he w (fun h => out (.inl h)),hf w (fun h => out (.inr h))⟩⟩
+  obtain ⟨e,cost,good⟩ := jointAligned u recipes space aux l fields posL posR cfg guard
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 private theorem same (c d : Config 15 2 13 106 a) (eq : c.w = d.w) :
     stage u recipes space aux l fields posL posR c = stage u recipes space aux l fields posL posR d := by
@@ -129,23 +139,34 @@ def configuration (st : State) :=
 private theorem generator (st : State) :
     (configuration u recipes space fields posL posR st).w = WhirConcreteDomain.generator := rfl
 
-theorem selected (first : FirstOnly l) (guard : preflight u.base = true) :
+theorem aligned (guard : preflight u.base = true) :
     ∃ e : Set World, law e + remaining u.base.budget ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+      WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
       let st := answer (collectState u recipes space aux l fields) w
       valid u recipes space aux l fields posL posR w (actual u recipes space fields st) ∧
       stage u recipes space aux l fields posL posR
         (configuration u recipes space fields posL posR st) w := by
   let seed := answer (collectState u recipes space aux l fields) (fun _ => 0)
   let ref := configuration u recipes space fields posL posR
-  obtain ⟨e,se,he⟩ := joint u recipes space aux l fields posL posR (ref seed) first guard
+  obtain ⟨e,se,he⟩ := jointAligned u recipes space aux l fields posL posR (ref seed) guard
   refine ⟨e,se,?_⟩
-  intro w out st
-  obtain ⟨v,h⟩ := he w out
+  intro w out matchRoot st
+  obtain ⟨v,h⟩ := he w out matchRoot
   have eq := same u recipes space aux l fields posL posR (ref seed) (ref st)
     ((generator u recipes space fields posL posR seed).trans
       (generator u recipes space fields posL posR st).symm)
   rw [eq] at h
   exact ⟨v,h⟩
+
+theorem selected (first : FirstOnly l) (guard : preflight u.base = true) :
+    ∃ e : Set World, law e + remaining u.base.budget ≤ 1 / 2^81 ∧ ∀ w ∉ e,
+      let st := answer (collectState u recipes space aux l fields) w
+      valid u recipes space aux l fields posL posR w (actual u recipes space fields st) ∧
+      stage u recipes space aux l fields posL posR
+        (configuration u recipes space fields posL posR st) w := by
+  obtain ⟨e,cost,good⟩ := aligned u recipes space aux l fields posL posR guard
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestStageBudget
