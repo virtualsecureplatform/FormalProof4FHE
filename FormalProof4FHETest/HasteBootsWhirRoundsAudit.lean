@@ -377,6 +377,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestLogRecovery
 import all FormalProof4FHE.HasteBoots.WhirHonestJointPlan
 import all FormalProof4FHE.HasteBoots.WhirHonestJointSamples
+import all FormalProof4FHE.HasteBoots.WhirHonestJointState
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18310,3 +18311,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointSamples.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestJointSamples.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointState.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointState.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointState.collector' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointState.collector
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointState.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointState.state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointState.suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointState.suffix
