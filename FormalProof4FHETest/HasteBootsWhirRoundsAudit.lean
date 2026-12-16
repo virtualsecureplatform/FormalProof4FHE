@@ -583,6 +583,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledJoint
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledTruth
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEarly
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -22034,3 +22035,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.collector' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.collector
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.agreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.agreement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.actual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.actual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.either' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.either
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.outputs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEarly.outputs
