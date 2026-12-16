@@ -1877,6 +1877,13 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestStreamGate.joint",
+    "WhirHonestStreamGate.output",
+    "WhirHonestStreamGate.window",
+    "WhirHonestStreamMeasured.observed",
+    "WhirHonestStreamMeasured.window",
+    "WhirHonestStreamMeasured.short",
+    "WhirHonestStreamMeasured.configured",
     "WhirHonestStreamClaims.dimensions",
     "WhirHonestStreamClaims.joint",
     "WhirHonestStreamClaims.registered",
@@ -4955,6 +4962,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamClaims\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamGate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5748,6 +5757,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamPrice '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamClaims '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamGate '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '

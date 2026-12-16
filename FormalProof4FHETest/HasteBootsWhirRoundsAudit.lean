@@ -566,6 +566,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamClaims
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamGate
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21729,3 +21731,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamClaims.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamClaims.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured.observed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured.observed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured.window' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured.window
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured.short' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured.short
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured.configured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured.configured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamGate.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamGate.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamGate.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamGate.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamGate.window' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamGate.window
