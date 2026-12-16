@@ -619,6 +619,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamFoundation
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamIntegrity
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamJoint
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamMeasurements
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamHeaders
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamKeys
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
@@ -22974,3 +22978,55 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamMeasurements.statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamMeasurements.statement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaders.picks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHeaders.picks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaders.localize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHeaders.localize
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamKeys.normalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamKeys.normalize
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamKeys.representative' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamKeys.representative
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.memberRequest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.memberRequest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.anchorKey' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.anchorKey
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.capped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.capped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk.statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk.statement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk.certificate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk.certificate
