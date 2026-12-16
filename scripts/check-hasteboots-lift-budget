@@ -1940,6 +1940,18 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamOptions.expectation",
+    "WhirHonestStreamOptions.width",
+    "WhirHonestStreamOptions.menu",
+    "WhirHonestStreamOptions.finite",
+    "WhirHonestStreamOptions.binary",
+    "WhirHonestStreamPublic.transfer",
+    "WhirHonestStreamPublic.output",
+    "WhirHonestStreamPublic.statement",
+    "WhirHonestStreamInfluence.reachable",
+    "WhirHonestStreamInfluence.joint",
+    "WhirHonestStreamInfluence.formula",
+    "WhirHonestStreamInfluence.cap",
     "WhirHonestStreamSeparated.decision",
     "WhirHonestStreamSeparated.output",
     "WhirHonestStreamSeparated.statement",
@@ -5229,6 +5241,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEncoding\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplit\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSeparated\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamInfluence\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamPublic\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamOptions\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6078,6 +6093,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEncoding '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSplit '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSeparated '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamInfluence '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamPublic '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamOptions '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
