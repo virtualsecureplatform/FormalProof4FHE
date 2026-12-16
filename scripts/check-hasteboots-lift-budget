@@ -2390,6 +2390,7 @@ EXTRA = [
     "WhirHonestPrepareCost.row",
     "WhirHonestPrepareCost.rows",
     "WhirHonestPrepareCost.bound",
+    "WhirHonestPostRisk.nonce",
     "WhirHonestPostRisk.outside",
     "WhirHonestPostRisk.covered",
     "WhirHonestPostRisk.bound",

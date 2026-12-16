@@ -27,8 +27,24 @@ variable {S R : Type} {q g : ℕ} (aux : Auxiliary S R q g)
 def profiles : Finset Digest :=
   {aux.first.profile,aux.second.profile,aux.third.profile,aux.last.profile}
 
+/-- One difficulty is fixed before the run. The seed can still be chosen adaptively. -/
+theorem nonce (grind : g = 17 ∨ g = 18) :
+    law (WhirPowRetries.any_seed g (WhirHonestMining.cap g 267)) ≤ 15 / 2^133 := by
+  have size : (256 : ℚ)^32 * (1000 / 2718)^267 ≤ 15 / 2^133 := by decide +kernel
+  have fit : 2^g * 267 ≤ 2^64 := by rcases grind with rfl|rfl <;> decide
+  refine (WhirPowRetries.uniform g grind _ fit).trans ?_
+  rw [pow_mul]
+  refine (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ zero_le
+    (WhirRoundTail.batch g grind) 267) zero_le).trans ?_
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  have real : (256 : ℝ)^32 * (1000 / 2718)^267 ≤ 15 / 2^133 := by
+    have h := (Rat.cast_le (K := ℝ)).mpr size
+    push_cast at h
+    exact h
+  simpa using real
+
 def risk (fuel limit : ℕ) :=
-  (profiles aux).card * ((limit : ENNReal) * loss fuel) + 1 / 2^128
+  (profiles aux).card * ((limit : ENNReal) * loss fuel) + 15 / 2^133
 
 def Success (w : World) (c : Setup) :=
   ∃ ns, Small g 267 ns ∧ ¬ Rejected aux w c ns
@@ -47,8 +63,8 @@ theorem outside (grind : g = 17 ∨ g = 18) :
     simpa only [Finset.sum_const,nsmul_eq_mul] using
       Finset.sum_le_sum (s := profiles aux)
         (fun pr _ => WhirHonestStageHistory.bound step start pr fuel limit)
-  refine ⟨failed ∪ WhirRoundTail.exhausted 267,(measure_union_le _ _).trans
-    (add_le_add size WhirRoundTail.shorter),?_⟩
+  refine ⟨failed ∪ WhirPowRetries.any_seed g (WhirHonestMining.cap g 267),(measure_union_le _ _).trans
+    (add_le_add size (nonce grind)),?_⟩
   intro w ok c eq
   have safe (pr) (mem : pr ∈ profiles aux) :
       WhirHonestCovered.Enough w (history step limit start w).2 pr c.fuel := by
@@ -58,9 +74,7 @@ theorem outside (grind : g = 17 ∨ g = 18) :
   refine ⟨⟨safe _ (by simp [profiles]),safe _ (by simp [profiles]),
     safe _ (by simp [profiles]),safe _ (by simp [profiles])⟩,?_⟩
   intro h
-  rcases grind with rfl|rfl
-  · exact ok (.inr (.inl h))
-  · exact ok (.inr (.inr h))
+  exact ok (.inr h)
 
 variable (choose : Check Setup) (cap : ℕ)
 

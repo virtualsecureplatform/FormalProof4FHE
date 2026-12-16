@@ -20230,3 +20230,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateCover.tableCompletion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGateCover.tableCompletion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPostRisk.nonce' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestPostRisk.nonce
