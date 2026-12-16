@@ -1739,6 +1739,7 @@ EXTRA = [
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
     "WhirHonestWireRisk.selected",
+    "WhirHonestWireFuel.accepted",
     "WhirHonestWireReport.release",
     "WhirHonestWireRun.resize",
     "WhirHonestWireRun.atState",
@@ -4318,6 +4319,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWireLift\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWireRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWireReport\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireFuel\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWireRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
@@ -4980,6 +4982,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWireLift '
          'FormalProof4FHE.HasteBoots.WhirHonestWireRun '
          'FormalProof4FHE.HasteBoots.WhirHonestWireReport '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireFuel '
          'FormalProof4FHE.HasteBoots.WhirHonestWireRisk '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '

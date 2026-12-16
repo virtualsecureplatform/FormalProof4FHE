@@ -1,6 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.WhirHonestWireReport
-public import FormalProof4FHE.HasteBoots.WhirHonestOuterRisk
+public import FormalProof4FHE.HasteBoots.WhirHonestWireFuel
 
 @[expose] public section
 /-! Account for accepted outer runs at the combined budget, reserving both scalar round losses. -/
@@ -42,7 +42,7 @@ private theorem reserve (q : ℕ) (hq : q ≤ 2^46) : total q + total q ≤ 1 / 
     le.trans (le_trans le_self_add (WhirProbeAudit.numeric _ hq))
   exact (le_trans le_self_add (add_le_add half le_rfl)).trans WhirRawAudit.half.le
 
-theorem selected (first : FirstOnly l) (fuel : 0 < u.base.fuel)
+theorem selected (first : FirstOnly l)
     (hq : limit u l ≤ 2^46) (hn : limit u l * u.base.n ≤ 2^140) :
     ∃ e : Set World, law e + (total (limit u l) + total (limit u l)) ≤
       1 / 2^80 + (commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel ∧
@@ -51,6 +51,7 @@ theorem selected (first : FirstOnly l) (fuel : 0 < u.base.fuel)
   by_cases yes : ∃ w, value (verifier u recipes space aux l fields) w ≠ none
   · obtain ⟨w,ok⟩ := yes
     obtain ⟨hl,hr⟩ := WhirHonestOuterRisk.groups u recipes space aux l fields w ok
+    have fuel := WhirHonestWireFuel.accepted u recipes space aux l fields w ok
     have guard : WhirHonestQueryState.preflight u.base = true := by
       unfold verifier at ok
       split at ok

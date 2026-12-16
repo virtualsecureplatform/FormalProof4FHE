@@ -464,6 +464,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWirePrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestWireLift
 import all FormalProof4FHE.HasteBoots.WhirHonestWireRun
 import all FormalProof4FHE.HasteBoots.WhirHonestWireReport
+import all FormalProof4FHE.HasteBoots.WhirHonestWireFuel
 import all FormalProof4FHE.HasteBoots.WhirHonestWireRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
@@ -19458,3 +19459,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireRisk.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWireRisk.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireFuel.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireFuel.accepted
