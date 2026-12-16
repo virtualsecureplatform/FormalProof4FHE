@@ -388,6 +388,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestParentSafety
 import all FormalProof4FHE.HasteBoots.WhirHonestParentCover
 import all FormalProof4FHE.HasteBoots.WhirHonestParentBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarFrame
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18437,3 +18438,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.field' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.field
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.child' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.child
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.checkpoint' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.checkpoint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blocked' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blocked
