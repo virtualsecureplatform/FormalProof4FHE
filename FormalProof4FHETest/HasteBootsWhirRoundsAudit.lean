@@ -560,6 +560,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestLiveRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestLiveTrace
 import all FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamCache
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamScalar
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamCollector
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21599,3 +21602,75 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCache.exactReplay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCache.exactReplay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.ofCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.ofCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.pureCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.pureCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.bindCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.bindCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.seqCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.seqCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.scalarCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamScalar.scalarCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.retries' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.retries
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.tables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.tables
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.series' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.series
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.layer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.layer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.layers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.layers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.gkr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.gkr
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.stageCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.stageCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.packageCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollector.packageCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHistory.collector' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHistory.collector
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHistory.formula' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHistory.formula
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHistory.packedCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHistory.packedCost

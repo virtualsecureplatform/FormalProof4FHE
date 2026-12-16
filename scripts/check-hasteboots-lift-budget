@@ -1877,6 +1877,24 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestStreamHistory.collector",
+    "WhirHonestStreamHistory.formula",
+    "WhirHonestStreamHistory.packedCost",
+    "WhirHonestStreamCollector.retries",
+    "WhirHonestStreamCollector.tables",
+    "WhirHonestStreamCollector.series",
+    "WhirHonestStreamCollector.layer",
+    "WhirHonestStreamCollector.layers",
+    "WhirHonestStreamCollector.gkr",
+    "WhirHonestStreamCollector.branch",
+    "WhirHonestStreamCollector.pair",
+    "WhirHonestStreamCollector.stageCost",
+    "WhirHonestStreamCollector.packageCost",
+    "WhirHonestStreamScalar.ofCost",
+    "WhirHonestStreamScalar.pureCost",
+    "WhirHonestStreamScalar.bindCost",
+    "WhirHonestStreamScalar.seqCost",
+    "WhirHonestStreamScalar.scalarCost",
     "WhirHonestStreamCache.guarded",
     "WhirHonestStreamCache.exactReplay",
     "WhirHonestLiveOptimum.attained",
@@ -4918,6 +4936,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestLiveTrace\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamCache\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamScalar\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamCollector\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamHistory\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5705,6 +5726,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestLiveTrace '
          'FormalProof4FHE.HasteBoots.WhirHonestLiveOptimum '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamCache '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamScalar '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamHistory '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
