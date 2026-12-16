@@ -455,6 +455,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWireSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestWireCollector
 import all FormalProof4FHE.HasteBoots.WhirHonestWireBinding
 import all FormalProof4FHE.HasteBoots.WhirHonestWireEntry
+import all FormalProof4FHE.HasteBoots.WhirHonestWireReady
+import all FormalProof4FHE.HasteBoots.WhirHonestWireBudget
+import all FormalProof4FHE.HasteBoots.WhirHonestWireRelease
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19312,3 +19315,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireEntry.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWireEntry.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireReady.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireReady.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireReady.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireReady.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireReady.key' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireReady.key
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireReady.framed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireReady.framed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireBudget.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireBudget.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireRelease.atState' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireRelease.atState

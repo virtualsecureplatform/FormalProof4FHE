@@ -1738,6 +1738,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestWireRelease.atState",
+    "WhirHonestWireBudget.selected",
+    "WhirHonestWireReady.bound",
+    "WhirHonestWireReady.selected",
+    "WhirHonestWireReady.key",
+    "WhirHonestWireReady.framed",
     "WhirHonestWireEntry.sampled",
     "WhirHonestWireEntry.selected",
     "WhirHonestWireBinding.complete",
@@ -4275,6 +4281,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWireCollector\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWireBinding\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWireEntry\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireReady\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireBudget\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWireRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4927,6 +4936,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWireCollector '
          'FormalProof4FHE.HasteBoots.WhirHonestWireBinding '
          'FormalProof4FHE.HasteBoots.WhirHonestWireEntry '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireReady '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireBudget '
+         'FormalProof4FHE.HasteBoots.WhirHonestWireRelease '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
