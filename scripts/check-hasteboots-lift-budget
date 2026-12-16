@@ -1940,6 +1940,11 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamEntryWidth.charge",
+    "WhirHonestStreamEntryWidth.cover",
+    "WhirHonestStreamEntryWidth.transfer",
+    "WhirHonestStreamEntryWidth.statement",
+    "WhirHonestStreamEntryWidth.output",
     "WhirHonestStreamEntryMenu.replay",
     "WhirHonestStreamEntryMenu.transfer",
     "WhirHonestStreamEntryMenu.fixedGenerator",
@@ -5345,6 +5350,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6216,6 +6222,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '

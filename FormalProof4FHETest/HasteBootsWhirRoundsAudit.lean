@@ -628,6 +628,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamEntries
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
@@ -23119,3 +23120,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.cover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.cover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.statement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth.output
