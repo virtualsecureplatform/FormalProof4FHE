@@ -582,6 +582,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamPass
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledJoint
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledTruth
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -22025,3 +22026,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw.either' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw.either
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate.direct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate.checked
