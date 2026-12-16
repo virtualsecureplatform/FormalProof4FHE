@@ -1738,6 +1738,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestOuterGate.numeric",
+    "WhirHonestOuterGate.sound",
     "WhirHonestOuterRun.reindex",
     "WhirHonestOuterRun.lift",
     "WhirHonestOuterRun.accepted",
@@ -4167,6 +4169,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMainPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestOuterRun\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestOuterGate\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4795,6 +4798,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMainPrice '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput '
          'FormalProof4FHE.HasteBoots.WhirHonestOuterRun '
+         'FormalProof4FHE.HasteBoots.WhirHonestOuterGate '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

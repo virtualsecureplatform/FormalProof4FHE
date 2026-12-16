@@ -431,6 +431,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMainChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestMainPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterRun
+import all FormalProof4FHE.HasteBoots.WhirHonestOuterGate
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18952,3 +18953,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterRun.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterRun.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterGate.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterGate.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterGate.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterGate.sound
