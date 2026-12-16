@@ -66,19 +66,20 @@ theorem price (q : ℕ) (hq : q ≤ 2^46) (d : ENNReal) :
     WhirHonestMainProtection.split]
   exact add_le_add ((add_le_add le_rfl (WhirProbeAudit.numeric _ hq)).trans WhirRawAudit.half.le) le_rfl
 
-theorem unrounded (first : WhirHonestRecipeSelection.FirstOnly l)
-    (positive : 0 < u.base.fuel)
+theorem aligned (positive : 0 < u.base.fuel)
     (guard : WhirHonestQueryState.preflight u.base = true) :
     ∃ e : Set World, law e + (total u.base.budget + total u.base.budget) ≤
       allowance u.base.budget ((commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel) ∧
-      ∀ w ∉ e, Guarded u recipes space aux l fields posL posR w := by
+      ∀ w ∉ e,
+      WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
+      Guarded u recipes space aux l fields posL posR w := by
   let _ := u.base.nz
   let pre := collectState u recipes space aux l fields
   let sel := select u recipes space fields posL posR
   let start := program u.base.pow18 u.base.d u.base.ctx u.base.budget pre sel
   have hq := ((WhirGuardedWitness.exact_check u.base.l u.base.z u.base.d
     u.base.budget u.base.n).mp guard).1
-  obtain ⟨e,se,he⟩ := WhirHonestFoldRelease.selected u recipes space aux l fields posL posR first guard
+  obtain ⟨e,se,he⟩ := WhirHonestFoldRelease.aligned u recipes space aux l fields posL posR guard
   obtain ⟨f,sf,hf⟩ := WhirHonestMainProtection.selected u recipes space aux l fields start
   obtain ⟨g,sg,hg⟩ := WhirHonestWireSafety.protect (step u.base.k) start u.base.budget hq
   let b := WhirHonestWireReady.bad u recipes space aux l fields
@@ -88,10 +89,20 @@ theorem unrounded (first : WhirHonestRecipeSelection.FirstOnly l)
     have efg := (measure_union_le (e ∪ f) g).trans (add_le_add ef sg)
     have all := (measure_union_le ((e ∪ f) ∪ g) b).trans (add_le_add efg sb)
     exact add_le_add all le_rfl
-  · intro w out
+  · intro w out matchRoot
     simp only [Set.mem_union,not_or] at out
-    exact ⟨⟨he w out.1.1.1,hf w out.1.1.2⟩,hg w out.1.2,
-      WhirHonestWireReady.selected u recipes space aux l fields w first positive out.2⟩
+    exact ⟨⟨he w out.1.1.1 matchRoot,hf w out.1.1.2⟩,hg w out.1.2,
+      WhirHonestWireReady.anyLayout u recipes space aux l fields w positive out.2⟩
+
+theorem unrounded (first : WhirHonestRecipeSelection.FirstOnly l)
+    (positive : 0 < u.base.fuel)
+    (guard : WhirHonestQueryState.preflight u.base = true) :
+    ∃ e : Set World, law e + (total u.base.budget + total u.base.budget) ≤
+      allowance u.base.budget ((commands l u : ENNReal) * WhirHonestScalarLoss.loss u.base.fuel) ∧
+      ∀ w ∉ e, Guarded u recipes space aux l fields posL posR w := by
+  obtain ⟨e,cost,good⟩ := aligned u recipes space aux l fields posL posR positive guard
+  exact ⟨e,cost,fun w out => good w out
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first)⟩
 
 theorem selected (first : WhirHonestRecipeSelection.FirstOnly l)
     (positive : 0 < u.base.fuel)

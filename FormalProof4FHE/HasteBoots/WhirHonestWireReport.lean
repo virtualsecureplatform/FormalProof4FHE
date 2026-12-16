@@ -148,15 +148,23 @@ private theorem combine (pre : OracleProgram.Program WhirHonestQueryState.State)
   exact WhirHonestWireRelease.atState u recipes space fields posL posR joint st w a p o
     hit pass reports.1 reports.2 ⟨stage _ hit,fold _ hit⟩ safe ev protect
 
-theorem release (w : World) (first : FirstOnly l)
+theorem aligned (w : World)
+    (matchRoot : WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w)
     (matched : Matched u recipes space aux l fields posL posR w)
     (guard : Guarded u recipes space aux l fields posL posR w) :
     Report u recipes space aux l fields posL posR w := by
   let g := guard.1.1
   exact combine u recipes space fields posL posR (collectState u recipes space aux l fields) w matched
     (WhirHonestWireCollector.clean w u recipes space aux l fields)
-    (WhirHonestAdaptiveRoot.selected aux l u recipes space fields w posL posR first)
+    (WhirHonestAdaptiveRoot.ofSame aux l u recipes space fields w posL posR matchRoot)
     guard.2.2 guard.2.1 g.1 g.2.1 g.2.2.1 g.2.2.2 guard.1.2
+
+theorem release (w : World) (first : FirstOnly l)
+    (matched : Matched u recipes space aux l fields posL posR w)
+    (guard : Guarded u recipes space aux l fields posL posR w) :
+    Report u recipes space aux l fields posL posR w :=
+  aligned u recipes space aux l fields posL posR w
+    (WhirHonestAdaptiveRoot.consistent aux l u recipes space fields w first) matched guard
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestWireReport

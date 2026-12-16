@@ -19665,3 +19665,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutCost.calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutCost.calls
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireReady.report' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireReady.report
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireReady.anyLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireReady.anyLayout
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireBudget.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireBudget.aligned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireReport.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireReport.aligned

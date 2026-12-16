@@ -1,4 +1,7 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestOuterCost
+import all FormalProof4FHE.HasteBoots.WhirHonestQuerySchedule
+import all FormalProof4FHE.HasteBoots.WhirHonestQuerySampling
 public import FormalProof4FHE.HasteBoots.WhirHonestWireCollector
 public import FormalProof4FHE.HasteBoots.WhirHonestWireEntry
 
@@ -60,7 +63,26 @@ private theorem recordedPair {A : Type} (prog : OracleProgram.Program (Job u × 
   rw [log.1]
   exact ⟨ready,rfl⟩
 
-theorem selected (only : FirstOnly l) (positive : 0 < u.base.fuel)
+open WhirHonestQuerySchedule (task stage chosen build facts producerCost stageCost)
+open WhirHonestJointHistory (produce)
+
+theorem report :
+    let v := task u recipes aux l fields w
+    let j := chosen u recipes space aux l fields w
+    WhirHonestQuerySchedule.Report w (program u recipes space aux l fields) j
+      (produce u.base.d u.base.fuel v) (stage u j) (commands l u) := by
+  have h := facts w (WhirHonestAdaptivePlan.pick aux l u recipes fields)
+    (produce u.base.d u.base.fuel) (build u recipes space)
+    (D := fun y => Option (WhirHonestPackageRun.Output (fixed u y)))
+    (stage u) (WhirHonestFourRoots.budget l)
+    (WhirHonestProducerCost.budget u.base.fuel 1 u.base.br u.base.ks)
+    ((u.base.rl+u.base.rr+8)*(u.base.fuel+3))
+    (WhirHonestOuterCost.picked l w u recipes aux fields) (producerCost u w) (stageCost u w)
+  exact WhirHonestQuerySampling.exposeReport w _ _ _ _ _ _ _ h
+    (program u recipes space aux l fields) (task u recipes aux l fields w)
+    (chosen u recipes space aux l fields w) (commands l u) rfl rfl rfl rfl
+
+theorem anyLayout (positive : 0 < u.base.fuel)
     (out : w ∉ bad u recipes space aux l fields) :
     Sampled u w (read u recipes space fields (answer (collectState u recipes space aux l fields) w).1) := by
   have eq : answer (program u recipes space aux l fields) w =
@@ -68,7 +90,12 @@ theorem selected (only : FirstOnly l) (positive : 0 < u.base.fuel)
     fromRecord w _ _ _ (WhirHonestQueryPhases.exact_schedule u recipes space aux l fields)
   unfold collectState
   rw [first,← eq]
-  exact recordedPair u w _ _ _ _ positive out (WhirHonestQuerySampling.report u recipes space aux l fields w only)
+  exact recordedPair u w _ _ _ _ positive out (report u recipes space aux l fields w)
+
+theorem selected (_only : FirstOnly l) (positive : 0 < u.base.fuel)
+    (out : w ∉ bad u recipes space aux l fields) :
+    Sampled u w (read u recipes space fields (answer (collectState u recipes space aux l fields) w).1) := by
+  exact anyLayout u recipes space aux l fields w positive out
 
 theorem key (st : State) : (read u recipes space fields st.1).1.key = st.1.1 0 := by
   let a := WhirHonestQueryPhases.task u recipes fields st.1.1
