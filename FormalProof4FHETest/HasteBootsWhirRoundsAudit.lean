@@ -336,6 +336,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQueryDraw
 import all FormalProof4FHE.HasteBoots.WhirHonestQuerySampling
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestLogCount
+import all FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17645,3 +17646,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLogCount.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLogCount.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.calls
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.wrong_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.wrong_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.exact_risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.exact_risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSelectedVerifier.bytes
