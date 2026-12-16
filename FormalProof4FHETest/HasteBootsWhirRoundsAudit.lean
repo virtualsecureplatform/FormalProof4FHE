@@ -532,6 +532,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWideReserve
 import all FormalProof4FHE.HasteBoots.WhirHonestWideRegistry
 import all FormalProof4FHE.HasteBoots.WhirHonestWideStages
 import all FormalProof4FHE.HasteBoots.WhirHonestWideEvidence
+import all FormalProof4FHE.HasteBoots.WhirHonestWideJoint
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20756,3 +20757,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideEvidence.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWideEvidence.certified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideJoint.evidence' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideJoint.evidence
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideJoint.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideJoint.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideJoint.reports' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideJoint.reports
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideJoint.checkedJoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideJoint.checkedJoint
