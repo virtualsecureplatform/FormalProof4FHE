@@ -545,6 +545,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWireShape
 import all FormalProof4FHE.HasteBoots.WhirHonestWireMenu
 import all FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity
+import all FormalProof4FHE.HasteBoots.WhirHonestReachable
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -21009,3 +21010,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.reliable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.reliable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachable.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachable.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachable.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachable.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachable.exactCapacity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachable.exactCapacity
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachable.exactRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachable.exactRows
