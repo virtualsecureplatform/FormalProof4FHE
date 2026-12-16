@@ -373,6 +373,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveTrial
 import all FormalProof4FHE.HasteBoots.WhirHonestTrialFrame
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18246,3 +18247,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds.fixed_residual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds.fixed_residual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget.range_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget.range_bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget.overhead' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget.overhead
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBudget.state
