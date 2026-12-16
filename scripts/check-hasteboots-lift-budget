@@ -1940,6 +1940,12 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamMeasurements.determined",
+    "WhirHonestStreamMeasurements.meaning",
+    "WhirHonestStreamMeasurements.reduced",
+    "WhirHonestStreamMeasurements.exactGap",
+    "WhirHonestStreamMeasurements.measurements",
+    "WhirHonestStreamMeasurements.statement",
     "WhirHonestStreamJoint.simultaneous",
     "WhirHonestStreamJoint.unrestricted",
     "WhirHonestStreamJoint.observed",
@@ -5295,6 +5301,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFoundation\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamIntegrity\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamJoint\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamMeasurements\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6156,6 +6163,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFoundation '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamIntegrity '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamJoint '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamMeasurements '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
