@@ -385,6 +385,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestJointChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestJointChain
 import all FormalProof4FHE.HasteBoots.WhirHonestParentAgreement
 import all FormalProof4FHE.HasteBoots.WhirHonestParentSafety
+import all FormalProof4FHE.HasteBoots.WhirHonestParentCover
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18402,3 +18403,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentSafety.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestParentSafety.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentCover.reuse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentCover.reuse
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentCover.sumchecks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentCover.sumchecks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentCover.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentCover.machine

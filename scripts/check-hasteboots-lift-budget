@@ -1738,6 +1738,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestParentCover.reuse",
+    "WhirHonestParentCover.sumchecks",
+    "WhirHonestParentCover.machine",
     "WhirHonestParentSafety.agreement",
     "WhirHonestParentSafety.transfer",
     "WhirHonestParentAgreement.local_data",
@@ -3995,6 +3998,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestJointChain\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentAgreement\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentSafety\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestParentCover\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4577,6 +4581,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestJointChain '
          'FormalProof4FHE.HasteBoots.WhirHonestParentAgreement '
          'FormalProof4FHE.HasteBoots.WhirHonestParentSafety '
+         'FormalProof4FHE.HasteBoots.WhirHonestParentCover '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
