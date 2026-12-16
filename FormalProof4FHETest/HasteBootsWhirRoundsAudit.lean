@@ -425,6 +425,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFoldSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldLink
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldWire
+import all FormalProof4FHE.HasteBoots.WhirHonestFoldCache
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18898,3 +18899,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldWire.release' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldWire.release
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldCache.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldCache.bound
