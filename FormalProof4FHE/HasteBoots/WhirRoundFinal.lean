@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestRankedQueries
 public import FormalProof4FHE.HasteBoots.WhirRoundAlpha
 public import FormalProof4FHE.HasteBoots.WhirContinuation
 
@@ -43,27 +44,28 @@ def sound (t : ℕ) (u : World) :=
     Passed u log (program t c tr p g weight s) () →
     recovered 3 (data (claim c (target p)) (cache step start q u))
 
-theorem bound (t : ℕ) (pos : 0 < t) :
-    law {u | ¬ sound step start q prev pr ctx t u} ≤
-      WhirRoundRecovery.risk q (fun _ => t) 3 + 2 * WhirCacheAgreement.risk q := by
+def rankedRisk (t m : ℕ) := (q : ENNReal) * (1 / 2^189) +
+  WhirHonestRankedQueries.price q 3 t m + 2 * WhirCacheAgreement.risk q
+
+theorem ranked (t m : ℕ) (pos : 0 < t) :
+    law {u | WhirHonestRankedQueries.count step start q t u ≤ m ∧
+      ¬ sound step start q prev pr ctx t u} ≤ rankedRisk q t m := by
   obtain ⟨exc,sz,ok⟩ := WhirRoundAlpha.recover step start q prev pr ctx
   obtain ⟨d,sd,held⟩ := WhirRoundReceipt.protect step start q
     (fun x => digest (terminalPost t x)) 0 (by decide)
   let read := reader prev pr ctx t
-  have query := WhirRoundCertificate.boundAt step start q (fun _ _ => []) 3
-    (restore read t) (limit 3) t (WhirRoundRecovery.rate (fun _ => t) 3) le_rfl
+  have query := WhirHonestRankedQueries.bound step start q 3 t (restore read t) m
   refine (measure_mono ?_).trans ((measure_union_le _ _).trans
     ((add_le_add sz ((measure_union_le _ _).trans (add_le_add sd query))).trans ?_))
-  · intro u fail
+  · rintro u ⟨cap,fail⟩
     by_contra avoid
     apply fail
     intro fuel g msg pre reply polys sigma r p weight s log c tr ex run passed
     obtain ⟨seenKey,proof⟩ := checks step start q pos passed
-    have valid : WhirRoundCertificate.validAt step start q (fun _ _ => []) 3
-        (restore read t) (limit 3) t u :=
-      Classical.byContradiction fun no => avoid (.inr (.inr no))
+    have valid : WhirHonestRankedQueries.valid step start q 3 t (restore read t) u :=
+      Classical.byContradiction fun no => avoid (.inr (.inr ⟨cap,no⟩))
     let x := key t tr p u
-    have cert := valid x (.inl seenKey)
+    have cert := valid x (WhirHonestRankedQueries.matches_input t _ _) seenKey
     have safe := held u (fun h => avoid (.inr (.inl h))) x seenKey
     have back : terminalPost t x = post 1 r reply.post := terminalPost_key t tr p u
     rw [back] at safe
@@ -78,10 +80,16 @@ theorem bound (t : ℕ) (pos : 0 < t) :
     dsimp only [restore] at cert
     rw [eq,show WhirTicketReplay.polynomial (decode t x) = target p from polynomial t tr p u] at cert
     have result := ok u (fun bad => avoid (.inl bad)) _ _ (challenges r) (target p) done
-    rw [ht,← WhirRoundRecovery.cutoff_eq] at result
-    exact result ((cert.2 proof).2.1)
-  · rw [WhirRoundRecovery.risk,two_mul]
+    rw [ht] at result
+    exact result (cert proof)
+  · rw [rankedRisk,two_mul]
     exact le_of_eq (by ac_rfl)
+
+theorem bound (t : ℕ) (pos : 0 < t) :
+    law {u | ¬ sound step start q prev pr ctx t u} ≤
+      WhirRoundRecovery.risk q (fun _ => t) 3 + 2 * WhirCacheAgreement.risk q := by
+  refine (measure_mono ?_).trans (ranked step start q prev pr ctx t (q+1) pos)
+  exact fun u h => ⟨(WhirHonestRankedQueries.count_le step start q t u).trans (Nat.le_succ _),h⟩
 
 theorem numeric (hq : q ≤ 2^46) (t n : ℕ) (pos : 0 < t)
     (h : WhirRoundRecovery.price (fun _ => t) 3 + 2^46 * (1 / 2^254) ≤ 1 / 2^n) :
@@ -107,20 +115,20 @@ theorem strengthened (hq : q ≤ 2^46) :
     law {u | ¬ sound step start q prev pr ctx 51 u} ≤ 1 / 2^130 :=
   numeric step start q prev pr ctx hq _ _ (by decide) (by decide +kernel)
 
-/-- Specialize the 34-query result to successful verifier continuations.
-All proof messages and the initial continuation state may depend on the world. -/
-theorem continuation (hq : q ≤ 2^46) {g : ℕ} (aux : WhirOodBinding.Auxiliary S A q g)
-    (generator : aux.last.w = root 3) :
-    law {u | ∃ (inst : WhirSharedPath.Instance) (fuel : ℕ) (d : WhirBatchBridge.Data)
+def failed {g : ℕ} (aux : WhirOodBinding.Auxiliary S A q g) : Set World :=
+  {u | ∃ (inst : WhirSharedPath.Instance) (fuel : ℕ) (d : WhirBatchBridge.Data)
       (beta eta : K) (pre : Input) (p : WhirProofLoop.Proof) (tab : WhirGroupSlots.Table)
       (out : WhirContinuation.Trace),
       inst.commitments.ctx = ctx ∧
       Passed u (history step q start u).2
         (WhirContinuation.program aux fuel inst d beta eta pre p tab) out ∧
       ¬ recovered 3 (data (claim ⟨ctx,p.third.msg.nextRoot,challenges out.last⟩
-        (target p.final)) (cache step start q u))} ≤ 1 / 2^71 := by
-  refine (measure_mono ?_).trans
-    (current step start q aux.third.profile aux.last.profile ctx hq)
+        (target p.final)) (cache step start q u))}
+
+theorem project {g : ℕ} (aux : WhirOodBinding.Auxiliary S A q g)
+    (generator : aux.last.w = root 3) :
+    failed step start q ctx aux ⊆
+      {u | ¬ sound step start q aux.third.profile aux.last.profile ctx 34 u} := by
   rintro u ⟨inst,fuel,d,beta,eta,pre,p,tab,out,hctx,passed,fail⟩ valid
   obtain ⟨x,_,rest⟩ := split passed
   obtain ⟨y,_,rest⟩ := split rest
@@ -134,6 +142,21 @@ theorem continuation (hq : q ≤ 2^46) {g : ℕ} (aux : WhirOodBinding.Auxiliary
   obtain rfl := returned ret
   rw [generator,hctx] at fin
   exact fail (valid fuel g _ _ _ _ _ _ p.final _ _ ex run fin)
+
+/-- Specialize the 34-query result to successful verifier continuations.
+All proof messages and the initial continuation state may depend on the world. -/
+theorem continuation (hq : q ≤ 2^46) {g : ℕ} (aux : WhirOodBinding.Auxiliary S A q g)
+    (generator : aux.last.w = root 3) :
+    law {u | ∃ (inst : WhirSharedPath.Instance) (fuel : ℕ) (d : WhirBatchBridge.Data)
+      (beta eta : K) (pre : Input) (p : WhirProofLoop.Proof) (tab : WhirGroupSlots.Table)
+      (out : WhirContinuation.Trace),
+      inst.commitments.ctx = ctx ∧
+      Passed u (history step q start u).2
+        (WhirContinuation.program aux fuel inst d beta eta pre p tab) out ∧
+      ¬ recovered 3 (data (claim ⟨ctx,p.third.msg.nextRoot,challenges out.last⟩
+        (target p.final)) (cache step start q u))} ≤ 1 / 2^71 := by
+  exact (measure_mono (project step start q ctx aux generator)).trans
+    (current step start q aux.third.profile aux.last.profile ctx hq)
 
 def concrete {g : ℕ} (setup : WhirFinalPath.Setup S A q g) :=
   WhirFinalPath.Setup.build q

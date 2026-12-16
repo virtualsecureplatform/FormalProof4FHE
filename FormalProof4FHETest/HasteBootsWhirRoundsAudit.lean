@@ -18116,3 +18116,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundSampled.ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundSampled.ranked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFinal.ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFinal.ranked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundFinal.project' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundFinal.project
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirRoundLinked.ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirRoundLinked.ranked

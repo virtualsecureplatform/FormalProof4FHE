@@ -74,33 +74,43 @@ def sound (u : World) :=
 def price := (1 / 2^139 : ENNReal) + (risk q 0 106 (WhirCacheAgreement.risk q) +
   (risk q 1 78 0 + (risk q 2 47 0 + 1 / 2^71)))
 
+def within (m : ℕ) (u : World) :=
+  ∀ t ∈ [106,78,47,34], WhirHonestRankedQueries.count step start q t u ≤ m
+
+def rankedPrice (m : ℕ) (last : ENNReal) := (1 / 2^139 : ENNReal) +
+  (WhirRoundSampled.rankedRisk q 0 106 m (WhirCacheAgreement.risk q) +
+  (WhirRoundSampled.rankedRisk q 1 78 m 0 + (WhirRoundSampled.rankedRisk q 2 47 m 0 + last)))
+
 set_option maxHeartbeats 800000 in
-theorem bound (generator : aux.last.w = root 3) (hq : q ≤ 2^46) :
-    law {u | ¬ sound step start q pr aux pub targets u} ≤ price q := by
+private theorem combine (generator : aux.last.w = root 3) (hq : q ≤ 2^46)
+    (m : ℕ) (last : ENNReal)
+    (d : law {u | WhirHonestRankedQueries.count step start q 34 u ≤ m ∧
+      ¬ WhirRoundFinal.sound step start q aux.third.profile aux.last.profile pub.ctx 34 u} ≤ last) :
+    law {u | within step start q m u ∧ ¬ sound step start q pr aux pub targets u} ≤
+      rankedPrice q m last := by
   have folds := WhirRoundExecuted.simultaneous step start q pr aux pub hq
-  have a := WhirRoundSampled.bound step start q aux.first.profile 0 106 targets.first
+  have a := WhirRoundSampled.ranked step start q aux.first.profile 0 106 targets.first m
     (first step start q pr) (by decide)
-  have b := WhirRoundSampled.bound step start q aux.second.profile 1 78 targets.second
+  have b := WhirRoundSampled.ranked step start q aux.second.profile 1 78 targets.second m
     (later step start q aux.first.profile pub.ctx 1 0 106) (by decide)
-  have c := WhirRoundSampled.bound step start q aux.third.profile 2 47 targets.third
+  have c := WhirRoundSampled.ranked step start q aux.third.profile 2 47 targets.third m
     (later step start q aux.second.profile pub.ctx 2 1 78) (by decide)
-  have d := WhirRoundFinal.continuation step start q pub.ctx hq aux generator
   refine (measure_mono ?_).trans ((measure_union_le _ _).trans (add_le_add folds
     ((measure_union_le _ _).trans (add_le_add a ((measure_union_le _ _).trans
       (add_le_add b ((measure_union_le _ _).trans (add_le_add c d))))))))
-  intro u fail
+  rintro u ⟨cap,fail⟩
   by_contra outside
   have good : WhirRoundExecuted.all step start q pr aux pub u :=
     Classical.byContradiction fun h => outside (.inl h)
   have ha : enough step start q aux.first.profile 0 106 targets.first
       (initial step start q pr) u :=
-    Classical.byContradiction fun h => outside (.inr (.inl h))
+    Classical.byContradiction fun h => outside (.inr (.inl ⟨cap 106 (by decide),h⟩))
   have hb : enough step start q aux.second.profile 1 78 targets.second
       (previous step start q aux.first.profile pub.ctx 1 0 106) u :=
-    Classical.byContradiction fun h => outside (.inr (.inr (.inl h)))
+    Classical.byContradiction fun h => outside (.inr (.inr (.inl ⟨cap 78 (by decide),h⟩)))
   have hc : enough step start q aux.third.profile 2 47 targets.third
       (previous step start q aux.second.profile pub.ctx 2 1 78) u :=
-    Classical.byContradiction fun h => outside (.inr (.inr (.inr (.inl h))))
+    Classical.byContradiction fun h => outside (.inr (.inr (.inr (.inl ⟨cap 47 (by decide),h⟩))))
   apply fail
   intro parent wire fuel o tr batch inst p log js verified passed
   obtain ⟨one,two,three,_⟩ := good parent wire fuel o tr verified passed
@@ -137,7 +147,23 @@ theorem bound (generator : aux.last.w = root 3) (hq : q ≤ 2^46) :
       ⟨_,⟨_,_,WhirProofRounds.auth step start q u oz,rfl⟩,hit⟩)
   · by_contra bad
     exact outside (.inr (.inr (.inr (.inr
-      ⟨inst,fuel,batch,o.beta,o.eta,o.post,p,o.table,_,rfl,final,bad⟩))))
+      ⟨cap 34 (by decide),WhirRoundFinal.project step start q pub.ctx aux generator
+        ⟨inst,fuel,batch,o.beta,o.eta,o.post,p,o.table,_,rfl,final,bad⟩⟩))))
+
+theorem ranked (generator : aux.last.w = root 3) (hq : q ≤ 2^46) (m : ℕ) :
+    law {u | within step start q m u ∧ ¬ sound step start q pr aux pub targets u} ≤
+      rankedPrice q m (WhirRoundFinal.rankedRisk q 34 m) :=
+  combine step start q pr aux pub targets generator hq m _
+    (WhirRoundFinal.ranked step start q aux.third.profile aux.last.profile pub.ctx 34 m (by decide))
+
+theorem bound (generator : aux.last.w = root 3) (hq : q ≤ 2^46) :
+    law {u | ¬ sound step start q pr aux pub targets u} ≤ price q := by
+  refine (measure_mono ?_).trans (combine step start q pr aux pub targets generator hq (q+1)
+    (1 / 2^71) ((measure_mono ?_).trans
+      (WhirRoundFinal.current step start q aux.third.profile aux.last.profile pub.ctx hq)))
+  · exact fun u h => ⟨fun t _ => (WhirHonestRankedQueries.count_le step start q t u).trans
+      (Nat.le_succ _),h⟩
+  · exact fun _ h => h.2
 
 open WhirRoundRecovery (raw rate)
 
