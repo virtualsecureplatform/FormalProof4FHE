@@ -66,9 +66,9 @@ private theorem caches {M N : Type} (step : M → OracleMachine.Command M N)
 
 set_option exponentiation.threshold 512 in
 private theorem price (q : ℕ) (hq : q = ceiling) :
-    (((1 / 2^120 + 1 / 2^79) + ((q : ENNReal) * (1 / 2^135) + q * (1 / 2^135))) +
+    (((1 / 2^120 + 3 / 2^81) + ((q : ENNReal) * (1 / 2^135) + q * (1 / 2^135))) +
       (WhirAdaptiveJoint.budget q 20 + WhirAdaptiveJoint.budget q 20)) + cacheRisk q ≤
-        1 / 2^79 + 1 / 2^82 := by
+        3 / 2^81 + 1 / 2^82 := by
   have le : q ≤ 2^128 := by rw [hq]; decide
   have cost := WhirAdaptiveStage.numeric q le
   rw [mul_add] at cost
@@ -89,7 +89,7 @@ theorem protectedRun (cap : ℕ) (routes : Routes u) (hq : u.base.budget = ceili
     let pre := collectState u recipes space aux l fields
     let sel := select u recipes space fields posL posR
     let joint := program u.base.pow18 u.base.d u.base.ctx u.base.budget pre sel
-    ∃ e : Set World, law e ≤ 1 / 2^79 + 1 / 2^82 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e ≤ 3 / 2^81 + 1 / 2^82 ∧ ∀ w ∉ e,
       Fits u recipes space aux l fields posL posR cap w →
       WhirHonestAdaptiveRoot.Same pre w →
       Protected u recipes space aux l fields posL posR w ∧

@@ -36,9 +36,9 @@ open WhirHonestScalarRelease (Report)
 open WhirProbeRound (total)
 
 private theorem price (q : ℕ) (hq : q = ceiling) :
-    (1 / 2^79 + 1 / 2^82) + (WhirHonestMainProtection.cost q + (total q + total q)) +
-      WhirPriorScalars.rate q 1 + 1 / 2^105 ≤ 1 / 2^77 := by
-  rw [add_assoc (1 / 2^79 + 1 / 2^82),hq]
+    (3 / 2^81 + 1 / 2^82) + (WhirHonestMainProtection.cost q + (total q + total q)) +
+      WhirPriorScalars.rate q 1 + 1 / 2^105 ≤ 1 / 2^78 := by
+  rw [add_assoc (3 / 2^81 + 1 / 2^82),hq]
   have small := (add_le_add le_self_add le_rfl).trans WhirHonestWideReserve.checks
   refine (add_le_add (add_le_add le_rfl small) le_rfl).trans ?_
   rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
@@ -57,7 +57,7 @@ theorem groups (hq : u.base.budget = ceiling) (w : World)
 
 theorem certified (cap : ℕ) (routes : Routes u) (hq : u.base.budget = ceiling)
     (hl : u.base.gl ≤ 2^64) (hr : u.base.gr ≤ 2^64) (hn : cap * u.base.n ≤ 2^140) :
-    ∃ e : Set World, law e + 1 / 2^105 ≤ 1 / 2^77 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e + 1 / 2^105 ≤ 1 / 2^78 ∧ ∀ w ∉ e,
       cost (collectState u recipes space aux l fields) w ≤ u.base.budget →
       Fits u recipes space aux l fields posL posR cap w →
       Matched u recipes space aux l fields posL posR w →

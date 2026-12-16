@@ -25,7 +25,7 @@ open WhirScalarRoots (price)
 open WhirCacheAgreement (risk)
 variable (q : ℕ)
 
-private theorem queries (hq : q ≤ ceiling) : WhirProbeSchedule.price q ≤ 7 * 11 / 2^86 + 1 / 2^104 := by
+private theorem queries (hq : q ≤ ceiling) : WhirProbeSchedule.price q ≤ 7 * 17 / 2^87 + 1 / 2^104 := by
   have h : WhirProbeSchedule.price q ≤ WhirProbeSchedule.price (ceiling) := by
     unfold WhirProbeSchedule.price WhirProbeCache.cost
     gcongr
@@ -90,7 +90,7 @@ private theorem rounds (hq : q ≤ ceiling) : total q ≤ 1 / 2^104 := by
   norm_num
 
 
-private theorem probes : WhirProbeBack.cost ceiling ≤ 1 / 2^79 := by
+private theorem probes : WhirProbeBack.cost ceiling ≤ 1 / 2^80 := by
   refine (add_le_add (queries ceiling le_rfl)
     (add_le_add (unique ceiling le_rfl) (rounds ceiling le_rfl))).trans ?_
   rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
@@ -102,7 +102,7 @@ set_option exponentiation.threshold 512 in
 set_option maxHeartbeats 1500000 in
 theorem checks :
     WhirHonestMainProtection.cost ceiling + (total ceiling + total ceiling) +
-      penalty ceiling + rate ceiling 1 ≤ 1 / 2^78 + 1 / 2^82 := by
+      penalty ceiling + rate ceiling 1 ≤ 1 / 2^79 + 1 / 2^83 := by
   rw [WhirHonestMainProtection.split]
   unfold WhirProbePrice.extra
   refine (add_le_add (add_le_add (add_le_add (add_le_add probes probes) le_rfl) le_rfl) le_rfl).trans ?_

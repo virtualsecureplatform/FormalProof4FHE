@@ -47,7 +47,7 @@ private theorem checked (w : World) (ok : value (verifier u recipes space aux l 
   · exact (ok rfl).elim
 
 theorem evidence :
-    ∃ e : Set World, law e + 1 / 2^105 ≤ 1 / 2^77 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e + 1 / 2^105 ≤ 1 / 2^78 ∧ ∀ w ∉ e,
       value (verifier u recipes space aux l fields) w ≠ none →
       FitsAt u recipes space aux l fields ceiling w →
       Complete u recipes space aux l fields w := by
@@ -72,11 +72,11 @@ theorem evidence :
     exact ⟨eq,hl,hr,report⟩
   · refine ⟨∅,?_,fun w _ ok fit => (yes ⟨w,ok,fit⟩).elim⟩
     rw [measure_empty,zero_add]
-    exact ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num) (by decide : 77 ≤ 105)) _
+    exact ENNReal.div_le_div_left (pow_le_pow_right₀ (by norm_num) (by decide : 78 ≤ 105)) _
 
 theorem joint :
     law {w | value (verifier u recipes space aux l fields) w ≠ none ∧
-      ¬ Complete u recipes space aux l fields w} ≤ 1 / 2^77 := by
+      ¬ Complete u recipes space aux l fields w} ≤ 1 / 2^78 := by
   by_cases yes : ∃ w, value (verifier u recipes space aux l fields) w ≠ none
   · obtain ⟨w,ok⟩ := yes
     have small := (dimensions u recipes space aux l fields w ok).2
@@ -99,7 +99,7 @@ theorem joint :
 
 theorem reports :
     law {w | value (verifier u recipes space aux l fields) w ≠ none ∧
-      ¬ Reported u recipes space aux l fields w} ≤ 1 / 2^77 := by
+      ¬ Reported u recipes space aux l fields w} ≤ 1 / 2^78 := by
   refine (measure_mono ?_).trans (joint u recipes space aux l fields)
   exact fun _ bad => ⟨bad.1,fun ok => bad.2 ok.2⟩
 
@@ -114,7 +114,7 @@ def issued (w : World) := ∃ h : s.ready = true, let i := inputs s h
 
 theorem checkedJoint :
     law {w | value (outer s aux l header) w ≠ none ∧
-      (WhirHonestGateVerifier.falseClaim s ∨ ¬ issued aux l s header w)} ≤ 1 / 2^77 := by
+      (WhirHonestGateVerifier.falseClaim s ∨ ¬ issued aux l s header w)} ≤ 1 / 2^78 := by
   by_cases h : s.ready = true
   · rw [original s aux l header h]
     let i := inputs s h

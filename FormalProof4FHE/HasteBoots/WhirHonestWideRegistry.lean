@@ -78,7 +78,7 @@ variable {gl gr rl rr : ℕ}
 theorem state (cap : ℕ) (hq : u.base.budget = ceiling) (hn : cap * u.base.n ≤ 2^140)
     (hL : gl ≤ 2^64) (hR : gr ≤ 2^64) :
     let _ := u.base.nz
-    ∃ e : Set World, law e ≤ 1 / 2^120 + 1 / 2^79 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e ≤ 1 / 2^120 + 3 / 2^81 ∧ ∀ w ∉ e,
       Fits u recipes space aux l fields posL posR cap w →
       verified u.base.pow18 u.base.d u.base.ctx u.base.budget (collectState u recipes space aux l fields)
         (select u recipes space fields posL posR) left right w := by
@@ -91,7 +91,7 @@ theorem state (cap : ℕ) (hq : u.base.budget = ceiling) (hn : cap * u.base.n �
   refine ⟨e,se.trans ?_,he⟩
   rw [hq]
   exact add_le_add (WhirHonestWideReserve.books _ _ hL hR)
-    (le_trans le_self_add (WhirHonestWidePrice.full _ _ _ hn))
+    (le_trans le_self_add (WhirHonestWidePrice.precise _ _ _ hn))
 
 open WhirRootRegistration (source)
 open WhirTableInput (groups)
@@ -100,7 +100,7 @@ open WhirHonestAdaptiveRegistry (initial actual valid transport equal)
 theorem aligned (cap : ℕ) (hq : u.base.budget = ceiling)
     (hn : cap * u.base.n ≤ 2^140)
     (hl : u.base.gl ≤ 2^64) (hr : u.base.gr ≤ 2^64) :
-    ∃ e : Set World, law e ≤ 1 / 2^120 + 1 / 2^79 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e ≤ 1 / 2^120 + 3 / 2^81 ∧ ∀ w ∉ e,
       Fits u recipes space aux l fields posL posR cap w →
       WhirHonestAdaptiveRoot.Same (WhirHonestQueryState.collectState u recipes space aux l fields) w →
       valid u recipes space aux l fields posL posR w
