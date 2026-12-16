@@ -427,6 +427,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFoldLink
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldWire
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldCache
 import all FormalProof4FHE.HasteBoots.WhirHonestMainFixed
+import all FormalProof4FHE.HasteBoots.WhirHonestMainChecks
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18912,3 +18913,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainFixed.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMainFixed.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainChecks.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainChecks.protect
