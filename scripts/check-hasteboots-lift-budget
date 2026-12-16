@@ -1738,6 +1738,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestMainHeads.heads",
+    "WhirHonestMainHeads.prepared",
+    "WhirHonestMainBack.connect",
+    "WhirHonestMainBack.terminal",
+    "WhirHonestMainBack.protect",
+    "WhirHonestMainBack.price",
     "WhirHonestMainObserved.middle",
     "WhirHonestMainObserved.last",
     "WhirHonestMainObserved.stage",
@@ -4210,6 +4216,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMainSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainChain\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainObserved\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMainBack\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMainHeads\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4849,6 +4857,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMainSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestMainChain '
          'FormalProof4FHE.HasteBoots.WhirHonestMainObserved '
+         'FormalProof4FHE.HasteBoots.WhirHonestMainBack '
+         'FormalProof4FHE.HasteBoots.WhirHonestMainHeads '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

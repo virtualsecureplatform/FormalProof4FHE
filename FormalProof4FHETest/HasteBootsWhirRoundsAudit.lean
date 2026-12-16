@@ -442,6 +442,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMainSchedule
 import all FormalProof4FHE.HasteBoots.WhirHonestMainSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestMainChain
 import all FormalProof4FHE.HasteBoots.WhirHonestMainObserved
+import all FormalProof4FHE.HasteBoots.WhirHonestMainBack
+import all FormalProof4FHE.HasteBoots.WhirHonestMainHeads
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19091,3 +19093,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainObserved.chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMainObserved.chain
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainBack.connect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainBack.connect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainBack.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainBack.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainBack.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainBack.protect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainBack.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainBack.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainHeads.heads' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainHeads.heads
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainHeads.prepared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainHeads.prepared
