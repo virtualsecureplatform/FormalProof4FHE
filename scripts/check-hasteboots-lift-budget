@@ -1810,6 +1810,22 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestShortCollector.retries",
+    "WhirHonestShortCollector.tables",
+    "WhirHonestShortCollector.series",
+    "WhirHonestShortCollector.layer",
+    "WhirHonestShortCollector.layers",
+    "WhirHonestShortCollector.gkr",
+    "WhirHonestShortCollector.branch",
+    "WhirHonestShortCollector.pair",
+    "WhirHonestShortCollector.stageCost",
+    "WhirHonestShortCollector.packageCost",
+    "WhirHonestShortScalar.append",
+    "WhirHonestShortScalar.pureCost",
+    "WhirHonestShortScalar.bindCost",
+    "WhirHonestShortScalar.seqCost",
+    "WhirHonestShortScalar.scalarCost",
+    "WhirHonestShortScalar.tail",
     "WhirHonestPrimaryRelease.preflight",
     "WhirHonestPrimaryRelease.unrounded",
     "WhirHonestPrimaryRelease.anyLayout",
@@ -4580,6 +4596,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestPrimaryRelease\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestShortScalar\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestShortCollector\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5302,6 +5320,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput '
          'FormalProof4FHE.HasteBoots.WhirHonestPrimaryRun '
          'FormalProof4FHE.HasteBoots.WhirHonestPrimaryRelease '
+         'FormalProof4FHE.HasteBoots.WhirHonestShortScalar '
+         'FormalProof4FHE.HasteBoots.WhirHonestShortCollector '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '
