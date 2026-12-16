@@ -108,15 +108,11 @@ theorem previous (pass : WhirHonestMenuCompletion.ready t menu aux l = true) :
     apply decide_eq_true
     intro j
     have h := of_decide_eq_true seed (route j)
-    unfold WhirHonestStableRows.check at *
-    apply decide_eq_true
-    intro i
-    obtain ⟨guard,zero⟩ := of_decide_eq_true h i
     have le : WhirHonestGateLayout.gates t.claim (menu (route j) (pick j)) ≤
         WhirHonestWireMenu.reserved t menu (route j) :=
       Finset.le_sup (f := fun k => WhirHonestGateLayout.gates t.claim (menu (route j) k))
         (Finset.mem_univ (pick j))
-    exact ⟨fun e he => ⟨(Nat.add_le_add_left le _).trans (guard e he).1,(guard e he).2⟩,zero⟩
+    exact WhirHonestStableRows.shorter _ _ _ le h
   · refine smaller t aux l ?_ cost
     apply (least t keys route _).mpr
     intro r

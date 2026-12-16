@@ -26,28 +26,21 @@ variable {ι : Type} [Fintype ι] (t : Table ι) {κ : ι → Type} [∀ j, Fint
 
 theorem smaller (f h : ι → ℕ) (le : ∀ j, f j ≤ h j) (pass : rows t h = true) :
     rows t f = true := by
-  unfold rows WhirHonestStableRows.check at *
   apply decide_eq_true
   intro j
-  apply decide_eq_true
-  intro i
-  obtain ⟨guard,zero⟩ := of_decide_eq_true (of_decide_eq_true pass j) i
-  exact ⟨fun e he => ⟨(Nat.add_le_add_left (le j) _).trans (guard e he).1,(guard e he).2⟩,zero⟩
+  exact WhirHonestStableRows.shorter _ _ _ (le j) (of_decide_eq_true pass j)
 
 theorem exactRows [∀ j, Nonempty (κ j)] :
     rows t (reserved t menu) = true ↔ ∀ j k,
       let job := (t.seed j).base.job
-      WhirHonestStableRows.check t.aux job.layout.plan.template
-        (WhirPbsPlacement.gateEnd job + gates t.claim (menu j k)) [] = true := by
-  unfold rows WhirHonestStableRows.check
+      WhirHonestStableRows.reserved t.aux job.layout.plan.template
+        (WhirPbsPlacement.gateEnd job) (gates t.claim (menu j k)) = true := by
+  unfold rows
   constructor
   · intro pass j k
-    apply decide_eq_true
-    intro i
-    obtain ⟨guard,zero⟩ := of_decide_eq_true (of_decide_eq_true pass j) i
     have le : gates t.claim (menu j k) ≤ reserved t menu j :=
       Finset.le_sup (f := fun a => gates t.claim (menu j a)) (Finset.mem_univ k)
-    exact ⟨fun e he => ⟨(Nat.add_le_add_left le _).trans (guard e he).1,(guard e he).2⟩,zero⟩
+    exact WhirHonestStableRows.shorter _ _ _ le (of_decide_eq_true pass j)
   · intro pass
     apply decide_eq_true
     intro j

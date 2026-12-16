@@ -41,7 +41,8 @@ example (a : Memory) (t : Circuit 1 2 2) :
       WhirHonestStableRows.check a c 1 [2] = false := by
   intro gate c
   refine ⟨List.cons_ne_nil _ _,?_,?_⟩
-  · apply decide_eq_true
+  · apply WhirHonestStableRows.relax
+    apply decide_eq_true
     intro i
     constructor
     · change ∀ e ∈ gate, 1 ≤ e.1 / 4 ∧ e.1 / 4 ∉ [1]
@@ -51,27 +52,52 @@ example (a : Memory) (t : Circuit 1 2 2) :
       rw [show WhirOtp.eval a [] = 0 from rfl,add_zero,neg_add_cancel]
   · apply decide_eq_false
     intro h
-    exact ((h 0).1 (8,1) (by change (8,1) ∈ gate; simp [gate])).2 (by decide)
+    exact (h 0).2.1 (8,1) (by change (8,1) ∈ gate; simp [gate]) (by decide)
+
+theorem preserves {n m k : ℕ} (a : Memory) (t : Circuit n m k) (s len : ℕ)
+    (old : WhirHonestStableRows.strict a t (s + len) [] = true) :
+    WhirHonestStableRows.reserved a t s len = true := by
+  apply decide_eq_true
+  intro i
+  obtain ⟨guard,zero⟩ := of_decide_eq_true old i
+  refine ⟨?_,fun e he => .inr (guard e he).1,zero⟩
+  intro e he
+  exact .inl ((Nat.le_add_right s len).trans (guard e he).1)
+
+theorem gain (a : Memory) (t : Circuit 1 2 2) :
+    let gate : WhirOtp.Terms := [(0,1),(0,-1)]
+    let c : Circuit 1 2 2 := { t with
+      equations := fun _ => ⟨0,[],gate⟩
+      aux := by simp [WhirStageWeights.Fits]
+      gate := by simp [WhirStageWeights.Fits,gate] }
+    WhirHonestStableRows.strict a c 2 [] = false ∧
+    WhirHonestStableRows.reserved a c 1 1 = true ∧
+    WhirHonestStableRows.check a c 1 [0] = false := by
+  intro gate c
+  have first : (0,1) ∈ (c.equations 0).gate := List.mem_cons_self
+  refine ⟨decide_eq_false (fun h => ?_),decide_eq_true ?_,decide_eq_false (fun h => ?_)⟩
+  · exact (by decide : ¬ 2 ≤ 0 / 4) ((h 0).1 _ first).1
+  · intro i
+    refine ⟨WhirHonestGateSupport.cancellation _ _ 1,?_,?_⟩
+    · change ∀ e ∈ gate, e.1 / 4 < 1 ∨ 1 + 1 ≤ e.1 / 4
+      simp [gate]
+    · change 0 + WhirOtp.eval a [] + WhirOtp.eval (memory c a) gate = 0
+      simp [WhirOtp.eval,gate]
+  · exact (h 0).2.1 _ first (by decide)
 
 theorem raised {n m k : ℕ} (a : WhirOtp.Memory) (t : WhirGateLayout.Circuit n m k)
     (s count len : ℕ) (h : len ≤ count)
-    (ok : WhirHonestStableRows.check a t (s + count) [] = true) :
+    (ok : WhirHonestStableRows.reserved a t s count = true) :
     WhirHonestStableRows.check a t s (List.range' s len) = true := by
-  unfold WhirHonestStableRows.check at *
-  apply decide_eq_true
-  intro i
-  obtain ⟨he,v⟩ := of_decide_eq_true ok i
-  refine ⟨?_,v⟩
-  intro e mem
-  have low := (he e mem).1
-  exact ⟨by omega,fun hit => by have := List.mem_range'_1.mp hit; omega⟩
+  rw [← WhirHonestStableRows.interval]
+  exact WhirHonestStableRows.shorter a t s h ok
 
 variable {ι : Type} [Fintype ι] (t : Table ι) (l : Layout)
 variable {S R : Type} {q g : ℕ} (aux : Auxiliary S R q g) (count : ι → ℕ)
 
 def rows := decide (∀ j,
   let job := (t.seed j).base.job
-  WhirHonestStableRows.check t.aux job.layout.plan.template (gateEnd job + count j) [] = true)
+  WhirHonestStableRows.reserved t.aux job.layout.plan.template (gateEnd job) (count j) = true)
 
 def test := decide (0 < t.c.attempts ∧ WhirHonestCheckedRoutes.test t.c = true ∧
   rows t count = true ∧ (g = 17 ∨ g = 18) ∧ (l.width 0).val = 1 ∧ (l.width 3).val = 1 ∧
@@ -85,6 +111,8 @@ theorem previous (ok : WhirHonestSelectedTable.test t l aux = true) :
   unfold rows
   apply decide_eq_true
   intro j
+  dsimp only
+  rw [WhirHonestStableRows.interval]
   apply WhirHonestStableRows.linear
   unfold WhirHonestCompletionTable.seedRows at seed
   exact of_decide_eq_true (of_decide_eq_true seed j)

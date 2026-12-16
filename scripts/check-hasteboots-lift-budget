@@ -1845,6 +1845,8 @@ EXTRA = [
     "WhirHonestWireMenu.exactCapacity",
     "WhirHonestWireShape.original",
     "WhirHonestWireShape.size",
+    "WhirHonestStableTable.gain",
+    "WhirHonestStableTable.preserves",
     "WhirHonestStableTable.raised",
     "WhirHonestStableTable.previous",
     "WhirHonestStableTable.transfer",
@@ -1856,6 +1858,10 @@ EXTRA = [
     "WhirHonestStableEstimate.estimate",
     "WhirHonestStableEstimate.calibrated",
     "WhirHonestStableEstimate.cells",
+    "WhirHonestStableRows.exactCheck",
+    "WhirHonestStableRows.shorter",
+    "WhirHonestStableRows.interval",
+    "WhirHonestStableRows.relax",
     "WhirHonestStableRows.linear",
     "WhirHonestStableRows.installed",
     "WhirHonestStableRows.previous",
@@ -2829,6 +2835,10 @@ EXTRA = [
     "WhirHonestQueryWriter.valid",
     "WhirHonestQueryWriter.finishStable",
     "WhirHonestQueryWriter.finish",
+    "WhirHonestGateSupport.unchanged",
+    "WhirHonestGateSupport.exactTest",
+    "WhirHonestGateSupport.cancellation",
+    "WhirHonestGateSupport.differentLanes",
     "WhirHonestQueryFixed.routes",
     "WhirHonestQueryFixed.rows",
     "WhirHonestQueryFixed.sources",
@@ -4852,6 +4862,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestRequery\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRetarget\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryFixed\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGateSupport\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryWriter\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQuerySchedule\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryTape\n"
@@ -5679,6 +5690,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestRequery '
          'FormalProof4FHE.HasteBoots.WhirHonestRetarget '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryFixed '
+         'FormalProof4FHE.HasteBoots.WhirHonestGateSupport '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryWriter '
          'FormalProof4FHE.HasteBoots.WhirHonestQuerySchedule '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryTape '

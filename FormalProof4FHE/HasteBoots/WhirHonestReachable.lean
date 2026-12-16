@@ -70,22 +70,6 @@ def checked : Checked where
 
 def rows := WhirHonestStableTable.rows (table t route) (fun j => gates t.claim (pattern j))
 
-private theorem interval {n m k : ℕ} (a : WhirOtp.Memory) (c : WhirGateLayout.Circuit n m k)
-    (s len : ℕ) :
-    WhirHonestStableRows.check a c (s + len) [] = true ↔
-      WhirHonestStableRows.check a c s (List.range' s len) = true := by
-  refine ⟨WhirHonestStableTable.raised a c s len len le_rfl,?_⟩
-  unfold WhirHonestStableRows.check
-  intro ok
-  apply decide_eq_true
-  intro i
-  obtain ⟨guard,zero⟩ := of_decide_eq_true ok i
-  refine ⟨?_,zero⟩
-  intro e he
-  obtain ⟨low,out⟩ := guard e he
-  rw [List.mem_range'_1] at out
-  exact ⟨by omega,List.not_mem_nil⟩
-
 theorem exactRows (ok : ∀ r, check (design t (route ∘ keys.read)
     (wires t keys pattern payload)) r = true) :
     rows t route pattern = true ↔
@@ -100,12 +84,12 @@ theorem exactRows (ok : ∀ r, check (design t (route ∘ keys.read)
   let job := (t.seed (route (keys.read r))).base.job
   let w := wires t keys pattern payload r
   have span := compiled (gateEnd job) t.claim w t.aux room.1
-  change WhirHonestStableRows.check t.aux job.layout.plan.template
-    (gateEnd job + gates t.claim (pattern (keys.read r))) [] = true ↔
+  change WhirHonestStableRows.reserved t.aux job.layout.plan.template
+    (gateEnd job) (gates t.claim (pattern (keys.read r))) = true ↔
     WhirHonestStableRows.check t.aux job.layout.plan.template (gateEnd job)
       ((WhirPbsCompiler.compile t.claim (WhirPbsHonest.honest t.claim t.aux
         (WhirHonestGateLayout.wiring (gateEnd job) t.claim w))).mul.map fun p => p.idx.val) = true
-  rw [span.indices,← interval]
+  rw [span.indices,← WhirHonestStableRows.interval]
   unfold w wires
   rw [(size ..).1]
 
