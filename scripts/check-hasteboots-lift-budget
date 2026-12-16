@@ -1877,6 +1877,10 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestStreamStages.protectedRun",
+    "WhirHonestStreamBooks.shorter",
+    "WhirHonestStreamBooks.state",
+    "WhirHonestStreamBooks.aligned",
     "WhirHonestStreamCapture.state",
     "WhirHonestStreamCapture.charge",
     "WhirHonestStreamCapture.bound",
@@ -5012,6 +5016,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamPrefix\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamCapture\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamBooks\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamStages\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5814,6 +5820,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamPrefix '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamCapture '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamBooks '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamStages '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
