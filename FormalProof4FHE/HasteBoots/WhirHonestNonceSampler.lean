@@ -1,11 +1,12 @@
 module
 public import FormalProof4FHE.HasteBoots.WhirHonestNonceScope
 public import FormalProof4FHE.HasteBoots.WhirHonestProducerCost
+import all Init.Data.String.Defs
 
 @[expose] public section
 /-! Separation from nonce trials along all lookup and stage sampling paths. -/
 namespace FormalProof4FHE.HasteBoots.WhirHonestNonceSampler
-open WhirHonestNonceScope (Separated seq blank child)
+open WhirHonestNonceScope (Guarded seq blank child)
 open WhirStageExecution (coefficients)
 open InputIndexedOracle NativeTranscript
 open NativeRootMessage (Digest)
@@ -31,37 +32,41 @@ section
 variable {len : ℕ}
 
 theorem retries (t : Table len) (attempts : ℕ) (pre : Input) :
-    Separated (retry pr fuel t attempts pre) := by
+    Guarded (retry pr fuel t attempts pre) := by
   induction attempts generalizing pre with
   | zero => exact blank _
   | succ n ih =>
     rw [retry]
-    apply seq (WhirHonestNonceScope.draw _ _ _ _)
+    refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+    · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+      decide +kernel
     intro z
     split
     · exact blank _
     · exact ih _
 
 theorem tables (attempts n : ℕ) (rs : Fin n → Rows len) (pre : Input) :
-    Separated (challenges pr fuel attempts n rs pre) := by
+    Guarded (challenges pr fuel attempts n rs pre) := by
   induction n generalizing pre with
   | zero => exact blank _
   | succ n ih =>
     rw [challenges]
-    apply seq (WhirHonestNonceScope.draw _ _ _ _)
+    refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+    · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+      decide +kernel
     intro y
     apply seq (retries _ _ _ _ _)
     intro z
     apply seq (ih _ _)
     exact fun _ => blank _
 
-theorem series (tag : Input) (n : ℕ) (frames : Frames n) (pre : Input) :
-    Separated (draw pr fuel tag n frames pre) := by
+theorem series (tag : Input) (allowed : WhirHonestScalarFrame.allowed tag) (n : ℕ) (frames : Frames n) (pre : Input) :
+    Guarded (draw pr fuel tag n frames pre) := by
   induction n generalizing pre with
   | zero => exact blank _
   | succ n ih =>
     rw [draw]
-    apply seq (WhirHonestNonceScope.draw _ _ _ _)
+    apply seq (WhirHonestNonceScope.guardedDraw _ _ _ _ allowed)
     intro x
     apply seq (ih _ _)
     exact fun _ => blank _
@@ -69,17 +74,23 @@ theorem series (tag : Input) (n : ℕ) (frames : Frames n) (pre : Input) :
 variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (x : Plan s r) (f : Flags s)
 
 theorem layer (j : Index s) (pre : Input) :
-    Separated (WhirHonestGkrLayer.generate pr fuel c a x f j pre) := by
+    Guarded (WhirHonestGkrLayer.generate pr fuel c a x f j pre) := by
   unfold WhirHonestGkrLayer.generate
-  apply seq (WhirHonestNonceScope.draw _ _ _ _)
+  refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   intro alpha
-  apply seq (series _ _ _ _ _ _)
+  refine seq (series _ _ _ ?_ _ _ _) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   intro t
-  apply seq (WhirHonestNonceScope.draw _ _ _ _)
+  refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   exact fun _ => blank _
 
 theorem layers (js : List (Index s)) (pre : Input) :
-    Separated (sweep pr fuel a x f js c pre) := by
+    Guarded (sweep pr fuel a x f js c pre) := by
   induction js generalizing c pre with
   | nil => exact blank _
   | cons j js ih =>
@@ -88,11 +99,15 @@ theorem layers (js : List (Index s)) (pre : Input) :
     exact fun _ => ih _ _
 
 theorem gkr (pre : Input) :
-    Separated (WhirHonestGkrSampler.generate pr fuel c a x f pre) := by
+    Guarded (WhirHonestGkrSampler.generate pr fuel c a x f pre) := by
   unfold WhirHonestGkrSampler.generate
-  apply seq (WhirHonestNonceScope.draw _ _ _ _)
+  refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   intro first
-  apply seq (WhirHonestNonceScope.draw _ _ _ _)
+  refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   exact fun _ => layers _ _ _ _ _ _ _ _
 
 end
@@ -102,7 +117,7 @@ variable {s t : Setup} {n m r : ℕ}
 
 theorem branch (p : WhirDeltaParent.Parent) (c : Chain s n m) (a : Memory) (x : Plan s r)
     (f : Flags s) (data : WhirGkrTerminal.Data s) (msg : WhirTerminalWire.Message data) :
-    Separated (produce pr fuel attempts p c a x f data msg) := by
+    Guarded (produce pr fuel attempts p c a x f data msg) := by
   unfold produce
   apply seq
   · unfold WhirHonestDeltaSampler.generate
@@ -113,7 +128,9 @@ theorem branch (p : WhirDeltaParent.Parent) (c : Chain s n m) (a : Memory) (x : 
       apply seq (tables _ _ _ _ _ _)
       exact fun _ => gkr _ _ _ _ _ _ _
     · intro mid
-      apply seq (WhirHonestNonceScope.draw _ _ _ _)
+      refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+      · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+        decide +kernel
       exact fun _ => blank _
   · intro out
     apply seq (blank _)
@@ -124,7 +141,7 @@ variable {k i pl pk rl rr : ℕ} {l : Spec pl rl} {z : Spec pk rr}
     (b : Chain s n m) (d : Chain t n m)
 
 theorem producer :
-    Separated (generate pr fuel attempts a u h v b d) := by
+    Guarded (generate pr fuel attempts a u h v b d) := by
   unfold generate WhirHonestProducerPair.br WhirHonestProducerPair.ks
   apply seq (branch _ _ _ _ _ _ _ _ _ _)
   intro first
@@ -134,28 +151,38 @@ theorem producer :
 end
 
 private theorem coeff (r : ℕ) (pre : Input) :
-    Separated (coefficients pr fuel r pre) := by
+    Guarded (coefficients pr fuel r pre) := by
   induction r generalizing pre with
   | zero => exact blank _
   | succ n ih =>
     rw [coefficients]
-    apply seq (WhirHonestNonceScope.draw _ _ _ _)
+    refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+    · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+      decide +kernel
     intro x
     apply seq (ih x.1)
     exact fun _ => blank _
 
 theorem stage {p r : ℕ} (cfg : Spec p r) (a : Memory) (s : WhirHonestStageSampler.Plan cfg) :
-    Separated (WhirHonestStageSampler.generate cfg pr fuel a s) := by
+    Guarded (WhirHonestStageSampler.generate cfg pr fuel a s) := by
   unfold WhirHonestStageSampler.generate
-  apply seq (WhirHonestNonceScope.draw _ _ _ _)
+  refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   intro
-  apply seq (WhirHonestNonceScope.draw _ _ _ _)
+  refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   intro
   apply seq (coeff _ _ _ _)
   intro
-  apply seq (WhirHonestNonceScope.draw _ _ _ _)
+  refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   intro
-  apply seq (WhirHonestNonceScope.draw _ _ _ _)
+  refine seq (WhirHonestNonceScope.guardedDraw _ _ _ _ ?_) ?_
+  · unfold WhirHonestScalarFrame.allowed WhirHonestScalarFrame.other
+    decide +kernel
   exact fun _ => blank _
 
 variable {s t : WhirLookupRegistration.Setup} {n m k pl pk rl rr : ℕ}
@@ -163,7 +190,7 @@ variable {s t : WhirLookupRegistration.Setup} {n m k pl pk rl rr : ℕ}
     (x : WhirHonestPackageSampler.Recipe l z s t n m k)
 
 theorem package :
-    Separated (WhirHonestPackageSampler.generate pr fuel a x) := by
+    Guarded (WhirHonestPackageSampler.generate pr fuel a x) := by
   unfold WhirHonestPackageSampler.generate WhirHonestStagePair.both
   apply seq
   · apply seq (stage _ _ _ _ _)

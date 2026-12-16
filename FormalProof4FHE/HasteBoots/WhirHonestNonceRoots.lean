@@ -10,7 +10,7 @@ namespace FormalProof4FHE.HasteBoots.WhirHonestNonceRoots
 open InputIndexedOracle NativeTranscript
 open NativeRootMessage (Digest)
 open OracleProgram (Program)
-open WhirHonestNonceScope (Separated chain blank)
+open WhirHonestNonceScope (Guarded chain blank)
 open WhirHonestLayout (Layout)
 open WhirGroupSlots (Row Blocks)
 open WhirOodBinding (Auxiliary)
@@ -20,15 +20,15 @@ noncomputable section
 
 private theorem longHash (x : Input) (h : 51 < x.length)
     (front : x.head? ≠ some 0) :
-    Separated (WhirHonestRootProgram.hash x) := by
+    Guarded (WhirHonestRootProgram.hash x) := by
   intro w o mem
   change o ∈ [Observation.hash x (List.ofFn (sha512 w x))] at mem
   rw [List.mem_singleton] at mem
   subst o
-  exact ⟨Or.inl h,Or.inl front⟩
+  exact ⟨⟨Or.inl h,Or.inl front⟩,Or.inl front⟩
 
-private theorem tree (depth l : ℕ) (f : ℕ → Program Digest) (ok : ∀ i, Separated (f i)) :
-    Separated (WhirHonestRootProgram.reduce depth l f) := by
+private theorem tree (depth l : ℕ) (f : ℕ → Program Digest) (ok : ∀ i, Guarded (f i)) :
+    Guarded (WhirHonestRootProgram.reduce depth l f) := by
   induction depth generalizing l f with
   | zero => exact ok 0
   | succ h ih =>
@@ -47,7 +47,7 @@ private theorem tree (depth l : ℕ) (f : ℕ → Program Digest) (ok : ∀ i, S
 
 variable (l : Layout) (ctx : Digest) (rows : Blocks) (i : Row)
 
-private theorem merkle : Separated (WhirHonestRootSelector.Row.merkle l ctx rows i) := by
+private theorem merkle : Guarded (WhirHonestRootSelector.Row.merkle l ctx rows i) := by
   unfold WhirHonestRootSelector.Row.merkle WhirHonestRootProgram.program
   apply tree
   intro j
@@ -59,7 +59,7 @@ private theorem merkle : Separated (WhirHonestRootSelector.Row.merkle l ctx rows
     dsimp only
     split <;> exact (by decide : some (87 : Byte) ≠ some 0)
 
-private theorem finish (d : Digest) : Separated (WhirHonestRootSelector.Row.finish l ctx i d) := by
+private theorem finish (d : Digest) : Guarded (WhirHonestRootSelector.Row.finish l ctx i d) := by
   unfold WhirHonestRootSelector.Row.finish
   split
   · exact blank _
@@ -68,11 +68,11 @@ private theorem finish (d : Digest) : Separated (WhirHonestRootSelector.Row.fini
     omega
     exact (by decide : some (35 : Byte) ≠ some 0)
 
-private theorem selector : Separated (WhirHonestRootSelector.Row.selector l ctx rows i) :=
+private theorem selector : Guarded (WhirHonestRootSelector.Row.selector l ctx rows i) :=
   chain (merkle l ctx rows i) (finish l ctx i)
 
 theorem initial (later : Digest → Blocks) :
-    Separated (WhirHonestFourRoots.program l ctx rows later) := by
+    Guarded (WhirHonestFourRoots.program l ctx rows later) := by
   unfold WhirHonestFourRoots.program WhirHonestFourRoots.collect
   apply chain (selector _ _ _ _)
   intro a
@@ -83,7 +83,7 @@ theorem initial (later : Digest → Blocks) :
   apply chain (selector _ _ _ _)
   exact fun _ => blank _
 
-private theorem one : Separated (WhirHonestDrawRoots.one l ctx rows i) := by
+private theorem one : Guarded (WhirHonestDrawRoots.one l ctx rows i) := by
   unfold WhirHonestDrawRoots.one
   apply chain (merkle _ _ _ _)
   intro t
@@ -91,7 +91,7 @@ private theorem one : Separated (WhirHonestDrawRoots.one l ctx rows i) := by
   exact fun _ => blank _
 
 theorem schedule {S R : Type} {q g : ℕ} (aux : Auxiliary S R q g) (c : Case) (a b d : Memory) :
-    Separated (WhirHonestDrawRoots.schedule l aux c a b d) := by
+    Guarded (WhirHonestDrawRoots.schedule l aux c a b d) := by
   unfold WhirHonestDrawRoots.schedule WhirHonestDrawRoots.collect
   apply chain (one _ _ _ _)
   intro r

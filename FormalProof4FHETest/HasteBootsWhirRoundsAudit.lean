@@ -17927,7 +17927,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.shortlist
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.blank' depends on axioms: [propext] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.blank' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.blank
 
@@ -17939,11 +17939,11 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.seq
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.watched' depends on axioms: [propext] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.watched' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.watched
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.logged' depends on axioms: [propext] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.logged' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.logged
 
@@ -18454,3 +18454,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blocked' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blocked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.trials' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.trials
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.scalarFresh' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.scalarFresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.guardedDraw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.guardedDraw
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceState.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceState.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceState.scalarFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceState.scalarFresh

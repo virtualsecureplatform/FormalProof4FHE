@@ -14,7 +14,7 @@ open WhirHonestFourRoots (Roots)
 open WhirHonestLayout (Layout)
 open WhirHonestCommitPlan (Fields)
 open WhirOodBinding (Auxiliary)
-open WhirHonestNonceScope (Separated pair logged untouched)
+open WhirHonestNonceScope (Guarded Separated pair logged untouched)
 open WhirHonestQueryState (State collectState)
 open WhirHonestQueryPhases (record initial trace capture)
 open WhirHonestFixedSampling (Task)
@@ -28,12 +28,12 @@ variable (u : Fixed) (recipes : Digest → InputPlan u) (space : ∀ r, Within u
     (fields : Roots → Fields u.base.index u.base.k)
 
 private theorem sampled (j : WhirHonestQuerySchedule.Job u) :
-    Separated (WhirHonestQuerySchedule.stage u j) := by
+    Guarded (WhirHonestQuerySchedule.stage u j) := by
   unfold WhirHonestQuerySchedule.stage WhirHonestPackageRun.sample
   exact WhirHonestNonceSampler.package _ _ _ _
 
 private theorem produced (a : Task u) :
-    Separated (trace u recipes space a) := by
+    Guarded (trace u recipes space a) := by
   unfold trace capture
   apply pair
   · apply logged
@@ -41,7 +41,7 @@ private theorem produced (a : Task u) :
     exact WhirHonestNonceSampler.producer _ _ _ _ _ _ _ _ _
   · exact fun _ => logged (sampled u _)
 
-theorem domains : Separated (collectState u recipes space aux l fields) := by
+theorem guarded : Guarded (collectState u recipes space aux l fields) := by
   unfold collectState
   apply pair
   · unfold record
@@ -52,6 +52,14 @@ theorem domains : Separated (collectState u recipes space aux l fields) := by
   · intro t
     unfold WhirHonestQueryState.commit
     exact WhirHonestNonceRoots.schedule _ _ _ _ _ _
+
+theorem domains : Separated (collectState u recipes space aux l fields) :=
+  WhirHonestNonceScope.trials (guarded u recipes space aux l fields)
+
+theorem scalarFresh (w : World) (pr : Digest) (tag pre : Input) (h : pre.head? = some 0)
+    (label : tag = WhirSharedSumcheck.alphaTag ∨ tag = WhirSharedSumcheck.gammaTag) :
+    WhirRowSearch.streamKey pr tag pre ∉ keys (path (collectState u recipes space aux l fields) w) :=
+  WhirHonestNonceScope.scalarFresh (guarded u recipes space aux l fields) w pr tag pre h label
 
 theorem separated : WhirHonestNonceScope.Safe (collectState u recipes space aux l fields) :=
   WhirHonestNonceScope.safe (domains u recipes space aux l fields)

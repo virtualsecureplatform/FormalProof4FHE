@@ -2,6 +2,7 @@ module
 public import FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay
 public import FormalProof4FHE.HasteBoots.WhirGroundQueries
 public import FormalProof4FHE.HasteBoots.WhirHonestCosetFrame
+public import FormalProof4FHE.HasteBoots.WhirHonestScalarFrame
 import all Init.Data.String.Defs
 
 @[expose] public section
@@ -31,8 +32,20 @@ abbrev clean := cleanFor Outside
 
 def Safe (p : Program A) := ∀ w o, o ∈ (run p w).run.2 → clean o
 
-def Separated (p : Program A) := ∀ w o, o ∈ (run p w).run.2 →
-  cleanFor (fun x => Outside x ∧ WhirHonestCosetFrame.clear x) o
+def Scoped (P : Input → Prop) (p : Program A) := ∀ w o, o ∈ (run p w).run.2 → cleanFor P o
+
+def outsideTrials (x : Input) := Outside x ∧ WhirHonestCosetFrame.clear x
+
+abbrev Separated (p : Program A) := Scoped outsideTrials p
+
+abbrev Guarded (p : Program A) := Scoped (fun x => outsideTrials x ∧ WhirHonestScalarFrame.clear x) p
+
+theorem trials {p : Program A} (h : Guarded p) : Separated p := by
+  intro w o m
+  have ok := h w o m
+  cases o with
+  | start => trivial
+  | output | hash => exact ok.1
 
 theorem safe {p : Program A} (h : Separated p) : Safe p := by
   intro w o m
@@ -42,35 +55,37 @@ theorem safe {p : Program A} (h : Separated p) : Safe p := by
   | output | hash => exact ok.1
 
 
-theorem blank (a : A) : Separated (.pure a) := by
+variable {P : Input → Prop}
+
+theorem blank (a : A) : Scoped P (.pure a) := by
   intro w o mem
   cases mem
 
 theorem chain {p : Program A} {f : A → Program B}
-    (first : Separated p) (rest : ∀ a, Separated (f a)) : Separated (OracleProgram.bind p f) := by
+    (first : Scoped P p) (rest : ∀ a, Scoped P (f a)) : Scoped P (OracleProgram.bind p f) := by
   intro w o mem
   rw [OracleProgram.run_bind,ObservationReplay.run_bind,List.mem_append] at mem
   exact mem.elim (first w o) (rest _ w o)
 
 theorem seq {p : Check A} {f : A → Check B}
-    (first : Separated p) (rest : ∀ a, Separated (f a)) : Separated (next p f) := by
+    (first : Scoped P p) (rest : ∀ a, Scoped P (f a)) : Scoped P (next p f) := by
   unfold next
   apply chain first
   rintro (_|a)
   · exact blank _
   · exact rest a
 
-theorem watched {p : Program A} (ok : Separated p) (f : List Observation → A → B) :
-    Separated (WhirLookupRegistration.monitor p f) := by
+theorem watched {p : Program A} (ok : Scoped P p) (f : List Observation → A → B) :
+    Scoped P (WhirLookupRegistration.monitor p f) := by
   intro w o mem
   rw [WhirLookupRegistration.monitored] at mem
   exact ok w o mem
 
-theorem logged {p : Program A} (ok : Separated p) : Separated (log p) :=
+theorem logged {p : Program A} (ok : Scoped P p) : Scoped P (log p) :=
   watched ok (fun xs _ => xs)
 
-theorem pair {p : Program A} {f : A → Program B} (first : Separated p) (rest : ∀ a, Separated (f a)) :
-    Separated (collect p f) :=
+theorem pair {p : Program A} {f : A → Program B} (first : Scoped P p) (rest : ∀ a, Scoped P (f a)) :
+    Scoped P (collect p f) :=
   chain first fun a => chain (rest a) fun _ => blank _
 
 theorem untouched {p : Program A} (ok : Safe p) (w : World) (s : Seed)
@@ -119,18 +134,39 @@ theorem coset {p : Program A} (ok : Separated p) (w : World) (tr : Transcript)
       exact cleanInput.2
     · cases e
 
+theorem scalarFresh {p : Program A} (ok : Guarded p) (w : World) (pr : Digest)
+    (tag pre : Input) (h : pre.head? = some 0)
+    (label : tag = WhirSharedSumcheck.alphaTag ∨ tag = WhirSharedSumcheck.gammaTag) :
+    WhirRowSearch.streamKey pr tag pre ∉ keys (WhirLifetimeSearch.path p w) := by
+  intro mem
+  obtain ⟨o,m,e⟩ := List.mem_filterMap.mp mem
+  have cleanInput := ok (shared w) o m
+  apply WhirHonestScalarFrame.blocked pr tag pre h label
+  cases o with
+  | start => cases e
+  | output x i xs | hash x xs =>
+    change (if 0 < xs.length then some x else none) = some (WhirRowSearch.streamKey pr tag pre) at e
+    split at e
+    · rw [← Option.some.inj e]
+      exact cleanInput.2
+    · cases e
+
 private theorem receiptClear (xs : Input) :
     let x := utf8 "HasteBoots consumed field bytes v1" ++ xs
-    Outside x ∧ WhirHonestCosetFrame.clear x :=
-  ⟨Or.inr ⟨_,rfl⟩,Or.inl (by intro h; exact (by decide : (some (72 : Byte)) ≠ some 0) h)⟩
+    outsideTrials x ∧ WhirHonestScalarFrame.clear x := by
+  have h : (utf8 "HasteBoots consumed field bytes v1" ++ xs).head? ≠ some 0 :=
+    fun eq => (by decide : (some (72 : Byte)) ≠ some 0) eq
+  exact ⟨⟨Or.inr ⟨_,rfl⟩,Or.inl h⟩,Or.inl h⟩
 
-private theorem field (fuel : ℕ) (tr : Transcript) (tag : Input) (n : ℕ)
-    (long : 51 < tr.input.length) : Separated (NativeFieldVector.request NativeFields.goldilocksModulus fuel tr tag n) := by
+private theorem field (fuel : ℕ) (tr : Transcript) (tag : Input)
+    (input : P (beginField tr tag NativeFields.goldilocksModulus 4).run.1.pending.input)
+    (receipt : ∀ xs, P (utf8 "HasteBoots consumed field bytes v1" ++ xs)) :
+    Scoped P (NativeFieldVector.request NativeFields.goldilocksModulus fuel tr tag 4) := by
   let p := NativeFields.goldilocksModulus
   intro w o mem
   rw [NativeFieldVector.run_request] at mem
-  let ph := (NativeTranscript.beginField tr tag p n).run.1
-  let st := NativeFieldVector.initial ph n
+  let ph := (NativeTranscript.beginField tr tag p 4).run.1
+  let st := NativeFieldVector.initial ph 4
   change o ∈ [.start ph.pending.input] ++
     ((NativeFieldVector.execute p fuel st w).2 ++
       (NativeFieldVector.finishExecute w (NativeFieldVector.execute p fuel st w).1).2) at mem
@@ -138,23 +174,25 @@ private theorem field (fuel : ℕ) (tr : Transcript) (tag : Input) (n : ℕ)
   rcases mem with rfl | hit | hit
   · trivial
   · obtain ⟨i,xs,rfl⟩ := NativeFieldObservationScope.execute_only p fuel st w o hit
-    refine ⟨Or.inl ?_,WhirHonestCosetFrame.field tr tag n⟩
-    change 51 < (tr.input ++ _).length
-    rw [List.length_append]
-    omega
+    exact input
   · unfold NativeFieldVector.finishExecute at hit
     split at hit
     · simp only [finishField,NativeTranscript.receipt,ObservationReplay.run_bind,NativeTranscript.query,WriterT.run_mk,
         CanonicalTranscriptSampler.run_pure,List.append_nil,List.mem_cons,List.not_mem_nil,or_false] at hit
       rcases hit with rfl | rfl
       · trivial
-      · exact receiptClear _
+      · exact receipt _
     · cases hit
 
-theorem draw (pr : Digest) (fuel : ℕ) (tag pre : Input) : Separated (scalar pr fuel tag pre) := by
+private theorem scalarScope (pr : Digest) (fuel : ℕ) (tag pre : Input)
+    (input : ∀ tr : Transcript, 51 < tr.input.length →
+      P (beginField tr tag NativeFields.goldilocksModulus 4).run.1.pending.input)
+    (receipt : ∀ xs, P (utf8 "HasteBoots consumed field bytes v1" ++ xs)) :
+    Scoped P (scalar pr fuel tag pre) := by
   unfold scalar TypedFieldRequest.extension NativeExtensionRequest.request
   apply chain
-  · apply field
+  · apply field _ _ _ _ receipt
+    apply input
     simp only [NativeExtensionRequest.prepare,TypedFieldRequest.prepare,appendBytes,absorb,
       List.length_append,TranscriptFrame.encode_length]
     have hl : (utf8 "typed request kind").length = 18 := by decide +kernel
@@ -167,8 +205,23 @@ theorem draw (pr : Digest) (fuel : ℕ) (tag pre : Input) : Separated (scalar pr
       unfold WhirForkExecution.guard
       split <;> exact blank _
 
+private theorem longField (tr : Transcript) (tag : Input) (long : 51 < tr.input.length) :
+    outsideTrials (beginField tr tag NativeFields.goldilocksModulus 4).run.1.pending.input := by
+  refine ⟨Or.inl ?_,WhirHonestCosetFrame.field tr tag 4⟩
+  change 51 < (tr.input ++ _).length
+  rw [List.length_append]
+  omega
+
+theorem draw (pr : Digest) (fuel : ℕ) (tag pre : Input) : Separated (scalar pr fuel tag pre) :=
+  scalarScope pr fuel tag pre (fun tr => longField tr tag) (fun xs => (receiptClear xs).1)
+
+theorem guardedDraw (pr : Digest) (fuel : ℕ) (tag pre : Input)
+    (h : WhirHonestScalarFrame.allowed tag) : Guarded (scalar pr fuel tag pre) :=
+  scalarScope pr fuel tag pre (fun tr long =>
+    ⟨longField tr tag long,WhirHonestScalarFrame.field tr tag h⟩) receiptClear
+
 theorem child (pr : Digest) (p : WhirDeltaParent.Parent) :
-    Separated (WhirDeltaExecution.beginChild pr p) := by
+    Guarded (WhirDeltaExecution.beginChild pr p) := by
   unfold WhirDeltaExecution.beginChild
   apply chain _ (fun _ => blank _)
   intro w o mem
@@ -181,11 +234,11 @@ theorem child (pr : Digest) (p : WhirDeltaParent.Parent) :
   have len : (WhirDeltaParent.label).length = 35 := by decide +kernel
   rcases mem with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · trivial
-  · refine ⟨Or.inl ?_,WhirHonestCosetFrame.child _⟩
+  · refine ⟨⟨Or.inl ?_,WhirHonestCosetFrame.child _⟩,WhirHonestScalarFrame.child _⟩
     simp only [absorb,List.length_append,TranscriptFrame.encode_length,len]
     omega
   · trivial
-  · refine ⟨Or.inl ?_,WhirHonestCosetFrame.checkpoint _⟩
+  · refine ⟨⟨Or.inl ?_,WhirHonestCosetFrame.checkpoint _⟩,WhirHonestScalarFrame.checkpoint _⟩
     simp only [absorb,List.length_append,TranscriptFrame.encode_length,len]
     omega
   · trivial
