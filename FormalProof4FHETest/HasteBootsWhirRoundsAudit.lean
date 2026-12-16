@@ -497,6 +497,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWindowExposure
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowTrials
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowScalar
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowBridge
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowPrice
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowGate
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowCalls
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowOutput
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19874,3 +19878,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.machineWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.machineWindow
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowPrice.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowPrice.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowGate.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowGate.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowCalls.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowCalls.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowCalls.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowCalls.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.outer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.outer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.selector' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.selector
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowOutput.early
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowCalls.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowCalls.threshold

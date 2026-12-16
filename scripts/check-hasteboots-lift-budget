@@ -1738,6 +1738,17 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestWindowOutput.bound",
+    "WhirHonestWindowOutput.outer",
+    "WhirHonestWindowOutput.installed",
+    "WhirHonestWindowOutput.selector",
+    "WhirHonestWindowOutput.threshold",
+    "WhirHonestWindowOutput.early",
+    "WhirHonestWindowCalls.total",
+    "WhirHonestWindowCalls.threshold",
+    "WhirHonestWindowCalls.same",
+    "WhirHonestWindowGate.sound",
+    "WhirHonestWindowPrice.numeric",
     "WhirHonestWindowBridge.charge",
     "WhirHonestWindowScalar.charge",
     "WhirHonestWindowTrials.suffix",
@@ -4447,6 +4458,10 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowTrials\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowScalar\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowBridge\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWindowPrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWindowGate\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWindowCalls\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWindowOutput\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5141,6 +5156,10 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWindowTrials '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowScalar '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowBridge '
+         'FormalProof4FHE.HasteBoots.WhirHonestWindowPrice '
+         'FormalProof4FHE.HasteBoots.WhirHonestWindowGate '
+         'FormalProof4FHE.HasteBoots.WhirHonestWindowCalls '
+         'FormalProof4FHE.HasteBoots.WhirHonestWindowOutput '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
