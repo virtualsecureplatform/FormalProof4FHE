@@ -1940,6 +1940,19 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamSalt.weighted",
+    "WhirHonestStreamSalt.distribution",
+    "WhirHonestStreamSalt.sum",
+    "WhirHonestStreamSalt.bound",
+    "WhirHonestStreamSalt.short",
+    "WhirHonestStreamSalt.standard",
+    "WhirHonestStreamSalt.existsTag",
+    "WhirHonestStreamCollision.localBound",
+    "WhirHonestStreamCollision.total",
+    "WhirHonestStreamTag.injective",
+    "WhirHonestStreamTag.mass",
+    "WhirHonestStreamTag.independent",
+    "WhirHonestStreamReach.streams",
     "WhirHonestStreamDomain.execution",
     "WhirHonestStreamDomain.commands",
     "WhirHonestStreamDomain.disjoint",
@@ -5196,6 +5209,10 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamExposure\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamScreen\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamDomain\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamReach\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamTag\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamCollision\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSalt\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6038,6 +6055,10 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamExposure '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamScreen '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamDomain '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamReach '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamTag '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamCollision '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '

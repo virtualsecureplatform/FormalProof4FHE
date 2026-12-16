@@ -599,6 +599,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamVerdict
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamExposure
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamScreen
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamDomain
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamReach
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamTag
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamCollision
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamSalt
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
@@ -22610,3 +22614,55 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamDomain.isolated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamDomain.isolated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamReach.streams' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamReach.streams
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTag.injective' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTag.injective
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTag.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTag.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTag.independent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTag.independent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollision.localBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollision.localBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCollision.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCollision.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.weighted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.weighted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.distribution' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.distribution
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.sum
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.short' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.short
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.standard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.standard
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.existsTag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSalt.existsTag
