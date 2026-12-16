@@ -549,6 +549,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestBranchTree
 import all FormalProof4FHE.HasteBoots.WhirHonestTreeRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestFeasible
 import all FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestViewOptions
+import all FormalProof4FHE.HasteBoots.WhirHonestViewScan
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21356,3 +21358,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFeasibleRisk.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOptions.possible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOptions.possible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOptions.contains' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOptions.contains
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOptions.determined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOptions.determined
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOptions.sufficient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOptions.sufficient
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOptions.necessary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOptions.necessary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewOptions.enough' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewOptions.enough
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewScan.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewScan.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestViewScan.exactView' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestViewScan.exactView
