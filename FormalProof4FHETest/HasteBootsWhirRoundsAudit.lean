@@ -538,6 +538,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPrimarySize
 import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryAllowance
 import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryWindow
 import all FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved
+import all FormalProof4FHE.HasteBoots.WhirHonestLocalScope
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21169,3 +21171,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.checkedJoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPrimaryObserved.checkedJoint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLocalScope.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLocalScope.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLocalScope.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLocalScope.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLocalScope.localReplay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestLocalScope.localReplay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.simultaneous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.proxyBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.proxyBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.localBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.localBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.agreement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.agreement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.cleanRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.cleanRun
