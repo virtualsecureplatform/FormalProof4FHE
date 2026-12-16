@@ -18020,3 +18020,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetFrame.checkpoint' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetFrame.checkpoint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.safe' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.safe
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.coset' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.coset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceState.domains' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceState.domains

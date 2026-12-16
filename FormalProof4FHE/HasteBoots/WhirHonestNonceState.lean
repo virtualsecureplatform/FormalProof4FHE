@@ -14,7 +14,7 @@ open WhirHonestFourRoots (Roots)
 open WhirHonestLayout (Layout)
 open WhirHonestCommitPlan (Fields)
 open WhirOodBinding (Auxiliary)
-open WhirHonestNonceScope (Safe pair logged untouched)
+open WhirHonestNonceScope (Separated pair logged untouched)
 open WhirHonestQueryState (State collectState)
 open WhirHonestQueryPhases (record initial trace capture)
 open WhirHonestFixedSampling (Task)
@@ -28,12 +28,12 @@ variable (u : Fixed) (recipes : Digest → InputPlan u) (space : ∀ r, Within u
     (fields : Roots → Fields u.base.index u.base.k)
 
 private theorem sampled (j : WhirHonestQuerySchedule.Job u) :
-    Safe (WhirHonestQuerySchedule.stage u j) := by
+    Separated (WhirHonestQuerySchedule.stage u j) := by
   unfold WhirHonestQuerySchedule.stage WhirHonestPackageRun.sample
   exact WhirHonestNonceSampler.package _ _ _ _
 
 private theorem produced (a : Task u) :
-    Safe (trace u recipes space a) := by
+    Separated (trace u recipes space a) := by
   unfold trace capture
   apply pair
   · apply logged
@@ -41,7 +41,7 @@ private theorem produced (a : Task u) :
     exact WhirHonestNonceSampler.producer _ _ _ _ _ _ _ _ _
   · exact fun _ => logged (sampled u _)
 
-theorem separated : Safe (collectState u recipes space aux l fields) := by
+theorem domains : Separated (collectState u recipes space aux l fields) := by
   unfold collectState
   apply pair
   · unfold record
@@ -52,6 +52,9 @@ theorem separated : Safe (collectState u recipes space aux l fields) := by
   · intro t
     unfold WhirHonestQueryState.commit
     exact WhirHonestNonceRoots.schedule _ _ _ _ _ _
+
+theorem separated : WhirHonestNonceScope.Safe (collectState u recipes space aux l fields) :=
+  WhirHonestNonceScope.safe (domains u recipes space aux l fields)
 
 theorem fresh (w : World) (s : Seed) (len : s.1.length = 32) (n : Nonce) :
     powInput s n ∉ keys (path (collectState u recipes space aux l fields) w) :=

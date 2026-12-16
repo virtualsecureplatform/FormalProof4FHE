@@ -5,7 +5,7 @@ public import FormalProof4FHE.HasteBoots.WhirHonestProducerCost
 @[expose] public section
 /-! Separation from nonce trials along all lookup and stage sampling paths. -/
 namespace FormalProof4FHE.HasteBoots.WhirHonestNonceSampler
-open WhirHonestNonceScope (Safe seq blank child)
+open WhirHonestNonceScope (Separated seq blank child)
 open WhirStageExecution (coefficients)
 open InputIndexedOracle NativeTranscript
 open NativeRootMessage (Digest)
@@ -31,7 +31,7 @@ section
 variable {len : ℕ}
 
 theorem retries (t : Table len) (attempts : ℕ) (pre : Input) :
-    Safe (retry pr fuel t attempts pre) := by
+    Separated (retry pr fuel t attempts pre) := by
   induction attempts generalizing pre with
   | zero => exact blank _
   | succ n ih =>
@@ -43,7 +43,7 @@ theorem retries (t : Table len) (attempts : ℕ) (pre : Input) :
     · exact ih _
 
 theorem tables (attempts n : ℕ) (rs : Fin n → Rows len) (pre : Input) :
-    Safe (challenges pr fuel attempts n rs pre) := by
+    Separated (challenges pr fuel attempts n rs pre) := by
   induction n generalizing pre with
   | zero => exact blank _
   | succ n ih =>
@@ -56,7 +56,7 @@ theorem tables (attempts n : ℕ) (rs : Fin n → Rows len) (pre : Input) :
     exact fun _ => blank _
 
 theorem series (tag : Input) (n : ℕ) (frames : Frames n) (pre : Input) :
-    Safe (draw pr fuel tag n frames pre) := by
+    Separated (draw pr fuel tag n frames pre) := by
   induction n generalizing pre with
   | zero => exact blank _
   | succ n ih =>
@@ -69,7 +69,7 @@ theorem series (tag : Input) (n : ℕ) (frames : Frames n) (pre : Input) :
 variable {s : Setup} {n m r : ℕ} (c : Chain s n m) (a : Memory) (x : Plan s r) (f : Flags s)
 
 theorem layer (j : Index s) (pre : Input) :
-    Safe (WhirHonestGkrLayer.generate pr fuel c a x f j pre) := by
+    Separated (WhirHonestGkrLayer.generate pr fuel c a x f j pre) := by
   unfold WhirHonestGkrLayer.generate
   apply seq (WhirHonestNonceScope.draw _ _ _ _)
   intro alpha
@@ -79,7 +79,7 @@ theorem layer (j : Index s) (pre : Input) :
   exact fun _ => blank _
 
 theorem layers (js : List (Index s)) (pre : Input) :
-    Safe (sweep pr fuel a x f js c pre) := by
+    Separated (sweep pr fuel a x f js c pre) := by
   induction js generalizing c pre with
   | nil => exact blank _
   | cons j js ih =>
@@ -88,7 +88,7 @@ theorem layers (js : List (Index s)) (pre : Input) :
     exact fun _ => ih _ _
 
 theorem gkr (pre : Input) :
-    Safe (WhirHonestGkrSampler.generate pr fuel c a x f pre) := by
+    Separated (WhirHonestGkrSampler.generate pr fuel c a x f pre) := by
   unfold WhirHonestGkrSampler.generate
   apply seq (WhirHonestNonceScope.draw _ _ _ _)
   intro first
@@ -102,7 +102,7 @@ variable {s t : Setup} {n m r : ℕ}
 
 theorem branch (p : WhirDeltaParent.Parent) (c : Chain s n m) (a : Memory) (x : Plan s r)
     (f : Flags s) (data : WhirGkrTerminal.Data s) (msg : WhirTerminalWire.Message data) :
-    Safe (produce pr fuel attempts p c a x f data msg) := by
+    Separated (produce pr fuel attempts p c a x f data msg) := by
   unfold produce
   apply seq
   · unfold WhirHonestDeltaSampler.generate
@@ -124,7 +124,7 @@ variable {k i pl pk rl rr : ℕ} {l : Spec pl rl} {z : Spec pk rr}
     (b : Chain s n m) (d : Chain t n m)
 
 theorem producer :
-    Safe (generate pr fuel attempts a u h v b d) := by
+    Separated (generate pr fuel attempts a u h v b d) := by
   unfold generate WhirHonestProducerPair.br WhirHonestProducerPair.ks
   apply seq (branch _ _ _ _ _ _ _ _ _ _)
   intro first
@@ -134,7 +134,7 @@ theorem producer :
 end
 
 private theorem coeff (r : ℕ) (pre : Input) :
-    Safe (coefficients pr fuel r pre) := by
+    Separated (coefficients pr fuel r pre) := by
   induction r generalizing pre with
   | zero => exact blank _
   | succ n ih =>
@@ -145,7 +145,7 @@ private theorem coeff (r : ℕ) (pre : Input) :
     exact fun _ => blank _
 
 theorem stage {p r : ℕ} (cfg : Spec p r) (a : Memory) (s : WhirHonestStageSampler.Plan cfg) :
-    Safe (WhirHonestStageSampler.generate cfg pr fuel a s) := by
+    Separated (WhirHonestStageSampler.generate cfg pr fuel a s) := by
   unfold WhirHonestStageSampler.generate
   apply seq (WhirHonestNonceScope.draw _ _ _ _)
   intro
@@ -163,7 +163,7 @@ variable {s t : WhirLookupRegistration.Setup} {n m k pl pk rl rr : ℕ}
     (x : WhirHonestPackageSampler.Recipe l z s t n m k)
 
 theorem package :
-    Safe (WhirHonestPackageSampler.generate pr fuel a x) := by
+    Separated (WhirHonestPackageSampler.generate pr fuel a x) := by
   unfold WhirHonestPackageSampler.generate WhirHonestStagePair.both
   apply seq
   · apply seq (stage _ _ _ _ _)
