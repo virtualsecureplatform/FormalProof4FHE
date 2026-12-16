@@ -577,6 +577,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamPrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamCapture
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamBooks
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamStages
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEvidence
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamPass
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21948,3 +21950,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamStages.protectedRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamStages.protectedRun
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEvidence.groups' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEvidence.groups
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEvidence.certified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEvidence.certified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPass.dimensions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPass.dimensions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPass.groups' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPass.groups
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPass.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPass.transfer
