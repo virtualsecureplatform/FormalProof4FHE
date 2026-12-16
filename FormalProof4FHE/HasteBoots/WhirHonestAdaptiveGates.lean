@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge
+public import FormalProof4FHE.HasteBoots.WhirHonestWindowBridge
 import all Init.Data.String.Defs
 
 @[expose] public section
@@ -41,9 +41,10 @@ variable {X : Type} (prep : OracleProgram.Program X)
     (mask : Input → Cache → View (r+3) → Mask)
     (cfg : X → WhirOodBinding.Config 15 2 13 106 g)
 
-theorem ledger (hq : q ≤ 2^128)
+theorem ledgerWindow (cap : ℕ) (hq : q ≤ 2^128)
     (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
-    ∃ exc : Set World, law exc ≤ WhirLedgerTransfer.budget q n ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
+    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.ledger q cap n ∧ ∀ u ∉ exc,
+      WhirHonestWindowScalar.Fits prep q cap step start u → (path prep u).length ≤ q →
       let x := answer prep u
       Bound profile ctx step start q u ∧
       ∀ a, Observed profile a u step start q →
@@ -69,7 +70,7 @@ theorem ledger (hq : q ≤ 2^128)
     (fun x => WhirStageReplay.second (st x fallback)) (fun x => WhirStageReplay.third (st x fallback))
     (fun x a => WhirStageReplay.data profile (st x a))
     (fun x a => WhirStageReplay.restore profile (st x a)) mask cfg hq threshold guarded
-  obtain ⟨l,sl,hl⟩ := charge prep step start q profile ctx cfg linTag (fun x => (env x).plan)
+  obtain ⟨l,sl,hl⟩ := WhirHonestWindowBridge.charge prep step start q profile ctx cap cfg linTag (fun x => (env x).plan)
     (fun x a => early (st x a)) n (fun x a => early_count (st x a)) guarded
     (by unfold WhirHonestScalarFrame.later WhirHonestScalarFrame.other; decide +kernel)
   obtain ⟨f,sf,hf⟩ := charge prep step start q profile ctx cfg foldTag
@@ -78,7 +79,7 @@ theorem ledger (hq : q ≤ 2^128)
     (by unfold WhirHonestScalarFrame.later WhirHonestScalarFrame.other; decide +kernel)
   refine ⟨e ∪ (l ∪ f),(measure_union_le _ _).trans (add_le_add se
     ((measure_union_le _ _).trans (add_le_add sl sf))),?_⟩
-  intro u out le x
+  intro u out fit le x
   obtain ⟨bound,bridge⟩ := he u (fun h => out (.inl h)) le
   refine ⟨bound,?_⟩
   intro a obs s t v pe old p b e pref ready valid nz
@@ -93,7 +94,7 @@ theorem ledger (hq : q ≤ 2^128)
   refine ⟨held,?_⟩
   intro state sz wt sigma path
   obtain ⟨ext,eq⟩ := accept state sz wt sigma path
-  have linOk := hl u (fun h => out (.inr (.inl h))) le bound a obs _ _ _ pref t.lin _ h.lin old held
+  have linOk := hl u (fun h => out (.inr (.inl h))) fit le bound a obs _ _ _ pref t.lin _ h.lin old held
     (values profile s t v) t.beta (mask pe old (ve profile s t v)) ext
   have foldProof := hf u (fun h => out (.inr (.inr h))) le bound a obs _ _ _ (extend pref h.mid) t.fold _ h.fold
   dsimp only [later,Fin.tail_cons,Fin.cons_zero] at foldProof
@@ -104,10 +105,35 @@ theorem ledger (hq : q ≤ 2^128)
   exact WhirLedgerCandidates.consistent b e (s.other (t.b ++ t.gap') (back profile s.plan s.C v)) t.z t.g
     ext.base valid nz eq linOk foldOk
 
-
-theorem sound (hq : q ≤ 2^128)
+theorem ledger (hq : q ≤ 2^128)
     (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
-    ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
+    ∃ exc : Set World, law exc ≤ WhirLedgerTransfer.budget q n ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
+      let x := answer prep u
+      Bound profile ctx step start q u ∧
+      ∀ a, Observed profile a u step start q →
+      let s := stage ctx (env x) a
+      ∀ (t : Trace profile u (history step q start u).2 s.L s.B s.C) (v : View r),
+        let pe := t.c ++ t.gap''
+        let old := oldAt step start q profile etaTag pe u
+        let p := packet (commits ctx a) old (values profile s t v) t.beta (mask pe old (ve profile s t v))
+        let b := s.book t.p (earlyView profile s v)
+        let e := s.last (t.a ++ t.gap) t.z (midView profile s v)
+        (child profile a u).input <+: t.p → Ready profile pe s.plan u v → Valid b e → e.rho ≠ 0 →
+        WhirCacheAgreement.All (commits ctx a) old (WhirMerkleCache.cache step start q u) ∧
+        ∀ state : State K, state.size = 2^15 →
+          state.weight = p.weight → state.sigma = WhirAuxLinear.combine p.claims t.eta →
+          WhirOodBinding.Holds ((cfg x).src (mixed p.base p.mask p.ctx t.eta)) state →
+          ∃ ext : Extraction (p.frame (cfg x)),
+            (cross ext p.weights p.sent).actual = p.sent ∧
+            (e.bind (ext.base 0) (ext.base 3)).Consistent ∧
+            ∀ i, (b.equations i).value (ext.base 0) (ext.base 3) = 0 := by
+  obtain ⟨e,se,he⟩ := ledgerWindow prep profile ctx env step start q mask cfg q hq threshold guarded
+  exact ⟨e,se,fun w out => he w out (.inl rfl)⟩
+
+theorem soundWindow (cap : ℕ) (hq : q ≤ 2^128)
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ u ∉ exc,
+      WhirHonestWindowScalar.Fits prep q cap step start u → (path prep u).length ≤ q →
       let x := answer prep u
       ∀ a, Observed profile a u step start q →
       let s := stage ctx (env x) a
@@ -133,7 +159,7 @@ theorem sound (hq : q ≤ 2^128)
             Correct c (ext.base 0) (ext.base 3) := by
 
   let rd := fun x a => WhirGateReplay.read profile (stage ctx (env x) a) ((env x).layout a)
-  obtain ⟨e,se,he⟩ := ledger prep profile ctx env step start q mask cfg hq threshold guarded
+  obtain ⟨e,se,he⟩ := ledgerWindow prep profile ctx env step start q mask cfg cap hq threshold guarded
   obtain ⟨ex,sx,hx⟩ := charge prep step start q profile ctx cfg rTag (fun x => (env x).plan)
     (fun x a pre v => testR ((rd x a).read pre v)) 1 (fun _ _ _ _ b y => countR _ _ _ b y)
     guarded (by unfold WhirHonestScalarFrame.later WhirHonestScalarFrame.other; decide +kernel)
@@ -142,8 +168,8 @@ theorem sound (hq : q ≤ 2^128)
     guarded (by unfold WhirHonestScalarFrame.later WhirHonestScalarFrame.other; decide +kernel)
   refine ⟨e ∪ (ex ∪ y),(measure_union_le _ _).trans (add_le_add se
     ((measure_union_le _ _).trans (add_le_add sx sy))),?_⟩
-  intro u out le x
-  obtain ⟨bound,h⟩ := he u (fun h => out (.inl h)) le
+  intro u out fit le x
+  obtain ⟨bound,h⟩ := he u (fun h => out (.inl h)) fit le
   intro a obs s d tr v pe old p c t msgs claims pref ready endEq nz run ordered
   have rc := replay profile s d ready ordered
   have st := WhirStageReplay.replay profile s tr v ready
@@ -185,6 +211,35 @@ theorem sound (hq : q ≤ 2^128)
     have no := safe old held (values profile s tr v) tr.beta (mask pe old (ve profile s tr v)) ext
     rw [testR,hc,hi,beforeR hr] at no
     exact no
+
+theorem sound (hq : q ≤ 2^128)
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
+      let x := answer prep u
+      ∀ a, Observed profile a u step start q →
+      let s := stage ctx (env x) a
+      let d := (env x).layout a
+      ∀ (tr : Trace profile u (history step q start u).2 s.L s.B s.C) (v : View r),
+        let pe := tr.c ++ tr.gap''
+        let old := oldAt step start q profile etaTag pe u
+        let p := packet (commits ctx a) old (values profile s tr v) tr.beta (mask pe old (ve profile s tr v))
+        let c := d.circuit tr.p (earlyView profile s v)
+        ∀ (t : Round k) (msgs : Fin k → Msg) (claims : ℕ → K),
+        (child profile a u).input <+: tr.p → Ready profile pe s.plan u v →
+        s.last (tr.a ++ tr.gap) tr.z (midView profile s v) = terminal c t →
+        t.rho ≠ 0 → Recurrence t msgs claims →
+        Ordered profile s d u (history step q start u).2 pe t msgs →
+        WhirCacheAgreement.All (commits ctx a) old (WhirMerkleCache.cache step start q u) ∧
+        ∀ state : State K, state.size = 2^15 →
+          state.weight = p.weight → state.sigma = WhirAuxLinear.combine p.claims tr.eta →
+          WhirOodBinding.Holds ((cfg x).src (mixed p.base p.mask p.ctx tr.eta)) state →
+          ∃ ext : Extraction (p.frame (cfg x)),
+            (cross ext p.weights p.sent).actual = p.sent ∧
+            ((terminal c t).bind (ext.base 0) (ext.base 3)).Consistent ∧
+            (∀ i, (c.equations i).value (ext.base 0) (ext.base 3) = 0) ∧
+            Correct c (ext.base 0) (ext.base 3) := by
+  obtain ⟨e,se,he⟩ := soundWindow prep profile ctx env step start q mask cfg q hq threshold guarded
+  exact ⟨e,se,fun w out => he w out (.inl rfl)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates

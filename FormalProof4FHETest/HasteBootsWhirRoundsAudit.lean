@@ -19850,3 +19850,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowBridge.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowBridge.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates.ledgerWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates.ledgerWindow
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates.soundWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates.soundWindow
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath.gatesWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath.gatesWindow
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath.wireWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath.wireWindow
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.gatesWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.gatesWindow
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.machineWindow' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.machineWindow

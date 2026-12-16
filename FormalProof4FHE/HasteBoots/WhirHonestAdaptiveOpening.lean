@@ -42,18 +42,19 @@ def opened (w : World) (a : Parent) (p : Wire k) (o : Output k) :=
   let i := inst pub a p d o.beta
   Direct q joint w (config pow18 pr ctx q s.stages) i old d o.beta o.eta
 
-theorem gates (guarded : Guarded pre) (hq : q ≤ 2^128) :
-    ∃ e : Set World, law e ≤ WhirGateTransfer.budget q n ∧ ∀ w ∉ e,
+theorem gatesWindow (cap : ℕ) (guarded : Guarded pre) (hq : q ≤ 2^128) :
+    ∃ e : Set World, law e ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ w ∉ e,
+      WhirHonestWindowScalar.Fits pre q cap (step k) (program pow18 pr ctx q pre choose) w →
       let s := choose (answer pre w)
       let joint := program pow18 pr ctx q pre choose
       ∀ a p o, (history (step k) q joint w).1 = .inr (some (a,p,o)) →
         opened pow18 pr ctx q pre choose w a p o → Gate pow18 pr ctx q joint s w a p o := by
   let family := fun x => publicData ctx (registered (design (jobs (choose x).stages)))
   let cfg := fun x => config pow18 pr ctx q (choose x).stages
-  obtain ⟨e,se,he⟩ := WhirHonestAdaptivePath.wire pre pr ctx family (step k)
-    (program pow18 pr ctx q pre choose) q WhirAuxMask.parse cfg hq (fun _ => le_refl _) guarded
+  obtain ⟨e,se,he⟩ := WhirHonestAdaptivePath.wireWindow pre pr ctx family (step k)
+    (program pow18 pr ctx q pre choose) q WhirAuxMask.parse cfg cap hq (fun _ => le_refl _) guarded
   refine ⟨e,se,?_⟩
-  intro w out s joint a p o done opening
+  intro w out fit s joint a p o done opening
   let pub := {family (answer pre w) with ctx := ctx}
   let d := stage pub a p o.batch o.lin o.fold
   let i := inst pub a p d o.beta
@@ -65,7 +66,7 @@ theorem gates (guarded : Guarded pre) (hq : q ≤ 2^128) :
     exact (Nat.le_add_right _ _).trans full
   have pass := (prepared pow18 pr ctx q pre choose done).2
   obtain ⟨h⟩ := WhirForkVerifier.replay pr pub a p (step k) joint q pass
-  have usePath := he w out le a h.forked ⟨p.mult,o.batch,p.cross⟩ h.path (fun _ => 0) h.initial h.ok
+  have usePath := he w out fit le a h.forked ⟨p.mult,o.batch,p.cross⟩ h.path (fun _ => 0) h.initial h.ok
   have eq : WhirAuxWire.data pr (WhirForkPath.context pr pub a) ⟨p.mult,o.batch,p.cross⟩
       h.path (fun _ => 0) = d := by
     change stage pub a p o.batch h.path.lin h.path.fold = d
@@ -84,13 +85,23 @@ theorem gates (guarded : Guarded pre) (hq : q ≤ 2^128) :
   exact ⟨fun j => (WhirGroupSlots.authenticated _ held group j).1,
     accepts (initialState i d o.beta o.eta) rfl wt.symm sg.symm valid⟩
 
+theorem gates (guarded : Guarded pre) (hq : q ≤ 2^128) :
+    ∃ e : Set World, law e ≤ WhirGateTransfer.budget q n ∧ ∀ w ∉ e,
+      let s := choose (answer pre w)
+      let joint := program pow18 pr ctx q pre choose
+      ∀ a p o, (history (step k) q joint w).1 = .inr (some (a,p,o)) →
+        opened pow18 pr ctx q pre choose w a p o → Gate pow18 pr ctx q joint s w a p o := by
+  obtain ⟨e,se,he⟩ := gatesWindow pow18 pr ctx q pre choose q guarded hq
+  exact ⟨e,se,fun w out => he w out (.inl rfl)⟩
+
 open WhirMultiplicity (prepare)
 open WhirLookupRegistration (before)
 open WhirConcreteDomain (geometry)
 
-theorem machine (guarded : Guarded pre) (hq : q ≤ 2^46) :
-    ∃ e : Set World, law e ≤ WhirGateTransfer.budget q n +
+theorem machineWindow (cap : ℕ) (guarded : Guarded pre) (hq : q ≤ 2^46) :
+    ∃ e : Set World, law e ≤ WhirHonestWindowBridge.budget q cap n +
         WhirRoundChain.price q (if pow18 then 18 else 17) ∧ ∀ w ∉ e,
+      WhirHonestWindowScalar.Fits pre q cap (step k) (program pow18 pr ctx q pre choose) w →
       let s := choose (answer pre w)
       let joint := program pow18 pr ctx q pre choose
       ∀ a p o, (history (step k) q joint w).1 = .inr (some (a,p,o)) →
@@ -101,12 +112,23 @@ theorem machine (guarded : Guarded pre) (hq : q ≤ 2^46) :
     let reg := registered (design (jobs s.stages))
     ⟨publicData ctx reg,geometry pow18,s.fuel,
       prepare reg (before pr s.fuel s.attempts br ks s.mode)⟩
-  obtain ⟨e,se,he⟩ := gates pow18 pr ctx q pre choose guarded (hq.trans (by decide))
+  obtain ⟨e,se,he⟩ := gatesWindow pow18 pr ctx q pre choose cap guarded (hq.trans (by decide))
   obtain ⟨f,sf,hf⟩ := WhirHonestAdaptiveExtraction.direct pre pick pr ctx q (geometry pow18) guarded hq
   refine ⟨e ∪ f,(measure_union_le _ _).trans (add_le_add se sf),?_⟩
-  intro w out s joint a p o done
+  intro w out fit s joint a p o done
   obtain ⟨ev,r,hit,chain⟩ := hf w (fun h => out (.inr h)) a p o done
-  exact ⟨he w (fun h => out (.inl h)) a p o done ev,r,hit.2,chain⟩
+  exact ⟨he w (fun h => out (.inl h)) fit a p o done ev,r,hit.2,chain⟩
+
+theorem machine (guarded : Guarded pre) (hq : q ≤ 2^46) :
+    ∃ e : Set World, law e ≤ WhirGateTransfer.budget q n +
+        WhirRoundChain.price q (if pow18 then 18 else 17) ∧ ∀ w ∉ e,
+      let s := choose (answer pre w)
+      let joint := program pow18 pr ctx q pre choose
+      ∀ a p o, (history (step k) q joint w).1 = .inr (some (a,p,o)) →
+        Gate pow18 pr ctx q joint s w a p o ∧
+        WhirCausalVerifier.RoundReport pow18 pr q s.fuel s.stages ctx joint w a p o := by
+  obtain ⟨e,se,he⟩ := machineWindow pow18 pr ctx q pre choose q guarded hq
+  exact ⟨e,se,fun w out => he w out (.inl rfl)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening
