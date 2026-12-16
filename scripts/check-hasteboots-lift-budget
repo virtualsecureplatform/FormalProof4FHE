@@ -1940,6 +1940,13 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamAdvice.fixedGenerator",
+    "WhirHonestStreamAdvice.adaptive",
+    "WhirHonestStreamAdvice.programs",
+    "WhirHonestStreamAdvice.statementAt",
+    "WhirHonestStreamAdvice.statement",
+    "WhirHonestStreamAdvice.outputAt",
+    "WhirHonestStreamAdvice.output",
     "WhirHonestStreamEarly.collector",
     "WhirHonestStreamEarly.agreement",
     "WhirHonestStreamEarly.actual",
@@ -5125,6 +5132,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEarly\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamAdvice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -5954,6 +5962,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledLaw '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalledGate '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEarly '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamAdvice '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
