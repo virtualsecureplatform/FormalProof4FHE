@@ -1734,6 +1734,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestNonceState.separated",
+    "WhirHonestNonceState.fresh",
     "WhirHonestNonceRoots.initial",
     "WhirHonestNonceRoots.schedule",
     "WhirHonestNonceSampler.retries",
@@ -3866,6 +3868,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNonceScope\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNonceSampler\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNonceRoots\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNonceState\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4418,6 +4421,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNonceScope '
          'FormalProof4FHE.HasteBoots.WhirHonestNonceSampler '
          'FormalProof4FHE.HasteBoots.WhirHonestNonceRoots '
+         'FormalProof4FHE.HasteBoots.WhirHonestNonceState '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
