@@ -364,6 +364,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCosetSteps
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetCollision
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery
+import all FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18081,3 +18082,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery.guard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery.guard
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery.one' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery.one
