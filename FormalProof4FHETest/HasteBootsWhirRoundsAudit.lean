@@ -416,6 +416,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStageSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestStageBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldReader
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldRows
+import all FormalProof4FHE.HasteBoots.WhirHonestFoldDeep
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18841,3 +18842,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldRows.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldRows.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldDeep.two' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldDeep.two
