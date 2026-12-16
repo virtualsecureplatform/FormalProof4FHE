@@ -590,6 +590,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileEstimate
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileTable
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDecision
+import all FormalProof4FHE.HasteBoots.WhirHonestReachedSeed
+import all FormalProof4FHE.HasteBoots.WhirHonestReachedMining
+import all FormalProof4FHE.HasteBoots.WhirHonestReachedReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestReachedPost
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -22149,3 +22153,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.projected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestProfileDecision.projected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedSeed.earliest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedSeed.earliest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedSeed.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedSeed.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedSeed.search' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedSeed.search
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedMining.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedMining.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedMining.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedMining.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedReplay.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedReplay.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedPost.nonce' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedPost.nonce
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedPost.outside' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedPost.outside
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedPost.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedPost.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedPost.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedPost.bound
