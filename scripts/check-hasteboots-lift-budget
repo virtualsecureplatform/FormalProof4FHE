@@ -1940,6 +1940,19 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamEntryMenu.replay",
+    "WhirHonestStreamEntryMenu.transfer",
+    "WhirHonestStreamEntryMenu.fixedGenerator",
+    "WhirHonestStreamEntryMenu.adaptive",
+    "WhirHonestStreamEntryReplay.install_eq",
+    "WhirHonestStreamEntryReplay.select_eq",
+    "WhirHonestStreamEntryReplay.localize",
+    "WhirHonestStreamSnapshot.chosen_eq",
+    "WhirHonestStreamSnapshot.same",
+    "WhirHonestStreamEntries.recover",
+    "WhirHonestStreamEntries.digest",
+    "WhirHonestStreamEntries.rootsEq",
+    "WhirHonestStreamEntries.taskEq",
     "WhirHonestStreamHeaderMenu.paths_le",
     "WhirHonestStreamHeaderMenu.included",
     "WhirHonestStreamHeaderMenu.keyCount",
@@ -5328,6 +5341,10 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderMenu\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntries\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6195,6 +6212,10 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderMenu '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEntries '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '

@@ -624,6 +624,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamKeys
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderMenu
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEntries
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
@@ -23063,3 +23067,55 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderMenu.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderMenu.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntries.recover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntries.recover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntries.digest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntries.digest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntries.rootsEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntries.rootsEq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntries.taskEq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntries.taskEq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot.chosen_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot.chosen_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSnapshot.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay.install_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay.install_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay.select_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay.select_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay.localize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay.localize
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.fixedGenerator' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.fixedGenerator
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu.adaptive
