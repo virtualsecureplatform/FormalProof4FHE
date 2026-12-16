@@ -1749,6 +1749,7 @@ EXTRA = [
     "WhirHonestAdaptiveDelta.separate",
     "WhirHonestAdaptiveVerifier.machine",
     "WhirHonestAdaptiveVerifier.state",
+    "WhirHonestAdaptiveExtraction.direct",
     "WhirHonestAdaptiveExtraction.machine",
     "WhirHonestAdaptiveExtraction.state",
     "WhirHonestAdaptiveChain.machine",

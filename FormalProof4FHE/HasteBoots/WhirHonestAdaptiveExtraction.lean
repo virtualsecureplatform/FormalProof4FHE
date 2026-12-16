@@ -41,6 +41,13 @@ noncomputable section
 variable {n m k g : ℕ} [NeZero k] {X : Type} (pre : OracleProgram.Program X)
     (choose : X → Setup n m k g) (pr ctx : Digest) (q : ℕ) (z : Geometry g)
 
+def Direct (joint : OracleProgram.Program (Option (WhirForkVerifier.Result k))) (w : World)
+    (cfg : WhirOodBinding.Config 15 2 13 106 g) (i : WhirSharedPath.Instance)
+    (old : WhirMultiProof.Cache) (d : WhirBatchBridge.Data) (beta eta : WhirGoldFour.K) :=
+  WhirOodBinding.Holds (cfg.src (sourceWord i old eta)) (WhirSharedPath.initialState i d beta eta) ∧
+    ∃ tab blocks js, WhirGroupSlots.Checked i.groups tab i.commitments
+      (WhirMerkleCache.cache (step k) joint q w) blocks js
+
 private theorem extract (v : Plan n m k g) (w : World)
     (joint : OracleProgram.Program (Option (WhirForkVerifier.Result k)))
     (logs : path (start v) w = path joint w)
@@ -51,15 +58,14 @@ private theorem extract (v : Plan n m k g) (w : World)
     let old := oldAt (step k) joint v.q v.pr etaTag o.preEta w
     let d := stage v.pub a p o.batch o.lin o.fold
     let i := inst v.pub a p d o.beta
-    WhirForkPath.Evidence (step k) joint v.q (markers (k := k) v.pub.ctx) w
-      (aux v.pr v.pub v.z v.q) i old d o.beta o.eta := by
+    Direct v.q joint w (aux v.pr v.pub v.z v.q).first.toConfig i old d o.beta o.eta := by
   intro old d i
   obtain ⟨mid,rest⟩ := WhirCausalTrace.parts v.pr v.pub v.z v.q v.fuel v.init hit
   obtain ⟨h⟩ := WhirForkVerifier.replay v.pr v.pub a p (step k) (start v) v.q mid
   obtain ⟨_,hx,_⟩ := split rest
   have group := (WhirProofProgram.base_ok (step k) (start v) v.q w h.prepared
     (WhirCausalPull.opened hx)).group
-  apply Or.inr
+  unfold Direct
   rw [← WhirPrefixCongruence.cache_same v.q logs]
   refine ⟨?_,_,_,_,group⟩
   have eq : sourceWord i old o.eta = sourceWord i (final v.z v.pr v.pub v.q v.fuel v.init w) o.eta := by
@@ -69,6 +75,17 @@ private theorem extract (v : Plan n m k g) (w : World)
   rw [eq]
   obtain ⟨j,_,_,_,cert,_⟩ := chain
   exact ⟨j,cert.nearby,cert.correct⟩
+
+def detailed (w : World) :=
+  let v := joined pre (fixed choose z) pr ctx q (answer pre w)
+  let joint := program pre (fixed choose z) pr ctx q
+  ∀ a p o, (history (step k) q joint w).1 = .inr (some (a,p,o)) →
+    let old := oldAt (step k) joint q pr etaTag o.preEta w
+    let d := stage v.pub a p o.batch o.lin o.fold
+    let i := inst v.pub a p d o.beta
+    Direct q joint w (aux pr v.pub z q).first.toConfig i old d o.beta o.eta ∧
+    ∃ tr, reached v w a p o tr ∧
+      Chain pr v.pub z q w (WhirMerkleCache.cache (step k) joint q w) a p o tr
 
 def verified (w : World) :=
   let v := joined pre (fixed choose z) pr ctx q (answer pre w)
@@ -82,8 +99,8 @@ def verified (w : World) :=
     ∃ tr, reached v w a p o tr ∧
       Chain pr v.pub z q w (WhirMerkleCache.cache (step k) joint q w) a p o tr
 
-theorem machine (guarded : Guarded pre) (hq : q ≤ 2^46) :
-    ∃ e : Set World, law e ≤ WhirRoundChain.price q g ∧ ∀ w ∉ e, verified pre choose pr ctx q z w := by
+theorem direct (guarded : Guarded pre) (hq : q ≤ 2^46) :
+    ∃ e : Set World, law e ≤ WhirRoundChain.price q g ∧ ∀ w ∉ e, detailed pre choose pr ctx q z w := by
   obtain ⟨e,se,he⟩ := WhirHonestAdaptiveChain.machine pre choose pr ctx q z guarded hq
   refine ⟨e,se,?_⟩
   intro w out a p o hit
@@ -95,6 +112,14 @@ theorem machine (guarded : Guarded pre) (hq : q ≤ 2^46) :
   refine ⟨extract v w _ logs ready a p o tr reach chain,tr,reach,?_⟩
   rw [← WhirHonestJointPlan.cache pre (fixed choose z) pr ctx q w]
   exact chain
+
+theorem machine (guarded : Guarded pre) (hq : q ≤ 2^46) :
+    ∃ e : Set World, law e ≤ WhirRoundChain.price q g ∧ ∀ w ∉ e, verified pre choose pr ctx q z w := by
+  obtain ⟨e,se,he⟩ := direct pre choose pr ctx q z guarded hq
+  refine ⟨e,se,?_⟩
+  intro w out a p o hit
+  obtain ⟨opening,chain⟩ := he w out a p o hit
+  exact ⟨Or.inr opening,chain⟩
 
 variable (u : Fixed) (recipes : Digest → InputPlan u) (space : ∀ r, Within u r (recipes r).base)
     {S R : Type} {Q h : ℕ} (aux : Auxiliary S R Q h) (l : Layout)

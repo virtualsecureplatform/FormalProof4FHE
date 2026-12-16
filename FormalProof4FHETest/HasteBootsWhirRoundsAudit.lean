@@ -18579,3 +18579,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction.direct
