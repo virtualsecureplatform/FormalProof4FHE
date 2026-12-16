@@ -1734,6 +1734,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestRuleRisk.decision",
+    "WhirHonestRuleRisk.same",
+    "WhirHonestRuleRisk.calls",
+    "WhirHonestRuleRisk.fixed_state",
+    "WhirHonestRuleRisk.shortlist",
     "WhirHonestQueryRule.verified",
     "WhirHonestQueryRule.checked",
     "WhirHonestQueryState.exact_state",
@@ -3836,6 +3841,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryPhases\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryState\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryRule\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestRuleRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4384,6 +4390,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestQueryPhases '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryState '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryRule '
+         'FormalProof4FHE.HasteBoots.WhirHonestRuleRisk '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

@@ -351,6 +351,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryPhases
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryState
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryRule
+import all FormalProof4FHE.HasteBoots.WhirHonestRuleRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17833,7 +17834,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.recorded
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.observed_log' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.observed_log' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.observed_log
 
@@ -17868,3 +17869,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryRule.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryRule.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.decision' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.decision
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.calls' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.calls
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.fixed_state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.fixed_state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.shortlist' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.shortlist
