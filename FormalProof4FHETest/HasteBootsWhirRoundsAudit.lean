@@ -402,6 +402,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReport
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePBS
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18464,7 +18465,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.checkpoint
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blocked' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blocked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarFrame.blocked
 
@@ -18472,7 +18473,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.trials
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.scalarFresh' depends on axioms: [propext, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.scalarFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.scalarFresh
 
@@ -18631,3 +18632,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePBS.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePBS.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState.reserve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState.reserve
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState.state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState.original
