@@ -1940,6 +1940,14 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamHeaderMenu.paths_le",
+    "WhirHonestStreamHeaderMenu.included",
+    "WhirHonestStreamHeaderMenu.keyCount",
+    "WhirHonestStreamHeaderMenu.bounded",
+    "WhirHonestStreamHeaderMenu.choices",
+    "WhirHonestStreamHeaderMenu.uniform",
+    "WhirHonestStreamHeaderMenu.fixedGenerator",
+    "WhirHonestStreamHeaderMenu.adaptive",
     "WhirHonestStreamHeaderRisk.transfer",
     "WhirHonestStreamHeaderRisk.statement",
     "WhirHonestStreamHeaderRisk.output",
@@ -5319,6 +5327,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamKeys\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderMenu\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6185,6 +6194,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamKeys '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamAlternatives '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderRisk '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamHeaderMenu '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
