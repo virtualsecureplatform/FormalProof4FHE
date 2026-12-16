@@ -372,6 +372,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestRankedTrial
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveTrial
 import all FormalProof4FHE.HasteBoots.WhirHonestTrialFrame
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18233,3 +18234,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestTrialFrame.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestTrialFrame.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds.fixed_residual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds.fixed_residual

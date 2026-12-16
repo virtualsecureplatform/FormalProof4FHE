@@ -1738,6 +1738,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestAdaptiveRounds.machine",
+    "WhirHonestAdaptiveRounds.risk",
+    "WhirHonestAdaptiveRounds.fixed_residual",
     "WhirHonestTrialFrame.machine",
     "WhirHonestAdaptiveTrial.trial",
     "WhirHonestAdaptiveTrial.threshold",
@@ -3943,6 +3946,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveTrial\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestTrialFrame\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4512,6 +4516,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveTrial '
          'FormalProof4FHE.HasteBoots.WhirHonestTrialFrame '
+         'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRounds '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
