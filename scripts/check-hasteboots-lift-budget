@@ -1738,6 +1738,28 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestGateVerifier.rejected",
+    "WhirHonestGateVerifier.accepted",
+    "WhirHonestGateVerifier.calls",
+    "WhirHonestGateVerifier.reports",
+    "WhirHonestGateVerifier.output",
+    "WhirHonestGateVerifier.installedOutput",
+    "WhirHonestGateVerifier.selectorOutput",
+    "WhirHonestGateVerifier.verified",
+    "WhirHonestGateVerifier.perEntry",
+    "WhirHonestGateVerifier.perDigest",
+    "WhirHonestGateVerifier.original",
+    "WhirHonestGateTable.reads",
+    "WhirHonestGateTable.exactTest",
+    "WhirHonestGateTable.enough",
+    "WhirHonestGateTable.referenceTest",
+    "WhirHonestGateTable.unchanged",
+    "WhirHonestGateCapacity.digits",
+    "WhirHonestGateCapacity.rotations",
+    "WhirHonestGateCapacity.scheduled",
+    "WhirHonestGateCapacity.wordBound",
+    "WhirHonestGateCapacity.gateBound",
+    "WhirHonestGateCapacity.rowBound",
     "WhirHonestStoppedSelection.same",
     "WhirHonestStoppedSelection.protect",
     "WhirHonestStoppedSelection.installed",
@@ -4513,6 +4535,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGateCapacity\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGateTable\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestGateVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5222,6 +5247,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection '
+         'FormalProof4FHE.HasteBoots.WhirHonestGateCapacity '
+         'FormalProof4FHE.HasteBoots.WhirHonestGateTable '
+         'FormalProof4FHE.HasteBoots.WhirHonestGateVerifier '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
