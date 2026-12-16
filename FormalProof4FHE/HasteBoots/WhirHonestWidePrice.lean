@@ -12,10 +12,12 @@ noncomputable section
 
 def limit : ℕ := 19 * 2^42
 
+def ceiling : ℕ := 11 * 2^45
+
 theorem range : 2^46 + 3 * 2^42 = limit ∧ limit ≤ 2^128 := by decide
 
-private theorem linearBound (b n : ℕ) (hn : b * n ≤ 2^140) :
-    budget limit b n ≤ budget limit (2^46) (2^94) := by
+private theorem linearBound (q b n : ℕ) (hn : b * n ≤ 2^140) :
+    budget q b n ≤ budget q (2^46) (2^94) := by
   unfold budget ledger linear WhirPriorScalars.rate
   have regroup (x y : ℕ) :
       (x : ENNReal) * (↑(2^33 * y : ℕ) / WhirParameters.goldExt4Size) =
@@ -25,8 +27,8 @@ private theorem linearBound (b n : ℕ) (hn : b * n ≤ 2^140) :
   have joint : b * n ≤ 2^46 * 2^94 := hn
   gcongr
 
-theorem query (g : ℕ) (grind : g = 17 ∨ g = 18) :
-    WhirHonestAdaptiveRounds.price limit g ≤ (limit : ENNReal) * (1 / 2^130) := by
+private theorem perQuery (q g : ℕ) (grind : g = 17 ∨ g = 18) :
+    WhirHonestAdaptiveRounds.price q g ≤ (q : ENNReal) * (1 / 2^130) := by
   have bound : sumPrice g ≤ 1 / 2^130 := by
     rcases grind with rfl | rfl <;> decide +kernel
   apply mul_le_mul_of_nonneg_left _ bot_le
@@ -36,9 +38,19 @@ theorem query (g : ℕ) (grind : g = 17 ∨ g = 18) :
     ENNReal.ofReal_pow (by positivity),ENNReal.ofReal_ofNat] at h
   exact h
 
+theorem query (g : ℕ) (grind : g = 17 ∨ g = 18) :
+    WhirHonestAdaptiveRounds.price limit g ≤ (limit : ENNReal) * (1 / 2^130) :=
+  perQuery limit g grind
+
 set_option exponentiation.threshold 512 in
 set_option maxHeartbeats 2000000 in
-private theorem minor : overhead limit ≤ 1 / 2^110 := by
+private theorem minor (q : ℕ) (h : q ≤ ceiling) : overhead q ≤ 1 / 2^110 := by
+  suffices bound : overhead ceiling ≤ 1 / 2^110 by
+    refine le_trans ?_ bound
+    unfold overhead WhirHonestWideChecks.recovery WhirHonestWideChecks.folds
+      WhirCausalSafety.loss WhirCausalSafety.price WhirCausalOod.loss
+      WhirPriorScalars.rate WhirCacheAgreement.risk WhirSeedPrefix.risk
+    gcongr
   unfold overhead WhirHonestWideChecks.recovery WhirHonestWideChecks.folds
     WhirCausalSafety.loss WhirCausalSafety.price WhirCausalOod.loss
     WhirPriorScalars.rate WhirCacheAgreement.risk WhirSeedPrefix.risk
@@ -47,15 +59,17 @@ private theorem minor : overhead limit ≤ 1 / 2^110 := by
   simp (disch := finiteness) only [ENNReal.toReal_add,ENNReal.toReal_div,ENNReal.toReal_pow,
     ENNReal.toReal_one,ENNReal.toReal_ofNat,ENNReal.toReal_natCast,ENNReal.toReal_mul]
   rw [show (512 : ℕ) = 256 + 256 from rfl,pow_add]
-  norm_num [limit,WhirCausalOod.cap,LiftWhirAndGkr.bjListSize,WhirParameters.goldExt4Size,
+  norm_num [ceiling,WhirCausalOod.cap,LiftWhirAndGkr.bjListSize,WhirParameters.goldExt4Size,
     WhirParameters.goldilocksPrime]
 
 set_option exponentiation.threshold 512 in
 set_option maxHeartbeats 2000000 in
-private theorem numeric :
-    budget limit (2^46) (2^94) + (overhead limit + (limit : ENNReal) * (1 / 2^130)) +
-      1 / 2^107 ≤ 1 / 2^81 := by
-  refine (add_le_add (add_le_add le_rfl (add_le_add minor le_rfl)) le_rfl).trans ?_
+private theorem numeric (q d e : ℕ)
+    (cases : (q = limit ∧ d = 107 ∧ e = 81) ∨ (q = ceiling ∧ d = 105 ∧ e = 79)) :
+    budget q (2^46) (2^94) + (overhead q + (q : ENNReal) * (1 / 2^130)) +
+      1 / 2^d ≤ 1 / 2^e := by
+  have h : q ≤ ceiling := by rcases cases with ⟨rfl,_,_⟩ | ⟨rfl,_,_⟩ <;> decide
+  refine (add_le_add (add_le_add le_rfl (add_le_add (minor q h) le_rfl)) le_rfl).trans ?_
   unfold budget ledger linear WhirBatchBridge.budget WhirLedgerCandidates.cost
     WhirPriorScalars.rate WhirCacheAgreement.risk
   have nz : 0 < WhirParameters.goldExt4Size := by decide +kernel
@@ -63,13 +77,14 @@ private theorem numeric :
   simp (disch := finiteness) only [ENNReal.toReal_add,ENNReal.toReal_div,ENNReal.toReal_pow,
     ENNReal.toReal_one,ENNReal.toReal_ofNat,ENNReal.toReal_natCast,ENNReal.toReal_mul]
   rw [show (512 : ℕ) = 256 + 256 from rfl,pow_add]
-  norm_num [limit,WhirParameters.goldExt4Size,
-    WhirParameters.goldilocksPrime]
+  rcases cases with ⟨rfl,rfl,rfl⟩ | ⟨rfl,rfl,rfl⟩ <;>
+    norm_num [limit,ceiling,WhirParameters.goldExt4Size,WhirParameters.goldilocksPrime]
 
 theorem output (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^140) :
     price pow18 limit b n + 1 / 2^107 ≤ 1 / 2^81 := by
-  exact (add_le_add (add_le_add (linearBound b n hn)
-    (add_le_add le_rfl (query _ (by split <;> decide)))) le_rfl).trans numeric
+  exact (add_le_add (add_le_add (linearBound limit b n hn)
+    (add_le_add le_rfl (query _ (by split <;> decide)))) le_rfl).trans
+      (numeric limit 107 81 (.inl ⟨rfl,rfl,rfl⟩))
 
 theorem tail (n : ℕ) (small : n ≤ limit) :
     (n : ENNReal) * WhirHonestScalarLoss.loss 8 ≤ 1 / 2^107 := by
@@ -77,6 +92,12 @@ theorem tail (n : ℕ) (small : n ≤ limit) :
   refine (mul_le_mul' h WhirHonestShortReserve.eight).trans ?_
   rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
   norm_num
+
+theorem full (pow18 : Bool) (b n : ℕ) (hn : b * n ≤ 2^140) :
+    price pow18 ceiling b n + 1 / 2^105 ≤ 1 / 2^79 := by
+  exact (add_le_add (add_le_add (linearBound ceiling b n hn)
+    (add_le_add le_rfl (perQuery ceiling _ (by split <;> decide)))) le_rfl).trans
+      (numeric ceiling 105 79 (.inr ⟨rfl,rfl,rfl⟩))
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestWidePrice

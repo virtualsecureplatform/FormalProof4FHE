@@ -1810,6 +1810,18 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestWideOutput.dimensions",
+    "WhirHonestWideOutput.tail",
+    "WhirHonestWideOutput.output",
+    "WhirHonestWideStage.scalarFloor",
+    "WhirHonestWideStage.chain",
+    "WhirHonestWideStage.stage",
+    "WhirHonestWideStage.accepted",
+    "WhirHonestWideLookup.repetitions_le",
+    "WhirHonestWideLookup.layers",
+    "WhirHonestWideLookup.setup",
+    "WhirHonestWideLookup.requests_le",
+    "WhirHonestWideLookup.output",
     "WhirHonestWideDimensions.previous",
     "WhirHonestWideDimensions.roots",
     "WhirHonestWideDimensions.dimensions",
@@ -1823,6 +1835,7 @@ EXTRA = [
     "WhirHonestWidePrice.query",
     "WhirHonestWidePrice.output",
     "WhirHonestWidePrice.tail",
+    "WhirHonestWidePrice.full",
     "WhirHonestWideOpening.machineWindow",
     "WhirHonestWideChain.machine",
     "WhirHonestWideChain.direct",
@@ -4640,6 +4653,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWidePrice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWideRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWideDimensions\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWideLookup\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWideStage\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWideOutput\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5373,6 +5389,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWidePrice '
          'FormalProof4FHE.HasteBoots.WhirHonestWideRelease '
          'FormalProof4FHE.HasteBoots.WhirHonestWideDimensions '
+         'FormalProof4FHE.HasteBoots.WhirHonestWideLookup '
+         'FormalProof4FHE.HasteBoots.WhirHonestWideStage '
+         'FormalProof4FHE.HasteBoots.WhirHonestWideOutput '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '
