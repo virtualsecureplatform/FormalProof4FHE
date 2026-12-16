@@ -1738,6 +1738,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestWindowRelease.unrounded",
+    "WhirHonestWindowRelease.anyLayout",
+    "WhirHonestWindowStages.aligned",
+    "WhirHonestWindowStages.folded",
+    "WhirHonestWindowStages.protectedRun",
+    "WhirHonestWindowStages.covered",
     "WhirHonestWindowReport.reserve",
     "WhirHonestWindowReport.joint",
     "WhirHonestWindowReport.state",
@@ -4470,6 +4476,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowOutput\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowMatched\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWindowReport\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWindowStages\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWindowRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5170,6 +5178,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWindowOutput '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowMatched '
          'FormalProof4FHE.HasteBoots.WhirHonestWindowReport '
+         'FormalProof4FHE.HasteBoots.WhirHonestWindowStages '
+         'FormalProof4FHE.HasteBoots.WhirHonestWindowRelease '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
