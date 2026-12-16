@@ -1734,6 +1734,13 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestQueryBounds.compare",
+    "WhirHonestQueryBounds.padded",
+    "WhirHonestQueryBounds.completion",
+    "WhirHonestQueryBounds.single",
+    "WhirHonestQueryBounds.padded_completion",
+    "WhirHonestQueryOutput.preserved",
+    "WhirHonestQueryOutput.correct",
     "WhirHonestQueryCover.table_size",
     "WhirHonestQueryCover.included",
     "WhirHonestQueryCover.least",
@@ -3797,6 +3804,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryInputs\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryCover\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestQueryOutput\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestQueryBounds\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4335,6 +4344,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestQueryRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryInputs '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryCover '
+         'FormalProof4FHE.HasteBoots.WhirHonestQueryOutput '
+         'FormalProof4FHE.HasteBoots.WhirHonestQueryBounds '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '

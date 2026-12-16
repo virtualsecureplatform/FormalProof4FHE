@@ -341,6 +341,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQuerySelector
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryInputs
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryCover
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryOutput
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryBounds
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17742,3 +17744,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryCover.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryCover.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryOutput.preserved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryOutput.preserved
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryOutput.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryOutput.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.compare' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.compare
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.padded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.padded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.completion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.completion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.padded_completion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.padded_completion
