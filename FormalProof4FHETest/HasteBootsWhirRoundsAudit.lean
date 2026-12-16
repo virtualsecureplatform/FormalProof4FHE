@@ -547,6 +547,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion
 import all FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity
 import all FormalProof4FHE.HasteBoots.WhirHonestReachable
 import all FormalProof4FHE.HasteBoots.WhirHonestReachableScore
+import all FormalProof4FHE.HasteBoots.WhirHonestDecisionTest
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -21051,3 +21052,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachableScore.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReachableScore.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.exactTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.exactTest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.invariant' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.invariant
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.exactReference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.exactReference
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.completion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.completion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.projected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecisionTest.projected
