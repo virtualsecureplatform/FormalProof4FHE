@@ -1877,6 +1877,19 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestStreamClaims.dimensions",
+    "WhirHonestStreamClaims.joint",
+    "WhirHonestStreamClaims.registered",
+    "WhirHonestStreamClaims.smaller",
+    "WhirHonestStreamClaims.included",
+    "WhirHonestStreamClaims.output",
+    "WhirHonestStreamReplay.selected",
+    "WhirHonestStreamReplay.empty",
+    "WhirHonestStreamReplay.bound",
+    "WhirHonestStreamReplay.claims",
+    "WhirHonestStreamPrice.range",
+    "WhirHonestStreamPrice.full",
+    "WhirHonestStreamPrice.small",
     "WhirHonestStreamHistory.collector",
     "WhirHonestStreamHistory.formula",
     "WhirHonestStreamHistory.packedCost",
@@ -4939,6 +4952,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamScalar\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamCollector\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamHistory\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamPrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamClaims\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5729,6 +5745,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamScalar '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamCollector '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamHistory '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamPrice '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamReplay '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamClaims '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
