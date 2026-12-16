@@ -389,6 +389,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestParentCover
 import all FormalProof4FHE.HasteBoots.WhirHonestParentBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarFrame
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18474,3 +18475,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceState.scalarFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceState.scalarFresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.extend' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.extend
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.alpha' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.alpha
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.gamma' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.gamma
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.phase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.phase
