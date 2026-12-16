@@ -487,6 +487,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFallbackTape
 import all FormalProof4FHE.HasteBoots.WhirHonestFallbackRun
 import all FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease
+import all FormalProof4FHE.HasteBoots.WhirHonestInstalledTape
+import all FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19764,3 +19766,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease.anyLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease.anyLayout
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledTape.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledTape.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledTape.exactFamily' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledTape.exactFamily
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots.exactRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots.exactRun

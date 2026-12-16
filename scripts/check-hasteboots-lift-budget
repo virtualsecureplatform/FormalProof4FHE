@@ -1738,6 +1738,10 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestInstalledRoots.guarded",
+    "WhirHonestInstalledRoots.exactRun",
+    "WhirHonestInstalledTape.replay",
+    "WhirHonestInstalledTape.exactFamily",
     "WhirHonestFallbackRelease.unrounded",
     "WhirHonestFallbackRelease.anyLayout",
     "WhirHonestFallbackBudget.guess",
@@ -4412,6 +4416,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestFallbackRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestInstalledTape\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -5096,6 +5102,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestFallbackRun '
          'FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget '
          'FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease '
+         'FormalProof4FHE.HasteBoots.WhirHonestInstalledTape '
+         'FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
