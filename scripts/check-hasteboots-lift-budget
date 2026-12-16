@@ -1877,6 +1877,10 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestTreeRisk.bound",
+    "WhirHonestBranchTree.safeMerge",
+    "WhirHonestBranchTree.replayMerge",
+    "WhirHonestBranchTree.below",
     "WhirHonestBranchRisk.includes",
     "WhirHonestBranchRisk.bounded",
     "WhirHonestBranchRisk.residual",
@@ -4826,6 +4830,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestBranchCode\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestBranchReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestBranchRisk\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestBranchTree\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestTreeRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5598,6 +5604,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestBranchCode '
          'FormalProof4FHE.HasteBoots.WhirHonestBranchReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestBranchRisk '
+         'FormalProof4FHE.HasteBoots.WhirHonestBranchTree '
+         'FormalProof4FHE.HasteBoots.WhirHonestTreeRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
