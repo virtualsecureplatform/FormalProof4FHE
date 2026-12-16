@@ -480,6 +480,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestScalarRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarTail
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarAllowance
 import all FormalProof4FHE.HasteBoots.WhirHonestLayoutCost
+import all FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys
+import all FormalProof4FHE.HasteBoots.WhirHonestFallbackGuess
+import all FormalProof4FHE.HasteBoots.WhirHonestFallbackPacket
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19705,3 +19708,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.stableEight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.stableEight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys.initial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys.initial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackKeys.fresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackGuess.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackGuess.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFallbackPacket.actual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFallbackPacket.actual
