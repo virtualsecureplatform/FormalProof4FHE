@@ -1877,6 +1877,12 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestStreamSelection.integer",
+    "WhirHonestStreamSelection.packageRisk",
+    "WhirHonestStreamSelection.selectorRisk",
+    "WhirHonestStreamSelection.installedOutput",
+    "WhirHonestStreamSelection.selectorOutput",
+    "WhirHonestStreamSelection.either",
     "WhirHonestStreamInstalled.packedCost",
     "WhirHonestStreamInstalled.dimensions",
     "WhirHonestStreamInstalled.joint",
@@ -4973,6 +4979,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamGate\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5769,6 +5776,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamGate '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
