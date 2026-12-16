@@ -1738,6 +1738,9 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestFoldReader.protect",
+    "WhirHonestFoldReader.replayProbe",
+    "WhirHonestFoldReader.known",
     "WhirHonestStageBudget.selected",
     "WhirHonestStageBudget.joint",
     "WhirHonestStageSelection.left",
@@ -4122,6 +4125,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStagePairBound\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStageSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStageBudget\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestFoldReader\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4733,6 +4737,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStagePairBound '
          'FormalProof4FHE.HasteBoots.WhirHonestStageSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestStageBudget '
+         'FormalProof4FHE.HasteBoots.WhirHonestFoldReader '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
