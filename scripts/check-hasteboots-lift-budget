@@ -1940,6 +1940,21 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamSchemaCount.depth",
+    "WhirHonestStreamSchemaCount.capped",
+    "WhirHonestStreamSchemaCount.total",
+    "WhirHonestStreamSchemaCount.reachable",
+    "WhirHonestStreamSchemaRisk.member",
+    "WhirHonestStreamSchemaRisk.existsAnchor",
+    "WhirHonestStreamSchemaRisk.grouped",
+    "WhirHonestStreamSchemaRisk.replay",
+    "WhirHonestStreamSchemaRisk.transfer",
+    "WhirHonestStreamSchemaRisk.statement",
+    "WhirHonestStreamSchemaRisk.output",
+    "WhirHonestStreamSchemaRisk.certificate",
+    "WhirHonestStreamSchemaKeys.ready",
+    "WhirHonestStreamSchemaKeys.recoverRequest",
+    "WhirHonestStreamSchemaKeys.normalize",
     "WhirHonestStreamEntryWidth.charge",
     "WhirHonestStreamEntryWidth.chargeOn",
     "WhirHonestStreamEntryWidth.cover",
@@ -5354,6 +5369,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaKeys\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaRisk\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaCount\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6226,6 +6244,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryMenu '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEntryWidth '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaKeys '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaRisk '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaCount '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
