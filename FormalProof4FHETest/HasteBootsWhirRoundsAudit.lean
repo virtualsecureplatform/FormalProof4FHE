@@ -434,6 +434,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestOuterRun
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterGate
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterTransfer
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestFoldRelease
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18983,3 +18984,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterRisk.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterRisk.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldRelease.atState' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldRelease.atState
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestFoldRelease.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestFoldRelease.selected
