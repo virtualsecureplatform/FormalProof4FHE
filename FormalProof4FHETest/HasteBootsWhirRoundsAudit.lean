@@ -349,6 +349,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGateLayout
 import all FormalProof4FHE.HasteBoots.WhirHonestGateInputs
 import all FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryPhases
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryState
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17846,3 +17847,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryPhases.exact_schedule' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryPhases.exact_schedule
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryState.exact_state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryState.exact_state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryState.static_guard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryState.static_guard
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryState.claim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryState.claim
