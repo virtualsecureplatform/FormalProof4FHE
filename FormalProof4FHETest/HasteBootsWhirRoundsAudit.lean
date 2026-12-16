@@ -344,6 +344,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQueryCover
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryOutput
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryBounds
 import all FormalProof4FHE.HasteBoots.WhirHonestGateSpan
+import all FormalProof4FHE.HasteBoots.WhirHonestGatePack
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17785,3 +17786,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateSpan.placed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestGateSpan.placed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGatePack.digits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGatePack.digits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGatePack.sides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGatePack.sides
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGatePack.outputs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGatePack.outputs
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGatePack.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGatePack.last
