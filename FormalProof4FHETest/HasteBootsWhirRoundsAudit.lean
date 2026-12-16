@@ -489,6 +489,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestFallbackBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestFallbackRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestInstalledTape
 import all FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots
+import all FormalProof4FHE.HasteBoots.WhirHonestInstalledJob
+import all FormalProof4FHE.HasteBoots.WhirHonestInstalledPacket
+import all FormalProof4FHE.HasteBoots.WhirHonestInstalledState
+import all FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19782,3 +19786,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots.exactRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledRoots.exactRun
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledJob.job' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledJob.job
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledJob.digest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledJob.digest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledPacket.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledPacket.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledState.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledState.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledState.room' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledState.room
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledState.exactState' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledState.exactState
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk.early
