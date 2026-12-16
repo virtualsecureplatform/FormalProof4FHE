@@ -440,6 +440,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestOuterCost
 import all FormalProof4FHE.HasteBoots.WhirHonestMainTrial
 import all FormalProof4FHE.HasteBoots.WhirHonestMainSchedule
 import all FormalProof4FHE.HasteBoots.WhirHonestMainSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestMainChain
+import all FormalProof4FHE.HasteBoots.WhirHonestMainObserved
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19057,3 +19059,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainSelection.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMainSelection.both
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainChain.connects' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainChain.connects
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainChain.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainChain.first
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainChain.beginRound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainChain.beginRound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainChain.finishRound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainChain.finishRound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainObserved.middle' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainObserved.middle
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainObserved.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainObserved.last
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainObserved.stage' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainObserved.stage
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainObserved.chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainObserved.chain
