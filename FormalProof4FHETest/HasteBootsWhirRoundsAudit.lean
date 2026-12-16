@@ -368,6 +368,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryRank
 import all FormalProof4FHE.HasteBoots.WhirHonestRankedQueries
 import all FormalProof4FHE.HasteBoots.WhirHonestRankedBudget
+import all FormalProof4FHE.HasteBoots.WhirHonestRankedTrial
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18157,3 +18158,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.limited' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.limited
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.count_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.count_le
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.rank' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.rank
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.replayable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.replayable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.trial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.trial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedTrial.threshold
