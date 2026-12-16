@@ -391,6 +391,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarFrame
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18477,7 +18478,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceState.scalarFresh
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.extend' does not depend on any axioms -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.extend' depends on axioms: [propext] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck.extend
 
@@ -18500,3 +18501,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSafety.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain.recovery' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain.recovery
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveChain.state
