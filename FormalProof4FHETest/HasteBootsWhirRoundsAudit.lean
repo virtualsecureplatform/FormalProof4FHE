@@ -458,6 +458,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWireEntry
 import all FormalProof4FHE.HasteBoots.WhirHonestWireReady
 import all FormalProof4FHE.HasteBoots.WhirHonestWireBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestWireRelease
+import all FormalProof4FHE.HasteBoots.WhirHonestWireExtend
+import all FormalProof4FHE.HasteBoots.WhirHonestWireIndex
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19339,3 +19341,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireRelease.atState' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWireRelease.atState
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireExtend.accept' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireExtend.accept
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireExtend.extend' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireExtend.extend
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireIndex.sameWire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireIndex.sameWire
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireIndex.samePrimary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireIndex.samePrimary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireIndex.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireIndex.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWireIndex.room' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWireIndex.room
