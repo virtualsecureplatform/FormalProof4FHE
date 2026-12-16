@@ -398,6 +398,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveDelta
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBooks
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18583,3 +18584,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction.direct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath.gates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath.gates
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath.wire
