@@ -476,6 +476,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestScalarRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarLoop
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarSegment
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarRelease
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19553,3 +19554,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarSegment.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarSegment.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.release' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.release
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.standalone' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarRelease.standalone
