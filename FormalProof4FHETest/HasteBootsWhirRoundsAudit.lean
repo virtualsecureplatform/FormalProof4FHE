@@ -570,6 +570,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamMeasured
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamGate
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamTruth
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21817,3 +21818,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSelection.either' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSelection.either
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.statement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.universal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.universal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.wire' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.wire
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.restore' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.restore
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.checked
