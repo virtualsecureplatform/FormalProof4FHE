@@ -510,6 +510,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredOutput
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
+import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -20063,3 +20065,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection.protect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.protect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.selector' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.selector
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStoppedSelection.threshold
