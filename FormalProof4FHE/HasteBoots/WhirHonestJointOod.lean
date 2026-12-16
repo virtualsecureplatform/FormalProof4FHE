@@ -31,7 +31,7 @@ open WhirGoldFour (K)
 open WhirForkPath (Public)
 open WhirForkVerifier (stage inst)
 
-private theorem same_run (pub other : Public n m k) (fuel : ℕ) (a : WhirAuxFork.Parent)
+theorem same_run (pub other : Public n m k) (fuel : ℕ) (a : WhirAuxFork.Parent)
     (p : WhirForkVerifier.Wire k) (o : WhirForkVerifier.Output k) :
     WhirRepresentative.run pr pub q fuel (empty z) a p o =
       let data := stage pub a p o.batch o.lin o.fold

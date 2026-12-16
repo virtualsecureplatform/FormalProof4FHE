@@ -1745,6 +1745,7 @@ EXTRA = [
     "WhirHonestJointFold.machine",
     "WhirHonestFoldTests.same",
     "WhirHonestFoldTests.bound",
+    "WhirHonestJointOod.same_run",
     "WhirHonestJointOod.machine",
     "WhirHonestJointOod.together",
     "WhirHonestJointState.split",
