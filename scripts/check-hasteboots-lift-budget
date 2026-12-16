@@ -1738,6 +1738,7 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestAdaptiveBooks.protect",
     "WhirHonestAdaptiveDelta.protect",
     "WhirHonestAdaptiveDelta.receipts",
     "WhirHonestAdaptiveDelta.held",
@@ -4039,6 +4040,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveDelta\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBooks\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4631,6 +4633,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveDelta '
+         'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBooks '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
