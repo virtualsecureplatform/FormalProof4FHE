@@ -437,6 +437,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestOuterRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestFoldRelease
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterSelector
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterCost
+import all FormalProof4FHE.HasteBoots.WhirHonestMainTrial
+import all FormalProof4FHE.HasteBoots.WhirHonestMainSchedule
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19022,3 +19024,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterCost.collector' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterCost.collector
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainTrial.finite_trial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainTrial.finite_trial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainTrial.trial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainTrial.trial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainTrial.uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainTrial.uniform
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainSchedule.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainSchedule.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainSchedule.all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainSchedule.all
