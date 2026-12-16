@@ -367,6 +367,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStoppedQuery
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryRank
 import all FormalProof4FHE.HasteBoots.WhirHonestRankedQueries
+import all FormalProof4FHE.HasteBoots.WhirHonestRankedBudget
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18105,7 +18106,7 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryRank.locate
 
-/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.matches_input' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.matches_input' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedQueries.matches_input
 
@@ -18132,3 +18133,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundLinked.ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundLinked.ranked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.monotone' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.monotone
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.estimates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.estimates
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.single' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.single
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.repeated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.repeated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.limited' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestRankedBudget.limited

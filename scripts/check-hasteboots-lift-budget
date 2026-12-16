@@ -1734,6 +1734,12 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestRankedBudget.monotone",
+    "WhirHonestRankedBudget.numeric",
+    "WhirHonestRankedBudget.estimates",
+    "WhirHonestRankedBudget.single",
+    "WhirHonestRankedBudget.repeated",
+    "WhirHonestRankedBudget.limited",
     "WhirHonestRankedQueries.matches_input",
     "WhirHonestRankedQueries.count_le",
     "WhirHonestRankedQueries.bound",
@@ -3914,6 +3920,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestQueryRank\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestRankedQueries\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestRankedBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4478,6 +4485,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedRecovery '
          'FormalProof4FHE.HasteBoots.WhirHonestQueryRank '
          'FormalProof4FHE.HasteBoots.WhirHonestRankedQueries '
+         'FormalProof4FHE.HasteBoots.WhirHonestRankedBudget '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
