@@ -343,6 +343,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQueryInputs
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryCover
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryOutput
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryBounds
+import all FormalProof4FHE.HasteBoots.WhirHonestGateSpan
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17772,3 +17773,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.padded_completion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryBounds.padded_completion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateSpan.append' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateSpan.append
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateSpan.uniform' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateSpan.uniform
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestGateSpan.placed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestGateSpan.placed
