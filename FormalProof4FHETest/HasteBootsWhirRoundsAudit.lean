@@ -396,6 +396,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveExtraction
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveDelta
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBooks
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18561,3 +18562,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.laterFresh' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.laterFresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge.sound
