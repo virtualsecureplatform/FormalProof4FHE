@@ -356,6 +356,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNonceScope
 import all FormalProof4FHE.HasteBoots.WhirHonestNonceSampler
 import all FormalProof4FHE.HasteBoots.WhirHonestNonceRoots
 import all FormalProof4FHE.HasteBoots.WhirHonestNonceState
+import all FormalProof4FHE.HasteBoots.WhirHonestNonceLaw
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17985,3 +17986,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceState.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceState.fresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceLaw.conditional' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceLaw.conditional
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceLaw.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceLaw.state
