@@ -360,6 +360,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNonceLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestNonceMode
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetFrame
 import all FormalProof4FHE.HasteBoots.WhirHonestCosetSearch
+import all FormalProof4FHE.HasteBoots.WhirHonestCosetSteps
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18045,3 +18046,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetSearch.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetSearch.fresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCosetSteps.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCosetSteps.fresh
