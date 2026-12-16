@@ -405,6 +405,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePBS
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveState
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveWire
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveEntry
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSource
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18682,3 +18683,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveEntry.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveEntry.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSource.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSource.transfer
