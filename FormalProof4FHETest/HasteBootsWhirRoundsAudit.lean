@@ -400,6 +400,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReport
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18605,3 +18606,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReport.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReport.simultaneous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.gates' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.gates
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOpening.machine
