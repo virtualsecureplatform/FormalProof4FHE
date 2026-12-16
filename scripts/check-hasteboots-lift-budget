@@ -1734,6 +1734,8 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestNonceMode.adaptive",
+    "WhirHonestNonceMode.mixture",
     "WhirHonestNonceLaw.conditional",
     "WhirHonestNonceLaw.state",
     "WhirHonestNonceState.separated",
@@ -3872,6 +3874,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNonceRoots\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNonceState\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNonceLaw\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNonceMode\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4426,6 +4429,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNonceRoots '
          'FormalProof4FHE.HasteBoots.WhirHonestNonceState '
          'FormalProof4FHE.HasteBoots.WhirHonestNonceLaw '
+         'FormalProof4FHE.HasteBoots.WhirHonestNonceMode '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
