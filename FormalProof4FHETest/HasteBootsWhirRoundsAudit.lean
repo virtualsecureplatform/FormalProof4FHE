@@ -544,6 +544,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStableTable
 import all FormalProof4FHE.HasteBoots.WhirHonestWireShape
 import all FormalProof4FHE.HasteBoots.WhirHonestWireMenu
 import all FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion
+import all FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity
 import all FormalProof4FHE.HasteBoots.WhirHonestCommandCut
 import all FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection
@@ -20980,3 +20981,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.reliable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion.reliable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.savings' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.savings
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.maximum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.maximum
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.sufficient' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.sufficient
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.exactCapacity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.exactCapacity
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.previous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.previous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.reliable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity.reliable

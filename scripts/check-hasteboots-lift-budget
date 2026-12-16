@@ -1810,6 +1810,13 @@ EXTRA = [
     "WhirHonestCommandCut.accept",
     "WhirHonestCommandCut.passes",
     "WhirHonestCommandCut.threshold",
+    "WhirHonestSkipCapacity.unchanged",
+    "WhirHonestSkipCapacity.savings",
+    "WhirHonestSkipCapacity.maximum",
+    "WhirHonestSkipCapacity.sufficient",
+    "WhirHonestSkipCapacity.exactCapacity",
+    "WhirHonestSkipCapacity.previous",
+    "WhirHonestSkipCapacity.reliable",
     "WhirHonestMenuCompletion.smaller",
     "WhirHonestMenuCompletion.exactRows",
     "WhirHonestMenuCompletion.previous",
@@ -4755,6 +4762,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWireShape\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWireMenu\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCommandCut\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection\n"
@@ -5511,6 +5519,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWireShape '
          'FormalProof4FHE.HasteBoots.WhirHonestWireMenu '
          'FormalProof4FHE.HasteBoots.WhirHonestMenuCompletion '
+         'FormalProof4FHE.HasteBoots.WhirHonestSkipCapacity '
          'FormalProof4FHE.HasteBoots.WhirHonestCommandCut '
          'FormalProof4FHE.HasteBoots.WhirHonestStoppedVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestMeasuredSelection '
