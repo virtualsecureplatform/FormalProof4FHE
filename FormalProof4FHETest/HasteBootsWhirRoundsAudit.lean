@@ -599,6 +599,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMeteredScore
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedDraw
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedEstimate
 import all FormalProof4FHE.HasteBoots.WhirHonestReachedTable
+import all FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -22270,3 +22271,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestReachedTable.preserves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestReachedTable.preserves
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.smaller' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.smaller
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.exactScore' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.exactScore
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.exactTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.exactTest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.invariant' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.invariant
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.exactReference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.exactReference
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.completion' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.completion
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.projected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMeteredDecision.projected
