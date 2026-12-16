@@ -433,6 +433,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveOutput
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterRun
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterGate
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterTransfer
+import all FormalProof4FHE.HasteBoots.WhirHonestOuterRisk
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18970,3 +18971,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterTransfer.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterTransfer.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterRisk.groups' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterRisk.groups
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterRisk.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterRisk.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestOuterRisk.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestOuterRisk.risk
