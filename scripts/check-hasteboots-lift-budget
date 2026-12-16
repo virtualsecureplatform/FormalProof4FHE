@@ -1940,6 +1940,20 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamPrelude.guard",
+    "WhirHonestStreamPrelude.streams",
+    "WhirHonestStreamPrelude.output",
+    "WhirHonestStreamRouting.registered",
+    "WhirHonestStreamRouting.output",
+    "WhirHonestStreamRouting.routed",
+    "WhirHonestStreamDesign.guarded",
+    "WhirHonestStreamDesign.output",
+    "WhirHonestStreamDesign.fits",
+    "WhirHonestStreamCases.localReplay",
+    "WhirHonestStreamCases.registered",
+    "WhirHonestStreamProfile.size",
+    "WhirHonestStreamProfile.passed",
+    "WhirHonestStreamProfile.existsChoice",
     "WhirHonestLayoutRisk.union",
     "WhirHonestLayoutRisk.layoutStatement",
     "WhirHonestLayoutRisk.statementAt",
@@ -5155,6 +5169,11 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamProfile\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamCases\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamDesign\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamRouting\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -5988,6 +6007,11 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes '
          'FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms '
          'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamProfile '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamCases '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamDesign '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamRouting '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '

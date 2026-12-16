@@ -590,6 +590,11 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamAdvice
 import all FormalProof4FHE.HasteBoots.WhirHonestLayoutCodes
 import all FormalProof4FHE.HasteBoots.WhirHonestLayoutPrograms
 import all FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamProfile
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamCases
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamDesign
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamRouting
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
@@ -22473,3 +22478,59 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestLayoutRisk.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamProfile.size' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamProfile.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamProfile.passed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamProfile.passed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamProfile.existsChoice' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamProfile.existsChoice
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCases.localReplay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCases.localReplay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamCases.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamCases.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.guarded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamDesign.fits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.output
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.routed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamRouting.routed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude.guard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude.guard
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude.streams' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude.streams
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude.output' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamPrelude.output
