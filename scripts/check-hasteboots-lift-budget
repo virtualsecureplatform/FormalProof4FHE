@@ -1940,6 +1940,16 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamFilter.sameLog",
+    "WhirHonestStreamFilter.decision",
+    "WhirHonestStreamFilter.risks",
+    "WhirHonestStreamFilter.selected",
+    "WhirHonestStreamFilter.sound",
+    "WhirHonestStreamFilter.unit",
+    "WhirHonestStreamFilter.original",
+    "WhirHonestStreamDensity.prior",
+    "WhirHonestStreamDensity.total",
+    "WhirHonestStreamDensity.transfer",
     "WhirHonestStreamOptions.expectation",
     "WhirHonestStreamOptions.width",
     "WhirHonestStreamOptions.menu",
@@ -5244,6 +5254,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamInfluence\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamPublic\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamOptions\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamDensity\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamFilter\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6096,6 +6108,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamInfluence '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamPublic '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamOptions '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamDensity '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamFilter '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '
