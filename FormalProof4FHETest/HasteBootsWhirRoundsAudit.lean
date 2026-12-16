@@ -571,6 +571,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamGate
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamTruth
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamReport
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21842,3 +21843,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamTruth.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamReport.extracted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamReport.extracted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamReport.resized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamReport.resized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamReport.passed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamReport.passed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamReport.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamReport.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamReport.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamReport.same
