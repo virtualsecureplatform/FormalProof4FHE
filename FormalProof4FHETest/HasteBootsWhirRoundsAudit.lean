@@ -352,6 +352,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQueryPhases
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryState
 import all FormalProof4FHE.HasteBoots.WhirHonestQueryRule
 import all FormalProof4FHE.HasteBoots.WhirHonestRuleRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestNonceScope
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17889,3 +17890,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.shortlist' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestRuleRisk.shortlist
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.blank' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.blank
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.chain' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.chain
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.seq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.seq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.watched' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.watched
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.logged' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.logged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.pair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.pair
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.untouched' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.untouched
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.draw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.draw
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNonceScope.child' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNonceScope.child
