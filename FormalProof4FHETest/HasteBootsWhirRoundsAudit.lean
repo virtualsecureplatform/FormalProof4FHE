@@ -409,6 +409,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSource
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRoot
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReceipts
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18722,3 +18723,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.readerTrials' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.readerTrials
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage.protect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveStage.protect
