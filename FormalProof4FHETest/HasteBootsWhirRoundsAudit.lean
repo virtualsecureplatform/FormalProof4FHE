@@ -369,6 +369,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestQueryRank
 import all FormalProof4FHE.HasteBoots.WhirHonestRankedQueries
 import all FormalProof4FHE.HasteBoots.WhirHonestRankedBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestRankedTrial
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18206,3 +18207,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirRoundChain.accepted_ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirRoundChain.accepted_ranked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix.composed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix.composed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptivePrefix.fresh
