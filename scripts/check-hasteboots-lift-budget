@@ -1877,6 +1877,10 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestBranchRisk.includes",
+    "WhirHonestBranchRisk.bounded",
+    "WhirHonestBranchRisk.residual",
+    "WhirHonestBranchRisk.bits",
     "WhirHonestBranchReplay.guarded",
     "WhirHonestBranchReplay.exactReplay",
     "WhirHonestBranchReplay.reads_le",
@@ -4821,6 +4825,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestOuterClaims\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestBranchCode\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestBranchReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestBranchRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5592,6 +5597,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestOuterClaims '
          'FormalProof4FHE.HasteBoots.WhirHonestBranchCode '
          'FormalProof4FHE.HasteBoots.WhirHonestBranchReplay '
+         'FormalProof4FHE.HasteBoots.WhirHonestBranchRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '

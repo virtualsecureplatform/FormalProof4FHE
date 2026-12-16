@@ -544,6 +544,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestClaimBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestOuterClaims
 import all FormalProof4FHE.HasteBoots.WhirHonestBranchCode
 import all FormalProof4FHE.HasteBoots.WhirHonestBranchReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestBranchRisk
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21259,3 +21260,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchReplay.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchRisk.includes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchRisk.includes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchRisk.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchRisk.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchRisk.residual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchRisk.residual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestBranchRisk.bits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestBranchRisk.bits
