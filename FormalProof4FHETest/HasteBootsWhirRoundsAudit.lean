@@ -387,6 +387,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestParentAgreement
 import all FormalProof4FHE.HasteBoots.WhirHonestParentSafety
 import all FormalProof4FHE.HasteBoots.WhirHonestParentCover
 import all FormalProof4FHE.HasteBoots.WhirHonestParentBudget
+import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18428,3 +18429,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentBudget.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestParentBudget.state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.decoded
