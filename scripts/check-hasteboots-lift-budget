@@ -1877,6 +1877,25 @@ EXTRA = [
     "WhirHonestSelectedSampling.completion",
     "WhirHonestSelectedPool.reciprocal",
     "WhirHonestSelectedPool.charge",
+    "WhirHonestLiveRisk.partialBound",
+    "WhirHonestLiveRisk.full",
+    "WhirHonestLiveRisk.automatic",
+    "WhirHonestLiveRisk.bits",
+    "WhirHonestLiveRisk.unique",
+    "WhirHonestLiveCheck.exactCheck",
+    "WhirHonestLiveCheck.reached",
+    "WhirHonestLiveCheck.comparison",
+    "WhirHonestLiveMenu.possibleAt",
+    "WhirHonestLiveMenu.below",
+    "WhirHonestLiveMenu.peak_le",
+    "WhirHonestLiveMenu.index",
+    "WhirHonestLiveMenu.exactSize",
+    "WhirHonestLiveMenu.single",
+    "WhirHonestLiveMenu.subset",
+    "WhirHonestLiveMenu.noLarger",
+    "WhirHonestLiveMenu.compatible",
+    "WhirHonestLiveMenu.optimal",
+    "WhirHonestLiveMenu.minimal",
     "WhirHonestViewRisk.bounded",
     "WhirHonestViewRisk.uniform",
     "WhirHonestViewRisk.bits",
@@ -4879,6 +4898,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestViewOverlap\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestViewRank\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestViewRisk\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLiveMenu\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLiveCheck\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestLiveRisk\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedPool\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate\n"
@@ -5660,6 +5682,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestViewOverlap '
          'FormalProof4FHE.HasteBoots.WhirHonestViewRank '
          'FormalProof4FHE.HasteBoots.WhirHonestViewRisk '
+         'FormalProof4FHE.HasteBoots.WhirHonestLiveMenu '
+         'FormalProof4FHE.HasteBoots.WhirHonestLiveCheck '
+         'FormalProof4FHE.HasteBoots.WhirHonestLiveRisk '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedPool '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling '
          'FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate '
