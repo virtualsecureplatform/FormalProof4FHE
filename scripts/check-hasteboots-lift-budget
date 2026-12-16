@@ -1796,6 +1796,7 @@ EXTRA = [
     "WhirHonestScalarFrame.child",
     "WhirHonestScalarFrame.checkpoint",
     "WhirHonestScalarFrame.blocked",
+    "WhirHonestAdaptiveScalar.readerTrials",
     "WhirHonestAdaptiveScalar.charge",
     "WhirHonestAdaptiveScalar.decoded",
     "WhirHonestParentBudget.numeric",

@@ -133,5 +133,39 @@ theorem decoded {A : Type} (joint : Program A) (branch : X → Program A)
   rw [WhirPrefixCongruence.logs q eq] at done
   exact h u out le pre post z fresh done v ready
 
+
+open WhirGkrTrials (Reader Covers)
+
+/-- Choose a reader by running the selector only until its first request
+for the protected key. The stopped selector and reader are both replayable. -/
+private def chooseReader {b d : ℕ} (pick : X → Reader pr tag b d) : Reader pr tag b d where
+  read f pre u := do
+    let x ← probe p q (streamKey pr tag pre) u
+    (pick x).read f pre u
+  replay f pre := bind_replay (replayable p q _) (fun x => (pick x).replay f pre)
+  safe := by
+    intro f pre u
+    have safe (key) : CausalStreamExposure.seen (probe p q key u).run.2 key = false :=
+      WhirStoppedCache.safe OracleProgramMachine.step p q key u
+    have append (l t x) : CausalStreamExposure.seen (l ++ t) x =
+        (CausalStreamExposure.seen l x || CausalStreamExposure.seen t x) := by
+      simp [CausalStreamExposure.seen]
+    simp only [ObservationReplay.run_bind,append,safe,WhirGkrTrials.Reader.safe,Bool.false_or]
+
+theorem readerTrials {b d : ℕ} (pick : X → Reader pr tag b d) :
+    ∃ exc : Set World, law exc ≤ WhirGkrTrials.cost q b d ∧
+      ∀ u ∉ exc, (path p u).length ≤ q → ∀ pre post z,
+        streamKey pr tag pre ∉ keys (path p u) →
+        completed pr tag pre post z (shared u) (history step q start u).2 →
+        ∀ bad, Covers pr (pick (answer p u)) u pre bad → ¬ bad z := by
+  obtain ⟨e,se,he⟩ := WhirGkrTrials.trials step start pr q (chooseReader p q pr tag pick)
+  refine ⟨e,se,?_⟩
+  rintro u out le pre post z fresh done bad ⟨xs,⟨n,stable⟩,i,hi⟩
+  apply he u out pre post z done bad
+  refine ⟨xs,⟨n,?_⟩,i,hi⟩
+  intro f hf
+  simp only [chooseReader,ObservationReplay.run_bind,result p q _ u le fresh]
+  exact stable f hf
+
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar

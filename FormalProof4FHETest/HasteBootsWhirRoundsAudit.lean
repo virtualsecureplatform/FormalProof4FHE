@@ -18718,3 +18718,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReceipts.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveReceipts.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.readerTrials' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar.readerTrials
