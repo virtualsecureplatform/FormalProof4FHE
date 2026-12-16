@@ -493,6 +493,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestInstalledJob
 import all FormalProof4FHE.HasteBoots.WhirHonestInstalledPacket
 import all FormalProof4FHE.HasteBoots.WhirHonestInstalledState
 import all FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowExposure
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowTrials
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowScalar
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowBridge
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19822,3 +19826,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestInstalledRisk.early
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowExposure.log_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowExposure.log_eq
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowExposure.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowExposure.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowTrials.suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowTrials.suffix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowTrials.trials' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowTrials.trials
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowScalar.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowScalar.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowBridge.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowBridge.charge
