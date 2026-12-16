@@ -572,6 +572,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamInstalled
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamTruth
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamReport
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedPool
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedSampling
 import all FormalProof4FHE.HasteBoots.WhirHonestSelectedEstimate
@@ -21863,3 +21864,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamReport.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamReport.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.accepts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.accepts
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.returned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.returned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.statement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.inconsistent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.inconsistent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSemantic.checked
