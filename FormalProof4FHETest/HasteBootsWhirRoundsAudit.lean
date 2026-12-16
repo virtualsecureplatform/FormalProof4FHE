@@ -386,6 +386,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestJointChain
 import all FormalProof4FHE.HasteBoots.WhirHonestParentAgreement
 import all FormalProof4FHE.HasteBoots.WhirHonestParentSafety
 import all FormalProof4FHE.HasteBoots.WhirHonestParentCover
+import all FormalProof4FHE.HasteBoots.WhirHonestParentBudget
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -18415,3 +18416,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentCover.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestParentCover.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentBudget.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentBudget.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentBudget.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentBudget.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentBudget.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentBudget.state
