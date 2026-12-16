@@ -348,6 +348,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestGatePack
 import all FormalProof4FHE.HasteBoots.WhirHonestGateLayout
 import all FormalProof4FHE.HasteBoots.WhirHonestGateInputs
 import all FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestQueryPhases
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -17841,3 +17842,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.continueWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestPhaseReplay.continueWith
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestQueryPhases.exact_schedule' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestQueryPhases.exact_schedule
