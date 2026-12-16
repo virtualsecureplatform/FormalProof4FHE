@@ -444,6 +444,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestMainChain
 import all FormalProof4FHE.HasteBoots.WhirHonestMainObserved
 import all FormalProof4FHE.HasteBoots.WhirHonestMainBack
 import all FormalProof4FHE.HasteBoots.WhirHonestMainHeads
+import all FormalProof4FHE.HasteBoots.WhirHonestMainProtection
+import all FormalProof4FHE.HasteBoots.WhirHonestMainRelease
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19117,3 +19119,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainHeads.prepared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestMainHeads.prepared
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainProtection.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainProtection.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainProtection.general' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainProtection.general
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainProtection.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainProtection.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainRelease.atState' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainRelease.atState
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestMainRelease.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestMainRelease.selected

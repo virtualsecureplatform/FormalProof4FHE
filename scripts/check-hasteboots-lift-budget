@@ -1738,6 +1738,11 @@ EXTRA = [
     "WhirChainReplay.replay",
     "WhirInputJoint.verified",
     "WhirInputJoint.by_sizes",
+    "WhirHonestMainRelease.atState",
+    "WhirHonestMainRelease.selected",
+    "WhirHonestMainProtection.split",
+    "WhirHonestMainProtection.general",
+    "WhirHonestMainProtection.selected",
     "WhirHonestMainHeads.heads",
     "WhirHonestMainHeads.prepared",
     "WhirHonestMainBack.connect",
@@ -4218,6 +4223,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestMainObserved\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainBack\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestMainHeads\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMainProtection\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestMainRelease\n"
         "import FormalProof4FHE.HasteBoots.WhirInputJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirChainReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirChainData\n"
@@ -4859,6 +4866,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestMainObserved '
          'FormalProof4FHE.HasteBoots.WhirHonestMainBack '
          'FormalProof4FHE.HasteBoots.WhirHonestMainHeads '
+         'FormalProof4FHE.HasteBoots.WhirHonestMainProtection '
+         'FormalProof4FHE.HasteBoots.WhirHonestMainRelease '
          'FormalProof4FHE.HasteBoots.WhirInputJoint '
          'FormalProof4FHE.HasteBoots.WhirChainReplay '
          'FormalProof4FHE.HasteBoots.WhirChainData '
