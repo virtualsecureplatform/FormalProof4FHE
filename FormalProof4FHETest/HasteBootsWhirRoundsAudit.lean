@@ -501,6 +501,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestWindowPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowGate
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowCalls
 import all FormalProof4FHE.HasteBoots.WhirHonestWindowOutput
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowMatched
+import all FormalProof4FHE.HasteBoots.WhirHonestWindowReport
 import all FormalProof4FHE.HasteBoots.WhirInputJoint
 import all FormalProof4FHE.HasteBoots.WhirChainReplay
 import all FormalProof4FHE.HasteBoots.WhirChainData
@@ -19922,3 +19924,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowCalls.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowCalls.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowMatched.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowMatched.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowMatched.groups' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowMatched.groups
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowReport.reserve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowReport.reserve
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowReport.joint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowReport.joint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowReport.state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowReport.state
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWindowReport.aligned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWindowReport.aligned
