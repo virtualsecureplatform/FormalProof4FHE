@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest
+public import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskReuse
 public import FormalProof4FHE.HasteBoots.WhirHonestNativePairedCheck
 
 @[expose] public section
@@ -89,15 +89,26 @@ def checks := WhirWireAudit.checks _ _ c.pow18 c.profile c.budget 9 (registry p 
   c.first c.second c.lc c.rc
   (payload (Q).table.design.c.left 186 (show 0 < 41 by decide)) (payload (Q).table.design.c.right 25 (show 0 < 25 by decide))
 
+local notation "U" => withHeads c d e L R a first second bs
+def Prepared := ∃ ok : (Q).table.ready = true, WhirHonestNativeJoint.prepared Q ok w
+
+theorem prepared (hit : WhirHonestCompleteCollect.sampled (setup t x y U) (ready t x y U) w) :
+    Prepared t x y c d e l r a first second bs v u w p valid h body :=
+  ⟨WhirHonestNativeMaskRequest.admitted t x y c d e L R a first second bs F G B K h body,
+    WhirHonestNativeMaskReuse.submitted t x y c d e L R a first second bs F G B K w h body hit⟩
+
 def Delivered := ∃ ok : WhirTableSlots.Valid (main t x y w c.lc) (2^39),
   ∀ head proof, Filled t x y c d e l r a first second bs v u w p ok head proof ∧
+    Prepared t x y c d e l r a first second bs v u w p ok head proof ∧
     ∀ parent, ∃ obs, Run w
       (checks t x y c d e l r a first second bs v u w p ok head proof parent) () obs ∧ obs.length ≤ 150780
 
-theorem deliver (hit : WhirHonestNativePairedCheck.Verified t x y c w p a v u) :
+theorem deliver (sample : WhirHonestCompleteCollect.sampled (setup t x y U) (ready t x y U) w)
+    (hit : WhirHonestNativePairedCheck.Verified t x y c w p a v u) :
     Delivered t x y c d e l r a first second bs v u w p := by
   obtain ⟨ok,run⟩ := hit
   exact ⟨ok,fun head proof =>
-    ⟨filled t x y c d e l r a first second bs v u w p ok head proof,run⟩⟩
+    ⟨filled t x y c d e l r a first second bs v u w p ok head proof,
+      prepared t x y c d e l r a first second bs v u w p ok head proof sample,run⟩⟩
 end
 end FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs

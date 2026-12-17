@@ -56,17 +56,20 @@ def Output (bs : Input × Input)
 theorem transfer (bs : Input × Input)
     (j : Job (fixed (base (setup t x y (withHeads c d e L H a first second bs))
       (ready t x y (withHeads c d e L H a first second bs)))) × World)
+    (sample : sampled (setup t x y (withHeads c d e L H a first second bs))
+      (ready t x y (withHeads c d e L H a first second bs)) w)
     (hit : WhirHonestNativePairedJob.Together t x y c d e l r a first second v u w bs j) :
     Output t x y c d e l r a first second v u w bs j := by
   let q := withHeads c d e L H a first second bs
   let f := fixed (base (setup t x y q) (ready t x y q))
   exact WhirHonestNativeMaskInputs.deliver t x y c d e l r a first second bs v u w
-    (package f j.1 j.2) hit
+    (package f j.1 j.2) sample hit
 
 def Delivered := Output t x y c d e l r a first second v u w (value S w) J
 
-theorem sent (h : WhirHonestNativePairedJob.Combined t x y c d e l r a first second v u w) :
+theorem sent (sample : sampled (setup t x y U) (ready t x y U) w)
+    (h : WhirHonestNativePairedJob.Combined t x y c d e l r a first second v u w) :
     Delivered t x y c d e l r a first second v u w :=
-  transfer t x y c d e l r a first second v u w (value S w) J h
+  transfer t x y c d e l r a first second v u w (value S w) J sample h
 end
 end FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery

@@ -60,7 +60,7 @@ theorem fixed : Guarantees t x y a b c mem first second m tail u h := by
   have pair := WhirHonestNativePairedJob.checked t x y c (blind a) (switchBank b) L R
     mem first second V u w ok
   exact bad ⟨ok,pair,WhirHonestNativeMaskDelivery.sent t x y c (blind a) (switchBank b) L R
-    mem first second V u w pair,recover t x y c (blind a) (switchBank b) F G mem first second w ok.prelude⟩
+    mem first second V u w ok.prelude.sample pair,recover t x y c (blind a) (switchBank b) F G mem first second w ok.prelude⟩
 
 variable (s : World)
 local notation "T" => WhirHonestNativeKeys.install t s c.lc c.rc
