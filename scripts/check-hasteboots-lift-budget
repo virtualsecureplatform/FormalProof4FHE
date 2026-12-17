@@ -2106,6 +2106,34 @@ EXTRA = [
     "WhirHonestNativeReceipts.evidence",
     "WhirHonestNativeReceipts.certify",
     "WhirHonestNativeReceipts.bound",
+    "WhirHonestNativeBlinding.bounded",
+    "WhirHonestNativeBlinding.attach",
+    "WhirHonestNativeBlinding.sent",
+    "WhirHonestNativeUnmask.scalar",
+    "WhirHonestNativeUnmask.word",
+    "WhirHonestNativeUnmask.deep",
+    "WhirHonestNativeUnmask.unmasked",
+    "WhirHonestNativeUnmask.payment",
+    "WhirHonestNativeUnmask.frame",
+    "WhirHonestNativeIssuance.mask",
+    "WhirHonestNativeIssuance.claims",
+    "WhirHonestNativeIssuance.paid",
+    "WhirHonestNativeIssuance.issued",
+    "WhirHonestNativeVeilPackets.emitted",
+    "WhirHonestNativeVeilPackets.pair",
+    "WhirHonestNativeVeilReader.readback",
+    "WhirHonestNativeVeilReader.initialized",
+    "WhirHonestNativeVeilReader.wire",
+    "WhirHonestNativeVeilReader.issued",
+    "WhirHonestNativeVeilJob.retarget",
+    "WhirHonestNativeVeilJob.reader",
+    "WhirHonestNativeVeilJob.installed",
+    "WhirHonestNativeVeilSeed.programmed",
+    "WhirHonestNativeOpenings.pair",
+    "WhirHonestNativeOpenings.installed",
+    "WhirHonestNativeVeilRun.derivePackets",
+    "WhirHonestNativeVeilRun.packets",
+    "WhirHonestNativeVeilRun.bound",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6224,6 +6252,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeInitial\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeRecovery\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeReceipts\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7275,6 +7304,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeInitial '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeRecovery '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeReceipts '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
