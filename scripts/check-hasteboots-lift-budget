@@ -1943,6 +1943,11 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteCanonical.completeness",
+    "WhirHonestCompleteAssembly.assemble",
+    "WhirHonestCompleteAssembly.honest",
+    "WhirHonestCompleteConstruct.installed",
+    "WhirHonestCompleteConstruct.pair",
     "WhirHonestCompleteHistory.full",
     "WhirHonestCompleteHistory.included",
     "WhirHonestCompleteHistory.adaptive",
@@ -5890,6 +5895,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteRows\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompletePayload\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteConstruct\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteAssembly\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6896,6 +6904,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteRows '
          'FormalProof4FHE.HasteBoots.WhirHonestCompletePayload '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteConstruct '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteAssembly '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
