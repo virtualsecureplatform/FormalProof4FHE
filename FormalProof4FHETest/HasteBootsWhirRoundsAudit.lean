@@ -765,6 +765,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteConstruct
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteAssembly
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeGates
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeBounds
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24920,3 +24922,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical.completeness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGates.empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGates.empty
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGates.free' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGates.free
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGates.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGates.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGates.native' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGates.native
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGates.space' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGates.space
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.work' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.work
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.length
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.cells' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.cells
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.seeds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.seeds
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.limits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.limits
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.fits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBounds.fits

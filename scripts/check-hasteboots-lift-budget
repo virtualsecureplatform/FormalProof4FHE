@@ -1943,6 +1943,17 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativeBounds.work",
+    "WhirHonestNativeBounds.length",
+    "WhirHonestNativeBounds.cells",
+    "WhirHonestNativeBounds.seeds",
+    "WhirHonestNativeBounds.limits",
+    "WhirHonestNativeBounds.fits",
+    "WhirHonestNativeGates.empty",
+    "WhirHonestNativeGates.free",
+    "WhirHonestNativeGates.size",
+    "WhirHonestNativeGates.native",
+    "WhirHonestNativeGates.space",
     "WhirHonestCompleteCanonical.completeness",
     "WhirHonestCompleteAssembly.assemble",
     "WhirHonestCompleteAssembly.honest",
@@ -5898,6 +5909,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteConstruct\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteAssembly\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeGates\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeBounds\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6907,6 +6920,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteConstruct '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteAssembly '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeGates '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeBounds '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
