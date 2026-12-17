@@ -85,7 +85,7 @@ theorem rootAt : root a = ((answer (front u recipes space aux l p f i) w).2.2 0)
     (front u recipes space aux l p f i) (choose u recipes space f hl hr) hit)
     (starts u hl hr (job u recipes space f y) y.2.2)
 
-theorem groups (hq : u.base.budget = WhirHonestWidePrice.ceiling)
+theorem groups (hq : u.base.budget ≤ WhirHonestWidePrice.ceiling)
     (yes : matched u recipes space aux l p f i hl hr w) : u.base.gl ≤ 2^64 ∧ u.base.gr ≤ 2^64 := by
   obtain ⟨⟨b,t,r⟩,_,ok⟩ := yes
   have h := (captured u recipes space aux l p f i hl hr w b t r ok).2

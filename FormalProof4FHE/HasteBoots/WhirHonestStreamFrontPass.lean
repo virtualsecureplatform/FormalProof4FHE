@@ -40,7 +40,6 @@ variable (u : Fixed) (recipes : Digest → InputPlan u) (space : ∀ r, Within u
 open WhirHonestStreamFront
 
 open WhirHonestWireIndex (room changeFixed)
-open WhirHonestWidePrice (ceiling)
 open WhirHonestStreamFrontEvidence (output)
 open WhirHonestStreamFrontRoot (raw fits matched)
 open WhirHonestWireRun (atState selected)
@@ -97,25 +96,41 @@ theorem transfer (q : ℕ) (w : World)
     WhirHonestWireRun.compose u.base.pow18 u.base.d u.base.ctx u.base.budget q
       pre sel accept test w enough run yes⟩
 
+open WhirHonestQueryState (finish)
+open WhirHonestWireIndex (changeCase)
+
+private theorem lower {q : ℕ} (c : WhirLogSelection.Case) (hl : 0 < c.gl) (hr : 0 < c.gr)
+    (w : World) (le : c.budget ≤ q) (ok : WhirHonestWireLift.Passed c w)
+    (h : witnessed (changeCase q c) w) : witnessed c w :=
+  WhirHonestStreamTruth.restore c hl hr w q le ok h
+
+private theorem backJob {q : ℕ} (z : WhirHonestQuerySchedule.Job u × World)
+    (rs : WhirGroupSlots.Row → WhirHonestDrawRoots.Pair)
+    (hl : 0 < u.base.gl) (hr : 0 < u.base.gr) (w : World) (le : u.base.budget ≤ q)
+    (ok : WhirHonestWireLift.Passed (compiled (finish u z rs)) w)
+    (h : witnessed (changeCase q (compiled (finish u z rs))) w) :
+    witnessed (compiled (finish u z rs)) w :=
+  lower (compiled (finish u z rs)) hl hr w le ok h
+
 include hl hr in
-private theorem original (y : X × State) (w : World) (le : u.base.budget ≤ ceiling)
+private theorem original {q : ℕ} (y : X × State) (w : World) (le : u.base.budget ≤ q)
     (ok : value (WhirStatement.verifier (output u recipes space f y)) w ≠ none)
-    (h : witnessed (output (changeFixed ceiling u) recipes (room ceiling u recipes space) f y) w) :
+    (h : witnessed (output (changeFixed q u) recipes (room q u recipes space) f y) w) :
     certified (output u recipes space f y) w := by
   unfold output at h
-  rw [WhirHonestWireLift.decodedAt ceiling u recipes space (f y.1)] at h
+  rw [WhirHonestWireLift.decodedAt q u recipes space (f y.1)] at h
   refine WhirHonestStreamSemantic.recover _ w ?_ ok
-  refine WhirHonestStreamReport.back u recipes space (f y.1) y.2 hl hr w le ?_ h
+  refine backJob u (job u recipes space f y) y.2.2 hl hr w le ?_ h
   exact WhirHonestWireLift.inner u (job u recipes space f y) y.2.2 w
     (WhirHonestInstalledRisk.passed u (job u recipes space f y) y.2.2 w ok)
 
 include hl hr in
-theorem restore (w : World) (le : u.base.budget ≤ ceiling) (ok : pass u recipes space aux l p f i w)
-    (h : witnessed (selectedCase (changeFixed ceiling u) recipes
-      (room ceiling u recipes space) aux l p f i w) w) :
+theorem restore {q : ℕ} (w : World) (le : u.base.budget ≤ q) (ok : pass u recipes space aux l p f i w)
+    (h : witnessed (selectedCase (changeFixed q u) recipes
+      (room q u recipes space) aux l p f i w) w) :
     certified (selectedCase u recipes space aux l p f i w) w := by
   unfold selectedCase at h
-  rw [resize u recipes space aux l p f i ceiling] at h
+  rw [resize u recipes space aux l p f i q] at h
   exact original u recipes space f hl hr (answer (front u recipes space aux l p f i) w) w le ok h
 
 end

@@ -1940,6 +1940,9 @@ EXTRA = [
     "WhirHonestProfileSearch.sameStream",
     "WhirHonestProfileSearch.charge",
     "WhirHonestProfileSearch.search",
+    "WhirHonestStreamEighty.eligible",
+    "WhirHonestStreamEighty.statement",
+    "WhirHonestStreamEighty.certificate",
     "WhirHonestStreamFrontPrelude.early",
     "WhirHonestStreamFrontPrelude.clean",
     "WhirHonestStreamFrontPrelude.commands",
@@ -1950,15 +1953,20 @@ EXTRA = [
     "WhirHonestStreamFrontRouting.bounded",
     "WhirHonestStreamFrontLaw.certificate",
     "WhirHonestStreamFrontLaw.statement",
+    "WhirHonestStreamFrontLaw.standard",
     "WhirHonestStreamFrontBudget.costed",
     "WhirHonestStreamFrontBudget.dimensions",
     "WhirHonestStreamFrontBudget.short",
+    "WhirHonestStreamFrontBudget.shortAt",
     "WhirHonestStreamFrontPass.resize",
     "WhirHonestStreamFrontPass.transfer",
     "WhirHonestStreamFrontPass.restore",
     "WhirHonestStreamFrontEvidence.certified",
     "WhirHonestStreamFrontStages.combined",
     "WhirHonestStreamFrontBooks.aligned",
+    "WhirHonestStreamEightyPrice.opening",
+    "WhirHonestStreamEightyPrice.books",
+    "WhirHonestStreamEightyPrice.combined",
     "WhirHonestStreamFrontRoot.captured",
     "WhirHonestStreamFrontRoot.rootAt",
     "WhirHonestStreamFrontRoot.groups",
@@ -5410,6 +5418,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFront\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontChecks\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBooks\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontStages\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontEvidence\n"
@@ -5418,6 +5427,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRouting\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileDraw\n"
@@ -6296,6 +6306,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFront '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontChecks '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBooks '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontStages '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontEvidence '
@@ -6304,6 +6315,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRouting '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileDraw '

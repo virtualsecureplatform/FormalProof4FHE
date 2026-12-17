@@ -1,6 +1,7 @@
 module
 public import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBooks
 import all FormalProof4FHE.HasteBoots.WhirHonestWideStages
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestStageBudget
 
 @[expose] public section
@@ -38,7 +39,7 @@ open WhirHonestStreamFront
 
 open WhirHonestStreamFrontRoot (fits)
 open WhirHonestStreamFrontBooks (checked book aligned)
-open WhirHonestWidePrice (ceiling)
+open WhirHonestStreamEightyPrice (Window)
 open WhirHonestWideStages (caches price)
 open WhirHonestStageBudget (configuration generator)
 open WhirOodBinding (Config)
@@ -67,10 +68,10 @@ def protectedAt (w : World) :=
   WhirHonestFoldCache.Safe (step u.base.k) start u.base.budget u.base.d u.base.ctx w ∧
   WhirHonestWireSafety.Safe (step u.base.k) start u.base.budget w
 
-theorem combined (hp : Early p) (cap : ℕ) (routes : WhirHonestWindowStages.Routes u)
-    (hq : u.base.budget = ceiling) (hn : cap * u.base.n ≤ 2^140)
+theorem combined (mode : Window) (hp : Early p) (cap : ℕ) (routes : WhirHonestWindowStages.Routes u)
+    (hq : u.base.budget = mode.size) (hn : cap * u.base.n ≤ 2^140)
     (gl : u.base.gl ≤ 2^64) (gr : u.base.gr ≤ 2^64) :
-    ∃ e : Set World, law e ≤ 3 / 2^81 + 1 / 2^82 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e ≤ mode.checked ∧ ∀ w ∉ e,
       (path (front u recipes space aux l p f i) w).length ≤ u.base.budget →
       fits u recipes space aux l p f i hl hr cap w →
       let y := answer (front u recipes space aux l p f i) w
@@ -79,17 +80,20 @@ theorem combined (hp : Early p) (cap : ℕ) (routes : WhirHonestWindowStages.Rou
   let q := u.base.budget
   let seed := answer (front u recipes space aux l p f i) (fun _ => 0)
   let cfg := configuration u recipes space (f seed.1) hl hr seed.2
-  obtain ⟨a,sa,ha⟩ := aligned u recipes space aux l p f i hl hr (WhirHonestNonceScope.forget hp) cap hq hn gl gr
+  obtain ⟨a,sa,ha⟩ := aligned u recipes space aux l p f i hl hr mode (WhirHonestNonceScope.forget hp) cap hq hn gl gr
   obtain ⟨b,sb,hb⟩ := WhirHonestStreamFrontChecks.stages u recipes space aux l p f i hl hr
     (step u.base.k) start q u.base.d u.base.ctx u.base.index cfg hp routes
-    (by unfold q; rw [hq]; decide) gl gr
+    (by unfold q; rw [hq]; cases mode <;> decide) gl gr
   obtain ⟨c,sc,hc⟩ := WhirHonestStreamFrontChecks.folds u recipes space aux l p f i
     (step u.base.k) start q u.base.d u.base.ctx u.base.index cfg hp
   obtain ⟨d,sd,hd⟩ := caches (step u.base.k) start q u.base.d u.base.ctx
   have ab := (measure_union_le a b).trans (add_le_add sa sb)
   have abc := (measure_union_le (a ∪ b) c).trans (add_le_add ab sc)
   refine ⟨((a ∪ b) ∪ c) ∪ d,(measure_union_le _ _).trans
-    ((add_le_add abc sd).trans (price q hq)),?_⟩
+    ((add_le_add abc sd).trans ?_),?_⟩
+  · cases mode with
+    | standard => exact WhirHonestStreamEightyPrice.stages q hq
+    | wide => exact price q hq
   intro w out short fit y root
   simp only [Set.mem_union,not_or] at out
   refine ⟨ha w out.1.1.1 fit root,?_,hd w out.2⟩

@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot
+public import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveRegistry
 
 @[expose] public section
@@ -39,7 +39,7 @@ open WhirHonestStreamFrontRoot (fits rootAt)
 open WhirHonestAdaptiveRegistry (Entries initial actual equal)
 open WhirRootRegistration (source root)
 open WhirTableInput (groups)
-open WhirHonestWidePrice (ceiling)
+open WhirHonestStreamEightyPrice (Window)
 
 def checked (w : World) (b : Digest → Entries u) :=
   let _ := u.base.nz
@@ -69,9 +69,9 @@ private theorem transfer (w : World)
     (lg := groups u.base.left u.base.rl hl) (rg := groups u.base.right u.base.rr hr)
     (congrArg Prod.fst eq) (congrArg Prod.snd eq) rep,rounds⟩
 
-theorem aligned (hp : Guarded p) (cap : ℕ) (hq : u.base.budget = ceiling)
+theorem aligned (mode : Window) (hp : Guarded p) (cap : ℕ) (hq : u.base.budget = mode.size)
     (hn : cap * u.base.n ≤ 2^140) (gl : u.base.gl ≤ 2^64) (gr : u.base.gr ≤ 2^64) :
-    ∃ e : Set World, law e ≤ 1 / 2^120 + 3 / 2^81 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e ≤ 1 / 2^120 + mode.registry ∧ ∀ w ∉ e,
       fits u recipes space aux l p f i hl hr cap w →
       let y := answer (front u recipes space aux l p f i) w
       (y.2.2 0).2 = y.2.1.1 0 →
@@ -81,12 +81,17 @@ theorem aligned (hp : Guarded p) (cap : ℕ) (hq : u.base.budget = ceiling)
     (front u recipes space aux l p f i) (choose u recipes space f hl hr)
     (source (fun r => (initial u recipes r).1) (fun par => groups u.base.left u.base.rl hl par.aux))
     (source (fun r => (initial u recipes r).2) (fun par => groups u.base.right u.base.rr hr par.aux))
-    cap (guarded u recipes space aux l p f i hp) (by rw [hq]; decide)
+    cap (guarded u recipes space aux l p f i hp) (by rw [hq]; cases mode <;> decide)
     (fun y => WhirHonestAdaptiveWire.aligned u hl hr (job u recipes space f y) y.2.2)
   refine ⟨e,se.trans ?_,?_⟩
   · rw [hq]
-    exact add_le_add (WhirHonestWideReserve.books _ _ gl gr)
-      (le_trans le_self_add (WhirHonestWidePrice.precise _ _ _ hn))
+    cases mode with
+    | standard =>
+      exact add_le_add (WhirHonestStreamEightyPrice.books _ _ gl gr)
+        (WhirHonestStreamEightyPrice.opening _ _ _ hn)
+    | wide =>
+      exact add_le_add (WhirHonestWideReserve.books _ _ gl gr)
+        (le_trans le_self_add (WhirHonestWidePrice.precise _ _ _ hn))
   · intro w out fit y same
     exact transfer u recipes space aux l p f i hl hr w same (he w out fit)
 

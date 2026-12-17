@@ -39,7 +39,7 @@ open WhirHonestStreamFront
 
 open WhirHonestStreamFrontRoot (matched fits raw rootAt)
 open WhirHonestStreamFrontStages (protectedAt combined)
-open WhirHonestWidePrice (ceiling)
+open WhirHonestStreamEightyPrice (Window)
 open WhirHonestStreamTruth (witnessed)
 
 def output (y : X × State) := compiled (decode u recipes space (f y.1) y.2)
@@ -75,10 +75,10 @@ private theorem recover (w : World) (good : Good w p) (yes : matched u recipes s
   exact WhirHonestWireRelease.atState u recipes space (f y.1) hl hr start y.2 w a t o
     hit pass reports.1 reports.2 ⟨stages,folds⟩ safe ev main ⟨.inr scalar.1,.inr scalar.2⟩
 
-theorem certified (hp : Early p) (cap : ℕ) (routes : WhirHonestWindowStages.Routes u)
-    (hq : u.base.budget = ceiling) (hn : cap * u.base.n ≤ 2^140)
+theorem certified (mode : Window) (hp : Early p) (cap : ℕ) (routes : WhirHonestWindowStages.Routes u)
+    (hq : u.base.budget = mode.size) (hn : cap * u.base.n ≤ 2^140)
     (gl : u.base.gl ≤ 2^64) (gr : u.base.gr ≤ 2^64) :
-    ∃ e : Set World, law e + 1 / 2^105 ≤ 1 / 2^78 ∧ ∀ w ∉ e,
+    ∃ e : Set World, law e + 1 / 2^105 ≤ mode.risk ∧ ∀ w ∉ e,
       Good w p → (path (front u recipes space aux l p f i) w).length ≤ u.base.budget →
       fits u recipes space aux l p f i hl hr cap w → matched u recipes space aux l p f i hl hr w →
       witnessed (output u recipes space f (answer (front u recipes space aux l p f i) w)) w := by
@@ -89,8 +89,8 @@ theorem certified (hp : Early p) (cap : ℕ) (routes : WhirHonestWindowStages.Ro
   let guard := guarded u recipes space aux l p f i (WhirHonestNonceScope.forget hp)
   have room : WhirHonestFourRoots.budget l ≤ u.base.budget := by
     rw [hq]
-    exact (WhirHonestWideDimensions.roots l).trans (by decide)
-  obtain ⟨e,se,he⟩ := combined u recipes space aux l p f i hl hr hp cap routes hq hn gl gr
+    exact (WhirHonestWideDimensions.roots l).trans (by cases mode <;> decide)
+  obtain ⟨e,se,he⟩ := combined u recipes space aux l p f i hl hr mode hp cap routes hq hn gl gr
   obtain ⟨b,sb,hb⟩ := WhirHonestMainProtection.general u start pre
     (job u recipes space f) (WhirHonestNonceScope.trials guard)
   obtain ⟨c,sc,hc⟩ := WhirHonestScalarSelection.both u pre
@@ -100,7 +100,12 @@ theorem certified (hp : Early p) (cap : ℕ) (routes : WhirHonestWindowStages.Ro
   have bc := (measure_union_le b c).trans (add_le_add sb sc)
   have all := (measure_union_le e (b ∪ c)).trans (add_le_add se bc)
   refine ⟨(e ∪ (b ∪ c)) ∪ d,(add_le_add ((measure_union_le _ _).trans
-    (add_le_add all sd)) le_rfl).trans (WhirHonestWideEvidence.price _ hq),?_⟩
+    (add_le_add all sd)) le_rfl).trans ?_,?_⟩
+  · cases mode with
+    | standard =>
+      rw [hq]
+      exact WhirHonestStreamEightyPrice.combined
+    | wide => exact WhirHonestWideEvidence.price _ hq
   intro w out good short fit hit
   simp only [Set.mem_union,not_or] at out
   obtain ⟨root,sample⟩ := hd w out.2 hit

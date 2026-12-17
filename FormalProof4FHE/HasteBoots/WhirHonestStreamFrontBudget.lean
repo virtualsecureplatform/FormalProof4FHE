@@ -116,14 +116,19 @@ theorem dimensions (w : World) (ok : pass u recipes space aux l p f i w) :
 
 def fitsBudget (w : World) := cost p w + allowance u l 8 + u.base.budget ≤ ceiling
 
-theorem short :
-    ∃ e : Set World, law e ≤ 1 / 2^105 ∧ ∀ w ∉ e, fitsBudget u l p w →
-      cost (front u recipes space aux l p f i) w + u.base.budget ≤ ceiling := by
+theorem shortAt (q : ℕ) (hq : q ≤ ceiling) :
+    ∃ e : Set World, law e ≤ 1 / 2^105 ∧ ∀ w ∉ e, cost p w + allowance u l 8 + u.base.budget ≤ q →
+      cost (front u recipes space aux l p f i) w + u.base.budget ≤ q := by
   obtain ⟨e,sz,ok⟩ := search u.base.d (front u recipes space aux l p f i)
   refine ⟨e,sz,?_⟩
   intro w out enough
-  exact (Nat.add_le_add_right (ok w out _ ((Nat.le_add_right _ _).trans enough)
+  exact (Nat.add_le_add_right (ok w out _ ((Nat.le_add_right _ _).trans (enough.trans hq))
     (costed u recipes space aux l p f i w)) _).trans enough
+
+theorem short :
+    ∃ e : Set World, law e ≤ 1 / 2^105 ∧ ∀ w ∉ e, fitsBudget u l p w →
+      cost (front u recipes space aux l p f i) w + u.base.budget ≤ ceiling :=
+  shortAt u recipes space aux l p f i ceiling le_rfl
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget

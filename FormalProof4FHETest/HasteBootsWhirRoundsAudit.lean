@@ -635,6 +635,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamSchemaCount
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFront
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontChecks
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRoot
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBooks
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontStages
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontEvidence
@@ -643,6 +644,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRouting
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileDraw
@@ -23366,3 +23368,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude.certificate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude.certificate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice.opening' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice.opening
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice.books' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice.books
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice.combined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPrice.combined
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw.standard' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw.standard
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget.shortAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget.shortAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty.eligible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEighty.eligible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty.statement' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEighty.statement
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty.certificate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEighty.certificate
