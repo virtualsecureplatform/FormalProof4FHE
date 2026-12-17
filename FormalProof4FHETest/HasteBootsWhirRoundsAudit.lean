@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeReceipts
@@ -26264,3 +26265,67 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupAddress.sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupAddress.sum
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupAddress.shift' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupAddress.shift
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupAddress.slotTable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupAddress.slotTable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupAddress.positions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupAddress.positions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSlice.room' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSlice.room
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSlice.position' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSlice.position
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSlice.physical' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSlice.physical
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSlice.bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSlice.bytes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupBinding.layers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupBinding.layers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupBinding.commitments' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupBinding.commitments
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupBinding.boundRoots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupBinding.boundRoots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSide.storedLayout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSide.storedLayout
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSide.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSide.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSide.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSide.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSide.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSide.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket.checked

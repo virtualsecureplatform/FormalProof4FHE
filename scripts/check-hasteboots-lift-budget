@@ -2153,6 +2153,22 @@ EXTRA = [
     "WhirHonestNativeGroupLayout.grouped",
     "WhirHonestNativeGroupLayout.bound",
     "WhirHonestNativeGroupLayout.numeric",
+    "WhirHonestNativeGroupAddress.sum",
+    "WhirHonestNativeGroupAddress.shift",
+    "WhirHonestNativeGroupAddress.slotTable",
+    "WhirHonestNativeGroupAddress.positions",
+    "WhirHonestNativeGroupSlice.room",
+    "WhirHonestNativeGroupSlice.position",
+    "WhirHonestNativeGroupSlice.physical",
+    "WhirHonestNativeGroupSlice.bytes",
+    "WhirHonestNativeGroupBinding.layers",
+    "WhirHonestNativeGroupBinding.commitments",
+    "WhirHonestNativeGroupBinding.boundRoots",
+    "WhirHonestNativeGroupSide.storedLayout",
+    "WhirHonestNativeGroupSide.checked",
+    "WhirHonestNativeGroupSide.generated",
+    "WhirHonestNativeGroupSide.accepted",
+    "WhirHonestNativeGroupPacket.checked",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6273,6 +6289,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeReceipts\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7326,6 +7343,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeReceipts '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
