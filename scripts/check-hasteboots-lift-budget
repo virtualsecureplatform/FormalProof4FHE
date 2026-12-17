@@ -1943,6 +1943,27 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestStreamChoiceBudget.sufficient",
+    "WhirHonestStreamChoiceBudget.arithmetic",
+    "WhirHonestStreamChoiceBudget.eighty",
+    "WhirHonestStreamChoiceBudget.witness",
+    "WhirHonestStreamChoiceReply.increase",
+    "WhirHonestStreamChoiceReply.free",
+    "WhirHonestStreamChoiceReply.probability",
+    "WhirHonestStreamChoiceReply.average",
+    "WhirHonestStreamChoiceMass.response",
+    "WhirHonestStreamChoiceMass.combine",
+    "WhirHonestStreamChoiceMass.support",
+    "WhirHonestStreamChoiceMass.exactScore",
+    "WhirHonestStreamChoiceMass.exactRisk",
+    "WhirHonestStreamChoiceMass.unchanged",
+    "WhirHonestStreamChoiceTree.merge",
+    "WhirHonestStreamChoiceTree.zero",
+    "WhirHonestStreamChoiceTree.compress",
+    "WhirHonestStreamChoiceTree.bound",
+    "WhirHonestStreamChoiceStep.partition",
+    "WhirHonestStreamChoiceStep.total",
+    "WhirHonestStreamChoiceStep.known",
     "WhirHonestStreamContactCharge.contact",
     "WhirHonestStreamContactCharge.before",
     "WhirHonestStreamContactCharge.partition",
@@ -5510,6 +5531,11 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceStep\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceTree\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceMass\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceReply\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6416,6 +6442,11 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceStep '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceTree '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceMass '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceReply '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBudget '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
