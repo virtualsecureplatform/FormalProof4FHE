@@ -2017,6 +2017,44 @@ EXTRA = [
     "WhirHonestNativeReplay.same",
     "WhirHonestNativeReplay.eq",
     "WhirHonestNativeReplay.stageLog",
+    "WhirHonestNativeReplies.recover",
+    "WhirHonestNativeReplies.replay",
+    "WhirHonestNativeFrames.valid",
+    "WhirHonestNativeFrames.roundtrip",
+    "WhirHonestNativeFrames.read",
+    "WhirHonestNativeRecord.recover",
+    "WhirHonestNativeRecord.exact",
+    "WhirHonestNativeRecover.recovered",
+    "WhirHonestNativeRecover.claims",
+    "WhirHonestNativeDecoder.built",
+    "WhirHonestNativeDecoder.statement",
+    "WhirHonestNativeDecoder.origin",
+    "WhirHonestNativeDecoder.roundtrip",
+    "WhirHonestNativeDecoder.sound",
+    "WhirHonestNativeSelection.update",
+    "WhirHonestNativeSelection.write",
+    "WhirHonestNativeSelection.kept",
+    "WhirHonestNativeSelection.unchanged",
+    "WhirHonestNativeCertificate.recover",
+    "WhirHonestNativeCertificate.filled",
+    "WhirHonestNativeCertificate.mult",
+    "WhirHonestNativeReady.writer",
+    "WhirHonestNativeReady.sampledReady",
+    "WhirHonestNativeFilled.kept",
+    "WhirHonestNativeFilled.transfer",
+    "WhirHonestNativeFilled.reuse",
+    "WhirHonestNativeJoint.after",
+    "WhirHonestNativeJoint.bound",
+    "WhirHonestNativeBoundPlan.checked",
+    "WhirHonestNativeBoundPlan.bindingOfAccepted",
+    "WhirHonestNativeBoundPlan.decoded",
+    "WhirHonestNativeBoundPlan.matched",
+    "WhirHonestNativeAnchor.includes",
+    "WhirHonestNativeAnchor.sameHead",
+    "WhirHonestNativeAnchor.fromLog",
+    "WhirHonestNativeAnchor.installed",
+    "WhirHonestNativeAnchor.anchored",
+    "WhirHonestNativeAnchor.both",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6127,6 +6165,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativePreparation\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeAdmission\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeBoundPlan\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeJoint\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7170,6 +7211,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativePreparation '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeAdmission '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeBoundPlan '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeJoint '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
