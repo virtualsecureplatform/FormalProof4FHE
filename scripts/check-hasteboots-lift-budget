@@ -2353,6 +2353,23 @@ EXTRA = [
     "WhirHonestNativeMaskCover.correct",
     "WhirHonestNativeMaskSelection.completeness",
     "WhirHonestNativePairedSetup.online",
+    "WhirHonestNativeMaskRestore.restored",
+    "WhirHonestNativeMaskErase.erase",
+    "WhirHonestNativeMaskErase.same",
+    "WhirHonestNativeMaskNeutral.built",
+    "WhirHonestNativeMaskNeutral.moved",
+    "WhirHonestNativeMaskNeutral.neutral",
+    "WhirHonestNativeMaskSample.read",
+    "WhirHonestNativeMaskSample.price",
+    "WhirHonestNativeMaskSample.recover",
+    "WhirHonestNativeMaskPick.price",
+    "WhirHonestNativeMaskPick.selected",
+    "WhirHonestNativeMaskSelector.item",
+    "WhirHonestNativeMaskSelector.paired",
+    "WhirHonestNativeMaskSelector.selects",
+    "WhirHonestNativeMaskTheorem.fixed",
+    "WhirHonestNativeMaskTheorem.setup",
+    "WhirHonestNativeMaskSample.project",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6487,6 +6504,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskOnline\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7554,6 +7572,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskOnline '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '

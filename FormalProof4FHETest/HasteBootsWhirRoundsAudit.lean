@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskOnline
@@ -27078,3 +27079,71 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup.online' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup.online
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRestore.restored' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRestore.restored
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskErase.erase' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskErase.erase
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskErase.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskErase.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskNeutral.built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskNeutral.built
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskNeutral.moved' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskNeutral.moved
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskNeutral.neutral' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskNeutral.neutral
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSample.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSample.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSample.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSample.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSample.recover' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSample.recover
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskPick.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskPick.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskPick.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskPick.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelector.item' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelector.item
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelector.paired' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelector.paired
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelector.selects' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelector.selects
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem.setup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem.setup
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSample.project' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSample.project
