@@ -1943,6 +1943,23 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteSerialized.read",
+    "WhirHonestCompleteSerialized.select",
+    "WhirHonestCompleteTables.same",
+    "WhirHonestCompleteTables.sharedPaths",
+    "WhirHonestCompleteTables.decoded",
+    "WhirHonestCompleteBudget.closed",
+    "WhirHonestCompleteBudget.fits",
+    "WhirHonestCompleteBudget.receipts",
+    "WhirHonestCompleteInstalled.writer",
+    "WhirHonestCompleteInstalled.valid",
+    "WhirHonestCompleteWritten.stages",
+    "WhirHonestCompleteWritten.replay",
+    "WhirHonestCompleteAligned.aligned",
+    "WhirHonestCompleteAnchor.anchor",
+    "WhirHonestCompleteAnchor.layers",
+    "WhirHonestCompleteAnchor.sample",
+    "WhirHonestCompletePair.run",
     "WhirHonestCompleteSupply.fits",
     "WhirHonestCompleteSupply.own",
     "WhirHonestCompleteSupply.accepted",
@@ -5840,6 +5857,14 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCharges\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCost\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSupply\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletePair\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteAnchor\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteAligned\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteWritten\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteInstalled\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteBudget\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteTables\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSerialized\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6830,6 +6855,14 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteCharges '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteCost '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteSupply '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletePair '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteAnchor '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteAligned '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteWritten '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteInstalled '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteBudget '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteTables '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteSerialized '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
