@@ -2312,6 +2312,25 @@ EXTRA = [
     "WhirHonestNativeMaskAccept.accept",
     "WhirHonestNativeMaskOnline.transfer",
     "WhirHonestNativeMaskOnline.linked",
+    "WhirHonestNativeMaskMint.mult",
+    "WhirHonestNativeMaskMint.verified",
+    "WhirHonestNativeMaskMint.returns",
+    "WhirHonestNativeMaskIssue.issued",
+    "WhirHonestNativeMaskSubmit.updated",
+    "WhirHonestNativeMaskSubmit.answeredAt",
+    "WhirHonestNativeMaskSubmit.submit",
+    "WhirHonestNativeMaskAvailable.before",
+    "WhirHonestNativeMaskAvailable.prepared",
+    "WhirHonestNativeMaskAvailable.checked",
+    "WhirHonestNativeMaskProver.verified",
+    "WhirHonestNativeMaskResult.transfer",
+    "WhirHonestNativeMaskResult.conditional",
+    "WhirHonestNativeMaskSend.returned",
+    "WhirHonestNativeMaskSend.correct",
+    "WhirHonestNativeMaskSender.atJob",
+    "WhirHonestNativeMaskSender.correct",
+    "WhirHonestNativeMaskProtocol.correct",
+    "WhirHonestNativeMaskProtocol.fixed",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6444,6 +6463,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskComplete\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskOnline\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7509,6 +7529,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskComplete '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskOnline '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
