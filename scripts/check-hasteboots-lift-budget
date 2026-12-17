@@ -2060,6 +2060,19 @@ EXTRA = [
     "WhirHonestNativeHeaders.included",
     "WhirHonestNativeHeaders.emitted",
     "WhirHonestNativeHeaders.history",
+    "WhirHonestNativeLeading.split",
+    "WhirHonestNativeLeading.selected",
+    "WhirHonestNativeAdaptive.leading",
+    "WhirHonestNativeAdaptive.checked",
+    "WhirHonestNativeAdaptive.decoded",
+    "WhirHonestNativeChoose.raw",
+    "WhirHonestNativeChoose.chosen",
+    "WhirHonestNativeRoute.same",
+    "WhirHonestNativeRoute.schedule",
+    "WhirHonestNativeRoute.selected",
+    "WhirHonestNativeRoute.fixed",
+    "WhirHonestNativeRoute.checked",
+    "WhirHonestNativeRoute.decoded",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6174,6 +6187,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeRoute\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7221,6 +7235,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJoint '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeRoute '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
