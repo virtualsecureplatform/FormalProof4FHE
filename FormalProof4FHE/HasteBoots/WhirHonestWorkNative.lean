@@ -47,7 +47,7 @@ def Guarantees :=
     law {w | ¬ passes t x y a b c mem first second m tail u h rs i v w} ≤ 1 / 2^128) ∧
   ∀ {X : Type} (q : Program X) (route : X → Request),
     law (forged P D 9 q route) ≤ 1 / 2^88 ∧
-    (∀ Q : ℕ, 72 ≤ Q → law (WhirHonestWorkChecked.forged P D 9 q route Q) ≤ (Q : ENNReal) / 2^128) ∧
+    (∀ Q : ℕ, 1 ≤ Q → law (WhirHonestWorkChecked.forged P D 9 q route Q) ≤ (Q : ENNReal) / 2^128) ∧
     ∀ W : ℕ, law (WhirHonestWorkOutput.sent P D q route W) ≤ (W : ENNReal) / 2^128
 
 theorem fixed : Guarantees t x y a b c mem first second m tail u h := by

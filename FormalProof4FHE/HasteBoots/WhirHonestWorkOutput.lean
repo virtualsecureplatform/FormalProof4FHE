@@ -30,10 +30,10 @@ theorem size {k : ℕ} (v : WhirForkVerifier.Wire k) : words v = 256 := by
 variable (r : Profile) (parse : Input → Option WhirPbsCase.Request)
     {X : Type} (p : Program X) (route : X → Request)
 
-/-- The pure command bound includes an explicit floor for small budgets. -/
+/-- The pure command bound includes a one-command floor for zero-query submissions. -/
 theorem commands (hn : r.n ≤ 2^22) (Q : ℕ) :
-    law (forged r parse 9 p route Q) ≤ ((max Q 72 : ℕ) : ENNReal) / 2^128 := by
-  refine (measure_mono ?_).trans (WhirHonestWorkLow.work r parse p route hn _ (le_max_right Q 72))
+    law (forged r parse 9 p route Q) ≤ ((max Q 1 : ℕ) : ENNReal) / 2^128 := by
+  refine (measure_mono ?_).trans (WhirHonestWorkLow.work r parse p route hn _ (le_max_right Q 1))
   exact fun _ h => ⟨h.1.trans (le_max_left _ _),h.2⟩
 
 def sent (W : ℕ) : Set World := {w |

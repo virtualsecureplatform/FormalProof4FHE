@@ -27681,3 +27681,110 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.counts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.counts
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.extendLog' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.extendLog
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.prepend' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.prepend
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.reject' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.reject
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.head' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.head
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.skip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.skip
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.draw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.draw
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkFirst.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkGate.raw' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkGate.raw
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkGate.monitored' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkGate.monitored
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkGate.main' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkGate.main
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkGate.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkGate.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkGate.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkGate.first
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEarly.subset' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEarly.subset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEarly.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEarly.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEarly.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEarly.early
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEarly.counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEarly.counted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkLow.tiny' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkLow.tiny
+
+-- Pin the pure command bound at the registered decoder, including Q = 1.
+namespace FormalProof4FHE.HasteBoots.WorkSecurityAudit
+open InputIndexedOracle NativeTranscript MeasureTheory
+open NativeRootMessage (Digest)
+open WhirHonestNativePublic (Trusted)
+open WhirPbsRows (Ciphertext)
+open WhirHonestNativeSources (Bound)
+open WhirHonestNativeStagePair (rotation switching)
+open WhirHonestNativeSchema (blind switchBank)
+open WhirHonestNativeConfig (Context build)
+open WhirHonestNativeBlinding (Blinding install)
+open WhirHonestNativeRoute (publicDecoder)
+open WhirHonestStreamProfile (profile)
+open WhirHonestNativeVeil (Tail)
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open OracleProgram (Program)
+open WhirHonestStreamDesign (Request)
+open WhirHonestNativePairedSetup (mask)
+
+variable (t : Trusted) (x y : Ciphertext 728) (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (c : Context) (mem first second : Memory) (m : ℕ → K) (tail : Tail) (u : Blinding 25)
+    (h : Bound t x y a b)
+
+local notation "L" => rotation t x y a b h
+local notation "R" => switching t x y a b h
+local notation "V" => mask m tail
+local notation "F" => install V L
+local notation "G" => install u R
+local notation "D" => publicDecoder t x y c (blind a) (switchBank b) F G mem first second
+
+local notation "P" => profile (WhirHonestNativeSeed.Recipe.c (build c (blind a) (switchBank b) F G mem first second))
+
+example {X : Type} (p : Program X) (route : X → Request) (Q : ℕ) (pos : 1 ≤ Q) :
+    law (WhirHonestWorkChecked.forged P D 9 p route Q) ≤ (Q : ENNReal) / 2^128 :=
+  ((WhirHonestWorkNative.fixed t x y a b c mem first second m tail u h).2 p route).2.1 Q pos
+
+end FormalProof4FHE.HasteBoots.WorkSecurityAudit
