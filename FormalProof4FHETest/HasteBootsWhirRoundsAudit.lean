@@ -679,6 +679,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestJointRouting
 import all FormalProof4FHE.HasteBoots.WhirHonestJointReplay
 import all FormalProof4FHE.HasteBoots.WhirHonestJointPublic
 import all FormalProof4FHE.HasteBoots.WhirHonestJointSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestParentKernel
+import all FormalProof4FHE.HasteBoots.WhirHonestParentPrice
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23947,3 +23949,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointSelection.soundWithReuse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestJointSelection.soundWithReuse
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentKernel.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentKernel.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentPrice.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentPrice.full
