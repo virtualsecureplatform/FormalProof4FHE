@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestScalarScope
 public import FormalProof4FHE.HasteBoots.WhirForkGates
 public import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
 public import FormalProof4FHE.HasteBoots.WhirHonestNonceState
@@ -8,7 +9,7 @@ import all Init.Data.String.Defs
 /-! Charge gate and batch errors against the selected predicate at first
 exposure. Direct WHIR evidence already supplies the initial row predicate. -/
 namespace FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge
-open WhirHonestNonceScope (Guarded laterFresh)
+open WhirHonestScalarScope (Fresh laterFresh)
 open WhirHonestScalarFrame (later)
 open WhirGroundQueries (answer)
 open WhirLifetimeSearch (path)
@@ -34,10 +35,10 @@ noncomputable section
 variable {X S R : Type} (prep : OracleProgram.Program X) (step : S → OracleMachine.Command S R) (start : S) (q : ℕ)
     {r s g : ℕ} (pr ctx : Digest)
 
-private theorem fresh (guarded : Guarded prep) (a : Parent) (u : World) {pre tag : Input}
+private theorem fresh (guarded : Fresh prep pr) (a : Parent) (u : World) {pre tag : Input}
     (pref : (child pr a u).input <+: pre) (label : later tag) :
     WhirRowSearch.streamKey pr tag pre ∉ WhirMerkleCache.keys (path prep u) := by
-  apply laterFresh guarded u pr tag pre _ label
+  apply laterFresh guarded u tag pre _ label
   obtain ⟨rest,rfl⟩ := pref
   obtain ⟨_,eq⟩ := WhirAuxFork.child_header pr a u
   rw [eq]
@@ -46,7 +47,7 @@ private theorem fresh (guarded : Guarded prep) (a : Parent) (u : World) {pre tag
 theorem charge (cfg : X → Config 15 2 13 106 g) (tag : Input) (plan : X → Fin r → Request)
     (test : X → Parent → Input → View r → Memory → Memory → K → Prop) (k : ℕ)
     (small : ∀ x a p v b c, (univ.filter (test x a p v b c)).card ≤ k)
-    (guarded : Guarded prep) (label : later tag) :
+    (guarded : Fresh prep pr) (label : later tag) :
     ∃ exc : Set World, law exc ≤ cost q k ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
       let x := answer prep u
       Bound pr ctx step start q u →
@@ -75,7 +76,7 @@ theorem sound (betaPlan : X → Fin r → Request) (etaPlan : X → Fin s → Re
     (data : X → Parent → Input → View r → Data) (restore : X → Parent → Input → View s → Data × K)
     (mask : Input → Cache → View s → Mask) (cfg : X → Config 15 2 13 106 g)
     (hq : q ≤ 2^128) (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A)
-    (guarded : Guarded prep) :
+    (guarded : Fresh prep pr) :
     ∃ exc : Set World, law exc ≤ budget q ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
       let x := answer prep u
       Bound pr ctx step start q u ∧

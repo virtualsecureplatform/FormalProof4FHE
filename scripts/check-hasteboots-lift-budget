@@ -1943,6 +1943,9 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestScalarScope.guarded",
+    "WhirHonestScalarScope.laterFresh",
+    "WhirHonestScalarScope.scalarFresh",
     "WhirHonestJointTrials.same",
     "WhirHonestJointTrials.priced",
     "WhirHonestJointTrials.machine",
@@ -2497,6 +2500,7 @@ EXTRA = [
     "WhirHonestClaimBudget.cleanLimit",
     "WhirHonestClaimBudget.finiteMenu",
     "WhirHonestClaimBudget.binary",
+    "WhirHonestAdaptiveClaims.simultaneousFresh",
     "WhirHonestAdaptiveClaims.simultaneous",
     "WhirHonestAdaptiveClaims.proxyBound",
     "WhirHonestAdaptiveClaims.localBound",
@@ -2584,6 +2588,7 @@ EXTRA = [
     "WhirHonestWidePrice.tail",
     "WhirHonestWidePrice.precise",
     "WhirHonestWidePrice.full",
+    "WhirHonestWideOpening.machineWindowFresh",
     "WhirHonestWideOpening.machineWindow",
     "WhirHonestWideChain.machine",
     "WhirHonestWideChain.direct",
@@ -5565,6 +5570,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestJointCoverage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestJointTrials\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestScalarScope\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6481,6 +6487,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange '
          'FormalProof4FHE.HasteBoots.WhirHonestJointCoverage '
          'FormalProof4FHE.HasteBoots.WhirHonestJointTrials '
+         'FormalProof4FHE.HasteBoots.WhirHonestScalarScope '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

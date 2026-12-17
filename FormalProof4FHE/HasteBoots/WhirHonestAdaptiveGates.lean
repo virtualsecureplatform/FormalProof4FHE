@@ -5,7 +5,7 @@ import all Init.Data.String.Defs
 @[expose] public section
 namespace FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates
 open WhirForkGates (Env stage extend replay)
-open WhirHonestNonceScope (Guarded)
+open WhirHonestScalarScope (Fresh)
 open WhirGroundQueries (answer)
 open WhirLifetimeSearch (path)
 open WhirGoldFour (K)
@@ -42,7 +42,7 @@ variable {X : Type} (prep : OracleProgram.Program X)
     (cfg : X → WhirOodBinding.Config 15 2 13 106 g)
 
 theorem ledgerWindow (cap : ℕ) (hq : q ≤ 2^128)
-    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep profile) :
     ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.ledger q cap n ∧ ∀ u ∉ exc,
       WhirHonestWindowScalar.Fits prep q cap step start u → (path prep u).length ≤ q →
       let x := answer prep u
@@ -106,7 +106,7 @@ theorem ledgerWindow (cap : ℕ) (hq : q ≤ 2^128)
     ext.base valid nz eq linOk foldOk
 
 theorem ledger (hq : q ≤ 2^128)
-    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep profile) :
     ∃ exc : Set World, law exc ≤ WhirLedgerTransfer.budget q n ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
       let x := answer prep u
       Bound profile ctx step start q u ∧
@@ -131,7 +131,7 @@ theorem ledger (hq : q ≤ 2^128)
   exact ⟨e,se.trans (WhirHonestWindowBridge.leLedger q n),fun w out => he w out (.inl rfl)⟩
 
 theorem soundWindow (cap : ℕ) (hq : q ≤ 2^128)
-    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep profile) :
     ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ u ∉ exc,
       WhirHonestWindowScalar.Fits prep q cap step start u → (path prep u).length ≤ q →
       let x := answer prep u
@@ -213,7 +213,7 @@ theorem soundWindow (cap : ℕ) (hq : q ≤ 2^128)
     exact no
 
 theorem sound (hq : q ≤ 2^128)
-    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep profile) :
     ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
       let x := answer prep u
       ∀ a, Observed profile a u step start q →

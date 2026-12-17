@@ -38,12 +38,12 @@ def completed (s : Selection br ks index n m k) (w : World) (a : Parent) :=
   ∃ p o, (history (step k) b (core pow18 pr ctx b s) w).1 = .inr (some (a,p,o))
 
 set_option maxHeartbeats 1600000 in
-theorem simultaneous (guard : Guarded pre) (hq : q ≤ 2^128) :
+theorem simultaneousFresh (guard : WhirHonestScalarScope.Fresh pre pr) (hq : q ≤ 2^128) :
     ∃ e : Set World, law e ≤ price pow18 q b n ∧ ∀ w ∉ e,
       let s := choose (answer pre w)
       cost pre w + cost (core pow18 pr ctx b s) w ≤ q →
       ∀ a, completed pow18 pr ctx b s w a → sound s a := by
-  obtain ⟨e,se,he⟩ := WhirHonestWideOpening.machineWindow pow18 pr ctx q pre choose b guard hq
+  obtain ⟨e,se,he⟩ := WhirHonestWideOpening.machineWindowFresh pow18 pr ctx q pre choose b guard hq
   refine ⟨e,se,?_⟩
   rintro w out s short a ⟨p,o,hit⟩ x reg
   have exec := (WhirPrefixCongruence.done b _).mp hit
@@ -60,6 +60,13 @@ theorem simultaneous (guard : Guarded pre) (hq : q ≤ 2^128) :
     (fun y => core pow18 pr ctx q (choose y)) w exec.1
   obtain ⟨⟨_,ext,_,_,zero,gates⟩,_⟩ := he w out (.inr fit) a p o full
   exact WhirPbsRelation.correct (a := ext.base 0) (g := ext.base 3) ⟨zero,gates⟩ reg
+
+theorem simultaneous (guard : Guarded pre) (hq : q ≤ 2^128) :
+    ∃ e : Set World, law e ≤ price pow18 q b n ∧ ∀ w ∉ e,
+      let s := choose (answer pre w)
+      cost pre w + cost (core pow18 pr ctx b s) w ≤ q →
+      ∀ a, completed pow18 pr ctx b s w a → sound s a :=
+  simultaneousFresh pow18 pr ctx q b pre choose (WhirHonestScalarScope.guarded guard) hq
 
 def bad (w : World) :=
   let s := choose (answer pre w)

@@ -22,7 +22,7 @@ open WhirNonceOffsets (initial)
 open WhirGroundQueries (answer)
 open WhirHonestAdaptiveRounds (start residual)
 open WhirHonestJointPlan (Setup program joined)
-open WhirHonestNonceScope (Guarded)
+open WhirHonestScalarScope (Fresh)
 open WhirHonestAdaptiveSumcheck (Agrees phase alpha extend)
 open WhirCausalSafety (first beginAt loss)
 open WhirGateLoop (receipt)
@@ -32,7 +32,7 @@ variable {n m k g : ℕ} [NeZero k] {X : Type} (pre : OracleProgram.Program X)
     (choose : X → Setup n m k g) (pr ctx : Digest) (q : ℕ)
 
 set_option maxHeartbeats 2400000 in
-theorem machine (guarded : Guarded pre) :
+theorem machine (guarded : Fresh pre pr) :
     ∃ exc : Set World, law exc ≤ loss q ∧ ∀ w ∉ exc,
       let v := joined pre choose pr ctx q (answer pre w)
       w ∉ residual v → WhirHonestJointChain.safe v w := by

@@ -672,6 +672,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceValue
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange
 import all FormalProof4FHE.HasteBoots.WhirHonestJointCoverage
 import all FormalProof4FHE.HasteBoots.WhirHonestJointTrials
+import all FormalProof4FHE.HasteBoots.WhirHonestScalarScope
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23868,3 +23869,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointTrials.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestJointTrials.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarScope.guarded' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarScope.guarded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarScope.laterFresh' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarScope.laterFresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestScalarScope.scalarFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestScalarScope.scalarFresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWideOpening.machineWindowFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWideOpening.machineWindowFresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.simultaneousFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.simultaneousFresh

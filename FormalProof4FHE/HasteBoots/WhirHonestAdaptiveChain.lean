@@ -34,7 +34,7 @@ theorem machine (guarded : Guarded pre) (hq : q ≤ 2^46) :
       let v := joined pre (fixed choose z) pr ctx q (answer pre w)
       WhirCausalTrace.Ready pr v.pub z q v.fuel v.init w ∧ linked v w := by
   obtain ⟨e,se,he⟩ := WhirHonestJointChecks.withResidual pre choose pr ctx q z (trials guarded) hq
-  obtain ⟨f,sf,hf⟩ := WhirHonestAdaptiveSafety.machine pre (fixed choose z) pr ctx q guarded
+  obtain ⟨f,sf,hf⟩ := WhirHonestAdaptiveSafety.machine pre (fixed choose z) pr ctx q (WhirHonestScalarScope.guarded guarded)
   have bound := (measure_union_le e f (μ := law)).trans
     (add_le_add se (sf.trans (WhirCausalSafety.numeric q hq)))
   refine ⟨e ∪ f,le_min (bound.trans (WhirCausalSafety.combined q z.grind hq)) bound,?_⟩

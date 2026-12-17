@@ -1,9 +1,10 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirHonestScalarScope
 public import FormalProof4FHE.HasteBoots.WhirHonestAdaptiveScalar
 public import FormalProof4FHE.HasteBoots.WhirCausalSafety
 
 @[expose] public section
-/-! Sumcheck on a branch selected by a guarded preparation program. -/
+/-! Sumcheck after arbitrary preparation that leaves the scalar challenge keys fresh. -/
 namespace FormalProof4FHE.HasteBoots.WhirHonestAdaptiveSumcheck
 open InputIndexedOracle NativeTranscript MeasureTheory
 open NativeRootMessage (Digest)
@@ -35,7 +36,7 @@ open WhirLifetimeSearch (path)
 open WhirGroundQueries (answer)
 open OracleProgram (Program)
 open OracleProgramMachine (step)
-open WhirHonestNonceScope (Guarded scalarFresh)
+open WhirHonestScalarScope (Fresh scalarFresh)
 open scoped Classical
 noncomputable section
 
@@ -96,7 +97,7 @@ def Agrees (w : World) :=
   Stable step (branch (answer prep w)) q pr ctx (sel (answer prep w)) w ∧
   w ∉ WhirTotalView.bad
 
-theorem alpha (cfg : X → Config b k d t g) (guarded : Guarded prep) :
+theorem alpha (cfg : X → Config b k d t g) (guarded : Fresh prep pr) :
     ∃ e : Set World, law e ≤ (2^36 : ENNReal) * rate q 2 ∧
       ∀ w ∉ e, Agrees prep joint branch q pr ctx sel w →
       let x := answer prep w
@@ -120,12 +121,12 @@ theorem alpha (cfg : X → Config b k d t g) (guarded : Guarded prep) :
   exact clean round (c := c)
     (read := localScan pr ctx (sel x) step (branch x) q round (loc x) (p x) (cfg x) w)
     (past := []) (fuel := fuel) (s := s) i (fun key last z h =>
-      he w out i le eq stable key last z (scalarFresh guarded w pr _ key h (.inl rfl)))
+      he w out i le eq stable key last z (scalarFresh guarded w _ key h (.inl rfl)))
     head ok seen
 
 theorem gamma {S R : Type} (edge : X → Edge S R q b k d t g)
     (profile : ∀ x, (edge x).profile = pr) (nextRoot : X → Decoded → Root d)
-    (limit : t+1 ≤ 107) (guarded : Guarded prep) :
+    (limit : t+1 ≤ 107) (guarded : Fresh prep pr) :
     ∃ e : Set World, law e ≤ (2^36 : ENNReal) * rate q 107 ∧
       ∀ w ∉ e, Agrees prep joint branch q pr ctx sel w →
       let x := answer prep w
@@ -157,7 +158,7 @@ theorem gamma {S R : Type} (edge : X → Edge S R q b k d t g)
   have completed := WhirCarry.draw ok
   rw [profile x] at completed
   have no := he w outside i le logs stable key _ _
-    (scalarFresh guarded w pr _ key (extend head prior) (.inr rfl)) completed _
+    (scalarFresh guarded w _ key (extend head prior) (.inr rfl)) completed _
     (ready pr key (plan pr round (loc x) (p x)) w good)
   have init := fits y (prior.trans sub)
   have eq := reconstruct round (loc x) (p x) (edge x) good ok pos
@@ -174,7 +175,7 @@ open WhirCausalGamma (carry)
 theorem phase {D T M B J : ℕ} (edge : X → Edge (Program A) A q b k (D+J) t g)
     (profile : ∀ x, (edge x).profile = pr) (nextLoc : X → Locator M)
     (cfg : X → Config B J D T g) (nextWord : Decoded → Word B J)
-    (limit : t+1 ≤ 107) (guarded : Guarded prep) :
+    (limit : t+1 ≤ 107) (guarded : Fresh prep pr) :
     ∃ e : Set World, law e ≤ WhirCausalSafety.price q ∧
       ∀ w ∉ e, Agrees prep joint branch q pr ctx sel w →
       let x := answer prep w

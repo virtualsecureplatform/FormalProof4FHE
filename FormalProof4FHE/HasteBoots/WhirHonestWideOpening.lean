@@ -28,7 +28,7 @@ variable {br ks : Setup} {index n m k : ℕ} [NeZero k] {X : Type}
     (pow18 : Bool) (pr ctx : Digest) (q : ℕ) (pre : OracleProgram.Program X)
     (choose : X → Selection br ks index n m k)
 
-theorem machineWindow (cap : ℕ) (guarded : Guarded pre) (hq : q ≤ 2^128) :
+theorem machineWindowFresh (cap : ℕ) (guarded : WhirHonestScalarScope.Fresh pre pr) (hq : q ≤ 2^128) :
     ∃ e : Set World, law e ≤ price pow18 q cap n ∧ ∀ w ∉ e,
       WhirHonestWindowScalar.Fits pre q cap (step k) (program pow18 pr ctx q pre choose) w →
       let s := choose (answer pre w)
@@ -47,6 +47,16 @@ theorem machineWindow (cap : ℕ) (guarded : Guarded pre) (hq : q ≤ 2^128) :
   intro w out fit s joint a p o done
   obtain ⟨ev,r,hit,chain⟩ := hf w (fun h => out (.inr h)) a p o done
   exact ⟨he w (fun h => out (.inl h)) fit a p o done ev,r,hit.2,chain⟩
+
+theorem machineWindow (cap : ℕ) (guarded : Guarded pre) (hq : q ≤ 2^128) :
+    ∃ e : Set World, law e ≤ price pow18 q cap n ∧ ∀ w ∉ e,
+      WhirHonestWindowScalar.Fits pre q cap (step k) (program pow18 pr ctx q pre choose) w →
+      let s := choose (answer pre w)
+      let joint := program pow18 pr ctx q pre choose
+      ∀ a p o, (history (step k) q joint w).1 = .inr (some (a,p,o)) →
+        Gate pow18 pr ctx q joint s w a p o ∧
+        WhirCausalVerifier.RoundReport pow18 pr q s.fuel s.stages ctx joint w a p o :=
+  machineWindowFresh pow18 pr ctx q pre choose cap (WhirHonestScalarScope.guarded guarded) hq
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestWideOpening

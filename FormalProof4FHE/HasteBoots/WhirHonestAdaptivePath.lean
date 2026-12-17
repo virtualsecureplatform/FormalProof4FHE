@@ -6,7 +6,7 @@ public import FormalProof4FHE.HasteBoots.WhirForkPath
 namespace FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath
 open WhirForkPath (Public planFor context family)
 open WhirGroundQueries (answer)
-open WhirHonestNonceScope (Guarded)
+open WhirHonestScalarScope (Fresh)
 open WhirGoldFour (K)
 open WhirGateLoop WhirGateLayout WhirGatePlan
 open WhirGateCubic (Correct)
@@ -33,7 +33,7 @@ variable {X : Type} (prep : OracleProgram.Program X) {n m k : ℕ} [NeZero k]
     (cfg : X → WhirOodBinding.Config 15 2 13 106 g)
 
 theorem gatesWindow (cap : ℕ) (hq : q ≤ 2^128)
-    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep pr) :
     ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ w ∉ exc,
       WhirHonestWindowScalar.Fits prep q cap step start w →
       (WhirLifetimeSearch.path prep w).length ≤ q →
@@ -97,7 +97,7 @@ theorem gatesWindow (cap : ℕ) (hq : q ≤ 2^128)
   exact ok term checks.1 (recurrence data checks) (ordered pr data path s size bound top)
 
 theorem gates (hq : q ≤ 2^128)
-    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep pr) :
     ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n ∧ ∀ w ∉ exc,
       (WhirLifetimeSearch.path prep w).length ≤ q →
       let x := answer prep w
@@ -125,7 +125,7 @@ theorem gates (hq : q ≤ 2^128)
   exact ⟨e,se.trans (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
 
 theorem wireWindow (cap : ℕ) (hq : q ≤ 2^128)
-    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep pr) :
     ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ u ∉ exc,
       WhirHonestWindowScalar.Fits prep q cap step start u →
       (WhirLifetimeSearch.path prep u).length ≤ q →
@@ -166,7 +166,7 @@ theorem wireWindow (cap : ℕ) (hq : q ≤ 2^128)
   exact applied
 
 theorem wire (hq : q ≤ 2^128)
-    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Guarded prep) :
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep pr) :
     ∃ exc : Set World, law exc ≤ WhirGateTransfer.budget q n ∧ ∀ u ∉ exc,
       (WhirLifetimeSearch.path prep u).length ≤ q →
       let x := answer prep u

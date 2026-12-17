@@ -7,7 +7,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestAdaptiveBridge
 @[expose] public section
 /-! Only the scalar candidate term needs the shorter command count. -/
 namespace FormalProof4FHE.HasteBoots.WhirHonestWindowBridge
-open WhirHonestNonceScope (Guarded laterFresh)
+open WhirHonestScalarScope (Fresh laterFresh)
 open WhirHonestScalarFrame (later)
 open WhirGroundQueries (answer)
 open WhirLifetimeSearch (path)
@@ -51,7 +51,7 @@ theorem leBudget (q n : ℕ) : budget q q n ≤ WhirGateTransfer.budget q n :=
 theorem charge (cap : ℕ) (cfg : X → Config 15 2 13 106 g) (tag : Input) (plan : X → Fin r → Request)
     (test : X → Parent → Input → View r → Memory → Memory → K → Prop) (k : ℕ)
     (small : ∀ x a p v b c, (univ.filter (test x a p v b c)).card ≤ k)
-    (guarded : Guarded prep) (label : later tag) :
+    (guarded : Fresh prep pr) (label : later tag) :
     ∃ exc : Set World, law exc ≤ linear q cap k ∧ ∀ u ∉ exc,
       Fits prep q cap step start u → (path prep u).length ≤ q →
       let x := answer prep u

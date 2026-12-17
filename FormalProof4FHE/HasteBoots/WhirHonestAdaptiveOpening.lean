@@ -42,7 +42,7 @@ def opened (w : World) (a : Parent) (p : Wire k) (o : Output k) :=
   let i := inst pub a p d o.beta
   Direct q joint w (config pow18 pr ctx q s.stages) i old d o.beta o.eta
 
-theorem gatesWindow (cap : ℕ) (guarded : Guarded pre) (hq : q ≤ 2^128) :
+theorem gatesWindow (cap : ℕ) (guarded : WhirHonestScalarScope.Fresh pre pr) (hq : q ≤ 2^128) :
     ∃ e : Set World, law e ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ w ∉ e,
       WhirHonestWindowScalar.Fits pre q cap (step k) (program pow18 pr ctx q pre choose) w →
       let s := choose (answer pre w)
@@ -91,7 +91,7 @@ theorem gates (guarded : Guarded pre) (hq : q ≤ 2^128) :
       let joint := program pow18 pr ctx q pre choose
       ∀ a p o, (history (step k) q joint w).1 = .inr (some (a,p,o)) →
         opened pow18 pr ctx q pre choose w a p o → Gate pow18 pr ctx q joint s w a p o := by
-  obtain ⟨e,se,he⟩ := gatesWindow pow18 pr ctx q pre choose q guarded hq
+  obtain ⟨e,se,he⟩ := gatesWindow pow18 pr ctx q pre choose q (WhirHonestScalarScope.guarded guarded) hq
   exact ⟨e,se.trans (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
 
 open WhirMultiplicity (prepare)
@@ -112,7 +112,7 @@ theorem machineWindow (cap : ℕ) (guarded : Guarded pre) (hq : q ≤ 2^46) :
     let reg := registered (design (jobs s.stages))
     ⟨publicData ctx reg,geometry pow18,s.fuel,
       prepare reg (before pr s.fuel s.attempts br ks s.mode)⟩
-  obtain ⟨e,se,he⟩ := gatesWindow pow18 pr ctx q pre choose cap guarded (hq.trans (by decide))
+  obtain ⟨e,se,he⟩ := gatesWindow pow18 pr ctx q pre choose cap (WhirHonestScalarScope.guarded guarded) (hq.trans (by decide))
   obtain ⟨f,sf,hf⟩ := WhirHonestAdaptiveExtraction.direct pre pick pr ctx q (geometry pow18) guarded hq
   refine ⟨e ∪ f,(measure_union_le _ _).trans (add_le_add se sf),?_⟩
   intro w out fit s joint a p o done
