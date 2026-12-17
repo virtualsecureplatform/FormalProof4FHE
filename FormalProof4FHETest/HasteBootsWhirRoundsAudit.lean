@@ -688,6 +688,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestParentPublic
 import all FormalProof4FHE.HasteBoots.WhirHonestParentRegistry
 import all FormalProof4FHE.HasteBoots.WhirHonestParentGame
 import all FormalProof4FHE.HasteBoots.WhirHonestParentSubmission
+import all FormalProof4FHE.HasteBoots.WhirHonestParentChecked
+import all FormalProof4FHE.HasteBoots.WhirHonestParentReuse
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24024,3 +24026,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentSubmission.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestParentSubmission.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentChecked.decodeAccepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentChecked.decodeAccepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentChecked.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentChecked.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentReuse.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentReuse.replay

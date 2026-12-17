@@ -1943,6 +1943,9 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestParentReuse.replay",
+    "WhirHonestParentChecked.decodeAccepted",
+    "WhirHonestParentChecked.sound",
     "WhirHonestParentSubmission.statement",
     "WhirHonestParentSubmission.sound",
     "WhirHonestParentGame.decoded",
@@ -5616,6 +5619,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestParentRegistry\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentGame\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentSubmission\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestParentChecked\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestParentReuse\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6548,6 +6553,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestParentRegistry '
          'FormalProof4FHE.HasteBoots.WhirHonestParentGame '
          'FormalProof4FHE.HasteBoots.WhirHonestParentSubmission '
+         'FormalProof4FHE.HasteBoots.WhirHonestParentChecked '
+         'FormalProof4FHE.HasteBoots.WhirHonestParentReuse '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
