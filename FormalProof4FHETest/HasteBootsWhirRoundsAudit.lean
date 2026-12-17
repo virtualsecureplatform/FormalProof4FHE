@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTape
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCheck
@@ -26737,3 +26738,35 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire.deliver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire.deliver
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRows.placed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRows.placed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRows.agree' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRows.agree
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRows.frozen' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRows.frozen
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.written' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.written
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.assembled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.assembled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.response' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWritten.response
