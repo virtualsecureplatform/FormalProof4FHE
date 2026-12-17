@@ -1950,6 +1950,59 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativeDigits.bytes",
+    "WhirHonestNativeDigits.clear",
+    "WhirHonestNativeDigits.check",
+    "WhirHonestNativeDigits.binary",
+    "WhirHonestNativeDigits.transition",
+    "WhirHonestNativeDigits.first",
+    "WhirHonestNativeDigits.last",
+    "WhirHonestNativeComparisons.rotation_member",
+    "WhirHonestNativeComparisons.switching_member",
+    "WhirHonestNativeSlots.low",
+    "WhirHonestNativeSlots.marked",
+    "WhirHonestNativeSlots.br_entry",
+    "WhirHonestNativeSlots.ks_entry",
+    "WhirHonestNativeSchema.table",
+    "WhirHonestNativeSchema.blind_member",
+    "WhirHonestNativeSchema.switch_member",
+    "WhirHonestNativePacked.packed",
+    "WhirHonestNativePacked.read",
+    "WhirHonestNativePacked.member",
+    "WhirHonestNativeSources.active",
+    "WhirHonestNativeSources.padding",
+    "WhirHonestNativeSources.mirror",
+    "WhirHonestNativeSources.key_digit",
+    "WhirHonestNativeSources.duplicated",
+    "WhirHonestNativePhysical.total",
+    "WhirHonestNativePhysical.transformed",
+    "WhirHonestNativePhysical.at_row",
+    "WhirHonestNativePhysical.zero",
+    "WhirHonestNativePhysical.packed",
+    "WhirHonestNativePhysical.height",
+    "WhirHonestNativeRegistry.count",
+    "WhirHonestNativeRegistry.offsets",
+    "WhirHonestNativeRegistry.position",
+    "WhirHonestNativeRegistry.key_row",
+    "WhirHonestNativeRegistry.fixed_key",
+    "WhirHonestNativeKeys.installed",
+    "WhirHonestNativeKeys.source",
+    "WhirHonestNativeGenerated.preprocessing",
+    "WhirHonestNativeGenerated.generated",
+    "WhirHonestNativeRootBinding.distinct",
+    "WhirHonestNativeRootBinding.slots",
+    "WhirHonestNativeRootBinding.separate",
+    "WhirHonestNativeRootBinding.consistent",
+    "WhirHonestNativeDigest.cost",
+    "WhirHonestNativeDigest.covers",
+    "WhirHonestNativeDigest.failure",
+    "WhirHonestNativeRootRisk.first",
+    "WhirHonestNativeRootRisk.second",
+    "WhirHonestNativeRootRisk.clean",
+    "WhirHonestNativeRootRisk.bound",
+    "WhirHonestNativePreparation.fixed",
+    "WhirHonestNativeComparisons.br_size",
+    "WhirHonestNativeComparisons.ks_size",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6057,6 +6110,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirCodewordCache\n"
         "import FormalProof4FHE.HasteBoots.WhirBatchFold\n"
         "import FormalProof4FHE.HasteBoots.WhirBlockDots\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativePreparation\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7097,6 +7151,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirCodewordCache '
          'FormalProof4FHE.HasteBoots.WhirBatchFold '
          'FormalProof4FHE.HasteBoots.WhirBlockDots '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativePreparation '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
