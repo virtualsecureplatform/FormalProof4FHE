@@ -1943,6 +1943,13 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestStreamEightyMachine.sound",
+    "WhirHonestStreamEightyMachine.randomized",
+    "WhirHonestStreamEightyGame.localBound",
+    "WhirHonestStreamEightyGame.accepted",
+    "WhirHonestStreamEightyGame.certificate",
+    "WhirHonestStreamEightyScope.early",
+    "WhirHonestStreamEightyScope.replay",
     "WhirHonestStreamFrontPrelude.early",
     "WhirHonestStreamFrontPrelude.clean",
     "WhirHonestStreamFrontPrelude.commands",
@@ -5427,6 +5434,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRouting\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6315,6 +6325,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRouting '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

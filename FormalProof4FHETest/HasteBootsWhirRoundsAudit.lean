@@ -644,6 +644,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontLaw
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontRouting
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23400,3 +23403,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty.certificate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEighty.certificate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope.early' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope.early
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame.localBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame.localBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame.certificate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame.certificate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine.randomized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine.randomized
