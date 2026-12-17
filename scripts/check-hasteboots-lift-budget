@@ -2370,6 +2370,44 @@ EXTRA = [
     "WhirHonestNativeMaskTheorem.fixed",
     "WhirHonestNativeMaskTheorem.setup",
     "WhirHonestNativeMaskSample.project",
+    "WhirHonestAdaptiveBridge.directCost_le",
+    "WhirHonestWindowBridge.directLedger_le",
+    "WhirHonestWindowBridge.directBudget_le",
+    "WhirHonestWorkSurvival.measurable",
+    "WhirHonestWorkSurvival.charge",
+    "WhirHonestWorkSeed.fixed",
+    "WhirHonestWorkSeed.cap",
+    "WhirHonestWorkSeed.cover",
+    "WhirHonestWorkSeed.known",
+    "WhirHonestWorkSeed.next",
+    "WhirHonestWorkCurve.stepBound",
+    "WhirHonestWorkCurve.linear",
+    "WhirHonestWorkCurve.bounded",
+    "WhirHonestWorkRecovery.recover",
+    "WhirHonestWorkTrials.full",
+    "WhirHonestWorkTrials.priced",
+    "WhirHonestWorkTrials.machine",
+    "WhirHonestWorkChain.machine",
+    "WhirHonestWorkChain.direct",
+    "WhirHonestWorkKernel.gates",
+    "WhirHonestWorkRanked.machine",
+    "WhirHonestWorkChecked.horizon",
+    "WhirHonestWorkChecked.original",
+    "WhirHonestWorkChecked.ranked",
+    "WhirHonestWorkChecked.sound",
+    "WhirHonestWorkPrice.residual",
+    "WhirHonestWorkScale.trials",
+    "WhirHonestWorkScale.combine",
+    "WhirHonestWorkScale.fits",
+    "WhirHonestWorkScale.large",
+    "WhirHonestWorkRange.middle",
+    "WhirHonestWorkRange.originalEstimate",
+    "WhirHonestWorkRange.ranked",
+    "WhirHonestWorkRange.bounded",
+    "WhirHonestWorkRange.work",
+    "WhirHonestWorkRange.original",
+    "WhirHonestWorkNative.fixed",
+    "WhirHonestWorkNative.setup",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6505,6 +6543,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWorkNative\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7573,6 +7612,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem '
+         'FormalProof4FHE.HasteBoots.WhirHonestWorkNative '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
