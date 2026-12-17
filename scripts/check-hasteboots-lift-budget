@@ -1943,6 +1943,17 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompletePBS.completeness",
+    "WhirHonestCompleteFinal.deliver",
+    "WhirHonestCompleteFinal.completeness",
+    "WhirHonestCompleteCoverage.branch",
+    "WhirHonestCompleteCoverage.collect",
+    "WhirHonestCompleteSize.initial",
+    "WhirHonestCompleteSize.enough",
+    "WhirHonestCompleteSize.count",
+    "WhirHonestCompleteSize.calibrated",
+    "WhirHonestCompleteIssue.evidence",
+    "WhirHonestCompleteIssue.issued",
     "WhirHonestCompleteSerialized.read",
     "WhirHonestCompleteSerialized.select",
     "WhirHonestCompleteTables.same",
@@ -5865,6 +5876,11 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteBudget\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteTables\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSerialized\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteIssue\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSize\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletePBS\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6863,6 +6879,11 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteBudget '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteTables '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteSerialized '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteIssue '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteSize '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletePBS '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

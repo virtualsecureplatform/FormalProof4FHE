@@ -754,6 +754,11 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompleteInstalled
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteTables
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteSerialized
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteIssue
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteSize
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletePBS
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24821,3 +24826,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSerialized.select' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSerialized.select
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteIssue.evidence' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteIssue.evidence
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteIssue.issued' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteIssue.issued
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSize.initial' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSize.initial
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSize.enough' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSize.enough
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSize.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSize.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSize.calibrated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSize.calibrated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage.collect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage.collect
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal.deliver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal.deliver
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal.completeness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletePBS.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletePBS.completeness
