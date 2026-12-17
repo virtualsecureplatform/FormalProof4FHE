@@ -511,7 +511,7 @@ def extract_leaf_bytes(rows, algebra):
     expected = {
         "batched columns": "ebfe1bc96fc79a9c8e2061c8dcb32394fd1c63ce6743b8ec583b0e17b2f7aacb",
         "scalar column": "bfe49c58dcf58b0af5eb74051c8c3efd867d6cdc92ad6aed06d48a94865f94a9",
-        "streamed columns": "6d455e9b223c16fe381cc08a13127cf585719e8da47d108aac69e6a1f8959614",
+        "streamed columns": "27878288da73143a20b618a95c340ddf1893c4d879eb811ca25c786841e8a316",
         "Goldilocks": "950dcab5b4f94844a4c1b4d59a7533a605fab2385d5f047be1bb075b284f3514",
         "BabyBear": "48d847494e21ac69e080babdbea69127df73c150550a8f1d2dafe225f5c3dc9e",
         "field default": "2cae107b28958dd1b9b37b8173ecd541ba1d5c63a62a10dcafada8e2f776260b",
@@ -896,9 +896,16 @@ pub mod whir {
                  "else{encoded.into_iter().map(|(cw,_)|cw).collect()};",
                  "letmuttree=MerkleTree::<H>::new();tree.generate(&leaves);drop(leaves);"
                  "lettree_root=tree.root;letshared_tree=Arc::new(tree);"
-                 "assemble_lift_group(evals_list,&table_phys_rows,flat_tails,q,|input,pr,g,size,tails|{"
+                 "let(comms,mutstates)=assemble_lift_group(evals_list,&table_phys_rows,flat_tails,q,|input,pr,g,size,tails|{"
                  "finish_lift_slot::<F,E,H,_,_>(input,(pr,row_len),"
-                 "(g,size),Arc::clone(&shared_tree),context,tails," + binder + "}).map_err(")),
+                 "(g,size),Arc::clone(&shared_tree),context,tails," + binder + "}).map_err(",
+                 'letcache=cfg!(feature="lift-codeword-cache");letmutcached=Vec::new();',
+                 'letl=hash_lift_column_leaves_8x::<F,H>(&context,&flat_codewords,block_size,num_blocks);'
+                 'ifcache{cached=flat_codewords;}l',
+                 "ifcache{letmutwords=cached.into_iter();for(_,state)in&mutstates{"
+                 "state.row_codewords=words.by_ref().take(state.phys_rows).collect();"
+                 "debug_assert_eq!(state.row_codewords.len(),state.phys_rows);}"
+                 "debug_assert_eq!(words.len(),0);}Ok((comms,states))")),
         (single, ("let(owner,evals)=input;",
                   "finish_lift_slot::<F,E,H,_,_>((owner,evals),(phys_rows,row_len),(0,1),"
                   "Arc::new(tree),context,zk_tails," + binder)),
@@ -1944,6 +1951,9 @@ EXTRA = [
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
     "WhirHonestNativeTheorem.preprocessing",
+    "WhirCodewordCache.distribute_map",
+    "WhirCodewordCache.openings",
+    "MatrixQuerySplit.foldAll_eq_block_dots",
     "WhirHonestNativeTheorem.guarantees",
     "WhirHonestNativeContext.parameters",
     "WhirHonestNativeInstance.contains",
@@ -6030,6 +6040,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeInstance\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeContext\n"
+        "import FormalProof4FHE.HasteBoots.WhirCodewordCache\n"
+        "import FormalProof4FHE.HasteBoots.WhirBlockDots\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7067,6 +7079,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeInstance '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeContext '
+         'FormalProof4FHE.HasteBoots.WhirCodewordCache '
+         'FormalProof4FHE.HasteBoots.WhirBlockDots '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '

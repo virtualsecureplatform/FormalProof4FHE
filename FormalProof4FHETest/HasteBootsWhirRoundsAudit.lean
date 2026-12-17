@@ -1,4 +1,6 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirCodewordCache
+import all FormalProof4FHE.HasteBoots.WhirBlockDots
 import all FormalProof4FHE.HasteBoots.WhirSelectionProfile
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveSearch
 import all FormalProof4FHE.HasteBoots.WhirAdaptiveInputs
@@ -25368,3 +25370,15 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem.guarantees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem.guarantees
+
+/-- info: 'FormalProof4FHE.HasteBoots.MatrixQuerySplit.foldAll_eq_block_dots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.MatrixQuerySplit.foldAll_eq_block_dots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCodewordCache.distribute_map' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCodewordCache.distribute_map
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirCodewordCache.openings' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirCodewordCache.openings
