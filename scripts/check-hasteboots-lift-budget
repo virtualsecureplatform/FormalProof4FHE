@@ -1943,6 +1943,18 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativeStage.active",
+    "WhirHonestNativeStage.checked",
+    "WhirHonestNativeJob.size",
+    "WhirHonestNativeJob.leftEnd",
+    "WhirHonestNativeJob.rightEnd",
+    "WhirHonestNativeJob.last",
+    "WhirHonestNativeAllocation.aliases",
+    "WhirHonestNativeAllocation.targets",
+    "WhirHonestNativeAllocation.small",
+    "WhirHonestNativeAllocation.region",
+    "WhirHonestNativeAllocation.left",
+    "WhirHonestNativeAllocation.right",
     "WhirHonestNativeRun.calibrated",
     "WhirHonestNativeRun.preprocessing",
     "WhirHonestNativeRun.sampledOutput",
@@ -5990,6 +6002,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeSample\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeSeed\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeRun\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeJob\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeStage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -7016,6 +7031,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeSample '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeSeed '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeRun '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeJob '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeStage '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

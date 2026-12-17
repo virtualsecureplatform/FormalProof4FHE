@@ -782,6 +782,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNativeDirect
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeSample
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeSeed
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeRun
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeJob
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeStage
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -25237,3 +25240,51 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRun.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRun.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.aliases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.aliases
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.targets' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.targets
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.small
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.region' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.region
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.left' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.left
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.right' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeAllocation.right
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeJob.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeJob.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeJob.leftEnd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeJob.leftEnd
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeJob.rightEnd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeJob.rightEnd
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeJob.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeJob.last
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeStage.active' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeStage.active
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeStage.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeStage.checked
