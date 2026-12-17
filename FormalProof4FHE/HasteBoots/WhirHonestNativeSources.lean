@@ -84,13 +84,5 @@ structure Bound : Prop where
   rotation : Consistent (left br a) (job a b).left (brWords t x y a b)
   switching : Consistent (right ks b) (job a b).right (ksWords t x y a b)
 
-def recipe (c : WhirHonestNativeConfig.Context) (h : Bound t x y a b)
-    (memory first second : Memory) : WhirHonestNativeSeed.Recipe :=
-  let l := stage (left br a) (job a b).left (blind a).columns
-    (brWords t x y a b) h.rotation (fun _ _ => blind_member a _)
-  let r := stage (right ks b) (job a b).right (switchBank b).columns
-    (ksWords t x y a b) h.switching (fun _ _ => switch_member b _)
-  WhirHonestNativeConfig.build c (blind a) (switchBank b) l r memory first second
-
 end
 end FormalProof4FHE.HasteBoots.WhirHonestNativeSources

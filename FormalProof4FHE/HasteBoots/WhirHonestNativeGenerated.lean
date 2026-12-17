@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirHonestNativeSources
+public import FormalProof4FHE.HasteBoots.WhirHonestNativePhysical
 public import FormalProof4FHE.HasteBoots.WhirHonestNativeResult
 public import FormalProof4FHE.HasteBoots.WhirHonestNativeContext
 
@@ -10,7 +10,8 @@ namespace FormalProof4FHE.HasteBoots.WhirHonestNativeGenerated
 open InputIndexedOracle NativeTranscript MeasureTheory
 open WhirHonestNativePublic (Trusted)
 open WhirHonestNativeResult (Roots success publicPlan)
-open WhirHonestNativeSources (Bound recipe)
+open WhirHonestNativeSources (Bound)
+open WhirHonestNativePhysical (recipe)
 open WhirHonestNativeContext (initial gap)
 open WhirHonestNativeRun (generate)
 open WhirHonestNativeSeed (setup ready settings)
