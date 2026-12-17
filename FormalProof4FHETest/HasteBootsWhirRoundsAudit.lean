@@ -27677,3 +27677,7 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted.threshold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.counts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.counts

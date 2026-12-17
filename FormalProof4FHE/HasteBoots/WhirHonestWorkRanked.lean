@@ -25,7 +25,7 @@ noncomputable section
 
 def risk (pow18 : Bool) (q n t : ℕ) :=
   WhirHonestWindowBridge.directBudget q q n +
-    (WhirHonestWorkRecovery.overhead q + WhirHonestAdaptiveRounds.price t (if pow18 then 18 else 17))
+    (WhirHonestWorkRecovery.overhead q + WhirHonestWorkTrials.price t (if pow18 then 18 else 17))
 
 variable {n m k : ℕ} [NeZero k] (pow18 : Bool) (pr : Digest) (pub : Public n m k)
   (q fuel : ℕ) (produce : Check (Parent × Wire k))
