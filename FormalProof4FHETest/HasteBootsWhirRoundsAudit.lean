@@ -710,6 +710,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompleteMine
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteLimit
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletePacket
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteDirect
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24326,3 +24329,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteDirect.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteDirect.completeness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked.submit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked.submit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked.completeness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs.prepared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs.prepared
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue.direct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue.checked

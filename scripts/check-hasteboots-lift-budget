@@ -1943,6 +1943,13 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteTrue.valid",
+    "WhirHonestCompleteTrue.direct",
+    "WhirHonestCompleteTrue.checked",
+    "WhirHonestCompleteInputs.correct",
+    "WhirHonestCompleteInputs.prepared",
+    "WhirHonestCompleteChecked.submit",
+    "WhirHonestCompleteChecked.completeness",
     "WhirHonestCompleteDirect.difficulty",
     "WhirHonestCompleteDirect.failure",
     "WhirHonestCompleteDirect.submit",
@@ -5708,6 +5715,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteLimit\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompletePacket\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteDirect\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6662,6 +6672,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteLimit '
          'FormalProof4FHE.HasteBoots.WhirHonestCompletePacket '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteDirect '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
