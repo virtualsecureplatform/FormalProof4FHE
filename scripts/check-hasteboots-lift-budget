@@ -1943,6 +1943,12 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestStreamEightyPublic.binding",
+    "WhirHonestStreamEightyPublic.submitted",
+    "WhirHonestStreamEightyPublic.publicClaim",
+    "WhirHonestStreamEightyPublic.falseAcceptance",
+    "WhirHonestStreamEightyPublic.covered",
+    "WhirHonestStreamEightyPublic.randomized",
     "WhirHonestStreamEightyMachine.sound",
     "WhirHonestStreamEightyMachine.randomized",
     "WhirHonestStreamEightyGame.localBound",
@@ -5437,6 +5443,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6328,6 +6335,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

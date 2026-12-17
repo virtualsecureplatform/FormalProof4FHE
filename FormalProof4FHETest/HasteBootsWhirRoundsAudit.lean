@@ -647,6 +647,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamFrontPrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23431,3 +23432,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine.randomized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine.randomized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.binding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.binding
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.submitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.submitted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.publicClaim' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.publicClaim
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.falseAcceptance' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.falseAcceptance
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.covered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.randomized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.randomized
