@@ -1943,6 +1943,14 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestDecoderClaim.value",
+    "WhirHonestDecoderClaim.decodeCipher",
+    "WhirHonestDecoderClaim.roundtrip",
+    "WhirHonestDecoderClaim.exact",
+    "WhirHonestDecoderWire.recover",
+    "WhirHonestDecoderWire.origin",
+    "WhirHonestDecoderParent.roundtrip",
+    "WhirHonestDecoderParent.exact",
     "WhirHonestParentReuse.replay",
     "WhirHonestParentChecked.decodeAccepted",
     "WhirHonestParentChecked.sound",
@@ -5621,6 +5629,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestParentSubmission\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentChecked\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentReuse\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDecoderParent\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDecoderWire\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDecoderClaim\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6555,6 +6566,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestParentSubmission '
          'FormalProof4FHE.HasteBoots.WhirHonestParentChecked '
          'FormalProof4FHE.HasteBoots.WhirHonestParentReuse '
+         'FormalProof4FHE.HasteBoots.WhirHonestDecoderParent '
+         'FormalProof4FHE.HasteBoots.WhirHonestDecoderWire '
+         'FormalProof4FHE.HasteBoots.WhirHonestDecoderClaim '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
