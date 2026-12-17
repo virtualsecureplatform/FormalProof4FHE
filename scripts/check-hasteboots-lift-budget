@@ -7015,6 +7015,8 @@ def main():
         "LayoutCheck.scan",
         "LayoutCheck.logical_exact",
         "LayoutCheck.exact_check",
+        "LiftCall.bounded",
+        "LiftCall.soundness_size",
         "LiftCall.ready",
         "LiftCall.shape",
         "LiftCall.count",

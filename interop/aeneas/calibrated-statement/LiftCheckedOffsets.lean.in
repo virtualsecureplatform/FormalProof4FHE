@@ -183,9 +183,24 @@ def Shape (ls : Option (Slice LiftRowLayout)) (t n : Usize) : Prop :=
   t ≠ 0#usize ∧ n ≠ 0#usize ∧
     ∀ xs, ls = some xs → xs.len = t ∧ ∀ l ∈ xs.val, l.row_map.len = n
 
+def Bounded (src : RowSource) := (sizes src).sum ≤ 2^39
+
+private theorem limit (src : RowSource) (rows : Usize) (eq : computed src = ok (some rows)) :
+    ¬ UScalar.cast .U64 rows > 549755813888#u64 ↔ Bounded src := by
+  have size : rows.val = (sizes src).sum := by
+    have h := source_exact src
+    rw [ExactTotal,eq] at h
+    split at h
+    · obtain ⟨y,he,e⟩ := h
+      exact (congrArg (fun z : Usize => z.val) (Option.some.inj (Result.ok.inj he))).trans e
+    cases Result.ok.inj h
+  change ¬ (549755813888#u64).val < (UScalar.cast .U64 rows).val ↔ _
+  rw [cast_exact,size,not_lt]
+  rfl
+
 theorem exact_check (ls : Option (Slice LiftRowLayout)) (t n : Usize) :
     check_lift_layouts ls t n a.out.deref a.w = ok (.Ok ()) ↔
-      Shape ls t n ∧ Routes.Ready a (source ls t n) := by
+      Shape ls t n ∧ (Routes.Ready a (source ls t n) ∧ Bounded (source ls t n)) := by
   have ne : a.out.deref.val.length ≠ 0 := by
     change a.out.val.length ≠ 0
     rw [← (stages_ok a.bad a.shapeError a.w a.vars a.source a.empty a.stages a.out a.done).length_eq]
@@ -205,20 +220,29 @@ theorem exact_check (ls : Option (Slice LiftRowLayout)) (t n : Usize) :
         match total with
         | none => ok (core.result.Result.Err LiftLayoutError.Overflow)
         | some rows =>
-          let fits ← lift_stages_fit rows a.out.deref a.w
-          if fits then ok (.Ok ()) else ok (.Err .Budget)) = ok (.Ok ()) ↔ Routes.Ready a src := by
+          let i ← lift (UScalar.cast .U64 rows)
+          if i > 549755813888#u64 then ok (.Err .Budget)
+          else
+            let fits ← lift_stages_fit rows a.out.deref a.w
+            if fits then ok (.Ok ()) else ok (.Err .Budget)) = ok (.Ok ()) ↔
+          Routes.Ready a src ∧ Bounded src := by
     constructor
     · intro h
       obtain ⟨x,hx,h⟩ := CheckedLift.peel h
       cases x with
       | none => cases h
       | some rows =>
+        simp only [lift,bind_tc_ok] at h
+        split at h
+        · cases h
+        rename_i small
         obtain ⟨fits,hf,h⟩ := CheckedLift.peel h
         cases fits with
         | false => cases h
-        | true => exact ⟨rows,hx,hf⟩
-    · rintro ⟨rows,hx,hf⟩
-      simp only [hx,bind_tc_ok,hf,↓reduceIte]
+        | true => exact ⟨⟨rows,hx,hf⟩,(limit src rows hx).mp small⟩
+    · rintro ⟨⟨rows,hx,hf⟩,small⟩
+      have le := (limit src rows hx).mpr small
+      simp only [hx,lift,bind_tc_ok,le,hf,↓reduceIte]
   cases ls with
   | none =>
     simp only [source,reduceCtorEq,false_implies,implies_true,true_and]
@@ -261,7 +285,7 @@ theorem dense (t n : Usize) (pos : n ≠ 0#usize) :
 
 theorem admission (ls : Option (Slice LiftRowLayout)) (t n : Usize) :
     admit_lift_layouts ls t n a.out.deref a.w = ok (.Ok ()) ↔
-      Shape ls t n ∧ Routes.Ready a (source ls t n) ∧ Maps (source ls t n) n := by
+      Shape ls t n ∧ (Routes.Ready a (source ls t n) ∧ Bounded (source ls t n)) ∧ Maps (source ls t n) n := by
   unfold admit_lift_layouts
   constructor
   · intro h
@@ -327,7 +351,17 @@ variable {S E : Type} (c : LiftCall S E)
 def src := LayoutCheck.source c.layouts c.tables c.logicalRows
 
 theorem ready : Routes.Ready c.input c.src :=
-  ((LayoutCheck.admission c.input _ _ _).mp c.admitted).2.1
+  ((LayoutCheck.admission c.input _ _ _).mp c.admitted).2.1.1
+
+theorem bounded : (sizes c.src).sum ≤ 2^39 :=
+  ((LayoutCheck.admission c.input _ _ _).mp c.admitted).2.1.2
+
+theorem soundness_size {T F : Type} (d : LiftCall T F) (s : WhirHonestGateTable.Checked)
+    (left : s.design.c.rl = (sizes c.src).sum)
+    (right : s.design.c.rr = (sizes d.src).sum) : WhirHonestStreamEighty.sized s := by
+  unfold WhirHonestStreamEighty.sized
+  rw [left,right]
+  exact (Nat.add_le_add c.bounded d.bounded).trans (by decide)
 
 theorem maps : LayoutCheck.Maps c.src c.logicalRows :=
   ((LayoutCheck.admission c.input _ _ _).mp c.admitted).2.2
@@ -563,6 +597,8 @@ end lift_budget
 #print axioms lift_budget.LayoutCheck.scan
 #print axioms lift_budget.LayoutCheck.logical_exact
 #print axioms lift_budget.LayoutCheck.exact_check
+#print axioms lift_budget.LiftCall.bounded
+#print axioms lift_budget.LiftCall.soundness_size
 #print axioms lift_budget.LiftCall.ready
 #print axioms lift_budget.LiftCall.shape
 #print axioms lift_budget.LiftCall.count
