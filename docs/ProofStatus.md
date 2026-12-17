@@ -1,8 +1,2944 @@
 # Proof status
 
+The target remains [the original fresh GSW game](GSWOneCircular.md#game)
+with the same-key public rows. Under binary-secret LWE at the native
+dimension, `Digits.BinarySearch.circular_iff` equates circular security
+with hardness of returning a complete nonzero binary
+kernel vector of a [public matrix](GSWOneCircular.md#a-public-binary-matrix).
+The matrix is structured and the solver sees all same-key GSW controls.
+`Digits.BinarySearch.oneWay_iff` gives the equivalence to whole-secret
+one-wayness unconditionally. [BinaryDensity.separation](GSWOneCircular.md#why-uniform-replacement-fails-at-these-dimensions)
+shows that a uniform matrix of the same shape has a nonzero binary
+solution with probability at most 2⁻ᵏ, while the planted matrix has
+one with overwhelming probability. Security from binary LWE alone
+remains open.
+
+[Agreement on subsets after a paired perturbation](GSWOneCircular.md#agreement-on-subsets-after-a-paired-perturbation)
+concentrates around one half under binary LWE for at least eight
+times the amplified dimension in pairs. The bound allows a polynomial
+list of predictors with separate fixed subsets. Establishing enough
+conditional agreement from a successful genuine decoder remains open
+in `Canon.circular_of_discord_bound`.
+
+[Approximate recovery after a paired perturbation](GSWOneCircular.md#approximate-recovery-after-a-paired-perturbation)
+is negligible under binary LWE even for polynomial lists of circuits
+and any fixed Hamming radius. The transfer of genuine decoding success
+to one such list remains open in `Canon.circular_of_approximation`.
+
+[Recovery from a coset representative](GSWOneCircular.md#recovery-from-a-coset-representative)
+gives one decoder invariant under the full hidden subgroup H. For
+every extension K of H, the same polynomial gate budget permits a
+K-invariant decoder with success above 1/(lossFactor(k) · [K : H]).
+The lower bound needed by `Canon.circular_of_family_bound` remains open.
+
+[Prescribing a subgroup of offsets](GSWOneCircular.md#prescribing-a-subgroup-of-offsets)
+excludes the trivial subgroup in the strengthened failure theorem.
+For each polynomial M, the test and every candidate decoder can be
+made invariant under more than M(k) shifts. The circuit budget can
+depend on M. The unresolved lower bound is stated in
+`Geometric.Rectangle.Joint.Orbit.circular_of_robust_bound`.
+
+[Recovery under a common hidden offset](GSWOneCircular.md#recovery-under-a-common-hidden-offset)
+gives a stronger necessary condition for failure. One subgroup of offsets
+works across all large paired blocks. For each direction of order two
+modulo the subgroup, a fixed circuit would recover the whole secret
+with inverse-polynomial probability even after the direction is
+independently toggled. The open step is
+`Geometric.Rectangle.Joint.Orbit.circular_of_thin_bound`.
+
+[Joint recovery from a balanced change](GSWOneCircular.md#joint-recovery-from-a-balanced-change)
+strengthens the individual bit predictions to a polynomial list on one
+genuine coarse transcript. Under native binary LWE, failure of circular
+security would make the list contain the whole secret with inverse-polynomial
+probability in every sufficiently large paired block. The circuit
+compilation and selection of one fixed candidate are verified.
+[Joint.compiled_failure](../FormalProof4FHE/LWE/GSWOneCircularStoredParityWorstPaddingCutJointFixedReader.lean)
+gives inverse-polynomial whole-secret success for that candidate.
+The remaining lower bound is stated in
+`Geometric.Rectangle.Joint.circular_of_fixed_reader_bound`.
+
+[Balanced changes and exact pair sums](GSWOneCircular.md#balanced-changes-and-exact-pair-sums)
+preserve all incident high-body sums. Binary LWE suffices for the
+perturbed comparison even with pair sums and exterior bits disclosed.
+Failure of the original theorem would imply a common test admitting
+one-call predictors for every bit on genuine coarse transcripts.
+The open step is to exclude this behavior, for example by proving
+`Geometric.Rectangle.Sparse`.
+
+[Secret-independent high-body noise](GSWOneCircular.md#secret-independent-high-body-noise)
+gives a comparison under native binary LWE. The new offsets can be
+sampled without the secret. Failure of circular security would force
+one test to respond to many deterministic single-row unit increments
+with the same background noise distribution. The response can be
+measured starting at acceptance at least 1/4. The open step is
+`Geometric.Sparse`.
+
+[Independent changes to high bodies](GSWOneCircular.md#independent-changes-to-high-bodies)
+keep all masks and low rows fixed. Under native binary LWE, a failure
+would require a single test and a common distribution where forcing
+a change on any remaining row lowers acceptance by an inverse-polynomial
+amount. Every block of H coordinates would contain many disjoint such
+rows. The open condition `Quarter.Sparse` concerns this simultaneous
+sensitivity.
+
+[Opposite-bit pairs with fixed exterior](GSWOneCircular.md#opposite-bit-pairs-with-fixed-exterior)
+give a comparison for every prescribed exterior assignment. Only H
+pair orientations are random in the secret, and the Hamming weight
+is fixed. Under native binary LWE, failure of circular security would
+force one test to distinguish the genuine and shifted views for every
+fixed reference on some H pairs inside each packing of 4H pairs.
+Ruling out this behavior remains open.
+
+[Paired hints for binary shifts](GSWOneCircular.md#paired-hints-for-binary-shifts)
+allow the test to see the full XOR of the shift vector and secret,
+their bits outside a chosen set of at least 12H shifted coordinates,
+and both parities in each of up to H classes. Lean verifies this
+comparison under native binary LWE. The sufficient condition
+`Paired.Repairable` for the genuine game remains open.
+
+[Binary shifts of high masks](GSWOneCircular.md#binary-shifts-of-high-masks)
+give a second comparison under native binary LWE. On the intermediate
+two-view transcript, adding independent hidden bits to any 4H mask
+groups makes acceptance negligibly close to uniform, where H is the
+[amplified dimension](GSWOneCircular.md#expanding-a-smaller-lwe-batch).
+Every further group has negligible signed effect. The first 4H steps
+remain open. Failure of circular security would require one efficient
+test with a large early response for all but fewer than 4H groups.
+
+[A public comparison on two high bodies](GSWOneCircular.md#a-public-comparison-on-two-high-bodies)
+gives a sufficient condition under native binary LWE. A test uses four
+evaluations on a reduced transcript. The two shifts are a unit at the
+challenge pair and a random offset at a disjoint pair.
+[Expanding a smaller LWE batch](GSWOneCircular.md#expanding-a-smaller-lwe-batch)
+proves the affine bound with all but O(√N) secret bits disclosed.
+[Ordering internal pairs last](GSWOneCircular.md#ordering-internal-pairs-last)
+then leaves O(N) of the original N(N−1)/2 positions to control. The
+signed sum over those remaining positions still needs an upper bound.
+
+[Four explanations of one helper batch](GSWOneCircular.md#four-explanations-of-one-helper-batch)
+rule out the two-secret interpolation criterion under binary LWE at
+dimension n/2 − 1 for helper dimension n. Every polynomial-size circuit
+that always answers for a fixed live pair has error at least 1/4 minus
+a negligible term, even with full access to the batch. The smaller
+dimension is an additional hardness hypothesis for this limitation.
+
+[How the output mask must change](GSWOneCircular.md#how-the-output-mask-must-change)
+rules out a class of fixed-pair generators. Under binary LWE, a
+polynomial-size generator whose active output mask depends only on the
+input matrix has ordinary helper error at least 1/8 minus a negligible
+term. Its scalar output can still use the full body. This restriction
+on a proof method leaves fresh GSW security open.
+
+[Interpolation at two planted secrets](GSWOneCircular.md#interpolation-at-two-planted-secrets)
+reduces the remaining task to one equation at a fixed gadget coefficient.
+The circuit receives a batch consistent with two planted secrets, and
+its output must be accurate at both with high probability. This direct
+reduction removes the tag, the random target vector and the acceptance
+condition. The four-explanation bound above limits this approach.
+
+[Two genuine helper bodies](GSWOneCircular.md#two-genuine-helper-bodies)
+use independent binary secrets and independent errors on the same
+matrix. Binary LWE bounds the increase in prediction error when the
+second body is replaced by a uniform one. Constructing an accurate
+predictor for the two genuine bodies remains open.
+
+[Ordering the two bodies by one bit](GSWOneCircular.md#ordering-the-two-bodies-by-one-bit)
+constructs complementary output masks and gives exactly one-half joint
+acceptance. The construction takes any polynomial-size circuit returning
+an equation on every input. Its remaining requirement is the stated
+average accuracy bound, which is open.
+
+[Random completions of exact subset sums](GSWOneCircular.md#random-completions-of-exact-subset-sums)
+allow a predictor to use all input bits. Lean proves that a polynomial-size
+permutation of the two bodies transfers average accuracy in this experiment
+to the noisy helper distribution. An explicit inverse-polynomial error
+bound suffices. The predictor itself remains to be constructed.
+
+[An independent second body](GSWOneCircular.md#an-independent-second-body)
+gives exact sampling laws for both paired-response experiments.
+If the two output masks sum to the prescribed value away from one
+coordinate, one linear accuracy check suffices. Constructing an
+efficient predictor meeting the acceptance and error bounds remains open.
+
+[Paired linear responses](GSWOneCircular.md#paired-linear-responses)
+reduce the random product problem to two linear checks on the same
+secret with one designated bit zero. The proof swaps candidate bodies,
+bounds the error and compiles the circuit. Constructing a circuit with
+sufficient joint acceptance and accuracy remains open.
+
+[A random quadratic form](GSWOneCircular.md#a-random-quadratic-form)
+allows the target to have independent uniform coefficients on every
+active pair. The remaining construction must supply a polynomial-size
+affine response with high accuracy when it accepts.
+
+[One random product coefficient](GSWOneCircular.md#one-random-product-coefficient)
+allows a trial to answer at a uniform scalar weight, with an arbitrary
+common offset. The proof constructs the prescribed GSW weight from
+differences of accepted answers and accounts for the full circuit cost.
+Constructing the individual scalar responses remains open.
+
+[Choosing the pair after seeing the input](GSWOneCircular.md#choosing-the-pair-after-seeing-the-input)
+gives a separate criterion based on expected counts of answers and
+mistakes. The proof transports a successful pair to every active pair.
+
+[Exact rounded linear forms](GSWOneCircular.md#exact-rounded-linear-forms)
+allow a trial to use the masks and high digits of exact inner products.
+The proof bounds how often helper noise changes those digits. Constructing
+the product equation from these inputs remains open.
+
+[Two averages for one product equation](GSWOneCircular.md#two-averages-for-one-product-equation)
+removes the worst-case error requirement on each trial. It suffices to
+construct a circuit that accepts often on uniform batches and rarely
+accepts an inaccurate answer on fresh binary LWE batches. The two
+averages use different input distributions. The circuit remains open.
+
+[Retrying one product equation](GSWOneCircular.md#retrying-one-product-equation)
+gives another sufficient condition. A circuit for one pair may decline
+to answer. The proof turns robust trials into a full table with success
+probability at least 1/2. Constructing the trial remains open.
+
+[A linear number of product equations](GSWOneCircular.md#a-linear-number-of-product-equations)
+uses binary subset sums to supply the public rows. The auxiliary secret
+has O(k^(5/2)) bits, so only O(N) product equations are required for
+the original dimension N. Constructing those equations jointly from
+ordinary binary LWE samples remains open.
+
+[A subcubic secret for the product equations](GSWOneCircular.md#a-subcubic-secret-for-the-product-equations)
+uses an ordinary binary LWE instance at a smaller index of the same
+parameter family. A sufficient construction would supply one noisy
+product equation per pair of the smaller secret, with joint
+inverse-polynomial success. This construction remains open.
+
+[A smaller block and one fixed secret](GSWOneCircular.md#a-smaller-block-and-one-fixed-secret)
+reduces the active secret length in the auxiliary recovery problem
+from 2(k+1)⁵ to 2(k+1)⁴. It suffices to find one nonzero secret for
+each decoder with an inverse-polynomial probability of failure over
+low masks, allowing high masks and errors to depend on the low masks.
+
+[Simultaneous recovery for every high mask](GSWOneCircular.md#simultaneous-recovery-for-every-high-mask)
+strengthens the two-view reduction. Outside a small exceptional set of
+low masks and secrets, a decoder forced by failure would have to work
+for every high mask and every bounded error at once.
+
+[Recognizing possible exterior answers](GSWOneCircular.md#recognizing-possible-exterior-answers)
+shows that failure would force the same accurate decoder to resist
+both approximate recognition and adaptive search over the hidden shifts.
+This result has no degree or rank hypothesis.
+
+[Detecting one missing parity](GSWOneCircular.md#detecting-one-missing-parity)
+compares the decoder's answer with a fresh uniform label on the same
+adjusted input. A single missing parity suffices if the decoder's answer
+rarely satisfies a parity that almost all shifted answers violate.
+
+[Testing the span of decoder outputs](GSWOneCircular.md#testing-the-span-of-decoder-outputs)
+bounds how often an arbitrary decoder's answer lies in the binary span
+of its answers after prescribed mask shifts. The shifts start from a
+transcript adjusted using the decoder's own answer. The proof identifies
+an open condition for the original fresh game.
+
+[A margin for one decoder bit](GSWOneCircular.md#a-margin-for-one-decoder-bit)
+bounds whole-secret recovery error when even one output is a weighted
+majority of efficient tests with separately chosen mask restrictions.
+A weaker condition using an average score would suffice for fresh GSW.
+It remains open for general decoders.
+
+[Weighted votes comparing high bodies](GSWOneCircular.md#weighted-votes-comparing-high-bodies)
+allows a threshold on local checks with a polynomial ratio of total
+weight to margin. The threshold may depend on the whole candidate,
+all low rows and high masks. A weaker average ranking property would
+suffice for the full game and remains open.
+
+[Necessary checks that omit different candidate bits](GSWOneCircular.md#necessary-checks-that-omit-different-candidate-bits)
+rules out sparse separators whose shifted acceptance is a conjunction
+of polynomially many efficient checks, each omitting its own block.
+One-sided implications with a detectable rejection rate would suffice
+for the full game. Their existence for arbitrary separators is open.
+
+[Matching hidden offsets in independent batches](GSWOneCircular.md#matching-hidden-offsets-in-independent-batches)
+recasts weak density as an error lower bound for a matching problem.
+This applies to unrestricted polynomial tests. The lower bound remains open.
+
+[Exact sums of mask entries](GSWOneCircular.md#exact-sums-of-mask-entries)
+bounds genuine acceptance by the uniform density plus negligible error,
+multiplied by r + 1 for a sum across r groups. This includes the low
+bits of the sum and rules out sparse separators in this class.
+
+[Shared offsets in the high masks](GSWOneCircular.md#shared-offsets-in-the-high-masks)
+proves pseudorandomness of the unmodified two-view sample for tests
+that retain high prefixes and all differences within each affected group.
+For unrestricted tests, failure would require a large loss of acceptance
+under small offsets shared by rows with the same right endpoint.
+
+[A bounded second moment and a public prediction problem](GSWOneCircular.md#a-bounded-second-moment-and-a-public-prediction-problem)
+constructs a score with second moment at most 5/4 on each affine slice.
+Under binary LWE, predicting its threshold with inverse-polynomial
+advantage suffices. A second version discloses all but a sublinear
+number of secret bits. Efficient prediction remains open.
+
+[Signed public mask shifts for all products](GSWOneCircular.md#signed-public-mask-shifts-for-all-products)
+expresses genuine acceptance as the mean of a real score on affine
+rows. The score preserves the uniform mean square. Transferring this
+bound to affine inputs remains open. A separate four-query comparison
+uses a common transcript and a single target parity across a matching.
+
+[Many disjoint one-unit tests for one predictor](GSWOneCircular.md#many-disjoint-one-unit-tests-for-one-predictor)
+shows that failure would force one predictor to respond to public
+one-unit increments on many different high rows. The tests score
+prediction of related parities on a common graph of products.
+
+[Resampling a sublinear set of coordinates](GSWOneCircular.md#resampling-a-sublinear-set-of-coordinates)
+strengthens the parity bound using the same binary LWE family at a
+smaller index. Failure of circular security would force a predictor
+of a single bit to be sensitive at almost every other coordinate.
+
+[Resampling a block of products and predicting exterior bits](GSWOneCircular.md#resampling-a-block-of-products-and-predicting-exterior-bits)
+proves an exterior parity bound directly from binary LWE and an exact
+dimension projection law. Failure of fresh security would force a
+prediction loss when adding one coordinate to a resampled block.
+
+[Predicting parity with part of a challenge row erased](GSWOneCircular.md#predicting-parity-with-part-of-a-challenge-row-erased)
+gives two sufficient conditions under binary LWE. One hard parity on
+the reduced transcript suffices. An alternative uses random parities
+after erasing the upper bits of one high row. Both leave the products
+on disjoint pairs in the auxiliary input.
+
+[A one-unit challenge with both endpoints removed from the products](GSWOneCircular.md#a-one-unit-challenge-with-both-endpoints-removed-from-the-products)
+reduces the unrestricted proof goal under binary LWE to bounding the
+effect of adding one to a single high body. Products on disjoint pairs
+remain in both branches. The required bound remains open.
+
+[Full access to selected high bodies](GSWOneCircular.md#full-access-to-selected-high-bodies)
+extends the threshold result to unrestricted reads of rows touching
+logarithmically many coordinates. Under smaller-dimension binary LWE,
+only pairs internal to a chosen subset need the threshold restriction.
+A necessary condition for failure holds simultaneously over all such subsets.
+
+[Uniform comparison and high-body thresholds](GSWOneCircular.md#uniform-comparison-and-high-body-thresholds)
+proves pseudorandomness of the affine comparisons for all efficient tests.
+Genuine quadratic hints are pseudorandom for tests using polynomially many
+linear thresholds on the high bodies. Unrestricted high-body access remains open.
+
+[A public decision test with affine comparisons](GSWOneCircular.md#a-public-decision-test-with-affine-comparisons)
+proves recovery hardness for affine corrections chosen from the complete
+low transcript. For the genuine quadratic hints, it suffices to rule out
+nearly perfect separation from every efficient affine comparison.
+
+[Binary LWE with deterministic hints from leading mask bits](GSWOneCircular.md#binary-lwe-with-deterministic-hints-from-leading-mask-bits)
+gives a sufficient recovery bound with one ordinary binary LWE sample
+and one masked hint per pair. The hint depends on the secret and both
+masks, using only the top ⌊√k⌋ bits of each low mask entry.
+
+[Exponential error radius and a smaller product coefficient](GSWOneCircular.md#exponential-error-radius-and-a-smaller-product-coefficient)
+reduces the remaining question to an inverse-polynomial recovery failure
+bound for one explicit distribution of noisy, masked pair products.
+
+[Two intervals of product coefficients on a common trial](GSWOneCircular.md#two-intervals-of-product-coefficients-on-a-common-trial)
+shows that failure would give a decoder with exact recovery near the
+genuine coefficient and agreement close to half near zero, simultaneously
+for every offset in a polynomial interval.
+
+[Joint tests and concentration after removing internal products](GSWOneCircular.md#joint-tests-and-concentration-after-removing-internal-products)
+bounds the probability of atypical agreement on an entire block.
+The comparison circuit may read every modified equation.
+
+[One bit after removing internal products](GSWOneCircular.md#one-bit-after-removing-internal-products)
+shows that failure under binary LWE would yield reliable decoders
+whose answers change on half of each chosen block in expectation.
+The decoders may read the entire input.
+
+[Polynomially many adaptive vertex reads](GSWOneCircular.md#polynomially-many-adaptive-vertex-reads)
+extends the window bound to 2(k+1)²ℓ choices when 2^ℓ is polynomial.
+It assumes binary LWE at the smaller dimension (k+1)³.
+
+[Adaptive reads of all bodies touching chosen vertices](GSWOneCircular.md#adaptive-reads-of-all-bodies-touching-chosen-vertices)
+extends the window bound to logarithmically many adaptive vertex choices.
+Each choice reveals every body touching that vertex in full.
+
+[A logarithmic window in each genuine body](GSWOneCircular.md#a-logarithmic-window-in-each-genuine-body)
+proves negligible list recovery for the auxiliary equations when the
+answers depend on every mask and all but a logarithmic block of bits
+in each body. The proof retains every carry visible above the block.
+
+[Preserving all incident body sums](GSWOneCircular.md#preserving-all-incident-body-sums)
+proves a recovery bound for genuine quadratic equations when the list of
+answers depends only on all masks, all low digits and each vertex's body
+sum. The proof also handles unrestricted lists after a random change
+to the upper digits that preserves those sums.
+
+[Recovery with hints on star labels](GSWOneCircular.md#recovery-with-hints-on-star-labels)
+proves negligible average recovery under binary LWE for a polynomial
+menu of single-coordinate label rules. The verifier works for all labels.
+The distribution comparison still needs an extension to the full cut.
+
+[Eliminating polynomial-range hints](GSWOneCircular.md#eliminating-polynomial-range-hints)
+shows that the constant-error quadratic decoding lower bound is equivalent
+to a bound on recovery with input-dependent hints. The radius changes
+with the desired success bound and number of hints.
+
+[Amplifying success over masks](GSWOneCircular.md#amplifying-success-over-masks)
+turns a sound test exact on an inverse-polynomial fraction of masks
+into one exact on almost all masks at a smaller noise radius.
+The quadratic terms remain in the input.
+
+[Exact membership and the limit of local consistency](GSWOneCircular.md#exact-membership-and-the-limit-of-local-consistency)
+shows that even exhaustive consistency checking admits spurious
+local answers under binary LWE. A proof using local answers must
+exploit circuit size. Failure of security would give small tests exact
+on all bodies and a polynomial range of radii for almost every mask.
+
+[Local answers and global agreement](GSWOneCircular.md#local-answers-and-global-agreement)
+shows that failure under binary LWE would give locally consistent
+answers to bounded collections of questions even when no global
+witness matches enough rows. Combining the local answers for
+general circuits remains open.
+
+[Partial agreement on selected rows](GSWOneCircular.md#partial-agreement-on-selected-rows)
+bounds the chance that a uniform system has even 4(k+1)⁴ rows fitting
+one secret in low residues. Applying this to general circuits still
+requires a lower bound on the fraction of supported outputs.
+
+[One-sided tests on uniform rows](GSWOneCircular.md#one-sided-tests-on-uniform-rows)
+gives a polynomial-size construction that preserves all accepted
+translations. Showing that it rejects enough uniform inputs for
+arbitrary efficient sound tests remains open.
+
+[Zero or one accepted cut translation](GSWOneCircular.md#zero-or-one-accepted-cut-translation)
+reduces the remaining step to weak prediction of a bit on ordinary
+LWE rows. Multiple matches have exponentially small probability.
+Finding the predictor without enumerating the translations remains open.
+
+[One predetermined even layer](GSWOneCircular.md#one-predetermined-even-layer)
+isolates the single degree 2⌊N/4⌋. A counting argument bounds false
+acceptance even on masks where decoding fails. The required upper
+bound on the signed sum at this degree remains open.
+
+[Grouping the full cut by degree](GSWOneCircular.md#grouping-the-full-cut-by-degree)
+reduces the remaining comparison to N+1 signed sums. Binary LWE bounds
+each sum by a negligible quantity times the square root of the number
+of terms. Large layers remain open.
+
+[Disclosed linear hints and the full cut](GSWOneCircular.md#disclosed-linear-hints-and-the-full-cut)
+proves a binary LWE comparison when a linear statistic selects both the
+labels and the circuit. This bounds each Walsh coefficient in an exact
+decomposition of the full gap. Controlling their sum remains open.
+
+[Limits of signed cut expansions](GSWOneCircular.md#limits-of-signed-cut-expansions)
+bounds agreement with the full cut for a uniform secret at any fixed
+transcript. The joint law of the secret and the real transcript remains open.
+
+[Selecting vertices from the low residues](GSWOneCircular.md#selecting-vertices-from-the-low-residues)
+proves binary LWE security for true two-endpoint labels on every edge
+touching a selected set. Selection can depend on the sampled low bits.
+The remaining edges still use one endpoint.
+
+[Adding the second secret bit](GSWOneCircular.md#adding-the-second-secret-bit)
+proves pseudorandomness for labels that XOR one hidden bit with a
+publicly computed bit. Failure of fresh security would give a nearly
+perfect test when both bits are hidden. Ruling out that test remains open.
+
+[Decoupling the two blocks of cut errors](GSWOneCircular.md#decoupling-the-two-blocks-of-cut-errors)
+compares two laws with identical marginals for each whole block. Binary
+LWE handles independently chosen labels on native samples. Hiding the
+dependence between the blocks remains open.
+
+[One flipped bit in a binary cut code](GSWOneCircular.md#one-flipped-bit-in-a-binary-cut-code)
+reduces fresh security to hiding a change in a binary linear code
+inside the errors of an independent LWE secret. Every two coordinates
+have identical joint distributions in both branches. Hardness for the
+complete observation remains open.
+
+[One unit of error in the leading block](GSWOneCircular.md#one-unit-of-error-in-the-leading-block)
+reduces fresh security to hiding an additive change of one in one
+LWE body. All quadratic errors are identical in the two experiments.
+Deriving the required bound from binary LWE remains open.
+
+[Combining short relations over the binary field](GSWOneCircular.md#combining-short-relations-over-the-binary-field)
+bounds successful corrections using the common kernel of the rounded
+equations. For cyclic differences the guessing cost drops from 2ᴱ to
+at most two for E rows. General corrections remain open.
+
+[Noisy corrections and relations between low mask rows](GSWOneCircular.md#noisy-corrections-and-relations-between-low-mask-rows)
+extends the query bound to changes of the low digits. Binary LWE rules
+out success explained by sufficiently short relations with a small
+image modulo two. Arbitrary changes of low masks remain open.
+
+[Adaptive completion queries under binary LWE](GSWOneCircular.md#adaptive-completion-queries-under-binary-lwe)
+proves a limitation on searching by membership queries. Even an ideal
+oracle that checks the proposed changes only modulo two almost always
+returns an all-negative transcript. This bound uses ordinary binary
+LWE alone. It leaves the security of the original game open.
+
+[Finding an accepted completion](GSWOneCircular.md#finding-an-accepted-completion)
+gives a publicly checkable search criterion using ordinary LWE inputs.
+For each choice of high mask digits, a successful recognizer accepts
+exactly one vector of high body digits on good masks. A reduction
+would need to exploit more than membership in this graph.
+
+[A public test for one displaced equation](GSWOneCircular.md#a-public-test-for-one-displaced-equation)
+reduces fresh security to a lower bound on the errors of a Boolean circuit.
+The test receives one masked system. The two cases differ by adding D to
+one body. The lower bound from binary LWE remains open.
+
+[Uniform modular preimage recovery](GSWOneCircular.md#uniform-modular-preimage-recovery)
+gives a necessary consequence of failure of the original game under
+binary LWE. A statistical argument based on discarding pair coordinates
+faces a public invertibility test even if it mixes the coordinates first.
+Computational hardness of the resulting search remains open.
+
+[Counting compatible secrets with noise](GSWOneCircular.md#counting-compatible-secrets-with-noise)
+bounds the number of solutions to any fixed product system by 2N+1
+for polynomial errors and sufficiently large parameters. It rules
+out the direct image-size argument that retains all product coordinates.
+The bound gives no efficient method for finding a solution.
+
+[Independent LWE secret and correlated errors](GSWOneCircular.md#independent-lwe-secret-and-correlated-errors)
+moves the quadratic dependence to an error distribution sampled
+independently of the new LWE secret. Hardness of this correlated
+distribution under ordinary binary LWE remains open.
+
+[Adaptive corrections on ordinary LWE](GSWOneCircular.md#adaptive-corrections-on-ordinary-lwe)
+gives a sufficient condition for fresh security. A circuit given
+ordinary narrow LWE may choose every coefficient and body of a system
+of approximate product equations. The missing step is to construct
+such a circuit with inverse-polynomial joint success.
+
+[One equation per unordered pair](GSWOneCircular.md#one-equation-per-unordered-pair)
+combines the public batch and the hint. Failure of fresh security
+under binary-secret LWE would give a circuit recovering all secrets
+under all polynomially bounded errors for almost every system of
+uniform masks. Each equation still contains one secret product.
+
+[Recovery at a smaller modulus](GSWOneCircular.md#recovery-at-a-smaller-modulus)
+shows that failure would give a solver using only 2(k+1) bits per
+word in both the public batch and the hint. It must tolerate every
+polynomial error bound on an infinite subsequence.
+
+[Recovery from one public batch](GSWOneCircular.md#recovery-from-one-public-batch)
+reduces the ordinary samples needed for simultaneous recovery to the
+native public sample count. The solver still receives a separate hint
+that approximates the quadratic GSW signal.
+
+[Simultaneous recovery from approximate hints](GSWOneCircular.md#simultaneous-recovery-from-approximate-hints)
+shows that failure of fresh security would give one polynomial-size
+circuit that works for every secret, bounded error and qualifying hint
+on almost all pools of ordinary masks. This uses binary-secret LWE at
+the original dimension. Ruling out such recovery remains open.
+
+[One parity on ordinary LWE](GSWOneCircular.md#one-parity-on-ordinary-lwe)
+uses binary-secret LWE at the original dimension. It suffices to
+approximate the XOR of the verified fixed-point indicators with two
+one-sided errors. Lean checks a circuit for affine systems whose
+right-hand sides can be unknown.
+
+[Third differences with sparse exceptions](GSWOneCircular.md#third-differences-with-sparse-exceptions)
+allows arbitrary Boolean degree when efficiently computed vectors span
+most third differences. The bound uses binary LWE at dimension
+⌊√((k+1)⁵)⌋ and keeps the same-key public rows.
+
+[Approximate responses across layouts](GSWOneCircular.md#approximate-responses-across-layouts)
+allows a different approximation and a different hidden block on each
+draw. For polynomially many prescribed layouts, even one qualifying
+approximation is negligible under binary LWE at dimension ⌊√((k+1)⁵)⌋.
+
+[Random parity probes for dense interactions](GSWOneCircular.md#random-parity-probes-for-dense-interactions)
+also rule out successful recovery when the restricted feedback has
+logarithmic Boolean degree and its third differences lie in a subspace
+of dimension at most a quarter of the secret length. This uses the same
+binary LWE assumption as the sparse case.
+
+[A span test for sparse third differences](GSWOneCircular.md#a-span-test-for-sparse-third-differences)
+rules out successful fresh recovery with few interacting triples of
+guess bits under binary LWE at dimension ⌊√((k+1)⁵)⌋. The remaining
+case requires many such interactions on the same successful draw.
+
+[Deciding whether a successful completion exists](GSWOneCircular.md#deciding-whether-a-successful-completion-exists)
+keeps the genuine GSW shift in a yes-or-no question. Under binary
+LWE the planted matrix looks uniform even with (k+1)⁵+k²+1 disclosed
+bits including the anchor. An efficient approximation to the decision
+predicate with negligible error in the two specified cases would prove
+fresh security.
+
+[Joint hiding in the planted matrix](GSWOneCircular.md#joint-hiding-in-the-planted-matrix)
+extends the subset-sum result to arbitrary assignments on (k+1)⁵+k²
+non-anchor bits. Under binary LWE, fresh security is equivalent to
+bounding genuine recovery when a replacement shift fails to preserve
+a selected block of k bits.
+
+[One bit of a public subset sum](GSWOneCircular.md#one-bit-of-a-public-subset-sum)
+is hidden under binary LWE at dimension (k+1)³−1 even when the number
+of secret bits is k² below the output bit length. The observer sees
+all coefficients and the sum. The genuine GSW controls remain outside
+this experiment.
+
+[Parity with half the secret disclosed](GSWOneCircular.md#parity-with-half-the-secret-disclosed)
+uses binary LWE at dimension (k+1)³−1. In the planted matrix experiment,
+a random parity on a disjoint block of (k+1)² bits remains hard after
+disclosing half the secret. The open case is successful recovery with
+the genuine shift when substitutions fail to predict that parity.
+
+[Predicting one parity of another opening](GSWOneCircular.md#predicting-one-parity-of-another-opening)
+reduces even a weak correlation with any other opening to ternary
+SIS under binary LWE at dimension k+1. The missing step is to obtain
+such a correlation from successful fresh recovery.
+
+[Simultaneous changes on disjoint blocks](GSWOneCircular.md#simultaneous-changes-on-disjoint-blocks)
+gives a family of distinct correct answers in the packed experiment.
+All inputs share the same bodies. Each mask column depends on at most
+one selector bit. The probability of finding such a family around
+the sampled secret remains to be bounded.
+
+[Many correct extensions after every prefix](GSWOneCircular.md#many-correct-extensions-after-every-prefix)
+shows that one common set of correct answers must branch at every
+eligible prefix. A bound on adaptive column queries rules out some
+successes. Ruling out these branching sets for general circuits remains open.
+
+[Distinct partial secrets on typical draws](GSWOneCircular.md#distinct-partial-secrets-on-typical-draws)
+replaces the weighted count by an ordinary event probability. The open
+case requires exponentially many distinct correct partial secrets on
+one draw, even though compatible substitutions are rare.
+
+[Partial answers with a hidden LWE column](GSWOneCircular.md#partial-answers-with-a-hidden-lwe-column)
+connects the fresh game to the partial recovery bound on a real LWE
+column. Security now reduces to bounding the contribution of matrices
+with few compatible substitutions relative to the number of correctly
+decoded secrets. That bound remains open.
+
+[One noisy matrix and a binary kernel vector](GSWOneCircular.md#one-noisy-matrix-and-a-binary-kernel-vector)
+gives an equivalent search problem with no ciphertext bodies in the
+solver input. The extra information about the kernel vector is a sparse
+affine shift of the noisy matrix. Controlling this shift remains open.
+
+[Correct answers with almost all mask entries fixed](GSWOneCircular.md#correct-answers-with-almost-all-mask-entries-fixed)
+bounds fresh recovery when few supported secrets decode correctly after
+varying only internal quadratic mask entries. An efficient filter may
+discard exceptional inputs. Finding suitable filters for arbitrary
+decoders remains open.
+
+[Detecting many fixed points](GSWOneCircular.md#detecting-many-fixed-points)
+reduces the original game to recognizing compressed inputs on which
+many candidate secrets each decode to themselves. A test may miss
+a negligible fraction of total successful probability. Constructing
+such tests for general decoders remains open.
+
+[Partial recovery under signal replacements](GSWOneCircular.md#partial-recovery-under-signal-replacements)
+rules out successful runs where many other signal strings reproduce
+the answer outside a prescribed set of coordinates. The case with few
+such replacements remains open.
+
+[A unique binary kernel vector in two uniform matrices](GSWOneCircular.md#a-unique-binary-kernel-vector-in-two-uniform-matrices)
+gives an equivalent recovery game. A unique witness exists with
+probability at least 1/4. Ordinary binary LWE rules out recovery from
+the matrices alone. The open step concerns a transcript generated from
+the witness.
+
+[Upper bounds from half-length labels](GSWOneCircular.md#upper-bounds-from-half-length-labels)
+gives an equivalent condition with an unscaled mean on independent inputs.
+Binary LWE handles resampling within each class. Bounding the original
+decoder using the class label alone remains open.
+
+[Recovery at one fixed target](GSWOneCircular.md#recovery-at-one-fixed-target)
+gives an equivalent sampler under binary-secret LWE. A sufficient rank
+criterion now applies to the decoder's success probabilities alone,
+before checking the modular relation.
+
+[Approximation of exact paired recovery](GSWOneCircular.md#approximation-of-exact-paired-recovery)
+bounds fresh recovery using the rank and mean squared error of a test
+on ordinary matrices. The raw opening constraint alone has nearly full
+rank. The decoder's joint success event is the object to approximate.
+
+[Leakage and the rank of the paired verifier](GSWOneCircular.md#leakage-and-the-rank-of-the-paired-verifier)
+allows one full secret and n/2 − k bits of leakage about the other
+before planting. A separate bound on the actual verifier removes any
+fixed real subspace of dimension at most 2^(n/2) times a polynomial.
+
+[Planting two modular openings](GSWOneCircular.md#planting-two-modular-openings)
+gives a direct sampler and public verifier for a game equivalent to
+fresh circular security. Binary LWE rules out finding a short relation
+even given one full opening. The two separate GSW observations remain
+the open case.
+
+[Uniform modular targets and quadratic offsets](GSWOneCircular.md#uniform-modular-targets-and-quadratic-offsets)
+isolates the high quadratic offsets and proves hardness for polynomial
+lists chosen independently of the uniform challenge.
+
+[Successful answers on one modular fiber](GSWOneCircular.md#successful-answers-on-one-modular-fiber)
+bounds the probability that a challenge-dependent list covers a genuine
+successful answer. This restricts the remaining game to instances where
+differences of valid answers span more than n/2 − k binary dimensions.
+
+[Uniform SIS and binary preimages](GSWOneCircular.md#uniform-sis-and-binary-preimages)
+uses binary LWE at dimension k+1. The compression seed packs bijectively
+into a uniform (k+1) by n matrix. `uniform_hard` and `ordinary_hard`
+prove hardness of ordinary ternary SIS and binary preimage search with
+an independent uniform target. `assisted_transfer` compares fresh recovery
+to binary preimage search using a correlated observation of a preimage.
+Removing this observation remains open. `circular_iff_split` gives an
+alternative two-view formulation with an exactly uniform SIS matrix.
+
+[DigitResponse.circular_iff_openings](GSWOneCircular.md#two-public-openings)
+equates circular security under binary LWE at dimension (k+1)³ with
+hardness of producing two distinct openings of a public prefix in
+separate calls on correlated views. A win gives a short kernel vector
+of the public mask matrix with an identity block. `local_secure`
+proves negligible success from one view even given its secret.
+The two-view hardness statement remains open.
+
+[DigitResponse.circular_iff_double](GSWOneCircular.md#two-supported-matrices-with-common-public-rows)
+uses binary LWE at dimension (k+1)³ to equate circular security with
+hardness of solving two correlated structured SIS instances separately.
+A win requires two distinct matrices with common masks and public rows,
+fresh support for the respective secrets, valid short relations and
+correct secret parities. The hardness of this game remains open.
+
+[DigitResponse.few_words_secure](GSWOneCircular.md#adaptive-reads-of-quadratic-bodies)
+uses binary LWE at dimension d = (k+1)³. It proves negligible fresh
+structured SIS success when the output parities on each common batch
+require at most n − d (⌊log₂ n⌋ + 1) − k adaptive body reads.
+The common batch includes all masks and public rows.
+
+[DigitResponse.failure_iff](GSWOneCircular.md#high-digits-and-witness-parities)
+restricts possible circular failures to structured SIS solvers producing
+more than 2^(n−k) distinct valid parity vectors as high body digits vary,
+with low list agreement when only high quadratic control digits change.
+The first restriction is unconditional. It rules out unbounded modular
+ring expressions for the mask coefficients. The second uses native
+binary LWE. General Boolean circuits remain open.
+
+[Orientation.auxiliary](GSWOneCircular.md#revealing-a-shuffled-plaintext)
+proves security under binary LWE at d = (k+1)² for messages chosen from
+the pairwise shuffled secret and a polynomial-valued label, both revealed
+to the observer. [Limit.insufficient](GSWOneCircular.md#the-limit-of-the-order-estimates)
+proves the high-order, permutation-average and fixed-list bounds alone
+do not imply security for abstract acceptance tables.
+
+[Orientation.depth_mixed](GSWOneCircular.md#high-orders-under-binary-lwe)
+proves negligible unnormalized mixed differences for all polynomial
+observers at orders m with 2^max(d−m,0) polynomially bounded, assuming
+binary LWE at d = (k+1)². `Orientation.two_orders` gives a sufficient
+smaller order under that same assumption. The gap between orders is open.
+
+[Orientation.uniform_order](GSWOneCircular.md#disjoint-exchanges) gives
+one growing order of disjoint exchanges per circuit budget and negligible
+tolerance. Bounding all mixed differences at that order suffices for
+circular security. This covers sums of terms depending on boundedly
+many label positions. The general circuit case remains open.
+
+[Orientation.circular_iff_pair](GSWOneCircular.md#exchanging-the-first-two-controls)
+reduces the original game under native binary-secret LWE to exchanging
+the first two stored control ciphertexts with the public rows unchanged.
+`Orientation.pair_failure_iff_matrix` equates failure with solving
+structured SIS on the full fresh key. The fixed exchange remains open.
+
+[Lifted.matched_secure](GSWOneCircular.md#resampling-with-fixed-pair-parities-and-hamming-weight)
+covers every polynomial observer when the message is resampled with
+the same weight, the same XOR on d disjoint pairs and all other bits
+unchanged. It assumes binary LWE at d = (k+1)². The probability of
+resampling the exact secret is at most (n+1)·2⁻ᵈ. The remaining
+four-term comparison in `Lifted.circular_iff_matched` is open.
+
+[Lifted.failure_iff_matrix](GSWOneCircular.md#one-short-relation-on-the-entire-fresh-key)
+equates failure under native binary LWE with finding any nonzero short
+kernel vector of a structured matrix containing the entire original key.
+The solver gets only the matrix. Binary LWE proves hardness for independent
+messages. For the same masks and errors, uniqueness up to sign holds
+simultaneously for all messages except with probability at most 2·2⁻ᵏ
+for k ≥ 3. The cost of going from independent messages to self-encryption
+remains unresolved.
+
+[Adaptive.point_secure](GSWOneCircular.md#adaptive-coordinate-reads)
+proves negligible whole-secret recovery with all public rows and bodies
+visible when the transcript omits k coordinates per control mask.
+This uses binary LWE at the smaller dimension (k+1)³. The omitted
+coordinates may depend on the transcript.
+
+[Isolated.circular_iff_uniform](GSWOneCircular.md#unique-completion-on-a-uniform-matrix)
+compares circular security to polynomial proposals on a key restored
+by finite search from a uniform SIS matrix and independent side
+information. Revealing (k+1)² + 2k + 2 label bits permits unique
+restoration with substantial probability. The search has no polynomial
+bound. Efficiently simulating successful proposals remains open.
+
+[BodyBit.circular_iff_full and BodyBit.secure](GSWOneCircular.md#one-hidden-bit-per-public-body)
+use a projection of the public errors at the native dimension. Binary
+LWE bounds assisted SIS success even given the secret, all masks, all
+controls and all but one bit per public body. Transferring full-key
+success to this experiment remains open. `BodyBit.list_bound` rules
+out recovering the original error vector even with an exponential list
+of the stated size.
+
+[NativeSIS.sis_of_binary and Fine.log_bound](GSWOneCircular.md#native-sis-hardness-and-logarithmic-precision)
+derive native uniform SIS hardness from the original binary LWE
+assumption. For each inverse polynomial target, the assisted solver
+can see all but logarithmically many low bits per public word.
+`Fine.circular_of_log_transfer` still needs a proof of `LogTransfer`.
+
+[NativeSIS.circular_iff_full and assisted_iff](GSWOneCircular.md#sis-at-the-native-dimension)
+use a common projected SIS check at the native dimension. The full-key
+experiment is equivalent to circular security under binary LWE. The
+experiment with the projection, secret, controls and high public digits
+is equivalent to ordinary SIS hardness. Transferring success between
+the two experiments remains open.
+
+[Spectrum.system_success_iff_rank_bias](GSWOneCircular.md#rank-and-structured-sis)
+equates success on the structured short-relation problem under native
+binary LWE with a biased public error predictor whose response changes
+have high expected rank infinitely often. The solver receives the
+correlated controls. [Transfer to ordinary SIS](GSWOneCircular.md#transfer-to-ordinary-sis)
+remains conditional.
+
+[SingleError.circular_iff_bit](GSWOneCircular.md#predicting-one-public-error-parity)
+reduces the open problem to predicting the low bit of one public
+error given the full stored key. The row may be fixed in advance.
+Under native binary LWE, security is equivalent to negligible
+absolute prediction bias for all polynomial-size Boolean circuits.
+
+[Rigidity.unique_bound and ErrorBits.circular_iff_errors](GSWOneCircular.md#uniqueness-up-to-sign-and-public-error-parities)
+show that the public system has only the planted short witness and
+its negative except with probability at most 2·2⁻ᵏ for k ≥ 3. Under
+native binary LWE the circular game is equivalent to hardness of
+predicting all public error parities jointly. Kernel search is secure
+if those output parities ignore control bodies, even when all other
+output bits depend on them.
+
+[PublicRelation.System.failure_iff_system](GSWOneCircular.md#short-relations-on-all-original-public-rows)
+uses the original public masks A and bodies b directly. Under native
+binary LWE, circular failure is equivalent to finding any nonzero short
+kernel vector of [b | −Aᵀ | −I] given the full fresh key. Binary LWE
+rules this out when the support of the mask coefficients ignores the
+control bodies. Their unrestricted use remains open.
+
+[PosteriorSpread.circular_iff_subset](GSWOneCircular.md#recovery-on-subsets-of-uniform-sis-matrices)
+shows that one inverse-polynomial fraction of uniform SIS challenges
+per high-bit circuit suffices. The subset may depend on the circuit.
+Proving negligible conditional success on such a subset remains open.
+
+[Posterior.circular_iff](GSWOneCircular.md#uniform-sis-with-the-conditional-stored-view)
+gives an equivalent SIS game under native binary LWE with an exactly
+uniform matrix and a correlated stored view. For k ≥ 3 the change in
+success is at most (3/2) · 2⁻ᵏ. Removing the conditional view from
+the solver's input remains open.
+
+[Counts.circular_iff_changes](GSWOneCircular.md#how-many-output-bits-must-change-on-a-correct-recovery)
+uses binary LWE at dimension D = (k+1)³. On the genuine full key, correct
+recovery together with at most D changes in the answer for an inverse
+polynomial fraction of tangent corrections has negligible probability.
+The correction block may depend on the secret before the fresh draw.
+Correct recoveries with larger output changes remain open.
+
+[Counts.circular_iff_abundant](GSWOneCircular.md#checking-a-rounded-public-prefix-on-the-genuine-key)
+uses binary LWE at dimension t² with t = k+1. A circuit sees the genuine
+full key and wins by producing any passing string for a rounded check
+of the first t² public columns, on instances with at least 2^(t⁵)
+passing strings. Wrong passing answers have negligible probability.
+Bounding correct answers remains open.
+
+[Counts.proposal_test](GSWOneCircular.md#extracting-two-approximate-matches)
+compiles two guesses into a binary-LWE test at dimension t². Its
+advantage is at least half the square of the average probability of
+reaching an approximate collision group after any one guess is removed.
+Matching the leading t bits of each syndrome coordinate suffices for
+peers. Producing proposals with nonnegligible probability from a
+circular distinguisher remains open.
+
+[Counts.circular_iff_syndrome](GSWOneCircular.md#an-independent-uniform-sis-matrix)
+uses an independent uniform SIS matrix. Under binary LWE at dimension
+t³ with t = k+1, failure of circular security implies nonnegligible
+probability of simultaneous recoveries giving at least 2^(2t⁵−2t⁴)−1
+distinct short solutions on that matrix. The conditional reduction to
+uniform SIS still needs efficient second-secret extraction.
+
+[Counts.circular_iff_blocks](GSWOneCircular.md#simultaneous-recoveries-and-sis-witnesses)
+under binary LWE at dimension d = (k+1)³ leaves genuine recovery on
+secrets with fewer than (4d+1)^d · 2^k effective mismatch sets.
+In an equivalent compressed experiment, for each block in a polynomial
+list there must be at least (k+1)^d simultaneous successful secrets
+sharing counts, exterior bits and public rows. Their differences
+give distinct short SIS vectors on the same structured matrix.
+Efficient extraction on uniform SIS inputs remains open.
+
+[Counts.compression_iff_oneWay](GSWOneCircular.md#direct-sis-with-secret-dependent-labels)
+equates `LabelCompression` with whole-secret one-wayness without any
+hardness assumption. Counting alone bounds the short public block
+experiment by 2⁻³ᵏ for every decoder within the label budget.
+
+[Counts.failure_iff_grid_sis](GSWOneCircular.md#rounded-keys-and-sis)
+under native binary LWE equates circular failure with joint SIS success
+using a deterministically rounded batch. The witness requires neither
+the challenge generator's random offsets nor the original noise tape.
+`grid_uniform` proves statistical closeness of the matrix marginal to
+uniform. Removing the correlated rounded batch remains open.
+
+[Counts.failure_iff_lifted](GSWOneCircular.md#smaller-modulus-with-an-exact-sis-witness)
+under native binary LWE equates circular failure with joint SIS success
+from a batch modulo 2^(2(k+1)) for k ≥ 1. A correct guess gives an
+exact short witness at the original SIS modulus using only this batch.
+The matrix marginal is statistically close to uniform. The transfer to
+ordinary SIS via a matrix-only draft still assumes `RadixRetention`.
+
+[Counts.separation_bound](GSWOneCircular.md#sis-with-the-secret-and-a-partially-visible-key)
+compares the projected SIS challenge to an independent uniform matrix
+even given the secret and every key bit except the low digits of the
+projected public prefix. The statistical loss is negligible. A solver
+using this information transfers to ordinary SIS by fixing advice.
+Producing a short witness on successful high-bit recoveries remains open.
+
+[Counts.high_joint_failure](GSWOneCircular.md#high-bits-suffice-for-the-projected-sis-guess)
+under native binary LWE equates circular failure with projected joint SIS
+success using only the top 2(k+1) bits of each word for the secret guess
+for k ≥ 1. The residual uses the full public prefix. Transfer to ordinary
+SIS still requires a completion satisfying `HighPreserves`.
+
+[Counts.coarse_secure](GSWOneCircular.md#noise-tolerance-on-a-fixed-signed-sis-instance)
+uses the fresh error distribution to tolerate path-dependent phase errors
+up to B = t⁴ + 2^(t²−2t), with t = k+1 and k ≥ 1. Under binary LWE at
+dimension t², outside negligible successful mass every line requires a
+column distinguishing B+2 changes to its body and, separately, to each
+active mask entry under the stated measurement condition.
+
+[Counts.solver_sketch_secure](GSWOneCircular.md#joint-measurements-on-a-fixed-signed-sis-instance)
+allows joint measurements of masks and bodies across the entire stored
+view. Under binary LWE at dimension (k+1)², successful signed SIS
+solutions have negligible mass when one line admits only polynomially
+many measurement values after suitable matrix-preserving changes.
+`Counts.failure_large` isolates the remaining successes for the same
+solver simultaneously across all lines.
+
+[Counts.low_secure](GSWOneCircular.md#adaptive-reads-of-active-mask-entries)
+bounds genuine recovery under binary LWE at dimension (k+1)². Except
+with negligible probability, a successful adaptive trace covers more
+than (k+1)⁶ distinct unordered off-diagonal pairs. Coverage requires
+one control column with every mask entry at a set secret bit marked.
+Full-input circuits may cover all pairs.
+
+[Worst.failure_cases](GSWOneCircular.md#when-does-failure-imply-an-ordinary-sis-solver)
+isolates the remaining alternative to breaking native binary LWE or
+uniform SIS. A single recovery circuit could succeed on genuine keys
+and with exhaustive selection while every polynomial draft fails after
+repair. Ruling this out would suffice for the ordinary SIS reduction.
+
+[SignedSIS.failure_iff](GSWOneCircular.md#signed-short-vectors) extends
+the equivalence under native binary LWE to arbitrary nonzero signed
+vectors of infinity norm at most one on an augmented structured matrix.
+`SignedSIS.matrix_only` proves hardness given only that matrix. The
+solver in the equivalence also receives the correlated GSW view.
+[SignedDensity.uniform](GSWOneCircular.md#solvability-of-the-signed-system)
+bounds the probability of any signed solution on a uniform matrix of
+the same shape by 2⁻ᵏ for k ≥ 1. A reduction to binary LWE or ordinary
+SIS at suitable parameters remains open.
+
+[Fragile.signed_secure](GSWOneCircular.md#predicting-selected-bits-and-balanced-functions)
+allows the full view under binary LWE at dimension (k+1)² if, on every
+batch, k selected prefix magnitudes on some line are determined by
+the masks and bodies whose internal pairs have a logarithmic vertex
+cover. On original keys, `Fragile.circular_iff_tags` isolates correct
+inputs without a certificate for a balanced k-bit function.
+
+[Fragile.repeatable_secure](GSWOneCircular.md#solving-the-same-matrix-after-correction)
+removes the requirement for certificates on every input when bounding
+the mass of repeatable solutions. The matrix stays identical. Under
+binary LWE at dimension (k+1)², only negligible mass admits any solution
+whose prefix enables efficient attempts to solve again on corrected
+controls with inverse-polynomial probability. `circular_iff_isolated`
+leaves open the mass of original successes outside this event.
+
+[Fragile.list_hit_secure](GSWOneCircular.md#revealing-the-exterior-of-a-signed-solution)
+allows every solution bit outside one line to select a prediction
+circuit. Even with all masks, the public rows and controls outside
+internal pairs, predicting a balanced k-bit word on that line for any
+valid solution has negligible planted mass under binary LWE at dimension
+(k+1)². A polynomial list of choices is allowed. Full-view successes
+missed by the list remain open.
+
+[Fragile.circular_iff_rare](GSWOneCircular.md#keeping-the-high-bits-of-every-pair-pivot)
+isolates original successes with low probability of solving again
+after refilling only O(log k) shifted bits per pair pivot. The retained
+view preserves all combinations invariant under pair shifts and the
+high digits of each shifted pivot. The signed SIS matrix stays identical.
+The proof bounds frequent refill success under binary LWE at (k+1)².
+It leaves the sparse case open.
+
+[Fragile.circular_iff_trials](GSWOneCircular.md#restoring-products-from-a-single-trial-word)
+uses one D-bit trial word for all internal pairs of a line, where
+D = (k+1)². The true word restores the original view. Under binary LWE
+at D, outside negligible mass, more than (D − √(D(k+1)))/2 positions
+on every line have error above (1 − 1/kᵖ)/2 for uniform trials, for
+each fixed p. Correct original answers with this property remain open.
+
+[Fragile.failure_adaptive](GSWOneCircular.md#choosing-the-predicted-positions-after-correction)
+shows that under depth-dimensional binary LWE, a failure would yield
+one original-key recovery circuit retaining non-negligible success
+outside every polynomial list of tests that select k+1 distinct hidden
+positions and predict them after seeing corrected controls.
+
+[Fragile.circular_iff_unstable](GSWOneCircular.md#rerunning-a-solver-on-the-same-signed-matrix)
+reduces the remaining signed SIS case under binary LWE at dimension
+(k+1)² to successes where rerunning the solver after correction changes
+close to half of the prefix magnitudes on each of a polynomial list
+of windows. The signed matrix stays fixed. The bound follows from
+[an existence bound for every valid solution](GSWOneCircular.md#adaptive-tests-for-every-signed-solution).
+
+[Worst.circular_iff and circular_kernel](GSWOneCircular.md#one-hard-secret-for-each-recovery-circuit)
+show that it suffices to prove negligible conditional recovery for one
+secret sequence per polynomial circuit family. Equivalently, failure
+under binary LWE yields one family solving the normalized prefix
+kernel equation with inverse-polynomial probability on every secret
+at the same infinitely many parameters. The reduction uses one fresh
+stored key, including its public rows. The remaining task is to prove
+such a hard sequence exists for each family.
+
+[Worst.circular_iff_face](GSWOneCircular.md#fixing-all-but-a-chosen-set-of-secret-bits)
+lets us prescribe any hidden coordinates. Under native binary LWE it
+suffices to prove negligible verification on one exterior assignment
+per recovery family. With binary LWE at the hidden dimension,
+`Worst.faces_of_circular_failure` forces a simultaneous gap against
+all polynomial lists of affine replacements on every face. Bounding
+the original internal quadratic terms remains open.
+
+[Worst.shrink_average and circular_iff_prior](GSWOneCircular.md#recovering-a-smaller-hidden-secret)
+reduce full recovery to recovery on an r-row batch containing only
+internal quadratic terms, with all M columns and no exterior input.
+Uniform average success transfers without loss. For each polynomial
+budget it also suffices to find a single distribution on the hidden
+bits that is hard for every decoder of that size.
+
+[Worst.affine_mass and graph_mass](GSWOneCircular.md#exact-affine-agreement-on-hidden-pairs)
+show that a polynomial list of fixed affine phases matches all hidden
+unit-weight pair signals with negligible probability under a hard prior.
+For selected pairs the sharp count per phase is the number of independent
+sets of the corresponding graph. These bounds concern exact agreement
+before noise. They leave acceptance after SIS repair open.
+
+[Disclosure.grouped_statistical](GSWOneCircular.md#all-bodies-and-adaptive-groups-of-mask-rows)
+proves statistical security for observations retaining all bodies and
+up to n−k mask group sums per column, with partitions allowed to depend
+on the observation as specified by `grouped`. Even a test given the
+secret after observation has negligible advantage against uniform.
+`Disclosure.circular_iff_remaining` removes full-view recovery successes
+covered by lists from these observations under native binary LWE.
+General circuits may retain every mask entry.
+
+[Disclosure.probes_secure and circular_iff_changed](GSWOneCircular.md#adaptive-linear-measurements-followed-by-full-public-masks)
+extend the result to arbitrary linear mask measurements over the
+power-of-two modulus. Under native binary LWE, efficient recovery is
+negligible even when all public masks are revealed after the measured
+transcript. For unrestricted recovery the remaining event requires
+a successful output that changes under a permitted mask translation
+preserving the transcript, all bodies and every public mask.
+
+[Selective.public_secure](GSWOneCircular.md#choosing-measurements-after-seeing-the-full-public-key)
+allows the entire public key to guide measurements from the start.
+This uses binary LWE in dimension (k+1)³ and r+k ≤ (k+1)⁵ for r
+linear measurements per control column. `Selective.transfer` applies
+to every efficient recovery circuit. `Selective.circular_iff_missed`
+leaves recovery missed by a transcript predictor in the game with only
+the public columns compressed.
+
+[Selective.incident_secure](GSWOneCircular.md#fully-visible-controls-touching-a-fixed-set-of-bits)
+adds full access to controls touching a fixed set S of secret bits,
+under binary LWE in dimension (k+1)³ and |S|+r+k ≤ (k+1)⁵.
+With h additional bits of slack, `Selective.circular_iff_diffuse`
+reduces unrestricted security to bounding successful recovery in
+the translated experiment on transcripts where every secret accounts
+for less than a 2⁻ʰ fraction of the successful draws.
+
+[Counts.entries_secure](GSWOneCircular.md#binary-compression-and-separate-measurement-budgets)
+proves negligible recovery under binary LWE at dimension t³ with
+t = k+1. A decoder may see all bodies and masks except k entries
+per active control column internal to a fixed set of t⁴ secret indices.
+The omitted positions may differ by column and are fixed before key
+generation. Binary compression reduces the hash to t³ integer counts.
+[Counts.circular_iff_redraw](GSWOneCircular.md#replacing-a-few-entries-per-remaining-mask)
+leaves full-view successes where an independent replacement of those
+entries rarely reproduces the original output.
+
+[Selective.circular_iff_many](GSWOneCircular.md#recoverable-secrets-sharing-a-random-linear-code)
+under the same binary LWE assumption and |S|+h+k ≤ (k+1)⁵ characterizes
+circular failure by noticeable probability of at least 2ʰ recoverable
+secrets sharing a code, including the sampled secret.
+`Selective.alternatives` yields distinct short relations from the other
+secrets. Producing a second secret efficiently from the uniform matrix
+remains open.
+
+[Selective.circular_iff_link](GSWOneCircular.md#checking-the-link-to-the-remaining-controls)
+under binary LWE in dimension (k+1)² reduces the original goal to a
+hash check after full-view recovery. Ordinary SIS rules out false
+matches in both experiments. Acceptance is negligible when the remaining
+controls use an independent secret. Bounding the change when those
+controls use the same secret remains open.
+
+[Selective.circular_iff_hash_prediction](GSWOneCircular.md#predicting-one-bit-omitted-from-the-residual-controls)
+reduces the link comparison to prediction of a single secret bit under
+binary LWE at dimension (k+1)². The residual controls use a fixed bit
+at that position. They give exactly 1/2 prediction success by themselves.
+The remaining question is whether checking a decoder output against
+the true linear hash can give positive non-negligible prediction
+advantage. Ordinary SIS bounds false matches only.
+
+[Fragile.certified_secure](GSWOneCircular.md#how-many-distinct-secret-pairs-must-determine-a-correct-output)
+under binary LWE at dimension (k+1)² rules out noticeable correct
+recovery on inputs where all masks and bodies involving at most
+(k+1)⁶ unordered pairs determine the output up to any fixed number
+of bit errors. The bodies may be chosen separately at each input.
+`Fragile.circular_iff_hard` leaves correct recovery without such
+a certificate open.
+
+[Fragile.covered_secure](GSWOneCircular.md#certificates-with-a-small-vertex-cover-on-one-line)
+extends the certificate bound to (k+1)⁶(1+l) distinct pairs for
+l = c floor(log₂(k+1)) and each fixed natural c. A certificate of
+any size also qualifies if at most l bits touch all its internal
+pairs on one grid line. `Fragile.circular_iff_uncovered` leaves
+successful recovery requiring larger covers on every line open.
+
+[Fragile.local_secure](GSWOneCircular.md#hamming-concentration-on-each-corrected-line)
+allows a certificate to constrain only the output bits on one grid
+line and tolerate errors on a quarter of those bits. Under binary
+LWE at dimension (k+1)², `Fragile.simultaneous_secure` proves that
+after affine correction on each line the error fraction is near one
+half simultaneously. `Fragile.circular_iff_sensitive` leaves open
+correct recovery when the decoder's own answer induces this sensitivity.
+
+[Worst.uniform_of_failure](GSWOneCircular.md#transfer-to-ordinary-sis)
+reduces circular failure under native binary LWE to solving uniform
+SIS **conditional on** `Preserves`. [Worst.loss_small and search_bound](GSWOneCircular.md#repair-and-selection-on-a-uniform-sis-challenge)
+bound inconsistent acceptance after repair by 2⁻ᵏ and prove a total
+loss of at most (5/2) · 2⁻ᵏ for unrestricted selection, for k ≥ 3.
+[Worst.circular_of_retention](GSWOneCircular.md#circuit-cost-of-the-sis-solver)
+proves a polynomial gate bound for the composed SIS solver given
+polynomial draft and recovery circuits. Finding drafts that retain
+enough acceptance remains open.
+[Worst.uniformSIS_of_binary](GSWOneCircular.md#binary-lwe-assumption-for-the-compiled-test)
+derives the uniform SIS assumption from binary LWE in dimension (k+1)².
+This smaller dimension also supplies native hardness via padding.
+Under that assumption, `Worst.circular_iff_retention` shows that
+`Retention` is equivalent to the original security goal.
+
+[Worst.circular_of_isolated](GSWOneCircular.md#cancelling-residuals-from-two-repaired-views)
+uses the short difference of two distinct repaired answers to solve
+uniform SIS. Under `Hard depth`, projections of genuine keys where a
+set of pairwise close answers retains inverse-polynomial probability
+after removing any one answer are negligible for each polynomially
+bounded draft family. Bounding success outside this event remains open.
+
+[Worst.list_secure](GSWOneCircular.md#choosing-among-correlated-sis-observations)
+proves negligible projected SIS success under `Hard depth` even when
+an unrestricted selector sees the full fresh key and chooses among
+polynomially many efficient proposals. Each proposal can use all masks
+and its own additive observation of (k+1)³ body residues together with
+the projected matrix. Outputs outside the list remain open.
+
+[Cycle.lists_secure and circular_iff_orbit](GSWOneCircular.md#partial-agreement-along-feedback-iterations)
+control unusually high or low agreement with the actual secret along
+feedback iterations for a polynomial list of correction plans. On
+successful keys this excludes even approximate descriptions by maps
+of bounded binary degree and polynomial image size that fix the secret,
+subject to the stated error budget.
+
+[Cycle.visible_secure and circular_iff_hidden](GSWOneCircular.md#parity-lists-chosen-on-the-key)
+allow (k+1)^(4d) extra parity terms chosen on each key for the d-th
+power of the feedback score. This excludes recovery with a score
+supported on at most (k+1)⁴ arbitrary parities per draw. The new
+joint condition still concerns the structured binary kernel problem.
+
+[Cycle.sparse_fitted and circular_iff_sparse](GSWOneCircular.md#projecting-the-feedback-score)
+use ordinary binary LWE to exclude genuine recoveries whose feedback
+agreement score lies in the span of a fixed polynomial list of parity
+signs of arbitrary width. In particular, `Cycle.feature_secure` allows
+each output its own logarithmic list of parities and a truth table
+that can vary across draws. The joint condition also
+retains the public kernel check and per-key rank and distance bounds.
+The surviving probability for an unrestricted circuit remains open.
+
+[Cycle.hamming_shift and circular_iff_hard_keys](GSWOneCircular.md#hamming-distance-on-accepted-keys)
+show that arbitrary efficient helpers on random differences of unit
+cycle walks agree with a publicly accepted original answer on close
+to half the bits, except with negligible joint probability. This
+forces high rank of the raw overlap matrix on individual successful
+keys. Bounding genuine success among the remaining keys is open.
+
+[Cycle.mean_secure and robust_reduction](GSWOneCircular.md#approximation-on-genuine-keys)
+allow negligible mean error on genuine keys and random differences of
+unit cycle walks. A circular security failure under binary LWE would
+give one efficient family with nonnegligible recovery and an explicit
+inverse polynomial lower bound on the error of every polynomial
+translation model for any 2k output bits on its successful parameters.
+Excluding these families remains open.
+
+[Cycle.partial_secure and kernel_obstruction](GSWOneCircular.md#partial-recovery-with-polynomially-many-features)
+prove negligible recovery of any fixed set of at least 2k secret bits
+under native binary LWE when those outputs have polynomially many
+shared translation features. The features can differ by bit. This
+extends the constant bound in `Cycle.bitwise_secure`. A successful
+kernel solver would have to retain nonnegligible success on parameters
+where fewer than 2k bits meet the chosen polynomial bound.
+
+[Cycle.covered_secure and obstruction](GSWOneCircular.md#rank-witnesses-on-genuine-keys)
+prove negligible genuine success on inputs with a polynomial-rank
+witness under native binary LWE. Failure would require one efficient
+candidate whose success matrix contains sampled identity submatrices
+of every polynomial size with nonnegligible probability. Excluding
+this behavior for unrestricted polynomial-size circuits remains open.
+
+[Cycle.circular_iff_fixed and circular_iff_endpoint](GSWOneCircular.md#a-fixed-polynomial-horizon)
+reduce circular security under native binary LWE to a comparison at a
+uniformly sampled step among the first 18n⁶+1 hidden unit cycles.
+At that fixed horizon projected SIS success and the average absolute
+distinguishing gap are negligible under binary LWE. Both SIS trials
+use the same matrix and candidate circuit. Bounding the average decrease
+in success starting from the genuine key remains open.
+
+[Cycle.circular_iff_unit](GSWOneCircular.md#one-hidden-unit-cycle)
+reduces the remaining comparison under native binary LWE to one
+hidden four-cycle through a fixed edge on the genuine key. The signs
+alternate and the scalar is fixed to one. The shift preserves every
+vertex sum, the total pair sum and the projected SIS matrix.
+`Cycle.verified_secure` makes the remaining stability condition explicit
+for each joint SIS verification test.
+
+[Leakage.circular_iff_difference](GSWOneCircular.md#predicting-one-fixed-secret-bit)
+equates the game unconditionally with negligible change in the prediction
+probability of one fixed secret bit between the real and zero views.
+Under native binary LWE, `Leakage.circular_iff` reduces the goal to
+prediction advantage over a fair coin in the real view. `star_secure`
+proves the bound with all products involving that bit retained and
+the other off-diagonal products removed. Restoring them is open.
+
+[BinaryPublic.secure and BinaryAdaptive.secure](GSWOneCircular.md#what-the-controls-must-contribute)
+prove hardness under native binary LWE for the matrix alone and for
+solvers whose answer prefix is determined on each input by the masks,
+ordinary bodies and products incident to O(log k) secret indices.
+The indices can depend on the input.
+
+[Feedback.Residual.circular_iff](GSWOneCircular.md#iterating-mask-corrections)
+also removes successes for which iterating the recovery circuit with
+corrected masks reaches the secret from an inverse-polynomial fraction
+of initial guesses in polynomial time. Both bounds hold on the original
+fresh key. [Feedback.Nonlinear.circular_iff](GSWOneCircular.md#eliminating-affine-feedback)
+additionally removes successes with an affine map from guesses to
+outputs over the binary field, even if that map has many fixed points
+or iteration rarely reaches the secret. [SamplerResidual.obstruction](GSWOneCircular.md#sampling-fixed-points)
+shows that a circular failure under binary LWE requires both a solver
+for structured binary kernel search with auxiliary controls and
+a single recovery family with nonnegligible success remaining for
+every polynomial-size sampler and polynomial threshold. [DegreeBound.circular_iff](GSWOneCircular.md#low-degree-certificates-for-control-replacements)
+also removes successes whenever the successful affine replacements
+contain the support of a nonzero Boolean function of logarithmic
+binary degree.
+[InterpolationBound.nonlinear_success](GSWOneCircular.md#interpolating-nonlinear-feedback)
+also removes responses consisting of an arbitrary affine map plus
+a nonlinear correction on logarithmically many input coordinates.
+These coordinates may vary with the draw.
+[ParityBound.secure](GSWOneCircular.md#hidden-parities-of-the-guess)
+extends this to arbitrary nonlinear functions of logarithmically many
+unknown parities of the guess, with an unrestricted affine part.
+[OutputBound.secure](GSWOneCircular.md#low-degree-output-deviations)
+also bounds genuine successes when the deviation from the affine
+interpolant has constant binary degree and polynomial image size.
+[SplitMenu.circular_iff](GSWOneCircular.md#combining-two-responses)
+combines both bounds for a polynomial list of helper circuits. On each
+draw the parity and output conditions may hold for different components
+of the response, and the qualifying split may vary across draws.
+[CappedResidual.circular_iff](GSWOneCircular.md#nonuniform-sampling-of-fixed-points)
+allows arbitrary sampler output probabilities and bounds successes
+where many guesses reach fixed points with attraction basins comparable
+to the secret's. The residual security estimate remains open.
+
+[Full.sis and Full.binary](GSWOneCircular.md#full-sis-reconstruction-after-pivot-replacement)
+transfer a solver using the entire stored view to uniform SIS and
+explicit binary LWE tests after randomizing the hidden pair pivots.
+The projected matrix stays fixed. For the original candidate with
+all pairs randomized, `Full.native_secure` proves negligible prefix
+success from native binary LWE alone. `Full.circular_iff_helpers`
+isolates genuine successes that rarely survive even with a polynomial
+list of helper circuits. Bounding those successes remains open.
+
+[Point.circular_iff](GSWOneCircular.md#verified-responses-on-ordinary-lwe)
+equates the game under binary LWE with negligible advantage for an
+existence test on verified responses. The test can quantify over all
+binary guesses. `Point.queries` proves that polynomially many adaptive
+evaluations on ordinary LWE give the same final bit as zero replies
+except with negligible probability when the zero-path guesses have
+polynomial circuits. An efficient reduction for the existence test
+remains open.
+
+Under the same LWE assumption, `Digits.Planted.circular_iff` equates
+circular security with the hardness of
+[recovering a hidden binary solution for one uniform row](GSWOneCircular.md#a-uniform-equation-with-a-hidden-binary-solution)
+modulo 2ᵏ given all remaining public rows and GSW controls generated
+under that solution. `Digits.Planted.oneWay_iff` proves the equivalence
+to full-key recovery unconditionally. The uniform row and binary
+relation connect the problem to SIS. Ordinary SIS allows any short
+solution and supplies no same-key GSW auxiliary input.
+
+`Digits.Independent.circular_iff` reduces the target in both
+directions to [distinguishing a shared secret from independent secrets](GSWOneCircular.md#one-secret-or-two-independent-secrets)
+for the quadratic and ordinary blocks. `Digits.Marginal.factor` separates
+this open comparison from projected ordinary LWE for the stronger
+real-versus-uniform game. `Digits.Marginal.of_lwe` proves the projected
+LWE part. A reduction of the shared-secret comparison to ordinary
+LWE or SIS remains open.
+
+[Guessing the secret from a summary](GSWOneCircular.md#guessing-the-secret-from-a-summary-of-the-remaining-key)
+gives a finite bound for the public-bit game. With a randomized summary
+of the other rows, the squared reader advantage is at most 2ᵏ times
+the optimal probability of guessing the secret from that summary.
+`Digits.Cover.circular_iff` reduces the full game under binary LWE to
+a one-sided bound on candidate verification. Constructing summaries
+with small guessing probability and the required acceptance bounds
+remains open.
+
+[Conditional responses](GSWOneCircular.md#conditional-responses-and-the-diagonal)
+give a partial result under native binary LWE. `Digits.Conditional.uniform`
+bounds the mean square for every fixed quadratic block.
+`Digits.Trace.low_average` proves public-bit security when the response
+matrix has polynomial expected rank over fresh masks and errors.
+`Digits.Trace.circular_iff` leaves the signed average diagonal outside
+spaces of polynomial expected dimension open for general circuits.
+
+Under the same assumption, [one public LWE body](GSWOneCircular.md#one-public-lwe-body-given-the-remaining-stored-key)
+suffices for an equivalent decision game. `Digits.PublicLWE.circular_iff`
+compares the genuine first public body with an independent uniform
+residue. `Digits.PublicBit.circular_iff` compares it with a q/2 shift.
+The common open problem is to handle the same-secret controls and
+remaining public rows as auxiliary input.
+
+[One high-digit increment](GSWOneCircular.md#one-high-digit-increment-on-one-native-control-body)
+isolates an open comparison for the full key. `Digits.Step.circular_iff`
+asks whether adding a fixed 2R · 2^j to one quadratic control body
+can cause a nonnegligible drop in whole-secret recovery. R is the
+fresh radius and 0 ≤ j < k. Recovery after independently randomizing
+the top k digits of all quadratic control bodies is proved negligible.
+Public rows are unchanged. The earlier [subset sum comparison](GSWOneCircular.md#one-subset-sum-with-the-triangular-table-retained)
+is another open route.
+
+[Full stored-key recovery with a shorter linear term](GSWOneCircular.md#compressing-the-linear-term-with-the-entire-stored-key-retained)
+keeps every public and control body. `Lossy.Gates.circular_iff` proves
+the circuit bounds for both derived tests and uses one binary LWE
+assumption at dimension (k+1)³, with 2M samples and narrow noise.
+
+[One hidden row](GSWOneCircular.md#adding-one-hidden-row-to-the-full-stored-key)
+suffices to make recovery negligible in the compressed game under
+that assumption. `Lossy.Single.circular_iff` leaves the drop in
+recovery probability when the row is added. Bounding this drop for
+every polynomial-size candidate remains open.
+
+[Uniform SIS to binary LWE](GSWOneCircular.md#from-uniform-sis-to-binary-lwe-distinguishing)
+bounds uniform solver success by twice the advantage of an explicit
+binary LWE test. `Projection.Dual.lifted` composes it with the reconstruction
+below. This requires negligible advantage at dimension (k+1)², distinct
+from the GSW dimension, and leaves unrestricted body access open.
+
+[Reconstruction from a uniform SIS matrix](GSWOneCircular.md#reconstructing-masks-from-a-uniform-sis-matrix)
+covers all masks and (k+1)³ additional additive body observations.
+`Projection.Lift.concrete_transfer` uses an explicit pivot algorithm
+and assumes negligible success of the resulting matrix-only solver.
+The full bodies, the reduction's circuit cost and the hardness of
+these SIS parameters remain open.
+
+[Random projection of the SIS matrix](GSWOneCircular.md#a-statistically-uniform-projected-sis-matrix)
+preserves the normalized witness and makes the matrix marginal
+statistically close to uniform. `Projection.uniform` and
+`Projection.transfer` apply to matrix-only tests and solvers.
+`Projection.circular_iff_joint` still gives the candidate the
+correlated native stored key. Removing that input remains open.
+
+[Ordinary public rows suffice for verification](GSWOneCircular.md#a-short-kernel-witness-on-ordinary-public-rows).
+Under `Hard dimension`, `Rows.circular_iff_kernel` equates circular
+security with hardness of a normalized short kernel witness on a
+prefix of the public LWE batch. The candidate receives all same-key
+controls. The planted matrix law and this auxiliary input still need
+a reduction to standard hardness.
+
+[Public consistency and uniqueness](GSWOneCircular.md#public-consistency-and-uniqueness-of-the-binary-witness)
+give a publicly checkable recovery criterion for the original game.
+Under `Hard dimension`, `Public.circular_iff_verified` leaves the
+probability that a polynomial candidate passes all native checks.
+`Public.approximate` separately extends the affine coverage limit to
+the public marginal using an exhaustive existence test.
+
+[Limit on independent affine coverage](GSWOneCircular.md#how-much-mass-can-an-independent-affine-law-cover)
+shows unconditionally that any exact joint affine coupling shares at
+most B·2^(-k) mass with B times an independent correction law for k ≥ 4.
+Even allowing different native noise tapes, `Affine.Rigidity.loss`
+leaves the original recovery probability within that amount of the
+excess. The open computational step cannot be discharged by increasing
+polynomial B alone.
+
+[Adaptive affine corrections](GSWOneCircular.md#adaptive-affine-corrections-for-whole-key-recovery)
+extend the whole-key bound to arbitrary selection from polynomial lists
+of secret-affine shifts. For randomized choices reproducing the native
+joint law, `Affine.circular_iff_excess` isolates successful recovery
+weighted by the excess over a polynomial multiple of an independent
+reference law. Its negligibility remains open.
+
+[Recovery after translations](GSWOneCircular.md#recovery-after-translations-of-the-ordinary-batch)
+is negligible under `Hard dimension` for every independently sampled
+translation of the ordinary batch. `Correction.isolate` leaves only
+successful native draws where the same circuit rarely recovers the
+secret under an independent translation. Bounding this joint event
+for some translation distribution per circuit family remains open.
+
+[Native stored-key circuit equivalences](GSWOneCircular.md#circuit-equivalences-on-the-native-key)
+relate the original game to deterministic whole-secret recovery from
+one fresh key. `StoredParity.Circuit.circular_iff_oneWay` uses ordinary
+binary LWE (`Hard dimension`) for the zero branch.
+`pseudorandom_iff_oneWay` proves the real-versus-uniform equivalence
+without a hardness assumption. Deriving one-wayness from ordinary LWE
+remains open.
+
+[Distinct unordered pairs](GSWOneCircular.md#counting-distinct-unordered-pairs-across-gadget-weights)
+can replace individual columns in the growing cutoff. Under `Hard cubic`,
+a single a(k) tending to infinity removes terms involving at most
+a(k)(k+1)² distinct pairs, regardless of how many gadget columns
+represent them. The weighted sum above this cutoff remains open.
+
+[One growing cutoff](GSWOneCircular.md#a-growing-cutoff-common-to-all-polynomial-budgets)
+works for every polynomial observer budget under `Hard cubic`. The
+signed gap is approximated by terms above g(k)(k+1)², where g tends
+to infinity with no prescribed rate. Individual terms missed with
+probability at least 1/g(k) receive negligible weights. Bounding the
+aggregate above the cutoff remains open.
+
+[Repeated interpolation](GSWOneCircular.md#removing-any-fixed-multiple-of-the-quadratic-order)
+removes all retained-column orders through a(k+1)² for any fixed
+positive integer a under `Hard cubic`. The new weights lie between
+zero and one. The polynomial loss for this fixed-parameter estimate depends on a.
+
+[Aggregate removal of sparse column sets](GSWOneCircular.md#removing-sparse-column-sets-in-aggregate)
+uses `Hard cubic` and a polynomial observer budget. A square grid of
+independent block erasures removes all retained-column orders through
+floor((k+1)² / max(12, 1 + floor(log₂(2(M+1))))) for M stored columns.
+No signed-sum hypothesis is needed for this range. The weighted sum
+above the cutoff remains open.
+
+[Independent random blocks](GSWOneCircular.md#independent-random-blocks-and-retained-column-weights)
+give an equivalent weighted sum under binary LWE. Under `Hard cubic`,
+every set of at most (k+1)³ individual columns receives a negligible
+multiplier. Removing their aggregate requires a signed-sum estimate
+that remains open, as does control of the more frequently hit sets.
+
+[Disjoint secret blocks](GSWOneCircular.md#distinct-retained-columns-in-disjoint-secret-blocks)
+give a direct equivalence under `Hard cubic`. In the retained-column
+expansion of the original gap, only terms meeting at least k+1 disjoint
+blocks of quadratic columns remain in the weighted sum. Its negligibility
+for general observers remains open.
+
+[Simultaneous one-bit changes](GSWOneCircular.md#simultaneous-changes-at-every-remaining-bit)
+give a sufficient condition under binary LWE. After resampling any
+set of fewer than d signal bits, one small mixed difference or two
+opposite signs among the remaining bits suffice. The
+[high-order reduction](GSWOneCircular.md#removing-low-order-terms-from-the-mixed-changes)
+discharges the lower orders under the same assumption, including
+arbitrary fixed offsets inside the hidden block. The high-order
+condition on the original observer is open.
+
+[Exact Hamming distances](../FormalProof4FHE/LWE/GSWOneCircularSwitchSphereFamily.lean)
+give a second formulation under `Hard cubic`. For k ≥ 1 the mean
+absolute response on any sphere of radius between ⌈(k+1)³/2⌉ and
+n − ⌈(k+1)³/2⌉ is negligible uniformly. Writing J = ⌈(k+1)³/2⌉,
+[the near-central estimate](../FormalProof4FHE/LWE/GSWOneCircularSwitchSphereBand.lean)
+extends the lower endpoint to J − ⌊√(J/2)⌋ under the same assumption.
+The signed changes from distance zero up to that endpoint still need a bound.
+
+[Hadamard interpolation](GSWOneCircular.md#interpolation-on-a-hadamard-code)
+uses a single affine table for up to 2^floor(log₂ n) related secret
+assignments. Its rounding error is negligible for the existing fresh
+noise. The resulting Walsh sum keeps fewer than a 2/n fraction of
+frequencies. Their joint contribution remains open.
+
+[Combining the code and a parity layer](GSWOneCircular.md#combining-the-code-and-a-parity-layer)
+uses one affine table for more than n/3 related secrets. The combined
+multiplier has mean square below 3/n for k ≥ 1. The signed sum still
+depends on how the observer's coefficients align with that multiplier.
+
+[Squaring the signed average](GSWOneCircular.md#squaring-the-signed-average-and-removing-nearby-pairs)
+proves negligible total squared mass for the filtered coefficients.
+The new reduction excludes nearby and nearly complementary pairs
+and discards groups with small signed partner sums. Bounding the
+remaining contribution is open.
+
+[Limits of face averages](GSWOneCircular.md#limits-of-face-averages-for-the-tagged-reduction)
+proves that the analytic face bounds alone allow retained sums of at
+least 1/8. The witness is an abstract function on offsets. Security
+of the genuine fresh GSW distribution remains open.
+
+[Reindexing at a fixed encryption secret](GSWOneCircular.md#reindexing-at-a-fixed-encryption-secret)
+ties the filtered sums for different layouts to a common response of
+the original observer on their unreserved coordinates. Its value at
+zero gives the circular advantage in absolute value.
+
+[Sampling principal submatrices](GSWOneCircular.md#sampling-principal-submatrices-of-the-genuine-response)
+reduces the outstanding estimate to samples with superpolynomially
+many surviving indices. Their response matrices remain invertible
+under the stated row errors. The general bound remains open.
+
+[Polynomial samples and absolute margins](GSWOneCircular.md#polynomial-samples-and-absolute-margins)
+gives an alternative sufficient condition for the same game. At each
+precision it tests one polynomial order, allows exceptional samples
+and uses a polynomial number of shared mask draws. Bounding the
+probability of the specified submatrices remains open.
+
+[Independent block summaries](GSWOneCircular.md#independent-summaries-of-the-secret-blocks)
+allow arbitrary labels of all but k bits of capacity per block. The
+binary LWE comparison preserves every within-block product and leaves
+the quadratic error between blocks to control.
+
+[Adaptive selection inside blocks](GSWOneCircular.md#adaptive-selection-inside-secret-blocks)
+confines that error to one slot per block. The original game has
+negligible advantage under binary LWE for observers invariant under
+the specified sparse offsets. General circuits need a bound on the
+average change in acceptance when those offsets are restored.
+
+[One changed bit per block](GSWOneCircular.md#one-changed-bit-per-block)
+bounds weighted averages for arbitrary polynomial-size observers
+under binary LWE. Secrets where an inverse polynomial fraction of
+these changes retains an inverse polynomial fraction of the genuine
+gap contribute negligible absolute mass. The remaining contribution
+to the original game is open.
+
+[Deterministic location choices](GSWOneCircular.md#deterministic-choices-of-the-changed-bits)
+allow a single correction per secret whenever each changed block
+has at least two possible original strings under its local rule.
+This removes the cost of one exponentially rare choice. Proving
+that a polynomial list of such rules preserves enough of the original
+gap for general observers remains open.
+
+[Overlapping sets of secrets](GSWOneCircular.md#choosing-policies-on-overlapping-sets-of-secrets)
+allow any finite number of policies with polynomial total cost.
+Each policy pays only on its assigned secrets, with a factor of two
+per block having a unique original string. The new estimate leaves
+open whether these policies recover enough of the genuine response.
+
+[A common secret shift](GSWOneCircular.md#preserving-cancellation-with-a-common-secret-shift)
+preserves the signed average across secrets. Under binary LWE,
+security is equivalent to a probability of at least one half of
+being close to singular at every inverse polynomial precision.
+The general probability bound remains open.
+
+[A signed cancellation across neighboring secrets](GSWOneCircular.md#cancelling-a-walsh-layer-by-averaging-neighboring-secrets)
+removes a chosen Walsh layer together with balls around a bounded
+number of secret-dependent frequencies. It uses an affine table
+matching the genuine key at each secret and its single-bit neighbors.
+The remaining signed sum still needs a bound.
+
+[A common threshold for every affine replacement](GSWOneCircular.md#a-common-threshold-for-every-affine-replacement)
+leaves only secrets where every affine replacement reaches a fixed
+fraction of the original conditional gap on very few assignments.
+One table matches the original at the secret and all its single-bit
+neighbors in any chosen block. [Counting exits across the full secret](GSWOneCircular.md#counting-exits-across-the-full-secret)
+shows that any nonempty set of secrets meeting the threshold under
+at most 2ᵃ affine tables has more than 2(k+1)²(l − a) exiting bit
+flips per member on average for cubic hidden dimension and a ≤ l.
+Bounding the signed mean of the retained gaps remains open.
+
+[Adaptive hidden blocks](GSWOneCircular.md#choosing-a-hidden-block-from-the-full-secret)
+allow the proof to select a binary LWE layout using the full secret.
+There is no extra loss when the exterior bits determine selection of
+each chosen block. [Choosing the strongest replacement](GSWOneCircular.md#choosing-the-strongest-affine-replacement)
+costs at most R(k)(k+1)ᶜ after excluding rare wins from the charge.
+The remaining signed gap covers small replacement responses and
+unstable choices. Its bound is open.
+
+[A uniform bound over all body shifts](GSWOneCircular.md#a-uniform-bound-over-all-body-shifts)
+raises the body interaction cutoff to asymptotically 2(k+1)⁴. Even
+maximizing each low-order contribution separately over all phases
+for each secret, the sum of their magnitudes averages at most 2⁻ᵏ.
+Under binary LWE the remaining signed sum uses only larger interactions
+on secrets that also pass the overlapping block tests. Its bound is open.
+
+[Simultaneous cancellation on overlapping blocks](GSWOneCircular.md#simultaneous-cancellation-on-overlapping-blocks)
+works directly on the original fresh game under binary LWE. It
+removes the contribution of secrets where any chosen high-order
+estimate differs from the true conditional gap by more than half
+its magnitude. Bounding the remaining signed average is open.
+
+[Choosing a list after sampling the exterior](GSWOneCircular.md#choosing-a-list-after-sampling-the-exterior)
+reduces the remaining sum to choose(w,2) steps for w = r − ⌊log₂(k+1)⌋
+at the same binary LWE dimension r. When w ≥ 5(r−w), the proof also
+establishes the exact list size needed for this pointwise approximation.
+The remaining signed sum still requires a computational bound.
+
+[An inner LWE block](GSWOneCircular.md#an-inner-lwe-block) gives a
+dimension tradeoff. Under binary LWE at dimension r ≤ (k+1)³, only
+choose(r,2) signed steps remain in the comparison. The reduction
+keeps the public rows and the full stored view. Using a smaller r
+requires hardness at that dimension. The signed sum remains open.
+
+[Restoring one table entry at a time](GSWOneCircular.md#restoring-one-table-entry-at-a-time)
+proves the comparison for a mixed table. All pairs touching a chosen
+logarithmic set of vertices have genuine weight. Other pairs use the
+sharp affine bound below. The open term is the signed sum of changes
+as the remaining pairs return to genuine weight.
+
+[Sharp affine approximation](GSWOneCircular.md#sharp-affine-approximation)
+raises the intermediate table weight covered by binary LWE to
+2^(r²−3r−h+2). Lean proves that no fixed affine reference satisfies
+the current pointwise error allowance at the genuine weight.
+The full-weight proof needs a different argument.
+
+[Joint mask and body interactions](GSWOneCircular.md#joint-mask-and-body-interactions)
+gives a separate statistical bound for observers reading all bodies
+and adaptively querying fewer than (r⁵−2r³)(r⁴+1) distinct mask entries,
+where r = k+1. An efficient observer can exceed this limit.
+
+[Quartic cutoff using the fresh error distribution](GSWOneCircular.md#quartic-cutoff-using-the-fresh-error-distribution)
+removes all interactions involving at most (k+1)⁴ bodies for every
+observer, with total absolute cost at most 2^(−k) eventually. It also
+proves statistical security through that many adaptive coordinate
+queries with all masks visible. The signed contribution from larger
+interactions in the original key remains open.
+
+[Sensitivity across different exterior bodies](GSWOneCircular.md#sensitivity-across-different-exterior-bodies)
+has squared sum at most q/2 over binary secrets for each fixed
+background. The fresh game reduces under binary LWE to signed changes
+on rows where the actual background has unusually high sensitivity
+relative to the row's squared sum. Their contribution is open.
+
+[Using the fresh noise](GSWOneCircular.md#using-the-fresh-noise-in-the-sensitivity-bound)
+improves the squared sum bound to 2ᵏ for k ≥ 1. At negligible cost
+the proof keeps only rows with fewer than 2^(k+2 floor(√k)+2) R²
+backgrounds reaching a 1/R fraction of the diagonal sensitivity.
+Controlling the aggregate contribution of these rows remains open.
+
+[Large submatrices of one-column responses](GSWOneCircular.md#large-submatrices-of-one-column-responses)
+shows that every remaining change belongs to a large submatrix of
+rank at least two thirds of its order. The signed sum remains open
+for general polynomial-size observers.
+
+[Selecting mask interactions by secret support](GSWOneCircular.md#selecting-mask-interactions-by-secret-support)
+removes all contributions outside a central range of mask-row counts
+at cost at most 2⁻ᵏ per column. Under binary LWE it proves security
+for observers whose mask-row choices depend on all bodies and satisfy
+the stated count bound. Bounding the remaining central interactions
+for general polynomial-size observers is open.
+
+[Interactive access to one mask column at a time](GSWOneCircular.md#interactive-access-to-one-mask-column-at-a-time)
+proves full-weight security under binary LWE for a class of interactive
+observers. For general polynomial-size circuits the remaining term is
+a signed sum of diagonal entries after a separate projection for each
+mask column and setting of the other masks.
+
+[A variable flooding allowance at full weight](GSWOneCircular.md#a-variable-flooding-allowance-at-full-weight)
+raises the proved quadratic weight to 2^(r²−3r−h) for r = k+1,
+t = floor(log₂ r)+1 and h = t floor(log₂ t). It also proves stability
+under perturbations of this size around the genuine table. The gap to
+the required weight 2^(r²−2r) remains open.
+
+[Subset sums with an approximately affine phase](GSWOneCircular.md#subset-sums-with-an-approximately-affine-phase)
+proves the comparison under binary LWE for ordinary tables, bounded
+affine phases and same-secret quadratic products at reduced weight.
+The initial fixed allowance covers weights through 2^(r²−4r−1).
+
+[One subset sum with the triangular table retained](GSWOneCircular.md#one-subset-sum-with-the-triangular-table-retained)
+gives an equivalent remaining condition under binary-secret LWE for
+the original fresh GSW key including its public rows. Lean proves the
+signed average negligible for a uniform table. The bound for a table
+containing products of the same secret bits at full weight remains open.
+
+[An ordinary column beside a disjoint quadratic block](GSWOneCircular.md#an-ordinary-column-beside-a-disjoint-quadratic-block)
+reduces the full stored-key game to resampling one ordinary LWE body in
+a smaller batch with quadratic signals confined to other columns.
+The fixed-offset comparison is proved for affine signals. The quadratic
+auxiliary input still shares the challenge secret.
+
+[Binary LWE for weighted corrections and the later steps](GSWOneCircular.md#binary-lwe-for-weighted-corrections-and-the-later-steps)
+proves security of every sufficiently late stage for polynomial-size
+observers. The comparison still needed for the genuine key averages
+over only the first 3m((k+1)³+k) steps, with m = (k+1)⁵.
+
+[Restoring four products with zero row and column sums](GSWOneCircular.md#restoring-four-products-with-zero-row-and-column-sums)
+reduces the original advantage under binary-secret LWE to a random
+step changing at most four unordered products across all gadget levels.
+Each step preserves their row and column sums. The remaining comparison
+must account for the other products under the same secret.
+
+[Synchronized labels and partitions of the full secret](GSWOneCircular.md#synchronized-labels-and-partitions-of-the-full-secret)
+allows a separate affine phase on each cell of a partition into copies,
+complements and fixed bits. The binary LWE comparison has no loss for
+the number of cells. Products within synchronized groups can remain
+genuine. Bounding the change between groups is open.
+
+[What the partial-cut estimates can prove](GSWOneCircular.md#what-the-partial-cut-estimates-can-prove)
+shows that binary-secret LWE bounds even the best translated cut average
+for every polynomial-size observer. Converting this bound to the genuine
+key using only boundedness of an abstract response function incurs
+exponential loss. The missing step must use additional structure.
+
+[Separate summaries of individual mask columns](GSWOneCircular.md#separate-summaries-of-individual-mask-columns)
+covers observers that can read every mask row. Under binary-secret LWE,
+the proof requires one block where each internal off-diagonal column
+affects the response through at most n−k bits computed from the masks.
+Security for unrestricted polynomial-size observers remains open.
+
+[Absorbing body changes into unread mask entries](GSWOneCircular.md#absorbing-body-changes-into-unread-mask-entries)
+extends the randomized circuit theorem under binary-secret LWE to gate
+budgets eventually below (k+1)⁷ (2(k+1)⁵ − k). The same proof applies
+to larger deterministic circuits with a suitable block of unread rows.
+Security for unrestricted polynomial-size circuits is open.
+
+[Security below a gate budget](GSWOneCircular.md#security-below-a-gate-budget)
+proves security of the original stored GSW key under nonuniform binary
+LWE for randomized two-input circuits with fewer than (k+1)⁷ gates
+eventually. The proof needs no spectral condition. The theorem for
+all polynomial gate budgets remains open.
+
+[Removing large coefficients relative to their cost](GSWOneCircular.md#removing-large-coefficients-relative-to-their-cost)
+gives an automatic cutoff and relaxes the exact cover condition.
+The new bound accounts for coefficient magnitudes and allows cancellation
+inside groups. Proving it for general efficient observers remains open.
+
+[Combining parity classes with matching and endpoint bounds](GSWOneCircular.md#combining-parity-classes-with-matching-and-endpoint-bounds)
+gives one approximation valid at every reflection of the stored key.
+`Band.prune` discards subsets of a chosen parity class with polynomially
+bounded mean price. `Band.security_of_cover` proves security when those
+subsets cover the surviving coefficients. Establishing security for
+arbitrary polynomial-size observers remains open.
+
+[Balancing parity classes with a binary linear code](GSWOneCircular.md#balancing-parity-classes-with-a-binary-linear-code)
+relates the genuine advantage to one scaled parity class chosen after
+the random pair choices. The weighted version allows exponentially many
+classes under a polynomial bound on the Fourier coefficients of the
+weights. The magnitude of the resulting signed sum remains open.
+
+[Choosing endpoint labels separately for every pair](GSWOneCircular.md#choosing-endpoint-labels-separately-for-every-pair)
+groups graph coefficients by vertex parities and proves a cutoff for
+the original advantage under nonuniform binary LWE. The reduction
+allows averaging over which pairs count both endpoints. The remaining
+weighted sum of parity groups is open.
+
+[Grouping coefficients on selected pairs](GSWOneCircular.md#grouping-coefficients-on-selected-pairs)
+allows all completions outside a chosen block to be summed before applying
+the weighted square bound. The resulting approximation applies to the
+original fresh stored key under nonuniform binary LWE. Bounding the
+remaining signed sum inside the block is open.
+
+[Active secret coordinates](GSWOneCircular.md#active-secret-coordinates)
+adds an upper cutoff on distinct first endpoints to the matching and
+lower cutoff estimates. [Weighted squared coefficients](GSWOneCircular.md#weighted-squared-coefficients)
+proves negligible total squared mass with a factor of two for each
+required secret bit under nonuniform binary LWE. The full signed sum
+can still have too many terms for this estimate to establish security.
+
+[Counting distinct assigned endpoints](GSWOneCircular.md#counting-distinct-assigned-endpoints)
+combines the matching requirement with a cutoff on the number of
+distinct endpoints assigned to differing edges. For r = k+1, taking
+both reference graphs empty leaves only graphs with a matching of
+size 2r and more than r ⌊log₂ r⌋ assigned endpoints. The weighted
+sum over those graphs remains open.
+
+[Averaging partitions around a reference graph](GSWOneCircular.md#averaging-partitions-around-a-reference-graph)
+removes every term within c(k+1) edge changes of any chosen graph from
+a weighted approximation to the original stored-key advantage, for each
+fixed natural c. This holds for every polynomial-size observer under
+nonuniform binary LWE. The weighted sum farther away remains open.
+
+[Averaging subsets of parity checks](GSWOneCircular.md#averaging-subsets-of-parity-checks)
+extends the stored-key estimate to polynomially many blocks with a
+weighted remainder. [Matchings in the stored-key Walsh expansion](GSWOneCircular.md#matchings-in-the-stored-key-walsh-expansion)
+shows that only graphs with at least 2(k+1) vertex-disjoint edges can
+contribute to this remainder. The error is negligible under nonuniform
+binary LWE. Bounding the remaining signed sum is open.
+
+[Selecting the crossing pairs](GSWOneCircular.md#selecting-the-crossing-pairs)
+allows arbitrary initial reflections and a separate choice for each
+crossing pair. [Walsh coefficients indexed by graphs](GSWOneCircular.md#walsh-coefficients-indexed-by-graphs)
+uses this to remove prescribed degree parities on logarithmically many
+possibly overlapping blocks under nonuniform binary LWE. The original
+advantage is approximated by the absolute signed sum of the surviving
+coefficients. Bounding this sum for all efficient observers remains open.
+
+[Simultaneous cutoffs and even weights](GSWOneCircular.md#simultaneous-cutoffs-and-even-weights)
+extends the cutoff to any fixed number of centers. Under nonuniform
+binary LWE, `Ball.Many.even_approximation` reduces the genuine stored-key
+advantage to a weighted sum over even frequencies away from both ends
+of the Hamming weight range. Negligibility of this sum remains open.
+
+[A Walsh cutoff around any center](GSWOneCircular.md#a-walsh-cutoff-around-any-center)
+applies to every polynomial-size stored-key observer under nonuniform
+binary LWE. `Slice.Ball.approximation` approximates the original advantage
+by the absolute value of a weighted sum outside a chosen Hamming ball.
+Proving this remaining signed sum negligible is open.
+
+[A uniform public matrix target](GSWOneCircular.md#a-uniform-public-matrix-target)
+gives a simulation route for the full interval game. `Target.transfer`
+converts approximate solutions for an independent uniform matrix target
+to nonzero relations with the same success lower bound and n additional
+units of budget. `Target.circular` requires a successful solver and the
+binary LWE bounds for the induced tests. Efficient construction and
+test complexity remain open.
+
+[Sampling targets with a hidden binary solution](GSWOneCircular.md#sampling-targets-with-a-hidden-binary-solution)
+gives short solutions for all targets except on a fraction at most 2⁻ᵏ
+of first masks. `Planted.circular` permits testing the solver on targets
+generated from hidden binary witnesses. The statistical cost is at most
+2⁻ᵏ. Efficient search and the induced binary LWE test bounds remain open.
+
+[Circuit cost of the real branch](GSWOneCircular.md#circuit-cost-of-the-real-branch)
+accounts for the compiler interface, noise and secret randomization.
+`IntervalCover.Circuit.Gates.circular` uses one binary LWE hardness
+hypothesis at a polynomial sample count. The decoder result below
+supplies its validator circuit bound.
+
+[Checking every stored column and counting votes](GSWOneCircular.md#checking-every-stored-column-and-counting-votes)
+derives the complete validator bound from a joint candidate decoder
+bound. Lean checks the polynomial cost of the vote calculation.
+
+[Joint distribution of the randomized decoder](GSWOneCircular.md#joint-distribution-of-the-randomized-decoder)
+proves the decoder and validator bounds for every polynomial-size
+stored-key observer. `Gates.Decode.circular` leaves two obligations
+under binary LWE. The planted solver must succeed with inverse
+polynomial probability, and its entire helper plan must have
+polynomial circuit cost.
+
+[From a single trial to the complete helper plan](GSWOneCircular.md#from-a-single-trial-to-the-complete-helper-plan)
+proves the cost of trial selection, pair permutations, gadget
+amplification and all output columns. `Gates.Plan.circular` reduces the
+helper cost obligation to the acceptance and correction circuits for
+one certificate trial.
+
+[Computing high-digit corrections with modular circuits](GSWOneCircular.md#computing-high-digit-corrections-with-modular-circuits)
+derives the correction bound from circuits for the high digits modulo q.
+Lean verifies the exact integer acceptance inequality and the circuit
+for each modular discrepancy entry.
+
+[Acceptance from modular coefficients alone](GSWOneCircular.md#acceptance-from-modular-coefficients-alone)
+proves the full acceptance and correction circuit bounds for centered
+helper certificates. Every originally passing trial still passes.
+`Gates.Accept.circular` requires planted solver success and polynomial
+circuits for generating the modular coefficients. These requirements
+jointly contradict the binary LWE assumption by
+[`Barrier.exclude`](GSWOneCircular.md#why-the-public-coefficient-route-fails-under-binary-lwe).
+
+[Circuit cost of row elimination and coefficient assembly](GSWOneCircular.md#circuit-cost-of-row-elimination-and-coefficient-assembly)
+proves polynomial cost for choosing pivots, computing odd inverses,
+forming the starting tensor and combining it with the matrix and
+rounded coordinates. `Gates.Elimination.circular` requires planted
+solver success and circuit bounds for the relation matrix and the
+integer quotients reduced modulo q.
+
+[Matching grouped rectangle sums](GSWOneCircular.md#matching-grouped-rectangle-sums)
+gives a sufficient search problem on independent bits with ordinary
+integer totals. Lean proves that a collision exists on every input for
+k positive. `Rectangle.circular_of_counts` reduces the full interval
+game to finding any bounded table matching supplied totals on a random
+instance and to the induced binary LWE bounds. Efficient construction
+and the complexity of those tests remain open.
+
+[Approximate relations at a polynomial helper modulus](GSWOneCircular.md#approximate-relations-at-a-polynomial-helper-modulus)
+allow a bounded residual and reduce the public search modulus to a
+polynomial while keeping the original fresh GSW modulus. For the square
+case `Divisor.every` proves that solutions exist for all inputs at an
+explicit polynomial budget. Efficient construction and complexity bounds
+for the induced binary LWE tests remain open.
+
+[One relation on independent uniform masks](GSWOneCircular.md#one-relation-on-independent-uniform-masks)
+now suffices for the full fresh stored-key reduction at the reusable
+interval parameters. `Tensor.Frame.Uniform.circular` includes the transfer
+to remixed masks, assembly with polynomial-size nonuniform advice and the
+error budget. An efficient single-relation algorithm and efficiency of
+the induced binary LWE tests remain open.
+
+[Computing the starting tensor](GSWOneCircular.md#computing-the-starting-tensor)
+reduces the public search to a matrix of short relations. The starting
+coefficients are computed by modular elimination with at most 2⁻ᵏ loss.
+[Lifting individual relations](GSWOneCircular.md#lifting-individual-relations)
+shows how one successful relation search on remixed masks can produce a
+relation outside a prescribed hyperplane with at most eightfold probability
+loss under the stated coverage and sampling conditions.
+
+[Rounding relations between mask products](GSWOneCircular.md#rounding-relations-between-mask-products)
+gives a direct simulator for the fresh sampler with reusable interval
+parameters, conditional on finding short public relations. Lean proves
+that a single full-rank matrix of such relations exists for every target
+on the same masks except with probability at most 2⁻ᵏ eventually.
+Efficient construction and the induced binary LWE bounds remain open.
+
+[Full-key cuts with partially random labels](GSWOneCircular.md#full-key-cuts-with-partially-random-labels)
+allow any fixed labels outside the hidden block, including changes to
+products crossing its boundary. Under nonuniform binary LWE,
+`Slice.secure_of_projection` proves security when the Walsh spectrum of
+the averaged cut response has polynomially many restrictions on one
+block. Bounding the remaining signed sum for general circuits is open.
+
+[Public reflections across a cut](GSWOneCircular.md#public-reflections-across-a-cut)
+reduce the original advantage to an acceptance change on the genuine
+stored key. The transformation uses public gadget entries and independent
+random bits. Under nonuniform binary LWE, `Switch.secure_of_cover` proves
+security when only polynomially many distinct observer functions arise
+from the cuts. The unrestricted case remains open.
+
+[One direction of a random cut](GSWOneCircular.md#one-direction-of-a-random-cut)
+preserves all but at most d²/8 unordered hidden pairs on each draw.
+Under nonuniform binary LWE, `Directed.approximation` reduces the full
+advantage to the signed average change when restoring these pairs.
+Bounding that change for unrestricted circuits remains open.
+
+[Randomizing selected pairs](GSWOneCircular.md#randomizing-selected-pairs)
+gives an exact affine simulation for an intermediate game. Under
+nonuniform binary LWE, `PairSplit.adaptive` reduces the original game
+to restoring the products selected by a rule from a polynomial list.
+One rule affects only pairs with unequal hidden bits. Proving that
+restoration has negligible effect for general circuits remains open.
+
+[Local mask translation](GSWOneCircular.md#local-mask-translation)
+combines the rounding argument with nonuniform binary LWE. For every
+polynomial-size observer, only the change from a list of candidate shifts
+to the true shift on high internal columns remains. The list may be
+polynomial in size and its index may depend on the secret. Bounding this
+change for general circuits remains open.
+
+[Common mask translation](GSWOneCircular.md#common-mask-translation)
+reduces the full game to a signed change on a homogeneous LWE batch.
+Lean proves statistical security when the observer sees all bodies, all
+public masks, all mask-row differences and the low bits of every mask.
+For unrestricted circuits the translation depends on the hidden secret.
+Bounding its effect from binary-secret LWE remains open.
+
+[Alternating large totals](GSWOneCircular.md#alternating-large-totals-across-block-sizes)
+sharpen the necessary condition for a non-negligible advantage. Under
+nonuniform binary LWE, `Circuit.large_alternations` requires more than
+(k+1)/24 distinct interaction orders with alternating signs and signed
+magnitudes above 2ʲ at order j, for every replacement string infinitely
+often. Ruling this out for general polynomial-size circuits remains open.
+
+[Averaging blocks and cancelling exceptional orders](GSWOneCircular.md#averaging-blocks-and-cancelling-exceptional-orders)
+allows a logarithmic number of arbitrarily large signed order totals.
+Under nonuniform binary LWE, `Circuit.necessary_orders` proves that
+non-negligible advantage would force many large totals simultaneously
+for every replacement string infinitely often. Excluding this case
+for general polynomial-size observers remains open.
+
+[Chebyshev extrapolation](GSWOneCircular.md#chebyshev-cutoff-inside-any-chosen-block)
+raises the full message cutoff to (k+1) floor(log₂(k+1)) under
+nonuniform binary LWE. `Circuit.window_iff` gives a second choice
+of studying interactions entirely within a smaller block while keeping
+all exterior controls genuine. The retained signed sum remains open.
+
+[Interactions between control messages](GSWOneCircular.md#explicit-cutoff-for-interactions-between-control-messages)
+are reduced to orders above k by `Circuit.conditional_tail` under
+nonuniform binary LWE. `Circuit.tail_iff` connects their signed average
+to the original game. `secure_of_approximation` supplies a sufficient
+condition whose proof for general polynomial-size circuits remains open.
+
+[Fixed translations](GSWOneCircular.md#fixed-translations-under-a-shared-hidden-secret)
+are covered by `Circuit.uniform_square` under nonuniform binary LWE.
+The mean squared change in acceptance is negligible for each fixed shift.
+[Secret-selected affine phases](GSWOneCircular.md#secret-selected-affine-phases-and-the-genuine-key)
+extend this to a polynomial list. `Circuit.incident_secure` covers all
+internal products touching a selected set of ℓ bits when 2^ℓ is polynomial.
+`Circuit.uniform_remainder` relates the genuine key advantage to the
+effect of restoring the remaining quadratic products. Bounding that
+effect remains open.
+
+[The Boolean circuit reduction](GSWOneCircular.md#boolean-circuit-reduction-for-the-existing-stored-key)
+proves the gate bound for the fixed-advice block test, including storage
+and both observer calls. Under polynomial-size nonuniform binary LWE
+hardness, `Circuit.secure_iff` leaves the average residual diagonal for
+deterministic polynomial-size observers open. The original uniform
+sampler's running time is a separate question.
+
+[Fixed advice for the narrow binary LWE test](GSWOneCircular.md#fixed-advice-for-the-narrow-binary-lwe-test)
+reduces the randomized block test to two fixed translations and at most
+two observer calls. Lean proves the coordinate wiring, polynomial advice
+length and advantage comparison. This alternative uses a nonuniform LWE
+hypothesis. The residual diagonal remains open.
+
+[Local message restrictions](GSWOneCircular.md#cancelling-all-local-message-restrictions-together)
+can be removed simultaneously up to a growing cutoff under the block
+LWE test hypothesis. The remaining rows cancel exactly against adaptive
+message queries up to this cutoff. Their average diagonal for unrestricted
+observers remains open.
+
+[Projecting the conditional acceptance matrix](GSWOneCircular.md#projecting-the-conditional-acceptance-matrix)
+bounds the contribution of any subspaces of polynomial average dimension
+under the existing binary LWE test hypothesis. The remaining diagonal
+is open. [The density bound](GSWOneCircular.md#cost-of-preserving-every-hidden-bit)
+has exponential second-moment cost when the shuffle must preserve every bit.
+
+[Conditioning the block shuffle](GSWOneCircular.md#preserving-a-finite-summary-of-the-secret)
+preserves any secret summary with polynomially many possible values,
+including a logarithmic number of selected message bits. The same
+binary LWE test controls the difference from zero. Bounding the
+difference from the original order remains open.
+
+[Reordering intact controls](GSWOneCircular.md#reordering-intact-controls)
+reduces the shuffled-key comparison with zero to a binary LWE test.
+The [block reduction](GSWOneCircular.md#shuffling-only-a-hidden-block)
+keeps all but (k+1)³ of the 2(k+1)⁵ controls in their original places.
+The [pair comparison](GSWOneCircular.md#holding-a-pair-in-place-while-shuffling-its-surroundings)
+bounds the absolute swap effect with the surrounding block shuffled.
+Equal bits cancel exactly. The remaining dependence on the surrounding
+order remains open. The fresh GSW generator and correctness parameters
+are unchanged.
+
+[Rescaling alternative weights](GSWOneCircular.md#rescaling-alternative-weights)
+adds a polynomial scalar search and compares two full proposals.
+Lean verifies that the original threshold is preserved and gives a
+sufficient score bound for other weights. The required hit probability
+on uniform masks and the test efficiency proof remain open.
+
+[Signed witnesses](GSWOneCircular.md#signed-witnesses-for-every-first-column)
+exist simultaneously for every shared first mask and target pair
+except on at most 2⁻ᵏ of uniform tails of length n log₂ q + 2k.
+Lean connects approximation against signed single-row matrices to
+the fresh-key game. Finding a competitive proposal efficiently and
+justifying the running time of the LWE tests remain open.
+
+[Fixed-pair shared-factor search](GSWOneCircular.md#fixed-pair-search-on-uniform-masks-with-a-shared-factor)
+uses independent retries with a common first mask. Lean verifies an
+exact columnwise optimizer for the linear charge given the effective
+matrix. The open estimate is inverse-polynomial success for a fixed
+pair conditional on all but 1/(2n²) of the first masks. Efficient
+selection of effective matrices and product digits is unresolved.
+
+[Shared-scalar simulation](GSWOneCircular.md#one-shared-scalar-across-the-entire-correction-table)
+allows all linear correction matrices to contain a term a dᵀ with
+one unrestricted a shared across the key. One polynomial grid of
+guesses suffices. A finite example separates the certificate checks.
+Efficient construction with inverse-polynomial joint success remains open.
+
+[Two split-count cutoffs](GSWOneCircular.md#linear-cutoffs-at-both-ends-of-the-split-counts)
+use a single binary LWE test at dimension m³ for m = k+1. Under
+the test hypothesis, the fresh GSW game reduces to a weighted sum
+over split counts from m to m⁵−floor(sqrt(m²/2)). Its negligibility
+for efficient observers and the test's efficiency remain open.
+
+[Exact split sets](GSWOneCircular.md#squared-sums-for-exact-split-sets)
+can be grouped before applying Walsh Parseval. A doubled binary LWE
+test at dimension (k+1)⁵ bounds the resulting second moment and
+removes a growing range of nearly full split sets. Together with the
+paired test, this leaves the signed sum over the middle split counts.
+That sum remains open for general efficient observers.
+
+[Paired disagreement](GSWOneCircular.md#shared-guesses-and-paired-disagreement)
+adds a linear cutoff to both ends of the disagreement range. At
+m = k+1 the paired reduction uses a single m³-dimensional binary LWE
+test. A uniform negligible estimate on at most (m+1)²(m⁵+1) signed
+class totals would suffice. That estimate is open.
+
+[A growing cutoff on both guesses](GSWOneCircular.md#a-growing-cutoff-on-both-guesses)
+uses one binary LWE test at dimension 2(k+1)³ and the original column
+count. Only the weighted sum touching at least floor(sqrt(k+1)) row
+groups on one guess and as many column groups on the other remains.
+The estimate for unrestricted efficient observers is open.
+
+[Two independent guesses](GSWOneCircular.md#two-independent-guesses-on-the-complete-stored-key)
+give the exact GSW signal whenever either guess is correct. Under the
+concrete doubled binary LWE test bound, `Rectangle.circular_iff` leaves
+only the signed Walsh sum omitted on both sides. The remaining estimate
+for general efficient observers is open.
+
+[Random reversible plans](GSWOneCircular.md#random-plans-and-response-frequency)
+reduce the fresh stored-key game to one doubled binary LWE test and
+the squared GSW response on cases where too few seeds yield a comparable
+absolute response. The efficiency and response frequency of a suitable
+plan family remain open.
+
+[A shared Hamming-weight guess](GSWOneCircular.md#a-shared-weight-guess-and-independent-fixed-pair-trials)
+permits arbitrary row offsets in the mixed residual and cancels every
+pair involving one pivot. `WeightTicket.circular_of_choice` needs an
+efficient public search passing for one fixed pair with inverse-polynomial
+probability at the reusable interval parameters, plus its binary LWE
+tests. A finite example separates the check from `Mixed.Valid`.
+
+[Public subset sums](GSWOneCircular.md#subset-sums-of-the-stored-public-rows)
+give a degree-two update with bounded noise at the native parameters.
+Even with every secret coordinate hidden, `Mix.unavailable_le` bounds
+the probability of no passing subset collection by n M 2⁻ᵏ.
+`Mix.circular` still needs efficient selection with negligible failure
+on feasible tables and hardness for its induced binary LWE test.
+
+[Automatic affine fitting](GSWOneCircular.md#fitting-all-layers-from-one-weight-two-table)
+constructs the corrections for every Hamming weight from a single
+public-row update. `Layer.Fit.circular_of_inner` leaves the weight-two
+comparison for hidden pairs, the update noise bound and the doubled
+binary LWE test. No efficient update satisfying all three is known here.
+
+[Hamming-layer checks](GSWOneCircular.md#local-checks-on-a-hamming-layer)
+reduce uniform control of a quadratic phase error on one layer to at
+most (d²+1)² probes. `Layer.circular` gives a full-game bound under
+the doubled LWE test and negligible average check failure. Constructing
+efficient updates that pass on typical masks remains open.
+
+[Post-update flooding](GSWOneCircular.md#flooding-after-a-reversible-update)
+removes correlated narrow errors at negligible cost for simultaneous
+body copies, including repeated use of one source. `Copies.circular_iff`
+reduces the remaining comparison to fresh independent noise under a
+concrete doubled binary LWE test. Matching the fixed gadget coefficients
+with efficient simulations remains open.
+
+[Reversible simulations](GSWOneCircular.md#reversible-simulations-with-fixed-complementary-masks)
+can mix LWE masks and bodies. `Transport.Update.transform` preserves
+the uniform mask law conditional on the secret and errors. The original
+game still needs an efficient collection satisfying the acceptance
+comparison in `Transport.of_bracket`.
+
+[Exact affine simulation has a sharp agreement bound](GSWOneCircular.md#sharp-limits-of-exact-affine-simulation).
+For each complementary assignment at most d+1 hidden strings match the
+full phase. Tangent guesses attain this bound. The energy decomposition
+also identifies the limitation of the single-bit argument. These are
+limits on proof techniques. Security of the original game remains open.
+
+[Two-bit corrections](GSWOneCircular.md#the-correction-for-two-incorrect-bits)
+make the second reweighting exact before truncation. Under the same LWE
+test, `Spectrum.circular_iff_two` leaves the signed difference between
+the surviving Walsh sum and the explicit two-bit correction open.
+
+[Single-bit cancellation](GSWOneCircular.md#cancellation-from-a-single-incorrect-bit)
+gives one exact identity per hidden coordinate and secret. Under the
+same narrow LWE test, `Spectrum.circular_iff_degree` removes one chosen
+positive degree by reweighting the remaining terms. Their signed sum
+is open for unrestricted efficient observers.
+
+[A growing Walsh degree cutoff](GSWOneCircular.md#removing-a-growing-range-of-walsh-degrees)
+removes every fixed degree eventually under one doubled narrow LWE test.
+`Mask.Menu.Guess.Spectrum.cutoff` leaves the signed sum of intermediate
+magnitudes above the degree cutoff open for general efficient observers.
+
+[Uniform guesses conditioned on mismatch sets](GSWOneCircular.md#conditioning-uniform-guesses-on-mismatch-sets)
+use one doubled narrow LWE batch. `Mask.Menu.Guess.circular_iff_middle`
+isolates the signed change caused by perturbing products inside a
+uniform set of half the hidden coordinates. This change is still open.
+
+[Secret-dependent simulation choices](GSWOneCircular.md#choosing-a-simulation-separately-for-each-secret)
+are covered by one narrow binary LWE test with twice the column count.
+`Mask.Menu.of_bracket` leaves two one-sided inequalities for the real
+acceptance probability. Establishing them in general remains open.
+
+[Exact cancellation on translated bodies](GSWOneCircular.md#exact-cancellation-on-translated-bodies)
+characterizes the kernel of the block differences. `Pool.of_approximation`
+permits a separate approximation for each mask and secret without a rank
+bound. The unrestricted efficient-observer case remains open.
+
+[Product-specific block choices](GSWOneCircular.md#choosing-a-different-block-for-each-product)
+are valid for a single pooled test by `Mask.Block.Pool.of_selected`.
+The scaled statistical loss per pair cannot increase. Negligibility
+for arbitrary efficient observers is still open.
+
+[Pooling overlapping block simulations](GSWOneCircular.md#pooling-overlapping-block-simulations)
+gives one narrow binary LWE test with polynomial loss for logarithmically
+many blocks. `Mask.Block.Pool.circular_iff` leaves the mixed residual
+open for general efficient observers. `Pool.of_pairs` applies the pair
+bounds to the observer after all block differences.
+
+`Mask.Block.PairRank.bound` controls the block residual by
+[separate rank and mean-square estimates for individual products](GSWOneCircular.md#a-separate-rank-and-mean-square-for-each-product).
+`PairRank.of_each` uses the same single narrow binary LWE test. The
+local estimate for arbitrary efficient observers is still open.
+
+`Mask.Block.finite` restricts the [rank calculation to the omitted products inside a block](GSWOneCircular.md#restricting-the-change-rank-to-one-block).
+The binary LWE challenge has dimension d while the statistical bound
+retains the full 2^n denominator. The weighted rank condition in
+`Mask.Block.of_weight` is open for unrestricted efficient observers.
+
+`Mask.Shear.weighted_bound` weights the change rank by the
+[mean square of the quadratic changes](GSWOneCircular.md#weighting-changes-by-their-mean-square).
+`Mask.Shear.circular_iff_middle` removes [both extreme ranges of directional power](GSWOneCircular.md#removing-both-extreme-ranges-of-directional-power)
+without any rank hypothesis. The signed sum in the intermediate range
+remains open under the single narrow binary LWE test bound.
+
+`Mask.Shear.of_change_rank` combines [one narrow binary LWE test with the rank of quadratic changes](GSWOneCircular.md#combining-mask-translation-with-the-rank-of-quadratic-changes).
+Components invariant under the quadratic shifts may have arbitrary
+rank. The signed response to those shifts remains open for general
+efficient observers.
+
+`Mask.subspace_iff` removes [any fixed body subspace](GSWOneCircular.md#projection-onto-a-body-subspace)
+of dimension r with r · 2^k ≤ 2^n eventually. `Mask.of_interactive`
+proves statistical security for [interactive queries](GSWOneCircular.md#interactive-queries-to-masks-and-bodies)
+satisfying the same bound on leaf count. The unrestricted orthogonal
+component remains open.
+
+`Mask.remove` proves [statistical cancellation over the actual masks](GSWOneCircular.md#orthogonality-over-the-actual-mask-matrix)
+for any L-valued mask summary and all ciphertext bodies, with error
+sqrt(L / 2^n). `Mask.of_compressed` proves security when the observer
+factors through such a summary with L · 2^k ≤ 2^n eventually. The
+unrestricted residual in `Mask.circular_iff` remains open.
+
+`Tangent.Path.Block.Curve.finite` proves [polynomial cancellation on adaptive scalar paths](GSWOneCircular.md#adaptive-cancellation-on-the-scalar-path)
+with the same projected binary LWE test. `Curve.mean_bound` allows
+approximation after averaging. Bounding the remaining high-order
+difference for general efficient observers is open.
+
+`Tangent.Path.Block.Pooled.finite` gives a [finite stored-key bound](GSWOneCircular.md#a-finite-stored-key-bound-from-one-projected-test)
+using one binary LWE test, a negligible statistical term and the adaptive
+suffix residual. The test can project away logarithmically many more
+coordinates at polynomial cost. The residual and uniform running time
+remain open.
+
+`Tangent.Path.Block.circular_iff` permits [adaptive stage selection](GSWOneCircular.md#sharing-a-sampled-prefix-across-both-trials)
+through stage n−h with a linear loss on the squared gap under a
+dimension-h binary LWE bound. The comparison for the hidden suffix
+remains open.
+
+`Tangent.Formula.realization` verifies a [polynomial-size modular arithmetic network](GSWOneCircular.md#arithmetic-cost-of-triangular-preprocessing)
+for the triangular branch of the combined fair-bit test. This covers
+the sampled offset's application, recycling, gadget corrections and
+noise addition. Uniform bit complexity and the scalar gap remain open.
+
+`Tangent.Fair.circular_iff_remaining` gives a [combined fair-bit test](GSWOneCircular.md#combined-fair-bit-test-for-the-logarithmic-prefix)
+for the logarithmic prefix using at most two observer calls and
+2M + 2N binary LWE samples at the original dimension. Its random-bit
+overhead is polynomial. The remaining scalar comparison and deterministic
+running time are open.
+
+`Tangent.Fair.circular_iff` verifies [polynomial fair-bit budgets](GSWOneCircular.md#fair-bit-preprocessing-at-the-original-dimension)
+for the two full-dimensional LWE tests in the shared-vector reduction.
+The tests preserve the original advantages exactly. Deterministic
+running time and the scale comparison remain open.
+
+`Tangent.Calls.challenge_bound` verifies [at most four stored-key observer calls](GSWOneCircular.md#calls-to-the-stored-key-observer)
+for the logarithmic-prefix test. Each remaining comparison branch uses
+at most one. Local computation time remains unverified.
+
+`Tangent.Path.Initial.circular_iff` removes [a logarithmic prefix of the scalar path](GSWOneCircular.md#a-logarithmic-prefix-at-the-original-dimension)
+using a single full-dimensional binary LWE bound. The proof controls
+squared gaps before averaging over the secret and shift. The remaining
+averaged scalar comparison is open.
+
+`Tangent.Path.circular_iff` uses [one comparison per shared scalar](GSWOneCircular.md#removing-one-scalar-at-a-time)
+and one binary LWE test in dimension h, including the choice h = n.
+The h−1 comparisons have a common averaged gap. Bounding that gap
+with the correlated background intact remains open.
+
+`Tangent.Digit.Suffix.circular_iff` [removes the first n−h comparisons](GSWOneCircular.md#simulating-the-first-digit-comparisons)
+at scale zero under an additional binary LWE test in dimension h.
+The final h comparisons there and all later scales remain open.
+
+`Tangent.Digit.circular_iff` reduces the averaged scale gap to
+[one binary digit of a shared random vector](GSWOneCircular.md#one-binary-digit-of-the-shared-vector).
+Only product rows touching the chosen coordinate change. Bounding this
+advantage in the presence of the correlated background remains open.
+
+`Tangent.Joint.circular_iff` [combines both LWE tests](GSWOneCircular.md#one-binary-lwe-challenge-for-both-branches)
+for the full stored key into one binary LWE challenge at the original
+dimension. The joint advantage is exactly one quarter of the sum of
+the squared advantages. The averaged consecutive-scale gap remains open.
+
+`GridRecursion.recursion` and `Lines.suppressed` prove [exponential suppression of line weights](GSWOneCircular.md#positive-recursion-and-exponential-suppression).
+`Lines.circular_iff_dense` isolates interactions above p²/(13t) lines
+for t = (floor(log₂(k+1))+1)², conditional on the two LWE bounds
+and a cumulative signed sum estimate. This estimate and the dense
+contribution remain open.
+
+`Lines.circular_iff_many_pairs` uses [finite-field lines](GSWOneCircular.md#blocks-from-lines-over-a-prime-field)
+to eliminate every triangular interaction with fewer than p distinct
+pairs, where p exceeds floor(sqrt((k+1)⁵)). The higher signed sum
+remains open. With the same blocks, `Lines.circular_of_paths` proves
+security for adaptive paths using at most (k+1)⁵ distinct pairs under
+the indicated binary LWE bounds.
+
+`BodyGrid.Cover.proper_mass` proves [simultaneous control over all proper block supports](GSWOneCircular.md#simultaneous-bounds-for-logarithmically-many-blocks)
+when 2^N is polynomially bounded, under two narrow binary LWE bounds.
+This discharges the lower-coverage estimate in that range. The remaining
+signed contribution touches every candidate block.
+
+`BodyGrid.Power.circular_of_coverage` proves a [repeated erasure reduction](GSWOneCircular.md#repeated-erasures-and-the-fraction-of-blocks-touched)
+on the original stored key. For any fixed coverage threshold below one
+it suffices to bound cumulative signed sums polynomially below the
+threshold and negligibly above it, under the indicated binary LWE tests.
+For general polynomial block counts both estimates remain open.
+
+`BodyGrid.circular_iff_remainder` combines [block erasure and statistical truncation](GSWOneCircular.md#block-erasure-on-the-original-stored-bodies)
+for the original fresh key. Under two narrow binary LWE bounds only
+the signed sum involving more than (k+1)³ bodies and at least r touched
+blocks remains open.
+
+`Internal.Shuffle.circular_of_levels` proves a [signed threshold criterion](GSWOneCircular.md#cancellation-in-the-shuffle-weights)
+for the full fresh GSW key. Every normalized shuffle weight is bounded
+by the matching probability bound. The two remaining signed estimates
+for efficient observers are open.
+
+`Pair.Refresh.Block.Quartic.native_bound` and `relative_bound` reduce
+the full stored-key game to [a fixed pair in dimension 2(k+1)⁴](GSWOneCircular.md#fixed-pair-approximation-on-a-smaller-secret-block).
+The main LWE bound uses that smaller dimension. The fixed-pair solver
+meeting the new error threshold remains open.
+
+`Pair.Refresh.logarithmic` proves a [logarithmically relaxed fixed-pair threshold](GSWOneCircular.md#independent-trials-for-unobservable-pair-errors)
+using disjoint helper blocks and public bit flips under one secret. The
+solver meeting this threshold remains to be constructed.
+
+`Corner.interval_bound` gives a [full fresh-key bound using two blocks](GSWOneCircular.md#counting-all-independent-mismatch-sets)
+with the statistical noise loss outside the counting multiplier. The
+squared-advantage term retains a factor 4 · 2^d / (d+1).
+
+`Corner.vertex_cost` reduces the loss to 2^v for [a vertex cover of size v](GSWOneCircular.md#sharing-secret-coordinates-across-restored-pairs).
+One coordinate can restore all its incident pairs with loss two.
+Taking every pair still costs 2^(d−1) in this reduction.
+
+`Corner.exact_cost` and `Corner.necessary` establish the sharp factor
+2^m for [restoring m prescribed pivots](GSWOneCircular.md#restoring-a-prescribed-list-of-pivots)
+by exact signed combinations of independent table laws at even modulus.
+The full list incurs exponential loss.
+
+`Corner.circular_iff_quarter` reduces the fresh stored-key game to
+[an independent signed shift on each pivot with probability 1/4](GSWOneCircular.md#independent-signed-shifts-on-the-pivots)
+under two explicit binary LWE bounds. The joint effect on an arbitrary
+efficient observer remains open.
+
+`Orbit.circular_iff_pivots` isolates the [remaining joint distribution claim](GSWOneCircular.md#separating-the-quadratic-terms) for the original fresh key under two explicit binary LWE bounds. Proving the pivot replacement from binary LWE remains open.
+
+`Avoid.circular_of_sparse` reduces [adaptive runs with an untouched block](GSWOneCircular.md#adaptive-runs-with-an-untouched-block)
+to explicit binary LWE tests. The observer can read all public rows and
+can leave different blocks untouched on different paths. The gap on runs
+touching every candidate block remains open.
+
+`Sketch.low_mass` bounds the total absolute contribution of
+[body interactions of order at most (k+1)³](GSWOneCircular.md#body-interactions-for-unrestricted-observers)
+by 2^(−k) eventually for every observer. The higher-order signed sum
+remains open. `Sketch.circular_adaptive` proves statistical security for
+[adaptive body queries](GSWOneCircular.md#adaptive-body-observations)
+up to the same depth from a fixed library of at most 2ᵏ additive maps.
+
+`Sketch.circular` proves [statistical security for additive body observations](GSWOneCircular.md#statistical-security-for-additive-body-observations)
+in the full fresh game. The observer may see every mask and up to (k+1)³
+fixed additive combinations of all bodies. Unrestricted observers remain open.
+
+`Sidon.short_batch` proves an [information-theoretic limit on simultaneous affine corrections](GSWOneCircular.md#how-many-secrets-can-share-one-correction-table).
+For 2W ≤ q and 4T < W, at most n/5 − k bits of helper bodies give
+success at most 2^(1−k). Larger helper batches and distributional
+reductions remain open.
+
+`Hint.Project.Weight.necessary` and `sufficient` characterize the
+[residual constraints for a Hamming weight guess](GSWOneCircular.md#what-guessing-the-hamming-weight-buys)
+up to a factor of six and one unit of rounding. These local lemmas leave
+the efficient construction of mixed coefficients open.
+
+`Hint.Project.circular_of_fits` [constructs all multipliers from three coordinates](GSWOneCircular.md#constructing-the-multipliers-from-three-coordinates)
+for bounded projections with three unit entries equal to one.
+The projection and mixed data must still admit a sufficiently accurate
+joint fit with inverse-polynomial probability.
+
+`Hint.Project.circular_of_projection` allows [one exact equation chosen
+from the helper transcript](GSWOneCircular.md#choosing-an-exact-equation-from-the-helper-transcript).
+The guessing cost is polynomial even for a large divisor. Constructing an
+efficient search with inverse-polynomial joint success remains open.
+
+`Hint.Blocks.circular_of_common_gram` allows [independent retries with a
+shared exact column](GSWOneCircular.md#retrying-with-one-shared-exact-column).
+On an inverse-polynomial fraction of common seeds, each pair needs
+inverse-polynomial conditional success. Constructing the search remains open.
+
+`Hint.Gram.Moment.circular` uses [a fourth-moment bound](GSWOneCircular.md#fourth-moments-for-public-mask-trials)
+for mixed certificates selected from public masks. It allows a 1/n²
+tail over secrets and a separate 1/n² probability of exhausting all
+trials. An efficient search with inverse-polynomial pass probability
+and the induced binary LWE hardness bounds remain open.
+
+`Hint.Gram.Moment.Balance.circular` computes the
+[optimal split for the fourth moment](GSWOneCircular.md#computing-the-optimal-split-for-the-fourth-moment)
+from finite mixed coefficients. The remaining search needs to supply
+only product and linear residues. The pass rate and efficiency required
+for binary LWE security remain open.
+
+`Hint.Gram.Moment.Divisor.circular` reduces the same stored-view game to
+[a quadratic search at a polynomial modulus](GSWOneCircular.md#a-quadratic-search-at-a-polynomial-modulus).
+The public masks project exactly to uniform, and every passing matrix
+lifts to a fourth-moment certificate. The probability that some pair
+or weight lacks a solution is at most 2⁻ᵏ eventually. Efficient selection
+and the induced binary LWE bounds remain open.
+
+`Hint.Gram.Moment.Divisor.Shear.circular` converts
+[a qualifying diagonal entry into a prescribed product](GSWOneCircular.md#from-a-diagonal-entry-to-a-prescribed-product)
+by enumerating row swaps and additions at the auxiliary modulus d.
+It loses a factor of at most n d in success probability. The diagonal
+search and efficiency of the induced tests remain open.
+
+`Hint.Gram.Moment.Divisor.Row.circular` permits
+[nonzero errors after a row correction](GSWOneCircular.md#allowing-errors-after-a-row-correction).
+It includes the diagonal criterion and searches both positions,
+a unit scale and an additive coefficient. The loss is at most n²d².
+Finding efficient proposals with the required success rate remains open.
+
+`Hint.Gram.Moment.Divisor.Row.Fixed.circular` uses
+[one nonuniform correction per parameter](GSWOneCircular.md#one-correction-per-security-parameter)
+and one proposal call per block with the same success guarantee.
+`Fixed.efficient` proves polynomial Boolean gate overhead for preparing
+the proposal input directly from binary LWE rows. The proposal itself
+and the remaining test circuits still require efficiency proofs.
+
+`IntervalCover.Circuit.proposal_circular` uses
+[one binary LWE assumption for both branches](GSWOneCircular.md#one-binary-lwe-assumption-for-both-branches).
+The zero branch and polynomial sample bound are proved. The real branch
+still needs inverse-polynomial proposal success and a polynomial circuit
+bound for the complete test.
+
+`Hint.Gram.circular_of_gram` uses [a signed quadratic form bound](GSWOneCircular.md#bounding-the-signed-residual-as-a-quadratic-form)
+after an affine adjustment to the simulated outputs. It preserves all
+previously successful draws. Finding an efficient search with sufficient
+joint success remains open.
+
+`Hint.Equation.circular_of_column` permits [unrestricted multipliers
+for one exact equation](GSWOneCircular.md#unrestricted-multipliers-for-an-exact-equation).
+An explicit construction eliminates all pairs incident to a coordinate
+with a unit entry. Meeting the full residual budget remains open.
+
+`Hint.circular_of_equation` allows [one exact integer equation shared
+across all pairs](GSWOneCircular.md#one-exact-integer-equation-shared-across-all-pairs).
+A single randomized binary LWE test pays a polynomial guessing cost for
+the whole key. An efficient fixed-pair solver given that equation and
+the helper transcript remains open.
+
+`Mixed.Normal.circular_of_approximation` reduces certificate search to
+[a finite approximation problem](GSWOneCircular.md#a-finite-approximation-problem-on-uniform-masks).
+An eventual approximation factor of 2^(k²) on an inverse-polynomial
+fraction of masks suffices. The efficient approximation algorithm is open.
+
+`Mixed.circular_of_certificates` allows [linear and quadratic corrections
+on the same helper rows](GSWOneCircular.md#combining-linear-and-quadratic-corrections).
+A checked finite example requires both terms. The efficient asymptotic
+construction and security from binary LWE alone remain open.
+
+`Tensor.simultaneous` proves [existence of public certificates](GSWOneCircular.md#existence-of-public-certificates)
+for all pairs and weights on the same uniform masks, with failure at most
+2⁻ᵏ for sufficiently large k. Efficient certificate search remains open.
+
+`IntervalCover.circular_of_certificates` gives a [polynomial relative precision
+target with public certificate trials](GSWOneCircular.md#polynomial-relative-precision-and-public-certificate-trials).
+This family uses the same fresh GSW construction with a larger interval
+radius. The key-draw bound and reusable NAND invariant are proved.
+Under the specified binary LWE tests, an efficient two-digit certificate
+procedure with inverse-polynomial success on uniform masks would suffice.
+Constructing that procedure remains open.
+
+`WeakCompiler.circular` shows that [inverse-polynomial joint success
+suffices](GSWOneCircular.md#inverse-polynomial-joint-success-suffices)
+for a public compiler under explicit narrow binary LWE tests.
+`WeakCompiler.circular_of_pair` gives the sufficient fixed-pair failure
+threshold 2/n². Finding an efficient construction remains open.
+
+`StoredParity.circular_of_search` and `StoredParity.search_of_circular`
+relate circular security to [one-wayness of the original stored key](GSWOneCircular.md#one-wayness-of-the-original-stored-key)
+in both directions. Each uses narrow binary LWE for its zero-branch
+observer. The forward reduction still needs a one-wayness bound for
+the derived candidates on a single actual key.
+
+`Direct.MaskCell.circular_iff_ordinary` reduces the original game to
+[one ordinary LWE column with the remaining key as auxiliary input](GSWOneCircular.md#one-ordinary-lwe-column-with-the-remaining-key-as-auxiliary-input).
+The signed auxiliary gap has coefficient 2 M². The separate endpoint
+uses narrow binary LWE. Bounding the auxiliary gap with the remaining
+same-secret controls present is still open.
+
+`Direct.MaskCell.circular_iff_single` reduces the original fresh-key
+game to [randomizing one mask entry](GSWOneCircular.md#randomizing-one-mask-entry)
+under one narrow binary LWE bound. The exact factor is M² for M joint
+columns. A zero selector bit gives identical distributions. Bounding
+the remaining bias with the entire key present is open.
+
+`Direct.MaskCell.Circuit.single_iff` and `ordinary_iff`
+[discharge the ordinary endpoint](GSWOneCircular.md#discharging-the-ordinary-endpoint-with-boolean-circuits)
+of both equivalences from deterministic binary LWE circuit hardness
+for polynomial-size mixture observers. The same-key auxiliary gap
+remains open.
+
+`Direct.MaskCell.Star.circular_iff` and `Star.Pin.circular_iff`
+[remove all products involving the selected coordinate](GSWOneCircular.md#removing-every-product-involving-the-selected-coordinate).
+The second comparison uses only n−1 hidden bits, with a public row
+addition and an exact factor of two. Bounding its gap with the
+remaining quadratic products present is open.
+
+`Direct.MaskCell.Block.circular_iff` extends this to
+[any hidden dimension d below n](GSWOneCircular.md#removing-a-whole-block-from-the-single-column-comparison)
+with the same factor of two. The selected column is ordinary LWE.
+The other columns retain products internal to d bits.
+`Block.Dimension.raise_dimension` also allows the endpoint to use
+binary LWE hardness at d. Bounding the body change with those
+internal products present remains open.
+
+`Direct.MaskCell.Block.TableGame.circular_iff` reduces the comparison to
+[one narrow LWE sample with a triangular table](GSWOneCircular.md#one-narrow-lwe-sample-with-a-triangular-table).
+It proves exact cancellation for a uniform body and negligible simulation
+error for a real body. The test still receives one same-key quadratic
+sample for each unordered pair. Bounding its gap remains open.
+
+`TableGame.Arithmetic.staged_bound` gives a
+[polynomial circuit bound and binary LWE reduction](GSWOneCircular.md#circuit-bound-for-the-triangular-table-test)
+for the body comparison with arbitrary fixed affine table phases.
+The compiler coins and noise are averaged inside the theorem.
+The secret-dependent quadratic table remains open.
+
+`TableGame.Shared.adaptive_stars` extends the comparison to
+[quadratic terms touching a small set of bits](GSWOneCircular.md#quadratic-terms-touching-a-small-set-of-bits).
+The set may depend on the secret and the ordinary LWE table before
+the challenge. The proof requires polynomially many choices of the
+set and its bit values combined. Full fresh GSW security remains open.
+
+`TableGame.Shared.Compose.full_response` gives a
+[conditional bound for all quadratic terms](GSWOneCircular.md#composing-the-removal-of-quadratic-terms).
+The outstanding condition is a negligible upper bound on one signed
+gain at each reachable stage with more than logarithmically many bits.
+`Compose.alternative` shows exactly what a failure would require at
+a single common stage under binary LWE.
+
+`TableGame.Shared.Bridge.circular_of_gain` carries this estimate
+[through to the original stored-key advantage](GSWOneCircular.md#from-the-gain-bound-to-the-original-stored-key).
+The theorem is conditional on `GainBound` in addition to binary LWE
+hardness at the cubic dimension. The implication from binary LWE alone
+remains open.
+
+`TableGame.Shared.Suffix.cubic_early` uses a hidden block of dimension
+n − 1 and [discharges the later gains using binary LWE](GSWOneCircular.md#binary-lwe-covers-the-later-elimination-stages).
+Only stages with fewer than (k+1)³ removed indices still need a gain
+estimate in this version of the reduction. The initial stage is open.
+
+`TableGame.Shared.Relative.cubic_log` [bounds the first logarithmically many stages](GSWOneCircular.md#relative-loss-along-a-sequence-of-fixed-corrections)
+by nonnegativity. In the middle range it suffices to preserve a fraction
+(s+1)/(s+2) of the current second moment whenever it exceeds a negligible
+threshold, where s counts removed coordinates. This condition is open.
+
+`TableGame.Shared.Interior.cubic_local` [changes only the products inside a growing set](GSWOneCircular.md#changing-only-products-inside-a-growing-set).
+It reduces the open middle comparison to s pairs per step. The terminal
+bound with all exterior products intact follows from binary LWE.
+The relative estimate for these smaller changes remains open.
+
+`TableGame.Shared.Edges.cubic_edge` uses a
+[weighted maximum over sets of quadratic pairs](GSWOneCircular.md#a-weighted-maximum-over-sets-of-quadratic-pairs).
+Binary LWE bounds every graph with an independent set of the assumed
+LWE dimension. For the remaining graphs the condition `SumBound`
+on individual signed shifts is open.
+
+`Edges.Density.sparse` [extends the binary LWE bound to all graphs with fewer than (k+1)⁷ edges](GSWOneCircular.md#density-and-disjoint-pairs-in-the-remaining-graphs)
+and to graphs within a logarithmic shortfall of the independent set
+size. `Density.cubic_matching` leaves a conditional bound on disjoint
+pairs in the remaining graphs. Its `LossBound` hypothesis is open.
+
+`Density.Balance.balanced` proves that
+[one pair has nearly equal contributions from its four assignments](GSWOneCircular.md#balance-of-the-four-bit-assignments-on-one-pair)
+under weighting by the observer's squared response. The theorem
+`cubic_balanced` connects this to the stored-key game, conditional on
+the open estimate `SmallCorner` for the change after an affine correction.
+
+`Density.Balance.SingleCell.uniform` bounds the final squared response
+after [randomized single-entry mask replacements](GSWOneCircular.md#replacing-one-mask-entry-with-a-fair-coin)
+by a negligible function under cubic binary LWE whenever the remaining
+graph meets the sparse criterion. The exact difference from the original
+mean is a signed sum. Bounding this sum is the open hypothesis in
+`SingleCell.circular`.
+
+`SingleCell.Tilt.retained` proves a negligible mean squared response
+under cubic binary LWE when each of m scheduled products is
+[independently retained with probability r](GSWOneCircular.md#retaining-a-random-subset-of-the-genuine-products),
+m r² ≤ 1 and deleting the list would meet the sparse criterion.
+The unrestricted endpoint r = 1 remains open.
+
+`Overlap.stars` gives a negligible squared response for
+[shared guesses across incident pairs](GSWOneCircular.md#preserving-every-product-touching-a-random-set-of-coordinates)
+when t² ≤ |V|. All products touching a uniform t-element subset
+of V keep their genuine phases. The result assumes cubic binary LWE
+and the sparse criterion after removing the scheduled pairs.
+The full vertex cover case remains open.
+
+`Circuit.StoredOverlap.window` extends the overlap estimate to the
+[full stored key at exact mismatch counts](GSWOneCircular.md#a-shorter-initial-segment-for-the-stored-key).
+For hidden dimension d, binary LWE covers the count
+floor((d − floor(√d))/2). The theorem `circular_iff_early` leaves the
+signed sum of the preceding star differences open.
+
+`StoredOverlap.Window.reduction` gives an
+[adaptive cutoff J for the same stored-key game](GSWOneCircular.md#an-adaptive-cutoff-for-the-stored-key).
+Under binary LWE the mean absolute conditional gap is negligible
+at all counts from J to d−J. Fewer than J mismatches have negligible
+probability under fair guesses. The unweighted signed sum of the
+earlier differences remains open.
+
+`Layers.Quadratic.circular_iff` uses
+[blocks defined by quadratic polynomials](GSWOneCircular.md#a-quadratic-cutoff-in-edge-distance)
+to remove Walsh frequencies within floor((k+1)²/2) edges of any
+one reference graph under cubic binary LWE. The weighted contribution
+of the remaining frequencies is open for unrestricted observers.
+
+`Direct.Complement.Single.circular_iff_single` reduces the original
+fresh-key game to [complementing one hidden uniform control](GSWOneCircular.md#complementing-one-hidden-control-on-the-original-key).
+One doubled narrow binary LWE bound controls the comparison after
+floor(d/2) complements. The reduction to one complement has exact
+factor 2 n². The single-control comparison remains open.
+
+`Direct.Flip.Original.PrefixGame.Shared.Random.circular_iff_trial`
+[skips a uniformly random set of prediction groups](GSWOneCircular.md#skipping-a-random-set-of-prediction-groups).
+For fixed positive c, the skipped count is the smaller of d and
+floor(sqrt(d c (1 + floor(log₂(k+1))))). One doubled narrow binary
+LWE test suffices at the same dimension d. The combined bias of the
+remaining predictions on the original key is open.
+
+`Direct.Flip.Original.PrefixGame.Shared.logarithmic` moves the
+[prediction cutoff below the LWE dimension](GSWOneCircular.md#moving-the-cutoff-below-the-lwe-dimension)
+by any fixed multiple of floor(log₂(k+1)). One doubled narrow binary
+LWE test controls the sum of squared conditional biases in that
+interval. The cost of extending the estimate to the entire prefix
+grows exponentially in d. The earlier predictions remain open.
+
+`Direct.Flip.Original.PrefixGame.circular_iff_first` restricts the
+[original-key prediction problem to the first d indices](GSWOneCircular.md#restricting-prediction-to-the-first-d-indices)
+under one narrow d-dimensional binary LWE bound. With a separate doubled binary LWE
+test, `PrefixGame.all_later` bounds the mean squared conditional bias of
+every eventually later index.
+
+`Direct.Flip.Original.circular_iff_clean_prediction` reduces the current
+fresh-key game to [prediction from the original stored key](GSWOneCircular.md#predicting-a-bit-from-the-original-stored-key)
+given negligible advantage for one full-dimension binary LWE test.
+The bounded sampler contributes negligible error. Proving this prediction
+bound from binary LWE alone remains open.
+
+`Direct.Flip.circular_iff_predict` expresses the initial mismatch
+comparison as [one averaged bit prediction bias](GSWOneCircular.md#a-public-transformation-for-the-added-vertex).
+The public transformation preserves the current distribution on a
+correct guess and adds one vertex on a wrong guess under exact interval
+noise. Lean bounds the bounded-sampler discrepancy at the two endpoints.
+The prediction bound with the other products intact remains open.
+
+`Direct.Square.all_layers` bounds the conditional mean squared bias
+for every mismatch count from ceil(d/2) to n−ceil(d/2) with one
+binary LWE test on twice the original column count. At d = (k+1)³,
+`Square.circular_iff_stars` leaves a signed sum of individual vertex
+changes below ceil(d/2). The [small-count comparison](GSWOneCircular.md#squared-bias-at-every-central-mismatch-count)
+is still open.
+
+`Tangent.Clique.Direct.circular_iff_direct` gives a
+[direct all-level comparison](GSWOneCircular.md#direct-polarization-at-every-gadget-level)
+for the original fresh key with one narrow binary LWE test at dimension
+(k+1)³. The signed test includes the zero branch. The finite comparison
+is exact at the fresh noise law. Bounding the remaining signed grid
+transform for efficient observers is open.
+
+`Tangent.Clique.Fresh.circular_iff_fresh` transfers the mismatch grid
+to fresh GSW rows with explicit control-body shifts. The public samples
+stay unchanged and the empty set gives the original stored-key law.
+`Fresh.circular_of_prefix` accepts a partial-sum bound directly on
+these [fresh-row probabilities](GSWOneCircular.md#the-mismatch-comparison-on-fresh-rows).
+Proving that bound for general efficient observers remains open.
+
+`Tangent.Clique.Grid.circular_of_prefix` gives a weaker sufficient
+hypothesis for the same two binary LWE tests. For t = k+1, the signed
+partial sums of 4^(−u) L(u) from order t through n/2 may grow as a
+polynomial times 2^floor(t/6). The grid supplies an extra factor
+2^(−floor(t/3)). The [partial-sum bound](GSWOneCircular.md#signed-partial-sums-across-mismatch-orders)
+for general efficient observers remains open.
+
+`Tangent.Clique.Grid.circular_iff_grid` cancels all mismatch orders
+below t = k+1 using the zero-branch binary LWE test at dimension 2t⁵
+and a signed binary LWE test at t³. The remaining sum preserves
+cancellation within and across orders. Bounding it for efficient
+observers remains open. See the [growing cutoff](GSWOneCircular.md#cancelling-a-growing-range-of-mismatch-orders).
+
+`Tangent.Clique.circular_iff_cliques` gives a second route from the
+two-block test. Two adjacent mismatch sizes cancel the pair contribution.
+Under the two binary LWE bounds the open quantity is a signed sum over
+sets of 3 through d/2+1 mismatch vertices. See the
+[central layer calculation](GSWOneCircular.md#two-central-layers-of-the-mismatch-clique).
+
+`Tangent.Twin.circular_iff_exceptional` reduces the full fresh GSW
+game under two binary LWE bounds to the signed clean bias on secrets
+where the mean squared perturbed bias is too small to control it.
+The two-block test shares both the secret and the shift. The remaining
+signed mean is open. See the [conditional second moment](GSWOneCircular.md#keeping-the-secret-fixed-across-two-trials).
+
+`Tangent.circular_iff_full` uses two original-dimension binary LWE tests.
+A single uniform vector z adds the shared products 2^a zᵢ zⱼ to the
+triangular bodies. The remaining comparison doubles z at a uniform
+scale, with loss k+1. `Tangent.energy` also bounds the mean squared
+signed gap across complementary assignments in a block version. The
+consecutive-scale comparison for the compiled observer remains open.
+See the [outer-product simulation](GSWOneCircular.md#adding-one-shared-outer-product-to-the-triangular-table).
+
+`Internal.Shuffle.circular_iff_many_vertices` groups interactions by
+their secret coordinates. Put r = k+1. For fixed c, the signed total
+from interactions using at most cr coordinates after 2(12c+1) shuffles
+is at most 2^(−r) in magnitude once r ≥ max(8,9c⁴). This includes
+all pairs on those coordinates. The bound is unconditional. Under the
+binary LWE test hypotheses the remaining security question is the
+signed sum for interactions using more than cr coordinates.
+
+`Internal.Shuffle.circular_iff_above` removes all interactions with
+at most c(k+1) rows for any fixed natural c. The aggregate error is at
+most 2^(-(k+1)) once k+1 ≥ max(8,c²), for every observer. The reduction
+uses the full-dimensional zero test and 2(12c+1) explicit tests at
+binary LWE dimension (k+1)³. The signed sum over larger interactions
+with the repeated shuffle weights remains open.
+
+`Internal.Shuffle.circular_iff_average` randomizes the balanced partition
+in the fresh GSW triangle test. At r = k+1 and k ≥ 1, every interaction
+with at most r³/3 rows has absolute weight at most (2r+1)²/4^r.
+`Internal.Shuffle.circular_iff_dense` isolates larger interactions if
+the sum of absolute coefficients below the cutoff is at most 2^r times
+a polynomial. This condition and the remaining signed bound are open.
+
+`Internal.circular_iff_survivors` keeps every cross-block pair exact
+in the [fresh GSW triangle](GSWOneCircular.md) reduction. Its signed
+remainder only involves row sets containing 2(k+1) vertex-disjoint
+pairs. The triangle test uses dimension (k+1)³ and loss (4(k+1)+2)².
+The zero test uses dimension 2(k+1)⁵. The remaining signed bound and
+the sufficient class estimate in `Internal.circular_of_mass` are open.
+
+`Sides.circular_iff_survivors` reduces fresh GSW one-circular security
+to a signed sum over interactions with at least k+1 distinct lower and
+k+1 distinct upper endpoints. The triangle test uses binary LWE at
+dimension (k+1)³ with loss (4(k+1)+2)². The zero test retains dimension
+2(k+1)⁵. `Sides.grouped` gives the exact sum and `Sides.circular_of_tail`
+gives a sufficient absolute bound on class totals. Proving negligibility
+from binary LWE alone remains open.
+
+For the [fresh GSW triangle](GSWOneCircular.md),
+`Compose.circular_iff_both` isolates interactions using more than r
+distinct lower endpoints and more than r distinct upper endpoints, for
+logarithmic r. The reduction uses a single explicit triangle test and
+the zero-branch test, both at the full binary LWE dimension.
+`Compose.identity` proves the exact triangle loss (1 + 2 · 16^r)² for
+these two assignments without per-row advice. `Compose.circular_of_balances`
+gives a sufficient polynomial bound on the sum of absolute class totals
+weighted by 2 to the smaller endpoint count. Both this estimate and the
+general signed remainder bound are open.
+
+`Color.identity` uses one randomized full-dimensional binary LWE test to account for all
+interactions occupying at most r of 2r random colors. This includes every
+interaction on at most r rows. The exact loss is 2 · 16^r.
+`Color.circular_iff_tail` isolates the remaining signed sum for logarithmic
+r. `Color.circular_of_mass` gives a sufficient polynomial bound on
+∑ 2^j |L(j)|, where L(j) sums all interaction coefficients at order j
+before taking the absolute value. That bound is open.
+
+For the fresh GSW triangle, `Half.cost_eq` proves an exact binary LWE
+bound after independently randomizing each row's high digits with
+probability one half. `Half.circular_iff_restored` allows keeping any
+specified logarithmic number of rows exact under a uniform negligible
+bound on the corresponding LWE tests. `Cover.circular_iff_full` keeps
+every row touching the last l coordinates exact at a cost of 2^l
+times a single full-dimensional binary LWE advantage. This allows
+logarithmically many coordinates. The acceptance change on the
+remaining rows is open.
+
+The [fresh stored-key one-circular game](GSWOneCircular.md) has several
+distributional reductions. `Star.circular_iff_bit` reduces it under the
+zero-branch binary LWE bound to predicting any one chosen bit with
+all products involving that bit erased. The loss against uniform is
+exactly two. `Star.linear` proves the binary LWE baseline when all
+other products are erased too. `Star.exterior_bias` keeps all products
+except those internal to a chosen m-bit block. Under binary LWE at m and
+n, `Star.circular_iff_interior` leaves the change in prediction success
+from restoring those internal products open.
+
+`Core.circular_iff_block` reduces the
+triangular input to d hidden bits for any eventual 2t²+3 ≤ d ≤ 2t⁵,
+where t = k+1. This range guarantees enough randomness for hashing.
+`High.suffix_cost` simulates the table after the first binom(h,2)
+rows have randomized high digits using h-dimensional binary LWE.
+`High.circular_iff_digit` leaves the bias of predicting one added fair
+bit in an earlier row, given the derived observer and the intact
+same-key suffix. This bias remains open. The two binary LWE bounds
+are at dimensions n and h, with h=d=n allowed.
+
+`Overlap.circular_iff_overlap` handles all rows together. A rank-one
+change of the masks cancels every wrong guess of an integer overlap.
+`Overlap.finite` gives a factor d+1 on parity correlation and
+`Overlap.circular_of_search` connects the new decoder to the stored-key
+game. The required search bound on a quadratic table remains open.
+
+`Query.circular_of_search` proves the same security conclusion given
+those two bounds and negligible success of a specific family of solvers
+on one triangular table. `Query.search_bound` gives the finite inequality
+and `Query.query_count` bounds the number of oracle calls. The extra
+search bound has yet to be derived from binary-secret LWE.
+`SearchSpectrum.mass_negligible` bounds the expected absolute mass of
+any polynomial number of conditional recovery coefficients with a single
+binary LWE validation test per depth family. The remaining signed sum in
+`SearchSpectrum.circular_of_tail` is open.
+`SearchFiber.energy_negligible` bounds the expected sum of squares of
+all groups of conditional coefficients by validating at a chosen hidden
+dimension. `SearchFiber.circular_of_meanRatio` still needs a polynomial
+bound on the expected ratio of true-shift squared success to mean squared
+success over hidden-bit guesses.
+
+`Exterior.rms_negligible` bounds parity correlation after public
+processing of the triangle with only internal products removed from
+a hidden block. Products involving sampled bits remain intact.
+`Exterior.circular_iff_exceptional` leaves the signed contribution of
+large true correlations relative to that processed distribution open.
+`Exterior.circular_of_restrictions` gives a sufficient condition on
+restrictions of the random hidden-bit guesses.
+
+`Slot.adaptive_negligible` discharges each late row and digit on the
+actual table, even under an index choice depending on the full draw.
+At binary LWE dimension n, `Slot.circular_iff_band` leaves only rows
+before binom(n − c floor(log₂(k+1)), 2) for any fixed c. The early
+contribution is open.
+
+`Triangle.circular_iff_table` reduces the
+open question to a derived test on binom(n,2) noisy weighted products
+against uniform. All ordinary rows are generated by binary subset sums
+from that same table. The statistical losses are negligible, and the
+comparison uses one narrow binary LWE bound for the zero branch.
+Proving the quadratic table gap negligible remains open.
+
+[`Triangle.MixedBasis.circular_iff_uniform`](GSWOneCircular.md#random-bases-for-the-quadratic-terms)
+allows a public uniform invertible change of basis modulo 2^(2(k+1))
+on the quadratic terms. The decoded noise fits the original tolerance
+for k ≥ 22. The resulting joint test still needs a binary LWE bound.
+
+[`Triangle.FreeMask.circular_iff_weighted`](GSWOneCircular.md#one-uniform-matrix-and-a-weighted-secret)
+uses an independent uniform matrix in `embeddedBatchProblem` at a loss
+of at most binom(n,2)+1. The secret consists of the binary bits and
+their weighted pairwise products. Security for this derived test from
+binary LWE alone remains open.
+
+[`FreeMask.Extract.circular_iff_residual`](GSWOneCircular.md#extracting-a-shorter-secret-and-isolating-the-matrix-error)
+proves extraction of a length-(k+1)³ uniform secret up to negligible
+distance for the weighted embedding. With three binary LWE tests at
+that dimension and the original zero-branch bound, the remaining
+comparison removes the weighted matrix error from the bodies while
+keeping that error in the public matrix. The comparison and the
+derived circuit bounds are open.
+
+[`Extract.Internal.circular_iff_internal`](GSWOneCircular.md#restricting-the-matrix-error-to-internal-pairs)
+restricts this error comparison to h = (k+1)⁵ + 2k hidden bits and
+their internal pairs. A reversible translation absorbs all mixed pairs.
+The same LWE dimensions suffice with the new derived tests. The
+internal error comparison remains open.
+
+[`Extract.Pairs.circular_iff_pairs`](GSWOneCircular.md#removing-the-linear-matrix-error-and-the-separate-body-noise)
+removes the linear error and separate narrow body noise from that
+comparison at negligible cost. Only the weighted internal products
+contribute to the body difference. The public matrix still contains
+the entire error matrix. Bounding the remaining gap and the derived
+circuit sizes remains open.
+
+[`Extract.Copy.circular_iff_copy`](GSWOneCircular.md#secret-reuse-in-the-weighted-error)
+compares reusing the hidden bits with sampling independent bits in the
+weighted error. [`Projection.circular_iff_remainder`](GSWOneCircular.md#projecting-the-response-on-the-copied-secret)
+removes any fixed subspace of responses on the copy with dimension at
+most 2^k at cost at most 2^(−k/2). The remaining contribution and the
+derived circuit costs are open.
+
+[`Transfer.circular_iff_reused`](GSWOneCircular.md#direct-comparison-with-uniform-bodies)
+reduces the stored-key game directly to the same-secret response
+against uniform bodies under the zero-branch and two row bounds.
+[`Transfer.independent_bound`](GSWOneCircular.md#average-response-for-independent-corrections)
+controls the mean absolute response for an independent correction
+using a two-batch binary LWE test. Bounding the same-secret response
+and proving efficiency of the reductions remain open.
+
+[`Row.circular_iff_row`](GSWOneCircular.md#shifting-the-body-by-one-hidden-row)
+keeps the same secret in both terms. Adding a single hidden row to
+the body gives a negligible mean squared response under the paired
+LWE bound. The change from the unshifted body is still open.
+
+[`Scaled.circular_iff_adjacent`](GSWOneCircular.md#doubling-a-scaled-hidden-row)
+handles integer row multipliers up to 2^(t²−30t) using a scaled paired
+LWE test, where t = k+1. The remaining goal is the absolute signed
+average over the last 30t doublings, together with circuit bounds.
+
+[`HighRow.circular_iff_bit`](GSWOneCircular.md#one-coefficient-bit-at-the-gadget-weight)
+starts at the gadget weight using two row tests and a full-dimensional
+binary LWE test in addition to the zero-branch bound. This leaves 2t
+doublings expressed as one hidden coefficient bit shared by the batch.
+The correlated bit gap and the short-dimension row circuit bounds
+remain open on this route.
+
+[`HighRow.External.circular_iff_bit`](GSWOneCircular.md#an-independent-shift-and-the-boolean-circuit-bounds)
+uses an independent shift of the uniform weighted table. For a
+polynomial-size stored-key observer, `Gates.zero` and `Gates.full`
+discharge both LWE costs under `HardAt samples` at the original
+dimension. No short-dimension test occurs in this theorem. The
+remaining open estimate compares the two adjacent high-digit shifts
+averaged over their common exponent.
+
+[`ListShift.negligible_loss`](GSWOneCircular.md#secret-dependent-selection-from-a-list-of-affine-corrections)
+proves a negligible mean absolute bias for secret-dependent choices
+from polynomial-size lists of affine corrections under the same
+`HardAt samples` assumption. [`Incident.circular_iff_outside`](GSWOneCircular.md#retaining-pairs-incident-to-a-logarithmic-block)
+keeps all products touching a logarithmic set of coordinates chosen
+from the bottom mask block. The contribution from pairs entirely
+outside this set remains open.
+
+[`Counts.circular_iff_counts`](GSWOneCircular.md#retaining-coefficients-described-by-subset-counts)
+adds a constant number of possibly overlapping subset counts to the
+list reduction. A separate direct simulator route,
+[`Accept.Sampler.circular`](GSWOneCircular.md#testing-a-simulator-on-generated-helper-masks),
+proves the complete stored-key implication from a public coefficient
+circuit and a collision bound on successful witness seeds under binary
+LWE. The circuit and coverage requirements are incompatible under
+the same LWE assumption.
+
+[`Third.circular_of_bank`](GSWOneCircular.md#shortening-the-starting-tensor-by-division-by-three)
+verifies a polynomial circuit for shortening a starting tensor given
+short representations of one third of each helper column product.
+Such representations exist with probability at least 1 − 2⁻ᵏ over
+uniform masks. `Barrier.no_thirds` excludes polynomial-size circuits
+meeting the joint success requirement under binary LWE.
+
+[`Grid.circular`](GSWOneCircular.md#four-calls-on-random-outer-products)
+reduces the full stored-key game to one public algorithm producing a
+short integer H with A H Aᵀ = x yᵀ modulo q on an inverse-polynomial
+fraction of independent uniform triples A, x, y. The four-call
+reduction, noise bound and circuit costs are proved. `Barrier.no_grid`
+excludes the required public algorithm under binary LWE.
+
+[`Grid.Low.circular` and `Structured.implication`](GSWOneCircular.md#the-structured-sis-problem-and-the-direction-of-the-reduction)
+allow a polynomial helper modulus and identify the exact structured
+inhomogeneous SIS equation. `Barrier.no_structured` rules out the required
+efficient solver under binary LWE.
+
+[`Barrier.negligible_rate`](GSWOneCircular.md#why-the-public-coefficient-route-fails-under-binary-lwe)
+proves that all polynomial-size public coefficient generators for the
+interval score have negligible acceptance probability under `HardAt a`.
+The reduction gives a binary LWE advantage of exactly half the uniform
+pass rate. It applies to general matrix rank and permits the score's
+approximation error. It does not resolve the circular-security game.
+
+`SingleScale.circular_iff_single_scale` gives
+an equivalence under two explicit binary LWE bounds. Only one noisy
+weighted product per unordered pair remains in the intermediate game,
+alongside ordinary samples under the same secret. Showing its gap is
+negligible is open.
+
+`Parity.inversion` expresses the full advantage
+as the absolute value of a sum of Walsh coefficients.
+`Parity.coefficient_cost` reduces each coefficient to binary LWE at half
+dimension. For t = k+1, `Parity.fiber_cost` groups the coefficients by
+their first 2t³ bits in any fixed order. A single dimension-t³ binary LWE
+test covers each signed group. `Parity.circular_iff_fiber_tail` removes
+polynomially many groups given bounds for all selector sequences. The
+combined contribution of the remaining groups is open.
+
+Under explicit binary LWE bounds at the
+original dimension, `Prediction.circular_iff_prediction` proves equivalence
+to negligible average bias for an observer-induced predictor. The selected
+control encrypts zero in the predictor input. Later controls still encrypt
+secret bits. `Prefix.circular_iff_first` discharges the suffix using one
+binary LWE bound at dimension d. Taking d = t⁴ leaves the average bias
+over the first t⁴ of 2t⁵ indices open. The smaller dimension is an explicit
+choice of LWE parameters. No change to the encryption algorithm is needed.
+`Extrapolate.circular_of_difference` isolates a normalized order-2t
+difference of the acceptance probabilities, using one binary LWE test
+at dimension 2t³. Bounding this difference for general efficient observers
+remains open.
+`Interaction.cancel` removes every term involving fewer than t controls
+after uniformly randomizing the replacement positions. At LWE dimension
+t³, `Interaction.circular_of_mass` leaves a weighted sum over orders t
+through n/2. Its required decay for efficient observers is unproved.
+`Interaction.Unrank.uniform` verifies the explicit fixed-size subset
+sampler used here. `Unrank.cost` bounds its count and decoding work in
+arithmetic and set operations, with a primitive uniform finite draw.
+`Restriction.circular_iff_adjacent` isolates a single random column change
+under LWE bounds at two dimensions. These routes do not require a public
+quadratic solver.
+
+The alternative fixed-pair reduction bounds the
+real-versus-zero advantage by two binary-secret LWE advantages, negligible
+flooding loss, and a weighted-product failure probability. Constructing an
+efficient public solver for the single fixed pair (0, 1) with negligible
+failure remains open. `Security.circular_of_pair` proves that this pair
+suffices for the full stored key under the two explicit LWE bounds.
+`Validation.grid_obstruction` rules out scaling a public affine solver by
+the target weight when its explicit held-out-row test satisfies binary
+LWE hardness. General public solvers remain outside this obstruction.
+`Carry.Interval.circular_of_projection` gives a sufficient public test
+using hidden wrap counts.
+`Carry.Interval.Block.interval_obstruction` rules out negligible rejection
+for that test if eight explicit binary LWE advantages are negligible at
+smaller dimension and noise. General wrap interpolation remains open.
+`Fraction.circular_of_search` gives a different sufficient condition using
+a quadratic correction computed from uniform helper masks. No efficient
+search with negligible rejection has been established.
+
 The requested ordinary-LWE-only, same-secret bootstrappable GSW security proof
-is **unfinished**. The goal is **blocked** after three consecutive no-progress
-audits following the triple-local compiler work. The current arguments do not
+is **unfinished**. The earlier triple-local compiler route remains unresolved. The current arguments do not
 prove that a specified efficient public generator meets the reusable refresh
 budget with the required probability on the actual asymptotic source masks.
 The alternative production-sampler proof still retains the unproved
