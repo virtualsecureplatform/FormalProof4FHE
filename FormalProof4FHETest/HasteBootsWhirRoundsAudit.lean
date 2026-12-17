@@ -27579,3 +27579,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkLimit.limited' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkLimit.limited
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.size' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.commands' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.commands
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.work' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.work
