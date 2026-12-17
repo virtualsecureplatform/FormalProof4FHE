@@ -1,5 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.WhirHonestDecoderParent
+public import FormalProof4FHE.HasteBoots.WhirProofBytes
 import all Init.Data.String.Defs
 
 @[expose] public section
@@ -7,7 +8,7 @@ import all Init.Data.String.Defs
 namespace FormalProof4FHE.HasteBoots.WhirHonestDecoderWire
 open InputIndexedOracle NativeTranscript
 open TranscriptFrame (Frame)
-open NativeGoldPbsSetupWire (Setup Statement bitsCodec setupCodec statementCodec rootsCodec wordsCodec)
+open NativeGoldPbsSetupWire (Setup Statement bitsCodec setupCodec statementFields rootsCodec)
 open NativePrefixCodec (Codec product usize)
 open NativeRootMessage (Digest)
 open NativeFieldRepresentation (GoldWord)
@@ -18,6 +19,15 @@ abbrev Roots := NativePrefixCodec.Vector Digest
 abbrev Words := NativePrefixCodec.Vector GoldWord
 abbrev Sources := Roots × Roots × Roots × Words
 abbrev Body := Statement × Sources
+
+/-- Goldilocks uses a fixed eight-byte array, even for small residues. -/
+def wordsCodec : Codec Words := NativePrefixCodec.vector WhirProofBytes.word
+
+def statementCodec : Codec Statement :=
+  let w := WhirProofBytes.word
+  NativePrefixCodec.transport
+    (product wordsCodec (product w (product wordsCodec (product w (product wordsCodec w)))))
+    statementFields.symm
 
 def codec : Codec Body :=
   product statementCodec (product rootsCodec (product rootsCodec (product rootsCodec wordsCodec)))
