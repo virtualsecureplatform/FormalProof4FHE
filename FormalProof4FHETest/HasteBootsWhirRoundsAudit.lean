@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery
 import all FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude
@@ -26589,3 +26590,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery.sent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery.sent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.retained' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.retained
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.submitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer.submitted
