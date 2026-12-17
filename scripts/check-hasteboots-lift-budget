@@ -2331,6 +2331,28 @@ EXTRA = [
     "WhirHonestNativeMaskSender.correct",
     "WhirHonestNativeMaskProtocol.correct",
     "WhirHonestNativeMaskProtocol.fixed",
+    "WhirHonestNativeMaskMined.produced",
+    "WhirHonestNativeMaskMined.returns",
+    "WhirHonestNativeMaskRisk.bound",
+    "WhirHonestNativeMaskPrice.remaining",
+    "WhirHonestNativeMaskPrice.numeric",
+    "WhirHonestNativeMaskPrice.total",
+    "WhirHonestNativeMaskBudget.reserved",
+    "WhirHonestNativeMaskBudget.bound",
+    "WhirHonestNativeMaskCost.bounded",
+    "WhirHonestNativeMaskCost.numeric",
+    "WhirHonestNativeMaskTrace.complete",
+    "WhirHonestNativeMaskTrace.cheap",
+    "WhirHonestNativeMaskTrace.returns",
+    "WhirHonestNativeMaskTrace.costAt",
+    "WhirHonestNativeMaskTrace.small",
+    "WhirHonestNativeMaskTrace.succeeds",
+    "WhirHonestNativeMaskTarget.returns",
+    "WhirHonestNativeMaskTarget.sufficient",
+    "WhirHonestNativeMaskCover.atJob",
+    "WhirHonestNativeMaskCover.correct",
+    "WhirHonestNativeMaskSelection.completeness",
+    "WhirHonestNativePairedSetup.online",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6464,6 +6486,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskComplete\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskOnline\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7530,6 +7553,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskComplete '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskOnline '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '

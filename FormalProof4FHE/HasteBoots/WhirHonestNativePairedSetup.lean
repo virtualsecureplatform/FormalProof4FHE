@@ -54,11 +54,9 @@ def Guarantees :=
     law (WhirHonestParentChecked.forged
       (profile (build c (blind a) (switchBank b) F G mem first second).c) D 9 q route) ≤ 1 / 2^80
 
-theorem fixed : Guarantees t x y a b c mem first second m tail u h := by
-  refine ⟨(measure_mono ?_).trans (WhirHonestNativePairedRun.bound t x y c
-    (blind a) (switchBank b) L R mem first second V u rfl rfl rfl),
-    fun q route => checked t x y c (blind a) (switchBank b) F G mem first second q route⟩
-  intro w bad ok
+theorem online (w : World)
+    (ok : Both t x y c (blind a) (switchBank b) L R mem first second V u w) :
+    Online t x y a b c mem first second m tail u h w := by
   have pair := WhirHonestNativePairedJob.checked t x y c (blind a) (switchBank b) L R
     mem first second V u w ok
   have done := WhirHonestNativeMaskDelivery.sent t x y c (blind a) (switchBank b) L R
@@ -67,7 +65,13 @@ theorem fixed : Guarantees t x y a b c mem first second m tail u h := by
     mem first second V u w ok.prelude done
   have conditional := WhirHonestNativeMaskResult.conditional t x y c (blind a) (switchBank b) L R
     mem first second V u w linked
-  exact bad ⟨ok,pair,done,linked,conditional,recover t x y c (blind a) (switchBank b) F G mem first second w ok.prelude⟩
+  exact ⟨ok,pair,done,linked,conditional,recover t x y c (blind a) (switchBank b) F G mem first second w ok.prelude⟩
+
+theorem fixed : Guarantees t x y a b c mem first second m tail u h := by
+  refine ⟨(measure_mono ?_).trans (WhirHonestNativePairedRun.bound t x y c
+    (blind a) (switchBank b) L R mem first second V u rfl rfl rfl),
+    fun q route => checked t x y c (blind a) (switchBank b) F G mem first second q route⟩
+  exact fun w bad ok => bad (online t x y a b c mem first second m tail u h w ok)
 
 variable (s : World)
 local notation "T" => WhirHonestNativeKeys.install t s c.lc c.rc
