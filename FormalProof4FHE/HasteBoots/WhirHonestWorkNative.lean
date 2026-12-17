@@ -1,6 +1,6 @@
 module
 public import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem
-public import FormalProof4FHE.HasteBoots.WhirHonestWorkRange
+public import FormalProof4FHE.HasteBoots.WhirHonestWorkLow
 
 @[expose] public section
 /-! Instantiate the work estimates at the registered v13 decoder. -/
@@ -46,14 +46,14 @@ def Guarantees :=
   (∀ (rs : Roots) (i : Fin 32265) (v : ℕ → K),
     law {w | ¬ passes t x y a b c mem first second m tail u h rs i v w} ≤ 1 / 2^128) ∧
   ∀ {X : Type} (q : Program X) (route : X → Request),
-    law (forged P D 9 q route) ≤ 1 / 2^84 ∧
-    ∀ Q : ℕ, 2^45 ≤ Q → law (WhirHonestWorkChecked.forged P D 9 q route Q) ≤ (Q : ENNReal) / 2^128
+    law (forged P D 9 q route) ≤ 1 / 2^88 ∧
+    ∀ Q : ℕ, 2^15 ≤ Q → law (WhirHonestWorkChecked.forged P D 9 q route Q) ≤ (Q : ENNReal) / 2^128
 
 theorem fixed : Guarantees t x y a b c mem first second m tail u h := by
   refine ⟨(WhirHonestNativeMaskTheorem.fixed t x y a b c mem first second m tail u h).1,?_⟩
   intro X q route
-  exact ⟨WhirHonestWorkRange.original P D 9 q route le_rfl,
-    WhirHonestWorkRange.work P D 9 q route le_rfl⟩
+  exact ⟨WhirHonestWorkLow.original P D q route le_rfl,
+    WhirHonestWorkLow.work P D q route le_rfl⟩
 
 variable (s : World)
 local notation "T" => WhirHonestNativeKeys.install t s c.lc c.rc
