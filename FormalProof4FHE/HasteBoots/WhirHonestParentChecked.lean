@@ -30,11 +30,22 @@ noncomputable section
 
 variable (r : Profile) (parse : Input → Option WhirPbsCase.Request) (fuel : ℕ)
 
+/-- Stage gates inspect the lookup log, so both registered draws must be
+replayed within that log even if the collector already sampled them. -/
+def receipts (c : WhirLogSelection.Case) (a : Parent) : Check Unit :=
+  let pkg := WhirRootRegistration.packets c.reg a
+  next (WhirHonestStageSampler.replay _ c.d c.fuel pkg.left.payload) fun _ =>
+  next (WhirHonestStageSampler.replay _ c.d c.fuel pkg.right.payload) fun _ =>
+  .pure (some ())
+
+def staged (c : WhirLogSelection.Case) : WhirLogSelection.Case :=
+  {c with mode := WhirWirePrelude.extend c.mode (receipts c)}
+
 def initial (a : Request) : Check (Parent × Wire r.k) :=
   let _ := r.nz
   if rows a.table then
     next (prepare a) fun f =>
-      match decode r (compiled f) with
+      match decode r (staged (compiled f)) with
       | some s => if s.fuel = fuel then boot r.d s else .pure none
       | none => .pure none
   else .pure none

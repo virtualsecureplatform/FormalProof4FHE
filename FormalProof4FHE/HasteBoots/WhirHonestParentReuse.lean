@@ -30,7 +30,7 @@ variable {r : Profile} (parse : Input â†’ Option WhirPbsCase.Request) (fuel : â„
 
 set_option maxHeartbeats 1200000 in
 theorem replay (small : rows a.table) (collect : value (prepare a) w = some f)
-    (stages : decode r (compiled f) = some s) (hf : s.fuel = fuel)
+    (stages : decode r (WhirHonestParentChecked.staged (compiled f)) = some s) (hf : s.fuel = fuel)
     (parent : let _ := r.nz; value (boot r.d s) w = some (b,v))
     (source : read r parse b = some e) (claim : e.request.claim = a.table.design.claim)
     (matchRows : let _ := r.nz; agrees (data e) (WhirHonestParentChoice.data (data e) s) b)
