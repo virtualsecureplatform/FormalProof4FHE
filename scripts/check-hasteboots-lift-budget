@@ -1943,6 +1943,17 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestDecoderSound.direct",
+    "WhirHonestDecoderSound.sound",
+    "WhirHonestDecoderSound.binding",
+    "WhirHonestDecoderPublic.digest",
+    "WhirHonestDecoderPublic.origin",
+    "WhirHonestDecoderPublic.roundtrip",
+    "WhirHonestDecoderPublic.admission",
+    "WhirHonestDecoderCase.installed",
+    "WhirHonestDecoderCase.source",
+    "WhirHonestDecoderCase.shape",
+    "WhirHonestDecoderPrefix.digest",
     "WhirHonestDecoderClaim.value",
     "WhirHonestDecoderClaim.decodeCipher",
     "WhirHonestDecoderClaim.roundtrip",
@@ -5632,6 +5643,10 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderParent\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderWire\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderClaim\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDecoderPrefix\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDecoderCase\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDecoderSound\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6569,6 +6584,10 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderParent '
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderWire '
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderClaim '
+         'FormalProof4FHE.HasteBoots.WhirHonestDecoderPrefix '
+         'FormalProof4FHE.HasteBoots.WhirHonestDecoderCase '
+         'FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic '
+         'FormalProof4FHE.HasteBoots.WhirHonestDecoderSound '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

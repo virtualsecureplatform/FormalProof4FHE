@@ -693,6 +693,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestParentReuse
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderParent
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderWire
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderClaim
+import all FormalProof4FHE.HasteBoots.WhirHonestDecoderPrefix
+import all FormalProof4FHE.HasteBoots.WhirHonestDecoderCase
+import all FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic
+import all FormalProof4FHE.HasteBoots.WhirHonestDecoderSound
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24073,3 +24077,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderClaim.exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderClaim.exact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderPrefix.digest' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderPrefix.digest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderCase.installed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderCase.installed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderCase.source' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderCase.source
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderCase.shape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderCase.shape
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic.digest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic.digest
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic.origin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic.origin
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic.roundtrip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic.roundtrip
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic.admission' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic.admission
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderSound.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderSound.direct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderSound.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderSound.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderSound.binding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderSound.binding
