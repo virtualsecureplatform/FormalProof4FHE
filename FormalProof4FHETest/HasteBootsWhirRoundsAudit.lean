@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket
@@ -26415,3 +26416,119 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeStagePair.sources' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeStagePair.sources
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeStagePair.native' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeStagePair.native
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchPacket.limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchPacket.limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchPacket.real' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchPacket.real
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchPacket.included' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchPacket.included
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchPacket.run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchPacket.run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.small
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.source' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.source
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.projectRight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.projectRight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.assigned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.assigned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.sameJob' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.sameJob
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.paired' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSwitchSelect.paired
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedPrice.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedPrice.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedPrice.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedPrice.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedRun.risk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedRun.risk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedRun.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedRun.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedRun.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedRun.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.arithmetic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.arithmetic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.receipts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedWire.receipts
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedCheck.priceSum' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedCheck.priceSum
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedCheck.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedCheck.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedJob.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedJob.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup.fixed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup.fixed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup.setup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup.setup

@@ -2190,6 +2190,35 @@ EXTRA = [
     "WhirHonestNativeMinePrelude.price",
     "WhirHonestNativeMinePrelude.assigned",
     "WhirHonestNativeMinePrelude.bound",
+    "WhirHonestNativeStagePair.sources",
+    "WhirHonestNativeStagePair.native",
+    "WhirHonestNativeSwitchPacket.limit",
+    "WhirHonestNativeSwitchPacket.real",
+    "WhirHonestNativeSwitchPacket.included",
+    "WhirHonestNativeSwitchPacket.run",
+    "WhirHonestNativeSwitchSelect.small",
+    "WhirHonestNativeSwitchSelect.source",
+    "WhirHonestNativeSwitchSelect.projectRight",
+    "WhirHonestNativeSwitchSelect.selected",
+    "WhirHonestNativeSwitchSelect.price",
+    "WhirHonestNativeSwitchSelect.assigned",
+    "WhirHonestNativeSwitchSelect.sameJob",
+    "WhirHonestNativeSwitchSelect.paired",
+    "WhirHonestNativePairedPrice.numeric",
+    "WhirHonestNativePairedPrice.total",
+    "WhirHonestNativePairedRun.risk",
+    "WhirHonestNativePairedRun.verified",
+    "WhirHonestNativePairedRun.bound",
+    "WhirHonestNativePairedWire.same",
+    "WhirHonestNativePairedWire.unchanged",
+    "WhirHonestNativePairedWire.selected",
+    "WhirHonestNativePairedWire.arithmetic",
+    "WhirHonestNativePairedWire.receipts",
+    "WhirHonestNativePairedCheck.priceSum",
+    "WhirHonestNativePairedCheck.verified",
+    "WhirHonestNativePairedJob.checked",
+    "WhirHonestNativePairedSetup.fixed",
+    "WhirHonestNativePairedSetup.setup",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6313,6 +6342,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7369,6 +7399,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
