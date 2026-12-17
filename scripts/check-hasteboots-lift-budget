@@ -1943,6 +1943,12 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteReceipt.prepared",
+    "WhirHonestCompleteReceipt.completeness",
+    "WhirHonestCompleteJoint.sample",
+    "WhirHonestCompleteJoint.numeric",
+    "WhirHonestCompleteJoint.joint",
+    "WhirHonestCompleteStart.start",
     "WhirHonestCompletePrelude.anchors",
     "WhirHonestCompletePrelude.execute",
     "WhirHonestCompleteLogs.replayed",
@@ -5743,6 +5749,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompletePath\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteLogs\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompletePrelude\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteStart\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteJoint\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteReceipt\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6707,6 +6716,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompletePath '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteLogs '
          'FormalProof4FHE.HasteBoots.WhirHonestCompletePrelude '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteStart '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteJoint '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteReceipt '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
