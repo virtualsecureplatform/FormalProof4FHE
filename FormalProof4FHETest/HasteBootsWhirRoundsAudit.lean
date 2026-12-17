@@ -697,6 +697,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDecoderPrefix
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderCase
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderSound
+import all FormalProof4FHE.HasteBoots.WhirHonestDecoderRows
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24121,3 +24122,11 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderSound.binding' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderSound.binding
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderRows.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderRows.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderRows.matchRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderRows.matchRows

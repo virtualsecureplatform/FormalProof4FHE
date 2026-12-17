@@ -1943,6 +1943,8 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestDecoderRows.same",
+    "WhirHonestDecoderRows.matchRows",
     "WhirHonestDecoderSound.direct",
     "WhirHonestDecoderSound.sound",
     "WhirHonestDecoderSound.binding",
@@ -5647,6 +5649,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderCase\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderSound\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestDecoderRows\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6588,6 +6591,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderCase '
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic '
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderSound '
+         'FormalProof4FHE.HasteBoots.WhirHonestDecoderRows '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
