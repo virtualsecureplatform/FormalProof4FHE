@@ -1943,6 +1943,16 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativeRun.calibrated",
+    "WhirHonestNativeRun.preprocessing",
+    "WhirHonestNativeRun.sampledOutput",
+    "WhirHonestNativeRun.completeness",
+    "WhirHonestNativeRun.direct",
+    "WhirHonestNativeRun.checked",
+    "WhirHonestNativeSeed.ready",
+    "WhirHonestNativeSeed.same",
+    "WhirHonestNativeSeed.shape",
+    "WhirHonestNativeSeed.settings",
     "WhirHonestNativeSample.produce",
     "WhirHonestNativeSample.existsGood",
     "WhirHonestNativeSample.setup",
@@ -5978,6 +5988,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeFreeze\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeDirect\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeSample\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeSeed\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeRun\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -7002,6 +7014,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeFreeze '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeDirect '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeSample '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeSeed '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeRun '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

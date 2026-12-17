@@ -780,6 +780,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNativeSide
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeFreeze
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeDirect
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeSample
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeSeed
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeRun
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -25195,3 +25197,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSample.available' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSample.available
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSeed.ready' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSeed.ready
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSeed.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSeed.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSeed.shape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSeed.shape
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSeed.settings' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSeed.settings
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRun.calibrated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRun.calibrated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRun.preprocessing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRun.preprocessing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRun.sampledOutput' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRun.sampledOutput
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRun.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRun.completeness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRun.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRun.direct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRun.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRun.checked
