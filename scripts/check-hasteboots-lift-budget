@@ -1943,6 +1943,24 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompletePrelude.anchors",
+    "WhirHonestCompletePrelude.execute",
+    "WhirHonestCompleteLogs.replayed",
+    "WhirHonestCompleteLogs.draws",
+    "WhirHonestCompleteLogs.both",
+    "WhirHonestCompleteLogs.included",
+    "WhirHonestCompletePath.linked",
+    "WhirHonestCompletePath.longer",
+    "WhirHonestCompletePath.append",
+    "WhirHonestCompleteAudit.stage",
+    "WhirHonestCompleteAudit.anchor",
+    "WhirHonestCompleteAudit.release",
+    "WhirHonestCompleteBoot.assemble",
+    "WhirHonestCompleteBoot.start",
+    "WhirHonestCompleteBoot.initialRun",
+    "WhirHonestCompleteBody.masked",
+    "WhirHonestCompleteBody.claims",
+    "WhirHonestCompleteCollect.collector",
     "WhirHonestCompleteTrue.valid",
     "WhirHonestCompleteTrue.direct",
     "WhirHonestCompleteTrue.checked",
@@ -5718,6 +5736,13 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCollect\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteBody\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteBoot\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteAudit\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletePath\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteLogs\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletePrelude\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6675,6 +6700,13 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteChecked '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteInputs '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteTrue '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteCollect '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteBody '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteBoot '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteAudit '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletePath '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteLogs '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletePrelude '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
