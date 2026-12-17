@@ -1943,6 +1943,21 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteDirect.difficulty",
+    "WhirHonestCompleteDirect.failure",
+    "WhirHonestCompleteDirect.submit",
+    "WhirHonestCompleteDirect.completeness",
+    "WhirHonestCompletePacket.decoded",
+    "WhirHonestCompletePacket.verified",
+    "WhirHonestCompleteLimit.formula",
+    "WhirHonestCompleteLimit.smaller",
+    "WhirHonestCompleteLimit.numeric",
+    "WhirHonestCompleteLimit.verifier",
+    "WhirHonestCompleteLimit.range",
+    "WhirHonestCompleteMine.failure",
+    "WhirHonestCompleteBinding.binds",
+    "WhirHonestCompleteBinding.publicRows",
+    "WhirHonestCompleteBinding.read",
     "WhirHonestCompleteCap.checked",
     "WhirHonestCompleteCap.direct",
     "WhirHonestCompleteResponse.formula",
@@ -5688,6 +5703,11 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteTail\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCap\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteBinding\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteMine\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteLimit\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletePacket\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteDirect\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6637,6 +6657,11 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteTail '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteCap '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteBinding '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteMine '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteLimit '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletePacket '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteDirect '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
