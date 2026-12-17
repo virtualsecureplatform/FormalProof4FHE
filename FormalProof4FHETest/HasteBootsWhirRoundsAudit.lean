@@ -670,6 +670,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBudget
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBest
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceValue
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange
+import all FormalProof4FHE.HasteBoots.WhirHonestJointCoverage
+import all FormalProof4FHE.HasteBoots.WhirHonestJointTrials
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23850,3 +23852,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange.ledger' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange.ledger
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointCoverage.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointCoverage.machine
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointTrials.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointTrials.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointTrials.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointTrials.priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointTrials.machine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointTrials.machine

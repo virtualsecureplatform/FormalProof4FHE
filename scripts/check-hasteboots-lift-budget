@@ -1943,6 +1943,10 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestJointTrials.same",
+    "WhirHonestJointTrials.priced",
+    "WhirHonestJointTrials.machine",
+    "WhirHonestJointCoverage.machine",
     "WhirHonestStreamChoiceChange.joint",
     "WhirHonestStreamChoiceChange.changeFormula",
     "WhirHonestStreamChoiceChange.expand",
@@ -5559,6 +5563,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBest\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceValue\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointCoverage\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointTrials\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6473,6 +6479,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBest '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceValue '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointCoverage '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointTrials '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
