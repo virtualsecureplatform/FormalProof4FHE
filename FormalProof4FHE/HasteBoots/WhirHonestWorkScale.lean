@@ -13,7 +13,7 @@ open WhirHonestWorkRecovery (overhead prefixCost)
 noncomputable section
 
 def estimate (q t : ℕ) :=
-  (q : ENNReal) * (1 / 2^161) + prefixCost q +
+  (q : ENNReal) * (1 / 2^169) + prefixCost q +
     (t : ENNReal) * (151 / (1000 * 2^128))
 
 theorem trials (t g : ℕ) (grind : g = 17 ∨ g = 18) :
@@ -35,9 +35,9 @@ theorem combine (q n t g : ℕ) (size : n ≤ 2^22) (lo : 1 ≤ q) (hi : q ≤ 2
   exact add_le_add (WhirHonestWorkPrice.residual q n size lo hi) (trials t g grind)
 
 theorem fits (q t Q : ℕ)
-    (h : (1000 * q + 151 * t * 2^33) * 2^95 + 2000 * q * q ≤ 1000 * Q * 2^128) :
+    (h : (1000 * q + 151 * t * 2^41) * 2^87 + 2000 * q * q ≤ 1000 * Q * 2^128) :
     estimate q t ≤ (Q : ENNReal) / 2^128 := by
-  have r : (1000 * (q : ℝ) + 151 * t * 2^33) * 2^95 + 2000 * q * q ≤ 1000 * Q * 2^128 := by
+  have r : (1000 * (q : ℝ) + 151 * t * 2^41) * 2^87 + 2000 * q * q ≤ 1000 * Q * 2^128 := by
     exact_mod_cast h
   unfold estimate prefixCost
   refine (add_le_add (add_le_add le_rfl (min_le_left _ _)) le_rfl).trans ?_

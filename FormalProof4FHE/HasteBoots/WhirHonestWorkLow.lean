@@ -17,14 +17,14 @@ variable (r : Profile) (parse : Input → Option WhirPbsCase.Request)
     {X : Type} (p : Program X) (route : X → Request)
 
 theorem bound (size : r.n ≤ 2^22) (Q : ℕ) (hi : Q ≤ 2^45) :
-    law (forged r parse 9 p route Q) ≤ estimate (Q + cap) (Q + 17470) := by
+    law (forged r parse 9 p route Q) ≤ estimate (Q + cap) (Q + 71) := by
   refine (measure_mono ?_).trans (WhirHonestWorkRange.ranked r parse 9 p route size Q _
     (by unfold cap; omega))
   intro u h
   exact ⟨h,WhirHonestWorkVerifier.counted r parse 9 p route u Q _ _ h.1 h.2.1
-    (WhirHonestWorkLimit.nine u r parse _)⟩
+    (WhirHonestWorkLimit.limited u r parse 9 _)⟩
 
-theorem work (size : r.n ≤ 2^22) (Q : ℕ) (lo : 2^15 ≤ Q) :
+theorem work (size : r.n ≤ 2^22) (Q : ℕ) (lo : 72 ≤ Q) :
     law (forged r parse 9 p route Q) ≤ (Q : ENNReal) / 2^128 := by
   rcases le_total Q (2^45) with hi|hi
   · refine (bound r parse p route size Q hi).trans (fits _ _ _ ?_)

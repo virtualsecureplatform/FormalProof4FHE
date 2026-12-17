@@ -7,9 +7,8 @@ namespace FormalProof4FHE.HasteBoots.WhirHonestWorkBoot
 open InputIndexedOracle NativeTranscript
 open NativeRootMessage (Digest)
 open WhirHonestWorkLookup (Written lookup receipts)
-open WhirHonestWorkMain (Trials zero combine price total)
+open WhirHonestWorkMain (Trials zero combine total skip preserve)
 open WhirHonestWorkVerifier (log)
-open WhirHonestWorkResponse (preserve)
 open WhirHonestNonceScope (seq blank)
 open WhirLookupRegistration (Setup Prelude rawBefore before)
 open WhirForkExecution (Check next)
@@ -28,11 +27,6 @@ theorem stagedWritten (c : Case) (h : Written c.mode) : Written (staged c).mode 
   refine ⟨st,a,b,ha,hb,init,second,?_⟩
   intro x y
   exact seq (last x y) fun _ => seq (receipts c _) fun _ => blank _
-
-theorem skip {A B : Type} {p : Check A} {f : A → Check B} {n : ℕ}
-    (h : WhirHonestNonceScope.Separated p) (rest : ∀ a, Trials w t (f a) n) :
-    Trials w t (next p f) n := by
-  simpa only [Nat.zero_add] using combine w t (zero w t h) rest
 
 private theorem pureNext {A B : Type} (x : A) (f : A → Check B) :
     next (.pure (some x)) f = f x := rfl
@@ -60,14 +54,14 @@ theorem monitored {A B : Type} {p : OracleProgram.Program A} {n : ℕ}
 
 set_option maxHeartbeats 1000000 in
 theorem main (c : Case) (hl : 0 < c.gl) (hr : 0 < c.gr) (h : Written c.mode) :
-    Trials w t (boot c.d (wire c hl hr)) (price c.fuel + price c.fuel) := by
+    Trials w t (boot c.d (wire c hl hr)) 40 := by
   let _ := c.nz
   let check := WhirWireAudit.checks c.l c.z c.pow18 c.d c.budget c.fuel c.reg
     (groups c.left c.rl hl) (groups c.right c.rr hr) c.x c.y c.lc c.rc
     (payload c.left c.rl hl) (payload c.right c.rr hr)
-  have bound (a : Parent) : Trials w t (check a) (price c.fuel + price c.fuel) := by
+  have bound (a : Parent) : Trials w t (check a) 40 := by
     unfold check WhirWireAudit.checks
-    apply combine w t (total _ _ _ _ _ _ _ _ _ _ _)
+    apply combine (m := 20) w t (total _ _ _ _ _ _ _ _ _ _ _)
     exact fun _ => total _ _ _ _ _ _ _ _ _ _ _
   unfold boot WhirMultiplicity.prepare
   apply preserve w t

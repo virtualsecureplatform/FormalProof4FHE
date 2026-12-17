@@ -16,7 +16,7 @@ set_option exponentiation.threshold 512 in
 set_option maxHeartbeats 2500000 in
 private theorem small (q : ℕ) (lo : 1 ≤ q) (hi : q ≤ 2^128 + 2^48) :
     directBudget q q (2^22) + overhead q ≤
-      (q : ENNReal) * (1 / 2^161) + prefixCost q := by
+      (q : ENNReal) * (1 / 2^169) + prefixCost q := by
   have nz : 0 < WhirParameters.goldExt4Size := by decide +kernel
   have pos : (1 : ℝ) ≤ q := by exact_mod_cast lo
   have hi' := hi.trans (by decide : 2^128 + 2^48 ≤ (2 : ℕ)^129)
@@ -44,7 +44,7 @@ private theorem small (q : ℕ) (lo : 1 ≤ q) (hi : q ≤ 2^128 + 2^48) :
 
 theorem residual (q n : ℕ) (size : n ≤ 2^22) (lo : 1 ≤ q) (hi : q ≤ 2^128 + 2^48) :
     directBudget q q n + overhead q ≤
-      (q : ENNReal) * (1 / 2^161) + prefixCost q := by
+      (q : ENNReal) * (1 / 2^169) + prefixCost q := by
   refine (add_le_add ?_ le_rfl).trans (small q lo hi)
   unfold directBudget directLedger linear WhirPriorScalars.rate
   gcongr

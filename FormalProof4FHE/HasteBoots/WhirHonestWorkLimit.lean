@@ -5,7 +5,7 @@ public import FormalProof4FHE.HasteBoots.WhirHonestWorkBoot
 /-! Bound every verifier execution, including rejected requests. -/
 namespace FormalProof4FHE.HasteBoots.WhirHonestWorkLimit
 open InputIndexedOracle NativeTranscript
-open WhirHonestWorkMain (Trials zero length price)
+open WhirHonestWorkMain (Trials zero length)
 open WhirHonestWorkLookup (Written writer)
 open WhirHonestWorkBoot (main stagedWritten)
 open WhirHonestWorkResponse (following)
@@ -15,7 +15,6 @@ open WhirHonestStreamDesign (Request prepare)
 open WhirHonestParentCase (decode)
 open WhirHonestParentChoice (boot)
 open WhirHonestParentChecked (initial finish verify staged)
-open WhirHonestCompleteTail (budget)
 open WhirFixedAssignment (Fixed compiled)
 open WhirHonestQuerySelector (writeRoots)
 open WhirHonestNonceScope (trials)
@@ -43,7 +42,7 @@ theorem written (f : Fixed) (hit : value (prepare a) w = some f) :
 
 theorem decoded (c : WhirLogSelection.Case) (h : Written c.mode)
     (s : Choice r) (ok : decode r c = some s) :
-    Trials w t (boot r.d s) (price s.fuel + price s.fuel) := by
+    Trials w t (boot r.d s) 40 := by
   unfold decode at ok
   split at ok
   · rename_i eq
@@ -56,25 +55,23 @@ theorem decoded (c : WhirLogSelection.Case) (h : Written c.mode)
     · cases ok
   · cases ok
 
-theorem first : Trials w t (initial r fuel a) (price fuel + price fuel) := by
+theorem first : Trials w t (initial r fuel a) 40 := by
   unfold initial
   split
   · have clean := zero w t (trials (WhirHonestStreamDesign.guarded a))
-    rw [← Nat.zero_add (price fuel + price fuel)]
+    rw [← Nat.zero_add 40]
     apply following w t clean
     intro f hit
     split
     · rename_i s ok
       split
-      · rename_i eq
-        rw [← eq]
-        exact decoded w t r _ (written w a f hit) s ok
+      · exact decoded w t r _ (written w a f hit) s ok
       · exact length w t (Entries.pure _ _ _)
     · exact length w t (Entries.pure _ _ _)
   · exact length w t (Entries.pure _ _ _)
 
 theorem second (x : Option (WhirAuxFork.Parent × WhirForkVerifier.Wire r.k)) :
-    Trials w t (finish r parse fuel a x) (11 + budget fuel) := by
+    Trials w t (finish r parse fuel a x) 31 := by
   let _ := r.nz
   rcases x with _|⟨b,v⟩
   · exact length w t (Entries.pure _ _ _)
@@ -86,17 +83,15 @@ theorem second (x : Option (WhirAuxFork.Parent × WhirForkVerifier.Wire r.k)) :
     · exact length w t (Entries.pure _ _ _)
 
 theorem full : Trials w t (verify r parse fuel a)
-    (price fuel + price fuel + (11 + budget fuel)) := by
+    71 := by
   unfold verify Trials
   rw [WhirHonestWorkVerifier.append]
+  change _ ≤ 40 + 31
   exact (WhirHonestWorkVerifier.add _ _ _).trans
     (Nat.add_le_add (first w t r fuel a) (second w t r parse fuel a _))
 
-theorem nine : WhirHonestWorkVerifier.Limited r parse 9 w a 17470 := by
-  intro i _
-  refine Nat.le_trans (full w i r parse 9 a) ?_
-  rw [WhirHonestWorkResponse.nine]
-  exact Nat.add_le_add (Nat.add_le_add WhirHonestWorkMain.nine WhirHonestWorkMain.nine) le_rfl
+theorem limited : WhirHonestWorkVerifier.Limited r parse fuel w a 71 :=
+  fun i _ => full w i r parse fuel a
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestWorkLimit
