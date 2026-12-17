@@ -673,6 +673,12 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange
 import all FormalProof4FHE.HasteBoots.WhirHonestJointCoverage
 import all FormalProof4FHE.HasteBoots.WhirHonestJointTrials
 import all FormalProof4FHE.HasteBoots.WhirHonestScalarScope
+import all FormalProof4FHE.HasteBoots.WhirHonestJointFrames
+import all FormalProof4FHE.HasteBoots.WhirHonestJointPrice
+import all FormalProof4FHE.HasteBoots.WhirHonestJointRouting
+import all FormalProof4FHE.HasteBoots.WhirHonestJointReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestJointPublic
+import all FormalProof4FHE.HasteBoots.WhirHonestJointSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23889,3 +23895,55 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.simultaneousFresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestAdaptiveClaims.simultaneousFresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointFrames.clear' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointFrames.clear
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointFrames.nonce' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointFrames.nonce
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointFrames.coset' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointFrames.coset
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointPrice.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointPrice.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointRouting.priced' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointRouting.priced
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointReplay.fresh' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointReplay.fresh
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointReplay.preserve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointReplay.preserve
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointPublic.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointPublic.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointPublic.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointPublic.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointSelection.independent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointSelection.independent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointSelection.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointSelection.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointSelection.residual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointSelection.residual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestJointSelection.soundWithReuse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestJointSelection.soundWithReuse

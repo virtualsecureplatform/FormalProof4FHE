@@ -1943,6 +1943,19 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestJointSelection.soundWithReuse",
+    "WhirHonestJointSelection.independent",
+    "WhirHonestJointSelection.sound",
+    "WhirHonestJointSelection.residual",
+    "WhirHonestJointPublic.transfer",
+    "WhirHonestJointPublic.sound",
+    "WhirHonestJointReplay.fresh",
+    "WhirHonestJointReplay.preserve",
+    "WhirHonestJointRouting.priced",
+    "WhirHonestJointPrice.full",
+    "WhirHonestJointFrames.clear",
+    "WhirHonestJointFrames.nonce",
+    "WhirHonestJointFrames.coset",
     "WhirHonestScalarScope.guarded",
     "WhirHonestScalarScope.laterFresh",
     "WhirHonestScalarScope.scalarFresh",
@@ -5571,6 +5584,12 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestJointCoverage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestJointTrials\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestScalarScope\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointFrames\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointPrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointRouting\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointPublic\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestJointSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6488,6 +6507,12 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestJointCoverage '
          'FormalProof4FHE.HasteBoots.WhirHonestJointTrials '
          'FormalProof4FHE.HasteBoots.WhirHonestScalarScope '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointFrames '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointPrice '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointRouting '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointReplay '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointPublic '
+         'FormalProof4FHE.HasteBoots.WhirHonestJointSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
