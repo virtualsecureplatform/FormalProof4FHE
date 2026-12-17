@@ -1943,6 +1943,31 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteVeil.batch",
+    "WhirHonestCompleteVeil.indices",
+    "WhirHonestCompleteColumns.accepted",
+    "WhirHonestCompleteQuotient.degree",
+    "WhirHonestCompleteQuotient.evaluation",
+    "WhirHonestCompleteQuotient.recover",
+    "WhirHonestCompleteQuotient.read",
+    "WhirHonestCompleteQuotient.verified",
+    "WhirHonestCompleteEnd.last",
+    "WhirHonestCompletePolynomial.cell",
+    "WhirHonestCompletePolynomial.coefficient",
+    "WhirHonestCompletePolynomial.agreement",
+    "WhirHonestCompletePolynomial.accepted",
+    "WhirHonestCompleteLast.shape",
+    "WhirHonestCompleteLast.read",
+    "WhirHonestCompleteLast.comparisons",
+    "WhirHonestCompleteLast.verified",
+    "WhirHonestCompleteMiddle.sampled",
+    "WhirHonestCompleteMiddle.queried",
+    "WhirHonestCompleteMiddle.shifted",
+    "WhirHonestCompleteMiddle.cell",
+    "WhirHonestCompleteMiddle.extension",
+    "WhirHonestCompleteMiddle.carry",
+    "WhirHonestCompleteSegment.ready",
+    "WhirHonestCompleteSegment.segment",
     "WhirHonestCompleteReceipt.prepared",
     "WhirHonestCompleteReceipt.completeness",
     "WhirHonestCompleteJoint.sample",
@@ -5752,6 +5777,14 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteStart\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteReceipt\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSegment\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteMiddle\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteLast\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletePolynomial\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteEnd\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteQuotient\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteColumns\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteVeil\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6719,6 +6752,14 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteStart '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteJoint '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteReceipt '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteSegment '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteMiddle '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteLast '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletePolynomial '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteEnd '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteQuotient '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteColumns '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteVeil '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
