@@ -1943,6 +1943,22 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompletePrice.numeric",
+    "WhirHonestCompleteClear.bound",
+    "WhirHonestCompleteClear.clear",
+    "WhirHonestCompleteSchedule.computedA",
+    "WhirHonestCompleteSchedule.computedB",
+    "WhirHonestCompleteSchedule.computedC",
+    "WhirHonestCompleteSchedule.bounded",
+    "WhirHonestCompleteSearch.generated",
+    "WhirHonestCompleteSearch.budget",
+    "WhirHonestCompleteMain.size",
+    "WhirHonestCompleteMain.verified",
+    "WhirHonestCompleteChain.size",
+    "WhirHonestCompleteChain.accepted",
+    "WhirHonestCompleteHead.carry",
+    "WhirHonestCompleteSource.correct",
+    "WhirHonestCompleteSource.fold",
     "WhirHonestCompleteVeil.batch",
     "WhirHonestCompleteVeil.indices",
     "WhirHonestCompleteColumns.accepted",
@@ -2010,6 +2026,7 @@ EXTRA = [
     "WhirHonestCompleteLimit.numeric",
     "WhirHonestCompleteLimit.verifier",
     "WhirHonestCompleteLimit.range",
+    "WhirHonestCompleteMine.sharedSearch",
     "WhirHonestCompleteMine.failure",
     "WhirHonestCompleteBinding.binds",
     "WhirHonestCompleteBinding.publicRows",
@@ -5785,6 +5802,14 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteQuotient\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteColumns\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteVeil\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSource\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteHead\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteChain\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteMain\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSearch\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteClear\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletePrice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6760,6 +6785,14 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteQuotient '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteColumns '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteVeil '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteSource '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteHead '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteChain '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteMain '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteSearch '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteClear '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletePrice '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

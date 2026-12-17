@@ -47,7 +47,7 @@ private theorem mined (selector : WhirForkExecution.Check WhirHonestChain.Setup)
       ∀ w ∉ exc, (OracleProgram.run selector (shared w)).run.2.length ≤ cap →
         ∀ x, answer selector w = some x → x.fuel = fuel →
           ∃ ns, answer (schedule aux selector) w = some ns ∧ Small g 267 ns ∧
-            ¬ WhirHonestFailure.Rejected aux w x ns := by
+            ¬ WhirHonestFailure.Rejected aux w x ns ∧ WhirHonestMining.Good g 267 w := by
   obtain ⟨exc,price,out⟩ := outside aux OracleProgramMachine.step (schedule aux selector)
     fuel (commands fuel cap g) grind
   refine ⟨exc,price,?_⟩
@@ -56,10 +56,10 @@ private theorem mined (selector : WhirForkExecution.Check WhirHonestChain.Setup)
   obtain ⟨ns,found,rest⟩ := generated aux x 267 w _ pos clear mineOk
     (covered aux selector cap w x selected le)
   exact ⟨ns,(WhirHonestPrepare.success w selector
-    (fun y => WhirHonestPostChain.program aux y 267) ns).mpr ⟨x,selected,found⟩,rest⟩
+    (fun y => WhirHonestPostChain.program aux y 267) ns).mpr ⟨x,selected,found⟩,rest.1,rest.2,mineOk⟩
 
-theorem failure (early : Early l) (grind : g = 17 ∨ g = 18) (pos : 0 < c.fuel) :
-    law {w | Ready aux l c h a b d w ∧ ¬ Produced aux l c h a b d v w} ≤ risk aux l c := by
+theorem sharedSearch (early : Early l) (grind : g = 17 ∨ g = 18) (pos : 0 < c.fuel) :
+    law {w | Ready aux l c h a b d w ∧ ¬ (Produced aux l c h a b d v w ∧ WhirHonestMining.Good g 267 w)} ≤ risk aux l c := by
   let selector := program aux l c h a b d v
   have left := WhirHonestDrawHeader.all_nonces aux l c h a b d v early pos
   obtain ⟨exc,price,out⟩ := mined aux selector c.fuel (limit l c) grind pos
@@ -81,12 +81,17 @@ theorem failure (early : Early l) (grind : g = 17 ∨ g = 18) (pos : 0 < c.fuel)
   | some fo =>
     let setup := start c p a b d v fo.1 fo.2
     have selected : answer selector w = some setup := hit aux l c h a b d v w early fo eq
-    obtain ⟨ns,run,small,passes⟩ := out w failed (budget aux l c h a b d v w early)
+    obtain ⟨ns,run,small,passes,global⟩ := out w failed (budget aux l c h a b d v w early)
       setup selected rfl
-    refine ⟨ns,?_,fun draws => bad ⟨ns,run,small,(full ns).mpr ⟨draws,clean⟩⟩⟩
+    refine ⟨ns,?_,fun draws => bad ⟨⟨ns,run,small,(full ns).mpr ⟨draws,clean⟩⟩,global⟩⟩
     intro other hx
     cases Option.some.inj (eq.symm.trans hx)
     exact passes
+
+theorem failure (early : Early l) (grind : g = 17 ∨ g = 18) (pos : 0 < c.fuel) :
+    law {w | Ready aux l c h a b d w ∧ ¬ Produced aux l c h a b d v w} ≤ risk aux l c := by
+  refine (measure_mono ?_).trans (sharedSearch aux l c h a b d v early grind pos)
+  exact fun _ no => ⟨no.1,fun hit => no.2 hit.1⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestCompleteMine

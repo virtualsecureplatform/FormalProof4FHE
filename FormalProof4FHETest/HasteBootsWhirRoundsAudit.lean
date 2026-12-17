@@ -731,6 +731,14 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompleteEnd
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteQuotient
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteColumns
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteVeil
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteSource
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteHead
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteChain
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteMain
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteSearch
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteClear
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletePrice
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24300,6 +24308,9 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteBinding.read
 
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteMine.sharedSearch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteMine.sharedSearch
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteMine.failure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteMine.failure
@@ -24571,3 +24582,67 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteVeil.indices' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteVeil.indices
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSource.correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSource.correct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSource.fold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSource.fold
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteHead.carry' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteHead.carry
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteChain.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteChain.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteChain.accepted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteChain.accepted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteMain.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteMain.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteMain.verified' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteMain.verified
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSearch.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSearch.generated
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSearch.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSearch.budget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule.computedA' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule.computedA
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule.computedB' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule.computedB
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule.computedC' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule.computedC
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteClear.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteClear.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteClear.clear' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteClear.clear
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletePrice.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletePrice.numeric
