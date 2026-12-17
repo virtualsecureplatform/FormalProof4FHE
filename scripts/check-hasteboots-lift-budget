@@ -1943,6 +1943,15 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativePublic.size",
+    "WhirHonestNativePublic.room",
+    "WhirHonestNativePublic.prefixValid",
+    "WhirHonestNativeFrame.roots",
+    "WhirHonestNativeFrame.words",
+    "WhirHonestNativeFrame.setup",
+    "WhirHonestNativeFrame.prior",
+    "WhirHonestNativeFrame.statement",
+    "WhirHonestNativeFrame.valid",
     "WhirHonestNativeBounds.work",
     "WhirHonestNativeBounds.length",
     "WhirHonestNativeBounds.cells",
@@ -5911,6 +5920,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeGates\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBounds\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeFrame\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativePublic\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6922,6 +6933,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteCanonical '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeGates '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBounds '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeFrame '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativePublic '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
