@@ -2179,6 +2179,17 @@ EXTRA = [
     "WhirHonestNativeMineBound.price",
     "WhirHonestNativeMineBound.run",
     "WhirHonestNativeMineBound.bound",
+    "WhirHonestNativeTaped.same",
+    "WhirHonestNativeTaped.assigned",
+    "WhirHonestNativeMineCapture.recorded",
+    "WhirHonestNativeMineCapture.both",
+    "WhirHonestNativeMineSelect.small",
+    "WhirHonestNativeMineSelect.source",
+    "WhirHonestNativeMineSelect.projectLeft",
+    "WhirHonestNativeMineSelect.selected",
+    "WhirHonestNativeMinePrelude.price",
+    "WhirHonestNativeMinePrelude.assigned",
+    "WhirHonestNativeMinePrelude.bound",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6301,6 +6312,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7356,6 +7368,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '

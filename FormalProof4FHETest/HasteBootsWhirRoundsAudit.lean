@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout
@@ -26370,3 +26371,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTaped.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTaped.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTaped.assigned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTaped.assigned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineCapture.recorded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineCapture.recorded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineCapture.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineCapture.both
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineSelect.small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineSelect.small
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineSelect.source' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineSelect.source
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineSelect.projectLeft' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineSelect.projectLeft
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineSelect.selected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineSelect.selected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude.assigned' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude.assigned
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude.bound
