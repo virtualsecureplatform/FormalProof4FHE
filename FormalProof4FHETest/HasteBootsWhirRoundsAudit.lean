@@ -648,6 +648,10 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyScope
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamSplitReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23456,3 +23460,51 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.randomized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic.randomized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass.consistent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass.consistent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass.exactMass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass.exactMass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw.branch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw.branch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw.sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw.sum
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw.average' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw.average
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitReplay.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitReplay.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitReplay.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitReplay.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram.permitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram.permitted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram.automatic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram.automatic

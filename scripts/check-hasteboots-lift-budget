@@ -1943,6 +1943,18 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestStreamSplitProgram.replay",
+    "WhirHonestStreamSplitProgram.permitted",
+    "WhirHonestStreamSplitProgram.automatic",
+    "WhirHonestStreamSplitReplay.replay",
+    "WhirHonestStreamSplitReplay.transfer",
+    "WhirHonestStreamSplitLaw.branch",
+    "WhirHonestStreamSplitLaw.sum",
+    "WhirHonestStreamSplitLaw.average",
+    "WhirHonestStreamSplitMass.consistent",
+    "WhirHonestStreamSplitMass.size",
+    "WhirHonestStreamSplitMass.exactMass",
+    "WhirHonestStreamSplitMass.bound",
     "WhirHonestStreamEightyPublic.binding",
     "WhirHonestStreamEightyPublic.submitted",
     "WhirHonestStreamEightyPublic.publicClaim",
@@ -5444,6 +5456,10 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6336,6 +6352,10 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyGame '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyMachine '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEightyPublic '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMass '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitLaw '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitReplay '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
