@@ -773,6 +773,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNativeFold
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeVeil
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeRows
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeTables
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeLookup
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -25068,3 +25069,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTables.boundRoots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTables.boundRoots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.total
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.height' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.height
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.brHeight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.brHeight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.ksHeight' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.ksHeight
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.brMasks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.brMasks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.ksMasks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.ksMasks
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.endAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.endAt

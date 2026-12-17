@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Replay native WHIR geometry checks in an isolated HasteBoots checkout."""
+import argparse
+from collections import Counter
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLE = "native_whir_pbs_benchmark"
+
+
+def instrument(directory):
+    def insert(file, needle, line):
+        path = directory / file
+        original = path.read_text()
+        if needle not in original:
+            raise ValueError(f"Instrumentation site changed in {file}")
+        path.write_text(original.replace(needle, needle + "\n" + line))
+
+    for name in ("gkr", "mult_gkr"):
+        insert(
+            f"snarks/src/packed_extension_lookup/canonical/{name}.rs",
+            "let (n, k, count) = preflight::<F, EF, H, P>(parent, helper, &public, requests)?;",
+            f'eprintln!("CAL {name} n={{n}} width={{k}} count={{count}} sources={{}} heights={{:?}}",'
+            "sources.len(),requests.iter().map(|r| r.config.table().len()).collect::<Vec<_>>());",
+        )
+    insert(
+        "snarks/src/zk_aux.rs",
+        "let gate_vars = num_gates_pow2.ilog2() as usize;",
+        'eprintln!("CAL aux gates={num_gates} k={gate_vars} linear={} usable={}",'
+        " self.linear_eqs.len(),self.usable_limit);",
+    )
+    insert(
+        "pcs/src/matrix_weighted/whir.rs",
+        """admit_lift_layouts(layouts, num_tables, num_rows, queries, width).map_err(|e| match e {
+        LiftLayoutError::Empty => Error("empty deferred LiftWHIR dimensions"),
+        LiftLayoutError::Shape => Error("deferred LiftWHIR layout mismatch"),
+        LiftLayoutError::Overflow => Error("deferred LiftWHIR row count overflow"),
+        LiftLayoutError::Budget => Error("deferred LiftWHIR stage exceeds batching budget"),
+        LiftLayoutError::Map(issue) => issue.error(),
+    })?;""",
+        'eprintln!("CAL lift tables={num_tables} logical={num_rows} physical={} stages={} width={width}", '
+        "layouts.map_or(num_tables*num_rows,|s|lift_row_total(s).unwrap()),queries.len());",
+    )
+
+
+def check(directory):
+    source = (ROOT / "FormalProof4FHE/HasteBoots/WhirHonestNativeLookup.lean").read_text()
+
+    def heights(name):
+        match = re.search(r"def " + name + r"Sizes : List ℕ :=\s*(\[[0-9,\s]+\])", source)
+        if not match:
+            raise ValueError(f"Missing {name} lookup sizes")
+        return json.loads(match[1])
+
+    for name in ("default", "pow17", "zk"):
+        log = (directory / (name + ".log")).read_text().splitlines()
+        role = "gkr" if name == "zk" else "mult_gkr"
+        expected = Counter([
+            f"CAL {role} n=21 width=4 count=18 sources=18 heights={heights('br')}",
+            f"CAL {role} n=11 width=4 count=13 sources=25 heights={heights('ks')}",
+        ])
+        expected["CAL lift tables=41 logical=8 physical=186 stages=6 width=4"] = 2
+        if name == "zk":
+            expected["CAL aux gates=1745 k=11 linear=1011 usable=32264"] = 2
+        actual = Counter(line for line in log if line.startswith("CAL "))
+        if actual != expected:
+            raise ValueError(f"{name} missing {expected - actual}, unexpected {actual - expected}")
+        version = 14 if name == "zk" else 13
+        bits = 17 if name == "pow17" else 18
+        if not any(line.startswith(f"[Native WHIR PBS (v{version} ") and
+                   f"B=4, t0=106, pow_bits={bits})]" in line for line in log):
+            raise ValueError(f"Missing successful {name} benchmark result")
+        print(f"{name} geometry verified")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=ROOT.parent / "HasteBoots")
+    parser.add_argument("--logs", type=Path, help="Only check previously captured logs")
+    args = parser.parse_args()
+    if args.logs:
+        check(args.logs)
+        return
+    with TemporaryDirectory() as temp:
+        directory = Path(temp)
+        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=args.source, text=True).strip()
+        print(f"Checking HasteBoots {rev}", flush=True)
+        archive = directory / "source.tar"
+        subprocess.run(["git", "archive", "-o", archive, rev], cwd=args.source, check=True)
+        subprocess.run(["tar", "-xf", archive], cwd=directory, check=True)
+        instrument(directory)
+        os.environ["CARGO_TARGET_DIR"] = str(directory / "target")
+        subprocess.run(["cargo", "build", "--release", "--locked", "-p", "vfhe", "--example", EXAMPLE],
+                       cwd=directory, check=True)
+        binary = directory / "target/release/examples" / EXAMPLE
+        for name in ("default", "pow17", "zk"):
+            cmd = [binary] if name == "default" else [binary, "--" + name]
+            with (directory / (name + ".log")).open("w") as log:
+                subprocess.run(cmd, cwd=directory, check=True, stdout=log, stderr=subprocess.STDOUT,
+                               env={**os.environ, "RAYON_NUM_THREADS": "16"})
+        check(directory)
+
+
+if __name__ == "__main__":
+    main()

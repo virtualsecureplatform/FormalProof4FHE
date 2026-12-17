@@ -1943,6 +1943,15 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativeLookup.count",
+    "WhirHonestNativeLookup.total",
+    "WhirHonestNativeLookup.height",
+    "WhirHonestNativeLookup.brHeight",
+    "WhirHonestNativeLookup.ksHeight",
+    "WhirHonestNativeLookup.brMasks",
+    "WhirHonestNativeLookup.ksMasks",
+    "WhirHonestNativeLookup.split",
+    "WhirHonestNativeLookup.endAt",
     "WhirHonestNativeTables.singleton",
     "WhirHonestNativeTables.valid",
     "WhirHonestNativeTables.ordered",
@@ -5941,6 +5950,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeVeil\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeRows\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTables\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeLookup\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6958,6 +6968,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeVeil '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeRows '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTables '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
