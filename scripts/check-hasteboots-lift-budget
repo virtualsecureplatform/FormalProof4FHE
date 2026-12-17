@@ -2003,6 +2003,20 @@ EXTRA = [
     "WhirHonestNativePreparation.fixed",
     "WhirHonestNativeComparisons.br_size",
     "WhirHonestNativeComparisons.ks_size",
+    "WhirHonestNativeDispatch.unchanged",
+    "WhirHonestNativeDispatch.stable",
+    "WhirHonestNativeDispatch.limits",
+    "WhirHonestNativeDispatch.written",
+    "WhirHonestNativeDispatch.admission",
+    "WhirHonestNativeAdmission.preserved",
+    "WhirHonestNativeAdmission.statement",
+    "WhirHonestNativeAdmission.same",
+    "WhirHonestNativeAdmission.encoded",
+    "WhirHonestNativeCoverage.cost",
+    "WhirHonestNativeCoverage.logged",
+    "WhirHonestNativeReplay.same",
+    "WhirHonestNativeReplay.eq",
+    "WhirHonestNativeReplay.stageLog",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6111,6 +6125,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirBatchFold\n"
         "import FormalProof4FHE.HasteBoots.WhirBlockDots\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativePreparation\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeAdmission\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7152,6 +7168,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirBatchFold '
          'FormalProof4FHE.HasteBoots.WhirBlockDots '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePreparation '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeReplay '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeAdmission '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
