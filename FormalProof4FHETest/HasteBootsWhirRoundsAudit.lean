@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTape
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCheck
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer
@@ -26688,3 +26689,51 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskView.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskView.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCase.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCase.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCase.compiledView' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCase.compiledView
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCase.collected' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCase.collected
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCase.original' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCase.original
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCompare.retarget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCompare.retarget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCompare.built' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCompare.built
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCompare.matched' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCompare.matched
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCompare.rerun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskCompare.rerun
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskMatch.registered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskMatch.registered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire.align' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire.align
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire.run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire.run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire.deliver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire.deliver

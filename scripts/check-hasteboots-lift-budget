@@ -2257,6 +2257,18 @@ EXTRA = [
     "WhirHonestNativeMaskView.observed",
     "WhirHonestNativeMaskView.generated",
     "WhirHonestNativeMaskView.replay",
+    "WhirHonestNativeMaskCase.read",
+    "WhirHonestNativeMaskCase.compiledView",
+    "WhirHonestNativeMaskCase.collected",
+    "WhirHonestNativeMaskCase.original",
+    "WhirHonestNativeMaskCompare.retarget",
+    "WhirHonestNativeMaskCompare.built",
+    "WhirHonestNativeMaskCompare.matched",
+    "WhirHonestNativeMaskCompare.rerun",
+    "WhirHonestNativeMaskMatch.registered",
+    "WhirHonestNativeMaskWire.align",
+    "WhirHonestNativeMaskWire.run",
+    "WhirHonestNativeMaskWire.deliver",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6385,6 +6397,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTape\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7446,6 +7459,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProducer '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTape '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
