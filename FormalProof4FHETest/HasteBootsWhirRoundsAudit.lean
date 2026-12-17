@@ -772,6 +772,7 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNativePublic
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeFold
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeVeil
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeRows
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeTables
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -25043,3 +25044,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRows.encoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRows.encoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTables.singleton' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTables.singleton
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTables.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTables.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTables.ordered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTables.ordered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTables.bytes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTables.bytes
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTables.commitments' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTables.commitments
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTables.boundRoots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTables.boundRoots
