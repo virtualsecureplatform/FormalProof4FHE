@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeReceipts
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeRecovery
@@ -26187,3 +26188,79 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.bounds' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.bounds
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.space' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.space
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.located' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.located
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.fields' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.fields
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.shared' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.shared
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroups.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTreeSeparation.step' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTreeSeparation.step
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTreeSeparation.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTreeSeparation.first
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTreeSeparation.different' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTreeSeparation.different
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupRisk.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupRisk.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupRisk.included' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupRisk.included
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupRisk.safe' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupRisk.safe
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupRisk.distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupRisk.distinct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.length' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.length
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.valueOf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.valueOf
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.separate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.separate
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.grouped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout.numeric

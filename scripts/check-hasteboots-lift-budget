@@ -2134,6 +2134,25 @@ EXTRA = [
     "WhirHonestNativeVeilRun.derivePackets",
     "WhirHonestNativeVeilRun.packets",
     "WhirHonestNativeVeilRun.bound",
+    "WhirHonestNativeGroups.bounds",
+    "WhirHonestNativeGroups.space",
+    "WhirHonestNativeGroups.located",
+    "WhirHonestNativeGroups.fields",
+    "WhirHonestNativeGroups.shared",
+    "WhirHonestNativeGroups.valid",
+    "WhirHonestNativeTreeSeparation.step",
+    "WhirHonestNativeTreeSeparation.first",
+    "WhirHonestNativeTreeSeparation.different",
+    "WhirHonestNativeGroupRisk.price",
+    "WhirHonestNativeGroupRisk.included",
+    "WhirHonestNativeGroupRisk.safe",
+    "WhirHonestNativeGroupRisk.distinct",
+    "WhirHonestNativeGroupLayout.length",
+    "WhirHonestNativeGroupLayout.valueOf",
+    "WhirHonestNativeGroupLayout.separate",
+    "WhirHonestNativeGroupLayout.grouped",
+    "WhirHonestNativeGroupLayout.bound",
+    "WhirHonestNativeGroupLayout.numeric",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6253,6 +6272,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeRecovery\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeReceipts\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7305,6 +7325,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeRecovery '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeReceipts '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
