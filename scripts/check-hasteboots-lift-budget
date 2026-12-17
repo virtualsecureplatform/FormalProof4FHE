@@ -1943,6 +1943,24 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestStreamSplitSelection.residual",
+    "WhirHonestStreamSplitSelection.unbiased",
+    "WhirHonestStreamSplitRequest.stable",
+    "WhirHonestStreamSplitRequest.fixedRisk",
+    "WhirHonestStreamSplitRequest.baseline",
+    "WhirHonestStreamSplitRequest.same",
+    "WhirHonestStreamSplitRequest.exactRisk",
+    "WhirHonestStreamSplitRequest.residual",
+    "WhirHonestStreamSplitRequest.unbiased",
+    "WhirHonestStreamSplitRequest.fresh",
+    "WhirHonestStreamSplitBias.probability",
+    "WhirHonestStreamSplitBias.bound",
+    "WhirHonestStreamSplitBias.neutral",
+    "WhirHonestStreamSplitPool.regroup",
+    "WhirHonestStreamSplitPool.splitLoss",
+    "WhirHonestStreamSplitPool.reference",
+    "WhirHonestStreamSplitPool.original",
+    "WhirHonestStreamSplitForce.partialPair",
     "WhirHonestStreamSplitMachine.sound",
     "WhirHonestStreamSplitMachine.eighty",
     "WhirHonestStreamSplitMachine.randomized",
@@ -5470,6 +5488,11 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitAudit\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMachine\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitForce\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitPool\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitBias\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitRequest\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6368,6 +6391,11 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitProgram '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitAudit '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitMachine '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitForce '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitPool '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitBias '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitRequest '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
