@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery
 import all FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound
@@ -26532,3 +26533,59 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup.setup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup.setup
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.anchored' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.anchored
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.blinded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.blinded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.encoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.encoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.sampled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.sampled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.retarget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskStage.retarget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest.admitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest.admitted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest.sides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest.sides
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest.initialized' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskRequest.initialized
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs.admitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs.admitted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs.filled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs.filled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs.deliver' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskInputs.deliver
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery.sent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery.sent

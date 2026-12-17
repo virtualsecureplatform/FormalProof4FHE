@@ -2219,6 +2219,20 @@ EXTRA = [
     "WhirHonestNativePairedJob.checked",
     "WhirHonestNativePairedSetup.fixed",
     "WhirHonestNativePairedSetup.setup",
+    "WhirHonestNativeMaskStage.anchored",
+    "WhirHonestNativeMaskStage.blinded",
+    "WhirHonestNativeMaskStage.encoded",
+    "WhirHonestNativeMaskStage.sampled",
+    "WhirHonestNativeMaskStage.retarget",
+    "WhirHonestNativeMaskRequest.admitted",
+    "WhirHonestNativeMaskRequest.unchanged",
+    "WhirHonestNativeMaskRequest.sides",
+    "WhirHonestNativeMaskRequest.initialized",
+    "WhirHonestNativeMaskInputs.admitted",
+    "WhirHonestNativeMaskInputs.filled",
+    "WhirHonestNativeMaskInputs.deliver",
+    "WhirHonestNativeMaskDelivery.transfer",
+    "WhirHonestNativeMaskDelivery.sent",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6343,6 +6357,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7400,6 +7415,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrelude '
          'FormalProof4FHE.HasteBoots.WhirHonestNativePairedSetup '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
