@@ -774,6 +774,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNativeVeil
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeRows
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeTables
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeLookup
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeRead
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeSide
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -25105,3 +25108,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.endAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeLookup.endAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.weights' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.weights
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.mapped' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.mapped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.index' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.index
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.maskValue' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.maskValue
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.read' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.read
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.all' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols.all
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRead.recoverAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRead.recoverAt
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRead.stored' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRead.stored
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSide.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSide.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeSide.generated' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeSide.generated
