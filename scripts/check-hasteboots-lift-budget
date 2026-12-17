@@ -1943,6 +1943,8 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestParentPublic.sound",
+    "WhirHonestParentCase.cover",
     "WhirHonestParentChoice.compiled",
     "WhirHonestParentChoice.lift",
     "WhirHonestParentChoice.simultaneous",
@@ -5602,6 +5604,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestParentPrice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentReplay\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentChoice\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestParentCase\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestParentPublic\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6529,6 +6533,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestParentPrice '
          'FormalProof4FHE.HasteBoots.WhirHonestParentReplay '
          'FormalProof4FHE.HasteBoots.WhirHonestParentChoice '
+         'FormalProof4FHE.HasteBoots.WhirHonestParentCase '
+         'FormalProof4FHE.HasteBoots.WhirHonestParentPublic '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
