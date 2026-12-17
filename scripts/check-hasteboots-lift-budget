@@ -1943,6 +1943,26 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestStreamChoiceChange.joint",
+    "WhirHonestStreamChoiceChange.changeFormula",
+    "WhirHonestStreamChoiceChange.expand",
+    "WhirHonestStreamChoiceChange.previous",
+    "WhirHonestStreamChoiceChange.ledger",
+    "WhirHonestStreamChoiceValue.baseline",
+    "WhirHonestStreamChoiceValue.account",
+    "WhirHonestStreamChoiceValue.risk",
+    "WhirHonestStreamChoiceValue.eighty",
+    "WhirHonestStreamChoiceValue.criterion",
+    "WhirHonestStreamChoiceBest.reachable",
+    "WhirHonestStreamChoiceBest.optimum",
+    "WhirHonestStreamChoiceBest.bestMem",
+    "WhirHonestStreamChoiceBest.maximizes",
+    "WhirHonestStreamChoiceBest.prefixPath",
+    "WhirHonestStreamChoiceBest.runSelect",
+    "WhirHonestStreamChoiceBest.attained",
+    "WhirHonestStreamChoiceBest.optimal",
+    "WhirHonestStreamChoiceBest.monotone",
+    "WhirHonestStreamChoiceBest.covers",
     "WhirHonestStreamChoiceBudget.sufficient",
     "WhirHonestStreamChoiceBudget.arithmetic",
     "WhirHonestStreamChoiceBudget.eighty",
@@ -5536,6 +5556,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceMass\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceReply\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBudget\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBest\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceValue\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6447,6 +6470,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceMass '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceReply '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBudget '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceBest '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceValue '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamChoiceChange '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
