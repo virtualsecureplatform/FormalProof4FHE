@@ -1943,6 +1943,12 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestParentChoice.compiled",
+    "WhirHonestParentChoice.lift",
+    "WhirHonestParentChoice.simultaneous",
+    "WhirHonestParentReplay.same",
+    "WhirHonestParentReplay.split",
+    "WhirHonestParentReplay.reached",
     "WhirHonestParentPrice.full",
     "WhirHonestParentKernel.machine",
     "WhirHonestJointSelection.soundWithReuse",
@@ -5594,6 +5600,8 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestJointSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentKernel\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestParentPrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestParentReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestParentChoice\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6519,6 +6527,8 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestJointSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestParentKernel '
          'FormalProof4FHE.HasteBoots.WhirHonestParentPrice '
+         'FormalProof4FHE.HasteBoots.WhirHonestParentReplay '
+         'FormalProof4FHE.HasteBoots.WhirHonestParentChoice '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

@@ -681,6 +681,8 @@ import all FormalProof4FHE.HasteBoots.WhirHonestJointPublic
 import all FormalProof4FHE.HasteBoots.WhirHonestJointSelection
 import all FormalProof4FHE.HasteBoots.WhirHonestParentKernel
 import all FormalProof4FHE.HasteBoots.WhirHonestParentPrice
+import all FormalProof4FHE.HasteBoots.WhirHonestParentReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestParentChoice
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23957,3 +23959,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentPrice.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestParentPrice.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentReplay.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentReplay.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentReplay.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentReplay.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentReplay.reached' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentReplay.reached
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentChoice.compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentChoice.compiled
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentChoice.lift' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentChoice.lift
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestParentChoice.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestParentChoice.simultaneous
