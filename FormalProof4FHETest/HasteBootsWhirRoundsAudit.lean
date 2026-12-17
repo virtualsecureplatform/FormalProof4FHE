@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestWorkEta
 import all FormalProof4FHE.HasteBoots.WhirHonestWorkMain
 import all FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestWorkNative
@@ -27595,3 +27596,47 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.work' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkOutput.work
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkSections.smallSlice' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkSections.smallSlice
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkSections.sparse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkSections.sparse
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkSections.sections' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkSections.sections
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkSections.prime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkSections.prime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkSections.surface' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkSections.surface
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEta.sectionBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEta.sectionBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEta.quartic' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEta.quartic
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEta.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEta.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEta.auxiliary' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEta.auxiliary
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEta.good_count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEta.good_count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEta.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEta.numeric
