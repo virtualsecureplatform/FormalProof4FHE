@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeJoint
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeBoundPlan
@@ -25865,3 +25866,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor.both' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor.both
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.kept' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.kept
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.included' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.included
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.emitted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.emitted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.history' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders.history

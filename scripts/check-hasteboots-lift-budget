@@ -2055,6 +2055,11 @@ EXTRA = [
     "WhirHonestNativeAnchor.installed",
     "WhirHonestNativeAnchor.anchored",
     "WhirHonestNativeAnchor.both",
+    "WhirHonestNativeHeaders.kept",
+    "WhirHonestNativeHeaders.unchanged",
+    "WhirHonestNativeHeaders.included",
+    "WhirHonestNativeHeaders.emitted",
+    "WhirHonestNativeHeaders.history",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6168,6 +6173,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBoundPlan\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeJoint\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7214,6 +7220,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBoundPlan '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeJoint '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
