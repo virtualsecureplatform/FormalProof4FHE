@@ -2408,6 +2408,13 @@ EXTRA = [
     "WhirHonestWorkRange.original",
     "WhirHonestWorkNative.fixed",
     "WhirHonestWorkNative.setup",
+    "WhirHonestWorkVerifier.append",
+    "WhirHonestWorkVerifier.add",
+    "WhirHonestWorkVerifier.leading",
+    "WhirHonestWorkVerifier.replay",
+    "WhirHonestWorkVerifier.counted",
+    "WhirHonestWorkVerifier.six",
+    "WhirHonestWorkVerifier.small",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6544,6 +6551,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkNative\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7613,6 +7621,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkNative '
+         'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '

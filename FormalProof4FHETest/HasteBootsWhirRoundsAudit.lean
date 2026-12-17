@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier
 import all FormalProof4FHE.HasteBoots.WhirHonestWorkNative
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection
@@ -27300,3 +27301,31 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkNative.setup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkNative.setup
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.append' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.append
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.add
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.leading' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.leading
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.counted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.six' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.six
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.small' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier.small
