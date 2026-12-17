@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeGroupLayout
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeVeilRun
@@ -26329,3 +26330,43 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupPacket.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSchedule.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSchedule.same
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSchedule.equal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeGroupSchedule.equal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrefix.covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrefix.covers
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrefix.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePrefix.bound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePlan.limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePlan.limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePlan.real' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePlan.real
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMinePlan.included' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMinePlan.included
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound.run' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound.run
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound.bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeMineBound.bound
