@@ -659,6 +659,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestStreamSplitPool
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSplitBias
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSplitRequest
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamSplitSelection
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw
+import all FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -23619,3 +23622,59 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitSelection.unbiased' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamSplitSelection.unbiased
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.canonical' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.canonical
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.fixedRisk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.fixedRisk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.exactMass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.exactMass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.reserve' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.reserve
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.mono' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase.mono
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw.measurable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw.measurable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw.exactRisk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw.exactRisk
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw.residual' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw.residual
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.contact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.contact
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.before' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.before
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.partition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.partition
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.charge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.charge
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.eighty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge.eighty

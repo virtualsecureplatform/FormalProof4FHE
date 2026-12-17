@@ -1943,6 +1943,20 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestStreamContactCharge.contact",
+    "WhirHonestStreamContactCharge.before",
+    "WhirHonestStreamContactCharge.partition",
+    "WhirHonestStreamContactCharge.charge",
+    "WhirHonestStreamContactCharge.bounded",
+    "WhirHonestStreamContactCharge.eighty",
+    "WhirHonestStreamContactLaw.measurable",
+    "WhirHonestStreamContactLaw.exactRisk",
+    "WhirHonestStreamContactLaw.residual",
+    "WhirHonestStreamContactBase.canonical",
+    "WhirHonestStreamContactBase.fixedRisk",
+    "WhirHonestStreamContactBase.exactMass",
+    "WhirHonestStreamContactBase.reserve",
+    "WhirHonestStreamContactBase.mono",
     "WhirHonestStreamSplitSelection.residual",
     "WhirHonestStreamSplitSelection.unbiased",
     "WhirHonestStreamSplitRequest.stable",
@@ -5493,6 +5507,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitBias\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitRequest\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamSplitSelection\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6396,6 +6413,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitBias '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitRequest '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamSplitSelection '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamContactBase '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamContactLaw '
+         'FormalProof4FHE.HasteBoots.WhirHonestStreamContactCharge '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
