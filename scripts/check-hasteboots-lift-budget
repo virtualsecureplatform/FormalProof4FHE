@@ -1943,6 +1943,12 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativeBanks.contains",
+    "WhirHonestNativeBanks.blind",
+    "WhirHonestNativeBanks.switch",
+    "WhirHonestNativeProjection.rows",
+    "WhirHonestNativeProjection.zero",
+    "WhirHonestNativeBook.distinct",
     "WhirHonestNativeResult.first",
     "WhirHonestNativeResult.second",
     "WhirHonestNativeResult.canonical",
@@ -6014,6 +6020,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeStage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeConfig\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeResult\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeBook\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeProjection\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -7045,6 +7054,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeStage '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeConfig '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeResult '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeBook '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeProjection '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

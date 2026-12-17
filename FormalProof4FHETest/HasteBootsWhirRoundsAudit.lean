@@ -787,6 +787,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNativeJob
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeStage
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeConfig
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeResult
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeBook
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeProjection
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeBanks
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -25318,3 +25321,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeResult.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeResult.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBook.distinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBook.distinct
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeProjection.rows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeProjection.rows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeProjection.zero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeProjection.zero
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks.contains' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBanks.contains
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks.blind' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBanks.blind
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks.switch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBanks.switch
