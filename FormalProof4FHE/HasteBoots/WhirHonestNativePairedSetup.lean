@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery
+public import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskOnline
 public import FormalProof4FHE.HasteBoots.WhirHonestNativeStagePair
 public import FormalProof4FHE.HasteBoots.WhirHonestNativeRecovery
 public import FormalProof4FHE.HasteBoots.WhirHonestNativeRootRisk
@@ -44,6 +44,7 @@ def Online (w : World) :=
   Both t x y c (blind a) (switchBank b) L R mem first second V u w ∧
   WhirHonestNativePairedJob.Combined t x y c (blind a) (switchBank b) L R mem first second V u w ∧
   WhirHonestNativeMaskDelivery.Delivered t x y c (blind a) (switchBank b) L R mem first second V u w ∧
+  WhirHonestNativeMaskOnline.Connected t x y c (blind a) (switchBank b) L R mem first second V u w ∧
   Recovered t x y c (blind a) (switchBank b) F G mem first second w
 
 def Guarantees :=
@@ -59,8 +60,11 @@ theorem fixed : Guarantees t x y a b c mem first second m tail u h := by
   intro w bad ok
   have pair := WhirHonestNativePairedJob.checked t x y c (blind a) (switchBank b) L R
     mem first second V u w ok
-  exact bad ⟨ok,pair,WhirHonestNativeMaskDelivery.sent t x y c (blind a) (switchBank b) L R
-    mem first second V u w ok.prelude.sample pair,recover t x y c (blind a) (switchBank b) F G mem first second w ok.prelude⟩
+  have done := WhirHonestNativeMaskDelivery.sent t x y c (blind a) (switchBank b) L R
+    mem first second V u w ok.prelude.sample pair
+  have linked := WhirHonestNativeMaskOnline.linked t x y c (blind a) (switchBank b) L R
+    mem first second V u w ok.prelude done
+  exact bad ⟨ok,pair,done,linked,recover t x y c (blind a) (switchBank b) F G mem first second w ok.prelude⟩
 
 variable (s : World)
 local notation "T" => WhirHonestNativeKeys.install t s c.lc c.rc
