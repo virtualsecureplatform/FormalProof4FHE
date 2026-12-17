@@ -1943,6 +1943,17 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativeSample.produce",
+    "WhirHonestNativeSample.existsGood",
+    "WhirHonestNativeSample.setup",
+    "WhirHonestNativeSample.failure",
+    "WhirHonestNativeSample.available",
+    "WhirHonestNativeDirect.completeness",
+    "WhirHonestNativeDirect.sound",
+    "WhirHonestNativeDirect.checked",
+    "WhirHonestNativeFreeze.transfer",
+    "WhirHonestNativeFreeze.inputs",
+    "WhirHonestNativeFreeze.fromWriter",
     "WhirHonestNativeSide.checked",
     "WhirHonestNativeSide.generated",
     "WhirHonestNativeRead.recoverAt",
@@ -5964,6 +5975,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeRead\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeSide\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeFreeze\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeDirect\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeSample\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6985,6 +6999,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeSymbols '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeRead '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeSide '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeFreeze '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeDirect '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeSample '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
