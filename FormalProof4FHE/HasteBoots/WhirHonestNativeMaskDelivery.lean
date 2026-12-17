@@ -1,5 +1,5 @@
 module
-public import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskWire
+public import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskComplete
 public import FormalProof4FHE.HasteBoots.WhirHonestNativePairedJob
 
 @[expose] public section
@@ -49,13 +49,14 @@ local notation "J" => value (replay (setup t x y U) (ready t x y U)) w
 def Output (bs : Input × Input)
     (j : Job (fixed (base (setup t x y (withHeads c d e L H a first second bs))
       (ready t x y (withHeads c d e L H a first second bs)))) × World) :=
-    WhirHonestNativeMaskWire.Delivered t x y c d e l r a first second bs v u w
+    WhirHonestNativeMaskComplete.Delivered t x y c d e l r a first second bs v u w
       (package (fixed (base (setup t x y (withHeads c d e L H a first second bs))
         (ready t x y (withHeads c d e L H a first second bs)))) j.1 j.2)
 
 theorem transfer (bs : Input × Input)
     (j : Job (fixed (base (setup t x y (withHeads c d e L H a first second bs))
       (ready t x y (withHeads c d e L H a first second bs)))) × World)
+    (choice : bs = value S w)
     (sample : sampled (setup t x y (withHeads c d e L H a first second bs))
       (ready t x y (withHeads c d e L H a first second bs)) w)
     (same : j = value (replay (setup t x y (withHeads c d e L H a first second bs))
@@ -64,8 +65,8 @@ theorem transfer (bs : Input × Input)
     Output t x y c d e l r a first second v u w bs j := by
   let q := withHeads c d e L H a first second bs
   let f := fixed (base (setup t x y q) (ready t x y q))
-  exact WhirHonestNativeMaskWire.deliver t x y c d e l r a first second bs v u w
-    (package f j.1 j.2) sample
+  exact WhirHonestNativeMaskComplete.deliver t x y c d e l r a first second bs v u w
+    (package f j.1 j.2) choice sample
       (WhirHonestNativeMaskCase.original w (setup t x y q) (ready t x y q)
         (settings t x y q) sample j same).symm hit
 
@@ -74,6 +75,6 @@ def Delivered := Output t x y c d e l r a first second v u w (value S w) J
 theorem sent (sample : sampled (setup t x y U) (ready t x y U) w)
     (h : WhirHonestNativePairedJob.Combined t x y c d e l r a first second v u w) :
     Delivered t x y c d e l r a first second v u w :=
-  transfer t x y c d e l r a first second v u w (value S w) J sample rfl h
+  transfer t x y c d e l r a first second v u w (value S w) J rfl sample rfl h
 end
 end FormalProof4FHE.HasteBoots.WhirHonestNativeMaskDelivery
