@@ -1943,6 +1943,29 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteSupply.fits",
+    "WhirHonestCompleteSupply.own",
+    "WhirHonestCompleteSupply.accepted",
+    "WhirHonestCompleteCost.groupCost",
+    "WhirHonestCompleteCost.columnCost",
+    "WhirHonestCompleteCost.firstCost",
+    "WhirHonestCompleteCost.formula",
+    "WhirHonestCompleteCost.total",
+    "WhirHonestCompleteCharges.last",
+    "WhirHonestCompleteCharges.segment",
+    "WhirHonestCompleteCharges.opening",
+    "WhirHonestCompleteBundle.numeric",
+    "WhirHonestCompleteBundle.joint",
+    "WhirHonestCompleteMined.mined",
+    "WhirHonestCompleteSteps.firstStep",
+    "WhirHonestCompleteSteps.middleStep",
+    "WhirHonestCompleteSteps.thirdStep",
+    "WhirHonestCompleteSteps.lastStep",
+    "WhirHonestCompleteSteps.finalStep",
+    "WhirHonestCompleteState.first",
+    "WhirHonestCompleteState.step",
+    "WhirHonestCompleteState.two",
+    "WhirHonestCompleteState.three",
     "WhirHonestCompletePrice.numeric",
     "WhirHonestCompleteClear.bound",
     "WhirHonestCompleteClear.clear",
@@ -5810,6 +5833,13 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteClear\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompletePrice\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteState\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSteps\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteMined\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteBundle\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCharges\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCost\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteSupply\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6793,6 +6823,13 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteSchedule '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteClear '
          'FormalProof4FHE.HasteBoots.WhirHonestCompletePrice '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteState '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteSteps '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteMined '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteBundle '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteCharges '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteCost '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteSupply '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
