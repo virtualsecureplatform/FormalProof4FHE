@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted
 import all FormalProof4FHE.HasteBoots.WhirHonestWorkEta
 import all FormalProof4FHE.HasteBoots.WhirHonestWorkMain
 import all FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier
@@ -27640,3 +27641,39 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkEta.numeric' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkEta.numeric
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.chargeOne' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.chargeOne
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.earlier' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.earlier
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.reached' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.reached
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.mass' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.mass
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.stable' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkPrior.stable
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkConditional.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkConditional.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted.late' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted.late
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted.limitBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted.limitBound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted.threshold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted.threshold

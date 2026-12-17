@@ -2491,6 +2491,15 @@ EXTRA = [
     "WhirHonestWorkEta.auxiliary",
     "WhirHonestWorkEta.good_count",
     "WhirHonestWorkEta.numeric",
+    "WhirHonestWorkPrior.chargeOne",
+    "WhirHonestWorkPrior.earlier",
+    "WhirHonestWorkPrior.reached",
+    "WhirHonestWorkPrior.mass",
+    "WhirHonestWorkPrior.stable",
+    "WhirHonestWorkConditional.adaptive",
+    "WhirHonestWorkWeighted.late",
+    "WhirHonestWorkWeighted.limitBound",
+    "WhirHonestWorkWeighted.threshold",
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
@@ -6630,6 +6639,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkMain\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkEta\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
@@ -7702,6 +7712,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkMain '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkEta '
+         'FormalProof4FHE.HasteBoots.WhirHonestWorkWeighted '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
