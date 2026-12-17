@@ -20,7 +20,7 @@ open WhirGoldFour (K)
 open WhirPriorScalars (Ready View Request)
 open WhirSharedMachine (history shared)
 open WhirMultiProof (Cache mixed)
-open WhirBatchBridge (packet table Data Mask same budget)
+open WhirBatchBridge (packet table Data Mask same)
 open WhirEtaBase (Extraction cross)
 open WhirOodBinding (Config Auxiliary Chain)
 open WhirAuxBatch (betaTag)
@@ -72,12 +72,21 @@ theorem charge (cfg : X → Config 15 2 13 106 g) (tag : Input) (plan : X → Fi
   have good := same (cfg x) top held d b m
   exact exclude ⟨good.domain,good.words⟩ ext clean
 
+/-- Direct opening evidence already accounts for the WHIR rounds. Only
+the two batching challenges and the fork cache remain here. -/
+def directCost (q : ℕ) :=
+  (q : ENNReal) * (1 / 2^170) +
+    (q * (1 / 2^215) + WhirForkCache.budget q)
+
+theorem directCost_le (q : ℕ) (hq : q ≤ 2^128) : directCost q ≤ WhirBatchBridge.budget q :=
+  add_le_add le_add_self (add_le_add le_rfl (WhirForkCache.numeric q hq))
+
 theorem sound (betaPlan : X → Fin r → Request) (etaPlan : X → Fin s → Request)
     (data : X → Parent → Input → View r → Data) (restore : X → Parent → Input → View s → Data × K)
     (mask : Input → Cache → View s → Mask) (cfg : X → Config 15 2 13 106 g)
-    (hq : q ≤ 2^128) (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A)
+    (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A)
     (guarded : Fresh prep pr) :
-    ∃ exc : Set World, law exc ≤ budget q ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
+    ∃ exc : Set World, law exc ≤ directCost q ∧ ∀ u ∉ exc, (path prep u).length ≤ q →
       let x := answer prep u
       Bound pr ctx step start q u ∧
         ∀ a, Observed pr a u step start q →
@@ -109,9 +118,9 @@ theorem sound (betaPlan : X → Fin r → Request) (etaPlan : X → Fin s → Re
     (fun _ _ _ _ => WhirBetaCandidates.bound _)
   obtain ⟨d,sd,hd⟩ := WhirForkCache.sound pr ctx step start q
   refine ⟨f ∪ (c ∪ d),(measure_union_le _ _).trans (add_le_add
-    ((sf.trans (WhirEtaTransfer.numeric q)).trans le_add_self)
+    (sf.trans (WhirEtaTransfer.numeric q))
     ((measure_union_le _ _).trans (add_le_add (sc.trans (WhirBetaCandidates.numeric q))
-      (sd.trans (WhirForkCache.numeric q hq))))),?_⟩
+      sd))),?_⟩
   intro u out le x
   have bound := hd u (fun h => out (.inr (.inr h)))
   refine ⟨bound,?_⟩

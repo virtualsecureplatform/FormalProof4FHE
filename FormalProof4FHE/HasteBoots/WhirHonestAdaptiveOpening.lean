@@ -52,8 +52,8 @@ theorem gatesWindow (cap : ℕ) (guarded : WhirHonestScalarScope.Fresh pre pr) (
   let family := fun x => publicData ctx (registered (design (jobs (choose x).stages)))
   let cfg := fun x => config pow18 pr ctx q (choose x).stages
   obtain ⟨e,se,he⟩ := WhirHonestAdaptivePath.wireWindow pre pr ctx family (step k)
-    (program pow18 pr ctx q pre choose) q WhirAuxMask.parse cfg cap hq (fun _ => le_refl _) guarded
-  refine ⟨e,se,?_⟩
+    (program pow18 pr ctx q pre choose) q WhirAuxMask.parse cfg cap (fun _ => le_refl _) guarded
+  refine ⟨e,se.trans (WhirHonestWindowBridge.directBudget_le q cap n hq),?_⟩
   intro w out fit s joint a p o done opening
   let pub := {family (answer pre w) with ctx := ctx}
   let d := stage pub a p o.batch o.lin o.fold

@@ -41,9 +41,9 @@ variable {X : Type} (prep : OracleProgram.Program X)
     (mask : Input → Cache → View (r+3) → Mask)
     (cfg : X → WhirOodBinding.Config 15 2 13 106 g)
 
-theorem ledgerWindow (cap : ℕ) (hq : q ≤ 2^128)
+theorem ledgerWindow (cap : ℕ)
     (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep profile) :
-    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.ledger q cap n ∧ ∀ u ∉ exc,
+    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.directLedger q cap n ∧ ∀ u ∉ exc,
       WhirHonestWindowScalar.Fits prep q cap step start u → (path prep u).length ≤ q →
       let x := answer prep u
       Bound profile ctx step start q u ∧
@@ -69,7 +69,7 @@ theorem ledgerWindow (cap : ℕ) (hq : q ≤ 2^128)
   obtain ⟨e,se,he⟩ := WhirHonestAdaptiveBridge.sound prep step start q profile ctx
     (fun x => WhirStageReplay.second (st x fallback)) (fun x => WhirStageReplay.third (st x fallback))
     (fun x a => WhirStageReplay.data profile (st x a))
-    (fun x a => WhirStageReplay.restore profile (st x a)) mask cfg hq threshold guarded
+    (fun x a => WhirStageReplay.restore profile (st x a)) mask cfg threshold guarded
   obtain ⟨l,sl,hl⟩ := WhirHonestWindowBridge.charge prep step start q profile ctx cap cfg linTag (fun x => (env x).plan)
     (fun x a => early (st x a)) n (fun x a => early_count (st x a)) guarded
     (by unfold WhirHonestScalarFrame.later WhirHonestScalarFrame.other; decide +kernel)
@@ -127,12 +127,13 @@ theorem ledger (hq : q ≤ 2^128)
             (cross ext p.weights p.sent).actual = p.sent ∧
             (e.bind (ext.base 0) (ext.base 3)).Consistent ∧
             ∀ i, (b.equations i).value (ext.base 0) (ext.base 3) = 0 := by
-  obtain ⟨e,se,he⟩ := ledgerWindow prep profile ctx env step start q mask cfg q hq threshold guarded
-  exact ⟨e,se.trans (WhirHonestWindowBridge.leLedger q n),fun w out => he w out (.inl rfl)⟩
+  obtain ⟨e,se,he⟩ := ledgerWindow prep profile ctx env step start q mask cfg q threshold guarded
+  exact ⟨e,(se.trans (WhirHonestWindowBridge.directLedger_le q q n hq)).trans
+    (WhirHonestWindowBridge.leLedger q n),fun w out => he w out (.inl rfl)⟩
 
-theorem soundWindow (cap : ℕ) (hq : q ≤ 2^128)
+theorem soundWindow (cap : ℕ)
     (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep profile) :
-    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ u ∉ exc,
+    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.directBudget q cap n ∧ ∀ u ∉ exc,
       WhirHonestWindowScalar.Fits prep q cap step start u → (path prep u).length ≤ q →
       let x := answer prep u
       ∀ a, Observed profile a u step start q →
@@ -159,7 +160,7 @@ theorem soundWindow (cap : ℕ) (hq : q ≤ 2^128)
             Correct c (ext.base 0) (ext.base 3) := by
 
   let rd := fun x a => WhirGateReplay.read profile (stage ctx (env x) a) ((env x).layout a)
-  obtain ⟨e,se,he⟩ := ledgerWindow prep profile ctx env step start q mask cfg cap hq threshold guarded
+  obtain ⟨e,se,he⟩ := ledgerWindow prep profile ctx env step start q mask cfg cap threshold guarded
   obtain ⟨ex,sx,hx⟩ := charge prep step start q profile ctx cfg rTag (fun x => (env x).plan)
     (fun x a pre v => testR ((rd x a).read pre v)) 1 (fun _ _ _ _ b y => countR _ _ _ b y)
     guarded (by unfold WhirHonestScalarFrame.later WhirHonestScalarFrame.other; decide +kernel)
@@ -238,8 +239,9 @@ theorem sound (hq : q ≤ 2^128)
             ((terminal c t).bind (ext.base 0) (ext.base 3)).Consistent ∧
             (∀ i, (c.equations i).value (ext.base 0) (ext.base 3) = 0) ∧
             Correct c (ext.base 0) (ext.base 3) := by
-  obtain ⟨e,se,he⟩ := soundWindow prep profile ctx env step start q mask cfg q hq threshold guarded
-  exact ⟨e,se.trans (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
+  obtain ⟨e,se,he⟩ := soundWindow prep profile ctx env step start q mask cfg q threshold guarded
+  exact ⟨e,(se.trans (WhirHonestWindowBridge.directBudget_le q q n hq)).trans
+    (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptiveGates

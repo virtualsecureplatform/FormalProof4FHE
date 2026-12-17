@@ -32,9 +32,9 @@ variable {X : Type} (prep : OracleProgram.Program X) {n m k : ℕ} [NeZero k]
     {g : ℕ} (mask : Input → Cache → View (count 0 k+3) → Mask)
     (cfg : X → WhirOodBinding.Config 15 2 13 106 g)
 
-theorem gatesWindow (cap : ℕ) (hq : q ≤ 2^128)
+theorem gatesWindow (cap : ℕ)
     (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep pr) :
-    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ w ∉ exc,
+    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.directBudget q cap n ∧ ∀ w ∉ exc,
       WhirHonestWindowScalar.Fits prep q cap step start w →
       (WhirLifetimeSearch.path prep w).length ≤ q →
       let x := answer prep w
@@ -60,7 +60,7 @@ theorem gatesWindow (cap : ℕ) (hq : q ≤ 2^128)
             Correct c (ext.base 0) (ext.base 3) := by
 
   obtain ⟨e,se,he⟩ := WhirHonestAdaptiveGates.soundWindow prep pr ctx
-    (fun x => family pr {choose x with ctx := ctx}) step start q mask cfg cap hq threshold guarded
+    (fun x => family pr {choose x with ctx := ctx}) step start q mask cfg cap threshold guarded
   refine ⟨e,se,?_⟩
   intro w out fit le x pub
   have h := he w out fit le
@@ -121,12 +121,13 @@ theorem gates (hq : q ≤ 2^128)
             ((terminal c (result data)).bind (ext.base 0) (ext.base 3)).Consistent ∧
             (∀ i, (c.equations i).value (ext.base 0) (ext.base 3) = 0) ∧
             Correct c (ext.base 0) (ext.base 3) := by
-  obtain ⟨e,se,he⟩ := gatesWindow prep pr ctx choose step start q mask cfg q hq threshold guarded
-  exact ⟨e,se.trans (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
+  obtain ⟨e,se,he⟩ := gatesWindow prep pr ctx choose step start q mask cfg q threshold guarded
+  exact ⟨e,(se.trans (WhirHonestWindowBridge.directBudget_le q q n hq)).trans
+    (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
 
-theorem wireWindow (cap : ℕ) (hq : q ≤ 2^128)
+theorem wireWindow (cap : ℕ)
     (threshold : ∀ x, WhirEtaCounting.initial.A ≤ (cfg x).cert.A) (guarded : Fresh prep pr) :
-    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.budget q cap n ∧ ∀ u ∉ exc,
+    ∃ exc : Set World, law exc ≤ WhirHonestWindowBridge.directBudget q cap n ∧ ∀ u ∉ exc,
       WhirHonestWindowScalar.Fits prep q cap step start u →
       (WhirLifetimeSearch.path prep u).length ≤ q →
       let x := answer prep u
@@ -151,7 +152,7 @@ theorem wireWindow (cap : ℕ) (hq : q ≤ 2^128)
             (∀ i, (c.equations i).value (ext.base 0) (ext.base 3) = 0) ∧
             Correct c (ext.base 0) (ext.base 3) := by
 
-  obtain ⟨e,se,he⟩ := gatesWindow prep pr ctx choose step start q mask cfg cap hq threshold guarded
+  obtain ⟨e,se,he⟩ := gatesWindow prep pr ctx choose step start q mask cfg cap threshold guarded
   refine ⟨e,se,?_⟩
   intro u out fit le x pub
   have h := he u out fit le
@@ -190,8 +191,9 @@ theorem wire (hq : q ≤ 2^128)
             ((terminal c (result proof.batch)).bind (ext.base 0) (ext.base 3)).Consistent ∧
             (∀ i, (c.equations i).value (ext.base 0) (ext.base 3) = 0) ∧
             Correct c (ext.base 0) (ext.base 3) := by
-  obtain ⟨e,se,he⟩ := wireWindow prep pr ctx choose step start q mask cfg q hq threshold guarded
-  exact ⟨e,se.trans (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
+  obtain ⟨e,se,he⟩ := wireWindow prep pr ctx choose step start q mask cfg q threshold guarded
+  exact ⟨e,(se.trans (WhirHonestWindowBridge.directBudget_le q q n hq)).trans
+    (WhirHonestWindowBridge.leBudget q n),fun w out => he w out (.inl rfl)⟩
 
 end
 end FormalProof4FHE.HasteBoots.WhirHonestAdaptivePath

@@ -40,6 +40,15 @@ def linear (q b n : ℕ) := WhirPriorScalars.rate b (WhirHonestTightPairs.limit 
 def ledger (q b n : ℕ) := WhirBatchBridge.budget q + (linear q b n + cost q 5)
 def budget (q b n : ℕ) := ledger q b n + (cost q 1 + cost q 3)
 
+def directLedger (q b n : ℕ) := WhirHonestAdaptiveBridge.directCost q + (linear q b n + cost q 5)
+def directBudget (q b n : ℕ) := directLedger q b n + (cost q 1 + cost q 3)
+
+theorem directLedger_le (q b n : ℕ) (hq : q ≤ 2^128) : directLedger q b n ≤ ledger q b n :=
+  add_le_add (WhirHonestAdaptiveBridge.directCost_le q hq) le_rfl
+
+theorem directBudget_le (q b n : ℕ) (hq : q ≤ 2^128) : directBudget q b n ≤ budget q b n :=
+  add_le_add (directLedger_le q b n hq) le_rfl
+
 theorem leLedger (q n : ℕ) : ledger q q n ≤ WhirLedgerTransfer.budget q n := by
   unfold ledger linear WhirLedgerTransfer.budget cost WhirPriorScalars.rate
   have h : WhirHonestTightPairs.limit ≤ 2^33 := by decide
