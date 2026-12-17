@@ -8,7 +8,7 @@ open InputIndexedOracle NativeTranscript MeasureTheory
 open OracleProgram (Program run)
 open WhirSharedMachine (shared history)
 open WhirHonestQueryRank (inputs exposedKeys)
-open WhirHonestRankedTrial (relevant count)
+open WhirHonestWorkFocus (relevant count)
 open WhirHonestAdaptivePlan (cost value result)
 open WhirHonestStreamProfile (Profile)
 open WhirHonestStreamDesign (Request)
@@ -37,6 +37,31 @@ theorem add (t : ℕ) (l m : List Observation) :
   simp only [inputs,WhirMerkleCache.keys,List.filterMap_append,List.toFinset_append,
     Finset.filter_union]
   exact Finset.card_union_le _ _
+
+theorem separated (p : Program X) (w : World) (t : ℕ) (sep : WhirHonestNonceScope.Separated p) :
+    inputs (relevant t) (log p w) = ∅ := by
+  apply Finset.eq_empty_of_forall_notMem
+  intro x hx
+  simp only [inputs,Finset.mem_filter,List.mem_toFinset,WhirMerkleCache.keys,
+    List.mem_filterMap] at hx
+  obtain ⟨⟨o,mem,eq⟩,_,no⟩ := hx
+  have good := sep (shared w) o mem
+  cases o with
+  | start => cases eq
+  | output y i xs | hash y xs =>
+    change (if 0 < xs.length then some y else none) = some x at eq
+    split at eq
+    · exact no ((Option.some.inj eq) ▸ (show WhirHonestNonceScope.outsideTrials y from good))
+    · cases eq
+
+theorem prepare (a : Request) (w : World) (t : ℕ) (f : Option WhirFixedAssignment.Fixed → Program Y) :
+    inputs (relevant t) (log (OracleProgram.bind (WhirHonestStreamDesign.prepare a) f) w) =
+      inputs (relevant t) (log (f (value (WhirHonestStreamDesign.prepare a) w)) w) := by
+  have eq := separated _ w t (WhirHonestNonceScope.trials (WhirHonestStreamDesign.guarded a))
+  rw [append]
+  simp only [inputs,WhirMerkleCache.keys,List.filterMap_append,List.toFinset_append,
+    Finset.filter_union] at eq ⊢
+  rw [eq,Finset.empty_union]
 
 theorem leading (t : ℕ) (l m : List Observation) (q : ℕ) :
     (inputs (relevant t) ((l ++ m).take q)).card ≤ l.length + (inputs (relevant t) m).card := by
