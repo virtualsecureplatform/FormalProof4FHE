@@ -759,6 +759,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestCompleteSize
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage
 import all FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal
 import all FormalProof4FHE.HasteBoots.WhirHonestCompletePBS
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteRows
+import all FormalProof4FHE.HasteBoots.WhirHonestCompletePayload
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24870,3 +24873,27 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletePBS.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletePBS.completeness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteRows.source' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteRows.source
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletePayload.written' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletePayload.written
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompletePayload.available' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompletePayload.available
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory.full' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory.full
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory.included' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory.included
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory.adaptive

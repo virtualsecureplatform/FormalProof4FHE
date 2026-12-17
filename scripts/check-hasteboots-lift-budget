@@ -1943,6 +1943,12 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteHistory.full",
+    "WhirHonestCompleteHistory.included",
+    "WhirHonestCompleteHistory.adaptive",
+    "WhirHonestCompletePayload.written",
+    "WhirHonestCompletePayload.available",
+    "WhirHonestCompleteRows.source",
     "WhirHonestCompletePBS.completeness",
     "WhirHonestCompleteFinal.deliver",
     "WhirHonestCompleteFinal.completeness",
@@ -5881,6 +5887,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestCompletePBS\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteRows\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompletePayload\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6884,6 +6893,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteCoverage '
          'FormalProof4FHE.HasteBoots.WhirHonestCompleteFinal '
          'FormalProof4FHE.HasteBoots.WhirHonestCompletePBS '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteRows '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompletePayload '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteHistory '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
