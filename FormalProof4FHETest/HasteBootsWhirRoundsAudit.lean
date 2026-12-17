@@ -698,6 +698,13 @@ import all FormalProof4FHE.HasteBoots.WhirHonestDecoderCase
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderSound
 import all FormalProof4FHE.HasteBoots.WhirHonestDecoderRows
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteReplay
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteTree
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteRound
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteTail
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse
+import all FormalProof4FHE.HasteBoots.WhirHonestCompleteCap
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -24130,3 +24137,127 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestDecoderRows.matchRows' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestDecoderRows.matchRows
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteReplay.replay' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteReplay.replay
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteReplay.complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteReplay.complete
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.weaken' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.weaken
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.guardCost' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.guardCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.following' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.following
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.eachCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.eachCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.grouped' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.grouped
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.levelCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.levelCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.treeCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.treeCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.leavesCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.leavesCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.verifyCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTree.verifyCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen.keys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen.keys
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen.first' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen.first
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen.later' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen.later
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen.comparisons' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen.comparisons
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.draws' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.draws
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.queries' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.queries
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.series' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.series
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.messages' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.messages
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.round' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.round
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.last' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteRound.last
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTail.formula' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTail.formula
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTail.continuation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTail.continuation
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTail.size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTail.size
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteTail.limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteTail.limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse.formula' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse.formula
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse.prefixCost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse.prefixCost
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse.response' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse.response
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteCap.checked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteCap.checked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestCompleteCap.direct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestCompleteCap.direct

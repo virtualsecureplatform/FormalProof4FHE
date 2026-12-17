@@ -1943,6 +1943,37 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestCompleteCap.checked",
+    "WhirHonestCompleteCap.direct",
+    "WhirHonestCompleteResponse.formula",
+    "WhirHonestCompleteResponse.prefixCost",
+    "WhirHonestCompleteResponse.response",
+    "WhirHonestCompleteTail.formula",
+    "WhirHonestCompleteTail.continuation",
+    "WhirHonestCompleteTail.size",
+    "WhirHonestCompleteTail.limit",
+    "WhirHonestCompleteRound.draws",
+    "WhirHonestCompleteRound.queries",
+    "WhirHonestCompleteRound.series",
+    "WhirHonestCompleteRound.messages",
+    "WhirHonestCompleteRound.count",
+    "WhirHonestCompleteRound.round",
+    "WhirHonestCompleteRound.last",
+    "WhirHonestCompleteOpen.keys",
+    "WhirHonestCompleteOpen.first",
+    "WhirHonestCompleteOpen.later",
+    "WhirHonestCompleteOpen.comparisons",
+    "WhirHonestCompleteTree.weaken",
+    "WhirHonestCompleteTree.guardCost",
+    "WhirHonestCompleteTree.following",
+    "WhirHonestCompleteTree.eachCost",
+    "WhirHonestCompleteTree.grouped",
+    "WhirHonestCompleteTree.levelCost",
+    "WhirHonestCompleteTree.treeCost",
+    "WhirHonestCompleteTree.leavesCost",
+    "WhirHonestCompleteTree.verifyCost",
+    "WhirHonestCompleteReplay.replay",
+    "WhirHonestCompleteReplay.complete",
     "WhirHonestDecoderRows.same",
     "WhirHonestDecoderRows.matchRows",
     "WhirHonestDecoderSound.direct",
@@ -5650,6 +5681,13 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderSound\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestDecoderRows\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteReplay\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteTree\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteRound\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteTail\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestCompleteCap\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -6592,6 +6630,13 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderPublic '
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderSound '
          'FormalProof4FHE.HasteBoots.WhirHonestDecoderRows '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteReplay '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteTree '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteOpen '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteRound '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteTail '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteResponse '
+         'FormalProof4FHE.HasteBoots.WhirHonestCompleteCap '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '
