@@ -109,8 +109,8 @@ def check_plain_claim_sources(source):
     if "pub const LIFT_MIN_LOGICAL_VARS: usize = 12;" not in whir:
         raise SystemExit("Review the plain layout cutoff")
     for src, name, digest in (
-        (whir, "new", "9a689ba283a185b008552b14653a780d5f088cc4329d4f16ab7fdd6375e0a0d0"),
-        (whir, "with_zk_blinding", "1759b39687a09816ec80cf8277420be88f3f68095b5e6437ec5b7283b98fac03"),
+        (whir, "new", "9402c00f92661341fe7805d9525e8f7cea085013f023cbcf09a6d541b8dcde4f"),
+        (whir, "with_zk_blinding", "ea5a09ccd3d1dc5d814f1deccf930fcd116e6ed10d9660bfa4d925d36f3a3497"),
         (core, "with_first_folding", "1440bc4630ce4bb1ab2499a1e86e775ca7a022051ed1fdebec540b1d609e7232"),
         (core, "new_zk", "ff31de2c73e72d992b8a9b705f450cbba94d7f155ac4f560064ebda08bb75cbf"),
         (core, "with_pow_bits", "32fddc30079fbf3eb0abe0010006b71863e02f67ef9cc03d316b5ecac1ab5ca5"),
@@ -1953,6 +1953,20 @@ EXTRA = [
     "WhirHonestNativeTheorem.preprocessing",
     "WhirCodewordCache.distribute_map",
     "WhirCodewordCache.openings",
+    "WhirBatchFold.unpack",
+    "WhirBatchFold.sparse",
+    "WhirBatchFold.step_mix",
+    "WhirBatchFold.eval",
+    "WhirBatchFold.endpoint",
+    "WhirBatchFold.decode_sum",
+    "WhirBatchFold.compress",
+    "WhirBatchFold.bind_mix",
+    "WhirBatchFold.completeness",
+    "WhirBatchFold.terminal",
+    "WhirBatchFold.backward",
+    "WhirBatchFold.unbatch",
+    "WhirBatchFold.round_roots",
+    "WhirBatchFold.row_roots",
     "MatrixQuerySplit.foldAll_eq_block_dots",
     "WhirHonestNativeTheorem.guarantees",
     "WhirHonestNativeContext.parameters",
@@ -6041,6 +6055,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeInstance\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeContext\n"
         "import FormalProof4FHE.HasteBoots.WhirCodewordCache\n"
+        "import FormalProof4FHE.HasteBoots.WhirBatchFold\n"
         "import FormalProof4FHE.HasteBoots.WhirBlockDots\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
@@ -7080,6 +7095,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeInstance '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeContext '
          'FormalProof4FHE.HasteBoots.WhirCodewordCache '
+         'FormalProof4FHE.HasteBoots.WhirBatchFold '
          'FormalProof4FHE.HasteBoots.WhirBlockDots '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '

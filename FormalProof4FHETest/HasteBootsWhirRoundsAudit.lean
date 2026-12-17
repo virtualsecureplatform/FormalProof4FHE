@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirBatchFold
 import all FormalProof4FHE.HasteBoots.WhirCodewordCache
 import all FormalProof4FHE.HasteBoots.WhirBlockDots
 import all FormalProof4FHE.HasteBoots.WhirSelectionProfile
@@ -25382,3 +25383,59 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirCodewordCache.openings' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirCodewordCache.openings
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.unpack' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.unpack
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.sparse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.sparse
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.step_mix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.step_mix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.eval' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.eval
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.endpoint' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.endpoint
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.decode_sum' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.decode_sum
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.compress' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.compress
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.bind_mix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.bind_mix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.completeness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.completeness
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.terminal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.terminal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.backward' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.backward
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.unbatch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.unbatch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.round_roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.round_roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirBatchFold.row_roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirBatchFold.row_roots
