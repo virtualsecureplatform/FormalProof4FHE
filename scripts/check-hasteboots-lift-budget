@@ -1943,6 +1943,11 @@ EXTRA = [
     "WhirHonestStreamEighty.eligible",
     "WhirHonestStreamEighty.statement",
     "WhirHonestStreamEighty.certificate",
+    "WhirHonestNativeTheorem.preprocessing",
+    "WhirHonestNativeTheorem.guarantees",
+    "WhirHonestNativeContext.parameters",
+    "WhirHonestNativeInstance.contains",
+    "WhirHonestNativeInstance.member",
     "WhirHonestNativeBanks.contains",
     "WhirHonestNativeBanks.blind",
     "WhirHonestNativeBanks.switch",
@@ -6023,6 +6028,9 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBook\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeProjection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeInstance\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeContext\n"
+        "import FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestStreamEighty\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfileSearch\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestProfilePost\n"
@@ -7057,6 +7065,9 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBook '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeProjection '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeInstance '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeContext '
+         'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem '
          'FormalProof4FHE.HasteBoots.WhirHonestStreamEighty '
          'FormalProof4FHE.HasteBoots.WhirHonestProfileSearch '
          'FormalProof4FHE.HasteBoots.WhirHonestProfilePost '

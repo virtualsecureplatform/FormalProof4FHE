@@ -790,6 +790,9 @@ import all FormalProof4FHE.HasteBoots.WhirHonestNativeResult
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeBook
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeProjection
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeBanks
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeInstance
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeContext
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem
 import all FormalProof4FHE.HasteBoots.WhirHonestStreamEighty
 import all FormalProof4FHE.HasteBoots.WhirHonestProfileSearch
 import all FormalProof4FHE.HasteBoots.WhirHonestProfilePost
@@ -25345,3 +25348,23 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks.switch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeBanks.switch
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeInstance.contains' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeInstance.contains
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeInstance.member' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeInstance.member
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeContext.parameters' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeContext.parameters
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem.preprocessing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem.preprocessing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem.guarantees' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeTheorem.guarantees
