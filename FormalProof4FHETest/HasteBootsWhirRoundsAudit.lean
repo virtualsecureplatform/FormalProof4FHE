@@ -1,4 +1,5 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirHonestNativeInitial
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeRoute
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeHeaders
 import all FormalProof4FHE.HasteBoots.WhirHonestNativeAnchor
@@ -25939,3 +25940,19 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeRoute.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeRoute.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeInitial.native' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeInitial.native
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeInitial.roots' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeInitial.roots
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeInitial.check' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeInitial.check
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirHonestNativeInitial.same' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirHonestNativeInitial.same
