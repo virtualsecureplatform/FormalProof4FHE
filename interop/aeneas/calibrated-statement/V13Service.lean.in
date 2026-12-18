@@ -1603,3 +1603,126 @@ theorem innerContexts :
 
 end
 end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+/- The honest sender never needs to transmit a function of the four roots.
+The native banks, seed and field payload still require encodings. -/
+structure StaticRequest where
+  c : WhirLogSelection.Case
+  claim : WhirPbsRelation.Claim
+  aux : WhirOtp.Memory
+  br : WhirHonestEncodedReader.Bank c.rl
+  ks : WhirHonestEncodedReader.Bank c.rr
+  seed : WhirHonestQueryInputs.Seed c br ks
+  fields : WhirHonestCommitPlan.Fields c.index c.k
+
+def staticTable (a : StaticRequest) : WhirHonestGateTable.Table Unit :=
+  ⟨a.c,a.claim,a.aux,a.br,a.ks,fun _ => a.seed⟩
+
+def freeze (q : Request) : StaticRequest :=
+  let d := q.table.design
+  ⟨d.c,d.claim,d.aux,d.br,d.ks,d.seeds 0,q.fields (fun _ => 0)⟩
+
+def expand (a : StaticRequest) : Request :=
+  let c := a.c
+  let wires := fun _ : Unit => WhirHonestNativeGates.publicDigits c.m a.claim.n
+  let table := WhirHonestGateTable.fixedWires (staticTable a) WhirHonestNativeSeed.route wires
+  ⟨table,⟨_,_,_,_,WhirHonestCompleteResponse.config c (WhirHonestCompleteResponse.rows c)⟩,
+    WhirHonestLayout.standalone,fun _ => a.fields,false⟩
+
+open WhirConcreteV13Protocol (prove)
+open WhirHonestNativeMaskSend (submit)
+
+theorem staticSubmit (t : Trusted) (p : Pair) (r : WhirHonestNativeSeed.Recipe) (w : World)
+    (h : WhirHonestHeader.Header) (mask : ℕ → WhirGoldFour.K) (q : Request)
+    (sent : submit t p.1 p.2 r w h mask = some q) :
+    ∃ a : StaticRequest, expand a = q := by
+  obtain ⟨f,_,rfl⟩ := Option.map_eq_some_iff.mp sent
+  let q := WhirHonestNativeDispatch.fill (WhirHonestNativeSeed.setup t p.1 p.2 r) h f
+  exact ⟨freeze q,rfl⟩
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 1600000 in
+theorem staticSender (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (q : Request)
+    (sent : prove t a p u = some q) : ∃ v : StaticRequest, expand v = q := by
+  unfold prove WhirConcreteV13Protocol.guarded at sent
+  split at sent
+  · unfold WhirConcreteV13Protocol.sender WhirHonestNativeMaskProtocol.send
+      WhirHonestNativeMaskSender.send WhirHonestNativeMaskSender.fromJob
+      WhirHonestNativeMaskSend.send at sent
+    dsimp only at sent
+    split at sent
+    · exact staticSubmit t p _ _ _ _ q sent
+    · cases sent
+  · cases sent
+
+theorem staticAdmission (v : StaticRequest) :
+    (expand v).table.ready = true ↔
+      ∀ r, WhirHonestGateInputs.check (expand v).table.design r = true := by
+  apply WhirHonestGateTable.exactTest
+  intro j
+  exact ⟨0,Subsingleton.elim _ _⟩
+
+theorem staticRoundtrip (a : StaticRequest) : freeze (expand a) = a := rfl
+
+theorem honestRoundtrip (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (q : Request)
+    (sent : prove t a p u = some q) : expand (freeze q) = q := by
+  obtain ⟨v,rfl⟩ := staticSender t a p u q sent
+  rfl
+
+theorem staticComplete (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a))) :
+    ∃ v, (prove t a p u).map freeze = some v ∧
+      WhirConcreteV13Protocol.verify t a p u (expand v) = WhirDynamicScript.bit true := by
+  obtain ⟨q,sent,accept⟩ := WhirConcreteV13Protocol.complete t a p u good
+  refine ⟨freeze q,?_,?_⟩
+  · rw [sent]; rfl
+  · rwa [honestRoundtrip t a p u q sent]
+
+open WhirHonestAdaptivePlan (value cost)
+
+theorem staticChecked (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
+    (good : WhirDynamicLifetime.valid t config u none
+      (.register (job a p) (WhirConcreteV13Protocol.plan a))) :
+    let pkt := WhirConcreteV13Protocol.register t a p u
+    let d := WhirDynamicLocal.decoder t config (job a p) pkt.1
+    let w := (u.2 u.1).2
+    ∃ v, (prove t a p u).map freeze = some v ∧
+      WhirDynamicBinding.matchesPair t (job a p) (expand v) ∧
+      ∃ r, interpret verifier stream w
+        (WhirHonestParentChecked.verify d.profile d.parse 9 (expand v))
+        110580000000000#u64 = ok (true,r) ∧
+        r.val + cost (WhirMultiFeedback.check d.profile d.parse (expand v)) w = cap := by
+  obtain ⟨v,sent,yes⟩ := staticComplete t a p u good
+  dsimp only
+  refine ⟨v,sent,?_⟩
+  unfold WhirConcreteV13Protocol.verify WhirDynamicGame.decideReply at yes
+  dsimp only at yes
+  split at yes
+  · next hit =>
+      refine ⟨hit,?_⟩
+      simp only [WhirDynamicScript.bit,Sum.inr.injEq,Sum.inl.injEq] at yes
+      let pkt := WhirConcreteV13Protocol.register t a p u
+      let d := WhirDynamicLocal.decoder t config (job a p) pkt.1
+      obtain ⟨r,run,budget⟩ := (checked (u.2 u.1).2 d.profile d.parse (expand v)).2
+      exact ⟨r,run.trans (congrArg (fun b => ok (b,r)) yes),budget⟩
+  · cases yes
+
+end
+end v13_kernel
