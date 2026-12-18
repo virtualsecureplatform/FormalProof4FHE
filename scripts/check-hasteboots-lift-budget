@@ -430,7 +430,7 @@ def extract_sparse_fft(rows, algebra):
         "FFT driver": item(rows, r"^fn fft_bit_reversed_ntt_serial_from_coeffs_into<.*?^}")
             + item(rows, r"^fn fft_cached_plan<.*?^}")
             + item(rows, r"^fn fft_bit_reversed_ntt_serial_inplace<.*?^}"),
-        "FFT allocation": item(rows, r"^fn fft_bit_reversed_ntt_serial_from_coeffs<.*?^}"),
+        "FFT allocation": item(rows, r"^(?:pub\(crate\) )?(fn fft_bit_reversed_ntt_serial_from_coeffs<.*?^})"),
         "FFT fallback": item(rows, r"^pub fn fft_bit_reversed_base<.*?^}")
             + item(rows, r"^fn precompute_dif_twiddles<.*?^}"),
         "Goldilocks butterfly": item(gold, r"^impl Zero for Goldilocks .*?^}")
@@ -465,7 +465,7 @@ def extract_monomial(rows, algebra):
     simd = (algebra / "goldilocks/simd_avx512.rs").read_text()
     bodies = {
         "parallel": item(rows, r"^pub fn evals_to_monomial_coeffs<.*?^}"),
-        "serial": item(rows, r"^fn evals_to_monomial_coeffs_serial<.*?^}"),
+        "serial": item(rows, r"^(?:pub\(crate\) )?(fn evals_to_monomial_coeffs_serial<.*?^})"),
         "dispatch": item(gold, r"^    fn sub_assign_slice\(.*?^    }"),
         "assignment": item(gold, r"^    fn sub_assign\(&mut self, rhs: Self\).*?^    }")
             + item(ops, r"^    fn sub_reduce_assign\(.*?^    }"),
