@@ -50,7 +50,8 @@ def main():
                      "interpretExact", "checked", "driverExact", "reuseRange",
                      "innerContexts", "groupRootExact", "rootsExact", "merkleExact",
                      "machineExact", "machineChecked", "liftLeaf", "plainLeaf", "shapes", "switched",
-                     "markExact", "borrowExact", "commandBudget", "commitmentCosts"):
+                     "markExact", "borrowExact", "commandBudget", "commitmentCosts",
+                     "issueOnce", "slotsConserved", "capacity"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

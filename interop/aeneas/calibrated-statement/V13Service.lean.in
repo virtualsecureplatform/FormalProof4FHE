@@ -1456,6 +1456,82 @@ theorem commandBudget (l : List (Receipt n)) (W : ℕ) (paid : bill l ≤ W)
   rw [serviceCommands,commitmentCosts.1,commitmentCosts.2.1]
   constructor <;> omega
 
+section
+
+open WhirDynamicGame (Registry Realization)
+open WhirConcreteV13ClassicalMachine (Machine run reply update record stop)
+
+def vacant (d : Registry n) := ∑ i, (d i).isNone.toNat
+
+variable {S : Type} (t : Trusted) (pads : Fin n → Pads) (z : Realization n)
+    (d : Registry n) (u : World) (m : Machine n S)
+
+theorem issueOnce (i : Fin n) (p : Pair) :
+    let r := reply t pads z d i (.register p)
+    installs (.register i p r) + vacant (update pads d i (.register p) r) = vacant d := by
+  dsimp only
+  let r := reply t pads z d i (.register p)
+  let d' := update pads d i (.register p) r
+  have separate (a : Registry n) :
+      vacant a = (a i).isNone.toNat + ∑ j ∈ Finset.univ.erase i, (a j).isNone.toNat :=
+    (Finset.add_sum_erase _ _ (Finset.mem_univ i)).symm
+  have rest : ∑ j ∈ Finset.univ.erase i, (d' j).isNone.toNat =
+      ∑ j ∈ Finset.univ.erase i, (d j).isNone.toNat := by
+    apply Finset.sum_congr rfl
+    intro j hj
+    simp only [d',update,Function.update_of_ne (Finset.mem_erase.mp hj).1]
+  change installs (.register i p r) + vacant d' = vacant d
+  rw [separate d',separate d,rest,← Nat.add_assoc]
+  apply congrArg (· + _)
+  simp only [d',update,Function.update_self,r,reply,WhirConcreteV13Protocol.encode]
+  cases d i <;> rfl
+
+theorem slotsConserved (fuel : ℕ) (s : S) :
+    let out := run t pads z u m fuel s d
+    total installs out.trace + vacant out.registry = vacant d := by
+  induction fuel generalizing d s with
+  | zero => simp [run,stop,total]
+  | succ k ih =>
+    rw [run]
+    cases m s with
+    | halt => simp [stop,total]
+    | localStep next => simpa [record,total,installs] using ih d next
+    | publicKey next => simpa [record,total,installs] using ih d (next t)
+    | read x off len next =>
+      simpa [record,total,installs] using ih d (next (InputIndexedOracle.bytes u x off len))
+    | register i xy next =>
+      let r := reply t pads z d i (.register xy)
+      have h := ih (update pads d i (.register xy) r) (next r)
+      simp only [record,total,List.map_cons,List.sum_cons,Nat.add_assoc]
+      exact (congrArg (installs (.register i xy r) + ·) h).trans (issueOnce t pads z d i xy)
+    | submit i q next =>
+      let r := reply t pads z d i (.submit q)
+      have same : update pads d i (.submit q) r = d := by
+        unfold update
+        have a : WhirDynamicGame.advance (d i) (.submit q) r = d i := by cases d i <;> rfl
+        rw [WhirConcreteV13Protocol.encode,a,Function.update_eq_self]
+      have h := ih (update pads d i (.submit q) r) (next r)
+      rw [same] at h
+      unfold r at same
+      simpa only [record,total,List.map_cons,List.sum_cons,installs,Nat.zero_add,same] using h
+
+theorem capacity (fuel : ℕ) (s : S) (W : ℕ)
+    (paid : bill (run t pads z u m fuel s d).trace ≤ W) :
+    serviceCommands (run t pads z u m fuel s d).trace ≤ 1052699 + W + 2105388 * n := by
+  have h := (commandBudget _ W paid (WhirConcreteV13ClassicalCost.bounded t pads z d u m fuel s).2).1
+  have v : vacant d ≤ n := by
+    calc
+      _ ≤ ∑ _i : Fin n, 1 := by
+        apply Finset.sum_le_sum
+        intro i _
+        cases d i <;> simp
+      _ = n := by simp
+  have a := slotsConserved t pads z d u m fuel s
+  dsimp only at a
+  omega
+
+end
+
 open WhirJointSource (Values)
 
 def trunc64 (x : ℕ) := U64.ofNatCore (x % 2^64) (Nat.mod_lt _ (by decide))
