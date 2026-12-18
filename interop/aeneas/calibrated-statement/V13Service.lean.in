@@ -3175,53 +3175,161 @@ theorem fftCellExact (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 32)
     NTTButterfly.point,one_mul,zeroExtendExact fit,rev]
   rfl
 
-def stagedLift {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :=
+open NativeFieldRepresentation (GoldWord goldValue)
+open lift_budget
+
+structure FFTBackend where
+  cache : ConcreteNTTGoldCache.State
+  valid : ConcreteNTTGoldCache.Valid cache
+  choose : ℕ → CachedFFT.Kernel
+  refresh : CachedFFT.Schedule
+
+abbrev FFTDispatch := Tree → ℕ → FFTBackend
+
+theorem nativeWord (x : Goldilocks) : goldValue (encodeWord x).bv.toFin = x := by
+  change ((encodeWord x).val : Goldilocks) = x
+  rw [encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+theorem fftCapacity {n : ℕ} (bits : n ≤ 20) : 2^n ≤ Usize.max := by
+  have limit : 2^20 ≤ Usize.max := by scalar_tac
+  exact (Nat.pow_le_pow_right (by decide) bits).trans limit
+
+def rowInput (d : ℕ) (a : ℕ → Goldilocks) (i : Fin (2^d)) := encodeWord (a i.val)
+
+def packedCoeffs {d : ℕ} (bits : d ≤ 20) (v : Fin (2^d) → U64) : Slice GoldWord :=
+  ⟨List.ofFn (fun i => (v i).bv.toFin),by rw [List.length_ofFn]; exact fftCapacity bits⟩
+
+def freshRow {n : ℕ} (bits : n ≤ 20) : Slice GoldWord :=
+  ⟨List.replicate (2^n) 0,by rw [List.length_replicate]; exact fftCapacity bits⟩
+
+theorem preparedExact {d n : ℕ} (fit : d ≤ n) (bits : n ≤ 20)
+    (v : Fin (2^d) → U64) :
+    let coeff := packedCoeffs (fit.trans bits) v
+    ∃ data, SparseFFT.copy coeff (freshRow bits) 0#usize coeff.len = ok data ∧
+      data.val.length = 2^n ∧
+      SparseFFT.pad goldValue 0 n coeff.len.val data = zeroExtend (Mobius.decode v) := by
+  let coeff := packedCoeffs (fit.trans bits) v
+  have size : (freshRow bits).val.length = 2^n := List.length_replicate
+  have num : coeff.len.val = 2^d := List.length_ofFn
+  have len : coeff.len.val = coeff.val.length := rfl
+  have zero : (0#usize).val = 0 := rfl
+  have le : 2^d ≤ 2^n := Nat.pow_le_pow_right (by decide) fit
+  obtain ⟨buf,run,lb,read⟩ := SparseFFT.copy_exact coeff (freshRow bits) 0#usize coeff.len _ _
+    (SparseFFT.read_at coeff 0) (SparseFFT.read_at _ 0) (by omega) (by omega) (by omega)
+  refine ⟨buf,run,lb.trans size,?_⟩
+  funext i
+  change SparseFFT.pad goldValue 0 n coeff.len.val buf i = _
+  rw [SparseFFT.pad,num,zeroExtend]
+  by_cases lt : i.val < 2^d
+  · rw [ite_eq_left lt,dite_eq_left lt,SparseFFT.read_eq buf 0 _ read i.val (by omega)]
+    simp only [SparseFFT.front,zero,num,Nat.not_lt_zero,ite_false,ite_eq_left lt]
+    simp only [SparseFFT.read,coeff,packedCoeffs,List.getElem?_ofFn,dite_eq_left lt,
+      Option.getD_some,Mobius.decode]
+  · rw [ite_eq_right lt,dite_eq_right lt]
+
+def runRow (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) : Result (Fin (2^n) → Goldilocks) := do
+  let input := rowInput d a
+  let len := (packedCoeffs (fit.trans bits) input).len
+  let v ← visit_monomial_stages (StagedFFT.visit (2^d)) len input
+  let coeff := packedCoeffs (fit.trans bits) v
+  let w ← whir_square_n (BuiltinFn _ _) (encodeWord goldilocksTop)
+    (wordIndex (32-n) (by omega)) DomainRoot.square
+  let s ← SparseFFT.copy coeff (freshRow bits) 0#usize coeff.len
+  let out ← CachedFFT.run backend.choose backend.refresh n backend.cache w s coeff.len
+  ok (fun i => out ((NTTButterfly.outputIndex n).symm i))
+
+theorem runRowExact (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) : runRow backend d n fit bits a = ok (fftCell d n a) := by
+  let input := rowInput d a
+  let len := (packedCoeffs (fit.trans bits) input).len
+  obtain ⟨v,stages,meaning⟩ := Mobius.driver _ Mobius.decode (StagedFFT.applies (2^d))
+    len (show len.val = 2^d from List.length_ofFn) input d rfl
+  have raw : Mobius.decode input = fun i => a i.val := funext fun _ => nativeWord _
+  rw [raw] at meaning
+  let coeff := packedCoeffs (fit.trans bits) v
+  have num : coeff.len.val = 2^d := List.length_ofFn
+  obtain ⟨w,sq,rootVal⟩ := DomainRoot.squares_exact _ _ DomainRoot.gold_squares
+    (encodeWord goldilocksTop) (wordIndex (32-n) (by omega)) (32-n) (indexVal _ _)
+  have eq : DomainRoot.value w = shrink goldilocksTop (32-n) := by
+    rw [rootVal,show DomainRoot.value (encodeWord goldilocksTop) = goldilocksTop from nativeWord _,
+      WhirDomain.shrink_eq]
+  have root : IsPrimitiveRoot (DomainRoot.value w) (2^n) := by
+    rw [eq,WhirDomain.shrink_eq]
+    exact NativeNTTRoots.goldilocksTop_primitive.pow (by positivity)
+      (by rw [← Nat.pow_add,Nat.sub_add_cancel (by omega : n ≤ 32)])
+  obtain ⟨data,copy,size,pad⟩ := preparedExact fit bits v
+  have le : 2^d ≤ 2^n := Nat.pow_le_pow_right (by decide) fit
+  have result := CachedFFT.run_exact backend.choose backend.refresh n _ backend.valid
+    w root data coeff.len size (by omega)
+  rw [eq,pad,meaning] at result
+  unfold len input at stages
+  unfold coeff at result
+  simp only [runRow,stages,whir_square_n,sq,copy,result,bind_tc_ok]
+  apply congrArg Result.ok
+  funext idx
+  simp only [fftCell,meteredExact,DIF.fallback_exact]
+
+/-- Every valid cache state gives the same complete row. The failure
+branch is unreachable by runRowExact. -/
+def rowOutput (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) : Fin (2^n) → Goldilocks :=
+  match runRow backend d n fit bits a with
+  | .ok v => v
+  | _ => 0
+
+theorem rowOutputExact (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
+    (a : ℕ → Goldilocks) : rowOutput backend d n fit bits a = fftCell d n a := by
+  rw [rowOutput,runRowExact]
+
+variable (dispatch : FFTDispatch)
+def stagedLift {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :=
   matrixRoot (r := n) (s := 2) w ctx (NativeTranscript.utf8 "LWH1") 19 fun i j k =>
-    WhirClaimWords.word (fftCell 18 20 (v j)
+    WhirClaimWords.word (rowOutput (dispatch tree j.val) 18 20 (by decide) (by decide) (v j)
       (WhirFoldTransfer.layout 19 1 (WhirHonestNativeSymbols.block i,k))) false
 
-def stagedPlain {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :=
+def stagedPlain {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :=
   matrixRoot (r := n) (s := 4) w ctx (NativeTranscript.utf8 "WHG1") 11 fun i j k =>
-    WhirClaimWords.word (fftCell 11 13 (v j)
+    WhirClaimWords.word (rowOutput (dispatch tree j.val) 11 13 (by decide) (by decide) (v j)
       (WhirFoldTransfer.layout 11 2 (Fin.ofNat _ i,k))) false
 
-theorem stagedLiftExact {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :
-    stagedLift w ctx v = liftRoot w ctx v := by
+theorem stagedLiftExact {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :
+    stagedLift dispatch tree w ctx v = liftRoot w ctx v := by
   unfold stagedLift liftRoot
   apply congrArg (matrixRoot w ctx _ 19)
   funext i j k
-  simp only [WhirHonestNativeRegistry.symbols,WhirHonestNativeSymbols.elem,
+  simp only [WhirHonestNativeRegistry.symbols,WhirHonestNativeSymbols.elem,rowOutputExact,
     fftCellExact 18 20 (by decide) (by decide),transformedExact,WhirHonestNativeSymbols.atPoint,
     WhirAuxLinear.combine,Pi.zero_apply,mul_zero,Finset.sum_const_zero,add_zero]
 
-theorem stagedPlainExact {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :
-    stagedPlain w ctx v = plainRoot w ctx v := by
+theorem stagedPlainExact {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :
+    stagedPlain dispatch tree w ctx v = plainRoot w ctx v := by
   unfold stagedPlain plainRoot
   apply congrArg (matrixRoot w ctx _ 11)
   funext i j k
-  simp only [WhirHonestNativeKeys.blocks,fftCellExact 11 13 (by decide) (by decide),
+  simp only [WhirHonestNativeKeys.blocks,rowOutputExact,fftCellExact 11 13 (by decide) (by decide),
     transformedExact,WhirHonestNativeKeys.atPoint]
 
 def fromBuffers (t : Trusted) (a : Acc) (buf : List SavedRound) (w : World) : Tree → Digest
-  | .Blind => stagedLift w config.lc (materialize (n := 96)
+  | .Blind => stagedLift dispatch .Blind w config.lc (materialize (n := 96)
       fun i => readBlindKey built t (wordIndex i.val (by omega)))
-  | .Switch => stagedPlain w config.rc (materialize (readSwitchKey built t))
-  | .Witness => stagedLift w config.lc (materialize (n := 84)
+  | .Switch => stagedPlain dispatch .Switch w config.rc (materialize (readSwitchKey built t))
+  | .Witness => stagedLift dispatch .Witness w config.lc (materialize (n := 84)
       fun i => readWitness buf (wordIndex i.val (by omega)))
-  | .Flags => stagedLift w config.lc (materialize (n := 6)
+  | .Flags => stagedLift dispatch .Flags w config.lc (materialize (n := 6)
       fun i => readWitness buf (wordIndex (180+i.val) (by omega)))
-  | .Coefficients => stagedPlain w config.rc (materialize (n := 15)
+  | .Coefficients => stagedPlain dispatch .Coefficients w config.rc (materialize (n := 15)
       fun i => readCoefficient (switchBuffers built t a) (wordIndex i.val (by omega)))
-  | .Borrows => stagedPlain w config.rc (materialize (n := 12)
+  | .Borrows => stagedPlain dispatch .Borrows w config.rc (materialize (n := 12)
       fun i => readBorrow (switchBuffers built t a) (wordIndex i.val (by omega)))
 
-/-- The WHIR encoders are interpreted by their Lean symbol functions.
-Their inputs come from the same captured evaluation for every oracle world. -/
+/-- The extracted stage visitor and cached FFT model supply all six trees
+from the same evaluation under arbitrary valid per-row cache schedules. -/
 theorem allTreesExact (t : Trusted) (p : Pair) :
     ∃ buf : List SavedRound,
       blind_rounds (recorder built) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
         ok (accumulator t p.1 p.2,buf) ∧
-      ∀ w, fromBuffers built t (accumulator t p.1 p.2) buf w = trees t p w := by
+      ∀ w, fromBuffers built dispatch t (accumulator t p.1 p.2) buf w = trees t p w := by
   obtain ⟨buf,run,_,witness,flags⟩ := rotationTreesExact built t p
   refine ⟨buf,run,?_⟩
   intro w
@@ -3252,7 +3360,7 @@ open WhirDynamicLocal (Packet)
 def bufferedPacket (t : Trusted) (a : Acc) (buf : List SavedRound) (keyWorld session : World) :
     Packet :=
   let group := fun (w : World) part i =>
-    digest w ((emit (fromBuffers built t a buf w) part i).getD [])
+    digest w ((emit (fromBuffers built dispatch t a buf w) part i).getD [])
   let plan := fun i : Fin 23 => group session .Plan i.val
   ((fun i => group keyWorld .Blind i.val,fun i => group keyWorld .Switch i.val,
     fun i => if h : i.val < 16 then plan ⟨i.val,by omega⟩ else group session .Rotation i.val,
@@ -3266,10 +3374,10 @@ theorem bufferedPacketExact (coins : Coins) (p : Pair) (keyWorld : World) :
       blind_rounds (recorder built) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
         ok (accumulator t p.1 p.2,buf) ∧
       ∀ (session : World) (pads : Pads),
-        bufferedPacket built t (accumulator t p.1 p.2) buf keyWorld session =
+        bufferedPacket built dispatch t (accumulator t p.1 p.2) buf keyWorld session =
           WhirDynamicLocal.packet t config (job pads p) session := by
   dsimp only
-  obtain ⟨buf,run,roots⟩ := allTreesExact built (setup coins keyWorld) p
+  obtain ⟨buf,run,roots⟩ := allTreesExact built dispatch (setup coins keyWorld) p
   refine ⟨buf,run,?_⟩
   intro session pads
   obtain ⟨br,ks⟩ := setupExact p keyWorld coins

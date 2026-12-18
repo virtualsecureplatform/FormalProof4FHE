@@ -3,8 +3,70 @@
 import argparse
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tempfile
+
+
+def fft_source(root, source):
+    lift = runpy.run_path(str(root / "scripts/check-hasteboots-lift-budget"))
+    arithmetic = runpy.run_path(str(root / "scripts/check-hasteboots-gold-arithmetic"))
+    algebra = source / "algebra/src"
+    gold = algebra / "modulus/goldilocks"
+    rows = (source / "pcs/src/whir.rs").read_text()
+    # Reuse the lift audit's source guards on plan lookup, cache, field
+    # adapters and forward dispatch. Only scalar operations are needed here.
+    lift["check_indexed_collect"](source)
+    lift["extract_gold"](source)
+    scalar = arithmetic["extract_scalar_arithmetic"](
+        (gold / "mod.rs").read_text(), (gold / "ops.rs").read_text(),
+        (algebra / "goldilocks/mod.rs").read_text())
+    return "\n".join(["pub mod gold_arithmetic {", scalar, "}",
+                      lift["extract_monomial"](rows, algebra),
+                      lift["extract_sparse_fft"](rows, algebra),
+                      lift["extract_domain_root"](rows, algebra)])
+
+
+def fft_proofs(sources, generated):
+    def read(name):
+        return (sources / f"{name}.lean.in").read_text()
+
+    def prefix(name, marker):
+        start, found, _ = read(name).partition(marker)
+        if not found:
+            raise SystemExit(f"Review {name} before reusing its proof prefix")
+        return start
+
+    # Reuse the shared slice, cache and field proofs. The lift-only row
+    # placement and adaptive query machinery is outside this translation.
+    generated = generated.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
+    if generated.count("import Aeneas\n") != 1:
+        raise SystemExit("Unexpected lift prelude")
+    copy, = re.findall(r"^def plainCopy .*", read("LiftCopyProof"), re.M)
+    visitor = read("LiftStagedFFT").split("def subtract (a b : U64)", 1)[1].split("def inputs (len", 1)[0]
+    return "\n".join([
+        re.sub(r'\bover\b', '«over»', generated.replace("import Aeneas\n", "")),
+        "namespace lift_budget",
+        re.sub(r'\bover\b', '«over»', read("GoldArithmeticProof")),
+        "namespace RowCopy", copy, "end RowCopy", "end lift_budget",
+        prefix("LiftTranspose", "/-- The remaining interval"), "end lift_budget.Transpose",
+        prefix("LiftCoordinates", "theorem copy_loop"), "end lift_budget.Coordinates",
+        read("LiftMobius"), read("LiftDIFModel"), read("LiftSparseFFT"), read("LiftDomainRoot"),
+        prefix("LiftPlanSelection", "open NativeFieldRepresentation (goldValue GoldWord)"),
+        "end lift_budget.DomainRoot", read("LiftCachedFFT"),
+        "namespace lift_budget.StagedFFT", "open FormalProof4FHE.HasteBoots",
+        "variable {m : ℕ}", "def subtract (a b : U64)" + visitor, "end lift_budget.StagedFFT",
+    ])
+
+
+def translate(tools, out, crate, rs):
+    ir = out / (crate + ".llbc")
+    subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+                    "--", "--edition=2024", "--crate-name=" + crate, "--crate-type=lib",
+                    rs], check=True)
+    subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error",
+                    "-dest", out, ir], check=True)
+    return (out / (crate.title().replace("_", "") + ".lean")).read_text()
 
 
 def main():
@@ -21,19 +83,20 @@ def main():
     subprocess.run(["cargo", "test", "--locked", "--offline", "-p", "pcs", "--lib",
                     "v13::"], cwd=source, check=True)
     rs = source / "pcs/src/v13/kernel.rs"
-    ir = out / "v13_kernel.llbc"
-    subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
-                    "--", "--edition=2024", "--crate-name=v13_kernel", "--crate-type=lib",
-                    rs], check=True)
-    subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error",
-                    "-dest", out, ir], check=True)
-    rust = (out / "V13Kernel.lean").read_text()
+    rust = translate(tools, out, "v13_kernel", rs)
+    fft_rs = out / "lift_budget.rs"
+    fft_rs.write_text(fft_source(root, source))
+    fft = translate(tools, out, "lift_budget", fft_rs)
     if rust.count("import Aeneas\n") != 1:
         raise SystemExit("Unexpected Aeneas prelude")
     rust = rust.replace("import Aeneas\n", "import Aeneas.Std\n"
                         "import FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost\n"
                         "import FormalProof4FHE.HasteBoots.BlindRotationNTT\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldTwiddleIndex\n"
+                        "import FormalProof4FHE.HasteBoots.NativeGoldSimdInverse\n"
+                        "import FormalProof4FHE.HasteBoots.ConcreteNTTGoldCacheRCU\n"
+                        "import FormalProof4FHE.HasteBoots.WhirPlanRange\n"
+                        "import Mathlib.Tactic.LinearCombination\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldNttInverse\n")
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
@@ -42,18 +105,19 @@ def main():
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     sources = root / "interop/aeneas/calibrated-statement"
-    # Share the exact stage and transform definitions used by the extracted
-    # visit_monomial_stages driver in check-hasteboots-lift-budget.
-    stages, boundary, _ = (sources / "LiftMobius.lean.in").read_text().partition("abbrev Visitor ")
-    if not boundary or not stages.startswith("namespace lift_budget.Mobius\n"):
-        raise SystemExit("Review the shared Möbius stage definitions")
-    dif = (sources / "LiftDIFModel.lean.in").read_text()
-    shared = stages + "end lift_budget.Mobius\n" + dif
+    shared = fft_proofs(sources, fft)
     proof = (sources / "V13Service.lean.in").read_text()
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem (\w+)", proof, re.M)]
-    names += ["lift_budget.DIF." + n for n in re.findall(r"^theorem (\w+)", dif, re.M)]
+    # Include shared proof dependencies in the same closed axiom audit.
+    names += sorted(set(re.findall(r"^#print axioms (lift_budget\.[\w.]+)", shared, re.M)))
+    names += ["lift_budget." + n for n in (
+        "gold_arithmetic.mul_reduce_exact", "gold_arithmetic.goldilocks_eq_exact",
+        "gold_arithmetic.add_reduce_exact", "gold_arithmetic.sub_reduce_exact",
+        "StagedFFT.applies", "StagedFFT.subtract_exact",
+        "DomainRoot.selectPlan_exact", "DomainRoot.selectPlan_iff",
+    )]
     cost = (root / "FormalProof4FHE/HasteBoots/WhirConcreteV13RustCost.lean").read_text()
     names += ["FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost." + n
               for n in re.findall(r"^theorem (\w+)", cost, re.M)]
@@ -76,6 +140,7 @@ def main():
                      "lastStride", "mobiusBlock", "mobiusExact", "meteredExact",
                      "differenceCosts", "differenceBudget", "transformedExact",
                      "zeroExtendExact", "fftCellExact", "stagedLiftExact", "stagedPlainExact",
+                     "preparedExact", "runRowExact", "rowOutputExact",
                      "allTreesExact", "bufferedPacketExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
@@ -87,6 +152,9 @@ def main():
          'lake build FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost '
          'FormalProof4FHE.HasteBoots.BlindRotationNTT '
          'FormalProof4FHE.HasteBoots.NativeGoldTwiddleIndex '
+         'FormalProof4FHE.HasteBoots.NativeGoldSimdInverse '
+         'FormalProof4FHE.HasteBoots.ConcreteNTTGoldCacheRCU '
+         'FormalProof4FHE.HasteBoots.WhirPlanRange '
          'FormalProof4FHE.HasteBoots.NativeGoldNttInverse >&2; '
          'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
          'backend=$(lake env printenv LEAN_PATH); '
