@@ -1,4 +1,6 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirMultiLifetime
+import FormalProof4FHETest.HasteBootsLifetime
 import all FormalProof4FHE.HasteBoots.WhirMultiSecurity
 import FormalProof4FHETest.HasteBootsMultiSecurity
 import FormalProof4FHETest.HasteBootsWorkSecurity
@@ -27964,3 +27966,147 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirMultiCompose.fullDown' does not depend on any axioms -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirMultiCompose.fullDown
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiAverage.mix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiAverage.mix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiAverage.setup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiAverage.setup
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiAverage.family' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiAverage.family
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiHonest.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiHonest.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiComplete.sameKey' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiComplete.sameKey
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiComplete.online' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiComplete.online
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiComplete.preprocessing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiComplete.preprocessing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiComplete.simultaneous' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiComplete.simultaneous
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiSchedule.success' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiSchedule.success
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiSchedule.adaptive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiSchedule.adaptive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiSchedule.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiSchedule.lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiReuse.unlimited' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiReuse.unlimited
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiReplay.suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiReplay.suffix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiReplay.keys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiReplay.keys
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiReplay.counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiReplay.counted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiReplay.ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiReplay.ranked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiService.active' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiService.active
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiService.positive' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiService.positive
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiService.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiService.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiRaw.counted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiRaw.counted
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiRaw.ranked' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiRaw.ranked
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiRaw.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiRaw.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiDiscount.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiDiscount.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiDiscount.down' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiDiscount.down
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiDiscount.allowance' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiDiscount.allowance
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiDiscount.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiDiscount.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiCapacity.price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiCapacity.price
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiCapacity.down' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiCapacity.down
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiCapacity.allowance' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiCapacity.allowance
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiCapacity.valid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiCapacity.valid
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiLifetime.discount' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiLifetime.discount
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiLifetime.capacity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiLifetime.capacity
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiLifetime.service' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiLifetime.service
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiLifetime.commands' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiLifetime.commands
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiService.down' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiService.down
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirMultiRaw.down' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirMultiRaw.down

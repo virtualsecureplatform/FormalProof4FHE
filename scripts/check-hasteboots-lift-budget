@@ -2459,6 +2459,42 @@ EXTRA = [
     "WhirMultiSecurity.total",
     "WhirMultiSecurity.original",
     "WhirMultiCompose.fullDown",
+    "WhirMultiAverage.mix",
+    "WhirMultiAverage.setup",
+    "WhirMultiAverage.family",
+    "WhirMultiHonest.adaptive",
+    "WhirMultiComplete.sameKey",
+    "WhirMultiComplete.online",
+    "WhirMultiComplete.preprocessing",
+    "WhirMultiComplete.simultaneous",
+    "WhirMultiSchedule.success",
+    "WhirMultiSchedule.adaptive",
+    "WhirMultiSchedule.lifetime",
+    "WhirMultiReuse.unlimited",
+    "WhirMultiReplay.suffix",
+    "WhirMultiReplay.keys",
+    "WhirMultiReplay.counted",
+    "WhirMultiReplay.ranked",
+    "WhirMultiService.active",
+    "WhirMultiService.positive",
+    "WhirMultiService.valid",
+    "WhirMultiRaw.counted",
+    "WhirMultiRaw.ranked",
+    "WhirMultiRaw.valid",
+    "WhirMultiDiscount.price",
+    "WhirMultiDiscount.down",
+    "WhirMultiDiscount.allowance",
+    "WhirMultiDiscount.valid",
+    "WhirMultiCapacity.price",
+    "WhirMultiCapacity.down",
+    "WhirMultiCapacity.allowance",
+    "WhirMultiCapacity.valid",
+    "WhirMultiLifetime.discount",
+    "WhirMultiLifetime.capacity",
+    "WhirMultiLifetime.service",
+    "WhirMultiLifetime.commands",
+    "WhirMultiService.down",
+    "WhirMultiRaw.down",
     "WhirHonestWorkNative.fixed",
     "WhirHonestWorkNative.setup",
     "WhirHonestWorkVerifier.append",
@@ -6707,6 +6743,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirMultiSecurity\n"
+        "import FormalProof4FHE.HasteBoots.WhirMultiLifetime\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkNative\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkMain\n"
@@ -7781,6 +7818,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem '
          'FormalProof4FHE.HasteBoots.WhirMultiSecurity '
+         'FormalProof4FHE.HasteBoots.WhirMultiLifetime '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkNative '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkMain '
