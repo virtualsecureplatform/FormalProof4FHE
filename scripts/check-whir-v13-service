@@ -66,7 +66,9 @@ def lane_source(source):
         /// Compute the twelve openings and bind them before sampling beta.
         pub fn open(self,m:Matrix<'_>) -> Option<Stage> {
             let [a,b,d,g]=m.rows;
-            let cross=fold::matrix_cross(a,b,d,g,m.aux,m.rotation,m.switching,m.gate);
+            if !fold::fold_columns(m.aux,self.root,false,m.aux_out)
+                || !fold::fold_columns(m.gate,self.root,true,m.gate_out) { return None; }
+            let cross=fold::matrix_cross(a,b,d,g,m.aux_out,m.rotation,m.switching,m.gate_out);
             let (post,beta,used)=kernel::gate_beta(&self.domain,self.post,include_bytes!("scalar.bin"),self.fuel,&cross.to_vec())?;
             if post.len()!=39406 { return None; }
             Some(Stage {proof:self.proof,cross,batching:[self.lin,self.root,beta],
@@ -75,7 +77,7 @@ def lane_source(source):
     }"""
     for part in (engine, frames, schedule, stage, "pub const SEGMENT_BYTES: usize = 35907;"):
         if gate.count(compact(part)) != 1:
-            raise SystemExit("Review the registered gate driver against rootExecution and betaExecution")
+            raise SystemExit("Review the registered gate driver against rootExecution, packedStage and betaExecution")
 
     # The extracted histogram loops take references. Pin the owning adapter
     # that selects the private tail, sets the registered height and discards failures.
@@ -313,7 +315,7 @@ use algebra::reduce::{AddReduce, MulReduce};"""
     # four-lane conversions in the extraction so their order is proved.
     if code.count("super::veil::horner(") != 2:
         raise SystemExit("Review the registered Horner call")
-    if code.count("super::veil::gate_product(") != 22:
+    if code.count("super::veil::gate_product(") != 24:
         raise SystemExit("Review the registered gate product calls")
     code = code.replace("super::veil::gate_product(", "gate_product(")
     code = code.replace("super::veil::horner(", "horner(") + """
@@ -468,7 +470,9 @@ def main():
                        "V13ForkModel.lean.in", "V13ForkParent.lean.in",
                        "V13ForkWire.lean.in", "V13ForkWrap.lean.in",
                        "V13CrossMatrix.lean.in", "V13BetaDraw.lean.in", "V13BetaMatrix.lean.in",
-                       "V13BetaRoot.lean.in", "V13BetaStage.lean.in"))
+                       "V13BetaRoot.lean.in", "V13PackAdd.lean.in", "V13PackBlind.lean.in",
+                       "V13PackFold.lean.in", "V13PackResult.lean.in", "V13PackStage.lean.in",
+                       "V13BetaStage.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem ([\w.]+)", proof, re.M)]
@@ -605,7 +609,8 @@ def main():
                      "oracleScalar", "gateSeedsExact", "gateSeedPrefix", "gateExecutionExact",
                      "linearGateExecutionExact", "forkFinishExact", "forkChildExact",
                      "forkGateExecutionExact", "rootExecutionExact", "betaExecutionExact",
-                     "stageExecutionExact"):
+                     "stageExecutionExact", "packStepsRun", "packPathRun", "packWordsExact",
+                     "foldColumnsExact", "packedStageExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

@@ -34,6 +34,12 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
     {n m : ℕ} (l : Lookup n m 11) (a b e : Memory)
     (lin root : K) (t : Batch 11) (seed : WhirForkVerifier.Wire 11)
     (rows : Fin 4 → AuxWords)
+    (aux : Array SparseWords 6#usize) (gate : Array SparseWords 2#usize)
+    (left right : PackedWords)
+    (ha : aux.val.map sparseTerms = List.ofFn (WhirStageWeights.auxCols
+      (WhirGateLayout.book (circuit l)) (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs) lin))
+    (hg : gate.val.map sparseTerms = List.ofFn (WhirStageWeights.gateCols
+      (WhirGateLayout.book (circuit l)) (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs) lin))
     (hl : l.br.length = 1534) (hr : l.ks.length = 255)
     (valid : ∀ i, HistogramRow (rows i) (base (circuit l) a b e i))
     (p : WhirAuxFork.Parent) (proof : WhirForkExecution.Gate 11)
@@ -52,8 +58,10 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
     let run := fun gate cross => (OracleProgram.run (stagePrefix pr fuel.val
       (rootPrefix pr p fuel.val l.claims gate) cross) (shared w)).run
     let full := run (WhirHonestGate.generate pr fuel.val (circuit l) a) honest
-    ∃ out trace, betaExecution ops d descriptor fuel v trials
-        (crossRun rows l.br l.ks (ws 0) (ws 3)) = ok out ∧
+    let finish := fun u v' => betaExecution ops d descriptor fuel v trials
+      (lanes.matrix_cross (rows 0) (rows 1) (rows 2) (rows 3) u
+        (shortWeights l.br 1534#usize) (shortWeights l.ks 255#usize) v')
+    ∃ out trace, packedStage aux gate (bankCell root) left right finish = ok out ∧
       match out with
       | none => full = (none,trace) ∧ trace.length ≤ 7 + 26*(fuel.val+3) ∧
           (trace.map liveOutput).sum ≤ 192 + 26*(8*fuel.val+64)
@@ -64,10 +72,13 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
             (fun _ _ _ => (arrayRep 12#usize scalarRep).read x) = full ∧
           post.val.length = 39406 ∧ total.val ≤ 26*fuel.val ∧
           trace.length = total.val + 85 ∧ (trace.map liveOutput).sum = 8*total.val + 1856 := by
-  intro ws honest run full
+  intro ws honest run full finishStage
+  obtain ⟨_,_,packed⟩ := packedStageExact (circuit l) a lin t.rs t.rho t.zs root
+    (WhirHonestMatrix.diagonal b e (vector l.br 1) (vector l.ks 2)) aux gate
+    left right finishStage ha hg
   obtain ⟨_,out,q,exec,h⟩ := betaExecutionExact spec descriptor prefixEq fuel pr v trials
     size spent space budget l a b e lin t.rs t.rho t.zs root seed rows hl hr valid
-  refine ⟨out,log ++ q,exec,?_⟩
+  refine ⟨out,log ++ q,packed.trans exec,?_⟩
   rcases out with _ | ⟨x,post,beta,total⟩
   · obtain ⟨fail,limit,cost⟩ := h
     refine ⟨seedJoin gen fail,?_,?_⟩

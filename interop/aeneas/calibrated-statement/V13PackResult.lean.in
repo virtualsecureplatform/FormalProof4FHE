@@ -1,0 +1,61 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+private theorem packZeroAt (n : Usize) :
+    Array.repeat n emptyColumn = bankWeights (N := n) (fun _ => 0) := by
+  apply Subtype.ext
+  change List.replicate n.val emptyColumn = List.ofFn (fun _ : Fin n.val => bankCell 0)
+  rw [← coreZero]
+  exact (List.ofFn_const n.val (bankCell 0)).symm
+
+private theorem packZero :
+    Array.repeat 32768#usize (Array.repeat 4#usize 0#u64) =
+      lookupWeights (fun _ => 0) := packZeroAt 32768#usize
+
+variable {N : Usize} (ts : Fin N.val → Terms)
+    (fit : ∀ j, Fits usable (ts j)) (size : ∀ j, (ts j).length ≤ Usize.max)
+
+def packWords : Array SparseWords N :=
+  ⟨List.ofFn fun i => (gateExprWords ⟨0,ts i⟩ (fit i) (size i)).terms,List.length_ofFn⟩
+
+theorem packWordsExact : (packWords ts fit size).val.map sparseTerms = List.ofFn ts := by
+  simp only [packWords,List.map_ofFn]
+  apply congrArg List.ofFn
+  funext i
+  exact (gateExprWordsExact ⟨0,ts i⟩ (fit i) (size i)).2
+
+def packTerms := ((List.ofFn ts).map List.length).sum
+
+structure PackWork (cols : Array SparseWords N) (g : K) (gate : Bool)
+    (scratch out : PackedWords) : Prop where
+  run : lanes.fold_columns cols (bankCell g) gate scratch = ok (true,out)
+  path : PackPath cols g gate (lookupWeights (fun _ => 0)) (bankCell 1) 0#usize
+    out N.val (packTerms ts)
+
+/-- The scratch buffer is overwritten. The outer loop consumes each
+column once and the inner loops visit all terms, including repeated indices. -/
+theorem foldColumnsExact (cols : Array SparseWords N)
+    (rep : cols.val.map sparseTerms = List.ofFn ts) (valid : ∀ i, Fits usable (ts i))
+    (g : K) (gate : Bool) (scratch : PackedWords) :
+    PackWork ts cols g gate scratch (lookupWeights (WhirStageWeights.install (packed ts g)
+      (if gate then 32276 else 32264))) := by
+  have fits : ∀ t ∈ List.ofFn ts, Fits usable t := by
+    intro t ht
+    obtain ⟨i,rfl⟩ := List.mem_ofFn.mp ht
+    exact valid i
+  have path := packLoop cols g gate (List.ofFn ts) fits (g^0) (fun _ => 0) 0#usize
+    (show (0#usize).val ≤ N.val from Nat.zero_le _) rep
+  rw [packFormula,pow_zero,List.length_ofFn] at path
+  simp only [zero_add] at path
+  refine ⟨?_,path⟩
+  simp only [lanes.fold_columns,packZero,gateOne]
+  exact packPathRun _ _ _ path
+
+end
+end v13_kernel

@@ -1,0 +1,62 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+private theorem packUnit (i : Usize) (lt : i.val < 4) :
+    Array.update (Array.repeat 4#usize 0#u64) i 1#u64 = ok (bankCell (basis ⟨i.val,lt⟩)) := by
+  obtain ⟨out,h,rfl⟩ := WP.spec_imp_exists
+    (Array.update_spec (Array.repeat 4#usize 0#u64) i 1#u64 (by rw [Array.length,Array.length_eq]; exact lt))
+  rw [h]
+  apply congrArg Result.ok
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro j hj _
+  rw [Array.length_eq] at hj
+  change j < 4 at hj
+  simp only [Array.set_val_eq,List.getElem_set,bankCell,List.getElem_ofFn,Module.Basis.equivFun_self]
+  simp only [Fin.mk.injEq]
+  split <;> interval_cases j <;> rfl
+
+def packPartial (f : ℕ → K) (off n k : ℕ) :=
+  if off ≤ k ∧ k < off+n then dense (block off) k else f k
+
+private theorem packBlindLoop (off : Usize) (cap : off.val + 4 ≤ 32768)
+    (f : ℕ → K) (j : Usize) (le : j.val ≤ 4) :
+    PackSteps (lanes.install_blind_loop.body off)
+      (lookupWeights (packPartial f off.val j.val)) j
+      (lookupWeights (packPartial f off.val 4)) (4-j.val) := by
+  induction rem : 4-j.val generalizing j with
+  | zero =>
+    have eq : j.val = 4 := by omega
+    rw [eq]
+    exact .stop (by simp only [lanes.install_blind_loop.body,
+      ite_eq_right (show ¬ j < 4#usize from Nat.not_lt.mpr eq.ge)])
+  | succ n ih =>
+    have lt : j.val < 4 := by omega
+    have room : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists (Usize.add_spec (x := j) (y := 1#usize)
+      (by change j.val+1 ≤ _; omega))
+    change k.val = j.val+1 at vk
+    obtain ⟨i,ei,vi⟩ := WP.spec_imp_exists (Usize.add_spec (x := off) (y := j) (by omega))
+    change i.val = off.val+j.val at vi
+    have write := packWrite (packPartial f off.val j.val) (packPartial f off.val k.val) i
+      (by omega) (by
+        intro x ne
+        unfold packPartial
+        split <;> split <;> first | rfl | omega)
+    have here : packPartial f off.val k.val i.val = basis ⟨j.val,lt⟩ := by
+      rw [packPartial,ite_eq_left (by omega),vi]
+      exact WhirStageWeights.lane _ ⟨j.val,lt⟩
+    rw [here] at write
+    refine .more ?_ (ih k (by omega) (by omega))
+    simp only [lanes.install_blind_loop.body,ite_eq_left (show j < 4#usize from lt),
+      packUnit j lt,ei,write,ek,bind_tc_ok]
+
+end
+end v13_kernel

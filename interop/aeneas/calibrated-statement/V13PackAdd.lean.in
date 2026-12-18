@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+abbrev SparseWords := Vec (Usize × Four)
+abbrev PackedWords := Array Four 32768#usize
+
+inductive PackSteps {B : Type} (body : PackedWords → Usize →
+    Result (ControlFlow (PackedWords × Usize) B)) : PackedWords → Usize → B → ℕ → Prop
+  | stop {row i out} (halt : body row i = ok (done out)) : PackSteps body row i out 0
+  | more {row i next j out n} (step : body row i = ok (cont (next,j)))
+      (tail : PackSteps body next j out n) : PackSteps body row i out (n+1)
+
+theorem packStepsRun {B : Type}
+    {body : PackedWords → Usize → Result (ControlFlow (PackedWords × Usize) B)}
+    {row i out n} (path : PackSteps body row i out n) :
+    loop (fun (a,b) => body a b) (row,i) = ok out := by
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ ih => rw [loop]; simp only [step]; exact ih
+
+private theorem packRead (f : ℕ → K) (i : Usize) (lt : i.val < 32768) :
+    Array.index_usize (lookupWeights f) i = ok (bankCell (f i.val)) := by
+  have read (a : PackedWords) : Array.index_usize a i = ok (a.val[i.val]'(by
+      rw [Array.length_eq]; exact lt)) := by
+    obtain ⟨x,h,rfl⟩ := WP.spec_imp_exists (Array.index_usize_spec a i
+      (by rw [Array.length,Array.length_eq]; exact lt))
+    exact h
+  rw [read]
+  simp only [lookupWeights,bankWeights,List.getElem_ofFn]
+
+private theorem packWrite (f g : ℕ → K) (i : Usize) (lt : i.val < 32768)
+    (same : ∀ j, i.val ≠ j → g j = f j) :
+    Array.update (lookupWeights f) i (bankCell (g i.val)) = ok (lookupWeights g) := by
+  have write (a : PackedWords) (x : Four) : Array.update a i x = ok (a.set i x) := by
+    obtain ⟨out,h,rfl⟩ := WP.spec_imp_exists (Array.update_spec a i x
+      (by rw [Array.length,Array.length_eq]; exact lt))
+    exact h
+  rw [write]
+  apply congrArg Result.ok
+  apply Subtype.ext
+  apply List.ext_getElem
+  · rw [Array.length_eq,Array.length_eq]
+  intro j hj hk
+  apply Option.some.inj
+  rw [← List.getElem?_eq_getElem hj,← List.getElem?_eq_getElem hk,
+    Array.set_val_eq,List.getElem?_set,Array.length_eq,ite_eq_left (show i.val < (32768#usize).val from lt)]
+  have bound : j < (32768#usize).val := by rw [Array.length_eq] at hk; exact hk
+  by_cases eq : i.val = j
+  · subst j
+    simp only [ite_true,lookupWeights,bankWeights,List.getElem?_ofFn,dite_eq_left bound]
+  simp only [ite_eq_right eq,lookupWeights,bankWeights,List.getElem?_ofFn,dite_eq_left bound,same j eq]
+
+def addSparse (f : ℕ → K) (p : K) (ts : Terms) (k : ℕ) := f k + dense (scaled p ts) k
+
+private theorem packAddLoop (v : SparseWords) (p : K) (ts : Terms) (fit : Fits usable ts)
+    (f : ℕ → K) (i : Usize) (pending : (v.val.drop i.val).map gateTerm = ts) :
+    PackSteps (lanes.add_column_loop.body v (bankCell p)) (lookupWeights f) i
+      (true,lookupWeights (addSparse f p ts)) ts.length := by
+  induction ts generalizing f i with
+  | nil =>
+    have len := congrArg List.length pending
+    simp only [List.length_map,List.length_drop,List.length_nil] at len
+    have stop : ¬ i < Vec.len v := by change ¬ i.val < v.val.length; omega
+    rw [show addSparse f p [] = f by funext j; simp [addSparse,dense,scaled]]
+    exact .stop (by simp only [lanes.add_column_loop.body,ite_eq_right stop])
+  | cons e ts ih =>
+    have len := congrArg List.length pending
+    simp only [List.length_map,List.length_drop,List.length_cons] at len
+    have lt : i.val < v.val.length := by omega
+    have cap : v.val.length ≤ Usize.max := v.property
+    obtain ⟨⟨index,w⟩,ew,vw⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    rw [List.drop_eq_getElem_cons lt,List.map_cons,← vw,List.cons.injEq] at pending
+    obtain ⟨rfl,tail⟩ := pending
+    have bound : index.val < 32264 := fit _ List.mem_cons_self
+    let g := fun j => f j + if index.val = j then p * fromColumn w else 0
+    have write := packWrite f g index (by omega) (by
+      intro j ne
+      simp only [g,ite_eq_right ne,add_zero])
+    have here : g index.val = p * fromColumn w + f index.val := by simp [g,add_comm]
+    rw [here] at write
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have rest := ih (fun t ht => fit t (List.mem_cons_of_mem _ ht)) g j (vj ▸ tail)
+    have sum : addSparse f p (gateTerm (index,w) :: ts) = addSparse g p ts := by
+      funext k
+      simp only [addSparse,g,dense,scaled,gateTerm,List.map_cons,List.sum_cons,add_assoc]
+    rw [sum]
+    refine .more ?_ rest
+    have safe : ¬ index ≥ 32264#usize := Nat.not_le.mpr bound
+    simp only [lanes.add_column_loop.body,ite_eq_left (show i < Vec.len v from lt),
+      Vec.index_slice_index,ew,ite_eq_right safe,packRead f index (by omega),
+      gateProductExact,decodeGateWord,write,ej,bind_tc_ok]
+
+end
+end v13_kernel
