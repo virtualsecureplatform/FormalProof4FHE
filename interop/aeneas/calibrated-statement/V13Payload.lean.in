@@ -101,14 +101,13 @@ theorem payloadStart (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
     split at select <;> rename_i gt <;> cases Result.ok.inj select <;>
       simp only [gt,↓reduceIte,subA,mul,subD,subL,bind_tc_ok]
 
-open OracleProgram (Program)
 
 /-- A collector may use any state representation. Only completed outputs,
 requested widths and transitions on answers of that width are observable. -/
-def CollectorView (c : Collector S Usize (Vec U8) T) (rel : S → Program T → Prop) :=
+def CollectorView (c : Collector S Usize (Vec U8) T) (rel : S → OracleProgram.Program T → Prop) :=
   ∀ state p, rel state p →
     (∃ x, p = .pure x ∧ c.step state = ok (.Done x)) ∨
-    ∃ (pending : S) (n : Usize) (next : Input → Program T),
+    ∃ (pending : S) (n : Usize) (next : Input → OracleProgram.Program T),
       c.step state = ok (.Need pending n) ∧
       collector.step p = ok (.Need p n.val) ∧
       (∀ a, collector.resume p a = ok (next a)) ∧
@@ -139,10 +138,10 @@ private theorem payloadFinish (c : Collector S Usize (Vec U8) T) (alloc : Answer
   by_cases h : bs = [] <;> simp only [h,↓reduceIte]
 
 theorem payloadLoop (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
-    (rel : S → Program T → Prop) (view : CollectorView c rel)
+    (rel : S → OracleProgram.Program T → Prop) (view : CollectorView c rel)
     (reliable : Bool) (mem : Reservations alloc reliable)
     (r : Payload B) (bs : Input) (inv : r.Valid bs)
-    (state : S) (p : Program T) (model : rel state p) (b : U64) :
+    (state : S) (p : OracleProgram.Program T) (model : rel state p) (b : U64) :
     ReplayOutcome reliable b
       (replay_record c (V13_kernelRecordUsizeVecU8 alloc) r state b) (localRun p bs b) := by
   rcases view state p model with ⟨x,rfl,done⟩|⟨pending,n,next,need,step,resume,back⟩
@@ -189,13 +188,13 @@ termination_by b.val
 decreasing_by omega
 
 open WhirHonestFourRoots (Roots)
-open WhirHonestNativeRecord (codec pack recover readBack)
+open WhirHonestNativeRecord (codec recover readBack)
 variable (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
-    (rel : S → Program T → Prop) (view : CollectorView c rel)
+    (rel : S → OracleProgram.Program T → Prop) (view : CollectorView c rel)
     (reliable : Bool) (mem : Reservations alloc reliable)
     (s pub suffix : Slice U8) (roots : RootArray) (rs : Roots) (bs : Input)
     (opened : Opened s pub suffix roots rs bs)
-    (buf : B) (state : S) (p : Program T) (model : rel state p) (b : U64)
+    (buf : B) (state : S) (p : OracleProgram.Program T) (model : rel state p) (b : U64)
 
 include view mem opened model in
 theorem payloadOutcome :
@@ -217,7 +216,7 @@ theorem payloadWork :
     exact ⟨none,q,fail,by omega,lt.le,by simp [fault]⟩
 
 include view mem opened in
-theorem payloadSound {Y : Type} (k : Roots → Program T) (f : Roots × T → Y)
+theorem payloadSound {Y : Type} (k : Roots → OracleProgram.Program T) (f : Roots × T → Y)
     (matchesState : rel state (k rs)) (x : T) (r : U64)
     (hit : replay_payload c alloc suffix buf state b = ok (some x,r)) :
     readBack k f (rootBlock rs ++ bs) = some (f (rs,x)) ∧
@@ -228,7 +227,7 @@ theorem payloadSound {Y : Type} (k : Roots → Program T) (f : Roots × T → Y)
     obtain ⟨_,_,spec,cost⟩ := replayTotal (k rs) bs b
     obtain ⟨rfl,rfl⟩ := Prod.mk.inj (Result.ok.inj (run.symm.trans spec))
     refine ⟨(replayReceiptSound k f _ b r _ ?_).1,cost⟩
-    exact ⟨pack rs,bs,x,codec.read_encode _ _,by rw [recover]; exact run,by rw [recover]⟩
+    exact ⟨WhirHonestNativeRecord.pack rs,bs,x,codec.read_encode _ _,by rw [recover]; exact run,by rw [recover]⟩
   · rw [hit] at fail
     cases fail
 
@@ -248,7 +247,7 @@ theorem payloadHonest (available : Reservations alloc true) (w : InputIndexedOra
     exact ⟨r,same.trans hit,spent⟩
   · cases bad
 
-open WhirHonestNativeSeed (Recipe setup ready)
+open WhirHonestNativeSeed (setup ready)
 open WhirHonestNativePublic (Trusted)
 open WhirPbsRows (Ciphertext)
 open WhirHonestCompleteCollect (base)
@@ -259,9 +258,9 @@ include opened in
 /-- Instantiate the physical replay loop with the two log-producing
 phases of a registered submission. The initial trees are never replayed. -/
 theorem profilePayload (logs : Collector S Usize (Vec U8) (Log × Log))
-    (sim : S → Program (Log × Log) → Prop) (steps : CollectorView logs sim)
+    (sim : S → OracleProgram.Program (Log × Log) → Prop) (steps : CollectorView logs sim)
     (available : Reservations alloc true)
-    (t : Trusted) (x y : Ciphertext 728) (v : Recipe) (w : InputIndexedOracle.World)
+    (t : Trusted) (x y : Ciphertext 728) (v : WhirHonestNativeSeed.Recipe) (w : InputIndexedOracle.World)
     (honest : rootBlock rs ++ bs =
       value (WhirHonestNativeRecord.issue (setup t x y v) (ready t x y v)) w)
     (startState : sim state (WhirHonestNativeRecord.rest (setup t x y v) (ready t x y v) rs)) :
