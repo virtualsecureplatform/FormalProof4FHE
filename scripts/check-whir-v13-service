@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Re-extract the registered v13 Rust service and check the adaptive Lean proof."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, default=root.parent / "HasteBoots")
+    args = parser.parse_args()
+    source = args.source.resolve()
+    tools = root / "build/aeneas-release"
+    out = Path(tempfile.mkdtemp(prefix="v13-service-", dir=root / "build"))
+    print(f"Protocol 13 extraction in {out}", flush=True)
+    subprocess.run(["cargo", "test", "--locked", "--offline", "-p", "pcs", "--test",
+                    "v13_service"], cwd=source, check=True)
+    rs = source / "pcs/src/v13/kernel.rs"
+    ir = out / "v13_kernel.llbc"
+    subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
+                    "--", "--edition=2024", "--crate-name=v13_kernel", "--crate-type=lib",
+                    rs], check=True)
+    subprocess.run([tools / "aeneas", "-backend", "lean", "-abort-on-error",
+                    "-dest", out, ir], check=True)
+    rust = (out / "V13Kernel.lean").read_text()
+    if rust.count("import Aeneas\n") != 1:
+        raise SystemExit("Unexpected Aeneas prelude")
+    rust = rust.replace("import Aeneas\n", "import Aeneas.Std\n"
+                        "import FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost\n")
+    # The extracted functions pattern-match constructors and never read
+    # numeric discriminants. The optional plugin is outside Aeneas.Std.
+    for name in ("Domain", "Command", "Reply"):
+        rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
+                            f"inductive {name} ")
+    proof = (root / "interop/aeneas/calibrated-statement/V13Service.lean.in").read_text()
+    if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + proof):
+        raise SystemExit("Incomplete translation or proof")
+    names = ["v13_kernel." + n for n in re.findall(r"^theorem (\w+)", proof, re.M)]
+    cost = (root / "FormalProof4FHE/HasteBoots/WhirConcreteV13RustCost.lean").read_text()
+    names += ["FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost." + n
+              for n in re.findall(r"^theorem (\w+)", cost, re.M)]
+    for required in ("simulate", "conservation", "sameEvent", "security", "lifetime"):
+        if "v13_kernel." + required not in names:
+            raise SystemExit(f"Missing theorem {required}")
+    target = out / "ServiceProof.lean"
+    target.write_text(rust + "\n" + proof + "\n" +
+                      "".join(f"#print axioms {n}\n" for n in names))
+    result = subprocess.run(
+        [root / "scripts/in-container", "bash", "-euc",
+         'lake build FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost >&2; '
+         'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
+         'backend=$(lake env printenv LEAN_PATH); '
+         'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',
+         "bash", f"/workspace/{target.relative_to(root)}"],
+        stdout=subprocess.PIPE, text=True,
+    )
+    print(result.stdout)
+    result.check_returncode()
+    deps = dict(re.findall(r"'([\w.]+)' depends on axioms: \[([^\]]*)\]", result.stdout))
+    deps.update((n, "") for n in re.findall(r"'([\w.]+)' does not depend on any axioms",
+                                           result.stdout))
+    for name in names:
+        if name not in deps or set(re.findall(r"[\w.]+", deps[name])) - {
+            "propext", "Quot.sound", "Classical.choice"
+        }:
+            raise SystemExit(f"Missing or unexpected dependencies for {name}")
+    print(f"Checked {len(names)} service and cost theorems.")
+
+
+if __name__ == "__main__":
+    main()

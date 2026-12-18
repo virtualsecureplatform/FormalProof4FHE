@@ -1,0 +1,536 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+abbrev Bytes32 := Array U8 32#usize
+def octets (xs : List U8) : Input := xs.map fun b => b.bv.toFin
+
+private theorem decode (xs : List (BitVec 8)) :
+    TranscriptFrame.fromLittleEndian (xs.map BitVec.toFin) =
+      (BitVec.fromLEBytes xs).toNat := by
+  induction xs with
+  | nil => rfl
+  | cons byte rest ih =>
+    let tail := BitVec.fromLEBytes rest
+    let width := 8 * (byte :: rest).length
+    change byte.toNat + 256 * TranscriptFrame.fromLittleEndian (rest.map BitVec.toFin) =
+      ((byte.setWidth width) ||| ((tail.setWidth width) <<< 8)).toNat
+    have tw : 8 * rest.length ≤ width := by simp [width, Nat.mul_succ]
+    have bw : 8 ≤ width := by simp [width, Nat.mul_succ]
+    rw [BitVec.toNat_or, BitVec.toNat_setWidth_of_le bw, BitVec.toNat_shiftLeft,
+      BitVec.toNat_setWidth_of_le tw]
+    have shifted : (tail.toNat <<< 8) < 2 ^ width := by
+      rw [show width = 8 * rest.length + 8 by simp [width,Nat.mul_succ],pow_add,Nat.shiftLeft_eq]
+      exact Nat.mul_lt_mul_of_pos_right tail.isLt (by decide)
+    rw [Nat.mod_eq_of_lt shifted,Nat.or_comm,← Nat.shiftLeft_add_eq_or_of_lt byte.isLt,
+      Nat.shiftLeft_eq,ih]
+    change byte.toNat + 256 * tail.toNat = tail.toNat * 256 + byte.toNat
+    omega
+
+theorem word (x : U64) :
+    octets (core.num.U64.to_le_bytes x).val = TranscriptFrame.littleEndian 8 x.val := by
+  unfold core.num.U64.to_le_bytes octets
+  rw [List.map_map]
+  change x.bv.toLEBytes.map BitVec.toFin = _
+  have h := congrArg BitVec.toNat (BitVec.fromLEBytes_toLEBytes (by decide) x.bv)
+  rw [BitVec.toNat_cast] at h
+  have r := TranscriptFrame.littleEndian_fromLittleEndian (x.bv.toLEBytes.map BitVec.toFin)
+  rw [List.length_map,BitVec.toLEBytes_length,decode,h] at r
+  exact r.symm
+
+def saltBytes (s : Salt) : Bytes32 :=
+  ⟨(TranscriptFrame.littleEndian 32 s.val).map (fun b => ⟨BitVec.ofFin b⟩),
+    by rw [List.length_map,TranscriptFrame.littleEndian_length]; rfl⟩
+
+theorem saltWord (s : Salt) :
+    octets (saltBytes s).val = TranscriptFrame.littleEndian 32 s.val := by
+  unfold octets saltBytes
+  rw [List.map_map]
+  exact List.map_id _
+
+abbrev Header := U8 × Option (Array U8 8#usize × Bytes32 × U8)
+
+def prepend (p : Header) (msg : Input) : Input :=
+  p.1.bv.toFin :: match p.2 with
+    | none => msg
+    | some (i,s,b) => octets i.val ++ (octets s.val ++ (b.bv.toFin :: msg))
+
+def header (d : Domain) : Header :=
+  match domain_prefix d with
+  | .ok p => p
+  | _ => (0#u8,none)
+
+def tape (u : World) (d : Domain) : World
+  | .inl (x,j) => u (.inl (prepend (header d) x,j))
+  | .inr (x,j) => u (.inr (prepend (header d) x,j))
+
+theorem key (u : World) : tape u .Key = (WhirMultiDomains.tapes u).1 := by
+  funext c
+  rcases c with ⟨x,j⟩|⟨x,j⟩ <;> rfl
+
+variable {n : ℕ} (fit : n ≤ 2^64) (x : Raw n) (i : Fin n)
+
+theorem framed (idx : U64) (hi : idx.val = i.val) (s : Salt) (tag : U8) (msg : Input) :
+    prepend (1#u8,some (core.num.U64.to_le_bytes idx,saltBytes s,tag)) msg =
+      1 :: (List.ofFn (WhirConcreteV13Encoding.slot fit i) ++
+        (List.ofFn (WhirConcreteV13Encoding.salt s) ++ (tag.bv.toFin :: msg))) := by
+  change 1 :: (octets _ ++ (octets _ ++ _)) =
+    1 :: (List.ofFn (WhirConcreteV13Encoding.fixed 8 i.val) ++
+      (List.ofFn (WhirConcreteV13Encoding.fixed 32 s.val) ++ _))
+  rw [word,saltWord,hi,WhirConcreteV13Encoding.encoded,WhirConcreteV13Encoding.encoded]
+
+theorem setupTape (idx : U64) (hi : idx.val = i.val) (s : Salt) :
+    tape x.2 (.Setup idx (saltBytes s)) = ((session fit x i).2 s).1 := by
+  funext c
+  have h : ∀ msg, prepend (header (.Setup idx (saltBytes s))) msg = _ :=
+    fun msg => framed fit i idx hi s 0#u8 msg
+  rcases c with ⟨m,j⟩|⟨m,j⟩ <;> simp only [tape,h] <;> rfl
+
+theorem onlineTape (idx : U64) (hi : idx.val = i.val) (s : Salt) :
+    tape x.2 (.Online idx (saltBytes s)) = ((session fit x i).2 s).2 := by
+  funext c
+  have h : ∀ msg, prepend (header (.Online idx (saltBytes s))) msg = _ :=
+    fun msg => framed fit i idx hi s 1#u8 msg
+  rcases c with ⟨m,j⟩|⟨m,j⟩ <;> simp only [tape,h] <;> rfl
+
+open WhirDynamicGame (Entry Registry advance decideReply)
+open WhirConcreteV13Protocol (encode)
+open WhirDynamicScript (bit issued invalid)
+open WhirHonestAdaptivePlan (value)
+open WhirDynamicBinding (matchesPair)
+open WhirDynamicLocal (decoder)
+abbrev Cell := Option (Pair × Salt × Packet)
+abbrev Stored := Option (Pair × Bytes32 × Packet)
+
+def store : Cell → Stored
+  | none => none
+  | some (p,s,d) => some (p,saltBytes s,d)
+
+variable (t : Trusted) (a : Pads)
+def entry : Cell → Entry
+  | none => none
+  | some (p,s,d) => some (job a p,s,d.1)
+
+def result : Reply → Cell → WhirDynamicScript.Reply
+  | .Install,some (_,s,d) => issued s d
+  | .Decision b,_ => bit b
+  | _,_ => invalid
+
+variable {Q : Type} (decodeRequest : Q → Request)
+
+def backend (u : World) : Backend (Trusted × Pads) Pair Packet Q where
+  packet k d p := ok (WhirDynamicLocal.packet k.1 config (job k.2 p) (tape u d))
+  matches_pair k p q := ok (decide (matchesPair k.1 (job k.2 p) (decodeRequest q)))
+  verify k d p pkt q :=
+    let v := decoder k.1 config (job k.2 p) pkt.1
+    ok (value (WhirMultiFeedback.check v.profile v.parse (decodeRequest q)) (tape u d))
+
+abbrev Cmd (Q : Type) := Command Pair Q
+
+def abstractCmd : Cmd Q → WhirConcreteV13Protocol.Command
+  | .Register p => .register p
+  | .Submit q => .submit (decodeRequest q)
+
+def reserve : Cmd Q → U128
+  | .Register _ => 2#u128
+  | .Submit _ => 110580000000001#u128
+
+def nextCell (u : Slot) : Cell → Cmd Q → Cell
+  | none,.Register p => some (p,u.1,WhirConcreteV13Protocol.register t a p u)
+  | c,_ => c
+
+def answer (u : Slot) (c : Cell) (cmd : Cmd Q) :=
+  decideReply t config u (entry a c) (encode a (abstractCmd decodeRequest cmd))
+
+theorem advanced (u : Slot) (c : Cell) (cmd : Cmd Q) :
+    entry a (nextCell t a u c cmd) =
+      advance (entry a c) (encode a (abstractCmd decodeRequest cmd)) (answer t a decodeRequest u c cmd) := by
+  rcases c with _|⟨p,s,d⟩ <;> cases cmd <;> rfl
+
+theorem paid (idx : U64) (hi : idx.val = i.val) (c : Cell) (cmd : Cmd Q) (b r : U128)
+    (pay : U128.checked_sub b (reserve cmd) = some r) :
+    ∃ rep, step (backend decodeRequest x.2) (t,a) b idx (saltBytes (x.1 i)) (store c) cmd =
+      ok (some (r,rep),store (nextCell t a (session fit x i) c cmd)) ∧
+      result rep (nextCell t a (session fit x i) c cmd) = answer t a decodeRequest (session fit x i) c cmd := by
+  rcases c with _|⟨p,s,d⟩ <;> cases cmd <;>
+    simp only [reserve] at pay <;>
+    simp only [step,pay,lift,store]
+  · refine ⟨.Install,?_,rfl⟩
+    simp only [backend,setupTape fit x i idx hi]
+    rfl
+  · exact ⟨.Invalid,rfl,rfl⟩
+  · exact ⟨.Invalid,rfl,rfl⟩
+  · rename_i q
+    by_cases h : matchesPair t (job a p) (decodeRequest q)
+    · let v := decoder t config (job a p) d.1
+      refine ⟨.Decision (value (WhirMultiFeedback.check v.profile v.parse (decodeRequest q))
+        (((session fit x i).2 s).2)),?_,?_⟩
+      · simp only [backend,h,decide_true,onlineTape fit x i idx hi]
+        rfl
+      · simp only [answer,entry,abstractCmd,encode,decideReply,h,↓reduceIte]; rfl
+    · refine ⟨.Decision false,?_,?_⟩
+      · simp only [backend,h,decide_false]; rfl
+      · simp only [answer,entry,abstractCmd,encode,decideReply,h,↓reduceIte]; rfl
+
+theorem unpaid {P D Q B : Type} (be : Backend B P D Q) (k : B) (idx : U64)
+    (s : Bytes32) (c : Option (P × Bytes32 × D)) (b : U128) (cmd : Command P Q)
+    (low : b.val < (match cmd with | .Register _ => 2 | .Submit _ => 110580000000001)) :
+    step be k b idx s c cmd = ok (none,c) := by
+  have no (f : U128) (lt : b.val < f.val) : U128.checked_sub b f = none := by
+    have h := U128.checked_sub_bv_spec b f
+    cases eq : U128.checked_sub b f with
+    | none => rfl
+    | some r => rw [eq] at h; exact False.elim ((Nat.not_le.mpr lt) h.1)
+  cases cmd with
+  | Register p => simp only [step,no 2#u128 low,lift]; rfl
+  | Submit q => simp only [step,no 110580000000001#u128 low,lift]; rfl
+
+def image (small : n ≤ Usize.max) (d : Fin n → Cell) : Slice Stored :=
+  ⟨List.ofFn (fun j => store (d j)),by rw [List.length_ofFn]; exact small⟩
+
+variable (small : n ≤ Usize.max) (d : Fin n → Cell) (j : Usize) (hj : j.val = i.val)
+
+include hj fit in
+theorem index64 : (UScalar.cast .U64 j).val = i.val := by
+  rw [UScalar.cast_val_eq,hj]
+  exact Nat.mod_eq_of_lt (i.isLt.trans_le fit)
+
+include hj in
+theorem write (e : Cell) :
+    (image small d).set j (store e) = image small (Function.update d i e) := by
+  apply Subtype.ext
+  change (List.ofFn (fun k => store (d k))).set j.val (store e) =
+    List.ofFn (fun k => store ((Function.update d i e) k))
+  rw [hj]
+  apply List.ext_getElem
+  · simp
+  · intro z hz hz'
+    rw [List.getElem_set,List.getElem_ofFn,List.getElem_ofFn]
+    split
+    next eq =>
+      subst z
+      rw [Function.update_self]
+    next ne =>
+      rw [Function.update_of_ne (by intro eq; exact ne (congrArg Fin.val eq.symm))]
+
+include hj in
+theorem readable :
+    Slice.index_usize (image small d) j = ok (store (d i)) := by
+  have lt : j.val < (image small d).val.length := by
+    change j.val < (List.ofFn (fun k => store (d k))).length
+    rw [List.length_ofFn,hj]; exact i.isLt
+  unfold Slice.index_usize
+  rw [Slice.getElem?_Usize_eq,List.getElem?_eq_getElem lt]
+  change j.val < (List.ofFn (fun k => store (d k))).length at lt
+  change ok ((List.ofFn (fun k => store (d k)))[j.val]'lt) = _
+  rw [List.getElem_ofFn]
+  exact congrArg (fun k => ok (store (d k))) (Fin.ext hj)
+
+include hj in
+theorem inBounds : ¬ (j >= (image small d).len) := by
+  change ¬ (j.val >= (image small d).len.val)
+  rw [Slice.len_val,hj]
+  change ¬ (i.val >= (List.ofFn (fun k => store (d k))).length)
+  rw [List.length_ofFn]
+  exact Nat.not_le.mpr i.isLt
+
+theorem outOfBounds {P D Q B : Type} (be : Backend B P D Q) (k : B)
+    (slots : Slice (Option (P × Bytes32 × D))) (s : Bytes32) (b : U128)
+    (cmd : Command P Q) (outside : j >= slots.len) :
+    dispatch be k b slots j s cmd = ok (none,b,slots) := by
+  simp only [dispatch,outside,↓reduceIte]
+
+include hj in
+theorem execute (cmd : Cmd Q) (b r : U128)
+    (pay : U128.checked_sub b (reserve cmd) = some r) :
+    ∃ rep, dispatch (backend decodeRequest x.2) (t,a) b (image small d) j
+        (saltBytes (x.1 i)) cmd =
+      ok (some rep,r,image small (Function.update d i (nextCell t a (session fit x i) (d i) cmd))) ∧
+      result rep (nextCell t a (session fit x i) (d i) cmd) =
+        answer t a decodeRequest (session fit x i) (d i) cmd := by
+  obtain ⟨rep,eq,ans⟩ := paid fit x i t a decodeRequest _ (index64 fit i j hj) (d i) cmd b r pay
+  refine ⟨rep,?_,ans⟩
+  simp only [dispatch,inBounds i small d j hj,↓reduceIte,lift,Slice.index_mut_usize,
+    readable i small d j hj,bind_tc_ok]
+  rw [← write i small d j hj]
+  simp only [bind_tc_ok,eq]
+
+include hj in
+theorem exhausted (cmd : Cmd Q) (b : U128) (low : b.val < (reserve cmd).val) :
+    dispatch (backend decodeRequest x.2) (t,a) b (image small d) j
+        (saltBytes (x.1 i)) cmd = ok (none,b,image small d) := by
+  have eq := unpaid (backend decodeRequest x.2) (t,a) (UScalar.cast .U64 j)
+    (saltBytes (x.1 i)) (store (d i)) b cmd (by cases cmd <;> exact low)
+  simp only [dispatch,inBounds i small d j hj,↓reduceIte,lift,Slice.index_mut_usize,
+    readable i small d j hj,bind_tc_ok]
+  simp only [bind_tc_ok,eq,write i small d j hj,Function.update_eq_self]
+
+/-- Every fixed-width salt provided by a Rust RNG has a unique interpretation. -/
+def decodeSalt (v : Bytes32) : Salt :=
+  ⟨TranscriptFrame.fromLittleEndian (octets v.val),by
+    have h := TranscriptFrame.fromLittleEndian_lt (octets v.val)
+    have len : (octets v.val).length = 32 := by
+      rw [octets,List.length_map,Array.length_eq]; rfl
+    rw [len] at h
+    exact h⟩
+
+theorem saltRoundtrip (s : Salt) : decodeSalt (saltBytes s) = s := by
+  apply Fin.ext
+  unfold decodeSalt
+  simp only [saltWord]
+  exact TranscriptFrame.fromLittleEndian_littleEndian _ _ s.isLt
+
+theorem bytesRoundtrip (v : Bytes32) : saltBytes (decodeSalt v) = v := by
+  have h := TranscriptFrame.littleEndian_fromLittleEndian (octets v.val)
+  have len : (octets v.val).length = 32 := by
+    rw [octets,List.length_map,Array.length_eq]; rfl
+  rw [len] at h
+  apply Subtype.ext
+  change (TranscriptFrame.littleEndian 32 (TranscriptFrame.fromLittleEndian
+    (octets v.val))).map (fun b => (⟨BitVec.ofFin b⟩ : U8)) = v.val
+  rw [h,octets,List.map_map]
+  exact List.map_id _
+
+theorem debit (b k : U128) (le : k.val ≤ b.val) :
+    ∃ r, U128.checked_sub b k = some r ∧ r.val + k.val = b.val := by
+  have h := U128.checked_sub_bv_spec b k
+  cases eq : U128.checked_sub b k with
+  | none => rw [eq] at h; exact False.elim ((Nat.not_lt.mpr le) h)
+  | some r =>
+    rw [eq] at h
+    exact ⟨r,rfl,by rw [h.2.1,Nat.sub_add_cancel le]⟩
+
+theorem index (small : n ≤ Usize.max) (i : Fin n) : ∃ j : Usize, j.val = i.val := by
+  have lt := i.isLt.trans_le small
+  simp only [Usize.max,Usize.numBits] at lt
+  have bound : i.val < 2 ^ UScalarTy.Usize.numBits := by omega
+  exact ⟨Usize.ofNatCore i.val bound,Usize.ofNatCore_val_eq bound⟩
+
+/-- Unused entropy is immaterial on occupied slots and all submissions. -/
+theorem ignored (u : World) (cmd : Cmd Q) (idx : U64) (b : U128)
+    (c : Cell) (s s' : Bytes32) (irrelevant : ∀ p, cmd = .Register p → c ≠ none) :
+    step (backend decodeRequest u) (t,a) b idx s (store c) cmd =
+      step (backend decodeRequest u) (t,a) b idx s' (store c) cmd := by
+  cases cmd with
+  | Submit => rfl
+  | Register p =>
+    rcases c with _|⟨xy,l,d⟩
+    · exact False.elim (irrelevant p rfl rfl)
+    · rfl
+
+open WhirConcreteV13RustCost (price bill)
+open WhirConcreteV13ClassicalMachine (run record stop Machine reply update)
+open WhirConcreteV13ClassicalCost (total)
+variable (pads : Fin n → Pads)
+
+def registry (db : Fin n → Cell) : Registry n := fun k => entry (pads k) (db k)
+
+def request (k : Fin n) (b r : U128) (d₀ d₁ : Fin n → Cell)
+    (cmd : Cmd Q) (resp : WhirDynamicScript.Reply) :=
+  ∃ (idx : Usize) (rep : Reply), idx.val = k.val ∧
+    dispatch (backend decodeRequest x.2) (t,pads k) b (image small d₀)
+      idx (saltBytes (x.1 k)) cmd = ok (some rep,r,image small d₁) ∧
+    result rep (d₁ k) = resp
+
+def transition (b r : U128) (d₀ d₁ : Fin n → Cell) : Receipt n → Prop
+  | .localStep | .publicKey => b = r ∧ d₀ = d₁
+  | .read msg off len data => read b = ok (some r) ∧ d₀ = d₁ ∧
+      data = InputIndexedOracle.bytes x.2 msg off len
+  | .register k p resp => request x t (Q := Empty) Empty.elim small pads k b r d₀ d₁
+      (.Register p) resp
+  | .submit k q resp _ => request x t (Q := Unit) (fun _ => q) small pads k b r d₀ d₁
+      (.Submit ()) resp
+
+def replay (b : U128) (d₀ : Fin n → Cell) :
+    List (Receipt n) → U128 → (Fin n → Cell) → Prop
+  | [],r,d₁ => b = r ∧ d₀ = d₁
+  | e :: l,r,d₁ => ∃ z db, transition x t small pads b z d₀ db e ∧
+      replay z db l r d₁
+
+include fit in
+theorem requestCost (k : Fin n) (b r : U128) (d₀ d₁ : Fin n → Cell)
+    (cmd : Cmd Q) (resp : WhirDynamicScript.Reply)
+    (valid : request x t decodeRequest small pads k b r d₀ d₁ cmd resp) :
+    r.val + (reserve cmd).val = b.val := by
+  obtain ⟨idx,rep,hi,call,_⟩ := valid
+  by_cases h : (reserve cmd).val ≤ b.val
+  · obtain ⟨z,pay,eq⟩ := debit b (reserve cmd) h
+    obtain ⟨out,same,_⟩ := execute fit x k t (pads k) decodeRequest small d₀ idx hi cmd b z pay
+    rw [same] at call
+    have zr : z = r := congrArg (fun p => p.2.1) (Result.ok.inj call)
+    rw [← zr]; exact eq
+  · rw [exhausted x k t (pads k) decodeRequest small d₀ idx hi cmd b (Nat.lt_of_not_ge h)] at call
+    have hbad : (none : Option Reply) = some rep := congrArg Prod.fst (Result.ok.inj call)
+    cases hbad
+
+include fit in
+theorem transitionCost (b r : U128) (d₀ d₁ : Fin n → Cell) (e : Receipt n)
+    (valid : transition x t small pads b r d₀ d₁ e) : r.val + price e = b.val := by
+  cases e with
+  | localStep | publicKey => exact congrArg (fun y : U128 => y.val) valid.1.symm
+  | read msg off len data =>
+    have pay : b.checked_sub 2#u128 = some r := Result.ok.inj valid.1
+    have h := U128.checked_sub_bv_spec b 2#u128
+    rw [pay] at h
+    change r.val + (2#u128 : U128).val = b.val
+    rw [h.2.1,Nat.sub_add_cancel h.1]
+  | register k p resp =>
+    exact requestCost fit x t (Q := Empty) Empty.elim small pads k b r d₀ d₁ (.Register p) resp valid
+  | submit k q resp checks =>
+    exact requestCost fit x t (Q := Unit) (fun _ => q) small pads k b r d₀ d₁ (.Submit ()) resp valid
+
+include fit in
+theorem conservation (l : List (Receipt n)) (b r : U128) (d₀ d₁ : Fin n → Cell)
+    (valid : replay x t small pads b d₀ l r d₁) : r.val + bill l = b.val := by
+  induction l generalizing b d₀ with
+  | nil =>
+    have hr := valid.1
+    subst b
+    rfl
+  | cons e l ih =>
+    obtain ⟨z,db,h,tail⟩ := valid
+    have one := transitionCost fit x t small pads b z d₀ db e h
+    have rest := ih z db tail
+    change r.val + (price e + bill l) = b.val
+    omega
+
+theorem applyCmd (k : Fin n) (cmd : Cmd Q) (b : U128)
+    (le : (reserve cmd).val ≤ b.val) :
+    ∃ r db, request x t decodeRequest small pads k b r d db cmd
+        (reply t pads (session fit x) (registry pads d) k (abstractCmd decodeRequest cmd)) ∧
+      r.val + (reserve cmd).val = b.val ∧
+      registry pads db = update pads (registry pads d) k (abstractCmd decodeRequest cmd)
+        (reply t pads (session fit x) (registry pads d) k (abstractCmd decodeRequest cmd)) := by
+  obtain ⟨idx,hi⟩ := index small k
+  obtain ⟨r,pay,eq⟩ := debit b (reserve cmd) le
+  obtain ⟨rep,call,ans⟩ := execute fit x k t (pads k) decodeRequest small d idx hi cmd b r pay
+  refine ⟨r,Function.update d k (nextCell t (pads k) (session fit x k) (d k) cmd),
+    ⟨idx,rep,hi,call,?_⟩,eq,?_⟩
+  · rw [Function.update_self]
+    exact ans
+  · funext l
+    unfold registry update
+    by_cases h : l = k
+    · subst l
+      rw [Function.update_self,Function.update_self]
+      exact advanced t (pads k) decodeRequest (session fit x k) (d k) cmd
+    · rw [Function.update_of_ne h,Function.update_of_ne h]
+
+variable {S : Type} (m : Machine n S)
+def runAt (T : ℕ) (s : S) (db : Fin n → Cell) :=
+  run t pads (session fit x) x.2 m T s (registry pads db)
+
+theorem simulate (T : ℕ) (s : S) (b : U128)
+    (le : bill (runAt fit x t pads m T s d).trace ≤ b.val) :
+    ∃ r db, replay x t small pads b d (runAt fit x t pads m T s d).trace r db ∧
+      (runAt fit x t pads m T s d).registry = registry pads db := by
+  unfold runAt at *
+  induction T generalizing s b d with
+  | zero => exact ⟨b,d,⟨rfl,rfl⟩,rfl⟩
+  | succ T ih =>
+    rw [run] at le ⊢
+    cases hm : m s <;> simp only [hm] at le
+    · exact ⟨b,d,⟨rfl,rfl⟩,rfl⟩
+    · rename_i k
+      obtain ⟨r,db,tail,eq⟩ := ih d k b (by simpa only [record,bill,total,List.map_cons,
+        List.sum_cons,price,Nat.zero_add] using le)
+      exact ⟨r,db,⟨b,d,⟨rfl,rfl⟩,tail⟩,eq⟩
+    · rename_i k
+      obtain ⟨r,db,tail,eq⟩ := ih d (k t) b (by simpa only [record,bill,total,List.map_cons,
+        List.sum_cons,price,Nat.zero_add] using le)
+      exact ⟨r,db,⟨b,d,⟨rfl,rfl⟩,tail⟩,eq⟩
+    · rename_i msg off len k
+      simp only [record,bill,total,List.map_cons,List.sum_cons,price] at le
+      obtain ⟨z,pay,eq⟩ := debit b 2#u128 (show 2 ≤ b.val by omega)
+      change z.val + 2 = b.val at eq
+      obtain ⟨r,db,tail,endEq⟩ := ih d (k (InputIndexedOracle.bytes x.2 msg off len)) z
+        (by unfold bill total; omega)
+      exact ⟨r,db,⟨z,d,⟨congrArg ok pay,rfl,rfl⟩,tail⟩,endEq⟩
+    · rename_i k p f
+      simp only [record,bill,total,List.map_cons,List.sum_cons,price] at le
+      obtain ⟨z,db,call,eq,upd⟩ := applyCmd fit x t (Q := Empty) Empty.elim small d pads k
+        (.Register p) b (show 2 ≤ b.val by omega)
+      change z.val + 2 = b.val at eq
+      simp only [abstractCmd] at upd call
+      rw [← upd] at le
+      obtain ⟨r,db',tail,endEq⟩ := ih db
+        (f (reply t pads (session fit x) (registry pads d) k (.register p))) z (by unfold bill total; omega)
+      simp only [record,← upd]
+      exact ⟨r,db',⟨z,db,call,tail⟩,endEq⟩
+    · rename_i k p f
+      simp only [record,bill,total,List.map_cons,List.sum_cons,price] at le
+      obtain ⟨z,db,call,eq,upd⟩ := applyCmd fit x t (Q := Unit) (fun _ => p) small d pads k
+        (.Submit ()) b (show 1 + cap ≤ b.val by omega)
+      change z.val + (1 + cap) = b.val at eq
+      simp only [abstractCmd] at upd call
+      rw [← upd] at le
+      obtain ⟨r,db',tail,endEq⟩ := ih db
+        (f (reply t pads (session fit x) (registry pads d) k (.submit p))) z (by unfold bill total; omega)
+      simp only [record,← upd]
+      exact ⟨r,db',⟨z,db,call,tail⟩,endEq⟩
+
+theorem fundedTrace (T : ℕ) (s : S) (b : U128) :
+    (∃ r db, replay x t small pads b d (runAt fit x t pads m T s d).trace r db) ↔
+      bill (runAt fit x t pads m T s d).trace ≤ b.val := by
+  constructor
+  · rintro ⟨r,db,h⟩
+    exact (Nat.le_add_left _ _).trans_eq (conservation fit x t small pads _ b r d db h)
+  · intro le
+    obtain ⟨r,db,h,_⟩ := simulate fit x t small d pads m T s b le
+    exact ⟨r,db,h⟩
+
+open MeasureTheory
+open WhirConcreteV13ClassicalRandom (Family output ideal)
+
+variable {Ω : Type} (F : Family n Ω S)
+
+def paidFailure (b : U128) := {y : Ω × Raw n | ∃ T r db,
+  (output fit F y T).bad ∧
+  replay y.2 (WhirConcreteV13ClassicalVisible.key (F.key y.1) y.2.2) small (F.pads y.1)
+    b (fun _ => none) (output fit F y T).trace r db}
+
+theorem sameEvent (b : U128) :
+    paidFailure fit small F b = WhirConcreteV13RustCost.failure fit F b.val := by
+  ext y
+  have iffPaid (T : ℕ) :
+      (∃ r db, replay y.2 (WhirConcreteV13ClassicalVisible.key (F.key y.1) y.2.2) small
+        (F.pads y.1) b (fun _ => none) (output fit F y T).trace r db) ↔
+        bill (output fit F y T).trace ≤ b.val :=
+    fundedTrace fit y.2 (WhirConcreteV13ClassicalVisible.key (F.key y.1) y.2.2)
+      small (fun _ => none) (F.pads y.1) (F.code y.1) T (F.initial y.1) b
+  constructor
+  · rintro ⟨T,r,db,bad,h⟩
+    exact ⟨T,bad,(iffPaid T).mp ⟨r,db,h⟩⟩
+  · rintro ⟨T,bad,h⟩
+    obtain ⟨r,db,runOk⟩ := (iffPaid T).mpr h
+    exact ⟨T,r,db,bad,runOk⟩
+
+variable [MeasurableSpace Ω] [Countable Ω] [MeasurableSingletonClass Ω]
+    (μ : Measure Ω) [IsProbabilityMeasure μ]
+
+theorem security (b : U128) :
+    ideal μ n (paidFailure fit small F b) ≤ (b.val : ENNReal) / 2^128 := by
+  rw [sameEvent]
+  exact WhirConcreteV13RustCost.prepaid fit F μ b.val
+
+theorem lifetime :
+    ideal μ n (paidFailure fit small F 281474976710656#u128) ≤ 1 / 2^80 := by
+  refine (security fit small F μ _).trans (le_of_eq ?_)
+  change ((2^48 : ℕ) : ENNReal) / 2^128 = 1 / 2^80
+  rw [Nat.cast_pow,Nat.cast_ofNat,ENNReal.div_eq_div_iff
+    (by positivity) (by finiteness) (by positivity) (by finiteness),mul_one,← pow_add]
+
+end
+end v13_kernel
