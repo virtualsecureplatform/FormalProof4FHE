@@ -9,19 +9,24 @@ noncomputable section
 
 abbrev MaskWords := Array U64 1048576#usize
 
-private theorem maskLane (mem : Memory) (i p : Usize) (lt : i.val < 262144)
+section
+variable (N : Usize)
+
+private theorem maskLane (mem : Memory) (i p : Usize) (lt : i.val < N.val / 4)
     (j : Fin 4) (eq : p.val = 4*i.val + j.val) :
-    Array.index_usize (bankMemory mem 1048576#usize) p =
+    Array.index_usize (bankMemory mem N) p =
       ok (item4 (bankCell (WhirOtp.pad mem (4*i.val))) j) := by
-  rw [readBankMemory _ _ _ (by change p.val < 1048576; omega)]
+  rw [readBankMemory _ _ _ (by omega)]
   simp only [item4,bankCell,List.getElem_ofFn,WhirOtp.pad,LinearEquiv.apply_symm_apply,eq]
 
 theorem maskCoefficientExact (mem : Memory) (i : Usize) :
-    lanes.mask_coefficient (bankMemory mem 1048576#usize) i =
-      ok (if i.val < 262144 then some (bankCell (WhirOtp.pad mem (4*i.val))) else none) := by
-  have cmp : i ≥ 262144#usize ↔ 262144 ≤ i.val := Iff.rfl
-  by_cases lt : i.val < 262144
-  · have cap : 1048576 ≤ Usize.max := by scalar_tac
+    lanes.mask_coefficient (bankMemory mem N) i =
+      ok (if i.val < N.val / 4 then some (bankCell (WhirOtp.pad mem (4*i.val))) else none) := by
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.div_spec N (y := 4#usize) (by decide))
+  change d.val = N.val / 4 at vd
+  have cmp : i ≥ d ↔ N.val / 4 ≤ i.val := by change d.val ≤ i.val ↔ _; rw [vd]
+  by_cases lt : i.val < N.val / 4
+  · have cap : N.val ≤ Usize.max := by scalar_tac
     obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
       (Usize.mul_spec (x := 4#usize) (y := i) (by change 4*i.val ≤ _; omega))
     change p.val = 4*i.val at vp
@@ -34,35 +39,39 @@ theorem maskCoefficientExact (mem : Memory) (i : Usize) :
     change p1.val = p.val+1 at q1
     change p2.val = p.val+2 at q2
     change p3.val = p.val+3 at q3
-    have r0 := maskLane mem i p lt 0 (by change p.val = 4*i.val+0; omega)
-    have r1 := maskLane mem i p1 lt 1 (by change p1.val = 4*i.val+1; omega)
-    have r2 := maskLane mem i p2 lt 2 (by change p2.val = 4*i.val+2; omega)
-    have r3 := maskLane mem i p3 lt 3 (by change p3.val = 4*i.val+3; omega)
-    simp only [lanes.mask_coefficient,cmp,ite_eq_right (Nat.not_le.mpr lt),ite_eq_left lt,
-      ep,r0,h1,r1,h2,r2,h3,r3,bind_tc_ok,fourEntries]
-  simp only [lanes.mask_coefficient,cmp,ite_eq_left (Nat.le_of_not_lt lt),ite_eq_right lt]
+    have r0 := maskLane N mem i p lt 0 (by change p.val = 4*i.val+0; omega)
+    have r1 := maskLane N mem i p1 lt 1 (by change p1.val = 4*i.val+1; omega)
+    have r2 := maskLane N mem i p2 lt 2 (by change p2.val = 4*i.val+2; omega)
+    have r3 := maskLane N mem i p3 lt 3 (by change p3.val = 4*i.val+3; omega)
+    simp only [lanes.mask_coefficient,ed,bind_tc_ok,cmp,ite_eq_right (Nat.not_le.mpr lt),ite_eq_left lt,
+      ep,r0,h1,r1,h2,r2,h3,r3,fourEntries]
+  simp only [lanes.mask_coefficient,ed,bind_tc_ok,cmp,ite_eq_left (Nat.le_of_not_lt lt),ite_eq_right lt]
 
 /-- A successful read is interpreted in the same quartic basis as the VEIL payload.
 Outside the stored domain the polynomial coefficients are zero. -/
-def maskValue (words : MaskWords) (i : ℕ) : K :=
-  if h : i < 262144 then
-    let index := Usize.ofNatCore i (lt_trans h (262144#usize).bv.toFin.isLt)
+def maskValue {N : Usize} (words : Array U64 N) (i : ℕ) : K :=
+  if h : i < N.val / 4 then
+    let index := Usize.ofNatCore i (lt_of_le_of_lt (by omega : i ≤ N.val) N.bv.toFin.isLt)
     match lanes.mask_coefficient words index with
     | .ok (some x) => fromColumn x
     | _ => 0
   else 0
 
-theorem maskValueExact (mem : Memory) (i : ℕ) (lt : i < 262144) :
-    maskValue (bankMemory mem 1048576#usize) i = WhirOtp.pad mem (4*i) := by
+theorem maskValueExact (mem : Memory) (i : ℕ) (lt : i < N.val / 4) :
+    maskValue (bankMemory mem N) i = WhirOtp.pad mem (4*i) := by
   simp only [maskValue,dite_eq_left lt,maskCoefficientExact,Usize.ofNatCore_val_eq,ite_eq_left lt]
   rw [fromColumn,bankCellField,LinearEquiv.symm_apply_apply]
+
+end
 
 theorem maskDotExact (mem : Memory) (w : ℕ → K) :
     WhirSharedSumcheck.dot (2^18) (maskValue (bankMemory mem 1048576#usize)) w =
     WhirSharedSumcheck.dot (2^18) (fun i => WhirOtp.pad mem (4*i)) w := by
   apply Finset.sum_congr rfl
   intro i hi
-  rw [maskValueExact mem i (Finset.mem_range.mp hi)]
+  rw [maskValueExact 1048576#usize mem i (by
+    rw [show (1048576#usize).val / 4 = 2^18 by decide +kernel]
+    exact Finset.mem_range.mp hi)]
 
 theorem maskSymbolExact (mem : Memory) (tail : K → K) (z : K) :
     WhirHonestNativeFold.symbol (maskValue (bankMemory mem 1048576#usize)) tail z =
