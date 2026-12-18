@@ -32,7 +32,8 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost\n")
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
-    for name in ("Domain", "Command", "Reply"):
+    rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
+    for name in ("Domain", "Command", "Reply", "Binding", "Tree", "Section"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     proof = (root / "interop/aeneas/calibrated-statement/V13Service.lean.in").read_text()
@@ -42,7 +43,8 @@ def main():
     cost = (root / "FormalProof4FHE/HasteBoots/WhirConcreteV13RustCost.lean").read_text()
     names += ["FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost." + n
               for n in re.findall(r"^theorem (\w+)", cost, re.M)]
-    for required in ("simulate", "conservation", "sameEvent", "security", "lifetime"):
+    for required in ("simulate", "conservation", "sameEvent", "security", "lifetime",
+                     "setupExact", "packetExact", "matchesClaim", "roundtrip", "packedValid"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
