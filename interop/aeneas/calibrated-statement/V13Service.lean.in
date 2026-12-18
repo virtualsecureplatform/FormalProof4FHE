@@ -1155,3 +1155,310 @@ theorem driverDispatch {Q : Type} (decodeRequest : Q → Request) (a : Pads) (b 
 
 end
 end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open NativeFields (Goldilocks goldilocksModulus)
+open NativeRootMessage (Digest)
+open TranscriptFrame (littleEndian)
+open WhirHonestTree (digest)
+
+theorem word32 (x : U32) :
+    octets (core.num.U32.to_le_bytes x).val = littleEndian 4 x.val := by
+  unfold core.num.U32.to_le_bytes octets
+  rw [List.map_map]
+  change x.bv.toLEBytes.map BitVec.toFin = _
+  have h := congrArg BitVec.toNat (BitVec.fromLEBytes_toLEBytes (by decide) x.bv)
+  rw [BitVec.toNat_cast] at h
+  have r := TranscriptFrame.littleEndian_fromLittleEndian (x.bv.toLEBytes.map BitVec.toFin)
+  rw [List.length_map,BitVec.toLEBytes_length,decode,h] at r
+  exact r.symm
+
+theorem parentExact (l : U8) (i : U32) (a b : Digest) :
+    ∃ tag loc, parent l i = ok (tag,loc) ∧
+      octets tag.val ++ octets loc.val ++ (List.ofFn a ++ List.ofFn b) =
+        WhirMultiProof.node l.val i.val (a,b) := by
+  refine ⟨_,_,rfl,?_⟩
+  rw [word32,WhirMultiProof.node]
+  have e : (⟨l.val % 256,Nat.mod_lt _ (by decide)⟩ : Fin 256) = l.bv.toFin :=
+    Fin.ext (Nat.mod_eq_of_lt l.bv.isLt)
+  rw [e]
+  simp only [NativeRootMessage.payload,List.flatMap_cons,List.flatMap_nil,List.append_nil]
+  rfl
+
+theorem leafExact (i size : U64) :
+    ∃ loc count, leaf_words i size = ok (loc,count) ∧
+      octets loc.val = littleEndian 8 i.val ∧ octets count.val = littleEndian 8 size.val :=
+  ⟨_,_,rfl,word i,word size⟩
+
+def dimensions (k : Tree) :=
+  match geometry k with
+  | .ok (depth,rows,width,tag) => (depth.val,rows.val,width.val,octets tag.val)
+  | _ => (0,0,0,[])
+
+theorem shapes :
+    dimensions .Blind = (19,96,2,NativeTranscript.utf8 "LWH1") ∧
+    dimensions .Switch = (11,13,4,NativeTranscript.utf8 "WHG1") ∧
+    dimensions .Witness = (19,84,2,NativeTranscript.utf8 "LWH1") ∧
+    dimensions .Flags = (19,6,2,NativeTranscript.utf8 "LWH1") ∧
+    dimensions .Coefficients = (11,15,4,NativeTranscript.utf8 "WHG1") ∧
+    dimensions .Borrows = (11,12,4,NativeTranscript.utf8 "WHG1") := by
+  decide +kernel
+
+theorem switched (x : U64) :
+    ∃ z, rotation x = ok z ∧
+      z.val = NativePublic.roundModulus goldilocksModulus 2048 x.val := by
+  let a := UScalar.cast .U128 x
+  let q := 18446744069414584321#u128
+  have small : x.val < 2^64 := x.bv.isLt
+  have va : a.val = x.val := by
+    rw [show a = UScalar.cast .U128 x from rfl,UScalar.cast_val_eq]
+    exact Nat.mod_eq_of_lt (by change x.val < 2^128; omega)
+  have vq : q.val = 18446744069414584321 := rfl
+  have d : (2048#u128).val = 2048 := rfl
+  have two : (2#u128).val = 2 := rfl
+  have lim : U128.max = 2^128-1 := by scalar_tac
+  obtain ⟨m,em,vm⟩ := WP.spec_imp_exists
+    (U128.mul_spec (x := a) (y := 2048#u128) (by rw [va,d,lim]; omega))
+  obtain ⟨h,eh,vh⟩ := WP.spec_imp_exists (U128.div_spec q (y := 2#u128) (by omega))
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists
+    (U128.add_spec (x := m) (y := h) (by rw [lim,vm,va,d,vh,vq,two]; omega))
+  obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (U128.div_spec z (y := q) (by omega))
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists (U128.rem_spec r (y := 2048#u128) (by omega))
+  refine ⟨UScalar.cast .U64 b,?_,?_⟩
+  · unfold a at em
+    unfold q at eh er
+    simp only [rotation,lift,bind_tc_ok,em,eh,ez,er,eb]
+  · rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (show b.val < 2^UScalarTy.U64.numBits by
+      change b.val < 2^64; rw [vb,d]; omega),vb,vr,vz,vm,va,vh,vq,d,two]
+    rfl
+
+theorem markExact (x : U64) (a : Goldilocks) (ha : x.val = a.val) :
+    ∃ b, top_flag x = ok b ∧ b.toNat = WhirHonestNativeDigits.flag a := by
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists (U64.div_spec x (y := 4294967296#u64) (by decide))
+  simp only [top_flag,ez,bind_tc_ok,Result.ok.injEq]
+  have h : z = 4294967295#u64 ↔ a.val / 4294967296 = 4294967295 := by
+    rw [← ha]
+    exact ⟨fun e => vz.symm.trans (congrArg (fun v : U64 => v.val) e),
+      fun e => UScalar.eq_of_val_eq (vz.trans e)⟩
+  simp only [WhirHonestNativeDigits.flag,h]
+  split <;> simp_all
+
+theorem borrowExact (x power : U64) (a : Goldilocks) (i : ℕ)
+    (ha : x.val = a.val) (hp : power.val = 32^i) :
+    ∃ b, borrow x power = ok b ∧ b.toNat = WhirHonestNativeDigits.borrow a i := by
+  have pos : 0 < power.val := by rw [hp]; positivity
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists
+    (U64.rem_spec 18446744069414584320#u64 (y := power) (by omega))
+  obtain ⟨r,er,vr⟩ := WP.spec_imp_exists (U64.rem_spec x (y := power) (by omega))
+  simp only [borrow,ez,er,bind_tc_ok,Result.ok.injEq]
+  have h : z < r ↔ (goldilocksModulus - 1) % 32^i < a.val % 32^i := by
+    change z.val < r.val ↔ _
+    rw [vz,vr,ha,hp]
+    rfl
+  simp only [WhirHonestNativeDigits.borrow,WhirHonestNativeDigits.bit,h]
+  split <;> simp_all
+
+open WhirHonestSiblings (Layer)
+
+def leafFrame (tag : Input) (ctx : Digest) (i size : U64) (body : Input) : Input :=
+  match leaf_words i size with
+  | .ok (loc,count) => tag ++ List.ofFn ctx ++ octets loc.val ++ octets count.val ++ body
+  | _ => []
+
+theorem liftLeaf {r : ℕ} (ctx : Digest) (i size : U64) (v : WhirLiftCache.Block r 1)
+    (hs : size.val = r*2) :
+    leafFrame (NativeTranscript.utf8 "LWH1") ctx i size
+      (WhirMultiProof.array (WhirMultiProof.array WhirMultiProof.raw) v) =
+      WhirLiftCache.column ctx i.val v := by
+  obtain ⟨loc,count,h,e,f⟩ := leafExact i size
+  simp only [leafFrame,h,e,f,hs]
+  rfl
+
+theorem plainLeaf {r : ℕ} (ctx : Digest) (i size : U64)
+    (v : Fin r → Fin 4 → WhirMultiProof.Raw) (hr : r ≠ 1) (hs : size.val = r*4) :
+    leafFrame (NativeTranscript.utf8 "WHG1") ctx i size
+      (WhirMultiProof.array (WhirMultiProof.array WhirMultiProof.raw) v) =
+      WhirMultiProof.plain ctx i.val v := by
+  obtain ⟨loc,count,h,e,f⟩ := leafExact i size
+  simp only [leafFrame,h,e,f,hs,WhirMultiProof.plain,hr,↓reduceIte]
+
+def joinFrame (l : U8) (i : U32) (a b : Digest) : Input :=
+  match parent l i with
+  | .ok (tag,loc) => octets tag.val ++ octets loc.val ++ (List.ofFn a ++ List.ofFn b)
+  | _ => []
+
+def nextLayer (w : World) (l : ℕ) (f : Layer) : Layer := fun i =>
+  digest w (joinFrame (U8.ofNatCore (l % 256) (Nat.mod_lt _ (by decide)))
+    (U32.ofNatCore (i % 2^32) (Nat.mod_lt _ (by decide))) (f (2*i)) (f (2*i+1)))
+
+def reduceLayers (w : World) : ℕ → ℕ → Layer → Digest
+  | 0, _, f => f 0
+  | h+1, l, f => reduceLayers w h (l+1) (nextLayer w (l+1) f)
+
+theorem merkleExact (w : World) (h l : ℕ) (f g : Layer)
+    (depth : l+h ≤ 19) (eq : ∀ i < 2^h, f i = g i) :
+    reduceLayers w h l f = WhirHonestTree.top w h l g := by
+  induction h generalizing l f g with
+  | zero => exact eq 0 (by decide)
+  | succ h ih =>
+    rw [reduceLayers,WhirHonestTree.top]
+    apply ih _ _ _ (by omega)
+    intro i hi
+    have bound : 2^h ≤ 2^19 := Nat.pow_le_pow_right (by decide) (by omega)
+    rw [pow_succ] at eq
+    unfold nextLayer
+    obtain ⟨tag,loc,e,msg⟩ := parentExact
+      (U8.ofNatCore ((l+1) % 256) (Nat.mod_lt _ (by decide)))
+      (U32.ofNatCore (i % 2^32) (Nat.mod_lt _ (by decide))) (f (2*i)) (f (2*i+1))
+    simp only [joinFrame,e,msg]
+    simp only [U8.ofNatCore_val_eq,U32.ofNatCore_val_eq,
+      Nat.mod_eq_of_lt (show l+1 < 256 by omega),Nat.mod_eq_of_lt (show i < 2^32 by omega),
+      eq (2*i) (by omega),eq (2*i+1) (by omega)]
+    rfl
+
+/-- Per-message weights for commitment generation. The rate model counts
+136-byte SHAKE256 blocks including padding and one 64-byte output. -/
+def blocks (bytes : ℕ) := bytes / 136 + 1
+
+def treeCost (weight : ℕ → ℕ) (domainBytes : ℕ) (k : Tree) :=
+  let (h,r,s,_) := dimensions k
+  2^h * weight (domainBytes + 84 + 8*r*s) + (2^h - 1) * weight (domainBytes + 134)
+
+def keyCost (weight : ℕ → ℕ) :=
+  treeCost weight 1 .Blind + treeCost weight 1 .Switch +
+    16 * weight (1+183) + 13 * weight (1+179)
+
+def installCost (weight : ℕ → ℕ) :=
+  treeCost weight 42 .Witness + treeCost weight 42 .Flags +
+    treeCost weight 42 .Coefficients + treeCost weight 42 .Borrows +
+    (23 + (18-16)) * weight (42+183) + 25 * weight (42+179)
+
+def oneHash (_ : ℕ) := 1
+
+theorem commitmentCosts :
+    keyCost oneHash = 1052699 ∧ installCost oneHash = 2105390 ∧
+    keyCost blocks = 6826040 ∧ installCost blocks = 8939612 := by
+  decide +kernel
+
+open WhirConcreteV13ClassicalCost (total checks attempts)
+open WhirConcreteV13ClassicalResources (queries registrations)
+open WhirConcreteV13RustCost (bill)
+
+variable {n : ℕ}
+
+def installs : Receipt n → ℕ
+  | .register _ _ (.inr (.inl _)) => 1
+  | _ => 0
+
+theorem installsBound (l : List (Receipt n)) :
+    total installs l ≤ total registrations l := by
+  have h : ∀ e : Receipt n, installs e ≤ registrations e := by
+    intro e
+    cases e <;> try exact le_rfl
+    simp only [registrations]
+    unfold installs
+    split <;> decide
+  induction l with
+  | nil => exact le_rfl
+  | cons e l ih => exact Nat.add_le_add (h e) ih
+
+/-- One key initialization, one packet per successful installation, one
+command per raw call, and the number of commands actually interpreted. -/
+def serviceCommands (l : List (Receipt n)) :=
+  keyCost oneHash + installCost oneHash * total installs l + total queries l + total checks l
+
+theorem commandBudget (l : List (Receipt n)) (W : ℕ) (paid : bill l ≤ W)
+    (bound : total checks l ≤ cap * total attempts l) :
+    serviceCommands l ≤ 1052699 + W + 2105388 * total installs l ∧
+    serviceCommands l ≤ 1052699 + 1052695 * W := by
+  have h := installsBound l
+  rw [WhirConcreteV13RustCost.formula] at paid
+  rw [serviceCommands,commitmentCosts.1,commitmentCosts.2.1]
+  constructor <;> omega
+
+open WhirJointSource (Values)
+
+def trunc64 (x : ℕ) := U64.ofNatCore (x % 2^64) (Nat.mod_lt _ (by decide))
+
+def matrixRoot {r s : ℕ} (w : World) (ctx : Digest) (tag : Input) (h : ℕ)
+    (data : ℕ → Fin r → Fin s → WhirMultiProof.Raw) :=
+  reduceLayers w h 0 fun i => digest w (leafFrame tag ctx (trunc64 i) (trunc64 (r*s))
+    (WhirMultiProof.array (WhirMultiProof.array WhirMultiProof.raw) (data i)))
+
+def liftRoot {r : ℕ} (w : World) (ctx : Digest) (v : Values r) :=
+  matrixRoot w ctx (NativeTranscript.utf8 "LWH1") 19 (WhirHonestNativeRegistry.symbols v)
+
+def plainRoot {r : ℕ} (w : World) (ctx : Digest) (v : Values r) :=
+  matrixRoot w ctx (NativeTranscript.utf8 "WHG1") 11 (WhirHonestNativeKeys.blocks v)
+
+theorem liftRootExact {r : ℕ} (w : World) (ctx : Digest) (v : Values r) (fit : r ≤ 96) :
+    liftRoot w ctx v = WhirHonestNativeRegistry.tree w ctx v := by
+  unfold liftRoot matrixRoot WhirHonestNativeRegistry.tree WhirHonestTree.root
+  apply merkleExact w 19 0 _ _ (by decide)
+  intro i hi
+  have e := liftLeaf ctx (trunc64 i) (trunc64 (r*2)) (WhirHonestNativeRegistry.symbols v i)
+    (by rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)])
+  have idx : (trunc64 i).val = i := by
+    rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)]
+  rw [idx] at e
+  exact congrArg (digest w) e
+
+theorem plainRootExact {r : ℕ} (w : World) (ctx : Digest) (v : Values r)
+    (lo : 1 < r) (fit : r ≤ 15) :
+    plainRoot w ctx v = WhirHonestNativeKeys.tree w ctx v := by
+  unfold plainRoot matrixRoot WhirHonestNativeKeys.tree WhirHonestTree.root
+  apply merkleExact w 11 0 _ _ (by decide)
+  intro i hi
+  have e := plainLeaf ctx (trunc64 i) (trunc64 (r*4)) (WhirHonestNativeKeys.blocks v i)
+    (by omega) (by rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)])
+  have idx : (trunc64 i).val = i := by
+    rw [trunc64,U64.ofNatCore_val_eq,Nat.mod_eq_of_lt (by omega)]
+  rw [idx] at e
+  exact congrArg (digest w) e
+
+variable (t : Trusted)
+def framedTrees (p : Pair) (w : World) : Tree → Digest
+  | .Blind => liftRoot w config.lc (WhirHonestNativeRegistry.evaluationKey t)
+  | .Switch => plainRoot w config.rc (WhirHonestNativeKeys.evaluationKey t)
+  | .Witness => liftRoot w config.lc
+      (WhirHonestNativeRegistry.witnessRows t p.1 p.2)
+  | .Flags => liftRoot w config.lc
+      (WhirHonestNativeRegistry.flags t p.1 p.2)
+  | .Coefficients => plainRoot w config.rc
+      (WhirHonestNativeKeys.coefficients t p.1 p.2)
+  | .Borrows => plainRoot w config.rc (WhirHonestNativeKeys.borrows t p.1 p.2)
+
+theorem rootsExact (p : Pair) (w : World) : framedTrees t p w = trees t p w := by
+  funext k
+  cases k <;> first | apply liftRootExact; decide | apply plainRootExact <;> decide
+
+theorem groupRootExact (p : Pair) (w : World) (part : Section) (i : ℕ) :
+    digest w ((emit (framedTrees t p w) part i).getD []) = groupDigest t p w part i := by
+  rw [rootsExact]
+  rfl
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 1500000 in
+theorem innerContexts :
+    ∃ lc rc, profile_contexts = ok (lc,rc) ∧
+      octets lc.val = List.ofFn config.lc ∧ octets rc.val = List.ofFn config.rc := by
+  refine ⟨_,_,rfl,?_⟩
+  decide +kernel
+
+end
+end v13_kernel
