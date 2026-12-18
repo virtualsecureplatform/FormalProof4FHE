@@ -2265,3 +2265,166 @@ theorem transformBudget (key : Key) (p : Pair) :
 
 end
 end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+
+/-- State retained by the registration callback for one blind rotation. -/
+structure SavedRound where
+  before : Acc
+  delta : Acc
+  product : Acc
+
+def capture (key : Key) (p : Pair) (state : Acc × List SavedRound) (i : Fin 728) :
+    Acc × List SavedRound :=
+  let acc := state.1
+  let e := angle (p.1.mask i + p.2.mask i)
+  let d : Acc := fun h j => readSigned (acc h) j e - acc h j
+  let prod := blindProduct built (key.blind i) d
+  (acc + prod, state.2 ++ [⟨acc,d,prod⟩])
+
+def recorder : RotationRound (Key × Pair) (Acc × List SavedRound) where
+  advance env i a :=
+    if h : i.val < 728 then ok (capture built env.1 env.2 a ⟨i.val,h⟩)
+    else ok a
+
+open WhirPbsHonest (trace)
+open NativeBlindRotation (Controls externalProduct)
+
+abbrev Schedule := Controls goldilocksModulus 1024 8
+
+def priorAcc (xs : Schedule) (a : Acc) (k : ℕ) :=
+  if k = 0 then a else (trace 8 xs a (k-1)).2
+
+theorem priorSucc (x : BlindKey × ℕ) (xs : Schedule) (a : Acc) (k : ℕ) :
+    priorAcc (x::xs) a (k+1) = priorAcc xs (NativeBlindRotation.step 8 x.1 x.2 a) k := by
+  rcases x with ⟨key,e⟩
+  cases k <;> simp [priorAcc,trace]
+
+theorem captureOne (key : Key) (p : Pair) (a : Acc) (pre : List SavedRound) (i : Fin 728) :
+    let x := controlAt key p i
+    let d := WhirPbsWitness.delta x.2 a
+    capture built key p (a,pre) i =
+      (NativeBlindRotation.step 8 x.1 x.2 a, pre ++ [⟨a,d,externalProduct 8 x.1 d⟩]) := by
+  let v := p.1.mask i + p.2.mask i
+  have lt : (angle v).val < 2048 := by
+    rw [angleExact]
+    exact NativePublic.roundModulus_lt _ _ _ (by decide)
+  have diff : (fun h j => readSigned (a h) j (angle v) - a h j : Acc) =
+      WhirPbsWitness.delta (NativePublic.switchScalar 2048 v) a := by
+    funext h j
+    have eq := signedExact (a h) (angle v) lt
+    rw [angleExact] at eq
+    exact congrArg (· - a h j) (congrFun eq j)
+  unfold v at diff
+  simp only [capture,diff,blindProductExact]
+  rfl
+
+theorem kept (key : Key) (p : Pair) (is : List (Fin 728)) (a : Acc) (pre : List SavedRound) :
+    let result := is.foldl (capture built key p) (a,pre)
+    result.1 = is.foldl (accumulatorStep built key p) a ∧
+    result.2.length = pre.length + is.length ∧
+    ∀ k i, is[k]? = some i →
+      let xs := is.map (controlAt key p)
+      let d := (trace 8 xs a k).1
+      result.2[pre.length+k]? =
+        some ⟨priorAcc xs a k,d,externalProduct 8 (key.blind i) d⟩ := by
+
+  induction is generalizing a pre with
+  | nil => simp only [List.foldl_nil,List.length_nil,List.getElem?_nil,Nat.add_zero]; simp
+  | cons i rest ih =>
+    let x := controlAt key p i
+    let d := WhirPbsWitness.delta x.2 a
+    let recd : SavedRound := ⟨a,d,externalProduct 8 x.1 d⟩
+    let next := NativeBlindRotation.step 8 x.1 x.2 a
+    have one : capture built key p (a,pre) i = (next,pre ++ [recd]) :=
+      captureOne built key p a pre i
+    have first := congrArg Prod.fst one
+    change accumulatorStep built key p a i = next at first
+    obtain ⟨endEq,len,read⟩ := ih next (pre ++ [recd])
+    simp only [List.foldl_cons,one,first,List.length_cons,List.map_cons]
+    refine ⟨endEq,?_,?_⟩
+    · rw [len,List.length_append,List.length_singleton]; omega
+    intro k j atK
+    cases k with
+    | zero =>
+      simp only [List.getElem?_cons_zero,Option.some.injEq] at atK
+      subst j
+      have keepPrefix : ∀ (ls : List (Fin 728)) (v : Acc) (buf : List SavedRound),
+          ∃ more, (ls.foldl (capture built key p) (v,buf)).2 = buf ++ more := by
+        intro ls
+        induction ls with
+        | nil => exact fun _ _ => ⟨[],(List.append_nil _).symm⟩
+        | cons t ts hyp =>
+          intro v buf
+          rw [List.foldl_cons,captureOne]
+          let y := controlAt key p t
+          let delta := WhirPbsWitness.delta y.2 v
+          let saved : SavedRound := ⟨v,delta,externalProduct 8 y.1 delta⟩
+          obtain ⟨more,eq⟩ := hyp (NativeBlindRotation.step 8 y.1 y.2 v) (buf ++ [saved])
+          exact ⟨[saved] ++ more,eq.trans (List.append_assoc _ _ _)⟩
+      obtain ⟨more,eq⟩ := keepPrefix rest next (pre ++ [recd])
+      rw [eq,List.append_assoc,Nat.add_zero,List.getElem?_append_right le_rfl,Nat.sub_self]
+      rfl
+    | succ k =>
+      have hit := read k j (by simpa using atK)
+      rw [List.length_append,List.length_singleton,show pre.length + 1 + k =
+        pre.length + (k+1) by omega] at hit
+      rw [priorSucc]
+      exact hit
+
+
+theorem capturedExact (t : Trusted) (p : Pair) :
+    ∃ buf : List SavedRound,
+      blind_rounds (recorder built) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+        ok (WhirHonestNativeResult.accumulator t p.1 p.2,buf) ∧
+      buf.length = 728 ∧ ∀ i : Fin 728, buf[i.val]? =
+        some ⟨WhirHonestNativePhysical.before t p.1 p.2 i,
+          WhirHonestNativeSources.delta t p.1 p.2 i.val,
+          WhirHonestNativePhysical.product t p.1 p.2 i⟩ := by
+  rw [startExact,controlsExact (recorder built) (t.key,p) (capture built t.key p)
+    (fun i hi state => by simp only [recorder,dite_eq_left hi])]
+  have schedule : (List.finRange 728).map (controlAt t.key p) =
+      WhirHonestNativeSources.controls t p.1 p.2 := by
+    rw [← List.ofFn_eq_map]
+    rfl
+  have size : (List.finRange 728).length = 728 := List.length_finRange
+  have get : ∀ i : Fin 728, (List.finRange 728)[i.val]? = some i := by
+    intro i
+    rw [List.getElem?_eq_getElem (by rw [size]; exact i.isLt)]
+    simp
+  generalize List.finRange 728 = ls at schedule size get ⊢
+  let a := WhirHonestNativeSources.start p.1 p.2
+  obtain ⟨last,len,read⟩ := kept built t.key p ls a []
+  rw [accumulatorExact,schedule] at last
+  generalize ls.foldl (capture built t.key p) (a,[]) = pair at last len read ⊢
+  refine ⟨pair.2,?_,?_,?_⟩
+  · unfold WhirHonestNativeResult.accumulator
+    unfold WhirHonestNativeSources.controls at last
+    exact congrArg (fun z => ok (z,pair.2)) last
+  · simpa only [size,List.length_nil,Nat.zero_add] using len
+  · intro i
+    have hit := read i.val i (get i)
+    simp only [schedule,List.length_nil,Nat.zero_add] at hit
+    unfold WhirHonestNativePhysical.before WhirHonestNativePhysical.product
+    exact hit
+
+end
+end v13_kernel
