@@ -1,0 +1,125 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirGateLayout (Circuit coeffs eqTable weighted)
+
+section
+variable (eqs : Slice lanes.GateExpr) (aux : Slice SparseWords) (lin : Four)
+
+/-- One power update per equation. Both sparse traversals use the same
+updated power, including after an empty equation. -/
+inductive LedgerColumnPath :
+    SparseWords → SparseWords → Four → Usize → SparseWords → SparseWords → ℕ → ℕ → Prop
+  | stop {a g p i}
+      (halt : lanes.ledger_columns_loop.body eqs aux lin a g p i = ok (done (a,g))) :
+      LedgerColumnPath a g p i a g 0 0
+  | more {a g p i x y q j u v e t l r n work}
+      (step : lanes.ledger_columns_loop.body eqs aux lin a g p i = ok (cont (x,y,q,j)))
+      (readA : Slice.index_usize aux i = ok e)
+      (readG : Slice.index_usize eqs i = ok t)
+      (left : EmitSteps (lanes.append_scaled_loop.body e q) a 0#usize x l)
+      (right : EmitSteps (lanes.append_scaled_loop.body t.terms q) g 0#usize y r)
+      (tail : LedgerColumnPath x y q j u v n work) :
+      LedgerColumnPath a g p i u v (n+1) (work+(l+r))
+
+theorem ledgerColumnRun {a g p i u v n work}
+    (path : LedgerColumnPath eqs aux lin a g p i u v n work) :
+    lanes.ledger_columns_loop eqs aux lin a g p i = ok (u,v) := by
+  unfold lanes.ledger_columns_loop
+  induction path with
+  | stop halt => rw [loop]; simp only [halt]
+  | more step _ _ _ _ _ ih => rw [loop]; simp only [step]; exact ih
+end
+
+variable {n m : ℕ} (c : Circuit n m 11) (lin : K)
+
+def ledgerAuxTerms (i : Fin n) := scaled (lin^(i.val+1)) (c.equations i).aux
+def ledgerGateTerms (i : Fin n) := scaled (lin^(i.val+1)) (c.equations i).gate
+
+structure LedgerColumnSizes : Prop extends LedgerSizes c where
+  auxiliary : ∀ i, (c.equations i).aux.length ≤ Usize.max
+  left : 4 + (joined (ledgerAuxTerms c lin)).length ≤ Usize.max
+  right : 4 + (joined (ledgerGateTerms c lin)).length ≤ Usize.max
+
+variable (sizes : LedgerColumnSizes c lin)
+
+def ledgerAuxWords : Slice SparseWords :=
+  ⟨List.ofFn (fun i => (gateExprWords ⟨0,(c.equations i).aux⟩ (c.aux i) (sizes.auxiliary i)).terms),
+    by rw [List.length_ofFn]; exact sizes.count⟩
+
+private theorem ledgerColumnLoop (a g : SparseWords) (i : Usize) (le : i.val ≤ n)
+    (ra : (sparseTerms a).length + (factorSuffix (ledgerAuxTerms c lin) i.val).length ≤ Usize.max)
+    (rg : (sparseTerms g).length + (factorSuffix (ledgerGateTerms c lin) i.val).length ≤ Usize.max) :
+    ∃ u v, LedgerColumnPath (ledgerWords c sizes.toLedgerSizes) (ledgerAuxWords c lin sizes)
+        (bankCell lin) a g (bankCell (lin^i.val)) i u v (n-i.val)
+        ((factorSuffix (ledgerAuxTerms c lin) i.val).length +
+          (factorSuffix (ledgerGateTerms c lin) i.val).length) ∧
+      sparseTerms u = sparseTerms a ++ factorSuffix (ledgerAuxTerms c lin) i.val ∧
+      sparseTerms v = sparseTerms g ++ factorSuffix (ledgerGateTerms c lin) i.val := by
+  let eqs := ledgerWords c sizes.toLedgerSizes
+  let aux := ledgerAuxWords c lin sizes
+  have len : (Slice.len eqs).val = n := List.length_ofFn
+  have cap := sizes.count
+  induction rem : n-i.val generalizing i a g with
+  | zero =>
+    have eq : i.val = n := by omega
+    simp only [eq,factorStop,List.length_nil,List.append_nil,Nat.add_zero]
+    have stop : ¬ i < Slice.len eqs := by change ¬ i.val < (Slice.len eqs).val; omega
+    refine ⟨a,g,.stop ?_,rfl,rfl⟩
+    unfold eqs at stop
+    simp only [lanes.ledger_columns_loop.body,ite_eq_right stop]
+  | succ t ih =>
+    have lt : i.val < n := by omega
+    let idx : Fin n := ⟨i.val,lt⟩
+    let f := gateExprWords ⟨0,(c.equations idx).aux⟩ (c.aux idx) (sizes.auxiliary idx)
+    let e := gateExprWords (ledgerExpr c idx) (ledgerFits c idx) (sizes.terms idx)
+    have readA : Slice.index_usize aux i = ok f.terms := by
+      obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec aux i
+        (by simp only [Slice.length,aux,ledgerAuxWords,List.length_ofFn]; exact lt))
+      rw [run]
+      simp only [aux,ledgerAuxWords,List.getElem_ofFn,f,idx]
+    have readG : Slice.index_usize eqs i = ok e := by
+      obtain ⟨_,run,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec eqs i
+        (by simp only [Slice.length,eqs,ledgerWords,List.length_ofFn]; exact lt))
+      rw [run]
+      simp only [eqs,ledgerWords,List.getElem_ofFn,e,idx]
+    rw [factorStep _ lt,List.length_append] at ra rg
+    have la : (ledgerAuxTerms c lin idx).length = (c.equations idx).aux.length := List.length_map _
+    have lg : (ledgerGateTerms c lin idx).length = (c.equations idx).gate.length := List.length_map _
+    rw [la] at ra
+    rw [lg] at rg
+    let p := lin^(i.val+1)
+    obtain ⟨x,px,hx⟩ := emitScaled f.terms p (c.equations idx).aux a 0#usize
+      (gateExprWordsExact ⟨0,(c.equations idx).aux⟩ (c.aux idx) (sizes.auxiliary idx)).2 (by omega)
+    obtain ⟨y,py,hy⟩ := emitScaled e.terms p (c.equations idx).gate g 0#usize
+      (gateExprWordsExact (ledgerExpr c idx) (ledgerFits c idx) (sizes.terms idx)).2 (by omega)
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    obtain ⟨u,v,tail,hu,hv⟩ := ih x y j (by omega)
+      (by simp only [hx,List.length_append,scaled,List.length_map,vj]; omega)
+      (by simp only [hy,List.length_append,scaled,List.length_map,vj]; omega) (by omega)
+    have ex : lanes.append_scaled a f.terms (bankCell p) = ok x := emitStepsRun px
+    have ey : lanes.append_scaled g e.terms (bankCell p) = ok y := emitStepsRun py
+    have step : lanes.ledger_columns_loop.body eqs aux (bankCell lin) a g (bankCell (lin^i.val)) i =
+        ok (cont (x,y,bankCell p,j)) := by
+      have more : i < Slice.len eqs := by change i.val < (Slice.len eqs).val; omega
+      have power : lin^i.val * lin = p := (pow_succ _ _).symm
+      simp only [lanes.ledger_columns_loop.body,ite_eq_left more,gateProductExact,decodeGateWord,
+        emitZero,add_zero,power,readA,readG,ex,ey,ej,bind_tc_ok]
+    rw [vj] at tail
+    have path := LedgerColumnPath.more step readA readG px py tail
+    rw [factorStep (ledgerAuxTerms c lin) lt,factorStep (ledgerGateTerms c lin) lt,
+      List.length_append,List.length_append,la,lg]
+    refine ⟨u,v,?_,?_,?_⟩
+    · convert path using 1; omega
+    · rw [hu,hx,vj,List.append_assoc]; rfl
+    · rw [hv,hy,vj,List.append_assoc]; rfl
+
+end
+end v13_kernel

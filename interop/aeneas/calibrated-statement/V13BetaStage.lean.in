@@ -38,11 +38,7 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
     (rep : GatesRep (circuit l) gs) (room : FactorRoom (circuit l) t.zs)
     (sharedTable : lanes.gate_weights (gatePoints t.zs) scratch = ok table)
     (gm : Usize) (offset : gm.val = (circuit l).gm)
-    (ledger gate : SparseWords) (left right : PackedWords)
-    (ha : sparseTerms ledger = WhirStageWeights.auxCols (WhirGateLayout.book (circuit l))
-      (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs) lin 0)
-    (hg : sparseTerms gate = WhirStageWeights.gateCols (WhirGateLayout.book (circuit l))
-      (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs) lin 0)
+    (sizes : LedgerColumnSizes (circuit l) lin) (left right : PackedWords)
     (hl : l.br.length = 1534) (hr : l.ks.length = 255)
     (valid : ∀ i, HistogramRow (rows i) (base (circuit l) a b e i))
     (p : WhirAuxFork.Parent) (proof : WhirForkExecution.Gate 11)
@@ -64,7 +60,9 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
     let finish := fun u v' => betaExecution ops d descriptor fuel v trials
       (lanes.matrix_cross (rows 0) (rows 1) (rows 2) (rows 3) u
         (shortWeights l.br 1534#usize) (shortWeights l.ks 255#usize) v')
-    ∃ out trace, factorStage gs table gm (gatePoints t.zs) ledger gate (bankCell root) left right finish = ok out ∧
+    ∃ out trace, factorStage gs table gm (gatePoints t.zs)
+        (ledgerWords (circuit l) sizes.toLedgerSizes) (ledgerAuxWords (circuit l) lin sizes)
+        (bankCell lin) (bankCell root) left right finish = ok out ∧
       match out with
       | none => full = (none,trace) ∧ trace.length ≤ 7 + 26*(fuel.val+3) ∧
           (trace.map liveOutput).sum ≤ 192 + 26*(8*fuel.val+64)
@@ -78,7 +76,7 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
   intro ws honest run full finishStage
   have packed := factorStageExact (circuit l) a lin t.rs t.rho t.zs root
     (WhirHonestMatrix.diagonal b e (vector l.br 1) (vector l.ks 2)) gs scratch table
-    rep room sharedTable gm offset ledger gate left right finishStage ha hg
+    rep room sharedTable gm offset sizes left right finishStage
   obtain ⟨_,out,q,exec,h⟩ := betaExecutionExact spec descriptor prefixEq fuel pr v trials
     size spent space budget l a b e lin t.rs t.rho t.zs root seed rows hl hr valid
   refine ⟨out,log ++ q,packed.trans exec,?_⟩
