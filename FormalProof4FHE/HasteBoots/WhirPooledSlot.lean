@@ -58,18 +58,14 @@ theorem touched (g : Game n) (d : Registry n) (W : ℕ) :
       · exact .inl fun u a => a.2.elim (fun b => b.1.elim) (h u)
       · exact .inr h
 
-theorem slot (g : Game n) (d : Registry n) (W : ℕ)
-    (empty : d i = none) (hi : W ≤ 2^48) :
+theorem estimate (b ρ : ENNReal) (g : Game n) (d : Registry n) (W : ℕ)
+    (h : ∀ s B, WhirPooledPrefix.affine t c z i s B b ρ g d W W) :
     dist {u | alert t c (Function.update z i u) i g d W} ≤
-    mean dist (fun u => bill t c (Function.update z i u) g d W i) * (unitRate + unitCost) := by
+    b + mean dist (fun u => bill t c (Function.update z i u) g d W i) * ρ + (W : ENNReal) / 2^256 := by
   let E := {u | alert t c (Function.update z i u) i g d W}
   let D := fun u => bill t c (Function.update z i u) g d W i
   let a := project t c i z g d
   let P := {u : Slot | predicted u a W}
-  rcases touched t c z i g d W with h|h
-  · exact (measure_mono (t := ∅) (fun u hu => (h u hu).elim)).trans (by simp)
-  have one : 1 ≤ mean dist D := by
-    simpa [mean] using WhirPooledAverage.mono dist (D := fun _ => 1) (F := D) h
   have m : Measurable (fun u : Slot => Function.update z i u) := by fun_prop
   have me : MeasurableSet E := m (WhirPooledVisible.visible t c i g d W).2
   have md : Measurable D := (WhirPooledVisible.measurable t c i g d W).comp m
@@ -77,29 +73,41 @@ theorem slot (g : Game n) (d : Registry n) (W : ℕ)
     have fs : Seen (fun u : Slot => u.1) := fun r => measurable_fst (measurableSet_singleton r)
     exact branch fs (fun s u => predicted (s,u.2) a W) (fun s =>
       (WhirDynamicVisible.early measurable_snd s t c W (WhirDynamicVisible.fixed a) W).2)
-  rw [mul_add]
   refine (measure_mono (Set.subset_sdiff_union E P)).trans
     ((measure_union_le _ _).trans (add_le_add ?_ ?_))
-  · suffices dist (E \ P) ≤ 0 + mean dist D * unitRate by simpa using this
-    apply WhirPooledAverage.sections coins banks _ D (me.diff mp) md
+  · apply WhirPooledAverage.sections coins banks _ D (me.diff mp) md
     intro s
-    rw [zero_add]
-    exact WhirPooledFiber.fiber (law.prod law) s _ (fun B => D (s,B))
-      (measurable_prodMk_left (me.diff mp)) (md.comp measurable_prodMk_left) _
-      (fun B => WhirPooledPrefix.prefixBound t c z i s B g d W W empty le_rfl hi)
-  · have le : dist P ≤ (W : ENNReal) / 2^256 := by
-      unfold WhirDynamicScript.dist
-      rw [← Measure.prod_swap,Measure.map_apply measurable_swap mp]
-      exact WhirDynamicFiber.sections banks coins _ (measurable_swap mp) _
+    exact WhirPooledFiber.affine (law.prod law) s _ (fun B => D (s,B))
+      (measurable_prodMk_left (me.diff mp)) (md.comp measurable_prodMk_left) b ρ
+      (fun B => h s B)
+  · unfold WhirDynamicScript.dist
+    rw [← Measure.prod_swap,Measure.map_apply measurable_swap mp]
+    exact WhirDynamicFiber.sections banks coins _ (measurable_swap mp) _
         fun B => WhirDynamicProject.predict B a W
-    have hW : W ≤ 2^123 := by omega
-    refine le.trans ((ENNReal.div_le_div_right (show (W : ENNReal) ≤ 2^123 by exact_mod_cast hW) _).trans ?_)
-    have eq : (2:ENNReal)^123 / 2^256 = unitCost := by
-      unfold unitCost
-      rw [ENNReal.div_eq_div_iff (by positivity) (by finiteness)
-        (by positivity) (by finiteness),mul_one,← pow_add]
-    rw [eq]
-    simpa using mul_le_mul_of_nonneg_right one (show 0 ≤ unitCost from bot_le)
+
+theorem slot (g : Game n) (d : Registry n) (W : ℕ)
+    (empty : d i = none) (hi : W ≤ 2^48) :
+    dist {u | alert t c (Function.update z i u) i g d W} ≤
+    mean dist (fun u => bill t c (Function.update z i u) g d W i) * (unitRate + unitCost) := by
+  let D := fun u => bill t c (Function.update z i u) g d W i
+  rcases touched t c z i g d W with h|h
+  · exact (measure_mono (t := ∅) (fun u hu => (h u hu).elim)).trans (by simp)
+  have one : 1 ≤ mean dist D := by
+    simpa [mean] using WhirPooledAverage.mono dist (D := fun _ => 1) (F := D) h
+  have le := estimate t c z i 0 unitRate g d W (fun s B => by
+    simpa only [WhirPooledPrefix.affine,zero_add,WhirPooledPrefix.safe] using
+      WhirPooledPrefix.prefixBound t c z i s B g d W W empty le_rfl hi)
+  rw [zero_add] at le
+  rw [mul_add]
+  refine le.trans (add_le_add le_rfl ?_)
+  have hW : W ≤ 2^123 := by omega
+  refine (ENNReal.div_le_div_right (show (W : ENNReal) ≤ 2^123 by exact_mod_cast hW) _).trans ?_
+  have eq : (2:ENNReal)^123 / 2^256 = unitCost := by
+    unfold unitCost
+    rw [ENNReal.div_eq_div_iff (by positivity) (by finiteness)
+      (by positivity) (by finiteness),mul_one,← pow_add]
+  rw [eq]
+  simpa using mul_le_mul_of_nonneg_right one (show 0 ≤ unitCost from bot_le)
 
 end
 end FormalProof4FHE.HasteBoots.WhirPooledSlot
