@@ -335,7 +335,7 @@ theorem goldScalarReplay {B : Type} (v : Vec U8) (pr : Digest) (label : Slice U8
   have run := monitoredReplay V13_kernelPhaseMachine reserveOne alloc reliable mem
     s pub suffix roots rs bs opened buf r _ _ model (by omega) available empty start b
   rw [hit] at run
-  exact monitoredDebits _ bs reliable b left out _ (phaseWork model bs (fun xs _ => xs)) run
+  exact monitoredDebits observations _ bs reliable b left out _ (phaseWork model bs (fun xs _ => xs)) run
 
 end
 end v13_kernel

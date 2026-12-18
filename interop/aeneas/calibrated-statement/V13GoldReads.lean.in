@@ -176,13 +176,13 @@ theorem goldWork (fuel : ℕ) (st : State) (bs : Input) (record : Log → State 
 
 open Monitor.Insts (V13_kernelCollectorUsizeVecU8L)
 
-private theorem monitoredDebits (p : OracleProgram.Program Log) (bs : Input)
-    (reliable : Bool) (b left : U64) (out : Option Entries) (limit : ℕ)
+private theorem monitoredDebits {X Y : Type} (repr : X → Y) (p : OracleProgram.Program Y) (bs : Input)
+    (reliable : Bool) (b left : U64) (out : Option X) (limit : ℕ)
     (cost : replayWork p bs ≤ limit)
-    (run : ReplayOutcome reliable b (ok (out.map observations,left)) (localRun p bs b)) :
+    (run : ReplayOutcome reliable b (ok (out.map repr,left)) (localRun p bs b)) :
     left.val ≤ b.val ∧ b.val - left.val ≤ limit ∧
       (reliable = true ∨ out ≠ none →
-        localRun p bs b = ok (out.map observations,left) ∧ left.val = b.val - replayWork p bs) := by
+        localRun p bs b = ok (out.map repr,left) ∧ left.val = b.val - replayWork p bs) := by
   obtain ⟨x,q,eq,val⟩ := replayTotal p bs b
   rw [eq] at run
   rcases run with same|⟨fault,t,fail,lt,y,z,spec,le⟩
@@ -221,7 +221,7 @@ theorem goldReplay {B : Type} (reserveOne : Entries → Result (Option Entries))
   let p := WhirHonestPhaseReplay.log (collect goldilocksModulus r.fuel.val st)
   have cost : replayWork p bs ≤ min r.fuel.val (bs.length / 8 + 1) :=
     goldWork _ _ _ (fun xs _ => xs)
-  exact monitoredDebits p bs reliable b left out _ cost run
+  exact monitoredDebits observations p bs reliable b left out _ cost run
 
 end
 end v13_kernel
