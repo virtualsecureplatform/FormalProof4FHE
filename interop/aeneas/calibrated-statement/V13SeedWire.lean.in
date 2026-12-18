@@ -1,0 +1,220 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input World)
+open NativeTranscript (Observation)
+open NativeRootMessage (Digest)
+open WhirSharedMachine (shared)
+open WhirForkExecution (Check Series next scalar)
+open WhirGoldFour (K basis)
+open WhirGateTransfer (rTag)
+open WhirGateReplay (rhoTag)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+open WhirHonestLoop (draw)
+open WhirHonestGate (empty)
+open scoped Classical
+
+private def seedRho := Array.make 29#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,
+  104#u8,32#u8,103#u8,97#u8,116#u8,101#u8,32#u8,122#u8,101#u8,
+  114#u8,111#u8,99#u8,104#u8,101#u8,99#u8,107#u8,32#u8,114#u8,
+  104#u8,111#u8]
+
+set_option maxRecDepth 8192 in
+private theorem seedMaskStride (pr : Digest) : WhirRowReplay.stride pr rhoTag = 1354 := by
+  change WhirRowReplay.stride (fun _ => 0) rhoTag = _
+  decide +kernel
+
+private theorem seedOr (x y : U64) : x ||| y = 0#u64 ↔ x = 0#u64 ∧ y = 0#u64 := by
+  simp only [U64.eq_equiv_bv_eq,U64.ofNat_bv]
+  exact BitVec.or_eq_zero_iff
+
+private theorem seedZero (x : K) :
+    (item4 (bankCell x) 0 ||| item4 (bankCell x) 1 ||| item4 (bankCell x) 2 |||
+      item4 (bankCell x) 3) = 0#u64 ↔ x = 0 := by
+  rw [seedOr,seedOr,seedOr]
+  constructor
+  · rintro ⟨⟨⟨a,b⟩,c⟩,d⟩
+    have eq : bankCell x = emptyColumn := by
+      apply Subtype.ext
+      apply List.ext_getElem
+      · rw [Array.length_eq,Array.length_eq]
+      intro i hi _
+      rw [Array.length_eq] at hi
+      change i < 4 at hi
+      interval_cases i
+      · exact a
+      · exact b
+      · exact c
+      · exact d
+    rw [← decodeGateWord x,eq,gateZero]
+  · rintro rfl
+    rw [coreZero]
+    exact ⟨⟨⟨rfl,rfl⟩,rfl⟩,rfl⟩
+
+private theorem seedNext {A B : Type} {w : World} {p : Check A} {a : A} {log}
+    (h : SeedRun w p (some a) log) (f : A → Check B) :
+    (OracleProgram.run (next p f) (shared w)).run =
+      let z := (OracleProgram.run (f a) (shared w)).run
+      (z.1,log ++ z.2) := by
+  unfold SeedRun at h
+  simp only [next,OracleProgram.run_bind,ObservationReplay.run_bind,h]
+
+abbrev SeedCont (A : Type) := Input → (Fin 11 → K) → K → Check A
+
+def seedProgram {A : Type} (pr : Digest) (fuel : Usize) (pre : Input)
+    (cont : SeedCont A) : Check A :=
+  next (draw pr fuel.val rTag 11 empty pre) fun r =>
+  next (scalar pr fuel.val rhoTag r.post) fun rho =>
+    WhirForkExecution.guard (rho.2 ≠ 0) (cont rho.1 r.xs rho.2)
+
+def SeedMatch (pr : Digest) (fuel : Usize) (w : World) (pre : Input)
+    (out : Option GateSeeds) (log : SeedLog) : Prop :=
+  match out with
+  | none => seedLimit fuel 12 log ∧ ∀ (A : Type) (cont : SeedCont A),
+      (OracleProgram.run (seedProgram pr fuel pre cont) (shared w)).run = (none,log)
+  | some s => ∃ (r : Fin 11 → K) (rho : K),
+      s.point = gatePoints r ∧ s.rho = bankCell rho ∧ rho ≠ 0 ∧
+      s.input.val.length = pre.length + 16204 ∧ s.trials.val ≤ 12*fuel.val ∧
+      log.length = s.trials.val + 36 ∧ (log.map liveOutput).sum = 8*s.trials.val + 768 ∧
+      ∀ (A : Type) (cont : SeedCont A),
+        (OracleProgram.run (seedProgram pr fuel pre cont) (shared w)).run =
+          let z := (OracleProgram.run (cont (octets s.input.val) r rho) (shared w)).run
+          (z.1,log ++ z.2)
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include spec prefixEq in
+theorem gateSeedsExact (v : Vec U8) (y : Four)
+    (fit : v.val.length + 16278 ≤ Usize.max) (space : 34+8*fuel.val ≤ Usize.max)
+    (budget : 12*fuel.val ≤ Usize.max) :
+    ∃ out log, gate_seeds ops d v descriptor fuel y = ok out ∧
+      SeedMatch pr fuel w (octets v.val ++ WhirGateWire.yFrame (scalarRep.read y)) out log := by
+  obtain ⟨frame,encode,eq⟩ := gateYFrameExact y
+  have len := congrArg List.length eq
+  have width (x : WhirMultiProof.Quartic) : (WhirGateWire.yFrame x).length = 74 :=
+    (WhirGateWire.sizes 0 (by decide) x (fun _ => x)).1
+  rw [octets,List.length_map] at len
+  have len := len.trans (width (scalarRep.read y))
+  obtain ⟨a,append,va⟩ := appendCursor v (Vec.deref frame)
+    (by change v.val.length + frame.val.length ≤ _; omega)
+  change a.val = v.val ++ frame.val at va
+  have pre : octets a.val = octets v.val ++ WhirGateWire.yFrame (scalarRep.read y) := by
+    rw [← eq,va,octets,List.map_append]
+    rfl
+  have size : a.val.length = v.val.length + 74 := by rw [va,List.length_append,len]
+  obtain ⟨res,l,point,rel⟩ := pointLoop spec descriptor prefixEq fuel pr space budget
+    11 a (Array.repeat 11#usize emptyColumn) 0#usize 0#usize rfl (Nat.zero_le _) (by omega)
+  change gate_point ops d a descriptor fuel = ok res at point
+  rw [← pre]
+  simp only [gate_seeds,encode,append,point,bind_tc_ok]
+  cases rel with
+  | stop run cost =>
+    refine ⟨none,l,rfl,?_,?_⟩
+    · unfold seedLimit at *
+      omega
+    · intro A cont
+      exact seedStop run
+  | @ok post q total _ xs run values length limit count output =>
+    have qeq : q = gatePoints xs := by
+      apply Subtype.ext
+      exact values
+    change 0 + l.length = total.val + 11*3 at count
+    change 8*0+(l.map liveOutput).sum = 8*total.val + 11*64 at output
+    obtain ⟨o,r,drawn,h⟩ := seedDrawExact spec descriptor prefixEq fuel pr post
+      (Array.to_slice seedRho) rhoTag (by decide +kernel)
+      (by change post.val.length + 2*29 + 1296 ≤ _; omega) space
+    unfold seedRho at drawn
+    simp only [lift,drawn,bind_tc_ok]
+    change SeedRun w (draw pr fuel.val rTag 11 empty (octets a.val))
+      (some ⟨octets post.val,xs⟩) l at run
+    cases h with
+    | stop fail cost =>
+      refine ⟨none,l ++ r,rfl,?_,?_⟩
+      · unfold seedLimit at *
+        rw [List.length_append,List.map_append,List.sum_append]
+        omega
+      · intro A cont
+        unfold seedProgram
+        exact seedJoin run (seedStop fail)
+    | @ok final x used _ mask sz le commands bytes =>
+      obtain ⟨room,sum,sub,safe,add,vs⟩ := seedAdd total used (by omega)
+      simp only [sub,bind_tc_ok,ite_eq_right safe,read4 _ 0#usize 0 rfl,
+        read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,seedZero]
+      by_cases zero : x = 0
+      · refine ⟨none,l ++ r,by simp only [zero,ite_true],?_,?_⟩
+        · unfold seedLimit
+          rw [List.length_append,List.map_append,List.sum_append]
+          omega
+        intro A cont
+        unfold seedProgram
+        rw [seedNext run,seedNext mask]
+        simp only [WhirForkExecution.guard,zero,ne_eq,not_true_eq_false,ite_false,OracleProgram.run,
+          CanonicalTranscriptSampler.run_pure,List.append_nil]
+      refine ⟨some ⟨final,q,bankCell x,sum⟩,l ++ r,by simp only [ite_eq_right zero,add,bind_tc_ok],
+        xs,x,qeq,rfl,zero,?_,?_,?_,?_,?_⟩
+      · rw [seedMaskStride] at sz
+        change final.val.length = (octets a.val).length + 16204
+        rw [octets,List.length_map]
+        omega
+      · exact vs.le.trans (by omega)
+      · rw [List.length_append]
+        change l.length+r.length = sum.val+36
+        omega
+      · rw [List.map_append,List.sum_append]
+        change (l.map liveOutput).sum + (r.map liveOutput).sum = 8*sum.val+768
+        omega
+      · intro A cont
+        unfold seedProgram
+        rw [seedNext run,seedNext mask]
+        simp only [WhirForkExecution.guard,ite_eq_left zero,List.append_assoc]
+
+open WhirGateLayout (Circuit)
+open WhirOtp (Memory)
+open WhirGateBalance (balanced y)
+open lift_budget
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (lin : K)
+
+def gateRemainder : SeedCont (Input × WhirGateLoop.Batch 11) := fun pre r rho =>
+  next (draw pr fuel.val WhirGateTransfer.zTag 11 (WhirHonestGate.frames c a lin r rho) pre) fun z =>
+    let b := WhirHonestBatch.batch c a lin r rho z.xs
+    .pure (some (z.post ++ WhirGateWire.endFrame b.sent,b))
+
+include spec prefixEq in
+/-- Splice the extracted gate prefix into the honest generator. A failed
+prefix returns its entire log without entering the cubic rounds. -/
+theorem gateSeedPrefix (gs : GateSizes c) (ls : LedgerSizes c) (scratch : AuxWords)
+    (v : Vec U8) (fit : v.val.length + 16278 ≤ Usize.max)
+    (space : 34+8*fuel.val ≤ Usize.max) (budget : 12*fuel.val ≤ Usize.max) :
+    ∃ cell out log, lanes.gate_claim (bankMemory a 32768#usize) (circuitWords c gs)
+        (ledgerWords c ls) (bankCell lin) scratch =
+          ok (some cell,bankMemory (balanced c a) 32768#usize) ∧
+      gate_seeds ops d v descriptor fuel cell = ok out ∧
+      let full := (OracleProgram.run (WhirHonestGate.generate pr fuel.val c a lin
+        (octets v.val)) (shared w)).run
+      match out with
+      | none => full = (none,log) ∧ log.length ≤ 12*(fuel.val+3) ∧
+          (log.map liveOutput).sum ≤ 12*(8*fuel.val+64)
+      | some s => ∃ r rho, s.point = gatePoints r ∧ s.rho = bankCell rho ∧ rho ≠ 0 ∧
+          s.input.val.length = v.val.length + 16278 ∧ s.trials.val ≤ 12*fuel.val ∧
+          log.length = s.trials.val + 36 ∧ (log.map liveOutput).sum = 8*s.trials.val + 768 ∧
+          let rest := (OracleProgram.run (gateRemainder fuel pr c a lin
+            (octets s.input.val) r rho) (shared w)).run
+          full = (rest.1,log ++ rest.2) := by
+  obtain ⟨out,log,run,rel⟩ := gateSeedsExact spec descriptor prefixEq fuel pr v
+    (bankCell (y c a lin)) fit space budget
+  rw [bankCellClaims] at rel
+  refine ⟨_,out,log,gateClaimExact c a lin gs ls scratch,run,?_⟩
+  cases out with
+  | none => exact ⟨rel.2 _ (gateRemainder fuel pr c a lin),rel.1⟩
+  | some s =>
+    obtain ⟨r,rho,point,mask,nz,len,cap,commands,output,more⟩ := rel
+    refine ⟨r,rho,point,mask,nz,?_,cap,commands,output,more _ (gateRemainder fuel pr c a lin)⟩
+    rw [List.length_append,octets,List.length_map] at len
+    exact len
+
+end
+end v13_kernel
