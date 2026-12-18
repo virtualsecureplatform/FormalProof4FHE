@@ -220,8 +220,11 @@ theorem privateOutputLaw (v : Array U64 N) (suffix : List PrivateChunk)
   intro res hit
   rw [privateOutputExact v res hit suffix]
 
-theorem privateExhaustion (v : AuxWords) (suffix : List PrivateChunk) :
-    Pr{let res ← program goldilocksModulus 6 32768}[privateOutput v (res.chunks ++ suffix) = none] ≤ 1/2^177 := by
+def bufferFailure (v : Array U64 N) (suffix : List PrivateChunk) :=
+  Pr{let res ← program goldilocksModulus 6 N.val}[privateOutput v (res.chunks ++ suffix) = none]
+
+theorem bufferFailureBound (v : Array U64 N) (suffix : List PrivateChunk) :
+    bufferFailure v suffix ≤ (N.val : ENNReal) * (1/2^32)^6 := by
   have reject : RejectionSampling.reject (CanonicalByteSampler.accepted goldilocksModulus) ≤
       1/2^32 := by
     have hit : 1 - RejectionSampling.reject (CanonicalByteSampler.accepted goldilocksModulus) =
@@ -237,14 +240,35 @@ theorem privateExhaustion (v : AuxWords) (suffix : List PrivateChunk) :
     simp (disch := finiteness) only [ENNReal.toReal_add,ENNReal.toReal_div,ENNReal.toReal_pow,
       ENNReal.toReal_one,ENNReal.toReal_ofNat,ENNReal.toReal_natCast]
     norm_num [goldilocksModulus]
-  refine le_trans ?_ ((CoefficientTraceWork.suspended_le goldilocksModulus 6 32768).trans
-    ((mul_le_mul' le_rfl (pow_le_pow_left' reject 6)).trans ?_))
-  · apply prEvent_mono_of_support
-    intro res hit
-    rw [privateOutputExact v res hit suffix]
-    exact id
-  · rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
-    norm_num
+  refine le_trans ?_ ((CoefficientTraceWork.suspended_le goldilocksModulus 6 N.val).trans
+    (mul_le_mul' le_rfl (pow_le_pow_left' reject 6)))
+  unfold bufferFailure
+  apply prEvent_mono_of_support
+  intro res hit
+  rw [privateOutputExact v res hit suffix]
+  exact id
+
+theorem privateExhaustion (v : AuxWords) (suffix : List PrivateChunk) :
+    Pr{let res ← program goldilocksModulus 6 32768}[privateOutput v (res.chunks ++ suffix) = none] ≤ 1/2^177 := by
+  refine (bufferFailureBound v suffix).trans ?_
+  change (32768 : ENNReal) * (1/2^32)^6 ≤ _
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  norm_num
+
+/-- Sum of the four marginal failure probabilities under uniform sampling.
+The union bound does not require independence between buffer failures. -/
+theorem veilExhaustion (a : AuxWords) (l r : Array U64 912#usize) (rows : Array U64 5700#usize)
+    (sa sl sr ss : List PrivateChunk) :
+    bufferFailure a sa + bufferFailure l sl + bufferFailure r sr + bufferFailure rows ss ≤
+      1/2^176 := by
+  refine (add_le_add (add_le_add (add_le_add (bufferFailureBound a sa)
+    (bufferFailureBound l sl)) (bufferFailureBound r sr)) (bufferFailureBound rows ss)).trans ?_
+  let p : ENNReal := (1/2^32)^6
+  change 32768*p + 912*p + 912*p + 5700*p ≤ _
+  unfold p
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  simp (disch := finiteness) only [ENNReal.toReal_add]
+  norm_num
 
 open WhirConcreteV13Protocol (Pads Pair job)
 open WhirHonestNativePublic (Trusted)
@@ -362,6 +386,53 @@ theorem sampledFixedTotal {tab : ConcreteNTTGoldTable.Table}
   obtain ⟨res,hit,u,calls⟩ := privateTrace m total s 32768
   obtain ⟨work,out,run,post⟩ := sampledFixedStages m built cpu t p coins w res hit calls
   exact ⟨res,hit,u,out,calls,work,run,post⟩
+
+
+omit total in
+/-- A batch records every extracted fill, stops at the first failure and
+retains the successful buffers in stream order. -/
+inductive PrivateBatch : S → List Usize → List PrivateChunk → S →
+    Option (List (List U64)) → Prop
+  | nil (s : S) : PrivateBatch s [] [] s (some [])
+  | exhausted {s u} {n : Usize} {ns} (res : PrivateResult n.val)
+      (hit : res ∈ support (program goldilocksModulus 6 n.val))
+      (fail : res.values = none) (out : Array U64 n)
+      (run : lanes.fill_private m s (Array.repeat n 0#u64) = ok (false,u,out)) :
+      PrivateBatch s (n :: ns) res.chunks u none
+  | filled {s u t} {n : Usize} {ns xs result} (res : PrivateResult n.val)
+      (hit : res ∈ support (program goldilocksModulus 6 n.val))
+      (values : Fin n.val → Goldilocks) (success : res.values = some values)
+      (out : Array U64 n)
+      (run : lanes.fill_private m s (Array.repeat n 0#u64) = ok (true,u,out))
+      (post : ∀ j : Fin n.val, laneAt out j.val = encodeWord (values j))
+      (rest : PrivateBatch u ns xs t result) :
+      PrivateBatch s (n :: ns) (res.chunks ++ xs) t (result.map (out.val :: ·))
+
+theorem privateBatchTotal (s : S) (ns : List Usize) :
+    ∃ xs t result, PrivateBatch m s ns xs t result ∧ PrivateDraws m s xs t ∧
+      xs.length ≤ (ns.map UScalar.val).sum * 6 := by
+  induction ns generalizing s with
+  | nil => exact ⟨[],s,some [],.nil _,.nil _,Nat.zero_le _⟩
+  | cons n ns ih =>
+    obtain ⟨res,hit,u,out,calls,work,run,post⟩ :=
+      privateFillTotal m total s (Array.repeat n 0#u64)
+    cases eq : res.values with
+    | none =>
+      rw [eq] at run
+      refine ⟨_,_,_,.exhausted res hit eq out run,calls,?_⟩
+      rw [List.map_cons,List.sum_cons,Nat.add_mul]
+      exact work.trans (Nat.le_add_right ..)
+    | some vs =>
+      rw [eq] at run
+      obtain ⟨xs,t,result,rest,more,limit⟩ := ih u
+      refine ⟨_,_,_,.filled res hit vs eq out run (post vs eq) rest,privateAppend m calls more,?_⟩
+      rw [List.length_append,List.map_cons,List.sum_cons,Nat.add_mul]
+      exact Nat.add_le_add work limit
+
+theorem veilSampleWork (s : S) :
+    ∃ xs t result, PrivateBatch m s [32768#usize,912#usize,912#usize,5700#usize] xs t result ∧
+      PrivateDraws m s xs t ∧ xs.length ≤ 241752 :=
+  privateBatchTotal m total s _
 
 end
 end v13_kernel
