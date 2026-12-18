@@ -1,0 +1,345 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeTranscript (Observation)
+open WhirHonestPhaseReplay (Log)
+open Aeneas.Std.alloc.vec (Vec)
+open Monitor.Insts (V13_kernelCollectorUsizeVecU8L)
+noncomputable section
+variable {P L A : Type}
+
+abbrev Entries := Vec (PhaseQuery × Vec U8)
+
+def observeEntry (q : PhaseQuery) (v : Vec U8) : Observation :=
+  match q with
+  | .Start x => .start (octets x.val)
+  | .Read x i _ => .output (octets x.val) i.val (octets v.val)
+  | .Hash x => .hash (octets x.val) (octets v.val)
+
+def observations (xs : Entries) : Log :=
+  xs.val.map fun e => observeEntry e.1 e.2
+
+theorem pushLogExact (xs : Entries) (q : PhaseQuery) (v : Vec U8)
+    (room : xs.val.length < Usize.max) :
+    ∃ ys, push_log xs q v = ok ys ∧ ys.val = xs.val ++ [(q,v)] ∧
+      observations ys = observations xs ++ [observeEntry q v] := by
+  obtain ⟨ys,run,eq⟩ := WP.spec_imp_exists (Vec.push_spec xs (q,v) room)
+  exact ⟨ys,run,eq,by simp only [observations,eq,List.map_append,List.map_cons,List.map_nil]⟩
+
+def phaseWidth : PhaseQuery → Usize
+  | .Start _ => 0#usize
+  | .Read _ _ n => n
+  | .Hash _ => 64#usize
+
+theorem replyWidthExact (q : PhaseQuery) : reply_width q = ok (phaseWidth q) := by
+  cases q <;> rfl
+
+variable (m : PhaseMachine P) (store : PhaseLog L)
+
+theorem monitorShort (p : P) (l : L) (q : PhaseQuery) (v : Vec U8)
+    (bad : v.val.length ≠ (phaseWidth q).val) :
+    (V13_kernelCollectorUsizeVecU8L m store).resume (.Pending p l q) v = ok .Failed := by
+  have ne : Vec.len v ≠ phaseWidth q := fun eq => bad (congrArg UScalar.val eq)
+  simp only [V13_kernelCollectorUsizeVecU8L.resume,replyWidthExact,bind_tc_ok,bne_iff_ne,ite_eq_left ne]
+
+theorem monitorRecord (p t : P) (l : L) (q : PhaseQuery) (v : Vec U8) (out : Option L)
+    (len : v.val.length = (phaseWidth q).val) (go : m.resume p (Vec.deref v) = ok t)
+    (write : store.«record» l q v = ok out) :
+    (V13_kernelCollectorUsizeVecU8L m store).resume (.Pending p l q) v =
+      ok (match out with | some xs => .Ready t xs | none => .Failed) := by
+  have eq : Vec.len v = phaseWidth q := UScalar.eq_of_val_eq len
+  cases out <;> simp only [V13_kernelCollectorUsizeVecU8L.resume,replyWidthExact,
+    bind_tc_ok,eq,bne_self_eq_false,ite_false,Bool.false_eq_true,go,write]
+
+theorem monitorReject (r : Record A Usize (Vec U8)) (data : A) (b : U64) :
+    replay_record (V13_kernelCollectorUsizeVecU8L m store) r data .Failed b = ok (none,b) := by
+  unfold replay_record replay_record_loop
+  rw [loop]
+  rfl
+
+open WhirSharedMachine (asDigest)
+
+def commandProgram (q : PhaseQuery) (k : Input → OracleProgram.Program A) :
+    OracleProgram.Program A :=
+  match q with
+  | .Start x => .start (octets x.val) (k [])
+  | .Read x i n => .read (octets x.val) i.val n.val k
+  | .Hash x => .hash (octets x.val) (fun d => k (List.ofFn d))
+
+private def normalized (q : PhaseQuery) (a : Input) : Input :=
+  match q with
+  | .Start _ => []
+  | .Read .. => a
+  | .Hash _ => List.ofFn (asDigest a)
+
+private def event (q : PhaseQuery) (a : Input) : Observation :=
+  match q with
+  | .Start x => .start (octets x.val)
+  | .Read x i _ => .output (octets x.val) i.val a
+  | .Hash x => .hash (octets x.val) (List.ofFn (asDigest a))
+
+private theorem normalization (q : PhaseQuery) (v : Vec U8)
+    (size : v.val.length = (phaseWidth q).val) :
+    normalized q (octets v.val) = octets v.val ∧
+      event q (octets v.val) = observeEntry q v := by
+  cases q with
+  | Start msg =>
+    have h : v.val = [] := List.length_eq_zero_iff.mp size
+    simp [normalized,event,observeEntry,h,octets]
+  | Read => exact ⟨rfl,rfl⟩
+  | Hash msg =>
+    have len : (octets v.val).length = 64 := by rw [octets,List.length_map]; exact size
+    have eq : List.ofFn (asDigest (octets v.val)) = octets v.val := by
+      apply List.ext_getElem
+      · rw [List.length_ofFn,len]
+      · intro i hi hj
+        simp only [List.getElem_ofFn,asDigest,List.getElem?_eq_getElem hj,Option.getD_some]
+    exact ⟨eq,congrArg (Observation.hash (octets msg.val)) eq⟩
+
+def logging (xs : Log) (p : OracleProgram.Program A) : OracleProgram.Program Log :=
+  WhirLookupRegistration.monitor p (fun ys _ => xs ++ ys)
+
+private theorem loggingStep (xs : Log) (q : PhaseQuery) (k : Input → OracleProgram.Program A) :
+    let program := logging xs (commandProgram q k)
+    collector.step program = ok (.Need program (phaseWidth q).val) ∧
+    ∀ a, collector.resume program a =
+      ok (logging (xs ++ [event q a]) (k (normalized q a))) := by
+  cases q <;> constructor
+  all_goals first | rfl | intro a
+  all_goals simp only [logging,commandProgram,WhirLookupRegistration.monitor,collector,
+    event,normalized,List.append_assoc,List.singleton_append]
+
+/-- A phase supplies commands and can inspect the full answer. The machine
+does not need to implement observation logging. Fuel bounds the number
+of pending commands on every well-sized response path. -/
+inductive PhaseModel : P → OracleProgram.Program A → ℕ → Prop
+  | finish {s : P} {a : A} {n : ℕ} (done : m.next s = ok none) : PhaseModel s (.pure a) n
+  | issue {s pending : P} {q : PhaseQuery} {k : Input → OracleProgram.Program A} {n : ℕ}
+      (ask : m.next s = ok (some (pending,q)))
+      (advance : Vec U8 → P)
+      (go : ∀ v : Vec U8, v.val.length = (phaseWidth q).val →
+        m.resume pending (Vec.deref v) = ok (advance v))
+      (next : ∀ v : Vec U8, v.val.length = (phaseWidth q).val →
+        PhaseModel (advance v) (k (octets v.val)) n) :
+      PhaseModel s (commandProgram q k) (n+1)
+
+def LogSpace (repr : L → Log) (cap : ℕ) :=
+  ∀ (l : L) (q : PhaseQuery) (v : Vec U8), (repr l).length < cap →
+    ∃ l', store.«record» l q v = ok (some l') ∧ repr l' = repr l ++ [observeEntry q v]
+
+inductive MonitorRel (repr : L → Log) (cap : ℕ) :
+    Monitor P L → OracleProgram.Program Log → Prop
+  | ready {Z : Type} {s p n} (l : L) (model : PhaseModel (A := Z) m s p n)
+      (space : (repr l).length + n ≤ cap) :
+      MonitorRel repr cap (.Ready s l) (logging (repr l) p)
+
+theorem monitorView (repr : L → Log) (cap : ℕ) (space : LogSpace store repr cap) :
+    CollectorView (projectLog (V13_kernelCollectorUsizeVecU8L m store) repr)
+      (MonitorRel m repr cap) := by
+  intro state program rel
+  cases rel with
+  | ready l model room =>
+    cases model with
+    | finish done =>
+      refine .inl ⟨repr l,?_,?_⟩
+      · simp only [logging,WhirLookupRegistration.monitor,List.append_nil]
+      · simp only [projectLog,V13_kernelCollectorUsizeVecU8L.step,done,bind_tc_ok]
+    | @issue s pending q k n ask advance go next =>
+      obtain ⟨step,resume⟩ := loggingStep (repr l) q k
+      refine .inr ⟨.Pending pending l q,phaseWidth q,
+        fun a => logging (repr l ++ [event q a]) (k (normalized q a)),?_,step,resume,?_⟩
+      · simp only [projectLog,V13_kernelCollectorUsizeVecU8L.step,ask,replyWidthExact,bind_tc_ok]
+      · intro v size
+        have model := next v size
+        obtain ⟨l',write,eq⟩ := space l q v (by omega)
+        obtain ⟨ans,entry⟩ := normalization q v size
+        dsimp only
+        rw [ans,entry,← eq]
+        refine ⟨.Ready (advance v) l',monitorRecord m store pending _ l q v (some l') size (go v size) write,
+          .ready l' model ?_⟩
+        rw [eq,List.length_append,List.length_cons,List.length_nil]
+        omega
+
+/-- The Rust adapter uses try_reserve(1), then push_log. Here the
+allocator condition concerns only the old vector and the next slot. -/
+def reserveEntries (reserveOne : Entries → Result (Option Entries)) : PhaseLog Entries where
+  «record» xs q v := do
+    match ← reserveOne xs with
+    | none => ok none
+    | some saved => do
+      let ys ← push_log saved q v
+      ok (some ys)
+
+theorem entriesSpace (reserveOne : Entries → Result (Option Entries)) (cap : ℕ)
+    (fit : cap ≤ Usize.max)
+    (available : ∀ xs : Entries, xs.val.length < cap → reserveOne xs = ok (some xs)) :
+    LogSpace (reserveEntries reserveOne) observations cap := by
+  intro l q v room
+  rw [observations,List.length_map] at room
+  obtain ⟨ys,run,_,eq⟩ := pushLogExact l q v (room.trans_le fit)
+  exact ⟨ys,by simp only [reserveEntries,available l room,bind_tc_ok,run],eq⟩
+
+theorem monitorInitial (s : P) (p : OracleProgram.Program A) (cap : ℕ)
+    (model : PhaseModel m s p cap) (l : L) (repr : L → Log) (empty : repr l = []) :
+    MonitorRel m repr cap (.Ready s l) (WhirHonestPhaseReplay.log p) := by
+  have rel := MonitorRel.ready (repr := repr) (cap := cap) l model (by simp [empty])
+  rw [empty] at rel
+  exact rel
+
+open Payload.Insts (V13_kernelRecordUsizeVecU8)
+variable {B S X : Type}
+
+def projectResult (repr : L → X) (out : Result (Option L × U64)) : Result (Option X × U64) := do
+  let (x,q) ← out
+  ok (x.map repr,q)
+
+theorem projectedLoop (c : Collector S Usize (Vec U8) L) (repr : L → X)
+    (alloc : AnswerBuffer B) (r : Payload B) (state : S) (b : U64) :
+    replay_record (projectLog c repr) (V13_kernelRecordUsizeVecU8 alloc) r state b =
+      projectResult repr (replay_record c (V13_kernelRecordUsizeVecU8 alloc) r state b) := by
+  rw [payloadUnroll,payloadUnroll c]
+  cases step : c.step state with
+  | fail e | div =>
+    simp only [payloadBody,replay_record_loop.body,projectLog,step,bind_tc_fail,bind_tc_div,
+      projectResult]
+  | ok command =>
+    cases command with
+    | Reject => simp only [payloadBody,replay_record_loop.body,projectLog,step,bind_tc_ok,projectResult]; rfl
+    | Done x =>
+      simp only [payloadBody,replay_record_loop.body,projectLog,step,bind_tc_ok,projectResult,
+        V13_kernelRecordUsizeVecU8.empty]
+      by_cases z : r.left = 0#usize <;> simp [z]
+    | Need pending n =>
+      by_cases z : b = 0#u64
+      · simp only [payloadBody,replay_record_loop.body,projectLog,step,bind_tc_ok,projectResult,
+          ite_eq_left z]
+        rfl
+      have pos : 1 ≤ b.val := by
+        by_contra h
+        exact z (UScalar.eq_of_val_eq (show b.val = 0 by omega))
+      obtain ⟨d,sub,hd⟩ := WP.spec_imp_exists (U64.sub_spec (x := b) (y := 1#u64) pos)
+      have dec : d.val = b.val - 1 := hd.1
+      simp only [payloadBody,replay_record_loop.body,projectLog,step,bind_tc_ok,ite_eq_right z,sub]
+      cases read : V13_kernelRecordUsizeVecU8.take alloc r n with
+      | fail e | div => rfl
+      | ok pair =>
+        cases pair with
+        | none => rfl
+        | some item =>
+          obtain ⟨tail,v⟩ := item
+          simp only [bind_tc_ok]
+          cases go : c.resume pending v with
+          | fail e | div => rfl
+          | ok t => exact projectedLoop c repr alloc tail t d
+termination_by b.val
+decreasing_by omega
+
+theorem projectedReplay (c : Collector S Usize (Vec U8) L) (repr : L → X)
+    (alloc : AnswerBuffer B) (s pub suffix : Slice U8) (roots : RootArray)
+    (rs : WhirHonestFourRoots.Roots) (bs : Input) (opened : Opened s pub suffix roots rs bs)
+    (buf : B) (state : S) (b : U64) :
+    replay_payload (projectLog c repr) alloc suffix buf state b =
+      projectResult repr (replay_payload c alloc suffix buf state b) := by
+  obtain ⟨r,_,run⟩ := payloadInit alloc suffix buf state b bs opened.2.2.2
+  rw [run,run,projectedLoop]
+
+/-- For a phase whose control flow implements the specified commands,
+the physical log and the remaining command budget agree with Lean
+even on dishonest answers. Earlier rejection is possible on allocation
+failure when reserving a response. -/
+theorem monitoredReplay (reserveOne : Entries → Result (Option Entries))
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B)
+    (state : P) (p : OracleProgram.Program A) (cap : ℕ) (model : PhaseModel m state p cap)
+    (fit : cap ≤ Usize.max)
+    (available : ∀ xs : Entries, xs.val.length < cap → reserveOne xs = ok (some xs))
+    (empty : Entries) (start : empty.val = []) (b : U64) :
+    ReplayOutcome reliable b
+      (projectResult observations
+        (replay_payload (V13_kernelCollectorUsizeVecU8L m (reserveEntries reserveOne))
+          alloc suffix buf (.Ready state empty) b))
+      (localRun (WhirHonestPhaseReplay.log p) bs b) := by
+  have initial := monitorInitial m state p cap model empty observations
+    (by simp only [observations,start,List.map_nil])
+  have view := monitorView m (reserveEntries reserveOne) observations cap
+    (entriesSpace reserveOne cap fit available)
+  rw [← projectedReplay _ observations alloc s pub suffix roots rs bs opened]
+  exact payloadOutcome _ _ _ view reliable mem s pub suffix roots rs bs opened buf _ _ initial b
+
+open Phases.Insts (V13_kernelCollectorUsizeVecU8Pair)
+open WhirHonestStreamDesign (Request)
+open WhirHonestFourRoots (Roots)
+variable {F Q : Type}
+open WhirHonestPhaseReplay (collect log)
+private abbrev programOutput {Z : Type} (_ : OracleProgram.Program Z) := Z
+
+theorem recordedPrograms {Z : Log → Type} (producer : PhaseMachine P) (sampler : PhaseMachine Q)
+    (factory : Sampler F Entries (Monitor Q Entries)) (f : F)
+    (reserveOne : Entries → Result (Option Entries))
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B)
+    (first : OracleProgram.Program A) (second : (xs : Log) → OracleProgram.Program (Z xs)) (cap : ℕ) (fit : cap ≤ Usize.max)
+    (available : ∀ xs : Entries, xs.val.length < cap → reserveOne xs = ok (some xs))
+    (empty : Entries) (start : empty.val = [])
+    (initial : P) (init : PhaseModel producer initial first cap)
+    (derive : ∀ xs, ∃ t, factory.start f xs = ok (.Ready t empty) ∧
+      PhaseModel sampler t (second (observations xs)) cap)
+    (budget : U64) :
+    let storage := reserveEntries reserveOne
+    let phases := V13_kernelCollectorUsizeVecU8Pair
+      (V13_kernelCollectorUsizeVecU8L producer storage)
+      (V13_kernelCollectorUsizeVecU8L sampler storage) factory
+    ReplayOutcome reliable budget
+      (projectResult (Prod.map observations observations)
+        (replay_payload phases alloc suffix buf (.Producer (.Ready initial empty) f) budget))
+      (localRun (collect (log first) (fun xs => log (second xs))) bs budget) := by
+  have room := entriesSpace reserveOne cap fit available
+  have fresh : observations empty = [] := by simp only [observations,start,List.map_nil]
+  have front := monitorInitial producer initial _ cap init empty observations fresh
+  have deriveLog : ∀ xs, ∃ t, factory.start f xs = ok t ∧
+      MonitorRel sampler observations cap t (log (second (observations xs))) := by
+    intro xs
+    obtain ⟨t,go,code⟩ := derive xs
+    exact ⟨_,go,monitorInitial sampler t _ cap code empty observations fresh⟩
+  have view := mappedCollector _ _ factory observations observations _ _ f (fun xs => log (second xs))
+    (monitorView producer _ _ _ room) (monitorView sampler _ _ _ room) deriveLog
+  dsimp only
+  rw [← projectedReplay _ _ alloc s pub suffix roots rs bs opened]
+  refine payloadOutcome _ _ _ view reliable mem s pub suffix roots rs bs opened buf _ _ ?_ budget
+  exact .producer front
+
+/-- The two physical logs implement registered replay without an abstract
+collector premise. Program correspondence is required only for the
+underlying producer, sampler and job derivation. -/
+theorem recordedPhases (producer : PhaseMachine P) (sampler : PhaseMachine Q)
+    (factory : Sampler F Entries (Monitor Q Entries)) (f : F)
+    (reserveOne : Entries → Result (Option Entries))
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B)
+    (q : Request) (h : q.table.ready = true) (cap : ℕ) (fit : cap ≤ Usize.max)
+    (available : ∀ xs : Entries, xs.val.length < cap → reserveOne xs = ok (some xs))
+    (empty : Entries) (start : empty.val = [])
+    (initial : P) (init : PhaseModel producer initial (producerProgram q h rs) cap)
+    (derive : ∀ xs, ∃ t, factory.start f xs = ok (.Ready t empty) ∧
+      PhaseModel sampler t (samplerProgram q h rs (observations xs)) cap)
+    (budget : U64) :
+    let storage := reserveEntries reserveOne
+    let phases := V13_kernelCollectorUsizeVecU8Pair
+      (V13_kernelCollectorUsizeVecU8L producer storage)
+      (V13_kernelCollectorUsizeVecU8L sampler storage) factory
+    ReplayOutcome reliable budget
+      (projectResult (Prod.map observations observations)
+        (replay_payload phases alloc suffix buf (.Producer (.Ready initial empty) f) budget))
+      (localRun (WhirHonestNativeRecord.rest q h rs) bs budget) := by
+  dsimp only
+  rw [← phasesRest]
+  unfold producerLog samplerLog
+  exact recordedPrograms (Z := fun xs => programOutput (samplerProgram q h rs xs)) producer sampler factory f reserveOne alloc reliable mem
+    s pub suffix roots rs bs opened buf (producerProgram q h rs) (samplerProgram q h rs)
+    cap fit available empty start initial init derive budget
+
+end
+end v13_kernel

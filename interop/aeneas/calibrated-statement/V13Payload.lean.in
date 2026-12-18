@@ -47,11 +47,12 @@ theorem payloadTake (alloc : AnswerBuffer B) (reliable : Bool)
   · have short : r.left < n := (by omega : r.left.val < n.val)
     simp only [V13_kernelRecordUsizeVecU8.take,ite_eq_left short]
 
-theorem payloadStart (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
+theorem payloadInit (alloc : AnswerBuffer B)
     (s : Slice U8) (buf : B) (state : S) (b : U64) (bs : Input)
     (inv : CursorValid s 301 (min (s.val.length - 45) 65536 - 256)
       (s.val.length - 45 * ((s.val.length + 65580) / 65581) - 256) bs) :
-    ∃ r : Payload B, r.Valid bs ∧ replay_payload c alloc s buf state b =
+    ∃ r : Payload B, r.Valid bs ∧ ∀ {T : Type} (c : Collector S Usize (Vec U8) T),
+      replay_payload c alloc s buf state b =
       replay_record c (V13_kernelRecordUsizeVecU8 alloc) r state b := by
   let len := Slice.len s
   have h : len.val = s.val.length := rfl
@@ -96,11 +97,21 @@ theorem payloadStart (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
   · change CursorValid s 301 avail.val left.val bs
     rw [av,widthEq,lh,dh,h,hm,count]
     exact inv
-  · dsimp only [len] at dec sub subD
+  · intro T c
+    dsimp only [len] at dec sub subD
     simp only [replay_payload,dec,div,add,sub,bind_tc_ok]
     split at select <;> rename_i gt <;> cases Result.ok.inj select <;>
       simp only [gt,↓reduceIte,subA,mul,subD,subL,bind_tc_ok]
 
+
+theorem payloadStart (c : Collector S Usize (Vec U8) T) (alloc : AnswerBuffer B)
+    (s : Slice U8) (buf : B) (state : S) (b : U64) (bs : Input)
+    (inv : CursorValid s 301 (min (s.val.length - 45) 65536 - 256)
+      (s.val.length - 45 * ((s.val.length + 65580) / 65581) - 256) bs) :
+    ∃ r : Payload B, r.Valid bs ∧ replay_payload c alloc s buf state b =
+      replay_record c (V13_kernelRecordUsizeVecU8 alloc) r state b := by
+  obtain ⟨r,valid,run⟩ := payloadInit alloc s buf state b bs inv
+  exact ⟨r,valid,run c⟩
 
 /-- A collector may use any state representation. Only completed outputs,
 requested widths and transitions on answers of that width are observable. -/

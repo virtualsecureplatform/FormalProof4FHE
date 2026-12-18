@@ -60,6 +60,14 @@ theorem replayCopiesBound (reliable : Bool) (mem : Reservations alloc reliable)
     cases run
   | ok cmd =>
     cases cmd with
+    | Reject =>
+      have stop : payloadBody c alloc s r b = ok (done (none,b)) := by
+        simp only [payloadBody,replay_record_loop.body,step,bind_tc_ok]
+      have trace := stoppedCopies c alloc run stop
+      rw [payloadUnroll,stop] at run
+      change ok ((none : Option T),b) = _ at run
+      cases Result.ok.inj run
+      exact ⟨[],trace,by simp⟩
     | Done value =>
       have finish := payloadFinish c alloc r bs inv s value step b
       rw [finish,recordDone] at run

@@ -22,59 +22,128 @@ private theorem collectorBind (p : OracleProgram.Program X) (n : ℕ)
     rw [← Result.ok.inj (back a)]
     rfl
 
+/-- Project only the completed log. Pending states and their transitions
+are the ones of the extracted collector. -/
+def projectLog {S L X : Type} (c : Collector S Usize (Vec U8) L) (repr : L → X) :
+    Collector S Usize (Vec U8) X where
+  step s := do
+    match ← c.step s with
+    | .Done xs => ok (.Done (repr xs))
+    | .Need p n => ok (.Need p n)
+    | .Reject => ok .Reject
+  resume := c.resume
+
+variable {U V : Type}
+
+private theorem projectDone {c : Collector P Usize (Vec U8) U} {repr : U → X}
+    {s : P} {x : X} (hit : (projectLog c repr).step s = ok (.Done x)) :
+    ∃ u, c.step s = ok (.Done u) ∧ repr u = x := by
+  cases step : c.step s with
+  | fail e | div => simp [projectLog,step] at hit
+  | ok cmd => cases cmd <;> simp [projectLog,step] at hit ⊢; exact hit
+
+private theorem projectNeed {c : Collector P Usize (Vec U8) U} {repr : U → X}
+    {s p : P} {n : Usize} (hit : (projectLog c repr).step s = ok (.Need p n)) :
+    c.step s = ok (.Need p n) := by
+  cases step : c.step s with
+  | fail e | div => simp [projectLog,step] at hit
+  | ok cmd => cases cmd <;> simp [projectLog,step] at hit ⊢; exact hit
+
+section
+variable (first : Collector P Usize (Vec U8) U) (second : Collector Q Usize (Vec U8) V)
+    (factory : Sampler F U Q) (left : U → X) (right : V → Y)
+    (frontRel : P → OracleProgram.Program X → Prop)
+    (backRel : Q → OracleProgram.Program Y → Prop)
+    (f : F) (make : X → OracleProgram.Program Y)
+
+/-- Retain the concrete first log while the second phase runs. Only the
+logical result is projected to the transcript observation type. -/
+inductive MappedPhases : Phases P F U Q → OracleProgram.Program (X × Y) → Prop
+  | producer {state p} (sim : frontRel state p) : MappedPhases (.Producer state f) (collect p make)
+  | sampler (x : U) {state p} (sim : backRel state p) :
+      MappedPhases (.Sampling x state) (OracleProgram.bind p fun y => .pure (left x,y))
+
+private theorem mappedSampler (view : CollectorView (projectLog second right) backRel)
+    (x : U) (s : Q) (p : OracleProgram.Program Y) (rep : backRel s p)
+    (state : Phases P F U Q)
+    (step : (V13_kernelCollectorUsizeVecU8Pair first second factory).step state =
+      (V13_kernelCollectorUsizeVecU8Pair first second factory).step (.Sampling x s)) :
+    CollectorStep (projectLog (V13_kernelCollectorUsizeVecU8Pair first second factory) (Prod.map left right))
+      (MappedPhases left frontRel backRel f make) state (OracleProgram.bind p fun y => .pure (left x,y)) := by
+  change V13_kernelCollectorUsizeVecU8Pair.step first second factory state =
+    V13_kernelCollectorUsizeVecU8Pair.step first second factory (.Sampling x s) at step
+  rcases view s p rep with ⟨y,rfl,done⟩|⟨u,n,next,need,ask,back,resume⟩
+  · obtain ⟨raw,hit,rfl⟩ := projectDone done
+    refine .inl ⟨(left x,right raw),rfl,?_⟩
+    dsimp only [projectLog]
+    rw [step]
+    simp only [V13_kernelCollectorUsizeVecU8Pair.step,hit,bind_tc_ok,Prod.map_apply]
+  · obtain ⟨a,b⟩ := collectorBind p _ next (fun y => OracleProgram.Program.pure (left x,y)) ask back
+    refine .inr ⟨.Sampling x u,n,_,?_,a,b,?_⟩
+    · dsimp only [projectLog]
+      rw [step]
+      simp only [V13_kernelCollectorUsizeVecU8Pair.step,projectNeed need,bind_tc_ok]
+    · intro v len
+      obtain ⟨t,go,rel⟩ := resume v len
+      change second.resume u v = ok t at go
+      refine ⟨.Sampling x t,?_,.sampler x rel⟩
+      simp only [projectLog,V13_kernelCollectorUsizeVecU8Pair.resume,go,bind_tc_ok]
+
+theorem mappedCollector (producerView : CollectorView (projectLog first left) frontRel)
+    (samplerView : CollectorView (projectLog second right) backRel)
+    (derive : ∀ x, ∃ q, factory.start f x = ok q ∧ backRel q (make (left x))) :
+    CollectorView (projectLog (V13_kernelCollectorUsizeVecU8Pair first second factory) (Prod.map left right))
+      (MappedPhases left frontRel backRel f make) := by
+  intro state program related
+  cases related with
+  | sampler x sim => exact mappedSampler _ _ _ _ _ _ _ _ _ samplerView x _ _ sim _ rfl
+  | @producer s p sim =>
+    rcases producerView s p sim with ⟨x,rfl,done⟩|⟨u,n,next,need,ask,back,resume⟩
+    · obtain ⟨raw,hit,rfl⟩ := projectDone done
+      obtain ⟨q,start,rep⟩ := derive raw
+      apply mappedSampler first second factory left right frontRel backRel f make samplerView raw q _ rep
+      simp only [V13_kernelCollectorUsizeVecU8Pair.step,hit,start,bind_tc_ok]
+    · obtain ⟨a,b⟩ := collectorBind p _ next
+        (fun x => OracleProgram.bind (make x) fun y => .pure (x,y)) ask back
+      refine .inr ⟨.Producer u f,n,fun bs => collect (next bs) make,?_,a,b,?_⟩
+      · simp only [projectLog,V13_kernelCollectorUsizeVecU8Pair.step,projectNeed need,bind_tc_ok]
+      · intro v len
+        obtain ⟨t,go,rel⟩ := resume v len
+        change first.resume u v = ok t at go
+        refine ⟨.Producer t f,?_,.producer rel⟩
+        simp only [projectLog,V13_kernelCollectorUsizeVecU8Pair.resume,go,bind_tc_ok]
+
+end
+
+private theorem projectIdentity (c : Collector P Usize (Vec U8) X) : projectLog c id = c := by
+  cases c with
+  | mk step resume =>
+    unfold projectLog
+    congr 1
+    funext s
+    dsimp only
+    cases step s with
+    | fail e | div => rfl
+    | ok cmd => cases cmd <;> rfl
+
 variable (first : Collector P Usize (Vec U8) X) (second : Collector Q Usize (Vec U8) Y)
     (factory : Sampler F X Q)
     (frontRel : P → OracleProgram.Program X → Prop)
     (backRel : Q → OracleProgram.Program Y → Prop)
     (f : F) (make : X → OracleProgram.Program Y)
 
-/-- Retain the first output across all adaptive commands of the second program. -/
-inductive PhaseRel : Phases P F X Q → OracleProgram.Program (X × Y) → Prop
-  | producer {state p} (sim : frontRel state p) : PhaseRel (.Producer state f) (collect p make)
-  | sampler (x : X) {state p} (sim : backRel state p) :
-      PhaseRel (.Sampling x state) (OracleProgram.bind p fun y => .pure (x,y))
-
-private theorem samplerStep (view : CollectorView second backRel)
-    (x : X) (s : Q) (p : OracleProgram.Program Y) (rep : backRel s p)
-    (state : Phases P F X Q)
-    (step : (V13_kernelCollectorUsizeVecU8Pair first second factory).step state =
-      (V13_kernelCollectorUsizeVecU8Pair first second factory).step (.Sampling x s)) :
-    CollectorStep (V13_kernelCollectorUsizeVecU8Pair first second factory)
-      (PhaseRel frontRel backRel f make) state (OracleProgram.bind p fun y => .pure (x,y)) := by
-  rcases view s p rep with ⟨y,rfl,done⟩|⟨u,n,next,need,ask,back,resume⟩
-  · refine .inl ⟨(x,y),rfl,?_⟩
-    rw [step]
-    simp only [V13_kernelCollectorUsizeVecU8Pair.step,done,bind_tc_ok]
-  · obtain ⟨a,b⟩ := collectorBind p _ next (fun y => OracleProgram.Program.pure (x,y)) ask back
-    refine .inr ⟨.Sampling x u,n,_,?_,a,b,?_⟩
-    · rw [step]
-      simp only [V13_kernelCollectorUsizeVecU8Pair.step,need,bind_tc_ok]
-    · intro v len
-      obtain ⟨t,go,rel⟩ := resume v len
-      refine ⟨.Sampling x t,?_,.sampler x rel⟩
-      simp only [V13_kernelCollectorUsizeVecU8Pair.resume,go,bind_tc_ok]
+abbrev PhaseRel := MappedPhases (U := X) id frontRel backRel f make
 
 theorem phaseCollector (producerView : CollectorView first frontRel)
     (samplerView : CollectorView second backRel)
     (derive : ∀ x, ∃ q, factory.start f x = ok q ∧ backRel q (make x)) :
     CollectorView (V13_kernelCollectorUsizeVecU8Pair first second factory)
       (PhaseRel frontRel backRel f make) := by
-  intro state program related
-  cases related with
-  | sampler x sim => exact samplerStep _ _ _ _ _ _ _ samplerView x _ _ sim _ rfl
-  | @producer s p sim =>
-    rcases producerView s p sim with ⟨x,rfl,done⟩|⟨u,n,next,need,ask,back,resume⟩
-    · obtain ⟨q,start,rep⟩ := derive x
-      apply samplerStep first second factory frontRel backRel f make samplerView x q (make x) rep
-      simp only [V13_kernelCollectorUsizeVecU8Pair.step,done,start,bind_tc_ok]
-    · obtain ⟨a,b⟩ := collectorBind p _ next
-        (fun x => OracleProgram.bind (make x) fun y => .pure (x,y)) ask back
-      refine .inr ⟨.Producer u f,n,fun bs => collect (next bs) make,?_,a,b,?_⟩
-      · simp only [V13_kernelCollectorUsizeVecU8Pair.step,need,bind_tc_ok]
-      · intro v len
-        obtain ⟨t,go,rel⟩ := resume v len
-        refine ⟨.Producer t f,?_,.producer rel⟩
-        simp only [V13_kernelCollectorUsizeVecU8Pair.resume,go,bind_tc_ok]
+  have a : CollectorView (projectLog first id) frontRel := by rw [projectIdentity]; exact producerView
+  have b : CollectorView (projectLog second id) backRel := by rw [projectIdentity]; exact samplerView
+  have h := mappedCollector first second factory id id frontRel backRel f make a b derive
+  rw [show Prod.map (@id X) (@id Y) = id by funext x; cases x; rfl,projectIdentity] at h
+  exact h
 
 open WhirHonestFourRoots (Roots)
 open WhirHonestNativePublic (Trusted)
@@ -91,22 +160,24 @@ local notation "u" => fixed (base r h)
 local notation "jobs" => plans (base r h)
 local notation "room" => space (base r h)
 local notation "task" => WhirHonestQueryPhases.task u jobs r.fields rs
-private def producerProgram :=
+def producerProgram :=
   let profile := fixed (base r h)
   WhirHonestJointHistory.produce profile.base.d profile.base.fuel task
 
 def producerLog := WhirHonestPhaseReplay.log (producerProgram r h rs)
 
-def samplerLog := fun xs : Log =>
+def samplerProgram (xs : Log) :=
   let build := WhirHonestQuerySchedule.build u jobs room task
-  WhirHonestPhaseReplay.log (WhirHonestQuerySchedule.stage u
-    (WhirHonestQueryPhases.derive u (producerProgram r h rs) build xs))
+  WhirHonestQuerySchedule.stage u
+    (WhirHonestQueryPhases.derive u (producerProgram r h rs) build xs)
+
+def samplerLog (xs : Log) := WhirHonestPhaseReplay.log (samplerProgram r h rs xs)
 
 theorem phasesRest : collect (producerLog r h rs) (samplerLog r h rs) =
     WhirHonestNativeRecord.rest r h rs := by
   unfold samplerLog
   simp only [WhirHonestNativeRecord.rest, WhirHonestQueryPhases.trace,
-    WhirHonestQueryPhases.capture, producerLog, producerProgram]
+    WhirHonestQueryPhases.capture, producerLog, samplerProgram, producerProgram]
 
 end
 
