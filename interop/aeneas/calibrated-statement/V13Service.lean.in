@@ -1530,6 +1530,45 @@ theorem capacity (fuel : ℕ) (s : S) (W : ℕ)
   dsimp only at a
   omega
 
+/-- Raw field reads and encoded leaf words in the row traversal of rows::tree.
+The counts include padding. Each row is encoded once before leaf hashing. -/
+def treeWords (divisor : ℕ) (k : Tree) :=
+  let (h,r,w,_) := dimensions k
+  r * (2^h * w / divisor)
+
+def rowWords (divisor installed : ℕ) :=
+  treeWords divisor .Blind + treeWords divisor .Switch +
+    (treeWords divisor .Witness + treeWords divisor .Flags +
+      treeWords divisor .Coefficients + treeWords divisor .Borrows) * installed
+
+theorem rowVolume (installed : ℕ) :
+    rowWords 4 installed = 25192448 + 23648256 * installed ∧
+    rowWords 1 installed = 4 * rowWords 4 installed := by
+  simp only [rowWords,treeWords,shapes.1,shapes.2.1,shapes.2.2.1,shapes.2.2.2.1,
+    shapes.2.2.2.2.1,shapes.2.2.2.2.2]
+  change 25192448 + 23648256 * installed = _ ∧
+    100769792 + 94593024 * installed = 4 * (25192448 + 23648256 * installed)
+  constructor
+  · rfl
+  · omega
+
+/-- Failed registrations and submissions do not reconstruct trees. Both
+initially available slots and prepaid work limit successful installations. -/
+theorem rowBudget (fuel : ℕ) (s : S) (W : ℕ)
+    (paid : bill (run t pads z u m fuel s d).trace ≤ W) :
+    let count := total installs (run t pads z u m fuel s d).trace
+    let budget := 25192448 + 23648256 * min (vacant d) (W/2)
+    rowWords 4 count ≤ budget ∧ rowWords 1 count ≤ 4 * budget := by
+  have slots := slotsConserved t pads z d u m fuel s
+  dsimp only at slots
+  have attemptsBound := installsBound (run t pads z u m fuel s d).trace
+  rw [WhirConcreteV13RustCost.formula] at paid
+  have limit : total installs (run t pads z u m fuel s d).trace ≤ min (vacant d) (W/2) :=
+    le_min (by omega) (by omega)
+  dsimp only
+  rw [(rowVolume _).2,(rowVolume _).1]
+  omega
+
 end
 
 open WhirJointSource (Values)
