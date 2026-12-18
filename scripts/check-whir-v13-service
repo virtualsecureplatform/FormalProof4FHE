@@ -375,7 +375,8 @@ def main():
                        "V13HistogramLookup.lean.in", "V13HistogramStream.lean.in", "V13HistogramTrace.lean.in",
                        "V13TableBins.lean.in", "V13Addresses.lean.in",
                        "V13AddressTrace.lean.in", "V13Weighted.lean.in", "V13WeightedCalls.lean.in",
-                       "V13WeightedModel.lean.in", "V13WeightedTrace.lean.in", "V13WeightedValue.lean.in"))
+                       "V13WeightedModel.lean.in", "V13WeightedTrace.lean.in", "V13WeightedValue.lean.in",
+                       "V13Cross.lean.in", "V13CrossMatrix.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem ([\w.]+)", proof, re.M)]
@@ -493,7 +494,9 @@ def main():
                      "rotationTraceAddress", "switchingTraceAddress", "weightedExact",
                      "switchingUpdate", "rotationUpdate", "paddingUpdate", "weightedRotation",
                      "weightedSwitching", "registeredLookupWork", "capturedLookupReads",
-                     "capturedLookupWork", "multiplicityDotExact", "capturedDiagonal"):
+                     "capturedLookupWork", "multiplicityDotExact", "capturedDiagonal",
+                     "lookupDotExact", "matrixCrossExact", "lookupClaimsExact", "registeredCross",
+                     "capturedCross", "registeredDiagonals"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
