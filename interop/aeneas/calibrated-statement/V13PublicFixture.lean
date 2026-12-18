@@ -35,9 +35,17 @@ def write (path : String) (bs : Input) : IO Unit :=
 def main (args : List String) : IO Unit := do
   let [dir] := args | throw (IO.userError "Expected an output directory")
   write (dir ++ "/public.bin") (TranscriptFrame.encodeMany (front header ++ [frame header body]))
-  write (dir ++ "/front.bin") (TranscriptFrame.encodeMany (front header))
-  write (dir ++ "/contexts.bin") (List.ofFn source ++ List.ofFn finalSource ++
-    (List.ofFn contexts).flatMap List.ofFn)
+  -- Fixed sections between the two key vectors and the statement.
+  let message := frame header body
+  write (dir ++ "/lead.bin") (TranscriptFrame.encodeMany (front header) ++ [1] ++
+    TranscriptFrame.sized message.label ++ TranscriptFrame.littleEndian 8 message.message.length ++
+    [13,4] ++ NativeGoldPbsSetupWire.configCodec.encode header.setup.config ++ [16])
+  write (dir ++ "/middle.bin") (List.ofFn source ++
+    NativePrefixCodec.usize.encode header.setup.br.polynomialSize ++
+    NativePrefixCodec.usize.encode header.setup.br.rounds ++
+    NativeGoldPbsSetupWire.bitsCodec.encode header.setup.br.basisBits ++
+    NativeGoldPbsSetupWire.switchingCodec.encode header.setup.ks.config ++ List.ofFn finalSource ++ [13])
+  write (dir ++ "/roles.bin") (NativeGoldPbsSetupWire.rootsCodec.encode header.contexts)
 
 end PublicFixture
 

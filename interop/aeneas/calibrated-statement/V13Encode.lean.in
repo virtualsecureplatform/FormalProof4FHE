@@ -1,0 +1,259 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+def Writes (run : Vec U8 → Result (Vec U8)) (n : ℕ) (data : Input) : Prop :=
+  data.length = n ∧ ∀ v : Vec U8, v.val.length + n ≤ Usize.max →
+    ∃ z, run v = ok z ∧ octets z.val = octets v.val ++ data
+
+theorem emitBlockExact {N : Usize} (a : Array U8 N) :
+    Writes (fun v => emit_block v a) N.val (octets a.val) := by
+  refine ⟨by rw [octets,List.length_map,Array.length_eq],?_⟩
+  intro v cap
+  obtain ⟨z,run,eq⟩ := appendCursor v (Array.to_slice a)
+    (by change v.val.length + a.val.length ≤ _; rwa [Array.length_eq])
+  exact ⟨z,run,by rw [eq]; simp only [octets,Array.to_slice,List.map_append]⟩
+
+private theorem Writes.seq {r t : Vec U8 → Result (Vec U8)} {n m : ℕ} {a b : Input}
+    (x : Writes r n a) (y : Writes t m b) :
+    Writes (fun v => do let z ← r v; t z) (n+m) (a ++ b) := by
+  refine ⟨by rw [List.length_append,x.1,y.1],?_⟩
+  intro v cap
+  obtain ⟨z,hz,ez⟩ := x.2 v (by omega)
+  have size := congrArg List.length ez
+  rw [octets,List.length_map,List.length_append,octets,List.length_map,x.1] at size
+  obtain ⟨w,hw,ew⟩ := y.2 z (by omega)
+  exact ⟨w,by simp only [hz,bind_tc_ok,hw],by rw [ew,ez,List.append_assoc]⟩
+
+private theorem emitRange {A : Type} {N : Usize} (a : Array A N) (stop : Usize)
+    (bound : stop.val ≤ N.val) (k : ℕ) (encode : A → Input)
+    (body : Vec U8 → Usize → Result (ControlFlow (Vec U8 × Usize) (Vec U8)))
+    (finish : ∀ v i, ¬ i < stop → body v i = ok (done v))
+    (step : ∀ (i j : Usize) (lt : i.val < stop.val) (next : i + 1#usize = ok j),
+      ∃ r, Writes r k (encode (a.val[i.val]'(by rw [Array.length_eq]; omega))) ∧
+        ∀ v z, r v = ok z → body v i = ok (cont (z,j)))
+    (i : Usize) (le : i.val ≤ stop.val) :
+    Writes (fun v => loop (fun (w,p) => body w p) (v,i)) ((stop.val - i.val)*k)
+      (((a.val.take stop.val).drop i.val).flatMap encode) := by
+  have len : (a.val.take stop.val).length = stop.val := by
+    rw [List.length_take,Array.length_eq,Nat.min_eq_left bound]
+  by_cases lt : i.val < stop.val
+  · obtain ⟨j,add,hj⟩ := WP.spec_imp_exists (Usize.add_spec (x := i) (y := 1#usize)
+      (by have lim : stop.val ≤ Usize.max := by scalar_tac
+          change i.val + 1 ≤ _; omega))
+    change j.val = i.val + 1 at hj
+    obtain ⟨r,h,run⟩ := step i j lt add
+    have ih := emitRange a stop bound k encode body finish step j (by omega)
+    have both := h.seq ih
+    rw [List.drop_eq_getElem_cons (by omega : i.val < (a.val.take stop.val).length),
+        List.getElem_take,List.flatMap_cons,← hj,
+        show (stop.val - i.val)*k = k + (stop.val - j.val)*k by
+          rw [show stop.val - i.val = (stop.val - j.val)+1 by omega,Nat.succ_mul,Nat.add_comm]]
+    refine ⟨both.1,?_⟩
+    intro v cap
+    obtain ⟨z,hz,_⟩ := h.2 v (by omega)
+    obtain ⟨w,hw,ew⟩ := both.2 v cap
+    simp only [hz,bind_tc_ok] at hw
+    refine ⟨w,?_,ew⟩
+    dsimp only
+    rw [loop]
+    simp only [run v z hz]
+    exact hw
+  · have endEq : stop.val = i.val := by omega
+    rw [show (a.val.take stop.val).drop i.val = [] from List.drop_eq_nil_of_le (by omega),
+        List.flatMap_nil,endEq,Nat.sub_self,Nat.zero_mul]
+    refine ⟨rfl,fun v _ => ⟨v,?_,(List.append_nil _).symm⟩⟩
+    dsimp only
+    rw [loop]
+    simp only [finish v i (show ¬ i < stop from lt)]
+termination_by stop.val - i.val
+decreasing_by omega
+
+private theorem emitIndex {A : Type} {N : Usize} (a : Array A N) (i : Usize) (lt : i.val < N.val) :
+    Array.index_usize a i = ok (a.val[i.val]'(by rw [Array.length_eq]; exact lt)) := by
+  obtain ⟨x,e,v⟩ := WP.spec_imp_exists
+    (Array.index_usize_spec a i (by rw [Array.length,Array.length_eq]; exact lt))
+  rw [e,v]
+
+def encodedWord (x : U64) : Input := TranscriptFrame.littleEndian 8 x.val
+def encodedRoot (x : Array U8 64#usize) := octets x.val
+
+theorem emitWordsExact {N : Usize} (a : Array U64 N) (i j : Usize)
+    (le : i.val ≤ j.val) (bound : j.val ≤ N.val) :
+    Writes (fun v => emit_words v a i j) ((j.val-i.val)*8)
+      (((a.val.take j.val).drop i.val).flatMap encodedWord) := by
+  refine emitRange a j bound 8 encodedWord (emit_words_loop.body a j) ?_ ?_ i le
+  · intro v x endAt
+    simp only [emit_words_loop.body,ite_eq_right endAt]
+  · intro x y h next
+    let value := a.val[x.val]'(by rw [Array.length_eq]; omega)
+    have emit := emitBlockExact (core.num.U64.to_le_bytes value)
+    rw [word] at emit
+    refine ⟨_,emit,?_⟩
+    intro v z run
+    dsimp only [value] at run
+    simp only [emit_words_loop.body,ite_eq_left (show x < j from h),
+      emitIndex a x (h.trans_le bound),bind_tc_ok,lift,run,next]
+
+theorem emitRootsExact {N : Usize} (a : Array (Array U8 64#usize) N) (i j : Usize)
+    (le : i.val ≤ j.val) (bound : j.val ≤ N.val) :
+    Writes (fun v => emit_roots v a i j) ((j.val-i.val)*64)
+      (((a.val.take j.val).drop i.val).flatMap encodedRoot) := by
+  refine emitRange a j bound 64 encodedRoot (emit_roots_loop.body a j) ?_ ?_ i le
+  · intro v x endAt
+    simp only [emit_roots_loop.body,ite_eq_right endAt]
+  · intro x y h next
+    refine ⟨_,emitBlockExact (a.val[x.val]'(by rw [Array.length_eq]; omega)),?_⟩
+    intro v z run
+    simp only [emit_roots_loop.body,ite_eq_left (show x < j from h),
+      emitIndex a x (h.trans_le bound),bind_tc_ok,run,next]
+
+variable (lead : Array U8 981#usize) (middle : Array U8 144#usize)
+  (contexts : Array U8 1089#usize)
+  (blind : Array (Array U8 64#usize) 16#usize)
+  (switch : Array (Array U8 64#usize) 13#usize)
+  (plan : Array (Array U8 64#usize) 23#usize)
+  (inputs : Array U64 1458#usize) (output : Array U64 729#usize)
+  (accumulator : Array U64 2048#usize)
+
+def publicImage : Input :=
+  octets lead.val ++
+  (((blind.val.take 16).drop 0).flatMap encodedRoot ++
+  (octets middle.val ++
+  (((switch.val.take 13).drop 0).flatMap encodedRoot ++
+  (octets contexts.val ++
+  ([251,216,2] ++
+  (((inputs.val.take 729).drop 0).flatMap encodedWord ++
+  ([251,216,2] ++
+  (((inputs.val.take 1458).drop 729).flatMap encodedWord ++
+  ([251,216,2] ++
+  (((output.val.take 729).drop 0).flatMap encodedWord ++
+  ([17] ++
+  (((plan.val.take 17).drop 0).flatMap encodedRoot ++
+  ([2] ++
+  (((plan.val.take 23).drop 21).flatMap encodedRoot ++
+  ([4] ++
+  (((plan.val.take 21).drop 17).flatMap encodedRoot ++
+  ([251,0,8] ++
+  (((accumulator.val.take 2048).drop 0).flatMap encodedWord))))))))))))))))))
+
+set_option maxRecDepth 8192 in
+theorem publicBytesExact :
+    ∃ z, public_bytes lead middle contexts blind switch plan inputs output accumulator = ok z ∧
+      octets z.val = publicImage lead middle contexts blind switch plan inputs output accumulator ∧
+      z.val.length = 39437 := by
+  have rest18 := (emitWordsExact accumulator 0#usize 2048#usize (by decide) (by decide))
+  have rest17 := (emitBlockExact (Array.make 3#usize [251#u8,0#u8,8#u8])).seq rest18
+  have rest16 := (emitRootsExact plan 17#usize 21#usize (by decide) (by decide)).seq rest17
+  have rest15 := (emitBlockExact (Array.make 1#usize [4#u8])).seq rest16
+  have rest14 := (emitRootsExact plan 21#usize 23#usize (by decide) (by decide)).seq rest15
+  have rest13 := (emitBlockExact (Array.make 1#usize [2#u8])).seq rest14
+  have rest12 := (emitRootsExact plan 0#usize 17#usize (by decide) (by decide)).seq rest13
+  have rest11 := (emitBlockExact (Array.make 1#usize [17#u8])).seq rest12
+  have rest10 := (emitWordsExact output 0#usize 729#usize (by decide) (by decide)).seq rest11
+  have rest9 := (emitBlockExact (Array.make 3#usize [251#u8,216#u8,2#u8])).seq rest10
+  have rest8 := (emitWordsExact inputs 729#usize 1458#usize (by decide) (by decide)).seq rest9
+  have rest7 := (emitBlockExact (Array.make 3#usize [251#u8,216#u8,2#u8])).seq rest8
+  have rest6 := (emitWordsExact inputs 0#usize 729#usize (by decide) (by decide)).seq rest7
+  have rest5 := (emitBlockExact (Array.make 3#usize [251#u8,216#u8,2#u8])).seq rest6
+  have rest4 := (emitBlockExact contexts).seq rest5
+  have rest3 := (emitRootsExact switch 0#usize 13#usize (by decide) (by decide)).seq rest4
+  have rest2 := (emitBlockExact middle).seq rest3
+  have rest1 := (emitRootsExact blind 0#usize 16#usize (by decide) (by decide)).seq rest2
+  have rest0 := (emitBlockExact lead).seq rest1
+  let init := alloc.vec.Vec.with_capacity U8 39437#usize
+  obtain ⟨z,run,bytes⟩ := rest0.2 init (by change 39437 ≤ Usize.max; scalar_tac)
+  rw [show octets init.val = [] from rfl,List.nil_append] at bytes
+  have h := rest0.1
+  rw [← bytes,octets,List.length_map] at h
+  refine ⟨z,?_,?_,h⟩
+  · dsimp only at run
+    exact run
+  · rw [bytes,publicImage]
+    simp only [show (0#usize).val = 0 from rfl,
+      show (16#usize).val = 16 from rfl,
+      show (13#usize).val = 13 from rfl,
+      show (729#usize).val = 729 from rfl,
+      show (1458#usize).val = 1458 from rfl,
+      show (17#usize).val = 17 from rfl,
+      show (21#usize).val = 21 from rfl,
+      show (23#usize).val = 23 from rfl,
+      show (2048#usize).val = 2048 from rfl,
+      show octets (Array.make 3#usize [251#u8,216#u8,2#u8]).val = [251,216,2] from rfl,
+      show octets (Array.make 1#usize [17#u8]).val = [17] from rfl,
+      show octets (Array.make 1#usize [2#u8]).val = [2] from rfl,
+      show octets (Array.make 1#usize [4#u8]).val = [4] from rfl,
+      show octets (Array.make 3#usize [251#u8,0#u8,8#u8]).val = [251,0,8] from rfl]
+
+end
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (total attempts)
+open WhirConcreteV13RustCost (bill)
+open WhirHonestStreamPrice (cap)
+open Aeneas.Std.alloc.vec (Vec)
+variable {n : ℕ}
+
+/-- A call may reject before encoding. Only a submission can build a
+public prefix and it does so at most once, even on later rejection. -/
+inductive PublicEmissions : List (Receipt n) → List (Vec U8) → Prop
+  | nil : PublicEmissions [] []
+  | skip {l outs} (r : Receipt n) : PublicEmissions l outs → PublicEmissions (r :: l) outs
+  | write {l outs out i proof reply checks}
+      (lead middle contexts blind switch plan inputs output accumulator)
+      (run : public_bytes lead middle contexts blind switch plan inputs output accumulator = ok out) :
+      PublicEmissions l outs → PublicEmissions (.submit i proof reply checks :: l) (out :: outs)
+
+theorem publicVolume {l : List (Receipt n)} {outs} (h : PublicEmissions l outs) :
+    (outs.map fun v => v.val.length).sum = 39437 * outs.length ∧
+      outs.length ≤ total attempts l := by
+  induction h with
+  | nil => exact ⟨rfl,le_refl _⟩
+  | skip r _ ih =>
+    refine ⟨ih.1,ih.2.trans ?_⟩
+    simp only [total,List.map_cons,List.sum_cons]
+    omega
+  | write lead middle contexts blind switch plan inputs output accumulator run _ ih =>
+    obtain ⟨_,e,_,size⟩ := publicBytesExact lead middle contexts blind switch plan inputs output accumulator
+    cases Result.ok.inj (e.symm.trans run)
+    simp only [List.map_cons,List.sum_cons,List.length_cons,Nat.mul_succ,total,attempts] at *
+    omega
+
+/-- Charge one additional unit per emitted byte, separate from verifier checks. -/
+theorem publicBudget {l : List (Receipt n)} {outs} (h : PublicEmissions l outs) :
+    bill l + (outs.map fun v => v.val.length).sum ≤
+      2 * l.length + (cap + 39437) * total attempts l := by
+  obtain ⟨volume,count⟩ := publicVolume h
+  rw [volume,Nat.add_mul,← Nat.add_assoc]
+  exact Nat.add_le_add (WhirConcreteV13RustCost.clock l) (Nat.mul_le_mul_left _ count)
+
+end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (total checks attempts)
+open WhirConcreteV13RustCost (bill)
+open WhirHonestStreamPrice (cap)
+
+/-- The existing coarse command bound also covers the prefix bytes.
+The finer bound exhibits their marginal cost separately. -/
+theorem commandsWithPublic {n : ℕ} {l : List (Receipt n)} {outs}
+    (h : PublicEmissions l outs) (W : ℕ) (paid : bill l ≤ W)
+    (bound : total checks l ≤ cap * total attempts l) :
+    serviceCommands l + (outs.map fun v => v.val.length).sum ≤
+      1052699 + W + 2105388 * total installs l + 39437 * total attempts l ∧
+    serviceCommands l + (outs.map fun v => v.val.length).sum ≤ 1052699 + 1052695 * W := by
+  obtain ⟨volume,count⟩ := publicVolume h
+  have base := (commandBudget l W paid bound).1
+  have registered := installsBound l
+  rw [WhirConcreteV13RustCost.formula,cap] at paid
+  rw [volume]
+  constructor <;> omega
+
+end v13_kernel

@@ -1,0 +1,178 @@
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open WhirHonestDecoderWire (Header Body Roots Words front frame wordsCodec)
+open NativeGoldPbsSetupWire (bitsCodec configCodec switchingCodec rootsCodec)
+open NativePrefixCodec (usize)
+open TranscriptFrame (encodeMany sized littleEndian)
+noncomputable section
+
+private theorem vectorAt {A : Type} (c : NativePrefixCodec.Codec A)
+    (v : NativePrefixCodec.Vector A) (n : NativeUsizeMessage.Usize) (len : v.val.length = n.val) :
+    (NativePrefixCodec.vector c).encode v = usize.encode n ++ v.val.flatMap c.encode := by
+  have eq : (⟨v.val.length,v.property⟩ : NativeUsizeMessage.Usize) = n := Fin.ext len
+  change usize.encode ⟨v.val.length,v.property⟩ ++ _ = _
+  rw [eq]
+
+def RootValues (xs : List (Array U8 64#usize)) (r : Roots) :=
+  xs.map encodedRoot = r.val.map List.ofFn
+
+def WordValues (xs : List U64) (ws : List WhirMultiProof.Raw) :=
+  xs.map (fun w => w.bv.toFin) = ws
+
+private theorem RootValues.bytes {xs r} (h : RootValues xs r) :
+    xs.flatMap encodedRoot = r.val.flatMap NativeByteCodec.digest.encode := by
+  exact congrArg List.flatten h
+
+private theorem WordValues.bytes {xs ws} (h : WordValues xs ws) :
+    xs.flatMap encodedWord = ws.flatMap WhirProofBytes.word.encode := by
+  unfold WordValues at h
+  rw [← h,List.flatMap_map]
+  rfl
+
+def layoutLead (h : Header) : Input :=
+  encodeMany (front h) ++ [1] ++ sized WhirHonestDecoderWire.domain ++ littleEndian 8 38469 ++
+    [13,4] ++ configCodec.encode h.setup.config ++ [16]
+
+def layoutMiddle (h : Header) : Input :=
+  List.ofFn h.setup.br.context ++ usize.encode h.setup.br.polynomialSize ++
+    usize.encode h.setup.br.rounds ++ bitsCodec.encode h.setup.br.basisBits ++
+    switchingCodec.encode h.setup.ks.config ++ List.ofFn h.setup.ks.context ++ [13]
+
+variable (lead : Array U8 981#usize) (middle : Array U8 144#usize)
+  (contexts : Array U8 1089#usize)
+  (blind : Array (Array U8 64#usize) 16#usize)
+  (switch : Array (Array U8 64#usize) 13#usize)
+  (plan : Array (Array U8 64#usize) 23#usize)
+  (inputs : Array U64 1458#usize) (output : Array U64 729#usize)
+  (accumulator : Array U64 2048#usize)
+
+variable (h : Header) (b : Body)
+
+structure PublicValues : Prop where
+  preamble : (encodeMany (front h)).length = 884
+  leadEq : octets lead.val = layoutLead h
+  middleEq : octets middle.val = layoutMiddle h
+  contextsEq : octets contexts.val = rootsCodec.encode h.contexts
+  br : RootValues ((blind.val.take 16).drop 0) h.setup.br.roots
+  ks : RootValues ((switch.val.take 13).drop 0) h.setup.ks.roots
+  left : WordValues ((inputs.val.take 729).drop 0) (b.1.leftA.val ++ [b.1.leftB])
+  right : WordValues ((inputs.val.take 1458).drop 729) (b.1.rightA.val ++ [b.1.rightB])
+  result : WordValues ((output.val.take 729).drop 0) (b.1.outputA.val ++ [b.1.outputB])
+  coeff : RootValues ((plan.val.take 17).drop 0) b.2.1
+  sources : RootValues ((plan.val.take 23).drop 21) b.2.2.1
+  rows : RootValues ((plan.val.take 21).drop 17) b.2.2.2.1
+  finalRow : WordValues ((accumulator.val.take 2048).drop 0) b.2.2.2.2.val
+
+private theorem RootValues.size {xs r} (h : RootValues xs r) : r.val.length = xs.length := by
+  simpa only [List.length_map] using congrArg List.length (Eq.symm h)
+
+private theorem WordValues.size {xs ws} (h : WordValues xs ws) : ws.length = xs.length := by
+  simpa only [List.length_map] using congrArg List.length (Eq.symm h)
+
+private theorem payload
+    (m : PublicValues lead middle contexts blind switch plan inputs output accumulator h b) :
+    publicImage lead middle contexts blind switch plan inputs output accumulator =
+      encodeMany (front h) ++ [1] ++ sized WhirHonestDecoderWire.domain ++ littleEndian 8 38469 ++
+      (frame h b).message := by
+  rw [publicImage,m.leadEq,m.middleEq,m.contextsEq,m.br.bytes,m.ks.bytes,
+    m.left.bytes,m.right.bytes,m.result.bytes,m.coeff.bytes,m.sources.bytes,m.rows.bytes,m.finalRow.bytes]
+  simp only [frame,WhirHonestDecoderWire.fixed,WhirHonestDecoderWire.codec,
+    WhirHonestDecoderWire.statementCodec,NativeGoldPbsSetupWire.setupCodec,
+    NativeGoldPbsSetupWire.binaryCodec,NativeGoldPbsSetupWire.keyCodec,
+    NativePrefixCodec.product,NativePrefixCodec.transport,Equiv.symm_symm,
+    NativeGoldPbsSetupWire.statementFields,NativeGoldPbsSetupWire.setupFields,
+    NativeGoldPbsSetupWire.binaryFields,NativeGoldPbsSetupWire.keyFields,Equiv.coe_fn_mk,
+    rootsCodec,wordsCodec]
+  have brLen : h.setup.br.roots.val.length = 16 := by
+    have eq := m.br.size
+    simp only [List.length_drop,List.length_take,Array.length_eq] at eq
+    exact eq
+  have ksLen : h.setup.ks.roots.val.length = 13 := by
+    have eq := m.ks.size
+    simp only [List.length_drop,List.length_take,Array.length_eq] at eq
+    exact eq
+  have leftLen : b.1.leftA.val.length = 728 := by
+    have eq := m.left.size
+    simp only [List.length_drop,List.length_take,Array.length_eq,List.length_append,List.length_cons,List.length_nil] at eq
+    exact Nat.succ.inj eq
+  have rightLen : b.1.rightA.val.length = 728 := by
+    have eq := m.right.size
+    simp only [List.length_drop,List.length_take,Array.length_eq,List.length_append,List.length_cons,List.length_nil] at eq
+    exact Nat.succ.inj eq
+  have resultLen : b.1.outputA.val.length = 728 := by
+    have eq := m.result.size
+    simp only [List.length_drop,List.length_take,Array.length_eq,List.length_append,List.length_cons,List.length_nil] at eq
+    exact Nat.succ.inj eq
+  have coeffLen : b.2.1.val.length = 17 := by
+    have eq := m.coeff.size
+    simp only [List.length_drop,List.length_take,Array.length_eq] at eq
+    exact eq
+  have sourcesLen : b.2.2.1.val.length = 2 := by
+    have eq := m.sources.size
+    simp only [List.length_drop,List.length_take,Array.length_eq] at eq
+    exact eq
+  have rowsLen : b.2.2.2.1.val.length = 4 := by
+    have eq := m.rows.size
+    simp only [List.length_drop,List.length_take,Array.length_eq] at eq
+    exact eq
+  have finalRowLen : b.2.2.2.2.val.length = 2048 := by
+    have eq := m.finalRow.size
+    simp only [List.length_drop,List.length_take,Array.length_eq] at eq
+    exact eq
+  rw [vectorAt NativeByteCodec.digest h.setup.br.roots 16 brLen,
+      vectorAt NativeByteCodec.digest h.setup.ks.roots 13 ksLen,
+      vectorAt WhirProofBytes.word b.1.leftA 728 leftLen,
+      vectorAt WhirProofBytes.word b.1.rightA 728 rightLen,
+      vectorAt WhirProofBytes.word b.1.outputA 728 resultLen,
+      vectorAt NativeByteCodec.digest b.2.1 17 coeffLen,
+      vectorAt NativeByteCodec.digest b.2.2.1 2 sourcesLen,
+      vectorAt NativeByteCodec.digest b.2.2.2.1 4 rowsLen,
+      vectorAt WhirProofBytes.word b.2.2.2.2 2048 finalRowLen]
+  simp only [layoutLead,layoutMiddle,List.flatMap_append,List.flatMap_cons,List.flatMap_nil,
+    List.append_nil,List.append_assoc]
+  rfl
+
+theorem publicFramesExact
+    (m : PublicValues lead middle contexts blind switch plan inputs output accumulator h b) :
+    ∃ z, public_bytes lead middle contexts blind switch plan inputs output accumulator = ok z ∧
+      octets z.val = encodeMany (front h ++ [frame h b]) ∧ z.val.length = 39437 := by
+  obtain ⟨z,run,bytes,len⟩ := publicBytesExact lead middle contexts blind switch plan inputs output accumulator
+  rw [payload _ _ _ _ _ _ _ _ _ h b m] at bytes
+  have count := congrArg List.length bytes
+  have domainLen : WhirHonestDecoderWire.domain.length = 67 := by decide
+  simp only [octets,List.length_map,len,List.length_append,m.preamble,List.length_cons,List.length_nil,
+    sized,TranscriptFrame.littleEndian_length,domainLen] at count
+  have size : (frame h b).message.length = 38469 := by omega
+  refine ⟨z,run,?_,len⟩
+  rw [bytes,WhirAuxFork.concat,encodeMany,encodeMany,List.append_nil,TranscriptFrame.encode]
+  simp only [sized,size,List.append_assoc,List.cons_append,List.nil_append]
+  rfl
+
+open WhirHonestCompleteBinding (frames Envelope body)
+open WhirHonestDecoderPublic (Plan TripleFor bound)
+open WhirAuxFork (Parent)
+open WhirHonestNativeFrames (splitBytes)
+
+/-- Recover the public binding directly from represented fields, including
+the converse for every valid suffix of the registered transcript. -/
+theorem registeredOpening (p : Plan) (t : TripleFor p) (e : Envelope p t)
+    (z : Parent) (s : Slice U8) (input : octets s.val = encodeMany z.prior)
+    (m : PublicValues lead middle contexts blind switch plan inputs output accumulator
+      p.params.header (body p t e.src)) :
+    ∃ out, public_bytes lead middle contexts blind switch plan inputs output accumulator = ok out ∧
+      out.val.length = 39437 ∧
+      (∀ suffix v, open_replay s (alloc.vec.Vec.deref out) = ok (some (suffix,v)) →
+        bound p z t ∧ ∃ rs bs, Opened s (alloc.vec.Vec.deref out) suffix v rs bs ∧
+          z.prior = frames p t e.src ++ splitBytes (rootBlock rs ++ bs)) ∧
+      (∀ rs bs, z.prior = frames p t e.src ++ splitBytes (rootBlock rs ++ bs) →
+        ∃ suffix v, open_replay s (alloc.vec.Vec.deref out) = ok (some (suffix,v)) ∧
+          Opened s (alloc.vec.Vec.deref out) suffix v rs bs) := by
+  obtain ⟨out,run,bytes,len⟩ := publicFramesExact _ _ _ _ _ _ _ _ _ _ _ m
+  exact ⟨out,run,len,
+    fun suffix v => openBoundSound p t e z s (alloc.vec.Vec.deref out) suffix v input bytes,
+    fun rs bs => openBoundComplete p t e z s (alloc.vec.Vec.deref out) rs bs input bytes⟩
+
+end
+end v13_kernel
