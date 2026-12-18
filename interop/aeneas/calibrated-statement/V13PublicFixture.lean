@@ -46,6 +46,9 @@ def main (args : List String) : IO Unit := do
     NativeGoldPbsSetupWire.bitsCodec.encode header.setup.br.basisBits ++
     NativeGoldPbsSetupWire.switchingCodec.encode header.setup.ks.config ++ List.ofFn finalSource ++ [13])
   write (dir ++ "/roles.bin") (NativeGoldPbsSetupWire.rootsCodec.encode header.contexts)
+  let base : NativeTranscript.Transcript := ⟨[],digest 0⟩
+  write (dir ++ "/scalar.bin")
+    (NativeExtensionRequest.prepare (TypedFieldRequest.prepare base .scalar) 4 7).input
 
 end PublicFixture
 
