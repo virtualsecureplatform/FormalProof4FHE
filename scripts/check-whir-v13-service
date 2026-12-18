@@ -31,7 +31,9 @@ def main():
     if rust.count("import Aeneas\n") != 1:
         raise SystemExit("Unexpected Aeneas prelude")
     rust = rust.replace("import Aeneas\n", "import Aeneas.Std\n"
-                        "import FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost\n")
+                        "import FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost\n"
+                        "import FormalProof4FHE.HasteBoots.BlindRotationNTT\n"
+                        "import FormalProof4FHE.HasteBoots.NativeGoldNttInverse\n")
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
@@ -52,7 +54,9 @@ def main():
                      "machineExact", "machineChecked", "liftLeaf", "plainLeaf", "shapes", "switched",
                      "markExact", "borrowExact", "commandBudget", "commitmentCosts",
                      "issueOnce", "slotsConserved", "capacity", "staticSender", "staticAdmission",
-                     "honestRoundtrip", "staticComplete", "staticChecked"):
+                     "honestRoundtrip", "staticComplete", "staticChecked", "rotateExact",
+                     "gadgetExact", "initialExact", "blindProductExact", "switchProductExact",
+                     "planExists", "scalarPBSExact", "evaluateKeyExact", "scalarSound"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -60,7 +64,9 @@ def main():
                       "".join(f"#print axioms {n}\n" for n in names))
     result = subprocess.run(
         [root / "scripts/in-container", "bash", "-euc",
-         'lake build FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost >&2; '
+         'lake build FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost '
+         'FormalProof4FHE.HasteBoots.BlindRotationNTT '
+         'FormalProof4FHE.HasteBoots.NativeGoldNttInverse >&2; '
          'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
          'backend=$(lake env printenv LEAN_PATH); '
          'LEAN_PATH="$project:$backend" lean -DwarningAsError=true "$1"',

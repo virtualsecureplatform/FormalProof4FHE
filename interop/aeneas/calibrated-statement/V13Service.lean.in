@@ -1726,3 +1726,422 @@ theorem staticChecked (t : Trusted) (a : Pads) (p : Pair) (u : Slot)
 
 end
 end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open NativeFields (Goldilocks goldilocksModulus)
+
+theorem inverseExact (e : Usize) (he : e.val < 2048) :
+    ∃ z, inverse_rotation e = ok z ∧ z.val = (2048 - e.val) % 2048 := by
+  have m : (2048#usize).val = 2048 := rfl
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists
+    (Usize.sub_spec (x := 2048#usize) (y := e) (by omega))
+  obtain ⟨z,ez,vz⟩ := WP.spec_imp_exists (Usize.rem_spec d (y := 2048#usize) (by decide))
+  exact ⟨z,by simp only [inverse_rotation,ed,bind_tc_ok,ez],by rw [vz,vd.1,m]⟩
+
+theorem sourceExact (j e : Usize) (hj : j.val < 1024) (he : e.val < 2048) :
+    ∃ k neg, rotation_source j e = ok (k,neg) ∧ k.val < 1024 ∧
+      (k.val + e.val) % 2048 = j.val + (if neg then 1024 else 0) := by
+  have m : (2048#usize).val = 2048 := rfl
+  have n : (1024#usize).val = 1024 := rfl
+  have lim : 3072 ≤ Usize.max := by scalar_tac
+  obtain ⟨a,ea,va⟩ := WP.spec_imp_exists
+    (Usize.add_spec (x := 2048#usize) (y := j) (by omega))
+  obtain ⟨b,eb,vb⟩ := WP.spec_imp_exists (Usize.sub_spec (x := a) (y := e) (by omega))
+  obtain ⟨c,ec,vc⟩ := WP.spec_imp_exists (Usize.rem_spec b (y := 2048#usize) (by decide))
+  obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists (Usize.rem_spec c (y := 1024#usize) (by decide))
+  rw [n] at vk
+  rw [m] at vc
+  refine ⟨k,decide (c ≥ 1024#usize),?_,?_,?_⟩
+  · simp only [rotation_source,ea,eb,ec,ek,bind_tc_ok]
+  · omega
+  · have h : c ≥ 1024#usize ↔ 1024 ≤ c.val := Iff.rfl
+    simp only [decide_eq_true_eq,h]
+    split <;> omega
+
+theorem gadgetExact (x : U64) (b l : Usize) (a : Goldilocks) (hx : x.val = a.val)
+    (shape : (b.val = 8 ∧ l.val < 8) ∨ (b.val = 5 ∧ l.val < 13)) :
+    ∃ y, gadget_digit x b l = ok y ∧ y.val = WhirHonestNativeDigits.digit a b.val l.val := by
+  have small : b.val * l.val < 64 := by
+    rcases shape with ⟨h,_⟩ | ⟨h,_⟩ <;> rw [h] <;> omega
+  have lim : 64 ≤ Usize.max := by scalar_tac
+  obtain ⟨s,es,vs⟩ := WP.spec_imp_exists (Usize.mul_spec (x := b) (y := l) (by omega))
+  obtain ⟨r,er,vr⟩ := WP.spec_imp_exists
+    (U64.ShiftRight_spec (x := x) (y := s) (by omega))
+  have val : r.val = a.val / (2^b.val)^l.val := by
+    change r.bv.toNat = _
+    rw [show r.bv = x.bv >>> s.val from vr.2,BitVec.toNat_ushiftRight,
+      Nat.shiftRight_eq_div_pow,vs,pow_mul,← hx]
+    rfl
+  simp only [gadget_digit,es,er,bind_tc_ok]
+  rcases shape with ⟨h,_⟩ | ⟨h,_⟩
+  · rw [ite_eq_left (show b = 8#usize from UScalar.eq_of_val_eq h)]
+    obtain ⟨y,ey,vy⟩ := WP.spec_imp_exists (U64.rem_spec r (y := 256#u64) (by decide))
+    exact ⟨y,ey,by rw [vy,val,WhirHonestNativeDigits.digit,h]; rfl⟩
+  · have ne : b ≠ 8#usize := by
+      intro eq
+      rw [eq] at h
+      contradiction
+    rw [ite_eq_right ne]
+    obtain ⟨y,ey,vy⟩ := WP.spec_imp_exists (U64.rem_spec r (y := 32#u64) (by decide))
+    exact ⟨y,ey,by rw [vy,val,WhirHonestNativeDigits.digit,h]; rfl⟩
+
+abbrev Polynomial := Fin 1024 → Goldilocks
+
+theorem rotateExact (poly : Polynomial) (j e : Usize) (hj : j.val < 1024) (he : e.val < 2048) :
+    ∃ k neg, rotation_source j e = ok (k,neg) ∧ ∃ hk : k.val < 1024,
+      (if neg then -poly ⟨k.val,hk⟩ else poly ⟨k.val,hk⟩) =
+        NativeBlindRotation.rotate e.val poly ⟨j.val,hj⟩ := by
+  obtain ⟨k,neg,call,hk,target⟩ := sourceExact j e hj he
+  refine ⟨k,neg,call,hk,?_⟩
+  unfold NativeBlindRotation.rotate
+  rw [Finset.sum_eq_single (⟨k.val,hk⟩ : Fin 1024)]
+  · dsimp only
+    cases neg <;> simp only [Bool.false_eq_true,↓reduceIte] at target ⊢ <;>
+      split <;> split <;> first | rfl | omega
+  · intro i _ diff
+    have ne : i.val ≠ k.val := fun h => diff (Fin.ext h)
+    dsimp only
+    cases neg <;> simp only [Bool.false_eq_true,↓reduceIte] at target <;>
+      split <;> split <;> first | rfl | omega
+  · simp
+
+theorem initialExact (body : Goldilocks) (lut : Polynomial) (j e : Usize)
+    (hj : j.val < 1024) (he : e.val = NativePublic.switchScalar 2048 body) :
+    ∃ z k neg, inverse_rotation e = ok z ∧ rotation_source j z = ok (k,neg) ∧
+      ∃ hk : k.val < 1024, ∀ half : Bool,
+        (if half then (if neg then -lut ⟨k.val,hk⟩ else lut ⟨k.val,hk⟩) else 0) =
+          NativePublic.initialAccumulator lut body
+            ⟨(if half then 1024 else 0) + j.val,by split <;> omega⟩ := by
+  have lt : e.val < 2048 := by
+    rw [he]
+    exact NativePublic.roundModulus_lt _ _ _ (by decide)
+  obtain ⟨z,ez,vz⟩ := inverseExact e lt
+  obtain ⟨k,neg,call,hk,rot⟩ := rotateExact lut j z hj (by omega)
+  have heq : z.val = NativePublic.initialRotation (n := 1024) body := by rw [vz,he]; rfl
+  refine ⟨z,k,neg,ez,call,hk,?_⟩
+  intro half
+  rw [rot,heq]
+  cases half
+  · change 0 = _
+    unfold NativePublic.initialAccumulator
+    symm
+    apply Finset.sum_eq_zero
+    intro i _
+    simp only [Bool.false_eq_true,↓reduceIte,Nat.zero_add]
+    split <;> split <;> first | rfl | omega
+  · change NativeBlindRotation.rotate _ _ _ = _
+    unfold NativePublic.initialAccumulator NativeBlindRotation.rotate
+    apply Finset.sum_congr rfl
+    intro i _
+    simp only [↓reduceIte]
+    split <;> split <;> split <;> first | rfl | omega
+
+def wordIndex (i : ℕ) (h : i < 2048) : Usize :=
+  Usize.ofNatCore i (by
+    have m : 2048 ≤ Usize.max := by scalar_tac
+    simp only [Usize.max,Usize.numBits] at m
+    omega)
+
+theorem indexVal (i : ℕ) (h : i < 2048) : (wordIndex i h).val = i :=
+  Usize.ofNatCore_val_eq _
+
+def laneDigit (poly : Polynomial) (b i : Usize) (j : Fin 1024) : Goldilocks :=
+  match gadget_digit (encodeWord (poly j)) b i with
+  | .ok y => y.val
+  | _ => 0
+
+theorem laneExact {n : ℕ} (poly : Polynomial) (b i : Usize) (level : Fin n)
+    (atLevel : i.val = level.val) (dims : (b.val = 8 ∧ n = 8) ∨ (b.val = 5 ∧ n = 13)) :
+    laneDigit poly b i = NativeBlindRotation.digit b.val level poly := by
+  funext j
+  obtain ⟨y,call,eq⟩ := gadgetExact (encodeWord (poly j)) b i (poly j)
+    (by rw [encodeWord,U64.ofNatCore_val_eq]) (by omega)
+  simp only [laneDigit,call,eq,WhirHonestNativeDigits.digit,atLevel,NativeBlindRotation.digit]
+
+open NativeNTTRoots (goldilocksMain goldilocksMain_primitive)
+open NativeGoldNttInverse (encode encode_len encode_read)
+open ConcreteNTTGoldTable (Table newTable)
+open WhirVirtualNTT (rootWord baseInverse)
+open NativeBlindRotation (Cipher Control)
+open NativeGoldNttMeaning (view)
+
+def forwardMap := BlindRotationNTT.transform (q := goldilocksModulus) 10 goldilocksMain
+
+variable {tab : Table} (built : newTable 10 = .created tab)
+
+def scalarForward (x : Polynomial) : Polynomial :=
+  let buf := NativeGoldNtt.depthFirst 10 0 0
+    (NativeGoldNtt.twiddles 10 (rootWord tab built)) (encode (n := 10) x)
+  fun i => view buf i.val
+
+def scalarInverse (t : Table) (x : Polynomial) : Polynomial :=
+  let buf := NativeGoldNttInverse.run 10 t (encode (n := 10) x)
+  fun i => view buf i.val
+
+theorem forwardMapExact (x : Polynomial) : scalarForward built x = forwardMap x := by
+  have eq := NativeGoldNttMeaning.depthFirst_value 10 (rootWord tab built)
+    (encode (n := 10) x) (encode_len _)
+  have vr : NativeGoldSolinas.value (rootWord tab built) = (tab.root.val : Goldilocks) := rfl
+  have read : (fun i : Fin (2^10) => view (encode (n := 10) x) i.val) = x :=
+    funext (encode_read _)
+  rw [vr,read,NTTButterfly.negacyclic_evaluation _ _ (ConcreteNTTGoldTable.root_primitive _ _ built),
+    (ConcreteNTTGoldTable.calibrated_root_words tab).2.2 built] at eq
+  have result := congrArg (List.map NativeGoldNttInverse.word) eq
+  have undo : NativeGoldNttInverse.word ∘ NativeGoldSolinas.value = id :=
+    funext NativeGoldNttInverse.word_value
+  rw [List.map_map,undo,List.map_id,List.map_ofFn] at result
+  change _ = encode (n := 10) (forwardMap x) at result
+  funext i
+  exact (congrArg (fun buf => view buf i.val) result).trans
+    (encode_read (n := 10) (forwardMap x) i)
+
+include built in
+theorem inverseMapExact (x : Polynomial) : scalarInverse tab (forwardMap x) = x := by
+  have eq : scalarForward built (baseInverse (l := 10) tab (forwardMap x)) = forwardMap x := by
+    funext i
+    exact (congrArg (fun buf => view buf i.val)
+      (NativeGoldNttInverse.preimage built (forwardMap x))).trans
+        (encode_read (n := 10) (forwardMap x) i)
+  rw [forwardMapExact] at eq
+  have back := BlindRotationNTT.transform_injective 10 goldilocksMain goldilocksMain_primitive eq
+  funext i
+  have inv := NativeGoldNttInverse.inverse_exact built (forwardMap x)
+  rw [back] at inv
+  exact (congrArg (fun buf => view buf i.val) inv).trans (encode_read (n := 10) x i)
+
+abbrev Acc := Cipher goldilocksModulus 1024
+abbrev BlindKey := Control goldilocksModulus 1024 8
+abbrev SwitchKey := NativeKeySwitch.Key goldilocksModulus 1024 13
+
+def blindProduct (key : BlindKey) (x : Acc) : Acc := fun half =>
+  scalarInverse tab (∑ src : Bool, ∑ i : Fin 8,
+    scalarForward built (laneDigit (x src) 8#usize (wordIndex i.val (by omega))) *
+    scalarForward built (key src i half))
+
+def switchProduct (key : SwitchKey) (mask : Polynomial) : Acc := fun half =>
+  scalarInverse tab (∑ i : Fin 13,
+    scalarForward built (laneDigit (-mask) 5#usize (wordIndex i.val (by omega))) *
+    scalarForward built (key i half))
+
+theorem blindProductExact (key : BlindKey) (x : Acc) :
+    blindProduct built key x = NativeBlindRotation.externalProduct 8 key x := by
+  funext half
+  have digit (src : Bool) (i : Fin 8) :
+      laneDigit (x src) 8#usize (wordIndex i.val (by omega)) =
+        NativeBlindRotation.digit 8 i (x src) :=
+    laneExact (x src) 8#usize _ i (indexVal _ _) (Or.inl ⟨rfl,rfl⟩)
+  simp only [blindProduct,digit,forwardMapExact]
+  have eq := BlindRotationNTT.externalProduct_transform 10 goldilocksMain
+    goldilocksMain_primitive 8 key x half
+  unfold forwardMap
+  rw [← eq]
+  exact inverseMapExact built _
+
+theorem switchProductExact (key : SwitchKey) (mask : Polynomial) :
+    switchProduct built key mask = CanonicalKeySwitch.increment 5 key mask := by
+  funext half
+  have digit (i : Fin 13) :
+      laneDigit (-mask) 5#usize (wordIndex i.val (by omega)) =
+        NativeBlindRotation.digit 5 i (-mask) :=
+    laneExact (-mask) 5#usize _ i (indexVal _ _) (Or.inr ⟨rfl,rfl⟩)
+  have eq : forwardMap (CanonicalKeySwitch.increment 5 key mask half) =
+      ∑ i : Fin 13, forwardMap (NativeBlindRotation.digit 5 i (-mask)) * forwardMap (key i half) := by
+    have sum : CanonicalKeySwitch.increment 5 key mask half =
+        ∑ i : Fin 13, NativeBlindRotation.mul (NativeBlindRotation.digit 5 i (-mask)) (key i half) := by
+      funext j
+      simp only [CanonicalKeySwitch.increment,Finset.sum_apply]
+    rw [sum,map_sum]
+    exact Finset.sum_congr rfl fun i _ =>
+      BlindRotationNTT.transform_mul 10 goldilocksMain goldilocksMain_primitive _ _
+  simp only [switchProduct,digit,forwardMapExact]
+  rw [← eq]
+  exact inverseMapExact built _
+
+def readSigned (p : Polynomial) (j : Fin 1024) (e : Usize) : Goldilocks :=
+  match rotation_source (wordIndex j.val (by omega)) e with
+  | .ok (k,neg) =>
+    if hk : k.val < 1024 then
+      if neg then -p ⟨k.val,hk⟩ else p ⟨k.val,hk⟩
+    else 0
+  | _ => 0
+
+theorem signedExact (p : Polynomial) (e : Usize) (he : e.val < 2048) :
+    (fun j => readSigned p j e) = NativeBlindRotation.rotate e.val p := by
+  funext j
+  obtain ⟨k,neg,call,hk,h⟩ := rotateExact p (wordIndex j.val (by omega)) e
+    (by rw [indexVal]; exact j.isLt) he
+  simp only [readSigned,call,dite_eq_left hk]
+  exact h.trans (congrArg (NativeBlindRotation.rotate e.val p) (Fin.ext (indexVal j.val (by omega))))
+
+def angle (x : Goldilocks) : Usize :=
+  match rotation (encodeWord x) with
+  | .ok v => UScalar.cast .Usize v
+  | _ => 0#usize
+
+theorem angleExact (x : Goldilocks) :
+    (angle x).val = NativePublic.switchScalar 2048 x := by
+  obtain ⟨v,call,h⟩ := switched (encodeWord x)
+  rw [encodeWord,U64.ofNatCore_val_eq] at h
+  have lt : v.val < 2048 := h.trans_lt (NativePublic.roundModulus_lt _ _ _ (by decide))
+  have lim : 2048 ≤ Usize.max := by scalar_tac
+  simp only [Usize.max,Usize.numBits] at lim
+  simp only [angle,call,UScalar.cast_val_eq,Nat.mod_eq_of_lt
+    (show v.val < 2 ^ UScalarTy.Usize.numBits by omega)]
+  exact h
+
+def startAcc (body : Goldilocks) : Acc := fun half j =>
+  if half then
+    match inverse_rotation (angle body) with
+    | .ok e => readSigned (NativePublic.nandLut 1) j e
+    | _ => 0
+  else 0
+
+theorem startExact (p : Pair) :
+    startAcc (p.1.body + p.2.body) =
+      NativePBS.initial (NativePublic.frontend (n := 1024) 1 p.1 p.2) := by
+  funext half j
+  let x := p.1.body + p.2.body
+  obtain ⟨z,k,neg,inv,call,hk,h⟩ := initialExact x (NativePublic.nandLut 1)
+    (wordIndex j.val (by omega)) (angle x) (by rw [indexVal]; exact j.isLt) (angleExact x)
+  change startAcc x half j = _
+  simp only [startAcc,inv,readSigned,call,dite_eq_left hk]
+  refine (h half).trans ?_
+  apply congrArg (NativePublic.initialAccumulator (n := 1024) (NativePublic.nandLut 1) x)
+  apply Fin.ext
+  simp only [indexVal]
+
+open WhirConcreteV13Key (Key)
+
+def accumulatorStep (key : Key) (p : Pair) (acc : Acc) (i : Fin 728) : Acc :=
+  let e := angle (p.1.mask i + p.2.mask i)
+  let delta : Acc := fun h j => readSigned (acc h) j e - acc h j
+  acc + blindProduct built (key.blind i) delta
+
+def controlAt (key : Key) (p : Pair) (i : Fin 728) :=
+  (key.blind i,NativePublic.switchScalar 2048 (p.1.mask i + p.2.mask i))
+
+theorem accumulatorExact (key : Key) (p : Pair) (acc : Acc) (is : List (Fin 728)) :
+    is.foldl (accumulatorStep built key p) acc =
+      NativeBlindRotation.run 8 (is.map (controlAt key p)) acc := by
+  induction is generalizing acc with
+  | nil => rfl
+  | cons i rest ih =>
+    rw [List.foldl_cons,ih,List.map_cons,NativeBlindRotation.run]
+    apply congrArg (NativeBlindRotation.run 8 _)
+    let x := p.1.mask i + p.2.mask i
+    have lt : (angle x).val < 2048 := by
+      rw [angleExact]
+      exact NativePublic.roundModulus_lt _ _ _ (by decide)
+    have d : (fun h j => readSigned (acc h) j (angle x) - acc h j : Acc) =
+        (fun h => NativeBlindRotation.rotate (NativePublic.switchScalar 2048 x) (acc h)) - acc := by
+      funext h j
+      have eq := signedExact (acc h) (angle x) lt
+      rw [angleExact] at eq
+      exact congrArg (· - acc h j) (congrFun eq j)
+    change acc + blindProduct built (key.blind i)
+      (fun h j => readSigned (acc h) j (angle x) - acc h j) = _
+    rw [blindProductExact,d]
+    rfl
+
+def finalExtract (key : SwitchKey) (acc : Acc) : NativePublic.Ciphertext goldilocksModulus 728 :=
+  let inc := switchProduct built key (acc false)
+  ⟨fun i => if _h : i.val = 0 then inc false 0 else
+     -inc false ⟨1024-i.val,by omega⟩,
+   acc true 0 + (goldilocksModulus / 8 : ℕ) + inc true 0⟩
+
+theorem finalExact (key : SwitchKey) (acc : Acc) :
+    finalExtract built key acc =
+      NativeKeySwitch.extract (by decide : 728 ≤ 1024)
+        (CanonicalKeySwitch.switch 5 key (NativePBS.bias acc)) := by
+  simp only [finalExtract,switchProductExact]
+  have mask : NativePBS.bias acc false = acc false := rfl
+  simp only [NativeKeySwitch.extract,CanonicalKeySwitch.switch,mask]
+  apply congrArg₂ NativePublic.Ciphertext.mk
+  · funext i
+    simp only [Pi.add_apply,NativeKeySwitch.initial,Bool.false_and,Bool.false_eq_true,
+      ↓reduceIte,zero_add]
+    rfl
+  · rfl
+
+def scalarPBS (key : Key) (p : Pair) :=
+  let acc := (List.finRange 728).foldl (accumulatorStep built key p)
+    (startAcc (p.1.body + p.2.body))
+  finalExtract built key.switching acc
+
+theorem scalarPBSExact (key : Key) (p : Pair) :
+    scalarPBS built key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p := by
+  unfold scalarPBS
+  rw [finalExact,accumulatorExact,startExact,← List.ofFn_eq_map]
+  rfl
+
+private theorem buildTable (l answer : ℕ) (size : 16 ≤ 2^l)
+    (search : ConcreteNTTWordRootConstruction.construct NativeFields.goldilocksModulus l =
+      .root answer) : ∃ t, ConcreteNTTGoldTable.newTable l = .created t := by
+  let modulus := ConcreteNTTPlanRootPowers.goldilocksDivisor
+  have valid : 1 < modulus.val := by decide
+  let state := ConcreteNTTDiv64Initialization.buildState modulus valid
+  have initialized : ConcreteNTTDiv64Initialization.new modulus = .initialized state := by
+    simp only [ConcreteNTTDiv64Initialization.new,dite_eq_left valid]
+    rfl
+  have correct := ConcreteNTTDiv64Initialization.initialize_correct modulus valid
+  have domain : 3 ≤ state.divisor.val := by change 3 ≤ NativeFields.goldilocksModulus; decide
+  have known := ConcreteNTTInitializedRootConstruction.construct_eq state correct l domain
+  change ConcreteNTTInitializedRootConstruction.construct state l =
+    ConcreteNTTWordRootConstruction.construct NativeFields.goldilocksModulus l at known
+  rw [search] at known
+  have bound := ConcreteNTTWordRootConstruction.construct_root_lt state.divisor.val l answer
+    domain state.divisor.isLt search
+  have canonical : (ConcreteNTTInitializedSearch.word answer).val < state.divisor.val := by
+    rw [ConcreteNTTInitializedSearch.word_value answer (bound.trans state.divisor.isLt)]
+    exact bound
+  obtain ⟨powers,built,_,_⟩ := ConcreteNTTRootPowerArray.build_correct state correct
+    (2 * 2^l) (ConcreteNTTInitializedSearch.word answer) (by omega) canonical
+  have prepared : ∃ t, ConcreteNTTPlanRootPowers.goldilocks l = .prepared t := by
+    unfold ConcreteNTTPlanRootPowers.goldilocks
+    rw [initialized]
+    simp only [ite_eq_right (Nat.not_lt.mpr size),ConcreteNTTPlanRootPowers.goldilocks_prime_gate,
+      ConcreteNTTPlanRootPowers.finish,known,built]
+    exact ⟨_,rfl⟩
+  obtain ⟨t,ht⟩ := prepared
+  obtain ⟨tables,ready,_⟩ := ConcreteNTTConstructedTwiddles.goldilocks_after_prefix l t ht
+  simp only [ConcreteNTTGoldTable.newTable,ConcreteNTTGoldPlan.goldilocks,
+    ConcreteNTTConstructedTwiddles.goldilocks,ht,ready]
+  exact ⟨_,rfl⟩
+
+theorem planExists : ∃ t, ConcreteNTTGoldTable.newTable 10 = .created t :=
+  buildTable 10 455906449640507599 (by decide) (by decide +kernel)
+
+/-- Successful scalar plan construction fixes the table uniquely. -/
+def evaluateKey (key : Key) (p : Pair) :=
+  scalarPBS (Classical.choose_spec planExists) key p
+
+theorem evaluateKeyExact (key : Key) (p : Pair) :
+    evaluateKey key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p :=
+  scalarPBSExact (Classical.choose_spec planExists) key p
+
+theorem scalarSound (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
+    (packet : WhirMultiRegistration.Public) (q : Request)
+    (good : WhirDynamicLifetime.valid t config u (some (job a p,s,packet)) (.submit q))
+    (yes : WhirDynamicGame.decideReply t config u (some (job a p,s,packet)) (.submit q) =
+      WhirDynamicScript.bit true) :
+    q.table.design.claim = WhirDynamicBinding.statement t (job a p) (evaluateKey t.key p) := by
+  rw [evaluateKeyExact]
+  exact WhirConcreteV13Protocol.sound t u (job a p) s packet q good yes
+
+end
+end v13_kernel
