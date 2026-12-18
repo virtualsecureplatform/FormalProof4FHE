@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Term Terms scaled block joined)
+open WhirStageWeights (Fits usable dense packed blind)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirStageWeights (auxCols gateCols weights fits_append fits_scaled fits_block fits_joined)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit book)
+
+def factorStage {α : Type} (gs : Slice lanes.Gate) (table : EqWords)
+    (ledger eval sum gate : SparseWords) (root : Four) (u v : PackedWords)
+    (next : PackedWords → PackedWords → Result (Option α)) : Result (Option α) := do
+  let some (x,y,d) ← lanes.factor_columns gs table | ok none
+  let prod ← lanes.product_column table
+  packedStage (Array.make 6#usize [ledger,x,y,d,eval,sum])
+    (Array.make 2#usize [gate,prod]) root u v next
+
+private theorem sixTerms (f : Fin 6 → Terms) :
+    List.ofFn f = [f 0,f 1,f 2,f 3,f 4,f 5] := by
+  simp only [List.ofFn_succ,List.ofFn_zero]
+  rfl
+
+private theorem twoTerms (f : Fin 2 → Terms) :
+    List.ofFn f = [f 0,f 1] := by
+  simp only [List.ofFn_succ,List.ofFn_zero]
+  rfl
+
+theorem factorStageExact {α : Type} {n m : ℕ} (c : Circuit n m 11) (a : Memory)
+    (lin : K) (r : Fin 11 → K) (rho : K) (z : Fin 11 → K) (root : K)
+    (other : WhirStageWeights.Other) (gs : Slice lanes.Gate) (scratch table : EqWords)
+    (rep : GatesRep c gs) (room : FactorRoom c z)
+    (sharedTable : lanes.gate_weights (gatePoints z) scratch = ok table)
+    (ledger eval sum gate : SparseWords) (u v : PackedWords)
+    (next : PackedWords → PackedWords → Result (Option α)) :
+    let t := WhirHonestBatch.endData c a lin r rho z
+    let left := auxCols (book c) t lin
+    let right := gateCols (book c) t lin
+    let ws := weights (book c) t other lin root
+    sparseTerms ledger = left 0 → sparseTerms eval = left 4 → sparseTerms sum = left 5 →
+    sparseTerms gate = right 0 →
+    factorStage gs table ledger eval sum gate (bankCell root) u v next =
+      next (lookupWeights (ws 0)) (lookupWeights (ws 3)) := by
+  intro t left right ws hl he hs hg
+  obtain ⟨_,out,run,_,_,valid⟩ := gateWeightsExact z scratch
+  rw [sharedTable] at run
+  cases run
+  obtain ⟨x,y,d,_,factors,_,_,hx,hy,hd⟩ := factorColumnsExact c z gs table rep valid room
+  obtain ⟨prod,product,_,hp⟩ := productColumnExact table z valid
+  simp only [factorStage,factors,product,bind_tc_ok]
+  apply (packedStageExact c a lin r rho z root other _ _ u v next ?_ ?_).2.2
+  · change [sparseTerms ledger,sparseTerms x,sparseTerms y,sparseTerms d,sparseTerms eval,
+      sparseTerms sum] = List.ofFn left
+    rw [sixTerms,hl,hx,hy,hd,he,hs]
+    rfl
+  · change [sparseTerms gate,sparseTerms prod] = List.ofFn right
+    rw [twoTerms,hg,hp]
+    have same : joined (productTerms z) = right 1 := by
+      unfold right gateCols
+      rw [show (1 : Fin 2) = Fin.succ (0 : Fin 1) from rfl,Fin.cons_succ]
+      simp only [t,WhirHonestBatch.endData,WhirGateLayout.terminal,WhirGateLayout.weighted,
+        WhirGateLoop.result,WhirHonestBatch.batch]
+      exact congrArg (joined (s := 2^11)) (show productTerms z =
+        (fun j : Fin (2^11) => scaled (WhirGateLayout.eqTable z j.val) (WhirGateLayout.coeffs 0 j)) from rfl)
+    rw [same]
+
+end
+end v13_kernel
