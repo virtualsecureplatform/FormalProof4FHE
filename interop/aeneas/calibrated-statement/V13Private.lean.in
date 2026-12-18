@@ -1,0 +1,367 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeFields (Goldilocks goldilocksModulus)
+open CanonicalByteSampler (byteCount bits runPrefix)
+open CanonicalByteMask (Bytes masked)
+open CanonicalCoefficientVector (program value)
+open OracleComp
+open lift_budget
+noncomputable section
+
+abbrev PrivateChunk := Bytes (byteCount goldilocksModulus)
+abbrev PrivateResult (n : ℕ) := CanonicalCoefficientVector.Result goldilocksModulus n
+
+def privateCandidate (raw : PrivateChunk) : U64 :=
+  U64.ofNatCore (masked (bits goldilocksModulus) raw) (by
+    rw [CanonicalByteMask.masked_eq_mod]
+    exact (Nat.mod_lt _ (by positivity)).trans_le (by decide +kernel))
+
+theorem privateDecode (raw : PrivateChunk) :
+    (privateCandidate raw).val = CanonicalByteMask.decode raw := by
+  rw [privateCandidate,U64.ofNatCore_val_eq,CanonicalByteMask.masked_eq_mod,
+    Nat.mod_eq_of_lt (show CanonicalByteMask.decode raw < 2 ^ bits goldilocksModulus from CanonicalByteMask.decode_lt raw)]
+
+variable {S : Type} (m : lanes.PrivateWords S)
+
+/-- Every entry consumes exactly one call, including discarded candidates. -/
+inductive PrivateDraws : S → List PrivateChunk → S → Prop
+  | nil (s : S) : PrivateDraws s [] s
+  | cons {s u t raw tail} (read : m.word s = ok (privateCandidate raw,u))
+      (rest : PrivateDraws u tail t) : PrivateDraws s (raw :: tail) t
+
+private theorem splitPrivate {s t : S} (xs ys : List PrivateChunk)
+    (calls : PrivateDraws m s (xs ++ ys) t) :
+    ∃ u, PrivateDraws m s xs u ∧ PrivateDraws m u ys t := by
+  induction xs generalizing s with
+  | nil => exact ⟨s,.nil _,calls⟩
+  | cons x xs ih =>
+    cases calls with
+    | cons read rest =>
+      obtain ⟨u,l,r⟩ := ih rest
+      exact ⟨u,.cons read l,r⟩
+
+theorem privateWordExact {s t : S} (fuel : ℕ) (left : Usize) (eq : left.val = fuel)
+    (res : RejectionSampling.Result PrivateChunk)
+    (hit : res ∈ support (runPrefix goldilocksModulus fuel))
+    (calls : PrivateDraws m s res.2 t) :
+    lanes.private_word_loop m s left = ok (res.1.map privateCandidate,t) := by
+  induction fuel generalizing s left res with
+  | zero =>
+    simp only [runPrefix,support_pure,Set.mem_singleton_iff] at hit
+    subst res
+    cases calls
+    have z : left = 0#usize := UScalar.eq_of_val_eq eq
+    unfold lanes.private_word_loop
+    rw [loop]
+    simp only [lanes.private_word_loop.body,z,bne_self_eq_false,Bool.false_eq_true,
+      ite_false,Option.map_none]
+  | succ n ih =>
+    have nz : left ≠ 0#usize := by
+      intro e
+      rw [e] at eq
+      exact Nat.succ_ne_zero n eq.symm
+    simp only [runPrefix,support_bind,Set.mem_iUnion] at hit
+    obtain ⟨raw,_,branch⟩ := hit
+    have accept : privateCandidate raw < 18446744069414584321#u64 ↔
+        masked (bits goldilocksModulus) raw < goldilocksModulus := by
+      change (privateCandidate raw).val < goldilocksModulus ↔ _
+      rw [privateCandidate,U64.ofNatCore_val_eq]
+    by_cases good : masked (bits goldilocksModulus) raw < goldilocksModulus
+    · simp only [good,ite_true,support_pure,Set.mem_singleton_iff] at branch
+      subst res
+      cases calls with
+      | cons read rest =>
+        cases rest
+        unfold lanes.private_word_loop
+        rw [loop]
+        simp only [lanes.private_word_loop.body,bne_iff_ne.mpr nz,ite_true,read,
+          bind_tc_ok,ite_eq_left (accept.mpr good),Option.map_some]
+    · simp only [good,ite_false,support_map,Set.mem_image] at branch
+      obtain ⟨tail,reached,rfl⟩ := branch
+      cases calls with
+      | cons read rest =>
+        obtain ⟨k,ek,vk,_⟩ := WP.spec_imp_exists
+          (Usize.sub_spec (x := left) (y := 1#usize) (by change 1 ≤ left.val; omega))
+        change k.val = left.val-1 at vk
+        unfold lanes.private_word_loop
+        rw [loop]
+        simp only [lanes.private_word_loop.body,bne_iff_ne.mpr nz,ite_true,read,
+          bind_tc_ok,ite_eq_right (mt accept.mp good),ek]
+        exact ih k (by omega) tail reached rest
+
+variable {N : Usize}
+
+private theorem privateLoop {s t : S} (count : ℕ) (res : PrivateResult count)
+    (hit : res ∈ support (program goldilocksModulus 6 count))
+    (calls : PrivateDraws m s res.chunks t) (v : Array U64 N) (i : Usize)
+    (room : i.val + count = N.val) :
+    ∃ out, lanes.fill_private_loop m s v i = ok (res.values.isSome,t,out) ∧
+      (∀ j < i.val, laneAt out j = laneAt v j) ∧
+      ∀ values, res.values = some values → ∀ j : Fin count,
+        laneAt out (i.val+j.val) = encodeWord (values j) := by
+  induction count generalizing s v i with
+  | zero =>
+    simp only [program,support_pure,Set.mem_singleton_iff] at hit
+    subst res
+    cases calls
+    have stop : ¬ i < N := by change ¬ i.val < N.val; omega
+    refine ⟨v,?_,fun _ _ => rfl,fun _ _ j => Fin.elim0 j⟩
+    unfold lanes.fill_private_loop
+    rw [loop]
+    simp only [lanes.fill_private_loop.body,ite_eq_right stop,Option.isSome_some]
+  | succ n ih =>
+    have lt : i.val < N.val := by omega
+    simp only [program,support_bind,Set.mem_iUnion] at hit
+    obtain ⟨first,reached,branch⟩ := hit
+    cases tag : first.1 with
+    | none =>
+      simp only [tag,support_pure,Set.mem_singleton_iff] at branch
+      subst res
+      have read := privateWordExact m 6 6#usize rfl first reached calls
+      rw [tag,Option.map_none] at read
+      refine ⟨v,?_,fun _ _ => rfl,fun _ eq => by cases eq⟩
+      unfold lanes.fill_private_loop
+      rw [loop]
+      simp only [lanes.fill_private_loop.body,ite_eq_left (show i < N from lt),
+        lanes.private_word,read,bind_tc_ok,Option.isSome_none]
+    | some raw =>
+      simp only [tag,support_map,Set.mem_image] at branch
+      obtain ⟨tail,supported,rfl⟩ := branch
+      obtain ⟨u,front,rest⟩ := splitPrivate m first.2 tail.chunks calls
+      have read := privateWordExact m 6 6#usize rfl first reached front
+      rw [tag,Option.map_some] at read
+      have fit : i.val < v.val.length := by rw [Array.length_eq]; exact lt
+      obtain ⟨w,ew,rfl⟩ := WP.spec_imp_exists (Array.update_spec v i (privateCandidate raw) fit)
+      have bound : N.val ≤ Usize.max := by scalar_tac
+      obtain ⟨next,en,vn⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+      change next.val = i.val+1 at vn
+      obtain ⟨out,run,keep,post⟩ := ih tail supported rest (v.set i (privateCandidate raw)) next (by omega)
+      refine ⟨out,?_,?_,?_⟩
+      · unfold lanes.fill_private_loop
+        rw [loop]
+        simp only [lanes.fill_private_loop.body,ite_eq_left (show i < N from lt),
+          lanes.private_word,read,bind_tc_ok,ew,en,CanonicalCoefficientVector.cons,
+          Option.isSome_map]
+        exact run
+      · intro j hj
+        rw [keep j (by omega),laneAt,Array.set_val_eq,List.getElem?_set,ite_eq_right (by omega)]
+        rfl
+      intro values eq
+      change Option.map _ tail.values = some values at eq
+      obtain ⟨vs,hvs,rfl⟩ := Option.map_eq_some_iff.mp eq
+      intro j
+      refine Fin.cases ?_ (fun k => ?_) j
+      · simp only [Fin.val_zero,Nat.add_zero,Fin.cons_zero]
+        rw [keep i.val (by omega),laneAt,Array.set_val_eq,List.getElem?_set,ite_eq_left rfl,
+          ite_eq_left fit,Option.getD_some]
+        apply UScalar.eq_of_val_eq
+        rw [privateCandidate,U64.ofNatCore_val_eq,encodeWord,U64.ofNatCore_val_eq,
+          value,ZMod.val_natCast,Nat.mod_eq_of_lt
+            (CanonicalByteSampler.returned_canonical _ _ first reached raw tag)]
+      · rw [Fin.cons_succ,show i.val+k.succ.val = next.val+k.val by simp; omega]
+        exact post vs hvs k
+
+theorem privateFillExact {s t : S} (res : PrivateResult N.val)
+    (hit : res ∈ support (program goldilocksModulus 6 N.val))
+    (calls : PrivateDraws m s res.chunks t) (v : Array U64 N) :
+    res.chunks.length ≤ N.val*6 ∧
+    ∃ out, lanes.fill_private m s v = ok (res.values.isSome,t,out) ∧
+      ∀ values, res.values = some values → ∀ j : Fin N.val,
+        laneAt out j.val = encodeWord (values j) := by
+  refine ⟨CoefficientTraceWork.chunks_le _ _ _ res hit,?_⟩
+  obtain ⟨out,run,_,post⟩ := privateLoop m _ res hit calls v 0#usize (Nat.zero_add _)
+  refine ⟨out,run,?_⟩
+  intro values eq j
+  simpa only [show (0#usize).val = 0 by rfl,Nat.zero_add] using post values eq j
+
+def privateTape : lanes.PrivateWords (List PrivateChunk) where
+  word
+    | [] => fail .panic
+    | x :: xs => ok (privateCandidate x,xs)
+
+theorem privateTapeDraws (xs suffix : List PrivateChunk) :
+    PrivateDraws privateTape (xs ++ suffix) xs suffix := by
+  induction xs with
+  | nil => exact .nil _
+  | cons _ _ ih => exact .cons rfl ih
+
+def privateOutput (v : Array U64 N) (xs : List PrivateChunk) : Option (Fin N.val → Goldilocks) :=
+  match lanes.fill_private privateTape xs v with
+  | .ok (true,_,out) => some (fun i => laneField (laneAt out i.val))
+  | _ => none
+
+theorem privateOutputExact (v : Array U64 N) (res : PrivateResult N.val)
+    (hit : res ∈ support (program goldilocksModulus 6 N.val)) (suffix : List PrivateChunk) :
+    privateOutput v (res.chunks ++ suffix) = res.values := by
+  obtain ⟨_,out,run,post⟩ := privateFillExact privateTape res hit
+    (privateTapeDraws res.chunks suffix) v
+  unfold privateOutput
+  rw [run]
+  cases tag : res.values with
+  | none => rfl
+  | some vals =>
+    change some (fun i : Fin N.val => laneField (laneAt out i.val)) = some vals
+    congr 1
+    funext i
+    rw [post vals tag i,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+open OracleSpec OracleComp MeasureTheory
+open scoped Classical
+
+theorem privateOutputLaw (v : Array U64 N) (suffix : List PrivateChunk)
+    (event : (Fin N.val → Goldilocks) → Prop) :
+    Pr{let res ← program goldilocksModulus 6 N.val}[(privateOutput v (res.chunks ++ suffix)).elim False event] =
+    CanonicalCoefficientVector.completion goldilocksModulus 6 ^ N.val *
+      Pr{let xs ← $ᵗ (Fin N.val → Goldilocks)}[event xs] := by
+  refine Eq.trans ?_ (CanonicalCoefficientVector.probability goldilocksModulus
+    (by decide +kernel) 6 N.val event)
+  apply prEvent_congr_of_support
+  intro res hit
+  rw [privateOutputExact v res hit suffix]
+
+theorem privateExhaustion (v : AuxWords) (suffix : List PrivateChunk) :
+    Pr{let res ← program goldilocksModulus 6 32768}[privateOutput v (res.chunks ++ suffix) = none] ≤ 1/2^177 := by
+  have reject : RejectionSampling.reject (CanonicalByteSampler.accepted goldilocksModulus) ≤
+      1/2^32 := by
+    have hit : 1 - RejectionSampling.reject (CanonicalByteSampler.accepted goldilocksModulus) =
+        (goldilocksModulus : ENNReal) / (2 ^ bits goldilocksModulus : ℕ) := by
+      rw [RejectionSampling.one_sub_reject]
+      simpa only [Finset.filter_true,Finset.card_univ,Fintype.card_fin] using
+        CanonicalByteSampler.hit_fraction goldilocksModulus (by decide +kernel) (fun _ => True)
+    rw [show bits goldilocksModulus = 64 by decide +kernel] at hit
+    rw [← ENNReal.sub_sub_cancel (by simp) (show RejectionSampling.reject
+      (CanonicalByteSampler.accepted goldilocksModulus) ≤ 1 from prEvent_le_one _),hit]
+    apply tsub_le_iff_right.mpr
+    rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+    simp (disch := finiteness) only [ENNReal.toReal_add,ENNReal.toReal_div,ENNReal.toReal_pow,
+      ENNReal.toReal_one,ENNReal.toReal_ofNat,ENNReal.toReal_natCast]
+    norm_num [goldilocksModulus]
+  refine le_trans ?_ ((CoefficientTraceWork.suspended_le goldilocksModulus 6 32768).trans
+    ((mul_le_mul' le_rfl (pow_le_pow_left' reject 6)).trans ?_))
+  · apply prEvent_mono_of_support
+    intro res hit
+    rw [privateOutputExact v res hit suffix]
+    exact id
+  · rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+    norm_num
+
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativePublic (Trusted)
+
+/-- Replace only the sampled prefix. Other tapes and addresses retain their values. -/
+def installAuxiliary (coins : Pads) (xs : Fin 32768 → Goldilocks) : Pads :=
+  fun stream j => if stream = 0 then
+    if h : j < 32768 then xs ⟨j,h⟩ else coins stream j
+  else coins stream j
+
+theorem sampledFixedStages {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (coins : Pads)
+    (w : InputIndexedOracle.World)
+    {s u : S} (res : PrivateResult 32768)
+    (hit : res ∈ support (program goldilocksModulus 6 32768))
+    (calls : PrivateDraws m s res.chunks u) :
+    res.chunks.length ≤ 196608 ∧
+    ∃ out, lanes.fill_private m s (Array.repeat 32768#usize 0#u64) =
+        ok (res.values.isSome,u,out) ∧
+      ∀ values, res.values = some values →
+        let a := installAuxiliary coins values
+        let reg := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job a p) w
+        FixedStages built cpu t p a reg.2.2.1 reg.2.2.2 out := by
+  obtain ⟨work,out,run,post⟩ := privateFillExact m (N := 32768#usize) res hit calls
+    (Array.repeat 32768#usize 0#u64)
+  refine ⟨work,out,run,?_⟩
+  intro values eq
+  apply fixedStagesExact
+  intro j hj
+  have word : laneAt out j = encodeWord (values ⟨j,hj⟩) := post values eq ⟨j,hj⟩
+  simp only [word,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val,job,
+    installAuxiliary,ite_true,dite_eq_left hj]
+
+private theorem privateEncode (x : U64) : ∃ raw, privateCandidate raw = x := by
+  let word : Fin (2^(8 * byteCount goldilocksModulus)) := ⟨x.val,x.bv.toFin.isLt⟩
+  refine ⟨(CanonicalByteMask.word _).symm word,UScalar.eq_of_val_eq ?_⟩
+  rw [privateDecode,CanonicalByteMask.decode,Equiv.apply_symm_apply]
+
+private theorem privateAppend {s u t : S} {xs ys : List PrivateChunk}
+    (front : PrivateDraws m s xs u) (rest : PrivateDraws m u ys t) :
+    PrivateDraws m s (xs ++ ys) t := by
+  induction front with
+  | nil => exact rest
+  | cons read _ ih => exact .cons read (ih rest)
+
+variable (total : ∀ s, ∃ x u, m.word s = ok (x,u))
+include total
+
+private theorem privatePrefix (s : S) (fuel : ℕ) :
+    ∃ res ∈ support (runPrefix goldilocksModulus fuel), ∃ u, PrivateDraws m s res.2 u := by
+  induction fuel generalizing s with
+  | zero =>
+    refine ⟨(none,[]),?_,s,.nil _⟩
+    simp only [runPrefix,support_pure,Set.mem_singleton_iff]
+  | succ n ih =>
+    obtain ⟨x,t,read⟩ := total s
+    obtain ⟨raw,rfl⟩ := privateEncode x
+    by_cases good : masked (bits goldilocksModulus) raw < goldilocksModulus
+    · refine ⟨(some raw,[raw]),?_,t,.cons read (.nil _)⟩
+      simp only [runPrefix,support_bind,Set.mem_iUnion]
+      refine ⟨raw,mem_support_uniformSample _,?_⟩
+      simp only [ite_eq_left good,support_pure,Set.mem_singleton_iff]
+    obtain ⟨tail,hit,u,rest⟩ := ih t
+    refine ⟨(tail.1,raw :: tail.2),?_,u,.cons read rest⟩
+    simp only [runPrefix,support_bind,Set.mem_iUnion]
+    refine ⟨raw,mem_support_uniformSample _,?_⟩
+    simp only [ite_eq_right good,support_map,Set.mem_image]
+    exact ⟨tail,hit,rfl⟩
+
+theorem privateTrace (s : S) (count : ℕ) :
+    ∃ res ∈ support (program goldilocksModulus 6 count), ∃ u, PrivateDraws m s res.chunks u := by
+  induction count generalizing s with
+  | zero =>
+    refine ⟨⟨some Fin.elim0,[],[]⟩,?_,s,.nil _⟩
+    simp only [program,support_pure,Set.mem_singleton_iff]
+  | succ n ih =>
+    obtain ⟨first,hit,t,calls⟩ := privatePrefix m total s 6
+    cases tag : first.1 with
+    | none =>
+      refine ⟨⟨none,[],first.2⟩,?_,t,calls⟩
+      simp only [program,support_bind,Set.mem_iUnion]
+      refine ⟨first,hit,?_⟩
+      simp only [tag,support_pure,Set.mem_singleton_iff]
+    | some raw =>
+      obtain ⟨tail,reached,u,rest⟩ := ih t
+      refine ⟨CanonicalCoefficientVector.cons raw first.2 tail,?_,u,privateAppend m calls rest⟩
+      simp only [program,support_bind,Set.mem_iUnion]
+      refine ⟨first,hit,?_⟩
+      simp only [tag,support_map,Set.mem_image]
+      exact ⟨tail,reached,rfl⟩
+
+theorem privateFillTotal (s : S) (v : Array U64 N) :
+    ∃ res ∈ support (program goldilocksModulus 6 N.val), ∃ u out,
+      PrivateDraws m s res.chunks u ∧ res.chunks.length ≤ N.val*6 ∧
+      lanes.fill_private m s v = ok (res.values.isSome,u,out) ∧
+      ∀ values, res.values = some values → ∀ j : Fin N.val,
+        laneAt out j.val = encodeWord (values j) := by
+  obtain ⟨res,hit,u,calls⟩ := privateTrace m total s N.val
+  obtain ⟨work,out,run,post⟩ := privateFillExact m res hit calls v
+  exact ⟨res,hit,u,out,calls,work,run,post⟩
+
+theorem sampledFixedTotal {tab : ConcreteNTTGoldTable.Table}
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (coins : Pads)
+    (w : InputIndexedOracle.World) (s : S) :
+    ∃ res ∈ support (program goldilocksModulus 6 32768), ∃ u out,
+      PrivateDraws m s res.chunks u ∧ res.chunks.length ≤ 196608 ∧
+      lanes.fill_private m s (Array.repeat 32768#usize 0#u64) =
+        ok (res.values.isSome,u,out) ∧
+      ∀ values, res.values = some values →
+        let a := installAuxiliary coins values
+        let reg := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job a p) w
+        FixedStages built cpu t p a reg.2.2.1 reg.2.2.2 out := by
+  obtain ⟨res,hit,u,calls⟩ := privateTrace m total s 32768
+  obtain ⟨work,out,run,post⟩ := sampledFixedStages m built cpu t p coins w res hit calls
+  exact ⟨res,hit,u,out,calls,work,run,post⟩
+
+end
+end v13_kernel
