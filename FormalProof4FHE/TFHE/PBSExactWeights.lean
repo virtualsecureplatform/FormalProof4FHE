@@ -100,9 +100,16 @@ theorem ternary : (∑ y : TernaryKey, (X : ℕ[X]) ^ tz y) = (2+X)^394 := by
   norm_num [Fin.sum_univ_succ, Suffix, switched, copied, stock, tfhepp]
   rw [show (1 + (X + 1) : ℕ[X]) = 2 + X by ring]
 
-theorem joint : (∑ v : BinaryKey × TernaryKey, (X : ℕ[X]) ^ (bz v.1 + tz v.2)) = pg 394 := by
-  simp only [Fintype.sum_prod_type, pow_add, ← Finset.mul_sum, ← Finset.sum_mul, binary, ternary]
+private theorem product_count {α β : Type} [Fintype α] [Fintype β]
+    (f : α → ℕ) (g : β → ℕ) (m : ℕ)
+    (hf : (∑ a, (X : ℕ[X]) ^ f a) = pg 0)
+    (hg : (∑ b, (X : ℕ[X]) ^ g b) = (2+X)^m) :
+    (∑ v : α × β, (X : ℕ[X]) ^ (f v.1 + g v.2)) = pg m := by
+  simp only [Fintype.sum_prod_type, pow_add, ← Finset.mul_sum, ← Finset.sum_mul, hf, hg]
   simp [pg]
+
+theorem joint : (∑ v : BinaryKey × TernaryKey, (X : ℕ[X]) ^ (bz v.1 + tz v.2)) = pg 394 :=
+  product_count bz tz 394 binary ternary
 
 theorem probability {α : Type} [Fintype α] [Nonempty α] (z : α → ℕ) (m n : ℕ)
     (h : (∑ a, (X : ℕ[X]) ^ z a) = pg m) :
