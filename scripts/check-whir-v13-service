@@ -376,7 +376,7 @@ def main():
                        "V13TableBins.lean.in", "V13Addresses.lean.in",
                        "V13AddressTrace.lean.in", "V13Weighted.lean.in", "V13WeightedCalls.lean.in",
                        "V13WeightedModel.lean.in", "V13WeightedTrace.lean.in", "V13WeightedValue.lean.in",
-                       "V13Cross.lean.in", "V13CrossMatrix.lean.in"))
+                       "V13Cross.lean.in", "V13GateBalance.lean.in", "V13CrossMatrix.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem ([\w.]+)", proof, re.M)]
@@ -496,7 +496,8 @@ def main():
                      "weightedSwitching", "registeredLookupWork", "capturedLookupReads",
                      "capturedLookupWork", "multiplicityDotExact", "capturedDiagonal",
                      "lookupDotExact", "matrixCrossExact", "lookupClaimsExact", "registeredCross",
-                     "capturedCross", "registeredDiagonals"):
+                     "capturedCross", "registeredDiagonals",
+                     "balanceGateReject", "balanceGateExact", "balanceGateBank"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
