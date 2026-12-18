@@ -1967,24 +1967,65 @@ abbrev Acc := Cipher goldilocksModulus 1024
 abbrev BlindKey := Control goldilocksModulus 1024 8
 abbrev SwitchKey := NativeKeySwitch.Key goldilocksModulus 1024 13
 
+
+/-- Dispatches for cached key rows, online digits and output normalization
+may be chosen independently. -/
+structure PBSBackend where
+  key : lift_budget.CachedFFT.Kernel
+  digit : lift_budget.CachedFFT.Kernel
+  inverse : lift_budget.CachedFFT.Kernel
+
+def planForward {t : Table} (_built : newTable 10 = .created t)
+    (cpu : lift_budget.CachedFFT.Kernel) (x : Polynomial) : Polynomial :=
+  let buf := lift_budget.CachedFFT.forward cpu 10
+    (t.plan.twiddle.toList.map NativeGoldSolinas.canonical) (encode (n := 10) x)
+  fun i => view buf i.val
+
+def planInverse {t : Table} (_built : newTable 10 = .created t)
+    (cpu : lift_budget.CachedFFT.Kernel) (x : Polynomial) : Polynomial :=
+  match cpu with
+  | none => scalarInverse t x
+  | some arch =>
+    let buf := NativeGoldSimdInverse.run arch 10 t (encode (n := 10) x)
+    fun i => view buf i.val
+
+theorem planForwardExact (cpu : lift_budget.CachedFFT.Kernel) (x : Polynomial) :
+    planForward built cpu x = scalarForward built x := by
+  have root : NativeGoldSolinas.canonical tab.root = rootWord tab built := by
+    apply Fin.ext
+    change NativeFieldRepresentation.goldCanonical tab.root = tab.root.val
+    exact ite_eq_right (Nat.not_le.mpr (ConcreteNTTGoldTable.root_canonical _ _ built))
+  simp only [planForward,lift_budget.CachedFFT.forward_exact,
+    lift_budget.CachedFFT.stored_exact _ _ built,List.map_map,
+    NativeGoldSimdInverse.canonical_raw,List.map_id,root,scalarForward]
+
+theorem planInverseExact (cpu : lift_budget.CachedFFT.Kernel) (x : Polynomial) :
+    planInverse built cpu x = scalarInverse tab x := by
+  cases cpu with
+  | none => rfl
+  | some arch =>
+    simp only [planInverse,NativeGoldSimdInverse.run_exact built,scalarInverse]
+
+variable (cpu : PBSBackend)
+
 def blindProduct (key : BlindKey) (x : Acc) : Acc := fun half =>
-  scalarInverse tab (∑ src : Bool, ∑ i : Fin 8,
-    scalarForward built (laneDigit (x src) 8#usize (wordIndex i.val (by omega))) *
-    scalarForward built (key src i half))
+  planInverse built cpu.inverse (∑ src : Bool, ∑ i : Fin 8,
+    planForward built cpu.digit (laneDigit (x src) 8#usize (wordIndex i.val (by omega))) *
+    planForward built cpu.key (key src i half))
 
 def switchProduct (key : SwitchKey) (mask : Polynomial) : Acc := fun half =>
-  scalarInverse tab (∑ i : Fin 13,
-    scalarForward built (laneDigit (-mask) 5#usize (wordIndex i.val (by omega))) *
-    scalarForward built (key i half))
+  planInverse built cpu.inverse (∑ i : Fin 13,
+    planForward built cpu.digit (laneDigit (-mask) 5#usize (wordIndex i.val (by omega))) *
+    planForward built cpu.key (key i half))
 
 theorem blindProductExact (key : BlindKey) (x : Acc) :
-    blindProduct built key x = NativeBlindRotation.externalProduct 8 key x := by
+    blindProduct built cpu key x = NativeBlindRotation.externalProduct 8 key x := by
   funext half
   have digit (src : Bool) (i : Fin 8) :
       laneDigit (x src) 8#usize (wordIndex i.val (by omega)) =
         NativeBlindRotation.digit 8 i (x src) :=
     laneExact (x src) 8#usize _ i (indexVal _ _) (Or.inl ⟨rfl,rfl⟩)
-  simp only [blindProduct,digit,forwardMapExact]
+  simp only [blindProduct,digit,planInverseExact,planForwardExact,forwardMapExact]
   have eq := BlindRotationNTT.externalProduct_transform 10 goldilocksMain
     goldilocksMain_primitive 8 key x half
   unfold forwardMap
@@ -1992,7 +2033,7 @@ theorem blindProductExact (key : BlindKey) (x : Acc) :
   exact inverseMapExact built _
 
 theorem switchProductExact (key : SwitchKey) (mask : Polynomial) :
-    switchProduct built key mask = CanonicalKeySwitch.increment 5 key mask := by
+    switchProduct built cpu key mask = CanonicalKeySwitch.increment 5 key mask := by
   funext half
   have digit (i : Fin 13) :
       laneDigit (-mask) 5#usize (wordIndex i.val (by omega)) =
@@ -2007,7 +2048,7 @@ theorem switchProductExact (key : SwitchKey) (mask : Polynomial) :
     rw [sum,map_sum]
     exact Finset.sum_congr rfl fun i _ =>
       BlindRotationNTT.transform_mul 10 goldilocksMain goldilocksMain_primitive _ _
-  simp only [switchProduct,digit,forwardMapExact]
+  simp only [switchProduct,digit,planInverseExact,planForwardExact,forwardMapExact]
   rw [← eq]
   exact inverseMapExact built _
 
@@ -2069,13 +2110,13 @@ open WhirConcreteV13Key (Key)
 def accumulatorStep (key : Key) (p : Pair) (acc : Acc) (i : Fin 728) : Acc :=
   let e := angle (p.1.mask i + p.2.mask i)
   let delta : Acc := fun h j => readSigned (acc h) j e - acc h j
-  acc + blindProduct built (key.blind i) delta
+  acc + blindProduct built cpu (key.blind i) delta
 
 def controlAt (key : Key) (p : Pair) (i : Fin 728) :=
   (key.blind i,NativePublic.switchScalar 2048 (p.1.mask i + p.2.mask i))
 
 theorem accumulatorExact (key : Key) (p : Pair) (acc : Acc) (is : List (Fin 728)) :
-    is.foldl (accumulatorStep built key p) acc =
+    is.foldl (accumulatorStep built cpu key p) acc =
       NativeBlindRotation.run 8 (is.map (controlAt key p)) acc := by
   induction is generalizing acc with
   | nil => rfl
@@ -2092,19 +2133,19 @@ theorem accumulatorExact (key : Key) (p : Pair) (acc : Acc) (is : List (Fin 728)
       have eq := signedExact (acc h) (angle x) lt
       rw [angleExact] at eq
       exact congrArg (· - acc h j) (congrFun eq j)
-    change acc + blindProduct built (key.blind i)
+    change acc + blindProduct built cpu (key.blind i)
       (fun h j => readSigned (acc h) j (angle x) - acc h j) = _
     rw [blindProductExact,d]
     rfl
 
 def finalExtract (key : SwitchKey) (acc : Acc) : NativePublic.Ciphertext goldilocksModulus 728 :=
-  let inc := switchProduct built key (acc false)
+  let inc := switchProduct built cpu key (acc false)
   ⟨fun i => if _h : i.val = 0 then inc false 0 else
      -inc false ⟨1024-i.val,by omega⟩,
    acc true 0 + (goldilocksModulus / 8 : ℕ) + inc true 0⟩
 
 theorem finalExact (key : SwitchKey) (acc : Acc) :
-    finalExtract built key acc =
+    finalExtract built cpu key acc =
       NativeKeySwitch.extract (by decide : 728 ≤ 1024)
         (CanonicalKeySwitch.switch 5 key (NativePBS.bias acc)) := by
   simp only [finalExtract,switchProductExact]
@@ -2117,16 +2158,20 @@ theorem finalExact (key : SwitchKey) (acc : Acc) :
     rfl
   · rfl
 
-def scalarPBS (key : Key) (p : Pair) :=
-  let acc := (List.finRange 728).foldl (accumulatorStep built key p)
+def nativePBS (key : Key) (p : Pair) :=
+  let acc := (List.finRange 728).foldl (accumulatorStep built cpu key p)
     (startAcc (p.1.body + p.2.body))
-  finalExtract built key.switching acc
+  finalExtract built cpu key.switching acc
 
-theorem scalarPBSExact (key : Key) (p : Pair) :
-    scalarPBS built key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p := by
-  unfold scalarPBS
+theorem nativePBSExact (key : Key) (p : Pair) :
+    nativePBS built cpu key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p := by
+  unfold nativePBS
   rw [finalExact,accumulatorExact,startExact,← List.ofFn_eq_map]
   rfl
+
+theorem scalarPBSExact (key : Key) (p : Pair) :
+    nativePBS built ⟨none,none,none⟩ key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p :=
+  nativePBSExact built _ key p
 
 private theorem buildTable (l answer : ℕ) (size : 16 ≤ 2^l)
     (search : ConcreteNTTWordRootConstruction.construct NativeFields.goldilocksModulus l =
@@ -2165,20 +2210,20 @@ private theorem buildTable (l answer : ℕ) (size : 16 ≤ 2^l)
 theorem planExists : ∃ t, ConcreteNTTGoldTable.newTable 10 = .created t :=
   buildTable 10 455906449640507599 (by decide) (by decide +kernel)
 
-/-- Successful scalar plan construction fixes the table uniquely. -/
+/-- Successful plan construction fixes the table uniquely. -/
 def evaluateKey (key : Key) (p : Pair) :=
-  scalarPBS (Classical.choose_spec planExists) key p
+  nativePBS (Classical.choose_spec planExists) cpu key p
 
 theorem evaluateKeyExact (key : Key) (p : Pair) :
-    evaluateKey key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p :=
-  scalarPBSExact (Classical.choose_spec planExists) key p
+    evaluateKey cpu key p = CanonicalPBS.evaluate 8 5 1 (by decide) key p :=
+  nativePBSExact (Classical.choose_spec planExists) cpu key p
 
-theorem scalarSound (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
+theorem nativeSound (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
     (packet : WhirMultiRegistration.Public) (q : Request)
     (good : WhirDynamicLifetime.valid t config u (some (job a p,s,packet)) (.submit q))
     (yes : WhirDynamicGame.decideReply t config u (some (job a p,s,packet)) (.submit q) =
       WhirDynamicScript.bit true) :
-    q.table.design.claim = WhirDynamicBinding.statement t (job a p) (evaluateKey t.key p) := by
+    q.table.design.claim = WhirDynamicBinding.statement t (job a p) (evaluateKey cpu t.key p) := by
   rw [evaluateKeyExact]
   exact WhirConcreteV13Protocol.sound t u (job a p) s packet q good yes
 
@@ -2203,7 +2248,7 @@ noncomputable section
 
 open NativeFields (goldilocksModulus)
 open WhirConcreteV13Key (Key)
-variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend)
 
 section
 variable {A R : Type} (stepper : RotationRound R A) (env : R) (f : A → Fin 728 → A)
@@ -2258,16 +2303,16 @@ end
 /-- Ghost counter for the extracted control loop. Each interpreted callback
 performs one scalar external product and updates both ciphertext halves. -/
 def countedRound (key : Key) (p : Pair) (a : Acc × ℕ) (i : Fin 728) : Acc × ℕ :=
-  (accumulatorStep built key p a.1 i, a.2 + 1)
+  (accumulatorStep built cpu key p a.1 i, a.2 + 1)
 
 def rounds : RotationRound (Key × Pair) (Acc × ℕ) where
   advance env i a :=
-    if h : i.val < 728 then ok (countedRound built env.1 env.2 a ⟨i.val,h⟩)
+    if h : i.val < 728 then ok (countedRound built cpu env.1 env.2 a ⟨i.val,h⟩)
     else ok a
 
 theorem countControls (key : Key) (p : Pair) (a : Acc × ℕ) (is : List (Fin 728)) :
-    is.foldl (countedRound built key p) a =
-      (is.foldl (accumulatorStep built key p) a.1, a.2 + is.length) := by
+    is.foldl (countedRound built cpu key p) a =
+      (is.foldl (accumulatorStep built cpu key p) a.1, a.2 + is.length) := by
   induction is generalizing a with
   | nil => rfl
   | cons i rest ih =>
@@ -2277,18 +2322,18 @@ theorem countControls (key : Key) (p : Pair) (a : Acc × ℕ) (is : List (Fin 72
     omega
 
 def runPBS (key : Key) (p : Pair) : Result (NativePublic.Ciphertext goldilocksModulus 728 × ℕ) := do
-  let (acc,n) ← blind_rounds (rounds built) (key,p) (startAcc (p.1.body + p.2.body),0)
-  ok (finalExtract built key.switching acc,n)
+  let (acc,n) ← blind_rounds (rounds built cpu) (key,p) (startAcc (p.1.body + p.2.body),0)
+  ok (finalExtract built cpu key.switching acc,n)
 
 theorem runPBSExact (key : Key) (p : Pair) :
-    runPBS built key p = ok (CanonicalPBS.evaluate 8 5 1 (by decide) key p,728) := by
-  have eq := controlsExact (rounds built) (key,p) (countedRound built key p)
+    runPBS built cpu key p = ok (CanonicalPBS.evaluate 8 5 1 (by decide) key p,728) := by
+  have eq := controlsExact (rounds built cpu) (key,p) (countedRound built cpu key p)
     (fun i hi a => by simp only [rounds,dite_eq_left hi])
     (startAcc (p.1.body + p.2.body),0)
   simp only [countControls,List.length_finRange,Nat.zero_add] at eq
   unfold runPBS
   rw [eq,bind_tc_ok]
-  exact congrArg (fun c => ok (c,728)) (scalarPBSExact built key p)
+  exact congrArg (fun c => ok (c,728)) (nativePBSExact built cpu key p)
 
 /-- Schedule of the cached-key implementation. The four counts are key
 forward transforms, per-evaluation digit transforms, inverse transforms
@@ -2298,9 +2343,9 @@ def transformWork (n : ℕ) :=
   (2*rows, rows, 2*(n+1), 2*1024*rows)
 
 theorem transformBudget (key : Key) (p : Pair) :
-    ∃ n, runPBS built key p = ok (CanonicalPBS.evaluate 8 5 1 (by decide) key p,n) ∧
+    ∃ n, runPBS built cpu key p = ok (CanonicalPBS.evaluate 8 5 1 (by decide) key p,n) ∧
       transformWork n = (23322,11661,1458,23881728) :=
-  ⟨728,runPBSExact built key p,rfl⟩
+  ⟨728,runPBSExact built cpu key p,rfl⟩
 
 end
 end v13_kernel
@@ -2323,7 +2368,7 @@ noncomputable section
 
 open NativeFields (goldilocksModulus)
 open WhirConcreteV13Key (Key)
-variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend)
 
 /-- State retained by the registration callback for one blind rotation. -/
 structure SavedRound where
@@ -2336,12 +2381,12 @@ def capture (key : Key) (p : Pair) (state : Acc × List SavedRound) (i : Fin 728
   let acc := state.1
   let e := angle (p.1.mask i + p.2.mask i)
   let d : Acc := fun h j => readSigned (acc h) j e - acc h j
-  let prod := blindProduct built (key.blind i) d
+  let prod := blindProduct built cpu (key.blind i) d
   (acc + prod, state.2 ++ [⟨acc,d,prod⟩])
 
 def recorder : RotationRound (Key × Pair) (Acc × List SavedRound) where
   advance env i a :=
-    if h : i.val < 728 then ok (capture built env.1 env.2 a ⟨i.val,h⟩)
+    if h : i.val < 728 then ok (capture built cpu env.1 env.2 a ⟨i.val,h⟩)
     else ok a
 
 open WhirPbsHonest (trace)
@@ -2360,7 +2405,7 @@ theorem priorSucc (x : BlindKey × ℕ) (xs : Schedule) (a : Acc) (k : ℕ) :
 theorem captureOne (key : Key) (p : Pair) (a : Acc) (pre : List SavedRound) (i : Fin 728) :
     let x := controlAt key p i
     let d := WhirPbsWitness.delta x.2 a
-    capture built key p (a,pre) i =
+    capture built cpu key p (a,pre) i =
       (NativeBlindRotation.step 8 x.1 x.2 a, pre ++ [⟨a,d,externalProduct 8 x.1 d⟩]) := by
   let v := p.1.mask i + p.2.mask i
   have lt : (angle v).val < 2048 := by
@@ -2377,8 +2422,8 @@ theorem captureOne (key : Key) (p : Pair) (a : Acc) (pre : List SavedRound) (i :
   rfl
 
 theorem kept (key : Key) (p : Pair) (is : List (Fin 728)) (a : Acc) (pre : List SavedRound) :
-    let result := is.foldl (capture built key p) (a,pre)
-    result.1 = is.foldl (accumulatorStep built key p) a ∧
+    let result := is.foldl (capture built cpu key p) (a,pre)
+    result.1 = is.foldl (accumulatorStep built cpu key p) a ∧
     result.2.length = pre.length + is.length ∧
     ∀ k i, is[k]? = some i →
       let xs := is.map (controlAt key p)
@@ -2393,10 +2438,10 @@ theorem kept (key : Key) (p : Pair) (is : List (Fin 728)) (a : Acc) (pre : List 
     let d := WhirPbsWitness.delta x.2 a
     let recd : SavedRound := ⟨a,d,externalProduct 8 x.1 d⟩
     let next := NativeBlindRotation.step 8 x.1 x.2 a
-    have one : capture built key p (a,pre) i = (next,pre ++ [recd]) :=
-      captureOne built key p a pre i
+    have one : capture built cpu key p (a,pre) i = (next,pre ++ [recd]) :=
+      captureOne built cpu key p a pre i
     have first := congrArg Prod.fst one
-    change accumulatorStep built key p a i = next at first
+    change accumulatorStep built cpu key p a i = next at first
     obtain ⟨endEq,len,read⟩ := ih next (pre ++ [recd])
     simp only [List.foldl_cons,one,first,List.length_cons,List.map_cons]
     refine ⟨endEq,?_,?_⟩
@@ -2407,7 +2452,7 @@ theorem kept (key : Key) (p : Pair) (is : List (Fin 728)) (a : Acc) (pre : List 
       simp only [List.getElem?_cons_zero,Option.some.injEq] at atK
       subst j
       have keepPrefix : ∀ (ls : List (Fin 728)) (v : Acc) (buf : List SavedRound),
-          ∃ more, (ls.foldl (capture built key p) (v,buf)).2 = buf ++ more := by
+          ∃ more, (ls.foldl (capture built cpu key p) (v,buf)).2 = buf ++ more := by
         intro ls
         induction ls with
         | nil => exact fun _ _ => ⟨[],(List.append_nil _).symm⟩
@@ -2432,13 +2477,13 @@ theorem kept (key : Key) (p : Pair) (is : List (Fin 728)) (a : Acc) (pre : List 
 
 theorem capturedExact (t : Trusted) (p : Pair) :
     ∃ buf : List SavedRound,
-      blind_rounds (recorder built) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
         ok (WhirHonestNativeResult.accumulator t p.1 p.2,buf) ∧
       buf.length = 728 ∧ ∀ i : Fin 728, buf[i.val]? =
         some ⟨WhirHonestNativePhysical.before t p.1 p.2 i,
           WhirHonestNativeSources.delta t p.1 p.2 i.val,
           WhirHonestNativePhysical.product t p.1 p.2 i⟩ := by
-  rw [startExact,controlsExact (recorder built) (t.key,p) (capture built t.key p)
+  rw [startExact,controlsExact (recorder built cpu) (t.key,p) (capture built cpu t.key p)
     (fun i hi state => by simp only [recorder,dite_eq_left hi])]
   have schedule : (List.finRange 728).map (controlAt t.key p) =
       WhirHonestNativeSources.controls t p.1 p.2 := by
@@ -2451,9 +2496,9 @@ theorem capturedExact (t : Trusted) (p : Pair) :
     simp
   generalize List.finRange 728 = ls at schedule size get ⊢
   let a := WhirHonestNativeSources.start p.1 p.2
-  obtain ⟨last,len,read⟩ := kept built t.key p ls a []
+  obtain ⟨last,len,read⟩ := kept built cpu t.key p ls a []
   rw [accumulatorExact,schedule] at last
-  generalize ls.foldl (capture built t.key p) (a,[]) = pair at last len read ⊢
+  generalize ls.foldl (capture built cpu t.key p) (a,[]) = pair at last len read ⊢
   refine ⟨pair.2,?_,?_,?_⟩
   · unfold WhirHonestNativeResult.accumulator
     unfold WhirHonestNativeSources.controls at last
@@ -2720,9 +2765,9 @@ theorem witnessExact (t : Trusted) (p : Pair) (buf : List SavedRound)
 
 /-- The extracted loop supplies a single buffer for both private rotation trees. -/
 theorem rotationTreesExact {tab : ConcreteNTTGoldTable.Table}
-    (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (t : Trusted) (p : Pair) :
+    (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend) (t : Trusted) (p : Pair) :
     ∃ buf : List SavedRound,
-      blind_rounds (recorder built) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
         ok (WhirHonestNativeResult.accumulator t p.1 p.2,buf) ∧
       buf.length = 728 ∧
       (∀ (r : Fin 84) (c : Usize), c.val < 262144 →
@@ -2731,7 +2776,7 @@ theorem rotationTreesExact {tab : ConcreteNTTGoldTable.Table}
       (∀ (r : Fin 6) (c : Usize), c.val < 262144 →
         readWitness buf (wordIndex (180+r.val) (by omega)) c =
           ok (WhirHonestNativeRegistry.flags t p.1 p.2 r c.val)) := by
-  obtain ⟨buf,run,len,read⟩ := capturedExact built t p
+  obtain ⟨buf,run,len,read⟩ := capturedExact built cpu t p
   refine ⟨buf,run,len,?_,?_⟩
   · intro r c hc
     exact witnessExact t p buf read ⟨r.val,by omega⟩ _ c (indexVal _ _) (Or.inl r.isLt) hc
@@ -2771,7 +2816,7 @@ theorem blindEntryExact (i r : Usize) (hi : i.val < 728) (hr : r.val < 96) :
   exact ⟨a,h,by simp only [blind_entry,ep,eq,ea,es,eh,bind_tc_ok],by omega,half,
     by omega,by omega⟩
 
-variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab) (cpu : PBSBackend)
 
 theorem keyForwardExact (x : Polynomial) :
     scalarForward built x = WhirHonestNativePhysical.ntt x := by
@@ -2798,7 +2843,7 @@ def switchReads : SwitchingTrace (Polynomial × Acc) where
     else fail .panic
 
 def switchBuffers (t : Trusted) (a : Acc) : Polynomial × Acc :=
-  (-a false,switchProduct built t.key.switching (a false))
+  (-a false,switchProduct built cpu t.key.switching (a false))
 
 theorem maskExact (t : Trusted) (p : Pair) :
     accumulator t p.1 p.2 false = mask t p.1 p.2 := by
@@ -2806,7 +2851,7 @@ theorem maskExact (t : Trusted) (p : Pair) :
   exact noBias (accumulator t p.1 p.2)
 
 theorem nonceExact (t : Trusted) (p : Pair) (j c : Usize) (vj : j.val = c.val%1024) :
-    switchReads.nonce (switchBuffers built t (accumulator t p.1 p.2)) j =
+    switchReads.nonce (switchBuffers built cpu t (accumulator t p.1 p.2)) j =
       ok (encodeWord (nonce t p.1 p.2 c.val)) := by
   simp only [switchReads,switchBuffers,dite_eq_left (show j.val < 1024 by omega)]
   unfold nonce
@@ -2814,7 +2859,7 @@ theorem nonceExact (t : Trusted) (p : Pair) (j c : Usize) (vj : j.val = c.val%10
 
 theorem incrementExact (t : Trusted) (p : Pair) (h j c : Usize) (hc : c.val < 2048)
     (vh : h.val = c.val/1024) (vj : j.val = c.val%1024) :
-    switchReads.increment (switchBuffers built t (accumulator t p.1 p.2)) h j =
+    switchReads.increment (switchBuffers built cpu t (accumulator t p.1 p.2)) h j =
       ok (encodeWord (halves (CanonicalKeySwitch.increment 5 t.key.switching (mask t p.1 p.2)) c.val)) := by
   have side : h.val = 1 ↔ 1024 ≤ c.val := by omega
   simp only [switchReads,switchBuffers,ite_eq_left (show h.val < 2 by omega),
@@ -2847,7 +2892,7 @@ def readCoefficient (v : Polynomial × Acc) (r c : Usize) : Result Goldilocks :=
 
 theorem coefficientExact (t : Trusted) (p : Pair) (i : Fin 15) (r c : Usize)
     (vr : r.val = i.val) (hc : c.val < 2048) :
-    readCoefficient (switchBuffers built t (accumulator t p.1 p.2)) r c =
+    readCoefficient (switchBuffers built cpu t (accumulator t p.1 p.2)) r c =
       ok (coefficients t p.1 p.2 i c.val) := by
   obtain ⟨h,j,call,vh,vj⟩ := switchPositionExact c
   have eq13 : r = 13#usize ↔ i.val = 13 :=
@@ -2859,9 +2904,9 @@ theorem coefficientExact (t : Trusted) (p : Pair) (i : Fin 15) (r c : Usize)
   simp only [readCoefficient,coefficient,call,bind_tc_ok,eq13,eq14,coefficients]
   by_cases key : i.val = 13
   · simp only [ite_eq_left key,dite_eq_right (show ¬i.val < 13 by omega),
-      incrementExact built t p h j c hc vh vj,bind_tc_ok,encodeWord,U64.ofNatCore_val_eq,
+      incrementExact built cpu t p h j c hc vh vj,bind_tc_ok,encodeWord,U64.ofNatCore_val_eq,
       ZMod.natCast_zmod_val]
-  simp only [ite_eq_right key,nonceExact built t p j c vj,bind_tc_ok]
+  simp only [ite_eq_right key,nonceExact built cpu t p j c vj,bind_tc_ok]
   by_cases raw : i.val = 14
   · simp only [ite_eq_left raw,bind_tc_ok,dite_eq_right (show ¬i.val < 13 by omega),
       encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
@@ -2876,7 +2921,7 @@ theorem coefficientExact (t : Trusted) (p : Pair) (i : Fin 15) (r c : Usize)
 
 theorem borrowCellExact (t : Trusted) (p : Pair) (i : Fin 12) (r c : Usize)
     (vr : r.val = i.val) (hc : c.val < 2048) :
-    ∃ b, borrow_cell switchReads (switchBuffers built t (accumulator t p.1 p.2)) r c = ok b ∧
+    ∃ b, borrow_cell switchReads (switchBuffers built cpu t (accumulator t p.1 p.2)) r c = ok b ∧
       (b.toNat : Goldilocks) = borrows t p.1 p.2 i c.val := by
   obtain ⟨h,j,call,_,vj⟩ := switchPositionExact c
   obtain ⟨n,s,w,en,es,ew,vw⟩ := shiftExact r (by omega)
@@ -2885,7 +2930,7 @@ theorem borrowCellExact (t : Trusted) (p : Pair) (i : Fin 12) (r c : Usize)
     (by rw [encodeWord,U64.ofNatCore_val_eq]) vw
   unfold a at run vb
   refine ⟨b,?_,?_⟩
-  · simp only [borrow_cell,call,bind_tc_ok,nonceExact built t p j c vj,en,es,ew,run]
+  · simp only [borrow_cell,call,bind_tc_ok,nonceExact built cpu t p j c vj,en,es,ew,run]
   · simp only [borrows,WhirHonestNativeRegistry.smallRows,ite_eq_left hc,
       WhirHonestNativeSlots.switching,ite_eq_right (show ¬13+i.val < 13 by omega),
       show 13+i.val-12 = i.val+1 by omega,vb,vr]
@@ -2898,7 +2943,7 @@ def cachedBlind (t : Trusted) (a h j : Usize) : Result Goldilocks :=
       if hj : j.val < 1024 then
         let poly := t.key.blind ⟨a.val/16,by omega⟩ (decide (8 ≤ a.val%16))
           ⟨a.val%8,by omega⟩ (decide (h.val = 1))
-        ok (scalarForward built poly ⟨j.val,hj⟩)
+        ok (planForward built cpu.key poly ⟨j.val,hj⟩)
       else fail .panic
     else fail .panic
   else fail .panic
@@ -2908,12 +2953,12 @@ def readBlindKey (t : Trusted) (r c : Usize) : Result Goldilocks := do
   | none => ok 0
   | some (i,j) =>
     let (a,h) ← blind_entry i r
-    cachedBlind built t a h j
+    cachedBlind built cpu t a h j
 
 theorem cachedBlindExact (t : Trusted) (r : Fin 96) (k : ℕ) (hk : k < 745472)
     (a h j : Usize) (va : a.val = 16*(k/1024)+r.val/6)
     (vh : h.val = r.val%6/3) (vj : j.val = k%1024) :
-    cachedBlind built t a h j =
+    cachedBlind built cpu t a h j =
       ok (WhirHonestNativePhysical.ntt
         (t.key.blind ⟨k/1024,by omega⟩ (decide (8 ≤ r.val/6))
           ⟨r.val/6%8,by omega⟩ (decide (3 ≤ r.val%6))) ⟨k%1024,by omega⟩) := by
@@ -2923,12 +2968,12 @@ theorem cachedBlindExact (t : Trusted) (r : Fin 96) (k : ℕ) (hk : k < 745472)
   have side : h.val = 1 ↔ 3 ≤ r.val%6 := by omega
   simp only [cachedBlind,dite_eq_left (show a.val < 11648 by omega),
     ite_eq_left (show h.val < 2 by omega),dite_eq_left (show j.val < 1024 by omega),
-    keyForwardExact]
+    planForwardExact,keyForwardExact]
   simp only [control,src,level,side,vj]
 
 theorem blindKeyExact (t : Trusted) (i : Fin 96) (r c : Usize)
     (vr : r.val = i.val) (hc : c.val < 262144) :
-    readBlindKey built t r c = ok (WhirHonestNativeRegistry.evaluationKey t i c.val) := by
+    readBlindKey built cpu t r c = ok (WhirHonestNativeRegistry.evaluationKey t i c.val) := by
   have pos := positionExact r c hc
   rw [vr] at pos
   simp only [WhirHonestNativeRegistry.evaluationKey,WhirHonestNativePhysical.keyRow,
@@ -2942,7 +2987,7 @@ theorem blindKeyExact (t : Trusted) (i : Fin 96) (r c : Usize)
     simp only [readBlindKey,call,entry,bind_tc_ok]
     rw [vu,vr] at va
     rw [vr] at vh
-    exact cachedBlindExact built t i _ lt a h j va vh vj
+    exact cachedBlindExact built cpu t i _ lt a h j va vh vj
   · rename_i hi
     rw [ite_eq_right hi] at pos
     simp only [readBlindKey,pos,bind_tc_ok]
@@ -2951,16 +2996,16 @@ def readSwitchKey (t : Trusted) (i : Fin 13) (c : Usize) : Result Goldilocks := 
   let (h,j) ← switch_position c
   if h.val < 2 then
     if hj : j.val < 1024 then
-      ok (scalarForward built (t.key.switching i (decide (h.val = 1))) ⟨j.val,hj⟩)
+      ok (planForward built cpu.key (t.key.switching i (decide (h.val = 1))) ⟨j.val,hj⟩)
     else fail .panic
   else fail .panic
 
 theorem switchKeyExact (t : Trusted) (i : Fin 13) (c : Usize) (hc : c.val < 2048) :
-    readSwitchKey built t i c = ok (WhirHonestNativeKeys.evaluationKey t i c.val) := by
+    readSwitchKey built cpu t i c = ok (WhirHonestNativeKeys.evaluationKey t i c.val) := by
   obtain ⟨h,j,call,vh,vj⟩ := switchPositionExact c
   have side : h.val = 1 ↔ 1024 ≤ c.val := by omega
   simp only [readSwitchKey,call,bind_tc_ok,ite_eq_left (show h.val < 2 by omega),
-    dite_eq_left (show j.val < 1024 by omega),keyForwardExact,WhirHonestNativeKeys.evaluationKey,
+    dite_eq_left (show j.val < 1024 by omega),planForwardExact,keyForwardExact,WhirHonestNativeKeys.evaluationKey,
     halves,side]
   simp only [vj]
 
@@ -3312,25 +3357,25 @@ theorem stagedPlainExact {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v :
 
 def fromBuffers (t : Trusted) (a : Acc) (buf : List SavedRound) (w : World) : Tree → Digest
   | .Blind => stagedLift dispatch .Blind w config.lc (materialize (n := 96)
-      fun i => readBlindKey built t (wordIndex i.val (by omega)))
-  | .Switch => stagedPlain dispatch .Switch w config.rc (materialize (readSwitchKey built t))
+      fun i => readBlindKey built cpu t (wordIndex i.val (by omega)))
+  | .Switch => stagedPlain dispatch .Switch w config.rc (materialize (readSwitchKey built cpu t))
   | .Witness => stagedLift dispatch .Witness w config.lc (materialize (n := 84)
       fun i => readWitness buf (wordIndex i.val (by omega)))
   | .Flags => stagedLift dispatch .Flags w config.lc (materialize (n := 6)
       fun i => readWitness buf (wordIndex (180+i.val) (by omega)))
   | .Coefficients => stagedPlain dispatch .Coefficients w config.rc (materialize (n := 15)
-      fun i => readCoefficient (switchBuffers built t a) (wordIndex i.val (by omega)))
+      fun i => readCoefficient (switchBuffers built cpu t a) (wordIndex i.val (by omega)))
   | .Borrows => stagedPlain dispatch .Borrows w config.rc (materialize (n := 12)
-      fun i => readBorrow (switchBuffers built t a) (wordIndex i.val (by omega)))
+      fun i => readBorrow (switchBuffers built cpu t a) (wordIndex i.val (by omega)))
 
 /-- The extracted stage visitor and cached FFT model supply all six trees
 from the same evaluation under arbitrary valid per-row cache schedules. -/
 theorem allTreesExact (t : Trusted) (p : Pair) :
     ∃ buf : List SavedRound,
-      blind_rounds (recorder built) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
         ok (accumulator t p.1 p.2,buf) ∧
-      ∀ w, fromBuffers built dispatch t (accumulator t p.1 p.2) buf w = trees t p w := by
-  obtain ⟨buf,run,_,witness,flags⟩ := rotationTreesExact built t p
+      ∀ w, fromBuffers built cpu dispatch t (accumulator t p.1 p.2) buf w = trees t p w := by
+  obtain ⟨buf,run,_,witness,flags⟩ := rotationTreesExact built cpu t p
   refine ⟨buf,run,?_⟩
   intro w
   rw [← rootsExact]
@@ -3338,18 +3383,18 @@ theorem allTreesExact (t : Trusted) (p : Pair) :
   cases k <;> simp only [fromBuffers,framedTrees,stagedLiftExact,stagedPlainExact]
   · apply encodedLiftExact
     intro i c hc
-    exact blindKeyExact built t i _ c (indexVal _ _) hc
+    exact blindKeyExact built cpu t i _ c (indexVal _ _) hc
   · apply encodedPlainExact
     intro i c hc
-    exact switchKeyExact built t i c hc
+    exact switchKeyExact built cpu t i c hc
   · exact encodedLiftExact witness w config.lc
   · exact encodedLiftExact flags w config.lc
   · apply encodedPlainExact
     intro i c hc
-    exact coefficientExact built t p i _ c (indexVal _ _) hc
+    exact coefficientExact built cpu t p i _ c (indexVal _ _) hc
   · apply encodedPlainExact
     intro i c hc
-    obtain ⟨b,runB,eq⟩ := borrowCellExact built t p i (wordIndex i.val (by omega)) c (indexVal _ _) hc
+    obtain ⟨b,runB,eq⟩ := borrowCellExact built cpu t p i (wordIndex i.val (by omega)) c (indexVal _ _) hc
     simp only [readBorrow,runB,bind_tc_ok,eq]
 
 open WhirConcreteV13Protocol (Pads job)
@@ -3360,7 +3405,7 @@ open WhirDynamicLocal (Packet)
 def bufferedPacket (t : Trusted) (a : Acc) (buf : List SavedRound) (keyWorld session : World) :
     Packet :=
   let group := fun (w : World) part i =>
-    digest w ((emit (fromBuffers built dispatch t a buf w) part i).getD [])
+    digest w ((emit (fromBuffers built cpu dispatch t a buf w) part i).getD [])
   let plan := fun i : Fin 23 => group session .Plan i.val
   ((fun i => group keyWorld .Blind i.val,fun i => group keyWorld .Switch i.val,
     fun i => if h : i.val < 16 then plan ⟨i.val,by omega⟩ else group session .Rotation i.val,
@@ -3371,13 +3416,13 @@ world, sharing the first sixteen plan digests with the rotation group. -/
 theorem bufferedPacketExact (coins : Coins) (p : Pair) (keyWorld : World) :
     let t := setup coins keyWorld
     ∃ buf : List SavedRound,
-      blind_rounds (recorder built) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+      blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
         ok (accumulator t p.1 p.2,buf) ∧
       ∀ (session : World) (pads : Pads),
-        bufferedPacket built dispatch t (accumulator t p.1 p.2) buf keyWorld session =
+        bufferedPacket built cpu dispatch t (accumulator t p.1 p.2) buf keyWorld session =
           WhirDynamicLocal.packet t config (job pads p) session := by
   dsimp only
-  obtain ⟨buf,run,roots⟩ := allTreesExact built dispatch (setup coins keyWorld) p
+  obtain ⟨buf,run,roots⟩ := allTreesExact built cpu dispatch (setup coins keyWorld) p
   refine ⟨buf,run,?_⟩
   intro session pads
   obtain ⟨br,ks⟩ := setupExact p keyWorld coins
