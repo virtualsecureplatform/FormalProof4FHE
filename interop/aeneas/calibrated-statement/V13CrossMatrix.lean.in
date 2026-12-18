@@ -8,12 +8,6 @@ open WhirGateCubic (Vec)
 open lift_budget
 noncomputable section
 
-theorem bankCellClaims (x : K) :
-    scalarRep.read (bankCell x) = WhirClaimWords.encode x (fun _ => false) := by
-  funext i
-  change Fin 4 at i
-  fin_cases i <;> rfl
-
 def crossArray (x : Fin 4 → Fin 4 → K) :=
   Array.make 12#usize [
     bankCell (x 0 1),
@@ -142,6 +136,11 @@ theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memor
         HistogramPath (lanes.balance_gate_loop.body (bankMemory aux 32768#usize) off last)
           (bankMemory (WhirPbsWord.memory c aux) 32768#usize) 0#usize
           (bankMemory (WhirGateBalance.balanced c aux) 32768#usize) 4) ∧
+      (∀ (gs : GateSizes c) (ls : LedgerSizes c) (scratch : AuxWords),
+        ∃ cell, lanes.gate_claim (bankMemory aux 32768#usize) (circuitWords c gs)
+          (ledgerWords c ls) (bankCell lin) scratch =
+            ok (some cell,bankMemory (WhirGateBalance.balanced c aux) 32768#usize) ∧
+          scalarRep.read cell = (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.y) ∧
       let input := ![bankMemory aux 32768#usize,left,right,
         bankMemory (WhirGateBalance.balanced c aux) 32768#usize]
       ∃ out, crossRun input l.br l.ks (ws 0) (ws 3) = ok out ∧
@@ -153,7 +152,8 @@ theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memor
   obtain ⟨li,ll,el,_,hl,_,vl⟩ := left
   obtain ⟨ri,rr,er,_,hr,_,vr⟩ := right
   refine ⟨buf,ll,rr,run,len,⟨li,el,hl⟩,⟨ri,er,hr⟩,
-    fun sizes => rawGatesBank c aux _ (circuitWordsExact c sizes),balanceGateBank c aux,?_⟩
+    fun sizes => rawGatesBank c aux _ (circuitWordsExact c sizes),balanceGateBank c aux,
+    fun gs ls scratch => gateBatchClaim c aux lin gs ls scratch r rho z,?_⟩
   intro input
   apply registeredCross input l aux x y lin r rho z fold w
     WhirNativeTableLayout.rotationLength WhirNativeTableLayout.switchingLength

@@ -8,6 +8,12 @@ open WhirStageWeights (blind)
 open lift_budget
 noncomputable section
 
+theorem bankCellClaims (x : K) :
+    scalarRep.read (bankCell x) = WhirClaimWords.encode x (fun _ => false) := by
+  funext i
+  change Fin 4 at i
+  fin_cases i <;> rfl
+
 private theorem lookupLimb (row : AuxWords) (mem : Memory) (valid : HistogramRow row mem)
     (n b : Usize) (hn : n.val+4 ≤ 32768) (hb : b.val+4 ≤ 32768)
     (i : Usize) (k : Fin 4) (eq : i.val = k.val) :
