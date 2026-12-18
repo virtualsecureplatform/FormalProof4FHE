@@ -1,0 +1,200 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (basis)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirPbsWord (memory)
+open lift_budget
+noncomputable section
+
+private def Written (out : AuxWords) (mem : Memory) (n : ℕ) :=
+  ∀ j < n, laneAt out j = encodeWord (mem j)
+
+private theorem zeroRest (mem : Memory) (out : AuxWords) (j : Usize)
+    (fit : j.val ≤ 32768) (inv : Written out mem j.val) (zero : ∀ k ≥ j.val, mem k = 0) :
+    ∃ row, HistogramPath lanes.raw_gates_loop0_loop0.body out j row (32768-j.val) ∧
+      HistogramRow row mem := by
+  induction rem : 32768-j.val generalizing j out with
+  | zero =>
+    have eq : j.val = 32768 := by omega
+    rw [eq] at inv
+    refine ⟨out,.stop ?_,inv⟩
+    simp only [lanes.raw_gates_loop0_loop0.body,
+      ite_eq_right (show ¬ j < 32768#usize from Nat.not_lt.mpr eq.ge)]
+  | succ n ih =>
+    have lt : j.val < 32768 := by omega
+    have cap : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨u,eu,rfl⟩ := WP.spec_imp_exists (Array.update_spec out j 0#u64
+      (by rw [Array.length,Array.length_eq]; exact lt))
+    obtain ⟨k,ek,vk⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := j) (y := 1#usize) (by change j.val+1 ≤ _; omega))
+    change k.val = j.val+1 at vk
+    have next : Written (out.set j 0#u64) mem k.val := by
+      intro p hp
+      rw [setLane _ _ _ _ lt]
+      split
+      · rw [zero p (by omega)]
+        rfl
+      · exact inv p (by omega)
+    obtain ⟨row,path,valid⟩ := ih _ k (by omega) next (fun p hp => zero p (by omega)) (by omega)
+    refine ⟨row,.more ?_ path,valid⟩
+    simp only [lanes.raw_gates_loop0_loop0.body,ite_eq_left (show j < 32768#usize from lt),
+      eu,ek,bind_tc_ok]
+
+variable {n m k : ℕ} (c : Circuit n m k) (mem : Memory)
+  (aux : AuxWords) (gates : Slice lanes.Gate)
+
+def GatesRep :=
+  gates.val.length = m+1 ∧ ∀ i : Fin (m+1), ∃ r, gates.val[i.val]? = some r ∧ GateRep r (c.gates i)
+
+private theorem rawWord (i : Fin (m+1)) (j : Fin 4) :
+    item4 (bankCell (rawValue mem (c.gates i))) j =
+      encodeWord (memory c mem (i.val*4+j.val)) := by
+  have div : (i.val*4+j.val)/4 = i.val := by omega
+  have mod : (i.val*4+j.val)%4 = j.val := by omega
+  simp only [item4,bankCell,List.getElem_ofFn,memory,div,mod,dite_eq_left i.isLt,rawValue]
+
+private theorem rawLoop (valid : HistogramRow aux mem) (rep : GatesRep c gates)
+    (out : AuxWords) (i : Usize) (le : i.val ≤ m+1)
+    (inv : Written out (memory c mem) (i.val*4)) :
+    ∃ row, HistogramPath (lanes.raw_gates_loop0.body aux gates) out i (true,row) (m+1-i.val) ∧
+      (∃ (before : AuxWords) (j : Usize), j.val = 4*(m+1) ∧
+        HistogramPath lanes.raw_gates_loop0_loop0.body before j row (32768-4*(m+1))) ∧
+      HistogramRow row (memory c mem) := by
+  have cap : 2^k * 4 ≤ 32264 := c.capacity
+  have padded := c.padded
+  have room : 32768 ≤ Usize.max := by scalar_tac
+  have len := rep.1
+  induction rem : m+1-i.val generalizing i out with
+  | zero =>
+    have eq : i.val = m+1 := by omega
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := i) (by change 4*i.val ≤ _; omega))
+    change j.val = 4*i.val at vj
+    rw [eq] at vj
+    have same : j.val = i.val*4 := by omega
+    obtain ⟨row,path,post⟩ := zeroRest (memory c mem) out j (by omega) (same.symm ▸ inv)
+      (by intro p hp; rw [memory,dite_eq_right (by omega)])
+    have run : lanes.raw_gates_loop0_loop0 out j = ok row := histogramRun path
+    rw [vj] at path
+    refine ⟨row,.stop ?_,⟨out,j,vj,path⟩,post⟩
+    have stop : ¬ i < Slice.len gates := by change ¬ i.val < gates.val.length; omega
+    simp only [lanes.raw_gates_loop0.body,ite_eq_right stop,ej,run,bind_tc_ok]
+  | succ t ih =>
+    have lt : i.val < m+1 := by omega
+    let idx : Fin (m+1) := ⟨i.val,lt⟩
+    obtain ⟨g,get,matchGate⟩ := rep.2 idx
+    have fit : i.val < gates.val.length := by omega
+    obtain ⟨r,er,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec gates i fit)
+    change gates.val[i.val]? = some g at get
+    rw [List.getElem?_eq_getElem fit,Option.some.injEq] at get
+    rw [get] at er
+    have cell := (gateCellExact aux mem valid g (c.gates idx) matchGate
+      (c.a idx) (c.b idx) (c.mask idx)).1
+    obtain ⟨w,ew,keep,wrote⟩ := writeCellExact out i (bankCell (rawValue mem (c.gates idx)))
+      (by change 4*i.val+4 ≤ 32768; omega)
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    have next : Written w (memory c mem) (j.val*4) := by
+      intro p hp
+      by_cases small : p < i.val*4
+      · rw [keep p small,inv p small]
+      let d : Fin 4 := ⟨p-i.val*4,by omega⟩
+      have h : p = i.val*4+d.val := by dsimp [d]; omega
+      rw [h,wrote]
+      exact rawWord c mem idx d
+    obtain ⟨row,path,zeros,post⟩ := ih w j (by omega) next (by omega)
+    refine ⟨row,.more ?_ path,zeros,post⟩
+    simp only [lanes.raw_gates_loop0.body,ite_eq_left (show i < Slice.len gates from fit),
+      er,cell,bind_tc_ok]
+    have seq := congrArg (fun result : Result AuxWords => do
+      let a ← result
+      let next ← i + 1#usize
+      ok (cont (a,next) : ControlFlow (AuxWords × Usize) (Bool × AuxWords))) ew
+    unfold writeCell at seq
+    simpa only [bind_assoc,ej,bind_tc_ok] using seq
+
+theorem rawGatesExact (valid : HistogramRow aux mem) (rep : GatesRep c gates) (out : AuxWords) :
+    ∃ row, lanes.raw_gates aux gates out = ok (true,row) ∧
+      HistogramPath (lanes.raw_gates_loop0.body aux gates) out 0#usize (true,row) (m+1) ∧
+      (∃ (before : AuxWords) (j : Usize), j.val = 4*(m+1) ∧
+        HistogramPath lanes.raw_gates_loop0_loop0.body before j row (32768-4*(m+1))) ∧
+      HistogramRow row (memory c mem) ∧
+      ∀ i : Fin (m+1), ∃ g, gates.val[i.val]? = some g ∧ GateWork aux g (c.gates i) := by
+  obtain ⟨row,path,zeros,post⟩ := rawLoop c mem aux gates valid rep out 0#usize
+    (Nat.zero_le _) (by intro p hp; exact False.elim (Nat.not_lt_zero _ hp))
+  refine ⟨row,?_,path,zeros,post,?_⟩
+  · have run : lanes.raw_gates_loop0 aux gates out 0#usize = ok (true,row) := histogramRun path
+    have cap : 2^k * 4 ≤ 32264 := c.capacity
+    have padded := c.padded
+    have len := rep.1
+    have small : ¬ Slice.len gates > 8066#usize := by change ¬ gates.val.length > 8066; omega
+    have pos : gates.length ≠ 0 := by change gates.val.length ≠ 0; omega
+    simp only [lanes.raw_gates,core.slice.Slice.is_empty,decide_eq_false pos,
+      Bool.false_eq_true,ite_false,ite_eq_right small,bind_tc_ok,run]
+  · intro i
+    obtain ⟨g,read,matchGate⟩ := rep.2 i
+    exact ⟨g,read,(gateCellExact aux mem valid g (c.gates i) matchGate
+      (c.a i) (c.b i) (c.mask i)).2⟩
+
+theorem rawGatesBank (rep : GatesRep c gates) (out : AuxWords) :
+    lanes.raw_gates (bankMemory mem 32768#usize) gates out =
+      ok (true,bankMemory (memory c mem) 32768#usize) := by
+  obtain ⟨row,run,_,_,valid,_⟩ := rawGatesExact c mem _ gates (histogramMemory mem) rep out
+  have eq : row = bankMemory (memory c mem) 32768#usize := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · rw [Array.length_eq,Array.length_eq]
+    intro j hj ht
+    have lt : j < 32768 := by rw [Array.length_eq] at hj; exact hj
+    have same := (valid j lt).trans ((histogramMemory (memory c mem) j lt).symm)
+    simpa only [laneAt,List.getElem?_eq_getElem hj,List.getElem?_eq_getElem ht,Option.getD_some] using same
+  rw [run,eq]
+
+open WhirStageWeights (Fits usable)
+open WhirGateLayout (Expr)
+
+private def gateIndex (i : ℕ) (fit : i < usable) := Usize.ofNatCore i (by
+  have lim : 32264 < 2^UScalarTy.Usize.numBits := (32264#usize).bv.toFin.isLt
+  exact lt_trans fit lim)
+
+def gateExprWords (x : Expr) (fit : Fits usable x.terms) (size : x.terms.length ≤ Usize.max) :
+    lanes.GateExpr :=
+  ⟨bankCell x.constant,⟨List.ofFn (fun i : Fin x.terms.length =>
+    (gateIndex (x.terms.get i).1 (fit _ (List.get_mem _ i)),bankCell (x.terms.get i).2)),
+    by rw [List.length_ofFn]; exact size⟩⟩
+
+theorem gateExprWordsExact (x : Expr) (fit : Fits usable x.terms) (size : x.terms.length ≤ Usize.max) :
+    ExprRep (gateExprWords x fit size) x := by
+  constructor
+  · change fromColumn (bankCell x.constant) = _
+    rw [fromColumn,bankCellField,LinearEquiv.symm_apply_apply]
+  · simp only [gateExprWords,List.map_ofFn,Function.comp_def,gateTerm,gateIndex,
+      Usize.ofNatCore_val_eq,fromColumn,bankCellField,LinearEquiv.symm_apply_apply,Prod.mk.eta]
+    exact List.ofFn_get _
+
+def GateSizes := ∀ i, (c.gates i).a.terms.length ≤ Usize.max ∧
+    (c.gates i).b.terms.length ≤ Usize.max
+
+def gateWords (sizes : GateSizes c) (i : Fin (m+1)) : lanes.Gate :=
+  ⟨gateExprWords _ (c.a i) (sizes i).1,gateExprWords _ (c.b i) (sizes i).2,
+    gateIndex (c.gates i).offset (by have h := c.mask i; omega)⟩
+
+def circuitWords (sizes : GateSizes c) : Slice lanes.Gate :=
+  ⟨List.ofFn (gateWords c sizes),by
+    rw [List.length_ofFn]
+    have cap : 2^k * 4 ≤ 32264 := c.capacity
+    have padded := c.padded
+    have room : 32768 ≤ Usize.max := by scalar_tac
+    omega⟩
+
+theorem circuitWordsExact (sizes : GateSizes c) : GatesRep c (circuitWords c sizes) := by
+  refine ⟨List.length_ofFn,fun i => ⟨gateWords c sizes i,?_,
+    gateExprWordsExact _ (c.a i) (sizes i).1,
+    gateExprWordsExact _ (c.b i) (sizes i).2,?_⟩⟩
+  · simp only [circuitWords,List.getElem?_ofFn,dite_eq_left i.isLt]
+  · simp only [gateWords,gateIndex,Usize.ofNatCore_val_eq]
+
+end
+end v13_kernel

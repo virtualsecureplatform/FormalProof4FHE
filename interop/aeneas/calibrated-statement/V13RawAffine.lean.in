@@ -1,0 +1,102 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirOtp (Memory Term Terms)
+open WhirGateLayout (Expr affine)
+open WhirStageWeights (Fits usable)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+def gateTerm (e : Usize × Four) : Term := (e.1.val,fromColumn e.2)
+
+def ExprRep (v : lanes.GateExpr) (x : Expr) :=
+  fromColumn v.«constant» = x.constant ∧ v.terms.val.map gateTerm = x.terms
+
+variable (aux : AuxWords) (v : Vec (Usize × Four))
+
+inductive AffinePath : Four → Usize → Four → ℕ → Prop
+  | stop {a i} (halt : lanes.gate_affine_loop.body aux v a i = ok (done (some a))) :
+      AffinePath a i a 0
+  | more {a i b j out n}
+      (step : lanes.gate_affine_loop.body aux v a i = ok (cont (b,j)))
+      (tail : AffinePath b j out n) : AffinePath a i out (n+1)
+
+theorem affinePathRun {a i out n} (path : AffinePath aux v a i out n) :
+    lanes.gate_affine_loop aux v a i = ok (some out) := by
+  induction path with
+  | stop halt =>
+    unfold lanes.gate_affine_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.gate_affine_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+
+private theorem affineLoop (mem : Memory) (valid : HistogramRow aux mem)
+    (ts : Terms) (fit : Fits usable ts) (acc : Four) (i : Usize)
+    (pending : (v.val.drop i.val).map gateTerm = ts) :
+    ∃ out, AffinePath aux v acc i out ts.length ∧
+      fromColumn out = fromColumn acc + WhirOtp.eval mem ts := by
+  induction ts generalizing acc i with
+  | nil =>
+    have len := congrArg List.length pending
+    simp only [List.length_map,List.length_drop,List.length_nil] at len
+    have stop : ¬ i < Vec.len v := by change ¬ i.val < v.val.length; omega
+    refine ⟨acc,.stop ?_,by simp [WhirOtp.eval]⟩
+    simp only [lanes.gate_affine_loop.body,ite_eq_right stop]
+  | cons e ts ih =>
+    have len := congrArg List.length pending
+    simp only [List.length_map,List.length_drop,List.length_cons] at len
+    have lt : i.val < v.val.length := by omega
+    have cap : v.val.length ≤ Usize.max := v.property
+    obtain ⟨⟨index,w⟩,ew,vw⟩ := WP.spec_imp_exists (Vec.index_usize_spec v i lt)
+    rw [List.drop_eq_getElem_cons lt,List.map_cons,← vw,List.cons.injEq] at pending
+    obtain ⟨rfl,tail⟩ := pending
+    have bound : index.val < 32264 := fit _ List.mem_cons_self
+    have read := histogramRead valid index (by omega)
+    let x := encodeWord (mem index.val)
+    obtain ⟨a,ea,ha⟩ := laneMacExact (item4 acc 0) (item4 w 0) x
+    obtain ⟨b,eb,hb⟩ := laneMacExact (item4 acc 1) (item4 w 1) x
+    obtain ⟨c,ec,hc⟩ := laneMacExact (item4 acc 2) (item4 w 2) x
+    obtain ⟨d,ed,hd⟩ := laneMacExact (item4 acc 3) (item4 w 3) x
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    let z := Array.make 4#usize [a,b,c,d]
+    have val : cellField z = cellField acc + laneField x • cellField w := by
+      funext k
+      simp only [Pi.add_apply,Pi.smul_apply,smul_eq_mul,mul_comm (laneField x)]
+      fin_cases k
+      · exact ha
+      · exact hb
+      · exact hc
+      · exact hd
+    obtain ⟨out,path,post⟩ := ih (fun t ht => fit t (List.mem_cons_of_mem _ ht)) z j (vj ▸ tail)
+    refine ⟨out,.more ?_ path,?_⟩
+    · have safe : ¬ index ≥ 32264#usize := Nat.not_le.mpr bound
+      unfold x at ea eb ec ed
+      simp only [lanes.gate_affine_loop.body,ite_eq_left (show i < Vec.len v from lt),
+        Vec.index_slice_index,ew,ite_eq_right safe,read,read4 _ 0#usize 0 rfl,
+        read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,read4 _ 3#usize 3 rfl,
+        ea,eb,ec,ed,ej,bind_tc_ok,z]
+    · have hx : laneField x = mem index.val := by
+        simp only [x,laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+      rw [post]
+      simp only [fromColumn,val,hx,map_add,map_smul,WhirOtp.eval,gateTerm,List.map_cons,
+        List.sum_cons,add_assoc]
+
+theorem gateAffineExact (mem : Memory) (valid : HistogramRow aux mem)
+    (e : lanes.GateExpr) (x : Expr) (rep : ExprRep e x) (fit : Fits usable x.terms) :
+    ∃ out, lanes.gate_affine aux e = ok (some out) ∧
+      AffinePath aux e.terms e.«constant» 0#usize out x.terms.length ∧
+      fromColumn out = affine mem x := by
+  obtain ⟨out,path,post⟩ := affineLoop aux e.terms mem valid x.terms fit e.«constant» 0#usize
+    (by rw [show (0#usize).val = 0 by rfl,List.drop_zero]; exact rep.2)
+  rw [rep.1] at post
+  exact ⟨out,affinePathRun _ _ path,path,post⟩
+
+end
+end v13_kernel

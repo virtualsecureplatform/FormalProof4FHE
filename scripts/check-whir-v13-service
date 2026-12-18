@@ -155,6 +155,9 @@ def lane_source(source):
         }""",
         """fn bank(&self, rotation: bool) -> Bank<'_> { Bank { job: self, rotation, } }""",
         """fn quartic(words: &[u64]) -> K { K::from_base_fn(|i| F::new(words[i])) }""",
+        """pub(super) fn gate_product(a: fold::Cell, b: fold::Cell, pad: fold::Cell) -> fold::Cell {
+            canonical(quartic(&a) * quartic(&b) + quartic(&pad))
+        }""",
         """fn canonical(x: K) -> fold::Cell {
             std::array::from_fn(|i| x.as_base_slice()[i].value())
         }""",
@@ -247,7 +250,14 @@ use algebra::reduce::{AddReduce, MulReduce};"""
     # four-lane conversions in the extraction so their order is proved.
     if code.count("super::veil::horner(") != 1:
         raise SystemExit("Review the registered Horner call")
+    if code.count("super::veil::gate_product(") != 1:
+        raise SystemExit("Review the registered gate product call")
+    code = code.replace("super::veil::gate_product(", "gate_product(")
     code = code.replace("super::veil::horner(", "horner(") + """
+fn gate_product(a: Cell, b: Cell, pad: Cell) -> Cell {
+    let z = as_quartic(a) * as_quartic(b) + as_quartic(pad);
+    canonical_cell([z.0, z.1, z.2, z.3])
+}
 fn as_quartic(v: Cell) -> gold_arithmetic::VeilCell {
     gold_arithmetic::VeilCell(v[0], v[1], v[2], v[3])
 }
@@ -376,7 +386,8 @@ def main():
                        "V13TableBins.lean.in", "V13Addresses.lean.in",
                        "V13AddressTrace.lean.in", "V13Weighted.lean.in", "V13WeightedCalls.lean.in",
                        "V13WeightedModel.lean.in", "V13WeightedTrace.lean.in", "V13WeightedValue.lean.in",
-                       "V13Cross.lean.in", "V13GateBalance.lean.in", "V13CrossMatrix.lean.in"))
+                       "V13Cross.lean.in", "V13GateBalance.lean.in", "V13RawAffine.lean.in",
+                       "V13RawCell.lean.in", "V13RawRow.lean.in", "V13CrossMatrix.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem ([\w.]+)", proof, re.M)]
@@ -497,7 +508,9 @@ def main():
                      "capturedLookupWork", "multiplicityDotExact", "capturedDiagonal",
                      "lookupDotExact", "matrixCrossExact", "lookupClaimsExact", "registeredCross",
                      "capturedCross", "registeredDiagonals",
-                     "balanceGateReject", "balanceGateExact", "balanceGateBank"):
+                     "balanceGateReject", "balanceGateExact", "balanceGateBank",
+                     "affinePathRun", "gateAffineExact", "gateProductExact", "gateCellExact",
+                     "rawGatesExact", "rawGatesBank", "gateExprWordsExact", "circuitWordsExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

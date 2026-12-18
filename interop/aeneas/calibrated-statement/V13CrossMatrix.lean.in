@@ -112,8 +112,8 @@ abbrev NativeMatrixDesign (n m : ℕ) := WhirTopCircuit.Design
   (WhirHonestNativeLookup.br WhirHonestNativeComparisons.br)
   (WhirHonestNativeLookup.ks WhirHonestNativeComparisons.ks) n m 11
 
-/-- Histogram masks come from the pads. The completed auxiliary and raw
-gate memories, and the transcript-dependent weights, are supplied separately. -/
+/-- Histogram masks come from the pads. The gate row is built from
+the circuit, the completed auxiliary memory and an arbitrary scratch row. -/
 theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memory)
     (lin : K) (r : Vec 11) (rho : K) (z : Vec 11) (fold : K) (w : WhirForkVerifier.Wire 11) :
     let l := WhirTopCircuit.spec design
@@ -132,6 +132,9 @@ theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memor
       (∃ init, histogram_init (bankMemory (R).tail 32768#usize) (bankMemory (v0 0) 32768#usize)
           21504#usize 255#usize = ok init ∧
         lookup_histogram (lookupReads t p built cpu) buf false init = ok (true,right)) ∧
+      (∀ (sizes : GateSizes c) (scratch : AuxWords),
+        lanes.raw_gates (bankMemory aux 32768#usize) (circuitWords c sizes) scratch =
+          ok (true,bankMemory (WhirPbsWord.memory c aux) 32768#usize)) ∧
       (∃ off last : Usize, off.val = (WhirGateLayout.book c).j4Mask ∧ last.val = m ∧
         lanes.balance_gate (bankMemory aux 32768#usize)
           (bankMemory (WhirPbsWord.memory c aux) 32768#usize) off last =
@@ -149,7 +152,8 @@ theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memor
   obtain ⟨buf,run,len,left,right⟩ := capturedLookupWork t p a b bd v0 built cpu
   obtain ⟨li,ll,el,_,hl,_,vl⟩ := left
   obtain ⟨ri,rr,er,_,hr,_,vr⟩ := right
-  refine ⟨buf,ll,rr,run,len,⟨li,el,hl⟩,⟨ri,er,hr⟩,balanceGateBank c aux,?_⟩
+  refine ⟨buf,ll,rr,run,len,⟨li,el,hl⟩,⟨ri,er,hr⟩,
+    fun sizes => rawGatesBank c aux _ (circuitWordsExact c sizes),balanceGateBank c aux,?_⟩
   intro input
   apply registeredCross input l aux x y lin r rho z fold w
     WhirNativeTableLayout.rotationLength WhirNativeTableLayout.switchingLength
