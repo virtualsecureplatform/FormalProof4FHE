@@ -1,0 +1,119 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced)
+open WhirHonestBatch (batch)
+open WhirHonestLoop (Frames rest draw)
+open WhirGateTransfer (zTag)
+open WhirSharedMachine (shared)
+open WhirForkExecution (next scalar Series)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+
+variable {m k : ℕ} (c : Circuit m k 11) (a : Memory) (lin : K)
+    (r : Fin 11 → K) (rho : K) (gs : GateSizes c) (gm : Usize) (off : gm.val = c.gm)
+    {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include off spec prefixEq in
+private theorem roundLoop (space : 34+8*fuel.val ≤ Usize.max)
+    (budget : 23*fuel.val ≤ Usize.max)
+    (n : ℕ) (f : Frames n) (g : RoundMap n)
+    (s : RoundState) (v : Vec U8) (claim : Four) (sum : Usize)
+    (ps : RoundPolys) (z : SeedWords) (i : Usize)
+    (ready : RoundReady c a lin r rho f g s claim ps z i)
+    (cap : sum.val ≤ (12+i.val)*fuel.val)
+    (fit : v.val.length + n*1512 + 176 ≤ Usize.max) :
+    ∃ out t log, gate_rounds_loop ops (registeredEngine c a rho gs gm) d descriptor fuel
+      s v claim sum ps z i = ok (out,t) ∧ RoundMatch c a lin r rho pr fuel w f g v sum out log := by
+  induction n generalizing s v claim sum ps z i with
+  | zero =>
+    have idx : i.val = 11 := ready.size
+    rw [idx] at cap
+    obtain ⟨trace,t,step,rel⟩ := roundFinish c a lin r rho gs gm ops d w descriptor fuel pr
+      ready v sum (by omega) cap
+    refine ⟨some trace,t,[],?_,rel⟩
+    unfold gate_rounds_loop
+    rw [loop]
+    simp only [step]
+  | succ n ih =>
+    have size := ready.size
+    have lt : i.val < 11 := by omega
+    have prior := Nat.mul_le_mul_right fuel.val (show 12+i.val ≤ 22 by omega)
+    let idx : Fin 11 := ⟨i.val,lt⟩
+    obtain ⟨p,_,msg,read,_,_⟩ := roundAt c a lin r rho gs gm off ready 0 idx rfl
+    have cast : (UScalar.cast .U8 i).val = i.val := by
+      rw [UScalar.cast_val_eq,Nat.mod_eq_of_lt (by change i.val < 256; omega)]
+    obtain ⟨frame,encode,bytes⟩ := gatePolyFrameExact (UScalar.cast .U8 i) (by omega) p
+    have eq : octets frame.val = (f 0 0).extra := by
+      rw [bytes,cast,(ready.future 0 0 idx rfl).2]
+      change WhirGateWire.polyFrame idx.val (fourRep.read p) = _
+      rw [read]
+    have width : (f 0 0).extra.length = 176 := by
+      rw [(ready.future 0 0 idx rfl).2]
+      exact (WhirGateWire.sizes idx.val (by omega) (batch c a lin r rho (g 0)).y _).2.1
+    obtain ⟨input,append,pre,len⟩ := roundAppend v frame _ eq width (by omega)
+    obtain ⟨out,log,drawn,h⟩ := seedDrawExact spec descriptor prefixEq fuel pr input
+      (Array.to_slice roundZ) zTag (by decide +kernel)
+      (by change input.val.length + 2*20 + 1296 ≤ _; omega) space
+    unfold roundZ at drawn
+    unfold gate_rounds_loop
+    rw [loop]
+    simp only [gate_rounds_loop.body,ite_eq_left (show i < 11#usize from lt),msg,
+      bind_tc_ok,lift,encode,append,drawn]
+    cases h with
+    | stop run bound =>
+      refine ⟨none,s,log,rfl,.stop ?_ ?_⟩
+      · rw [pre] at run
+        rw [draw]
+        exact seedStop run
+      · unfold seedLimit at *
+        rw [Nat.succ_mul,Nat.succ_mul]
+        omega
+    | @ok post x used _ run sz le commands output =>
+      rw [pre] at run
+      rw [roundStride] at sz
+      obtain ⟨room,total,sub,safe,add,vt⟩ := seedAdd sum used (by omega)
+      have max : 11 ≤ Usize.max := by scalar_tac
+      obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+        (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+      change j.val = i.val+1 at vj
+      obtain ⟨_,ep,rfl⟩ := WP.spec_imp_exists (Array.update_spec ps i p
+        (by rw [Array.length,Array.length_eq]; exact lt))
+      obtain ⟨_,ez,rfl⟩ := WP.spec_imp_exists (Array.update_spec z i (bankCell x)
+        (by rw [Array.length,Array.length_eq]; exact lt))
+      obtain ⟨next,t,adv,valid⟩ := roundReadyStep c a lin r rho gs gm off ready p msg x j vj
+      obtain ⟨res,last,tail,step,rel⟩ := ih _ _ t post next total _ _ j valid
+        (by rw [vj,← Nat.add_assoc,Nat.succ_mul]; omega) (by omega)
+      refine ⟨res,last,log ++ tail,?_,?_⟩
+      · simp only [sub,bind_tc_ok,ite_eq_right safe,add,adv,ep,ez,ej]
+        exact step
+      cases rel with
+      | stop fail lim =>
+        refine .stop ?_ ?_
+        · rw [draw]
+          exact seedJoin run (seedStop fail)
+        · unfold seedLimit at *
+          rw [List.length_append,List.map_append,List.sum_append,Nat.succ_mul,Nat.succ_mul]
+          omega
+      | @ok trace _ xs suffix done fields length limit count bytes =>
+        refine .ok (xs := Fin.cons x xs) (post := suffix) ?_ fields (by omega) limit ?_ ?_
+        · rw [draw]
+          have both := seedJoin (f := fun a : Series n =>
+            (.pure (some (⟨a.post,Fin.cons x a.xs⟩ : Series (n+1))))) done
+            (y := some ⟨suffix,Fin.cons x xs⟩) (r := []) rfl
+          rw [List.append_nil] at both
+          exact seedJoin run both
+        · rw [List.length_append]
+          omega
+        · rw [List.map_append,List.sum_append]
+          omega
+
+end
+end v13_kernel

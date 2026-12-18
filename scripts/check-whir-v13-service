@@ -14,6 +14,48 @@ def lane_source(source):
     def compact(text):
         return "".join(text.split()).replace(",)", ")")
 
+    # GateEngine connects the separately extracted lane and transcript crates.
+    # Pin the forwarding code modeled by roundEngine and gateExecution.
+    gate = compact((source / "pcs/src/v13/gate.rs").read_text())
+    engine = """impl kernel::GateEngine for Engine<'_> {
+        fn message(&self, i: usize, claim: Cell) -> Option<[Cell; 4]> {
+            fold::gate_round(self.aux, self.gm, self.table, i, self.rho, claim)
+        }
+        fn advance(&mut self, i: usize, p: &[Cell; 4], z: Cell) -> Option<Cell> {
+            let next = fold::gate_next(p, z);
+            if !fold::gate_bind(self.table, i, z) { return None; }
+            Some(next)
+        }
+        fn terminal(&mut self, z: &[Cell; 11]) -> Option<[Cell; 4]> {
+            fold::gate_weights(z, self.weights);
+            fold::gate_sent(self.aux, self.gates, self.row, self.weights)
+        }
+    }"""
+    schedule = """pub fn prove(slot:u64, salt:super::Salt, mut pre:Vec<u8>, fuel:usize,
+            circuit:Circuit<'_>, row:&mut Auxiliary, table:&mut GateTable) -> Option<Segment> {
+        if fuel < 4 || fuel > (usize::MAX - 34) / 8 { return None; }
+        let end = pre.len().checked_add(SEGMENT_BYTES)?;
+        pre.try_reserve_exact(SEGMENT_BYTES).ok()?;
+        let Circuit { aux, gates, equations, gm, lin, } = circuit;
+        let y = fold::gate_claim(aux, gates, equations, lin, row)?;
+        let domain = Domain::Online(slot, salt).shake();
+        let kernel::GateSeeds { input, point:r, rho, trials, } =
+            kernel::gate_seeds(&domain, pre, include_bytes!("scalar.bin"), fuel, &y)?;
+        let claim = fold::gate_initial(aux, gm, rho)?;
+        let mut weights = [[0;4];2048];
+        fold::gate_weights(&r, &mut weights);
+        if !fold::gate_start(aux, gates, &weights, table) { return None; }
+        let mut engine = Engine { aux, gates, row, gm, rho, weights:&mut weights, table, };
+        let kernel::GateTrace { post, polys, z, sent, trials, } =
+            kernel::gate_rounds(&domain, include_bytes!("scalar.bin"), fuel,
+                &mut engine, input, claim, trials)?;
+        if post.len() != end { return None; }
+        Some(Segment { proof:body::Gate {y, polys, sent}, post, challenges:(r,rho,z), trials, })
+    }"""
+    for part in (engine, schedule, "pub const SEGMENT_BYTES: usize = 33086;"):
+        if gate.count(compact(part)) != 1:
+            raise SystemExit("Review the registered gate driver against gateExecution")
+
     # The extracted histogram loops take references. Pin the owning adapter
     # that selects the private tail, sets the registered height and discards failures.
     wrapper = (source / "pcs/src/v13/multiplicity.rs").read_text().split("#[cfg(test)]", 1)[0]
@@ -399,6 +441,8 @@ def main():
                        "V13LiveModel.lean.in", "V13LiveStep.lean.in",
                        "V13LiveTail.lean.in", "V13LiveWire.lean.in", "V13LiveWorld.lean.in",
                        "V13SeedDraw.lean.in", "V13SeedPoint.lean.in", "V13SeedWire.lean.in",
+                       "V13RoundEngine.lean.in", "V13RoundFinish.lean.in", "V13RoundLoop.lean.in",
+                       "V13RoundStart.lean.in", "V13RoundWire.lean.in",
                        "V13CrossMatrix.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
@@ -533,7 +577,7 @@ def main():
                      "gateYFrameExact", "gatePolyFrameExact", "gateEndFrameExact",
                      "gateSegmentLength", "gateFrameRun",
                      "livePathRun", "livePathCost", "livePathBound", "liveScalarExact",
-                     "oracleScalar", "gateSeedsExact", "gateSeedPrefix"):
+                     "oracleScalar", "gateSeedsExact", "gateSeedPrefix", "gateExecutionExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
