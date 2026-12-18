@@ -1,4 +1,5 @@
 module
+public import FormalProof4FHE.HasteBoots.WhirPooledFull
 public import FormalProof4FHE.HasteBoots.WhirConcreteV13Security
 public import FormalProof4FHE.HasteBoots.WhirPooledLegacy
 
@@ -39,7 +40,6 @@ def safe : Client n → Registry n → ℕ → Prop
       safe (f r) (Function.update d i (advance (d i) op r))
         (limit - k)
 
-
 theorem refineRun (g : Client n) (d : Registry n) (W : ℕ)
     (h : ∀ i, ¬ alert t config z i (compile coins g) d W) :
     safe t coins z g d W := by
@@ -61,9 +61,10 @@ def failure (limit : ℕ) : Set ((Fin n → Salt) × World) :=
        let pk := setup a w.1
        ¬ safe pk coins (realize (slot fit) salt w.2) (attack pk) (fun _ => none) limit}
 
-
-theorem sharp (W : ℕ) (hi : W ≤ 2^48) :
-    experiment n (failure coins a fit attack W) ≤ risk W := by
+theorem transfer (W : ℕ) (b : ENNReal)
+    (h : ∀ pk, experiment n (realize (slot fit) salt ⁻¹'
+      event pk config (compile coins (attack pk)) W) ≤ b) :
+    experiment n (failure coins a fit attack W) ≤ b := by
   let E := fun pk : Trusted => realize (slot fit) salt ⁻¹'
     event pk config (compile coins (attack pk)) W
   refine (measure_mono ?_).trans (WhirConcreteV13Setup.integrate a
@@ -71,8 +72,27 @@ theorem sharp (W : ℕ) (hi : W ≤ 2^48) :
   · intro x bad
     by_contra no
     exact bad (refineRun _ _ _ _ _ _ fun i h => no ⟨i,h⟩)
-  · intro p
-    exact WhirPooledJoint.pooled _ _ _ _ _ W hi
+  · exact fun p => h _
+
+theorem sharp (W : ℕ) (hi : W ≤ 2^48) :
+    experiment n (failure coins a fit attack W) ≤ risk W :=
+  transfer coins a fit attack W _ fun _ => WhirPooledJoint.pooled _ _ _ _ _ W hi
+
+/-- Full nontrivial range. No per-slot work limit is supplied by the client. -/
+theorem full (W : ℕ) (hi : W ≤ 2^128) :
+    experiment n (failure coins a fit attack W) ≤ (W : ENNReal) / 2^128 :=
+  transfer coins a fit attack W _ fun _ => WhirPooledFull.pooled _ _ _ _ _ fit W hi
+
+theorem work (W : ℕ) :
+    experiment n (failure coins a fit attack W) ≤ (W : ENNReal) / 2^128 := by
+  by_cases hi : W ≤ 2^128
+  · exact full coins a fit attack W hi
+  · have prob : IsProbabilityMeasure (experiment n) := by
+      unfold experiment WhirDynamicFiber.iid
+      infer_instance
+    refine prob_le_one.trans ?_
+    rw [ENNReal.le_div_iff_mul_le (Or.inl (by positivity)) (Or.inl (by finiteness)),one_mul]
+    exact_mod_cast (le_of_not_ge hi)
 
 theorem security (W : ℕ) (hi : W ≤ 2^48) :
     experiment n (failure coins a fit attack W) ≤ (W : ENNReal) / 2^128 :=

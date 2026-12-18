@@ -49,6 +49,22 @@ example (W : ℕ) (hi : W ≤ 2^48) :
       (W : ENNReal) / 2^128 :=
   WhirConcreteV13Pooled.security pads a fit attack W hi
 
+example (W : ℕ) :
+    experiment n (WhirConcreteV13Pooled.failure pads a fit attack W) ≤
+      (W : ENNReal) / 2^128 :=
+  WhirConcreteV13Pooled.work pads a fit attack W
+
+example :
+    experiment n (WhirConcreteV13Pooled.failure pads a fit attack (2^96)) ≤ 1 / 2^32 := by
+  refine (WhirConcreteV13Pooled.full pads a fit attack _ (by decide)).trans (le_of_eq ?_)
+  rw [Nat.cast_pow,Nat.cast_ofNat,ENNReal.div_eq_div_iff
+    (by positivity) (by finiteness) (by positivity) (by finiteness),mul_one,← pow_add]
+
+example (allPads : Fin (2^64) → Pads) (client : Trusted → Client (2^64)) :
+    experiment (2^64) (WhirConcreteV13Pooled.failure allPads a le_rfl client (2^128-1)) ≤
+      ((2^128-1 : ℕ) : ENNReal) / 2^128 :=
+  WhirConcreteV13Pooled.full _ _ _ _ _ (by decide)
+
 example (limit : Fin n → ℕ) (W : ℕ) (budget : WhirDynamicJoint.reserve limit ≤ W) :
     experiment n (WhirConcreteV13Security.failure pads a fit attack limit) ≤
       (W : ENNReal) / 2^128 :=
