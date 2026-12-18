@@ -1,0 +1,107 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair)
+open WhirHonestNativePublic (Trusted)
+open NativeRootMessage (Digest)
+open WhirHonestNativeSources (atPos nonce Bound)
+open WhirNativeAddressCoverage (rotationCells switchingCells rotationInput switchingInput)
+open WhirOtp (Memory)
+open NativeFields (Goldilocks)
+noncomputable section
+
+variable {T : Type} (readers : LookupTrace T) (tr : T) (t : Trusted) (p : Pair)
+
+structure LookupReads : Prop where
+  delta : ∀ (r h j : Usize) (half : Fin 2), r.val < 728 → h.val = half.val → j.val < 1024 →
+    readers.delta tr r h j = ok (encodeWord (atPos t p.1 p.2 (1024*r.val+j.val) half))
+  mask : ∀ j : Usize, j.val < 1024 →
+    readers.mask tr j = ok (encodeWord (nonce t p.1 p.2 j.val))
+
+variable (a : Fin 18 → Digest) (b : Fin 25 → Digest)
+    (bd : Bound t p.1 p.2 a b) (v : Pads)
+
+local notation "L" => rotationEntries t p a b bd v
+local notation "R" => switchingEntries t p a b bd v
+
+def UpdateAt (rot : Bool) (n bin : ℕ) (w : U64) : Prop :=
+  ∀ i : Usize, i.val = n → ∃ z, lookupStep readers tr rot i = ok (some (z,w)) ∧ z.val = bin
+
+theorem switchingUpdate (reads : LookupReads readers tr t p) (l : Fin 13) (j : Fin 1024)
+    (k : Fin 2) :
+    UpdateAt readers tr false (l.val+13*j.val) (lookupBin R (switchingCells a b (l,k,j))) 2#u64 := by
+  intro i hi
+  let d := counter (i.val/13)
+  let q := counter (i.val%13)
+  have vd : d.val = i.val/13 := counterVal (by omega)
+  have vq : q.val = i.val%13 := counterVal (by omega)
+  have dj : d.val = j.val := by omega
+  obtain ⟨lev,word⟩ := switchingInput a b t p.1 p.2 l k j
+  have read := reads.mask d (by omega)
+  rw [dj] at read
+  obtain ⟨z,run,val⟩ := switchingTraceAddress t p a b bd v (switchingCells a b (l,k,j))
+    (encodeWord (nonce t p.1 p.2 j.val))
+    (by rw [encodeWord,U64.ofNatCore_val_eq,← word]; rfl) q (by rw [lev]; omega)
+  refine ⟨z,?_,val⟩
+  change (do
+    let (word,w) ← lookup_word readers tr false d
+    let z ← switching_address word q
+    match z with
+    | some b => ok (some (b,w))
+    | none => ok none) = _
+  simp only [lookup_word,Bool.false_eq_true,ite_false,read,run,bind_tc_ok]
+
+theorem rotationUpdate (reads : LookupReads readers tr t p)
+    (r : Fin 728) (h : Fin 2) (j : Fin 1024) (l : Fin 9) (k : Fin 2) :
+    UpdateAt readers tr true (l.val+9*j.val+9216*h.val+18432*r.val)
+      (lookupBin L (rotationCells a b ((h,l),k,⟨r.val,by omega⟩,j))) 2#u64 := by
+  intro i hi
+  let a0 := counter (i.val/9)
+  let q := counter (i.val%9)
+  have va : a0.val = i.val/9 := counterVal (by omega)
+  have vq : q.val = i.val%9 := counterVal (by omega)
+  obtain ⟨d,ed,vd⟩ := WP.spec_imp_exists (Usize.div_spec a0 (y := 2048#usize) (by decide))
+  obtain ⟨u,eu,vu⟩ := WP.spec_imp_exists (Usize.div_spec a0 (y := 1024#usize) (by decide))
+  obtain ⟨e,ee,ve⟩ := WP.spec_imp_exists (Usize.rem_spec u (y := 2#usize) (by decide))
+  obtain ⟨f,ef,vf⟩ := WP.spec_imp_exists (Usize.rem_spec a0 (y := 1024#usize) (by decide))
+  change d.val = a0.val / 2048 at vd
+  change u.val = a0.val / 1024 at vu
+  change e.val = u.val % 2 at ve
+  change f.val = a0.val % 1024 at vf
+  have dr : d.val = r.val := by omega
+  have fj : f.val = j.val := by omega
+  have read := reads.delta d e f h (by omega) (by omega) (by omega)
+  rw [dr,fj] at read
+  let r' : Fin 1024 := ⟨r.val,by omega⟩
+  obtain ⟨lev,word⟩ := rotationInput a b t p.1 p.2 h l k r' j
+  obtain ⟨z,run,val⟩ := rotationTraceAddress t p a b bd v (rotationCells a b ((h,l),k,r',j))
+    (encodeWord (atPos t p.1 p.2 (1024*r'.val+j.val) h))
+    (by rw [encodeWord,U64.ofNatCore_val_eq,← word]; rfl) q (by rw [lev]; omega)
+  have guard : a0 < 1490944#usize := by change a0.val < 1490944; omega
+  refine ⟨z,?_,val⟩
+  change readers.delta tr d e f = ok (encodeWord (atPos t p.1 p.2 (1024*r'.val+j.val) h)) at read
+  simp only [lookupStep,levels,levelAddress,lookup_word,ite_true,
+    show (9#usize).val = 9 by rfl,← show a0 = counter (i.val/9) from rfl,
+    ← show q = counter (i.val%9) from rfl,ite_eq_left guard,ed,eu,ee,ef,read,run,bind_tc_ok]
+
+theorem paddingUpdate (r : Fin 1024) (hr : 728 ≤ r.val)
+    (h : Fin 2) (j : Fin 1024) (l : Fin 9) (k : Fin 2) :
+    UpdateAt readers tr true (13418496+l.val)
+      (lookupBin L (rotationCells a b ((h,l),k,r,j))) 1212416#u64 := by
+  intro i hi
+  let q := counter (i.val%9)
+  have vq : q.val = i.val%9 := counterVal (by omega)
+  obtain ⟨lev,word⟩ := rotationInput a b t p.1 p.2 h l k r j
+  have zero : rotationWord t p a b (rotationCells a b ((h,l),k,r,j)) = 0 := by
+    exact word.trans (ite_eq_right (by omega : ¬ 1024*r.val+j.val < 745472))
+  obtain ⟨z,run,val⟩ := rotationTraceAddress t p a b bd v (rotationCells a b ((h,l),k,r,j))
+    0#u64 (by rw [zero,ZMod.val_zero]; rfl) q (by rw [lev]; omega)
+  have guard : ¬ counter (i.val/9) < 1490944#usize := by
+    change ¬ (counter _).val < 1490944
+    rw [counterVal (by omega)]
+    omega
+  refine ⟨z,?_,val⟩
+  simp only [lookupStep,levels,levelAddress,lookup_word,ite_true,show (9#usize).val = 9 by rfl,
+    ← show q = counter (i.val%9) from rfl,ite_eq_right guard,run,bind_tc_ok]
+
+end
+end v13_kernel

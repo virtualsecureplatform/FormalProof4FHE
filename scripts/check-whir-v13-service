@@ -44,7 +44,27 @@ def lane_source(source):
     if compact(re.sub(r"//[^\n]*", "", wrapper)) != compact(expected):
         raise SystemExit("Review registered multiplicity row adapters")
     rows_source = compact((source / "pcs/src/v13/rows.rs").read_text())
-    for expected in ("""pub fn stage_trace(&self, pair: &Pair) -> StageTrace<'_> {
+    for expected in ("""impl kernel::LookupTrace for StageTrace<'_> {
+                          fn delta(&self, round: usize, half: usize, column: usize) -> u64 {
+                              self.trace.steps[round].delta[half][column].value()
+                          }
+                          fn mask(&self, column: usize) -> u64 {
+                              self.trace.nonce[column].value()
+                          }
+                      }""",
+                     """pub fn multiplicities(&self, coins: &super::veil::ProofCoins)
+                         -> Option<(Box<fold::Auxiliary>, Box<fold::Auxiliary>)> {
+                          let mut rotation = coins.rotation_multiplicity().finish();
+                          if !kernel::lookup_histogram(self, true, &mut rotation) {
+                              return None;
+                          }
+                          let mut switching = coins.switching_multiplicity().finish();
+                          if !kernel::lookup_histogram(self, false, &mut switching) {
+                              return None;
+                          }
+                          Some((rotation, switching))
+                      }""",
+                     """pub fn stage_trace(&self, pair: &Pair) -> StageTrace<'_> {
                           StageTrace { key: self, trace: self.trace::<true>(pair), }
                       }""",
                      """fn blind_word(&self, row: usize, column: usize) -> F {
@@ -55,7 +75,7 @@ def lane_source(source):
                           self.blind[entry][half][pos]
                       }"""):
         if rows_source.count(compact(expected)) != 1:
-            raise SystemExit("Review the native trace capture and blind key adapter")
+            raise SystemExit("Review the native trace, lookup histogram and blind key adapters")
     private = """impl<R: rand::CryptoRng> fold::PrivateWords for Private<'_, R> {
         fn word(&mut self) -> u64 { self.0.next_u64() }
     }"""
@@ -329,6 +349,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost\n"
                         "import FormalProof4FHE.HasteBoots.WhirEnvelope\n"
                         "import FormalProof4FHE.HasteBoots.CoefficientTraceWork\n"
+                        "import FormalProof4FHE.HasteBoots.WhirWeightedLookup\n"
                         "import FormalProof4FHE.HasteBoots.WhirNativeComparisonIndex\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning\n"
@@ -353,10 +374,11 @@ def main():
                        "V13Histogram.lean.in", "V13HistogramBatch.lean.in",
                        "V13HistogramLookup.lean.in", "V13HistogramStream.lean.in", "V13HistogramTrace.lean.in",
                        "V13TableBins.lean.in", "V13Addresses.lean.in",
-                       "V13AddressTrace.lean.in"))
+                       "V13AddressTrace.lean.in", "V13Weighted.lean.in", "V13WeightedCalls.lean.in",
+                       "V13WeightedModel.lean.in", "V13WeightedTrace.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
-    names = ["v13_kernel." + n for n in re.findall(r"^theorem (\w+)", proof, re.M)]
+    names = ["v13_kernel." + n for n in re.findall(r"^theorem ([\w.]+)", proof, re.M)]
     # Include shared proof dependencies in the same closed axiom audit.
     names += sorted(set(re.findall(r"^#print axioms (lift_budget\.[\w.]+)", shared, re.M)))
     names += ["lift_budget." + n for n in (
@@ -366,7 +388,8 @@ def main():
         "StagedFFT.applies", "StagedFFT.subtract_exact",
         "DomainRoot.selectPlan_exact", "DomainRoot.selectPlan_iff",
     )]
-    for module in ("WhirNativeTableLayout", "WhirNativeComparisonIndex", "WhirConcreteV13RustCost"):
+    for module in ("WhirNativeTableLayout", "WhirNativeComparisonIndex", "WhirNativeAddressCoverage",
+                   "WhirWeightedLookup", "WhirConcreteV13RustCost"):
         declarations = (root / f"FormalProof4FHE/HasteBoots/{module}.lean").read_text()
         names += [f"FormalProof4FHE.HasteBoots.{module}." + n
                   for n in re.findall(r"^theorem (\w+)", declarations, re.M)]
@@ -467,7 +490,10 @@ def main():
                      "routedChunksExact", "fixedMultiplicityWork",
                      "rotationAddressExact", "switchingAddressExact",
                      "rotationAddressCell", "switchingAddressCell",
-                     "rotationTraceAddress", "switchingTraceAddress"):
+                     "rotationTraceAddress", "switchingTraceAddress", "weightedExact",
+                     "switchingUpdate", "rotationUpdate", "paddingUpdate", "weightedRotation",
+                     "weightedSwitching", "registeredLookupWork", "capturedLookupReads",
+                     "capturedLookupWork"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -479,6 +505,7 @@ def main():
          'lake build FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost '
          'FormalProof4FHE.HasteBoots.WhirEnvelope '
          'FormalProof4FHE.HasteBoots.CoefficientTraceWork '
+         'FormalProof4FHE.HasteBoots.WhirWeightedLookup '
          'FormalProof4FHE.HasteBoots.WhirNativeComparisonIndex '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning '
