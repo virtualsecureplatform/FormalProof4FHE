@@ -1,0 +1,161 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativePublic (Trusted)
+open WhirGoldFour (K basis)
+open WhirOtp (Memory)
+open lift_budget
+noncomputable section
+
+abbrev MaskWords := Array U64 1048576#usize
+
+private theorem maskLane (mem : Memory) (i p : Usize) (lt : i.val < 262144)
+    (j : Fin 4) (eq : p.val = 4*i.val + j.val) :
+    Array.index_usize (bankMemory mem 1048576#usize) p =
+      ok (item4 (bankCell (WhirOtp.pad mem (4*i.val))) j) := by
+  rw [readBankMemory _ _ _ (by change p.val < 1048576; omega)]
+  simp only [item4,bankCell,List.getElem_ofFn,WhirOtp.pad,LinearEquiv.apply_symm_apply,eq]
+
+theorem maskCoefficientExact (mem : Memory) (i : Usize) :
+    lanes.mask_coefficient (bankMemory mem 1048576#usize) i =
+      ok (if i.val < 262144 then some (bankCell (WhirOtp.pad mem (4*i.val))) else none) := by
+  have cmp : i ≥ 262144#usize ↔ 262144 ≤ i.val := Iff.rfl
+  by_cases lt : i.val < 262144
+  · have cap : 1048576 ≤ Usize.max := by scalar_tac
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := i) (by change 4*i.val ≤ _; omega))
+    change p.val = 4*i.val at vp
+    obtain ⟨p1,h1,q1⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := p) (y := 1#usize) (by change p.val+1 ≤ _; omega))
+    obtain ⟨p2,h2,q2⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := p) (y := 2#usize) (by change p.val+2 ≤ _; omega))
+    obtain ⟨p3,h3,q3⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := p) (y := 3#usize) (by change p.val+3 ≤ _; omega))
+    change p1.val = p.val+1 at q1
+    change p2.val = p.val+2 at q2
+    change p3.val = p.val+3 at q3
+    have r0 := maskLane mem i p lt 0 (by change p.val = 4*i.val+0; omega)
+    have r1 := maskLane mem i p1 lt 1 (by change p1.val = 4*i.val+1; omega)
+    have r2 := maskLane mem i p2 lt 2 (by change p2.val = 4*i.val+2; omega)
+    have r3 := maskLane mem i p3 lt 3 (by change p3.val = 4*i.val+3; omega)
+    simp only [lanes.mask_coefficient,cmp,ite_eq_right (Nat.not_le.mpr lt),ite_eq_left lt,
+      ep,r0,h1,r1,h2,r2,h3,r3,bind_tc_ok,fourEntries]
+  simp only [lanes.mask_coefficient,cmp,ite_eq_left (Nat.le_of_not_lt lt),ite_eq_right lt]
+
+/-- A successful read is interpreted in the same quartic basis as the VEIL payload.
+Outside the stored domain the polynomial coefficients are zero. -/
+def maskValue (words : MaskWords) (i : ℕ) : K :=
+  if h : i < 262144 then
+    let index := Usize.ofNatCore i (lt_trans h (262144#usize).bv.toFin.isLt)
+    match lanes.mask_coefficient words index with
+    | .ok (some x) => fromColumn x
+    | _ => 0
+  else 0
+
+theorem maskValueExact (mem : Memory) (i : ℕ) (lt : i < 262144) :
+    maskValue (bankMemory mem 1048576#usize) i = WhirOtp.pad mem (4*i) := by
+  simp only [maskValue,dite_eq_left lt,maskCoefficientExact,Usize.ofNatCore_val_eq,ite_eq_left lt]
+  rw [fromColumn,bankCellField,LinearEquiv.symm_apply_apply]
+
+theorem maskDotExact (mem : Memory) (w : ℕ → K) :
+    WhirSharedSumcheck.dot (2^18) (maskValue (bankMemory mem 1048576#usize)) w =
+    WhirSharedSumcheck.dot (2^18) (fun i => WhirOtp.pad mem (4*i)) w := by
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [maskValueExact mem i (Finset.mem_range.mp hi)]
+
+theorem maskSymbolExact (mem : Memory) (tail : K → K) (z : K) :
+    WhirHonestNativeFold.symbol (maskValue (bankMemory mem 1048576#usize)) tail z =
+    WhirHonestNativeFold.symbol (fun i => WhirOtp.pad mem (4*i)) tail z := by
+  simp only [WhirHonestNativeFold.symbol,WhirCosetEvaluation.value,maskDotExact]
+
+open WhirHonestNativeIssuance (initial)
+open WhirHonestNativeBlinding (Blinding)
+open WhirStageWire (Batch)
+
+theorem maskInitialExact {r t : ℕ} (v : Blinding r) (mem a : Memory) (b : Batch r t)
+    (h : v.mask = fun i => WhirOtp.pad mem (4*i)) :
+    initial {v with mask := maskValue (bankMemory mem 1048576#usize)} a b = initial v a b := by
+  simp only [initial,maskSymbolExact,maskDotExact,h]
+
+def MaskOpenings (v : Pads) (p : Pair) (l r : MaskWords) : Prop :=
+  let rot := rotationBlind v p
+  let sw := (job v p).u
+  (∀ t (b : Batch 186 t), initial {rot with mask := maskValue l} (v 0) b = initial rot (v 0) b) ∧
+  (∀ t (b : Batch 25 t), initial {sw with mask := maskValue r} (v 0) b = initial sw (v 0) b)
+
+theorem registeredMaskOpenings (v : Pads) (p : Pair) :
+    MaskOpenings v p (bankMemory (v 3) 1048576#usize) (bankMemory (v 5) 1048576#usize) :=
+  ⟨fun _ b => maskInitialExact (rotationBlind v p) (v 3) (v 0) b rfl,
+   fun _ b => maskInitialExact (job v p).u (v 5) (v 0) b rfl⟩
+
+def maskedSizes := [32768#usize,912#usize,912#usize,5700#usize,1048576#usize,1048576#usize]
+
+def maskedBuffers (v : Pads) :=
+  veilBuffers v ++ [(bankMemory (v 3) 1048576#usize).val,(bankMemory (v 5) 1048576#usize).val]
+
+def maskedCount (i : Fin 9) : ℕ := if i = 3 ∨ i = 5 then 1048576 else veilCount i
+
+variable {S : Type} (m : lanes.PrivateWords S)
+
+theorem maskedBuffersExact {s u : S} {xs buffers}
+    (batch : PrivateBatch m s maskedSizes xs u (some buffers)) (prior : Pads) :
+    ∃ v, buffers = maskedBuffers v ∧ ∀ i j, maskedCount i ≤ j → v i j = prior i j := by
+  unfold maskedSizes at batch
+  obtain ⟨v0,_,_,_,e0,h0,b4⟩ := batchHead m batch (prior 0)
+  obtain ⟨v4,_,_,_,e4,h4,b6⟩ := batchHead m b4 (prior 4)
+  obtain ⟨v6,_,_,_,e6,h6,b7⟩ := batchHead m b6 (prior 6)
+  obtain ⟨v7,_,_,_,e7,h7,b3⟩ := batchHead m b7 (prior 7)
+  obtain ⟨v3,_,_,_,e3,h3,b5⟩ := batchHead m b3 (prior 3)
+  obtain ⟨v5,_,_,rest,e5,h5,last⟩ := batchHead m b5 (prior 5)
+  have empty : rest = [] := by cases last; rfl
+  refine ⟨fun i => if i = 0 then v0 else if i = 4 then v4 else if i = 6 then v6 else
+    if i = 7 then v7 else if i = 3 then v3 else if i = 5 then v5 else prior i,?_,?_⟩
+  · rw [e0,e4,e6,e7,e3,e5,empty]; rfl
+  intro i j hj
+  fin_cases i
+  · exact h0 j hj
+  · rfl
+  · rfl
+  · exact h3 j hj
+  · exact h4 j hj
+  · exact h5 j hj
+  · exact h6 j hj
+  · exact h7 j hj
+  · rfl
+
+theorem sampledMaskedJob (total : ∀ s, ∃ x u, m.word s = ok (x,u))
+    {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (prior : Pads)
+    (w : InputIndexedOracle.World) (s : S) :
+    ∃ xs u result, PrivateBatch m s maskedSizes xs u result ∧
+      PrivateDraws m s xs u ∧ xs.length ≤ 12824664 ∧
+      ∀ buffers, result = some buffers → ∃ v, buffers = maskedBuffers v ∧
+        (∀ i j, maskedCount i ≤ j → v i j = prior i j) ∧
+        MaskOpenings v p (bankMemory (v 3) 1048576#usize) (bankMemory (v 5) 1048576#usize) ∧
+        let reg := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job v p) w
+        InstalledStages v built cpu t p reg.2.2.1 reg.2.2.2 (bankMemory (v 0) 32768#usize) := by
+  obtain ⟨xs,u,result,batch,calls,work⟩ := privateBatchTotal m total s maskedSizes
+  have size : (maskedSizes.map UScalar.val).sum * 6 = 12824664 := by decide +kernel
+  rw [size] at work
+  refine ⟨xs,u,result,batch,calls,work,?_⟩
+  intro buffers eq
+  subst result
+  obtain ⟨v,same,rest⟩ := maskedBuffersExact m batch prior
+  exact ⟨v,same,rest,registeredMaskOpenings v p,publishedInstalledStages v built cpu t p w⟩
+
+theorem maskedExhaustion (a : AuxWords) (l r : Array U64 912#usize) (rows : Array U64 5700#usize)
+    (x y : MaskWords) (sa sl sr ss sx sy : List PrivateChunk) :
+    bufferFailure a sa + bufferFailure l sl + bufferFailure r sr + bufferFailure rows ss +
+      bufferFailure x sx + bufferFailure y sy ≤ 1/2^170 := by
+  refine (add_le_add (add_le_add (veilExhaustion a l r rows sa sl sr ss)
+    (bufferFailureBound x sx)) (bufferFailureBound y sy)).trans ?_
+  let p : ENNReal := (1/2^32)^6
+  change 1/2^176 + 1048576*p + 1048576*p ≤ _
+  unfold p
+  rw [← ENNReal.toReal_le_toReal (by finiteness) (by finiteness)]
+  simp (disch := finiteness) only [ENNReal.toReal_add]
+  norm_num
+
+end
+end v13_kernel
