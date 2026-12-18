@@ -1,0 +1,161 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open NativeFields (Goldilocks)
+open lift_budget
+noncomputable section
+
+section
+variable {N M : Usize} (weights : Array Four N) (rows : Array U64 M) (stride col : Usize)
+
+/-- One transition reads a base-field coefficient and performs four lane
+multiply-adds. The final test performs none. -/
+inductive ColumnPath : Four → Usize → Four → ℕ → Prop
+  | stop {a i} (halt : lanes.weighted_column_loop.body weights rows stride col a i = ok (done a)) :
+      ColumnPath a i a 0
+  | more {a i b j out n}
+      (step : lanes.weighted_column_loop.body weights rows stride col a i = ok (cont (b,j)))
+      (tail : ColumnPath b j out n) : ColumnPath a i out (n+1)
+
+theorem columnPathRun {a i out n} (path : ColumnPath weights rows stride col a i out n) :
+    lanes.weighted_column_loop a weights rows stride col i = ok out := by
+  induction path with
+  | stop halt =>
+    unfold lanes.weighted_column_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ ih =>
+    unfold lanes.weighted_column_loop
+    rw [loop]
+    simp only [step]
+    exact ih
+
+variable (t : ℕ → K) (mem : WhirOtp.Memory)
+
+private theorem columnLoop (bound : ∀ j < N.val, j*stride.val+col.val < M.val)
+    (ws : ∀ j : Fin N.val, cellField (weights.val[j.val]'(by rw [Array.length_eq]; exact j.isLt)) =
+      basis.equivFun (t j.val))
+    (rs : ∀ j < M.val, laneField (laneAt rows j) = mem j)
+    (initial : K) (acc : Four) (i : Usize) (le : i.val ≤ N.val)
+    (prev : cellField acc = basis.equivFun (initial +
+      ∑ j ∈ Finset.range i.val, mem (j*stride.val+col.val) • t j)) :
+    ∃ out, ColumnPath weights rows stride col acc i out (N.val-i.val) ∧
+      cellField out = basis.equivFun (initial +
+        ∑ j ∈ Finset.range N.val, mem (j*stride.val+col.val) • t j) := by
+  induction rem : N.val-i.val generalizing acc i with
+  | zero =>
+    have stop : ¬ i < N := by change ¬ i.val < N.val; omega
+    rw [show i.val = N.val by omega] at prev
+    exact ⟨acc,.stop (by simp only [lanes.weighted_column_loop.body,ite_eq_right stop]),prev⟩
+  | succ n ih =>
+    have lt : i < N := by change i.val < N.val; omega
+    have cap : M.val ≤ Usize.max := by scalar_tac
+    have space := bound i.val lt
+    have maxN : N.val ≤ Usize.max := by scalar_tac
+    obtain ⟨u,eu,vu⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := i) (y := stride) (by omega))
+    change u.val = i.val*stride.val at vu
+    obtain ⟨v,ev,vv⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := u) (y := col) (by omega))
+    change v.val = u.val+col.val at vv
+    have fit : v.val < rows.val.length := by rw [Array.length_eq]; omega
+    obtain ⟨x,ex,vx⟩ := WP.spec_imp_exists (Array.index_usize_spec rows v fit)
+    obtain ⟨w,ew,vw⟩ := WP.spec_imp_exists (Array.index_usize_spec weights i
+      (by rw [Array.length,Array.length_eq]; exact lt))
+    have hx := rs v.val (by omega)
+    rw [laneAt,List.getElem?_eq_getElem fit,Option.getD_some,← vx,vv,vu] at hx
+    have hw : cellField w = basis.equivFun (t i.val) := by rw [vw]; exact ws ⟨i.val,lt⟩
+    obtain ⟨a,ea,ha⟩ := laneMacExact (item4 acc 0) (item4 w 0) x
+    obtain ⟨b,eb,hb⟩ := laneMacExact (item4 acc 1) (item4 w 1) x
+    obtain ⟨c,ec,hc⟩ := laneMacExact (item4 acc 2) (item4 w 2) x
+    obtain ⟨d,ed,hd⟩ := laneMacExact (item4 acc 3) (item4 w 3) x
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    let z := Array.make 4#usize [a,b,c,d]
+    have val : cellField z = cellField acc + laneField x • cellField w := by
+      funext k
+      simp only [Pi.add_apply,Pi.smul_apply,smul_eq_mul,mul_comm (laneField x)]
+      fin_cases k
+      · exact ha
+      · exact hb
+      · exact hc
+      · exact hd
+    rw [prev,hx,hw,← map_smul,← map_add,add_assoc,← Finset.sum_range_succ,← vj] at val
+    obtain ⟨out,path,post⟩ := ih z j (by omega) val (by omega)
+    refine ⟨out,.more ?_ path,post⟩
+    simp only [lanes.weighted_column_loop.body,ite_eq_left lt,eu,ev,ex,ew,
+      read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,
+      read4 _ 3#usize 3 rfl,ea,eb,ec,ed,ej,bind_tc_ok,z]
+
+end
+
+variable (weights : Array Four 25#usize) (rows : Array U64 5700#usize) (col : Usize)
+open WhirConcreteV13Protocol (Pads Pair job)
+
+/-- Each switching column follows exactly 25 updates. Its canonicalized
+coordinates are the registered stream-six tail plus the weighted rows. -/
+theorem tailCellExact (coins : Pads) (xy : Pair) (ts : Fin 25 → K)
+    (k : Fin 228) (column : col.val = k.val)
+    (ws : ∀ j : Fin 25, cellField (weights.val[j.val]'(by rw [Array.length_eq]; exact j.isLt)) =
+      basis.equivFun (ts j))
+    (rs : ∀ j < 5700, laneField (laneAt rows j) = coins 7 j)
+    (acc : Four) (init : cellField acc = basis.equivFun ((job coins xy).u.tail k)) :
+    ∃ out, lanes.weighted_column acc weights rows 228#usize col = ok out ∧
+      ColumnPath weights rows 228#usize col acc 0#usize out 25 ∧
+      ∀ j, (cellField out j).val =
+        (WhirHonestNativeVeil.wire ts (job coins xy).u.tail
+          (WhirHonestNativeBlinding.tails (job coins xy).u) k j).val := by
+  let f := fun i : ℕ => if h : i < 25 then ts ⟨i,h⟩ else 0
+  have get (i : Fin 25) : f i.val = ts i := by simp only [f,dite_eq_left i.isLt]
+  obtain ⟨out,path,val⟩ := columnLoop weights rows 228#usize col f (coins 7)
+    (by intro j h; change j < 25 at h; change j*228+col.val < 5700; omega) (fun j => (ws j).trans (congrArg basis.equivFun (get j).symm)) rs
+    ((job coins xy).u.tail k) acc
+    0#usize (by decide) (by simpa only [show (0#usize).val = 0 from rfl,Finset.range_zero,
+      Finset.sum_empty,add_zero] using init)
+  refine ⟨out,columnPathRun weights rows 228#usize col path,path,?_⟩
+  change cellField out = basis.equivFun ((job coins xy).u.tail k + ∑ j ∈ Finset.range 25, coins 7 (j*228+col.val) • f j) at val
+  rw [← Fin.sum_univ_eq_sum_range,column] at val
+  have term (i : Fin 25) : coins 7 (i.val*228+k.val) • f i.val =
+      ts i * WhirHonestNativeBlinding.tails (job coins xy).u i k := by
+    rw [get,Algebra.smul_def,mul_comm]
+    rfl
+  simp only [term] at val
+  intro j
+  rw [val]
+  simp [WhirHonestNativeVeil.wire,WhirHonestNativeVeil.coeff,
+    WhirClaimWords.encode,WhirClaimWords.word]
+
+open Aeneas.Std.alloc.vec (Vec)
+
+def canonicalFour (x : Four) : Four :=
+  ⟨List.ofFn fun j => encodeWord (cellField x j),by rw [List.length_ofFn]; rfl⟩
+
+def tailWords (out : Fin 228 → Four) : Vec Four :=
+  ⟨List.ofFn fun k => canonicalFour (out k),by rw [List.length_ofFn]; scalar_tac⟩
+
+theorem tailBankExact (coins : Pads) (xy : Pair) (ts : Fin 25 → K)
+    (ws : ∀ j : Fin 25, cellField (weights.val[j.val]'(by rw [Array.length_eq]; exact j.isLt)) =
+      basis.equivFun (ts j))
+    (rs : ∀ j < 5700, laneField (laneAt rows j) = coins 7 j)
+    (acc : Fin 228 → Four) (init : ∀ k, cellField (acc k) = basis.equivFun ((job coins xy).u.tail k))
+    (idx : Fin 228 → Usize) (slots : ∀ k, (idx k).val = k.val) :
+    ∃ (out : Fin 228 → Four) (work : Fin 228 → ℕ),
+      (∀ k, lanes.weighted_column (acc k) weights rows 228#usize (idx k) = ok (out k) ∧
+        ColumnPath weights rows 228#usize (idx k) (acc k) 0#usize (out k) (work k)) ∧
+      (∑ k, work k) = 5700 ∧
+      StageVec 228 (tailWords out) fun k row => row.val.map UScalar.val =
+        List.ofFn fun j => (WhirHonestNativeVeil.wire ts (job coins xy).u.tail
+          (WhirHonestNativeBlinding.tails (job coins xy).u) k j).val := by
+  choose out run path val using fun k =>
+    tailCellExact weights rows (idx k) coins xy ts k (slots k) ws rs (acc k) (init k)
+  refine ⟨out,fun _ => 25,fun k => ⟨run k,path k⟩,by simp,List.length_ofFn,?_⟩
+  intro k
+  unfold tailWords
+  rw [List.getElem_ofFn]
+  simp only [canonicalFour,List.map_ofFn,Function.comp_def,encodeWord,
+    U64.ofNatCore_val_eq,val]
+  rfl
+
+end
+end v13_kernel

@@ -32,13 +32,82 @@ def lane_source(source):
     }"""
     auxiliary = """pub fn sample_auxiliary<R: rand::CryptoRng>(rng: &mut R)
         -> Option<Box<fold::Auxiliary>> {
-        let mut memory: Box<fold::Auxiliary> = vec![0; 32768].into_boxed_slice().try_into().ok()?;
+        sample_private(rng)
+    }
+    pub(super) fn sample_private<R: rand::CryptoRng, const N: usize>(
+        rng: &mut R,
+    ) -> Option<Box<[u64; N]>> {
+        let mut memory: Box<[u64; N]> = vec![0; N].into_boxed_slice().try_into().ok()?;
         if fold::fill_private(&mut Private(rng), &mut *memory) {
             Some(memory)
         } else {
             None
         }
     }"""
+    # The weighted_column loops are extracted below. Check the remaining
+    # Rust wiring against the bank adapters modeled in V13Bank.
+    veil = compact(re.sub(r"//[^\n]*", "", (source / "pcs/src/v13/veil.rs").read_text()))
+    adapters = (
+        """pub struct VeilJob {
+            pub auxiliary: Box<Auxiliary>,
+            pub rotation: Box<[u64; 912]>,
+            pub switching: Box<[u64; 912]>,
+            pub rows: Box<[u64; 5700]>,
+        }""",
+        """pub fn sample<R: rand::CryptoRng>(rng: &mut R) -> Option<Self> {
+            Some(Self {
+                auxiliary: super::rows::sample_private(rng)?,
+                rotation: super::rows::sample_private(rng)?,
+                switching: super::rows::sample_private(rng)?,
+                rows: super::rows::sample_private(rng)?,
+            })
+        }""",
+        """pub fn stages(&self, trace: &StageTrace<'_>) -> (VeilPlan<Bank<'_>>, VeilPlan<Bank<'_>>) {
+            let (left, right) = trace.registered_stages(&self.auxiliary);
+            (
+                VeilPlan::new(left, self.bank(true)).expect("fresh rotation stage"),
+                VeilPlan::new(right, self.bank(false)).expect("fresh switching stage"),
+            )
+        }""",
+        """fn bank(&self, rotation: bool) -> Bank<'_> { Bank { job: self, rotation, } }""",
+        """fn quartic(words: &[u64]) -> K { K::from_base_fn(|i| F::new(words[i])) }""",
+        """fn canonical(x: K) -> fold::Cell {
+            std::array::from_fn(|i| x.as_base_slice()[i].value())
+        }""",
+        """fn bank_words<const N: usize>(
+            draws: &[Vec<u64>], memory: &Auxiliary, offset: usize,
+            tail: &[u64; 912], rows: Option<&[u64; 5700]>,
+        ) -> VeilWords {
+            let weights: [fold::Cell; N] =
+                std::array::from_fn(|i| std::array::from_fn(|j| draws[i + 2][j]));
+            let gamma = quartic(&draws[0]);
+            let column = |j| {
+                quartic(&fold::weighted_column([0; 4], &weights, memory, 4, offset + j))
+            };
+            let poly = ((column(3) * gamma + column(2)) * gamma + column(1)) * gamma + column(0);
+            let otp = quartic(&memory[offset + 4 * N..]) + poly;
+            let coeff = tail.chunks_exact(4).enumerate().map(|(k, words)| {
+                let acc = [words[0], words[1], words[2], words[3]];
+                let cell = match rows {
+                    None => acc,
+                    Some(r) => fold::weighted_column(acc, &weights, r, 228, k),
+                };
+                cell.map(|x| F::new(x).value())
+            });
+            VeilWords::new(canonical(otp), coeff.collect()).expect("228 quartic coefficients")
+        }""",
+        """fn finish(&self, draws: &[Vec<u64>]) -> VeilWords {
+            let job = self.job;
+            if self.rotation {
+                bank_words::<186>(draws, &job.auxiliary, 29000, &job.rotation, None)
+            } else {
+                bank_words::<25>(draws, &job.auxiliary, 30000, &job.switching, Some(&job.rows))
+            }
+        }""",
+    )
+    for adapter in adapters:
+        if veil.count(compact(adapter)) != 1:
+            raise SystemExit(f"Review registered VEIL adapter {adapter.split('{')[0].strip()}")
     sampled = """pub fn sample_stages<R: rand::CryptoRng>(&self, rng: &mut R)
         -> Option<(Box<fold::Auxiliary>, StagePlan, StagePlan)> {
         let memory = sample_auxiliary(rng)?;
@@ -212,7 +281,7 @@ def main():
     shared = fft_proofs(sources, fft)
     proof = "\n".join((sources / name).read_text() for name in
                       ("V13Replay.lean.in", "V13Service.lean.in", "V13Body.lean.in", "V13Cursor.lean.in", "V13Header.lean.in", "V13Open.lean.in", "V13Encode.lean.in",
-                       "V13Layout.lean.in", "V13Payload.lean.in", "V13Copies.lean.in", "V13Phases.lean.in", "V13Monitor.lean.in", "V13GoldReads.lean.in", "V13GoldRequest.lean.in", "V13Scalar.lean.in", "V13Folds.lean.in", "V13Chain.lean.in", "V13Stage.lean.in", "V13StageFrames.lean.in", "V13StageWrite.lean.in", "V13NativeStage.lean.in", "V13Masks.lean.in", "V13PackedLanes.lean.in", "V13LaneFold.lean.in", "V13Stream.lean.in", "V13Auxiliary.lean.in", "V13Projection.lean.in", "V13Fixed.lean.in", "V13Private.lean.in"))
+                       "V13Layout.lean.in", "V13Payload.lean.in", "V13Copies.lean.in", "V13Phases.lean.in", "V13Monitor.lean.in", "V13GoldReads.lean.in", "V13GoldRequest.lean.in", "V13Scalar.lean.in", "V13Folds.lean.in", "V13Chain.lean.in", "V13Stage.lean.in", "V13StageFrames.lean.in", "V13StageWrite.lean.in", "V13NativeStage.lean.in", "V13Masks.lean.in", "V13PackedLanes.lean.in", "V13LaneFold.lean.in", "V13Stream.lean.in", "V13Auxiliary.lean.in", "V13Projection.lean.in", "V13Fixed.lean.in", "V13Private.lean.in", "V13Veil.lean.in", "V13Tail.lean.in", "V13Otp.lean.in", "V13Bank.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem (\w+)", proof, re.M)]
@@ -298,7 +367,14 @@ def main():
                      "fixedStagesExact", "publishedStages", "privateDecode", "privateWordExact",
                      "privateFillExact", "privateTapeDraws", "privateOutputExact",
                      "privateOutputLaw", "privateExhaustion", "sampledFixedStages",
-                     "privateTrace", "privateFillTotal", "sampledFixedTotal"):
+                     "privateTrace", "privateFillTotal", "sampledFixedTotal", "veilWordsChecked",
+                     "veilSuffixExact", "veilDepth", "veilModel", "installedVeilExact",
+                     "veilProgramExact", "veilRotationReplay", "veilSwitchingReplay",
+                     "veilRhsExact", "installedVeilFormula", "veilRotationTail", "veilSwitchingTail",
+                     "veilFromArithmetic",
+                     "columnPathRun", "tailCellExact", "tailBankExact", "otpHornerExact",
+                     "otpColumnsExact", "bankOtpExact", "switchTailExact", "rotationSourceExact",
+                     "switchingSourceExact", "installedStagesExact", "publishedInstalledStages"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

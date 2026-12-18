@@ -1,0 +1,70 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirHonestNativeBook (Allocation)
+open lift_budget
+noncomputable section
+
+variable {N : Usize} (a : Allocation N.val) (mem : WhirOtp.Memory) (ts : Fin N.val → K)
+
+def otpColumn (j : Fin 4) :=
+  ∑ i, mem (a.off + i.val*4+j.val) • ts i
+
+def otpHorner (x : K) (c : Fin 4 → K) := ((c 3*x+c 2)*x+c 1)*x+c 0
+
+theorem otpHornerExact (x : K) :
+    WhirOtp.pad mem (a.off + N.val*4) + otpHorner x (otpColumn a mem ts) =
+      veilOtp a mem x ts := by
+  unfold veilOtp veilRowPad
+  congr 1
+  simp only [Finset.mul_sum,mul_smul_comm]
+  rw [Finset.sum_comm]
+  simp only [← smul_mul_assoc,← Finset.sum_mul]
+  change _ = ∑ j : Fin 4, otpColumn a mem ts j * x^j.val
+  rw [Fin.sum_univ_four]
+  change otpHorner x _ = _ * x^0 + _ * x^1 + _ * x^2 + _ * x^3
+  unfold otpHorner
+  ring
+
+def emptyColumn : Four := Array.repeat 4#usize 0#u64
+
+def fromColumn (c : Four) := basis.equivFun.symm (cellField c)
+
+theorem otpColumnsExact (weights : Array Four N) (memory : Array U64 32768#usize)
+    (ws : ∀ j : Fin N.val, cellField (weights.val[j.val]'(by rw [Array.length_eq]; exact j.isLt)) =
+      basis.equivFun (ts j))
+    (rs : ∀ j < 32768, laneField (laneAt memory j) = mem j)
+    (idx : Fin 4 → Usize) (slots : ∀ k, (idx k).val = a.off+k.val) (x : K) :
+    ∃ (out : Fin 4 → Four) (work : Fin 4 → ℕ),
+      (∀ k, lanes.weighted_column emptyColumn weights memory 4#usize (idx k) = ok (out k) ∧
+        ColumnPath weights memory 4#usize (idx k) emptyColumn 0#usize (out k) (work k)) ∧
+      (∑ k, work k) = 4*N.val ∧
+      WhirOtp.pad mem (a.off + N.val*4) + otpHorner x (fromColumn ∘ out) = veilOtp a mem x ts := by
+  let f := fun i : ℕ => if h : i < N.val then ts ⟨i,h⟩ else 0
+  have get (i : Fin N.val) : f i.val = ts i := by simp only [f,dite_eq_left i.isLt]
+  have init : cellField emptyColumn = 0 := by
+    funext j
+    have zero : laneField 0#u64 = 0 := by change ((0 : ℕ) : NativeFields.Goldilocks) = 0; simp
+    fin_cases j <;> exact zero
+  have one (k : Fin 4) : ∃ out,
+      ColumnPath weights memory 4#usize (idx k) emptyColumn 0#usize out N.val ∧
+      fromColumn out = otpColumn a mem ts k := by
+    have fit := a.fits.trans (show WhirStageWeights.usable ≤ 32768 by decide +kernel)
+    obtain ⟨out,path,val⟩ := columnLoop weights memory 4#usize (idx k) f mem
+      (by intro j h; rw [slots]; change j*4+(a.off+k.val) < 32768; omega)
+      (fun j => by rw [get]; exact ws j) rs 0 emptyColumn 0#usize (Nat.zero_le _)
+      (by simp only [show (0#usize).val = 0 from rfl,Finset.range_zero,
+        Finset.sum_empty,add_zero,init,map_zero])
+    refine ⟨out,by simpa only [show (0#usize).val = 0 from rfl,Nat.sub_zero] using path,?_⟩
+    rw [← Fin.sum_univ_eq_sum_range,slots,zero_add] at val
+    rw [fromColumn,val,LinearEquiv.symm_apply_apply]
+    apply Finset.sum_congr rfl
+    intro i _
+    rw [get,show i.val*(4#usize).val+(a.off+k.val) = a.off+i.val*4+k.val by
+      change i.val*4+(a.off+k.val) = _; omega]
+  choose out path val using one
+  refine ⟨out,fun _ => N.val,fun k => ⟨columnPathRun _ _ _ _ (path k),path k⟩,by simp,?_⟩
+  rw [show fromColumn ∘ out = otpColumn a mem ts from funext val,otpHornerExact]
+
+end
+end v13_kernel

@@ -114,6 +114,8 @@ def FixedStages (memory : AuxWords) :=
     ProjectWork (traceRead built cpu t p) buf true l 186 ∧
     lanes.switching_projection (traceRead built cpu t p) buf = ok r ∧
     ProjectWork (traceRead built cpu t p) buf false r 25 ∧
+    FoldedLanes (rotationQuery a b) (WhirHonestNativePhysical.rows t p.1 p.2) l ∧
+    FoldedLanes (switchingQuery a b) (WhirHonestNativeRegistry.smallRows t p.1 p.2) r ∧
     NativeReplay WhirHonestNativeBook.left (rotationQuery a b)
       (WhirHonestNativePhysical.rows t p.1 p.2) (job coins p).mem
       (masked_rotation_stage l lp) 263689 ∧
@@ -136,7 +138,7 @@ theorem fixedStagesExact (memory : AuxWords)
     (switchingProjection a b) 512#usize (by decide) (switchingRead built cpu t p buf)
   obtain ⟨rl,ml⟩ := maskedRotationReplay _ _ _ l lp vl pads.2.2.2.2.1
   obtain ⟨rr,mr⟩ := maskedSwitchingReplay _ _ _ r rp vr pads.2.2.2.2.2
-  exact ⟨lp,rp,buf,l,r,pads,run,len,el,wl,er,wr,rl,rr,ml,mr⟩
+  exact ⟨lp,rp,buf,l,r,pads,run,len,el,wl,er,wr,vl,vr,rl,rr,ml,mr⟩
 
 theorem publishedStages (w : InputIndexedOracle.World) :
     let registered := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job coins p) w

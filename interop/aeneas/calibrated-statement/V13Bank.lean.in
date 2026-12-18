@@ -1,0 +1,214 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K basis)
+open WhirConcreteV13Protocol (Pads Pair job)
+open WhirHonestNativeBook (Allocation)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+open scoped Classical
+noncomputable section
+
+/-- Assemble a fixed array of successful extracted calls. Failure is
+unreachable under the bounds proved for the two registered banks. -/
+private def gatherColumns {n : ℕ} (f : Fin n → Result Four) : Result (Fin n → Four) :=
+  if h : ∃ out : Fin n → Four, ∀ i, f i = ok (out i) then ok h.choose else .fail .panic
+
+private theorem gatherExact {n : ℕ} (f : Fin n → Result Four) (out : Fin n → Four)
+    (runs : ∀ i, f i = ok (out i)) : gatherColumns f = ok out := by
+  have h : ∃ o : Fin n → Four, ∀ i, f i = ok (o i) := ⟨out,runs⟩
+  rw [gatherColumns,dite_eq_left h]
+  exact congrArg Result.ok (funext fun i => Result.ok.inj ((h.choose_spec i).symm.trans (runs i)))
+
+def bankCell (x : K) : Four :=
+  ⟨List.ofFn fun j => encodeWord (basis.equivFun x j),by rw [List.length_ofFn]; rfl⟩
+
+private theorem bankCellField (x : K) : cellField (bankCell x) = basis.equivFun x := by
+  funext j
+  simp only [cellField,item4,bankCell,List.getElem_ofFn,laneField,encodeWord,
+    U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+private theorem bankCellWire (x : K) :
+    (bankCell x).val.map UScalar.val =
+      List.ofFn fun i => (WhirClaimWords.encode x (fun _ => false) i).val := by
+  simp [bankCell,encodeWord,WhirClaimWords.encode,WhirClaimWords.word]
+
+variable {N : Usize} (a : Allocation N.val) (coins : Pads)
+
+def bankMemory (mem : WhirOtp.Memory) (size : Usize) : Array U64 size :=
+  ⟨List.ofFn fun i : Fin size.val => encodeWord (mem i.val),List.length_ofFn⟩
+
+private theorem bankMemoryExact (mem : WhirOtp.Memory) (size : Usize) :
+    ∀ i < size.val, laneField (laneAt (bankMemory mem size) i) = mem i := by
+  intro i hi
+  simp only [laneAt,bankMemory,List.getElem?_ofFn,dite_eq_left hi,Option.getD_some,
+    laneField,encodeWord,U64.ofNatCore_val_eq,ZMod.natCast_zmod_val]
+
+def bankWeights (ts : Fin N.val → K) : Array Four N :=
+  ⟨List.ofFn fun i => bankCell (ts i),List.length_ofFn⟩
+
+private theorem bankWeightsExact (ts : Fin N.val → K) :
+    ∀ j : Fin N.val, cellField ((bankWeights (N := N) ts).val[j.val]'(by
+      rw [Array.length_eq]; exact j.isLt)) = basis.equivFun (ts j) := by
+  intro j
+  simp only [bankWeights,List.getElem_ofFn,bankCellField]
+
+def otpIndex (j : Fin 4) : Usize :=
+  Usize.ofNatCore (a.off+j.val) (by
+    have fit := a.fits.trans (show WhirStageWeights.usable ≤ 32768 by decide +kernel)
+    have cap : 32768 < 2 ^ UScalarTy.Usize.numBits := (32768#usize).bv.toFin.isLt
+    omega)
+
+def bankOtp (x : K) (weights : Array Four N) : Result Four := do
+  let out ← gatherColumns fun j => lanes.weighted_column emptyColumn weights
+    (bankMemory (coins 0) 32768#usize) 4#usize (otpIndex a j)
+  ok (bankCell (WhirOtp.pad (coins 0) (a.off + 4*N.val) + otpHorner x (fromColumn ∘ out)))
+
+theorem bankOtpExact (x : K) (ts : Fin N.val → K) :
+    bankOtp a coins x (bankWeights ts) = ok (bankCell (veilOtp a (coins 0) x ts)) := by
+  obtain ⟨out,work,run,_,val⟩ := otpColumnsExact a (coins 0) ts (bankWeights ts)
+    (bankMemory (coins 0) 32768#usize) (bankWeightsExact ts)
+    (bankMemoryExact (coins 0) 32768#usize) (otpIndex a) (fun j => by simp only [otpIndex,Usize.ofNatCore_val_eq]) x
+  have good := gatherExact _ out (fun j => (run j).1)
+  simp only [bankOtp,good,bind_tc_ok,Nat.mul_comm 4 N.val,val]
+
+def switchIndex (i : Fin 228) := Usize.ofNatCore i.val (by
+  have cap : 228 < 2 ^ UScalarTy.Usize.numBits := (228#usize).bv.toFin.isLt
+  omega)
+
+def switchTail (ws : Array Four 25#usize) : Result (Vec Four) := do
+  let out ← gatherColumns fun k => lanes.weighted_column
+    (bankCell (WhirOtp.pad (coins 6) (4*k.val))) ws
+    (bankMemory (coins 7) 5700#usize) 228#usize (switchIndex k)
+  ok (tailWords out)
+
+theorem switchTailExact (xy : Pair) (ts : Fin 25 → K) :
+    ∃ v, switchTail coins (bankWeights (N := 25#usize) ts) = ok v ∧
+      StageVec 228 v fun k row => row.val.map UScalar.val =
+        List.ofFn fun j => (WhirHonestNativeVeil.wire ts (job coins xy).u.tail
+          (WhirHonestNativeBlinding.tails (job coins xy).u) k j).val := by
+  obtain ⟨out,work,run,_,post⟩ := tailBankExact (bankWeights ts) (bankMemory (coins 7) 5700#usize)
+    coins xy ts (bankWeightsExact (N := 25#usize) ts) (bankMemoryExact (coins 7) 5700#usize)
+    (fun k => bankCell (WhirOtp.pad (coins 6) (4*k.val))) (fun k => bankCellField _)
+    switchIndex (fun j => by simp only [switchIndex,Usize.ofNatCore_val_eq])
+  have good := gatherExact _ out (fun j => (run j).1)
+  exact ⟨tailWords out,by simp only [switchTail,good,bind_tc_ok],post⟩
+
+
+open WhirHonestNativeBook (left right)
+open WhirJointSource (Values)
+open InputIndexedOracle (Input)
+
+/-- The adapter works on already decoded challenges. The first two are
+gamma and beta. Only gamma enters this single-stage computation. -/
+def bankFinish (tail : Array Four N → Result (Vec Four)) (xs : List K) :
+    Result VeilWords := do
+  match xs with
+  | x :: _ :: draws =>
+    let ws := bankWeights (N := N) (fun i => draws[i.val]?.getD 0)
+    let z ← bankOtp a coins x ws
+    let v ← tail ws
+    match ← VeilWords.new z v with
+    | some w => ok w
+    | none => .fail .panic
+  | _ => .fail .panic
+
+def bankSource (tail : Pads → Array Four N → Result (Vec Four)) : VeilSource Pads where
+  finish c xs := bankFinish a c (tail c) (xs.val.map coordinates)
+
+private theorem tailFits : 228 ≤ Usize.max := by scalar_tac
+
+def rotationTail (c : Pads) (_ : Array Four 186#usize) : Result (Vec Four) :=
+  ok ⟨List.ofFn fun i : Fin 228 => bankCell (WhirOtp.pad (c 4) (4*i.val)),
+    by rw [List.length_ofFn]; exact tailFits⟩
+
+def rotationSource := bankSource (N := 186#usize) left rotationTail
+def switchingSource := bankSource (N := 25#usize) right switchTail
+
+private theorem bankFinishExact (tail : Array Four N → Result (Vec Four))
+    (x y : K) (ts : Fin N.val → K) (v : Vec Four) (run : tail (bankWeights ts) = ok v)
+    (size : v.val.length = 228) :
+    bankFinish a coins tail (x :: y :: List.ofFn ts) =
+      ok ⟨bankCell (veilOtp a (coins 0) x ts),v⟩ := by
+  have eq : (fun i : Fin N.val => (List.ofFn ts)[i.val]?.getD 0) = ts := by
+    funext i
+    rw [List.getElem?_ofFn,dite_eq_left i.isLt,Option.getD_some]
+  simp only [bankFinish,eq,bankOtpExact,bind_tc_ok,run,veilWordsChecked,ite_eq_left size]
+
+variable (xy : Pair) (q : WhirStageRows.Query 0) (head : Input)
+
+def rotationBlind :=
+  WhirHonestNativePairedSetup.mask (job coins xy).m (job coins xy).tail
+
+theorem rotationSourceExact (src : Values 186) :
+    VeilComputation rotationSource coins
+      (installedVeil left q src (coins 0) (rotationBlind coins xy) head) 186 := by
+  apply veilFromArithmetic _ _ _ _ _ _ _ _ _ (veilRotationTail coins xy)
+  intro xs _ x y ts hist
+  let v : Vec Four := ⟨List.ofFn fun i : Fin 228 => bankCell (WhirOtp.pad (coins 4) (4*i.val)),
+    by rw [List.length_ofFn]; exact tailFits⟩
+  refine ⟨⟨bankCell (veilOtp left (coins 0) x ts),v⟩,?_,bankCellWire _,List.length_ofFn,?_⟩
+  · change bankFinish (N := 186#usize) left coins (rotationTail coins) (foldWords xs) = _
+    rw [hist]
+    exact bankFinishExact (N := 186#usize) left coins (rotationTail coins) x y ts v rfl List.length_ofFn
+  intro i
+  dsimp only [v]
+  rw [List.getElem_ofFn]
+  exact bankCellWire _
+
+theorem switchingSourceExact (src : Values 25) :
+    VeilComputation switchingSource coins
+      (installedVeil right q src (coins 0) (job coins xy).u head) 25 := by
+  apply veilFromArithmetic _ _ _ _ _ _ _ _ _ (fun _ _ => rfl)
+  intro xs _ x y ts hist
+  obtain ⟨v,run,post⟩ := switchTailExact coins xy ts
+  refine ⟨⟨bankCell (veilOtp right (coins 0) x ts),v⟩,?_,bankCellWire _,post⟩
+  change bankFinish (N := 25#usize) right coins (switchTail coins) (foldWords xs) = _
+  rw [hist]
+  exact bankFinishExact (N := 25#usize) right coins (switchTail coins) x y ts v run (by obtain ⟨h,_⟩ := post; exact h)
+
+
+open NativeRootMessage (Digest)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestNativeResult (accumulator)
+
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+    (cpu : PBSBackend) (t : Trusted) (p : Pair) (aRoots : Fin 18 → Digest) (bRoots : Fin 25 → Digest)
+
+def InstalledStages (memory : AuxWords) :=
+  ∃ lp rp buf l r, JobPads memory p coins lp rp ∧
+    blind_rounds (recorder built cpu) (t.key,p) (startAcc (p.1.body + p.2.body),[]) =
+      ok (accumulator t p.1 p.2,buf) ∧ buf.length = 728 ∧
+    lanes.rotation_projection (traceRead built cpu t p) buf = ok l ∧
+    ProjectWork (traceRead built cpu t p) buf true l 186 ∧
+    lanes.switching_projection (traceRead built cpu t p) buf = ok r ∧
+    ProjectWork (traceRead built cpu t p) buf false r 25 ∧
+    (∃ out, mask_lanes l lp = ok out ∧ MaskPath lp l 0#usize out 744) ∧
+    (∃ out, mask_lanes r rp = ok out ∧ MaskPath rp r 0#usize out 100) ∧
+    (∀ v : Vec U8, v.val.length + 271352 ≤ Usize.max →
+      VeilReplay rotationSource coins left (rotationQuery aRoots bRoots)
+        (WhirHonestNativePhysical.rows t p.1 p.2) (coins 0) (rotationBlind coins p) v
+        (masked_rotation_stage l lp) 271352) ∧
+    (∀ v : Vec U8, v.val.length + 47882 ≤ Usize.max →
+      VeilReplay switchingSource coins right (switchingQuery aRoots bRoots)
+        (WhirHonestNativeRegistry.smallRows t p.1 p.2) (coins 0) (job coins p).u v
+        (masked_switching_stage r rp) 47882)
+
+theorem installedStagesExact (memory : AuxWords)
+    (fixed : FixedStages built cpu t p coins aRoots bRoots memory) :
+    InstalledStages coins built cpu t p aRoots bRoots memory := by
+  obtain ⟨lp,rp,buf,l,r,pads,run,len,el,wl,er,wr,vl,vr,_,_,ml,mr⟩ := fixed
+  refine ⟨lp,rp,buf,l,r,pads,run,len,el,wl,er,wr,ml,mr,?_,?_⟩
+  · intro v fit
+    exact veilRotationReplay rotationSource coins _ _ _ _ v l lp vl pads.2.2.2.2.1 fit
+      (rotationSourceExact coins p _ _ _)
+  · intro v fit
+    exact veilSwitchingReplay switchingSource coins _ _ _ _ v r rp vr pads.2.2.2.2.2 fit
+      (switchingSourceExact coins p _ _ _)
+
+theorem publishedInstalledStages (w : InputIndexedOracle.World) :
+    let reg := WhirDynamicLocal.publish t WhirConcreteV13Profile.config (job coins p) w
+    InstalledStages coins built cpu t p reg.2.2.1 reg.2.2.2 (auxWords coins) :=
+  installedStagesExact coins built cpu t p _ _ _ (publishedStages built cpu t p coins w)
+
+end
+end v13_kernel
