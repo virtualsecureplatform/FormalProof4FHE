@@ -23,6 +23,8 @@ compare_cli() {
   lean "${opts[@]}" --run scripts/PBSCheck.lean "$@" >"$tmp/interpreted"
   cmp "$tmp/native" "$tmp/interpreted"
 }
+compare_cli --proof normal tfhepp 40 fresh
+compare_cli --proof stock
 compare_cli tail tfhepp 40 fresh fft44 8 2 4 6
 compare_cli --proof search tfhepp 40 fresh fft44
 compare_cli --proof search tfhepp 40 fresh rn45
@@ -42,7 +44,10 @@ run_case() {
   if [[ $status == 0 && ($1 == --proof || $1 == --certificate || $1 == --table-proof) ]]; then
     cp "$tmp/out" "$tmp/Check.lean"
     grep -q '^theorem accepted ' "$tmp/Check.lean"
-    if [[ $1 == --table-proof ]]; then
+    if [[ $1 == --table-proof && $2 == stock ]]; then
+      grep -q '^theorem tableChecked ' "$tmp/Check.lean"
+      grep -q 'Tail.Projected.stock40 coefficients' "$tmp/Check.lean"
+    elif [[ $1 == --table-proof ]]; then
       grep -q '^theorem tableChecked ' "$tmp/Check.lean"
       grep -q '^theorem tableFailureBound ' "$tmp/Check.lean"
       grep -q '^theorem finiteFailureBound ' "$tmp/Check.lean"
@@ -133,7 +138,28 @@ run_case() {
   fi
 }
 run_case 0 --help
+run_case 0 stock
+run_case 0 --certificate stock
+run_case 0 --proof stock
+run_case 2 stock 39
+printf '16 %.0s' {1..512} >"$tmp/mask"
+printf '0 %.0s' {1..118} >>"$tmp/mask"
+run_case 0 --certificate stock-mask "$tmp/mask"
+printf '16 %.0s' {1..630} >"$tmp/mask"
+run_case 1 --certificate stock-mask "$tmp/mask"
+echo 0 >"$tmp/mask"
+run_case 2 stock-mask "$tmp/mask"
+run_case 0 --proof normal tfhepp 40 fresh
+run_case 0 --proof normal --calls 1000 --fft-variance 1 10000000 --bias 100 200 python128 40 xor
+run_case 0 --proof --lut 10 1610612736 0 normal tfhepp-full 40 13
+run_case 0 --certificate normal tfhepp 40 12
+run_case 1 --proof normal --calls 32 tfhepp 40 12
+run_case 1 normal --bias 536870912 0 tfhepp 40 fresh
+run_case 1 normal --fft-variance 1 2048 tfhepp 40 fresh
+run_case 2 normal --fft-variance 1 0 tfhepp 40 fresh
+run_case 2 --radius 90 normal tfhepp 40 fresh
 lean "${opts[@]}" --run scripts/PBSFixture.lean >"$tmp/table"
+run_case 0 --table-proof stock <"$tmp/table"
 run_case 0 --table-proof search tfhepp 40 fresh rn45 <"$tmp/table"
 run_case 0 --table-proof --radius 90 search tfhepp 40 fresh rn45 <"$tmp/table"
 run_case 0 --table-proof --radius 115 search tfhepp 50 nand rn45 <"$tmp/table"

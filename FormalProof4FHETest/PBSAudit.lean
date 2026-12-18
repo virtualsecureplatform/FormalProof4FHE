@@ -1,5 +1,7 @@
 import FormalProof4FHETest.PBSProbability
 import FormalProof4FHETest.PBSMoments
+import FormalProof4FHETest.PBSNormal
+import FormalProof4FHETest.PBSStock
 import Lean.Util.CollectAxioms
 
 /-! Check the transitive axiom dependencies of the PBS results.
@@ -14,6 +16,10 @@ run_cmd do
   let names := [
     ``FormalProof4FHE.TFHE.PBSCheck.sound,
     ``FormalProof4FHE.TFHE.GLNoise.ddKeySwitchNoise,
+    ``Tail.Projected.stock40, ``Tail.Projected.fixed41, ``Tail.Projected.Moments.ofConditional,
+    ``Tail.Projected.mask_tail, ``Tail.Projected.safe, ``Tail.Projected.concentration,
+    ``Normal.sound, ``Normal.batch_sound, ``Normal.Envelope.of_normal,
+    ``Normal.before_variance, ``Normal.after_variance, ``Normal.gaussian_tail,
     ``Reference.rounding_moment, ``Reference.digit_moment,
     ``Reference.switching_variance, ``Reference.address_continuous,
     ``Reference.address_discrete, ``Reference.cmux_variance,

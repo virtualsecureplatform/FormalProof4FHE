@@ -2448,6 +2448,8 @@ import FormalProof4FHE.TFHE.PBSMachineWords
 import FormalProof4FHE.TFHE.PBSMass
 import FormalProof4FHE.TFHE.PBSMassCheck
 import FormalProof4FHE.TFHE.PBSMoments
+import FormalProof4FHE.TFHE.PBSNormal
+import FormalProof4FHE.TFHE.PBSStock
 import FormalProof4FHE.TFHE.PBSNative
 import FormalProof4FHE.TFHE.PBSNativeSwitch
 import FormalProof4FHE.TFHE.PBSPacking

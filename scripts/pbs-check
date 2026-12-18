@@ -15,7 +15,7 @@ original_path=${LEAN_PATH-}
 export LEAN_PATH="$out"
 mkdir -p "$out/FormalProof4FHE/TFHE"
 opts=(-DautoImplicit=false -DrelaxedAutoImplicit=false -DwarningAsError=true)
-for name in PBSCheck PBSTail PBSLUT PBSSearch PBSRootCheck PBSMassCheck; do
+for name in PBSCheck PBSTail PBSProjectedCheck PBSNormalCheck PBSLUT PBSSearch PBSRootCheck PBSMassCheck; do
   module=FormalProof4FHE/TFHE/$name
   lean "${opts[@]}" -o "$out/$module.olean" "$module.lean"
 done
@@ -34,7 +34,7 @@ fi
 lean "${opts[@]}" --run scripts/PBSCheck.lean "$@" >"$out/candidate.lean"
 if [[ $1 == --proof || $1 == --table-proof ]]; then
   export LEAN_PATH="$original_path"
-  lake build FormalProof4FHE.TFHE.PBSBatch FormalProof4FHE.TFHE.PBSTwiddles >&2
+  lake build FormalProof4FHE.TFHE.PBSBatch FormalProof4FHE.TFHE.PBSTwiddles FormalProof4FHE.TFHE.PBSNormal FormalProof4FHE.TFHE.PBSStock >&2
   lake env lean "${opts[@]}" -s 64000 "$out/candidate.lean" >&2
 else
   lean "${opts[@]}" "$out/candidate.lean" >&2

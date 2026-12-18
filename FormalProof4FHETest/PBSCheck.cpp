@@ -495,6 +495,8 @@ Polynomial<High> rowError(TRLWE<High> row, const Key<High>& key,
 }
 
 struct RotationErrors {
+    uint64_t projectedSquares = 0;
+    uint64_t projectedAbs = 0;
     unsigned key = 0;
     unsigned cmuxPhase = 0;
     unsigned combined = 0;
@@ -550,6 +552,13 @@ RotationErrors checkRotation(const TLWE<Low>& in, const Key<Low>& low,
         const uint32_t updated = phaseAt<High>(acc, high, target);
         const uint32_t backend = updated - (old + expanded + noise);
         const auto magnitude = [](uint32_t x) { return unsigned(std::abs(int64_t(int32_t(x)))); };
+        if constexpr (std::is_same_v<BR,lvl01param>) {
+            // The signed projection is the change due to gadget rounding alone.
+            const uint64_t z = magnitude(expanded - move);
+            require(z <= 1025 * 8192, "stock projected residual out of range");
+            errors.projectedSquares += z*z;
+            errors.projectedAbs += z;
+        }
         errors.cmuxPhase = std::max(errors.cmuxPhase, magnitude(backend - generation));
         errors.combined = std::max(errors.combined, magnitude(backend));
         require(errors.cmuxPhase <= 1025, "CMUX backend phase allowance exceeded");
@@ -646,6 +655,17 @@ void exercise() {
         require(tlweSymDecrypt<High>(out, high) == bit, "wrong bootstrap output");
     }
     const auto errors = checkRotation<BR>(switched, low, high, *bk);
+    if constexpr (std::is_same_v<BR,lvl01param>) {
+        unsigned lowAbs = 0;
+        for (unsigned i = 0; i < Low::n; ++i)
+            lowAbs += std::abs(residual(switched[i], 5));
+        require(lowAbs <= 8192, "stock fixture failed the fixed-mask check");
+        // A single trace is a diagnostic only. It cannot check the weighted moments.
+        std::cout << "Stock fixture mask sum " << lowAbs
+                  << ", projected absolute sum in turns " << std::ldexp(double(errors.projectedAbs), -32)
+                  << ", projected sum of squares " << std::ldexp(double(errors.projectedSquares), -64)
+                  << '\n';
+    }
     const auto lut = lookupTable<High>();
     if constexpr (std::is_same_v<KS,pbs40::RefreshKS>) {
         // Force the two most extreme admitted deviations from each center.

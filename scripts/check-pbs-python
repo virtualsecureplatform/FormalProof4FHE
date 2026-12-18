@@ -5,6 +5,8 @@ Run after building the native Lean checker. Python is only the reference
 in this test. Acceptance and proof generation run entirely in Lean.
 """
 
+from fractions import Fraction
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -16,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if len(sys.argv) > 2:
     raise SystemExit(f"Usage: {sys.argv[0]} [Parameter-Selection]")
 sys.path.insert(0, str(Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else ROOT.parent.parent))
-from python.noiseestimation.clpx import address_variance
+from python.noiseestimation.clpx import address_variance, _failure_log2, _union_log2
 from python.noiseestimation.keyvariation import brnoisecalc, iksnoisecalc
 from python.noiseestimation.params import clpx, λ128bit
 
@@ -63,6 +65,24 @@ def check(profile, params, shape, stock):
         if not -1e-14 <= gap <= 1e-12 + 1e-14:
             raise ValueError(f"{profile} {shape} {stage} Lean {rounded}, Python {value:.17g}")
 
+    # Exercise both tails away from the certificate's rounding floor.
+    # These extra input and FFT variances are synthetic test values.
+    if stock:
+        report = subprocess.check_output(
+            [cli, "normal", "--calls", "2", "--fft-variance", "1", "6000",
+             "--bias", "500", "1000", profile, "40", "13"], text=True)
+        caps = [Fraction(q) for q in re.findall(r"tail ≤ ([0-9/]+)", report)]
+        total = Fraction(report.split("batch failure probability ≤ ")[1].splitlines()[0])
+        if len(caps) != 2 or total != 2 * sum(caps):
+            raise ValueError(report)
+        iks, address, br = reference
+        logs = [_failure_log2(1/8 - 500/2**32, iks + address + 1/8192),
+                _failure_log2(1/8 - 1000/2**32, br + 1/6000)]
+        for q, logp in zip(caps + [total], logs + [1 + _union_log2(logs)]):
+            # Mills' inequality, exp reduction and upward root rounding.
+            if not 0 <= math.log2(q) - logp <= 0.1:
+                raise ValueError(f"{profile} Lean log bound {math.log2(q)}, Python {logp}")
+
 
 for profile, params in (("python128", λ128bit), ("tfhepp-full", clpx), ("tfhepp", clpx)):
     shapes = [(params.lvl10param.t, params.lvl10param.basebit, params.lvl1param.l,
@@ -70,4 +90,4 @@ for profile, params in (("python128", λ128bit), ("tfhepp-full", clpx), ("tfhepp
               (4, 4, 7, 4), (2, 8, 9, 3), (4, 4, 14, 2), (2, 8, 15, 2)]
     for index, shape in enumerate(shapes):
         check(profile, params, shape, index == 0)
-    print(f"{profile} passed IKS, address and BR comparisons for {len(shapes)} decompositions")
+    print(f"{profile} passed IKS, address and BR comparisons for {len(shapes)} decompositions and stock Gaussian tails")

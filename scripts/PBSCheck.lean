@@ -1,3 +1,5 @@
+import FormalProof4FHE.TFHE.PBSProjectedCheck
+import FormalProof4FHE.TFHE.PBSNormalCheck
 import FormalProof4FHE.TFHE.PBSLUT
 import FormalProof4FHE.TFHE.PBSMassCheck
 import FormalProof4FHE.TFHE.PBSSearch
@@ -27,6 +29,7 @@ private def parseGate : String → Option Tail.Words.Gate
 
 private inductive Mode where
   | mse
+  | normal (opts : Normal.Options)
   | tail (fftUnits : Nat)
   | means (fftUnits : Nat) (caps : Tail.MeanCaps)
 
@@ -123,8 +126,24 @@ private def parseArgs (args : List String) : Option Request := do
     | "--lut" :: digits :: center :: expected :: rest => do
       pure (some (← parseProgram digits center expected), rest)
     | _ => some (none, args)
+  let (normal, args) ← match args with
+    | "normal" :: rest => do
+      let (calls, rest) ← match rest with
+        | "--calls" :: n :: xs => do pure (← n.toNat?, xs)
+        | _ => some (1, rest)
+      let (fft, rest) ← match rest with
+        | "--fft-variance" :: n :: d :: xs => do
+          let den ← d.toNat?
+          guard (0 < den)
+          pure (((← n.toNat? : Nat) : Rat) / den, xs)
+        | _ => some ((0:Rat), rest)
+      let (a, b, rest) ← match rest with
+        | "--bias" :: x :: y :: xs => do pure (← x.toNat?, ← y.toNat?, xs)
+        | _ => some (0, 0, rest)
+      pure (some (Normal.Options.mk calls fft a b), rest)
+    | _ => some (none, args)
   let search := args.head? == some "search"
-  let (units, caps, args) ← match args with
+  let (units, caps, args) ← if normal.isSome then some (none, none, args) else match args with
     | ["search", name, bits, proxy, units] =>
       some (some units, none, [name, bits, proxy])
     | "tail" :: name :: bits :: proxy :: units :: rest =>
@@ -139,7 +158,7 @@ private def parseArgs (args : List String) : Option Request := do
   let b ← bits.toNat?
   guard (0 < b && b ≤ 512)
   let gate := parseGate inputBits
-  guard (gate.isNone || (program.isNone && units.isSome))
+  guard (gate.isNone || (program.isNone && (units.isSome || normal.isSome)))
   let input ← if let some g := gate then some (g.proxy p) else if inputBits = "fresh" then some (p.bkSD^2) else do
     let m ← inputBits.toNat?
     guard (m ≤ 512)
@@ -155,6 +174,7 @@ private def parseArgs (args : List String) : Option Request := do
       pure { p with ksRows := rows, ksBits := bits, levels := levels, bgBits := bg }
     | _ => none
   guard (valid p)
+  if let some o := normal then return ⟨profile, p, b, .normal o, program, none, none, gate, none⟩
   let some text := units | return ⟨profile, p, b, .mse, program, none, none, none, none⟩
   let budget ← parseBudget text
   let u := Tail.Search.units budget p
@@ -171,6 +191,7 @@ private def selectParams (r : Request) : Option Request := do
 
 private def accepted (r : Request) : Bool :=
   (r.program.all Program.accepted) && match r.mode with
+  | .normal o => Normal.check r.p o r.bits (Normal.bounds r.p o r.bits)
   | .mse => check r.p (1/2^r.bits)
   | .tail u => r.goal.check r.p r.bits u
   | .means u c => Tail.checkMeans r.p r.bits u c
@@ -332,6 +353,77 @@ private def tableProof (table : List Point) : String :=
     "\ntheorem tableChecked : checkTable entries = true := by decide +kernel\n" ++
     "noncomputable def coefficients : Stockham.Twiddles := verified entries tableChecked\n" ++
     "noncomputable def modeledLibrary : Library candidate := coefficients.library candidate\n"
+
+private def stockProof (full : Bool) (table : Option (List Point)) : String :=
+  let header := if full then "import FormalProof4FHE.TFHE.PBSStock\n"
+    else "import FormalProof4FHE.TFHE.PBSProjectedCheck\n"
+  let base := header ++ "open FormalProof4FHE.TFHE.PBSCheck\nopen Tail.Projected\n" ++
+    "def candidate := stock\n" ++
+    "theorem accepted : Tail.Projected.check candidate 49200 = true := by decide +kernel\n" ++
+    "theorem transformUnits : Tail.transformCaps candidate 45 0 48 .nearest = true := by decide +kernel\n" ++
+    "theorem componentUnits : Tail.componentBudget candidate 0 48 = 49200 := by decide +kernel\n"
+  if !full then base else
+  let (data, arg, t) := match table with
+    | none => ("", " (t : Stockham.Twiddles)", "t")
+    | some xs => (tableProof xs, "", "coefficients")
+  base ++ "\nopen MeasureTheory ProbabilityTheory Tail.Words Tail.Words.Fourier\n" ++ data ++
+    "\nvariable {Ω A : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]\n" ++
+    "  [Countable A] [MeasurableSpace A] [MeasurableSingletonClass A]\n" ++
+    "theorem failureBound" ++ arg ++ " (rows : RowLaws candidate)\n" ++
+    "    (src : WordSource μ rows.br.measure rows) (seed : Ω → A)\n" ++
+    "    (hs : AEMeasurable seed μ) (hi : IndepFun seed src.draw μ)\n" ++
+    "    (setup : A → Setup candidate) (lut : LUT) (center : ℤ) (bit : Bool)\n" ++
+    "    (hw : checkWindow lut center bit = true) (hm : MaskLaw μ (setup ∘ seed))\n" ++
+    "    (l : Moments μ (Tail.Projected.projection (fun ω =>\n" ++
+    s!"      path (backend {t}) (bounded {t}) center lut (setup (seed ω)) (values (src.draw ω))))) :\n" ++
+    "    μ.real {ω | Native.execute (" ++ t ++ ".library candidate) (setup (seed ω)) center\n" ++
+    "      (values (src.draw ω)) lut ≠ bit} ≤ 1 / 2^40 :=\n" ++
+    s!"  Tail.Projected.stock40 {t} rows src seed hs hi setup hw hm l\n"
+
+private def stockCommand (emit full withTable : Bool) : IO UInt32 := do
+  let p := Tail.Projected.stock
+  unless Tail.Projected.check p 49200 && Tail.transformCaps p 45 0 48 .nearest &&
+      Tail.componentBudget p 0 48 == 49200 do
+    IO.eprintln "REJECT"
+    return 1
+  let mut table := none
+  if withTable then
+    let some xs ← readTable | do
+      IO.eprintln "Expected 2048 pairs of integers, one per line."
+      return 2
+    unless checkTable xs do
+      IO.eprintln "REJECT"
+      return 1
+    table := some xs
+  if emit then IO.print (stockProof full table) else
+    IO.println "Stock TFHEpp subset PBS, 7×2 switch, 3×6 gadget, one fresh input, rn45."
+    IO.println "Requires a valid lookup window and a verified transform table."
+    IO.println "Requires independent error words with certified row laws and an independent setup."
+    IO.println "Absolute low mask residuals must be independent with means ≤ 8."
+    IO.println "Requires the sum of weighted CMUX second moments ≤ 1/524288 squared turns."
+    IO.println "PASS for 2^(-40) conditional on these hypotheses. Use --tfhepp-proof stock for the local table."
+  return 0
+
+private def maskCommand (file : String) (emit : Bool) : IO UInt32 := do
+  let text ← try IO.FS.readFile file catch _ =>
+    IO.eprintln "Cannot read mask file."
+    return 2
+  let some xs := (text.splitToList Char.isWhitespace |>.filter (!·.isEmpty)).mapM String.toNat? | do
+    IO.eprintln "Expected decimal mask words."
+    return 2
+  unless xs.length == 630 && xs.all (· < 65536) do
+    IO.eprintln "Expected 630 unsigned 16-bit mask words."
+    return 2
+  unless Tail.Projected.maskOK Tail.Projected.stock (xs.map Int.ofNat) do
+    IO.eprintln "REJECT"
+    return 1
+  if emit then
+    IO.print ("import FormalProof4FHE.TFHE.PBSProjectedCheck\n" ++
+      "open FormalProof4FHE.TFHE.PBSCheck.Tail.Projected\n" ++
+      "set_option maxRecDepth 4096 in\ndef mask : List Int := " ++ toString xs ++ "\n" ++
+      "theorem accepted : maskOK stock mask = true := by decide +kernel\n")
+  else IO.println "PASS for this switched mask only. The CMUX moment and sampling hypotheses still apply."
+  return 0
 
 private structure Masses where
   low : List Nat
@@ -570,7 +662,35 @@ private def certificate (r : Request) (full : Bool) : String :=
     s!"  ksRows := {p.ksRows}\n  ksBits := {p.ksBits}\n" ++
     s!"  levels := {p.levels}\n  bgBits := {p.bgBits}\n" ++
     s!"  keySD := {p.keySD}\n  bkSD := {p.bkSD}\n  inputMSE := {p.inputMSE}\n"
+  if let .normal o := r.mode then
+    let b := Normal.bounds p o r.bits
+    let q := query r
+    let header := if full then
+        "import FormalProof4FHE.TFHE.PBSNormal\nimport FormalProof4FHE.TFHE.PBSGates\nopen MeasureTheory\n"
+      else "import FormalProof4FHE.TFHE.PBSNormalCheck\nimport FormalProof4FHE.TFHE.PBSLUT\n"
+    let data := header ++ "open FormalProof4FHE.TFHE.PBSCheck\n\n" ++
+      "def candidate : Params where\n" ++ fields ++
+      s!"def opts : Normal.Options := ⟨{o.calls}, {o.fftVariance}, {o.addressBias}, {o.outputBias}⟩\n" ++
+      s!"def caps : Normal.Bounds := ⟨{b.addr}, {b.output}⟩\n" ++
+      s!"theorem accepted : Normal.check candidate opts {r.bits} caps = true := by decide +kernel\n" ++
+      queryProof r full
+    if !full then data else
+      data ++ "\nvariable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]\n" ++
+      s!"theorem failureBound{q.args} (t : Normal.Run Ω {q.lut} {q.center})\n" ++
+      "    (ha : Normal.Envelope μ t.addr (Normal.before candidate opts))\n" ++
+      "    (ho : Normal.Envelope μ t.output (Normal.after candidate opts)) :\n" ++
+      "    μ.real {ω | Tail.decodeWord (t.word ω) ≠ " ++ q.result ++ "} ≤ " ++
+      s!"1 / 2^{r.bits} :=\n  Normal.sound accepted t {q.window} ha ho\n" ++
+      "\ntheorem batchFailureBound {tables : Fin opts.calls → LUT} {centers : Fin opts.calls → ℤ}\n" ++
+      "    {bits : Fin opts.calls → Bool} (t : ∀ i, Normal.Run Ω (tables i) (centers i))\n" ++
+      "    (hw : ∀ i, Window (tables i) (centers i) (bits i))\n" ++
+      "    (ha : ∀ i, Normal.Envelope μ (t i).addr (Normal.before candidate opts))\n" ++
+      "    (ho : ∀ i, Normal.Envelope μ (t i).output (Normal.after candidate opts)) :\n" ++
+      "    μ.real {ω | ∃ i, Tail.decodeWord ((t i).word ω) ≠ bits i} ≤ " ++
+      s!"1 / 2^{r.bits} :=\n  Normal.batch_sound accepted t hw ha ho\n"
+  else
   let test := match r.mode with
+    | .normal _ => ""
     | .mse => s!"check candidate (1/2^{r.bits})"
     | .tail u => s!"Tail.check candidate {r.bits} {u}"
     | .means u c => s!"Tail.checkMeans candidate {r.bits} {u} ⟨{c.low}, {c.high}⟩"
@@ -603,6 +723,7 @@ private def certificate (r : Request) (full : Bool) : String :=
   if !full then claim else
   let output := fun u caps => application r u ++ generalProof r u caps
   claim ++ match r.mode with
+    | .normal _ => ""
     | .tail u => output u none
     | .means u c => output u (some c)
     | .mse =>
@@ -625,7 +746,10 @@ private def showStage (name : String) (bits : Nat) (radius proxy : Rat) : IO Uni
 
 private def report (r : Request) : IO Unit := do
   let p := r.p
-  IO.println s!"{r.profile} per-bootstrap budget 2^(-{r.bits}), ksRows={p.ksRows}, ksBits={p.ksBits}, levels={p.levels}, bgBits={p.bgBits}"
+  let scope := match r.mode with
+    | .normal o => if o.calls == 1 then "per-bootstrap" else s!"{o.calls} PBS calls, total"
+    | _ => "per-bootstrap"
+  IO.println s!"{r.profile} {scope} budget 2^(-{r.bits}), ksRows={p.ksRows}, ksBits={p.ksBits}, levels={p.levels}, bgBits={p.bgBits}"
   if r.search.isSome then
     IO.println "Minimum key payloads among decompositions passing the tail test"
   IO.println s!"Key payload in bytes, switching {(keyBytes p).1}, bootstrapping FFT {(keyBytes p).2}"
@@ -647,6 +771,16 @@ private def report (r : Request) : IO Unit := do
         IO.println "The packed Stockham local error bounds suffice for this shape."
     IO.println s!"Per-coefficient caps, key generation {k}, CMUX {c} high torus units"
   match r.mode with
+  | .normal o =>
+    let b := Normal.bounds p o r.bits
+    IO.println "Assumes Gaussian tail bounds at both margins and the reference variance model."
+    IO.println s!"Input variance {p.inputMSE}, IKS {iks p}, modulus switching {address p}"
+    IO.println s!"Blind rotation variance {p.n * cmux p}, added FFT variance {o.fftVariance}"
+    IO.println s!"Address and output bias allowances in 32-bit units {o.addressBias}, {o.outputBias}"
+    if o.fftVariance == 0 then IO.println "No FFT variance included."
+    if accepted r then
+      IO.println s!"Address tail ≤ {b.addr}, output tail ≤ {b.output}"
+      IO.println s!"Conditional batch failure probability ≤ {o.calls * (b.addr + b.output)}"
   | .mse =>
     IO.println s!"Reference estimates, IKS ≤ {upperDecimal (iks p)}, address ≤ {upperDecimal (address p)}, BR ≤ {upperDecimal (p.n * cmux p)}"
     IO.println s!"Input MSE {p.inputMSE}, IKS ≤ {upperDecimal (iksMSE p)}, address ≤ {upperDecimal (addressMSE p)}, BR ≤ {upperDecimal (p.n * cmuxMSE p)}"
@@ -679,14 +813,17 @@ private def report (r : Request) : IO Unit := do
 
 private def usage : String :=
   "Use scripts/pbs-check [--certificate | --proof | --table-proof | --tfhepp-proof]\n" ++
-  "  [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
+  "  stock    (fixed 2^(-40) target, fresh input, projected rounding moments)\n" ++
+  "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
+  "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++
+  "  normal [--calls N] [--fft-variance NUM DEN] [--bias ADDRESS OUTPUT] profile budgetBits inputVarianceBits\n" ++
   "  tail profile budgetBits inputProxyBits fftUnits\n" ++
   "  search profile budgetBits inputProxyBits fftUnits\n" ++
   "  means profile budgetBits inputProxyBits fftUnits lowMeanCap highMeanCap\n" ++
   "Use fresh for the nominal fresh level-1 input, or 0 for zero input error.\n" ++
   "For two independent fresh inputs use nand, nor, and, or, xor, xnor, andny, andyn, orny or oryn\n" ++
-  "in place of the input proxy. Gate inputs use the default table and require tail, search or means.\n" ++
+  "in place of the input proxy. Gate inputs use the default table and require normal, tail, search or means.\n" ++
   "fftUnits accepts a phase cap per CMUX, KEY,CMUX per-coefficient caps, or a transform bound.\n" ++
   "fftD assumes accuracy 2^(-D) and one unit for conversion. rnD requires rounding within\n" ++
   "half a unit at the same accuracy, for example rn45.\n" ++
@@ -694,7 +831,7 @@ private def usage : String :=
   "search minimizes both key payloads among passing tail settings and takes no overrides.\n" ++
   "For tail or search, --radius D with D > 8 reserves 1/D per operand and requires output\n" ++
   "error < 1/D. Any requested input proxy is additional. Use fresh independent evaluation-key errors.\n" ++
-  "For tail, search or means, --lut takes 2 half-table bits or 1024 bits in coefficient order,\n" ++
+  "For normal, tail, search or means, --lut takes 2 half-table bits or 1024 bits in coefficient order,\n" ++
   "a signed or unsigned 32-bit input center and the expected output (0 or 1).\n" ++
   "For supported FFT shapes, --table-proof reads 2048 real/imaginary pairs in units of 2^(-107).\n" ++
   "The scripts/pbs-check wrapper also accepts --tfhepp-proof to capture the table locally.\n" ++
@@ -713,6 +850,10 @@ def main (args : List String) : IO UInt32 := do
     | "--proof" :: rest => (true, true, rest)
     | "--table-proof" :: rest => (true, true, rest)
     | _ => (false, false, args)
+  if args == ["stock"] then return ← stockCommand emit full withTable
+  if let ["stock-mask", file] := args then
+    if withTable then return 2
+    return ← maskCommand file emit
   let (massFile, args) := match withTable, args with
     | true, "--masses" :: path :: rest => (some path, rest)
     | _, _ => (none, args)

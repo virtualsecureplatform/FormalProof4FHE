@@ -8,6 +8,10 @@ a bit encoded as $\pm 1/8$. A supplied table programs the output bit.
 The checker can also include the signed sum and body offset of a TFHEpp
 two-input Boolean gate before switching.
 
+For stock settings see [the projected moment proof](#stock-parameters-without-gaussian-accumulated-noise).
+For the Python variance model and its additional tail assumptions, see
+[Gaussian variance checker](#gaussian-variance-checker).
+
 **Result for TFHEpp.** Use **8 switching rows of 2 bits** and
 **3 gadget levels of 8 bits** in the conventional subset-switch path.
 With the interleaved AVX2 model, this passes the worst-case rounding
@@ -76,6 +80,7 @@ only the Lean dependencies for replay.
 |---|---|---|---|
 | Selected, `rn45` | 8, 2 | 3, 8 | Pass with worst-case rounding |
 | Extra rows, `fft44` | 8, 2 | 4, 6 | Pass with worst-case rounding |
+| Stock, `stock` | 7, 2 | 3, 6 | Pass under the mask law and projected moment budget |
 | Stock, `means` | 7, 2 | 3, 6 | Pass assuming additional mean caps of 1 and 256 |
 | Stock, `tail` | 7, 2 | 3, 6 | Reject at both the address and output stages |
 
@@ -649,6 +654,92 @@ for $D\le44$, or at most 31 rows for $D=45$. Outside this range `--proof`
 can still produce an explicit `Fourier.Accurate` hypothesis.
 `--table-proof` and `--tfhepp-proof` reject unsupported requests.
 
+### Stock parameters without Gaussian accumulated noise
+
+For one fresh input and the conventional stock subset switch, use
+
+```sh
+scripts/pbs-check stock
+scripts/pbs-check --tfhepp-proof stock > build/Stock40.lean
+scripts/in-container lake env lean -s 64000 build/Stock40.lean
+```
+
+The first command checks the numerical budget. The second additionally
+captures the local FFT coefficients and replays a **conditional** theorem
+for the Lean word program. Use `--proof stock` for a theorem parameterized
+by any verified table. The certificate fixes $n=630$, $N=1024$, a 16-bit
+low torus, a 32-bit high torus, switching settings $(7,2)$ and gadget
+settings $(3,6)$. The finite packed transform uses nearest conversion
+and the $2^{-45}$ accuracy proof. Its worst-case allowance is 48 high
+units per coefficient, or 49,200 per CMUX phase.
+
+[Projected.stock40](../FormalProof4FHE/TFHE/PBSStock.lean) bounds the
+probability of decoding the wrong bit by $2^{-40}$ for a fixed center,
+expected bit and any verified LUT window. It uses these assumptions.
+
+1. **Input and evaluation keys.** The fresh input error and all table
+   error words are mutually independent. The input and ring errors use
+   the same law. The 16-bit switching and 32-bit ring laws must come from
+   quantized errors with MGF bounded by $\exp(t^2\sigma^2/2)$ for every
+   real $t$, with $\sigma=853272570516939/2^{63}$ and $2^{-25}$ respectively,
+   in turns. `RowLaws` accepts certified discrete laws. No Gaussian draws
+   are required. `WordSource` states the exact marginal word laws.
+2. **Setup.** A separate finite or countable random source supplies the
+   secrets and masks independently of those error words. The binary
+   prefix is shared and the suffix coefficients have magnitude at most
+   one. Other dependencies within the setup are allowed subject to the
+   next two hypotheses.
+3. **Low mask.** The 630 absolute residuals after switching to level 0
+   and rounding the mask to the rotation grid are mutually independent,
+   measurable and have means at most 8 low units. Each is at most 16.
+   Independent uniform five-bit fields suffice. The proof charges
+   $2^{-41}$ for their sum exceeding 8,192. It proves that changing the
+   message or error tape leaves this mask unchanged.
+4. **Projected gadget rounding.** For each CMUX let $Z_i$ be the whole
+   signed rounding contribution in turns to the selected coefficient,
+   including the selector, mask and body, before adding the row noise
+   and FFT error. Skipped steps contribute zero. Define
+   $W_i=\exp(510\sum_{j<i}|Z_j|)$. The measurable $Z_i$ must satisfy
+   $\mathbb E[W_i Z_i^2]\le q_i\mathbb E[W_i]$ for deterministic
+   $q_i\ge0$ with $\sum_i q_i\le 2^{-19}$ squared turns. This is
+   a joint condition over setup and error draws. It allows dependence
+   between coefficients, CMUX steps and row errors.
+   `Moments.ofConditional` proves it suffices to bound the conditional
+   second moment by $q_i$ given a history revealing the prior absolute
+   total. Ordinary unconditional variances alone do not suffice.
+
+**The projected moment bound remains an open obligation for TFHEpp.**
+The mask law and sampler independence also need justification for the
+implementation. A deterministic seeded generator does not by itself
+provide those distributional guarantees. The theorem covers a single
+invocation and does not certify repeated adaptive use of a key.
+
+[The concentration proof](../FormalProof4FHE/TFHE/PBSProjected.lean)
+uses $|Z_i|\le1025\cdot8192/2^{32}\le1/510$. On that range Lean proves
+
+$$
+e^{510|z|}\le1+1/72+4941900z^2.
+$$
+
+Multiplication by $W_i$ and integration give a recurrence for the
+exponential moment of the absolute total. Markov's inequality then gives
+$\Pr[|\sum_i Z_i|\ge1/10]\le2^{-42}$. The two row tails cost
+$2^{-43}$ each. Adding the exceptional mask probability gives
+$2^{-41}+2^{-42}+2\cdot2^{-43}=2^{-40}$. All comparisons are proved
+in Lean. The proof needs no mean forecast per coefficient.
+
+**Fixed setup.** `Projected.fixed41` gives $2^{-41}$ when the specific
+switched mask passes and the moment condition holds for that fixed
+setup under the product error law. To check the mask, put its 630
+unsigned decimal 16-bit words in a whitespace-separated file, omitting
+the body, and run `scripts/pbs-check stock-mask FILE`. This verifies
+only the deterministic mask bound. `--certificate stock-mask FILE`
+embeds those words in the exported theorem.
+
+The C++ fixture reports the mask sum, absolute projection sum and sum of
+squares for one deterministic stock trace. These diagnostics check units
+and the execution path. A trace cannot establish the weighted inequality.
+
 ### Additional obligations for stock parameters
 
 [PBSConditional](../FormalProof4FHE/TFHE/PBSConditional.lean) proves
@@ -742,6 +833,85 @@ lookup. For the `4 4 7 4` configuration, use `Refresh`, `RefreshKS`,
 The integration test exercises the adapter at the four centers
 of `--lut 10`. Its public deterministic test seed is unsuitable for
 real keys.
+
+## Gaussian variance checker
+
+Use `normal` to check the conventional Python model. For example, from
+the Lean project root, run
+
+```sh
+scripts/pbs-check normal tfhepp 40 fresh
+scripts/pbs-check --proof normal tfhepp 40 fresh > Normal40.lean
+scripts/pbs-check normal --calls 32 tfhepp 40 12
+scripts/pbs-check --proof --lut 10 1610612736 0 normal tfhepp-full 40 13
+```
+
+The stock TFHEpp subset parameters `7 2 3 6` pass for one fresh input
+under the assumptions below. The third example intentionally fails.
+With input variance $2^{-12}$ the stock parameters pass for one call,
+but the union bound for 32 calls exceeds $2^{-40}$. A rejection means
+the checker could not certify the requested bound.
+
+### Inputs and assumptions
+
+The syntax is `normal [--calls N] [--fft-variance NUM DEN] [--bias A B] profile bits input [T K L G]`.
+Give options in this order. The input is `fresh`, a gate name, zero for
+no input error, or a positive integer $m$ for variance $2^{-m}$.
+A gate uses the variance of its weighted sum of independent fresh inputs.
+Use `--lut` before `normal` for a custom Boolean table with a fixed center.
+
+[The executable](../FormalProof4FHE/TFHE/PBSNormalCheck.lean) uses
+variances in squared turns. With $n$ blind rotation steps it computes
+
+* $V_a = V_{in} + V_{IKS} + (1+n/4)/(12\cdot2048^2)$ for the address,
+* $V_o = n V_{CMUX} + V_{FFT}$ for the extracted coefficient,
+* $r_a=1/8-A/2^{32}$ and $r_o=1/8-B/2^{32}$ for the margins.
+
+The bias allowances are nonnegative integer magnitudes in 32-bit phase
+units, both zero by default. Supply any extra FFT variance for the whole
+rotation as a normalized fraction `NUM DEN`, default zero. The Gaussian
+threshold model follows [ePrint 2022/704](https://opencryptology.org/2022/704).
+The paper's empirical FFT fit for a 64-bit modulus is omitted here.
+The user must justify the FFT contribution and any unmodeled bias for
+the actual backend.
+
+The [proof](../FormalProof4FHE/TFHE/PBSNormal.lean) connects these sums
+to the [reference moments](#legacy-second-moments). They use uncorrelated
+sums, factorization of product moments, uniform discarded fields, a
+continuous address approximation and a ternary ring projection. Subset
+switching adds the direct narrowing term for the 630 shared masks.
+See below for the differences from discrete rounding and shared keys.
+
+**The statistical assumption is essential.** For each stage, `Envelope`
+requires the probability that the absolute phase error reaches $1/8$
+to be at most the two-sided centered Gaussian tail at the corresponding
+margin and modeled variance. `Envelope.of_normal` proves this for an error
+dominated in magnitude by a centered Gaussian plus the bias allowance.
+Matching moments alone cannot establish this assumption. In particular,
+the proof does not establish these tail inequalities for TFHEpp's discrete
+errors, correlated key reuse or actual FFT implementation.
+
+### What Lean verifies
+
+`Normal.Run` relates the two errors to the rotation index and output
+word modulo one turn. `Run.ofLookup` obtains those identities from the
+existing execution model. The generated `failureBound` applies the
+checked table window and decoding rule. `batchFailureBound` covers any
+wrong result across `--calls N` calls (default one), allowing different
+tables and centers. Each call needs both marginal bounds on the same
+probability space. The union bound requires no independence between
+calls or between stages.
+
+For $x=r^2/V>0$, Lean integrates a tangent bound on the Gaussian density
+to prove that the squared two-sided tail is at most $2/(\pi x e^x)$.
+Python evaluates the tail with `erfcx`. Lean checks a rational upper
+bound using a lower bound on $\pi$ and on $e^x$. A proposed tail cap is
+checked by squaring and comparing exact rationals. The final test is
+$N(q_a+q_o)\le 2^{-\mathrm{bits}}$. The caps are rounded up with
+`bits + floor(log2 N) + 48` fractional bits, so very small tails can
+print the same cap. They are upper bounds, not point estimates.
+`--certificate` exports the arithmetic checks. Use `--proof` to include
+the probability theorems and their hypotheses.
 
 ## Legacy second moments
 
