@@ -37,13 +37,10 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
     (gs : Slice lanes.Gate) (scratch table : EqWords)
     (rep : GatesRep (circuit l) gs) (room : FactorRoom (circuit l) t.zs)
     (sharedTable : lanes.gate_weights (gatePoints t.zs) scratch = ok table)
-    (ledger eval sum gate : SparseWords) (left right : PackedWords)
+    (gm : Usize) (offset : gm.val = (circuit l).gm)
+    (ledger gate : SparseWords) (left right : PackedWords)
     (ha : sparseTerms ledger = WhirStageWeights.auxCols (WhirGateLayout.book (circuit l))
       (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs) lin 0)
-    (he : sparseTerms eval = WhirStageWeights.auxCols (WhirGateLayout.book (circuit l))
-      (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs) lin 4)
-    (hs : sparseTerms sum = WhirStageWeights.auxCols (WhirGateLayout.book (circuit l))
-      (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs) lin 5)
     (hg : sparseTerms gate = WhirStageWeights.gateCols (WhirGateLayout.book (circuit l))
       (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs) lin 0)
     (hl : l.br.length = 1534) (hr : l.ks.length = 255)
@@ -67,7 +64,7 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
     let finish := fun u v' => betaExecution ops d descriptor fuel v trials
       (lanes.matrix_cross (rows 0) (rows 1) (rows 2) (rows 3) u
         (shortWeights l.br 1534#usize) (shortWeights l.ks 255#usize) v')
-    ∃ out trace, factorStage gs table ledger eval sum gate (bankCell root) left right finish = ok out ∧
+    ∃ out trace, factorStage gs table gm (gatePoints t.zs) ledger gate (bankCell root) left right finish = ok out ∧
       match out with
       | none => full = (none,trace) ∧ trace.length ≤ 7 + 26*(fuel.val+3) ∧
           (trace.map liveOutput).sum ≤ 192 + 26*(8*fuel.val+64)
@@ -81,7 +78,7 @@ theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
   intro ws honest run full finishStage
   have packed := factorStageExact (circuit l) a lin t.rs t.rho t.zs root
     (WhirHonestMatrix.diagonal b e (vector l.br 1) (vector l.ks 2)) gs scratch table
-    rep room sharedTable ledger eval sum gate left right finishStage ha he hs hg
+    rep room sharedTable gm offset ledger gate left right finishStage ha hg
   obtain ⟨_,out,q,exec,h⟩ := betaExecutionExact spec descriptor prefixEq fuel pr v trials
     size spent space budget l a b e lin t.rs t.rho t.zs root seed rows hl hr valid
   refine ⟨out,log ++ q,packed.trans exec,?_⟩

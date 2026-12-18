@@ -11,10 +11,11 @@ open WhirOtp (Memory)
 open WhirGateLayout (Circuit book)
 
 def factorStage {α : Type} (gs : Slice lanes.Gate) (table : EqWords)
-    (ledger eval sum gate : SparseWords) (root : Four) (u v : PackedWords)
+    (gm : Usize) (z : Array Four 11#usize) (ledger gate : SparseWords) (root : Four) (u v : PackedWords)
     (next : PackedWords → PackedWords → Result (Option α)) : Result (Option α) := do
   let some (x,y,d) ← lanes.factor_columns gs table | ok none
   let prod ← lanes.product_column table
+  let some (eval,sum) ← lanes.sumcheck_columns gm z | ok none
   packedStage (Array.make 6#usize [ledger,x,y,d,eval,sum])
     (Array.make 2#usize [gate,prod]) root u v next
 
@@ -33,23 +34,26 @@ theorem factorStageExact {α : Type} {n m : ℕ} (c : Circuit n m 11) (a : Memor
     (other : WhirStageWeights.Other) (gs : Slice lanes.Gate) (scratch table : EqWords)
     (rep : GatesRep c gs) (room : FactorRoom c z)
     (sharedTable : lanes.gate_weights (gatePoints z) scratch = ok table)
-    (ledger eval sum gate : SparseWords) (u v : PackedWords)
+    (gm : Usize) (offset : gm.val = c.gm) (ledger gate : SparseWords) (u v : PackedWords)
     (next : PackedWords → PackedWords → Result (Option α)) :
     let t := WhirHonestBatch.endData c a lin r rho z
     let left := auxCols (book c) t lin
     let right := gateCols (book c) t lin
     let ws := weights (book c) t other lin root
-    sparseTerms ledger = left 0 → sparseTerms eval = left 4 → sparseTerms sum = left 5 →
+    sparseTerms ledger = left 0 →
     sparseTerms gate = right 0 →
-    factorStage gs table ledger eval sum gate (bankCell root) u v next =
+    factorStage gs table gm (gatePoints z) ledger gate (bankCell root) u v next =
       next (lookupWeights (ws 0)) (lookupWeights (ws 3)) := by
-  intro t left right ws hl he hs hg
+  intro t left right ws hl hg
   obtain ⟨_,out,run,_,_,valid⟩ := gateWeightsExact z scratch
   rw [sharedTable] at run
   cases run
   obtain ⟨x,y,d,_,factors,_,_,hx,hy,hd⟩ := factorColumnsExact c z gs table rep valid room
   obtain ⟨prod,product,_,hp⟩ := productColumnExact table z valid
-  simp only [factorStage,factors,product,bind_tc_ok]
+  have cap : c.gm + 136 ≤ 32264 := c.allocation
+  obtain ⟨eval,sum,_,_,masks,_,_,_,he,hs⟩ := sumcheckColumnsExact gm z (by omega)
+  rw [offset] at he hs
+  simp only [factorStage,factors,product,masks,bind_tc_ok]
   apply (packedStageExact c a lin r rho z root other _ _ u v next ?_ ?_).2.2
   · change [sparseTerms ledger,sparseTerms x,sparseTerms y,sparseTerms d,sparseTerms eval,
       sparseTerms sum] = List.ofFn left
