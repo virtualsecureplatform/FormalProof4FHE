@@ -1,0 +1,124 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+noncomputable section
+
+private def rootLabel := Array.make 29#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,104#u8,
+  32#u8,114#u8,111#u8,111#u8,116#u8,32#u8,102#u8,111#u8,108#u8,100#u8,
+  32#u8,103#u8,97#u8,109#u8,109#u8,97#u8,32#u8,118#u8,49#u8]
+private def matrixLabel := Array.make 25#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,104#u8,
+  32#u8,99#u8,114#u8,111#u8,115#u8,115#u8,32#u8,101#u8,118#u8,97#u8,
+  108#u8,115#u8,32#u8,118#u8,49#u8]
+private def betaLabel := Array.make 24#usize [
+  65#u8,117#u8,120#u8,90#u8,107#u8,66#u8,97#u8,116#u8,99#u8,104#u8,
+  32#u8,115#u8,116#u8,97#u8,103#u8,101#u8,32#u8,98#u8,101#u8,116#u8,
+  97#u8,32#u8,118#u8,49#u8]
+
+set_option maxRecDepth 8192 in
+private theorem rootStride (pr : Digest) : WhirRowReplay.stride pr WhirAuxBatch.foldTag = 1354 := by
+  change WhirRowReplay.stride (fun _ => 0) WhirAuxBatch.foldTag = _
+  decide +kernel
+
+set_option maxRecDepth 8192 in
+private theorem betaStride (pr : Digest) : WhirRowReplay.stride pr betaTag = 1344 := by
+  change WhirRowReplay.stride (fun _ => 0) betaTag = _
+  decide +kernel
+
+abbrev MatrixCells := Array Four 12#usize
+
+def matrixVec (x : MatrixCells) : Vec Four :=
+  ⟨x.val,by rw [Array.length_eq]; change 12 ≤ _; scalar_tac⟩
+
+private theorem matrixPayload (x : MatrixCells) :
+    ∃ out, V13_kernelStageWrite.write_stage ArrayU644.Insts.V13_kernelStageWrite
+        (matrixVec x) (Vec.new U8) = ok out ∧ out.val.length = 397 ∧
+      octets out.val = NativeUsizeMessage.encode 12 ++
+        WhirMultiProof.array WhirGateWire.scalar ((arrayRep 12#usize scalarRep).read x) := by
+  let v := matrixVec x
+  let a : WhirAuxWire.Cross := (arrayRep 12#usize scalarRep).read x
+  have len : v.val.length = 12 := Array.length_eq x
+  have val : (UScalar.cast .U64 v.len).val = (12 : NativeUsizeMessage.Usize).val := by
+    rw [UScalar.cast_val_eq]
+    change v.val.length % (2^64) = 12
+    rw [len]
+    rfl
+  have header := stageLengthExact _ _ val
+  have rest := stageLoop ArrayU644.Insts.V13_kernelStageWrite v
+    (List.ofFn fun i => WhirGateWire.scalar (a i))
+    (by rw [List.length_ofFn,len]) (by
+      intro i hi
+      rw [List.getElem_ofFn]
+      exact (gateScalarBytes v.val[i]).emits) 0#usize (Nat.zero_le _)
+  unfold Emits at rest
+  have h := header.seq rest
+  have sizeA : (WhirMultiProof.array WhirGateWire.scalar a).length = 396 :=
+    WhirMultiProof.array_len _ WhirGateWire.scalar_size a
+  have flat : (List.ofFn fun i => WhirGateWire.scalar (a i)).flatten =
+      WhirMultiProof.array WhirGateWire.scalar a := by
+    rw [WhirMultiProof.array,List.flatMap_def,List.map_ofFn]
+    rfl
+  obtain ⟨out,run,eq⟩ := h.2 (Vec.new U8) (by
+    rw [← h.1]
+    simp only [show (Vec.new U8).val.length = 0 by rfl,show (0#usize).val = 0 by rfl,
+      List.drop_zero,List.length_append,flat,sizeA]
+    change 0 + (1 + 12*33) ≤ _
+    scalar_tac)
+  have data : octets out.val = NativeUsizeMessage.encode 12 ++
+      WhirMultiProof.array WhirGateWire.scalar a := by
+    simpa only [show octets (Vec.new U8).val = [] by rfl,List.nil_append,
+      show (0#usize).val = 0 by rfl,List.drop_zero,flat] using eq
+  have size := congrArg List.length data
+  simp only [octets,List.length_map,List.length_append,sizeA] at size
+  exact ⟨out,by simpa only [V13_kernelStageWrite.write_stage,lift,bind_tc_ok] using run,size,data⟩
+
+variable {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+
+include spec prefixEq in
+private theorem rootDraw (v : Vec U8) (fit : v.val.length + 1354 ≤ Usize.max)
+    (space : 34+8*fuel.val ≤ Usize.max) :
+    ∃ out log, gate_fold ops d v descriptor fuel = ok out ∧ SeedDraw v fuel WhirAuxBatch.foldTag pr w out log := by
+  obtain ⟨out,log,run,h⟩ := seedDrawExact spec descriptor prefixEq fuel pr v
+    (Array.to_slice rootLabel) WhirAuxBatch.foldTag (by decide +kernel)
+    (by change v.val.length + 2*29 + 1296 ≤ _; omega) space
+  unfold rootLabel at run
+  exact ⟨out,log,by simp only [gate_fold,lift,bind_tc_ok,run],h⟩
+
+include spec prefixEq in
+private theorem betaDraw (v : Vec U8) (x : MatrixCells)
+    (fit : v.val.length + 1783 ≤ Usize.max) (space : 34+8*fuel.val ≤ Usize.max) :
+    ∃ (pre : Vec U8), ∃ out log, gate_beta ops d v descriptor fuel (matrixVec x) = ok out ∧
+      octets pre.val = octets v.val ++ WhirAuxWire.crossFrame ((arrayRep 12#usize scalarRep).read x) ∧
+      pre.val.length = v.val.length + 439 ∧ SeedDraw pre fuel betaTag pr w out log := by
+  obtain ⟨payload,write,len,data⟩ := matrixPayload x
+  obtain ⟨frame,make,eq,width⟩ := stageFrameExact matrixLabel (Vec.deref payload)
+    (by change 17+25+payload.val.length ≤ _; rw [len]; scalar_tac)
+  change frame.val.length = 17+25+payload.val.length at width
+  obtain ⟨pre,append,h⟩ := appendCursor v (Vec.deref frame)
+    (by change v.val.length + frame.val.length ≤ _; omega)
+  change pre.val = v.val ++ frame.val at h
+  have size : pre.val.length = v.val.length + 439 := by rw [h,List.length_append]; omega
+  obtain ⟨out,log,draw,rel⟩ := seedDrawExact spec descriptor prefixEq fuel pr pre
+    (Array.to_slice betaLabel) betaTag (by decide +kernel)
+    (by change pre.val.length + 2*24 + 1296 ≤ _; omega) space
+  refine ⟨pre,out,log,?_,?_,size,rel⟩
+  · unfold betaLabel at draw
+    unfold matrixLabel at make
+    simp only [gate_beta,write,make,append,lift,bind_tc_ok,draw]
+  · rw [h,octets,List.map_append]
+    change octets v.val ++ octets frame.val = _
+    rw [eq]
+    change _ ++ TranscriptFrame.encode ⟨1,_,octets payload.val⟩ = _
+    rw [data]
+    rfl
+
+end
+end v13_kernel

@@ -1,0 +1,85 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open NativeRootMessage (Digest)
+open InputIndexedOracle (Input World)
+open WhirAuxBatch (betaTag)
+open WhirSharedMachine (shared)
+open Aeneas.Std.alloc.vec (Vec)
+open alloc.vec.Vec.Insts (V13_kernelStageWrite)
+noncomputable section
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirMultiplicity (Lookup circuit vector)
+open WhirHonestMatrix (base)
+open lift_budget
+open WhirForkExecution (Check next scalar)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+
+def stagePrefix (pr : Digest) (fuel : ℕ)
+    (prog : Check (Input × Batch 11 × K × K))
+    (cross : Batch 11 → K → K → WhirAuxWire.Cross) :=
+  next prog fun t =>
+    scalar pr fuel betaTag (t.1 ++ WhirAuxWire.crossFrame (cross t.2.1 t.2.2.1 t.2.2.2))
+
+/-- Continue a successful root prefix with the registered matrix. The
+verifier uses the Rust openings, while generation computes the honest
+matrix at the sampled challenges. Both paths charge the entire prefix. -/
+theorem stageExecutionExact {D S : Type} {ops : LiveXof D S} {d : D} {w : World}
+    (spec : StreamSpec ops d (shared w)) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (fuel : Usize) (pr : Digest)
+    (v : Vec U8) (trials : Usize) (size : v.val.length = 37623)
+    (spent : trials.val ≤ 25*fuel.val) (space : 34+8*fuel.val ≤ Usize.max)
+    (budget : 26*fuel.val ≤ Usize.max)
+    {n m : ℕ} (l : Lookup n m 11) (a b e : Memory)
+    (lin root : K) (t : Batch 11) (seed : WhirForkVerifier.Wire 11)
+    (rows : Fin 4 → AuxWords)
+    (hl : l.br.length = 1534) (hr : l.ks.length = 255)
+    (valid : ∀ i, HistogramRow (rows i) (base (circuit l) a b e i))
+    (p : WhirAuxFork.Parent) (proof : WhirForkExecution.Gate 11)
+    (log : List NativeTranscript.Observation)
+    (count : log.length = trials.val + 82)
+    (bytes : (log.map liveOutput).sum = 8*trials.val + 1792)
+    (gen : Run w (rootPrefix pr p fuel.val l.claims
+      (WhirHonestGate.generate pr fuel.val (circuit l) a)) (octets v.val,t,lin,root) log)
+    (verify : Run w (rootPrefix pr p fuel.val l.claims
+      (fun _ => WhirForkExecution.gate pr fuel.val proof)) (octets v.val,t,lin,root) log) :
+    let ws := WhirStageWeights.weights (WhirGateLayout.book (circuit l))
+      (WhirHonestBatch.endData (circuit l) a lin t.rs t.rho t.zs)
+      (WhirHonestMatrix.diagonal b e (vector l.br 1) (vector l.ks 2)) lin root
+    let honest := fun (u : Batch 11) (z g : K) =>
+      (WhirHonestWire.wire l a b e z u.rs u.rho u.zs g seed).cross
+    let run := fun gate cross => (OracleProgram.run (stagePrefix pr fuel.val
+      (rootPrefix pr p fuel.val l.claims gate) cross) (shared w)).run
+    let full := run (WhirHonestGate.generate pr fuel.val (circuit l) a) honest
+    ∃ out trace, betaExecution ops d descriptor fuel v trials
+        (crossRun rows l.br l.ks (ws 0) (ws 3)) = ok out ∧
+      match out with
+      | none => full = (none,trace) ∧ trace.length ≤ 7 + 26*(fuel.val+3) ∧
+          (trace.map liveOutput).sum ≤ 192 + 26*(8*fuel.val+64)
+      | some (x,post,beta,total) => ∃ k : K,
+          full = (some (octets post.val,k),trace) ∧ beta = bankCell k ∧
+          (arrayRep 12#usize scalarRep).read x = honest t lin root ∧
+          run (fun _ => WhirForkExecution.gate pr fuel.val proof)
+            (fun _ _ _ => (arrayRep 12#usize scalarRep).read x) = full ∧
+          post.val.length = 39406 ∧ total.val ≤ 26*fuel.val ∧
+          trace.length = total.val + 85 ∧ (trace.map liveOutput).sum = 8*total.val + 1856 := by
+  intro ws honest run full
+  obtain ⟨_,out,q,exec,h⟩ := betaExecutionExact spec descriptor prefixEq fuel pr v trials
+    size spent space budget l a b e lin t.rs t.rho t.zs root seed rows hl hr valid
+  refine ⟨out,log ++ q,exec,?_⟩
+  rcases out with _ | ⟨x,post,beta,total⟩
+  · obtain ⟨fail,limit,cost⟩ := h
+    refine ⟨seedJoin gen fail,?_,?_⟩
+    · rw [List.length_append]; omega
+    · rw [List.map_append,List.sum_append]; omega
+  obtain ⟨k,done,eq,finish,len,cap,cmd,output⟩ := h
+  have all : full = (some (octets post.val,k),log ++ q) := seedJoin gen done
+  refine ⟨k,all,eq,finish,?_,len,cap,?_,?_⟩
+  · rw [all,finish]
+    exact seedJoin verify done
+  · rw [List.length_append]; omega
+  · rw [List.map_append,List.sum_append]; omega
+
+end
+end v13_kernel

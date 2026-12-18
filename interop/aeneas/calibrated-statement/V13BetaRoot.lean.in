@@ -1,0 +1,163 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced)
+open WhirHonestBatch (batch)
+open WhirHonestLoop (Frames rest draw)
+open WhirGateTransfer (zTag)
+open WhirSharedMachine (shared)
+open WhirForkExecution (next scalar Series)
+open NativeRootMessage (Digest)
+open InputIndexedOracle (World Input)
+open Aeneas.Std.alloc.vec (Vec)
+open lift_budget
+noncomputable section
+open WhirAuxWire (multFrame)
+open WhirAuxBatch (linTag)
+open WhirAuxFork (Parent)
+open WhirForkVerifier (beginChild)
+open WhirForkExecution (Check)
+open WhirHonestLoop (Run)
+open WhirGateLoop (Batch)
+
+def rootExecution {D S : Type} (ops : LiveXof D S) (d : D)
+    (descriptor : Array U8 1158#usize) (fuel : Usize)
+    (gate : Result (Option (Four × Four × GateSeeds × GateTrace × Usize))) :
+    Result (Option (Four × Four × GateSeeds × GateTrace × Vec U8 × Four × Usize)) := do
+  let some (lin,claim,s,t,n) ← gate | ok none
+  let some (post,root,used) ← gate_fold ops d t.post descriptor fuel | ok none
+  let total ← n + used
+  ok (some (lin,claim,s,t,post,root,total))
+
+def rootPrefix (pr : Digest) (p : Parent) (fuel : ℕ) (claims : WhirAuxWire.Pair)
+    (gate : K → Input → Check (Input × Batch 11)) : Check (Input × Batch 11 × K × K) :=
+  next (beginChild pr p) fun child =>
+  next (scalar pr fuel linTag (child.input ++ multFrame claims)) fun lin =>
+  next (gate lin.2 lin.1) fun checked =>
+  next (scalar pr fuel WhirAuxBatch.foldTag checked.1) fun root =>
+    .pure (some (root.1,checked.2,lin.2,root.2))
+
+private theorem rootAbort {A B C : Type} {w : World} {p : Check A} {f : A → Check B}
+    {log} (h : SeedRun w (next p f) none log) (g : A → B → Check C) :
+    SeedRun w (next p fun x => next (f x) (g x)) none log := by
+  cases eq : (OracleProgram.run p (shared w)).run with
+  | mk o l =>
+    cases o with
+    | none =>
+      unfold SeedRun at *
+      simp only [next,OracleProgram.run_bind,ObservationReplay.run_bind,eq,OracleProgram.run,
+        CanonicalTranscriptSampler.run_pure,List.append_nil] at h ⊢
+      exact Prod.ext rfl (congrArg Prod.snd h : l = log)
+    | some x =>
+      have first : SeedRun w p (some x) l := eq
+      unfold SeedRun at h
+      rw [seedNext first] at h
+      cases tail : (OracleProgram.run (f x) (shared w)).run with
+      | mk z r =>
+        simp only [tail] at h
+        injection h with hz hlog
+        subst z log
+        exact seedJoin first (seedStop tail)
+
+private theorem rootPart {A B : Type} {w : World} {p : Check A} {f : A → Check B}
+    {a b l r} (draw : SeedRun w p (some a) l)
+    (gen : SeedRun w (next p f) (some b) (l ++ r)) : Run w (f a) b r := by
+  unfold SeedRun at gen
+  rw [seedNext draw] at gen
+  unfold Run
+  have fst := congrArg Prod.fst gen
+  have snd := congrArg Prod.snd gen
+  exact Prod.ext fst (List.append_cancel_left snd)
+
+theorem rootExecutionExact {D S : Type} {fork : ForkOracle D} {ops : LiveXof D S}
+    {d : D} {w : World} (access : ForkSpec fork d (shared w))
+    (spec : StreamSpec ops d (shared w)) (pr : Digest) (p : Parent) (v : Vec U8)
+    (f : ForkFinish) (frames : ForkFrames)
+    (prior : octets v.val = TranscriptFrame.encodeMany p.prior)
+    (fields : FinishMatch f p.fields) (profile : FrameMatch frames pr)
+    (fit : v.val.length + 578 ≤ Usize.max)
+    (descriptor : Array U8 1158#usize) (prefixEq : octets descriptor.val = scalarPrefix)
+    (fuel : Usize) (space : 34+8*fuel.val ≤ Usize.max) (budget : 25*fuel.val ≤ Usize.max)
+    {m k : ℕ} (c : Circuit m k 11) (a : Memory)
+    (gs : GateSizes c) (ls : LedgerSizes c) (gm : Usize) (off : gm.val = c.gm)
+    (row : AuxWords) (weights : EqWords) (table : CoreTable) (x y : Four) :
+    ∃ out log, rootExecution ops d descriptor fuel
+        (forkGateExecution fork ops d v f frames descriptor fuel x y
+          (bankMemory a 32768#usize) (circuitWords c gs) (ledgerWords c ls) gm row weights table)
+        = ok out ∧
+      let prog := rootPrefix pr p fuel.val (linearClaims x y)
+      let full := (OracleProgram.run (prog (WhirHonestGate.generate pr fuel.val c a)) (shared w)).run
+      match out with
+      | none => full = (none,log) ∧ log.length ≤ 7 + 25*(fuel.val+3) ∧
+          (log.map liveOutput).sum ≤ 192 + 25*(8*fuel.val+64)
+      | some (lin,claim,s,t,post,root,total) => ∃ (b : Batch 11) (z g : K),
+          full = (some (octets post.val,b,z,g),log) ∧ lin = bankCell z ∧ root = bankCell g ∧
+          b = batch c a z b.rs b.rho b.zs ∧
+          gateRep.read ⟨claim,t.polys,t.sent⟩ = WhirHonestGate.proof b ∧
+          Run w (prog (fun _ => WhirForkExecution.gate pr fuel.val
+            (gateRep.read ⟨claim,t.polys,t.sent⟩))) (octets post.val,b,z,g) log ∧
+          s.point = gatePoints b.rs ∧ s.rho = bankCell b.rho ∧ t.z = gatePoints b.zs ∧
+          b.rho ≠ 0 ∧ post.val.length = 37623 ∧
+          total.val ≤ 25*fuel.val ∧ log.length = total.val + 82 ∧
+          (log.map liveOutput).sum = 8*total.val + 1792 := by
+  have capacity : 37623 ≤ Usize.max := by scalar_tac
+  obtain ⟨child,l,init,h,len,cmds,bytes,_⟩ :=
+    forkChildExact access pr p v f frames prior fields profile fit
+  obtain ⟨out,r,run,rel⟩ := linearGateExecutionExact spec descriptor prefixEq fuel pr
+    c a gs ls gm off row weights table child x y (by rw [len]; scalar_tac) space (by omega)
+  simp only [rootExecution,forkGateExecution,init,bind_tc_ok,run]
+  rcases out with _ | ⟨lin,claim,s,t,n⟩
+  · obtain ⟨fail,limit,cost⟩ := rel
+    refine ⟨none,l ++ r,rfl,?_,?_,?_⟩
+    · unfold rootPrefix
+      apply seedJoin h
+      exact rootAbort fail _
+    · rw [List.length_append]; omega
+    · rw [List.map_append,List.sum_append]; omega
+  obtain ⟨b,z,pre,first,rest,gen,split,scalarEq,draw,proof,verify,point,mask,fold,nz,
+    width,limit,count,cost⟩ := rel
+  subst r
+  have valid := rootPart draw gen
+  have honest := (WhirHonestGate.accepted _ _ _ _ _ valid).2.2
+  obtain ⟨o,q,step,result⟩ := rootDraw spec descriptor prefixEq fuel pr t.post
+    (by omega) space
+  simp only [step,bind_tc_ok]
+  cases result with
+  | stop fail charge =>
+    unfold seedLimit at charge
+    refine ⟨none,l ++ (first ++ (rest ++ q)),rfl,?_,?_,?_⟩
+    · unfold rootPrefix
+      exact seedJoin h (seedJoin draw (seedJoin valid (seedStop fail)))
+    · simp only [List.length_append] at count ⊢
+      omega
+    · simp only [List.map_append,List.sum_append] at cost ⊢
+      omega
+  | @ok post g used _ okRoot size cap commands output =>
+    rw [rootStride] at size
+    obtain ⟨_,total,_,_,add,val⟩ := seedAdd n used (by omega)
+    simp only [add,bind_tc_ok]
+    refine ⟨some (lin,claim,s,t,post,bankCell g,total),l ++ (first ++ (rest ++ q)),rfl,
+      b,z,g,?_,scalarEq,rfl,honest,proof,?_,point,mask,fold,nz,by omega,by omega,?_,?_⟩
+    · unfold rootPrefix
+      apply seedJoin h
+      apply seedJoin draw
+      apply seedJoin valid
+      unfold SeedRun
+      rw [seedNext okRoot]
+      simp only [OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil]
+    · unfold rootPrefix
+      apply WhirHonestLoop.join h
+      apply WhirHonestLoop.join draw
+      apply WhirHonestLoop.join verify
+      unfold Run
+      rw [seedNext okRoot]
+      simp only [OracleProgram.run,CanonicalTranscriptSampler.run_pure,List.append_nil]
+    · simp only [List.length_append] at count ⊢
+      omega
+    · simp only [List.map_append,List.sum_append] at cost ⊢
+      omega
+
+end
+end v13_kernel
