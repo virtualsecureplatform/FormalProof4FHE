@@ -15,18 +15,17 @@ def lane_source(source):
         return "".join(text.split()).replace(",)", ")")
 
     # The extracted histogram loops take references. Pin the owning adapter
-    # that selects the private tail, checks the height and discards failures.
+    # that selects the private tail, sets the registered height and discards failures.
     wrapper = (source / "pcs/src/v13/multiplicity.rs").read_text().split("#[cfg(test)]", 1)[0]
     expected = """use super::{fold::Auxiliary, kernel, veil::ProofCoins};
+        pub use super::kernel::{rotation_bin, switching_bin};
         pub struct Multiplicity { row: Box<Auxiliary>, width: usize, }
         impl ProofCoins {
-            pub fn rotation_multiplicity(&self, width: usize) -> Option<Multiplicity> {
-                if width > 6146 { return None; }
-                Some(Multiplicity::new(&self.first, &self.stages.veil.auxiliary, 0, width))
+            pub fn rotation_multiplicity(&self) -> Multiplicity {
+                Multiplicity::new(&self.first, &self.stages.veil.auxiliary, 0, kernel::rotation_width())
             }
-            pub fn switching_multiplicity(&self, width: usize) -> Option<Multiplicity> {
-                if width > 767 { return None; }
-                Some(Multiplicity::new(&self.second, &self.stages.veil.auxiliary, 21504, width))
+            pub fn switching_multiplicity(&self) -> Multiplicity {
+                Multiplicity::new(&self.second, &self.stages.veil.auxiliary, 21504, kernel::switching_width())
             }
         }
         impl Multiplicity {
@@ -330,6 +329,7 @@ def main():
                         "import FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost\n"
                         "import FormalProof4FHE.HasteBoots.WhirEnvelope\n"
                         "import FormalProof4FHE.HasteBoots.CoefficientTraceWork\n"
+                        "import FormalProof4FHE.HasteBoots.WhirNativeTableLayout\n"
                         "import FormalProof4FHE.HasteBoots.WhirHonestNativeBanks\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning\n"
                         "import FormalProof4FHE.HasteBoots.BlindRotationNTT\n"
@@ -351,7 +351,8 @@ def main():
                       ("V13Replay.lean.in", "V13Service.lean.in", "V13Body.lean.in", "V13Cursor.lean.in", "V13Header.lean.in", "V13Open.lean.in", "V13Encode.lean.in",
                        "V13Layout.lean.in", "V13Payload.lean.in", "V13Copies.lean.in", "V13Phases.lean.in", "V13Monitor.lean.in", "V13GoldReads.lean.in", "V13GoldRequest.lean.in", "V13Scalar.lean.in", "V13Folds.lean.in", "V13Chain.lean.in", "V13Stage.lean.in", "V13StageFrames.lean.in", "V13StageWrite.lean.in", "V13NativeStage.lean.in", "V13Masks.lean.in", "V13PackedLanes.lean.in", "V13LaneFold.lean.in", "V13Stream.lean.in", "V13Auxiliary.lean.in", "V13Projection.lean.in", "V13Fixed.lean.in", "V13Private.lean.in", "V13Veil.lean.in", "V13Tail.lean.in", "V13Otp.lean.in", "V13BankWords.lean.in", "V13ChallengeRead.lean.in", "V13TailWrite.lean.in", "V13BankOutput.lean.in", "V13Bank.lean.in", "V13BankWork.lean.in", "V13SampledBank.lean.in", "V13MaskedJob.lean.in", "V13ProofCoins.lean.in",
                        "V13Histogram.lean.in", "V13HistogramBatch.lean.in",
-                       "V13HistogramLookup.lean.in", "V13HistogramStream.lean.in", "V13HistogramTrace.lean.in"))
+                       "V13HistogramLookup.lean.in", "V13HistogramStream.lean.in", "V13HistogramTrace.lean.in",
+                       "V13TableBins.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem (\w+)", proof, re.M)]
@@ -364,6 +365,9 @@ def main():
         "StagedFFT.applies", "StagedFFT.subtract_exact",
         "DomainRoot.selectPlan_exact", "DomainRoot.selectPlan_iff",
     )]
+    layout = (root / "FormalProof4FHE/HasteBoots/WhirNativeTableLayout.lean").read_text()
+    names += ["FormalProof4FHE.HasteBoots.WhirNativeTableLayout." + n
+              for n in re.findall(r"^theorem (\w+)", layout, re.M)]
     cost = (root / "FormalProof4FHE/HasteBoots/WhirConcreteV13RustCost.lean").read_text()
     names += ["FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost." + n
               for n in re.findall(r"^theorem (\w+)", cost, re.M)]
@@ -459,7 +463,9 @@ def main():
                      "lookupBinBound", "lookupBinCount", "lookupRowExact", "histogramChunksExact",
                      "multiplicityExact", "activeCellsBound", "lookupChunkExists",
                      "registeredMultiplicities", "fullActiveCells", "nativeLookupSize",
-                     "nativeLookupChunks", "nativeMultiplicityWork"):
+                     "nativeLookupChunks", "nativeMultiplicityWork", "nativeWidths", "tableBinExact",
+                     "rotationBinExact", "switchingBinExact", "rotationRoute", "switchingRoute",
+                     "routedChunksExact", "fixedMultiplicityWork"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
@@ -471,6 +477,7 @@ def main():
          'lake build FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost '
          'FormalProof4FHE.HasteBoots.WhirEnvelope '
          'FormalProof4FHE.HasteBoots.CoefficientTraceWork '
+         'FormalProof4FHE.HasteBoots.WhirNativeTableLayout '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeBanks '
          'FormalProof4FHE.HasteBoots.NativeGoldPackedMeaning '
          'FormalProof4FHE.HasteBoots.BlindRotationNTT '
