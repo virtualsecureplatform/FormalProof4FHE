@@ -2406,6 +2406,59 @@ EXTRA = [
     "WhirHonestWorkRange.bounded",
     "WhirHonestWorkRange.work",
     "WhirHonestWorkRange.original",
+    "WhirMultiFeedback.response",
+    "WhirMultiFeedback.transcript",
+    "WhirMultiFeedback.limit",
+    "WhirMultiFeedback.trials",
+    "WhirMultiGame.label_value",
+    "WhirMultiGame.label_log",
+    "WhirMultiGame.label_cost",
+    "WhirMultiGame.replay",
+    "WhirMultiGame.counts",
+    "WhirMultiGame.trials",
+    "WhirMultiBound.witness",
+    "WhirMultiBound.total",
+    "WhirMultiBound.counted",
+    "WhirMultiBound.ranked",
+    "WhirMultiPrice.price",
+    "WhirMultiPrice.volume",
+    "WhirMultiSender.envelope",
+    "WhirMultiSender.online",
+    "WhirMultiObserve.branch",
+    "WhirMultiObserve.constant",
+    "WhirMultiObserve.bind",
+    "WhirMultiObserve.map",
+    "WhirMultiObserve.pair",
+    "WhirMultiObserve.array",
+    "WhirMultiObserve.read",
+    "WhirMultiObserve.hash",
+    "WhirMultiObserve.climb",
+    "WhirMultiObserve.tree",
+    "WhirMultiRead.common",
+    "WhirMultiRead.outcome",
+    "WhirMultiRead.online",
+    "WhirMultiRead.setup",
+    "WhirMultiInteraction.measurable",
+    "WhirMultiInteraction.reduce",
+    "WhirMultiRegistration.left",
+    "WhirMultiRegistration.right",
+    "WhirMultiRegistration.visible",
+    "WhirMultiCompose.integrate",
+    "WhirMultiCompose.joint",
+    "WhirMultiCompose.sender",
+    "WhirMultiCompose.senderDown",
+    "WhirMultiCompose.total",
+    "WhirMultiNative.adaptive",
+    "WhirMultiNative.sender",
+    "WhirMultiNative.total",
+    "WhirMultiDomains.injective",
+    "WhirMultiDomains.shared",
+    "WhirMultiDomains.transfer",
+    "WhirMultiSecurity.sender",
+    "WhirMultiSecurity.volume",
+    "WhirMultiSecurity.total",
+    "WhirMultiSecurity.original",
+    "WhirMultiCompose.fullDown",
     "WhirHonestWorkNative.fixed",
     "WhirHonestWorkNative.setup",
     "WhirHonestWorkVerifier.append",
@@ -6653,6 +6706,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem\n"
+        "import FormalProof4FHE.HasteBoots.WhirMultiSecurity\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkNative\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkMain\n"
@@ -7726,6 +7780,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskProtocol '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskSelection '
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem '
+         'FormalProof4FHE.HasteBoots.WhirMultiSecurity '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkNative '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkMain '
