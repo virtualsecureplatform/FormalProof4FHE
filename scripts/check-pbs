@@ -25,6 +25,8 @@ compare_cli() {
 }
 compare_cli --proof normal tfhepp 40 fresh
 compare_cli --proof stock
+compare_cli --proof --lut 10 1610612736 0 stock
+compare_cli --proof stock-moments
 compare_cli tail tfhepp 40 fresh fft44 8 2 4 6
 compare_cli --proof search tfhepp 40 fresh fft44
 compare_cli --proof search tfhepp 40 fresh rn45
@@ -44,9 +46,41 @@ run_case() {
   if [[ $status == 0 && ($1 == --proof || $1 == --certificate || $1 == --table-proof) ]]; then
     cp "$tmp/out" "$tmp/Check.lean"
     grep -q '^theorem accepted ' "$tmp/Check.lean"
-    if [[ $1 == --table-proof && $2 == stock ]]; then
+    if [[ ${!#} == stock || ${!#} == stock-moments ]]; then
+      grep -q '^theorem matchesStock : candidate = pinned' "$tmp/Check.lean"
+    fi
+    if [[ ${!#} == stock && $1 != --certificate ]]; then
+      grep -q '^theorem failureBound ' "$tmp/Check.lean"
+      grep -q '^theorem productFailureBound ' "$tmp/Check.lean"
+      grep -q '^theorem stockFailureBound ' "$tmp/Check.lean"
+      grep -q '^theorem idealFailureBound ' "$tmp/Check.lean"
+      grep -q 'MaskSource μ' "$tmp/Check.lean"
+      grep -q 'IndepFun m.draw src.draw μ' "$tmp/Check.lean"
+      if grep -Eq 'Moments|MaskLaw|PairLaw|Reflected|Forecasts' "$tmp/Check.lean"; then
+        echo 'The primitive stock proof requires a derived rounding law' >&2
+        exit 1
+      fi
+      if [[ $1 == --table-proof ]]; then
+        grep -q '^theorem tableChecked ' "$tmp/Check.lean"
+        grep -q 'Tail.Primitive.primitive40 coefficients' "$tmp/Check.lean"
+      fi
+      if [[ "$*" == *" --lut "* ]]; then
+        grep -q '^theorem acceptedWindow ' "$tmp/Check.lean"
+        grep -q 'Tail.Primitive.ideal40 .* s acceptedWindow' "$tmp/Check.lean"
+      else
+        grep -q '^theorem refreshFailureBound ' "$tmp/Check.lean"
+        grep -q '^theorem booleanFailureBound ' "$tmp/Check.lean"
+      fi
+      if [[ $2 == --masses ]]; then
+        grep -q '^theorem finiteLawFailureBound ' "$tmp/Check.lean"
+        grep -q 'experiment (fresh finiteLaws) finiteLaws' "$tmp/Check.lean"
+        grep -q '^theorem finiteStockFailureBound ' "$tmp/Check.lean"
+        grep -q 'stockExperiment finiteLaws' "$tmp/Check.lean"
+      fi
+    elif [[ $1 == --table-proof && $2 == stock-moments ]]; then
       grep -q '^theorem tableChecked ' "$tmp/Check.lean"
       grep -q 'Tail.Projected.stock40 coefficients' "$tmp/Check.lean"
+      grep -q 'Tail.Projected.paired40 coefficients' "$tmp/Check.lean"
     elif [[ $1 == --table-proof ]]; then
       grep -q '^theorem tableChecked ' "$tmp/Check.lean"
       grep -q '^theorem tableFailureBound ' "$tmp/Check.lean"
@@ -139,7 +173,21 @@ run_case() {
 }
 run_case 0 --help
 run_case 0 stock
+grep -q 'independent uniform 32-bit' "$tmp/out"
+run_case 0 stock-moments
+grep -q 'weighted CMUX second moments' "$tmp/out"
+run_case 0 --proof stock-moments
+run_case 0 --certificate --lut 10 1610612736 0 stock
+run_case 0 --proof --lut 10 1610612736 0 stock
+run_case 1 --proof --lut 10 1610612736 1 stock
+run_case 2 --proof --lut 1 1610612736 0 stock
 run_case 0 --certificate stock
+sed 's/^  ksRows := 7$/  ksRows := 8/' "$tmp/Check.lean" >"$tmp/Changed.lean"
+if lean "${opts[@]}" "$tmp/Changed.lean" >"$tmp/changed.log" 2>&1; then
+  echo "Accepted a stock certificate with a changed row count" >&2
+  exit 1
+fi
+grep -q "is false" "$tmp/changed.log"
 run_case 0 --proof stock
 run_case 2 stock 39
 printf '16 %.0s' {1..512} >"$tmp/mask"
@@ -160,6 +208,7 @@ run_case 2 normal --fft-variance 1 0 tfhepp 40 fresh
 run_case 2 --radius 90 normal tfhepp 40 fresh
 lean "${opts[@]}" --run scripts/PBSFixture.lean >"$tmp/table"
 run_case 0 --table-proof stock <"$tmp/table"
+run_case 0 --table-proof stock-moments <"$tmp/table"
 run_case 0 --table-proof search tfhepp 40 fresh rn45 <"$tmp/table"
 run_case 0 --table-proof --radius 90 search tfhepp 40 fresh rn45 <"$tmp/table"
 run_case 0 --table-proof --radius 115 search tfhepp 50 nand rn45 <"$tmp/table"
@@ -178,6 +227,7 @@ grep -q '(l : Forecasts ' "$tmp/Check.lean"
 # Synthetic integer weights exercise the exact law interface. They are
 # unrelated to the distribution of any deployed normal sampler.
 printf '3 2 1\n1 2 3 4\n' >"$tmp/masses"
+run_case 0 --table-proof --masses "$tmp/masses" --lut 10 1610612736 0 stock <"$tmp/table"
 run_case 0 --table-proof --masses "$tmp/masses" search tfhepp 40 xor rn45 <"$tmp/table"
 run_case 0 --table-proof --masses "$tmp/masses" --radius 180 search tfhepp 40 nand rn45 <"$tmp/table"
 grep -q '(Native.combine gate x y)' "$tmp/Check.lean"
@@ -190,11 +240,13 @@ run_case 2 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$t
 printf '1 3\n' >"$tmp/masses"
 run_case 2 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
 printf '0 0\n2\n' >"$tmp/masses"
+run_case 1 --table-proof --masses "$tmp/masses" stock <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
 # A variance of 36 fits, but the fourth moment from the spike at 24 is too large.
 printf '15' >"$tmp/masses"
 printf ' 0%.0s' {1..23} >>"$tmp/masses"
 printf ' 1\n1 1\n' >>"$tmp/masses"
+run_case 1 --table-proof --masses "$tmp/masses" stock <"$tmp/table"
 run_case 1 --table-proof --masses "$tmp/masses" search tfhepp 40 fresh rn45 <"$tmp/table"
 sed '1s/.*/0 0/' "$tmp/table" >"$tmp/bad"
 run_case 1 --table-proof search tfhepp 40 fresh rn45 <"$tmp/bad"

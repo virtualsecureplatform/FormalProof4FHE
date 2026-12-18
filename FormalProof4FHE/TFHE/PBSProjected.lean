@@ -32,7 +32,7 @@ structure Moments (μ : Measure Ω) (z : Fin n → Ω → ℝ) where
   measurable : ∀ i, Measurable (z i)
   q : Fin n → ℝ
   nonneg : ∀ i, 0 ≤ q i
-  budget : ∑ i, q i ≤ 1/524288
+  budget : ∑ i, q i ≤ 630 * 1156 / 2^38
   step : ∀ i, (∫ ω, weight z i.val ω * (z i ω)^2 ∂μ) ≤
     q i * ∫ ω, weight z i.val ω ∂μ
 
@@ -42,7 +42,7 @@ private theorem exp_step {x : ℝ} (h : |x| ≤ 1/510) :
   have h2 := (abs_le.mp (Real.abs_exp_sub_one_sub_id_le h1)).2
   nlinarith [sq_nonneg (18360 * |x| - 1), sq_abs x]
 
-private theorem integrable_weight (hm : ∀ i, Measurable (z i))
+theorem integrable_weight (hm : ∀ i, Measurable (z i))
     (hz : ∀ i ω, |z i ω| ≤ 1/510) (k : ℕ) : Integrable (weight z k) μ := by
   have ht : Measurable (total z k) := by
     unfold total
@@ -67,7 +67,7 @@ private theorem integrable_weight (hm : ∀ i, Measurable (z i))
       · norm_num
     _ = _ := by simp
 
-private theorem weighted_integrable (hm : ∀ i, Measurable (z i))
+theorem weighted_integrable (hm : ∀ i, Measurable (z i))
     (hz : ∀ i ω, |z i ω| ≤ 1/510) (i : Fin n) :
     Integrable (fun ω => weight z i.val ω * (z i ω)^2) μ := by
   have hw := integrable_weight (μ := μ) hm hz i.val
@@ -81,7 +81,7 @@ private theorem weighted_integrable (hm : ∀ i, Measurable (z i))
 absolute total can be used. No conditional centering is needed. -/
 def Moments.ofConditional (hm : ∀ i, Measurable (z i))
     (hz : ∀ i ω, |z i ω| ≤ 1/510) (q : Fin n → ℝ)
-    (hn : ∀ i, 0 ≤ q i) (hb : ∑ i, q i ≤ 1/524288)
+    (hn : ∀ i, 0 ≤ q i) (hb : ∑ i, q i ≤ 630 * 1156 / 2^38)
     (hc : ∀ i : Fin n, ∃ m : MeasurableSpace Ω, m ≤ mΩ ∧
       Measurable[m] (total z i.val) ∧
       ∀ᵐ ω ∂μ, (μ[fun y => (z i y)^2 | m]) ω ≤ q i) :
@@ -367,15 +367,15 @@ def path (f : Setup p → Backend p) (hu : ∀ s, Bounded s (f s) u)
   (s.rotation (f s) center x lut (hu s)).data
 
 /-- Average the row bound over all setups before charging the projection
-and mask events. The latter two laws are on the joint experiment. -/
-theorem random (ok : check p u = true) (hp : valid p = true)
-    (hn : p.n = 630) (hl : p.lowBits = 16)
+and mask events. The latter two bounds are on the joint experiment. -/
+theorem random_of_bounds (ok : check p u = true) (hp : valid p = true)
     (v : InputLaw p) (rows : RowLaws p) (src : WordSource μ v.measure rows)
     (seed : Ω → A) (hs : AEMeasurable seed μ) (hi : IndepFun seed src.draw μ)
     (setup : A → Setup p) (f : Setup p → Backend p) (hu : ∀ s, Bounded s (f s) u)
-    (hw : Window lut center bit) (hm : MaskLaw μ (setup ∘ seed))
-    (l : Moments μ (projection (fun ω =>
-      path f hu center lut (setup (seed ω)) (values (src.draw ω))))) :
+    (hw : Window lut center bit)
+    (hm : μ.real {ω | maskPass (setup (seed ω)) ≠ true} ≤ 1 / 2^41)
+    (hz : μ.real {ω | 1/10 ≤ |∑ i, ∑ j : Fin 1025,
+      (path f hu center lut (setup (seed ω)) (values (src.draw ω))).term (i,j)|} ≤ 1 / 2^42) :
     μ.real {ω | (setup (seed ω)).evaluate (f (setup (seed ω))) center
       (values (src.draw ω)) lut ≠ bit} ≤ 1 / 2^40 := by
   let event (s : Setup p) (x : Errors p) := maskPass s = true ∧
@@ -398,9 +398,8 @@ theorem random (ok : check p u = true) (hp : valid p = true)
       by_contra! hgood
       exact bad ((t.toLookup hp).correct hp x hw hgood.1 hgood.2)
     · simp [event, h]
-  have hz := concentration hn.le l (small ok _)
   refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans
-    ((add_le_add (mask_tail hn hl hm) ((measureReal_union_le _ _).trans
+    ((add_le_add hm ((measureReal_union_le _ _).trans
       (add_le_add (hr he) hz))).trans (by norm_num)))
   intro ω bad
   by_cases h : maskPass (setup (seed ω)) = true
@@ -410,6 +409,20 @@ theorem random (ok : check p u = true) (hp : valid p = true)
     · exact Or.inl ⟨h,bad,hx⟩
     · exact Or.inr (not_lt.mp hx)
   · exact Or.inl h
+
+/-- The moment conditions are one way to supply the two joint bounds. -/
+theorem random (ok : check p u = true) (hp : valid p = true)
+    (hn : p.n = 630) (hl : p.lowBits = 16)
+    (v : InputLaw p) (rows : RowLaws p) (src : WordSource μ v.measure rows)
+    (seed : Ω → A) (hs : AEMeasurable seed μ) (hi : IndepFun seed src.draw μ)
+    (setup : A → Setup p) (f : Setup p → Backend p) (hu : ∀ s, Bounded s (f s) u)
+    (hw : Window lut center bit) (hm : MaskLaw μ (setup ∘ seed))
+    (l : Moments μ (projection (fun ω =>
+      path f hu center lut (setup (seed ω)) (values (src.draw ω))))) :
+    μ.real {ω | (setup (seed ω)).evaluate (f (setup (seed ω))) center
+      (values (src.draw ω)) lut ≠ bit} ≤ 1 / 2^40 := by
+  exact random_of_bounds ok hp v rows src seed hs hi setup f hu hw
+    (mask_tail hn hl hm) (concentration hn.le l (small ok _))
 
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Projected

@@ -29,8 +29,16 @@ full-size IKSK between independent keys.
 The [Lean parameter checker](docs/PBSCheck.md) checks a per-bootstrap
 failure budget for the conventional TFHEpp Boolean path. It can verify
 a lookup table, search for minimum key sizes and export a Lean proof.
-Run `scripts/pbs-check search tfhepp 40 fresh rn45`. For the per-call
-`2^-40` target this selects `8 2 3 8`. Add `--tfhepp-proof` before
+For stock `7 2 3 6`, run `scripts/pbs-check --tfhepp-proof stock`. The
+[stock proof](docs/PBSCheck.md#stock-parameters-without-gaussian-accumulated-noise)
+derives a per-call `2^-40` bound from independent uniform prefix and
+bootstrapping-key masks and independent primitive error words. It covers
+the signed rounding errors accumulated during all 630 CMUX rounds.
+The export includes a fully sampled Boolean refresh with the local FFT
+table and a general theorem for certified error laws.
+
+For arbitrary fixed masks, run `scripts/pbs-check search tfhepp 40 fresh rn45`.
+The worst-case rounding check selects `8 2 3 8`. Add `--tfhepp-proof` before
 `search` to capture the local transform coefficients and export a
 kernel-checked proof for the word program with ideal sampling. Add
 `--radius 90` before `search` to require that inputs within 1/90 of a turn

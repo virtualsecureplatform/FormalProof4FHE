@@ -8,11 +8,13 @@ a bit encoded as $\pm 1/8$. A supplied table programs the output bit.
 The checker can also include the signed sum and body offset of a TFHEpp
 two-input Boolean gate before switching.
 
-For stock settings see [the projected moment proof](#stock-parameters-without-gaussian-accumulated-noise).
+The [stock proof from primitive draws](#stock-parameters-without-gaussian-accumulated-noise)
+certifies the unchanged 7×2 switch and 3×6 gadget under independent
+uniform prefix and bootstrapping-key masks and independent error words.
 For the Python variance model and its additional tail assumptions, see
 [Gaussian variance checker](#gaussian-variance-checker).
 
-**Result for TFHEpp.** Use **8 switching rows of 2 bits** and
+**For arbitrary fixed masks**, use **8 switching rows of 2 bits** and
 **3 gadget levels of 8 bits** in the conventional subset-switch path.
 With the interleaved AVX2 model, this passes the worst-case rounding
 test and minimizes both evaluation-key payloads among passing
@@ -37,7 +39,8 @@ with kernel-checked integer weights.
 compare the model with the local TFHEpp code. They cannot prove that a
 particular compiled binary implements the program, or that its PRNG
 and normal sampler realize the ideal law. The bound is per invocation
-over the input and evaluation-key errors. It gives no guarantee for
+over the input and evaluation-key errors, and over the fresh masks in
+the stock proof. It gives no guarantee for
 every fixed noisy evaluation key or adaptive reuse of that key.
 [Several calls](#several-calls-and-key-reuse) explains the available
 batch and independent-key program bounds.
@@ -80,7 +83,7 @@ only the Lean dependencies for replay.
 |---|---|---|---|
 | Selected, `rn45` | 8, 2 | 3, 8 | Pass with worst-case rounding |
 | Extra rows, `fft44` | 8, 2 | 4, 6 | Pass with worst-case rounding |
-| Stock, `stock` | 7, 2 | 3, 6 | Pass under the mask law and projected moment budget |
+| Stock, `stock` | 7, 2 | 3, 6 | Pass from primitive mask and error-word laws |
 | Stock, `means` | 7, 2 | 3, 6 | Pass assuming additional mean caps of 1 and 256 |
 | Stock, `tail` | 7, 2 | 3, 6 | Reject at both the address and output stages |
 
@@ -656,7 +659,13 @@ can still produce an explicit `Fourier.Accurate` hypothesis.
 
 ### Stock parameters without Gaussian accumulated noise
 
-For one fresh input and the conventional stock subset switch, use
+For a single fresh input and the conventional subset switch,
+[`Primitive.primitive40`](../FormalProof4FHE/TFHE/PBSPrimitive.lean)
+proves **at most $2^{-40}$ probability of an incorrect output bit**.
+The theorem applies to the stock $7\times2$ key switch and $3\times6$
+gadget, with $n=630$, $N=1024$ and 16-bit and 32-bit tori. It applies to
+any accepted lookup window. There is no distributional assumption on the
+switched mask, the gadget remainders or the accumulated noise.
 
 ```sh
 scripts/pbs-check stock
@@ -664,18 +673,162 @@ scripts/pbs-check --tfhepp-proof stock > build/Stock40.lean
 scripts/in-container lake env lean -s 64000 build/Stock40.lean
 ```
 
-The first command checks the numerical budget. The second additionally
-captures the local FFT coefficients and replays a **conditional** theorem
-for the Lean word program. Use `--proof stock` for a theorem parameterized
-by any verified table. The certificate fixes $n=630$, $N=1024$, a 16-bit
-low torus, a 32-bit high torus, switching settings $(7,2)$ and gadget
-settings $(3,6)$. The finite packed transform uses nearest conversion
-and the $2^{-45}$ accuracy proof. Its worst-case allowance is 48 high
-units per coefficient, or 49,200 per CMUX phase.
+The first command checks the numerical budget. The second captures the
+2,048 coefficient pairs from the local TFHEpp transform, checks their
+integer certificates, and replays the exported Lean theorems. The third
+replays the file independently. Use `--proof stock` to leave the verified
+coefficient table as a parameter. The exported `pinned` record contains
+all stock parameter values, including the exact rational error scales.
+The `matchesStock` theorem fails if replay uses a different preset.
 
-[Projected.stock40](../FormalProof4FHE/TFHE/PBSStock.lean) bounds the
-probability of decoding the wrong bit by $2^{-40}$ for a fixed center,
-expected bit and any verified LUT window. It uses these assumptions.
+#### What must be sampled
+
+* **Fix the base setup first.** The high secret shares its first 630
+  coefficients with the binary low secret. Each of the 394 remaining
+  coefficients is in $\{-1,0,1\}$. Fix the input suffix mask and the
+  switching table masks arbitrarily. The fresh prefix and ring mask
+  fields of `Setup` are overwritten. `Primitive.mixture40` also permits
+  any independent finite or countable distribution of the base setup.
+* **Draw fresh masks.** [`MaskSource`](../FormalProof4FHE/TFHE/PBSPrimitiveLaw.lean)
+  requires mutually independent uniform 32-bit words for the 630 shared
+  input-mask coordinates and the $630\cdot 2\cdot3\cdot1024$ raw
+  bootstrapping-key mask coefficients. The entire mask draw must be
+  independent of the entire error draw. Lean derives joint uniformity
+  from the individual laws and independence.
+* **Draw independent errors.** [`WordSource`](../FormalProof4FHE/TFHE/PBSWordLaw.lean)
+  specifies the input, every switching candidate and every ring-row
+  coefficient, including the exact laws of their torus words.
+  `RowLaws` certifies the quantized signed errors $E$ in turns with
+  $\mathbb E[\exp(tE)]\le\exp(t^2\sigma^2/2)$ for every real $t$.
+  The switching scale is $853272570516939/2^{63}$ and the ring scale is
+  $2^{-25}$. The exported fresh-input proof uses the ring law for the
+  input. The library also accepts a separate `InputLaw` with the same
+  proxy $2^{-50}$.
+
+The finite packed FFT uses nearest conversion and its $2^{-45}$ accuracy
+proof. The component allowances are zero for key generation and 48
+high-word units for each CMUX output. The projected phase allowance is
+$1025\cdot48=49200$ per CMUX.
+
+| Exported theorem | Sampling model |
+|---|---|
+| `failureBound` | Any source satisfying the primitive word laws and independence above |
+| `productFailureBound` | The explicit product measure for any certified row laws |
+| `idealFailureBound` | The product measure with ideal Gaussian primitive errors, truncated to words |
+| `refreshFailureBound` | The same experiment for either Boolean input, with the default lookup window proved |
+| `stockFailureBound` | Also samples the binary and ternary secrets, input suffix and switching masks uniformly |
+| `booleanFailureBound` | Fully sampled standard refresh for either input bit |
+| `finiteLawFailureBound` | With `--masses`, the product measure for the two supplied finite magnitude tables |
+| `finiteStockFailureBound` | Also samples the secrets and remaining masks uniformly |
+
+The [fully sampled experiment](../FormalProof4FHE/TFHE/PBSStockExperiment.lean)
+draws the secret prefix once and uses it at both levels. Each suffix
+secret coefficient is uniform on $\{-1,0,1\}$, each input suffix mask
+word is uniform on 32 bits and each of the $394\cdot7\cdot2\cdot630$
+switching mask words is uniform on 16 bits. These draws are independent
+of each other and of the input prefix mask, ring mask and error draws. In a local
+table export, `booleanFailureBound` takes just one Boolean argument.
+
+For example, check a programmed lookup with its expected output and
+illustrative exact integer weights for both error laws.
+
+```sh
+printf '3 2 1\n1 2 3 4\n' > build/example-masses.txt
+scripts/pbs-check --tfhepp-proof --masses build/example-masses.txt \
+  --lut 10 1610612736 0 stock > build/StockFinite40.lean
+```
+
+With the table, window and mass inputs fixed, `finiteStockFailureBound`
+has no parameters or sampler hypotheses. The illustrative weights
+specify a mathematical distribution. They give no information about
+the law of a particular C++ random number generator. See
+[finite symmetric errors](#finite-symmetric-errors) for the format and
+even-moment test. With `--lut` the certificate discharges the supplied
+window instead of exporting the default refresh specialization.
+
+**Scope.** The bound is over the fresh masks and errors of a single
+invocation, including generation of the bootstrapping key. It does not
+bound the risk conditional on a particular bootstrapping key or after
+adaptive key reuse. The native comparison tests below exercise TFHEpp's
+word arithmetic. They cannot show that a seeded PRNG and
+`std::normal_distribution<double>` realize these independent laws, or
+that a compiled binary refines every operation of `Native.execute`.
+
+#### How the rounding tails are derived
+
+1. [Shared prefix](../FormalProof4FHE/TFHE/PBSFreshMask.lean).
+   Adding $2^{16}b_i$ to a prefix mask word before switching adds
+   $b_i$ modulo 32 to the discarded field after switching. This works
+   for every vector $b$, including wraparound. The discarded fields
+   are therefore jointly uniform. The mean absolute residual is 8. A finite exponential bound gives probability at most
+   $2^{-41}$ that their sum exceeds 8,192.
+2. [Fresh ring block](../FormalProof4FHE/TFHE/PBSMaskImage.lean).
+   Fix the entire error tape, address and previous accumulator. If a
+   digit polynomial $d$ is nonzero, at least one coefficient has
+   magnitude between 1 and 32. In the ring
+   $(\mathbb Z/2^{32}\mathbb Z)[X]/(X^{1024}+1)$, the image of
+   multiplication by $d$ contains all multiples of 64. For
+   $r\not\equiv0\bmod 2048$ the image of $X^r-1$ contains all multiples
+   of 2. Lean proves both facts by ordering rotation-stable additive
+   subgroups using the operator $1-X$. Thus the exact next mask
+   difference can be translated by any vector of multiples of 128 via
+   a permutation of one fresh row. This argument does not require the
+   digit polynomial to be invertible.
+3. [Rounding grid](../FormalProof4FHE/TFHE/PBSMaskGrid.lean).
+   Each signed mask difference deviates from the exact value by at most
+   $2\cdot48=96$ word units. Grid translations by 128 visit 128 cells
+   per 14-bit rounding period. A one-sided upper bound for each cell
+   includes ties, wraparound and the full perturbation, which can depend
+   on the draw. Averaging over the translations bounds the exponential
+   moment of either signed mask projection at tilt 16,384 per turn by
+   $\exp(3/2)$. Correlations between the actual FFT errors are allowed.
+4. [Rounds with all digits zero](../FormalProof4FHE/TFHE/PBSFreshBlock.lean).
+   If every digit vanishes, the FFT's local error bound with zero left
+   magnitude gives exactly zero after integer conversion. The
+   accumulator is unchanged. If such a round still has a nonzero mask
+   contribution, every difference coefficient must be within 8,192
+   units of zero modulo $2^{32}$. Translations spaced by 65,536 leave
+   at most one possible vector even with the 96-unit perturbation.
+   A fresh block gives this exceptional event probability at most
+   $2^{-64}$. Initially the mask is zero, and a trivial rotation
+   difference always gives zero.
+5. [Full tape](../FormalProof4FHE/TFHE/PBSMaskTape.lean).
+   Resampling one block leaves its input state and all earlier scores
+   unchanged. First sum only the scores of rounds with nonzero digits.
+   The induction controls the partial exponential moment multiplied by
+   any one later mask test. A fresh block costs $\exp(3/2)$ and an
+   unchanged accumulator carries the test forward. Bounding the sum by
+   $\exp(5/2)$ per round gives $\exp(1575)$ over 630 rounds.
+   At threshold 1,610 in tilted units, each sign has tail at most
+   $2^{-44}$. The chance of ever omitting a nonzero score is at most
+   $630^2\,2^{-64}\le 2^{-44}$. Charging this to each sign gives a
+   two-sided bound of $2^{-42}$.
+6. [Extracted coefficient](../FormalProof4FHE/TFHE/PBSMaskProjection.lean).
+   The proof reindexes the mask terms with the actual negacyclic signs
+   and selector. All body terms together contribute at most
+   $630\cdot8192/2^{32}$ turns. Since
+   $1610/16384+630\cdot8192/2^{32}<1/10$, the same $2^{-42}$ bounds
+   the probability that the absolute signed gadget sum reaches $1/10$.
+
+The [row bound](../FormalProof4FHE/TFHE/PBSProjected.lean) fixes the masks
+and averages over the errors. The projection bound fixes the errors and
+averages over the masks. The product law permits both orders. The final
+union bound does not require the four events to be independent.
+
+| Failure budget for one PBS | Upper bound |
+|---|---:|
+| Exceptional switched mask | $2^{-41}$ |
+| Signed gadget rounding on the extracted path | $2^{-42}$ |
+| Input and switching errors | $2^{-43}$ |
+| Bootstrapping-key row errors | $2^{-43}$ |
+| **Total** | **$2^{-40}$** |
+
+#### Alternative setup models
+
+`scripts/pbs-check --proof stock-moments` retains
+[`Projected.stock40`](../FormalProof4FHE/TFHE/PBSStock.lean) for setups
+where fresh uniform masks are unavailable. This separate route requires
+the following hypotheses. `Primitive.primitive40` uses neither rounding law.
 
 1. **Input and evaluation keys.** The fresh input error and all table
    error words are mutually independent. The input and ring errors use
@@ -701,18 +854,16 @@ expected bit and any verified LUT window. It uses these assumptions.
    and FFT error. Skipped steps contribute zero. Define
    $W_i=\exp(510\sum_{j<i}|Z_j|)$. The measurable $Z_i$ must satisfy
    $\mathbb E[W_i Z_i^2]\le q_i\mathbb E[W_i]$ for deterministic
-   $q_i\ge0$ with $\sum_i q_i\le 2^{-19}$ squared turns. This is
+   $q_i\ge0$ with $\sum_i q_i\le 630\cdot1156/2^{38}$ squared turns. This is
    a joint condition over setup and error draws. It allows dependence
    between coefficients, CMUX steps and row errors.
    `Moments.ofConditional` proves it suffices to bound the conditional
    second moment by $q_i$ given a history revealing the prior absolute
    total. Ordinary unconditional variances alone do not suffice.
 
-**The projected moment bound remains an open obligation for TFHEpp.**
-The mask law and sampler independence also need justification for the
-implementation. A deterministic seeded generator does not by itself
-provide those distributional guarantees. The theorem covers a single
-invocation and does not certify repeated adaptive use of a key.
+These specific moment and mask conditions need separate justification
+when using this alternative with another setup distribution. The stock
+proof from primitive draws bounds the signed total directly.
 
 [The concentration proof](../FormalProof4FHE/TFHE/PBSProjected.lean)
 uses $|Z_i|\le1025\cdot8192/2^{32}\le1/510$. On that range Lean proves
@@ -737,8 +888,58 @@ only the deterministic mask bound. `--certificate stock-mask FILE`
 embeds those words in the exported theorem.
 
 The C++ fixture reports the mask sum, absolute projection sum and sum of
-squares for one deterministic stock trace. These diagnostics check units
-and the execution path. A trace cannot establish the weighted inequality.
+squares, and signed mask and body sums for one deterministic stock trace.
+These diagnostics check units and the execution path. A trace cannot establish the weighted inequality.
+
+#### Deriving the projection bound from pairs of mask coefficients
+
+[PBSPairs](../FormalProof4FHE/TFHE/PBSPairs.lean) gives two sufficient
+conditions for the fourth hypothesis above. These alternatives do not
+change the sampler, mask or lookup requirements.
+
+Write $Z_i=B_i+M_i$ for the signed body term and the sum of the 1,024
+signed mask terms $X_{ij}$ in step $i$. These are the actual terms of
+`RingSteps.data`, with the selector and the negacyclic signs included.
+Their absolute values are bounded by $R=8192/2^{32}=2^{-19}$ since the
+stock gadget discards 14 bits. The body can depend arbitrarily on the
+mask. Lean bounds the cross term with the body using
+
+$$
+(B_i+M_i)^2\le 33B_i^2 + (33/32)M_i^2.
+$$
+
+**Option 1.** For distinct $j,k$, `PairLaw` requires measurable fields and
+
+$$
+\mathbb E[W_i X_{ij}X_{ik}]\le 2^{-52}\mathbb E[W_i].
+$$
+
+This is a one-sided bound on raw products, including any bias. The proof
+charges $1024R^2$ for the diagonal terms and at most
+$1024^2 R^2/16384=64R^2$ for the remaining terms. Including the body
+costs at most $(33+1088\cdot33/32)R^2=1155R^2$ per step.
+`PairLaw.moments` therefore supplies the required budget, with a spare
+$R^2$ per step. The original aggregate condition can still be used when
+individual positive cross terms cancel against negative ones.
+
+**Option 2.** The exported `pairedFailureBound` applies to measurable
+setup seeds and error word draws. In the first CMUX the mask difference
+vanishes because the initial accumulator encrypts the table trivially.
+For every subsequent step and distinct ordered pair, supply a
+measure-preserving bijection on sample outcomes. It must preserve the
+previous absolute total and $X_{ik}$. It must either negate $X_{ij}$
+or preserve its signed multiplier while mapping the stored coefficient
+$x$ to $y$ with $x+y+1\equiv0\pmod{16384}$. The map may differ for
+each pair. Inactive terms can stay fixed.
+
+The two ties-up residuals then sum to $-1$ in the reflected case.
+Consequently the paired average of products is at most
+$R/(2\cdot 2^{32})=2^{-52}$. Lean proves this implication including
+the half-step tie and wraparound. A symmetry of a marginal low field
+alone does not establish the required joint symmetry. **Neither the
+pair bound nor the pairing is established here for TFHEpp's sampler.**
+The native trace checks the signed decomposition, first mask and
+deterministic inequalities only.
 
 ### Additional obligations for stock parameters
 
@@ -792,7 +993,9 @@ extreme input deviations inside the $1/90$ radius at all four lookup
 centers and checks the output radius. For `2 8 9 3` it repeatedly applies
 NAND with identical operands for three steps, regenerating the keys
 for each step and checking the $1/115$ radius. For the stock type it also
-checks word equality against TFHEpp's public gate functions. It compares
+checks word equality against TFHEpp's public gate functions, all 32 prefix
+translations in each position, a nontrivial zero-digit rotation and the
+96-unit mask difference bound against schoolbook convolution. It compares
 sampled forward transforms, dot products, inverse transforms and conversion against an independent
 long-double DFT. A full rotation checks the selected path, digit-weighted
 row errors, FFT discrepancies against schoolbook arithmetic, phase

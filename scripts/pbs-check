@@ -34,7 +34,12 @@ fi
 lean "${opts[@]}" --run scripts/PBSCheck.lean "$@" >"$out/candidate.lean"
 if [[ $1 == --proof || $1 == --table-proof ]]; then
   export LEAN_PATH="$original_path"
-  lake build FormalProof4FHE.TFHE.PBSBatch FormalProof4FHE.TFHE.PBSTwiddles FormalProof4FHE.TFHE.PBSNormal FormalProof4FHE.TFHE.PBSStock >&2
+  case "${!#}" in
+    stock) lake build FormalProof4FHE.TFHE.PBSStockExperiment >&2 ;;
+    stock-moments) lake build FormalProof4FHE.TFHE.PBSPairs >&2 ;;
+    *) lake build FormalProof4FHE.TFHE.PBSBatch FormalProof4FHE.TFHE.PBSTwiddles \
+         FormalProof4FHE.TFHE.PBSNormal >&2 ;;
+  esac
   lake env lean "${opts[@]}" -s 64000 "$out/candidate.lean" >&2
 else
   lean "${opts[@]}" "$out/candidate.lean" >&2

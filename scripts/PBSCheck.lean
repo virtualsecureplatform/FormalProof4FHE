@@ -248,6 +248,14 @@ private def query (r : Request) : Query :=
   else
     ⟨" (bit : Bool)", "(encodeWord bit)", "positive", "bit", "(refreshWindow bit)"⟩
 
+private def programProof (x : Program) (full : Bool) : String := Id.run do
+  let data := "\nopen Tail.Words\n" ++ s!"def lut : LUT := {x.table.source}\n" ++
+      s!"def center : Int := {x.center}\n" ++ s!"def expected : Bool := {x.expected}\n" ++
+      "theorem acceptedWindow : checkWindow lut center expected = true := by decide +kernel\n"
+  if !full then return data
+  return data ++ "theorem correctWindow : Window lut center expected :=\n" ++
+      "  (checkWindow_iff _ _ _).mp acceptedWindow\n"
+
 private def queryProof (r : Request) (full : Bool) : String := Id.run do
   let header := "\nopen Tail.Words\n"
   if let some g := r.gate then
@@ -256,13 +264,7 @@ private def queryProof (r : Request) (full : Bool) : String := Id.run do
       "theorem gateWindows (a b : Bool) :\n" ++
       "    checkWindow positive (gate.center a b) (gate.truth a b) = true := by\n" ++
       "  revert a b\n  decide +kernel\n"
-  if let some x := r.program then
-    let data := header ++ s!"def lut : LUT := {x.table.source}\n" ++
-      s!"def center : Int := {x.center}\n" ++ s!"def expected : Bool := {x.expected}\n" ++
-      "theorem acceptedWindow : checkWindow lut center expected = true := by decide +kernel\n"
-    if !full then return data
-    return data ++ "theorem correctWindow : Window lut center expected :=\n" ++
-      "  (checkWindow_iff _ _ _).mp acceptedWindow\n"
+  if let some x := r.program then return programProof x full
   return if full then header else ""
 
 private def incoming (r : Request) : String :=
@@ -354,77 +356,6 @@ private def tableProof (table : List Point) : String :=
     "noncomputable def coefficients : Stockham.Twiddles := verified entries tableChecked\n" ++
     "noncomputable def modeledLibrary : Library candidate := coefficients.library candidate\n"
 
-private def stockProof (full : Bool) (table : Option (List Point)) : String :=
-  let header := if full then "import FormalProof4FHE.TFHE.PBSStock\n"
-    else "import FormalProof4FHE.TFHE.PBSProjectedCheck\n"
-  let base := header ++ "open FormalProof4FHE.TFHE.PBSCheck\nopen Tail.Projected\n" ++
-    "def candidate := stock\n" ++
-    "theorem accepted : Tail.Projected.check candidate 49200 = true := by decide +kernel\n" ++
-    "theorem transformUnits : Tail.transformCaps candidate 45 0 48 .nearest = true := by decide +kernel\n" ++
-    "theorem componentUnits : Tail.componentBudget candidate 0 48 = 49200 := by decide +kernel\n"
-  if !full then base else
-  let (data, arg, t) := match table with
-    | none => ("", " (t : Stockham.Twiddles)", "t")
-    | some xs => (tableProof xs, "", "coefficients")
-  base ++ "\nopen MeasureTheory ProbabilityTheory Tail.Words Tail.Words.Fourier\n" ++ data ++
-    "\nvariable {Ω A : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]\n" ++
-    "  [Countable A] [MeasurableSpace A] [MeasurableSingletonClass A]\n" ++
-    "theorem failureBound" ++ arg ++ " (rows : RowLaws candidate)\n" ++
-    "    (src : WordSource μ rows.br.measure rows) (seed : Ω → A)\n" ++
-    "    (hs : AEMeasurable seed μ) (hi : IndepFun seed src.draw μ)\n" ++
-    "    (setup : A → Setup candidate) (lut : LUT) (center : ℤ) (bit : Bool)\n" ++
-    "    (hw : checkWindow lut center bit = true) (hm : MaskLaw μ (setup ∘ seed))\n" ++
-    "    (l : Moments μ (Tail.Projected.projection (fun ω =>\n" ++
-    s!"      path (backend {t}) (bounded {t}) center lut (setup (seed ω)) (values (src.draw ω))))) :\n" ++
-    "    μ.real {ω | Native.execute (" ++ t ++ ".library candidate) (setup (seed ω)) center\n" ++
-    "      (values (src.draw ω)) lut ≠ bit} ≤ 1 / 2^40 :=\n" ++
-    s!"  Tail.Projected.stock40 {t} rows src seed hs hi setup hw hm l\n"
-
-private def stockCommand (emit full withTable : Bool) : IO UInt32 := do
-  let p := Tail.Projected.stock
-  unless Tail.Projected.check p 49200 && Tail.transformCaps p 45 0 48 .nearest &&
-      Tail.componentBudget p 0 48 == 49200 do
-    IO.eprintln "REJECT"
-    return 1
-  let mut table := none
-  if withTable then
-    let some xs ← readTable | do
-      IO.eprintln "Expected 2048 pairs of integers, one per line."
-      return 2
-    unless checkTable xs do
-      IO.eprintln "REJECT"
-      return 1
-    table := some xs
-  if emit then IO.print (stockProof full table) else
-    IO.println "Stock TFHEpp subset PBS, 7×2 switch, 3×6 gadget, one fresh input, rn45."
-    IO.println "Requires a valid lookup window and a verified transform table."
-    IO.println "Requires independent error words with certified row laws and an independent setup."
-    IO.println "Absolute low mask residuals must be independent with means ≤ 8."
-    IO.println "Requires the sum of weighted CMUX second moments ≤ 1/524288 squared turns."
-    IO.println "PASS for 2^(-40) conditional on these hypotheses. Use --tfhepp-proof stock for the local table."
-  return 0
-
-private def maskCommand (file : String) (emit : Bool) : IO UInt32 := do
-  let text ← try IO.FS.readFile file catch _ =>
-    IO.eprintln "Cannot read mask file."
-    return 2
-  let some xs := (text.splitToList Char.isWhitespace |>.filter (!·.isEmpty)).mapM String.toNat? | do
-    IO.eprintln "Expected decimal mask words."
-    return 2
-  unless xs.length == 630 && xs.all (· < 65536) do
-    IO.eprintln "Expected 630 unsigned 16-bit mask words."
-    return 2
-  unless Tail.Projected.maskOK Tail.Projected.stock (xs.map Int.ofNat) do
-    IO.eprintln "REJECT"
-    return 1
-  if emit then
-    IO.print ("import FormalProof4FHE.TFHE.PBSProjectedCheck\n" ++
-      "open FormalProof4FHE.TFHE.PBSCheck.Tail.Projected\n" ++
-      "set_option maxRecDepth 4096 in\ndef mask : List Int := " ++ toString xs ++ "\n" ++
-      "theorem accepted : maskOK stock mask = true := by decide +kernel\n")
-  else IO.println "PASS for this switched mask only. The CMUX moment and sampling hypotheses still apply."
-  return 0
-
 private structure Masses where
   low : List Nat
   high : List Nat
@@ -447,6 +378,175 @@ private def massSource (name bits scale : String) (xs : List Nat) : String :=
     String.intercalate ",\n" (xs.map fun n => s!"  {n}") ++ "\n]\n" ++
     s!"theorem {name}Checked : Tail.Mass.check {args} (Tail.Mass.depth {args}) = true := by\n" ++
     "  decide +kernel\n"
+
+private def massProof (m : Masses) : String :=
+  massSource "switchMass" "candidate.lowBits" "keySD" m.low ++
+    massSource "ringMass" "32" "bkSD" m.high ++
+    "\nnoncomputable def finiteLaws : RowLaws candidate where\n" ++
+    "  ks := Tail.Mass.checked switchMass switchMassChecked\n" ++
+    "  br := Tail.Mass.checked ringMass ringMassChecked\n"
+
+private def loadMasses (massFile : Option String) (p : Params) : IO (Except UInt32 (Option Masses)) := do
+  if let some path := massFile then
+    let text ← try IO.FS.readFile path catch _ =>
+      IO.eprintln s!"Could not read mass file {path}."
+      return .error 2
+    let some m := parseMasses text | do
+      IO.eprintln "Expected two lines of space-separated nonnegative integer weights."
+      return .error 2
+    unless m.accepted p do
+      IO.eprintln "The finite error laws failed the even moment check."
+      IO.eprintln "REJECT"
+      return .error 1
+    return .ok (some m)
+  return .ok none
+
+private def momentProof (arg t : String) : String :=
+  let common := "    (setup : A → Setup candidate) (lut : LUT) (center : ℤ) (bit : Bool)\n" ++
+    "    (hw : checkWindow lut center bit = true) (hm : MaskLaw μ (setup ∘ seed))\n"
+  let result := "    μ.real {ω | Native.execute (" ++ t ++ ".library candidate) (setup (seed ω)) center\n" ++
+    "      (values (src.draw ω)) lut ≠ bit} ≤ 1 / 2^40 :=\n"
+  let statement := fun name => "theorem " ++ name ++ arg ++ " (rows : RowLaws candidate)\n" ++
+    "    (src : WordSource μ rows.br.measure rows) (seed : Ω → A)\n"
+  "\nvariable {Ω A : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]\n" ++
+    "  [Countable A] [MeasurableSpace A] [MeasurableSingletonClass A]\n" ++
+    statement "failureBound" ++
+    "    (hs : AEMeasurable seed μ) (hi : IndepFun seed src.draw μ)\n" ++ common ++
+    "    (l : Moments μ (Tail.Projected.projection (fun ω =>\n" ++
+    s!"      path (backend {t}) (bounded {t}) center lut (setup (seed ω)) (values (src.draw ω))))) :\n" ++
+    result ++ s!"  Tail.Projected.stock40 {t} rows src seed hs hi setup hw hm l\n\n" ++
+    statement "pairedFailureBound" ++
+    "    (hs : Measurable seed) (hd : Measurable src.draw) (hi : IndepFun seed src.draw μ)\n" ++
+    common ++ "    (hp : ∀ (i : Tail.Projected.Step) (j k : Fin 1024), i.val ≠ 0 → j ≠ k →\n" ++
+    "      ∃ e : Ω ≃ᵐ Ω, MeasurePreserving e μ μ ∧\n" ++
+    s!"        ∀ᵐ ω ∂μ, Reflected (runData {t} center lut setup seed src.draw) i j k ω (e ω)) :\n" ++
+    result ++ s!"  Tail.Projected.paired40 {t} rows src seed hs hd hi setup hw hm hp\n"
+
+private def primitiveProof (arg t : String) (program : Option Program)
+    (masses : Option Masses) : String := Id.run do
+  let (params, bit, hw) := if program.isSome then ("", "expected", "acceptedWindow") else
+    (" (lut : LUT) (center : ℤ) (bit : Bool)\n    (hw : checkWindow lut center bit = true)", "bit", "hw")
+  let run := "Native.execute (" ++ t ++ ".library candidate) "
+  let product := fun name rows law =>
+    "\ntheorem " ++ name ++ arg ++ " (s : Setup candidate)" ++
+      (if rows == "rows" then " (rows : RowLaws candidate)" else "") ++ params ++ " :\n" ++
+    "    (" ++ law ++ ").real {d | " ++ run ++ "(instantiate s d.1) center\n" ++
+    "      (values d.2) lut ≠ " ++ bit ++ "} ≤ 1 / 2^40 :=\n"
+  let checked := fun name rows =>
+    product name rows s!"experiment (fresh {rows}) {rows}" ++
+    s!"  Tail.Primitive.product40 {t} s (fresh {rows}) {rows} {hw}\n"
+  let stock := fun name rows =>
+    "\ntheorem " ++ name ++ arg ++ params ++ " :\n" ++
+    "    (stockExperiment " ++ rows ++ ").real {d | " ++ run ++ "(sampledSetup d) center\n" ++
+    "      (values d.2.2) lut ≠ " ++ bit ++ "} ≤ 1 / 2^40 :=\n" ++
+    s!"  Tail.Primitive.stock40 {t} {rows} {hw}\n"
+  let result := "\nopen Tail.Primitive\n" ++
+    "variable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]\n" ++
+    "theorem failureBound" ++ arg ++ " (s : Setup candidate) (rows : RowLaws candidate)\n" ++
+    "    (src : WordSource μ rows.br.measure rows) (m : MaskSource μ)\n" ++
+    "    (hi : IndepFun m.draw src.draw μ)" ++ params ++ " :\n" ++
+    "    μ.real {ω | " ++ run ++ "(instantiate s (m.draw ω)) center\n" ++
+    "      (values (src.draw ω)) lut ≠ " ++ bit ++ "} ≤ 1 / 2^40 :=\n" ++
+    s!"  Tail.Primitive.primitive40 {t} s (fresh rows) rows src m hi {hw}\n" ++
+    checked "productFailureBound" "rows" ++
+    product "idealFailureBound" "" "idealExperiment" ++
+    s!"  Tail.Primitive.ideal40 {t} s {hw}\n" ++
+    stock "stockFailureBound" "(.normal candidate)"
+  let result := if program.isSome then result else result ++
+    "\ntheorem refreshFailureBound" ++ arg ++ " (s : Setup candidate) (b : Bool) :\n" ++
+    "    idealExperiment.real {d | " ++ run ++ "(instantiate s d.1) (encodeWord b)\n" ++
+    "      (values d.2) positive ≠ b} ≤ 1 / 2^40 :=\n" ++
+    s!"  Tail.Primitive.refresh40 {t} s b\n" ++
+    "\ntheorem booleanFailureBound" ++ arg ++ " (b : Bool) :\n" ++
+    "    (stockExperiment (.normal candidate)).real {d | " ++ run ++ "(sampledSetup d)\n" ++
+    "      (encodeWord b) (values d.2.2) positive ≠ b} ≤ 1 / 2^40 :=\n" ++
+    s!"  Tail.Primitive.boolean40 {t} b\n"
+  let some m := masses | return result
+  return result ++ massProof m ++ checked "finiteLawFailureBound" "finiteLaws" ++
+    stock "finiteStockFailureBound" "finiteLaws"
+
+private def parameterFields (p : Params) : String :=
+  s!"  n := {p.n}\n  lowBits := {p.lowBits}\n  subset := {p.subset}\n" ++
+    s!"  ksRows := {p.ksRows}\n  ksBits := {p.ksBits}\n" ++
+    s!"  levels := {p.levels}\n  bgBits := {p.bgBits}\n" ++
+    s!"  keySD := {p.keySD}\n  bkSD := {p.bkSD}\n  inputMSE := {p.inputMSE}\n"
+
+private def stockProof (full moments : Bool) (table : Option (List Point))
+    (program : Option Program) (masses : Option Masses) : String :=
+  let header := if !full then "import FormalProof4FHE.TFHE.PBSProjectedCheck\n" ++
+      (if program.isSome then "import FormalProof4FHE.TFHE.PBSLUT\n" else "")
+    else if moments then "import FormalProof4FHE.TFHE.PBSPairs\n"
+    else "import FormalProof4FHE.TFHE.PBSStockExperiment\n"
+  let base := header ++ "open FormalProof4FHE.TFHE.PBSCheck\nopen Tail.Projected\n" ++
+    "def candidate := stock\ndef pinned : Params where\n" ++ parameterFields Tail.Projected.stock ++
+    "theorem matchesStock : candidate = pinned := by\n" ++
+    "  simp only [candidate, pinned, stock, tfhepp, Params.mk.injEq]\n  decide +kernel\n" ++
+    "theorem accepted : Tail.Projected.check candidate 49200 = true := by decide +kernel\n" ++
+    "theorem transformUnits : Tail.transformCaps candidate 45 0 48 .nearest = true := by decide +kernel\n" ++
+    "theorem componentUnits : Tail.componentBudget candidate 0 48 = 49200 := by decide +kernel\n"
+  let base := base ++ (program.map (programProof · full)).getD ""
+  if !full then base else
+  let (data, arg, t) := match table with
+    | none => ("", " (t : Stockham.Twiddles)", "t")
+    | some xs => (tableProof xs, "", "coefficients")
+  base ++ "\nopen MeasureTheory ProbabilityTheory Tail.Words Tail.Words.Fourier\n" ++ data ++
+    (if moments then momentProof arg t else primitiveProof arg t program masses)
+
+private def stockCommand (emit full withTable moments : Bool)
+    (program : Option Program) (massFile : Option String) : IO UInt32 := do
+  let p := Tail.Projected.stock
+  unless (program.all Program.accepted) && Tail.Projected.check p 49200 && Tail.transformCaps p 45 0 48 .nearest &&
+      Tail.componentBudget p 0 48 == 49200 do
+    IO.eprintln "REJECT"
+    return 1
+  let mut table := none
+  if withTable then
+    let some xs ← readTable | do
+      IO.eprintln "Expected 2048 pairs of integers, one per line."
+      return 2
+    unless checkTable xs do
+      IO.eprintln "REJECT"
+      return 1
+    table := some xs
+  let masses ← match ← loadMasses massFile p with
+    | .ok m => pure m
+    | .error status => return status
+  if emit then IO.print (stockProof full moments table program masses) else
+    IO.println "Stock TFHEpp subset PBS, 7×2 switch, 3×6 gadget, one fresh input, rn45."
+    if program.isSome then IO.println "Lookup window checked. Requires a verified transform table."
+    else IO.println "Requires a valid lookup window and a verified transform table."
+    IO.println "Input and key error words must be mutually independent with certified sub-Gaussian laws."
+    IO.println s!"The scales in turns are {p.keySD} for switching and {p.bkSD} for input and ring errors."
+    if moments then
+      IO.println "Requires independent setup and independent absolute low mask residuals with means ≤ 8."
+      IO.println "Requires the sum of weighted CMUX second moments ≤ 630 * 1156 / 2^38 squared turns."
+    else
+      IO.println "Use independent uniform 32-bit prefix and bootstrapping-key mask words, independent of errors."
+      IO.println "The proof derives both rounding tails. The secret and remaining masks may be fixed."
+    let mode := if moments then "stock-moments" else "stock"
+    IO.println s!"PASS for one PBS at 2^(-40) under these conditions. Use --tfhepp-proof {mode} for the local table."
+  return 0
+
+private def maskCommand (file : String) (emit : Bool) : IO UInt32 := do
+  let text ← try IO.FS.readFile file catch _ =>
+    IO.eprintln "Cannot read mask file."
+    return 2
+  let some xs := (text.splitToList Char.isWhitespace |>.filter (!·.isEmpty)).mapM String.toNat? | do
+    IO.eprintln "Expected decimal mask words."
+    return 2
+  unless xs.length == 630 && xs.all (· < 65536) do
+    IO.eprintln "Expected 630 unsigned 16-bit mask words."
+    return 2
+  unless Tail.Projected.maskOK Tail.Projected.stock (xs.map Int.ofNat) do
+    IO.eprintln "REJECT"
+    return 1
+  if emit then
+    IO.print ("import FormalProof4FHE.TFHE.PBSProjectedCheck\n" ++
+      "open FormalProof4FHE.TFHE.PBSCheck.Tail.Projected\n" ++
+      "set_option maxRecDepth 4096 in\ndef mask : List Int := " ++ toString xs ++ "\n" ++
+      "theorem accepted : maskOK stock mask = true := by decide +kernel\n")
+  else IO.println "PASS for this switched mask only. The CMUX moment and sampling hypotheses still apply."
+  return 0
 
 private def sourceProof (r : Request) (run inputs obligation : String) : String :=
   let q := query r
@@ -488,11 +588,7 @@ private def samplerProof (r : Request) (masses : Option Masses) : String := Id.r
     s!"      (finiteAccuracy coefficients) transformAllowance componentUnits.le {q.window}" ++
     (if useMeans then " l\n" else " rows\n") ++ sourceProof r run inputs allSetups
   let some m := masses | return proof
-  return proof ++ massSource "switchMass" "candidate.lowBits" "keySD" m.low ++
-    massSource "ringMass" "32" "bkSD" m.high ++
-    "\nnoncomputable def finiteLaws : RowLaws candidate where\n" ++
-    "  ks := Tail.Mass.checked switchMass switchMassChecked\n" ++
-    "  br := Tail.Mass.checked ringMass ringMassChecked\n" ++
+  return proof ++ massProof m ++
     s!"\ntheorem finiteLawFailureBound (s : Setup candidate){q.args}" ++
     forecast "finiteLaws" ++ " :\n" ++ result "finiteLaws" ++
     s!"  samplerFailureBound s{inputs} finiteLaws" ++ (if useMeans then " l\n" else "\n")
@@ -658,10 +754,7 @@ private def generalProof (r : Request) (u : Nat) (caps : Option Tail.MeanCaps) :
 /-- Generated data come from parsed values and a closed list of gates. -/
 private def certificate (r : Request) (full : Bool) : String :=
   let p := r.p
-  let fields := s!"  n := {p.n}\n  lowBits := {p.lowBits}\n  subset := {p.subset}\n" ++
-    s!"  ksRows := {p.ksRows}\n  ksBits := {p.ksBits}\n" ++
-    s!"  levels := {p.levels}\n  bgBits := {p.bgBits}\n" ++
-    s!"  keySD := {p.keySD}\n  bkSD := {p.bkSD}\n  inputMSE := {p.inputMSE}\n"
+  let fields := parameterFields p
   if let .normal o := r.mode then
     let b := Normal.bounds p o r.bits
     let q := query r
@@ -813,7 +906,8 @@ private def report (r : Request) : IO Unit := do
 
 private def usage : String :=
   "Use scripts/pbs-check [--certificate | --proof | --table-proof | --tfhepp-proof]\n" ++
-  "  stock    (fixed 2^(-40) target, fresh input, projected rounding moments)\n" ++
+  "  [--masses file] [--lut entries center expected] stock    (2^(-40), fresh input, primitive laws)\n" ++
+  "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
   "  profile budgetBits inputMSEBits\n" ++
@@ -850,13 +944,19 @@ def main (args : List String) : IO UInt32 := do
     | "--proof" :: rest => (true, true, rest)
     | "--table-proof" :: rest => (true, true, rest)
     | _ => (false, false, args)
-  if args == ["stock"] then return ← stockCommand emit full withTable
+  if args == ["stock-moments"] then return ← stockCommand emit full withTable true none none
   if let ["stock-mask", file] := args then
     if withTable then return 2
     return ← maskCommand file emit
   let (massFile, args) := match withTable, args with
     | true, "--masses" :: path :: rest => (some path, rest)
     | _, _ => (none, args)
+  if args == ["stock"] then return ← stockCommand emit full withTable false none massFile
+  if let ["--lut", digits, center, expected, "stock"] := args then
+    let some x := parseProgram digits center expected | do
+      IO.eprintln "Invalid stock lookup window arguments."
+      return 2
+    return ← stockCommand emit full withTable false (some x) massFile
   let some request := parseArgs args | do
     IO.eprintln usage
     return 2
@@ -885,19 +985,9 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln "REJECT"
       return 1
     table := some xs
-  let mut masses := none
-  if let some path := massFile then
-    let text ← try IO.FS.readFile path catch _ =>
-      IO.eprintln s!"Could not read mass file {path}."
-      return 2
-    let some m := parseMasses text | do
-      IO.eprintln "Expected two lines of space-separated nonnegative integer weights."
-      return 2
-    unless m.accepted r.p do
-      IO.eprintln "The finite error laws failed the even moment check."
-      IO.eprintln "REJECT"
-      return 1
-    masses := some m
+  let masses ← match ← loadMasses massFile r.p with
+    | .ok m => pure m
+    | .error status => return status
   if emit then
     let imports := (if full && r.radius.isSome then "import FormalProof4FHE.TFHE.PBSBatch\n" else "") ++
       if withTable then "import FormalProof4FHE.TFHE.PBSWordLaw\n" else ""
