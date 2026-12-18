@@ -2495,6 +2495,46 @@ EXTRA = [
     "WhirMultiLifetime.commands",
     "WhirMultiService.down",
     "WhirMultiRaw.down",
+    "WhirDynamicFiber.sections",
+    "WhirDynamicFiber.fiber",
+    "WhirDynamicLocal.reuse",
+    "WhirDynamicLocal.seen",
+    "WhirDynamicLocal.risk",
+    "WhirDynamicLocal.deliver",
+    "WhirDynamicLocal.localRisk",
+    "WhirDynamicScript.guess",
+    "WhirDynamicProject.simulation",
+    "WhirDynamicProject.predict",
+    "WhirDynamicProject.clean",
+    "WhirDynamicVisible.fixed",
+    "WhirDynamicVisible.read",
+    "WhirDynamicVisible.later",
+    "WhirDynamicVisible.early",
+    "WhirDynamicSingle.single",
+    "WhirDynamicSingle.allowance",
+    "WhirDynamicBinding.honest",
+    "WhirDynamicGame.independent",
+    "WhirDynamicGame.observed",
+    "WhirDynamicGame.family",
+    "WhirDynamicJoint.one",
+    "WhirDynamicJoint.joint",
+    "WhirDynamicCharge.immediate",
+    "WhirDynamicCharge.propagate",
+    "WhirDynamicTrace.total",
+    "WhirDynamicTrace.detect",
+    "WhirDynamicTrace.unified",
+    "WhirDynamicDomains.each",
+    "WhirDynamicDomains.zipLaw",
+    "WhirDynamicDomains.unique",
+    "WhirDynamicDomains.inj",
+    "WhirDynamicDomains.splitLaw",
+    "WhirDynamicSecurity.shared",
+    "WhirDynamicSecurity.adaptive",
+    "WhirDynamicSecurity.pooled",
+    "WhirDynamicSecurity.lifetime",
+    "WhirDynamicLifetime.step",
+    "WhirDynamicLifetime.prefixSafe",
+    "WhirDynamicLifetime.security",
     "WhirHonestWorkNative.fixed",
     "WhirHonestWorkNative.setup",
     "WhirHonestWorkVerifier.append",
@@ -6744,6 +6784,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem\n"
         "import FormalProof4FHE.HasteBoots.WhirMultiSecurity\n"
         "import FormalProof4FHE.HasteBoots.WhirMultiLifetime\n"
+        "import FormalProof4FHE.HasteBoots.WhirDynamicLifetime\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkNative\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkMain\n"
@@ -7819,6 +7860,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirHonestNativeMaskTheorem '
          'FormalProof4FHE.HasteBoots.WhirMultiSecurity '
          'FormalProof4FHE.HasteBoots.WhirMultiLifetime '
+         'FormalProof4FHE.HasteBoots.WhirDynamicLifetime '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkNative '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkMain '
