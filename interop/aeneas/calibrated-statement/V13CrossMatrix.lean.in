@@ -142,6 +142,7 @@ theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memor
             ok (some cell,bankMemory (WhirGateBalance.balanced c aux) 32768#usize) ∧
           scalarRep.read cell = (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.y) ∧
       CubicWire c aux r rho z (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.polys ∧
+      CoreWire c aux r rho z (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.polys ∧
       (∀ (gs : GateSizes c) (scratch : EqWords),
         ∃ weights out, lanes.gate_weights (gatePoints z) scratch = ok weights ∧
           lanes.gate_sent (bankMemory aux 32768#usize) (circuitWords c gs)
@@ -161,7 +162,8 @@ theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memor
   refine ⟨buf,ll,rr,run,len,⟨li,el,hl⟩,⟨ri,er,hr⟩,
     fun sizes => rawGatesBank c aux _ (circuitWordsExact c sizes),balanceGateBank c aux,
     fun gs ls scratch => gateBatchClaim c aux lin gs ls scratch r rho z,
-    cubicBatch c aux r rho z lin,fun gs scratch => gateBatchSent c aux z gs scratch lin r rho,?_⟩
+    cubicBatch c aux r rho z lin,coreBatch c aux r rho z lin,
+    fun gs scratch => gateBatchSent c aux z gs scratch lin r rho,?_⟩
   intro input
   apply registeredCross input l aux x y lin r rho z fold w
     WhirNativeTableLayout.rotationLength WhirNativeTableLayout.switchingLength

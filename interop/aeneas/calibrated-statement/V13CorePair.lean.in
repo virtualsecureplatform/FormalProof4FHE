@@ -1,0 +1,95 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K two)
+open WhirOtp (Memory)
+open WhirGateCubic (Vec bits cut masked)
+open WhirGateLayout (Circuit)
+open WhirGateSteps (Msg line horner)
+open WhirGateMessages (message)
+open WhirGateMask (Cube point)
+open WhirPbsWord (memory)
+open lift_budget
+noncomputable section
+
+def pairCoeffs (l h : Msg) : Msg :=
+  let q0 := l 0*l 1-l 2
+  let q2 := (h 0-l 0)*(h 1-l 1)
+  let q1 := (h 0*h 1-h 2)-q0-q2
+  let de := h 3-l 3
+  ![l 3*q0,l 3*q1+de*q0,l 3*q2+de*q1,de*q2]
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (r z : Vec 11) (i : Fin 11)
+
+def pairAt (j : ℕ) :=
+  pairCoeffs (coreRow c a r z i.val (2*j)) (coreRow c a r z i.val (2*j+1))
+
+def pairSum (t : ℕ) : Msg := ∑ j ∈ Finset.range t, pairAt c a r z i j
+
+private theorem pairEval (j : ℕ) (x : K) :
+    horner (pairAt c a r z i j) x =
+      masked c a (memory c a) r 0 (cut z i (coreBits i j) x) := by
+  let v := coreValue c a r (cut z i (coreBits i j) x)
+  have rhs : masked c a (memory c a) r 0 (cut z i (coreBits i j) x) =
+      v 3 * (v 0 * v 1 - v 2) := by
+    rw [masked,zero_mul,add_zero]
+    rfl
+  rw [rhs]
+  unfold v
+  simp only [coreInterp,horner,pairAt,pairCoeffs,Matrix.cons_val_zero,Matrix.cons_val_one,
+    show ∀ a b d e : K, ![a,b,d,e] 2 = d from fun _ _ _ _ => rfl,
+    show ∀ a b d e : K, ![a,b,d,e] 3 = e from fun _ _ _ _ => rfl]
+  ring
+
+private theorem cutBlock (j l : ℕ) (lt : l < 2^(i.val+1)) (x : K) :
+    cut z i (bits 11 (j*2^(i.val+1)+l)) x = cut z i (coreBits i j) x := by
+  funext p
+  by_cases h : p < i
+  · simp only [cut,ite_eq_left h]
+  by_cases e : p = i
+  · simp only [cut,ite_eq_right h,ite_eq_left e]
+  have shift : ((j*2^(i.val+1)+l) >>> (i.val+1)) = j := by
+    rw [Nat.shiftRight_eq_div_pow,Nat.mul_comm j,Nat.mul_add_div (by positivity),
+      Nat.div_eq_of_lt lt,add_zero]
+  have bit := congrArg (fun t : ℕ => t.testBit (p.val-(i.val+1))) shift
+  simp only [Nat.testBit_shiftRight,show i.val+1+(p.val-(i.val+1)) = p.val by omega] at bit
+  simp only [cut,ite_eq_right h,ite_eq_right e,point,bits,coreBits,bit]
+  rfl
+
+private theorem pairTotal (x : K) :
+    line (masked c a (memory c a) r 0) z i x =
+      2^(i.val+1) * horner (pairSum c a r z i (coreCount i)) x := by
+  let f (b : Cube 11) := masked c a (memory c a) r 0 (cut z i b x)
+  have cover : Function.Bijective (fun j : Fin (2^11) => bits 11 j.val) := by
+    apply (Fintype.bijective_iff_injective_and_card _).mpr
+    exact ⟨fun u v eq => Fin.ext (WhirGateCubic.inject _ _ u.isLt v.isLt eq),by simp [Cube]⟩
+  have size : 2^11 = coreCount i * 2^(i.val+1) := by
+    rw [coreCount,← pow_add,show 10-i.val+(i.val+1) = 11 by omega]
+  change ∑ b, f b = _
+  rw [← Equiv.sum_comp (Equiv.ofBijective _ cover) f]
+  change ∑ j : Fin (2^11), f (bits 11 j.val) = _
+  rw [Fin.sum_univ_eq_sum_range (fun j => f (bits 11 j)),size,coreBlocks]
+  have block (j : ℕ) :
+      ∑ l ∈ Finset.range (2^(i.val+1)), f (bits 11 (j*2^(i.val+1)+l)) =
+        (2:K)^(i.val+1) * horner (pairAt c a r z i j) x := by
+    rw [pairEval]
+    calc
+      _ = ∑ _ ∈ Finset.range (2^(i.val+1)), f (coreBits i j) := by
+        apply Finset.sum_congr rfl
+        intro l hl
+        unfold f
+        rw [cutBlock z i j l (Finset.mem_range.mp hl)]
+      _ = _ := by simp only [Finset.sum_const,Finset.card_range,nsmul_eq_mul,Nat.cast_pow,
+                    Nat.cast_ofNat,f]
+  simp only [block,← Finset.mul_sum,horner,pairSum,Finset.sum_apply,Finset.sum_add_distrib]
+
+theorem positiveFromPairs :
+    gatePositive (pairSum c a r z i (coreCount i)) = positiveInput c a r z i := by
+  have same (x : K) : horner (pairSum c a r z i (coreCount i)) x =
+      horner (message c a (memory c a) r 0 z i) x := by
+    apply mul_left_cancel₀ (pow_ne_zero (i.val+1) two)
+    rw [WhirGateMessages.eval,pairTotal]
+  obtain ⟨one,two',three⟩ := cubicPositive _ _ (fun x => congrArg₂ (· - ·) (same x) (same 0))
+  simp only [gatePositive,positiveInput,one,two',three]
+
+end
+end v13_kernel

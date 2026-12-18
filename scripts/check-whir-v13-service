@@ -250,7 +250,7 @@ use algebra::reduce::{AddReduce, MulReduce};"""
     # four-lane conversions in the extraction so their order is proved.
     if code.count("super::veil::horner(") != 2:
         raise SystemExit("Review the registered Horner call")
-    if code.count("super::veil::gate_product(") != 12:
+    if code.count("super::veil::gate_product(") != 22:
         raise SystemExit("Review the registered gate product calls")
     code = code.replace("super::veil::gate_product(", "gate_product(")
     code = code.replace("super::veil::horner(", "horner(") + """
@@ -391,7 +391,10 @@ def main():
                        "V13LedgerClaim.lean.in", "V13Equality.lean.in", "V13EqualityTable.lean.in",
                        "V13SentModel.lean.in", "V13SentRun.lean.in", "V13CubicArithmetic.lean.in",
                        "V13CubicInitial.lean.in", "V13CubicModel.lean.in", "V13CubicStep.lean.in",
-                       "V13CubicWire.lean.in", "V13CrossMatrix.lean.in"))
+                       "V13CubicWire.lean.in", "V13CoreModel.lean.in",
+                       "V13CorePair.lean.in", "V13CoreRun.lean.in",
+                       "V13CoreStart.lean.in", "V13CoreTable.lean.in",
+                       "V13CoreWire.lean.in", "V13CrossMatrix.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem ([\w.]+)", proof, re.M)]
@@ -519,7 +522,9 @@ def main():
                      "gateDifferenceExact", "expandRun", "eqPathRun", "gateWeightsExact",
                      "sentWire", "sentPathRun", "gateSentExact", "gateBatchSent",
                      "gateScaleExact", "gateAddExact", "initialPathRun", "gateInitialExact", "positiveMask",
-                     "gateMessageExact", "gateNextExact", "positiveInputCausal", "cubicBatch"):
+                     "gateMessageExact", "gateNextExact", "positiveInputCausal", "cubicBatch",
+                     "positiveFromPairs", "gatePairExact", "gatePositiveExact",
+                     "gateStartExact", "gateBindExact", "coreBatch", "corePairCount"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

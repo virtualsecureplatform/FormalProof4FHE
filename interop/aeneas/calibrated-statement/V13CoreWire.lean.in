@@ -1,0 +1,53 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateCubic (Vec)
+open WhirGateMessages (message claim)
+open WhirPbsWord (memory)
+open lift_budget
+noncomputable section
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (r : Vec 11)
+    (rho : K) (z : Vec 11)
+
+/-- The table can be reused after each challenge. The round output is
+computed before the current challenge is supplied to either update. -/
+def CoreWire (polys : Fin 11 → WhirGateWire.Four) :=
+  let aux := bankMemory a 32768#usize
+  ∃ gm : Usize, gm.val = c.gm ∧
+    lanes.gate_initial aux gm (bankCell rho) = ok (some (runningGateClaim c a r rho z 0)) ∧
+    (∀ (gs : GateSizes c) (scratch : EqWords) (t : CoreTable),
+      ∃ weights out, lanes.gate_weights (gatePoints r) scratch = ok weights ∧
+        lanes.gate_start aux (circuitWords c gs) weights t = ok (true,out) ∧
+        CoreRep c a r z 0 out) ∧
+    ∀ (i : Fin 11) (t : CoreTable), CoreRep c a r z i.val t →
+      ∃ (round : Usize) (p : Square) (next : CoreTable), round.val = i.val ∧
+        lanes.gate_round aux gm t round (bankCell rho) (runningGateClaim c a r rho z i.val)
+          = ok (some p) ∧
+        (arrayRep 4#usize scalarRep).read p = polys i ∧
+        lanes.gate_next p (bankCell (z i)) = ok (runningGateClaim c a r rho z (i.val+1)) ∧
+        lanes.gate_bind t round (bankCell (z i)) = ok (true,next) ∧
+        CoreRep c a r z (i.val+1) next
+
+theorem coreBatch (lin : K) :
+    CoreWire c a r rho z (WhirHonestBatch.batch c a lin r rho z).polys := by
+  obtain ⟨gm,off,init,step⟩ := cubicBatch c a r rho z lin
+  refine ⟨gm,off,init,?_,?_⟩
+  · intro gs scratch t
+    obtain ⟨_,weights,run,_,_,rep⟩ := gateWeightsExact r scratch
+    obtain ⟨out,start,first,_⟩ := gateStartExact c a r z _ _ weights
+      (histogramMemory _) (circuitWordsExact c gs) rep t
+    exact ⟨weights,out,run,start,first⟩
+  intro i t rep
+  obtain ⟨round,p,idx,msg,read,claim⟩ := step i
+  obtain ⟨next,bind,valid,_⟩ := gateBindExact c a r z i t rep round idx
+  refine ⟨round,p,next,idx,?_,read,claim,bind,valid⟩
+  simp only [lanes.gate_round,(gatePositiveExact c a r z i t rep round idx).1,bind_tc_ok,msg]
+
+theorem corePairCount : ∑ i : Fin 11, coreCount i = 2047 := by
+  decide
+
+end
+end v13_kernel
