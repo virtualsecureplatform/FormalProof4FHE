@@ -18,6 +18,8 @@ def main():
     print(f"Protocol 13 extraction in {out}", flush=True)
     subprocess.run(["cargo", "test", "--locked", "--offline", "-p", "pcs", "--test",
                     "v13_service"], cwd=source, check=True)
+    subprocess.run(["cargo", "test", "--locked", "--offline", "-p", "pcs", "--lib",
+                    "v13::"], cwd=source, check=True)
     rs = source / "pcs/src/v13/kernel.rs"
     ir = out / "v13_kernel.llbc"
     subprocess.run([tools / "charon", "rustc", "--preset=aeneas", "--dest-file", ir,
@@ -33,7 +35,7 @@ def main():
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
     rust = rust.replace("@[rust_loop_body]\n", "").replace("@[rust_loop]\n", "")
-    for name in ("Domain", "Command", "Reply", "Binding", "Tree", "Section"):
+    for name in ("Domain", "Command", "Reply", "Binding", "Tree", "Section", "Next"):
         rust = rust.replace(f"@[discriminant isize]\ninductive {name} ",
                             f"inductive {name} ")
     proof = (root / "interop/aeneas/calibrated-statement/V13Service.lean.in").read_text()
@@ -44,7 +46,8 @@ def main():
     names += ["FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost." + n
               for n in re.findall(r"^theorem (\w+)", cost, re.M)]
     for required in ("simulate", "conservation", "sameEvent", "security", "lifetime",
-                     "setupExact", "packetExact", "matchesClaim", "roundtrip", "packedValid"):
+                     "setupExact", "packetExact", "matchesClaim", "roundtrip", "packedValid",
+                     "interpretExact", "checked", "driverExact", "reuseRange"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"

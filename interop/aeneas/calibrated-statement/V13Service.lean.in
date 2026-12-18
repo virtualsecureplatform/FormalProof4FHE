@@ -915,3 +915,243 @@ theorem matchesClaim (t : Trusted) (a : Pads) (v u : Inputs)
 
 end
 end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open WhirHonestAdaptivePlan (value cost)
+open NativeProgramPrefix (take)
+open WhirSharedMachine (asDigest)
+
+inductive Query where
+  | start (msg : Input)
+  | read (msg : Input) (off len : ℕ)
+  | hash (msg : Input)
+
+def stream : Oracle World Query Input where
+  answer w
+    | .start _ => ok []
+    | .read m i n => ok (InputIndexedOracle.bytes w m i n)
+    | .hash m => ok (InputIndexedOracle.bytes w m 0 64)
+
+variable {A : Type}
+abbrev Verifier (A : Type) := OracleProgram.Program (Option A)
+
+def verifier : Program (Verifier A) Query Input where
+  next p := ok (match p with
+    | .pure a => .Finished a.isSome
+    | .start x _ => .Ask p (.start x)
+    | .read x off len _ => .Ask p (.read x off len)
+    | .hash x _ => .Ask p (.hash x))
+  resume p bytes := ok (match p with
+    | .pure _ => p
+    | .start _ k => k
+    | .read _ _ _ k => k bytes
+    | .hash _ k => k (asDigest bytes))
+
+def verdict : Verifier A ⊕ Option A → Bool
+  | .inr (some _) => true
+  | _ => false
+
+def outcome (fuel : ℕ) (p : Verifier A) (w : World) :=
+  verdict (value (take fuel p) w)
+
+theorem interpretExact (w : World) (fuel : ℕ) (b : U64) (eq : b.val = fuel) (p : Verifier A) :
+    ∃ r, interpret verifier stream w p b = ok (outcome fuel p w,r) ∧
+      r.val + cost (take fuel p) w = b.val := by
+  induction fuel generalizing p b with
+  | zero =>
+    have eb : b = 0#u64 := UScalar.eq_of_val_eq eq
+    subst b
+    refine ⟨0#u64,?_,?_⟩
+    · unfold interpret interpret_loop
+      rw [loop]
+      cases p with
+      | pure a => cases a <;> rfl
+      | _ => rfl
+    · cases p <;> rfl
+  | succ f ih =>
+    have ne : b ≠ 0#u64 := by
+      intro h
+      rw [h] at eq
+      change 0 = f+1 at eq
+      omega
+    obtain ⟨c,sub,h⟩ := WP.spec_imp_exists
+      (U64.sub_spec (x := b) (y := 1#u64) (show 1 ≤ b.val by omega))
+    have ec : c.val = f := by rw [h.1,eq]; change f + 1 - 1 = f; omega
+    cases p with
+    | pure a =>
+      refine ⟨b,?_,by change b.val + 0 = b.val; rfl⟩
+      unfold interpret interpret_loop
+      rw [loop]
+      cases a <;> rfl
+    | start msg p =>
+      obtain ⟨r,run,spent⟩ := ih c ec p
+      refine ⟨r,?_,?_⟩
+      · unfold interpret interpret_loop
+        rw [loop]
+        simp only [interpret_loop.body,verifier,stream,bind_tc_ok,ite_eq_right ne,sub]
+        exact run
+      · change r.val + (cost (take f p) w + 1) = b.val
+        omega
+    | read msg off len next =>
+      obtain ⟨r,run,spent⟩ := ih c ec (next (InputIndexedOracle.bytes w msg off len))
+      refine ⟨r,?_,?_⟩
+      · unfold interpret interpret_loop
+        rw [loop]
+        simp only [interpret_loop.body,verifier,stream,bind_tc_ok,ite_eq_right ne,sub]
+        exact run
+      · change r.val + (cost (take f (next (InputIndexedOracle.bytes w msg off len))) w + 1) = b.val
+        omega
+    | hash msg next =>
+      obtain ⟨r,run,spent⟩ := ih c ec (next (InputIndexedOracle.block w msg 0 64))
+      refine ⟨r,?_,?_⟩
+      · unfold interpret interpret_loop
+        rw [loop]
+        simp only [interpret_loop.body,verifier,stream,bind_tc_ok,ite_eq_right ne,sub,WhirSharedMachine.asDigest_bytes]
+        exact run
+      · change r.val + (cost (take f (next (InputIndexedOracle.block w msg 0 64))) w + 1) = b.val
+        omega
+
+theorem checked (w : World) (profile : WhirHonestStreamProfile.Profile)
+    (parse : Input → Option WhirPbsCase.Request) (q : Request) :
+    let p := WhirHonestParentChecked.verify profile parse 9 q
+    let test := WhirMultiFeedback.check profile parse q
+    check verifier stream w p = ok (value test w) ∧
+      ∃ r, interpret verifier stream w p 110580000000000#u64 = ok (value test w,r) ∧
+        r.val + cost test w = cap := by
+  let p := WhirHonestParentChecked.verify profile parse 9 q
+  obtain ⟨r,run,spent⟩ := interpretExact w cap 110580000000000#u64 rfl p
+  have yes : value (WhirMultiFeedback.check profile parse q) w = outcome cap p w := by
+    unfold WhirMultiFeedback.check outcome
+    rw [WhirHonestAdaptivePlan.result]
+    change decide (∃ z, value (take cap p) w = .inr (some z)) = _
+    rcases value (take cap p) w with residual|(_|z) <;> simp [verdict]
+  have used : cost (WhirMultiFeedback.check profile parse q) w = cost (take cap p) w := by
+    unfold WhirMultiFeedback.check
+    rw [WhirHonestAdaptivePlan.charge]
+    exact Nat.add_zero _
+  dsimp only
+  rw [yes,used]
+  refine ⟨?_,r,run,spent⟩
+  unfold check
+  rw [show WhirHonestParentChecked.verify profile parse 9 q = p from rfl,run]
+  rfl
+
+theorem skipSpec (pos off : Usize) :
+    skip false pos off = ok none ∧
+      (if pos.val ≤ off.val then
+        ∃ k, skip true pos off = ok (some k) ∧ pos.val + k.val = off.val
+      else skip true pos off = ok none) := by
+  refine ⟨rfl,?_⟩
+  have h := Usize.checked_sub_bv_spec off pos
+  change (if _ then ∃ k, ok (Usize.checked_sub off pos) = ok (some k) ∧ _
+          else ok (Usize.checked_sub off pos) = ok none)
+  cases eq : Usize.checked_sub off pos with
+  | none =>
+    rw [eq] at h
+    rw [ite_eq_right (Nat.not_le.mpr h)]
+  | some k =>
+    rw [eq] at h
+    rw [ite_eq_left h.1]
+    exact ⟨k,rfl,by rw [h.2.1,Nat.add_sub_of_le h.1]⟩
+
+theorem reuseRange (w : World) (pos off : Usize) (old msg : Input) (len : ℕ) (k : Usize)
+    (hit : skip (decide (old = msg)) pos off = ok (some k)) :
+    InputIndexedOracle.bytes w old (pos.val+k.val) len =
+      InputIndexedOracle.bytes w msg off.val len ∧ k.val ≤ off.val := by
+  by_cases eq : old = msg
+  · subst old
+    have h := (skipSpec pos off).2
+    rw [decide_eq_true (rfl : msg = msg)] at hit
+    split at h
+    · obtain ⟨v,call,le⟩ := h
+      rw [hit] at call
+      cases call
+      exact ⟨by rw [le],by omega⟩
+    · rw [h] at hit; cases hit
+  · rw [decide_eq_false eq,(skipSpec pos off).1] at hit
+    cases hit
+
+variable (t : Trusted) (p : Pair) (w : World)
+
+def cachedRotation (i : Fin 18) :=
+  if h : i.val < 16 then (assembled t p w).2 ⟨i.val,by omega⟩
+  else groupDigest t p w .Rotation i.val
+
+theorem reusePlan (i : Fin 18) :
+    cachedRotation t p w i = groupDigest t p w .Rotation i.val := by
+  unfold cachedRotation
+  split
+  next lt =>
+    change groupDigest t p w .Plan i.val = _
+    unfold groupDigest emit
+    rw [schedules.2.2.2.1 i,ite_eq_left lt]
+    have h := schedules.2.2.1 (⟨i.val,by omega⟩ : Fin 23)
+    change recipe .Plan i.val = some (desc .Witness true i.val 23) at h
+    rw [h]
+  next => rfl
+
+def cachedPacket : WhirDynamicLocal.Packet :=
+  ((t.br,t.ks,cachedRotation t p w,fun i => groupDigest t p w .Switching i.val),
+    fun i => groupDigest t p w .Plan i.val)
+
+theorem cachedExact (a : Pads) :
+    cachedPacket t p w = WhirDynamicLocal.packet t config (job a p) w := by
+  unfold cachedPacket
+  rw [funext (reusePlan t p w)]
+  exact packetExact t p w a
+
+theorem comparePacked (a : Pads) (u : Inputs) (hu : validWords u) (q : Request)
+    (out : WhirPbsRows.Ciphertext 728)
+    (h : q.table.design.claim = WhirDynamicBinding.statement t (job a (unpack u)) out) :
+    same_inputs (pack p) u =
+      ok (flag (WhirDynamicBinding.matchesPair t (job a p) q)) := by
+  have hp : validWords (pack p) := by
+    intro j
+    rw [packedWord,encodeWord,U64.ofNatCore_val_eq]
+    exact ZMod.val_lt _
+  have e := matchesClaim t a _ u hp hu q out h
+  rw [roundtrip] at e
+  exact e
+
+def driver {Q : Type} (decodeRequest : Q → Request) (u : World) :
+    Backend (Trusted × Pads) Pair WhirDynamicLocal.Packet Q where
+  packet k d pair := ok (cachedPacket k.1 pair (tape u d))
+  matches_pair k pair q := (backend decodeRequest u).matches_pair k pair q
+  verify k d pair packet q :=
+    let v := WhirDynamicLocal.decoder k.1 config (job k.2 pair) packet.1
+    check verifier stream (tape u d)
+      (WhirHonestParentChecked.verify v.profile v.parse 9 (decodeRequest q))
+
+theorem driverExact {Q : Type} (decodeRequest : Q → Request) (u : World) :
+    driver decodeRequest u = backend decodeRequest u := by
+  unfold driver backend
+  congr 1
+  · funext k domain pair
+    rw [cachedExact _ _ _ k.2]
+  · funext k domain pair pkt q
+    let v := WhirDynamicLocal.decoder k.1 config (job k.2 pair) pkt.1
+    exact (checked (tape u domain) v.profile v.parse (decodeRequest q)).1
+
+theorem driverDispatch {Q : Type} (decodeRequest : Q → Request) (a : Pads) (b : U128)
+    (slots : Slice Stored) (idx : Usize) (salt : Bytes32) (cmd : Cmd Q) :
+    dispatch (driver decodeRequest w) (t,a) b slots idx salt cmd =
+      dispatch (backend decodeRequest w) (t,a) b slots idx salt cmd := by
+  rw [driverExact]
+
+end
+end v13_kernel
