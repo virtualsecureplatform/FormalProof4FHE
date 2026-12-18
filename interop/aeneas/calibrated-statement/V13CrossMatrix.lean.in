@@ -141,6 +141,12 @@ theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memor
           (ledgerWords c ls) (bankCell lin) scratch =
             ok (some cell,bankMemory (WhirGateBalance.balanced c aux) 32768#usize) ∧
           scalarRep.read cell = (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.y) ∧
+      (∀ (gs : GateSizes c) (scratch : EqWords),
+        ∃ weights out, lanes.gate_weights (gatePoints z) scratch = ok weights ∧
+          lanes.gate_sent (bankMemory aux 32768#usize) (circuitWords c gs)
+            (bankMemory (WhirGateBalance.balanced c aux) 32768#usize) weights = ok (some out) ∧
+          (arrayRep 4#usize scalarRep).read out =
+            (WhirHonestWire.wire l aux x y lin r rho z fold w).gates.sent) ∧
       let input := ![bankMemory aux 32768#usize,left,right,
         bankMemory (WhirGateBalance.balanced c aux) 32768#usize]
       ∃ out, crossRun input l.br l.ks (ws 0) (ws 3) = ok out ∧
@@ -153,7 +159,8 @@ theorem capturedCross {n m : ℕ} (design : NativeMatrixDesign n m) (aux : Memor
   obtain ⟨ri,rr,er,_,hr,_,vr⟩ := right
   refine ⟨buf,ll,rr,run,len,⟨li,el,hl⟩,⟨ri,er,hr⟩,
     fun sizes => rawGatesBank c aux _ (circuitWordsExact c sizes),balanceGateBank c aux,
-    fun gs ls scratch => gateBatchClaim c aux lin gs ls scratch r rho z,?_⟩
+    fun gs ls scratch => gateBatchClaim c aux lin gs ls scratch r rho z,
+    fun gs scratch => gateBatchSent c aux z gs scratch lin r rho,?_⟩
   intro input
   apply registeredCross input l aux x y lin r rho z fold w
     WhirNativeTableLayout.rotationLength WhirNativeTableLayout.switchingLength

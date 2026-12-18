@@ -1,0 +1,147 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateCubic (Vec)
+open WhirGateLayout (Circuit)
+open WhirGateBalance (balanced)
+open lift_budget
+noncomputable section
+
+section
+variable (aux : AuxWords) (gates : Slice lanes.Gate) (row : AuxWords) (table : EqWords)
+
+inductive SentPath : Square → Usize → Square → ℕ → ℕ → Prop
+  | stop {acc i}
+      (halt : lanes.gate_sent_loop.body aux gates row table acc i = ok (done (some acc))) :
+      SentPath acc i acc 0 0
+  | more {acc i next j out g a b l r n work}
+      (step : lanes.gate_sent_loop.body aux gates row table acc i = ok (cont (next,j)))
+      (read : Slice.index_usize gates i = ok g)
+      (left : AffinePath aux g.a.terms g.a.«constant» 0#usize a l)
+      (right : AffinePath aux g.b.terms g.b.«constant» 0#usize b r)
+      (tail : SentPath next j out n work) :
+      SentPath acc i out (n+1) (work+(l+r))
+
+theorem sentPathRun {acc i out n work} (path : SentPath aux gates row table acc i out n work) :
+    lanes.gate_sent_loop aux gates row table acc i = ok (some out) := by
+  induction path with
+  | stop halt =>
+    unfold lanes.gate_sent_loop
+    rw [loop]
+    simp only [halt]
+  | more step _ _ _ _ ih =>
+    unfold lanes.gate_sent_loop at ih ⊢
+    rw [loop]
+    simp only [step]
+    exact ih
+end
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (z : Vec 11)
+  (aux : AuxWords) (gates : Slice lanes.Gate) (row : AuxWords) (table : EqWords)
+
+def sentTerms (j : ℕ) :=
+  if h : j < m+1 then
+    (c.gates ⟨j,h⟩).a.terms.length + (c.gates ⟨j,h⟩).b.terms.length
+  else 0
+
+private theorem sentLoop (valid : HistogramRow aux a) (rep : GatesRep c gates)
+    (bal : HistogramRow row (balanced c a)) (weights : EqTableRep z table)
+    (i : Usize) (le : i.val ≤ m+1) :
+    ∃ work, SentPath aux gates row table (sentWords (sentSum c a z i.val)) i
+        (sentWords (WhirGateHonest.sent c a (balanced c a) z)) (m+1-i.val) work ∧
+      work + (∑ p ∈ Finset.range i.val, sentTerms c p) =
+        ∑ p ∈ Finset.range (m+1), sentTerms c p := by
+  have len := rep.1
+  have cap : m+1 ≤ 2048 := c.padded
+  induction rem : m+1-i.val generalizing i with
+  | zero =>
+    have eq : i.val = m+1 := by omega
+    rw [eq,sentFinish]
+    refine ⟨0,.stop ?_,zero_add _⟩
+    have stop : ¬ i < Slice.len gates := by change ¬ i.val < gates.val.length; omega
+    simp only [lanes.gate_sent_loop.body,ite_eq_right stop]
+  | succ t ih =>
+    have lt : i.val < m+1 := by omega
+    let idx : Fin (m+1) := ⟨i.val,lt⟩
+    obtain ⟨g,get,matchGate⟩ := rep.2 idx
+    have fit : i.val < gates.val.length := by omega
+    obtain ⟨r,er,rfl⟩ := WP.spec_imp_exists (Slice.index_usize_spec gates i fit)
+    change gates.val[i.val]? = some g at get
+    rw [List.getElem?_eq_getElem fit,Option.some.injEq] at get
+    rw [get] at er
+    have mask : (c.gates idx).offset+4 ≤ 32264 := c.mask idx
+    have off := matchGate.2.2
+    have safe : ¬ g.offset > 32260#usize := by change ¬ g.offset.val > 32260; omega
+    obtain ⟨x,ex,px,vx⟩ := gateAffineExact aux a valid g.a _ matchGate.1 (c.a idx)
+    obtain ⟨y,ey,py,vy⟩ := gateAffineExact aux a valid g.b _ matchGate.2.1 (c.b idx)
+    have bound : i.val < table.val.length := by rw [Array.length_eq]; change i.val < 2048; omega
+    obtain ⟨w,ew,vw⟩ := WP.spec_imp_exists (Array.index_usize_spec table i bound)
+    have cur := weights i.val (by omega)
+    rw [List.getElem?_eq_getElem bound,Option.some.injEq,← vw] at cur
+    rw [cur] at ew
+    have room : 32768 ≤ Usize.max := by scalar_tac
+    obtain ⟨p,ep,vp⟩ := WP.spec_imp_exists
+      (Usize.mul_spec (x := 4#usize) (y := i) (by change 4*i.val ≤ _; omega))
+    change p.val = 4*i.val at vp
+    obtain ⟨u,eu,vu⟩ := padReadExact row _ bal p (by omega)
+    obtain ⟨v,ev,vv⟩ := padReadExact aux _ valid g.offset (by omega)
+    obtain ⟨j,ej,vj⟩ := WP.spec_imp_exists
+      (Usize.add_spec (x := i) (y := 1#usize) (by change i.val+1 ≤ _; omega))
+    change j.val = i.val+1 at vj
+    obtain ⟨work,path,cost⟩ := ih j (by omega) (by omega)
+    refine ⟨_,.more ?_ er px py path,?_⟩
+    · simp only [lanes.gate_sent_loop.body,ite_eq_left (show i < Slice.len gates from fit),
+        er,ite_eq_right safe,ex,ey,ew,ep,eu,ev,ej,bind_tc_ok,gateProductExact,
+        read4 _ 0#usize 0 rfl,read4 _ 1#usize 1 rfl,read4 _ 2#usize 2 rfl,
+        read4 _ 3#usize 3 rfl,sentRead,decodeGateWord,vx,vy,vu,vv,vp,off,vj]
+      simp only [sentWords,sentNext,sentData,dite_eq_left lt]
+      rfl
+    · rw [vj,Finset.sum_range_succ,sentTerms,dite_eq_left lt] at cost
+      rw [add_assoc,add_comm (_ + _) (∑ _ ∈ _, _)]
+      exact cost
+
+theorem gateSentExact (valid : HistogramRow aux a) (rep : GatesRep c gates)
+    (bal : HistogramRow row (balanced c a)) (weights : EqTableRep z table) :
+    let out := sentWords (WhirGateHonest.sent c a (balanced c a) z)
+    lanes.gate_sent aux gates row table = ok (some out) ∧
+      SentPath aux gates row table (Array.repeat 4#usize emptyColumn) 0#usize out (m+1)
+        (∑ p ∈ Finset.range (m+1), sentTerms c p) := by
+  obtain ⟨work,path,cost⟩ := sentLoop c a z aux gates row table valid rep bal weights 0#usize
+    (Nat.zero_le _)
+  have zero : bankCell 0 = emptyColumn := by
+    apply Subtype.ext
+    apply List.ext_getElem
+    · rw [Array.length_eq,Array.length_eq]
+    intro i hi _
+    rw [Array.length_eq] at hi
+    change i < 4 at hi
+    simp only [bankCell,List.getElem_ofFn,map_zero,Pi.zero_apply]
+    interval_cases i <;> rfl
+  have start : sentWords (sentSum c a z 0) = Array.repeat 4#usize emptyColumn := by
+    simp only [sentWords,sentSum,Finset.range_zero,Finset.sum_empty,zero]
+    rfl
+  simp only [show (0#usize).val = 0 by rfl,Finset.range_zero,Finset.sum_empty,add_zero] at cost
+  rw [show (0#usize).val = 0 by rfl,start,Nat.sub_zero,cost] at path
+  refine ⟨?_,path⟩
+  have len := rep.1
+  have cap : m+1 ≤ 2048 := c.padded
+  have small : ¬ Slice.len gates > 2048#usize := by change ¬ gates.val.length > 2048; omega
+  have pos : gates.length ≠ 0 := by change gates.val.length ≠ 0; omega
+  have run := sentPathRun _ _ _ _ path
+  unfold emptyColumn at run
+  simp only [lanes.gate_sent,core.slice.Slice.is_empty,decide_eq_false pos,
+    Bool.false_eq_true,ite_false,ite_eq_right small,bind_tc_ok,run]
+
+theorem gateBatchSent (gs : GateSizes c) (scratch : EqWords) (lin : K) (r : Vec 11) (rho : K) :
+    ∃ weights out, lanes.gate_weights (gatePoints z) scratch = ok weights ∧
+      lanes.gate_sent (bankMemory a 32768#usize) (circuitWords c gs)
+        (bankMemory (balanced c a) 32768#usize) weights = ok (some out) ∧
+      (arrayRep 4#usize scalarRep).read out = (WhirHonestBatch.batch c a lin r rho z).sent := by
+  obtain ⟨_,weights,run,_,_,rep⟩ := gateWeightsExact z scratch
+  have eval := (gateSentExact c a z _ _ _ weights (histogramMemory _)
+    (circuitWordsExact c gs) (histogramMemory _) rep).1
+  exact ⟨weights,_,run,eval,sentWire _⟩
+
+end
+end v13_kernel
