@@ -1,3 +1,4 @@
+import FormalProof4FHE.HasteBoots.WhirRegisteredFork
 import FormalProof4FHE.HasteBoots.WhirConcreteV13Profile
 
 namespace PublicFixture
@@ -49,6 +50,13 @@ def main (args : List String) : IO Unit := do
   let base : NativeTranscript.Transcript := ⟨[],digest 0⟩
   write (dir ++ "/scalar.bin")
     (NativeExtensionRequest.prepare (TypedFieldRequest.prepare base .scalar) 4 7).input
+
+  write (dir ++ "/ask.bin") WhirRegisteredFork.ask
+  write (dir ++ "/reply.bin") WhirRegisteredFork.reply
+  write (dir ++ "/checkpoint.bin") WhirRegisteredFork.checkpoint
+  write (dir ++ "/child.bin") (WhirRegisteredFork.lead profile)
+  write (dir ++ "/identity.bin") WhirRegisteredFork.identity
+  write (dir ++ "/receipt.bin") WhirRegisteredFork.receipt
 
 end PublicFixture
 
