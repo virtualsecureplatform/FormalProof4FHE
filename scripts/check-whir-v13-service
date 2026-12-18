@@ -109,7 +109,7 @@ def main():
     shared = fft_proofs(sources, fft)
     proof = "\n".join((sources / name).read_text() for name in
                       ("V13Replay.lean.in", "V13Service.lean.in", "V13Body.lean.in", "V13Cursor.lean.in", "V13Header.lean.in", "V13Open.lean.in", "V13Encode.lean.in",
-                       "V13Layout.lean.in"))
+                       "V13Layout.lean.in", "V13Payload.lean.in"))
     if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem (\w+)", proof, re.M)]
@@ -164,7 +164,9 @@ def main():
                      "replayRootsComplete", "replayRootsSound", "samePrefixExact", "replayDigestExact",
                      "openReplayTotal", "openReplayComplete", "openBoundSound", "openBoundComplete",
                      "emitBlockExact", "emitWordsExact", "emitRootsExact", "publicBytesExact", "publicFramesExact",
-                     "registeredOpening", "publicVolume", "publicBudget", "commandsWithPublic"):
+                     "registeredOpening", "publicVolume", "publicBudget", "commandsWithPublic",
+                     "payloadStart", "payloadTake", "payloadLoop", "payloadOutcome",
+                     "payloadWork", "payloadSound", "payloadHonest", "profilePayload"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
