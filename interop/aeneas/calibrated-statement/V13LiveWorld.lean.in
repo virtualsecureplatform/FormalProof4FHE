@@ -50,7 +50,7 @@ theorem oracleScalar (world : World) (v : Vec U8) (descriptor : Array U8 1158#us
       (OracleProgram.run (WhirForkExecution.scalar pr fuel.val (octets label.val)
         (octets v.val)) world).run = (liveValue out,log) ∧
       log.length ≤ fuel.val + 3 ∧ (log.map liveOutput).sum ≤ 8*fuel.val + 64 := by
-  obtain ⟨out,log,n,run,valid,eq,bound,_,len,total⟩ :=
+  obtain ⟨out,log,n,run,valid,eq,_,bound,_,len,total⟩ :=
     liveScalarExact (oracleStreamSpec world) v descriptor prefixEq label fuel pr fit space
   refine ⟨out,log,run,valid,eq,?_⟩
   rw [len,total]

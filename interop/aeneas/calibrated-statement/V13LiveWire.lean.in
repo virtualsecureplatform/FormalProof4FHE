@@ -18,6 +18,18 @@ theorem livePathBound {label fuel pending s w j u out log n}
   | finish _ _ cap => simpa only [Nat.add_zero] using cap
   | more _ _ _ inc _ ih => omega
 
+/-- Bytes supplied to the two streams after domain selection. Each
+`LivePath.more` includes exactly one eight-byte receipt update. The
+receipt tag and all updates are charged even when no digest is emitted. -/
+def LiveAbsorption (ops : LiveXof D S) (d : D) (label : Slice U8) (fuel : Usize)
+    (out : LiveResult) (log : List Observation) (n bytesIn : ℕ) : Prop :=
+  ∃ (pending : Vec U8) (state : S) (tail : List Observation),
+    ops.open d (Vec.deref pending) receiptTag = ok state ∧
+    LivePath ops d label fuel pending state (Array.repeat 4#usize 0#u64)
+      0#usize 0#usize out tail n ∧
+    log = .start (octets pending.val) :: tail ∧
+    bytesIn = pending.val.length + receiptTag.val.length + 8*n
+
 /-- A single scalar in any fixed oracle world. The matching observation
 list counts every trial, plus the initial start and any receipt commands. -/
 theorem liveScalarExact (spec : StreamSpec ops d world)
@@ -29,6 +41,8 @@ theorem liveScalarExact (spec : StreamSpec ops d world)
       LiveCanonical out ∧
       (OracleProgram.run (WhirForkExecution.scalar pr fuel.val (octets label.val)
         (octets v.val)) world).run = (liveValue out,log) ∧
+      LiveAbsorption ops d label fuel out log n
+        (v.val.length + label.val.length + 1233 + 8*n) ∧
       n ≤ fuel.val ∧
       (match out with | none => n = fuel.val | some (_,_,u) => n = u.val) ∧
       log.length = 1 + (n + (if out.isSome then 2 else 0)) ∧
@@ -67,7 +81,7 @@ theorem liveScalarExact (spec : StreamSpec ops d world)
   obtain ⟨cost,len,total⟩ := livePathCost _ _ _ _ _ path
   have bound := livePathBound path
   simp only [show (0#usize).val = 0 by rfl,Nat.zero_add] at cost bound
-  refine ⟨out,.start st.phase.pending.input :: log,n,?_,can,?_,bound,?_,?_,?_⟩
+  refine ⟨out,.start st.phase.pending.input :: log,n,?_,can,?_,?_,bound,?_,?_,?_⟩
   · change emit_block v descriptor = ok w at run
     unfold receiptTag at start
     simp only [live_scalar,run,pending,start,bind_tc_ok,livePathRun _ _ _ _ _ path]
@@ -76,6 +90,10 @@ theorem liveScalarExact (spec : StreamSpec ops d world)
     rw [OracleProgram.run,ObservationReplay.run_bind]
     change ((liveRun fuel.val st pr world).1, _ :: (liveRun fuel.val st pr world).2) = _
     rw [val]
+  · refine ⟨z,s,log,start,path,by rw [message],?_⟩
+    rw [Array.length_eq]
+    change _ = z.val.length + 34 + 8*n
+    omega
   · rcases out with _ | ⟨post,words,used⟩ <;> exact cost
   · rw [List.length_cons,len,Nat.add_comm 1]
   · simp only [List.map_cons,List.sum_cons,liveOutput,Nat.zero_add,total]

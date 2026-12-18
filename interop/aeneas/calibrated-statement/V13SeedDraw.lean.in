@@ -67,7 +67,7 @@ private theorem seedDrawExact (v : Vec U8) (label : Slice U8) (tag : Input)
     (fit : v.val.length + 2*label.val.length + 1296 ≤ Usize.max)
     (space : 34+8*fuel.val ≤ Usize.max) :
     ∃ out log, live_scalar ops d v descriptor label fuel = ok out ∧ SeedDraw v fuel tag pr w out log := by
-  obtain ⟨out,log,n,run,can,value,cap,spent,len,total⟩ :=
+  obtain ⟨out,log,n,run,can,value,_,cap,spent,len,total⟩ :=
     liveScalarExact spec v descriptor prefixEq label fuel pr fit space
   rw [eq] at value
   refine ⟨out,log,run,?_⟩
