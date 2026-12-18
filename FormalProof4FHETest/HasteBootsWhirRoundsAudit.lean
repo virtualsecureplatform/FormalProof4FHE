@@ -1,4 +1,6 @@
 module
+import all FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram
+import FormalProof4FHETest.HasteBootsClassical
 import all FormalProof4FHE.HasteBoots.WhirConcreteV13Pooled
 import FormalProof4FHETest.HasteBootsConcreteV13
 import all FormalProof4FHE.HasteBoots.WhirDynamicLifetime
@@ -28818,3 +28820,235 @@ end
 /-- info: 'FormalProof4FHE.HasteBoots.WhirPooledVolume.trials' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms FormalProof4FHE.HasteBoots.WhirPooledVolume.trials
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAdvice.phases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAdvice.phases
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAdvice.preprocessing' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAdvice.preprocessing
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAdvice.leakage' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAdvice.leakage
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAlarm.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAlarm.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAlarm.security' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalAlarm.security
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCompiler.readReply' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCompiler.readReply
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCompiler.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCompiler.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCompiler.exactTrace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCompiler.exactTrace
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.add
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.budget' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.budget
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.limit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.limit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.register' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.register
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.submit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.submit
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.phases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalCost.phases
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.unique' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.unique
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.decoded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.decoded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.routed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.routed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.keyTape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.keyTape
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.external' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.external
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.internal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.internal
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.stream' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.stream
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalHybrid.reference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalHybrid.reference
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalHybrid.coupling' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalHybrid.coupling
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalHybrid.endToEnd' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalHybrid.endToEnd
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalHybrid.bounded' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalHybrid.bounded
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.shorten' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.shorten
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.reduction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.reduction
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.transfer' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.transfer
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.security' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.security
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.sharp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.sharp
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.anytime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalIdeal.anytime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalMachine.resume' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalMachine.resume
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.twice' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.twice
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.independent' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.independent
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.unchanged' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.unchanged
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.sessions' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.sessions
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalPartition.split
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram.quota' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram.quota
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram.metered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram.metered
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram.concrete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram.concrete
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.mix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.mix
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.security' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.security
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.lifetime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.lifetime
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.timed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.timed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.clock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.clock
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.limited' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalRandom.limited
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.decomposition' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.decomposition
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.count' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.count
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.overhead' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.overhead
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.composed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.composed
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.clock' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalResources.clock
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalSimulation.next' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalSimulation.next
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalSimulation.sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalSimulation.sound
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalVisible.call' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalVisible.call
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalVisible.visible' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalVisible.visible
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalVisible.measured' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalVisible.measured
+
+/-- info: 'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.readout' does not depend on any axioms -/
+#guard_msgs (whitespace := lax) in
+#print axioms FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalDomain.readout

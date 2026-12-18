@@ -2671,6 +2671,64 @@ EXTRA = [
     "WhirPooledVolume.visible",
     "WhirPooledVolume.adaptive",
     "WhirPooledVolume.trials",
+    "WhirConcreteV13ClassicalAdvice.phases",
+    "WhirConcreteV13ClassicalAdvice.preprocessing",
+    "WhirConcreteV13ClassicalAdvice.leakage",
+    "WhirConcreteV13ClassicalAlarm.transfer",
+    "WhirConcreteV13ClassicalAlarm.security",
+    "WhirConcreteV13ClassicalCompiler.readReply",
+    "WhirConcreteV13ClassicalCompiler.unchanged",
+    "WhirConcreteV13ClassicalCompiler.exactTrace",
+    "WhirConcreteV13ClassicalCost.add",
+    "WhirConcreteV13ClassicalCost.budget",
+    "WhirConcreteV13ClassicalCost.limit",
+    "WhirConcreteV13ClassicalCost.register",
+    "WhirConcreteV13ClassicalCost.submit",
+    "WhirConcreteV13ClassicalCost.bounded",
+    "WhirConcreteV13ClassicalCost.phases",
+    "WhirConcreteV13ClassicalDomain.unique",
+    "WhirConcreteV13ClassicalDomain.decoded",
+    "WhirConcreteV13ClassicalDomain.routed",
+    "WhirConcreteV13ClassicalDomain.keyTape",
+    "WhirConcreteV13ClassicalDomain.external",
+    "WhirConcreteV13ClassicalDomain.internal",
+    "WhirConcreteV13ClassicalDomain.stream",
+    "WhirConcreteV13ClassicalHybrid.reference",
+    "WhirConcreteV13ClassicalHybrid.coupling",
+    "WhirConcreteV13ClassicalHybrid.endToEnd",
+    "WhirConcreteV13ClassicalHybrid.bounded",
+    "WhirConcreteV13ClassicalIdeal.shorten",
+    "WhirConcreteV13ClassicalIdeal.reduction",
+    "WhirConcreteV13ClassicalIdeal.transfer",
+    "WhirConcreteV13ClassicalIdeal.security",
+    "WhirConcreteV13ClassicalIdeal.sharp",
+    "WhirConcreteV13ClassicalIdeal.anytime",
+    "WhirConcreteV13ClassicalMachine.resume",
+    "WhirConcreteV13ClassicalPartition.twice",
+    "WhirConcreteV13ClassicalPartition.independent",
+    "WhirConcreteV13ClassicalPartition.unchanged",
+    "WhirConcreteV13ClassicalPartition.sessions",
+    "WhirConcreteV13ClassicalPartition.split",
+    "WhirConcreteV13ClassicalProgram.quota",
+    "WhirConcreteV13ClassicalProgram.metered",
+    "WhirConcreteV13ClassicalProgram.concrete",
+    "WhirConcreteV13ClassicalRandom.mix",
+    "WhirConcreteV13ClassicalRandom.security",
+    "WhirConcreteV13ClassicalRandom.lifetime",
+    "WhirConcreteV13ClassicalRandom.timed",
+    "WhirConcreteV13ClassicalRandom.clock",
+    "WhirConcreteV13ClassicalRandom.limited",
+    "WhirConcreteV13ClassicalResources.decomposition",
+    "WhirConcreteV13ClassicalResources.count",
+    "WhirConcreteV13ClassicalResources.overhead",
+    "WhirConcreteV13ClassicalResources.composed",
+    "WhirConcreteV13ClassicalResources.clock",
+    "WhirConcreteV13ClassicalSimulation.next",
+    "WhirConcreteV13ClassicalSimulation.sound",
+    "WhirConcreteV13ClassicalVisible.call",
+    "WhirConcreteV13ClassicalVisible.visible",
+    "WhirConcreteV13ClassicalVisible.measured",
+    "WhirConcreteV13ClassicalDomain.readout",
     "WhirHonestWorkNative.fixed",
     "WhirHonestWorkNative.setup",
     "WhirHonestWorkVerifier.append",
@@ -6922,6 +6980,7 @@ def main():
         "import FormalProof4FHE.HasteBoots.WhirMultiLifetime\n"
         "import FormalProof4FHE.HasteBoots.WhirDynamicLifetime\n"
         "import FormalProof4FHE.HasteBoots.WhirConcreteV13Pooled\n"
+        "import FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkNative\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier\n"
         "import FormalProof4FHE.HasteBoots.WhirHonestWorkMain\n"
@@ -7999,6 +8058,7 @@ def main():
          'FormalProof4FHE.HasteBoots.WhirMultiLifetime '
          'FormalProof4FHE.HasteBoots.WhirDynamicLifetime '
          'FormalProof4FHE.HasteBoots.WhirConcreteV13Pooled '
+         'FormalProof4FHE.HasteBoots.WhirConcreteV13ClassicalProgram '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkNative '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkVerifier '
          'FormalProof4FHE.HasteBoots.WhirHonestWorkMain '
