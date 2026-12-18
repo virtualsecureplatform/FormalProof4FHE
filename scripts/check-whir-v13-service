@@ -33,6 +33,7 @@ def main():
     rust = rust.replace("import Aeneas\n", "import Aeneas.Std\n"
                         "import FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost\n"
                         "import FormalProof4FHE.HasteBoots.BlindRotationNTT\n"
+                        "import FormalProof4FHE.HasteBoots.NativeGoldTwiddleIndex\n"
                         "import FormalProof4FHE.HasteBoots.NativeGoldNttInverse\n")
     # The extracted functions pattern-match constructors and never read
     # numeric discriminants. The optional plugin is outside Aeneas.Std.
@@ -46,10 +47,13 @@ def main():
     stages, boundary, _ = (sources / "LiftMobius.lean.in").read_text().partition("abbrev Visitor ")
     if not boundary or not stages.startswith("namespace lift_budget.Mobius\n"):
         raise SystemExit("Review the shared Möbius stage definitions")
-    proof = stages + "end lift_budget.Mobius\n" + (sources / "V13Service.lean.in").read_text()
-    if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + proof):
+    dif = (sources / "LiftDIFModel.lean.in").read_text()
+    shared = stages + "end lift_budget.Mobius\n" + dif
+    proof = (sources / "V13Service.lean.in").read_text()
+    if re.search(r"\b(axiom|sorry|admit|opaque|unsafe)\b", rust + shared + proof):
         raise SystemExit("Incomplete translation or proof")
     names = ["v13_kernel." + n for n in re.findall(r"^theorem (\w+)", proof, re.M)]
+    names += ["lift_budget.DIF." + n for n in re.findall(r"^theorem (\w+)", dif, re.M)]
     cost = (root / "FormalProof4FHE/HasteBoots/WhirConcreteV13RustCost.lean").read_text()
     names += ["FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost." + n
               for n in re.findall(r"^theorem (\w+)", cost, re.M)]
@@ -71,16 +75,18 @@ def main():
                      "encodedValueExact", "encodedLiftExact", "encodedPlainExact",
                      "lastStride", "mobiusBlock", "mobiusExact", "meteredExact",
                      "differenceCosts", "differenceBudget", "transformedExact",
-                     "stagedLiftExact", "stagedPlainExact", "allTreesExact", "bufferedPacketExact"):
+                     "zeroExtendExact", "fftCellExact", "stagedLiftExact", "stagedPlainExact",
+                     "allTreesExact", "bufferedPacketExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
-    target.write_text(rust + "\n" + proof + "\n" +
+    target.write_text(rust + "\n" + shared + "\n" + proof + "\n" +
                       "".join(f"#print axioms {n}\n" for n in names))
     result = subprocess.run(
         [root / "scripts/in-container", "bash", "-euc",
          'lake build FormalProof4FHE.HasteBoots.WhirConcreteV13RustCost '
          'FormalProof4FHE.HasteBoots.BlindRotationNTT '
+         'FormalProof4FHE.HasteBoots.NativeGoldTwiddleIndex '
          'FormalProof4FHE.HasteBoots.NativeGoldNttInverse >&2; '
          'project=$(lake env printenv LEAN_PATH); cd /workspace/build/aeneas-probe/backends/lean; '
          'backend=$(lake env printenv LEAN_PATH); '

@@ -3133,22 +3133,65 @@ theorem transformedExact (d : ℕ) (a : ℕ → Goldilocks) (z : Goldilocks) :
     transformedValue d a z = value d a z := by
   simp only [transformedValue,meteredExact,mobiusExact,WhirCosetEvaluation.power_sum]
 
+
+open NativeNTTRoots (goldilocksTop)
+open WhirDomain (shrink)
+
+/-- A row with fourfold expansion is zero-padded in the coefficient basis. -/
+def zeroExtend {d n : ℕ} (v : Fin (2^d) → Goldilocks) (j : Fin (2^n)) : Goldilocks :=
+  if h : j.val < 2^d then v ⟨j.val,h⟩ else 0
+
+theorem zeroExtendExact {d n : ℕ} (fit : d ≤ n) (v : Fin (2^d) → Goldilocks) (z : Goldilocks) :
+    NTTButterfly.evaluate (zeroExtend (n := n) v) z = combine v z := by
+  have le : 2^d ≤ 2^n := Nat.pow_le_pow_right (by decide) fit
+  unfold NTTButterfly.evaluate combine
+  symm
+  apply Fintype.sum_of_injective (Fin.castLE le) (Fin.castLE_injective le)
+  · intro i hi
+    have large : ¬ i.val < 2^d := fun h => hi ⟨⟨i.val,h⟩,Fin.ext rfl⟩
+    simp [zeroExtend,large]
+  · intro i
+    simp [zeroExtend,mul_comm]
+
+/-- Serial radix-2 DIF model at the physical bit-reversed output slot. -/
+def fftCell (d n : ℕ) (a : ℕ → Goldilocks) (idx : Fin (2^n)) :=
+  let coeff := (metered d 1 (fun i : Fin (2^d) => a i.val)).1
+  lift_budget.DIF.fallback n (shrink goldilocksTop (32-n))
+    (zeroExtend coeff) ((NTTButterfly.outputIndex n).symm idx)
+
+theorem fftCellExact (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 32)
+    (a : ℕ → Goldilocks) (idx : Fin (2^n)) :
+    fftCell d n a idx = transformedValue d a
+      (shrink goldilocksTop (32-n) ^ ConcreteNTTBitReverse.word n idx.val) := by
+  have root : IsPrimitiveRoot (shrink goldilocksTop (32-n)) (2^n) := by
+    rw [WhirDomain.shrink_eq]
+    exact NativeNTTRoots.goldilocksTop_primitive.pow (by positivity)
+      (by rw [← Nat.pow_add,Nat.sub_add_cancel bits])
+  have rev : ConcreteNTTBitReverse.word n idx.val = (NTTButterfly.reverseIndex n idx).val := by
+    rw [ConcreteNTTBitReverse.word_eq_narrow n idx.val (by omega)]
+    exact NativeGoldTwiddleIndex.reverse_index n idx
+  dsimp only [fftCell]
+  rw [lift_budget.DIF.fallback_exact,NTTButterfly.transform_evaluate n 1 _ root,
+    NTTButterfly.point,one_mul,zeroExtendExact fit,rev]
+  rfl
+
 def stagedLift {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :=
   matrixRoot (r := n) (s := 2) w ctx (NativeTranscript.utf8 "LWH1") 19 fun i j k =>
-    WhirClaimWords.word (transformedValue 18 (v j)
-      (WhirHonestNativeSymbols.atPoint (WhirHonestNativeSymbols.block i) k)) false
+    WhirClaimWords.word (fftCell 18 20 (v j)
+      (WhirFoldTransfer.layout 19 1 (WhirHonestNativeSymbols.block i,k))) false
 
 def stagedPlain {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :=
   matrixRoot (r := n) (s := 4) w ctx (NativeTranscript.utf8 "WHG1") 11 fun i j k =>
-    WhirClaimWords.word (transformedValue 11 (v j)
-      (WhirHonestNativeKeys.atPoint (Fin.ofNat _ i) k)) false
+    WhirClaimWords.word (fftCell 11 13 (v j)
+      (WhirFoldTransfer.layout 11 2 (Fin.ofNat _ i,k))) false
 
 theorem stagedLiftExact {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :
     stagedLift w ctx v = liftRoot w ctx v := by
   unfold stagedLift liftRoot
   apply congrArg (matrixRoot w ctx _ 19)
   funext i j k
-  simp only [WhirHonestNativeRegistry.symbols,WhirHonestNativeSymbols.elem,transformedExact,
+  simp only [WhirHonestNativeRegistry.symbols,WhirHonestNativeSymbols.elem,
+    fftCellExact 18 20 (by decide) (by decide),transformedExact,WhirHonestNativeSymbols.atPoint,
     WhirAuxLinear.combine,Pi.zero_apply,mul_zero,Finset.sum_const_zero,add_zero]
 
 theorem stagedPlainExact {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :
@@ -3156,7 +3199,8 @@ theorem stagedPlainExact {n : ℕ} (w : World) (ctx : Digest) (v : Values n) :
   unfold stagedPlain plainRoot
   apply congrArg (matrixRoot w ctx _ 11)
   funext i j k
-  simp only [WhirHonestNativeKeys.blocks,transformedExact]
+  simp only [WhirHonestNativeKeys.blocks,fftCellExact 11 13 (by decide) (by decide),
+    transformedExact,WhirHonestNativeKeys.atPoint]
 
 def fromBuffers (t : Trusted) (a : Acc) (buf : List SavedRound) (w : World) : Tree → Digest
   | .Blind => stagedLift w config.lc (materialize (n := 96)
