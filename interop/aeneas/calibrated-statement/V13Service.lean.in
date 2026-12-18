@@ -1051,6 +1051,71 @@ theorem checked (w : World) (profile : WhirHonestStreamProfile.Profile)
   rw [show WhirHonestParentChecked.verify profile parse 9 q = p from rfl,run]
   rfl
 
+
+/- Local obligations for replacing the Lean continuations by another Rust
+state representation. The state and answer types need not contain Lean terms. -/
+section
+variable {S M B O : Type} (machine : Program S M B) (oracle : Oracle O M B)
+    (o : O) (w : World) (R : S → Verifier A → Prop)
+
+def stepRefines : Prop :=
+  ∀ s p, R s p →
+    (∃ bit, machine.next s = ok (.Finished bit) ∧
+      verifier.next p = ok (.Finished bit)) ∨
+    (∃ u m v q b a s' p', machine.next s = ok (.Ask u m) ∧
+      verifier.next p = ok (.Ask v q) ∧ oracle.answer o m = ok b ∧
+      stream.answer w q = ok a ∧ machine.resume u b = ok s' ∧
+      verifier.resume v a = ok p' ∧ R s' p')
+
+theorem machineExact (sim : stepRefines machine oracle o w R)
+    (s : S) (p : Verifier A) (rel : R s p) (fuel : ℕ) (b : U64) (eq : b.val = fuel) :
+    interpret machine oracle o s b = interpret verifier stream w p b := by
+  induction fuel generalizing s p b with
+  | zero =>
+    have eb : b = 0#u64 := UScalar.eq_of_val_eq eq
+    subst b
+    unfold interpret interpret_loop
+    conv_lhs => rw [loop]
+    conv_rhs => rw [loop]
+    rcases sim s p rel with ⟨bit,h,k⟩|⟨_,_,_,_,_,_,_,_,h,k,_⟩ <;>
+      simp only [interpret_loop.body,h,k,bind_tc_ok,↓reduceIte]
+  | succ f ih =>
+    have ne : b ≠ 0#u64 := by
+      intro h
+      rw [h] at eq
+      change 0 = f+1 at eq
+      omega
+    obtain ⟨c,sub,h⟩ := WP.spec_imp_exists
+      (U64.sub_spec (x := b) (y := 1#u64) (show 1 ≤ b.val by omega))
+    have ec : c.val = f := by rw [h.1,eq]; change f + 1 - 1 = f; omega
+    unfold interpret interpret_loop
+    conv_lhs => rw [loop]
+    conv_rhs => rw [loop]
+    rcases sim s p rel with ⟨bit,d,e⟩|⟨_,_,_,_,_,_,s',p',d,e,x,y,j,k,r⟩
+    · simp only [interpret_loop.body,d,e,bind_tc_ok]
+    · simp only [interpret_loop.body,d,e,bind_tc_ok,ite_eq_right ne,sub,x,y,j,k]
+      exact ih s' p' r c ec
+
+theorem machineChecked (profile : WhirHonestStreamProfile.Profile)
+    (parse : Input → Option WhirPbsCase.Request) (q : Request)
+    (relate : S → Verifier (WhirForkVerifier.Result profile.k) → Prop)
+    (sim : stepRefines machine oracle o w relate) (s : S)
+    (init : relate s (WhirHonestParentChecked.verify profile parse 9 q)) :
+    let test := WhirMultiFeedback.check profile parse q
+    check machine oracle o s = ok (value test w) ∧
+      ∃ r, interpret machine oracle o s 110580000000000#u64 = ok (value test w,r) ∧
+        r.val + cost test w = cap := by
+  have e := machineExact machine oracle o w relate sim s _ init cap 110580000000000#u64 rfl
+  dsimp only
+  constructor
+  · unfold check
+    rw [e]
+    exact (checked w profile parse q).1
+  · rw [e]
+    exact (checked w profile parse q).2
+
+end
+
 theorem skipSpec (pos off : Usize) :
     skip false pos off = ok none ∧
       (if pos.val ≤ off.val then

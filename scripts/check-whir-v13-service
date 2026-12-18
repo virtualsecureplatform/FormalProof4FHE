@@ -48,7 +48,8 @@ def main():
     for required in ("simulate", "conservation", "sameEvent", "security", "lifetime",
                      "setupExact", "packetExact", "matchesClaim", "roundtrip", "packedValid",
                      "interpretExact", "checked", "driverExact", "reuseRange",
-                     "innerContexts", "groupRootExact", "rootsExact", "merkleExact", "liftLeaf", "plainLeaf", "shapes", "switched",
+                     "innerContexts", "groupRootExact", "rootsExact", "merkleExact",
+                     "machineExact", "machineChecked", "liftLeaf", "plainLeaf", "shapes", "switched",
                      "markExact", "borrowExact", "commandBudget", "commitmentCosts"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
