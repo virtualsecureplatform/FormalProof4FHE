@@ -59,35 +59,36 @@ def ScalarCanonical : Option ScalarValue → Prop
   | none => True
   | some v => v.words.val.length = 4 ∧ ∀ x ∈ v.words.val, x.val < goldilocksModulus
 
-private inductive ScalarRel : ScalarReplay → OracleProgram.Program ScalarAnswer → Prop
-  | done {s x} (step : scalarCollector.step s = ok (.Done x)) (valid : ScalarCanonical x) :
-      ScalarRel s (.pure (scalarAnswer x))
+private inductive ScalarRel (post : ℕ) : ScalarReplay → OracleProgram.Program ScalarAnswer → Prop
+  | done {s x} (step : scalarCollector.step s = ok (.Done x)) (valid : ScalarCanonical x)
+      (length : ∀ y, x = some y → y.input.val.length = post) :
+      ScalarRel post s (.pure (scalarAnswer x))
   | ask {s n p} (next : Input → OracleProgram.Program ScalarAnswer)
       (step : scalarCollector.step s = ok (.Need s n))
       (query : collector.step p = ok (.Need p n.val))
       (back : ∀ a, collector.resume p a = ok (next a))
       (advance : Vec U8 → ScalarReplay)
       (go : ∀ v : Vec U8, v.val.length = n.val → scalarCollector.resume s v = ok (advance v))
-      (tail : ∀ v : Vec U8, v.val.length = n.val → ScalarRel (advance v) (next (octets v.val))) :
-      ScalarRel s p
+      (tail : ∀ v : Vec U8, v.val.length = n.val → ScalarRel post (advance v) (next (octets v.val))) :
+      ScalarRel post s p
 
-private theorem scalarAsk {s n p} (next : Input → OracleProgram.Program ScalarAnswer)
+private theorem scalarAsk {post : ℕ} {s n p} (next : Input → OracleProgram.Program ScalarAnswer)
       (step : scalarCollector.step s = ok (.Need s n))
       (query : collector.step p = ok (.Need p n.val))
       (back : ∀ a, collector.resume p a = ok (next a))
       (resume : ∀ v : Vec U8, v.val.length = n.val →
-        ∃ t, scalarCollector.resume s v = ok t ∧ ScalarRel t (next (octets v.val))) :
-      ScalarRel s p := by
+        ∃ t, scalarCollector.resume s v = ok t ∧ ScalarRel post t (next (octets v.val))) :
+      ScalarRel post s p := by
   let _ : Nonempty ScalarReplay := ⟨s⟩
   choose! advance go tail using resume
   exact .ask next step query back advance go tail
 
-private theorem scalarView (repr : Option ScalarValue → ScalarAnswer)
+private theorem scalarView (post : ℕ) (repr : Option ScalarValue → ScalarAnswer)
     (agree : ∀ x, ScalarCanonical x → repr x = scalarAnswer x) :
-    CollectorView (projectLog scalarCollector repr) ScalarRel := by
+    CollectorView (projectLog scalarCollector repr) (ScalarRel post) := by
   intro s p rel
   cases rel with
-  | @done s x step valid =>
+  | @done s x step valid _ =>
     dsimp only at step
     exact .inl ⟨_,rfl,by simp only [projectLog,step,bind_tc_ok,agree x valid]⟩
   | ask next step query back advance go tail =>
@@ -95,12 +96,12 @@ private theorem scalarView (repr : Option ScalarValue → ScalarAnswer)
     exact .inr ⟨_,_,next,by simp only [projectLog,step,bind_tc_ok],query,back,fun v h =>
       ⟨_,go v h,tail v h⟩⟩
 
-private def ScalarValid (s : ScalarState) (st : State) (pr : Digest) (n : ℕ) :=
+private def ScalarValid (post : ℕ) (s : ScalarState) (st : State) (pr : Digest) (n : ℕ) :=
   ValidDraw s.reads st n ∧ octets s.label.val = st.phase.label ∧
   st.phase.pending.profile = pr ∧ s.words.val.map UScalar.val = st.values ∧
   s.words.val.length + st.remaining = 4 ∧
   (∀ x ∈ s.words.val, x.val < goldilocksModulus) ∧
-  s.reads.message.val.length + s.label.val.length + 97 ≤ Usize.max
+  s.reads.message.val.length + s.label.val.length + 97 = post ∧ post ≤ Usize.max
 
 private def returned (pr : Digest) : NativeFieldVector.Status → OracleProgram.Program ScalarAnswer
   | .suspended _ => .pure none
@@ -109,11 +110,11 @@ private def returned (pr : Digest) : NativeFieldVector.Status → OracleProgram.
 
 open ScalarReplay.Insts (V13_kernelCollectorUsizeVecU8OptionScalarValue)
 
-private theorem scalarAdvance (s : ScalarState) (st : State) (pr : Digest) (n : ℕ)
-    (rep : ScalarValid s st pr (n+1)) (more : st.remaining ≠ 0)
+private theorem scalarAdvance {post : ℕ} (s : ScalarState) (st : State) (pr : Digest) (n : ℕ)
+    (rep : ScalarValid post s st pr (n+1)) (more : st.remaining ≠ 0)
     (v : Vec U8) (len : v.val.length = 8) :
     ∃ t, scalarCollector.resume (.Trial s) v = ok (.Trial t) ∧
-      ScalarValid t (advanceDraw st (octets v.val)) pr n := by
+      ScalarValid post t (advanceDraw st (octets v.val)) pr n := by
   obtain ⟨valid,label,profile,words,count,canonical,fit⟩ := rep
   obtain ⟨reads,go,rep⟩ := goldAdvance s.reads st n valid more v len
   have hr : s.reads.remaining ≠ 0#usize := fun h => more (valid.2.2.1.symm.trans (congrArg UScalar.val h))
@@ -153,9 +154,9 @@ private theorem scalarAdvance (s : ScalarState) (st : State) (pr : Digest) (n : 
       CanonicalTranscriptSampler.prepend,CanonicalTranscriptSampler.paused,same]
     exact ⟨label,profile,words,count,canonical,fit⟩
 
-private theorem scalarEnd (s : ScalarState) (st : State) (pr : Digest) (n : ℕ)
-    (rep : ScalarValid s st pr n) (done : st.remaining = 0) :
-    ScalarRel (.Trial s) (OracleProgram.bind (finalize st) (returned pr)) := by
+private theorem scalarEnd {post : ℕ} (s : ScalarState) (st : State) (pr : Digest) (n : ℕ)
+    (rep : ScalarValid post s st pr n) (done : st.remaining = 0) :
+    ScalarRel post (.Trial s) (OracleProgram.bind (finalize st) (returned pr)) := by
   obtain ⟨valid,label,profile,words,count,canonical,fit⟩ := rep
   have zero : s.reads.remaining = 0#usize := UScalar.eq_of_val_eq (valid.2.2.1.trans done)
   simp only [finalize,done,↓reduceIte,NativeTranscriptProgram.finishField,
@@ -171,22 +172,28 @@ private theorem scalarEnd (s : ScalarState) (st : State) (pr : Digest) (n : ℕ)
   intro digest size
   have width : Vec.len digest = 64#usize := UScalar.eq_of_val_eq size
   obtain ⟨z,run,eq⟩ := goldFinish s.reads.message (Vec.deref s.label) (Vec.deref digest)
-    s.reads.offset size fit
+    s.reads.offset size (fit.1.trans_le fit.2)
   change octets z.val = octets s.reads.message.val ++ TranscriptFrame.encode
     ⟨5,octets s.label.val,littleEndian 16 s.reads.offset.val ++ octets digest.val⟩ at eq
+  have length : z.val.length = post := by
+    have h := congrArg List.length eq
+    simp only [octets,List.length_map,List.length_append,TranscriptFrame.encode_length,
+      TranscriptFrame.littleEndian_length] at h
+    change digest.val.length = 64 at size
+    omega
   rw [valid.1,label,valid.2.1] at eq
   refine ⟨.Complete ⟨z,s.words⟩,?_,?_⟩
   · simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.resume,
       width,↓reduceIte,run,bind_tc_ok]
-  have result := ScalarRel.done (s := .Complete ⟨z,s.words⟩) (x := some ⟨z,s.words⟩) rfl
-    (show ScalarCanonical (some ⟨z,s.words⟩) from ⟨by change s.words.val.length = 4; omega,canonical⟩)
+  have result := ScalarRel.done (post := post) (s := .Complete ⟨z,s.words⟩) (x := some ⟨z,s.words⟩) rfl
+    (show ScalarCanonical (some ⟨z,s.words⟩) from ⟨by change s.words.val.length = 4; omega,canonical⟩) (by intro y h; cases h; exact length)
   simp only [scalarAnswer,words,eq] at result
   simp only [returned,WhirForkExecution.guard,absorb,profile,↓reduceIte]
   exact result
 
-private theorem scalarDrive (n : ℕ) (s : ScalarState) (st : State) (pr : Digest)
-    (rep : ScalarValid s st pr n) :
-    ScalarRel (.Trial s) (OracleProgram.bind (drive goldilocksModulus n st) (returned pr)) := by
+private theorem scalarDrive {post : ℕ} (n : ℕ) (s : ScalarState) (st : State) (pr : Digest)
+    (rep : ScalarValid post s st pr n) :
+    ScalarRel post (.Trial s) (OracleProgram.bind (drive goldilocksModulus n st) (returned pr)) := by
   induction n generalizing s st with
   | zero =>
     rw [drive,collect,OracleProgram.bind]
@@ -196,7 +203,7 @@ private theorem scalarDrive (n : ℕ) (s : ScalarState) (st : State) (pr : Diges
       fun h => done (rep.1.2.2.1.symm.trans (congrArg UScalar.val h))
     have stop : s.reads.fuel = 0#usize := UScalar.eq_of_val_eq rep.1.2.2.2.1
     rw [finalize,ite_eq_right done,OracleProgram.bind,returned]
-    refine ScalarRel.done (x := none) ?_ True.intro
+    refine ScalarRel.done (x := none) ?_ True.intro (by intros; contradiction)
     simp only [V13_kernelCollectorUsizeVecU8OptionScalarValue.step,more,stop,↓reduceIte]
   | succ n ih =>
     by_cases done : st.remaining = 0
@@ -224,7 +231,7 @@ private theorem scalarInit (v label : Vec U8) (fuel : Usize) (pr : Digest)
     (fit : v.val.length + 2 * label.val.length + 1296 ≤ Usize.max)
     (space : 34 + 8 * fuel.val ≤ Usize.max) :
     ∃ r, scalar_replay v descriptor label fuel = ok (some r) ∧
-      ScalarRel r (WhirForkExecution.scalar pr fuel.val (octets label.val) (octets v.val)) := by
+      ScalarRel (v.val.length + 2 * label.val.length + 1296) r (WhirForkExecution.scalar pr fuel.val (octets label.val) (octets v.val)) := by
   obtain ⟨a,ha,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec
     (x := core.num.Usize.MAX) (y := 1296#usize) (by change 1296 ≤ Usize.max; omega))
   change a.val = Usize.max - 1296 at va
@@ -260,16 +267,16 @@ private theorem scalarInit (v label : Vec U8) (fuel : Usize) (pr : Digest)
   simp only [goldPhase,absorb,← prepared,List.length_append,TranscriptFrame.encode_length,
     TranscriptFrame.littleEndian_length,octets,List.length_map] at zsize
   change z.val.length = w.val.length + (17 + label.val.length + (16+8)) at zsize
-  have valid : ScalarValid s st pr fuel.val := by
-    refine ⟨⟨message,rfl,rfl,rfl,?_⟩,rfl,rfl,rfl,rfl,?_,?_⟩
+  have valid : ScalarValid (v.val.length + 2 * label.val.length + 1296) s st pr fuel.val := by
+    refine ⟨⟨message,rfl,rfl,rfl,?_⟩,rfl,rfl,rfl,rfl,?_,?_,fit⟩
     · change 0 + 8 * fuel.val ≤ _; omega
     · intro x hx; cases hx
-    · change z.val.length + label.val.length + 97 ≤ _; omega
+    · change z.val.length + label.val.length + 97 = _; omega
   refine ⟨.Begin s,?_,?_⟩
   · change emit_block v descriptor = ok w at run
     simp only [scalar_replay,ha,hb,hc,hd,he,hf,small,room,bound,↓reduceIte,run,pending,bind_tc_ok]
     rfl
-  · change ScalarRel _ (.start st.phase.pending.input
+  · change ScalarRel _ _ (.start st.phase.pending.input
       (OracleProgram.bind (drive goldilocksModulus fuel.val st) (returned pr)))
     refine scalarAsk (n := 0#usize)
       (fun _ => OracleProgram.bind (drive goldilocksModulus fuel.val st) (returned pr))
@@ -313,7 +320,7 @@ theorem scalarValueReplay {B : Type} (v label : Vec U8) (fuel : Usize) (pr : Dig
     (by change v.val.length + label.val.length + 1199 ≤ _; omega) space
   have bound := phaseWork model bs (fun xs _ => xs)
   rw [recordingWork] at bound
-  let view := scalarView scalarAnswer (by intros; rfl)
+  let view := scalarView (v.val.length + 2 * label.val.length + 1296) scalarAnswer (by intros; rfl)
   obtain ⟨_,_,total,_⟩ := payloadWork _ alloc _ view reliable mem s pub suffix roots rs bs opened
     buf r _ rel b
   rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened] at total
@@ -326,9 +333,9 @@ theorem scalarValueReplay {B : Type} (v label : Vec U8) (fuel : Usize) (pr : Dig
       subst out
       classical
       let checked := fun y => if ScalarCanonical y then scalarAnswer y else none
-      have check := scalarView checked (by intro y h; exact ite_eq_left h)
+      have check := scalarView (v.val.length + 2 * label.val.length + 1296) checked (by intro y h; exact ite_eq_left h)
       have agree (repr : Option ScalarValue → ScalarAnswer)
-          (correct : CollectorView (projectLog scalarCollector repr) ScalarRel) :
+          (correct : CollectorView (projectLog scalarCollector repr) (ScalarRel (v.val.length + 2 * label.val.length + 1296))) :
           localRun (WhirForkExecution.scalar pr fuel.val (octets label.val) (octets v.val)) bs b =
             ok (some (repr x),left) := by
         have run := payloadOutcome _ alloc _ correct reliable mem s pub suffix roots rs bs opened
