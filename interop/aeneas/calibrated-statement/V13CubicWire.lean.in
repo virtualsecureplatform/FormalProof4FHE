@@ -1,0 +1,49 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open WhirGoldFour (K)
+open WhirOtp (Memory)
+open WhirGateLayout (Circuit)
+open WhirGateCubic (Vec)
+open WhirGateMessages (message claim)
+open WhirPbsWord (memory)
+open lift_budget
+noncomputable section
+
+variable {n m : ℕ} (c : Circuit n m 11) (a : Memory) (r : Vec 11)
+    (rho : K) (z : Vec 11)
+
+/-- The unmasked input to the Rust step uses only earlier challenges. -/
+def positiveInput (i : Fin 11) := gatePositive (message c a (memory c a) r 0 z i)
+
+theorem positiveInputCausal (other : Vec 11) (i : Fin 11) (same : ∀ j < i, z j = other j) :
+    positiveInput c a r z i = positiveInput c a r other i := by
+  unfold positiveInput
+  rw [WhirGateMessages.causal _ _ _ _ _ z other i same]
+
+def runningGateClaim (j : ℕ) := bankCell (claim c a (memory c a) r rho z j)
+
+def CubicWire (polys : Fin 11 → WhirGateWire.Four) :=
+  let aux := bankMemory a 32768#usize
+  ∃ gm : Usize, gm.val = c.gm ∧
+    lanes.gate_initial aux gm (bankCell rho) = ok (some (runningGateClaim c a r rho z 0)) ∧
+    ∀ i : Fin 11, ∃ (round : Usize) (p : Square), round.val = i.val ∧
+      lanes.gate_message aux gm round (bankCell rho) (runningGateClaim c a r rho z i.val)
+        (positiveInput c a r z i) = ok (some p) ∧
+      (arrayRep 4#usize scalarRep).read p = polys i ∧
+      lanes.gate_next p (bankCell (z i)) = ok (runningGateClaim c a r rho z (i.val+1))
+
+theorem cubicBatch (lin : K) :
+    CubicWire c a r rho z (WhirHonestBatch.batch c a lin r rho z).polys := by
+  have cap : c.gm + 136 ≤ 32264 := c.allocation
+  have lim : 32768 < 2 ^ UScalarTy.Usize.numBits := (32768#usize).bv.toFin.isLt
+  let gm := Usize.ofNatCore c.gm (by omega)
+  have off : gm.val = c.gm := by simp only [gm,Usize.ofNatCore_val_eq]
+  refine ⟨gm,off,(gateInitialExact a _ gm c r rho z (histogramMemory _) off).1,?_⟩
+  intro i
+  let round := Usize.ofNatCore i.val (by omega)
+  have idx : round.val = i.val := by simp only [round,Usize.ofNatCore_val_eq]
+  exact ⟨round,_,idx,gateMessageExact c a (memory c a) r rho z i _ gm round (histogramMemory _) off idx,
+    sentWire _,gateNextExact c a (memory c a) r rho z i⟩
+
+end
+end v13_kernel
