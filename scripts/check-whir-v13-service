@@ -141,7 +141,8 @@ def main():
                      "lastStride", "mobiusBlock", "mobiusExact", "meteredExact",
                      "differenceCosts", "differenceBudget", "transformedExact",
                      "zeroExtendExact", "fftCellExact", "stagedLiftExact", "stagedPlainExact",
-                     "preparedExact", "runRowExact", "rowOutputExact",
+                     "preparedExact", "countedFFTExact", "runRowExact", "rowOutputExact",
+                     "treeBitsFit", "treeChargeBound", "packetChargeBound", "butterflyBudget",
                      "allTreesExact", "bufferedPacketExact"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")

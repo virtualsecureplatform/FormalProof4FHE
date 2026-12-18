@@ -3272,8 +3272,76 @@ theorem preparedExact {d n : ℕ} (fit : d ≤ n) (bits : n ≤ 20)
       Option.getD_some,Mobius.decode]
   · rw [ite_eq_right lt,dite_eq_right lt]
 
+/-- Dense radix-2 butterfly slots. Copy, fill and twiddle operations are separate. -/
+def denseSlots : ℕ → ℕ
+  | 0 => 0
+  | n+1 => 2 * denseSlots n + 2^n
+
+section RowMeter
+open CachedFFT
+open ConcreteNTTGoldCache (Valid)
+open NTTButterfly (outputIndex flatTransform square_primitive negacyclic_evaluation)
+open SparseFFT (pad low high goldPair)
+open DomainRoot (square)
+
+/-- Charge only the overlapping pairs at an extracted sparse split.
+The odd native transform and a fallback reserve full dense schedules. -/
+noncomputable def countedFFT (choose : ℕ → CachedFFT.Kernel) (schedule : CachedFFT.Schedule) :
+    (n : ℕ) → ConcreteNTTGoldCache.State → U64 → Slice GoldWord → Usize → Result ((MatrixFold.Cube n → NativeFields.Goldilocks) × ℕ)
+  | 0, _, _, s, m => ok ((fun _ => pad goldValue 0 0 m.val s 0),0)
+  | n+1, before, w, s, m => do
+    let plan ← DomainRoot.selectPlan (readPlan before) s.len w
+    match plan with
+    | none => ok (DIF.fallback (n+1) (DomainRoot.value w) (pad goldValue 0 (n+1) m.val s),denseSlots (n+1))
+    | some (t,after) =>
+      let (live,u,v) ← SparseFFT.execute (low s (2^n)) (high s (2^n)) m 0 goldPair
+      let odd := storedOdd (choose n) n t v
+      let next ← square w
+      let (even,cost) ← countedFFT choose schedule n (refresh schedule n after) next u live
+      ok ((fun cell => if cell.1 then odd (outputIndex n cell.2) else even cell.2),
+        (m.val - 2^n) + denseSlots n + cost)
+
+theorem countedFFTExact (choose : ℕ → CachedFFT.Kernel) (schedule : CachedFFT.Schedule) (n : ℕ) (before : ConcreteNTTGoldCache.State) (valid : Valid before)
+    (w : U64) (root : IsPrimitiveRoot (DomainRoot.value w) (2^n))
+    (s : Slice GoldWord) (m : Usize) (size : s.val.length = 2^n) (fit : m.val ≤ s.val.length) :
+    ∃ cost, countedFFT choose schedule n before w s m =
+      ok (NTTButterfly.transform n 1 (DomainRoot.value w) (pad goldValue 0 n m.val s),cost) ∧
+      cost ≤ denseSlots n := by
+  induction n generalizing before w s m with
+  | zero =>
+    exact ⟨0,rfl,le_rfl⟩
+  | succ n ih =>
+    have call := DomainRoot.selectPlan_exact (readPlan before) s.len (n+1) size w
+    rw [countedFFT]
+    cases h : DomainRoot.selected (readPlan before) (n+1) w with
+    | none =>
+      rw [h] at call
+      refine ⟨_,?_,le_rfl⟩
+      simp only [call,bind_tc_ok,DIF.fallback_exact]
+    | some p =>
+      rcases p with ⟨t,after⟩
+      rw [h] at call
+      obtain ⟨post,built,same⟩ := selected before valid n s.len size w t after call
+      obtain ⟨live,u,v,exec,vm,lu,lv,even,odd⟩ :=
+        SparseFFT.stage goldValue 0 goldPair SparseFFT.gold_law n s m size fit
+      have meaning := stored_odd (choose n) n t built w same root v lv
+      obtain ⟨next,es,vs⟩ := DomainRoot.gold_squares w
+      obtain ⟨cost,child,bound⟩ := ih _ (refresh_valid schedule n after post) next (by rw [vs]; exact square_primitive root) u live lu (by omega)
+      refine ⟨(m.val - 2^n) + denseSlots n + cost,?_,?_⟩
+      case refine_2 =>
+        rw [size,pow_succ] at fit
+        rw [denseSlots]
+        omega
+      simp only [call,bind_tc_ok,exec,es,child,vs,meaning,even,odd,← negacyclic_evaluation n _ root]
+      congr 2
+      funext cell
+      rcases cell with ⟨bit,tail⟩
+      cases bit <;> simp [NTTButterfly.transform,flatTransform]
+
+end RowMeter
+
 def runRow (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
-    (a : ℕ → Goldilocks) : Result (Fin (2^n) → Goldilocks) := do
+    (a : ℕ → Goldilocks) : Result ((Fin (2^n) → Goldilocks) × ℕ) := do
   let input := rowInput d a
   let len := (packedCoeffs (fit.trans bits) input).len
   let v ← visit_monomial_stages (StagedFFT.visit (2^d)) len input
@@ -3281,11 +3349,12 @@ def runRow (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
   let w ← whir_square_n (BuiltinFn _ _) (encodeWord goldilocksTop)
     (wordIndex (32-n) (by omega)) DomainRoot.square
   let s ← SparseFFT.copy coeff (freshRow bits) 0#usize coeff.len
-  let out ← CachedFFT.run backend.choose backend.refresh n backend.cache w s coeff.len
-  ok (fun i => out ((NTTButterfly.outputIndex n).symm i))
+  let (out,cost) ← countedFFT backend.choose backend.refresh n backend.cache w s coeff.len
+  ok ((fun i => out ((NTTButterfly.outputIndex n).symm i)),cost)
 
 theorem runRowExact (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
-    (a : ℕ → Goldilocks) : runRow backend d n fit bits a = ok (fftCell d n a) := by
+    (a : ℕ → Goldilocks) : ∃ cost, runRow backend d n fit bits a = ok (fftCell d n a,cost) ∧
+      cost ≤ denseSlots n := by
   let input := rowInput d a
   let len := (packedCoeffs (fit.trans bits) input).len
   obtain ⟨v,stages,meaning⟩ := Mobius.driver _ Mobius.decode (StagedFFT.applies (2^d))
@@ -3305,13 +3374,14 @@ theorem runRowExact (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n
       (by rw [← Nat.pow_add,Nat.sub_add_cancel (by omega : n ≤ 32)])
   obtain ⟨data,copy,size,pad⟩ := preparedExact fit bits v
   have le : 2^d ≤ 2^n := Nat.pow_le_pow_right (by decide) fit
-  have result := CachedFFT.run_exact backend.choose backend.refresh n _ backend.valid
+  obtain ⟨cost,result,bound⟩ := countedFFTExact backend.choose backend.refresh n _ backend.valid
     w root data coeff.len size (by omega)
   rw [eq,pad,meaning] at result
   unfold len input at stages
+  refine ⟨cost,?_,bound⟩
   unfold coeff at result
   simp only [runRow,stages,whir_square_n,sq,copy,result,bind_tc_ok]
-  apply congrArg Result.ok
+  congr 2
   funext idx
   simp only [fftCell,meteredExact,DIF.fallback_exact]
 
@@ -3320,12 +3390,71 @@ branch is unreachable by runRowExact. -/
 def rowOutput (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
     (a : ℕ → Goldilocks) : Fin (2^n) → Goldilocks :=
   match runRow backend d n fit bits a with
-  | .ok v => v
+  | .ok v => v.1
   | _ => 0
 
 theorem rowOutputExact (backend : FFTBackend) (d n : ℕ) (fit : d ≤ n) (bits : n ≤ 20)
     (a : ℕ → Goldilocks) : rowOutput backend d n fit bits a = fftCell d n a := by
-  rw [rowOutput,runRowExact]
+  obtain ⟨_,eq,_⟩ := runRowExact backend d n fit bits a
+  rw [rowOutput,eq]
+
+/-- Rows and cache choices may vary independently on each installation. -/
+structure RowBatch where
+  dispatch : FFTDispatch
+  input : Tree → ℕ → ℕ → Goldilocks
+
+def treeBits (k : Tree) := Nat.log2 (2^(dimensions k).1 * (dimensions k).2.2.1)
+
+theorem treeBitsFit (k : Tree) : treeBits k ≤ 20 := by
+  cases k <;> decide +kernel
+
+def rowCharge (b : RowBatch) (k : Tree) (i : ℕ) :=
+  let n := treeBits k
+  match runRow (b.dispatch k i) (n-2) n (Nat.sub_le _ _) (treeBitsFit k) (b.input k i) with
+  | .ok v => v.2
+  | _ => 0
+
+def treeCharge (b : RowBatch) (k : Tree) :=
+  ∑ i ∈ Finset.range (dimensions k).2.1, rowCharge b k i
+
+def treeLimit (k : Tree) := (dimensions k).2.1 * denseSlots (treeBits k)
+
+theorem treeChargeBound (b : RowBatch) (k : Tree) : treeCharge b k ≤ treeLimit k := by
+  unfold treeCharge treeLimit
+  calc
+    _ ≤ ∑ _i ∈ Finset.range (dimensions k).2.1, denseSlots (treeBits k) := by
+      apply Finset.sum_le_sum
+      intro i _
+      obtain ⟨cost,eq,bound⟩ := runRowExact (b.dispatch k i) (treeBits k - 2) (treeBits k)
+        (Nat.sub_le _ _) (treeBitsFit k) (b.input k i)
+      simpa only [rowCharge,eq] using bound
+    _ = _ := by simp
+
+def packetCharge (b : RowBatch) :=
+  treeCharge b .Witness + treeCharge b .Flags + treeCharge b .Coefficients + treeCharge b .Borrows
+
+theorem packetChargeBound (b : RowBatch) : packetCharge b ≤ 945156096 := by
+  have lim : treeLimit .Witness + treeLimit .Flags + treeLimit .Coefficients +
+      treeLimit .Borrows = 945156096 := by decide +kernel
+  rw [← lim]
+  exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (treeChargeBound b _) (treeChargeBound b _))
+    (treeChargeBound b _)) (treeChargeBound b _)
+
+theorem butterflyBudget {n : ℕ} {S : Type} (t : Trusted) (pads : Fin n → Pads)
+    (z : Realization n) (d : Registry n) (u : World) (m : Machine n S) (fuel : ℕ) (s : S) (W : ℕ)
+    (paid : bill (run t pads z u m fuel s d).trace ≤ W) (keys : RowBatch) (b : ℕ → RowBatch) :
+    treeCharge keys .Blind + treeCharge keys .Switch +
+      (∑ i ∈ Finset.range (total installs (run t pads z u m fuel s d).trace), packetCharge (b i)) ≤
+      1007325184 + 945156096 * min (vacant d) (W/2) := by
+  apply Nat.add_le_add
+  · have lim : treeLimit .Blind + treeLimit .Switch = 1007325184 := by decide +kernel
+    rw [← lim]
+    exact Nat.add_le_add (treeChargeBound keys _) (treeChargeBound keys _)
+  · have raw := (rowBudget t pads z d u m fuel s W paid).1
+    rw [(rowVolume _).1] at raw
+    refine le_trans (Finset.sum_le_sum (fun i _ => packetChargeBound (b i))) ?_
+    rw [Finset.sum_const,Finset.card_range,smul_eq_mul]
+    omega
 
 variable (dispatch : FFTDispatch)
 def stagedLift {n : ℕ} (tree : Tree) (w : World) (ctx : Digest) (v : Values n) :=
