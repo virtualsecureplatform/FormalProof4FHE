@@ -2145,3 +2145,123 @@ theorem scalarSound (t : Trusted) (a : Pads) (p : Pair) (u : Slot) (s : Salt)
 
 end
 end v13_kernel
+
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Byte Input World)
+open WhirDynamicScript (Salt Slot)
+open WhirDynamicLocal (Packet)
+open WhirConcreteV13ClassicalDomain (Raw session)
+open WhirConcreteV13Protocol (Pair Pads job)
+open WhirConcreteV13Profile (config)
+open WhirHonestNativePublic (Trusted)
+open WhirHonestStreamDesign (Request)
+open WhirHonestStreamPrice (cap)
+open WhirConcreteV13ClassicalMachine (Receipt)
+open WhirConcreteV13ClassicalCost (work charge)
+open scoped Classical
+noncomputable section
+
+open NativeFields (goldilocksModulus)
+open WhirConcreteV13Key (Key)
+variable {tab : ConcreteNTTGoldTable.Table} (built : ConcreteNTTGoldTable.newTable 10 = .created tab)
+
+section
+variable {A R : Type} (stepper : RotationRound R A) (env : R) (f : A → Fin 728 → A)
+    (refines : ∀ (i : Usize) (hi : i.val < 728) (a : A),
+      stepper.advance env i a = ok (f a ⟨i.val,hi⟩))
+
+def remaining (i : Usize) (n : ℕ) (h : i.val + n = 728) : List (Fin 728) :=
+  List.ofFn fun k : Fin n => ⟨i.val + k.val,by omega⟩
+
+include refines in
+theorem controlsLoop (n : ℕ) (i : Usize) (a : A) (h : i.val + n = 728) :
+    blind_rounds_loop stepper env a i = ok ((remaining i n h).foldl f a) := by
+  induction n generalizing i a with
+  | zero =>
+    have ge : ¬ i < 728#usize := by change ¬ i.val < 728; omega
+    unfold blind_rounds_loop
+    rw [loop]
+    simp only [blind_rounds_loop.body,ite_eq_right ge,remaining,List.ofFn_zero,List.foldl_nil]
+  | succ n ih =>
+    have lt : i.val < 728 := by omega
+    have yes : i < 728#usize := lt
+    obtain ⟨j,next,run⟩ := inc i (by omega)
+    have hn : j.val + n = 728 := by omega
+    have tail : remaining i (n+1) h = ⟨i.val,lt⟩ :: remaining j n hn := by
+      unfold remaining
+      rw [List.ofFn_succ]
+      apply congrArg (List.cons (⟨i.val,lt⟩ : Fin 728))
+      apply congrArg List.ofFn
+      funext k
+      apply Fin.ext
+      dsimp only [Fin.val_succ]
+      omega
+    rw [tail,List.foldl_cons]
+    unfold blind_rounds_loop
+    rw [loop]
+    simp only [blind_rounds_loop.body,ite_eq_left yes,refines i lt,bind_tc_ok,run]
+    exact ih j _ hn
+
+include refines in
+theorem controlsExact (a : A) :
+    blind_rounds stepper env a = ok ((List.finRange 728).foldl f a) := by
+  have h : (0#usize).val + 728 = 728 := rfl
+  have schedule : remaining 0#usize 728 h = List.finRange 728 := by
+    unfold remaining List.finRange
+    apply congrArg List.ofFn
+    funext k
+    exact Fin.ext (Nat.zero_add k.val)
+  rw [← schedule]
+  exact controlsLoop stepper env f refines 728 _ a h
+end
+
+/-- Ghost counter for the extracted control loop. Each interpreted callback
+performs one scalar external product and updates both ciphertext halves. -/
+def countedRound (key : Key) (p : Pair) (a : Acc × ℕ) (i : Fin 728) : Acc × ℕ :=
+  (accumulatorStep built key p a.1 i, a.2 + 1)
+
+def rounds : RotationRound (Key × Pair) (Acc × ℕ) where
+  advance env i a :=
+    if h : i.val < 728 then ok (countedRound built env.1 env.2 a ⟨i.val,h⟩)
+    else ok a
+
+theorem countControls (key : Key) (p : Pair) (a : Acc × ℕ) (is : List (Fin 728)) :
+    is.foldl (countedRound built key p) a =
+      (is.foldl (accumulatorStep built key p) a.1, a.2 + is.length) := by
+  induction is generalizing a with
+  | nil => rfl
+  | cons i rest ih =>
+    rw [List.foldl_cons,ih,List.foldl_cons,List.length_cons]
+    simp only [countedRound]
+    congr 1
+    omega
+
+def runPBS (key : Key) (p : Pair) : Result (NativePublic.Ciphertext goldilocksModulus 728 × ℕ) := do
+  let (acc,n) ← blind_rounds (rounds built) (key,p) (startAcc (p.1.body + p.2.body),0)
+  ok (finalExtract built key.switching acc,n)
+
+theorem runPBSExact (key : Key) (p : Pair) :
+    runPBS built key p = ok (CanonicalPBS.evaluate 8 5 1 (by decide) key p,728) := by
+  have eq := controlsExact (rounds built) (key,p) (countedRound built key p)
+    (fun i hi a => by simp only [rounds,dite_eq_left hi])
+    (startAcc (p.1.body + p.2.body),0)
+  simp only [countControls,List.length_finRange,Nat.zero_add] at eq
+  unfold runPBS
+  rw [eq,bind_tc_ok]
+  exact congrArg (fun c => ok (c,728)) (scalarPBSExact built key p)
+
+/-- Schedule of the cached-key implementation. The four counts are key
+forward transforms, per-evaluation digit transforms, inverse transforms
+and coefficientwise multiply-adds. WHIR encoding is separate. -/
+def transformWork (n : ℕ) :=
+  let rows := 16*n + 13
+  (2*rows, rows, 2*(n+1), 2*1024*rows)
+
+theorem transformBudget (key : Key) (p : Pair) :
+    ∃ n, runPBS built key p = ok (CanonicalPBS.evaluate 8 5 1 (by decide) key p,n) ∧
+      transformWork n = (23322,11661,1458,23881728) :=
+  ⟨728,runPBSExact built key p,rfl⟩
+
+end
+end v13_kernel

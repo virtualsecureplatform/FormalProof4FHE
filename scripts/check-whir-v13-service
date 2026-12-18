@@ -56,7 +56,8 @@ def main():
                      "issueOnce", "slotsConserved", "capacity", "staticSender", "staticAdmission",
                      "honestRoundtrip", "staticComplete", "staticChecked", "rotateExact",
                      "gadgetExact", "initialExact", "blindProductExact", "switchProductExact",
-                     "planExists", "scalarPBSExact", "evaluateKeyExact", "scalarSound"):
+                     "planExists", "scalarPBSExact", "evaluateKeyExact", "scalarSound",
+                     "controlsExact", "runPBSExact", "transformBudget"):
         if "v13_kernel." + required not in names:
             raise SystemExit(f"Missing theorem {required}")
     target = out / "ServiceProof.lean"
