@@ -1,0 +1,268 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirGoldFour (K)
+open WhirForkExecution (scalar)
+open Aeneas.Std.alloc.vec (Vec)
+open ScalarChain.Insts (V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64)
+noncomputable section
+variable {P : Type}
+
+/-- Each continuation sees the newly reconstructed field element. -/
+inductive DrawTree where
+  | done
+  | ask (extra label : Input) (next : K → DrawTree)
+
+def drawProgram (pr : Digest) (fuel : ℕ) :
+    DrawTree → Input → List K → OracleProgram.Program FoldAnswer
+  | .done, pre, xs => .pure (some (pre,xs))
+  | .ask extra label next, pre, xs =>
+    OracleProgram.bind (scalar pr fuel label (pre ++ extra)) fun
+      | none => .pure none
+      | some (post,x) => drawProgram pr fuel (next x) post (xs ++ [x])
+
+def coordinates (row : Vec U64) :=
+  TypedFieldRequest.scalarValue WhirGoldFour.basis (row.val.map UScalar.val)
+
+def rowValid (row : Vec U64) :=
+  row.val.length = 4 ∧ ∀ x ∈ row.val, x.val < NativeFields.goldilocksModulus
+
+/-- The Rust plan must match on every canonical history reachable from here.
+Byte and command counts are fixed across branches, while labels and frames
+may depend on the accepted words. -/
+inductive DrawModel (m : DrawPlan P) :
+    P → Vec (Vec U64) → DrawTree → ℕ → ℕ → Prop
+  | done {s xs} (stop : m.next s (Vec.deref xs) = ok none) :
+      DrawModel m s xs .done 0 0
+  | ask {s t xs extra label tail n bytes}
+      (step : m.next s (Vec.deref xs) = ok (some (t,extra,label)))
+      (go : ∀ row : Vec U64, rowValid row → ∀ ys : Vec (Vec U64), ys.val = xs.val ++ [row] →
+        DrawModel m t ys (tail (coordinates row)) n bytes) :
+      DrawModel m s xs (.ask (octets extra.val) (octets label.val) tail) (n+1)
+        (extra.val.length + 1296 + 2 * label.val.length + bytes)
+
+private def chainValid (target : ℕ × ℕ) (c : ChainCursor P) (post n bytes extra : ℕ) :=
+  octets c.descriptor.val = scalarPrefix ∧ 34 + 8 * c.fuel.val ≤ Usize.max ∧
+  post + bytes ≤ Usize.max ∧ c.words.val.length + n + extra ≤ Usize.max ∧
+  post + bytes = target.1 ∧ c.words.val.length + n + extra = target.2 ∧ canonicalRows c.words
+
+private def chainTail (pr : Digest) (c : ChainCursor P) (tail : K → DrawTree) :
+    ScalarAnswer → OracleProgram.Program FoldAnswer
+  | none => .pure none
+  | some (post,x) => drawProgram pr c.fuel.val (tail x) post (foldWords c.words ++ [x])
+
+private def nextModel (m : DrawPlan P) (c : ChainCursor P) (tail : K → DrawTree) (n bytes : ℕ) :=
+  ∀ row : Vec U64, rowValid row → ∀ ys : Vec (Vec U64), ys.val = c.words.val ++ [row] →
+    DrawModel m c.plan ys (tail (coordinates row)) n bytes
+
+private inductive ChainRel (m : DrawPlan P) (target : ℕ × ℕ) (pr : Digest) :
+    ScalarChain P → OracleProgram.Program FoldAnswer → Prop
+  | start {c : ChainCursor P} {v : Vec U8} {tree n bytes}
+      (valid : chainValid target c v.val.length n bytes 0)
+      (model : DrawModel m c.plan c.words tree n bytes) :
+      ChainRel m target pr (.Start c v)
+        (drawProgram pr c.fuel.val tree (octets v.val) (foldWords c.words))
+  | active {c : ChainCursor P} {post n bytes tail r p}
+      (valid : chainValid target c post n bytes 1)
+      (model : nextModel m c tail n bytes) (rel : ScalarRel post r p) :
+      ChainRel m target pr (.Active c r) (OracleProgram.bind p (chainTail pr c tail))
+
+abbrev chainCollector (m : DrawPlan P) := V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64 m
+private abbrev ChainStep (m : DrawPlan P) (target : ℕ × ℕ) (repr : FoldRaw → FoldAnswer) (pr : Digest) :=
+  CollectorStep (projectLog (chainCollector m) repr) (ChainRel m target pr)
+
+variable {m : DrawPlan P} {target : ℕ × ℕ} {repr : FoldRaw → FoldAnswer}
+
+private theorem chainIssue (pr : Digest) (c : ChainCursor P) {post n bytes tail}
+    (valid : chainValid target c post n bytes 1) (model : nextModel m c tail n bytes)
+    (r : ScalarReplay) (p : OracleProgram.Program ScalarAnswer)
+    (s : ScalarChain P) (w : Usize) (next : Input → OracleProgram.Program ScalarAnswer)
+    (step : (chainCollector m).step s = ok (.Need (.Active c r) w))
+    (query : collector.step p = ok (.Need p w.val))
+    (back : ∀ a, collector.resume p a = ok (next a))
+    (advance : Vec U8 → ScalarReplay)
+    (go : ∀ v : Vec U8, v.val.length = w.val → scalarCollector.resume r v = ok (advance v))
+    (rest : ∀ v : Vec U8, v.val.length = w.val → ScalarRel post (advance v) (next (octets v.val))) :
+    ChainStep m target repr pr s (OracleProgram.bind p (chainTail pr c tail)) := by
+  obtain ⟨ask,resume⟩ := collectorBind p _ next (chainTail pr c tail) query back
+  dsimp only at step
+  refine .inr ⟨.Active c r,w,fun a => OracleProgram.bind (next a) (chainTail pr c tail),
+    by simp only [projectLog,step,bind_tc_ok],ask,resume,?_⟩
+  intro v len
+  have run := go v len
+  dsimp only at run
+  exact ⟨_,by simp only [projectLog,V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64.resume,
+    run,bind_tc_ok],.active valid model (rest v len)⟩
+
+private theorem chainFirst (pr : Digest) (c : ChainCursor P) {post n bytes tail}
+    (valid : chainValid target c post n bytes 1) (model : nextModel m c tail n bytes)
+    (r : ScalarReplay) (p : OracleProgram.Program ScalarAnswer)
+    (s : ScalarChain P) (step : (chainCollector m).step s = ok (.Need (.Active c r) 0#usize))
+    (start : collector.step p = ok (.Need p 0)) (rel : ScalarRel post r p) :
+    ChainStep m target repr pr s (OracleProgram.bind p (chainTail pr c tail)) := by
+  cases rel with
+  | done => cases start
+  | @ask _ w _ next _ query back advance go rest =>
+    have eq : w = 0#usize := UScalar.eq_of_val_eq
+      (ReplayStep.Need.inj (Result.ok.inj (query.symm.trans start))).2
+    subst w
+    exact chainIssue pr c valid model r _ s _ next step query back advance go rest
+
+private theorem chainBegin (pr : Digest)
+    (agree : ∀ x, FoldShape target x → repr x = foldAnswer x)
+    (c : ChainCursor P) (v : Vec U8) {tree n bytes}
+    (valid : chainValid target c v.val.length n bytes 0)
+    (model : DrawModel m c.plan c.words tree n bytes)
+    (s : ScalarChain P) (step : (chainCollector m).step s = begin_chain m c v) :
+    ChainStep m target repr pr s
+      (drawProgram pr c.fuel.val tree (octets v.val) (foldWords c.words)) := by
+  obtain ⟨prefixEq,space,fit,room,total,rows,canon⟩ := valid
+  cases model with
+  | done stop =>
+    dsimp only at step
+    have eq := agree (some (v,c.words)) ⟨by omega,by omega,canon⟩
+    exact .inl ⟨_,rfl,by simp only [projectLog,step,begin_chain,stop,bind_tc_ok,eq]; rfl⟩
+  | @ask _ t _ extra label tail n bytes ask go =>
+    obtain ⟨a,sub,va,_⟩ := WP.spec_imp_exists (Usize.sub_spec
+      (x := core.num.Usize.MAX) (y := Vec.len v) (by change v.val.length ≤ Usize.max; omega))
+    change a.val = Usize.max - v.val.length at va
+    have safe : ¬ Vec.len extra > a := by change ¬ extra.val.length > a.val; omega
+    obtain ⟨w,add,eq⟩ := appendCursor v (Vec.deref extra)
+      (by change v.val.length + extra.val.length ≤ _; omega)
+    change w.val = v.val ++ extra.val at eq
+    have width := congrArg List.length eq
+    rw [List.length_append] at width
+    obtain ⟨draw,init,rel⟩ := scalarInit w label c.fuel pr c.descriptor prefixEq (by omega) space
+    let d := { c with plan := t }
+    have next : chainValid target d (w.val.length + 2 * label.val.length + 1296) n bytes 1 :=
+      ⟨prefixEq,space,by omega,by dsimp only [d]; omega,by omega,by dsimp only [d]; omega,canon⟩
+    have run : (chainCollector m).step s = ok (.Need (.Active d draw) 0#usize) := by
+      rw [step]
+      simp only [begin_chain,ask,bind_tc_ok,sub,safe,↓reduceIte,add,init,d]
+    rw [show octets w.val = octets v.val ++ octets extra.val by rw [eq]; exact List.map_append] at rel
+    rw [drawProgram]
+    exact chainFirst pr d next (show nextModel m d tail n bytes from go) draw _ s run rfl rel
+
+private theorem chainView (pr : Digest) (agree : ∀ x, FoldShape target x → repr x = foldAnswer x) :
+    CollectorView (projectLog (chainCollector m) repr) (ChainRel m target pr) := by
+  intro s p rel
+  cases rel with
+  | start valid model => exact chainBegin pr agree _ _ valid model _ rfl
+  | @active c post n bytes tail r p valid model scalarRel =>
+    cases scalarRel with
+    | ask next step query back advance go rest =>
+      refine chainIssue pr c valid model r p _ _ next ?_ query back advance go rest
+      dsimp only at step
+      simp only [V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64.step,step,bind_tc_ok]
+    | @done _ x step good length =>
+      dsimp only at step
+      cases x with
+      | none =>
+        exact .inl ⟨none,rfl,by
+          simp only [projectLog,V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64.step,
+            step,bind_tc_ok,agree none True.intro]; rfl⟩
+      | some value =>
+        obtain ⟨prefixEq,space,fit,room,total,rows,canon⟩ := valid
+        obtain ⟨words,push,eq⟩ := WP.spec_imp_exists (Vec.push_spec c.words value.words (by omega))
+        let d := { c with words }
+        have ok : chainValid target d value.input.val.length n bytes 0 :=
+          ⟨prefixEq,space,by rw [length value rfl]; exact fit,by
+            dsimp only [d]; rw [eq,List.length_append,List.length_singleton]; omega,
+            by rw [length value rfl]; exact total,
+            by dsimp only [d]; rw [eq,List.length_append,List.length_singleton]; omega,by
+              intro row h
+              change row ∈ words.val at h
+              rw [eq] at h
+              rcases List.mem_append.mp h with old|new
+              · exact canon row old
+              · obtain rfl := List.mem_singleton.mp new
+                exact good⟩
+        have run : (chainCollector m).step (.Active c r) = begin_chain m d value.input := by
+          simp only [V13_kernelCollectorUsizeVecU8OptionPairVecU8VecVecU64.step,
+            step,push,bind_tc_ok,d]
+        have h := chainBegin pr agree d value.input ok (model value.words good words eq) _ run
+        simp only [d,foldWords,eq,List.map_append,List.map_cons,List.map_nil] at h
+        exact h
+
+inductive DrawDepth : DrawTree → ℕ → Prop
+  | done : DrawDepth .done 0
+  | ask {extra label tail n} (all : ∀ k, DrawDepth (tail k) n) :
+      DrawDepth (.ask extra label tail) (n+1)
+
+theorem drawWork (pr : Digest) (fuel : ℕ) {tree : DrawTree} {n : ℕ}
+    (depth : DrawDepth tree n) (pre bs : Input) (xs : List K) :
+    replayWork (drawProgram pr fuel tree pre xs) bs ≤ n * (fuel + 3) := by
+  induction depth generalizing pre bs xs with
+  | done => rw [drawProgram,replayWork]; exact Nat.zero_le _
+  | @ask extra label tail n _ ih =>
+    rw [drawProgram,Nat.succ_mul,Nat.add_comm (n * _)]
+    refine Nat.le_trans (replayBindBound _ _ _ (n * (fuel + 3)) ?_)
+      (Nat.add_le_add_right (scalarWorkBound pr fuel label (pre ++ extra) bs) _)
+    intro out rest
+    cases out with
+    | none => exact Nat.zero_le _
+    | some pair => exact ih _ _ _ _
+
+/-- The transcript and previous words flow through the whole chain.
+Only the plan-specific choice of labels and extra frames is a premise. -/
+theorem drawReplay {B : Type} (pr : Digest) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (v : Vec U8) (fuel : Usize)
+    (plan : P) (tree : DrawTree) (n bytes : ℕ)
+    (model : DrawModel m plan (Vec.new _) tree n bytes) (depth : DrawDepth tree n)
+    (fit : v.val.length + bytes ≤ Usize.max) (room : n ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max)
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B) (b : U64) :
+    let p := drawProgram pr fuel.val tree (octets v.val) []
+    ∃ r out left, scalar_chain m descriptor v fuel plan = ok r ∧
+      replay_payload (chainCollector m) alloc suffix buf r b = ok (out,left) ∧
+      (∀ x, out = some x → FoldShape (v.val.length + bytes,n) x) ∧
+      left.val ≤ b.val ∧ b.val - left.val ≤ n * (fuel.val + 3) ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map foldAnswer,left) ∧
+        left.val = b.val - replayWork p bs) := by
+  let target := (v.val.length + bytes,n)
+  let c : ChainCursor P := ⟨descriptor,fuel,plan,Vec.new _⟩
+  let r := ScalarChain.Start c v
+  have rel : ChainRel m target pr r (drawProgram pr fuel.val tree (octets v.val) []) :=
+    .start (c := c) (v := v) ⟨prefixEq,space,fit,by change 0+n+0 ≤ _; omega,rfl,
+      by change 0+n+0 = n; omega,by intro x hx; cases hx⟩ model
+  have view := chainView (m := m) (target := target) (repr := foldAnswer) pr (by intros; rfl)
+  obtain ⟨_,_,total,_⟩ := payloadWork _ alloc _ view reliable mem s pub suffix roots rs
+    bs opened buf r _ rel b
+  rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened] at total
+  cases hit : replay_payload (chainCollector m) alloc suffix buf r b with
+  | fail e | div => rw [hit] at total; cases total
+  | ok pair =>
+    obtain ⟨out,left⟩ := pair
+    have run := payloadOutcome _ alloc _ view reliable mem s pub suffix roots rs
+      bs opened buf r _ rel b
+    rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened,hit] at run
+    refine ⟨r,out,left,rfl,hit,?_,monitoredDebits foldAnswer _ bs reliable b left out _
+      (drawWork pr fuel.val depth (octets v.val) bs []) run⟩
+    intro x hx
+    subst out
+    classical
+    let checked := fun y => if FoldShape target y then foldAnswer y else none
+    have check := chainView (m := m) (target := target) (repr := checked) pr (by intro y h; exact ite_eq_left h)
+    have other := payloadOutcome _ alloc _ check reliable mem s pub suffix roots rs bs opened
+      buf r _ rel b
+    rw [projectedReplay _ _ alloc s pub suffix roots rs bs opened,hit] at other
+    rcases run with a|⟨_,_,bad,_⟩
+    · rcases other with b'|⟨_,_,bad,_⟩
+      · have eq : checked x = foldAnswer x :=
+          Option.some.inj (Prod.mk.inj (Result.ok.inj (b'.trans a.symm))).1
+        change FoldShape target x
+        by_contra no
+        dsimp only [checked] at eq
+        rw [ite_eq_right no] at eq
+        cases x with
+        | none => exact no True.intro
+        | some => cases eq
+      · cases bad
+    · cases bad
+
+end
+end v13_kernel

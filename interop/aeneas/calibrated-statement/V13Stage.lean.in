@@ -1,0 +1,249 @@
+namespace v13_kernel
+open FormalProof4FHE.HasteBoots
+open InputIndexedOracle (Input)
+open NativeRootMessage (Digest)
+open WhirGoldFour (K)
+open WhirForkExecution (Series scalar)
+open WhirStageExecution (coefficients Trace)
+open WhirStageWire (Shape rows crosses)
+open WhirGamma (firstTag secondTag)
+open WhirRowSearch (multiLabel)
+open WhirLiftPhysical (tag)
+open WhirStageTrial (betaTag)
+open StagePlan.Insts (V13_kernelDrawPlan)
+open Aeneas.Std.alloc.vec (Vec)
+noncomputable section
+
+def stageRows : ℕ → Input → Input → DrawTree
+  | 0, middle, suffix => .ask (middle ++ suffix) firstTag (fun _ =>
+      .ask [] secondTag (fun _ => .done))
+  | n+1, middle, suffix => .ask middle multiLabel (fun _ => stageRows n [] suffix)
+
+def stageTree (row cross middle suffix : Input) (n : ℕ) : DrawTree :=
+  .ask row tag (fun _ => .ask cross betaTag (fun _ => stageRows n middle suffix))
+
+theorem stageDepth (row cross middle suffix : Input) (n : ℕ) :
+    DrawDepth (stageTree row cross middle suffix n) (n+4) := by
+  refine .ask fun _ => .ask fun _ => ?_
+  induction n generalizing middle with
+  | zero => exact .ask fun _ => .ask fun _ => .done
+  | succ n ih => exact .ask fun _ => ih []
+
+private theorem fixedDraw (plan next : StagePlan) (xs : Vec (Vec U64))
+    (extra : Vec U8) (label : Input) (tail : DrawTree) (n bytes : ℕ)
+    (issue : ∃ v, V13_kernelDrawPlan.next plan (Vec.deref xs) = ok (some (next,extra,v)) ∧
+      octets v.val = label)
+    (rest : ∀ ys, DrawModel V13_kernelDrawPlan next ys tail n bytes) :
+    DrawModel V13_kernelDrawPlan plan xs (.ask (octets extra.val) label (fun _ => tail)) (n+1)
+      (extra.val.length + 1296 + 2 * label.length + bytes) := by
+  obtain ⟨v,run,rfl⟩ := issue
+  rw [show (octets v.val).length = v.val.length by rw [octets,List.length_map]]
+  exact .ask run (fun _ _ ys _ => rest ys)
+
+private theorem emitTag {n : Usize} (a : Array U8 n) (name : Input)
+    (eq : octets a.val = name) (plan : StagePlan) (extra : Vec U8) :
+    ∃ v, (do let label ← emit_block (Vec.new U8) a
+             ok (some (plan,extra,label))) = ok (some (plan,extra,v)) ∧ octets v.val = name := by
+  obtain ⟨v,run,bytes⟩ := (emitBlockExact a).2 (Vec.new U8)
+    (by change 0 + n.val ≤ Usize.max; scalar_tac)
+  change emit_block (Vec.new U8) a = ok v at run
+  exact ⟨v,by rw [run]; rfl,bytes.trans eq⟩
+
+private theorem secondPlan (xs : Vec (Vec U64)) :
+    DrawModel V13_kernelDrawPlan .Second xs (.ask [] secondTag (fun _ => .done)) 1 1362 := by
+  have len : secondTag.length = 33 := by decide +kernel
+  rw [show 1362 = (Vec.new U8).val.length + 1296 + 2 * secondTag.length + 0 by rw [len]; rfl]
+  refine fixedDraw .Second .Done xs (Vec.new U8) secondTag .done 0 0 ?_ (fun _ => .done rfl)
+  simp only [V13_kernelDrawPlan.next]
+  apply emitTag
+  decide +kernel
+
+private theorem stageRowsModel (middle suffix : Vec U8) (r : ℕ)
+    (space : middle.val.length + suffix.val.length ≤ Usize.max)
+    (k : Usize) (eq : k.val = r) (xs : Vec (Vec U64)) :
+    DrawModel V13_kernelDrawPlan (.Rows middle suffix k) xs
+      (stageRows r (octets middle.val) (octets suffix.val)) (r+2)
+      (middle.val.length + suffix.val.length + 2708 + 1356*r) := by
+  induction r generalizing k xs middle with
+  | zero =>
+    have zero : k = 0#usize := UScalar.eq_of_val_eq eq
+    obtain ⟨w,add,join⟩ := appendCursor middle (Vec.deref suffix) space
+    change w.val = middle.val ++ suffix.val at join
+    have bytes : octets w.val = octets middle.val ++ octets suffix.val := by
+      rw [join]; exact List.map_append
+    rw [stageRows,← bytes,show middle.val.length + suffix.val.length + 2708 + 1356*0 =
+      w.val.length + 1296 + 2 * firstTag.length + 1362 by
+        rw [join,List.length_append,show firstTag.length = 25 by decide +kernel]]
+    refine fixedDraw _ .Second xs w firstTag _ 1 1362 ?_ secondPlan
+    simp only [V13_kernelDrawPlan.next,zero,↓reduceIte,add,bind_tc_ok]
+    apply emitTag
+    decide +kernel
+  | succ r ih =>
+    have ne : k ≠ 0#usize := fun h => by rw [h] at eq; change 0 = _ at eq; omega
+    obtain ⟨d,dec,sub,_⟩ := WP.spec_imp_exists (Usize.sub_spec (x := k) (y := 1#usize)
+      (by change 1 ≤ k.val; omega))
+    change d.val = k.val - 1 at sub
+    let empty := Vec.new U8
+    have len : empty.val.length = 0 := rfl
+    rw [stageRows,show middle.val.length + suffix.val.length + 2708 + 1356*(r+1) =
+      middle.val.length + 1296 + 2 * multiLabel.length +
+        (empty.val.length + suffix.val.length + 2708 + 1356*r) by
+          rw [len,show multiLabel.length = 30 by decide +kernel]; omega]
+    refine fixedDraw _ (.Rows empty suffix d) xs middle multiLabel _ (r+2) _ ?_
+      (ih empty (by omega) d (by omega))
+    simp only [V13_kernelDrawPlan.next,ne,↓reduceIte,dec,bind_tc_ok]
+    apply emitTag
+    decide +kernel
+
+private theorem betaPlan (cross middle suffix : Vec U8) (k : Usize)
+    (space : middle.val.length + suffix.val.length ≤ Usize.max) (xs : Vec (Vec U64)) :
+    DrawModel V13_kernelDrawPlan (.Beta cross middle suffix k) xs
+      (.ask (octets cross.val) betaTag (fun _ => stageRows k.val (octets middle.val)
+        (octets suffix.val))) (k.val+3)
+      (cross.val.length + middle.val.length + suffix.val.length + 4066 + 1356*k.val) := by
+  rw [show cross.val.length + middle.val.length + suffix.val.length + 4066 + 1356*k.val =
+    cross.val.length + 1296 + 2 * betaTag.length +
+      (middle.val.length + suffix.val.length + 2708 + 1356*k.val) by
+        rw [show betaTag.length = 31 by decide +kernel]; omega]
+  refine fixedDraw _ (.Rows middle suffix k) xs cross betaTag _ (k.val+2) _ ?_
+    (stageRowsModel middle suffix k.val space k rfl)
+  simp only [V13_kernelDrawPlan.next]
+  apply emitTag
+  decide +kernel
+
+private theorem stageModel (row cross middle suffix : Vec U8) (k : Usize)
+    (space : middle.val.length + suffix.val.length ≤ Usize.max) :
+    DrawModel V13_kernelDrawPlan (.Gamma row cross middle suffix k) (Vec.new _)
+      (stageTree (octets row.val) (octets cross.val) (octets middle.val) (octets suffix.val) k.val)
+      (k.val+4)
+      (row.val.length + cross.val.length + middle.val.length + suffix.val.length + 5418 + 1356*k.val) := by
+  unfold stageTree
+  rw [show row.val.length + cross.val.length + middle.val.length + suffix.val.length + 5418 + 1356*k.val =
+    row.val.length + 1296 + 2 * tag.length +
+      (cross.val.length + middle.val.length + suffix.val.length + 4066 + 1356*k.val) by
+        rw [show tag.length = 28 by decide +kernel]; omega]
+  refine fixedDraw _ (.Beta cross middle suffix k) _ row tag _ (k.val+3) _ ?_
+    (betaPlan cross middle suffix k space)
+  simp only [V13_kernelDrawPlan.next]
+  apply emitTag
+  decide +kernel
+
+def stageAnswer {n : ℕ} : Option (Trace n) → OracleProgram.Program FoldAnswer
+  | none => .pure none
+  | some t => .pure (some (t.second.1,
+      t.gamma.2 :: t.beta.2 :: (List.ofFn t.fold.xs ++ [t.first.2,t.second.2])))
+
+private def deepResult (pr : Digest) (fuel : ℕ) (suffix : Input) (xs : List K)
+    {n : ℕ} : Option (Series n) → OracleProgram.Program FoldAnswer
+  | none => .pure none
+  | some t => OracleProgram.bind (scalar pr fuel firstTag (t.post ++ suffix)) fun
+    | none => .pure none
+    | some x => OracleProgram.bind (scalar pr fuel secondTag x.1) fun
+      | none => .pure none
+      | some y => .pure (some (y.1,xs ++ List.ofFn t.xs ++ [x.2,y.2]))
+
+private theorem rowsExact (pr : Digest) (fuel n : ℕ) (middle suffix pre : Input) (xs : List K) :
+    OracleProgram.bind (coefficients pr fuel n (pre ++ middle)) (deepResult pr fuel suffix xs) =
+      drawProgram pr fuel (stageRows n middle suffix) pre xs := by
+  induction n generalizing middle pre xs with
+  | zero =>
+    simp only [coefficients,stageRows,drawProgram,OracleProgram.bind,deepResult,
+      List.append_assoc,List.append_nil,List.ofFn_zero,List.singleton_append]
+    congr 1
+    funext a
+    cases a with
+    | none => rfl
+    | some x =>
+      dsimp only
+      congr 1
+      funext y
+      cases y <;> rfl
+  | succ n ih =>
+    rw [coefficients,WhirForkExecution.next,seqAssoc,stageRows,drawProgram]
+    congr 1
+    funext a
+    cases a with
+    | none => rfl
+    | some x =>
+      dsimp only
+      have h := ih [] x.1 (xs ++ [x.2])
+      rw [List.append_nil] at h
+      rw [WhirForkExecution.next,seqAssoc,← h]
+      congr 1
+      funext t
+      cases t with
+      | none => rfl
+      | some t =>
+        simp only [OracleProgram.bind,deepResult,List.ofFn_succ,Fin.cons_zero,Fin.cons_succ,
+          List.append_assoc,List.singleton_append]
+
+theorem stageProgramExact (pr : Digest) (fuel n : ℕ) {sh : Shape} (head : Input)
+    (values : (rows sh).Val) (cross : (crosses sh).Val) (middle suffix : Input) :
+    OracleProgram.bind (WhirStageExecution.run (sh := sh) pr fuel head values cross middle suffix n)
+      stageAnswer = drawProgram pr fuel
+        (stageTree (WhirStageWire.rowFrame sh values) (WhirStageWire.crossFrame sh cross) middle suffix n) head [] := by
+  rw [WhirStageExecution.run,WhirForkExecution.next,seqAssoc,stageTree,drawProgram]
+  congr 1
+  funext a
+  cases a with
+  | none => rfl
+  | some a =>
+    dsimp only
+    rw [WhirForkExecution.next,seqAssoc,drawProgram]
+    congr 1
+    funext b
+    cases b with
+    | none => rfl
+    | some b =>
+      dsimp only
+      rw [WhirForkExecution.next,seqAssoc,← rowsExact]
+      congr 1
+      funext t
+      cases t with
+      | none => rfl
+      | some t =>
+        dsimp only
+        rw [WhirForkExecution.next,seqAssoc,deepResult]
+        congr 1
+        funext x
+        cases x with
+        | none => rfl
+        | some x =>
+          dsimp only
+          rw [WhirForkExecution.next,seqAssoc]
+          congr 1
+          funext y
+          cases y <;> rfl
+
+theorem stageReplay {B : Type} {sh : Shape} (pr : Digest) (descriptor : Array U8 1158#usize)
+    (prefixEq : octets descriptor.val = scalarPrefix) (v : Vec U8) (fuel : Usize)
+    (row cross middle tail : Vec U8) (k : Usize)
+    (values : (rows sh).Val) (data : (crosses sh).Val)
+    (rowEq : octets row.val = WhirStageWire.rowFrame sh values)
+    (crossEq : octets cross.val = WhirStageWire.crossFrame sh data)
+    (fit : v.val.length + (row.val.length + cross.val.length + middle.val.length +
+      tail.val.length + 5418 + 1356*k.val) ≤ Usize.max)
+    (space : 34 + 8 * fuel.val ≤ Usize.max)
+    (alloc : AnswerBuffer B) (reliable : Bool) (mem : Reservations alloc reliable)
+    (s pub suffix : Slice U8) (roots : RootArray) (rs : WhirHonestFourRoots.Roots)
+    (bs : Input) (opened : Opened s pub suffix roots rs bs) (buf : B) (b : U64) :
+    let p := OracleProgram.bind (WhirStageExecution.run (sh := sh) pr fuel.val (octets v.val)
+      values data (octets middle.val) (octets tail.val) k.val) stageAnswer
+    let bytes := row.val.length + cross.val.length + middle.val.length +
+      tail.val.length + 5418 + 1356*k.val
+    ∃ r out left, scalar_chain V13_kernelDrawPlan descriptor v fuel
+        (.Gamma row cross middle tail k) = ok r ∧
+      replay_payload (chainCollector V13_kernelDrawPlan) alloc suffix buf r b = ok (out,left) ∧
+      (∀ x, out = some x → FoldShape (v.val.length + bytes,k.val+4) x) ∧
+      left.val ≤ b.val ∧ b.val - left.val ≤ (k.val+4) * (fuel.val + 3) ∧
+      (reliable = true ∨ out ≠ none →
+        localRun p bs b = ok (out.map foldAnswer,left) ∧
+        left.val = b.val - replayWork p bs) := by
+  dsimp only
+  rw [stageProgramExact,← rowEq,← crossEq]
+  exact drawReplay pr descriptor prefixEq v fuel _ _ _ _
+    (stageModel row cross middle tail k (by omega)) (stageDepth _ _ _ _ _) fit (by omega)
+    space alloc reliable mem s pub suffix roots rs bs opened buf b
+
+end
+end v13_kernel
