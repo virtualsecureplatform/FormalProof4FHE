@@ -19,7 +19,7 @@ open WhirMultiService (work)
 open OracleProgram (Program)
 open scoped Classical
 noncomputable section
-open WhirDynamicLocal (publish outage decoder)
+open WhirDynamicLocal (publish outage decoder packet Packet)
 open WhirDynamicScript
 open WhirMultiInteraction (Budget)
 open WhirMultiFeedback (check)
@@ -40,7 +40,7 @@ variable (t : Trusted) (c : Context)
 
 def decideReply (u : Slot) : Entry → Op → Reply
   | _, .query r tag p => bytes (value p (view (u.2 r) tag))
-  | none, .register j _ => issued u.1 (publish t c j (u.2 u.1).1)
+  | none, .register j _ => issued u.1 (packet t c j (u.2 u.1).1)
   | some _, .register _ _ => invalid
   | none, .submit _ => invalid
   | some (j,s,p), .submit a =>
@@ -49,7 +49,7 @@ def decideReply (u : Slot) : Entry → Op → Reply
     else bit false
 
 def advance : Entry → Op → Reply → Entry
-  | none, .register j _, .inr (.inl (s,p)) => some (j,s,p)
+  | none, .register j _, .inr (.inl (s,p)) => some (j,s,p.1)
   | e, _, _ => e
 
 def emit (e : Entry) (op : Op) (f : Reply → Script) : Script :=
@@ -88,9 +88,9 @@ theorem observed (e : Entry) (op : Op) :
     | none =>
       exact WhirMultiObserve.bind (f := fun w : Realization n => (w i).1)
         (fun s => m.fst (measurableSet_singleton s))
-        (g := fun s w => issued s (publish t c j ((w i).2 s).1))
-        fun s => WhirMultiObserve.map (f := fun w : Realization n => publish t c j ((w i).2 s).1)
-          (fun p => ((measurable_pi_apply s).comp m.snd).fst (WhirDynamicLocal.seen t c j p))
+        (g := fun s w => issued s (packet t c j ((w i).2 s).1))
+        fun s => WhirMultiObserve.map (f := fun w : Realization n => packet t c j ((w i).2 s).1)
+          (fun p => ((measurable_pi_apply s).comp m.snd).fst (WhirDynamicLocal.visible t c j p))
           (issued s)
   | submit a =>
     rcases e with _|⟨j,s,p⟩

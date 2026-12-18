@@ -18,7 +18,7 @@ open WhirMultiService (work)
 open OracleProgram (Program)
 open scoped Classical
 noncomputable section
-open WhirDynamicLocal (publish outage decoder)
+open WhirDynamicLocal (publish outage decoder packet Packet)
 open WhirDynamicScript
 open WhirMultiInteraction (Budget)
 open WhirMultiFeedback (check)
@@ -96,13 +96,13 @@ theorem early (h : Family a) (k : ℕ) :
     | register j plan =>
       refine ⟨?_,by simp [predicted]⟩
       have ms := (measurable_pi_apply s).comp mz
-      refine branch (f := fun w => publish t c j (z w s).1)
-        (fun p => ms.fst (WhirDynamicLocal.seen t c j p))
-        (fun p w => outage t c j p (plan s p) (z w s).2 ∨
-          after s (z w) (decoder t c j p) (f (issued s p) w) (work W)) ?_
+      refine branch (f := fun w => packet t c j (z w s).1)
+        (fun p => ms.fst (WhirDynamicLocal.visible t c j p))
+        (fun p w => outage t c j p.1 (plan s p) (z w s).2 ∨
+          after s (z w) (decoder t c j p.1) (f (issued s p) w) (work W)) ?_
       intro p
       apply MeasurableSet.union _ (later mz s _ (sub _) _)
-      by_cases ok : good t j.x j.y p
+      by_cases ok : good t j.x j.y p.1
       · simp only [ok,not_true_eq_false,false_or]
         exact ms.snd (measurableSet_toMeasurable law _)
       · simp [ok]; exact MeasurableSet.univ

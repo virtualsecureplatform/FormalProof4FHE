@@ -18,7 +18,7 @@ open WhirMultiService (work)
 open OracleProgram (Program)
 open scoped Classical
 noncomputable section
-open WhirDynamicLocal (publish outage decoder)
+open WhirDynamicLocal (publish outage decoder packet Packet)
 open WhirDynamicScript
 open WhirMultiInteraction (Budget)
 open WhirMultiFeedback (check)
@@ -40,7 +40,7 @@ pair which gets a positive answer whenever this decoder is revisited. -/
 def serves (j : Job) (plan : Plan) :=
   let p := publish t c j (u.2 u.1).1
   let w := (u.2 u.1).2
-  let a := plan u.1 p
+  let a := plan u.1 (packet t c j (u.2 u.1).1)
   let d := value a w
   cost a w ≤ 2^46 →
     ∃ h : good t j.x j.y p, ∃ q, send t j.x j.y p.2.2.1 p.2.2.2

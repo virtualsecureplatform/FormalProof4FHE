@@ -18,7 +18,7 @@ open WhirMultiService (work)
 open OracleProgram (Program)
 open scoped Classical
 noncomputable section
-open WhirDynamicLocal (publish outage decoder)
+open WhirDynamicLocal (publish outage decoder packet Packet)
 open WhirDynamicScript
 open WhirMultiInteraction (Budget)
 open WhirMultiFeedback (check)
@@ -42,7 +42,7 @@ on the selector is the prior-query limit of the native completeness theorem. -/
 def fault : Entry → Op → Prop
   | none, .register j plan =>
     let p := publish t c j (u.2 u.1).1
-    let a := plan u.1 p
+    let a := plan u.1 (packet t c j (u.2 u.1).1)
     cost a (u.2 u.1).2 ≤ 2^46 ∧ ¬ delivered t j c p a (u.2 u.1).2
   | some (j,s,p), .submit a =>
     decideReply t c u (some (j,s,p)) (.submit a) = bit true ∧

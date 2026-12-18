@@ -19,7 +19,7 @@ open WhirMultiService (work)
 open OracleProgram (Program)
 open scoped Classical
 noncomputable section
-open WhirDynamicLocal (publish outage decoder)
+open WhirDynamicLocal (publish outage decoder packet Packet)
 
 open WhirHonestStreamDesign (Request)
 open WhirMultiFeedback (check)
@@ -41,15 +41,15 @@ instance : IsProbabilityMeasure dist := by unfold dist; infer_instance
 theorem guess (s : Salt) : coins {s} = 1 / 2^256 := by
   rw [coins,uniformOn_univ,Measure.count_singleton,Fintype.card_fin,Nat.cast_pow,Nat.cast_ofNat]
 
-abbrev Plan := Salt → Public → Program Choice
+abbrev Plan := Salt → Packet → Program Choice
 inductive Op where
   | query (s : Salt) (tag : Bool) (p : Program Input)
   | register (j : Job) (plan : Plan)
   | submit (a : Request)
 
-abbrev Reply := Input ⊕ (Salt × Public) ⊕ Bool ⊕ Unit
+abbrev Reply := Input ⊕ (Salt × Packet) ⊕ Bool ⊕ Unit
 def bytes (x : Input) : Reply := .inl x
-def issued (s : Salt) (p : Public) : Reply := .inr (.inl (s,p))
+def issued (s : Salt) (p : Packet) : Reply := .inr (.inl (s,p))
 def bit (b : Bool) : Reply := .inr (.inr (.inl b))
 def invalid : Reply := .inr (.inr (.inr ()))
 
@@ -80,9 +80,9 @@ def before (z : Slot) (W : ℕ) : Script → ℕ → Prop
     0 < k ∧ (r = z.1 ∨ before z W (f (bytes (value p (view (z.2 r) tag)))) (k-1))
   | .step (.submit _) f, k => before z W (f invalid) k
   | .step (.register j plan) f, _ =>
-    let p := publish t c j (z.2 z.1).1
-    outage t c j p (plan z.1 p) (z.2 z.1).2 ∨
-      after z.1 z.2 (decoder t c j p) (f (issued z.1 p)) (work W)
+    let p := packet t c j (z.2 z.1).1
+    outage t c j p.1 (plan z.1 p) (z.2 z.1).2 ∨
+      after z.1 z.2 (decoder t c j p.1) (f (issued z.1 p)) (work W)
 
 end
 end FormalProof4FHE.HasteBoots.WhirDynamicScript

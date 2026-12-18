@@ -70,28 +70,50 @@ theorem deliver (p : Public) (plan : Program Choice) (w : World)
     (by by_contra h; exact ok (.inl h)) small
     (fun h => ok (.inr (subset_toMeasurable law _ h)))
 
-theorem localRisk (plan : Public → Program Choice) (attack : Public → Strategy) (W : ℕ) :
-    (law.prod law) {z | let p := publish t c j z.1
-                        let v := decoder t c j p
-                        outage t c j p (plan p) z.2 ∨
+
+abbrev Packet := Public × (Fin 23 → NativeRootMessage.Digest)
+
+def packet (w : World) : Packet :=
+  (publish t c j w,fun i =>
+    (WhirHonestNativeRegistry.main t j.x j.y w c.lc).commit ⟨i.val,by omega⟩)
+
+def roots (p : Packet) : WhirHonestNativeResult.Roots where
+  coefficients i := p.2 ⟨i.val,by omega⟩
+  inputs i := p.2 ⟨21+i.val,by omega⟩
+  accumulators i := p.2 ⟨17+i.val,by omega⟩
+
+theorem origin (w : World) : roots (packet t c j w) =
+    WhirHonestNativeRegistry.binding t j.x j.y w c.lc := rfl
+
+theorem visible : Seen (packet t c j) := by
+  refine WhirMultiObserve.pair (seen t c j) (WhirMultiObserve.array ?_)
+  intro i
+  simp only [WhirHonestNativeRegistry.main,WhirHonestNativeRegistry.group,
+    dite_eq_left (show i.val < 23 from i.isLt)]
+  exact WhirMultiRegistration.left _ _ _ _
+
+theorem localRisk (plan : Packet → Program Choice) (attack : Packet → Strategy) (W : ℕ) :
+    (law.prod law) {z | let p := packet t c j z.1
+                        let v := decoder t c j p.1
+                        outage t c j p.1 (plan p) z.2 ∨
                           succeeds v.profile v.parse z (attack p) (work W)} ≤
       ((W+2 : ℕ) : ENNReal) / 2^128 := by
-  let E := {z : Tape | z.2 ∈ exceptional t c j (publish t c j z.1) (plan (publish t c j z.1))}
+  let E := {z : Tape | z.2 ∈ exceptional t c j (packet t c j z.1).1 (plan (packet t c j z.1))}
   have m : MeasurableSet E :=
-    branch (f := fun z : Tape => publish t c j z.1) (fun p => measurable_fst (seen t c j p))
-      (fun p z => z.2 ∈ exceptional t c j p (plan p))
+    branch (f := fun z : Tape => packet t c j z.1) (fun p => measurable_fst (visible t c j p))
+      (fun p z => z.2 ∈ exceptional t c j p.1 (plan p))
       fun p => measurable_snd (measurableSet_toMeasurable law _)
   have le : (law.prod law) E ≤ 1 / 2^128 := by
     rw [Measure.prod_apply m]
     refine (lintegral_mono (g := fun _ => 1 / 2^128) ?_).trans (by simp)
     intro u
-    change law (toMeasurable law (loss t c j (publish t c j u) (plan (publish t c j u)))) ≤ 1 / 2^128
+    change law (toMeasurable law (loss t c j (packet t c j u).1 (plan (packet t c j u)))) ≤ 1 / 2^128
     rw [measure_toMeasurable]
     exact WhirMultiComplete.online ..
-  let F := WhirMultiCompose.failure (publish t c j) (good t j.x j.y)
-    (decoder t c j) attack (work W)
+  let F := WhirMultiCompose.failure (packet t c j) (fun p => good t j.x j.y p.1)
+    (fun p => decoder t c j p.1) attack (work W)
   have hf : (law.prod law) F ≤ ((W+1 : ℕ) : ENNReal) / 2^128 :=
-    WhirMultiCompose.joint _ _ _ _ (seen t c j) (risk t c j) _ (by omega)
+    WhirMultiCompose.joint _ _ _ _ (visible t c j) (risk t c j) _ (by omega)
       _ (WhirMultiService.down _) (by
         intro r parse s size
         exact (WhirMultiService.valid W r parse s size).trans
