@@ -2,7 +2,7 @@
 namespace v13_kernel
 open FormalProof4FHE.HasteBoots
 open InputIndexedOracle (Input)
-open WhirHonestDecoderWire (Header Body Roots Words front frame wordsCodec)
+open WhirHonestDecoderWire (Body Roots frame wordsCodec)
 open NativeGoldPbsSetupWire (bitsCodec configCodec switchingCodec rootsCodec)
 open NativePrefixCodec (usize)
 open TranscriptFrame (encodeMany sized littleEndian)
@@ -31,11 +31,11 @@ private theorem WordValues.bytes {xs ws} (h : WordValues xs ws) :
   rw [← h,List.flatMap_map]
   rfl
 
-def layoutLead (h : Header) : Input :=
-  encodeMany (front h) ++ [1] ++ sized WhirHonestDecoderWire.domain ++ littleEndian 8 38469 ++
+def layoutLead (h : WhirHonestDecoderWire.Header) : Input :=
+  encodeMany (WhirHonestDecoderWire.front h) ++ [1] ++ sized WhirHonestDecoderWire.domain ++ littleEndian 8 38469 ++
     [13,4] ++ configCodec.encode h.setup.config ++ [16]
 
-def layoutMiddle (h : Header) : Input :=
+def layoutMiddle (h : WhirHonestDecoderWire.Header) : Input :=
   List.ofFn h.setup.br.context ++ usize.encode h.setup.br.polynomialSize ++
     usize.encode h.setup.br.rounds ++ bitsCodec.encode h.setup.br.basisBits ++
     switchingCodec.encode h.setup.ks.config ++ List.ofFn h.setup.ks.context ++ [13]
@@ -48,10 +48,10 @@ variable (lead : Array U8 981#usize) (middle : Array U8 144#usize)
   (inputs : Array U64 1458#usize) (output : Array U64 729#usize)
   (accumulator : Array U64 2048#usize)
 
-variable (h : Header) (b : Body)
+variable (h : WhirHonestDecoderWire.Header) (b : Body)
 
 structure PublicValues : Prop where
-  preamble : (encodeMany (front h)).length = 884
+  preamble : (encodeMany (WhirHonestDecoderWire.front h)).length = 884
   leadEq : octets lead.val = layoutLead h
   middleEq : octets middle.val = layoutMiddle h
   contextsEq : octets contexts.val = rootsCodec.encode h.contexts
@@ -74,7 +74,7 @@ private theorem WordValues.size {xs ws} (h : WordValues xs ws) : ws.length = xs.
 private theorem payload
     (m : PublicValues lead middle contexts blind switch plan inputs output accumulator h b) :
     publicImage lead middle contexts blind switch plan inputs output accumulator =
-      encodeMany (front h) ++ [1] ++ sized WhirHonestDecoderWire.domain ++ littleEndian 8 38469 ++
+      encodeMany (WhirHonestDecoderWire.front h) ++ [1] ++ sized WhirHonestDecoderWire.domain ++ littleEndian 8 38469 ++
       (frame h b).message := by
   rw [publicImage,m.leadEq,m.middleEq,m.contextsEq,m.br.bytes,m.ks.bytes,
     m.left.bytes,m.right.bytes,m.result.bytes,m.coeff.bytes,m.sources.bytes,m.rows.bytes,m.finalRow.bytes]
@@ -137,7 +137,7 @@ private theorem payload
 theorem publicFramesExact
     (m : PublicValues lead middle contexts blind switch plan inputs output accumulator h b) :
     ∃ z, public_bytes lead middle contexts blind switch plan inputs output accumulator = ok z ∧
-      octets z.val = encodeMany (front h ++ [frame h b]) ∧ z.val.length = 39437 := by
+      octets z.val = encodeMany (WhirHonestDecoderWire.front h ++ [frame h b]) ∧ z.val.length = 39437 := by
   obtain ⟨z,run,bytes,len⟩ := publicBytesExact lead middle contexts blind switch plan inputs output accumulator
   rw [payload _ _ _ _ _ _ _ _ _ h b m] at bytes
   have count := congrArg List.length bytes
