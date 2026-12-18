@@ -273,6 +273,20 @@ private theorem shift_image (r : ℤ) (hr : r % 2048 ≠ 0) (z : Poly) :
     simp [shiftDiff_apply, rot_apply, value, basisZero, hp]
   · rw [shiftDiff_apply, shiftDiff_apply, map_sub, rot_rot, rot_rot, add_comm r]
 
+/-- One digit nonzero modulo four gives translations by eight. -/
+theorem mask_image_fine (d : Poly) (j : Index) (hj : d j % 4 ≠ 0)
+    (r : ℤ) (hr : r % 2048 ≠ 0) (z : Poly) :
+    ∃ u, Congr (shiftDiff r (mulPoly d u)) ((8:ℤ) • z) := by
+  obtain ⟨x, hx⟩ := shift_image r hr z
+  obtain ⟨u, hu⟩ := realize (fun y => mul_rot d y 1) (show (4:ℤ) ∣ 2^32 by decide)
+    basisZero j (by rw [mul_basis]; exact hj) x
+  refine ⟨u, fun i => ((hu.shifted r) i).trans ?_⟩
+  rw [map_zsmul, Pi.smul_apply, Pi.smul_apply, smul_eq_mul, smul_eq_mul]
+  have h := (hx i).mul_left 4
+  rw [Pi.smul_apply, smul_eq_mul, ← mul_assoc] at h
+  exact h
+
+
 /-- In the ring modulo 2^32 the image contains all multiples of 128.
 The constant accounts for a possible factor of 64 from the digit
 polynomial and a factor of 2 from the rotation difference. -/

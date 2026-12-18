@@ -36,7 +36,7 @@ if [[ $1 == --proof || $1 == --table-proof ]]; then
   export LEAN_PATH="$original_path"
   case "$(head -n 1 "$out/candidate.lean")" in
     *PBSStockExperiment) lake build FormalProof4FHE.TFHE.PBSStockExperiment >&2 ;;
-    *PBSGateCipher) lake build FormalProof4FHE.TFHE.PBSGateCipher >&2 ;;
+    *PBSTightGates) lake build FormalProof4FHE.TFHE.PBSTightGates >&2 ;;
     *PBSPairs) lake build FormalProof4FHE.TFHE.PBSPairs >&2 ;;
     *) lake build FormalProof4FHE.TFHE.PBSBatch FormalProof4FHE.TFHE.PBSTwiddles \
          FormalProof4FHE.TFHE.PBSNormal >&2 ;;

@@ -159,24 +159,30 @@ theorem move_ideal (a : AddressData stock) (i : RoundIdx) (old : Stored)
   rw [add_assoc, add_right_comm _ _ (mulPoly _ u j)]
   exact (hs.add_right _).add_left _
 
-/-- Choose just one nonzero row of the previous gadget decomposition.
-Its mask can shift the ideal difference in every coefficient at once.
-Only the two FFT component errors in that difference remain, each
-bounded by 17. The target k need not be the next active round. -/
-theorem advance_spreads (t : Twiddles) (s : Setup stock) (x : Errors stock)
-    (a : AddressData stock) (i k : RoundIdx) (old : Stored)
-    (hl : Live a i old) (hr : angle a k % 2048 ≠ 0) :
-    Spreads (fun W => difference a k (advance t s x a i old W) false) := by
-  obtain ⟨r,j,hj⟩ := hl
-  let d := digits a i old r
+/-- A low digit outside the multiples of four yields much finer translations. -/
+def Fine (a : AddressData stock) (i : RoundIdx) (old : Stored) : Prop :=
+  ∃ j, (digits a i old (false, ⟨0, by decide +kernel⟩) j) % 4 ≠ 0
+
+theorem fine_live {a : AddressData stock} {i : RoundIdx} {old : Stored}
+    (h : Fine a i old) : Live a i old := by
+  obtain ⟨j,hj⟩ := h
+  exact ⟨(false, ⟨0, by decide +kernel⟩), j, fun he => hj (by rw [he]; decide)⟩
+
+theorem no_fine {a : AddressData stock} {i : RoundIdx} {old : Stored}
+    (h : ¬ Fine a i old) : Flat (difference a i old false) := by
+  intro j
+  have he : signedDigit 6 3 (difference a i old false j) 0 % 4 = 0 :=
+    not_ne_iff.mp fun hn => h ⟨j,hn⟩
+  norm_num [signedDigit, offset, halfStep, digit] at he
+  omega
+
+private theorem translate (t : Twiddles) (s : Setup stock) (x : Errors stock)
+    (a : AddressData stock) (i k : RoundIdx) (old : Stored) (r : Row stock) (q : ℤ)
+    (image : ∀ z, ∃ u, Congr (shiftDiff (angle a k) (mulPoly (digits a i old r) u)) (q • z)) :
+    Spreads (fun W => difference a k (advance t s x a i old W) false) q := by
   let m := angle a k
-  have hb : |d j| ≤ 32 := by
-    have h := digits_small a i old r j
-    have hn : maxDigit stock = 32 := by decide +kernel
-    rw [hn] at h
-    exact_mod_cast h
   refine ⟨fun W => shiftDiff m (ideal a i old W), fun z => ?_⟩
-  obtain ⟨u, hu⟩ := mask_image d j hj hb m hr z
+  obtain ⟨u, hu⟩ := image z
   refine ⟨moveRow r u, fun W l => ?_⟩
   obtain ⟨e,he,hc⟩ := advance_mask t s x a i old (moveRow r u W)
   refine ⟨shiftDiff m e l, ?_, ?_⟩
@@ -194,6 +200,32 @@ theorem advance_spreads (t : Twiddles) (s : Setup stock) (x : Errors stock)
     rw [map_add, Pi.add_apply]
     apply Int.ModEq.add_left
     simpa only [Pi.smul_apply, smul_eq_mul] using hu l
+
+/-- Choose just one nonzero row of the previous gadget decomposition.
+Its mask can shift the ideal difference in every coefficient at once.
+Only the two FFT component errors in that difference remain, each
+bounded by 17. The target k need not be the next active round. -/
+theorem advance_spreads (t : Twiddles) (s : Setup stock) (x : Errors stock)
+    (a : AddressData stock) (i k : RoundIdx) (old : Stored)
+    (hl : Live a i old) (hr : angle a k % 2048 ≠ 0) :
+    Spreads (fun W => difference a k (advance t s x a i old W) false) := by
+  obtain ⟨r,j,hj⟩ := hl
+  let d := digits a i old r
+  let m := angle a k
+  have hb : |d j| ≤ 32 := by
+    have h := digits_small a i old r j
+    have hn : maxDigit stock = 32 := by decide +kernel
+    rw [hn] at h
+    exact_mod_cast h
+  exact translate t s x a i k old r 128 (mask_image d j hj hb m hr)
+
+theorem advance_fine (t : Twiddles) (s : Setup stock) (x : Errors stock)
+    (a : AddressData stock) (i k : RoundIdx) (old : Stored)
+    (hl : Fine a i old) (hr : angle a k % 2048 ≠ 0) :
+    Spreads (fun W => difference a k (advance t s x a i old W) false) 8 := by
+  obtain ⟨j,hj⟩ := hl
+  exact translate t s x a i k old (false, ⟨0,by decide +kernel⟩) 8
+    (mask_image_fine _ j hj _ hr)
 
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive

@@ -209,12 +209,14 @@ theorem small (ok : check p u = true) (r : Ω → RotationData p u)
 
 variable [StandardBorelSpace Ω]
 
-theorem rows_at {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (lowRadius p) (addressProxy p) = true)
-    (hoOK : fits bits (outputBudget p u allowance radius) (outputProxy p) = true)
+theorem rows_restricted {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (lowRadius p) (addressProxy p) = true)
+    (good : Ω → Prop)
     (m : NoiseModel p u μ)
     (mask : ∀ ω, maskOK p (List.ofFn (m.addr ω).mask) = true)
+    (hout : μ.real {ω | 1/8 - (outputBudget p u allowance radius : ℝ) ≤
+      |m.br.partialSum (brTerms p) ω| ∧ good ω} ≤ 1/2^(bits+2) + 1/2^(bits+2))
     : μ.real {ω | (1/8 ≤ |m.addressError ω| ∨ (radius:ℝ) ≤ |m.outputError ω|) ∧
-      |∑ i, projection m.rotation i ω| < (allowance:ℝ)} ≤ 1 / 2^bits := by
+      |∑ i, projection m.rotation i ω| < (allowance:ℝ) ∧ good ω} ≤ 1 / 2^bits := by
   have ha : μ.real {ω | 1/8 ≤ |m.addressError ω|} ≤
       1 / 2^(bits + 2) + 1 / 2^(bits + 2) := by
     unfold NoiseModel.addressError
@@ -228,20 +230,11 @@ theorem rows_at {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (lowRadi
     have ht := abs_add_le (modSwitchError (m.addr ω) - ∑ i, (m.addr ω).term i) (∑ i, (m.addr ω).term i)
     rw [sub_add_cancel] at ht
     exact ht.trans h
-  have hv : ((0 + brTerms p * sqProxy ((maxDigit p : ℝ) * p.bkSD) : NNReal) : ℝ) =
-      outputProxy p := by
-    rw [NNReal.coe_add, NNReal.coe_mul]; simp [outputProxy]
-  have hc := oneSide hoOK hv m.br.finish
-  have hd := oneSide hoOK hv m.br.finish.neg
   refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans
-    ((add_le_add ha ((measureReal_union_le _ _).trans (add_le_add hc hd))).trans
-      (by rw [pow_add]; exact le_of_eq (by ring))))
-  rintro ω ⟨h|h,he⟩
+    ((add_le_add ha hout).trans (by rw [pow_add]; exact le_of_eq (by ring))))
+  rintro ω ⟨h|h,he,hg⟩
   · exact Or.inl h
-  right
-  change 1/8 - (outputBudget p u allowance radius : ℝ) ≤ m.br.partialSum (brTerms p) ω ∨
-    1/8 - (outputBudget p u allowance radius : ℝ) ≤ -m.br.partialSum (brTerms p) ω
-  apply le_abs.mp
+  refine Or.inr ⟨?_,hg⟩
   have h1 := rotation_remainder (m.rotation ω)
   rw [Fintype.sum_prod_type] at h1
   change |rotationError (m.rotation ω) - ∑ i, projection m.rotation i ω| ≤ _ at h1
@@ -250,6 +243,23 @@ theorem rows_at {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (lowRadi
   unfold NoiseModel.outputError at h
   have h2 := abs_sub_abs_le_abs_sub (rotationError (m.rotation ω)) (∑ i, projection m.rotation i ω)
   linarith [abs_add_le (m.br.partialSum (brTerms p) ω) (rotationError (m.rotation ω))]
+
+theorem rows_at {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (lowRadius p) (addressProxy p) = true)
+    (hoOK : fits bits (outputBudget p u allowance radius) (outputProxy p) = true)
+    (m : NoiseModel p u μ)
+    (mask : ∀ ω, maskOK p (List.ofFn (m.addr ω).mask) = true)
+    : μ.real {ω | (1/8 ≤ |m.addressError ω| ∨ (radius:ℝ) ≤ |m.outputError ω|) ∧
+      |∑ i, projection m.rotation i ω| < (allowance:ℝ)} ≤ 1 / 2^bits := by
+  have hv : ((0 + brTerms p * sqProxy ((maxDigit p : ℝ) * p.bkSD) : NNReal) : ℝ) =
+      outputProxy p := by
+    rw [NNReal.coe_add, NNReal.coe_mul]; simp [outputProxy]
+  have hc := oneSide hoOK hv m.br.finish
+  have hd := oneSide hoOK hv m.br.finish.neg
+  refine (measureReal_mono ?_).trans
+    (rows_restricted (allowance := allowance) (radius := radius) haOK (fun _ => True) m mask ?_)
+  · exact fun _ h => ⟨h.1,h.2,trivial⟩
+  refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans (add_le_add hc hd))
+  exact fun _ h => le_abs.mp h.1
 
 theorem rows_only (ok : check p u = true) (m : NoiseModel p u μ)
     (mask : ∀ ω, maskOK p (List.ofFn (m.addr ω).mask) = true)

@@ -23,11 +23,18 @@ structure Limits where
 def fixed : Limits := ⟨630, 1024, 21⟩
 def sampled : Limits := ⟨413, 703, 32⟩
 
+def tight : Limits := ⟨409, 694, 40⟩
+def tightFixed : Limits := ⟨630, 1024, 27⟩
+
+/-- Three mask rows with a certified energy cap, three unrestricted body rows. -/
+def energyLimit : Nat := 630 * 3 * (512000 + 1024 * 32^2)
+def energyProxy : Rat := energyLimit * stock.bkSD^2
+
 namespace Limits
 
 /-- Signed mask projection at tilt 16384, plus the body roundings. -/
 def rounding (l : Limits) : Rat :=
-  (((l.low:Rat) * l.high * (689/1024000) + 32) / 16384) + (l.low:Rat) * 8192 / 2^32
+  (((l.low:Rat) * l.high * (444/1000000) + 32) / 16384) + (l.low:Rat) * 8192 / 2^32
 
 /-- Including the body, at most high + 1 components contribute. -/
 def units (l : Limits) : Nat := (l.high + 1) * 17
@@ -37,6 +44,30 @@ def check (l : Limits) (g : Gate) : Bool :=
     fits 43 (lowRadius (params stock g)) (addressProxy (params stock g)) &&
     fits 43 (outputBudget stock l.units l.rounding (1/l.d)) (outputProxy stock)
 
+def checkEnergy (l : Limits) (g : Gate) : Bool :=
+  decide (8 < l.d) && valid (params stock g) &&
+    fits 43 (lowRadius (params stock g)) (addressProxy (params stock g)) &&
+    fits 43 (outputBudget stock l.units l.rounding (1/l.d)) energyProxy
+
 end Limits
 
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Gates
+
+namespace FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Exact
+
+/-- Coefficient recurrence for (1+X)^630 (2+X)^m, accumulated below
+the cutoff. The derivative identity and divisibility are proved in
+PBSExactWeights. The arithmetic checker only needs natural numbers. -/
+def counts (m : Nat) (fuel k prev cur acc : Nat) : Nat :=
+  match fuel with
+  | 0 => acc
+  | n+1 => counts m n (k+1) cur
+      (((1260+m)*cur + (630+m)*prev - (3*k*cur + (k-1)*prev))/(2*(k+1))) (acc+cur)
+
+def tail (m n : Nat) := counts m n 0 0 (2^m) 0
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+theorem checks : tail 0 221 * 2^45 ≤ 2^630 ∧ tail 394 330 * 2^45 ≤ 2^630*3^394 := by
+  decide +kernel
+
+end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive.Exact

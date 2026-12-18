@@ -538,6 +538,8 @@ Polynomial<High> rowError(TRLWE<High> row, const Key<High>& key,
 }
 
 struct RotationErrors {
+    uint64_t digitEnergy = 0;
+    uint64_t maxMaskEnergy = 0;
     uint64_t projectedSquares = 0;
     uint64_t projectedAbs = 0;
     int64_t signedMask = 0;
@@ -582,10 +584,20 @@ RotationErrors checkRotation(const TLWE<Low>& in, const Key<Low>& low,
                 Polynomial<High> bias{};
                 const auto error = rowError<High>(raw[b*High::l+l], high, b, l,
                                                   low[i], bias, errors.key);
+                uint64_t energy = 0;
                 for (int k = 0; k < int(High::n); ++k) {
+                    if constexpr (std::is_same_v<BR,lvl01param>) {
+                        const int64_t digit = int32_t(digits[l][k]);
+                        energy += uint64_t(digit * digit);
+                    }
                     noise += digits[l][k] * at<High>(error, target-k);
                     generation += digits[l][k] * at<High>(bias, target-k);
                     represented[b][k] += digits[l][k] << (32 - (l+1)*High::Bgbit);
+                }
+                if constexpr (std::is_same_v<BR,lvl01param>) {
+                    errors.digitEnergy += energy;
+                    if (b == 0)
+                        errors.maxMaskEnergy = std::max(errors.maxMaskEnergy, energy);
                 }
             }
         }
@@ -696,8 +708,8 @@ void checkGates(const Key<typename BR::targetP>& high,
                 const uint32_t target = gate.truth(a,b) ? High::μ : -High::μ;
                 const uint32_t delta = tlweSymPhase<High>(actual, high) - target;
                 const uint32_t distance = std::min(delta, uint32_t(0)-delta);
-                require(uint64_t(distance)*32 < (uint64_t(1) << 32),
-                        "stock gate output outside the 1/32 fixture radius");
+                require(uint64_t(distance)*40 < (uint64_t(1) << 32),
+                        "stock gate output outside the 1/40 fixture radius");
                 maxDistance = std::max(maxDistance, distance);
 
                 // XOR and XNOR have even combined words. Translating the
@@ -727,7 +739,7 @@ void checkGates(const Key<typename BR::targetP>& high,
         }
     }
     if constexpr (std::is_same_v<KS,lvl10param>)
-        std::cout << "40 stock gate cases within 1/32, max distance " << maxDistance
+        std::cout << "40 stock gate cases within 1/40, max distance " << maxDistance
                   << " words, all low field translations passed\n";
 }
 
@@ -782,6 +794,10 @@ void exercise() {
         require(lowAbs <= 8192, "stock fixture failed the fixed-mask check");
         // A single trace checks signs and units. Lean proves the distributional bounds.
         require(std::abs(errors.signedBody) <= 630LL * 8192, "stock body allowance exceeded");
+        require(errors.maxMaskEnergy <= 512000, "stock fixture exceeds mask row energy cap");
+        require(errors.digitEnergy <= 2949488640ULL, "stock fixture exceeds total energy cap");
+        std::cout << "Stock fixture maximum mask row energy " << errors.maxMaskEnergy
+                  << ", total digit energy " << errors.digitEnergy << '\n';
         std::cout << "Stock fixture mask sum " << lowAbs
                   << ", signed mask sum in turns " << std::ldexp(double(errors.signedMask), -32)
                   << ", signed body sum in turns " << std::ldexp(double(errors.signedBody), -32)

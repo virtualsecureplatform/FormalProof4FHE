@@ -84,43 +84,73 @@ theorem value_initial (w : RoundIdx → Poly) (k : RoundIdx) :
   rw [diff_eq, hm, map_zero]
   simp
 
-/-- Discard a path only when a nontrivial rotation of a noninitial
-state has *every* gadget digit zero. A live step can reach this
-exceptional set for any future nontrivial angle with probability at
-most 2⁻⁶⁴. An idle step leaves the old state unchanged. -/
-def omitted (j : RoundIdx) (old : Stored) :=
-  ¬ Live p.addr j old ∧ angle p.addr j % 2048 ≠ 0 ∧ old ≠ firstAcc p.lut p.addr
+/-- Before the first nonzero update the accumulator stays initial.
+The index of that first update is fixed by the address and the LUT. -/
+def started (k : ℕ) : Prop :=
+  ∃ i : RoundIdx, i.val < k ∧ Live p.addr i (firstAcc p.lut p.addr)
+
+theorem before (R : RingTape) (k : ℕ) (hk : k ≤ stock.n) (hn : ¬p.started k) :
+    p.state R k = firstAcc p.lut p.addr := by
+  induction k with
+  | zero => exact p.state_zero _
+  | succ k ih =>
+    let i : RoundIdx := ⟨k,hk⟩
+    have he := ih (by omega) (fun ⟨j,hj,h⟩ => hn ⟨j,by omega,h⟩)
+    have hh : ¬ Live p.addr i (p.state R i.val) := by
+      rw [show i.val = k from rfl,he]
+      exact fun h => hn ⟨i, Nat.lt_succ_self _,h⟩
+    rw [p.state_step R i, p.idle R i _ hh]
+    exact he
+
+def omittedAt (k : ℕ) (j : RoundIdx) (old : Stored) :=
+  ¬ Fine p.addr j old ∧ angle p.addr j % 2048 ≠ 0 ∧ p.started k
+
+abbrev omitted (j : RoundIdx) := p.omittedAt j.val j
 
 theorem omitted_fresh (j i : RoundIdx) (old : Stored) (h : Live p.addr i old) :
-    (𝔼 W, flag (p.omitted j (p.step i old W))) ≤ 1/2^64 := by
+    (𝔼 W, flag (p.omittedAt (i.val+1) j (p.step i old W))) ≤ 1/2^64 := by
   by_cases hr : angle p.addr j % 2048 = 0
-  · have hz (u : Stored) : ¬ p.omitted j u := fun h' => h'.2.1 hr
+  · have hz (u : Stored) : ¬ p.omittedAt (i.val+1) j u := fun h' => h'.2.1 hr
     simp only [flag_false (hz _), Fintype.expect_const]
     norm_num
-  refine le_trans ?_ (advance_spreads p.t p.s p.x p.addr i j old h hr).near
+  refine le_trans ?_ (advance_spreads p.t p.s p.x p.addr i j old h hr).flat
   apply Finset.expect_le_expect
   intro W _
-  by_cases hu : p.omitted j (p.step i old W)
+  by_cases hu : p.omittedAt (i.val+1) j (p.step i old W)
   · rw [flag_true hu]
-    exact (flag_true (zero_near _ _ _ hu.1)).ge
+    exact (flag_true (no_fine hu.1)).ge
   · rw [flag_false hu]
     exact flag_nonneg _
 
+theorem started_next (i : RoundIdx) (R : RingTape) :
+    p.started (i.val+1) ↔ p.started i.val ∨ Live p.addr i (p.state R i.val) := by
+  by_cases h : p.started i.val
+  · obtain ⟨j,hj,hh⟩ := h
+    exact iff_of_true ⟨j,by omega,hh⟩ (.inl ⟨j,hj,hh⟩)
+  rw [p.before R _ i.isLt.le h, or_iff_right h]
+  constructor
+  · rintro ⟨j,hj,hl⟩
+    have : j = i := Fin.ext (by
+      by_contra he
+      exact h ⟨j,by omega,hl⟩)
+    exact this ▸ hl
+  · exact fun hh => ⟨i,by omega,hh⟩
+
 theorem omitted_step (j i : RoundIdx) (R : RingTape) :
-    (𝔼 W, flag (p.omitted j (p.state (Function.update R i W) (i.val+1)))) ≤
-    flag (p.omitted j (p.state R i.val)) + 1/2^64 := by
+    (𝔼 W, flag (p.omittedAt (i.val+1) j (p.state (Function.update R i W) (i.val+1)))) ≤
+    flag (p.omittedAt i.val j (p.state R i.val)) + 1/2^64 := by
   simp only [state_resample]
   by_cases h : Live p.addr i (p.state R i.val)
   · exact le_add_of_nonneg_of_le (flag_nonneg _) (p.omitted_fresh _ _ _ h)
-  simp only [p.idle R i _ h, Fintype.expect_const]
+  simp only [p.idle R i _ h, Fintype.expect_const, omittedAt, p.started_next i R, or_iff_left h]
   exact le_add_of_nonneg_right (by norm_num)
 
 theorem omitted_bound (j : RoundIdx) (k : ℕ) (hk : k ≤ stock.n) :
-    (𝔼 R, flag (p.omitted j (p.state R k))) ≤ k * (1/2^64) := by
+    (𝔼 R, flag (p.omittedAt k j (p.state R k))) ≤ k * (1/2^64) := by
   induction k with
   | zero =>
-    have h : ¬ p.omitted j (firstAcc p.lut p.addr) := fun hu => hu.2.2 rfl
-    simp only [state_zero, flag_false h, Fintype.expect_const, Nat.cast_zero, zero_mul, le_refl]
+    have h (u) : ¬ p.omittedAt 0 j u := fun ⟨_,_,_,h,_⟩ => Nat.not_lt_zero _ h
+    simp only [flag_false (h _), Fintype.expect_const, Nat.cast_zero, zero_mul, le_refl]
   | succ k ih =>
     let i : RoundIdx := ⟨k,hk⟩
     rw [refresh _ i]
@@ -152,8 +182,10 @@ theorem any_omitted :
 structure Test (c : ℝ) (g : Stored → ℝ) : Prop where
   cost : 0 ≤ c
   start : g (firstAcc p.lut p.addr) ≤ 1
-  fresh : ∀ i old, Live p.addr i old →
+  fresh : ∀ i old, Fine p.addr i old →
     (𝔼 W, g (p.step i old W)) ≤ Real.exp c
+  coarse : ∀ i old, Live p.addr i old →
+    (𝔼 W, g (p.step i old W)) ≤ Real.exp (c + 1/2)
 
 theorem test_exp (w : RoundIdx → Poly) (hw : ∀ i j, |w i j| ≤ 1) (k : RoundIdx) :
     p.Test (exponent (w k)) (fun old => Real.exp (p.valueAt w k old)) where
@@ -165,7 +197,14 @@ theorem test_exp (w : RoundIdx → Poly) (hw : ∀ i j, |w i j| ≤ 1) (k : Roun
         rw [diff_trivial _ _ _ hr]; rfl)
       simp only [hz, Real.exp_zero, Fintype.expect_const]
       exact Real.one_le_exp (exponent_nonneg _)
-    exact (advance_spreads p.t p.s p.x p.addr i k old h hr).mgf (w k) (hw k)
+    exact (advance_fine p.t p.s p.x p.addr i k old h hr).mgf (w k) (hw k)
+  coarse i old h := by
+    by_cases hr : angle p.addr k % 2048 = 0
+    · have hz (u : Stored) : p.valueAt w k u = 0 := p.value_zero w k (by
+        rw [diff_trivial _ _ _ hr]; rfl)
+      simp only [hz, Real.exp_zero, Fintype.expect_const]
+      exact Real.one_le_exp (add_nonneg (exponent_nonneg _) (by norm_num))
+    exact (advance_spreads p.t p.s p.x p.addr i k old h hr).coarse (w k) (hw k)
 
 def clean (R : RingTape) (k : ℕ) :=
   ∀ j : RoundIdx, j.val < k → ¬ p.omitted j (p.state R j.val)
@@ -240,38 +279,50 @@ theorem trivial_step (R : RingTape) (i : RoundIdx) (hr : angle p.addr i % 2048 =
   simp only [resample, hv, flag_true hn, state_resample, p.idle R i _ hi, Real.exp_zero,
     mul_one, Fintype.expect_const]
 
-/-- At a nontrivial angle, average the fresh block. If the step is
-idle we have either returned to the exact initial state, where every
-test is at most one, or this path was discarded. -/
+open scoped Classical in
+def fee (k : ℕ) : ℝ := if p.started k then 1/2 else 0
+
+theorem fee_mono (k : ℕ) : p.fee k ≤ p.fee (k+1) := by
+  have h : p.started k → p.started (k+1) := fun ⟨j,hj,h⟩ => ⟨j,by omega,h⟩
+  unfold fee
+  split_ifs <;> norm_num
+  tauto
+
+/-- Only the first live update incurs the coarse-grid surcharge. -/
 theorem refresh_bound (R : RingTape) (i : RoundIdx) (hr : angle p.addr i % 2048 ≠ 0)
     {c : ℝ} {g : Stored → ℝ} (hg : p.Test c g) :
     (𝔼 W, p.weight w (Function.update R i W) (i.val+1) *
       g (p.state (Function.update R i W) (i.val+1))) ≤
-    p.weight w R i.val * Real.exp (p.valueAt w i (p.state R i.val)) * Real.exp c := by
+    p.weight w R i.val * Real.exp (p.valueAt w i (p.state R i.val)) *
+      Real.exp (c + (p.fee (i.val+1) - p.fee i.val)) := by
   simp only [resample, state_resample, ← Finset.mul_expect]
   rw [mul_assoc _ (flag _)]
   refine mul_le_mul_of_nonneg_left ?_ (mul_nonneg (p.weight_nonneg _ _ _) (Real.exp_pos _).le)
-  by_cases h : Live p.addr i (p.state R i.val)
-  · rw [flag_true (show ¬p.omitted i (p.state R i.val) from fun ho => ho.1 h), one_mul]
-    exact hg.fresh _ _ h
-  by_cases he : p.state R i.val = firstAcc p.lut p.addr
-  · have hn : ¬p.omitted i (p.state R i.val) := fun ho => ho.2.2 he
-    simp only [p.idle R i _ h, flag_true hn, one_mul, Fintype.expect_const]
-    rw [he]
-    exact hg.start.trans (Real.one_le_exp hg.cost)
-  · rw [flag_false (not_not.mpr (show p.omitted i (p.state R i.val) from ⟨h,hr,he⟩)), zero_mul]
+  have hc := le_add_of_nonneg_right (a := c) (sub_nonneg.mpr (p.fee_mono i.val))
+  by_cases hs : p.started i.val
+  · by_cases hf : Fine p.addr i (p.state R i.val)
+    · rw [flag_true (show ¬p.omitted i (p.state R i.val) from fun ho => ho.1 hf), one_mul]
+      exact (hg.fresh _ _ hf).trans (Real.exp_le_exp.mpr hc)
+    rw [flag_false (not_not.mpr (show p.omitted i (p.state R i.val) from ⟨hf,hr,hs⟩)), zero_mul]
     exact (Real.exp_pos _).le
+  rw [flag_true (show ¬p.omitted i (p.state R i.val) from fun ho => hs ho.2.2), one_mul]
+  by_cases h : Live p.addr i (p.state R i.val)
+  · have hn := (p.started_next i R).mpr (.inr h)
+    rw [fee, fee, ite_eq_left hn, ite_eq_right hs, sub_zero]
+    exact hg.coarse _ _ h
+  simp only [p.idle R i _ h, Fintype.expect_const]
+  rw [p.before R _ i.isLt.le hs]
+  exact hg.start.trans (Real.one_le_exp (hg.cost.trans hc))
 
-/-- Carry an arbitrary next test through the prefix. A nonzero angle
-uses its own cost once, and a zero angle simply carries the test. -/
 theorem mgf (hw : ∀ i j, |w i j| ≤ 1) (k : ℕ) (hk : k ≤ stock.n)
     {c : ℝ} {g : Stored → ℝ} (hg : p.Test c g) :
-    (𝔼 R, p.weight w R k * g (p.state R k)) ≤ Real.exp (budget w k + c) := by
+    (𝔼 R, p.weight w R k * g (p.state R k)) ≤ Real.exp (budget w k + c + p.fee k) := by
   induction k generalizing c g with
   | zero =>
     have hc (R : RingTape) : p.clean R 0 := fun _ hj => by omega
+    have hf : p.fee 0 = 0 := by simp [fee, started]
     simp only [weight, flag_true (hc _), total, budget, Finset.range_zero, Finset.sum_empty,
-      Real.exp_zero, one_mul, state_zero, Fintype.expect_const, zero_add]
+      Real.exp_zero, one_mul, state_zero, Fintype.expect_const, zero_add, hf, add_zero]
     exact hg.start.trans (Real.one_le_exp hg.cost)
   | succ k ih =>
     let i : RoundIdx := ⟨k,hk⟩
@@ -282,20 +333,25 @@ theorem mgf (hw : ∀ i j, |w i j| ≤ 1) (k : ℕ) (hk : k ≤ stock.n)
     by_cases hr : angle p.addr i % 2048 = 0
     · refine (Finset.expect_le_expect (fun R _ => (p.trivial_step w R i hr g).le)).trans ?_
       refine (ih (Nat.le_of_succ_le hk) hg).trans (Real.exp_le_exp.mpr ?_)
-      exact add_le_add_left (le_add_of_nonneg_right (exponent_nonneg _)) _
+      linarith [exponent_nonneg (w i), p.fee_mono k]
     refine (Finset.expect_le_expect (fun R _ => p.refresh_bound w R i hr hg)).trans ?_
-    rw [← Finset.expect_mul, Real.exp_add (budget w k + exponent (w i)) c]
+    rw [← Finset.expect_mul]
     have hnext := ih (Nat.le_of_succ_le hk) (p.test_exp w hw i)
-    exact mul_le_mul_of_nonneg_right hnext (Real.exp_pos c).le
+    refine (mul_le_mul_of_nonneg_right hnext (Real.exp_pos _).le).trans ?_
+    rw [← Real.exp_add]
+    exact (Real.exp_le_exp.mpr (by simp only [i]; ring_nf; exact le_rfl))
 
 def actual (R : RingTape) := ∑ i, p.valueAt w i (p.state R i.val)
 
 theorem total_mgf (hw : ∀ i j, |w i j| ≤ 1) :
     (𝔼 R, flag (p.clean R stock.n) * Real.exp (p.actual w R)) ≤
-      Real.exp (∑ i, exponent (w i)) := by
+      Real.exp ((∑ i, exponent (w i)) + 1/2) := by
   have hg : p.Test 0 (fun _ => 1) :=
-    ⟨le_rfl, le_rfl, fun _ _ _ => by rw [Fintype.expect_const, Real.exp_zero]⟩
+    ⟨le_rfl, le_rfl, fun _ _ _ => by rw [Fintype.expect_const, Real.exp_zero],
+     fun _ _ _ => by rw [Fintype.expect_const]; exact Real.one_le_exp (by norm_num)⟩
   have h := p.mgf w hw _ le_rfl hg
+  have hf : p.fee stock.n ≤ 1/2 := by unfold fee; split <;> norm_num
+  replace h := h.trans (Real.exp_le_exp.mpr (add_le_add_right hf _))
   simpa only [weight, total, actual, budget, mul_one, add_zero,
     ← Fin.sum_univ_eq_sum_range, Fin.isLt, dite_eq_left] using h
 
@@ -315,7 +371,7 @@ theorem one_side (hw : ∀ i j, |w i j| ≤ 1) {b : ℝ} (hb : (∑ i, exponent 
       · rw [flag_false h, mul_zero]
         exact mul_nonneg (flag_nonneg _) (Real.exp_pos _).le
     rw [← mul_div_assoc, mul_one, le_div_iff₀ (by positivity)]
-    have hh : (∑ i, exponent (w i)) + (45:ℕ) * Real.log 2 ≤ b := by
+    have hh : (∑ i, exponent (w i)) + 1/2 + (45:ℕ) * Real.log 2 ≤ b := by
       push_cast
       linarith [Real.log_two_lt_d9]
     simpa only [Real.exp_add, Real.exp_nat_mul, Real.exp_log (by norm_num : (0:ℝ) < 2)]

@@ -111,17 +111,17 @@ def stockErrors (v : StockDraw) := values (assemble g v.2.2.2)
 def stockFailure (v : StockDraw) (radius : ℝ) : Prop :=
   failure t g a b (stockSetup g v) (stockErrors g v) radius
 
-private theorem average {A B : Type*} [MeasurableSpace A] [MeasurableSpace B]
+theorem average {A B : Type*} [MeasurableSpace A] [MeasurableSpace B]
     [Countable A] [Countable B] [MeasurableSingletonClass A] [MeasurableSingletonClass B]
     (ρ : Measure A) (ν : Measure B) [IsProbabilityMeasure ρ] [IsProbabilityMeasure ν]
-    (event : A × B → Prop) (h : ∀ a, ν.real {b | event (a,b)} ≤ 3/2^43) :
-    (ρ.prod ν).real {v | event v} ≤ 3/2^43 := by
+    {q : ℝ} (hq : 0 ≤ q) (event : A × B → Prop) (h : ∀ a, ν.real {b | event (a,b)} ≤ q) :
+    (ρ.prod ν).real {v | event v} ≤ q := by
   rw [measureReal_def, Measure.prod_apply ((Set.to_countable _).measurableSet)]
-  apply ENNReal.toReal_le_of_le_ofReal (by norm_num)
-  refine le_trans (b := ∫⁻ _ : A, ENNReal.ofReal (3/2^43) ∂ρ) ?_ (by simp)
+  apply ENNReal.toReal_le_of_le_ofReal hq
+  refine le_trans (b := ∫⁻ _ : A, ENNReal.ofReal q ∂ρ) ?_ (by simp)
   apply lintegral_mono
   intro a
-  rw [ENNReal.le_ofReal_iff_toReal_le (by finiteness) (by norm_num)]
+  rw [ENNReal.le_ofReal_iff_toReal_le (by finiteness) hq]
   exact h a
 
 /-- Stock subset keys, including the same 630 binary secret coefficients
@@ -139,10 +139,12 @@ theorem stock41 :
   have hb : (stockExperiment rows).real {v | FitsKey Gates.sampled (baseSetup v.1) ∧
       stockFailure t g a b v (1/32)} ≤ 3/2^43 := by
     apply average
+    · norm_num
     intro u
     by_cases h : FitsKey Gates.sampled (baseSetup u)
     · simp only [h, true_and]
       apply average
+      · norm_num
       intro r
       simpa only [stockFailure, stockSetup, stockErrors, Gates.sampled, Nat.cast_ofNat] using
         product_bound t g a b (baseSetup u) rows (rightMask r) (sampled_check g) h

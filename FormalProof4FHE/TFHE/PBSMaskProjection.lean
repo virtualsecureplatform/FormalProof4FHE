@@ -73,9 +73,9 @@ theorem body_bound (R : RingTape) :
 /-- Every selected rotation sees exactly the same total absolute
 level-1 weight, even though its positions and signs can change. -/
 theorem cost_eq (i : RoundIdx) : exponent (p.weights i) =
-    |(selector (p.s.key i):ℝ)| * (highWeight p.s:ℝ) * (689/1024000) := by
+    |(selector (p.s.key i):ℝ)| * (highWeight p.s:ℝ) * (444/1000000) := by
   rw [exponent, ← high_sum, Finset.mul_sum]
-  apply congrArg (· * (689/1024000:ℝ))
+  apply congrArg (· * (444/1000000:ℝ))
   symm
   apply Fintype.sum_equiv (order (p.pos i))
   intro j
@@ -85,12 +85,12 @@ theorem cost_eq (i : RoundIdx) : exponent (p.weights i) =
   rfl
 
 theorem exponent_sum : (∑ i, exponent (p.weights i)) =
-    (lowWeight p.s.key:ℝ) * highWeight p.s * (689/1024000) := by
+    (lowWeight p.s.key:ℝ) * highWeight p.s * (444/1000000) := by
   simp only [cost_eq, ← Finset.sum_mul, low_sum]
 
 theorem projection_at {l : Gates.Limits} (h : FitsKey l p.s) :
     (𝔼 R, flag ((l.rounding:ℝ) ≤ |∑ i, ∑ j, (p.trace R).term (i,j)|)) ≤ 1/2^43 := by
-  let b : ℝ := (l.low:ℝ) * l.high * (689/1024000) + 32
+  let b : ℝ := (l.low:ℝ) * l.high * (444/1000000) + 32
   have hb : (∑ i, exponent (p.weights i)) + 32 ≤ b := by
     rw [exponent_sum]
     unfold b

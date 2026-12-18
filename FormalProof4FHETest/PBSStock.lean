@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSGateCipher
+import FormalProof4FHE.TFHE.PBSTightGates
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -46,9 +46,18 @@ example (t : Stockham.Twiddles) (b : Bool) :
 example : Gate.nand.proxy stock = 2 * stock.bkSD^2 := by decide +kernel
 example : Gate.xorGate.proxy stock = 8 * stock.bkSD^2 := by decide +kernel
 example : Gates.fixed.check .nand && Gates.sampled.check .xorGate := by decide +kernel
-example : ({ Gates.fixed with d := 22 } : Gates.Limits).check .nand = false := by decide +kernel
-example : ({ Gates.sampled with d := 33 } : Gates.Limits).check .xorGate = false := by decide +kernel
-example : ({ Gates.sampled with high := 704 } : Gates.Limits).check .xorGate = false := by decide +kernel
+example : ({ Gates.tightFixed with d := 28 } : Gates.Limits).checkEnergy .nand = false := by decide +kernel
+example : ({ Gates.tight with d := 41 } : Gates.Limits).checkEnergy .xorGate = false := by decide +kernel
+example : ({ Gates.tight with high := 700 } : Gates.Limits).checkEnergy .xorGate = false := by decide +kernel
+example : Gates.tight.checkEnergy .nand && Gates.tight.checkEnergy .xorGate := by decide +kernel
+example : Gates.tight.check .xorGate = false := by decide +kernel
+example : Gates.energyLimit = 2949488640 ∧ Gates.tight.units = 11815 := by decide +kernel
+-- Reducing either weight cutoff by one exceeds its allocated tail.
+set_option maxRecDepth 8000 in
+set_option maxHeartbeats 4000000 in
+example : 2^630 < Exact.tail 0 222 * 2^45 ∧ 2^630*3^394 < Exact.tail 394 331 * 2^45 := by
+  decide +kernel
+
 example : Gates.fixed.units = 17425 ∧ Gates.sampled.units = 11968 := by decide +kernel
 example : Fintype.card Gates.RowSlot = 5516 + 3870720 := by
   simp [Gates.RowSlot, Tail.ksTerms, Tail.brTerms, Tail.switched, Tail.copied, Tail.halfStep, stock, tfhepp]
@@ -73,6 +82,15 @@ example : Gates.distance ⟨2^29 + 134217727, by decide⟩ true = 134217727 := b
 example : Gates.distance ⟨2^32 - 2^29 - 134217728, by decide⟩ false = 134217728 := by decide +kernel
 example : Gates.distance 0 false = 2^29 := by decide +kernel
 example : Gates.distance ⟨2^32 - 1, by decide⟩ true = 2^29+1 := by decide +kernel
+
+example : Gates.distance ⟨2^29 + 107374182, by decide⟩ true = 107374182 := by decide +kernel
+example : Gates.distance ⟨2^32 - 2^29 - 107374183, by decide⟩ false = 107374183 := by decide +kernel
+
+example (t : Stockham.Twiddles) (a b : Bool) (rows : RowLaws stock) :
+    (Gates.stockExperiment rows).real {d |
+      Gates.outside (Gates.outputPhase t .nand a b d) (!(a && b)) ∨
+      Gates.outside (Gates.outputPhase t .xorGate a b d) (a != b)} ≤ 1/2^40 :=
+  Gates.tightNandXor40 t a b rows
 
 -- For arbitrary bits, the statements mention the actual output word.
 example (t : Stockham.Twiddles) (a b : Bool) :

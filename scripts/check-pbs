@@ -58,16 +58,18 @@ run_case() {
       if [[ ${!#} == nand || ${!#} == xor ]]; then
         grep -q '^theorem pairAccepted ' "$tmp/Check.lean"
       fi
-      grep -q '^theorem weightLimits : Gates.sampled.low = 413 ∧ Gates.sampled.high = 703' "$tmp/Check.lean"
+      grep -q '^theorem exactCounts ' "$tmp/Check.lean"
+      grep -q '^theorem digitEnergy : Gates.energyLimit = 2949488640' "$tmp/Check.lean"
+      grep -q '^theorem weightLimits : Gates.tight.low = 409 ∧ Gates.tight.high = 694' "$tmp/Check.lean"
       grep -q '^theorem fixedAccepted ' "$tmp/Check.lean"
-      grep -q '^theorem radii : Gates.sampled.d = 32 ∧ Gates.fixed.d = 21' "$tmp/Check.lean"
+      grep -q '^theorem radii : Gates.tight.d = 40 ∧ Gates.tightFixed.d = 27' "$tmp/Check.lean"
       if [[ $1 != --certificate ]]; then
         grep -q '^theorem ciphertextProgram ' "$tmp/Check.lean"
         grep -q 'Gates.evaluate .* gate (Gates.sampledKey ' "$tmp/Check.lean"
         grep -q '^theorem outputBound ' "$tmp/Check.lean"
         grep -q '^theorem stockFailureBound ' "$tmp/Check.lean"
         grep -q 'HasLaw d (Gates.samples rows) μ' "$tmp/Check.lean"
-        grep -Fq '134217727 < Gates.distance w (gate.truth a b)} ≤ 1 / 2^41' "$tmp/Check.lean"
+        grep -Fq '107374182 < Gates.distance w (gate.truth a b)} ≤ 1 / 2^41' "$tmp/Check.lean"
         if [[ ${!#} == nand || ${!#} == xor ]]; then
           grep -q '^theorem nandXorBound ' "$tmp/Check.lean"
           grep -q '^theorem stockNandXorBound ' "$tmp/Check.lean"
@@ -83,7 +85,7 @@ run_case() {
       fi
       if [[ $1 == --table-proof ]]; then
         grep -q '^theorem tableChecked ' "$tmp/Check.lean"
-        grep -q 'Gates.output41 coefficients' "$tmp/Check.lean"
+        grep -q 'Gates.tightOutput41 coefficients' "$tmp/Check.lean"
       fi
       if [[ $2 == --masses ]]; then
         grep -q '^theorem finiteStockFailureBound ' "$tmp/Check.lean"
@@ -245,7 +247,7 @@ if grep -q '^theorem pairAccepted ' "$tmp/Check.lean"; then
   exit 1
 fi
 run_case 0 --certificate stock xor
-sed 's/Gates.sampled.d = 32/Gates.sampled.d = 33/' "$tmp/Check.lean" >"$tmp/Changed.lean"
+sed 's/Gates.tight.d = 40/Gates.tight.d = 41/' "$tmp/Check.lean" >"$tmp/Changed.lean"
 if lean "${opts[@]}" "$tmp/Changed.lean" >"$tmp/changed.log" 2>&1; then
   echo "Accepted an incorrect gate radius" >&2
   exit 1
@@ -323,7 +325,7 @@ run_case 1 --table-proof search tfhepp 40 fresh rn46 <"$tmp/table"
 run_case 2 --table-proof search tfhepp 40 fresh 0 <"$tmp/table"
 for gate in nand nor and or xor xnor andny andyn orny oryn; do
   run_case 0 stock "$gate"
-  grep -q "1/32 turn" "$tmp/out"
+  grep -q "1/40 turn" "$tmp/out"
   grep -Fq 'per-gate bound is 2^(-41)' "$tmp/out"
   if [[ $gate == nand || $gate == xor ]]; then
     grep -Fq 'share a total budget of 2^(-40)' "$tmp/out"
