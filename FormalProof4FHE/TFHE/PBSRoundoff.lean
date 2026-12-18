@@ -24,6 +24,16 @@ noncomputable section
 
 def u : ℝ := 1/2^53
 
+/-- Two successive rounds amplify the first error by at most 1+u. -/
+def twoRounds : ℝ := u*(1+u) + u
+
+/-- Multiplication by a table coefficient includes its 4u approximation. -/
+def twistTol : ℝ := twoRounds*(1+4*u) + 4*u
+
+/-- Accuracy proved for the concrete radix network with fused products.
+The generic local contract continues to allow 2⁻⁴⁹. -/
+def stageTol : ℝ := 33/2^55
+
 theorem u_pos : 0 < u := by unfold u; positivity
 
 /-- Operations shared by the ideal and finite-exponent models. -/
@@ -70,8 +80,8 @@ theorem lanes (x y : ℂ) :
       f.fl (x.re*y.im + f.fl (x.im*y.re))⟩ := by
   simp [cmul, pair, sub_eq_add_neg]
 
-theorem cmul_error (x y : ℂ) :
-    ‖f.cmul x y - x*y‖ ≤ (3*u) * (‖x‖*‖y‖) := by
+theorem cmul_tight (x y : ℂ) :
+    ‖f.cmul x y - x*y‖ ≤ twoRounds * (‖x‖*‖y‖) := by
   have hu := u_pos
   let v : ℂ := x.re * y + Complex.I * f.pair (x.im * y)
   have he : v - x*y = Complex.I * (f.pair (x.im*y) - x.im*y) := by
@@ -91,7 +101,11 @@ theorem cmul_error (x y : ℂ) :
   refine (norm_sub_le_norm_sub_add_norm_sub _ v _).trans ?_
   refine (add_le_add ((f.pair_error v).trans (mul_le_mul_of_nonneg_left hv hu.le)) ha).trans ?_
   rw [← mul_assoc, ← add_mul]
-  exact mul_le_mul_of_nonneg_right (by norm_num [u]) (by positivity)
+  exact le_rfl
+
+theorem cmul_error (x y : ℂ) :
+    ‖f.cmul x y - x*y‖ ≤ (3*u) * (‖x‖*‖y‖) :=
+  (f.cmul_tight _ _).trans (mul_le_mul_of_nonneg_right (by norm_num [twoRounds, u]) (by positivity))
 
 theorem dot_error (v x y : ℂ) :
     ‖f.pair (v + f.cmul x y) - (v + x*y)‖ ≤ dotTol * (‖v‖ + ‖x‖*‖y‖) := by
@@ -109,19 +123,29 @@ theorem dot_error (v x y : ℂ) :
   exact add_le_add (mul_le_mul_of_nonneg_right (by norm_num [u,dotTol]) (norm_nonneg _))
     (mul_le_mul_of_nonneg_right (by norm_num [u,dotTol]) (by positivity))
 
-theorem factor_error (x a b : ℂ) (h : ‖a-b‖ ≤ 4*u*‖b‖) :
-    ‖f.cmul x a - x*b‖ ≤ dotTol * (‖x‖*‖b‖) := by
+theorem factor_tight (x a b : ℂ) (h : ‖a-b‖ ≤ 4*u*‖b‖) :
+    ‖f.cmul x a - x*b‖ ≤ twistTol * (‖x‖*‖b‖) := by
   have hu := u_pos
   have ha : ‖a‖ ≤ (1+4*u)*‖b‖ :=
     (norm_le_norm_sub_add a b).trans ((add_le_add h le_rfl).trans_eq (by ring))
   refine (norm_sub_le_norm_sub_add_norm_sub _ (x*a) _).trans ?_
   rw [← mul_sub, norm_mul]
   have hm := mul_le_mul_of_nonneg_left ha (norm_nonneg x)
-  refine (add_le_add ((f.cmul_error _ _).trans (mul_le_mul_of_nonneg_left hm (by positivity)))
+  refine (add_le_add ((f.cmul_tight _ _).trans (mul_le_mul_of_nonneg_left hm (by unfold twoRounds; positivity)))
     (mul_le_mul_of_nonneg_left h (norm_nonneg x))).trans ?_
   calc
-    _ = (3*u*(1+4*u) + 4*u)*(‖x‖*‖b‖) := by ring
-    _ ≤ _ := mul_le_mul_of_nonneg_right (by norm_num [u,dotTol]) (by positivity)
+    _ = (twoRounds*(1+4*u) + 4*u)*(‖x‖*‖b‖) := by ring
+    _ ≤ _ := le_rfl
+
+theorem twist_tight (x : ℂ) (k : ℤ) :
+    ‖f.cmul x (f.coeff k) - x*turn k‖ ≤ twistTol * ‖x‖ := by
+  have h : ‖f.coeff k - turn k‖ ≤ 4*u*‖turn k‖ := by simpa [norm_turn] using f.table k
+  simpa only [norm_turn,mul_one] using f.factor_tight x _ _ h
+
+theorem factor_error (x a b : ℂ) (h : ‖a-b‖ ≤ 4*u*‖b‖) :
+    ‖f.cmul x a - x*b‖ ≤ dotTol * (‖x‖*‖b‖) :=
+  (f.factor_tight x a b h).trans
+    (mul_le_mul_of_nonneg_right (by norm_num [twistTol,twoRounds,u,dotTol]) (by positivity))
 
 theorem twist_error (x : ℂ) (k : ℤ) :
     ‖f.cmul x (f.coeff k) - x*turn k‖ ≤ dotTol * ‖x‖ := by
@@ -139,9 +163,9 @@ theorem scaled_error (x : ℂ) (k : ℤ) :
   ring
 
 /-- Two rounded additions per summand in a radix-four butterfly. -/
-theorem pair_tree (a b x y : ℂ) {A B : ℝ} (ha : ‖a‖ ≤ A) (hb : ‖b‖ ≤ B)
+theorem pair_tree_tight (a b x y : ℂ) {A B : ℝ} (ha : ‖a‖ ≤ A) (hb : ‖b‖ ≤ B)
     (hx : ‖x-a‖ ≤ u*A) (hy : ‖y-b‖ ≤ u*B) :
-    ‖f.pair (x+y) - (a+b)‖ ≤ 3*u*(A+B) := by
+    ‖f.pair (x+y) - (a+b)‖ ≤ twoRounds*(A+B) := by
   have hu := u_pos
   have he : ‖x+y-(a+b)‖ ≤ u*(A+B) := by
     rw [add_sub_add_comm, mul_add]
@@ -152,20 +176,36 @@ theorem pair_tree (a b x y : ℂ) {A B : ℝ} (ha : ‖a‖ ≤ A) (hb : ‖b‖
   refine (norm_sub_le_norm_sub_add_norm_sub _ (x+y) _).trans ?_
   refine (add_le_add ((f.pair_error _).trans (mul_le_mul_of_nonneg_left ht hu.le)) he).trans ?_
   rw [← mul_assoc, ← add_mul]
-  exact mul_le_mul_of_nonneg_right (by norm_num [u])
-    (add_nonneg ((norm_nonneg _).trans ha) ((norm_nonneg _).trans hb))
+  exact le_rfl
 
-theorem butterfly_error (a x : ℂ) (k : ℤ) {A : ℝ}
-    (ha : ‖a‖ ≤ A) (hx : ‖x-a‖ ≤ 3*u*A) :
-    ‖f.cmul x (f.coeff k) - a*turn k‖ ≤ butterflyTol*A := by
-  have hh : ‖x‖ ≤ (1+3*u)*A :=
+theorem pair_tree (a b x y : ℂ) {A B : ℝ} (ha : ‖a‖ ≤ A) (hb : ‖b‖ ≤ B)
+    (hx : ‖x-a‖ ≤ u*A) (hy : ‖y-b‖ ≤ u*B) :
+    ‖f.pair (x+y) - (a+b)‖ ≤ 3*u*(A+B) :=
+  (f.pair_tree_tight a b x y ha hb hx hy).trans
+    (mul_le_mul_of_nonneg_right (by norm_num [twoRounds,u])
+      (add_nonneg ((norm_nonneg _).trans ha) ((norm_nonneg _).trans hb)))
+
+theorem butterfly_at {c δ : ℝ} (hc : twistTol*(1+c) + c ≤ δ)
+    (a x : ℂ) (k : ℤ) {A : ℝ} (ha : ‖a‖ ≤ A) (hx : ‖x-a‖ ≤ c*A) :
+    ‖f.cmul x (f.coeff k) - a*turn k‖ ≤ δ*A := by
+  have hh : ‖x‖ ≤ (1+c)*A :=
     (norm_le_norm_sub_add _ a).trans ((add_le_add hx ha).trans_eq (by ring))
   refine (norm_sub_le_norm_sub_add_norm_sub _ (x*turn k) _).trans ?_
   rw [← sub_mul, norm_mul, norm_turn, mul_one]
-  refine (add_le_add ((f.twist_error _ _).trans (mul_le_mul_of_nonneg_left hh
-    (by norm_num [dotTol]))) hx).trans ?_
+  refine (add_le_add ((f.twist_tight _ _).trans (mul_le_mul_of_nonneg_left hh
+    (by norm_num [twistTol,twoRounds,u]))) hx).trans ?_
   rw [← mul_assoc, ← add_mul]
-  exact mul_le_mul_of_nonneg_right (by norm_num [u,dotTol,butterflyTol]) ((norm_nonneg _).trans ha)
+  exact mul_le_mul_of_nonneg_right hc ((norm_nonneg _).trans ha)
+
+theorem butterfly_error (a x : ℂ) (k : ℤ) {A : ℝ}
+    (ha : ‖a‖ ≤ A) (hx : ‖x-a‖ ≤ 3*u*A) :
+    ‖f.cmul x (f.coeff k) - a*turn k‖ ≤ butterflyTol*A :=
+  f.butterfly_at (by norm_num [u,twistTol,twoRounds,butterflyTol]) a x k ha hx
+
+theorem butterfly_tight (a x : ℂ) (k : ℤ) {A : ℝ}
+    (ha : ‖a‖ ≤ A) (hx : ‖x-a‖ ≤ twoRounds*A) :
+    ‖f.cmul x (f.coeff k) - a*turn k‖ ≤ stageTol*A :=
+  f.butterfly_at (by norm_num [u,twistTol,twoRounds,stageTol]) a x k ha hx
 
 end Arithmetic
 

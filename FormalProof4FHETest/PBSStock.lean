@@ -1,5 +1,5 @@
 import FormalProof4FHE.TFHE.PBSPairs
-import FormalProof4FHE.TFHE.PBSStockExperiment
+import FormalProof4FHE.TFHE.PBSGateCipher
 
 open FormalProof4FHE.TFHE.PBSCheck
 open Tail.Projected
@@ -41,5 +41,59 @@ example (t : Stockham.Twiddles) (b : Bool) :
       Native.execute (t.library stock) (sampledSetup d) (encodeWord b) (values d.2.2) positive ≠ b}
         ≤ 1 / 2^40 :=
   boolean40 t b
+
+-- Gate inputs contribute independent signed errors before switching.
+example : Gate.nand.proxy stock = 2 * stock.bkSD^2 := by decide +kernel
+example : Gate.xorGate.proxy stock = 8 * stock.bkSD^2 := by decide +kernel
+example : Gates.fixed.check .nand && Gates.sampled.check .xorGate := by decide +kernel
+example : ({ Gates.fixed with d := 22 } : Gates.Limits).check .nand = false := by decide +kernel
+example : ({ Gates.sampled with d := 33 } : Gates.Limits).check .xorGate = false := by decide +kernel
+example : ({ Gates.sampled with high := 704 } : Gates.Limits).check .xorGate = false := by decide +kernel
+example : Gates.fixed.units = 17425 ∧ Gates.sampled.units = 11968 := by decide +kernel
+example : Fintype.card Gates.RowSlot = 5516 + 3870720 := by
+  simp [Gates.RowSlot, Tail.ksTerms, Tail.brTerms, Tail.switched, Tail.copied, Tail.halfStep, stock, tfhepp]
+
+-- Copied switch rows and packed spectra have the stock TFHEpp payload sizes.
+example : Fintype.card (Suffix × Fin stock.ksRows × Fin (Tail.halfStep stock.ksBits) ×
+    Option RoundIdx) * 2 = 6961192 := by
+  simp [Suffix, RoundIdx, Tail.switched, Tail.copied, stock, tfhepp, Tail.halfStep]
+example : Fintype.card (RoundIdx × Fin 6 × Bool × Fin 512) * 2 * 8 = 61931520 := by
+  simp [RoundIdx, stock, tfhepp]
+
+-- The two operands and the entire prepared key are independent of the gate name.
+example (t : Stockham.Twiddles) (g : Gate) (a b : Bool) (d : Gates.StockDraw) :
+    Gates.result t g a b d =
+      Gates.evaluate t g (Gates.sampledKey t d) (Gates.operands a b d).1 (Gates.operands a b d).2 := rfl
+
+-- Wraparound, low-field translations and both edges of the strict radius.
+example : Gate.xorGate.component (2^32-1) 1 = 0 := by decide +kernel
+example : Gate.nand.component 0 1 = 2^32-1 := by decide +kernel
+example : Gate.xorGate.component (2^32-1 + 32768) 1 = 65536 := by decide +kernel
+example : Gates.distance ⟨2^29 + 134217727, by decide⟩ true = 134217727 := by decide +kernel
+example : Gates.distance ⟨2^32 - 2^29 - 134217728, by decide⟩ false = 134217728 := by decide +kernel
+example : Gates.distance 0 false = 2^29 := by decide +kernel
+example : Gates.distance ⟨2^32 - 1, by decide⟩ true = 2^29+1 := by decide +kernel
+
+-- For arbitrary bits, the statements mention the actual output word.
+example (t : Stockham.Twiddles) (a b : Bool) :
+    (Gates.stockExperiment (.normal stock)).real {d |
+      let w := Gates.outputPhase t .nand a b d
+      Tail.decodeWord w ≠ (!(a && b)) ∨ ¬ Within w.val (encodeWord (!(a && b))) (1/32) ∨
+        134217727 < Gates.distance w (!(a && b))} ≤ 1/2^40 :=
+  Gates.nand40 t a b (.normal stock)
+
+example (t : Stockham.Twiddles) (a b : Bool) (rows : RowLaws stock) :
+    (Gates.stockExperiment rows).real {d |
+      let w := Gates.outputPhase t .xorGate a b d
+      Tail.decodeWord w ≠ (a != b) ∨ ¬ Within w.val (encodeWord (a != b)) (1/32) ∨
+        134217727 < Gates.distance w (a != b)} ≤ 1/2^40 :=
+  Gates.xor40 t a b rows
+
+-- No independence across NAND and XOR. Both read the very same StockDraw.
+example (t : Stockham.Twiddles) (a b : Bool) (rows : RowLaws stock) :
+    (Gates.stockExperiment rows).real {d |
+      Gates.violation (Gates.outputPhase t .nand a b d) (!(a && b)) ∨
+      Gates.violation (Gates.outputPhase t .xorGate a b d) (a != b)} ≤ 1/2^40 :=
+  Gates.nandXor40 t a b rows
 
 end FormalProof4FHETest.PBSStock

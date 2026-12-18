@@ -12,6 +12,11 @@ def lowRadius (p : Params) : Rat :=
 def highRadius (p : Params) (u : Nat) : Rat :=
   p.n * (u : Rat) / 2^32 + 1/10
 
+/-- Reserve a projection allowance and a strict output radius in turns.
+The offset converts the output target to the 1/8 threshold used by `fits`. -/
+def outputBudget (p : Params) (u : Nat) (allowance radius : Rat) : Rat :=
+  p.n * (u : Rat) / 2^32 + allowance + (1/8 - radius)
+
 /-- The two row tails each get 2^-43, the projection tail gets 2^-42.
 The remaining 2^-41 can cover exceptional setups. -/
 def check (p : Params) (u : Nat) : Bool :=

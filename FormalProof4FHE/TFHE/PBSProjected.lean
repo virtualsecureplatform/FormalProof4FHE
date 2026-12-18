@@ -209,15 +209,16 @@ theorem small (ok : check p u = true) (r : Ω → RotationData p u)
 
 variable [StandardBorelSpace Ω]
 
-theorem rows_only (ok : check p u = true) (m : NoiseModel p u μ)
+theorem rows_at {bits : ℕ} {allowance radius : ℚ} (haOK : fits bits (lowRadius p) (addressProxy p) = true)
+    (hoOK : fits bits (outputBudget p u allowance radius) (outputProxy p) = true)
+    (m : NoiseModel p u μ)
     (mask : ∀ ω, maskOK p (List.ofFn (m.addr ω).mask) = true)
-    : μ.real {ω | (1/8 ≤ |m.addressError ω| ∨ 1/8 ≤ |m.outputError ω|) ∧
-      |∑ i, projection m.rotation i ω| < 1/10} ≤ 1 / 2^42 := by
-  simp only [check, Bool.and_eq_true, decide_eq_true_eq] at ok
+    : μ.real {ω | (1/8 ≤ |m.addressError ω| ∨ (radius:ℝ) ≤ |m.outputError ω|) ∧
+      |∑ i, projection m.rotation i ω| < (allowance:ℝ)} ≤ 1 / 2^bits := by
   have ha : μ.real {ω | 1/8 ≤ |m.addressError ω|} ≤
-      1 / 2^(42 + 2) + 1 / 2^(42 + 2) := by
+      1 / 2^(bits + 2) + 1 / 2^(bits + 2) := by
     unfold NoiseModel.addressError
-    refine bothSigns ok.1.2 ?_ m.ks.finish ?_
+    refine bothSigns haOK ?_ m.ks.finish ?_
     · rw [NNReal.coe_add, NNReal.coe_mul, m.input_eq]; simp [addressProxy]
     intro ω
     unfold lowRadius
@@ -230,24 +231,34 @@ theorem rows_only (ok : check p u = true) (m : NoiseModel p u μ)
   have hv : ((0 + brTerms p * sqProxy ((maxDigit p : ℝ) * p.bkSD) : NNReal) : ℝ) =
       outputProxy p := by
     rw [NNReal.coe_add, NNReal.coe_mul]; simp [outputProxy]
-  have hc := oneSide ok.2 hv m.br.finish
-  have hd := oneSide ok.2 hv m.br.finish.neg
+  have hc := oneSide hoOK hv m.br.finish
+  have hd := oneSide hoOK hv m.br.finish.neg
   refine (measureReal_mono ?_).trans ((measureReal_union_le _ _).trans
-    ((add_le_add ha ((measureReal_union_le _ _).trans (add_le_add hc hd))).trans (by norm_num)))
+    ((add_le_add ha ((measureReal_union_le _ _).trans (add_le_add hc hd))).trans
+      (by rw [pow_add]; exact le_of_eq (by ring))))
   rintro ω ⟨h|h,he⟩
   · exact Or.inl h
   right
-  change 1/8 - (highRadius p u : ℝ) ≤ m.br.partialSum (brTerms p) ω ∨ 1/8 - (highRadius p u : ℝ) ≤ -m.br.partialSum (brTerms p) ω
+  change 1/8 - (outputBudget p u allowance radius : ℝ) ≤ m.br.partialSum (brTerms p) ω ∨
+    1/8 - (outputBudget p u allowance radius : ℝ) ≤ -m.br.partialSum (brTerms p) ω
   apply le_abs.mp
   have h1 := rotation_remainder (m.rotation ω)
   rw [Fintype.sum_prod_type] at h1
   change |rotationError (m.rotation ω) - ∑ i, projection m.rotation i ω| ≤ _ at h1
-  unfold highRadius
+  unfold outputBudget
   push_cast
   unfold NoiseModel.outputError at h
   have h2 := abs_sub_abs_le_abs_sub (rotationError (m.rotation ω)) (∑ i, projection m.rotation i ω)
   linarith [abs_add_le (m.br.partialSum (brTerms p) ω) (rotationError (m.rotation ω))]
 
+theorem rows_only (ok : check p u = true) (m : NoiseModel p u μ)
+    (mask : ∀ ω, maskOK p (List.ofFn (m.addr ω).mask) = true)
+    : μ.real {ω | (1/8 ≤ |m.addressError ω| ∨ 1/8 ≤ |m.outputError ω|) ∧
+      |∑ i, projection m.rotation i ω| < 1/10} ≤ 1 / 2^42 := by
+  simp only [check, Bool.and_eq_true] at ok
+  have ho : fits 42 (outputBudget p u (1/10) (1/8)) (outputProxy p) = true := by
+    simpa only [outputBudget, sub_self, add_zero, highRadius] using ok.2
+  simpa only [Rat.cast_div, Rat.cast_one, Rat.cast_ofNat] using rows_at ok.1.2 ho m mask
 
 theorem safe (ok : check p u = true) (m : NoiseModel p u μ)
     (mask : ∀ ω, maskOK p (List.ofFn (m.addr ω).mask) = true)

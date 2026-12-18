@@ -84,221 +84,268 @@ theorem value_initial (w : RoundIdx → Poly) (k : RoundIdx) :
   rw [diff_eq, hm, map_zero]
   simp
 
-structure Test (g : Stored → ℝ) : Prop where
-  nonneg : ∀ u, 0 ≤ g u
-  start : g (firstAcc p.lut p.addr) ≤ 1
-  fresh : ∀ i old, Live p.addr i old →
-    (𝔼 W, g (p.step i old W)) ≤ Real.exp (3/2)
-
-theorem test_exp (w : RoundIdx → Poly) (hw : ∀ i j, |w i j| ≤ 1) (k : RoundIdx) :
-    p.Test (fun old => Real.exp (p.valueAt w k old)) where
-  nonneg _ := (Real.exp_pos _).le
-  start := by rw [value_initial, Real.exp_zero]
-  fresh i old h := by
-    by_cases hr : angle p.addr k % 2048 = 0
-    · have hz (u : Stored) : p.valueAt w k u = 0 := p.value_zero w k (by
-        rw [diff_trivial _ _ _ hr]; rfl)
-      simp only [hz, Real.exp_zero, Fintype.expect_const]
-      exact Real.one_le_exp (by norm_num)
-    exact (advance_spreads p.t p.s p.x p.addr i k old h hr).mgf (w k) (hw k)
-
-variable (w : RoundIdx → Poly)
-
-/-- Only add a score when some digit has survived decomposition.
-An omitted nonzero score will be charged separately. -/
-def increment (i : RoundIdx) (old : Stored) : ℝ := by
-  classical
-  exact if Live p.addr i old then p.valueAt w i old else (0:ℝ)
-
-def total (R : RingTape) (k : ℕ) :=
-  ∑ j ∈ Finset.range k,
-    if h : j < stock.n then p.increment w ⟨j,h⟩ (p.state R j) else 0
-
-theorem total_step (R : RingTape) (i : RoundIdx) :
-    p.total w R (i.val+1) = p.total w R i.val + p.increment w i (p.state R i.val) := by
-  rw [total, Finset.sum_range_succ, dite_eq_left i.isLt]
-  rfl
-
-theorem total_update (R : RingTape) (i : RoundIdx) (W : Block) :
-    p.total w (Function.update R i W) i.val = p.total w R i.val := by
-  apply Finset.sum_congr rfl
-  intro j hj
-  rw [p.state_update R i W (Finset.mem_range.mp hj).le]
-
-theorem total_resample (R : RingTape) (i : RoundIdx) (W : Block) :
-    p.total w (Function.update R i W) (i.val+1) =
-      p.total w R i.val + p.increment w i (p.state R i.val) := by
-  rw [total_step, total_update, state_update _ _ _ _ le_rfl]
-
-/-- Average only the next block. Keep the two possibilities separate:
-the fresh branch consumes the current test, and an idle branch keeps
-the old test and makes no contribution to the truncated sum. -/
-theorem refresh_bound (R : RingTape) (i : RoundIdx) {g : Stored → ℝ} (hg : p.Test g) :
-    (𝔼 W, Real.exp (p.total w (Function.update R i W) (i.val+1)) *
-      g (p.state (Function.update R i W) (i.val+1))) ≤
-    Real.exp (3/2) * (Real.exp (p.total w R i.val) *
-      Real.exp (p.valueAt w i (p.state R i.val))) +
-    Real.exp (p.total w R i.val) * g (p.state R i.val) := by
-  simp only [total_resample, state_resample, ← Finset.mul_expect, Real.exp_add]
-  by_cases h : Live p.addr i (p.state R i.val)
-  · rw [increment, ite_eq_left h]
-    apply le_add_of_le_of_nonneg _ (mul_nonneg (Real.exp_pos _).le (hg.nonneg _))
-    rw [mul_comm (Real.exp (3/2))]
-    exact mul_le_mul_of_nonneg_left (hg.fresh _ _ h) (by positivity)
-  · simp only [p.idle R i _ h, Fintype.expect_const, increment, ite_eq_right h,
-      Real.exp_zero, mul_one]
-    exact le_add_of_nonneg_left (by positivity)
-
-private theorem cost (v : ℝ) :
-    Real.exp (3/2) * Real.exp v + Real.exp v ≤ Real.exp (v+5/2) := by
-  have h : Real.exp (3/2) + 1 ≤ Real.exp (5/2) := by
-    rw [show (5:ℝ)/2 = 3/2 + 1 by norm_num, Real.exp_add]
-    have h1 := Real.one_le_exp (by norm_num : (0:ℝ) ≤ 3/2)
-    have h2 := mul_le_mul_of_nonneg_left (Real.add_one_le_exp 1) (Real.exp_pos (3/2)).le
-    linarith
-  rw [Real.exp_add, mul_comm (Real.exp v)]
-  simpa only [add_mul, one_mul] using mul_le_mul_of_nonneg_right h (Real.exp_pos v).le
-
-/-- Simultaneously control the partial sum with *any* next test, even
-after arbitrarily many consecutive idle rounds. -/
-theorem mgf (hw : ∀ i j, |w i j| ≤ 1) (k : ℕ) (hk : k ≤ stock.n)
-    {g : Stored → ℝ} (hg : p.Test g) :
-    (𝔼 R, Real.exp (p.total w R k) * g (p.state R k)) ≤ Real.exp (k * (5/2)) := by
-  induction k generalizing g with
-  | zero =>
-    simpa only [total, Finset.range_zero, Finset.sum_empty, Real.exp_zero, one_mul,
-      state_zero, Fintype.expect_const, Nat.cast_zero, zero_mul] using hg.start
-  | succ k ih =>
-    let i : RoundIdx := ⟨k,hk⟩
-    rw [refresh _ i]
-    refine (Finset.expect_le_expect (fun R _ => p.refresh_bound w R i hg)).trans ?_
-    rw [Finset.expect_add_distrib, ← Finset.mul_expect]
-    have h₁ := ih (Nat.le_of_succ_le hk) (p.test_exp w hw i)
-    have h₂ := ih (Nat.le_of_succ_le hk) hg
-    refine (add_le_add (mul_le_mul_of_nonneg_left h₁ (Real.exp_pos (3/2)).le) h₂).trans ?_
-    rw [Nat.cast_succ, add_mul, one_mul]
-    exact cost _
-
-theorem total_mgf (hw : ∀ i j, |w i j| ≤ 1) :
-    (𝔼 R, Real.exp (p.total w R stock.n)) ≤ Real.exp 1575 := by
-  have hg : p.Test (fun _ => 1) :=
-    ⟨fun _ => zero_le_one, le_rfl, fun _ _ _ => by
-      rw [Fintype.expect_const]
-      exact Real.one_le_exp (by norm_num)⟩
-  have h := p.mgf w hw _ le_rfl hg
-  simpa only [mul_one, show (stock.n:ℝ) * (5/2) = 1575 by norm_num [stock,tfhepp]] using h
-
-/-- Idle rounds with a nonzero mask score must be accounted for.
-A state reached by several idle steps is equal to the last fresh
-output or the initial trivial mask. -/
+/-- Discard a path only when a nontrivial rotation of a noninitial
+state has *every* gadget digit zero. A live step can reach this
+exceptional set for any future nontrivial angle with probability at
+most 2⁻⁶⁴. An idle step leaves the old state unchanged. -/
 def omitted (j : RoundIdx) (old : Stored) :=
-  ¬ Live p.addr j old ∧ p.valueAt w j old ≠ 0
+  ¬ Live p.addr j old ∧ angle p.addr j % 2048 ≠ 0 ∧ old ≠ firstAcc p.lut p.addr
 
 theorem omitted_fresh (j i : RoundIdx) (old : Stored) (h : Live p.addr i old) :
-    (𝔼 W, flag (p.omitted w j (p.step i old W))) ≤ 1/2^64 := by
+    (𝔼 W, flag (p.omitted j (p.step i old W))) ≤ 1/2^64 := by
   by_cases hr : angle p.addr j % 2048 = 0
-  · have hz (u : Stored) : ¬ p.omitted w j u := fun h' => h'.2
-      (p.value_zero w j (by rw [diff_trivial _ _ _ hr]; rfl))
+  · have hz (u : Stored) : ¬ p.omitted j u := fun h' => h'.2.1 hr
     simp only [flag_false (hz _), Fintype.expect_const]
     norm_num
   refine le_trans ?_ (advance_spreads p.t p.s p.x p.addr i j old h hr).near
   apply Finset.expect_le_expect
   intro W _
-  by_cases hu : p.omitted w j (p.step i old W)
+  by_cases hu : p.omitted j (p.step i old W)
   · rw [flag_true hu]
     exact (flag_true (zero_near _ _ _ hu.1)).ge
   · rw [flag_false hu]
     exact flag_nonneg _
 
 theorem omitted_step (j i : RoundIdx) (R : RingTape) :
-    (𝔼 W, flag (p.omitted w j (p.state (Function.update R i W) (i.val+1)))) ≤
-    flag (p.omitted w j (p.state R i.val)) + 1/2^64 := by
+    (𝔼 W, flag (p.omitted j (p.state (Function.update R i W) (i.val+1)))) ≤
+    flag (p.omitted j (p.state R i.val)) + 1/2^64 := by
   simp only [state_resample]
   by_cases h : Live p.addr i (p.state R i.val)
-  · exact le_add_of_nonneg_of_le (flag_nonneg _) (p.omitted_fresh w _ _ _ h)
+  · exact le_add_of_nonneg_of_le (flag_nonneg _) (p.omitted_fresh _ _ _ h)
   simp only [p.idle R i _ h, Fintype.expect_const]
   exact le_add_of_nonneg_right (by norm_num)
 
 theorem omitted_bound (j : RoundIdx) (k : ℕ) (hk : k ≤ stock.n) :
-    (𝔼 R, flag (p.omitted w j (p.state R k))) ≤ k * (1/2^64) := by
+    (𝔼 R, flag (p.omitted j (p.state R k))) ≤ k * (1/2^64) := by
   induction k with
   | zero =>
-    have h : ¬ p.omitted w j (firstAcc p.lut p.addr) := fun hu => hu.2 (p.value_initial w j)
+    have h : ¬ p.omitted j (firstAcc p.lut p.addr) := fun hu => hu.2.2 rfl
     simp only [state_zero, flag_false h, Fintype.expect_const, Nat.cast_zero, zero_mul, le_refl]
   | succ k ih =>
     let i : RoundIdx := ⟨k,hk⟩
     rw [refresh _ i]
-    refine (Finset.expect_le_expect (fun R _ => p.omitted_step w j i R)).trans ?_
+    refine (Finset.expect_le_expect (fun R _ => p.omitted_step j i R)).trans ?_
     rw [Finset.expect_add_distrib, Fintype.expect_const, Nat.cast_succ, add_mul, one_mul]
     exact add_le_add_left (ih (Nat.le_of_succ_le hk)) _
 
-def actual (R : RingTape) := ∑ i, p.valueAt w i (p.state R i.val)
-
-theorem actual_eq (R : RingTape)
-    (h : ¬∃ j, p.omitted w j (p.state R j.val)) :
-    p.actual w R = p.total w R stock.n := by
-  rw [actual, total, ← Fin.sum_univ_eq_sum_range]
-  apply Finset.sum_congr rfl
-  intro j _
-  rw [dite_eq_left j.isLt, increment]
-  split
-  · rfl
-  next hn => exact not_ne_iff.mp fun hv => h ⟨j,hn,hv⟩
-
 theorem any_omitted :
-    (𝔼 R, flag (∃ j, p.omitted w j (p.state R j.val))) ≤ 1/2^44 := by
-  refine le_trans (b := 𝔼 R, ∑ j, flag (p.omitted w j (p.state R j.val))) ?_ ?_
+    (𝔼 R, flag (∃ j, p.omitted j (p.state R j.val))) ≤ 1/2^45 := by
+  refine le_trans (b := 𝔼 R, ∑ j, flag (p.omitted j (p.state R j.val))) ?_ ?_
   · apply Finset.expect_le_expect
     intro R _
-    by_cases h : ∃ j, p.omitted w j (p.state R j.val)
+    by_cases h : ∃ j, p.omitted j (p.state R j.val)
     · rw [flag_true h]
       obtain ⟨j,hj⟩ := h
       exact (flag_true hj).symm.le.trans
-        (Finset.single_le_sum (f := fun i : RoundIdx => flag (p.omitted w i (p.state R i.val)))
+        (Finset.single_le_sum (f := fun i : RoundIdx => flag (p.omitted i (p.state R i.val)))
           (fun i _ => flag_nonneg _) (Finset.mem_univ j))
     · rw [flag_false h]
       exact Finset.sum_nonneg fun _ _ => flag_nonneg _
   rw [Finset.expect_sum_comm]
   refine (Finset.sum_le_sum (g := fun _ => (stock.n:ℝ) * (1/2^64)) ?_).trans ?_
   · intro j _
-    exact (p.omitted_bound w j _ j.isLt.le).trans
+    exact (p.omitted_bound j _ j.isLt.le).trans
       (mul_le_mul_of_nonneg_right (by exact_mod_cast j.isLt.le) (by norm_num))
   · rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
     norm_num [stock,tfhepp]
 
-/-- 630 * 5/2 = 1575 and 1575 + 44 log 2 < 1610.
-A second 2⁻⁴⁴ covers all omitted contributions. -/
-theorem one_side (hw : ∀ i j, |w i j| ≤ 1) :
-    (𝔼 R, flag (1610 ≤ p.actual w R)) ≤ 1/2^43 := by
-  have ht : (𝔼 R, flag (1610 ≤ p.total w R stock.n)) ≤ 1/2^44 :=
-    exp_tail _ (b := 1610) (p.total_mgf w hw) (fun _ h => h)
-      (by push_cast; linarith [Real.log_two_lt_d9])
-  refine le_trans (b := 𝔼 R, (flag (1610 ≤ p.total w R stock.n) +
-    flag (∃ j, p.omitted w j (p.state R j.val)))) ?_ ?_
+structure Test (c : ℝ) (g : Stored → ℝ) : Prop where
+  cost : 0 ≤ c
+  start : g (firstAcc p.lut p.addr) ≤ 1
+  fresh : ∀ i old, Live p.addr i old →
+    (𝔼 W, g (p.step i old W)) ≤ Real.exp c
+
+theorem test_exp (w : RoundIdx → Poly) (hw : ∀ i j, |w i j| ≤ 1) (k : RoundIdx) :
+    p.Test (exponent (w k)) (fun old => Real.exp (p.valueAt w k old)) where
+  cost := exponent_nonneg _
+  start := by rw [value_initial, Real.exp_zero]
+  fresh i old h := by
+    by_cases hr : angle p.addr k % 2048 = 0
+    · have hz (u : Stored) : p.valueAt w k u = 0 := p.value_zero w k (by
+        rw [diff_trivial _ _ _ hr]; rfl)
+      simp only [hz, Real.exp_zero, Fintype.expect_const]
+      exact Real.one_le_exp (exponent_nonneg _)
+    exact (advance_spreads p.t p.s p.x p.addr i k old h hr).mgf (w k) (hw k)
+
+def clean (R : RingTape) (k : ℕ) :=
+  ∀ j : RoundIdx, j.val < k → ¬ p.omitted j (p.state R j.val)
+
+theorem clean_step (R : RingTape) (i : RoundIdx) (W : Block) :
+    p.clean (Function.update R i W) (i.val+1) ↔
+      p.clean R i.val ∧ ¬ p.omitted i (p.state R i.val) := by
+  constructor
+  · intro h
+    constructor
+    · intro j hj
+      rw [← p.state_update R i W hj.le]
+      exact h j (Nat.lt_succ_of_lt hj)
+    · rw [← p.state_update R i W le_rfl]
+      exact h i (Nat.lt_succ_self _)
+  · rintro ⟨h,hi⟩ j hj
+    rw [p.state_update R i W (Nat.le_of_lt_succ hj)]
+    rcases lt_or_eq_of_le (Nat.le_of_lt_succ hj) with hlt|he
+    · exact h j hlt
+    · exact Fin.ext he ▸ hi
+
+variable (w : RoundIdx → Poly)
+
+def total (R : RingTape) (k : ℕ) :=
+  ∑ j ∈ Finset.range k,
+    if h : j < stock.n then p.valueAt w ⟨j,h⟩ (p.state R j) else 0
+
+def budget (w : RoundIdx → Poly) (k : ℕ) :=
+  ∑ j ∈ Finset.range k, if h : j < stock.n then exponent (w ⟨j,h⟩) else 0
+
+def weight (R : RingTape) (k : ℕ) :=
+  flag (p.clean R k) * Real.exp (p.total w R k)
+
+theorem weight_nonneg (R : RingTape) (k : ℕ) : 0 ≤ p.weight w R k :=
+  mul_nonneg (flag_nonneg _) (Real.exp_pos _).le
+
+theorem total_resample (R : RingTape) (i : RoundIdx) (W : Block) :
+    p.total w (Function.update R i W) (i.val+1) =
+      p.total w R i.val + p.valueAt w i (p.state R i.val) := by
+  rw [total, Finset.sum_range_succ, dite_eq_left i.isLt, state_update _ _ _ _ le_rfl]
+  refine congrArg (· + p.valueAt w i (p.state R i.val)) ?_
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [p.state_update R i W (Finset.mem_range.mp hj).le]
+
+theorem resample (R : RingTape) (i : RoundIdx) (W : Block) :
+    p.weight w (Function.update R i W) (i.val+1) =
+      p.weight w R i.val * Real.exp (p.valueAt w i (p.state R i.val)) *
+        flag (¬p.omitted i (p.state R i.val)) := by
+  unfold weight
+  rw [total_resample, Real.exp_add, clean_step]
+  by_cases h : ¬p.omitted i (p.state R i.val)
+  · rw [and_iff_left h, flag_true h, mul_one, mul_assoc]
+  · rw [flag_false h, flag_false (fun h' => h h'.2), zero_mul, mul_zero]
+
+/-- A zero angle is deterministic once the low switch is fixed.
+It consumes no randomness and preserves the old test. -/
+theorem trivial_step (R : RingTape) (i : RoundIdx) (hr : angle p.addr i % 2048 = 0)
+    (g : Stored → ℝ) :
+    (𝔼 W, p.weight w (Function.update R i W) (i.val+1) *
+      g (p.state (Function.update R i W) (i.val+1))) =
+    p.weight w R i.val * g (p.state R i.val) := by
+  have hi : ¬Live p.addr i (p.state R i.val) := by
+    rintro ⟨z,j,h⟩
+    apply h
+    rw [digits, diff_trivial _ _ _ hr]
+    simp only [decompose, Pi.zero_apply]
+    exact signedDigit_zero _ _ (by decide +kernel) _
+  have hn : ¬p.omitted i (p.state R i.val) := fun h => h.2.1 hr
+  have hv : p.valueAt w i (p.state R i.val) = 0 :=
+    p.value_zero w i (by rw [diff_trivial _ _ _ hr]; rfl)
+  simp only [resample, hv, flag_true hn, state_resample, p.idle R i _ hi, Real.exp_zero,
+    mul_one, Fintype.expect_const]
+
+/-- At a nontrivial angle, average the fresh block. If the step is
+idle we have either returned to the exact initial state, where every
+test is at most one, or this path was discarded. -/
+theorem refresh_bound (R : RingTape) (i : RoundIdx) (hr : angle p.addr i % 2048 ≠ 0)
+    {c : ℝ} {g : Stored → ℝ} (hg : p.Test c g) :
+    (𝔼 W, p.weight w (Function.update R i W) (i.val+1) *
+      g (p.state (Function.update R i W) (i.val+1))) ≤
+    p.weight w R i.val * Real.exp (p.valueAt w i (p.state R i.val)) * Real.exp c := by
+  simp only [resample, state_resample, ← Finset.mul_expect]
+  rw [mul_assoc _ (flag _)]
+  refine mul_le_mul_of_nonneg_left ?_ (mul_nonneg (p.weight_nonneg _ _ _) (Real.exp_pos _).le)
+  by_cases h : Live p.addr i (p.state R i.val)
+  · rw [flag_true (show ¬p.omitted i (p.state R i.val) from fun ho => ho.1 h), one_mul]
+    exact hg.fresh _ _ h
+  by_cases he : p.state R i.val = firstAcc p.lut p.addr
+  · have hn : ¬p.omitted i (p.state R i.val) := fun ho => ho.2.2 he
+    simp only [p.idle R i _ h, flag_true hn, one_mul, Fintype.expect_const]
+    rw [he]
+    exact hg.start.trans (Real.one_le_exp hg.cost)
+  · rw [flag_false (not_not.mpr (show p.omitted i (p.state R i.val) from ⟨h,hr,he⟩)), zero_mul]
+    exact (Real.exp_pos _).le
+
+/-- Carry an arbitrary next test through the prefix. A nonzero angle
+uses its own cost once, and a zero angle simply carries the test. -/
+theorem mgf (hw : ∀ i j, |w i j| ≤ 1) (k : ℕ) (hk : k ≤ stock.n)
+    {c : ℝ} {g : Stored → ℝ} (hg : p.Test c g) :
+    (𝔼 R, p.weight w R k * g (p.state R k)) ≤ Real.exp (budget w k + c) := by
+  induction k generalizing c g with
+  | zero =>
+    have hc (R : RingTape) : p.clean R 0 := fun _ hj => by omega
+    simp only [weight, flag_true (hc _), total, budget, Finset.range_zero, Finset.sum_empty,
+      Real.exp_zero, one_mul, state_zero, Fintype.expect_const, zero_add]
+    exact hg.start.trans (Real.one_le_exp hg.cost)
+  | succ k ih =>
+    let i : RoundIdx := ⟨k,hk⟩
+    have hq : budget w (k+1) = budget w k + exponent (w i) := by
+      rw [budget, Finset.sum_range_succ, dite_eq_left (show k < stock.n from hk)]
+      rfl
+    rw [hq, refresh _ i]
+    by_cases hr : angle p.addr i % 2048 = 0
+    · refine (Finset.expect_le_expect (fun R _ => (p.trivial_step w R i hr g).le)).trans ?_
+      refine (ih (Nat.le_of_succ_le hk) hg).trans (Real.exp_le_exp.mpr ?_)
+      exact add_le_add_left (le_add_of_nonneg_right (exponent_nonneg _)) _
+    refine (Finset.expect_le_expect (fun R _ => p.refresh_bound w R i hr hg)).trans ?_
+    rw [← Finset.expect_mul, Real.exp_add (budget w k + exponent (w i)) c]
+    have hnext := ih (Nat.le_of_succ_le hk) (p.test_exp w hw i)
+    exact mul_le_mul_of_nonneg_right hnext (Real.exp_pos c).le
+
+def actual (R : RingTape) := ∑ i, p.valueAt w i (p.state R i.val)
+
+theorem total_mgf (hw : ∀ i j, |w i j| ≤ 1) :
+    (𝔼 R, flag (p.clean R stock.n) * Real.exp (p.actual w R)) ≤
+      Real.exp (∑ i, exponent (w i)) := by
+  have hg : p.Test 0 (fun _ => 1) :=
+    ⟨le_rfl, le_rfl, fun _ _ _ => by rw [Fintype.expect_const, Real.exp_zero]⟩
+  have h := p.mgf w hw _ le_rfl hg
+  simpa only [weight, total, actual, budget, mul_one, add_zero,
+    ← Fin.sum_univ_eq_sum_range, Fin.isLt, dite_eq_left] using h
+
+/-- Spend 2⁻⁴⁵ on the signed exponential tail and another 2⁻⁴⁵ on
+discarded paths. No independence between these events is used. -/
+theorem one_side (hw : ∀ i j, |w i j| ≤ 1) {b : ℝ} (hb : (∑ i, exponent (w i)) + 32 ≤ b) :
+    (𝔼 R, flag (b ≤ p.actual w R)) ≤ 1/2^44 := by
+  have ht : (𝔼 R, flag (p.clean R stock.n ∧ b ≤ p.actual w R)) ≤ 1/2^45 := by
+    apply le_of_mul_le_mul_left _ (Real.exp_pos b)
+    rw [Finset.mul_expect]
+    refine le_trans ?_ ((p.total_mgf w hw).trans ?_)
+    · apply Finset.expect_le_expect
+      intro R _
+      by_cases h : p.clean R stock.n ∧ b ≤ p.actual w R
+      · rw [flag_true h, flag_true h.1, one_mul, mul_one]
+        exact Real.exp_le_exp.mpr h.2
+      · rw [flag_false h, mul_zero]
+        exact mul_nonneg (flag_nonneg _) (Real.exp_pos _).le
+    rw [← mul_div_assoc, mul_one, le_div_iff₀ (by positivity)]
+    have hh : (∑ i, exponent (w i)) + (45:ℕ) * Real.log 2 ≤ b := by
+      push_cast
+      linarith [Real.log_two_lt_d9]
+    simpa only [Real.exp_add, Real.exp_nat_mul, Real.exp_log (by norm_num : (0:ℝ) < 2)]
+      using Real.exp_le_exp.mpr hh
+  refine le_trans (b := 𝔼 R, (flag (p.clean R stock.n ∧ b ≤ p.actual w R) +
+    flag (∃ j, p.omitted j (p.state R j.val)))) ?_ ?_
   · apply Finset.expect_le_expect
     intro R _
     apply flag_union
     intro h
-    exact or_iff_not_imp_right.mpr fun hn => (p.actual_eq w R hn) ▸ h
+    exact or_iff_not_imp_right.mpr fun hn => ⟨fun j _ hj => hn ⟨j,hj⟩, h⟩
   rw [Finset.expect_add_distrib]
-  exact (add_le_add ht (p.any_omitted w)).trans (by norm_num)
+  exact (add_le_add ht p.any_omitted).trans (by norm_num)
 
-theorem two_sides (hw : ∀ i j, |w i j| ≤ 1) :
-    (𝔼 R, flag (1610 ≤ |p.actual w R|)) ≤ 1/2^42 := by
+theorem two_sides (hw : ∀ i j, |w i j| ≤ 1) {b : ℝ} (hb : (∑ i, exponent (w i)) + 32 ≤ b) :
+    (𝔼 R, flag (b ≤ |p.actual w R|)) ≤ 1/2^43 := by
   have hn (i j) : |(-w) i j| ≤ 1 := by simpa using hw i j
+  have hb' : (∑ i, exponent ((-w) i)) + 32 ≤ b := by simpa [exponent] using hb
   have he (R : RingTape) : p.actual (-w) R = -p.actual w R := by
     simp only [actual, valueAt, Pi.neg_apply, score, Int.cast_neg, neg_mul, neg_div,
       Finset.sum_neg_distrib]
-  refine le_trans (b := 𝔼 R, (flag (1610 ≤ p.actual w R) +
-    flag (1610 ≤ p.actual (-w) R))) ?_ ?_
+  refine le_trans (b := 𝔼 R, (flag (b ≤ p.actual w R) +
+    flag (b ≤ p.actual (-w) R))) ?_ ?_
   · apply Finset.expect_le_expect
     intro R _
     rw [he]
     exact flag_union (by rw [abs_eq_max_neg, le_max_iff]; exact id)
   rw [Finset.expect_add_distrib]
-  exact (add_le_add (p.one_side w hw) (p.one_side _ hn)).trans (by norm_num)
+  exact (add_le_add (p.one_side w hw hb) (p.one_side _ hn hb')).trans (by norm_num)
 
 end Trial
-
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive

@@ -1,4 +1,4 @@
-import FormalProof4FHE.TFHE.PBSProjectedCheck
+import FormalProof4FHE.TFHE.PBSGateCheck
 import FormalProof4FHE.TFHE.PBSNormalCheck
 import FormalProof4FHE.TFHE.PBSLUT
 import FormalProof4FHE.TFHE.PBSMassCheck
@@ -471,16 +471,99 @@ private def parameterFields (p : Params) : String :=
     s!"  levels := {p.levels}\n  bgBits := {p.bgBits}\n" ++
     s!"  keySD := {p.keySD}\n  bkSD := {p.bkSD}\n  inputMSE := {p.inputMSE}\n"
 
+private def stockHeader (header : String) : String :=
+  header ++ "open FormalProof4FHE.TFHE.PBSCheck\nopen Tail.Projected\n" ++
+    "def candidate := stock\ndef pinned : Params where\n" ++ parameterFields Tail.Projected.stock ++
+    "theorem matchesStock : candidate = pinned := by\n" ++
+    "  simp only [candidate, pinned, stock, tfhepp, Params.mk.injEq]\n  decide +kernel\n"
+
+private def withNandXor : Tail.Words.Gate → Bool
+  | .nand | .xorGate => true
+  | _ => false
+
+private def gateProof (g : Tail.Words.Gate) (full : Bool) (table : Option (List Point))
+    (masses : Option Masses) : String := Id.run do
+  let header := stockHeader (if full then "import FormalProof4FHE.TFHE.PBSGateCipher\n"
+    else "import FormalProof4FHE.TFHE.PBSGateCheck\n")
+  let truth := [g.truth false false, g.truth false true, g.truth true false, g.truth true true]
+  let base := header ++ "open Tail.Words Tail.Primitive\n" ++
+    s!"def gate : Gate := {reprStr g}\n" ++
+    "theorem truthTable : [gate.truth false false, gate.truth false true,\n" ++
+    s!"    gate.truth true false, gate.truth true true] = {reprStr truth} := by decide +kernel\n" ++
+    s!"theorem inputProxy : (Gates.params candidate gate).inputMSE = {g.proxy Tail.Projected.stock} := by decide +kernel\n" ++
+    "theorem accepted : Gates.sampled.check gate = true := by decide +kernel\n" ++
+    "theorem fixedAccepted : Gates.fixed.check gate = true := by decide +kernel\n" ++
+    "theorem weightLimits : Gates.sampled.low = 413 ∧ Gates.sampled.high = 703 ∧\n" ++
+    "    Gates.sampled.units = 11968 ∧ Gates.fixed.units = 17425 := by decide +kernel\n" ++
+    "theorem radii : Gates.sampled.d = 32 ∧ Gates.fixed.d = 21 ∧\n" ++
+    "    (2^32-1)/Gates.sampled.d = 134217727 ∧\n" ++
+    "    (2^32-1)/Gates.fixed.d = 204522252 := by decide +kernel\n" ++
+    (if withNandXor g then
+      "theorem pairAccepted : Gates.sampled.check .nand = true ∧\n" ++
+      "    Gates.sampled.check .xorGate = true := by decide +kernel\n"
+    else "")
+  if !full then return base
+  let (data, arg, t) := match table with
+    | none => ("", " (t : Stockham.Twiddles)", "t")
+    | some xs => (tableProof xs, "", "coefficients")
+  let sampled := fun name rows =>
+    "\ntheorem " ++ name ++ arg ++ " (a b : Bool)" ++
+      (if rows == "rows" then " (rows : RowLaws candidate)" else "") ++ " :\n" ++
+    "    (Gates.stockExperiment " ++ rows ++ ").real {v |\n" ++
+    "      let w := Gates.outputPhase " ++ t ++ " gate a b v\n" ++
+    "      Tail.decodeWord w ≠ gate.truth a b ∨ ¬ Within w.val (encodeWord (gate.truth a b)) (1/32) ∨\n" ++
+    "        134217727 < Gates.distance w (gate.truth a b)} ≤ 1 / 2^41 :=\n" ++
+    s!"  Gates.output41 {t} gate a b {rows}\n"
+  let together := fun name rows =>
+    if withNandXor g then
+      "\ntheorem " ++ name ++ arg ++ " (a b : Bool)" ++
+        (if rows == "rows" then " (rows : RowLaws candidate)" else "") ++ " :\n" ++
+      "    (Gates.stockExperiment " ++ rows ++ ").real {v |\n" ++
+      "      Gates.violation (Gates.outputPhase " ++ t ++ " .nand a b v) (!(a && b)) ∨\n" ++
+      "      Gates.violation (Gates.outputPhase " ++ t ++ " .xorGate a b v) (a != b)} ≤ 1 / 2^40 :=\n" ++
+      s!"  Gates.nandXor40 {t} a b {rows}\n"
+    else ""
+  let result := base ++ "\nopen MeasureTheory ProbabilityTheory Tail.Words.Fourier\n" ++ data ++
+    "\ntheorem ciphertextProgram" ++ arg ++ " (a b : Bool) (v : Gates.StockDraw) :\n" ++
+    s!"    Gates.result {t} gate a b v =\n" ++
+    s!"      Gates.evaluate {t} gate (Gates.sampledKey {t} v)\n" ++
+    "        (Gates.operands a b v).1 (Gates.operands a b v).2 := rfl\n" ++
+    "\nvariable {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω} [IsProbabilityMeasure μ]\n" ++
+    "theorem failureBound" ++ arg ++ " (a b : Bool) (s : Setup candidate)\n" ++
+    "    (rows : RowLaws candidate) (y : Gate.Mask candidate) {d : Ω → Gates.Samples}\n" ++
+    "    (hd : HasLaw d (Gates.samples rows) μ) (m : MaskSource μ) (hi : IndepFun m.draw d μ) :\n" ++
+    "    μ.real {ω | Gates.failure " ++ t ++ " gate a b (Gates.drawSetup gate s y (m.draw ω))\n" ++
+    "      (values (Gates.assemble gate (d ω))) (1/21)} ≤ 1 / 2^40 :=\n" ++
+    s!"  Gates.primitive40 {t} gate a b s rows y hd m hi\n" ++
+    sampled "outputBound" "rows" ++ sampled "stockFailureBound" "(.normal candidate)" ++
+    together "nandXorBound" "rows" ++ together "stockNandXorBound" "(.normal candidate)"
+  let some m := masses | return result
+  return result ++ massProof m ++ sampled "finiteStockFailureBound" "finiteLaws" ++
+    together "finiteNandXorBound" "finiteLaws"
+
+private def gateReport (name : String) (g : Tail.Words.Gate) : IO Unit := do
+  let p := Tail.Projected.stock
+  IO.println s!"Stock TFHEpp {name.toUpper}, 7×2 switch, 3×6 gadget, two fresh level-1 inputs."
+  IO.println s!"Weights ({g.form.left}, {g.form.right}), body offset {g.form.offset} × 2^29. Combined input proxy {g.proxy p} turns²."
+  IO.println "PASS at 2^(-40) for every fixed input pair, covering the bit and the output phase."
+  IO.println "With sampled stock keys and masks, the per-gate bound is 2^(-41)."
+  IO.println "The output radius is < 1/32 turn (at most 134217727 word units)."
+  if withNandXor g then
+    IO.println "NAND and XOR on the same ciphertexts and keys share a total budget of 2^(-40)."
+  IO.println "With any fixed admissible secret, the 2^(-40) radius is < 1/21 turn."
+  IO.println "The first input prefix and ring masks must remain fresh in the fixed-secret case."
+  IO.println "Use independent uniform masks and independent certified input and evaluation-key error words."
+  IO.println s!"Scales in turns are {p.keySD} for switching and {p.bkSD} for inputs and ring errors."
+  IO.println "The stock key shares its uniform binary prefix and has an independent uniform ternary suffix."
+  IO.println s!"Use --tfhepp-proof stock {name} to check the local transform table. The sampler law is an assumption."
+
 private def stockProof (full moments : Bool) (table : Option (List Point))
     (program : Option Program) (masses : Option Masses) : String :=
   let header := if !full then "import FormalProof4FHE.TFHE.PBSProjectedCheck\n" ++
       (if program.isSome then "import FormalProof4FHE.TFHE.PBSLUT\n" else "")
     else if moments then "import FormalProof4FHE.TFHE.PBSPairs\n"
     else "import FormalProof4FHE.TFHE.PBSStockExperiment\n"
-  let base := header ++ "open FormalProof4FHE.TFHE.PBSCheck\nopen Tail.Projected\n" ++
-    "def candidate := stock\ndef pinned : Params where\n" ++ parameterFields Tail.Projected.stock ++
-    "theorem matchesStock : candidate = pinned := by\n" ++
-    "  simp only [candidate, pinned, stock, tfhepp, Params.mk.injEq]\n  decide +kernel\n" ++
+  let base := stockHeader header ++
     "theorem accepted : Tail.Projected.check candidate 49200 = true := by decide +kernel\n" ++
     "theorem transformUnits : Tail.transformCaps candidate 45 0 48 .nearest = true := by decide +kernel\n" ++
     "theorem componentUnits : Tail.componentBudget candidate 0 48 = 49200 := by decide +kernel\n"
@@ -493,10 +576,17 @@ private def stockProof (full moments : Bool) (table : Option (List Point))
     (if moments then momentProof arg t else primitiveProof arg t program masses)
 
 private def stockCommand (emit full withTable moments : Bool)
-    (program : Option Program) (massFile : Option String) : IO UInt32 := do
+    (program : Option Program) (massFile : Option String)
+    (gate : Option (String × Tail.Words.Gate) := none) : IO UInt32 := do
   let p := Tail.Projected.stock
-  unless (program.all Program.accepted) && Tail.Projected.check p 49200 && Tail.transformCaps p 45 0 48 .nearest &&
-      Tail.componentBudget p 0 48 == 49200 do
+  let ok := match gate with
+    | none => (program.all Program.accepted) && Tail.Projected.check p 49200 &&
+        Tail.transformCaps p 45 0 48 .nearest && Tail.componentBudget p 0 48 == 49200
+    | some (_, g) =>
+      let sampled := Tail.Primitive.Gates.sampled
+      Tail.Primitive.Gates.fixed.check g && sampled.check g &&
+        (!withNandXor g || (sampled.check .nand && sampled.check .xorGate))
+  unless ok do
     IO.eprintln "REJECT"
     return 1
   let mut table := none
@@ -511,6 +601,9 @@ private def stockCommand (emit full withTable moments : Bool)
   let masses ← match ← loadMasses massFile p with
     | .ok m => pure m
     | .error status => return status
+  if let some (name,g) := gate then
+    if emit then IO.print (gateProof g full table masses) else gateReport name g
+    return 0
   if emit then IO.print (stockProof full moments table program masses) else
     IO.println "Stock TFHEpp subset PBS, 7×2 switch, 3×6 gadget, one fresh input, rn45."
     if program.isSome then IO.println "Lookup window checked. Requires a verified transform table."
@@ -907,6 +1000,7 @@ private def report (r : Request) : IO Unit := do
 private def usage : String :=
   "Use scripts/pbs-check [--certificate | --proof | --table-proof | --tfhepp-proof]\n" ++
   "  [--masses file] [--lut entries center expected] stock    (2^(-40), fresh input, primitive laws)\n" ++
+  "  [--masses file] stock GATE    (two fresh inputs, joint NAND and XOR bound at 2^(-40))\n" ++
   "  stock-moments    (alternative for setup laws with certified projected moments)\n" ++
   "  stock-mask FILE    (check only the 630 post-switch mask words)\n" ++
   "or [--masses file] [--radius D] [--lut entries center expected] followed by one of\n" ++
@@ -917,7 +1011,7 @@ private def usage : String :=
   "  means profile budgetBits inputProxyBits fftUnits lowMeanCap highMeanCap\n" ++
   "Use fresh for the nominal fresh level-1 input, or 0 for zero input error.\n" ++
   "For two independent fresh inputs use nand, nor, and, or, xor, xnor, andny, andyn, orny or oryn\n" ++
-  "in place of the input proxy. Gate inputs use the default table and require normal, tail, search or means.\n" ++
+  "after stock or in place of the input proxy for normal, tail, search or means. Gates use the default table.\n" ++
   "fftUnits accepts a phase cap per CMUX, KEY,CMUX per-coefficient caps, or a transform bound.\n" ++
   "fftD assumes accuracy 2^(-D) and one unit for conversion. rnD requires rounding within\n" ++
   "half a unit at the same accuracy, for example rn45.\n" ++
@@ -952,6 +1046,11 @@ def main (args : List String) : IO UInt32 := do
     | true, "--masses" :: path :: rest => (some path, rest)
     | _, _ => (none, args)
   if args == ["stock"] then return ← stockCommand emit full withTable false none massFile
+  if let ["stock", name] := args then
+    let some g := parseGate name | do
+      IO.eprintln "Expected a gate name such as nand or xor after stock."
+      return 2
+    return ← stockCommand emit full withTable false none massFile (some (name,g))
   if let ["--lut", digits, center, expected, "stock"] := args then
     let some x := parseProgram digits center expected | do
       IO.eprintln "Invalid stock lookup window arguments."

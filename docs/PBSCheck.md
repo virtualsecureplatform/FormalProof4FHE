@@ -11,6 +11,10 @@ two-input Boolean gate before switching.
 The [stock proof from primitive draws](#stock-parameters-without-gaussian-accumulated-noise)
 certifies the unchanged 7×2 switch and 3×6 gadget under independent
 uniform prefix and bootstrapping-key masks and independent error words.
+For [stock NAND and XOR](#stock-nand-and-xor), a single $2^{-40}$
+budget covers both gates on the same fresh input pair and sampled keys,
+including each output bit and a strict $1/32$-turn phase radius. Run `scripts/pbs-check stock nand` or
+`scripts/pbs-check stock xor`.
 For the Python variance model and its additional tail assumptions, see
 [Gaussian variance checker](#gaussian-variance-checker).
 
@@ -38,10 +42,10 @@ with kernel-checked integer weights.
 **Scope.** The theorem is about the Lean program. The native checks
 compare the model with the local TFHEpp code. They cannot prove that a
 particular compiled binary implements the program, or that its PRNG
-and normal sampler realize the ideal law. The bound is per invocation
-over the input and evaluation-key errors, and over the fresh masks in
-the stock proof. It gives no guarantee for
-every fixed noisy evaluation key or adaptive reuse of that key.
+and normal sampler realize the ideal law. The probabilities include input and evaluation-key errors and, in
+the stock proof, fresh masks. The two-gate result permits shared keys
+for the specified fixed pair of calls. It gives no guarantee for every
+fixed noisy evaluation key or for adaptive reuse of that key.
 [Several calls](#several-calls-and-key-reuse) explains the available
 batch and independent-key program bounds.
 Cryptographic security needs a separate assessment.
@@ -147,6 +151,167 @@ the expected bit throughout that open interval. For example,
 `536870913` admits grid point 512 and rejects. The proof covers one
 center and one Boolean output at a time.
 
+### Stock NAND and XOR
+
+For any fixed pair of bits, encrypt each bit once. Evaluate NAND and
+XOR on those same two ciphertexts with the same evaluation key.
+**The probability that either output bit is wrong or either output
+phase error reaches $1/32$ turn is at most $2^{-40}$.** Each gate
+alone has a $2^{-41}$ bound. Both statements include key generation.
+
+Measure the shortest circular distance from the phase of the extracted
+level-1 TLWE to the encoding of the correct output, $+2^{29}$ for
+true and $-2^{29}$ for false. In integer units the maximum on success
+is **134,217,727**. Exactly $2^{27}$ units counts as failure.
+
+```sh
+mkdir -p build
+scripts/pbs-check stock nand
+scripts/pbs-check stock xor
+scripts/pbs-check --tfhepp-proof stock nand > build/StockNand40.lean
+scripts/pbs-check --tfhepp-proof stock xor > build/StockXor40.lean
+scripts/in-container lake env lean -s 64000 build/StockXor40.lean
+```
+
+The two `--tfhepp-proof` commands each export the joint result and
+an individual result for the named gate. `--certificate` checks both
+arithmetic budgets. `--proof` leaves the validated FFT table as a parameter.
+
+Use [the conventional binary subset configuration](#profiles-and-native-checks).
+The switch has 7 rows of 2 bits and the gadget has 3 levels of 6 bits.
+[`Gates.prepare`](../FormalProof4FHE/TFHE/PBSGateKey.lean) builds the
+16-bit subset switching table and the packed FFT bootstrapping key. The
+TRGSW diagonal is present before the forward transform. The switching
+digits are stored most significant first. `Gates.row_order` verifies the
+six physical FFT rows are visited in order, three mask rows followed by
+three body rows. The payloads are 6,961,192 and 61,931,520 bytes.
+
+In [`Gates.nandXor40`](../FormalProof4FHE/TFHE/PBSGateCipher.lean),
+`Gates.encrypt` constructs two 1,025-word inputs. Both calls to
+`Gates.evaluate` use the same prepared tables and ciphertexts. The
+evaluator takes the transform constants, gate, evaluation key and
+two ciphertexts. It has no secret-key or error-sample argument.
+`Native.combine` adds the signed inputs modulo $2^{32}$ and adds the
+offset only to the body. The program switches the result, blind rotates
+the positive table and extracts a new level-1 ciphertext.
+`Gates.evaluate_eq` proves word-for-word agreement with `Native.process`,
+which constructs the key rows inline. `Gates.outputPhase` decrypts the
+result to a 32-bit word. The proof covers all four plaintext pairs
+separately, including wraparound at the XOR centers.
+
+| Gate | Word combination with body offset | Truth values for 00, 01, 10, 11 | Input proxy in turns² |
+|---|---|---|---|
+| `nand` | $-x-y+2^{29}$ | 1, 1, 1, 0 | $2^{-49}$ |
+| `xor` | $2x+2y+2\cdot 2^{29}$ | 0, 1, 1, 0 | $2^{-47}$ |
+
+#### Primitive draws and exported results
+
+The [sampled experiment](../FormalProof4FHE/TFHE/PBSStockGates.lean)
+specifies the following independent draws, with one shared secret prefix.
+
+* Draw 630 uniform bits for the low secret. Copy them into the high
+  secret and append 394 uniform elements of $\{-1,0,1\}$.
+* Draw two independent uniform 1,024-word level-1 input masks,
+  $394\cdot7\cdot2\cdot630$ uniform 16-bit switching mask words and
+  $630\cdot6\cdot1024$ uniform 32-bit bootstrapping-key mask words.
+* [Draw the two input errors separately](../FormalProof4FHE/TFHE/PBSGateLaw.lean).
+  Use the same 32-bit law for these and the 3,870,720 bootstrapping-key
+  error coefficients. Draw all 5,516 switching candidates with the
+  16-bit law. All error draws are independent of one another, the masks
+  and the secret. For each signed, quantized error $E$ in turns,
+  [`ErrorLaw`](../FormalProof4FHE/TFHE/PBSGaussian.lean) requires
+  $\mathbb E[\exp(tE)]\le \exp(t^2\sigma^2/2)$ for every real $t$.
+  The scales are $2^{-25}$ at level 1 and
+  $853272570516939/2^{63}$ at level 0. The proof derives the combined
+  error law after quantization and the identity of the actual input body.
+
+| Exported result | What it covers |
+|---|---|
+| `ciphertextProgram` | Equality of the selected gate result to evaluation with the prepared key and two encrypted operands |
+| `stockNandXorBound` | Both gates together at $2^{-40}$ with ideal centered normal primitive errors truncated to words. With `--tfhepp-proof` only the two bits remain as arguments. |
+| `nandXorBound` | Both gates together with any certified primitive error laws |
+| `finiteNandXorBound` | Both gates with `--masses FILE` |
+| `stockFailureBound` | The selected gate alone at $2^{-41}$ with the ideal primitive laws |
+| `outputBound` | The same joint $1/32$ guarantee for any certified pair of primitive error laws |
+| `finiteStockFailureBound` | With `--masses FILE`, the two [checked finite laws](#finite-symmetric-errors) |
+| `failureBound` | A $2^{-40}$ bound with radius $1/21$ turn for any fixed admissible secret, both input suffix masks, the second prefix and all switching masks |
+
+The fixed-secret theorem only needs the first input prefix and all
+bootstrapping-key masks to be fresh and uniform, independently of
+the two input errors and the evaluation-key error tables. The
+$1/21$ bound covers all secrets, including unusually dense ones.
+The per-gate proof works for every gate in the [gate list](#combine-two-fresh-inputs).
+`Gates.nand40` and `Gates.xor40` give the original individual target.
+`Gates.output41` gives the stronger bound. `Gates.pair40` combines
+two such bounds for any two calls whose individual draws have the
+required laws. The calls can be dependent. `Gates.nandXor40` gives
+them the very same draw, which includes the two encryptions and
+the complete evaluation key.
+
+The two inputs within one call must be independently encrypted.
+Using one ciphertext for both operands, choosing bits after seeing
+the key, or feeding one gate's output into the next requires separate
+analysis. The radius alone does not establish a fresh input distribution.
+
+#### Where the radius comes from
+
+The [gate mask proof](../FormalProof4FHE/TFHE/PBSGateMask.lean)
+does not assume that the combined mask is uniform. XOR produces even
+words. Translating coordinate $i$ of the first mask by $32768 b_i$
+for XOR or $-65536 b_i$ for NAND adds $2^{16}b_i$ to the combined
+mask. The discarded five-bit field after switching moves by $b_i$
+modulo 32. These translations are permutations for every vector $b$,
+so the discarded fields are jointly uniform.
+
+Let $L$ and $H$ bound the numbers of nonzero low and high secret
+coefficients. The [key bound](../FormalProof4FHE/TFHE/PBSKeySampling.lean)
+bounds the probabilities that the low weight exceeds 413 and that the
+high weight exceeds 703 by $2^{-44}$ each in the sampled case.
+It applies Hoeffding's bound to the actual sums of indicators with
+means $315$ and $315+394\cdot2/3$. The sums share 630 terms.
+For fixed keys take $L=630$, $H=1024$ without a probability charge.
+
+The [signed projection bound](#how-the-rounding-tails-are-derived) gives
+the first term $R$ below. The [stock FFT proof](../FormalProof4FHE/TFHE/PBSStock.lean)
+allows zero units of key-generation error and 17 units per CMUX
+component. The [phase projection](../FormalProof4FHE/TFHE/PBSKeyWeights.lean)
+uses at most $H+1$ components per round, including the body.
+The last term bounds the weighted bootstrapping-key error using the
+largest possible digit, 32. With
+$V=3{,}870{,}720\,(32\cdot 2^{-25})^2$ and
+$c=693147181/10^9\ge\log 2$, the [exact rational checks](../FormalProof4FHE/TFHE/PBSGateCheck.lean)
+verify the squared form of
+
+$$
+R=\frac{LH\cdot689/1024000+32}{16384}+\frac{8192L}{2^{32}},
+\qquad
+R+\frac{630\cdot17(H+1)}{2^{32}}+\sqrt{2V\cdot45c}\ \le\ \frac1d.
+$$
+
+| Secret | Projection $R$ | FFT | Row tail | Total upper estimate | Strict radius |
+|---|---:|---:|---:|---:|---:|
+| Sampled, $L=413$, $H=703$ | 0.014665 | 0.001756 | 0.014820 | 0.031240 | $1/32$ |
+| Arbitrary, $L=630$, $H=1024$ | 0.029649 | 0.002556 | 0.014820 | 0.047024 | $1/21$ |
+
+Decimals round up independently from the exact expressions. The
+[joint proof](../FormalProof4FHE/TFHE/PBSGateBound.lean) also checks
+the address. The deterministic address allowance is $163/2048$ turn.
+The remaining space up to $1/8$ absorbs the gate input error and
+$394\cdot7$ selected switching errors. The checked proxy is the gate's
+input proxy plus $2758\,(853272570516939/2^{63})^2$.
+Each of four events costs at most $2^{-43}$, giving $2^{-41}$ per gate.
+
+1. A key exceeds the weight bounds.
+2. The switched mask exceeds the absolute residual budget of 8,192.
+3. The signed gadget projection reaches $R$.
+4. The input and switching errors spoil the address, or the
+   bootstrapping-key errors spoil the output. Each of these two tails
+   costs at most $2^{-44}$, including both signs.
+
+Taking the union for the two gates costs at most $2^{-40}$. The proof
+needs neither independence between the failure events nor a distributional
+law for accumulated noise.
+
 ### Combine two fresh inputs
 
 ```sh
@@ -230,6 +395,10 @@ using the very same noisy key need not meet that condition.
 
 ### Several calls and key reuse
 
+[Stock NAND and XOR](#stock-nand-and-xor) may share one sampled key
+and the same two independently encrypted inputs. The theorem bounds
+both simultaneous outputs. Neither output is used as an operand.
+
 [`PBSBatch`](../FormalProof4FHE/TFHE/PBSBatch.lean) provides two
 different guarantees when `--radius` is used with a supported 16-bit
 word program. They both bound the probability of **any** output leaving
@@ -270,6 +439,8 @@ feeding outputs back into calls with the same noisy evaluation key.
 ## Run and export proofs
 
 ```text
+scripts/pbs-check [EXPORT] [--masses FILE] stock GATE
+scripts/pbs-check [EXPORT] [--masses FILE] [--lut TABLE CENTER BIT] stock
 scripts/pbs-check [EXPORT] [--masses FILE] [--radius D] [--lut TABLE CENTER BIT] tail PROFILE BITS INPUT U [T K L G]
 scripts/pbs-check [EXPORT] [--masses FILE] [--radius D] [--lut TABLE CENTER BIT] search PROFILE BITS INPUT U
 scripts/pbs-check [EXPORT] [--masses FILE] [--lut TABLE CENTER BIT] means PROFILE BITS INPUT U LOW HIGH [T K L G]
@@ -343,6 +514,8 @@ and rejects unexpected axioms. Omit `--cache` on subsequent runs.
 | Exported theorem | Available for | Meaning |
 |---|---|---|
 | `accepted` | Every certificate or proof | The ordinary arithmetic test passes |
+| `outputBound` | `stock GATE` proof | Either a wrong bit or a radius violation for the selected gate, with probability at most $2^{-41}$ |
+| `nandXorBound` | `stock nand` or `stock xor` proof | Both calls on the same ciphertexts and keys, with total failure probability at most $2^{-40}$ |
 | `radiusAccepted` | `--radius` | Both stricter margins pass |
 | `renewalFailureBound` | `--radius` proof | Output deviation under the phase cap and input proxy |
 | `finiteRadiusFailureBound` | `--radius` with supported transform | Output deviation for the modeled transform |
@@ -705,10 +878,11 @@ The `matchesStock` theorem fails if replay uses a different preset.
   input. The library also accepts a separate `InputLaw` with the same
   proxy $2^{-50}$.
 
-The finite packed FFT uses nearest conversion and its $2^{-45}$ accuracy
-proof. The component allowances are zero for key generation and 48
-high-word units for each CMUX output. The projected phase allowance is
-$1025\cdot48=49200$ per CMUX.
+For its row budget the one-input checker uses nearest conversion and
+the generic $2^{-45}$ accuracy proof. It allows zero units for key
+generation and 48 units per CMUX component, or $1025\cdot48=49200$
+per phase. The rounding proof below and the gate certificate use a
+tighter bound proved for the stock transform.
 
 | Exported theorem | Sampling model |
 |---|---|
@@ -760,8 +934,10 @@ that a compiled binary refines every operation of `Native.execute`.
    Adding $2^{16}b_i$ to a prefix mask word before switching adds
    $b_i$ modulo 32 to the discarded field after switching. This works
    for every vector $b$, including wraparound. The discarded fields
-   are therefore jointly uniform. The mean absolute residual is 8. A finite exponential bound gives probability at most
-   $2^{-41}$ that their sum exceeds 8,192.
+   are therefore jointly uniform. The mean absolute residual is 8.
+   A finite exponential bound gives probability at most $2^{-43}$ that
+   their sum exceeds 8,192. The one-input certificate reserves $2^{-41}$
+   for this event.
 2. [Fresh ring block](../FormalProof4FHE/TFHE/PBSMaskImage.lean).
    Fix the entire error tape, address and previous accumulator. If a
    digit polynomial $d$ is nonzero, at least one coefficient has
@@ -775,40 +951,52 @@ that a compiled binary refines every operation of `Native.execute`.
    a permutation of one fresh row. This argument does not require the
    digit polynomial to be invertible.
 3. [Rounding grid](../FormalProof4FHE/TFHE/PBSMaskGrid.lean).
-   Each signed mask difference deviates from the exact value by at most
-   $2\cdot48=96$ word units. Grid translations by 128 visit 128 cells
-   per 14-bit rounding period. A one-sided upper bound for each cell
-   includes ties, wraparound and the full perturbation, which can depend
-   on the draw. Averaging over the translations bounds the exponential
-   moment of either signed mask projection at tilt 16,384 per turn by
-   $\exp(3/2)$. Correlations between the actual FFT errors are allowed.
+   The [finite FFT analysis](../FormalProof4FHE/TFHE/PBSRoundoff.lean)
+   tracks two successive rounds with $u(1+u)+u$, where $u=2^{-53}$.
+   With the checked $4u$ coefficient errors, the radix stages satisfy
+   $\delta=33/2^{55}$. The full transform error bound
+   $(1+2\delta)^5(1+\delta)-1$ also covers the six-row dot product.
+   [`stock_caps`](../FormalProof4FHE/TFHE/PBSStock.lean) gives at most
+   17 units of CMUX component error. A signed difference can move by
+   $2\cdot17=34$ units. Grid translations by 128 visit 128 cells
+   per 14-bit rounding period. At tilt 16,384 per turn, an upper bound
+   on the signed score of a nonzero term in cell $k$ is
+   $197/262144+(k-64)/2048$, including wraparound and ties. Bounding
+   $\exp(x)$ by $1+x+(73/144)x^2$ for $|x|\le 1/32$ on the centered
+   grid yields an exponential moment at most $\exp(689/1024000)$ per
+   nonzero coefficient. FFT errors can depend on the mask draw.
 4. [Rounds with all digits zero](../FormalProof4FHE/TFHE/PBSFreshBlock.lean).
    If every digit vanishes, the FFT's local error bound with zero left
    magnitude gives exactly zero after integer conversion. The
-   accumulator is unchanged. If such a round still has a nonzero mask
-   contribution, every difference coefficient must be within 8,192
+   accumulator stays unchanged. For a nontrivial rotation with all
+   digits zero, every mask difference coefficient must lie within 8,192
    units of zero modulo $2^{32}$. Translations spaced by 65,536 leave
-   at most one possible vector even with the 96-unit perturbation.
-   A fresh block gives this exceptional event probability at most
-   $2^{-64}$. Initially the mask is zero, and a trivial rotation
+   at most one possible vector even with the 34-unit perturbation.
+   After a fresh update this event has probability at most $2^{-64}$.
+   The initial accumulator has zero mask, and a trivial rotation
    difference always gives zero.
 5. [Full tape](../FormalProof4FHE/TFHE/PBSMaskTape.lean).
-   Resampling one block leaves its input state and all earlier scores
-   unchanged. First sum only the scores of rounds with nonzero digits.
-   The induction controls the partial exponential moment multiplied by
-   any one later mask test. A fresh block costs $\exp(3/2)$ and an
-   unchanged accumulator carries the test forward. Bounding the sum by
-   $\exp(5/2)$ per round gives $\exp(1575)$ over 630 rounds.
-   At threshold 1,610 in tilted units, each sign has tail at most
-   $2^{-44}$. The chance of ever omitting a nonzero score is at most
-   $630^2\,2^{-64}\le 2^{-44}$. Charging this to each sign gives a
-   two-sided bound of $2^{-42}$.
+   Resampling one block leaves its input state and earlier scores
+   unchanged. Discard a path if a noninitial state has a nontrivial
+   rotation with all digits zero. The total probability of discarded
+   paths is at most $630^2\,2^{-64}\le 2^{-45}$. On the retained
+   paths, the induction bounds the partial exponential moment multiplied
+   by a test of the next state. A trivial rotation carries the test
+   forward. At a nontrivial angle, either a live row supplies the
+   exponential bound or the state remains initial. This argument needs
+   no independence between successive gadget decompositions.
 6. [Extracted coefficient](../FormalProof4FHE/TFHE/PBSMaskProjection.lean).
-   The proof reindexes the mask terms with the actual negacyclic signs
-   and selector. All body terms together contribute at most
-   $630\cdot8192/2^{32}$ turns. Since
-   $1610/16384+630\cdot8192/2^{32}<1/10$, the same $2^{-42}$ bounds
-   the probability that the absolute signed gadget sum reaches $1/10$.
+   Reindex the mask terms with the actual negacyclic signs and
+   selectors. With at most $L$ low and $H$ high nonzero secret
+   coefficients, the total exponent is at most $C=LH\cdot689/1024000$.
+   At threshold $C+32$ in tilted units, each sign has probability at
+   most $2^{-45}$ on retained paths because $45\log 2<32$. Counting
+   the discarded paths for each sign gives a two-sided bound of
+   $2^{-43}$. The body adds at most $8192L/2^{32}$ turns. Even for
+   $L=630$, $H=1024$, the total
+   $(C+32)/16384+8192L/2^{32}$ is below $1/10$, the allowance used
+   by the one-input stock certificate. [Stock gates](#stock-nand-and-xor)
+   use the smaller bound directly.
 
 The [row bound](../FormalProof4FHE/TFHE/PBSProjected.lean) fixes the masks
 and averages over the errors. The projection bound fixes the errors and
@@ -993,11 +1181,13 @@ extreme input deviations inside the $1/90$ radius at all four lookup
 centers and checks the output radius. For `2 8 9 3` it repeatedly applies
 NAND with identical operands for three steps, regenerating the keys
 for each step and checking the $1/115$ radius. For the stock type it also
-checks word equality against TFHEpp's public gate functions, all 32 prefix
-translations in each position, a nontrivial zero-digit rotation and the
-96-unit mask difference bound against schoolbook convolution. It compares
-sampled forward transforms, dot products, inverse transforms and conversion against an independent
-long-double DFT. A full rotation checks the selected path, digit-weighted
+checks the $1/32$ radius for the same operand pair across gates, the
+signed input phase, word equality against TFHEpp's public gate functions,
+all 32 translations in each prefix position for every gate, a nontrivial
+zero-digit rotation and the 34-unit mask difference bound against
+schoolbook convolution. It compares sampled forward transforms, dot
+products, inverse transforms and conversion against an independent
+long-double DFT using the tighter stage tolerance $33/2^{55}$. A full rotation checks the selected path, digit-weighted
 row errors, FFT discrepancies against schoolbook arithmetic, phase
 allowances and the extracted word. It also compares a scalar replay of each sampled butterfly
 pass and dot-product accumulation with the native packed outputs. The converter

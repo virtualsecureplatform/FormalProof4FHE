@@ -43,18 +43,24 @@ theorem perm_bound [Nonempty α] [Nonempty β] (f : α → ℝ) (e : β → Equi
   simpa only [Finset.expect_comm Finset.univ (Finset.univ : Finset β)
     (fun x y => f (e y x)), he, Fintype.expect_const] using ha
 
-theorem exp_product [DecidableEq ι] (f : ι → α → ℝ) {b : ℝ}
-    (h : ∀ i, (𝔼 y, Real.exp (f i y)) ≤ Real.exp b) :
-    (𝔼 y : ι → α, Real.exp (∑ i, f i (y i))) ≤ Real.exp (Fintype.card ι * b) := by
+theorem exp_product_le [DecidableEq ι] (f : ι → α → ℝ) {b : ι → ℝ}
+    (h : ∀ i, (𝔼 y, Real.exp (f i y)) ≤ Real.exp (b i)) :
+    (𝔼 y : ι → α, Real.exp (∑ i, f i (y i))) ≤ Real.exp (∑ i, b i) := by
   have he : (𝔼 y : ι → α, Real.exp (∑ i, f i (y i))) =
       ∏ i, 𝔼 x, Real.exp (f i x) := by
     simp only [Real.exp_sum, Fintype.expect_eq_sum_div_card, Finset.prod_div_distrib,
       Fintype.prod_sum, Finset.prod_const, Finset.card_univ, Fintype.card_fun, Nat.cast_pow]
-  rw [he, Real.exp_nat_mul, ← Finset.card_univ, ← Finset.prod_const]
+  rw [he, Real.exp_sum]
   apply Finset.prod_le_prod₀ _ (fun i _ => h i)
   intro i _
   rw [Fintype.expect_eq_sum_div_card]
   positivity
+
+theorem exp_product [DecidableEq ι] (f : ι → α → ℝ) {b : ℝ}
+    (h : ∀ i, (𝔼 y, Real.exp (f i y)) ≤ Real.exp b) :
+    (𝔼 y : ι → α, Real.exp (∑ i, f i (y i))) ≤ Real.exp (Fintype.card ι * b) := by
+  simpa only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] using
+    exp_product_le f (b := fun _ => b) h
 
 theorem exp_tail [Nonempty α] (f : α → ℝ) {p : α → Prop} {a b : ℝ} {bits : ℕ}
     (h : (𝔼 x, Real.exp (f x)) ≤ Real.exp a) (ht : ∀ x, p x → b ≤ f x)

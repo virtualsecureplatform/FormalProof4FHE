@@ -89,7 +89,7 @@ theorem advance_idle (t : Twiddles) (s : Setup stock) (x : Errors stock)
     (a : AddressData stock) (i : RoundIdx) (old : Stored) (W : Block)
     (h : ¬ Live a i old) :
     advance t s x a i old W = fun b j => old b j % 2^32 := by
-  let n := (t.library stock).numerical s (accuracy t) Projected.allowance
+  let n := (t.library stock).numerical s (stock_accuracy t) stock_caps
   have hd (b : Bool) (r : Fin stock.levels) (k : Index) :
       decompose stock.bgBits stock.levels (difference a i old) b r k = 0 :=
     not_ne_iff.mp fun hn => h ⟨(b,r),k,hn⟩
@@ -117,9 +117,9 @@ private theorem product_mask (s : Setup stock) (x : Errors stock)
 
 theorem advance_mask (t : Twiddles) (s : Setup stock) (x : Errors stock)
     (a : AddressData stock) (i : RoundIdx) (old : Stored) (W : Block) :
-    ∃ e : Poly, (∀ j, |e j| ≤ 48) ∧
+    ∃ e : Poly, (∀ j, |e j| ≤ 17) ∧
       Congr (advance t s x a i old W false) (ideal a i old W + e) := by
-  let n := (t.library stock).numerical s (accuracy t) Projected.allowance
+  let n := (t.library stock).numerical s (stock_accuracy t) stock_caps
   let rows := blockAt s x i W
   refine ⟨n.cmux i a old (n.generated i rows) false, fun j => ?_, ?_⟩
   · have h := n.cmux_bound i a old (n.generated i rows) false j
@@ -162,7 +162,7 @@ theorem move_ideal (a : AddressData stock) (i : RoundIdx) (old : Stored)
 /-- Choose just one nonzero row of the previous gadget decomposition.
 Its mask can shift the ideal difference in every coefficient at once.
 Only the two FFT component errors in that difference remain, each
-bounded by 48. The target k need not be the next active round. -/
+bounded by 17. The target k need not be the next active round. -/
 theorem advance_spreads (t : Twiddles) (s : Setup stock) (x : Errors stock)
     (a : AddressData stock) (i k : RoundIdx) (old : Stored)
     (hl : Live a i old) (hr : angle a k % 2048 ≠ 0) :

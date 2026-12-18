@@ -32,6 +32,47 @@ def backend (s : Setup stock) := ((t.library stock).numerical s (accuracy t) all
 theorem bounded (s : Setup stock) : Bounded s (backend t s) 49200 :=
   ((t.library stock).numerical s (accuracy t) allowance).bounded s (by decide +kernel)
 
+/-- The actual finite network satisfies a smaller stage tolerance
+than the public local contract. Its transform bound dominates the
+single and six-row dot products. Keep the exact integer conversion. -/
+theorem stock_accuracy : Accurate (t.library stock) (transformError stageTol) .nearest := by
+  have ht : 0 ≤ stageTol := by norm_num [stageTol]
+  refine ⟨transformError_nonneg ht, ?_, ?_⟩
+  · intro key mask hk hm j
+    let q := t.ideal.singleCall stock .nearest key mask j
+    have hr := q.range (L := 1) (fun _ => by simpa using hk) (fun _ => hm) (by simp) (by simp)
+    change |t.ideal.decode (t.ideal.single key mask) j| ≤ 2^51 at hr
+    change Nonempty (Approx _ _ _ _ _ _ (rawConvert _) _)
+    rw [t.single_eq hk hm, rawConvert_eq hr]
+    have hq := q.approx_of (L := 1) ht
+      (fun _ => t.ideal.encode_at le_rfl key) (fun _ => t.ideal.encode_at le_rfl mask)
+      (t.ideal.decode_at le_rfl (t.ideal.single key mask) j) le_rfl
+      (by norm_num [dotError, dotTol, transformError, growth, stageTol])
+      (fun _ => by simpa using hk) (fun _ => hm) (by simp) (by simp)
+    rw [Nat.cast_one] at hq
+    exact ⟨hq⟩
+  · intro a b ha hb j
+    let q := t.ideal.batchCall .nearest a b j
+    have hn : Fintype.card (Row stock) ≤ 62 := by norm_num [Row,stock,tfhepp]
+    have hl : Fintype.card (Row stock) * maxDigit stock ≤ 1023 := by
+      norm_num [Row,stock,tfhepp,maxDigit]
+    have hr := q.range ha hb hn hl
+    change |t.ideal.decode (t.ideal.batch a b) j| ≤ 2^51 at hr
+    change Nonempty (Approx _ _ _ _ _ _ (rawConvert _) _)
+    rw [t.batch_eq (d := 45) admissible (by decide +kernel) ha hb, rawConvert_eq hr]
+    exact ⟨q.approx_of ht
+      (fun i => t.ideal.encode_at le_rfl (a i)) (fun i => t.ideal.encode_at le_rfl (b i))
+      (t.ideal.decode_at le_rfl (t.ideal.batch a b) j) le_rfl
+      (by norm_num [dotError, dotTol, transformError, growth, stageTol, Row, stock, tfhepp])
+      ha hb hn hl⟩
+
+theorem stock_caps : Caps stock (transformError stageTol) 0 17 .nearest := by
+  constructor <;> norm_num [Fourier.allowance, Conversion.radius, transformError, growth,
+    stageTol, stock, tfhepp, maxDigit]
+
+theorem stock_bounded (s : Setup stock) : Bounded s (backend t s) 17425 :=
+  ((t.library stock).numerical s (stock_accuracy t) stock_caps).bounded s (by decide +kernel)
+
 theorem execute (s : Setup stock) (center : ℤ) (x : Errors stock) (lut : LUT) :
     Native.execute (t.library stock) s center x lut =
       s.evaluate (backend t s) center x lut := by

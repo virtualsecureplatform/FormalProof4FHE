@@ -27,31 +27,39 @@ low torus unit. This is a permutation even across 32-bit wraparound. -/
 def movePrefix (b : RoundIdx → Fin 32) : Equiv.Perm Prefix :=
   Equiv.piCongrRight fun i => addWord (65536 * (b i).val)
 
-theorem moved_mask (s : Setup stock) (a : Prefix) (b : RoundIdx → Fin 32) (i : RoundIdx) :
-    ((withPrefix s (movePrefix b a)).address 0 0).mask i ≡
-      ((withPrefix s a).address 0 0).mask i + (b i).val [ZMOD 32] := by
-  suffices ∀ k, (withPrefix s (movePrefix b a)).switchedState 0 0 k (some i) ≡
-      (withPrefix s a).switchedState 0 0 k (some i) + (b i).val [ZMOD 32] from
+/-- A translation before narrowing can be certified modulo the high
+torus. This also applies to a weighted sum of several input masks. -/
+theorem shift_mask (s : Setup stock) (a a' : RoundIdx → ℤ) (b : RoundIdx → Fin 32)
+    (i : RoundIdx) (h : a' i ≡ a i + 65536 * (b i).val [ZMOD 2^32]) :
+    (({s with prefixMask := a'}).address 0 0).mask i ≡
+      (({s with prefixMask := a}).address 0 0).mask i + (b i).val [ZMOD 32] := by
+  suffices ∀ k, ({s with prefixMask := a'}).switchedState 0 0 k (some i) ≡
+      ({s with prefixMask := a}).switchedState 0 0 k (some i) + (b i).val [ZMOD 32] from
     this (switched stock)
   intro k
   induction k with
   | zero =>
-    have h := addWord_mod (65536 * (b i).val) (a i)
     have hc : i.val < copied stock := i.isLt
-    simp only [Setup.switchedState, states, lowInput, dite_eq_left hc, Setup.input, withPrefix]
-    change nearest ((addWord (65536 * (b i).val) (a i)).val:ℤ) 16 ≡
-      nearest ((a i).val:ℤ) 16 + (b i).val [ZMOD 32]
+    simp only [Setup.switchedState, states, lowInput, dite_eq_left hc, Setup.input]
+    change nearest (a' i) 16 ≡
+      nearest (a i) 16 + (b i).val [ZMOD 32]
     norm_num [nearest, halfStep, Int.ModEq] at h ⊢
     omega
   | succ k ih =>
     unfold Setup.switchedState at *
     rw [states, states]
     split
-    · simp only [switchUpdate, Setup.rows, withPrefix] at ih ⊢
+    · simp only [switchUpdate, Setup.rows] at ih ⊢
       change _ % 65536 ≡ _ % 65536 + _ [ZMOD 32]
       unfold Int.ModEq at *
       omega
     · exact ih
+
+theorem moved_mask (s : Setup stock) (a : Prefix) (b : RoundIdx → Fin 32) (i : RoundIdx) :
+    ((withPrefix s (movePrefix b a)).address 0 0).mask i ≡
+      ((withPrefix s a).address 0 0).mask i + (b i).val [ZMOD 32] :=
+  shift_mask s (fun i => (a i).val) (fun i => (movePrefix b a i).val) b i
+    (addWord_mod _ _)
 
 def lowField (s : Setup stock) (i : RoundIdx) : Fin 32 :=
   ((s.address 0 0).mask i : Fin 32)
@@ -67,17 +75,24 @@ theorem moved_fields (s : Setup stock) (a : Prefix) (b : RoundIdx → Fin 32) :
   omega
 
 /-- Equality on every real-valued test, including tests of the full vector. -/
-theorem prefix_uniform (s : Setup stock) (f : (RoundIdx → Fin 32) → ℝ) :
-    (𝔼 a, f (lowField (withPrefix s a))) = 𝔼 b, f b := by
+theorem fields_uniform {α : Type*} [Fintype α] [Nonempty α] (u : α → Setup stock)
+    (e : (RoundIdx → Fin 32) → Equiv.Perm α)
+    (h : ∀ a b, lowField (u (e b a)) = lowField (u a) + b)
+    (f : (RoundIdx → Fin 32) → ℝ) :
+    (𝔼 a, f (lowField (u a))) = 𝔼 b, f b := by
   have he (b : RoundIdx → Fin 32) :
-      (𝔼 a, f (lowField (withPrefix s a) + b)) = 𝔼 a, f (lowField (withPrefix s a)) :=
-    Fintype.expect_equiv (movePrefix b) _ _ (fun a => by rw [moved_fields])
-  have ht (a : Prefix) :
-      (𝔼 b, f (lowField (withPrefix s a) + b)) = 𝔼 b, f b :=
-    Fintype.expect_equiv (Equiv.addLeft (lowField (withPrefix s a))) _ _ (fun _ => rfl)
+      (𝔼 a, f (lowField (u a) + b)) = 𝔼 a, f (lowField (u a)) :=
+    Fintype.expect_equiv (e b) _ _ (fun a => by rw [h a b])
+  have ht (a : α) :
+      (𝔼 b, f (lowField (u a) + b)) = 𝔼 b, f b :=
+    Fintype.expect_equiv (Equiv.addLeft (lowField (u a))) _ _ (fun _ => rfl)
   have hc := Finset.expect_comm Finset.univ Finset.univ
-    (fun (b : RoundIdx → Fin 32) a => f (lowField (withPrefix s a) + b))
+    (fun (b : RoundIdx → Fin 32) a => f (lowField (u a) + b))
   simpa only [he, ht, Fintype.expect_const] using hc
+
+theorem prefix_uniform (s : Setup stock) (f : (RoundIdx → Fin 32) → ℝ) :
+    (𝔼 a, f (lowField (withPrefix s a))) = 𝔼 b, f b :=
+  fields_uniform (withPrefix s) movePrefix (moved_fields s) f
 
 def lowAbs (j : Fin 32) := (roundingError j.val 5).natAbs
 
@@ -117,18 +132,19 @@ theorem low_mgf : (𝔼 j, Real.exp (lowScore j)) ≤ Real.exp (1/64) := by
     Fintype.expect_const, add_zero, add_comm]
   exact Real.add_one_le_exp _
 
-theorem prefix_tail (s : Setup stock) :
-    (𝔼 a, flag (maskPass (withPrefix s a) ≠ true)) ≤ 1 / 2^41 := by
+theorem prefix_tail_of_uniform {α : Type*} [Fintype α] [Nonempty α] (u : α → Setup stock)
+    (law : ∀ f : (RoundIdx → Fin 32) → ℝ, (𝔼 a, f (lowField (u a))) = 𝔼 b, f b) :
+    (𝔼 a, flag (maskPass (u a) ≠ true)) ≤ 1 / 2^43 := by
   let f (v : RoundIdx → Fin 32) := Real.exp (∑ i, lowScore (v i))
-  have hm : (𝔼 a, f (lowField (withPrefix s a))) ≤ Real.exp (630 * (1/64)) := by
-    rw [prefix_uniform]
+  have hm : (𝔼 a, f (lowField (u a))) ≤ Real.exp (630 * (1/64)) := by
+    rw [law]
     have hc : Fintype.card RoundIdx = 630 := Fintype.card_fin _
     simpa only [hc, Nat.cast_ofNat, f]
       using exp_product (ι := RoundIdx) (fun _ j => lowScore j) (fun _ => low_mgf)
-  refine exp_tail (fun a => ∑ i, lowScore (lowField (withPrefix s a) i))
+  refine exp_tail (fun a => ∑ i, lowScore (lowField (u a) i))
     (b := 3152/64) hm ?_ ?_
   · intro a h
-    let t := withPrefix s a
+    let t := u a
     change maskPass t ≠ true at h
     simp only [maskPass, maskOK, List.length_ofFn, beq_self_eq_true, Bool.true_and,
       ne_eq, decide_eq_true_eq, List.map_ofFn, List.sum_ofFn, Function.comp_apply] at h
@@ -143,6 +159,10 @@ theorem prefix_tail (s : Setup stock) :
     linarith
   · push_cast
     linarith [Real.log_two_lt_d9]
+
+theorem prefix_tail (s : Setup stock) :
+    (𝔼 a, flag (maskPass (withPrefix s a) ≠ true)) ≤ 1 / 2^41 :=
+  (prefix_tail_of_uniform (withPrefix s) (prefix_uniform s)).trans (by norm_num)
 
 end
 end FormalProof4FHE.TFHE.PBSCheck.Tail.Primitive

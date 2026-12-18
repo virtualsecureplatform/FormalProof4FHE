@@ -37,6 +37,16 @@ the signed rounding errors accumulated during all 630 CMUX rounds.
 The export includes a fully sampled Boolean refresh with the local FFT
 table and a general theorem for certified error laws.
 
+For [stock NAND and XOR](docs/PBSCheck.md#stock-nand-and-xor), run
+`scripts/pbs-check stock nand` or `scripts/pbs-check stock xor`.
+Add `--tfhepp-proof` before `stock` to export the full proof with the
+local transform table. For any fixed pair of bits, the two gates may
+share both fresh input ciphertexts and evaluation keys. The probability
+of a wrong result or a phase error of at least `1/32` turn is at most
+`2^-41` per gate and `2^-40` for the pair over the stock draws.
+The bound covers the output TLWE after extraction. With any admissible
+fixed secret, the certificate gives a `1/21`-turn radius.
+
 For arbitrary fixed masks, run `scripts/pbs-check search tfhepp 40 fresh rn45`.
 The worst-case rounding check selects `8 2 3 8`. Add `--tfhepp-proof` before
 `search` to capture the local transform coefficients and export a

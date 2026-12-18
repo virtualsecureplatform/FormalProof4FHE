@@ -1,6 +1,7 @@
 module
 
 public import FormalProof4FHE.TFHE.PBSMaskTape
+public import FormalProof4FHE.TFHE.PBSKeyWeights
 
 @[expose] public section
 
@@ -61,26 +62,70 @@ theorem sum_all (R : RingTape) :
     ← Finset.sum_div, actual]
 
 theorem body_bound (R : RingTape) :
-    |∑ i, (p.trace R).term (i,0)| ≤ 630 * (8192 / 2^32) := by
-  refine (Finset.abs_sum_le_sum_abs _ _).trans ((Finset.sum_le_sum
-    (fun i _ => (p.trace R).term_le (i,0))).trans ?_)
-  rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-  norm_num [stock,tfhepp,halfStep]
+    |∑ i, (p.trace R).term (i,0)| ≤ lowWeight p.s.key * (8192 / 2^32 : ℝ) := by
+  rw [← low_sum, Finset.sum_mul]
+  refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun i _ => ?_)
+  cases h : p.s.key i
+  · have hw : (p.trace R).weight i 0 = -selector (p.s.key i) * sign (p.pos i) := rfl
+    simp [RotationData.term, hw, h, selector]
+  · simpa [stock, tfhepp, halfStep, selector] using (p.trace R).term_le (i,0)
 
-theorem projection_tail :
-    (𝔼 R, flag (1/10 ≤ |∑ i, ∑ j, (p.trace R).term (i,j)|)) ≤ 1/2^42 := by
-  refine le_trans ?_ (p.two_sides _ p.weights_le)
+/-- Every selected rotation sees exactly the same total absolute
+level-1 weight, even though its positions and signs can change. -/
+theorem cost_eq (i : RoundIdx) : exponent (p.weights i) =
+    |(selector (p.s.key i):ℝ)| * (highWeight p.s:ℝ) * (689/1024000) := by
+  rw [exponent, ← high_sum, Finset.mul_sum]
+  apply congrArg (· * (689/1024000:ℝ))
+  symm
+  apply Fintype.sum_equiv (order (p.pos i))
+  intro j
+  have hs (k : ℤ) : |(sign k : ℝ)| = 1 := by exact_mod_cast abs_sign _
+  rw [weights, Equiv.symm_apply_apply, signs, Fin.cases_succ, Int.cast_mul, abs_mul,
+    hs, mul_one, Int.cast_mul, abs_mul]
+  rfl
+
+theorem exponent_sum : (∑ i, exponent (p.weights i)) =
+    (lowWeight p.s.key:ℝ) * highWeight p.s * (689/1024000) := by
+  simp only [cost_eq, ← Finset.sum_mul, low_sum]
+
+theorem projection_at {l : Gates.Limits} (h : FitsKey l p.s) :
+    (𝔼 R, flag ((l.rounding:ℝ) ≤ |∑ i, ∑ j, (p.trace R).term (i,j)|)) ≤ 1/2^43 := by
+  let b : ℝ := (l.low:ℝ) * l.high * (689/1024000) + 32
+  have hb : (∑ i, exponent (p.weights i)) + 32 ≤ b := by
+    rw [exponent_sum]
+    unfold b
+    gcongr
+    · exact h.low
+    · exact h.high
+  refine le_trans ?_ (p.two_sides _ p.weights_le hb)
   apply Finset.expect_le_expect
   intro R _
   rw [sum_all]
-  by_cases h : 1610 ≤ |p.actual p.weights R|
-  · rw [flag_true h]
+  by_cases hn : b ≤ |p.actual p.weights R|
+  · rw [flag_true hn]
     unfold flag
     split <;> norm_num
   have ht := abs_add_le (∑ i, (p.trace R).term (i,0)) (p.actual p.weights R / 16384)
   rw [abs_div, abs_of_pos (by norm_num : (0:ℝ) < 16384)] at ht
-  rw [flag_false h]
-  exact (flag_false (by linarith [p.body_bound R])).le
+  rw [flag_false hn]
+  refine (flag_false ?_).le
+  unfold Gates.Limits.rounding
+  push_cast
+  unfold b at hn
+  have hl : (lowWeight p.s.key:ℝ) ≤ l.low := by exact_mod_cast h.low
+  linarith only [ht, hn, p.body_bound R, hl]
+
+theorem projection_tail :
+    (𝔼 R, flag (1/10 ≤ |∑ i, ∑ j, (p.trace R).term (i,j)|)) ≤ 1/2^42 := by
+  refine le_trans ?_ ((p.projection_at (all_keys p.s)).trans
+    (show (1:ℝ)/2^43 ≤ 1/2^42 by norm_num))
+  apply Finset.expect_le_expect
+  intro R _
+  by_cases h : 1/10 ≤ |∑ i, ∑ j, (p.trace R).term (i,j)|
+  · have hc : (Gates.fixed.rounding:ℝ) ≤ 1/10 := by norm_num [Gates.fixed, Gates.Limits.rounding]
+    rw [flag_true h, flag_true (hc.trans h)]
+  · rw [flag_false h]
+    exact flag_nonneg _
 
 end Trial
 
